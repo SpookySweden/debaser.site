@@ -94,7 +94,9 @@ function TagList({ state, data, place, onOpen, onClose }: { state: Tagged; data:
           [ CLOSE ]
         </button>
       </div>
-      <p className="text-label text-ink-quiet">{state.tag.means}</p>
+      <p className="text-label text-ink-quiet" data-fb-tagged-means>
+        {state.tag.means}
+      </p>
       <div role="status">
         {state.kind === 'reading' ? <p className="text-label text-ink">READING THE LIST...</p> : null}
         {state.kind === 'none' ? <p className="text-label text-ink">NO BUILD CARRIES THIS TAG THIS PATCH.</p> : null}

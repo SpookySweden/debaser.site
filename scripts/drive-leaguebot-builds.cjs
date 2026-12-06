@@ -10,6 +10,9 @@
  *      ▲ BUFF / ▼ NERF / ◆ CHANGED in words, her items' and keystone's lines; NOT IN THE NOTES (the files); THE BUILD
  *      SHIFTED against last patch's build; Riot's page linked; folded and opened again by keyboard; nothing above it
  *      moves; a champion the notes don't name says UNCHANGED THIS PATCH;
+ *  2b. TAGS (push 3): the first eight of the card's tags, [ +2 MORE ] showing the rest with nothing above moving; IN SHORT
+ *      at the head of RIOT CHANGED, saying a model worded it; a tag pressed lists BUILDS TAGGED it (most played first,
+ *      lane, win rate, games, the tag's meaning), the keyboard landing on the list; a row opens its build; [ CLOSE ];
  *   3. the thin patch (too few games: last patch opens with why), the switch, USE IN THE PLANNER and COPY AS ITEM SET
  *      on the first screen;
  *   4. PATCH NOTES (push 2) at the foot of FIND A BUILD: closed until pressed, then the patch's count, the champions
@@ -172,6 +175,46 @@ async function drive() {
     check(JSON.stringify(after) === JSON.stringify(before), `nothing above it moved, nor its key (page tops before ${JSON.stringify(before)}, after ${JSON.stringify(after)})`);
     await page.keyboard.press('Enter');
     check((await page.locator(wcBody).isVisible()) && (await page.locator('[data-fb-card] [data-change-way]').count()) === riotLines.length + fileLines.length, 'Enter opens it again, every line back');
+    const said = await oneLine('[data-fb-card] [data-change-said]');
+    check(/^IN SHORT: Ahri's orb hits a little harder at every rank, while her charm comes back a little slower\. \(WORDED BY AN AI MODEL FROM THE LINES BELOW; THE LINES ARE RIOT'S\.\)$/.test(said), `IN SHORT (push 3) heads RIOT CHANGED, and says a model worded it: "${said.slice(0, 60)}..."`);
+
+    console.log('2b. TAGS and BUILDS TAGGED (push 3), by keyboard');
+    const tagWords = () => linesOf('[data-fb-card] [data-fb-tag]');
+    check((await page.locator('[data-fb-card] [data-fb-tags]').getAttribute('data-fb-tags')) === '10' && (await tagWords()).join(' | ') === 'BURST | POKE | PICK-OFF | ROAMS | POPULAR | MAIN LANE | BUFFED THIS PATCH | MAX Q FIRST' && (await oneLine('[data-fb-tags-more]')) === '[ +2 MORE ]', `the card shows her first eight tags of ten, then [ +2 MORE ]: ${(await tagWords()).join(' | ')}`);
+    await page.locator('[data-fb-figures]').first().click();
+    check((await tabTo('[data-fb-tags-more]', 40)) > 0, 'Tab reaches [ +2 MORE ]');
+    const tagsTop = { head: await topOf('#lb-fb-card-title'), row: await topOf('[data-fb-card] [data-fb-tags]') };
+    await page.keyboard.press('Enter');
+    check((await tagWords()).length === 10 && (await oneLine('[data-fb-tags-more]')) === '[ FEWER ]' && (await focused('[data-fb-tags-more]')), 'Enter shows all ten (ELECTROCUTE and HARD TO LEARN too), the key becomes [ FEWER ] and keeps the keyboard');
+    check(JSON.stringify({ head: await topOf('#lb-fb-card-title'), row: await topOf('[data-fb-card] [data-fb-tags]') }) === JSON.stringify(tagsTop), 'nothing above the tags moved');
+    const burstKey = page.locator('[data-fb-card] [data-fb-tag="burst"]');
+    check((await burstKey.getAttribute('data-explain')) === 'Lists every build tagged BURST.' && (await burstKey.getAttribute('data-explain-why')) === 'Deals most of its damage in one quick combo.', 'each tag key says what pressing it does and what the tag means');
+    check((await backTo('[data-fb-tag="burst"]', 20)) > 0, 'Shift+Tab walks back to [BURST]');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-tagged="burst"] [data-fb-tagged-list]').waitFor({ timeout: 30000 });
+    const taggedHead = await oneLine('[data-fb-tagged] h3');
+    check(taggedHead === 'BUILDS TAGGED BURST (6)' && (await focused('[data-fb-tagged] h3')), `Enter lists the builds that carry it, and the keyboard lands on the list's title: "${taggedHead}"`);
+    const rows = await linesOf('[data-fb-tagged-row]');
+    check(rows.length === 6 && /^AHRI · MID \d\d\.\d% WIN · 412K GAMES$/.test(rows[0]) && /^ANNIE · SUPPORT/.test(rows[5]), `most played first, each with its lane, win rate and games: ${rows[0]} ... ${rows[5]}`);
+    check((await oneLine('[data-fb-tagged-means]')) === 'Deals most of its damage in one quick combo.', "the tag's meaning stands under the title");
+    if (SHOTS) {
+      await page.locator('[data-fb-tagged]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'tags-1366.png') });
+    }
+    check((await tabTo('[data-fb-tagged-row="1:MID"]', 20)) > 0, 'Tab reaches ANNIE · MID in the list');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card="1"]').waitFor({ timeout: 30000 });
+    check(/^ANNIE · MID · PATCH 26\.23$/.test(await oneLine('#lb-fb-card-title')), `Enter opens that build on the card: "${await oneLine('#lb-fb-card-title')}"`);
+    check((await page.locator('[data-fb-tagged="burst"]').count()) === 1, 'the list stays open under the card until it is closed');
+    await page.locator('[data-fb-tagged-close]').focus();
+    await page.keyboard.press('Enter');
+    check((await page.locator('[data-fb-tagged]').count()) === 0, '[ CLOSE ] closes the list');
+    check((await across()) <= 1366, 'no sideways scroll at 1366 with the tags open');
+    await page.locator('#lb-fb-first-find').focus();
+    await page.keyboard.type('Ahr');
+    await tabTo('[data-fb-found] button', 12);
+    await page.keyboard.press('Enter');
+    await page.locator('[data-fb-card="103"]').waitFor({ timeout: 30000 });
 
     await page.locator('#lb-fb-first-find').focus();
     await page.keyboard.type('Gare');

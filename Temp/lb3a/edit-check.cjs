@@ -1,0 +1,11 @@
+const fs = require('fs');
+const f = 'Temp/check-leaguebot-tags.cjs';
+let s = fs.readFileSync(f, 'utf8');
+const rep = (a, b) => { if (!s.includes(a)) throw new Error('missing: ' + a.slice(0, 60)); s = s.split(a).join(b); };
+rep("const base = { laneShare: 0.7, laneRank: null, changes: null, gold: gold({ 3100: 3000, 3157: 3250 }) };", "const base = { laneShare: 0.7, laneRank: null, changes: null, coreRank: 0.5 };");
+rep("assert.ok(n.numberTags({ ...base, gold: gold({ 3100: 3000, 3157: 3000 }), build: fb(5000, 2500), low: null }).includes('n:cheap-core'));", "assert.ok(n.numberTags({ ...base, coreRank: 0.1, build: fb(5000, 2500), low: null }).includes('n:cheap-core'));");
+rep("assert.ok(n.numberTags({ ...base, gold: gold({ 3100: 5000, 3157: 5000 }), build: fb(5000, 2500), low: null }).includes('n:costly-core'));", "assert.ok(n.numberTags({ ...base, coreRank: 0.9, build: fb(5000, 2500), low: null }).includes('n:costly-core'));");
+rep("tags = n.numberTags({ ...base, gold: gold({ 3100: 3000 }), build: fb(5000, 2500), low: null });\n    assert.ok(!tags.includes('n:cheap-core') && !tags.includes('n:costly-core'), 'an unknown price: neither');", "tags = n.numberTags({ ...base, coreRank: null, build: fb(5000, 2500), low: null });\n    assert.ok(!tags.includes('n:cheap-core') && !tags.includes('n:costly-core'), 'an unknown price: neither');\n    assert.equal(n.corePrice([1, 2], gold({ 1: 100 })), null, 'a core with an unpriced item has no price');\n    assert.equal(n.corePrice([1, 2], gold({ 1: 100, 2: 50 })), 150);\n    const pr = n.priceRanks([1, 2, 3, 4, 5, 6].map((i) => ({ key: String(i), price: i === 6 ? null : i * 100 })));\n    assert.equal(pr.get('1'), 0);\n    assert.equal(pr.get('5'), 1);\n    assert.ok(!pr.has('6'), 'no price: no place');");
+rep(" *    off lane, buffed / nerfed / changed by Riot's lines, cheap and costly cores by Data Dragon's prices (an unknown price\n *    gives neither),", " *    off lane, buffed / nerfed / changed by Riot's lines, cheap and costly cores by where a core's Data Dragon price stands\n *    among the patch's cores (an unknown price gives neither),");
+fs.writeFileSync(f, s);
+console.log('ok');

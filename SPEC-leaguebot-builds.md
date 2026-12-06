@@ -515,6 +515,46 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   4i left `drive-leaguebot-20.cjs`, so the restyle has that drive to itself): FIND A BUILD as before, WHAT CHANGED and
   PATCH NOTES by keyboard alone, at 1366 and 390 wide.
 
+## As built, push 3a (LEAGUEBOT 20 session, 2026-12-06; coordinator-1205's word: 3a GO with the vocabulary pass and a 3-champion pilot)
+- **A build** in the tags is a champion in a lane at Emerald and up (U.GG's overview has one core per lane and rank; OTHER
+  BUILDS stays for later). The index holds every lane with at least 1,000 games there (`INDEX_FLOOR`, raised from 200:
+  on 26.23 a quarter of the lanes with any games had under a thousand); a thin patch uses last patch's build, as the card
+  does. 26.23: 549 builds.
+- **Tags from the numbers** (`number-tags.ts`, no model, ids `n:` and `k:`): STRONG IN LOW RANKS / HIGH-RANK PICK (Gold
+  against Emerald+ win rate, a point or more apart, both with 1,000 games), POPULAR / NICHE (top and bottom fifth of the
+  lane's builds by games), MAIN LANE / OFF-LANE (60% and 15% of the champion's games), BUFFED / NERFED / CHANGED THIS
+  PATCH (Riot's and the files' lines), CHEAP CORE / COSTLY CORE (the cheapest and dearest sixth of the patch's cores by
+  Data Dragon price: fixed gold lines tagged 689 of 729 builds cheap, as every core is three items), MAX Q/W/E FIRST and
+  the keystone by Riot's rune name. Every champion has them, model or not.
+- **The tag list:** one Haiku 5.5 call (`scripts/leaguebot-builds.mjs vocab`; dry $0.0121 at most, real $0.0034) gave
+  130 tags in the ten families; the builder read every line and dropped 9 (the model's own cheap/expensive build and low/
+  high elo, which the numbers decide; four near-twins; one dubious), fixed four meanings and moved the crowd-control tags
+  to style: 121 tags, `vocabulary.json` version 2026-12-06-1. New tags only come through that review.
+- **The batch** (`submit`, `collect`; `scripts/leaguebot-builds/prompt.mjs` and `tagging.mjs`): P1 champion (6-14
+  tags, IN SHORT sentence, example questions), P2 build, P4 items and P5 runes ten a request, P6 other words players use
+  (for ASK), then P7 deep cuts and P8 the second look once P1/P2 are in. The tag list is the first cached system block,
+  the pass's instructions the second (1h). Each answer is checked in code: a tag not on the list, a digit in a sentence,
+  an item or rune not asked about or missing, a count out of range: refused, asked once more (`submit --retry`), then
+  dropped and listed in `tags.json`. `--dry` prints a cautious price (no cache counted, outputs at 1.5 times the usual);
+  the caps ($5 a run, $15 a month) are counted in `_batches.json` and a run over either is refused. The key is read the
+  advice script's way, never printed. `overrides.json` (Luke's adds and drops per build, beside the patches) wins over
+  every model tag.
+- **The index** (`index`, also in `daily`): `<patch>\index.json`, the one file the route reads: each build's tags (Luke's
+  adds, build, numbers, champion; the second look's and Luke's drops gone), the words of every tag in use, and the IN
+  SHORT sentences (only for a champion Riot changed). The model's tags come only from the vocabulary.
+- **On screen:** TAGS under the card's header (the first eight, `[ +N MORE ]` for the rest; each a key that says what the
+  tag means); pressing one lists BUILDS TAGGED <WORD> (N) under the card: most played first, each row the champion's
+  icon, lane, win rate and games, opening that build on the card; `[ CLOSE ]`. IN SHORT heads RIOT CHANGED in WHAT
+  CHANGED, saying it was worded by an AI model from Riot's lines (the only model-written words on the card).
+- **Pilot** (Annie, changed this patch; Garen and Thresh, not): PILOT_RESULT
+- **U.GG's matchups, looked at (read only):** besides `overview`, U.GG lists `counters` and `matchups` files per champion
+  on the same host. `counters` holds, per rank and lane, the overall wins and games and the ten best and ten worst
+  opponents with wins and games (Ahri mid, Emerald+: 165,489 of 322,581; one opponent 3,639 of 6,532). A good source for a
+  later STRONG INTO / WEAK INTO line; not built.
+- **Proof:** `Temp/check-leaguebot-tags.cjs` (8 parts), red first in the same call: a planted bug in the drops, the IN
+  SHORT rule, the search's word check and the made-up-tag refusal is each caught. `scripts/drive-leaguebot-builds.cjs`
+  step 2b drives TAGS, the list and IN SHORT by keyboard on the mock.
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is

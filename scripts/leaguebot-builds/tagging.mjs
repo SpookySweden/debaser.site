@@ -276,7 +276,7 @@ export async function collect(ctx, { quiet = false } = {}) {
     if (also.version !== batch.vocabulary) Object.assign(also, { version: batch.vocabulary, tags: {} });
     tags.vocabulary = batch.vocabulary;
     let cost = 0;
-    const tally = { kept: 0, again: 0, dropped: 0 };
+    const tally = { kept: 0, again: 0, dropped: 0, tidied: 0 };
     for await (const result of await anthropic.messages.batches.results(batch.id)) {
       const asked = batch.requests[result.custom_id];
       if (!asked) continue;
@@ -294,6 +294,9 @@ export async function collect(ctx, { quiet = false } = {}) {
             answer = null;
           }
           const ids = asked.spec.ids ? new Set(asked.spec.ids) : null;
+          const tidied = p.tidyAnswer(asked.pass, answer, known);
+          answer = tidied.answer;
+          tally.tidied += tidied.dropped;
           problems = p.answerProblems(asked.pass, answer, known, ids);
         }
       }
@@ -315,7 +318,7 @@ export async function collect(ctx, { quiet = false } = {}) {
     batch.cost = cost;
     spend(state, cost - (batch.estimate ?? 0));
     saveState(ctx, state);
-    console.log(`${batch.id}: ${tally.kept} kept, ${tally.again} refused and queued to ask again once ("submit --retry"), ${tally.dropped} refused twice and dropped; cost ${money(cost)}; ${month()} so far ${money(state.months[month()] ?? 0)}`);
+    console.log(`${batch.id}: ${tally.kept} kept, ${tally.again} refused and queued to ask again once ("submit --retry"), ${tally.dropped} refused twice and dropped; ${tally.tidied} stray or extra tags or words tidied away; cost ${money(cost)}; ${month()} so far ${money(state.months[month()] ?? 0)}`);
   }
 }
 

@@ -1,0 +1,18 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+registerHooks({ resolve(s, c, next) { try { return next(s, c); } catch (e) { if (/^\.\.?\//.test(s) && !path.extname(s)) return next(s + '.ts', c); throw e; } } });
+const t = await import(pathToFileURL(path.resolve('app/lib/leaguebot/builds/tags.ts')).href);
+const dir = 'I:/DEBASER/leaguebot-builds';
+const read = (u) => readdirSync(`${dir}/${u}/builds`).map((f) => JSON.parse(readFileSync(`${dir}/${u}/builds/${f}`, 'utf8')));
+const items = (await (await fetch('https://ddragon.leagueoflegends.com/cdn/16.23.1/data/en_US/item.json')).json()).data;
+const found = t.indexBuilds(read('16_23'), new Map(read('16_22').map((s) => [s.championId, s])));
+const q = (arr, ps) => { const s = [...arr].sort((a, b) => a - b); return ps.map((p) => s[Math.floor(p * (s.length - 1))]); };
+const games = found.map((f) => f.build.games);
+console.log('builds', found.length, 'games quantiles 0,.1,.25,.5,.75,.9', q(games, [0, .1, .25, .5, .75, .9]));
+for (const floor of [200, 500, 1000, 2000]) console.log('floor', floor, found.filter((f) => f.build.games >= floor).length);
+const cores = found.map((f) => ({ n: f.build.core.items.length, g: f.build.core.items.reduce((s, i) => s + (items[i]?.gold?.total ?? 0), 0) }));
+console.log('core sizes', cores.reduce((m, c) => (m[c.n] = (m[c.n] || 0) + 1, m), {}));
+console.log('core gold quantiles', q(cores.map((c) => c.g), [0, .1, .25, .5, .75, .9, 1]));
+console.log('share quantiles', q(found.map((f) => f.share), [0, .1, .25, .5, .75, .9]));

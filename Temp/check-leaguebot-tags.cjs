@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT BUILDS' tags (SPEC-leaguebot-builds.md, push 3), offline: hand-made builds and the recorded Ahri files, no
- * model and no network. Red first in the same call: four planted bugs (in copies of the compiled files and of the prompt
+ * model and no network. Red first in the same call: six planted bugs (in copies of the compiled files and of the prompt
  * module) must each make a section fail, or the check itself fails.
  *   npx tsc app/lib/leaguebot/builds/tags.ts --rootDir app --outDir Temp/leaguebot-tags-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-tags.cjs
@@ -42,7 +42,8 @@ async function plantedPrompt(from, to) {
   if (!text.includes(from)) throw new Error(`planted bug: "${from}" not found in prompt.mjs`);
   const copy = path.join(__dirname, 'leaguebot-tags-out', 'prompt.planted.mjs');
   fs.writeFileSync(copy, text.replace(from, to));
-  return import(`${pathToFileURL(copy).href}?${Date.now()}`);
+  plantedPrompt.n = (plantedPrompt.n ?? 0) + 1;
+  return import(`${pathToFileURL(copy).href}?${Date.now()}-${plantedPrompt.n}`);
 }
 
 // ---------- hand-made builds ----------
@@ -182,6 +183,24 @@ function sections(L) {
     assert.ok(p.answerProblems('P8', { drop: ['invented'] }, known).length > 0);
     assert.deepEqual(p.answerProblems('P8', { drop: [] }, known), []);
     assert.ok(p.answerProblems('P1', null, known).length > 0);
+    // The tidy step: stray tags and a too-long list cost a few tags, not the whole answer; sentences are never touched.
+    const long = { tags: ['burst', 'invented', 'poke', 'poke', ...Array.from({ length: 14 }, () => 'roams'), 'tanky', 'engage'], changed: null, questions: [] };
+    const wide = new Set([...known, ...Array.from({ length: 20 }, (_, i) => `t${String.fromCharCode(97 + i)}`)]);
+    const many = { tags: [...wide].slice(0, 18), forWhat: 'Fights early.' };
+    const tidyP2 = p.tidyAnswer('P2', many, wide);
+    assert.equal(tidyP2.answer.tags.length, 10, 'P2 cut to ten');
+    assert.deepEqual(tidyP2.answer.tags, [...wide].slice(0, 10), 'the first (truest) kept');
+    assert.equal(tidyP2.dropped, 8);
+    assert.deepEqual(p.answerProblems('P2', tidyP2.answer, wide), []);
+    const tidyP1 = p.tidyAnswer('P1', long, known);
+    assert.deepEqual(tidyP1.answer.tags, ['burst', 'poke', 'roams', 'tanky', 'engage'], 'made-up and repeats gone, order kept');
+    assert.deepEqual(long.tags.slice(0, 2), ['burst', 'invented'], 'the answer it was given is not changed');
+    const tidyP4 = p.tidyAnswer('P4', { items: [{ id: 1, tags: ['burst', 'defence'] }] }, known);
+    assert.deepEqual(tidyP4.answer.items[0].tags, ['burst']);
+    assert.deepEqual(p.tidyAnswer('P6', { tags: [{ id: 'burst', also: ['one shot', '1v9'] }] }, known).answer.tags[0].also, ['one shot']);
+    assert.deepEqual(p.tidyAnswer('P7', { niche: [{ tag: 'burst', why: 'a' }, { tag: 'invented', why: 'b' }, { tag: 'burst', why: 'c' }] }, known).answer.niche, [{ tag: 'burst', why: 'a' }]);
+    const sentence = p.tidyAnswer('P2', { tags: ['burst', 'poke'], forWhat: 'Builds for 2 items.' }, known).answer;
+    assert.ok(p.answerProblems('P2', sentence, known).some((x) => /number/.test(x)), 'a sentence with a digit is still refused');
   });
 
   section('G money', () => {
@@ -233,6 +252,8 @@ function sections(L) {
     ['D', { ...L, t: planted('builds/tags.js', " && o.notes?.champions[id]?.length", '') }],
     ['E', { ...L, t: planted('builds/tags.js', ' || !index.words[id]', '') }],
     ['F', { ...L, p: await plantedPrompt('if (!known.has(t)) out.push(`${where}: made-up tag', 'if (false) out.push(`${where}: made-up tag') }],
+    ['F', { ...L, p: await plantedPrompt('if (known.has(t) && !out.includes(t)) out.push(t);', 'if (!out.includes(t)) out.push(t);') }],
+    ['F', { ...L, p: await plantedPrompt('most === undefined ? out : out.slice(0, most)', 'out') }],
   ];
   for (const [want, lib] of plants) {
     const got = sections({ ...lib, quiet: true });

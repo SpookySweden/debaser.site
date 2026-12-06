@@ -74,7 +74,7 @@ export function systemBlocks(vocabulary, pass) {
 const strings = { type: 'array', items: { type: 'string' } };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
-const COMMON = 'You tag League of Legends champions and builds for a build site. Answer only from the game text given and what is widely known about the game. Use tag ids from the TAG LIST only, written exactly; give fewer tags rather than doubtful ones. Never write a digit in a sentence you write. Never name a player.';
+const COMMON = 'You tag League of Legends champions and builds for a build site. Answer only from the game text given and what is widely known about the game. Use tag ids from the TAG LIST only, written exactly; give fewer tags rather than doubtful ones, never more than a pass asks for, the truest first. Never write a digit in a sentence you write. Never name a player.';
 
 export const PASSES = {
   P1: {
@@ -179,6 +179,47 @@ export function p8Text(champion, given) {
 }
 
 // ---------- the checks ----------
+
+/** The most tags a pass keeps per list (P1 champion, P2 build, P4/P5 per item or rune, P7 niche). */
+const MOST_TAGS = { P1: 14, P2: 10, P4: 6, P5: 6, P7: 6 };
+
+/**
+ * Tidies one answer before it is checked, so one stray word doesn't cost the whole answer (the pilot, 2026-12-06: 11 of
+ * 23 refused, nearly all for a list a few tags too long or one tag not on the list): tags not on the list are dropped,
+ * repeats removed, a list cut to the pass's most (the prompt asks for the truest first), and P6's other words with a
+ * digit dropped. Sentences are never touched: a sentence with a problem is still refused. Returns the answer (a copy)
+ * and how many things were dropped.
+ */
+export function tidyAnswer(pass, answer, known) {
+  if (!answer || typeof answer !== 'object') return { answer, dropped: 0 };
+  let dropped = 0;
+  const tidy = (list, most) => {
+    if (!Array.isArray(list)) return list;
+    const out = [];
+    for (const t of list) if (known.has(t) && !out.includes(t)) out.push(t);
+    const cut = most === undefined ? out : out.slice(0, most);
+    dropped += list.length - cut.length;
+    return cut;
+  };
+  const a = structuredClone(answer);
+  if (pass === 'P1' || pass === 'P2') a.tags = tidy(a.tags, MOST_TAGS[pass]);
+  else if ((pass === 'P4' || pass === 'P5') && Array.isArray(a[pass === 'P4' ? 'items' : 'runes'])) {
+    for (const each of a[pass === 'P4' ? 'items' : 'runes']) if (each && typeof each === 'object') each.tags = tidy(each.tags, MOST_TAGS[pass]);
+  } else if (pass === 'P6' && Array.isArray(a.tags)) {
+    for (const each of a.tags) {
+      if (!each || !Array.isArray(each.also)) continue;
+      const words = each.also.filter((w) => typeof w === 'string' && w.trim() !== '' && !NO_DIGITS.test(w));
+      dropped += each.also.length - words.length;
+      each.also = words;
+    }
+  } else if (pass === 'P7' && Array.isArray(a.niche)) {
+    const seen = new Set();
+    const kept = a.niche.filter((n) => n && known.has(n.tag) && !seen.has(n.tag) && seen.add(n.tag)).slice(0, MOST_TAGS.P7);
+    dropped += a.niche.length - kept.length;
+    a.niche = kept;
+  } else if (pass === 'P8') a.drop = tidy(a.drop);
+  return { answer: a, dropped };
+}
 
 /**
  * What is wrong with one answer, in words; empty when it can be kept. `known` is the set of the tag list's ids;
