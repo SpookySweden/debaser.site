@@ -137,7 +137,7 @@ router) and tests what it draws, including that every key carries its words for 
 | 11 | STREAM page | 6 | `/m/stream`: the live rooms as cards (step 6) | `CytubePage.tsx`, `CytubeLayout`, `CytubeLiveStreams` |
 | 12 | SCREENS / REMOTE | 6 | desktop only for now (Q4) | `DeviceShareGate`, `RoomDeviceScreen`, `RoomRdpScreen` |
 | 13 | MEDIA feed and search | 4 | card | `WebStream.tsx`, `WebMediaRow`, `WebFilterFold` |
-| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | part: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU itself not yet | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
+| 14 | UP NEXT, FOR YOU, YOUR YOUTUBE | 4 | yes: YOUR YOUTUBE as a MEDIA chip (4b); FROM YOUR BROWSING in the feed (R1201-19); UP NEXT in the rooms (step 6); FOR YOU at the top of /m/discover, above the map (the desktop's own lanes through TagStation; its picks stay on the phone: MEDIA on the map, songs in the music bar, books on /m/media/book; NOT FOR ME kept; 14a, drive-phone-reading F1-F5) | `ForYou.tsx`, `ForYouParts`, `ForYouCommunity` |
 | 15 | DISCOVER | 10 | `/m/discover`: the desktop's own map of words, every recipe word in the address kept (step 10b2) | `TagStation.tsx`, `TagStationMap`, `TagStationList` |
 | 16 | FILES catalogue | 10 | `/m/files` (`?kind=`, `?cat=`, `?tag=`): the desktop's own catalogue, + UPLOAD and + NEW FILE pop-ups (step 10c) | `MediaCatalogue.tsx`, `MediaUploadWindow` |
 | 17 | Books and READ | 10 | `/m/read` (`?file=`, `?for=`), `/m/read/<ref>` (`?at=`, `?h=`): the desktop's own reader, your shelf and your own files (step 10d); `/m/media/book/<ref>` (`?show=`, `?at=`): the desktop's own book page (step 10d2) | `BookPage.tsx`, `reader/ReaderPage.tsx` |

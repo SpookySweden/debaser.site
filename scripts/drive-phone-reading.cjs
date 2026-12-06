@@ -43,6 +43,17 @@
  *  9g. DESKTOP (R1205-04): on another phone, the top line's DESKTOP on /m/media/book/<ref>?show= and on /m/comic/1/2?panel=
  *      opens /media/book/<ref>?show= and /comic/1/2?panel= on the desktop (the same thing, words kept), not MEDIA or COMIC.
  *  10. Keys 44 px on every screen above, no desktop window on /m, no page errors.
+ * FOR YOU (14a), in a phone browser of its own, signed in as C with a play history kept in this browser (the mock site's
+ * history), the search and live routes answered by stand-ins (no outside fetch):
+ *  F1. /m/discover shows FOR YOU above the map with its MEDIA, SONGS and BOOKS lanes, a why-line under each pick, not the
+ *      "nothing to go on" line.
+ *  F2. With HISTORY open and every lane's [ MORE ] pressed: no sideways scroll at 390 and 360; a pick's [ ⋯ ] list opens
+ *      wholly on the screen.
+ *  F3. NOT FOR ME, tapped in that list, takes the pick out of its lane at once, and it stays out on the next visit.
+ *  F4. A pick, tapped, stays on the phone: a MEDIA pick stays on /m/discover with no page load; a song plays in the phone's
+ *      music bar and the screen stays; a book opens /m/media/book/<id> with no page load.
+ *  F5. Keys 44 px in FOR YOU (its [ ⋯ ] list open too), no desktop window, no page errors.
+ * `--foryou-only` runs F1-F5 alone.
  *  11. A computer: /projects, /projects/debaser, /concepts, /notes, /links and /recommendations each draw their desktop
  *      window; the window's HTML is kept (Temp/drive-phone-reading/desktop-html.json) so a red-green run can compare it
  *      byte for byte with the code before the change.
@@ -59,6 +70,7 @@ const PORT = opt('--port', '3379');
 const BASE = opt('--base', `http://localhost:${PORT}`).replace(/\/$/, '');
 const SERVE = args.includes('--serve');
 const ALSO = opt('--also', '').split(',').filter(Boolean);
+const FORYOU_ONLY = args.includes('--foryou-only');
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE)) {
   console.error('drive-phone-reading: local dev servers only');
   process.exit(2);
@@ -224,7 +236,7 @@ async function waitForServer() {
     try {
       const response = await fetch(`${BASE}/m`);
       if (response.ok) {
-        for (const warm of ['/m/projects', '/m/projects/debaser', '/m/notes', '/m/links', '/m/concepts', '/m/recommendations', '/m/forum', '/m/docs', '/m/lore', '/m/lore/the-glass-corridor', ...DESKTOP_PAGES]) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/projects', '/m/projects/debaser', '/m/notes', '/m/links', '/m/concepts', '/m/recommendations', '/m/forum', '/m/docs', '/m/lore', '/m/lore/the-glass-corridor', '/m/discover', '/m/media/book/books:OL1W', ...DESKTOP_PAGES]) await fetch(`${BASE}${warm}`).catch(() => null);
         return true;
       }
     } catch {
@@ -843,6 +855,223 @@ async function desktopSteps(browser) {
   await computer.close();
 }
 
+/** Step 14a's books: what the search route answers for BOOKS (a stand-in), one per ask. */
+const FY_BOOK = (query, at) => ({ id: `books:OL9${at}W`, platform: 'books', externalId: `OL9${at}W`, kind: 'text', url: 'https://openlibrary.org/works/OL1W', canonicalUrl: 'https://openlibrary.org/works/OL1W', title: `FY BOOK ${at} ${query.toUpperCase()}`, creator: 'DRIVE AUTHOR', tags: ['space', 'calm'], publishedAt: '2020-01-01T00:00:00.000Z', fetchedAt: new Date().toISOString() });
+/** A play history in the mock site's copy (history.ts MOCK_KEY): plays and reads leaning to space, calm and tape. */
+/** Two songs on the mock site's shelf (mock-music-repository.ts STORAGE_KEY), their kinds in the history's words. */
+const FY_TRACKS = [
+  { id: 'fy-song-1', title: 'FY SONG SPACE', credit: 'DRIVE BAND', kind: 'space', src: '/drive-fy/space.wav', length: '0:01', tags: [], folderPath: null, shelf: 'bucket' },
+  { id: 'fy-song-2', title: 'FY SONG CALM', credit: 'DRIVE BAND', kind: 'calm', src: '/drive-fy/calm.wav', length: '0:01', tags: [], folderPath: null, shelf: 'bucket' },
+];
+/** A second of 8 kHz mono silence as a WAV file. */
+function silentWav() {
+  const samples = 8000;
+  const out = Buffer.alloc(44 + samples);
+  out.write('RIFF', 0);
+  out.writeUInt32LE(36 + samples, 4);
+  out.write('WAVEfmt ', 8);
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(8000, 24);
+  out.writeUInt32LE(8000, 28);
+  out.writeUInt16LE(1, 32);
+  out.writeUInt16LE(8, 34);
+  out.write('data', 36);
+  out.writeUInt32LE(samples, 40);
+  out.fill(128, 44);
+  return out;
+}
+function fyHistory() {
+  const at = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const row = (kind, ref, title, maker, words, action, minutes) => ({ kind, ref, title, maker, words, action, firstAt: at(minutes), lastAt: at(minutes) });
+  return [
+    row('media', 'drive:fy-1', 'FY PLAYED ONE', 'DRIVE MAKER', ['space', 'calm'], 'played', 30),
+    row('media', 'drive:fy-2', 'FY PLAYED TWO', 'DRIVE MAKER', ['space', 'tape'], 'finished', 60),
+    row('media', 'drive:fy-3', 'FY OPENED', 'DRIVE OTHER', ['calm', 'tape'], 'opened', 90),
+    row('book', 'books:OL90W', 'FY READ', 'DRIVE AUTHOR', ['space'], 'read', 120),
+  ];
+}
+const FY = 'main.phone-screen [data-for-you]';
+const fyLane = (id) => `${FY} section[data-for-you-lane="${id}"]`;
+/** The titles a lane shows now (its pick keys' own words). */
+const fyTitles = (page, id, key) => page.locator(`${fyLane(id)} li ${key}`).allTextContents().then((all) => all.map((each) => each.replace(/^▶\s*/, '').trim()), () => []);
+
+async function foryouSteps(browser) {
+  const outside = (url) => /^https?:$/.test(url.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: PHONE_UA, isMobile: true, hasTouch: true });
+  await phone.route(outside, (route) => route.abort());
+  await phone.route('**/api/web/search?**', (route) => {
+    const ask = new URL(route.request().url()).searchParams;
+    const query = ask.get('q') ?? '';
+    const items = ask.get('provider') === 'books' ? [0, 1, 2].map((n) => FY_BOOK(query, `${query.length}${n}`)) : [];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, statuses: [], nextCursor: null }) });
+  });
+  await phone.route('**/api/web/live**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+  // The seeded songs' sound: a second of silence (no file on the mock site).
+  await phone.route('**/drive-fy/**', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() }));
+  await phone.route('**/api/web/book/info?**', (route) => {
+    const ref = new URL(route.request().url()).searchParams.get('ref') ?? '';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: bookItem(ref) }) });
+  });
+  await phone.addInitScript(() => {
+    const style = document.createElement('style');
+    style.textContent = 'nextjs-portal { display: none !important; }';
+    document.addEventListener('DOMContentLoaded', () => document.head.appendChild(style));
+  });
+  const page = await phone.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
+  await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(({ seed, history, tracks }) => {
+    window.localStorage.clear();
+    for (const [key, value] of Object.entries(seed)) window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    window.localStorage.setItem('debaser.history.mock.v1', JSON.stringify(history));
+    window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks }));
+  }, { seed: SEED, history: fyHistory(), tracks: FY_TRACKS });
+
+  const open = async () => {
+    await page.goto(`${BASE}/m/discover?view=list`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.locator(`${fyLane('for-you-media')} li`).first().waitFor({ timeout: 60000 });
+    await hydrated(page, `${fyLane('for-you-media')} li button`);
+  };
+
+  /* F1. The lanes, each pick with its why-line. */
+  let lanes = {};
+  let f1 = false;
+  try {
+    await open();
+    await page.locator(`${fyLane('for-you-books')} li`).first().waitFor({ timeout: 30000 }).catch(() => {});
+    await page.locator(`${fyLane('for-you-songs')} li`).first().waitFor({ timeout: 30000 }).catch(() => {});
+    lanes = await page.evaluate((root) => {
+      const out = {};
+      for (const lane of document.querySelectorAll(`${root} section[data-for-you-lane]`)) {
+        const picks = [...lane.querySelectorAll('li')];
+        out[lane.getAttribute('data-for-you-lane')] = { picks: picks.length, whys: picks.filter((li) => (li.querySelector('p[data-why]')?.textContent ?? '').trim() !== '').length };
+      }
+      out.title = document.querySelector(`${root} h2#for-you-title`)?.textContent?.trim() ?? null;
+      out.cold = document.querySelector(`${root} [data-for-you-cold]`) !== null;
+      // Above the map: FOR YOU comes before the map's own SHOW WORDS AS switch in the page.
+      const map = document.querySelector('main.phone-screen [role="group"][aria-label="Show words as"]');
+      const fy = document.querySelector(root);
+      out.above = fy !== null && map !== null && Boolean(fy.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return out;
+    }, FY);
+    const each = ['for-you-media', 'for-you-songs', 'for-you-books'];
+    f1 = lanes.title === 'FOR YOU' && !lanes.cold && lanes.above && each.every((id) => lanes[id] && lanes[id].picks > 0 && lanes[id].whys === lanes[id].picks);
+  } catch (error) {
+    console.log(`      for you: ${error.message.split('\n')[0]} at ${page.url()}`);
+  }
+  ok('F1 /m/discover shows FOR YOU above the map: MEDIA, SONGS and BOOKS lanes, a why-line under every pick, not the "nothing to go on" line', f1, JSON.stringify(lanes));
+
+  /* F2. Everything open: no sideways scroll; the [ ⋯ ] list on the screen. */
+  let f2 = false;
+  let f2Detail = '';
+  const short = {};
+  try {
+    await page.locator(`${FY} button[aria-controls="for-you-history"]`).click();
+    for (let round = 0; round < 5; round += 1) {
+      const more = page.locator(`${FY} section[data-for-you-lane] > button`, { hasText: '[ MORE ]' });
+      if ((await more.count()) === 0) break;
+      await more.first().click();
+      await sleep(200);
+    }
+    const fits = await narrowBoth(page);
+    short.open = await shortKeys(page, FY);
+    await page.locator(`${fyLane('for-you-media')} li [data-feedback-key] > button`).first().click();
+    await page.locator('[data-feedback-menu]').first().waitFor({ timeout: 10000 });
+    await sleep(300);
+    const menuFits = await fitsBoth(page, '[data-feedback-menu]');
+    short.menu = await shortKeys(page, '[data-feedback-menu]');
+    await page.keyboard.press('Escape');
+    await page.locator(`${FY} button[aria-controls="for-you-history"]`).click();
+    await page.screenshot({ path: join(SHOTS, 'foryou-390.png') });
+    f2 = fits && menuFits;
+    f2Detail = `fits=${fits} menuFits=${menuFits}`;
+  } catch (error) {
+    f2Detail = error.message.split('\n')[0];
+  }
+  ok('F2 with HISTORY open and every lane\'s [ MORE ] pressed, no sideways scroll at 390 and 360; a pick\'s [ ⋯ ] list opens wholly on the screen', f2, f2Detail);
+
+  /* F3. NOT FOR ME: out at once, and still out on the next visit. */
+  let f3 = false;
+  let f3Detail = '';
+  try {
+    await open();
+    const media = 'button[aria-label^="Go to "]';
+    const before = await fyTitles(page, 'for-you-media', media);
+    const gone = before[0];
+    await page.locator(`${fyLane('for-you-media')} li`).first().locator('[data-feedback-key] > button').click();
+    await page.locator('[data-feedback-menu] button', { hasText: 'NOT FOR ME' }).first().click();
+    const outNow = await page
+      .waitForFunction(({ lane, title }) => ![...document.querySelectorAll(`${lane} li button[aria-label^="Go to "]`)].some((node) => node.textContent.trim() === title), { lane: fyLane('for-you-media'), title: gone }, { timeout: 10000 })
+      .then(() => true, () => false);
+    const kept = await page.evaluate((title) => JSON.parse(window.localStorage.getItem('debaser.history.mock.v1') ?? '[]').some((row) => row.title === title && row.action === 'not_for_me'), gone);
+    await open();
+    const after = await fyTitles(page, 'for-you-media', media);
+    const outLater = after.length > 0 && !after.includes(gone);
+    f3 = Boolean(gone) && outNow && kept && outLater;
+    f3Detail = `pick=${gone} outNow=${outNow} kept=${kept} outLater=${outLater} before=${before.length} after=${after.length}`;
+  } catch (error) {
+    f3Detail = error.message.split('\n')[0];
+  }
+  ok('F3 NOT FOR ME, tapped in a pick\'s [ ⋯ ] list, takes the pick out of its lane at once, and it stays out on the next visit', f3, f3Detail);
+
+  /* F4. A pick stays on the phone. */
+  const f4 = { media: false, song: false, book: false };
+  const f4Notes = [];
+  // Each tap on its own, so one that fails does not hide the others.
+  const tap = async (name, run) => {
+    try {
+      await run();
+    } catch (error) {
+      f4Notes.push(`${name}: ${error.message.split('\n')[0]} at ${pathOf(page)}`);
+    }
+  };
+  await tap('media', async () => {
+    await open();
+    await mark(page);
+    // A MEDIA pick goes to it on the map: DISCOVER's own ?item= on the same screen.
+    await page.locator(`${fyLane('for-you-media')} li button[aria-label^="Go to "]`).first().click();
+    const went = await page.waitForURL((url) => url.pathname === '/m/discover' && url.searchParams.get('item') !== null, { timeout: 15000 }).then(() => true, () => false);
+    f4.media = went && (await marked(page)) && (await desktopWindow(page)).length === 0;
+    f4Notes.push(`media at ${pathOf(page)}`);
+  });
+  await tap('song', async () => {
+    await open();
+    await mark(page);
+    const songKey = page.locator(`${fyLane('for-you-songs')} li button[aria-label^="Play "]`).first();
+    const song = ((await songKey.textContent({ timeout: 15000 })) ?? '').replace(/^▶\s*/, '').trim();
+    await songKey.click();
+    const bar = await page.locator('.phone-mini-player .phone-mini-name').first().textContent({ timeout: 15000 }).then((t) => (t ?? '').trim(), () => '');
+    f4.song = song !== '' && bar === song && new URL(page.url()).pathname === '/m/discover' && (await marked(page));
+    f4Notes.push(`song=${song} bar=${bar}`);
+  });
+  await tap('book', async () => {
+    await open();
+    await mark(page);
+    const bookLink = page.locator(`${fyLane('for-you-books')} li a[href]`).first();
+    const bookHref = await bookLink.getAttribute('href', { timeout: 15000 });
+    await bookLink.click();
+    const id = (bookHref ?? '').replace(/^.*\/media\/book\//, '');
+    const landed = await page.waitForURL((url) => decodeURIComponent(url.pathname) === `/m/media/book/${decodeURIComponent(id)}`, { timeout: 30000 }).then(() => true, () => false);
+    const stayed = await marked(page);
+    const shows = await bookPageShows(page);
+    f4.book = landed && stayed && shows;
+    const screen = shows ? '' : ` screen="${(await words(page, 'body')).slice(0, 400)}"`;
+    if (!shows) await page.screenshot({ path: join(SHOTS, 'foryou-book.png') });
+    f4Notes.push(`book=${bookHref} at ${pathOf(page)} landed=${landed} stayed=${stayed} shows=${shows}${screen}`);
+  });
+  const f4Detail = `${JSON.stringify(f4)} ${f4Notes.join('; ')}`;
+  ok('F4 a pick, tapped, stays on the phone: a MEDIA pick stays on /m/discover with no page load; a song plays in the phone\'s music bar; a book opens /m/media/book/<id> with no page load', f4.media && f4.song && f4.book, f4Detail);
+
+  /* F5. Keys, desktop windows, errors. */
+  const bad = Object.entries(short).filter(([, list]) => list.length > 0);
+  const windows = await desktopWindow(page).catch(() => ['(gone)']);
+  ok('F5 keys 44 px in FOR YOU (its [ ⋯ ] list too), no desktop window, no page errors', bad.length === 0 && windows.length === 0 && errors.length === 0, `short=${JSON.stringify(bad)} windows=${JSON.stringify(windows)} errors=${JSON.stringify(errors.slice(0, 3))}`);
+  await phone.close();
+}
+
 (async () => {
   const server = SERVE ? startServer() : null;
   if (!(await waitForServer())) {
@@ -854,8 +1083,9 @@ async function desktopSteps(browser) {
   try {
     const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--mute-audio'] });
     try {
-      await phoneSteps(browser);
-      await desktopSteps(browser);
+      if (!FORYOU_ONLY) await phoneSteps(browser);
+      await foryouSteps(browser);
+      if (!FORYOU_ONLY) await desktopSteps(browser);
     } finally {
       await browser.close();
     }
