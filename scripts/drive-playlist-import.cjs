@@ -356,6 +356,30 @@ async function versionsStep(browser) {
   await sleep(600);
   await p6.screenshot({ path: join(SHOTS, 'versions-open-1366.png') });
 
+  // The same playlist in the MEDIA window's YOURS > PLAYLISTS, which draws it with QueuePlaylists' `only` (R1205-10
+  // stage 4): MATCH and VERSIONS there too, and USE THIS works there (take 1 back).
+  await p6.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 120000 });
+  const mediaWin = p6.locator('[data-dock-window="media-medium"]');
+  await mediaWin.locator('[data-media-window-yours-key]').click({ timeout: 60000 });
+  await mediaWin.locator('[data-media-window-yours-list="playlists"]').click();
+  await mediaWin.locator('[data-media-window-playlist="Versions Mix"]').click();
+  const onlyList = mediaWin.locator('[data-media-window-playlist-songs="Versions Mix"]');
+  const onlyPier = onlyList.locator('[data-playlist-item]').filter({ hasText: 'Pier Song (take 2)' }).first();
+  await onlyPier.waitFor({ timeout: 20000 });
+  assert.equal(((await onlyPier.locator('[data-playlist-match]').textContent()) ?? '').trim(), 'MATCH 89%', 'the only view: MATCH');
+  assert.equal(((await onlyPier.locator('[data-playlist-versions]').textContent()) ?? '').trim(), '[ VERSIONS (3) ]', 'the only view: VERSIONS');
+  await onlyPier.locator('[data-playlist-versions]').click();
+  const onlyRows = onlyPier.locator('[data-playlist-version]');
+  assert.deepEqual(await onlyRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-playlist-version'))), [PIER, id('pierSong', 3), 'ia:oldtunes:2'], 'the only view: VERSIONS best first');
+  assert.equal(await onlyRows.first().locator('[data-playlist-try]').count(), 1, 'the only view: TRY');
+  await sleep(400);
+  await p6.screenshot({ path: join(SHOTS, 'versions-only-view-1366.png') });
+  await onlyRows.first().locator('[data-playlist-use]').click();
+  await p6.waitForFunction(() => document.body.innerText.includes('PIER SONG NOW PLAYS THE 92% VERSION.'), null, { timeout: 10000 });
+  const backRow = onlyList.locator('[data-playlist-item]').filter({ hasText: 'Pier Song (take 1)' }).first();
+  assert.equal(((await backRow.locator('[data-playlist-match]').textContent()) ?? '').trim(), 'MATCH 92%', 'the only view: USE THIS works there');
+  pass("R1206-06 push 2: in the MEDIA window's YOURS > PLAYLISTS (QueuePlaylists `only`) the song shows MATCH 89% and VERSIONS (3), best first with TRY; USE THIS there puts take 1 back (MATCH 92%)");
+
   // 390 wide with VERSIONS open: nothing scrolls sideways.
   await p6.setViewportSize({ width: 390, height: 844 });
   await sleep(600);
