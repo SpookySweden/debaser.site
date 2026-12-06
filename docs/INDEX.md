@@ -163,7 +163,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `docs/commands.md` | Commands | 5733 |
 | `docs/decisions.md` | Luke's standing decisions | 5484 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
-| `docs/sessions.md` | How sessions are run | 16021 |
+| `docs/sessions.md` | How sessions are run | 16575 |
 | `docs/site-review-2026-11.md` | Site review, November 2026 | 2855 |
 
 ## OTHER

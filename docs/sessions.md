@@ -291,6 +291,25 @@ claim (`--claim`, a dev server) holds the turn as before; another group's step m
 The gaming PC still comes first: a checks:changed counts the second lane's step when it asks whether SERVER's queue is deep,
 so with both SERVER lanes busy it goes whole to the PC at once, and with the second lane free it runs there.
 Off switch: none yet; the way back is `heavy-step.before-second-lane.cjs` beside the tool (copy it over the live name).
+**The clean-verify lane on SERVER (2026-12-06, swapped 15:15:23Z, coordinator-1206: League is played on the PC, never on
+SERVER, so the machine's name no longer stands in for "a match is on"):** a `verify:clean` that stays on SERVER takes its
+own lane, the clean-verify turn (`verify-clean.lock`; `--who` says "clean-verify turn"), beside SERVER's turn and second
+lane, while SERVER has at least 6 GB of memory available when it asks, as the second lane does. Under 6 GB it queues for
+the one turn as before. One `verify:clean` at a time (there is one shared clean copy), and it takes no database lock.
+Before this, on SERVER every `verify:clean` queued behind the turn even with the clean lane empty. Elsewhere the real
+League test still decides. The way back: `heavy-step.before-clean-lane.cjs` beside the tool.
+**A checks step runs in two parts (2026-12-06, swap 2, coordinator-1206):** `npm run checks:changed` (and
+`checks -- --names ...`) run as "PART 1 of 2", the checks that don't touch the database, at once and with no lock, then
+"PART 2 of 2", the database checks, under the one database lock in slices of about 5 minutes, so other lanes' database
+checks get in between (first come, first served; the wait line names who is ahead). The results land together: one
+combined list and last line ("checks:changed, both parts together"), `Temp/.last-checks-run.json` names both parts, and
+the exit code is the worse of the two. A split result is not a failure in itself; a failure in either part is real. When
+a run of every check is split with the PC, its database checks move to SERVER's part. A plain SERVER `npm run checks`
+(the whole run) and the PC's whole `checks:changed` still run whole under the lock. Any error in the split falls back to
+the whole run by itself (`partsFailed` in the ledger). `HEAVY_STEP_NO_PARTS=1` turns it off for one step. The slices
+are cut by count for now (20 s assumed per check, so about 15 checks a slice): `heavy-step.check-times.json` stays empty
+because `run-checks` prints no seconds per check (fix (a), lane-only times, is queued with TOOLING). The way back:
+`heavy-step.before-parts.cjs`, `db-lock.before-line.cjs`, `remote-lane.before-rl11.cjs`.
 **Games come first on SERVER (2026-12-04, R1204-25; the coordinator's call, after Luke's night-run rule: "the stalls are
 the accepted price"):** while Luke plays on SERVER, no heavy step starts there. A game is on while one of the programs in
 `SERVER_GAMES` at the top of heavy-step.cjs runs (League of Legends.exe, Hearthstone.exe: add a game in one line) or Steam
