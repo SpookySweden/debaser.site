@@ -691,9 +691,28 @@ card is finished** (its lane edits the same tab files; two writers never touch t
 - **Keys:** `GROQ_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, read on the server from site.env (item 11
   on Luke's list; FREEPOOL places them). The three names are in `scripts/host/merge-pasted-keys.cjs`'s site list;
   LEAGUEBOT never reads or moves a value. Nothing reaches the browser: check F fails if any browser file names them.
-- **Measured later:** the other writer's 60 questions through the free rungs, once the keys are in (coordinator-1206:
-  "Until the keys are in, it waits"): how many sure, how many with the right build in the top three, which rung
-  answered, and the calls counted against the day's share.
+- **Measured with the real keys (2026-12-06, after Luke's keys were placed):** the other writer's 60, through the site's
+  own ask code run on this computer against the real Groq and Cloudflare and this patch's index. It was run locally
+  because one visitor may ask 20 an hour on the live site.
+  - **First run: Cloudflare answered 0 of 11.** Its model spent all 400 tokens reasoning (`finish_reason: length`,
+    no content). Push 5b asks it for low reasoning, as Groq already was: one probe then answered in 1.7 s for about 11
+    Neurons. The run also asked Groq faster than its 8,000 tokens a minute allow (about 14 unplaced questions a
+    minute). Past that, Groq refuses, waits 2 minutes, and Cloudflare carries the questions.
+  - **After the fix, spaced as visitors would be:**
+    - **Who answered:** the matcher 35, Groq 21, Cloudflare 3 (each after Groq found no tags), A QUICK GUESS 1. So 59 of
+      60 came back with a reading the site stood behind.
+    - **Time:** Groq answered in 0.2 to 0.8 s. A Cloudflare answer after a Groq miss took 2 to 5 s.
+  - **Right build in the top three, my own read:** 40 of 60, the same count as push 4's read.
+    - The matcher's 35: 30.
+    - The 25 the free models read: 10. They fixed "best mythic for a bruiser" (Jarvan IV, Ambessa, Briar instead of
+      Leona), "how to survive early game as nasus", "need a good poke comp for aram" and "jungle pathing for amumu
+      beginner".
+    - The other 15 are mostly what ASK doesn't answer: how-to, matchups, item choices, 2v2, nonsense words ("sleepy",
+      "hound").
+    - "kite a fed morde" still reads as wanting Mordekaiser.
+  - **Calls used** (the keys' own allowances; local runs don't count in the site's `free-day.json`):
+    - Groq: 43 calls, 24,071 tokens.
+    - Cloudflare: 18 calls, about 14,000 tokens and about 320 Neurons, including 3 probes.
 - **Check:** `Temp/check-leaguebot-ask.cjs` E (the ladder, with fake services) and F (no browser file names a key). It
   plants eight more bugs, each caught: a free model down shows an error instead of the guess; a service's fault
   thrown up the ladder (Cloudflare never asked); the time limit gone; the site's hourly ceiling off; a provider's day
