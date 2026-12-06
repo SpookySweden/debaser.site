@@ -214,6 +214,14 @@ export function remoteInMainRoom(): boolean {
   });
 }
 
+/** SHOW YOUR ROOM on the MEDIA window's WATCHING (R1205-10 stage 2): your main room's window, opened or unfolded. False when you have no room here yet. */
+export function showMainRoom(): boolean {
+  const roomId = ownRoomState().roomId;
+  if (roomId === null) return false;
+  openOrUnfold(roomId);
+  return true;
+}
+
 function openOrUnfold(roomId: string): void {
   const now = watchWindowState();
   if (now.open && now.focus?.kind === 'room' && now.focus.roomId === roomId) expandWatch();

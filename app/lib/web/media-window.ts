@@ -1,4 +1,6 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { youtubeIdOf } from '../watch/links';
+import type { WatchLink } from '../watch/types';
 
 /**
  * THE MEDIA window (R1205-10, SPEC-media-window.md; Luke, 2026-12-05: "opening the small media tab, is currently a bit useless
@@ -89,6 +91,79 @@ export function moveInGrid(index: number, key: string, columns: number, count: n
 /** The id of a card's title key, which the keyboard moves between. */
 export function mediaCardTitleId(itemId: string): string {
   return `media-card-${itemId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/** RELATED searches for at most this many of the title's words. */
+const RELATED_WORDS = 6;
+/** Words in a video's title that say what kind of upload it is, not what it is about. */
+const UPLOAD_WORDS = /\b(official|trailer|teaser|video|audio|lyrics?|music|hd|4k|1080p|720p|full|clip|remaster(ed)?)\b/giu;
+
+/**
+ * What WATCHING's RELATED searches for (R1205-10 stage 2): the words of the title, lower case, without what sits in brackets
+ * (`(Official Trailer)`, `[4K]`), what follows a bar (`| Channel`), upload words, or punctuation; at most six. '' when no
+ * letter is left.
+ */
+export function relatedQuery(title: string): string {
+  const words = title
+    .split('|')[0]
+    .replace(/[([{【「][^)\]}】」]*[)\]}】」]?/gu, ' ')
+    .replace(UPLOAD_WORDS, ' ')
+    .replace(/[^\p{L}\p{N}' ]+/gu, ' ')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+  return words.slice(0, RELATED_WORDS).join(' ');
+}
+
+/** A queue row's picture for WATCHING's UP NEXT: a YouTube video's own (YouTube publishes one for every video); otherwise none, and its kind's mark shows. */
+export function queuePicture(link: WatchLink | null): string | null {
+  if (link === null) return null;
+  const id = youtubeIdOf(link);
+  return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+type Size = { w: number; h: number };
+
+/** Space kept between the room and WATCHING, so the two never sit flush and join into one group that moves together. */
+const BESIDE_GAP = 8;
+/** WATCHING beside the room takes at most this share of the screen's width; the room keeps the rest. */
+const BESIDE_SHARE = 0.45;
+
+/**
+ * Where your room's window and the MEDIA window go so WATCHING sits beside the room and neither covers the other (R1205-10
+ * stage 2; Luke's option: "the MEDIA window becomes the WATCHING page ... beside" the room). The room keeps the side it is
+ * nearer and is made smaller in its own shape, never below its least size; MEDIA goes to the other side, no wider than its
+ * share. Null when nothing needs to move (they don't overlap) or the screen is too narrow for both: then MEDIA only comes
+ * to the front. Pure, so a check can ask it.
+ */
+export function besideRoom(
+  room: Rect,
+  media: Rect,
+  viewportWidth: number,
+  roomMin: Size,
+  mediaMin: Size,
+): { room: Rect; media: Rect } | null {
+  const across = room.x < media.x + media.w && media.x < room.x + room.w;
+  const down = room.y < media.y + media.h && media.y < room.y + room.h;
+  if (!across || !down) return null;
+  let mediaW = Math.min(media.w, Math.max(mediaMin.w, Math.round(viewportWidth * BESIDE_SHARE)));
+  if (viewportWidth - mediaW - 3 * BESIDE_GAP < roomMin.w) mediaW = mediaMin.w;
+  const roomRoom = viewportWidth - mediaW - 3 * BESIDE_GAP;
+  if (roomRoom < roomMin.w) return null;
+  let roomW = Math.min(room.w, roomRoom);
+  // Kept in its shape at its least height when that is all it would have: MEDIA gives up the width, while it can.
+  const shapedW = Math.min(room.w, Math.ceil((room.w * roomMin.h) / room.h));
+  if ((room.h * roomW) / room.w < roomMin.h && viewportWidth - shapedW - 3 * BESIDE_GAP >= mediaMin.w) {
+    roomW = shapedW;
+    mediaW = viewportWidth - shapedW - 3 * BESIDE_GAP;
+  }
+  const roomH = Math.max(roomMin.h, Math.round((room.h * roomW) / room.w));
+  const roomLeft = room.x + room.w / 2 <= viewportWidth / 2;
+  return {
+    room: { x: roomLeft ? BESIDE_GAP : viewportWidth - BESIDE_GAP - roomW, y: room.y, w: roomW, h: roomH },
+    media: { x: roomLeft ? viewportWidth - BESIDE_GAP - mediaW : BESIDE_GAP, y: media.y, w: mediaW, h: media.h },
+  };
 }
 
 /** Set as the window shuts to move the page itself (OPEN IN OS, OPEN ON THE MEDIA PAGE), so its shutting leaves the address to that move. */

@@ -161,3 +161,8 @@ are reused as they are. New packages: none.
    stage 1 lands. Still in whole steps, still one card at a time, and still gone the moment the pointer leaves.
 3. More cards: **"Load by themselves (Recommended)"**. The next cards load as the reader reaches the bottom, with LOAD
    MORE kept as the fallback.
+4. Stage 2, where a pressed video plays (asked "MEDIA WINDOW stage 2: when you press a video in the MEDIA window, where
+   should it play? (Since 16 Nov a video press plays in your room's window, and stage 1 kept that.)"): **"Your room +
+   WATCHING (Recommended)"**. This overrides stage 2 above: no player inside the window. The video plays in your room
+   (friends can join); the window becomes the WATCHING page with DETAILS, ALSO ON, the comments link, UP NEXT and RELATED
+   as big cards, and BACK returns to the grid where you were. Pop out and picture-in-picture stay the room window's own.

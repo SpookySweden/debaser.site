@@ -88,4 +88,48 @@ assert.match(card, /rowAddresses\(item, extraHosts\)/, 'a card\'s picture, link 
 assert.match(card, /noteRowOpened\(item, found\)/, 'and teach what the page\'s row teaches');
 assert.match(card, /import\('\.\/WebStream'\)\.then/, 'DETAILS is the page\'s own pop-up, loaded only when asked');
 
+// 7. Stage 2, WATCHING (Luke, 2026-12-05: "Your room + WATCHING (Recommended)"): what RELATED searches for, and UP NEXT's pictures.
+assert.equal(typeof W.relatedQuery, 'function', 'RELATED has its words');
+assert.equal(W.relatedQuery('Big Buck Bunny (Official Trailer) [4K] | Blender'), 'big buck bunny', 'the title\'s words, without brackets, trailer words or what follows a bar');
+assert.equal(W.relatedQuery('Sintel - Third Open Movie by Blender Foundation'), 'sintel third open movie by blender', 'at most six words');
+assert.equal(W.relatedQuery('  '), '', 'nothing to search: nothing');
+assert.equal(W.relatedQuery('「 」'), '', 'no letters: nothing');
+assert.equal(W.relatedQuery('Ça va — l\'été'), 'ça va l\'été', 'letters of every language kept');
+assert.equal(W.queuePicture({ url: 'https://www.youtube.com/watch?v=abcdefghijk', kind: 'youtube', title: 'X' }), 'https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg', 'a YouTube queue row: its own picture');
+assert.equal(W.queuePicture({ url: 'https://example.com/a.mp4', kind: 'file', title: 'X' }), null, 'a file: no picture (its kind\'s mark)');
+assert.equal(W.queuePicture(null), null, 'one of the site\'s own files: its kind\'s mark');
+const watching = read('app/components/MediaWatching.tsx');
+assert.match(watching, /useWatchRoom\(own\.roomId, \{ follow: false \}\)/, 'UP NEXT reads your room\'s queue as the bar does, opening no feed of its own');
+assert.match(watching, /upcoming\(/, 'in the order it plays');
+assert.match(watching, /canPreview=\{false\}/, 'no preview on WATCHING\'s cards while a video plays');
+assert.match(watching, /data-keeps-escape/, 'Esc on WATCHING goes back to the grid, the window stays');
+assert.match(card, /onWatch/, 'a card tells the window what it put on');
+assert.match(read('app/lib/watch/main-room-play.ts'), /export function showMainRoom/, 'SHOW YOUR ROOM brings your room\'s window forward');
+
+// 8. WATCHING beside your room: the room opens over the MEDIA window (drive run 14 found WATCHING's keys under it); the two
+// are set side by side, neither covering the other, the room in its own shape and never below its least size.
+const ROOM_MIN = { w: 560, h: 420 };
+const MEDIA_MIN = { w: 360, h: 360 };
+const roomBox = { x: 150, y: 60, w: 1055, h: 600 };
+const mediaBox = { x: 300, y: 80, w: 760, h: 620 };
+const placed = W.besideRoom(roomBox, mediaBox, 1366, ROOM_MIN, MEDIA_MIN);
+assert.ok(placed !== null, 'overlapping on a 1366 screen: both move');
+const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x;
+assert.ok(apart(placed.room, placed.media), 'side by side, neither over the other');
+assert.ok(placed.room.x >= 0 && placed.media.x + placed.media.w <= 1366 && placed.room.x + placed.room.w <= 1366, 'both on screen');
+assert.ok(placed.room.w >= ROOM_MIN.w && placed.media.w >= MEDIA_MIN.w, 'neither below its least width');
+assert.ok(Math.abs(placed.room.w / placed.room.h - roomBox.w / roomBox.h) < 0.02, 'the room keeps its picture\'s shape');
+assert.ok(placed.room.x < placed.media.x, 'the room nearer the left stays on the left');
+assert.ok(placed.room.x + placed.room.w + 8 <= placed.media.x, 'a gap between, so they never join into one group');
+const flipped = W.besideRoom({ x: 600, y: 60, w: 700, h: 400 }, mediaBox, 1366, ROOM_MIN, MEDIA_MIN);
+assert.ok(flipped !== null && flipped.room.x > flipped.media.x, 'the room nearer the right stays on the right');
+assert.equal(W.besideRoom({ x: 0, y: 60, w: 560, h: 420 }, { x: 700, y: 80, w: 600, h: 600 }, 1366, ROOM_MIN, MEDIA_MIN), null, 'already apart: nothing moves');
+assert.equal(W.besideRoom(roomBox, mediaBox, 800, ROOM_MIN, MEDIA_MIN), null, 'too narrow for both: nothing moves (MEDIA only comes to the front)');
+const small = W.besideRoom({ x: 100, y: 60, w: 600, h: 450 }, mediaBox, 1366, ROOM_MIN, MEDIA_MIN);
+assert.ok(small !== null && small.room.w === 600, 'a room that already fits keeps its size');
+const beside = read('app/lib/web/media-beside-room.ts');
+assert.match(beside, /bringToFront\(MEDIA_WINDOW_ID\)/, 'MEDIA comes to the front once the room has opened');
+assert.match(beside, /restore === null/, 'a maximised window is left as it is');
+assert.match(watching, /useBesideRoom\(\)/, 'WATCHING sets the two side by side');
+
 console.log('media window: all checks passed');

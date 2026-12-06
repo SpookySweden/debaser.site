@@ -17,7 +17,10 @@
  *   8. more cards load by themselves at the foot, LOAD MORE kept as the fallback;
  *   9. under reduced motion: no grow, no preview;
  *  10. 390 wide: nothing scrolls sideways; and no page errors anywhere;
- *  12. a late source lands while the pointer rests on a card: nothing shown moves (the SPEC's stage 1).
+ *  12. a late source lands while the pointer rests on a card: nothing shown moves (the SPEC's stage 1);
+ *  13. stage 2: a press plays the video in your room and the window becomes its WATCHING page (title, PLAYING IN YOUR ROOM,
+ *      DETAILS in place, COMMENTS at the source, UP NEXT from your room's queue, RELATED cards that never move, no preview);
+ *      BACK and Esc return to the grid with its search, scroll and focus kept.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -410,6 +413,12 @@ const step = async (n, name, run) => {
     check((await page.locator('[data-floating-player] iframe, [data-floating-player] video').count()) === 0, 'nothing floats (the site\'s rule since 2026-11-16)');
     check((await windowNow(page)) !== null, 'the MEDIA window stays open beside it');
     if (SHOTS) await page.screenshot({ path: join(SHOTS, 'media-window-3-played.png') });
+    // Stage 2: the window turned into WATCHING (step 13 proves it); BACK, so the grid is there for the steps after.
+    if ((await page.$(`${WIN} [data-media-watching-back]`)) !== null) {
+      await page.click(`${WIN} [data-media-watching-back]`);
+      await sleep(400);
+    }
+    check((await page.$(`${WIN} [data-media-watching]`)) === null, 'BACK leaves the grid for the steps after');
   });
 
   await step(7, 'the keyboard: / , Esc, arrows, Enter, N, M', async () => {
@@ -596,6 +605,179 @@ const step = async (n, name, run) => {
       check(shown.length > after.length, `${held.trim()} pressed: the late rows show`, `${after.length} -> ${shown.length}`);
     }
     await late.close();
+  });
+
+  // Stage 2 (Luke, 2026-12-05: "Your room + WATCHING (Recommended)"): a press plays the video in your room as before, and the
+  // window becomes its WATCHING page; BACK (or Esc) returns to the grid where you were.
+  await step(13, 'a press opens WATCHING beside your room; BACK and Esc return to the grid where you were', async () => {
+    const watch = await newContext(browser);
+    const p = await newPage(watch);
+    await openFromDock(p);
+    await searchFor(p);
+    const youtube = await cardIds(p, 'youtube');
+    // Something on your room's queue first, for WATCHING's UP NEXT.
+    const queuedId = youtube[1] ?? youtube[0];
+    const queuedTitle = await p.$eval(`${WIN} [data-media-card="${queuedId}"] [data-media-card-title]`, (node) => node.textContent.trim());
+    const waiting = await waitingInRooms(p);
+    await p.click(`${WIN} [data-media-card="${queuedId}"] [data-media-card-key="up-next"]`);
+    for (let i = 0; i < 40 && (await waitingInRooms(p)) === waiting; i += 1) await sleep(250);
+    // Scrolled a little way down, so BACK has a place to come back to.
+    await p.$eval(`${WIN} [data-media-window-scroll]`, (node) => node.scrollTo(0, 160));
+    await sleep(300);
+    const scrollBefore = await p.$eval(`${WIN} [data-media-window-scroll]`, (node) => node.scrollTop);
+    const typed = await p.$eval(`${WIN} [data-media-window-search] input`, (node) => node.value);
+    // A video card wholly in sight: a press on one cut by the top edge brings it into view first (the browser, on focus), and
+    // that is then where you were.
+    const inSight = await p.evaluate(({ WIN, ids }) => {
+      const view = document.querySelector(`${WIN} [data-media-window-scroll]`)?.getBoundingClientRect();
+      return ids.find((card) => {
+        const box = document.querySelector(`${WIN} [data-media-card="${card}"]`)?.getBoundingClientRect();
+        return view !== undefined && box !== undefined && box.top >= view.top && box.bottom <= view.bottom;
+      }) ?? null;
+    }, { WIN, ids: youtube.filter((card) => card !== queuedId) });
+    const id = inSight ?? youtube[0];
+    const title = await p.$eval(`${WIN} [data-media-card="${id}"] [data-media-card-title]`, (node) => node.textContent.trim());
+    const at = await cardNow(p, id);
+    await p.mouse.click(at.x, at.y);
+    const room = await roomShows(p, title);
+    check(room.shows, 'the video plays in your room, as before', JSON.stringify(room));
+    let view = null;
+    for (let i = 0; i < 40 && view === null; i += 1) {
+      view = await p.evaluate((WIN) => {
+        const node = document.querySelector(`${WIN} [data-media-watching]`);
+        if (node === null) return null;
+        return {
+          title: node.querySelector('[data-media-watching-title]')?.textContent?.trim() ?? '',
+          strip: node.querySelector('[data-media-watching-room]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          keys: [...node.querySelectorAll('[data-media-watching-key]')].map((key) => key.getAttribute('data-media-watching-key')),
+          comments: node.querySelector('[data-media-watching-key="comments"]')?.getAttribute('href') ?? null,
+          gridShown: (() => {
+            const grid = document.querySelector(`${WIN} [data-media-grid]`);
+            return grid !== null && grid.getClientRects().length > 0;
+          })(),
+        };
+      }, WIN);
+      if (view === null) await sleep(250);
+    }
+    check(view !== null && view.title === title, 'the window turns into WATCHING, with that title', JSON.stringify(view));
+    check(view !== null && /PLAYING IN YOUR ROOM/.test(view.strip), 'it says the video plays in your room', view?.strip);
+    check(view !== null && !view.gridShown, 'the grid steps aside while you watch', JSON.stringify(view?.gridShown));
+    for (const wanted of ['details', 'comments', 'show-room']) check(view !== null && view.keys.includes(wanted), `a ${wanted.toUpperCase()} key`, view?.keys.join(' '));
+    check(view !== null && typeof view.comments === 'string' && /^https:\/\//.test(view.comments), 'COMMENTS opens the platform\'s own page', String(view?.comments));
+
+    // Beside your room, not under it: the room opens on top, then the two are set side by side and MEDIA comes forward.
+    let side = null;
+    for (let i = 0; i < 30; i += 1) {
+      await sleep(200);
+      side = await p.evaluate((WIN) => {
+        const media = document.querySelector(WIN)?.getBoundingClientRect();
+        const room = document.querySelector('[data-dock-window="stream"]')?.getBoundingClientRect();
+        const key = document.querySelector(`${WIN} [data-media-watching-key="details"]`)?.getBoundingClientRect();
+        if (media === undefined || room === undefined || key === undefined) return null;
+        const hit = document.elementFromPoint(key.x + key.width / 2, key.y + key.height / 2);
+        const apart = room.right <= media.left || media.right <= room.left || room.bottom <= media.top || media.bottom <= room.top;
+        return { apart, keyShown: hit !== null && hit.closest(WIN) !== null, room: [room.left, room.right], media: [media.left, media.right], width: innerWidth };
+      }, WIN);
+      if (side !== null && side.apart && side.keyShown) break;
+    }
+    check(side !== null && side.apart, 'your room and WATCHING sit side by side, neither over the other', JSON.stringify(side));
+    check(side !== null && side.keyShown, 'WATCHING\'s keys are in sight, not under the room', JSON.stringify(side));
+    check(side !== null && side.room[0] >= 0 && side.media[1] <= side.width && side.room[1] <= side.width, 'both on screen', JSON.stringify(side));
+
+    // DETAILS opens in place; Esc shuts it alone.
+    await p.click(`${WIN} [data-media-watching-key="details"]`);
+    let details = '';
+    for (let i = 0; i < 20 && details === ''; i += 1) {
+      await sleep(250);
+      details = await p.$eval('[data-details]', (node) => node.textContent ?? '').catch(() => '');
+    }
+    check(details.includes(title), 'DETAILS opens, about it', details.slice(0, 120));
+    await p.keyboard.press('Escape');
+    await sleep(300);
+    check((await p.$('[data-details]')) === null && (await p.$(`${WIN} [data-media-watching]`)) !== null, 'Esc shuts DETAILS; WATCHING stays');
+
+    // UP NEXT: your room's queue, the card queued above among it.
+    let upNext = [];
+    for (let i = 0; i < 20 && !upNext.includes(queuedTitle); i += 1) {
+      upNext = await p.$$eval(`${WIN} [data-media-watching-up-next] [data-media-watching-queued]`, (nodes) => nodes.map((node) => node.textContent.trim()));
+      if (!upNext.includes(queuedTitle)) await sleep(250);
+    }
+    check(upNext.some((words) => words.includes(queuedTitle)), 'UP NEXT lists your room\'s queue', `${JSON.stringify(upNext.slice(0, 4))} wants "${queuedTitle}"`);
+
+    // RELATED: cards arrive, never the one playing, and those shown keep their places as more come.
+    let related = [];
+    for (let i = 0; i < 80 && related.length === 0; i += 1) {
+      await sleep(250);
+      related = await p.$$eval(`${WIN} [data-media-watching-related] [data-media-card]`, (nodes) => nodes.map((node) => node.getAttribute('data-media-card')));
+    }
+    check(related.length > 0 && !related.includes(id), 'RELATED cards arrive, not the one playing', `${related.length} cards`);
+    // Every card shown in RELATED and MORE FROM, where it sits in the page: none moves as later answers arrive.
+    const places = () => p.evaluate((WIN) => {
+      const scroller = document.querySelector(`${WIN} [data-media-watching-scroll]`);
+      const top = scroller?.getBoundingClientRect().top ?? 0;
+      const scrolled = scroller?.scrollTop ?? 0;
+      const out = {};
+      for (const section of document.querySelectorAll(`${WIN} [data-media-watching-related]`)) {
+        for (const card of section.querySelectorAll('[data-media-card]')) {
+          const box = card.getBoundingClientRect();
+          out[`${section.getAttribute('data-media-watching-related')}|${card.getAttribute('data-media-card')}`] = Math.round(box.top - top + scrolled) * 10000 + Math.round(box.left);
+        }
+      }
+      return out;
+    }, WIN);
+    const placedFirst = await places();
+    await sleep(3000);
+    const placedLater = await places();
+    const moved = Object.keys(placedFirst).filter((key) => placedLater[key] !== placedFirst[key]);
+    check(moved.length === 0, 'RELATED and MORE FROM cards keep their places as more arrive', `${moved.length} of ${Object.keys(placedFirst).length} moved; ${Object.keys(placedLater).length} now`);
+    if (related.length > 0) {
+      const box = await cardNow(p, related[0]);
+      await p.mouse.move(box.x, box.y);
+      await sleep(1200);
+      const previews = await p.$$eval('[data-hover-preview]', (nodes) => nodes.length);
+      check(previews === 0, 'no muted preview while a video plays', String(previews));
+      await pointerAway(p);
+    }
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-4-watching.png') });
+
+    // BACK: the grid as you left it. Each move of its scroll is noted, so a failure says what moved it.
+    await p.evaluate((WIN) => {
+      const node = document.querySelector(`${WIN} [data-media-window-scroll]`);
+      window.__gridScrolls = [];
+      const start = performance.now();
+      node?.addEventListener('scroll', () => window.__gridScrolls.push(`${Math.round(performance.now() - start)}ms:${node.scrollTop}/${node.scrollHeight}`));
+    }, WIN);
+    await p.click(`${WIN} [data-media-watching-back]`);
+    await sleep(500);
+    const back = await p.evaluate((WIN) => ({
+      watching: document.querySelector(`${WIN} [data-media-watching]`) !== null,
+      scroll: document.querySelector(`${WIN} [data-media-window-scroll]`)?.scrollTop ?? -1,
+      most: (() => {
+        const node = document.querySelector(`${WIN} [data-media-window-scroll]`);
+        return node === null ? -1 : node.scrollHeight - node.clientHeight;
+      })(),
+      typed: document.querySelector(`${WIN} [data-media-window-search] input`)?.value ?? null,
+      focused: document.activeElement?.closest('[data-media-card]')?.getAttribute('data-media-card') ?? null,
+    }), WIN);
+    check(!back.watching, 'BACK: the grid again');
+    check(back.typed === typed, 'the search kept', `${typed} -> ${back.typed}`);
+    // Beside your room the window is narrower, so the grid may be shorter than where you were: then as far down as it goes.
+    check(Math.abs(back.scroll - Math.min(scrollBefore, back.most)) <= 40, 'the grid where you were (its scroll, or as far as it now goes)', `${scrollBefore} -> ${back.scroll} (most ${back.most}; moves ${(await p.evaluate(() => window.__gridScrolls ?? [])).join(' ')})`);
+    check(back.focused === id, 'focus back on the card you pressed', String(back.focused));
+
+    // Enter on the focused card opens WATCHING again; Esc returns, the window still open.
+    await p.keyboard.press('Enter');
+    let again = false;
+    for (let i = 0; i < 20 && !again; i += 1) {
+      await sleep(250);
+      again = (await p.$(`${WIN} [data-media-watching]`)) !== null;
+    }
+    check(again, 'Enter on a card opens WATCHING');
+    await p.focus(`${WIN} [data-media-watching-back]`);
+    await p.keyboard.press('Escape');
+    await sleep(400);
+    check((await p.$(`${WIN} [data-media-watching]`)) === null && (await windowNow(p)) !== null, 'Esc: back to the grid, the window open');
+    await watch.close();
   });
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));

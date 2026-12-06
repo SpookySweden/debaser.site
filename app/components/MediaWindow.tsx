@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
-import { useMediaFeed } from '../lib/phone/media/use-media-feed';
+import { useMediaFeed, type FeedWhy } from '../lib/phone/media/use-media-feed';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { setSiteHidden } from '../lib/ui/site-hidden';
@@ -28,7 +28,9 @@ import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { useReaderSettings } from '../lib/web/use-reader-settings';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
 import DockWindow from './DockWindow';
+import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
+import MediaWatching, { type Watched } from './MediaWatching';
 
 /** The window starts on MEDIA's own feed whatever the page's address says: it is read from nothing. */
 const NO_PARAMS = { get: () => null };
@@ -143,19 +145,49 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     return () => observer.disconnect();
   }, [canLoad, busy, more, rows.length]);
 
+  // WATCHING (stage 2): what a press put on in your room. The grid stays drawn underneath, hidden, so BACK finds it as it was.
+  const [watched, setWatched] = useState<Watched | null>(null);
+  /** Where the grid was when WATCHING opened: its scroll and the card pressed, for BACK. */
+  const leftGrid = useRef<{ scroll: number; card: string } | null>(null);
+  /** Set by BACK, spent once the grid is drawn again. */
+  const returning = useRef(false);
+  const watch = (item: WebStreamItem, why?: FeedWhy) => {
+    // A card pressed on WATCHING itself (RELATED) leaves the way back to the grid as it was.
+    if (watched === null) leftGrid.current = { scroll: scroller.current?.scrollTop ?? 0, card: item.id };
+    setWatched({ item, why });
+  };
+  const backToGrid = () => {
+    returning.current = true;
+    setWatched(null);
+  };
+
   const onSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const typed = feed.draft.trim();
     setRan(typed);
     feed.restart(typed);
+    // A search from WATCHING is a new grid, from its top.
+    setWatched(null);
+    leftGrid.current = null;
     scroller.current?.scrollTo(0, 0);
   };
 
   const focusCard = (id: string | null) => {
     const keys = [...(grid.current?.querySelectorAll<HTMLElement>('[data-media-card-title-key]') ?? [])];
     const wanted = id === null ? undefined : keys.find((key) => key.closest('[data-media-card]')?.getAttribute('data-media-card') === id);
-    (wanted ?? keys[0])?.focus();
+    (wanted ?? keys[0])?.focus({ preventScroll: true });
   };
+
+  // BACK: the grid at the scroll it had, the keyboard on the card that was pressed.
+  useLayoutEffect(() => {
+    if (watched !== null || !returning.current) return;
+    returning.current = false;
+    const left = leftGrid.current;
+    leftGrid.current = null;
+    if (left === null) return;
+    scroller.current?.scrollTo(0, left.scroll);
+    focusCard(left.card);
+  }, [watched]);
 
   /** `/` anywhere in the window but a field: to the search box (YouTube's key). */
   const onWindowKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -235,8 +267,10 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         </Link>
       </div>
 
+      {watched !== null ? <MediaWatching key={watched.item.id} watched={watched} columns={columns} extraHosts={feed.extraHosts} canGrow={canGrow} onBack={backToGrid} onWatch={watch} /> : null}
       <div
         ref={scroller}
+        hidden={watched !== null}
         // The pointer over the cards is the reader looking: from then on, late answers wait behind MORE RESULTS and nothing
         // shown moves (the SPEC's stage 1), as the MEDIA page does once you scroll or press.
         onPointerMove={() => {
@@ -286,7 +320,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           data-media-grid-columns={columns}
         >
           {rows.map(({ item, why }, index) => (
-            <MediaGridCard key={item.id} item={item} index={index} columns={columns} extraHosts={feed.extraHosts} found={feed.liveIds.has(item.id)} why={why} canGrow={canGrow} canPreview={canPreview} />
+            <MediaGridCard key={item.id} item={item} index={index} columns={columns} extraHosts={feed.extraHosts} found={feed.liveIds.has(item.id)} why={why} canGrow={canGrow} canPreview={canPreview} onWatch={watch} />
           ))}
         </ul>
         <div ref={foot} aria-hidden="true" className="h-px" data-media-window-foot />

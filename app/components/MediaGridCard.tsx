@@ -65,6 +65,7 @@ export default function MediaGridCard({
   why,
   canGrow,
   canPreview,
+  onWatch,
 }: {
   item: WebStreamItem;
   index: number;
@@ -74,6 +75,8 @@ export default function MediaGridCard({
   why?: FeedWhy;
   canGrow: boolean;
   canPreview: boolean;
+  /** Told when a press put a video on in your room, so the window shows its WATCHING page (stage 2). */
+  onWatch?: (item: WebStreamItem, why?: FeedWhy) => void;
 }) {
   const router = useRouter();
   const { user, status } = useAuth();
@@ -188,6 +191,8 @@ export default function MediaGridCard({
     if (floats && embed && !reading) {
       opened();
       startPlayer();
+      // A video goes on in your room (SPEC-rooms-perpetual.md): the window turns to it (Luke, 2026-12-05: "Your room + WATCHING").
+      if (item.kind === 'video') onWatch?.(item, why);
       return;
     }
     if (link) {
