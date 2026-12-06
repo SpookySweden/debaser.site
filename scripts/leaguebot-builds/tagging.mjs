@@ -366,8 +366,8 @@ export async function index(ctx) {
   if (slices.length === 0) throw new Error(`no builds for ${latest.current}`);
   const previous = new Map(slicesOf(ctx, latest.previous ?? '', null).map((s) => [s.championId, s]));
   const raw = readJson(path.join(ctx.out, latest.current, 'tags.json'), null);
-  // The deep cuts (P7) count as the champion's own tags.
-  const model = raw ? { ...raw, champions: Object.fromEntries(Object.entries(raw.champions ?? {}).map(([id, c]) => [id, { ...c, tags: [...(c.tags ?? []), ...(c.niche ?? []).map((n) => n.tag)] }])) } : null;
+  // The deep cuts (P7) the second look (P8) kept count as the champion's own tags; P8 judges nothing else.
+  const model = p.modelForIndex(raw);
   const vocabulary = readJson(path.join(ctx.out, 'vocabulary.json'), null);
   const out = ctx.t.buildIndex({
     ugg: latest.current,

@@ -1,6 +1,6 @@
 /*
  * LEAGUEBOT BUILDS' tags (SPEC-leaguebot-builds.md, push 3), offline: hand-made builds and the recorded Ahri files, no
- * model and no network. Red first in the same call: eight planted bugs (in copies of the compiled files and of the prompt
+ * model and no network. Red first in the same call: ten planted bugs (in copies of the compiled files and of the prompt
  * module) must each make a section fail, or the check itself fails.
  *   npx tsc app/lib/leaguebot/builds/tags.ts --rootDir app --outDir Temp/leaguebot-tags-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-tags.cjs
@@ -214,6 +214,12 @@ function sections(L) {
     assert.deepEqual(deep.answer.niche, [{ tag: 'tanky', why: 'Soaks damage well.' }]);
     assert.equal(deep.dropped, 3);
     assert.deepEqual(p.answerProblems('P7', deep.answer, known), [], 'the tidied deep cuts pass the checks');
+    // The second look judges only the deep cuts: Garen's own tags stay when P8 doubts all of them.
+    const looked = p.modelForIndex({ champions: { 86: { tags: ['tanky', 'burst'], niche: [{ tag: 'roams', why: 'r' }, { tag: 'poke', why: 'p' }] }, 1: { tags: ['burst'], niche: [{ tag: 'tanky', why: 't' }] } }, builds: { '86:TOP': { tags: ['engage'] } }, dropped: { 86: ['tanky', 'burst', 'roams', 'engage'] } });
+    assert.deepEqual(looked.champions['86'].tags, ['tanky', 'burst', 'poke'], "P8 keeps the deep cut it didn't doubt, never takes the champion's own");
+    assert.deepEqual(looked.champions['1'].tags, ['burst'], 'no second look yet: no deep cuts');
+    assert.deepEqual(looked.dropped, {}, 'nothing for buildIndex to take from builds');
+    assert.equal(p.modelForIndex(null), null);
     const shown = p.tidyAnswer('P1', { tags: ['burst', 'poke', 'roams', 'tanky'], changed: 'Her orb does 5 more damage.', questions: [] }, known).answer;
     assert.ok(p.answerProblems('P1', shown, known).some((x) => /number/.test(x)), 'IN SHORT (on the card) with a digit is still refused');
     const line = p.tidyAnswer('P2', { tags: ['burst', 'poke'], forWhat: 'x'.repeat(130) }, known);
@@ -275,6 +281,8 @@ function sections(L) {
     ['F', { ...L, p: await plantedPrompt('if (known.has(t) && !out.includes(t)) out.push(t);', 'if (!out.includes(t)) out.push(t);') }],
     ['F', { ...L, p: await plantedPrompt('most === undefined ? out : out.slice(0, most)', 'out') }],
     ['F', { ...L, p: await plantedPrompt('known.has(n.tag) && sound(n.why) && ', 'known.has(n.tag) && ') }],
+    ['F', { ...L, p: await plantedPrompt('.filter((tag) => !doubted.has(tag))', '') }],
+    ['F', { ...L, p: await plantedPrompt('return { ...raw, champions, dropped: {} };', 'return { ...raw, champions };') }],
   ];
   for (const [want, lib] of plants) {
     const got = sections({ ...lib, quiet: true });

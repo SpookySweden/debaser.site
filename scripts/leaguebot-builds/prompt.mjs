@@ -233,6 +233,25 @@ export function tidyAnswer(pass, answer, known) {
 }
 
 /**
+ * The model's answers as the index reads them (`tags.json` to `buildIndex`'s `model`). The second look (P8) judges only
+ * the deep cuts (P7): a deep cut counts as the champion's own tag once P8 has looked at that champion and kept it, and
+ * P8 never takes a tag from the champion pass (P1) or a build (P2). The full run (2026-12-06) showed why: P8 dropped
+ * every tag of 32 champions (Garen kept none, not even TANKY) and 1,598 build tags P1 never gave, so as a judge of
+ * everything it was erratic; on the deep cuts it kept 89 of 929.
+ */
+export function modelForIndex(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const looked = raw.dropped && typeof raw.dropped === 'object' ? raw.dropped : {};
+  const champions = {};
+  for (const [id, c] of Object.entries(raw.champions ?? {})) {
+    const doubted = Object.prototype.hasOwnProperty.call(looked, id) && Array.isArray(looked[id]) ? new Set(looked[id]) : null;
+    const deep = doubted ? (c.niche ?? []).map((n) => n.tag).filter((tag) => !doubted.has(tag)) : [];
+    champions[id] = { ...c, tags: [...(c.tags ?? []), ...deep.filter((tag) => !(c.tags ?? []).includes(tag))] };
+  }
+  return { ...raw, champions, dropped: {} };
+}
+
+/**
  * What is wrong with one answer, in words; empty when it can be kept. `known` is the set of the tag list's ids;
  * `asked` the ids a list pass was given (items, runes, tags), so an answer about something not asked is refused.
  */
