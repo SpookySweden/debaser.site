@@ -280,6 +280,8 @@ const planted = {
     ok(toFile.alts.some((a) => a.id === v(1)) && !toFile.alts.some((a) => a.id === archive.id), 'the old video joins the versions, the file leaves them');
     same(draftLib.pickVersion({ ...item, fit: undefined }, v(2)), null, 'no USE THIS on a song with no fit');
     same(draftLib.pickVersion(item, v(9)), null, 'nor for a version it does not have');
+    const untitled = draftLib.pickVersion({ ...item, link: { ...item.link, title: '' } }, v(2));
+    same(untitled.alts.find((a) => a.id === v(1))?.title, item.from.title, "a pick saved with no title still joins the versions, by the original song's title");
     same(JSON.stringify(item), before, 'USE THIS hands back a new item; the old one is untouched');
 
     // The FALLBACK

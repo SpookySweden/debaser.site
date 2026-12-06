@@ -469,10 +469,12 @@ export function pickVersion(item: PlaylistItem, altId: string): PlaylistItem | n
   const link = versionLink(alt);
   if (link === null) return null;
   const video = read.trackId.startsWith('youtube:') ? read.trackId.slice('youtube:'.length) : null;
+  // The old pick's name among the versions: its link's title, else the original song's, so it never just goes.
+  const oldTitle = read.link?.title || read.from?.title || '';
   const old: ScoredMatch | null = video !== null
-    ? { id: video, title: read.link?.title ?? '', channel: '', source: 'youtube', score: read.fit.score, official: false, reasons: read.fit.reasons }
+    ? { id: video, title: oldTitle, channel: '', source: 'youtube', score: read.fit.score, official: false, reasons: read.fit.reasons }
     : (() => {
-        const file = fileMatch(read.trackId, read.link?.url, read.link?.title ?? '');
+        const file = fileMatch(read.trackId, read.link?.url, oldTitle);
         return file === null ? null : { ...file, score: read.fit.score, reasons: read.fit.reasons };
       })();
   const file = alt.source === 'archive' || alt.source === 'debaser';
