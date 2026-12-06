@@ -15,6 +15,7 @@ import { cardRenderUrl, cardStripUrl, plainCardText, type CardIndex } from '../l
 import { loadCards, refreshForUnknown } from '../lib/cardbot/hearthstone/cards';
 import { deckClass, deckClassWord, deckRows, deckSize, defaultDeckName, readDeckCode, writeDeckCode, type Deck, type DeckRow } from '../lib/cardbot/hearthstone/deck';
 import { classWord, type Rarity } from '../lib/cardbot/hearthstone/enums';
+import { keepPlaying, readPlaying, type Playing } from '../lib/cardbot/playing';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
@@ -29,29 +30,6 @@ const RARITY_INK: Record<Rarity, string> = {
   EPIC: 'text-accent-ink',
   LEGENDARY: 'text-accent-ink',
 };
-
-/** The deck picked to play next, in this browser (LIVE reads it from push 2). */
-const PLAYING = 'debaser.cardbot.playing.v1';
-type Playing = { code: string; name: string };
-
-function readPlaying(): Playing | null {
-  try {
-    const raw = window.localStorage.getItem(PLAYING);
-    const parsed = raw ? (JSON.parse(raw) as Playing) : null;
-    return parsed && typeof parsed.code === 'string' && typeof parsed.name === 'string' ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function keepPlaying(playing: Playing | null): void {
-  try {
-    if (playing) window.localStorage.setItem(PLAYING, JSON.stringify(playing));
-    else window.localStorage.removeItem(PLAYING);
-  } catch {
-    /* storage off: the pick lasts this visit only */
-  }
-}
 
 /** A deck's line of facts: class, format, size. */
 function deckFacts(deck: Deck, index: CardIndex | null): string {

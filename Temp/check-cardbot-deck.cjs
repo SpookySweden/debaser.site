@@ -282,7 +282,8 @@ const pairs = (deck) => deck.cards.map((c) => [c.dbfId, c.count]).sort((a, b) =>
   });
 
   await check("LIVE: each state's line and its one key, the setup steps with no folder, every key with words", () => {
-    const live = (status) => renderToStaticMarkup(React.createElement(CardBotLive, { live: { status, lines: 3664, refused: 2 } }));
+    // Push 3 gave LIVE the [ FLOAT ] key (float.can: the browser floats a page; float.open: the float is up).
+    const live = (status, float = { can: false, open: false, press: () => {} }) => renderToStaticMarkup(React.createElement(CardBotLive, { live: { status, lines: 3664, refused: 2 }, float }));
     const keysIn = (out) => [...out.matchAll(/data-cardbot-key="([^"]+)"/g)].map((m) => m[1]);
     let out = live({ kind: 'none' });
     assert.deepEqual(keysIn(out), ['CONNECT LOGS FOLDER']);
@@ -300,6 +301,12 @@ const pairs = (deck) => deck.cards.map((c) => [c.dbfId, c.count]).sort((a, b) =>
     assert.match(out, /data-live-finished="1"/);
     assert.match(out, /data-live-lines="3664"/);
     assert.match(out, /\[ FORGET FOLDER \]/);
+    assert.match(out, /data-cardbot-float="unsupported"[^>]*>FLOAT NEEDS CHROME OR EDGE 116 OR LATER/);
+    const connected = { kind: 'connected', picked: 'Hearthstone-Logs', folder: 'Hearthstone_2026_12_06_09_12_50', size: 2202010, inMatch: false, finished: 1, quietMs: 0 };
+    const floats = (open) => live(connected, { can: true, open, press: () => {} });
+    assert.match(floats(false), /data-cardbot-float="closed"[^>]*>\[ (<!-- -->)?FLOAT(<!-- -->)? \]/);
+    assert.match(floats(true), /data-cardbot-float="open"[^>]*>\[ (<!-- -->)?FLOAT IS OPEN(<!-- -->)? \]/);
+    for (const m of floats(false).matchAll(/<button[^>]*>/g)) assert.match(m[0], /data-explain="/, `a key without words: ${m[0]}`);
     out = live({ kind: 'connected', picked: 'Hearthstone-Logs', folder: 'Hearthstone_2020_01_01_09_12_50', size: 10, inMatch: false, finished: 0, quietMs: 120000 });
     assert.match(out, /NO NEW LOGS SINCE 2020-01-01: IF YOU&#x27;VE PLAYED SINCE, RUN RUN-ME-hearthstone-logs AGAIN/);
     assert.match(out, /data-cardbot-live="stale"/);

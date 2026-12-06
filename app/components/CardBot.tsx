@@ -7,14 +7,18 @@
  * this window is open, whichever view is showing); HISTORY and STATS say in words when they come.
  */
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { canFloat, openFloat } from '../lib/cardbot/live/float';
 import { folderKey } from '../lib/cardbot/live/folder';
-import { useLiveReader } from '../lib/cardbot/live/live';
+import { connectionWords } from '../lib/cardbot/live/connection';
+import { useLiveReader, type LiveView } from '../lib/cardbot/live/live';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import CardBotDecks from './CardBotDecks';
 import CardBotLive from './CardBotLive';
+import CardBotMatch from './CardBotMatch';
 
 type View = 'decks' | 'live' | 'history' | 'stats';
 const VIEWS: { view: View; label: string }[] = [
@@ -38,10 +42,59 @@ const COMING: Record<Exclude<View, 'decks' | 'live'>, string> = {
   stats: 'STATS COMES AFTER HISTORY, ONCE THERE ARE MATCHES TO COUNT. EVERY FIGURE SHOWS HOW MANY GAMES IT IS FROM.',
 };
 
+/** What the FLOAT window holds: a first line about fullscreen games, where LIVE stands, and the match (SPEC, 1c). */
+function FloatView({ live }: { live: LiveView }) {
+  const connection = connectionWords(live.status, new Date());
+  return (
+    // Its own paper: the float's page has no window around it, and its body takes the desktop's backdrop (black).
+    <div className="flex min-h-screen flex-col gap-2 bg-paper p-2 text-ink" data-cardbot-float-view>
+      <p className="text-label text-ink-quiet">STAYS ON TOP OF OTHER WINDOWS. OVER A FULLSCREEN GAME IT MAY NOT SHOW: USE THE GAME&apos;S WINDOWED MODE IF SO.</p>
+      <p role="status" className="border-b border-line py-1 text-label text-ink">
+        {connection.line}
+      </p>
+      {live.status.kind === 'connected' && live.match ? <CardBotMatch match={live.match} compact /> : null}
+    </div>
+  );
+}
+
 export default function CardBot() {
   const [view, setView] = useState<View>('decks');
   const { user, status } = useAuth();
   const live = useLiveReader(status === 'loading' ? null : folderKey(user?.id ?? null));
+  const [floatWin, setFloatWin] = useState<Window | null>(null);
+  const [floatable, setFloatable] = useState(false);
+
+  useEffect(() => {
+    // Known only in the browser; read after the first draw so the server's page and the browser's agree.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFloatable(canFloat());
+  }, []);
+  // The float closes with CARDBOT.
+  useEffect(() => () => floatWin?.close(), [floatWin]);
+  // A second press while the window is still opening does nothing; a window that arrives after CARDBOT closed is shut.
+  const opening = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const pressFloat = useCallback(async () => {
+    if (floatWin) {
+      floatWin.focus();
+      return;
+    }
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      const win = await openFloat(() => mounted.current && setFloatWin(null));
+      if (!mounted.current) win?.close();
+      else setFloatWin(win);
+    } finally {
+      opening.current = false;
+    }
+  }, [floatWin]);
 
   return (
     <div className="flex flex-col gap-2 py-2" data-cardbot>
@@ -86,13 +139,15 @@ export default function CardBot() {
         {view === 'decks' ? (
           <CardBotDecks />
         ) : view === 'live' ? (
-          <CardBotLive live={live} />
+          <CardBotLive live={live} float={{ can: floatable, open: floatWin !== null, press: () => void pressFloat() }} />
         ) : (
           <p className="px-2 text-label text-ink" data-cardbot-coming={view}>
             {COMING[view]}
           </p>
         )}
       </div>
+
+      {floatWin ? createPortal(<FloatView live={live} />, floatWin.document.body) : null}
 
       <footer className="px-2 pt-2 text-label text-ink" data-cardbot-notice>
         ©2014 Blizzard Entertainment, Inc. All rights reserved. Heroes of Warcraft is a trademark, and Hearthstone is a registered trademark of Blizzard

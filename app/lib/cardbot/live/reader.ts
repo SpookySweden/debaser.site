@@ -5,8 +5,10 @@
  *
  * Each tick reads what is new; the next comes after 1 s in a match and 5 s otherwise, or sooner when the browser says
  * something in the folder changed (`FileSystemObserver`, Chrome 133 and later, only ever a wake-up: the ticks go on
- * without it). After each tick it says where it stands as a `LiveStatus`.
+ * without it). After each tick it says where it stands as a `LiveStatus`, with the newest match in the log so far as a
+ * `MatchView` (push 3: every line goes to the match tracker; each `CREATE_GAME` starts a new one).
  */
+import { MatchTracker, type MatchView } from '../hearthstone/events';
 import type { LiveStatus } from './connection';
 import { LogFollower, type FolderLike } from './follower';
 import { MatchEdges } from './match-edges';
@@ -22,6 +24,8 @@ export type FromReader = {
   lines: number;
   refused: number;
   largestKept: number;
+  /** The newest match in the log (the one being played, or the last one finished); null before the first. */
+  match: MatchView | null;
 };
 
 export type Clock = {
@@ -63,15 +67,23 @@ export function startReader(
   wait?: (ms: number) => Promise<void>,
 ): Reader {
   const edges = new MatchEdges();
+  let tracker: MatchTracker | null = null;
   let lines = 0;
   let refused = 0;
   const follower = new LogFollower(
     folder,
     (line) => {
       lines += 1;
-      edges.seen(line);
+      if (edges.seen(line) === 'start') tracker = new MatchTracker();
+      tracker?.line(line);
     },
-    { onRestart: () => edges.restart(), wait },
+    {
+      onRestart: () => {
+        edges.restart();
+        tracker = null;
+      },
+      wait,
+    },
   );
   const started = clock.now();
   let grewAt = started;
@@ -119,7 +131,8 @@ export function startReader(
           };
           break;
       }
-      say({ type: 'status', status, lines, refused, largestKept: follower.largestKept });
+      const match = status.kind === 'connected' && tracker !== null ? (tracker as MatchTracker).view() : null;
+      say({ type: 'status', status, lines, refused, largestKept: follower.largestKept, match });
       // Denied: nothing more can be read until a press on the page; the page starts a new reader after it.
       if (status.kind === 'ask') {
         stop();

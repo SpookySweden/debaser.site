@@ -1,0 +1,103 @@
+{
+  "fixture": "54613_shuffle_deck.power.log.gz",
+  "about": "A ranked Standard game won by you (player 2). Murgur Murgurgle's deathrattle shuffles Murgurgle Prime into the opponent's deck, shown as it goes in: a card revealed, made during play, with its maker. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "mode",
+      "expect": "RANKED",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          453
+        ],
+        "how": "GameType=GT_RANKED"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "STANDARD",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          454
+        ],
+        "how": "FormatType=FT_STANDARD"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 2,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          363,
+          364,
+          368,
+          456,
+          457
+        ],
+        "how": "SHOW_ENTITY 62 ULD_326 with CONTROLLER=2 and ZONE=HAND (363-368); player 1 is UNKNOWN HUMAN PLAYER, player 2 is named (456-457)"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          9164
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "result",
+      "expect": "WON",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          457,
+          9148
+        ],
+        "how": "PlayerID=2 is Watson#11845 (457); Watson PLAYSTATE=WON (9148)"
+      }
+    },
+    {
+      "path": "opponent.seen[how=revealed]",
+      "expect": [
+        {
+          "card": "BT_019t",
+          "entity": 152,
+          "turn": 9,
+          "created": true,
+          "byEntity": 17,
+          "by": "BT_019"
+        }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          6895,
+          7152,
+          7153,
+          7157,
+          7171,
+          7179
+        ],
+        "how": "TURN=18 (6895); TRIGGER of player 1's Murgur Murgurgle 17 BT_019 (7152); FULL_ENTITY 152 made (7153); SHOW_ENTITY 152 CardID=BT_019t (7157); CREATOR=17 (7171); HIDE_ENTITY 152 into DECK (7179)"
+      }
+    }
+  ]
+}

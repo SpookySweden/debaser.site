@@ -1,0 +1,76 @@
+{
+  "fixture": "25770_inferrable_player.power.log.gz",
+  "about": "A reconnect: the log starts with a dump of a casual game already on turn 12 (TURN=24 at line 6), so its starting counts mean nothing and are not asserted. hslog's test of this log (tests/test_logs.py lines 131-138) only asserts that it exports. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "mode",
+      "expect": "CASUAL",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1251
+        ],
+        "how": "GameType=GT_CASUAL"
+      }
+    },
+    {
+      "path": "format",
+      "expect": "STANDARD",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1252
+        ],
+        "how": "FormatType=FT_STANDARD"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          163,
+          164,
+          169,
+          1254,
+          1255
+        ],
+        "how": "named opening card GIL_623 with CONTROLLER=1, ZONE=HAND (163-169); player 1 is named, player 2 is UNKNOWN HUMAN PLAYER (1254-1255)"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1878
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "result",
+      "expect": "WON",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1254,
+          1870
+        ],
+        "how": "PlayerID=1 is shukrutav#1208 (1254); shukrutav PLAYSTATE=WON (1870)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "fixture": "friendly_player_id_is_1.power.log.gz",
+  "about": "A Tavern Brawl (Superfriends): your deck is shown in DECK and your hand is new named cards, so \"you\" is found by the first card shown into a hand. hslog's own test names player 1 as the friendly player. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "matches": {
+    "expect": 1,
+    "source": {
+      "kind": "hslog test",
+      "file": "tests/test_logs.py (HearthSim/python-hslog, MIT; read on GitHub, not copied)",
+      "line": 18,
+      "how": "assert len(parser.games) == 1"
+    }
+  },
+  "entries": [
+    {
+      "path": "you.found",
+      "expect": true,
+      "source": {
+        "kind": "hslog test",
+        "file": "tests/test_logs.py (HearthSim/python-hslog, MIT; read on GitHub, not copied)",
+        "line": 22,
+        "how": "assert friendly_player == 1 (a friendly player is found)"
+      }
+    },
+    {
+      "path": "you.player",
+      "expect": 1,
+      "source": {
+        "kind": "hslog test",
+        "file": "tests/test_logs.py (HearthSim/python-hslog, MIT; read on GitHub, not copied)",
+        "line": 22,
+        "how": "assert friendly_player == 1"
+      }
+    }
+  ]
+}

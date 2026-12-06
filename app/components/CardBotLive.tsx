@@ -3,9 +3,11 @@
 /**
  * CARDBOT's LIVE view, push 2 (SPEC-cardbot.md, "LIVE: the connection line"): the line saying where the log reader stands,
  * the one key it needs (CONNECT LOGS FOLDER or RECONNECT), and before a folder is connected the one-time setup in words
- * for anyone without the setup file (D2). Push 3 adds the match itself below the line.
+ * for anyone without the setup file (D2). Push 3: the match itself below the line (`CardBotMatch`), [ FLOAT ] to open the
+ * same lists in a small on-top window, and a quiet line on keeping the browser from putting LIVE to sleep.
  */
 
+import CardBotMatch from './CardBotMatch';
 import { connectionWords } from '../lib/cardbot/live/connection';
 import { connectLogsFolder, forgetLogsFolder, reconnectLogsFolder, type LiveView } from '../lib/cardbot/live/live';
 import { PLATE } from '../lib/ui/controls';
@@ -21,6 +23,13 @@ const KEY_EXPLAIN = {
     'Browsers ask again after a restart or a while away. One press here, and the browser may ask you to allow it.',
   ),
 } as const;
+
+const FLOAT_EXPLAIN = explain(
+  'Opens these lists in a small window that stays on top of other windows.',
+  'Put it beside or over the game. One press each time CARDBOT opens; close it like any window.',
+);
+
+export type FloatKey = { can: boolean; open: boolean; press: () => void };
 
 /** The setup by hand, for a computer without RUN-ME-hearthstone-logs (D2): the same changes the setup file makes. */
 function SetupSteps() {
@@ -51,7 +60,7 @@ function SetupSteps() {
   );
 }
 
-export default function CardBotLive({ live }: { live: LiveView }) {
+export default function CardBotLive({ live, float }: { live: LiveView; float: FloatKey }) {
   const connection = connectionWords(live.status, new Date());
   const status = live.status;
   const picked = 'picked' in status ? status.picked : null;
@@ -78,11 +87,24 @@ export default function CardBotLive({ live }: { live: LiveView }) {
       </div>
 
       {status.kind === 'connected' && (
-        <p className="text-label text-ink" data-cardbot-live-count>
-          {status.finished === 1 ? '1 MATCH' : `${status.finished} MATCHES`} FINISHED IN THIS LOG. THE MATCH ITSELF (YOUR CARDS LEFT AND THE ODDS, EVERY CARD YOUR
-          OPPONENT PLAYS) COMES IN THE NEXT UPDATE.
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-label text-ink">
+          <p className="min-w-0 flex-1" data-cardbot-live-count>
+            {status.finished === 1 ? '1 MATCH' : `${status.finished} MATCHES`} FINISHED IN THIS LOG
+            {live.match && !status.inMatch ? '; THE LAST ONE IS BELOW' : ''}
+          </p>
+          {float.can ? (
+            <button type="button" className={PLATE} onClick={float.press} data-cardbot-float={float.open ? 'open' : 'closed'} {...FLOAT_EXPLAIN}>
+              [ {float.open ? 'FLOAT IS OPEN' : 'FLOAT'} ]
+            </button>
+          ) : (
+            <span className="text-ink-quiet" data-cardbot-float="unsupported">
+              FLOAT NEEDS CHROME OR EDGE 116 OR LATER
+            </span>
+          )}
+        </div>
       )}
+
+      {status.kind === 'connected' && live.match ? <CardBotMatch match={live.match} /> : null}
 
       {picked !== null && status.kind !== 'ask' && (
         <div className="flex flex-wrap items-center gap-2 text-label text-ink">
@@ -104,6 +126,10 @@ export default function CardBotLive({ live }: { live: LiveView }) {
       <p className="text-label text-ink-quiet">
         LIVE reads the log Hearthstone writes on this computer, in this browser only: nothing from it is sent anywhere. Checked in Edge with a test folder; a real
         logs folder is untried until your first connect.
+      </p>
+      <p className="text-label text-ink-quiet" data-cardbot-never-sleep>
+        Edge may put a background tab to sleep, and a sleeping tab stops following the match: open CARDBOT as its own window (the CARDBOT key in the installed app),
+        or add debaser.site to Edge&apos;s never-sleep list (Settings, System and performance).
       </p>
     </div>
   );

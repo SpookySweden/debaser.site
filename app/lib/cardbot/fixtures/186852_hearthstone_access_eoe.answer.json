@@ -1,0 +1,119 @@
+{
+  "fixture": "186852_hearthstone_access_eoe.power.log",
+  "about": "What CARDBOT's match reader must find in this log at its end (SPEC-cardbot.md, check A5). Line numbers are the fixture's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). Players: player 1 (entity 2) is the opponent, player 2 (entity 3) is 'you' (the log names player 2's starting cards as they reach the hand: SHOW_ENTITY at lines 510, 524, 546 and 569).",
+  "entries": [
+    {
+      "path": "mode",
+      "expect": "RANKED",
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [609], "how": "DebugPrintGame GameType=GT_RANKED" }
+    },
+    {
+      "path": "format",
+      "expect": "WILD",
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [610], "how": "DebugPrintGame FormatType=FT_WILD" }
+    },
+    {
+      "path": "tracked",
+      "expect": true,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [609], "how": "GT_RANKED is a one-against-one game (check A7)" }
+    },
+    {
+      "path": "you.first",
+      "expect": false,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [492, 594, 600], "how": "TAG_CHANGE Entity=2 (player 1) FIRST_PLAYER=1 at 492; player 2 is given the coin (FULL_ENTITY 93 TSC_COIN2, CONTROLLER=2, CREATOR=1) at 594-600" }
+    },
+    {
+      "path": "you.hero",
+      "expect": "HERO_06ah",
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [25, 454], "how": "player 2's HERO_ENTITY=91 at 25; FULL_ENTITY 91 CardID=HERO_06ah at 454 (the hero card AV_205 played at 1266-1290 changes the hero, not the class played)" }
+    },
+    {
+      "path": "opponent.hero",
+      "expect": "HERO_07e",
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [13, 423], "how": "player 1's HERO_ENTITY=89 at 13; FULL_ENTITY 89 CardID=HERO_07e at 423" }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [3664], "how": "TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE" }
+    },
+    {
+      "path": "result",
+      "expect": "LOST",
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [3648, 3649, 3650], "how": "player 2 (Eyeronic#11298 by DebugPrintGame line 613) CONCEDED then LOST; player 1 (named Kaibu#11431 from line 732 on, UNKNOWN HUMAN PLAYER at 612) WON" }
+    },
+    {
+      "path": "turn",
+      "expect": 5,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [3465], "how": "last GameEntity TURN value=10 -> each player's turn 5" }
+    },
+    {
+      "path": "opponent.startingSize",
+      "expect": 40,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [33, 185, 189, 193, 488], "how": "FULL_ENTITY ids 4-43 with CONTROLLER=1 ZONE=DECK before the first BLOCK_START (488): 40 entities, the first at 33" }
+    },
+    {
+      "path": "opponent.deck",
+      "expect": 30,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [], "how": "every player-1 entity's last ZONE line: 30 end in DECK (listed with a throwaway tally reading only ZONE/CONTROLLER lines, not the reader's code)" }
+    },
+    {
+      "path": "opponent.hand",
+      "expect": 5,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [], "how": "the same tally: 5 player-1 entities end in HAND" }
+    },
+    {
+      "path": "opponent.startingUnseen",
+      "expect": 29,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [173, 736, 760], "how": "all 30 player-1 entities in DECK at the end are starting ones (made before 488); one of them, 39, was named REV_018 by SHOW_ENTITY at 736 and hidden again at 760" }
+    },
+    {
+      "path": "you.deck.count",
+      "expect": 16,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [], "how": "the same tally: 16 player-2 entities end in DECK" }
+    },
+    {
+      "path": "you.hand",
+      "expect": 7,
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [], "how": "the same tally: 7 player-2 entities end in HAND" }
+    },
+    {
+      "path": "opponent.seen",
+      "expect": [
+        { "turn": 1, "how": "revealed", "card": "REV_018", "created": false },
+        { "turn": 2, "how": "played", "card": "CORE_BOT_548", "created": false, "wasKnown": false },
+        { "turn": 4, "how": "played", "card": "TSC_908", "created": false, "wasKnown": false },
+        { "turn": 4, "how": "played", "card": "CFM_699", "created": false, "wasKnown": false },
+        { "turn": 4, "how": "played", "card": "TSC_962", "created": false, "wasKnown": false },
+        { "turn": 5, "how": "played", "card": "TTN_960", "created": false, "wasKnown": false }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [493, 735, 736, 760, 1061, 1101, 1112, 2064, 2158, 2165, 2257, 2268, 2326, 2340, 2925, 3250, 3261],
+        "how": "REV_018: TRIGGER block on entity 39 in DECK at 735, SHOW_ENTITY at 736, HIDE_ENTITY ZONE=DECK at 760 (TURN=1 from 493). Plays: each BLOCK_START BlockType=PLAY on a player-1 entity in HAND, then its SHOW_ENTITY CardID: 28 at 1101/1112 (TURN=3 from 1061 -> T2); 37 at 2158/2165, 19 at 2257/2268, 7 at 2326/2340 (TURN=7 from 2064 -> T4); 42 at 3250/3261 (TURN=9 from 2925 -> T5). Life Tap's PLAY blocks (1546, 2114) are a hero power, and Sargeras's second PLAY block (3371) starts in PLAY, not HAND: none of the three is a card played."
+      }
+    },
+    {
+      "path": "opponent.summoned",
+      "expect": [
+        { "turn": 4, "how": "summoned", "card": "TSC_962t", "by": "TSC_962", "byDbf": 74741, "created": true },
+        { "turn": 5, "how": "summoned", "card": "TTN_960t", "by": "TTN_960", "byDbf": 97702, "created": true },
+        { "turn": 5, "how": "summoned", "card": "TTN_960t6", "by": "TTN_960t", "byDbf": 97703, "created": true }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [2386, 2387, 2388, 2396, 2403, 2406, 3338, 3352, 3356, 3407, 3421, 3424],
+        "how": "FULL_ENTITY made straight into ZONE=PLAY with CONTROLLER=1, CARDTYPE=MINION: 123 TSC_962t at 2386 (CREATOR=7, the TSC_962 played at 2326; CREATOR_DBID=74741), 133 TTN_960t at 3338 (CREATOR=42, TTN_960; 97702), 134 TTN_960t6 at 3407 (CREATOR=133; 97703)"
+      }
+    },
+    {
+      "path": "opponent.knownInHand",
+      "expect": [],
+      "source": { "kind": "hand-checked", "by": "CARDBOT builder session local_4b3917e3", "date": "2026-12-06", "lines": [], "how": "no player-1 entity in HAND at the end has ever been given a CardID (no SHOW_ENTITY or named FULL_ENTITY for any of the 5)" }
+    }
+  ]
+}

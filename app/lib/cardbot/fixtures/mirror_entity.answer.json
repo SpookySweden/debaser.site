@@ -1,0 +1,56 @@
+{
+  "fixture": "mirror_entity.log.gz",
+  "about": "An old log, a Mage mirror. The opponent (player 2) plays two secrets from their deck. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "you.player",
+      "expect": 1,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          316,
+          322,
+          323
+        ],
+        "how": "SHOW_ENTITY 18 OG_150 with ZONE=HAND and CONTROLLER=1"
+      }
+    },
+    {
+      "path": "opponent.seen[how=secret]",
+      "expect": [
+        {
+          "card": "EX1_294",
+          "entity": 57,
+          "turn": 4,
+          "triggered": 4,
+          "created": false
+        },
+        {
+          "card": "EX1_289",
+          "entity": 41,
+          "turn": 7,
+          "triggered": 7,
+          "created": false
+        }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1190,
+          1245,
+          1310,
+          1430,
+          2456,
+          2512,
+          2634,
+          2791
+        ],
+        "how": "TURN=7 (1190): 57 into SECRET (1245); TURN=8 (1310): shown EX1_294 (1430); TURN=13 (2456): 41 into SECRET (2512); TURN=14 (2634): shown EX1_289 (2791)"
+      }
+    }
+  ]
+}

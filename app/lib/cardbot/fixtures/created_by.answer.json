@@ -1,0 +1,94 @@
+{
+  "fixture": "created_by.log.gz",
+  "about": "An old log. The opponent is player 1. Your Skulking Geist destroys the 1-cost spells in their deck, which shows Potion of Madness from their deck (revealed); a card made during play (entity 73) is later played as Servant of Kalimos. This old log gives no CREATOR tag, so the maker is not asserted. Line numbers are the unzipped log's own (1 = its first line). Turn numbers are each player's own (the game's TURN tag, halved and rounded up). A list path like opponent.seen[how=secret] keeps the seen cards of that kind, in the order they were seen. Old logs (no DebugPrintGame lines) carry no mode, format or player names the reader can tie to a player, so those entries are left out for them.",
+  "entries": [
+    {
+      "path": "you.player",
+      "expect": 2,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          330,
+          337,
+          338
+        ],
+        "how": "SHOW_ENTITY 60 CFM_060 with ZONE=HAND and CONTROLLER=2"
+      }
+    },
+    {
+      "path": "opponent.hero",
+      "expect": "HERO_09a",
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          268
+        ],
+        "how": "FULL_ENTITY 64 HERO_09a, player=1"
+      }
+    },
+    {
+      "path": "over",
+      "expect": true,
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          3213
+        ],
+        "how": "GameEntity STATE=COMPLETE"
+      }
+    },
+    {
+      "path": "opponent.seen[how=revealed]",
+      "expect": [
+        {
+          "card": "CFM_603",
+          "entity": 12,
+          "turn": 6
+        }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          60,
+          2137,
+          2223,
+          2224,
+          2254
+        ],
+        "how": "player 1's deck card 12 (60); TURN=12 (2137); POWER of your Skulking Geist (2223); SHOW_ENTITY 12 CardID=CFM_603 in DECK (2224); moved to SETASIDE (2254)"
+      }
+    },
+    {
+      "path": "opponent.seen[entity=73]",
+      "expect": [
+        {
+          "how": "played",
+          "card": "UNG_816",
+          "turn": 6,
+          "created": true
+        }
+      ],
+      "source": {
+        "kind": "hand-checked",
+        "by": "CARDBOT builder session local_4b3917e3",
+        "date": "2026-12-06",
+        "lines": [
+          1685,
+          1695,
+          1937,
+          1979,
+          1986
+        ],
+        "how": "entity 73 made in SETASIDE (1685) and put in hand (1695) during play; TURN=11 (1937); PLAY block (1979); SHOW_ENTITY 73 CardID=UNG_816 (1986)"
+      }
+    }
+  ]
+}

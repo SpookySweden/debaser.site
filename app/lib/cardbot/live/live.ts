@@ -6,6 +6,7 @@
  * (CONNECT LOGS FOLDER, RECONNECT, FORGET) live here, on the page, because only a press may ask the browser for leave.
  */
 import { useEffect, useSyncExternalStore } from 'react';
+import type { MatchView } from '../hearthstone/events';
 import type { LiveStatus } from './connection';
 import { foldersCanBePicked, forgetFolder, keepFolder, keptFolder, mayRead, pickFolder, type LogsFolder } from './folder';
 import type { FromReader, ToReader } from './reader';
@@ -16,9 +17,11 @@ export type LiveView = {
   /** Lines read and refused reads tried again since the reader started (shown small, and read by the drive). */
   lines: number;
   refused: number;
+  /** The newest match in the log (push 3). */
+  match: MatchView | null;
 };
 
-const FIRST: LiveView = { status: { kind: 'looking' }, lines: 0, refused: 0 };
+const FIRST: LiveView = { status: { kind: 'looking' }, lines: 0, refused: 0, match: null };
 let view = FIRST;
 const listeners = new Set<() => void>();
 const set = (next: Partial<LiveView>): void => {
@@ -47,8 +50,9 @@ function follow(picked: LogsFolder): void {
     set({ status: { kind: 'no-reader', picked: picked.name } });
     return;
   }
-  set({ status: { kind: 'starting', picked: picked.name }, lines: 0, refused: 0 });
-  worker.onmessage = (event: MessageEvent<FromReader>) => set({ status: event.data.status, lines: event.data.lines, refused: event.data.refused });
+  set({ status: { kind: 'starting', picked: picked.name }, lines: 0, refused: 0, match: null });
+  worker.onmessage = (event: MessageEvent<FromReader>) =>
+    set({ status: event.data.status, lines: event.data.lines, refused: event.data.refused, match: event.data.match });
   worker.onerror = () => set({ status: { kind: 'no-reader', picked: picked.name } });
   worker.postMessage({ type: 'follow', folder: picked, picked: picked.name } as unknown as ToReader);
 }
@@ -102,7 +106,7 @@ export async function forgetLogsFolder(): Promise<void> {
   stopReading();
   folder = null;
   if (key !== null) await forgetFolder(key);
-  set({ status: { kind: 'none' }, lines: 0, refused: 0 });
+  set({ status: { kind: 'none' }, lines: 0, refused: 0, match: null });
 }
 
 /**
