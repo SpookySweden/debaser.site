@@ -237,6 +237,10 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
     const main = await store.addAvatarVersion(id, { src: 'https://files.test/main.png' });
     const mainId = main.avatar.currentVersionId;
     assert.ok(mainId !== null, `${name}: a picture filed the usual way is the main one`);
+    // The owner moved the main picture's square: a frame's picture must leave it where it is (code review, 2026-12-06).
+    await store.saveProfile(id, { avatarCrop: { x: 0.2, y: 0.8 } });
+    const cropBefore = (await store.getProfile(id)).avatarCrop;
+    assert.notDeepEqual({ x: cropBefore.x, y: cropBefore.y }, { x: 0.5, y: 0.5 }, `${name}: (the square was moved off the middle)`);
 
     writes.length = 0;
     uploads.length = 0;
@@ -245,6 +249,7 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
     const after = await store.getProfile(id);
     assert.equal(after.avatar.currentVersionId, mainId, `${name}: the frame's picture does NOT become the main picture`);
     assert.equal(after.avatar.versions.length, 2, `${name}: it is in the PICTURE history`);
+    assert.deepEqual(after.avatarCrop, cropBefore, `${name}: and the main picture's square stays where the owner put it`);
     const entry = after.avatar.versions.find((version) => version.id === framed);
     assert.ok(entry !== undefined, `${name}: the id answered is the version just filed`);
     assert.deepEqual({ version: entry.version, src: entry.src, note: entry.note }, { version: 2, src: `https://files.test/avatars/${id}/frame.png`, note: 'FILED FOR A PICTURE FRAME' }, `${name}: numbered next, with its address and its note`);

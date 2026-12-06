@@ -12,7 +12,15 @@ const findIn = (base, tail) => [base, path.join(base, 'lib'), path.join(base, 'a
 const plants = [
   ['the frame asks for the main picture', 'profile/frame-picture.js', ['note: exports.FRAME_PICTURE_NOTE, makeMain: false', 'note: exports.FRAME_PICTURE_NOTE, makeMain: true']],
   ['the mock store ignores the switch', 'profile/mock-profile-repository.js', ['if (input.makeMain === false)', 'if (false)']],
-  ['the supabase store ignores the switch', 'profile/supabase-profile-repository.js', ['if (input.makeMain !== false)', 'if (true)']],
+  [
+    'the mock store keeps the main picture but resets its square (code review, 2026-12-06)',
+    'profile/mock-profile-repository.js',
+    [
+      'return { ...profile, avatar: { ...profile.avatar, versions: [...profile.avatar.versions, entry] } };',
+      'return { ...profile, avatar: { ...profile.avatar, versions: [...profile.avatar.versions, entry] }, avatarCrop: { ...profile.avatarCrop, x: avatar_crop_1.DEFAULT_AVATAR_CROP.x, y: avatar_crop_1.DEFAULT_AVATAR_CROP.y } };',
+    ],
+  ],
+  ['the supabase store ignores the switch','profile/supabase-profile-repository.js', ['if (input.makeMain !== false)', 'if (true)']],
 ];
 let red = 0;
 for (const [what, tail, [from, to]] of plants) {
