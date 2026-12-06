@@ -22,6 +22,7 @@ const URL_ = arg('url', arg('base') ? `${arg('base')}/animate` : 'http://localho
 const OUT = arg('out', 'Temp/browse/animate');
 const ONLY = arg('only', '');
 const HEADED = process.argv.includes('--headed');
+const WIDTH = Number(arg('width', '1440'));
 
 let failures = 0;
 function pass(name, detail = '') {
@@ -1769,6 +1770,9 @@ phases.pixel = async (page, shot) => {
   await page.locator('[data-animate-pixel-size="32"]').click();
   await page.waitForFunction(() => window.__animate.project.pixel !== undefined, null, { timeout: 10000 });
   await shot('pixel-new');
+  await page.getByRole('button', { name: '[ DRAW FOR A SLOT ]' }).click();
+  check('DRAW FOR A SLOT lists the slots with their sizes', (await page.locator('[data-animate-slot]').count()) > 10);
+  await shot('pixel-slots');
   await page.getByRole('dialog', { name: 'PROJECTS' }).getByRole('button', { name: '[ CLOSE ]' }).click();
   const made = await state(page, () => ({ w: window.__animate.project.width, h: window.__animate.project.height, fps: window.__animate.project.fps, pixel: window.__animate.isPixel }));
   check('NEW > PIXEL > 32 makes a 32 x 32 pixel project at 12 fps', made.w === 32 && made.h === 32 && made.fps === 12 && made.pixel, JSON.stringify(made));
@@ -1785,6 +1789,10 @@ phases.pixel = async (page, shot) => {
     afterPencil === null ? 'no drawing' : `solid ${afterPencil.solid}, between ${afterPencil.between}, ${[...afterPencil.colours].join(' ')}`,
   );
   await shot('pixel-pencil');
+  await page.keyboard.press('x');
+  await page.waitForTimeout(150);
+  await shot('pixel-tools');
+  await page.keyboard.press('Escape');
 
   // The bucket, TOUCHING: the line does not close anything, so every clear pixel takes the colour.
   await pickColour(page, 'ROSE');
@@ -1836,7 +1844,7 @@ phases.pixel = async (page, shot) => {
   const context = await chromium.launchPersistentContext(profile, {
     executablePath: findChrome(), // the first browser found (Edge when Chrome is missing), as scripts/browser.cjs does
     headless: !HEADED,
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: WIDTH, height: 900 },
     acceptDownloads: true,
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
