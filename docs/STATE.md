@@ -157,13 +157,14 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
-- CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): pushes 1+2 pushed together 2026-12-06. On
+- CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): pushes 1+2 live (41c37928, 2026-12-06). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
   everyone), pressing opens their profile; your own name with none shown gets a dotted MAKE YOURS (only you) opening
   [ CHAR ]; guests see names alone ("guests stay out"). One batched read per page (`portrait-cache.ts`, both repository
-  halves). Checks `Temp/check-character-{portrait,daily}.cjs`, drive `scripts/drive-character-portrait.cjs`. Next: push 3
-  (companion greets on the day's first page, ROOM, NAME CARD "TODAY: <MOOD>").
+  halves). Checks `Temp/check-character-{portrait,daily}.cjs`, drive `scripts/drive-character-portrait.cjs`. Push 3
+  (2026-12-06): your companion plays the day's greeting once on your first page of the Stockholm day (per browser), a
+  profile's ROOM owner opens with it, and the NAME CARD reads a small "TODAY: <MOOD>" while the owner shows a character.
 - DOWNLOAD MY THINGS (R1130-69, `SPEC-download-my-things.md`, 4 pushes): push 1 "the gather list" live (962bed17,
   2026-12-06), nothing on screen, no database change. `app/lib/export/contents.ts`: 33 parts (what you made, then what the
   site keeps about you), each read only by its owner column or by ids gathered before it, exactly the named columns; COMMS
