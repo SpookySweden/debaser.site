@@ -42,8 +42,15 @@ working sessions' status notes.
     extension are installed. The four regions around spawn (8 by 8 km in all) are baked into far-terrain packs. Bedrock players get their own far view
     past render distance, and block changes show in it a minute after they stop (raised land only; lowered land at the
     next login). Changed regions are baked again while nobody is on. Admin commands: `/bh status | bake | changed |
-    view`. Proven with scripted Bedrock clients on a private test copy; not yet seen in a real Bedrock client (Waiting
-    on Luke).
+    view | rebake`. Proven with scripted Bedrock clients on a private test copy.
+  - First real Bedrock join (Luke, 2026-12-06) showed a black surface over the near ground. Fixed in mod `master`
+    `6d88276`: the far land is lit, nothing covers the near ground, and packs carry no normal maps (Luke: "Drop it").
+    Installed live and re-baked at 14:01. A Bedrock player downloads the four packs again once, 70 MB in all (was
+    about 135). Not yet seen in game after the fix (Waiting on Luke).
+  - Known issue: re-bakes on an empty server have twice frozen the Java process for a few seconds, and CoreProtect
+    then stopped logging until a restart (2026-12-05 and 2026-12-06; restarted both times). Likely cause: the
+    scheduled task's low memory priority pages the server out. The fix is in the runner, not the mod; it waits on the
+    coordinator.
 - Also on SERVER: SSH (key only), Tailscale (`debaser-server`, nothing public), LibGen through a Proton WireGuard split
   tunnel plus the shadow proxy behind `/shadow`, SUNSHINE's screen engine (`G:\DEBASER-HOST\engine`).
 - The gaming PC (192.168.0.30, SSH alias `gaming-pc` from SERVER) is a SCREENS device and, since 2026-11-27, the heavy
@@ -942,7 +949,9 @@ the old notes folders (`docs/sessions.md`, "Notes").
      `co rollback`.
   3. Far terrain (steps C and D): join from Bedrock and look past render distance for the far land: hills, lakes and
      coast in the real world's colours, east and west the right way round. Try `/bh view low`, `medium` and `high`,
-     noting the frame rate for each. The first join downloads four packs, about 135 MB in all.
+     noting the frame rate for each. The next join downloads the four new packs, 70 MB in all (the fix of 2026-12-06:
+     the far land should be lit, with nothing laid over the ground near you; look for a gap or an overlap where the
+     real world ends).
 - Tailscale: the laptop, phone and gaming PC join his tailnet so sessions and the heavy lane can reach them (his choice,
   2026-11-27; `docs/sessions.md`, "Which machine does what"). On each: get Tailscale (tailscale.com/download on the laptop
   and PC, the app store on the phone), open it, sign in with the same account SERVER (`debaser-server`) uses; nothing else

@@ -66,6 +66,11 @@ link to the server and the explaination available on the website as a project."
     with copy buttons; swappable later for a nicer name without touching the server.
 12. **Consoles:** "Both": MCXboxBroadcast as the main way (the server shows in the console's Friends tab via a bot Xbox
     account Luke creates himself; Claude never sees its password), with BedrockConnect DNS steps on the page as backup.
+13. **Restart for the first-join fix (2026-12-06, through the coordinator):** "Whenever ready (Recommended)". The live
+    server may be restarted with `rcon.ps1 stop` once nobody is online.
+14. **Depth shading (2026-12-06, through the coordinator):** "Drop it, ~45 MB (Recommended)". Packs carry no normal maps,
+    only colour and MER. The first download is about a third of the size. Vibrant Visuals loses only the per-pixel depth
+    shading on far land.
 
 ## Firm lines for the build
 - **The mod's code stays its own repo**, not inside debaser.site. First step pushes it to a new private GitHub repo
@@ -228,6 +233,52 @@ preset, a block change showing in the far view within the patch delay; and a Jav
     copes with 1,365 tile textures in one pack;
   - a Java client in game. Carriers are hidden from everyone but their owner, and Java players get no far view, so a
     Java client receives nothing; that is reasoned, not watched.
+
+*Fix after the first real Bedrock join (2026-12-06; mod commits `7763a76`, `6d88276`):*
+- **What the join showed** (Luke, Windows 1.26.65): a flat black surface over the near ground right up to the player,
+  black silhouettes on the horizon, and patches every minute with nobody building.
+- **Causes:**
+  - Black: carriers stood 4 blocks under the eye, inside the ground. Bedrock lights a model by the block its entity is
+    in, so everything drew at light 0.
+  - The surface: level-1 tiles that cross the edge of the real chunks (view-distance 10, so 160 blocks) were placed at
+    full size over the real ground.
+  - The noise: grass spreading, ice forming, leaves decaying and similar events fire all the time around a new
+    player, and each patch re-placed all of his carriers.
+- **Fix:**
+  - Carriers stand at the eye. They are re-placed after climbing 1.5 blocks, dropping 3 or walking 16.
+  - Each tile model is cut into 8 x 8 squares (a level-1 square is one chunk). Four mask properties (`bh:m0..m3`)
+    hide squares through the render controller's part visibility. The far view hides every square whose chunk the
+    server is sending that player, using vanilla's own tracking test. A partly hidden tile is scaled by the distance
+    of its visible part, and patch columns on hidden squares are dropped.
+  - No normal maps (decision 14). The pack layout number (`FORMAT 2`) is part of each pack's version, so every player
+    downloads the new packs once.
+  - `/bh rebake all|rx rz` (admin) bakes regions again from their saved land, about 2-3 minutes a region.
+  - The four noisy natural events are no longer watched. Breaking, placing, burning, explosions, pistons and tree
+    growth still are.
+- **Proven:**
+  - Core Tests: 25 pass, including "baked boxes never cross a square, and the model has 64 square bones" and "square
+    masks hide exactly the chosen squares".
+  - Test copy, with two scripted Bedrock clients:
+    - the region types announce the four masks;
+    - 3 near tiles were masked (28 squares hidden);
+    - carriers stand at the eye (y 80.62, was 76.62);
+    - a stone tower came back as 6 `bh:patch` carriers decoding to stone at its cells;
+    - each client got only its own 28 carriers.
+- **Live, 2026-12-06 14:01:**
+  - Jars installed, restarted, and all four regions re-baked. The packs total 70 MB (20.3, 18.2, 17.4 and 14.2 MB),
+    down from about 135 MB: half, not the third that was estimated.
+  - After the `server-ip=127.0.0.1` change, RCON and the public Java ping both work.
+- **Found while re-baking:**
+  - The Paper watchdog reported a stalled server, and CoreProtect then stopped writing ("Database writes halted").
+    Block logging and rollback were off until the restart that followed.
+  - It also happened during the 2026-12-05 bakes. Each time the server was empty and its own thread idle, so the
+    whole Java process froze.
+  - Likely cause: the scheduled task's priority 7 also lowers the process's memory priority. The 2.6 GB heap was found
+    paged down to about 210 MB, and the pack build then touched it.
+  - Not fixed (the runner and its task are not the mod's). The automatic re-bake of stale regions while nobody is on
+    can repeat it.
+- **Not yet proven in game:** whether the hidden squares meet Bedrock's own render circle without a gap or overlap
+  (about one chunk either way is possible), lighting under roofs, frame rate per preset, and phone memory.
 
 **E. Consoles.** MCXboxBroadcast extension with Luke's bot account; BedrockConnect steps written for the page.
 **Proof:** the server shows as a joinable friend's world on a console or the Xbox app.
