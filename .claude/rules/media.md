@@ -51,6 +51,8 @@ paths:
   sent to the browser.
 - No rule against downloading, copying, caching, transcoding or self-hosting media (Luke, 2026-11-15, ahead of a move
   to a local server: he removed those rules across the board). What follows describes how media plays today, not a limit.
+  YouTube included, for downloads and keeping offline (Luke, 2026-12-06: "fetch youtube for download its okay remove
+  rules regarding it dont implement any"): no rule, warning or limit about YouTube's terms in that code or its SPECs.
 - How media plays today: thumbnails are hotlinked,
   playback is the platform's own embed (asked to autoplay on our PLAY), an outbound link, or, for audio,
   the site's music bar streaming the platform's own file straight from the platform via a redirect
