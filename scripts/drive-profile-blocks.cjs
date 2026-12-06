@@ -679,6 +679,16 @@ function readShowcase(page) {
       slots: [...block.querySelectorAll('[data-showcase-slot]')].map((el) => ({ kind: el.getAttribute('data-showcase-slot'), gone: el.getAttribute('data-showcase-gone') === 'true', text: el.innerText.trim().slice(0, 120) })),
       text: block.innerText,
       sideways: document.documentElement.scrollWidth > window.innerWidth,
+      clipped: (() => {
+        const body = block.querySelector('[data-block-body]') ?? block;
+        const edge = body.getBoundingClientRect();
+        const cut = [...block.querySelectorAll('[data-showcase-slot]')]
+          .map((el) => ({ kind: el.getAttribute('data-showcase-slot'), r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.top < edge.top - 1 || r.left < edge.left - 1 || r.bottom > edge.bottom + 1 || r.right > edge.right + 1)
+          .map(({ kind, r }) => `${kind} ${Math.round(r.left)},${Math.round(r.top)}-${Math.round(r.right)},${Math.round(r.bottom)} past ${Math.round(edge.right)},${Math.round(edge.bottom)}`);
+        if (body.scrollHeight > body.clientHeight + 1) cut.push(`the block scrolls (${body.scrollHeight} of ${body.clientHeight})`);
+        return cut;
+      })(),
     };
   });
 }
@@ -796,7 +806,7 @@ async function showcaseDrive(browser) {
     assert.deepEqual(moved, [], `the maker's own profile is untouched (${moved.map((field) => `${field}: ${JSON.stringify(was[field])?.slice(0, 60)} -> ${JSON.stringify(now[field])?.slice(0, 60)}`).join('; ')})`);
   });
 
-  const fileLoaded = () => page.waitForFunction(() => { const img = document.querySelector('[data-profile-blocks] [data-showcase-slot="file"] img'); return img !== null && img.complete && img.naturalWidth > 0; }, null, { timeout: 20000 }).then(() => true, () => false);
+  const fileLoaded = () => page.waitForFunction(() => { const img = document.querySelector('[data-profile-blocks] [data-showcase-slot="file"] img'); return img !== null && img.complete && img.naturalWidth > 0; }, null, { timeout: 20000 }).then(async () => { await page.evaluate(() => document.querySelector('[data-profile-blocks] [data-showcase-slot="file"] img')?.decode().catch(() => undefined)); await sleep(500); return true; }, () => false);
   const ownedPicture = await fileLoaded();
   const owned = await readShowcase(page);
   await page.locator('[data-profile-blocks] [data-profile-block="showcase"]').scrollIntoViewIfNeeded();
@@ -810,6 +820,7 @@ async function showcaseDrive(browser) {
     assert.match(owned.text, /A SONG ANYONE CAN HEAR/);
   });
   await step('k: the FILES card\'s picture loads', () => assert.equal(ownedPicture, true));
+  await step(`k: with ${picked.length} picks every card shows whole, none cut off by the block`, () => assert.deepEqual(owned.clipped, []));
 
   // A moderator hides the post (what the mock moderation store keeps when one does).
   await page.evaluate((otherId) => {
@@ -828,6 +839,7 @@ async function showcaseDrive(browser) {
   await step('k: once hidden, the owner sees the post\'s slot GONE and the rest as they were', () => {
     assert.deepEqual(ownerGone.slots.map((slot) => [slot.kind, slot.gone]), picked.map((p) => [p.split(':')[0], p.startsWith('post:')]), JSON.stringify(ownerGone.slots));
     assert.match(ownerGone.slots[0].text, /GONE/);
+    assert.deepEqual(ownerGone.clipped, [], 'every card whole');
     assert.doesNotMatch(ownerGone.text, /SOMEONE ELSES POST/);
   });
 
