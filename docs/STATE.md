@@ -408,6 +408,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   sources. Nothing new on the shelf yet: MATCH %, VERSIONS, TRY and the fallback are push 2. Proof:
   `check-playlist-versions` 64 (14 planted bugs red), `drive-playlist-import` 22/22 on mock (new step j2: an import saved
   before keeps FIND OTHER VERSIONS). 500 songs with their versions: 628 KB a row.
+  SEE THEM, USE THIS, FALLBACK (R1206-06 push 2) is live: an imported song on a playlist shows MATCH 92% and a folded
+  [ VERSIONS (3) ] (score, source, channel, length, reasons; TRY for anyone who can play, USE THIS for the owner, saved at
+  once). When the version playing in your room won't play, the room plays the next best at once with "<TITLE>: THE PICKED
+  VERSION WON'T PLAY, PLAYING THE NEXT BEST" (4 tries, never one twice a visit, nothing saved); the owner's row says
+  WON'T PLAY with FIND ANOTHER. No database change. Proof: `check-playlist-versions` 100 (10 more planted bugs red),
+  `drive-playlist-import` step n (red with the fallback off), `drive-roomui` 2 and 4. Not covered: a song the bar plays
+  with no room; on the mock profile the shelf's PLAY reached the room empty (older behaviour, as drive-profile-playlists notes).
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.

@@ -96,6 +96,44 @@ None.
 - Proof: `check-playlist-versions.cjs` (64, including a sweep that every reason the real matcher gives is one the guard keeps; red before the build; 14 planted bugs each red, `Temp/r0564/versions-mutants.cjs`
   in the lane's worktree); `check-playlist-import` green with one exact-shape line updated on purpose.
 
+## As built, push 2 (2026-12-06, DOWNLOADS): SEE THEM, USE THIS, FALLBACK
+- The playlist row (`QueuePlaylists.tsx`, which MEDIA-WINDOW's YOURS fold draws too): an imported song shows
+  `MATCH 92%` (the fit of the version that plays; its explain line: "OFFICIAL AUDIO, SAME LENGTH: THE CLOSEST OF THE 4
+  VERSIONS FOUND", or "THE ONLY VERSION FOUND") and `[ VERSIONS (3) ]`. A song added by hand, or imported before push 1,
+  shows neither. VERSIONS folds open under the row, best first: score, source (YOUTUBE / YOUTUBE MUSIC / INTERNET
+  ARCHIVE / DEBASER), channel, length and reasons, with `[ ▶ TRY ]` for anyone who can play and `[ USE THIS ]` for the
+  owner only (`versions-view.ts`, pure).
+- TRY plays that version now in your main room (`playInMainRoom`), in the place of what plays; what waits in the queue is
+  left as it was. Opening VERSIONS plays and stops nothing.
+- USE THIS (`pickVersion`, `import-draft.ts`) saves at once: the version becomes the playlist's pick with its own score
+  and reasons, the old pick joins the versions by its score (still 4 at most), and the result goes through the guard. A
+  version already in the playlist as another song is refused ("THAT VERSION IS ALREADY IN THIS PLAYLIST AS ANOTHER SONG.").
+  The bar says "<TITLE> NOW PLAYS THE N% VERSION."
+- The FALLBACK (`play-versions.ts`, `WatchRoom.tsx`): PLAY and QUEUE on a playlist remember its songs' versions for the
+  visit. When the version playing in a music room can't play (any YouTube player error, the -1 of a player that never
+  loads included, or a video/audio file that fails), the host's room plays the next best version not yet failed in its
+  place, at once, through the room's own `playHere`; no 5-second dead-link wait. At most 4 tries a song, never the same
+  version twice in one visit; a failed version is remembered for this visit only. Nothing is saved: the playlist keeps
+  its pick, and the owner's row says `WON'T PLAY` with `[ FIND ANOTHER ]` (R1205-22's IMPORT window, that song only).
+  When no version is left the room moves on as it always did.
+- The bar's note, for 8 seconds, with the song's real title (the imported original's, else the link's), upper case:
+  `<TITLE>: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST`. For example
+  "PIER SONG: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST".
+- Changed from the plan: no entry-link swap in `own-room.ts`. The room's existing `playHere` puts the next version on
+  (as TRY does), so `own-room.ts` is untouched and only `WatchRoom.tsx`'s two onError paths changed.
+- Not covered: a song the music bar plays on its own outside a room (an `audio` link played by the bar alone, with no
+  room) has no fallback; it skips as before. Visitors' rooms never fall back (only the host's room acts).
+- Proof: `check-playlist-versions.cjs` (the push 2 block: the row, the explain line, the keys for owner and visitor, the
+  note, USE THIS and back, the fallback chain and its limits; 100 in all, red first on the old code; 10 more planted bugs
+  each red, `Temp/r0564/versions-mutants.cjs`);
+  `drive-playlist-import.cjs` step n, runnable alone with `--only n` (MATCH and VERSIONS on screen; TRY plays the tape
+  in your room and leaves the queue; folding VERSIONS stops nothing; TRY on a YouTube version that won't load falls back
+  through the pick (marked WON'T PLAY, with FIND ANOTHER) and take 3 to the tape, with the note, the playlist unchanged;
+  USE THIS saved; no sideways scroll at 390; red with the fallback switched off in `WatchRoom.tsx`). The drive reaches
+  the fallback through TRY: on a cold mock profile the shelf's PLAY fills the queue but the room reads it empty (as
+  drive-profile-playlists notes), so PLAY's remembering of the versions is proved by the check, not on screen.
+  `drive-roomui.cjs` steps 2 and 4 still green.
+
 ## Reuse
 Already here: the matcher's scores and reasons (`match.ts`), the IMPORT window's version rows (`PlaylistImportSection.tsx`
 MatchRow: source line, reasons, PLAY), the floating player (`playFloating`), FIND ANOTHER (R1205-22), the items' jsonb.
