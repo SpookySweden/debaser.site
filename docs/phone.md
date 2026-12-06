@@ -533,7 +533,7 @@ router) and tests what it draws, including that every key carries its words for 
   pings only home-screen sites); inside the DEBASER Android app (its WebView has no web pings) a line says pings come
   later there; a browser with no pings says so.
 - **How it runs**: the browser's own push service (Google for Android Chrome) carries a locked ping; nothing new outside.
-  `public/sw.js` (no fetch handler: it caches nothing) shows it and opens only `/m` addresses. `app/lib/push/client.ts`
+  `public/sw.js` shows it and opens only `/m` addresses (the same worker keeps the asleep page, below). `app/lib/push/client.ts`
   subscribes and keeps the phone in `push_subscriptions` (mock: localStorage, `repository.ts`). In the database, two
   triggers (a new bell line, a new COMMS message) call `/api/notify/push` through `pg_net` only when the member has a
   phone; the route (`app/lib/push/send.ts`) asks the database which phones and what to say (`notify_push_payload`,
@@ -547,6 +547,29 @@ router) and tests what it draws, including that every key carries its words for 
 - Proof: `check-pings-route` (a ping unlocked with the made-up phone's own key), `check-pings-key`, `drive-phone-pings`
   1-8 (the browser's push service is the one stand-in; pings are handed to the real worker through Chromium). Not
   provable here: a real phone's tray and its tap (Luke's burst test).
+
+## DEBASER_OS IS ASLEEP (R1205-27; Luke's Q14, 2026-12-05: "Yes, with the pings (Recommended)")
+- **What a reader sees**: with SERVER off, a phone that has opened any phone page before gets a DEBASER page instead of
+  the browser's grey error: DEBASER_OS IS ASLEEP, a line on why, IT LAST ANSWERED <day, time> (when known), [ TRY AGAIN ],
+  in the reader's own theme. It asks the site every 30 s by itself and opens the page that was asked for once it answers.
+  The address stays the one asked for. Inside the DEBASER Android app the app's own native asleep screen shows instead.
+  When the PHONE has no connection (not SERVER), the same page says THIS PHONE IS OFFLINE and opens the page by itself the
+  moment the connection is back.
+- **Beside Cloudflare's asleep page**: since 2026-11-20 a Cloudflare Worker in front of the site (`cloudflare/asleep`,
+  HOSTING, its own check `check-asleep-worker`) answers every visitor with its own DEBASER_OS IS ASLEEP page (503, fixed
+  colours) while SERVER is off. A phone with this worker sees that 503, which is one of the down answers, and shows its
+  kept page instead: the same message in the reader's theme, with IT LAST ANSWERED. Without the worker (a desktop, a
+  phone that never opened a phone page) Cloudflare's page still shows. The Cloudflare Worker is not changed.
+- **How it runs**: every phone page registers the site's one worker (`app/lib/shell/asleep-worker.ts`, from `PhoneShell`;
+  skipped when `window.debaserShell` is there). `public/sw.js` keeps one page, `/asleep` (`app/asleep/route.ts`: built
+  once, self-contained, no file to fetch; the theme boot script and the visitor default theme's colours), in the
+  `debaser-asleep-v1` store, and notes when a page last loaded (`/asleep/last`). For page loads only, it asks the site
+  first (with navigation preload, so no slower) and hands back what the site sent; on no answer at all, or on the
+  tunnel's "server down" answers (502-504, 520-527, 530), it shows `/asleep`. Data requests, scripts, pictures, sockets,
+  form sends, other sites and `/asleep` itself never pass through it, and no other page is ever cached. No database.
+- Proof: `check-asleep-sw` (the worker run in a sandbox: each answer, the store, what it never touches; red with the
+  worker from before, and without the down codes), `drive-phone-asleep` (a real browser offline on mock: no worker in the
+  faked app, the asleep page saying the phone is offline, TRY AGAIN, back again by itself, the SERVER-off wording). Not provable here: SERVER really off behind the real tunnel (Luke).
 
 ## PLAY AND TOOLS (step 11; `android-step11-plan.md`)
 - **YOUR DESK** (11a, `/m/desk`): the desktop window's own `DeskBody` (`PhoneDesk.tsx`), its sections (CONTINUE READING,

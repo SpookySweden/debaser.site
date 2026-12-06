@@ -1,12 +1,22 @@
 /*
- * DEBASER's phone pings (R1130-71; Luke's Q9 "Site's own web pings"). Registered only when a member turns PING THIS PHONE
- * on (app/lib/push/client.ts). It does two things and nothing else: shows a ping, and opens the phone address a ping
- * names when it is tapped. It has no fetch handler and caches nothing, so every page loads from the site exactly as it
- * would without it.
+ * DEBASER's phone worker: the pings (R1130-71; Luke's Q9 "Site's own web pings") and the asleep page (R1205-27; Luke's
+ * Q14, 2026-12-05: "Yes, with the pings (Recommended)"). Registered on every phone page (app/lib/shell/asleep-worker.ts),
+ * never inside the DEBASER Android app, and by PING THIS PHONE (app/lib/push/client.ts).
+ *
+ * It does three things and nothing else: shows a ping; opens the phone address a ping names when it is tapped; and when a
+ * page cannot be loaded because the site is off (SERVER switched off: no answer at all, or the tunnel's "server down"
+ * answer), shows the one page it keeps, /asleep. Every page is asked of the site first and handed back as the site sent it;
+ * nothing else is cached, and nothing but page loads (no data, pictures, scripts or sockets) ever passes through here.
  */
 
 const SITE = self.location.origin;
 const FALLBACK = '/m/notifications';
+const STORE = 'debaser-asleep-v1';
+const ASLEEP = '/asleep';
+/** When the site last answered a page, for the asleep page's "IT LAST ANSWERED" line. */
+const LAST = '/asleep/last';
+/** What Cloudflare's tunnel answers when the computer behind it is off or not answering (502-504, 520-527, 530). */
+const DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 /** Only a phone address on this site is ever opened. */
 function placeOf(url) {
@@ -14,8 +24,59 @@ function placeOf(url) {
   return url;
 }
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+/** Keeps a fresh asleep page; a failure (offline at install) leaves it for the next answered page to fetch. */
+async function keepAsleepPage() {
+  const store = await caches.open(STORE);
+  await store.add(new Request(ASLEEP, { cache: 'reload' }));
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(keepAsleepPage().catch(() => undefined).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(names.filter((name) => name.startsWith('debaser-asleep-') && name !== STORE).map((name) => caches.delete(name)));
+      // The page is asked for while the worker starts, so a page load waits no longer than it did without it.
+      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => undefined);
+      await self.clients.claim();
+    })(),
+  );
+});
+
+async function asleepPage() {
+  const store = await caches.open(STORE);
+  return (await store.match(ASLEEP)) || null;
+}
+
+async function noteAnswered() {
+  const store = await caches.open(STORE);
+  await store.put(LAST, new Response(String(Date.now()), { headers: { 'content-type': 'text/plain' } }));
+  if (!(await store.match(ASLEEP))) await keepAsleepPage();
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.mode !== 'navigate' || request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== SITE || url.pathname === ASLEEP || url.pathname.startsWith(`${ASLEEP}/`)) return;
+  event.respondWith(
+    (async () => {
+      let answer;
+      try {
+        answer = (await event.preloadResponse) || (await fetch(request));
+      } catch {
+        // No answer at all: the site is off, or this phone is offline.
+        return (await asleepPage().catch(() => null)) || Response.error();
+      }
+      if (DOWN.has(answer.status)) return (await asleepPage().catch(() => null)) || answer;
+      event.waitUntil(noteAnswered().catch(() => undefined));
+      return answer;
+    })(),
+  );
+});
 
 self.addEventListener('push', (event) => {
   let ping = {};

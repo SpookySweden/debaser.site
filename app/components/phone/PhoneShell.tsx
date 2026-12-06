@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { desktopAddressFor } from '../../lib/phone/destinations';
 import { switchHref } from '../../lib/phone/layout-choice';
+import { registerAsleepWorker } from '../../lib/shell/asleep-worker';
 import { useEdgeReserve } from '../../lib/ui/use-edge-reserve';
 import { useOptionalAuth } from '../AuthProvider';
 import { useNotifications } from '../NotificationsProvider';
@@ -77,6 +78,8 @@ export default function PhoneShell({ children }: { children: React.ReactNode }) 
   const foot = useRef<HTMLElement>(null);
   useEdgeReserve(top, '--top-bar', true);
   useEdgeReserve(foot, '--bottom-bar', true);
+  // The asleep page's worker (R1205-27): DEBASER_OS IS ASLEEP the next time SERVER is off; never in the Android app.
+  useEffect(registerAsleepWorker, []);
 
   return (
     <div className="phone-shell" data-typing={typing || undefined}>

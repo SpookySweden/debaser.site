@@ -1,0 +1,21 @@
+heavy-step: remote lane: running on SERVER (the GAMING PC: 3 of 3 jobs already running; switches in force: gaming-pc.gpu-off (set 6 h 29 min ago))
+heavy-step: second lane: not yet (the second lane is in use (HOSTING-UPDATE))
+heavy-step: waiting, LEAGUEBOT is running: npm run verify
+heavy-step: ANDROID runs in SERVER's SECOND LANE beside the turn: node Temp/run-mock-drive.cjs scripts/drive-phone-asleep.cjs
+mock dev server on http://localhost:3362
+PASS  1 inside the DEBASER app (bridge on the page): a phone page registers no worker  -- []
+PASS  2 a phone page registers the site's worker (/sw.js) for the whole site  -- {"worker":"http://localhost:3362/sw.js","scope":"http://localhost:3362/","page":true}
+PASS  2 ...and it keeps the asleep page
+PASS  3 site unreachable: a phone page shows the asleep page at the address asked for  -- {"title":"THIS PHONE IS OFFLINE","why":"offline","line":"DEBASER CANNOT BE REACHED WITHOUT A CONNECTION. IT OPENS AGAIN AS SOON AS THIS PHONE IS BACK ONLINE.","key":"[ TRY AGAIN ]","last":"IT LAST ANSWERED SUN 6 DEC, 13:55.","theme":"tigerbread-crumb","paper":"#fbefd9","background":"rgb(251, 239, 217)","wide":"390/390","url":"/m/forum","online":false} (controlled before: true)
+PASS  3 ...saying this PHONE is offline, not SERVER  -- THIS PHONE IS OFFLINE / DEBASER CANNOT BE REACHED WITHOUT A CONNECTION. IT OPENS AGAIN AS SOON AS THIS PHONE IS BACK ONLINE.
+PASS  3 ...says when the site last answered, and has TRY AGAIN  -- IT LAST ANSWERED SUN 6 DEC, 13:55. / [ TRY AGAIN ]
+PASS  3 ...in the reader's theme colours (the boot script ran: a theme set, the field is its paper)  -- tigerbread-crumb paper #fbefd9=rgb(251, 239, 217) body rgb(251, 239, 217)
+PASS  3 ...nothing sideways at 390  -- 390/390
+PASS  4 TRY AGAIN while still unreachable: the page stays, the key comes back  -- {"asleep":true,"key":"[ TRY AGAIN ]","disabled":false}
+PASS  5 the connection back: the page opens the address asked for (FORUM) by itself, no tap  -- /m/forum
+PASS  6 the phone online (SERVER off): DEBASER_OS IS ASLEEP and the switched-off line  -- {"title":"DEBASER_OS IS ASLEEP","why":"asleep","line":"THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW. EVERYTHING IS STILL THERE FOR WHEN IT WAKES."}
+PASS  no page errors
+  (workers left in the drive profile: 0)
+
+drive-phone-asleep: 12/12 passed
+EXIT 0
