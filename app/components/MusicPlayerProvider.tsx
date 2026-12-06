@@ -7,7 +7,6 @@ import { enqueueTrack } from '../lib/audio/up-next';
 import { OPENING_PLACE, clampVolume, moveOnShelf, nextIndex, previousIndex, startIndexFor } from '../lib/audio/format';
 import { followState, isFollowing, stopFollowing, subscribeToFollow } from '../lib/audio/follow';
 import { LOOP_SAMPLE_MS, rememberPlay, type LoopOrigin } from '../lib/audio/loops';
-import { heardStep, listenThreshold } from '../lib/audio/listens';
 import { getMusicRepository } from '../lib/audio/repository';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { LOCAL_TRACKS, buildQueue } from '../lib/audio/tracks';
@@ -17,6 +16,8 @@ import { noteHistory } from '../lib/recommender/history';
 import { radioState } from '../lib/audio/radio';
 import { barEnd, noteBarRanOut } from '../lib/watch/up-next-bar';
 import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
+import { notePlay } from '../lib/history/plays';
+import { autoplayEndNote, createListenCounter, keptSrc, remembersPlay, stopsAtEnd, tellsOwnRoom, type ListenCounter } from '../lib/profile/autoplay';
 import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/bridge';
 
 /**
@@ -107,6 +108,17 @@ export type MusicPlayerValue = {
    * repeat, and - with `autoplay` - started at the first opportunity the browser allows.
    */
   assign: (track: AudioTrack, options?: { loop?: boolean; autoplay?: boolean; origin?: PlayOrigin }) => void;
+  /**
+   * A profile's song starting by itself (SPEC-profile-pages.md part 3): played as a single from THE PROFILE OF ..., never put in
+   * the viewer's queue or room, with the player's mute and volume as they are. It stays marked as autoplayed until the viewer
+   * touches the bar (any key, the volume, a song pressed): untouched, it is not a listen, HISTORY, FOR YOU or RADI-OH until it
+   * plays to its end (`../lib/profile/autoplay.ts`). Never over a room or a follow.
+   */
+  playProfileSong: (track: AudioTrack, origin: PlayOrigin) => void;
+  /** The song that started by itself and has not been touched since, or null. */
+  autoplayedSrc: string | null;
+  /** Stops the autoplayed song only while it is still marked (and is `src`, when given), and gives the bar back as it was. */
+  stopAutoplayed: (src?: string) => void;
   playAt: (index: number) => void;
   setVolume: (value: number) => void;
   /**
@@ -341,6 +353,18 @@ export function ownRepeatFor(track: AudioTrack): boolean | null {
   return track.shelf === 'web' ? false : clipRepeats(track);
 }
 
+/** The same functions, each telling `touch` first (a profile song that started by itself becomes the viewer's). */
+function touchedBy<T extends Record<string, (...args: never[]) => void>>(keys: T, touch: () => void): T {
+  const out = {} as Record<string, (...args: never[]) => void>;
+  for (const [name, key] of Object.entries(keys)) {
+    out[name] = (...args: never[]) => {
+      touch();
+      key(...args);
+    };
+  }
+  return out as T;
+}
+
 export default function MusicPlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** The src the element is already carrying, so it is only reloaded when it changes. */
@@ -430,6 +454,35 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * shelf's switch being touched, and the reader who never asked for it keeps the setting they had.
    */
   const [ownLoop, setOwnLoop] = useState<boolean | null>(null);
+  /** The profile song that started by itself and is untouched since (`playProfileSong`), as state and as a ref for the handlers. */
+  const [autoplayedSrc, setAutoplayedSrc] = useState<string | null>(null);
+  const autoplayedRef = useRef<string | null>(null);
+  /** What the bar held before the first autoplayed song, to give back when it stops untouched; and the files it added to the shelf. */
+  const beforeAutoplay = useRef<{
+    place: { index: number; chosen: boolean };
+    src: string | null;
+    at: number;
+    heard: { src: string; origin: PlayOrigin } | null;
+    from: PlayOrigin | null;
+    handed: boolean;
+    ownLoop: boolean | null;
+    pressed: string[];
+    added: string[];
+  } | null>(null);
+  /** The listen counter of the effect below, told when the viewer touches an autoplayed song. */
+  const listenCounter = useRef<ListenCounter | null>(null);
+  const markAutoplayed = useCallback((src: string | null) => {
+    autoplayedRef.current = src;
+    setAutoplayedSrc(src);
+    if (src === null) beforeAutoplay.current = null;
+  }, []);
+  /** The viewer touched the bar: an autoplayed song on it is theirs now (a held listen of it counts). */
+  const touchAutoplayed = useCallback(() => {
+    const marked = autoplayedRef.current;
+    if (marked === null) return;
+    listenCounter.current?.touched(marked);
+    markAutoplayed(null);
+  }, [markAutoplayed]);
   const [playByDefault, setPlayByDefaultState] = useState(() => loadSettings().playByDefault);
   const [promptDismissed, setPromptDismissedState] = useState(() => loadSettings().promptDismissed);
   /** Bumped by `refresh()`: the shelf is read again when it changes. */
@@ -564,6 +617,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * `listenThreshold` seconds - 30, or half a file shorter than a minute. Only the clock's forward ticks
    * count (`heardStep`), so a seek is not listening; a muted barred song in a followed broadcast is not
    * heard either. A repeat starts a new play. Guests are not logged.
+   *
+   * The counting is `createListenCounter` (`../lib/profile/autoplay.ts`), so its rule can be run: a profile song that started by
+   * itself and is untouched is not a listen until the viewer touches it or it plays to its end (SPEC-profile-pages.md part 3).
+   * Played to its end untouched, HISTORY's line is written here too (a guest's included); a touched one reaches HISTORY through
+   * your room, like any song.
    */
   const listenerId = useAuth().user?.id ?? null;
   /** The track playing, for FOR YOU's history note (its title and credit) when a listen is logged. */
@@ -574,52 +632,30 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (audio === null || listenerId === null) return;
+    if (audio === null) return;
 
     const repository = getMusicRepository();
-    let src: string | null = null;
-    let heard = 0;
-    let last = 0;
-    let logged = false;
-
-    const onTime = () => {
-      const now = audio.currentTime;
-
-      if (loadedSrc.current !== src) {
-        src = loadedSrc.current;
-        heard = 0;
-        logged = false;
-        last = now;
-        return;
+    const counter = createListenCounter((src, why) => {
+      const heardTrack = historyTrack.current;
+      if (why === 'ended' && heardTrack?.src === src) {
+        const length = Number.isFinite(audio.duration) ? audio.duration : null;
+        notePlay(autoplayEndNote(heardTrack, playedFrom.current, length)).stop(length, length);
       }
+      if (listenerId === null) return;
+      void repository.logListen(listenerId, src);
+      // FOR YOU's private history (SPEC-recommender.md): a song heard, with its title and credit as the bar shows them.
+      if (heardTrack?.src === src) noteHistory({ kind: 'song', ref: src, title: heardTrack.title, maker: heardTrack.credit, words: heardTrack.kind ? [heardTrack.kind] : [], action: 'played' });
+    });
+    listenCounter.current = counter;
 
-      // Back to the very start without a new file (stop then play, the same song picked again, a seek to
-      // 0:00): a new play, and nothing heard of it yet.
-      if (now < last && now < 1) {
-        heard = 0;
-        logged = false;
-      }
-
-      if (!audio.muted) heard += heardStep(last, now);
-      last = now;
-
-      if (!logged && src !== null && heard >= listenThreshold(audio.duration)) {
-        logged = true;
-        void repository.logListen(listenerId, src);
-        // FOR YOU's private history (SPEC-recommender.md): a song heard, with its title and credit as the bar shows them.
-        const heardTrack = historyTrack.current;
-        if (heardTrack?.src === src) noteHistory({ kind: 'song', ref: src, title: heardTrack.title, maker: heardTrack.credit, words: heardTrack.kind ? [heardTrack.kind] : [], action: 'played' });
-      }
-    };
-    const onEnded = () => {
-      heard = 0;
-      logged = false;
-      last = 0;
-    };
+    const autoplayed = () => loadedSrc.current !== null && loadedSrc.current === autoplayedRef.current;
+    const onTime = () => counter.time(loadedSrc.current, audio.currentTime, audio.duration, audio.muted, autoplayed());
+    const onEnded = () => counter.ended(autoplayed());
 
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('ended', onEnded);
     return () => {
+      if (listenCounter.current === counter) listenCounter.current = null;
       audio.removeEventListener('timeupdate', onTime);
       audio.removeEventListener('ended', onEnded);
     };
@@ -882,6 +918,13 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     if (audio === null) return;
 
     const onEnded = () => {
+      // A profile song that started by itself and is still untouched stops at its end: it never walks the bar on into the
+      // viewer's queue (SPEC-profile-pages.md part 3). It stays marked, so leaving the profile still gives the bar back.
+      if (stopsAtEnd(queue[index]?.src ?? null, autoplayedRef.current)) {
+        setPlaying(false);
+        return;
+      }
+
       // In a room the room moves on (WatchRoom listens to this element's `ended` itself).
       if (roomRef.current !== null) {
         // Your own room's screen is drawn even folded away, where nobody sees its UP NEXT: the end is noted, so the bar
@@ -948,8 +991,9 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   useEffect(() => {
     if (audioRef.current !== null) audioRef.current.volume = volume;
     // Nothing chosen yet: the last visit's track is kept for the next one (PLAY on the empty bar starts it).
-    persistSettings({ volume, loop, src: track?.src ?? storedSrc.current, playByDefault, promptDismissed });
-  }, [loop, track, volume, playByDefault, promptDismissed]);
+    // A profile song that started by itself and is untouched is never kept as the viewer's own (`keptSrc`).
+    persistSettings({ volume, loop, src: keptSrc(track?.src ?? null, autoplayedSrc, storedSrc.current), playByDefault, promptDismissed });
+  }, [autoplayedSrc, loop, track, volume, playByDefault, promptDismissed]);
 
   /**
    * RADI-OH's quick access: write what is playing into the grid, now and then.
@@ -964,7 +1008,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * it came through (`handedOver`).
    */
   useEffect(() => {
-    if (track === undefined || !playing) return;
+    // Not for a profile song that started by itself and is untouched (`remembersPlay`, SPEC-profile-pages.md part 3).
+    if (track === undefined || !playing || !remembersPlay(track.src, autoplayedSrc)) return;
 
     // Which door the track came through, for a track that arrived without an origin: a handed-over
     // track is somebody's profile song (that is what `assign` is for), anything else was pressed off
@@ -998,7 +1043,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
     const timer = window.setInterval(write, LOOP_SAMPLE_MS);
     return () => window.clearInterval(timer);
-  }, [heardFrom, playing, track]);
+  }, [autoplayedSrc, heardFrom, playing, track]);
 
   /**
    * The system's own controls: media keys, a headset's buttons, and whatever a phone
@@ -1059,10 +1104,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   // (that room has the bar), and never for a song that was handed over (a profile's own song starting by itself is
   // nobody's press, and does not touch your queue).
   useEffect(() => {
-    if (!playing || held || track === undefined) return;
-    if (roomRef.current !== null || (handedOver.current && handedSrc.current === track.src)) return;
+    // Nor a profile song that started by itself, until it is touched (`tellsOwnRoom`, SPEC-profile-pages.md part 3).
+    const tell = tellsOwnRoom({ playing, held, src: track?.src ?? null, inLiveRoom: roomRef.current !== null, handedSrc: handedOver.current ? handedSrc.current : null, autoplayedSrc });
+    if (!tell || track === undefined) return;
     ownRef.current?.onPlaying(track);
-  }, [playing, held, track, ownBinding, roomBinding]);
+  }, [playing, held, track, ownBinding, roomBinding, autoplayedSrc]);
 
   /**
    * A follower in somebody's room took the controls: they leave the room, and the press then does what it
@@ -1369,6 +1415,67 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     [queue],
   );
 
+  /* --- a profile's song starting by itself (SPEC-profile-pages.md part 3; `../lib/profile/autoplay.ts`) ------------------ */
+
+  /** The mark counts only while its song is the one on the bar: a room, a follow or another device moving the bar on ends it. */
+  const markedNow = autoplayedSrc !== null && autoplayedSrc === track?.src ? autoplayedSrc : null;
+
+  const playProfileSong = useCallback(
+    (wanted: AudioTrack, origin: PlayOrigin) => {
+      // Nobody pressed anything: it never breaks a follow or a room the viewer chose.
+      if (isFollowing() || roomRef.current !== null) return;
+      // What the bar held before the first of a run of autoplayed songs, given back when the last stops untouched.
+      if (beforeAutoplay.current === null || autoplayedRef.current === null || autoplayedRef.current !== track?.src) {
+        beforeAutoplay.current = {
+          place: { index, chosen },
+          src: track?.src ?? null,
+          at: audioRef.current?.currentTime ?? 0,
+          heard: heardFrom,
+          from: playedFrom.current,
+          handed: handedOver.current,
+          ownLoop,
+          pressed: pressedList.current,
+          added: [],
+        };
+      }
+      const before = beforeAutoplay.current;
+      if (!queue.some((entry) => entry.src === wanted.src) && !before.added.includes(wanted.src)) before.added.push(wanted.src);
+      markAutoplayed(wanted.src);
+      startTracks(wanted, [], origin);
+    },
+    [chosen, heardFrom, index, markAutoplayed, ownLoop, queue, startTracks, track],
+  );
+
+  const stopAutoplayed = useCallback(
+    (src?: string) => {
+      const marked = autoplayedRef.current;
+      if (marked === null || (src !== undefined && src !== marked)) return;
+      const before = beforeAutoplay.current;
+      markAutoplayed(null);
+      // Only the song itself: anything else on the bar by now is not this one's to stop.
+      if (track?.src !== marked) return;
+      setPlaying(false);
+      if (before === null) return;
+      const kept = before.added.length === 0 ? queue : queue.filter((entry) => !before.added.includes(entry.src));
+      if (kept.length !== queue.length) setQueue(kept);
+      pressedList.current = before.pressed;
+      handedOver.current = before.handed;
+      playedFrom.current = before.from;
+      setOwnLoop(before.ownLoop);
+      setHeardFrom(before.heard);
+      const back = before.src;
+      const at = back === null ? -1 : kept.findIndex((entry) => entry.src === back);
+      if (back === null || !before.place.chosen || at === -1) {
+        setIndex({ back: { index: Math.min(before.place.index, Math.max(kept.length - 1, 0)), chosen: false } });
+        return;
+      }
+      // The viewer's own track comes back paused where it was.
+      pendingStart.current = { src: back, at: before.at };
+      setIndex({ back: { index: at, chosen: true } });
+    },
+    [markAutoplayed, queue, track],
+  );
+
   const steer = useCallback((wanted: boolean) => setPlaying(wanted), []);
 
   const seek = useCallback((seconds: number, options?: { follow?: boolean }) => {
@@ -1441,6 +1548,16 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
 
   const value = useMemo<MusicPlayerValue>(
     () => ({
+      // Every key of the bar, its volume, a jump and any song pressed is the viewer touching it: a profile song that started by
+      // itself is theirs from then on (SPEC-profile-pages.md part 3, `touchAutoplayed`). A room's or a follow's own moves are not.
+      ...touchedBy({ toggle, stop, next, previous, play, playList, playAt, setVolume, setLoop, playAnyway, skipBarred }, touchAutoplayed),
+      seek: (seconds: number, options?: { follow?: boolean }) => {
+        if (options?.follow !== true) touchAutoplayed();
+        seek(seconds, options);
+      },
+      playProfileSong,
+      autoplayedSrc: markedNow,
+      stopAutoplayed,
       queue,
       track,
       // Nothing chosen: no row of the shelf is the one on.
@@ -1460,23 +1577,13 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       loop: roomBinding !== null && roomBinding.hosting ? roomLoop : (ownLoop ?? loop),
       roomLoop,
       setRoomLoop,
-      toggle,
-      stop,
-      next,
-      previous,
-      play,
-      playList,
       steer,
       assign,
-      playAt,
-      setVolume,
       setSilenced,
-      setLoop,
       playByDefault,
       setPlayByDefault,
       promptDismissed,
       dismissPrompt,
-      seek,
       playbackRate,
       setPlaybackRate,
       heardFrom: heardFrom !== null && heardFrom.src === track?.src ? heardFrom.origin : null,
@@ -1547,6 +1654,10 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       cue,
       audioElement,
       bindOwnRoom,
+      touchAutoplayed,
+      playProfileSong,
+      markedNow,
+      stopAutoplayed,
     ],
   );
 

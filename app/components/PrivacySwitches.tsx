@@ -30,6 +30,9 @@ export const PRIVACY_SWITCHES: { key: keyof ProfileVisibility; label: string; no
   { key: 'roomChatOnDiscuss', label: 'MY ROOM CHAT ON DISCUSSION PAGES', note: 'WHAT YOU SAY IN A ROOM WHILE SOMETHING PLAYS SHOWS ON ITS DISCUSS PAGE. FROM A PRIVATE ROOM, ONLY PEOPLE WHO WERE IN IT SEE YOUR NAME. OFF TAKES YOUR PAST LINES AWAY TOO.' },
 ];
 
+/** The owner's half of the profile song playing by itself (SPEC-profile-pages.md part 3; Luke, 2026-12-05: "Owner off, visitor on"). */
+const SONG_SWITCH = { label: 'PLAY MY SONG TO VISITORS', note: 'YOUR PROFILE SONG STARTS BY ITSELF FOR VISITORS WHO ALSO ALLOW IT. IT NEVER CUTS OFF SOMETHING THEY ALREADY HAVE ON.' };
+
 /**
  * The switches, in large type, each saved the moment it is pressed (SPEC-privacy-phase-1.md).
  *
@@ -41,6 +44,21 @@ export default function PrivacySwitches({ userId, withMade = true }: { userId: s
   const { profile, read, repository, refresh } = usePublicProfile(userId);
   const [busy, setBusy] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
+
+  // PLAY MY SONG TO VISITORS (SPEC-profile-pages.md part 3): off until the owner turns it on; saved on the profile.
+  const songOn = profile.songAutoplay === true;
+  async function pressSong() {
+    setBusy(true);
+    setFault(null);
+    try {
+      await repository.saveProfile(userId, { songAutoplay: !songOn });
+      await refresh();
+    } catch {
+      setFault('THAT DID NOT SAVE. TRY AGAIN.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function press(key: keyof ProfileVisibility) {
     setBusy(true);
@@ -81,6 +99,25 @@ export default function PrivacySwitches({ userId, withMade = true }: { userId: s
             </li>
           );
         })}
+        {withMade ? (
+          <li className="rule-pixel flex items-start justify-between gap-3 py-2" data-privacy-song-autoplay={songOn ? 'on' : 'off'}>
+            <div className="min-w-0">
+              <p className="text-heading font-bold">{SONG_SWITCH.label}</p>
+              <p className="text-prose">{SONG_SWITCH.note}</p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={songOn}
+              aria-label={`${SONG_SWITCH.label}: ${songOn ? 'ON' : 'OFF'}`}
+              onClick={() => void pressSong()}
+              disabled={busy || !read}
+              {...explain(songOn ? 'Stops your song playing by itself for visitors.' : 'Lets your song play by itself for visitors.', 'It plays only for visitors who also allow it, never over something they already have on, and never for you. Saved the moment you press it.')}
+              className={`${songOn ? `${PLATE_PRESSED} cursor-pointer` : PLATE} shrink-0 text-heading max-sm:min-h-tap`}
+            >
+              [ {songOn ? 'ON' : 'OFF'} ]
+            </button>
+          </li>
+        ) : null}
       </ul>
 
       {withMade ? <MadeSwitches /> : null}

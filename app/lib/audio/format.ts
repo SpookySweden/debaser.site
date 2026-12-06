@@ -78,10 +78,11 @@ export function startIndexFor(queue: { id: string; shelf: string }[]): number {
  */
 export type ShelfPlace = { index: number; chosen: boolean };
 
-export type ShelfMove = number | ((current: number) => number) | { shelf: (current: number) => number };
+/** `{ back }`: the place exactly as it was, chosen or not (a profile song that started by itself stopping, SPEC-profile-pages.md part 3). */
+export type ShelfMove = number | ((current: number) => number) | { shelf: (current: number) => number } | { back: ShelfPlace };
 
 export function moveOnShelf(place: ShelfPlace, move: ShelfMove): ShelfPlace {
-  if (typeof move === 'object') return { index: move.shelf(place.index), chosen: place.chosen };
+  if (typeof move === 'object') return 'back' in move ? move.back : { index: move.shelf(place.index), chosen: place.chosen };
 
   return { index: typeof move === 'function' ? move(place.index) : move, chosen: true };
 }

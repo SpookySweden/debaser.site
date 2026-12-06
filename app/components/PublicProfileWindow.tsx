@@ -24,6 +24,7 @@ import { canCommentOnProfile, hiddenProfileCommentCount, profileComments, visibl
 import { HYPER_ARROW } from '../lib/ui/hypertext';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { setLookChoice, useLookChoice, useWearProfileLook } from '../lib/profile/borrowed-look';
+import { useProfileAutoplay } from '../lib/profile/use-profile-autoplay';
 import { useAuth } from './AuthProvider';
 import AddToLetterKey from './AddToLetterKey';
 import LiveWatchKey from './LiveWatchKey';
@@ -176,6 +177,10 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
   const look = useWearProfileLook(blockedHere ? null : read ? (profile.look ?? null) : firstLook);
   const lookChoice = useLookChoice();
 
+  // The profile's own song plays by itself when its owner and the viewer both allow it (SPEC-profile-pages.md part 3): its
+  // current song, once the profile has really been read, never on a blocked one.
+  const autoplay = useProfileAutoplay(read && !blockedHere ? profile : null, currentProfileElement(profile, 'track'), owner);
+
   // Somebody the reader blocked (SPEC-moderation.md, 4B): a plain card in place of the profile, with the way back.
   if (blockedHere) return <BlockedProfileCard userId={userId} />;
 
@@ -321,7 +326,7 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
       title: 'SONG',
       node: (
         <div className="min-w-0 space-y-2 p-3">
-          <ProfileTrackPanel profile={profile} element={track} owner={owner} />
+          <ProfileTrackPanel profile={profile} element={track} owner={owner} autoplay={autoplay} />
 
           {track === undefined ? null : (
             <ElementComments

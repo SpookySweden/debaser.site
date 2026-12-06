@@ -6,8 +6,8 @@ import { createClient } from '@supabase/supabase-js';
  *
  * The same pattern as `./profile-title.ts`: the public key (a look is public: `profile_look` is granted to anon in
  * migration 20261205115353, and every visitor's browser reads the same column), an id that is a UUID only, and a short
- * wait: a slow database means no first paint (the look still cross-fades in once the page has read the profile), never
- * a slower page. Anything wrong answers `null`. What comes back is checked by `parseLook` before anything uses it.
+ * wait: a slow database means no first paint (the look still cross-fades in once the page has read the profile), and the
+ * page at most 1.5 s slower (`WAIT_MS`). Anything wrong answers `null`. What comes back is checked by `parseLook` before anything uses it.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

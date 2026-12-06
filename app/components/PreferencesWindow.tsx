@@ -31,6 +31,7 @@ import { layoutReady, resetLayout, subscribeToWindowLayout } from '../lib/ui/win
 import { explain } from '../lib/ui/explain';
 import { setExplainMode, useExplainMode } from '../lib/ui/explain-mode';
 import { setLookChoice, useLookChoice } from '../lib/profile/borrowed-look';
+import { setAutoplayChoice, useAutoplayChoice } from '../lib/profile/use-profile-autoplay';
 
 /** The window's name on the page (`data-dock-window`); the layout store knows it as `PREFERENCES_LAYOUT`. */
 const PREFERENCES_ID = 'preferences';
@@ -241,6 +242,8 @@ function ExplainChoice() {
  */
 function ProfileLookChoice() {
   const choice = useLookChoice();
+  // PLAY PROFILE SONGS WHEN I VISIT (SPEC-profile-pages.md part 3): on to begin with, guests included; the SONG block has the same key.
+  const songsOn = useAutoplayChoice();
   return (
     <section className="mt-2">
       <div className={TITLE_BAR_INACTIVE}>
@@ -264,6 +267,27 @@ function ProfileLookChoice() {
           {...explain('Shows every profile in your own look.', 'Saved to your account, so it follows you to your other computers.')}
         >
           [ MY LOOK ]
+        </button>
+      </p>
+      <p className="px-2 text-label font-bold text-ink">PLAY PROFILE SONGS WHEN I VISIT</p>
+      <p className="flex flex-wrap gap-1 p-2" role="group" aria-label="PLAY PROFILE SONGS WHEN I VISIT" data-preferences-profile-autoplay={songsOn ? 'on' : 'off'}>
+        <button
+          type="button"
+          aria-pressed={songsOn}
+          onClick={() => setAutoplayChoice(true)}
+          className={songsOn ? PLATE_PRESSED : PLATE}
+          {...explain("Lets a profile's song start by itself when you open the profile.", 'Only where the owner allows it too, and never over something you already have on.')}
+        >
+          [ ON ]
+        </button>
+        <button
+          type="button"
+          aria-pressed={!songsOn}
+          onClick={() => setAutoplayChoice(false)}
+          className={songsOn ? PLATE : PLATE_PRESSED}
+          {...explain('Profile songs wait for you to press PLAY.', 'Saved to your account, so it follows you to your other computers.')}
+        >
+          [ OFF ]
         </button>
       </p>
     </section>
