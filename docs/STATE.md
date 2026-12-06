@@ -262,9 +262,18 @@ the old notes folders (`docs/sessions.md`, "Notes").
   - Push 3: `cyclical/gpu-gravity.ts`, the same shape on the graphics card (three's GPUComputationRenderer, readback
     exactly one frame late, CPU fallback with a reason). It is proved in Chrome on SwiftShader with
     `node Temp/gravity/prove.cjs gpu`: 512 bodies within 4e-4 of the CPU over 1,000 steps, merges, rewind bit for bit,
-    edits.
-  - Real-card frame times are owed: the PC card is down (its fan).
+    edits, a context lost mid-frame.
+  - On the gaming PC's RTX 3060 one card step a frame costs 0.50 ms at 512 bodies, 0.60 ms at 4,096 and 1.40 ms at
+    16,384 (median; 4 of 60 reads late at 16,384), `Temp/gravity/bench-gpu.cjs`.
   - All three sit in check-structure's WAITING_WIRING until CYCLICAL's engine imports them.
+  - Push 4, THE SERVER HELPS (D9(d)): `/api/omega/bake/<kind>/v<n>-<rest>` bakes seed fields once on SERVER. It keeps
+    them 96 MB in memory and 512 MB on disk (`OMEGA_BAKE_DIR`, default the temp folder), and serves them for a year
+    under versioned keys, at 60 a minute and 600 an hour per address.
+    - `shared/bake-client.ts` (PORTABLE) takes the server's bytes or bakes in the page.
+    - Only a stand-in kind so far: CYCLICAL's cycle field and atlas join when it sends them. `bake-client.ts` waits in
+      WAITING_WIRING.
+    - Proof: `node Temp/gravity/prove.cjs bake` (13 plants caught, the 80% gate pinned from both sides) and a real
+      `next dev` drive (`Temp/gravity/drive-bake-route.cjs`).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
