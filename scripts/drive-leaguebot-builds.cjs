@@ -369,7 +369,11 @@ async function drive() {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     check((await across()) <= 390, `at 390 wide, with an answer listed, nothing scrolls sideways (page ${await across()} wide)`);
-    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'ask-390.png'), fullPage: true });
+    if (SHOTS) {
+      // The window scrolls inside itself, so a whole-page picture stays at its top: bring the box into view first.
+      await page.locator('[data-find-build="first"] [data-fb-ask-box]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-390.png') });
+    }
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator('[data-find-build="first"] [data-fb-ask-row="84:MID"]').click();
     await page.locator('[data-find-build="first"] [data-fb-card="84"]').waitFor({ timeout: 30000 });
