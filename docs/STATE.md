@@ -366,7 +366,7 @@ the old notes folders (`docs/sessions.md`, "Notes").
   score and reasons and up to 4 other versions, best first, inside the playlist's items (no database change), and
   RE-PICK brings them back with the pick on its real score. One guard checks them on every read, for both data
   sources. Nothing new on the shelf yet: MATCH %, VERSIONS, TRY and the fallback are push 2. Proof:
-  `check-playlist-versions` 55 (13 planted bugs red), `drive-playlist-import` 22/22 on mock (new step j2: an import saved
+  `check-playlist-versions` 64 (14 planted bugs red), `drive-playlist-import` 22/22 on mock (new step j2: an import saved
   before keeps FIND OTHER VERSIONS). 500 songs with their versions: 628 KB a row.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that

@@ -93,7 +93,7 @@ None.
   `isMatchReason` (`match.ts`) knows; a file source's id, track id and address must agree; IN THE PLAYLIST NOW (the
   window's own word) is never stored.
 - Size, measured: a 500-song playlist with 4 versions a song and long titles is 628 KB in its row.
-- Proof: `check-playlist-versions.cjs` (55; red before the build; 13 planted bugs each red, `Temp/r0564/versions-mutants.cjs`
+- Proof: `check-playlist-versions.cjs` (64, including a sweep that every reason the real matcher gives is one the guard keeps; red before the build; 14 planted bugs each red, `Temp/r0564/versions-mutants.cjs`
   in the lane's worktree); `check-playlist-import` green with one exact-shape line updated on purpose.
 
 ## Reuse

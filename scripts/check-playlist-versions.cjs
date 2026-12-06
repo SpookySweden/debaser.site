@@ -154,6 +154,29 @@ function draftWith(matches) {
   ok(!(oldNew.alts ?? []).some((a) => a.id === v(9)), 'the old pick, whose score was never known, is not kept as a version');
 }
 
+// ---- Every reason the real matcher gives is one the guard keeps (the review's point 2: a new reason the guard does not
+// know would be lost on every save). Candidates made to bring out each kind: lengths, official, Vevo, lyrics, the
+// album, every forbidden word.
+{
+  const matchLib = require(path.join(OUT, 'lib', 'playlists', 'match.js'));
+  const wanted = { title: 'Pier Song', artists: ['Harbour'], album: 'Shore Lines', durationSeconds: 200 };
+  const candidates = [
+    { id: v(21), title: 'Pier Song', channel: 'Harbour - Topic', durationSeconds: 201, album: 'Shore Lines', artists: ['Harbour'], source: 'youtube-music' },
+    { id: v(22), title: 'Harbour - Pier Song (Official Video)', channel: 'HarbourVEVO', durationSeconds: 206 },
+    { id: v(23), title: 'Harbour - Pier Song (Lyrics)', channel: 'Harbour', durationSeconds: 203 },
+    { id: v(24), title: 'Harbour - Pier Song (Official Audio)', channel: 'Harbour', durationSeconds: 199 },
+    { id: v(25), title: 'Harbour - Pier Song', channel: 'Harbour', durationSeconds: 214 },
+    { id: v(26), title: 'Harbour - Pier Song', channel: 'Harbour', durationSeconds: 187 },
+    ...matchLib.FORBIDDEN_WORDS.map((word, n) => ({ id: v(30 + n), title: `Harbour - Pier Song (${word})`, channel: 'Harbour', durationSeconds: 200 })),
+  ];
+  const given = new Set(matchLib.rankCandidates(wanted, candidates).flatMap((m) => m.reasons));
+  for (const one of candidates) for (const r of matchLib.scoreCandidate?.(wanted, one)?.reasons ?? []) given.add(r);
+  for (const kind of ['SAME LENGTH', 'OFFICIAL AUDIO', 'OFFICIAL VIDEO', 'LYRIC VIDEO', 'SAME ARTIST', 'SAME ALBUM', 'LIVE']) ok(given.has(kind), `the sweep brings out ${kind} (it gave: ${[...given].join(', ')})`);
+  ok([...given].some((r) => /S APART$/.test(r)) && [...given].some((r) => /S (LONGER|SHORTER)$/.test(r)), `the sweep brings out the lengths apart, longer and shorter (it gave: ${[...given].join(', ')})`);
+  const unknown = [...given].filter((r) => !matchLib.isMatchReason(r));
+  same(unknown, [], 'every reason the matcher gives is one the guard keeps');
+}
+
 // ---- The one read guard
 const LONG = 'x'.repeat(900);
 const goodAlt = (n, score = 80) => ({ id: v(n), title: `Pier Song ${n}`, channel: 'Harbour', seconds: 201, source: 'youtube', score, reasons: ['SAME ARTIST'] });
