@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { isRankId, RANKS } from '../lib/leaguebot/champion-minutes';
 import { cleanBuild, type Build } from '../lib/leaguebot/build';
 import { BUILD_DRAFT_KEY, BUILD_START_LEVEL } from '../lib/leaguebot/build-store';
-import { limitWords, type AskAnswer } from '../lib/leaguebot/builds/ask';
+import { limitWords, type AskAnswer, type AskBy } from '../lib/leaguebot/builds/ask';
 import { QUESTION_MAX } from '../lib/leaguebot/builds/match';
 import type { BuildTag, TagAnswer } from '../lib/leaguebot/builds/tags';
 import type { BuildsAnswer } from '../lib/leaguebot/builds/ugg-overview';
@@ -146,6 +146,15 @@ type Asked =
 /** The grey examples in the box, one a visit, in turn (SPEC: "tanky ap top", "adc that beats assassins"). */
 const EXAMPLES = ['tanky ap top', 'adc that beats assassins', 'easy jungler for a new player', 'mid with lots of poke', 'support that peels', 'cosy farming top laner'];
 const EXAMPLE_KEY = 'debaser.leaguebot.ask-example.v1';
+/** Which rung answered (push 5), as the line under the list says it. */
+const ANSWERED_BY: Record<AskBy, string> = {
+  matcher: 'THE QUICK MATCHER',
+  picked: 'YOUR PICKS',
+  saved: 'A SAVED ANSWER',
+  groq: 'GROQ, A FREE AI SERVICE',
+  cloudflare: 'CLOUDFLARE, A FREE AI SERVICE',
+  guess: 'A QUICK GUESS: THE CLEVER MATCHERS ARE RESTING',
+};
 
 /** The visitor's own clock, 24-hour: "14:05". */
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -244,13 +253,16 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
             maxLength={QUESTION_MAX}
             className={`${FIELD_TIGHT} mt-1 w-full`}
             data-fb-question
-            {...explain('Type what you want in plain words, then Enter: the builds that fit appear below.', 'Read on this site by a word matcher, not an AI. Tags, lanes and champions’ names it knows.')}
+            {...explain('Type what you want in plain words, then Enter: the builds that fit appear below.', 'Read on this site by a word matcher first. What it can’t place goes, as words only, to a free AI service.')}
           />
         </label>
         <button type="submit" className={PLATE} disabled={question.trim() === ''} data-fb-ask-go {...explain('Asks for the builds that fit what you typed.')}>
           [ ASK ]
         </button>
       </form>
+      <p className="text-label text-ink-quiet" data-fb-ask-note>
+        Questions the quick matcher can&apos;t place go, as words only, to a free AI service (Groq or Cloudflare).
+      </p>
       <div role="status" data-fb-ask-status>
         {asked.kind === 'reading' && !asked.keep ? <p className="text-label text-ink">READING THE QUESTION...</p> : null}
         {answer?.kind === 'limit' ? (
@@ -329,7 +341,7 @@ function AskBox({ data, place, onOpen }: { data: StaticData; place: string; onOp
             </ul>
           )}
           <p className="text-label text-ink-quiet" data-fb-answered-by>
-            ANSWERED BY: {got.by === 'matcher' ? 'THE QUICK MATCHER' : 'YOUR PICKS'}.{got.total > got.builds.length ? ` THE ${got.builds.length} BEST OF ${got.total}.` : ''} GAMES AND WIN RATES AT EMERALD AND UP THIS PATCH.
+            ANSWERED BY: {ANSWERED_BY[got.by]}.{got.total > got.builds.length ? ` THE ${got.builds.length} BEST OF ${got.total}.` : ''} GAMES AND WIN RATES AT EMERALD AND UP THIS PATCH.
           </p>
         </section>
       ) : null}
