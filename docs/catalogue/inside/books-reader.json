@@ -13,13 +13,15 @@
     "components/BookPage",
     "components/DeskWindow",
     "components/GetThisBook",
+    "components/MediaGridCard",
     "components/SearchWindow",
     "components/WebStream",
     "components/phone",
     "lib/letters",
+    "page/m",
     "page/read"
   ],
-  "shared": "4 area(s) hold it, 9 other area(s) use it",
+  "shared": "4 area(s) hold it, 11 other area(s) use it",
   "files": [
     {
       "path": "app/api/web/book/editions/route.ts",

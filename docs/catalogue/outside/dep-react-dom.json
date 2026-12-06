@@ -17,6 +17,7 @@
   "usedIn": [
     "Temp/check-account-music.cjs",
     "Temp/check-account-settings.cjs",
+    "Temp/check-account-window-render.cjs",
     "Temp/check-animate-render.cjs",
     "Temp/check-aquarium.cjs",
     "Temp/check-audio.cjs",
@@ -35,11 +36,10 @@
     "Temp/check-comms.cjs",
     "Temp/check-companion-render.cjs",
     "Temp/check-constitution.cjs",
+    "Temp/check-cyclical-readout.cjs",
     "Temp/check-desk-search.cjs",
     "Temp/check-dock.cjs",
-    "Temp/check-docs-render.cjs",
-    "Temp/check-doomed-requests.cjs",
-    "Temp/check-downloads-render.cjs"
+    "Temp/check-docs-render.cjs"
   ],
   "areas": [
     "Temp",
@@ -55,6 +55,6 @@
     "scripts"
   ],
   "notes": "",
-  "checked": "2026-12-04",
+  "checked": "2026-12-06",
   "seeded": "package.json"
 }

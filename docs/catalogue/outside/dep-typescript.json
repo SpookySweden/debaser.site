@@ -25,15 +25,17 @@
     "scripts/drive-companion-throw.cjs",
     "scripts/drive-see-firefox.cjs",
     "scripts/drive-see.cjs",
+    "scripts/free-models/test-draft.mjs",
     "scripts/see-own-web-live.cjs",
     "scripts/see-pages-live.cjs",
     "scripts/see-table.cjs"
   ],
   "areas": [
     "Temp",
-    "scripts"
+    "scripts",
+    "scripts/free-models"
   ],
   "notes": "",
-  "checked": "2026-12-04",
+  "checked": "2026-12-06",
   "seeded": "package.json"
 }

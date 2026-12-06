@@ -28,7 +28,6 @@
     "components/InlineTrackPlayer",
     "components/LibraryRow",
     "components/LoopPopout",
-    "components/LoveBuzzOnArrival",
     "components/MadeRecord",
     "components/MediaCatalogue",
     "components/MusicLibraryProvider",
@@ -42,24 +41,25 @@
     "components/PersonalLibrary",
     "components/PlayHistoryKeeper",
     "components/PlayerTv",
+    "components/PlaylistDownload",
+    "components/PlaylistImportWindow",
     "components/ProfileCommentWindow",
     "components/ProfileCustomiserSongTab",
     "components/ProfileCustomiserWindow",
     "components/ProfilePlaylists",
-    "components/ProfileRoom",
-    "components/ProfileTrackPanel"
+    "components/ProfileRoom"
   ],
-  "usedByMore": 35,
-  "shared": "3 area(s) hold it, 75 other area(s) use it",
+  "usedByMore": 38,
+  "shared": "3 area(s) hold it, 78 other area(s) use it",
   "files": [
     {
       "path": "app/components/MusicPlayer.tsx",
-      "summary": "**What it is for:** The persistent bottom music player bar that appears on every page, which transforms into a room stream bar when a room is open.",
+      "summary": "MusicPlayer.tsx implements the site-wide pinned music player bar and its phone-card variant, managing playback, bar folding, room-to-stream swapping, and queue-window integration.",
       "source": "code-map"
     },
     {
       "path": "app/components/MusicPlayerProvider.tsx",
-      "summary": "**MusicPlayerProvider** — Site-wide audio player context: one `<audio>` element, a queue (bucket tracks first, then archive), and all transport controls. Mounted in `app/layout.tsx` so playback survives page navigation.",
+      "summary": "A React provider mounted in `app/layout.tsx` above every page, supplying global audio playback state and controls so music never interrupts navigation between pages.",
       "source": "code-map"
     },
     {
@@ -104,7 +104,7 @@
     },
     {
       "path": "app/lib/audio/format.ts",
-      "summary": "This file provides the core arithmetic and formatting logic for the audio player's state.",
+      "summary": "This module provides arithmetic and formatting utilities for an audio player, kept separate from the audio element for independent testing. It exports timecode functions (`formatClock`, `formatTrackLength`), volume clamping (`clampVolume`), and queue-navigation functions (`nextIndex`, `previousIndex`, `startIndexFor`) plus shelf-placement types. It touches no DOM, storage, or network—only numbers, track-metadata objects, and pure functions. Surprising: wrap-around logic for track navigation is intentional design, and the starting-track picker explicitly favors a “bucket” track over the site theme.",
       "source": "code-map"
     },
     {
@@ -119,7 +119,7 @@
     },
     {
       "path": "app/lib/audio/library.ts",
-      "summary": "**Per-account music library: types and helpers for a user's likes and playlists, separate from the public track shelf.**",
+      "summary": "This file manages a single account's personal music likes and hand‑crafted playlists, distinct from the public shelf anyone can play. It exports types for liked tracks, playlists, and playlist items, plus functions to validate names, derive list IDs from owner+name, resolve items against the shared shelf, and test membership. Notably, it reports how many tracks could not be drawn rather than silently dropping them, and playlist IDs embed the owner so similarly named lists from different users remain separate.",
       "source": "code-map"
     },
     {
@@ -130,11 +130,6 @@
     {
       "path": "app/lib/audio/loops.ts",
       "summary": "This file manages the \"quick access\" history of tracks and playback positions (loops) for the audio player.",
-      "source": "code-map"
-    },
-    {
-      "path": "app/lib/audio/love-buzz.ts",
-      "summary": "This file manages the \"Love Buzz\" welcome audio logic, ensuring it plays quietly only once per session.",
       "source": "code-map"
     },
     {

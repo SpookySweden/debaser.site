@@ -7,6 +7,7 @@
     "lib/windows"
   ],
   "usedBy": [
+    "components/AccountWindow",
     "components/Companion",
     "components/DeskWindow",
     "components/DockWindow",
@@ -15,14 +16,16 @@
     "components/FloatingStageBar",
     "components/GoLiveWindow",
     "components/KinoSources",
-    "components/LoveBuzzOnArrival",
     "components/MediaCatalogue",
+    "components/MediaGridCard",
     "components/MusicPlayer",
     "components/MusicRoomKeeper",
     "components/OwnRoomWindow",
     "components/PlayHistoryKeeper",
     "components/PlayerBox",
     "components/PlayerTv",
+    "components/PlaylistImportSection",
+    "components/PlaylistImportWindow",
     "components/PopoutWindow",
     "components/PreferencesWindow",
     "components/QueueHalf",
@@ -42,14 +45,11 @@
     "components/seeing",
     "lib/aquarium",
     "lib/audio",
-    "lib/backdrops",
-    "lib/character",
-    "lib/companion",
-    "lib/desk",
-    "lib/downloads"
+    "lib/auth",
+    "lib/backdrops"
   ],
-  "usedByMore": 9,
-  "shared": "2 area(s) hold it, 49 other area(s) use it",
+  "usedByMore": 16,
+  "shared": "2 area(s) hold it, 56 other area(s) use it",
   "files": [
     {
       "path": "app/lib/ui/extension-window.ts",
@@ -73,12 +73,12 @@
     },
     {
       "path": "app/lib/ui/use-window-drag.ts",
-      "summary": "Provides a hook for dragging Win95-style pop-up windows.",
+      "summary": "React hook that implements title-bar drag logic for the Win95-style pop-up windows (comment windows and tag creator).",
       "source": "code-map"
     },
     {
       "path": "app/lib/ui/window-layout.ts",
-      "summary": "This file manages the geometry, state, and interaction logic for docked windows on a desktop interface.",
+      "summary": "Manages module-level layout state and geometric calculations for desktop docked windows, handling edge snapping, grouping, resizing, and window persistence.",
       "source": "code-map"
     },
     {

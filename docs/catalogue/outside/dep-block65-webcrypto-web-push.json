@@ -1,0 +1,28 @@
+{
+  "id": "dep-block65-webcrypto-web-push",
+  "name": "@block65/webcrypto-web-push",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/@block65/webcrypto-web-push",
+  "repo": "https://github.com/block65/webcrypto-web-push",
+  "what": "Send notifications using the Web Push Protocol (RFC 8291) and Web Crypto APIs (works with NodeJS, Cloudflare Workers, Bun and Deno)",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 2.0.0 (package.json ^2.0.0)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "uint8array-extras"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "Temp/check-pings-key.cjs",
+    "app/lib/push/send.ts"
+  ],
+  "areas": [
+    "Temp",
+    "lib/push"
+  ],
+  "notes": "",
+  "checked": "2026-12-06",
+  "seeded": "package.json"
+}

@@ -26,9 +26,10 @@
     "lib/comic",
     "lib/letters",
     "page/docs",
-    "page/lore"
+    "page/lore",
+    "page/m"
   ],
-  "shared": "3 area(s) hold it, 19 other area(s) use it",
+  "shared": "3 area(s) hold it, 20 other area(s) use it",
   "files": [
     {
       "path": "app/components/DocEditor.tsx",

@@ -13,8 +13,10 @@
     "components/AccountGoogleLink",
     "components/AccountSecurityPanel",
     "components/AccountSettingsKeeper",
+    "components/AccountWindow",
     "components/AuthProvider",
     "components/ChallengeControl",
+    "components/CharacterPortrait",
     "components/CommentNodeCard",
     "components/CommentRow",
     "components/CommsGroupBar",
@@ -31,6 +33,7 @@
     "components/GoLiveWindow",
     "components/GoogleSignInButton",
     "components/LostAccountWindow",
+    "components/MediaGridCard",
     "components/ModerationKeys",
     "components/ModerationProvider",
     "components/ModerationStanding",
@@ -44,14 +47,21 @@
     "components/ProfileTagList",
     "components/PublicProfileWindow",
     "components/ReportWindow",
-    "components/ReportsWindow",
-    "components/SiteNav",
-    "components/phone",
-    "lib/audio"
+    "components/ReportsWindow"
   ],
-  "usedByMore": 14,
-  "shared": "3 area(s) hold it, 54 other area(s) use it",
+  "usedByMore": 18,
+  "shared": "3 area(s) hold it, 58 other area(s) use it",
   "files": [
+    {
+      "path": "app/lib/auth/account-list-cache.ts",
+      "summary": "In-memory deduplication cache for `account_list` reads so a single page shares one request and reuses the answer for 30 s.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/auth/account-window.ts",
+      "summary": "Manages the floating ACCOUNT window that opens from the dock over any page, showing progressive detail tiers based on width.",
+      "source": "code-map"
+    },
     {
       "path": "app/lib/auth/auth-repository.ts",
       "summary": "This file manages the switch between a local mock authentication system and a production Supabase backend.",
@@ -94,7 +104,7 @@
     },
     {
       "path": "app/lib/auth/supabase-auth.ts",
-      "summary": "Supabase authentication backend implementing the `AuthRepository` interface — real accounts, real sessions, enabled by `NEXT_PUBLIC_AUTH_BACKEND=supabase`.",
+      "summary": "Implements the `AuthRepository` interface using Supabase for user accounts, sessions, and OAuth.",
       "source": "code-map"
     },
     {
@@ -120,6 +130,11 @@
     {
       "path": "app/lib/moderation/repository.ts",
       "summary": "This file provides a factory for the moderation data store, switching between mock and production environments.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/moderation/role-known.ts",
+      "summary": "**app/lib/moderation/role-known.ts**",
       "source": "code-map"
     },
     {

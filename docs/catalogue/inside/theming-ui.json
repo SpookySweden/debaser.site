@@ -13,6 +13,7 @@
     "components/AccountGoogleLink",
     "components/AccountProfilePanel",
     "components/AccountSecurityPanel",
+    "components/AccountWindow",
     "components/AddToLetterKey",
     "components/AddToPlaylistKey",
     "components/Aquarium",
@@ -44,11 +45,10 @@
     "components/CompanionReactions",
     "components/CytubeLayout",
     "components/CytubePage",
-    "components/DeskWindow",
-    "components/DesktopSidebar"
+    "components/DeskWindow"
   ],
-  "usedByMore": 229,
-  "shared": "1 area(s) hold it, 269 other area(s) use it",
+  "usedByMore": 251,
+  "shared": "1 area(s) hold it, 291 other area(s) use it",
   "files": [
     {
       "path": "app/lib/ui/art/on-disk.ts",
@@ -56,13 +56,18 @@
       "source": "code-map"
     },
     {
+      "path": "app/lib/ui/art/pixel-marks.ts",
+      "summary": "Defines pixel-art marks for window keys and dock buttons as small block grids, plus a builder that adds 3D glint/shadow effects and memoizes the result.",
+      "source": "code-map"
+    },
+    {
       "path": "app/lib/ui/art/slots.ts",
-      "summary": "This file serves as the central registry for every hand-drawn asset (artwork slot) used in the application.",
+      "summary": "Registry of every hand-drawn artwork \"slot\" the site uses: a named hole with its required file path, display sizes, integer zoom factor, 9-slice margins, fit mode, CSS custom properties it feeds, theme ink token, and a CSS fallback so the UI never shows a blank space while art is missing.",
       "source": "code-map"
     },
     {
       "path": "app/lib/ui/backdrop-slot.ts",
-      "summary": "This file manages the global site background (backdrop) state and persistence.",
+      "summary": "**Purpose** – Manages the site‑wide “backdrop” (background visual) state outside React so changing it doesn’t trigger board re‑renders.",
       "source": "code-map"
     },
     {
@@ -87,7 +92,7 @@
     },
     {
       "path": "app/lib/ui/theme-slot.ts",
-      "summary": "Manages the active UI theme without React re-renders: stores the theme ID in an external slot, writes CSS custom properties directly to `<html>`, and persists the choice to localStorage (with a versioned key). Only the picker subscribes; everything else reads CSS variables.",
+      "summary": "**What it is for:** Manages the site's theme as an external store so changing themes applies CSS custom properties on `<html>` without any React re-renders.",
       "source": "code-map"
     },
     {

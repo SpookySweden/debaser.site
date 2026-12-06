@@ -36,8 +36,8 @@
     "scripts/drive-bugs.cjs",
     "scripts/drive-character-friends.cjs",
     "scripts/drive-character-kiss.cjs",
-    "scripts/drive-character-speech.cjs",
-    "scripts/drive-comms-send.cjs"
+    "scripts/drive-character-portrait.cjs",
+    "scripts/drive-character-speech.cjs"
   ],
   "areas": [
     "Temp",
@@ -46,6 +46,6 @@
     "scripts/host"
   ],
   "notes": "",
-  "checked": "2026-12-04",
+  "checked": "2026-12-06",
   "seeded": "package.json"
 }

@@ -14,9 +14,11 @@
     "lib/watch"
   ],
   "usedBy": [
+    "components/AccountWindow",
     "components/AnchorLink",
     "components/AudioTagPill",
     "components/ChallengeControl",
+    "components/CharacterPortrait",
     "components/CommentComposer",
     "components/CommentNodeCard",
     "components/CommentPopout",
@@ -37,6 +39,7 @@
     "components/ForumPinPanel",
     "components/ForumProvider",
     "components/ForumThreadCard",
+    "components/ForumWindow",
     "components/GameMatch",
     "components/GamesHub",
     "components/GoLiveWindow",
@@ -50,13 +53,10 @@
     "components/NotificationMenu",
     "components/NotificationsProvider",
     "components/PicturePicker",
-    "components/PostAuthorRow",
-    "components/PostReplyReel",
-    "components/PostRowDetails",
-    "components/PresenceProvider"
+    "components/PostAuthorRow"
   ],
-  "usedByMore": 41,
-  "shared": "9 area(s) hold it, 81 other area(s) use it",
+  "usedByMore": 45,
+  "shared": "9 area(s) hold it, 85 other area(s) use it",
   "files": [
     {
       "path": "app/lib/audio/supabase-music-repository.ts",
@@ -65,7 +65,7 @@
     },
     {
       "path": "app/lib/comms/supabase-comms-repository.ts",
-      "summary": "Production Supabase implementation of `CommsRepository` for direct and group conversations.",
+      "summary": "Production Supabase implementation of the `CommsRepository` interface for direct and group conversations.",
       "source": "code-map"
     },
     {
@@ -120,12 +120,12 @@
     },
     {
       "path": "app/lib/profile/supabase-profile-repository.ts",
-      "summary": "This file provides the production implementation of the `ProfileRepository` using Supabase.",
+      "summary": "It provides a production `ProfileRepository` that stores and retrieves user profiles in Supabase, handling avatars, tags, comments and presence for a community board.",
       "source": "code-map"
     },
     {
       "path": "app/lib/profile/types.ts",
-      "summary": "This file defines the domain types and the storage contract for user profiles and real-time presence.",
+      "summary": "Defines domain types, validation constants, and the `ProfileRepository` interface for user profiles and live presence.",
       "source": "code-map"
     },
     {

@@ -39,11 +39,11 @@
     "Temp/check-youtube-taste.cjs",
     "app/api/media/upload/route.ts",
     "app/api/notify/digest/route.ts",
+    "app/api/notify/push/route.ts",
     "app/api/notify/unsubscribe/route.ts",
     "app/api/profile/avatar/route.ts",
     "app/api/web/ingest/route.ts",
-    "app/api/web/sweep/route.ts",
-    "app/api/web/tag/route.ts"
+    "app/api/web/sweep/route.ts"
   ],
   "areas": [
     "Temp",
@@ -58,6 +58,7 @@
     "lib/comic",
     "lib/comms",
     "lib/docs",
+    "lib/export",
     "lib/games",
     "lib/history",
     "lib/leaguebot",
@@ -76,6 +77,6 @@
     "scripts"
   ],
   "notes": "",
-  "checked": "2026-12-04",
+  "checked": "2026-12-06",
   "seeded": "package.json"
 }

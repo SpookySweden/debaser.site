@@ -42,7 +42,7 @@
     },
     {
       "path": "app/lib/character/supabase-profile-character-repository.ts",
-      "summary": "This file provides a repository for managing user profile characters using Supabase.",
+      "summary": "Implements the `ProfileCharacterRepository` interface using Supabase storage and the `profile_characters` table.",
       "source": "code-map"
     },
     {

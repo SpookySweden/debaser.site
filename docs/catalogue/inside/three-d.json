@@ -11,6 +11,7 @@
   "usedBy": [
     "components/CharacterBrowserWindow",
     "components/CharacterEditorPanel",
+    "components/CharacterPortrait",
     "components/CharacterSprite",
     "components/CharacterViewport",
     "components/Companion",
@@ -22,10 +23,11 @@
     "components/ProfileCustomiserWindow",
     "components/ProfileRoom",
     "components/ProfileStatusBar",
+    "components/TodayMood",
     "lib/companion",
     "lib/forum"
   ],
-  "shared": "4 area(s) hold it, 15 other area(s) use it",
+  "shared": "4 area(s) hold it, 17 other area(s) use it",
   "files": [
     {
       "path": "app/components/CharacterPixelRender.tsx",
@@ -50,6 +52,11 @@
     {
       "path": "app/lib/character/browser-window.ts",
       "summary": "This file manages the global state and actions for the character browser UI.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/character/daily.ts",
+      "summary": "Deterministically computes a character's daily greeting and mood from the Stockholm date and person name—no server state, same result everywhere.",
       "source": "code-map"
     },
     {
@@ -85,7 +92,7 @@
     {
       "path": "app/lib/character/mock-profile-character-repository.ts",
       "summary": "Provides a mock implementation of the `ProfileCharacterRepository` for local testing or development.",
-      "source": "code-map"
+      "source": "code-map (file changed since)"
     },
     {
       "path": "app/lib/character/motion.ts",
@@ -108,8 +115,18 @@
       "source": "code-map"
     },
     {
+      "path": "app/lib/character/portrait-cache.ts",
+      "summary": "In-memory cache that coalesces portrait reads for the same tab into small batches, holds answers for one minute, and notifies React components when a person's portrait changes.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/character/portrait.ts",
+      "summary": "Exports pure helpers that pick the idle frame from a baked character strip and compute how to fit it in a square box.",
+      "source": "code-map"
+    },
+    {
       "path": "app/lib/character/profile-character-repository.ts",
-      "summary": "This file defines the repository and types for managing the character a user displays on their public profile.",
+      "summary": "**What it is:** Factory and contract for the profile-character repository — reads/writes the character a person displays on their profile (which saved character, its mood, and a baked strip image), with a pluggable Supabase or mock backend.",
       "source": "code-map"
     },
     {
@@ -159,7 +176,7 @@
     },
     {
       "path": "app/lib/character/supabase-profile-character-repository.ts",
-      "summary": "This file provides a repository for managing user profile characters using Supabase.",
+      "summary": "Implements the `ProfileCharacterRepository` interface using Supabase storage and the `profile_characters` table.",
       "source": "code-map"
     },
     {
@@ -170,6 +187,11 @@
     {
       "path": "app/lib/character/turns.ts",
       "summary": "Provides low-level quaternion and Euler angle math for character bone rotations.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/character/use-portrait.ts",
+      "summary": "- React hook `usePortrait(person)` that returns a character's portrait for display beside their name, using a batched cache so multiple authors on a page load in one read.",
       "source": "code-map"
     },
     {

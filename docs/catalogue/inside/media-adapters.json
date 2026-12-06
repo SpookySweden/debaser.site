@@ -11,11 +11,12 @@
     "lib/audio",
     "lib/books",
     "lib/leaguebot",
+    "lib/playlists",
     "lib/seeing",
     "lib/tag-station",
     "lib/watch"
   ],
-  "shared": "1 area(s) hold it, 8 other area(s) use it",
+  "shared": "1 area(s) hold it, 9 other area(s) use it",
   "files": [
     {
       "path": "app/lib/web/adapters/index.ts",

@@ -15,6 +15,7 @@
     "lib/comms",
     "lib/cytube",
     "lib/docs",
+    "lib/export",
     "lib/forum",
     "lib/games",
     "lib/history",
@@ -23,6 +24,7 @@
     "lib/media",
     "lib/notifications",
     "lib/profile",
+    "lib/push",
     "lib/recommendations",
     "lib/seeing",
     "lib/supabase",
@@ -59,6 +61,7 @@
     "components/KeptPagesLane",
     "components/LeagueBot",
     "components/LeagueBuild",
+    "components/LeagueBuildCard",
     "components/LeagueImprove",
     "components/LeagueItemSets",
     "components/LeagueLive",
@@ -70,11 +73,10 @@
     "components/LetterSettings",
     "components/LoreDirectory",
     "components/LostAccountWindow",
-    "components/MainRoomKeys",
-    "components/MediaCatalogue"
+    "components/MainRoomKeys"
   ],
-  "usedByMore": 53,
-  "shared": "27 area(s) hold it, 93 other area(s) use it",
+  "usedByMore": 55,
+  "shared": "29 area(s) hold it, 95 other area(s) use it",
   "files": [
     {
       "path": "app/api/media/upload/route.ts",
@@ -103,7 +105,7 @@
     },
     {
       "path": "app/lib/backdrops/store.ts",
-      "summary": "This file manages the persistence and state of background \"backdrops\" and their configuration knobs.",
+      "summary": "A browser-side store that persists and syncs per-user background settings (knobs, locks, sway) across sessions and signed-in accounts.",
       "source": "code-map"
     },
     {
@@ -118,7 +120,7 @@
     },
     {
       "path": "app/lib/character/profile-character-repository.ts",
-      "summary": "This file defines the repository and types for managing the character a user displays on their public profile.",
+      "summary": "**What it is:** Factory and contract for the profile-character repository — reads/writes the character a person displays on their profile (which saved character, its mood, and a baked strip image), with a pluggable Supabase or mock backend.",
       "source": "code-map"
     },
     {
@@ -133,7 +135,7 @@
     },
     {
       "path": "app/lib/comms/supabase-comms-repository.ts",
-      "summary": "Production Supabase implementation of `CommsRepository` for direct and group conversations.",
+      "summary": "Production Supabase implementation of the `CommsRepository` interface for direct and group conversations.",
       "source": "code-map"
     },
     {
@@ -144,6 +146,11 @@
     {
       "path": "app/lib/docs/repository.ts",
       "summary": "This file manages the data source switching logic for the documentation system.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/export/repository.ts",
+      "summary": "**What it is for:** Chooses the data source (mock vs Supabase) for \"Download My Things\" exports and gathers a member's data using the appropriate reader.",
       "source": "code-map"
     },
     {
@@ -192,6 +199,11 @@
       "source": "code-map"
     },
     {
+      "path": "app/lib/profile/look-server.ts",
+      "summary": "Fetches a profile's stored look from Supabase on the server so the profile page can include it in its first paint.",
+      "source": "code-map"
+    },
+    {
       "path": "app/lib/profile/profile-title.ts",
       "summary": "Generates the browser tab title for a user's profile page.",
       "source": "code-map"
@@ -203,7 +215,12 @@
     },
     {
       "path": "app/lib/profile/supabase-profile-repository.ts",
-      "summary": "This file provides the production implementation of the `ProfileRepository` using Supabase.",
+      "summary": "It provides a production `ProfileRepository` that stores and retrieves user profiles in Supabase, handling avatars, tags, comments and presence for a community board.",
+      "source": "code-map"
+    },
+    {
+      "path": "app/lib/push/repository.ts",
+      "summary": "Push subscription storage for web-push (phone pings), switched between Supabase and a localStorage mock via the notifications data-source flag.",
       "source": "code-map"
     },
     {
@@ -263,7 +280,7 @@
     },
     {
       "path": "app/lib/web/repository.ts",
-      "summary": "This file provides a unified interface for querying and retrieving web content items from either a mock source or a Supabase database.",
+      "summary": "- Repository facade for the `/web` stream: picks mock or Supabase backend via `NEXT_PUBLIC_WEB_DATA_SOURCE`, exposes a read-only `WebRepository` with paged listing, search, pool read, source list, single-item lookup, media-title resolution, tag lookup, and external-ID lookup.",
       "source": "code-map"
     },
     {

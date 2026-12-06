@@ -8,6 +8,7 @@
   "usedBy": [
     "api/notify",
     "components/DeskWindow",
+    "components/ForumWindow",
     "components/LiveWatchKey",
     "components/NotificationBalloon",
     "components/NotificationBell",
@@ -15,9 +16,11 @@
     "components/NotificationSwitches",
     "components/NotificationsProvider",
     "components/comic",
+    "lib/forum",
+    "lib/push",
     "lib/shell"
   ],
-  "shared": "1 area(s) hold it, 10 other area(s) use it",
+  "shared": "1 area(s) hold it, 13 other area(s) use it",
   "files": [
     {
       "path": "app/lib/notifications/balloon.ts",

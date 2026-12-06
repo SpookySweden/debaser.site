@@ -1,0 +1,29 @@
+{
+  "id": "dep-react-grid-layout",
+  "name": "react-grid-layout",
+  "kind": "library",
+  "url": "https://www.npmjs.com/package/react-grid-layout",
+  "repo": "git@github.com:STRML/react-grid-layout",
+  "what": "A draggable and resizable grid layout with responsive breakpoints, for React.",
+  "licence": "MIT",
+  "licenceClass": "permissive",
+  "maintenance": "installed 2.4.0 (package.json 2.4.0)",
+  "stackFit": "already installed",
+  "dependencies": [
+    "clsx",
+    "fast-equals",
+    "react-draggable",
+    "react-resizable"
+  ],
+  "integrate": "already in package.json: import it; see usedIn for working examples here",
+  "status": "integrated",
+  "usedIn": [
+    "app/components/ProfileLayoutEditor.tsx"
+  ],
+  "areas": [
+    "components/ProfileLayoutEditor"
+  ],
+  "notes": "",
+  "checked": "2026-12-06",
+  "seeded": "package.json"
+}
