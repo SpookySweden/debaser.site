@@ -554,13 +554,20 @@ the old notes folders (`docs/sessions.md`, "Notes").
   (www.leagueoflegends.com, structured lines only, with a link to Riot's page, never its prose) by
   `scripts/leaguebot-builds.mjs` into `I:\DEBASER\leaguebot-builds\<patch>\notes.json`; `Temp/check-leaguebot-notes.cjs`,
   `scripts/drive-leaguebot-builds.cjs`. Next: push 3 (dense tags, the daily task).
-- LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): push 6a
-  is live (2026-12-06, a7fe2852; Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the stat display. A big
-  number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`), the same on TIME's and LIVE's top numbers;
-  LATELY's CHANGE says `+0.22 ▲ BETTER`; each champion in CHAMPIONS has a thin edge in its family's colour (Riot's rating,
-  LEANS TO MAGIC / ATTACK) with a line under the table saying so; an opened game's YOUR BUILD is in phases with item
-  cards (minute, cost, stats in their colours); DAMAGE SPLIT's numbers in their family colours; damage compact with the
-  full number on pointing. Next: 6b (TIME, BUILD) and 6c (LIVE and its champion panel), built and proved, one push.
+- LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
+  three pushes live. 6a live 2026-12-06, a7fe2852 (Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the
+  stat display. A big number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`); LATELY's CHANGE says
+  `+0.22 ▲ BETTER`; each champion in CHAMPIONS has a thin edge in its family's colour (Riot's rating, LEANS TO MAGIC /
+  ATTACK) with a line under the table saying so; an opened game's YOUR BUILD is in phases with item cards (minute, cost,
+  stats in their colours); DAMAGE SPLIT's numbers in their family colours; damage compact with the full number on
+  pointing. 6b + 6c live 2026-12-06, 4cee1286: TIME's top numbers keep their change and arrow on the value's line
+  (`+3,800 ▲ SINCE 10`), its items held are item cards (`IN 4 OF 5 GAMES`), its stats and BUILD's panel in their family
+  colours; BUILD's six places and FIND AN ITEM's results wear the item's family edge; SIDE BY SIDE, WORTH and SPIKES
+  with hairlines and coloured amounts; LIVE's two teams wear family edges with a line saying what they mean, `55% WIN ·
+  20 GAMES`, CORE as item cards; the champion panel's head says LEANS TO, THEIR BUILD and USUAL as item cards. Open,
+  asked of Luke: DAMAGE SPLIT's bar colours, and a quiet MAGIC / ATTACK word beside each edge (colour-blind readers).
+  Proof: `Temp/check-leaguebot-restyle*.cjs` (each seen red first), `scripts/drive-leaguebot-restyle.cjs --serve
+  --shots` 65/0.
 - LEAGUEBOT TIME (R1130-31, `SPEC-leaguebot-timescale.md`): 3 steps, one push each. Step 1 is live (2026-11-30): a
   fourth tab `[ TIME ]` after a lookup: the player's last 10 ranked games on one champion, a slider and keys over game
   minutes (stops at 5/10/15/20/25, level 6, 1st and 2nd item), at each minute the average level, gold, CS and K/D against
