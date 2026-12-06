@@ -822,6 +822,36 @@ async function showcaseDrive(browser) {
   await step('k: the FILES card\'s picture loads', () => assert.equal(ownedPicture, true));
   await step(`k: with ${picked.length} picks every card shows whole, none cut off by the block`, () => assert.deepEqual(owned.clipped, []));
 
+  // The phone's profile (/m/profile/<id>, PhoneProfile draws this same window) at 390 wide: the house rule's one look
+  // (coordinator-1206, 2026-12-06: "no sideways scroll, cards stacked, nothing cut").
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}/m/profile/${OWNER.id}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-profile-blocks] [data-showcase-slot]', { timeout: 30000 }).catch(() => undefined);
+  await fileLoaded();
+  const narrow = await readShowcase(page);
+  const narrowBox = await page.evaluate(() => {
+    const slots = [...document.querySelectorAll('[data-profile-blocks] [data-profile-block="showcase"] [data-showcase-slot]')].map((el) => el.getBoundingClientRect());
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      rows: [...new Set(slots.map((r) => Math.round(r.top)))].length,
+      slots: slots.map((r) => `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`),
+    };
+  });
+  console.log(`       390 phone: ${JSON.stringify(narrowBox)}`);
+  for (const [end, name] of [['start', 'showcase-phone-390-top.png'], ['end', 'showcase-phone-390-bottom.png']]) {
+    await page.evaluate((at) => document.querySelector('[data-profile-blocks] [data-profile-block="showcase"]')?.scrollIntoView({ block: at }), end);
+    await sleep(400);
+    await page.screenshot({ path: join(SHOTS, name) });
+  }
+  await step(`k 390: on /m/profile at 390 wide the ${picked.length} cards show, whole, and nothing scrolls sideways`, () => {
+    assert.equal(narrow.shown, true);
+    assert.equal(narrow.slots.length, picked.length, JSON.stringify(narrow.slots));
+    assert.equal(narrow.sideways, false, `scrollWidth ${narrowBox.scrollWidth} at ${narrowBox.innerWidth}`);
+    assert.deepEqual(narrow.clipped, []);
+  });
+  await page.setViewportSize({ width: 1366, height: 768 });
+
   // A moderator hides the post (what the mock moderation store keeps when one does).
   await page.evaluate((otherId) => {
     const key = 'debaser.moderation.mock.v1';
