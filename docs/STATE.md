@@ -169,7 +169,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   hour a cycle, his seven phase words), the sticky-web field, every dot's fate, holes that only grow and are carried into
   the next cycle's ripples, siblings, and his answer for the goo ("The holes take it too": by POINT B only the holes).
   `Temp/check-cyclical.cjs` (red under 8 mutations first); `node scripts/drive-cyclical.cjs` says where the universe is now.
-  Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Next: push 2, the picture on its thread.
+  Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
+  in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
+  potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),
+  six pinned pictures in the check, frame ALONE SERVER 2.56 / 3.24 ms, the PC 1.67 / 2.24 (budget 4 / 6). The browser
+  drive (`node Temp/run-mock-drive.cjs scripts/drive-cyclical.cjs`) needs push 3's hookup; green with it in a worktree.
+  Next: push 3, the list entry (through STARFIELDPLUS-4), POINT B's stillness and zoom, the readout.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
