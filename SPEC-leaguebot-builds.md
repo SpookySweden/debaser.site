@@ -118,7 +118,7 @@ hosts allowed, with the existing backoff on "slow down".
 - `<patch>\notes.json`: Riot's changes, the not-in-the-notes changes and the build shifts, per champion and item.
 - `<patch>\tags.json`: the tags Claude wrote for champions, items, runes and builds, with the example questions.
 - `vocabulary.json`: the standing tag list with synonyms (changes rarely, reviewed when it does).
-- `asks.json`: the answer cache (normalised question → tags), kept across patches, capped at 50,000 entries.
+- `asks.json`: the answer cache (normalised question → tags), kept across patches, capped at 20,000 entries (push 5; was 50,000: "As built, push 5").
 - `free-day.json`: today's live calls to Groq and Cloudflare (counts only, no questions), against the site's share.
 - `_batches.json`: batches sent and not yet collected (as the advice script keeps), and each run's cost, against the
   per-run and monthly caps.
@@ -647,6 +647,60 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   contradicting tags both kept; a typo past the limit placed; a champion after "vs" taken as wanted; the per-visitor
   limit off; a made-up tag searched after a take-off. Drive: `scripts/drive-leaguebot-builds.cjs` step 1b (mock).
 
+## As built, push 5 (LEAGUEBOT 20 session, 2026-12-06; coordinator-1206: "GO for push 5 as carded")
+- **What Luke sees:** a quiet line under ASK FOR A BUILD: "Questions the quick matcher can't place go, as words only,
+  to a free AI service (Groq or Cloudflare)." ANSWERED BY now names who answered: THE QUICK MATCHER, YOUR PICKS,
+  A SAVED ANSWER, GROQ, A FREE AI SERVICE, CLOUDFLARE, A FREE AI SERVICE, or A QUICK GUESS: THE CLEVER MATCHERS ARE
+  RESTING (the matcher's own builds, as before). **A QUICK GUESS until Luke adds the keys:** with no keys in site.env
+  every question the matcher isn't sure of answers that way; nothing breaks.
+- **The ladder** (`app/lib/leaguebot/builds/free-rungs.ts`, called by `app/api/leaguebot/ask/route.ts`):
+  1. The quick matcher first: if it is sure, that is the answer and nothing else runs. (The SPEC had the saved
+     answers first; the matcher is free and instant, so the saved answers only hold what a free model answered.)
+  2. The saved answers (`asks.json`). A saved answer whose tags are no longer in this patch's index is dropped and
+     asked again.
+  3. Groq, then Cloudflare, each turning the question into tags from a shortlist of the matcher's 60 best tags.
+  4. Neither answered: A QUICK GUESS.
+  A model's answer is checked before it is used: only tags in this patch's index (at most 8), only real lanes, and of
+  two contradicting tags the first stands (the other shows under LEFT OUT).
+- **Models:**
+  - Groq: `openai/gpt-oss-20b`, not the SPEC's `llama-3.1-8b-instant`. Groq shut that model down for the free and dev
+    tiers on 2026-08-16 and names gpt-oss-20b as its replacement (Groq's deprecations page). Groq counts free
+    allowance per model, and Luke's sessions use the 120b, so this one has its own allowance.
+  - Cloudflare: `@cf/openai/gpt-oss-20b`. Its Workers AI data-usage page (read 2026-12-04) says nothing sent is kept
+    or used for training.
+- **Shares** (in `free-day.json`, counted per UTC day, failed calls counted too). Both are smaller than the card's 500
+  and 300 because the real allowances are smaller:
+  - Groq: 200 calls and 180,000 tokens a day. Groq's free plan for this model gives 200,000 tokens a day, and a call is
+    about 900 tokens (the shortlist prompt plus at most 400 back).
+  - Cloudflare: 65 calls and 70,000 tokens a day. A call costs about 29 Neurons, so 65 stay under 2,000 of the 10,000
+    a day the session pool shares (its own ceiling is 8,000). FREEPOOL is told this share after the push lands.
+- **Ceilings and times:**
+  - Per visitor: 20 an hour and 60 a day, unchanged.
+  - Site-wide: 120 free-model calls an hour, kept in memory. Past it, or past a provider's share, the visitor sees
+    A QUICK GUESS, never an error.
+  - Groq gets 3 s, Cloudflare 4 s, 8 s in all. A slow answer that arrives within 15 s is still saved for next time.
+  - A provider that fails waits 2 minutes before it is asked again (the site's usual backoff, `backoff.ts`).
+- **`asks.json`:** in the builds folder beside the patches (`buildsDir()`), kept across patches. Each entry holds the
+  normalised question (lower case, spelling folded, each word once, sorted), its tags, its lanes, which service
+  answered and when. **Capped at 20,000 entries**, replacing the SPEC's 50,000 (coordinator-1206: "One rewrite of a
+  6 MB file per new answer is kinder to the disk than 15 MB"): every new answer rewrites the whole file (a temporary
+  copy, then renamed, so a crash never leaves half a file). Past 20,000 the least recently used go first. It is never
+  cleared by itself; deleting the file starts it fresh. No database.
+- **What goes out:** the question's words (cut at 200 characters) inside a fixed frame, and the shortlist's tag words.
+  Never who asked: no address, no account, no "user" field. The planted bug below proves it.
+- **Keys:** `GROQ_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, read on the server from site.env (item 11
+  on Luke's list; FREEPOOL places them). The three names are in `scripts/host/merge-pasted-keys.cjs`'s site list;
+  LEAGUEBOT never reads or moves a value. Nothing reaches the browser: check F fails if any browser file names them.
+- **Measured later:** the other writer's 60 questions through the free rungs, once the keys are in (coordinator-1206:
+  "Until the keys are in, it waits"): how many sure, how many with the right build in the top three, which rung
+  answered, and the calls counted against the day's share.
+- **Check:** `Temp/check-leaguebot-ask.cjs` E (the ladder, with fake services) and F (no browser file names a key). It
+  plants eight more bugs, each caught: a free model down shows an error instead of the guess; a service's fault
+  thrown up the ladder (Cloudflare never asked); the time limit gone; the site's hourly ceiling off; a provider's day
+  share off; the saved answers serving another question's answer; a made-up tag let through from a model; a field
+  naming the visitor sent with the question. Drive: `scripts/drive-leaguebot-builds.cjs` step 1b (mock: the note, and
+  A QUICK GUESS for "tanky top for carries").
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is
@@ -688,8 +742,8 @@ unblocks the free rungs of ASK. It only works after push 5, which teaches the me
 
 ## Defaults taken (the scout's; each is a small change to switch)
 - Thin means under 1,000 games for that champion, role and rank. Ranks default to Emerald and up. Region: all.
-- Per visitor: 20 questions an hour and 60 a day. Site-wide: 120 free-model calls an hour; Groq at most 500 a day,
-  Cloudflare at most 300.
+- Per visitor: 20 questions an hour and 60 a day. Site-wide: 120 free-model calls an hour; Groq at most 200 a day,
+  Cloudflare at most 65 (push 5; the card said 500 and 300: "As built, push 5").
 - Changes shown: build shifts of 5 points or more.
 - Patch-note text: Riot's page and the Data Dragon diff. The wiki is not used: its share-alike licence would need
   Luke's OK.
