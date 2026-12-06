@@ -11,6 +11,7 @@ import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers'
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { skyLights, SKY } from './sky';
+import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -2430,10 +2431,23 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
             return rung;
           });
     const level = entry === null ? (s.kind[n] === 1 && r > CLOSE.planet ? 1 : 0) : entry.rung;
+    // LOW ACROSS THE GROUND (DESCENT push 7a, `./ground.ts`): at the bottom of the descent onto a rocky or metal world, its
+    // ground seen across, a rung of its own (picked by where the zoom is going), so it ripples in from the planet's middle out.
+    const groundRung =
+      GROUND.on && AIR.on && mine && s.kind[n] === 1 && s.bands[n] === 0 && followedAway < Infinity
+        ? rungOf(state.rungs, -0.5 - s.which[n] /* the half-steps between the air sky's keys */, state.clock, still, (was) => (over(was < 0 ? null : was > 0, descentOf(1 + (followedAway - 1) / ah), GROUND_FROM) ? 1 : 0))
+        : null;
+    const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
       if (close) {
         bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
+        if (GROUND.on) {
+          // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
+          // open sky as before), and not where the ground covers it all.
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
+          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: state.clock * 0.08, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
+        }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt);

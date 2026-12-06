@@ -26,6 +26,13 @@
  * contrails drift with the climate's wind, and a rare missile arcing up from the horizon; all from the clock and the planet
  * alone; nothing of it at SKYLINE or farther, and SKY.on off leaves the air as push 5 left it.
  *
+ * Push 7a, the ground (Luke, 2026-12-04: "Low, across the ground", "Lights and trails only (Recommended)"; R1202-08: "Fold into
+ * DESCENT (Recommended)"), held after that: a planet close up keeps its patches or bands on its night side, very dim, the same
+ * map as its day side (not one flat colour); at the bottom of the descent onto a rocky world its ground, seen across, ripples
+ * in from the middle out (a rung of its own), finer than from orbit (shaded hills, surf, haze), its night side dim; with
+ * MAN-MADE on, single warm city lights on land and boat lights with dotted wakes at sea, turning with the planet; none of it
+ * out in the open, the ground gone again back up at SKYLINE.
+ *
  *   npx tsc app/lib/backdrops/starfieldplus/bodies.ts app/lib/backdrops/starfieldplus/layers.ts app/lib/backdrops/starfieldplus/air.ts app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-descent-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone (`node Temp/check-starfieldplus-descent.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder (its
@@ -1158,4 +1165,267 @@ const sameSky = (a, b) => a.length === b.length && a.every((v, n) => v === b[n])
   skyLine += `; in the air ${down}/60 frames`;
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine})`);
+// ================================================================== PUSH 7a: THE GROUND (and R1202-08, the night texture)
+const G = require(path.join(OUT, 'starfieldplus/ground.js'));
+let groundLine = '';
+{
+  ok(/from '\.\/ground'/.test(sim), 'the planet close up reads its ground and its night texture from ground.ts');
+  ok(G.GROUND.on === true, 'the ground and the night texture are on for everyone (only the checks turn them off)');
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'ground.ts'), 'utf8');
+  ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the ground: only the planet\'s map and seed and the sky\'s clock');
+  ok(/bandedDisc\([^;]*\);\s*if \(GROUND\.on\) \{[^}]*nightTexture\([^}]*groundView\([^]*?\}\s*(?:\/\/[^\n]*\s*)*const weather[^;]*;\s*if \(weather !== null\) cloudDisc\(/.test(sim), 'drawn right after the planet\'s disc, behind its own gate, before the clouds (the weather lies over the ground)');
+  ok(/groundView\([^;]*manmade: values\.manmade === true/.test(sim) && (sim.match(/groundView\(/g) || []).length === 1, 'drawn once, its lights only with MAN-MADE on');
+
+  const [black, white] = [E.pixel(0, 0, 0), E.pixel(255, 255, 255)];
+  const colour = E.pixel(176, 128, 84);
+  const night = E.pixel(14, 12, 22);
+  const [NW, NH, ncx, ncy, nr] = [200, 200, 100, 100, 90];
+  const [tilt, spin, which] = [0.3, 1.2, 37];
+  const sunSide = [0.92, -0.2, 0.33];
+  const len = Math.hypot(...sunSide);
+  const [lx, ly, lz] = sunSide.map((v) => v / len);
+  // A planet's disc as bandedDisc draws it (lit from the right, its left side night), then the texture (or not).
+  const disc = ({ bands = 0, light = [lx, ly, lz], texture = true, map = which, air = 0, nightTilt = tilt } = {}) => {
+    const px = new Uint32Array(NW * NH);
+    C.bandedDisc(px, NW, NH, ncx, ncy, nr, light[0], light[1], light[2], colour, night, bands, tilt, spin, which, white, air);
+    if (texture) G.nightTexture(px, NW, NH, ncx, ncy, nr, colour, night, bands, nightTilt, spin, map, white);
+    return px;
+  };
+  const near = (a, b, most) => [0, 8, 16].every((k) => Math.abs(((a >>> k) & 255) - ((b >>> k) & 255)) <= most);
+  const DIM = Math.ceil(G.NIGHT_KEEP * 255) + 1;
+  const textureLines = [];
+  for (const bands of [0, 4]) {
+    const flat = disc({ bands, texture: false });
+    const done = disc({ bands });
+    const nightCells = [...flat.keys()].filter((i) => flat[i] === night);
+    const moved = changed(flat, done);
+    const tones = new Set(moved.map((i) => done[i]));
+    ok(nightCells.length > 8000, `a planet half in night (${nightCells.length} night cells, ${bands} bands)`);
+    ok(moved.every((i) => flat[i] === night) && nightCells.every((i) => done[i] !== night), `the texture covers its whole night side and nothing else (${moved.length} cells changed of ${nightCells.length} at night, ${bands} bands)`);
+    ok(moved.every((i) => near(done[i], night, DIM)), `very dim: every textured cell within ${DIM} of the night colour in each channel (${bands} bands)`);
+    ok(tones.size >= (bands > 0 ? 4 : 3), `not one flat colour: ${tones.size} tones on the night side (${bands > 0 ? 'its bands' : 'its patches'})`);
+    // The patches and bands run on across into night: each night cell's tone matches the tone the same cell has by day.
+    const day = disc({ bands, light: [0, 0, -1], texture: false });
+    const dayTones = [colour, E.mix(black, colour, 0.55), E.mix(colour, white, 0.2), E.mix(black, colour, 0.74)];
+    const nightTones = dayTones.map((tone) => E.mix(night, tone, G.NIGHT_KEEP));
+    const agree = (px) => nightCells.filter((i) => nightTones.indexOf(px[i]) >= 0 && nightTones.indexOf(px[i]) === dayTones.indexOf(day[i])).length / nightCells.length;
+    const same = agree(done);
+    // Against another planet's: a rocky world's patches from another map; a banded world's stripes (mostly by latitude) tipped
+    // another way.
+    const other = agree(disc(bands > 0 ? { bands, nightTilt: tilt + 0.6 } : { bands, map: which + 5 }));
+    ok(same > 0.85 && same > other + 0.2, `its night side is its day side's map, dimmed: ${(same * 100).toFixed(0)}% of night cells have the tone the same cell has by day (${bands > 0 ? 'its stripes tipped another way' : 'another planet\'s map'}: ${(other * 100).toFixed(0)}%, ${bands} bands)`);
+    textureLines.push(`${bands > 0 ? 'banded' : 'rocky'} ${tones.size} tones, ${(same * 100).toFixed(0)}% as by day`);
+  }
+  {
+    // A planet with air: its dusk band is left as bandedDisc drew it.
+    const flat = disc({ texture: false, air: 0.05 });
+    const done = disc({ air: 0.05 });
+    const dusk = E.mix(night, E.mix(colour, white, 0.5), 0.25);
+    const duskCells = [...flat.keys()].filter((i) => flat[i] === dusk);
+    ok(duskCells.length > 50 && duskCells.every((i) => done[i] === dusk), `its dusk band, in the air, left as it was (${duskCells.length} cells)`);
+  }
+
+  // ------------------------------------------------------------------ the ground, alone
+  const look = (changes = {}) => ({ colour, night, which, spin, lx, ly, air: 0, day: 1, manmade: false, clock: 100, white, ...changes });
+  const ground = (changes = {}, part = 1, base = null) => {
+    const px = base === null ? disc({ texture: false, air: changes.air ?? 0 }) : base.slice();
+    G.groundView(px, NW, NH, ncx, ncy, nr, part, look(changes));
+    return px;
+  };
+  const flat = disc({ texture: false });
+  const full = ground();
+  const inDisc = (i) => Math.hypot((i % NW) + 0.5 - ncx, Math.floor(i / NW) + 0.5 - ncy) <= nr;
+  ok(sameSky(full, ground()), 'the same moment, the same ground, dot for dot');
+  ok(changed(flat, full).every(inDisc) && changed(flat, full).length > 10000, `drawn over the planet only (${changed(flat, full).length} cells)`);
+  ok(changed(flat, ground({}, 0)).length === 0, 'part 0 (the rung not reached): nothing drawn');
+  {
+    // The ring runs from the middle out to the farthest corner of the disc's square (0.55 of the way is still inside the disc).
+    const far = Math.hypot(nr + 1, nr + 1);
+    const counts = [0.15, 0.35, 0.55, 1].map((part) => changed(flat, ground({}, part)).length);
+    ok(counts.every((n, k) => k === 0 || n > counts[k - 1]) && counts[0] > 0, `it ripples in from the middle out: ${counts} cells at 0.15, 0.35, 0.55 of the way and all of it`);
+    const half = ground({}, 0.45);
+    const reachOf = (i) => Math.hypot((i % NW) + 0.5 - ncx, Math.floor(i / NW) + 0.5 - ncy);
+    const farthest = Math.max(...changed(flat, half).map(reachOf));
+    ok(farthest < far * 0.45, `partway, nothing past its ring (the farthest cell drawn ${farthest.toFixed(1)} from the middle, the ring at ${(far * 0.45).toFixed(1)})`);
+  }
+  const lit = [...flat.keys()].filter((i) => flat[i] !== night && flat[i] !== 0);
+  const dayTones = new Set(lit.map((i) => full[i]));
+  ok(dayTones.size >= 6, `by day, more than the three patches seen from orbit: ${dayTones.size} tones (seas deep and shallow, the land shaded, plain, lit, its heights, the surf)`);
+  {
+    // The hills are shaded by the sun: from the other side, the land's tones change.
+    const other = ground({ lx: -lx, ly: -ly });
+    const turned = lit.filter((i) => other[i] !== full[i]).length;
+    ok(turned > lit.length * 0.1, `the hills shaded by the sun: from the other side ${turned} of ${lit.length} lit cells change`);
+  }
+  const nights = [...flat.keys()].filter((i) => flat[i] === night);
+  ok(nights.every((i) => near(full[i], night, DIM)), `its night side stays dim: within ${DIM} of the night colour in each channel`);
+  ok(G.groundLights.city === 0 && G.groundLights.boat === 0, 'MAN-MADE off: no city or boat lights');
+  // MAN-MADE on: city lights on land, boats at sea, single cells; none of it by day; all of it fixed to the ground.
+  const landNight = E.mix(night, colour, G.NIGHT_KEEP);
+  const seaNight = E.mix(night, E.mix(black, colour, 0.55), G.NIGHT_KEEP);
+  const cityTones = new Set([E.pixel(255, 214, 160), E.pixel(255, 238, 214)]);
+  const boatHead = E.pixel(255, 244, 228);
+  // Two views: FAR, the whole planet (a dot spans many city sites: their lights a spaced dither, a boat too small to show);
+  // LOW, as down at the bottom of the descent: the planet filling the view, its horizon across row 60, its sun behind it (near
+  // the bottom a boat shows; far toward the horizon the cities are a dither).
+  const sceneOf = (name, cx, cy, r, sun) => ({ name, cx, cy, r, sun: sun.map((v) => v / Math.hypot(...sun)) });
+  const scenes = [sceneOf('far', ncx, ncy, nr, sunSide), sceneOf('low', NW / 2, 60 + 3000, 3000, [0.25, -0.1, 0.96])];
+  const baseOf = (sc) => {
+    const px = new Uint32Array(NW * NH);
+    C.bandedDisc(px, NW, NH, sc.cx, sc.cy, sc.r, sc.sun[0], sc.sun[1], sc.sun[2], colour, night, 0, tilt, spin, which, white, 0);
+    return px;
+  };
+  const viewOf = (sc, changes = {}) => {
+    const px = baseOf(sc);
+    G.groundView(px, NW, NH, sc.cx, sc.cy, sc.r, 1, look({ lx: sc.sun[0], ly: sc.sun[1], ...changes }));
+    return px;
+  };
+  let [cityCells, boatCells, wrongPlace, byDay, biggest, clusters, crowds, boatFrames] = [0, 0, 0, 0, 0, 0, 0, 0];
+  const perScene = {};
+  for (const sc of scenes) for (let clock = 0; clock < 600; clock += 5) {
+    const base = baseOf(sc);
+    const off = viewOf(sc, { clock });
+    const on = viewOf(sc, { clock, manmade: true });
+    if (sc.name === 'low' && G.groundLights.boat > 0) boatFrames += 1;
+    perScene[sc.name] = perScene[sc.name] ?? { city: 0, boat: 0 };
+    perScene[sc.name].city += G.groundLights.city;
+    perScene[sc.name].boat += G.groundLights.boat;
+    const added = new Set(changed(off, on));
+    for (const i of added) {
+      if (base[i] !== night) byDay += 1;
+      if (cityTones.has(on[i])) {
+        cityCells += 1;
+        if (off[i] !== landNight) wrongPlace += 1;
+      } else if (on[i] === boatHead) {
+        boatCells += 1;
+        if (off[i] !== seaNight) wrongPlace += 1;
+      }
+    }
+    const seen = new Set();
+    for (const i of added) {
+      if (seen.has(i)) continue;
+      let n = 0;
+      const stack = [i];
+      seen.add(i);
+      while (stack.length > 0) {
+        const j = stack.pop();
+        n += 1;
+        const x = j % NW;
+        for (let dy = -NW; dy <= NW; dy += NW) for (let dx = -1; dx <= 1; dx += 1) {
+          const k = j + dy + dx;
+          if (x + dx >= 0 && x + dx < NW && added.has(k) && !seen.has(k)) {
+            seen.add(k);
+            stack.push(k);
+          }
+        }
+      }
+      clusters += 1;
+      if (n > 2) crowds += 1;
+      biggest = Math.max(biggest, n);
+    }
+  }
+  const sceneLine = scenes.map((sc) => `${sc.name} ${perScene[sc.name].city} city and ${perScene[sc.name].boat} boat cells`).join(', ');
+  ok(perScene.far.city > 500 && perScene.low.city > 500 && boatCells > 20 && boatFrames > 30, `MAN-MADE on: city lights and boats (${sceneLine} over 120 moments each; low down ${boatFrames} of 120 moments with a boat)`);
+  ok(perScene.far.boat === 0, 'the whole planet seen at once: no boat lights (each would be under a dot)');
+  ok(byDay === 0 && wrongPlace === 0, `cities only on land and boats only at sea, all on the night side (${wrongPlace} out of place, ${byDay} by day)`);
+  ok(crowds < clusters * 0.05 && biggest <= 6, `lights and trails only, as drawn: ${clusters} clusters of lit cells, ${crowds} of three cells or more, the biggest ${biggest} (a shape would be big every time)`);
+  {
+    // The boats sail: the same planet a few seconds on, its boat lights elsewhere, its city lights where they were.
+    const at = (clock) => {
+      const px = viewOf(scenes[1], { clock, manmade: true });
+      return { boats: new Set([...px.keys()].filter((i) => px[i] === boatHead)), cities: new Set([...px.keys()].filter((i) => cityTones.has(px[i]))) };
+    };
+    const [a, b] = [at(200), at(203)];
+    const kept = (x, y) => [...x].filter((i) => y.has(i)).length;
+    ok(a.boats.size > 0 && kept(a.boats, b.boats) < a.boats.size && kept(a.cities, b.cities) === a.cities.size, `the boats sail (${a.boats.size - kept(a.boats, b.boats)} of ${a.boats.size} boat lights moved in 3 s), the cities stay put (${kept(a.cities, b.cities)} of ${a.cities.size})`);
+    // Turned with the planet: its spin on, the city lights move with the ground.
+    const spun = viewOf(scenes[1], { manmade: true, spin: spin + 0.02 });
+    const before = viewOf(scenes[1], { manmade: true });
+    const citiesOf = (px) => new Set([...px.keys()].filter((i) => cityTones.has(px[i])));
+    const [c0, c1] = [citiesOf(before), citiesOf(spun)];
+    ok(c0.size > 0 && kept(c0, c1) < c0.size * 0.5, `the lights turn with the planet (${kept(c0, c1)} of ${c0.size} city lights still in place after a turn)`);
+  }
+  groundLine = `night texture: ${textureLines.join(', ')}; ground ${dayTones.size} day tones; MAN-MADE ${sceneLine}, biggest cluster ${biggest}`;
+
+  // ------------------------------------------------------------------ on the screen
+  const keptView = G.groundView;
+  const keptTexture = G.nightTexture;
+  const watch = (fn) => {
+    const parts = [];
+    let textures = 0;
+    G.groundView = (...args) => {
+      parts.push(args[6] /* groundView(pixels, w, h, cx, cy, r, part, look) */);
+      keptView(...args);
+    };
+    G.nightTexture = (...args) => {
+      textures += 1;
+      keptTexture(...args);
+    };
+    try {
+      fn();
+    } finally {
+      G.groundView = keptView;
+      G.nightTexture = keptTexture;
+    }
+    return { parts, textures };
+  };
+  const gateOff = (fn) => {
+    G.GROUND.on = false;
+    try {
+      return fn();
+    } finally {
+      G.GROUND.on = true;
+    }
+  };
+  {
+    // The open sky: the gate off and on, the same picture.
+    const open = engine.init(env, made);
+    let diff = 0;
+    for (let n = 0; n < 40; n += 1) {
+      engine.step(open, made, env);
+      if (n % 4 === 0) diff += changed(draw(open, made, true), gateOff(() => draw(open, made, true))).length;
+    }
+    ok(diff === 0, `out in the open sky, the gate off against on: ${diff} cells differ (10 frames)`);
+  }
+  const visit = follow((_, k, i, planet) => planet.radius > 0.24 && planet.radius <= 0.36);
+  ok(visit !== null, 'a rocky planet followed');
+  const { s } = visit;
+  // To SKYLINE (the air off stops the wheel there), then a notch at a time down to the bottom.
+  A.AIR.on = false;
+  try {
+    for (let n = 0; n < 80; n += 1) engine.action(s, 'zoom-in', still, env);
+  } finally {
+    A.AIR.on = true;
+  }
+  for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+  draw(s, still, true);
+  const skyline = watch(() => draw(s, still, true));
+  ok(skyline.parts.length === 0 && skyline.textures > 0, `at SKYLINE: its night texture (${skyline.textures} drawn), no ground yet`);
+  const between = [];
+  let notches = 0;
+  for (; notches < 40; notches += 1) {
+    const was = s.visit.zoom;
+    engine.action(s, 'zoom-in', still, env);
+    if (s.visit.zoom > was * 0.999) break;
+    for (let m = 0; m < 60; m += 1) {
+      engine.step(s, still, env);
+      if (m % 3 === 0) between.push(...watch(() => draw(s, still, true)).parts);
+    }
+  }
+  for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+  const bottom = watch(() => draw(s, made, true));
+  ok(bottom.parts.length === 1 && bottom.parts[0] === 1 && bottom.textures === 0, `at the bottom, the ground drawn whole (part ${bottom.parts[0]}), no night texture under it`);
+  ok(between.some((p) => p > 0 && p < 1), `on the way down it rippled in (${between.filter((p) => p > 0 && p < 1).length} frames partway)`);
+  const shown = changed(draw(s, still, true), gateOff(() => draw(s, still, true))).length;
+  ok(shown > SW * SH * 0.2, `down low the ground fills the view (${shown} of ${SW * SH} cells change with it)`);
+  draw(s, still, true);
+  ok(G.groundLights.city === 0 && G.groundLights.boat === 0, 'MAN-MADE off, on the screen: no lights on the ground');
+  // ESC climbs back to SKYLINE: the ground goes (it ripples out).
+  engine.action(s, 'wide', still, env);
+  for (let n = 0; n < 300; n += 1) engine.step(s, still, env);
+  const up = watch(() => draw(s, still, true));
+  ok(up.parts.length === 0, 'ESC back up to SKYLINE: the ground gone again');
+  groundLine += `; on screen ${notches} notches down, ${shown} cells`;
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine})`);

@@ -8,17 +8,20 @@
 const path = require('node:path');
 
 // SKYLINE is held as it was made, with INTO THE AIR (STARFIELD DESCENT push 4, which takes the wheel on down past it) and
-// CLIMATE AND WEATHER (push 5, clouds over a planet close up) off: those pushes are held by Temp/check-starfieldplus-descent.cjs.
+// CLIMATE AND WEATHER (push 5, clouds over a planet close up) and THE GROUND (push 7a: the night side's texture) off: those pushes are held by Temp/check-starfieldplus-descent.cjs.
 module.exports = (helpers) => {
   const A = require(path.join(helpers.OUT, 'starfieldplus/air.js'));
   const CL = require(path.join(helpers.OUT, 'starfieldplus/climate.js'));
+  const GR = require(path.join(helpers.OUT, 'starfieldplus/ground.js'));
   A.AIR.on = false;
   CL.WEATHER.on = false;
+  GR.GROUND.on = false;
   try {
     held(helpers);
   } finally {
     A.AIR.on = true;
     CL.WEATHER.on = true;
+    GR.GROUND.on = true;
   }
 };
 const held = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) => {

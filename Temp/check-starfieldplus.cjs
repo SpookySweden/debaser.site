@@ -1,4 +1,5 @@
 /**
+ * @serial: it times itself (its clock calls and 10 ms limits), so it runs alone.
  * STARFIELDPLUS, a universe (SPEC-backgrounds.md, "STARFIELDPLUS"; Luke, 2026-11-29: "make it a universe with planets and systems that orbit"),
  * run with no browser.
  *
@@ -27,8 +28,9 @@ const LY = require(path.join(OUT, 'starfieldplus/layers.js'));
 const AI = require(path.join(OUT, 'starfieldplus/air.js'));
 const CL = require(path.join(OUT, 'starfieldplus/climate.js'));
 const SKY = require(path.join(OUT, 'starfieldplus/sky.js'));
+const GR = require(path.join(OUT, 'starfieldplus/ground.js'));
 // The older steps' pinned pictures were taken before THE FAR STAGES (R1201-11), THE ORBIT LAYERS, INTO THE AIR and CLIMATE AND
-// WEATHER and THE SKY (STARFIELD DESCENT pushes 3 to 6, held by Temp/check-starfieldplus-descent.cjs): they are held with all of them off,
+// WEATHER, THE SKY and THE GROUND with its night texture (STARFIELD DESCENT pushes 3 to 7a, held by Temp/check-starfieldplus-descent.cjs): they are held with all of them off,
 // as each step's own new thing is held at 0. Everything else runs with them on, as the site does.
 const stagesOff = (draw) => {
   SG.STAGES.on = false;
@@ -36,6 +38,7 @@ const stagesOff = (draw) => {
   AI.AIR.on = false;
   CL.WEATHER.on = false;
   SKY.SKY.on = false;
+  GR.GROUND.on = false;
   try {
     return draw();
   } finally {
@@ -44,6 +47,7 @@ const stagesOff = (draw) => {
     AI.AIR.on = true;
     CL.WEATHER.on = true;
     SKY.SKY.on = true;
+    GR.GROUND.on = true;
   }
 };
 
