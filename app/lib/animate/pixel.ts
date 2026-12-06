@@ -663,6 +663,14 @@ export function placeCells(raw: Iterable<Cell>, width: number, height: number, p
   return set;
 }
 
+/** Only the cells also in the mask: with a selection, every mark (and every mirrored twin) stays inside it. A null mask keeps them all. */
+export function clipCells(set: CellSet, mask: CellSet | null): CellSet {
+  if (mask === null) return set;
+  const out = new CellSet(set.width, set.height);
+  for (const index of set.indexes) if (mask.indexes.has(index)) out.indexes.add(index);
+  return out;
+}
+
 /** Every dab of a brush along a path, unclipped (cells may repeat; `placeCells` keeps one of each). */
 export function dabsAlong(path: Cell[], size: number, shape: BrushShape): Cell[] {
   const out: Cell[] = [];

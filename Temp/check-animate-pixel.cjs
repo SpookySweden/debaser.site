@@ -309,6 +309,14 @@ function lCorners(cells) {
     // BOTH gives four, Y mirrors top to bottom.
     const four = X.placeCells([[1, 2]], W, H, { symmetry: 'both', axisX2: W, axisY2: H, tiled: false });
     assert.ok(four.size === 4 && has(four, 1, 2) && has(four, W - 2, 2) && has(four, 1, H - 3) && has(four, W - 2, H - 3), 'BOTH lays the four twins');
+    // With a selection, the mark and its twin both stay inside it: a box on the left keeps the original, drops the twin outside.
+    const leftBox = X.rectCells(0, 0, 9, 9, W, H);
+    const inBox = X.clipCells(X.placeCells([[2, 2], [5, 3]], W, H, { symmetry: 'x', axisX2: W, axisY2: H, tiled: false }), leftBox);
+    assert.deepEqual([...inBox.indexes].sort((a, b) => a - b), [2 * W + 2, 3 * W + 5], 'with a selection, neither the mark nor its twin paints outside it');
+    const bothBox = X.rectCells(0, 0, W - 1, 4, W, H);
+    const kept = X.clipCells(X.placeCells([[2, 2]], W, H, { symmetry: 'both', axisX2: W, axisY2: H, tiled: false }), bothBox);
+    assert.ok(kept.size === 2 && has(kept, 2, 2) && has(kept, W - 3, 2), 'BOTH inside a strip keeps the two twins in it, drops the two below');
+    assert.equal(X.clipCells(inBox, null), inBox, 'no selection keeps every cell');
     // TILED: a stroke across the right edge comes back in on the left; untiled it stops at the edge.
     const across = X.strokeDabs([{ x: W - 2.5, y: 5.5 }, { x: W + 1.5, y: 5.5 }], { size: 1, shape: 'square', perfect: true });
     const wrapped = X.placeCells(across, W, H, { ...X.PLAIN_PLACEMENT, tiled: true });

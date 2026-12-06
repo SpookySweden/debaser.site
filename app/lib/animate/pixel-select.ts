@@ -27,7 +27,7 @@ import {
   type PixelClip,
   type PixelMark,
 } from './pixel';
-import { commitMarks, planeBytes, targetFor, type Target } from './pixel-tools';
+import { commitMarks, planeBytes, setSelectionMask, targetFor, type Target } from './pixel-tools';
 import { planeKey } from './planes';
 import { toolHandlers } from './pointer';
 import { SELECTION_INK } from './colours';
@@ -310,6 +310,8 @@ export function installPixelSelect(): void {
   toolHandlers.set('pxlasso', selectHandlers('pxlasso'));
   toolHandlers.set('pxwand', selectHandlers('pxwand'));
   engine.uiPainters.push(paintPixelSelection);
+  // Drawing with something selected stays inside it, mirrored twins too.
+  setSelectionMask(() => selected);
   engine.onProjectSwap.push(() => {
     selected = null;
     floating = null;

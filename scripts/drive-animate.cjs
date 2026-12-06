@@ -2087,6 +2087,92 @@ phases.pixel3 = async (page, shot) => {
     check(`SHIFT + S goes on to ${want ?? 'off'}`, (await pixelField(page)).symmetry === want, String((await pixelField(page)).symmetry));
   }
 
+  // SYMMETRY BOTH: a stroke in the top-left quarter lays four, mirror-exact both ways (the picture shows both dotted lines).
+  await fresh('BOTH', 32);
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Shift+S');
+  check('three presses of SHIFT + S reach BOTH', (await pixelField(page)).symmetry === 'both');
+  await penStroke(page, Array.from({ length: 16 }, (_, i) => [3.5 + i * 0.6, 4.5 + i * 0.5, 0.5]));
+  await page.waitForTimeout(150);
+  const both = await planeBytes(page);
+  let fourOk = true;
+  let quarter = 0;
+  for (let y = 0; y < 32; y += 1)
+    for (let x = 0; x < 32; x += 1) {
+      const here = hexAt(both, 32, x, y);
+      if (here !== hexAt(both, 32, 31 - x, y) || here !== hexAt(both, 32, x, 31 - y)) fourOk = false;
+      if (x < 16 && y < 16 && here !== 'clear') quarter += 1;
+    }
+  check('SYMMETRY BOTH lays four mirror-exact copies', fourOk && quarter >= 8 && alphaCount(both).solid === quarter * 4, `quarter ${quarter}, all ${alphaCount(both).solid}`);
+  await shot('pixel-symmetry-both');
+
+  // SYMMETRY with a selection: a box on the left selected, SYMMETRY X; the stroke stays in the box and its twin, outside it, is not laid.
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Shift+S');
+  await page.keyboard.press('Shift+S');
+  check('SHIFT + S from BOTH goes off then X', (await pixelField(page)).symmetry === 'x');
+  await page.keyboard.press('m');
+  await penStroke(page, [[1.2, 1.2, 0.5], [6, 6, 0.5], [12.8, 12.8, 0.5]]);
+  await page.keyboard.press('b');
+  await penStroke(page, [[2.5, 5.5, 0.5], [10.5, 5.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const boxed = await planeBytes(page);
+  let outside = 0;
+  for (let y = 0; y < 32; y += 1) for (let x = 0; x < 32; x += 1) if (hexAt(boxed, 32, x, y) !== 'clear' && (x > 12 || y > 12 || x < 1 || y < 1)) outside += 1;
+  check('with a selection, neither the stroke nor its mirror twin paints outside it', outside === 0 && alphaCount(boxed).solid === 9, `outside ${outside}, all ${alphaCount(boxed).solid}`);
+  await page.keyboard.press('Control+d');
+  await page.keyboard.press('Shift+S');
+  await page.keyboard.press('Shift+S');
+  await page.keyboard.press('Shift+S');
+
+  // TILED on a big sheet (coordinator-1206): a long pencil stroke on 256 x 256, TILED off then on; the time each pen move takes
+  // (the stage drawing its live mark) against a 60 Hz frame (16.7 ms), and one full repaint of the stage.
+  await fresh('BIG', 256);
+  const timedStroke = () =>
+    page.evaluate(async () => {
+      const engine = window.__animate;
+      const root = document.querySelector('[data-animate-stage]');
+      const box = root.getBoundingClientRect();
+      const m = engine.viewMatrix(false);
+      const at = (x, y) => {
+        const p = m.transformPoint(new DOMPoint(x, y));
+        return { clientX: box.left + p.x, clientY: box.top + p.y };
+      };
+      const fire = (type, x, y) =>
+        root.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'pen', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, pressure: 0.5, ...at(x, y) }));
+      const realCapture = root.setPointerCapture;
+      root.setPointerCapture = () => undefined;
+      const moves = [];
+      fire('pointerdown', 10.5, 10.5);
+      for (let i = 1; i <= 240; i += 1) {
+        const t = i / 240;
+        const x = 10.5 + 230 * t;
+        const y = 128 + 100 * Math.sin(t * Math.PI * 4);
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        const t0 = performance.now();
+        fire('pointermove', x, y);
+        moves.push(performance.now() - t0);
+      }
+      fire('pointerup', 240.5, 128);
+      root.setPointerCapture = realCapture;
+      const t1 = performance.now();
+      engine.paintNow();
+      const repaint = performance.now() - t1;
+      moves.sort((a, b) => a - b);
+      const over = moves.filter((v) => v > 1000 / 60).length;
+      return { mean: moves.reduce((a, b) => a + b, 0) / moves.length, p95: moves[Math.floor(moves.length * 0.95)], max: moves[moves.length - 1], overFrame: over, moves: moves.length, repaint };
+    });
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const say = (r) => `move mean ${r1(r.mean)} ms, 95% under ${r1(r.p95)} ms, max ${r1(r.max)} ms, ${r.overFrame}/${r.moves} over a frame; repaint ${r1(r.repaint)} ms`;
+  const plain = await timedStroke();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Shift+X');
+  await page.waitForTimeout(150);
+  const tiledRun = await timedStroke();
+  console.log(`  TILED OFF 256x256: ${say(plain)}`);
+  console.log(`  TILED ON  256x256: ${say(tiledRun)}`);
+  check('TILED on 256 x 256: fewer than 1 pen move in 3 takes longer than a frame', tiledRun.overFrame * 3 < tiledRun.moves, say(tiledRun));
+  await page.keyboard.press('Shift+X');
+
   // TILED: SHIFT + X, a stroke across the right edge comes in on the left; a stroke on the copy to the left lands on the right.
   await fresh('TILES', 32);
   await page.keyboard.press('Shift+X');
@@ -2148,6 +2234,30 @@ phases.pixel3 = async (page, shot) => {
   check('DITHER 50% fills an exact checkerboard of MAIN and SECOND', checker && alphaCount(dither).between === 0, `${main} / ${second}`);
   await page.evaluate(() => window.__animate.zoomAt(2));
   await shot('pixel-dither');
+
+  // The dither choices side by side: five filled boxes, CHECKER, 25%, 50%, 75%, BAYER at MIX 5/16 (at 8/16 it is the 50% checkerboard).
+  await fresh('PATTERNS', 64);
+  await page.keyboard.press('u');
+  await openTools(page);
+  if ((await page.locator('[data-animate-popup] [data-animate-tile="OUTLINE"]').count()) === 1) await page.locator('[data-animate-popup] [data-animate-tile="OUTLINE"]').click();
+  const patternTile = page.locator('[data-animate-popup] [data-animate-tile="SOLID"], [data-animate-popup] [data-animate-tile^="DITHER "]');
+  for (let i = 0; i < 6 && (await patternTile.getAttribute('data-animate-tile')) !== 'DITHER CHECKER'; i += 1) await patternTile.click();
+  await page.keyboard.press('Escape');
+  const lanes = [['DITHER CHECKER', 0], ['DITHER 25%', 13], ['DITHER 50%', 26], ['DITHER 75%', 39], ['DITHER BAYER', 52]];
+  for (const [label, x0] of lanes) {
+    await openTools(page);
+    for (let i = 0; i < 6 && (await patternTile.getAttribute('data-animate-tile')) !== label; i += 1) await patternTile.click();
+    if (label === 'DITHER BAYER') for (let i = 0; i < 3; i += 1) await page.locator('[data-animate-stepper="MIX"] button').first().click();
+    await page.keyboard.press('Escape');
+    await penStroke(page, [[x0 + 0.5, 20.5, 0.5], [x0 + 11.5, 43.5, 0.5]]);
+  }
+  await page.waitForTimeout(150);
+  const lanesBytes = await planeBytes(page);
+  check('five dither boxes, two colours, hard pixels', alphaCount(lanesBytes).between === 0 && alphaCount(lanesBytes).colours.size === 2, [...alphaCount(lanesBytes).colours].join(' '));
+  await shot('pixel-dither-choices');
+  await openTools(page);
+  for (let i = 0; i < 6 && (await patternTile.getAttribute('data-animate-tile')) !== 'SOLID'; i += 1) await patternTile.click();
+  await page.keyboard.press('Escape');
 };
 
 (async () => {
@@ -2199,8 +2309,9 @@ phases.pixel3 = async (page, shot) => {
   // Phone width: no sideways scroll.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check('no sideways scroll at phone width', overflow <= 0, `${overflow}px`);
+  const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  const overflow = wide.scroll - wide.client;
+  check('no sideways scroll at phone width', overflow <= 0 && wide.scroll <= 390, `${overflow}px (scrollWidth ${wide.scroll})`);
   await shot('phone');
   await page.setViewportSize({ width: 1440, height: 900 });
 

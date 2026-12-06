@@ -13,6 +13,7 @@ import {
   bucketCells,
   cellsToRuns,
   CellSet,
+  clipCells,
   constrainLine,
   dabsAlong,
   ditherMarks,
@@ -142,6 +143,13 @@ export function placementOf(project: Project): Placement {
   };
 }
 
+/** The selection the tools keep inside, told by `pixel-select.ts` (which imports this file, so it hands it over rather than being imported). */
+let selectionMask: () => CellSet | null = () => null;
+
+export function setSelectionMask(read: () => CellSet | null): void {
+  selectionMask = read;
+}
+
 type Drag = {
   target: Target;
   tool: PixelToolId;
@@ -163,8 +171,12 @@ let drag: Drag | null = null;
 
 const BRUSHED: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'pxshade'];
 
-/** The cells the drag would lay now: where the tool went, then mirrored and wrapped (or clipped) by `placeCells`. */
+/** The cells the drag would lay now: where the tool went, mirrored and wrapped (or clipped) by `placeCells`, then kept inside a selection. */
 function dragCells(engine: AnimateEngine, d: Drag): CellSet {
+  return clipCells(toolCells(engine, d), selectionMask());
+}
+
+function toolCells(engine: AnimateEngine, d: Drag): CellSet {
   const { width, height } = engine.project;
   const t = useStudio.getState().settings.pixelTools;
   const place = placementOf(engine.project);
@@ -313,7 +325,7 @@ const bucketHandlers = {
     let filled = new CellSet(width, height);
     for (const [cx, cy] of seeds) filled = joinCells(filled, bucketCells(bytes, width, height, cx, cy, t.tolerance, !t.every));
     const state = useStudio.getState();
-    commitMarks(engine, target, 'BUCKET', solidOrDither(filled, state.colour, state.colour2));
+    commitMarks(engine, target, 'BUCKET', solidOrDither(clipCells(filled, selectionMask()), state.colour, state.colour2));
     return false;
   },
 };
