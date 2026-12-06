@@ -163,7 +163,7 @@ async function run(browser) {
   assert.equal(((await three.locator('[data-playlist-keep]').textContent()) ?? '').trim(), '[ KEEP OFFLINE ]', 'the key, beside DOWNLOAD');
   await three.locator('[data-playlist-keep]').click();
   await page.waitForFunction(() => document.querySelector('[data-playlist="Keep Three"] [data-playlist-keep]')?.getAttribute('data-playlist-keep') === 'all', null, { timeout: 30000 });
-  assert.match((await three.locator('[data-playlist-keep-said]').textContent()) ?? '', /KEPT OFFLINE ✓ 3 THINGS/, 'it says all 3 were kept');
+  assert.match((await three.locator('[data-playlist-keep-said]').textContent()) ?? '', /KEPT OFFLINE ✓ 3 SONGS/, 'it says all 3 were kept');
   assert.equal(((await three.locator('[data-playlist-keep]').textContent()) ?? '').trim(), '[ KEPT OFFLINE ✓ ]', 'and the key says so');
   assert.deepEqual(
     asks,

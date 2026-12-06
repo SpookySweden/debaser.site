@@ -5,6 +5,7 @@ import type { Playlist } from '../lib/audio/library';
 import { estimateWords, keepKey, type KeepForm } from '../lib/offline/keep-index';
 import {
   emptyKeepStatus,
+  everySongFound,
   followKeptList,
   keepStatus,
   keepThings,
@@ -42,8 +43,8 @@ function workingWords(status: KeepStatus): string | null {
   return `KEEPING ${working.title.toUpperCase()} · ${how}${working.waiting > 0 ? ` · ${working.waiting} MORE WAITING` : ''}`;
 }
 
-function endWords(kept: number, notKept: { title: string; words: string }[], madeRoom: string): string {
-  const parts = [kept > 0 || notKept.length === 0 ? `KEPT OFFLINE ✓ ${kept === 1 ? '1 THING' : `${kept} THINGS`}` : ''];
+function endWords(kept: number, notKept: { title: string; words: string }[], madeRoom: string, noun: 'SONG' | 'THING' = 'THING'): string {
+  const parts = [kept > 0 || notKept.length === 0 ? `KEPT OFFLINE ✓ ${kept} ${noun}${kept === 1 ? '' : 'S'}` : ''];
   if (notKept.length > 0) parts.push(`NOT KEPT: ${notKept.map((one) => `${one.title.toUpperCase()} (${one.words})`).join('; ')}`);
   if (madeRoom !== '') parts.push(madeRoom);
   return parts.filter((part) => part !== '').join(' · ');
@@ -58,15 +59,21 @@ export function KeepPlaylistKey({ list, userId }: { list: Playlist; userId: stri
   // The follow's question for a playlist over 50 songs: how many were added, and the answer's resolver.
   const [asking, setAsking] = useState<{ adding: number; answer: (yes: boolean) => void } | null>(null);
   const byId = useMemo(() => new Map(player.queue.map((track) => [track.id, track])), [player.queue]);
-  const asks = useMemo(() => playlistKeepAsks(list, (id) => byId.get(id) ?? webTrackNow(id) ?? undefined), [list, byId]);
-  const keptHere = status.kept.filter((one) => one.lists.includes(list.id)).length;
+  const { asks, allFound } = useMemo(() => {
+    const find = (id: string) => byId.get(id) ?? webTrackNow(id) ?? undefined;
+    return { asks: playlistKeepAsks(list, find), allFound: everySongFound(list, find) };
+  }, [list, byId]);
+  // The songs that can be kept, once each (a song twice in the list, a link to another site's page: not counted).
+  const wanted = useMemo(() => new Set(asks.filter((ask) => ask.source.kind !== 'none').map((ask) => keepKey(userId, ask.thingId, ask.form))), [asks, userId]);
+  const total = wanted.size;
+  const keptHere = status.kept.filter((one) => one.lists.includes(list.id) && wanted.has(one.key)).length;
 
   // A kept playlist follows its playlist on each visit (asked first over 50 songs).
   const loaded = status.loaded;
   useEffect(() => {
     if (!loaded || asks.length === 0) return;
-    void followKeptList(userId, { id: list.id, name: list.name }, asks, (adding) => new Promise<boolean>((answer) => setAsking({ adding, answer })));
-  }, [loaded, userId, list.id, list.name, asks]);
+    void followKeptList(userId, { id: list.id, name: list.name }, asks, (adding) => new Promise<boolean>((answer) => setAsking({ adding, answer })), allFound);
+  }, [loaded, userId, list.id, list.name, asks, allFound]);
 
   function answer(yes: boolean) {
     asking?.answer(yes);
@@ -78,7 +85,7 @@ export function KeepPlaylistKey({ list, userId }: { list: Playlist; userId: stri
     setSaid('STARTING…');
     try {
       const outcome = await keepThings(userId, asks, { id: list.id, name: list.name });
-      setSaid(endWords(outcome.kept, outcome.notKept, outcome.madeRoom));
+      setSaid(endWords(outcome.kept, outcome.notKept, outcome.madeRoom, 'SONG'));
     } finally {
       setKeeping(false);
     }
@@ -87,15 +94,15 @@ export function KeepPlaylistKey({ list, userId }: { list: Playlist; userId: stri
   const working = status.working;
   const mine = working !== null && asks.some((ask) => ask.title === working.title);
   const now = mine ? workingWords(status) : said;
-  const all = keptHere > 0 && keptHere >= asks.length;
+  const all = keptHere > 0 && keptHere >= total;
   return (
     <>
       <button
         type="button"
         className={keptHere > 0 ? PLATE_PRESSED : PLATE}
         aria-pressed={keptHere > 0}
-        aria-label={keptHere > 0 ? `${list.name}: ${keptHere} of ${asks.length} songs kept offline${all ? '' : '. Keep the rest'}` : `Keep ${list.name} offline in this browser`}
-        disabled={asks.length === 0 || keeping || all}
+        aria-label={keptHere > 0 ? `${list.name}: ${keptHere} of ${total} songs kept offline${all ? '' : '. Keep the rest'}` : `Keep ${list.name} offline in this browser`}
+        disabled={total === 0 || keeping || all}
         onClick={() => void keep()}
         data-playlist-keep={keptHere > 0 ? (all ? 'all' : 'some') : 'none'}
         {...explain(
@@ -103,7 +110,7 @@ export function KeepPlaylistKey({ list, userId }: { list: Playlist; userId: stri
           'Up to 2 GB for everything you keep; past it, what you played longest ago makes room. See them in DOWNLOADS (Ctrl+J).',
         )}
       >
-        {keptHere > 0 ? (all ? '[ KEPT OFFLINE ✓ ]' : `[ KEEP OFFLINE · ${keptHere} OF ${asks.length} ]`) : '[ KEEP OFFLINE ]'}
+        {keptHere > 0 ? (all ? '[ KEPT OFFLINE ✓ ]' : `[ KEEP OFFLINE · ${keptHere} OF ${total} ]`) : '[ KEEP OFFLINE ]'}
       </button>
       {asking === null ? null : (
         <span className="flex w-full flex-wrap items-center gap-2 text-label font-bold text-ink" role="group" aria-label="Keep the songs added since" data-playlist-keep-ask>
@@ -135,7 +142,9 @@ export function KeepThingKey({ userId, title, forms, seconds, askFor }: { userId
   const [said, setSaid] = useState<string | null>(null);
   const thingId = askFor(forms[0] ?? 'audio').thingId;
   const video = forms.length > 1;
-  const keptAs = (form: KeepForm) => status.kept.some((one) => one.key === keepKey(userId, thingId, form));
+  // Kept on its own: one kept only by a playlist can be pressed here too (no second fetch), so letting the playlist go
+  // leaves it kept.
+  const keptAs = (form: KeepForm) => status.kept.some((one) => one.key === keepKey(userId, thingId, form) && one.own);
   const kept = forms.some(keptAs);
   const [keeping, setKeeping] = useState(false);
 

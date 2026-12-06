@@ -467,6 +467,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `drive-playlist-import` step n (red with the fallback off; also the MEDIA window's YOURS > PLAYLISTS), `drive-roomui` 2
   and 4 (4's two dock-key lines red on main too). Not covered: a song the bar plays
   with no room; on the mock profile the shelf's PLAY reached the room empty (older behaviour, as drive-profile-playlists notes).
+  KEEP OFFLINE (R1205-23 LISTEN OFFLINE push 1, SPEC-listen-offline.md) is live: [ KEEP OFFLINE ] beside DOWNLOAD on every
+  playlist row, in a MEDIA row's opened area (a video: SONG ONLY or VIDEO, each "ABOUT 40 MB" from its length) and in a song's
+  menu keeps it in this browser (OPFS, per account, 2 GB for songs and videos together), one thing at a time through
+  DOWNLOAD's own paths. DOWNLOADS (Ctrl+J) has a KEPT OFFLINE part: by playlist, sizes, "1.2 GB OF 2 GB", [ × ], [ FREE
+  SPACE ], MADE ROOM and NOT KEPT lines. A kept playlist follows its playlist on each visit. Nothing plays from the keep yet
+  (push 2). No database change. Proof: `check-listen-offline` 43 (18 planted bugs red), `drive-listen-offline` 6/6 on mock
+  (red with made-room files left behind). Not covered: a real yt-dlp job, a real Archive host's answer to a page reading it.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.

@@ -31,8 +31,10 @@ export type KeptThing = {
   /** ISO times. */
   keptAt: string;
   playedAt: string;
-  /** The playlists that keep it (by id); empty for a thing kept on its own. */
+  /** The playlists that keep it (by id); empty for a thing kept only on its own. */
   lists: string[];
+  /** Kept on its own too (its own key was pressed): letting its playlists go leaves it kept. */
+  own: boolean;
   /** Its file's name in this account's folder of the keep. */
   file: string;
 };
@@ -66,7 +68,7 @@ export function readKeepIndex(raw: unknown, accountId: string): KeptThing[] {
     if (e.key !== key || seen.has(key)) continue;
     seen.add(key);
     const lists = Array.isArray(e.lists) ? [...new Set(e.lists.filter((id): id is string => isText(id, 300)))] : [];
-    out.push({ key, accountId, thingId: e.thingId, form: e.form, title: typeof e.title === 'string' ? e.title.slice(0, 300) : '', url: e.url, bytes: e.bytes, keptAt: e.keptAt, playedAt: e.playedAt, lists, file: e.file });
+    out.push({ key, accountId, thingId: e.thingId, form: e.form, title: typeof e.title === 'string' ? e.title.slice(0, 300) : '', url: e.url, bytes: e.bytes, keptAt: e.keptAt, playedAt: e.playedAt, lists, own: e.own === true || lists.length === 0, file: e.file });
   }
   return out;
 }
@@ -137,16 +139,25 @@ export function persistWords(granted: boolean | null): string {
 /**
  * A kept playlist on a visit: the songs added since are kept (asked first when the playlist is over 50 songs), the
  * ones taken out are let go (unless another playlist or a keep of its own still holds them; those only lose this list).
+ * `allFound` false (a song of the list not found yet): nothing follows, or the songs not found would look taken out.
+ * `seen`: the list's songs when it was last kept or followed; one of those not kept (it failed, or it made room) is not
+ * fetched again on a visit, only by pressing KEEP OFFLINE again.
  */
-export function followPlaylist(kept: readonly KeptThing[], listId: string, songIds: readonly string[], form: KeepForm = 'audio'): { add: string[]; letGo: KeptThing[]; loosen: KeptThing[]; ask: boolean } {
+export function followPlaylist(
+  kept: readonly KeptThing[],
+  listId: string,
+  songIds: readonly string[],
+  { allFound = true, seen = null, form = 'audio' }: { allFound?: boolean; seen?: readonly string[] | null; form?: KeepForm } = {},
+): { add: string[]; letGo: KeptThing[]; loosen: KeptThing[]; ask: boolean } {
   const inList = kept.filter((one) => one.lists.includes(listId));
-  if (inList.length === 0) return { add: [], letGo: [], loosen: [], ask: false };
+  if (inList.length === 0 || !allFound) return { add: [], letGo: [], loosen: [], ask: false };
   const now = new Set(songIds);
   const had = new Set(inList.filter((one) => one.form === form).map((one) => one.thingId));
-  const add = [...now].filter((id) => !had.has(id));
+  const before = new Set(seen ?? []);
+  const add = [...now].filter((id) => !had.has(id) && !before.has(id));
   const gone = inList.filter((one) => !now.has(one.thingId));
-  const letGo = gone.filter((one) => one.lists.length === 1);
-  const loosen = gone.filter((one) => one.lists.length > 1);
+  const letGo = gone.filter((one) => one.lists.length === 1 && !one.own);
+  const loosen = gone.filter((one) => one.lists.length > 1 || one.own);
   return { add, letGo, loosen, ask: add.length > 0 && songIds.length > FOLLOW_ASK_OVER };
 }
 
@@ -154,7 +165,7 @@ export function followPlaylist(kept: readonly KeptThing[], listId: string, songI
 export function keptGroups(kept: readonly KeptThing[]): { listId: string | null; things: KeptThing[] }[] {
   const groups = new Map<string | null, KeptThing[]>();
   for (const one of kept) {
-    const keys = one.lists.length === 0 ? [null] : one.lists;
+    const keys = one.lists.length === 0 ? [null] : one.own ? [...one.lists, null] : one.lists;
     for (const listId of keys) groups.set(listId, [...(groups.get(listId) ?? []), one]);
   }
   const lists = [...groups.entries()].filter(([listId]) => listId !== null).map(([listId, things]) => ({ listId, things }));

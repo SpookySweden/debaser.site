@@ -141,3 +141,54 @@ Android lane's (androidx-media3 candidate), not this SPEC's.
 ## Order and size
 Push 1 and 2 first (together they are LISTEN OFFLINE), then 3, then 4 if B is A. Each its own push under the push
 rule, pictures at 1366 to the coordinator before verify:clean for each push that shows something new.
+
+## As built, push 1 (2026-12-06, DOWNLOADS): KEEP OFFLINE
+- `[ KEEP OFFLINE ]` beside `[ DOWNLOAD ]` on every playlist row (owner and signed-in visitor:
+  `app/components/KeepOfflineKey.tsx`, `KeepPlaylistKey`), in a MEDIA row's opened area beside its DOWNLOAD
+  (`WebDownloadKey.tsx`: what the plan already fetches as sound or video; a YouTube, Vimeo or Twitch video offers
+  `[ SONG ONLY · ABOUT 4 MB ]` and `[ VIDEO · ABOUT 40 MB ]`, sizes from its length) and in a song's menu
+  (`SongMenu.tsx`). Signed-in only. The key turns `[ KEPT OFFLINE ✓ ]`, or `[ KEEP OFFLINE · 2 OF 3 ]` with some kept.
+- The code: `app/lib/offline/` (not `keep/`: `app/lib/kept/` is the screens' quick copies, a different thing).
+  `keep-index.ts` (pure: the index per account, the 2 GB sum, oldest-played first, the words, the size estimate, the
+  follow), `keep-store.ts` (OPFS `keep/<account>/`, the index in IndexedDB `debaser.keep.v1`, the Safari fallback to a
+  blob in `debaser.keep.v1.files`, `navigator.storage.persist()`), `keep-fetch.ts` (the queue, one thing at a time).
+- Fetching, only through what DOWNLOAD already has: a YouTube song or a MEDIA row goes through DOWNLOAD's own ask and
+  job (`askForTicket`, the one export added to `download-press.ts`: the ticket comes back to the page instead of the
+  browser saving the file; same limits); the page then fetches `/api/web/download?ticket=` and streams it into OPFS.
+  An Archive track or a song of the site's own is read from its play address, the same file the music bar plays; a
+  host that refuses a page reading it falls back to DOWNLOAD's ask when the item has one file. A video link that is
+  not YouTube says NOT KEPT. Keeps are not lines in the DOWNLOADS list: they have their own part.
+- No worker (the SPEC said "written to OPFS by a worker"): the answer is streamed straight into the file
+  (`pipeTo(createWritable())`), so nothing big sits in memory and a worker would only copy each chunk. The
+  coordinator's OK, 2026-12-06: "No worker: fine. Write the change under As built with the reason."
+- Sizes before keeping come from the length (about 1 MB a minute of sound, 10 MB a minute of video: "ABOUT 40 MB"), not
+  a yt-dlp ask (that would spend a server job on every look). The coordinator's OK: "Size estimate ("ABOUT 40 MB" from
+  the length): fine, no yt-dlp size ask." A playlist's songs have no length stored, so a playlist shows sizes once kept.
+- DOWNLOADS (Ctrl+J) has a KEPT OFFLINE part (`KeptOffline.tsx`): each kept playlist by name (the names are kept with
+  the index, so a visitor's kept playlist of someone else's is named too), then KEPT ON THEIR OWN; each thing's size
+  and `[ × ]` (asks first); a playlist's `[ × ]`; "1.2 GB OF 2 GB"; `[ FREE SPACE ]` (asks first); the last keep's
+  MADE ROOM and NOT KEPT lines; the browser's refusal to keep the space, when it refused.
+- "Played longest ago" is the time kept until push 2 marks plays.
+- A kept playlist is followed when its row shows (once a page load): songs taken out are let go, songs added are kept;
+  over 50 songs the row asks first (`[ YES, KEEP THEM ]` / `[ NOT NOW ]`, in the row, not a browser dialog). Only once
+  every song of the list is found (a shelf song waits for the shelf), or the ones not found yet would look taken out.
+  The playlist's songs at its last keep or follow are remembered (`<account>|seen`): one that failed or made room is
+  not fetched again on a visit, only by pressing KEEP OFFLINE again.
+- A song kept with its own key as well as by a playlist (`own`) stays when the playlist lets it go; a song's own key
+  shows KEPT only for its own keep, so pressing it on a playlist-kept song marks it with no second fetch. A YouTube
+  song is `youtube:<id>` wherever it is kept, so one video from a playlist and from MEDIA is one file.
+- Every change re-reads the index first (another tab may have written it) and writes it before any file is let go:
+  a failed write takes the new file away and leaves the old ones. FREE SPACE stops the fetch running now (a YouTube
+  job already asked still finishes on SERVER; its file is not kept). Not done: the Safari fallback when OPFS has
+  `createWritable` but refuses it (it says NOT KEPT), and a sweep of files left by a tab closed mid-write (FREE
+  SPACE clears them).
+- The test room (mock sign-in only, never on the real site): `localStorage['debaser.keep.testRoom']` in bytes.
+- No database and no repository change: everything is in the browser.
+- Proof: `check-listen-offline` (43; 18 planted bugs each red, among them the SPEC's three: no account in the key,
+  newest-first eviction, over 2 GB kept). `drive-listen-offline` on mock (DOWNLOAD's routes and the songs' addresses
+  answered by the drive): a-f, KEEP on a 3-song playlist (the job asked signed in, SONG ONLY), the window's 3 sizes and
+  "600 KB OF 2 GB", the files read back from OPFS, the follow, the shrunk room's "1 SONG MADE ROOM: HARBOUR SONG" and a
+  NOT KEPT with yt-dlp's words, FREE SPACE asking then the folder read back empty. Reviewed by the code-reviewer agent
+  and a free-model second opinion; their finds above are fixed.
+- Not proved here: a real yt-dlp job and a real Archive host's answer to a page reading its file (the Archive allows
+  it as far as known; a host that refuses falls back or says NOT KEPT). Said once: yt-dlp breaks when YouTube changes.

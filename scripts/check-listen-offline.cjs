@@ -125,6 +125,15 @@ same(follow.ask, false, 'a short playlist: kept without asking');
 const long = Array.from({ length: 51 }, (_, at) => `s${at + 1}`);
 same(keep.followPlaylist(listed, 'L', long).ask, true, 'over 50 songs: asked first');
 same(keep.followPlaylist(listed, 'not-kept', ['x']), { add: [], letGo: [], loosen: [], ask: false }, 'a playlist not kept: nothing follows');
+// The review's finds (2026-12-06): a list not fully found, songs seen before, a keep of its own.
+same(keep.followPlaylist(listed, 'L', ['s1'], { allFound: false }), { add: [], letGo: [], loosen: [], ask: false }, 'a song of the list not found yet: nothing is let go (it would look taken out)');
+same(keep.followPlaylist(listed, 'L', ['s1', 's2', 's3', 'failed', 'new'], { seen: ['s1', 's2', 's3', 'failed'] }).add, ['new'], 'a song seen before and not kept (it failed, it made room): not fetched again on a visit');
+const ownToo = [thing(A, 'mine', { lists: ['L'], own: true }), thing(A, 'only-l', { lists: ['L'] })];
+const ownFollow = keep.followPlaylist(ownToo, 'L', []);
+same([ownFollow.letGo.map((one) => one.thingId), ownFollow.loosen.map((one) => one.thingId)], [['only-l'], ['mine']], 'taken out of the list but kept on its own too: only loses the list');
+same(keep.keptGroups(ownToo).map((group) => [group.listId, group.things.map((one) => one.thingId)]), [['L', ['mine', 'only-l']], [null, ['mine']]], 'kept on its own too: also among the single things');
+same(keep.readKeepIndex([thing(A, 'old')], A)[0].own, true, 'an entry with no playlist reads as kept on its own');
+same(keep.readKeepIndex([thing(A, 'via', { lists: ['L'] })], A)[0].own, false, 'an entry kept only by a playlist is not');
 
 // KEPT OFFLINE's order: by playlist, then things kept on their own.
 same(keep.keptGroups(listed).map((group) => [group.listId, group.things.map((one) => one.thingId)]), [['L', ['s1', 's2', 's3']], ['M', ['s3']], [null, ['own']]], 'by playlist, then the single things last');

@@ -69,6 +69,29 @@ export async function writeListNames(accountId: string, names: Record<string, st
   await set(`${accountId}|lists`, names, db);
 }
 
+/** The kept playlists' songs when each was last kept or followed (what a visit counts as added since), by list id. */
+export async function readSeen(accountId: string): Promise<Record<string, string[]>> {
+  const db = indexDb();
+  if (db === null || accountId === '') return {};
+  try {
+    const raw: unknown = await get(`${accountId}|seen`, db);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out: Record<string, string[]> = {};
+    for (const [id, songs] of Object.entries(raw as Record<string, unknown>)) {
+      if (Array.isArray(songs)) out[id.slice(0, 300)] = songs.filter((song): song is string => typeof song === 'string' && song.length <= 2000).slice(0, 5000);
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export async function writeSeen(accountId: string, seen: Record<string, string[]>): Promise<void> {
+  const db = indexDb();
+  if (db === null || accountId === '') return;
+  await set(`${accountId}|seen`, seen, db);
+}
+
 type Writable ={ write: (chunk: unknown) => Promise<void>; close: () => Promise<void> } & WritableStream<Uint8Array>;
 type FileHandle = FileSystemFileHandle & { createWritable?: () => Promise<Writable> };
 
@@ -194,6 +217,7 @@ export async function removeAllKept(accountId: string): Promise<void> {
   }
   await writeIndex(accountId, []);
   await writeListNames(accountId, {});
+  await writeSeen(accountId, {});
 }
 
 /**
