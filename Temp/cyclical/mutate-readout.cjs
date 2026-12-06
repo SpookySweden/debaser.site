@@ -20,7 +20,7 @@ const MUTATIONS = [
   { name: 'the label shown at phone width', from: 'bg-hardware text-label max-sm:hidden', to: 'bg-hardware text-label' },
   // SPEC-starfield-3 push 1: the time scale.
   { name: 'the time scale shows the bare number', from: '(0, time_scale_1.scaleWords)(', to: 'String(' },
-  { name: 'the time scale ignores the CYCLE length', from: '(sandbox.clock, Date.now(), minutes)', to: '(sandbox.clock, Date.now(), 60)' },
+  { name: 'the time scale ignores the CYCLE length', from: '(sandbox.clock, real, minutes)', to: '(sandbox.clock, real, 60)' },
   { name: 'the time scale not dimmed', from: 'className: "time-scale"', to: 'className: "time-scale-off"' },
   { file: SCALE_FILE, name: 'the scale drops its one decimal', from: 'n.toFixed(1)', to: 'n.toFixed(0)' },
   { file: SCALE_FILE, name: 'an ease over 1 speeds time up', from: 'Math.min(1, Math.max(0, ease))', to: 'Math.max(0, ease)' },

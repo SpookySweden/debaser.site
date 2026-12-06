@@ -40,9 +40,15 @@ export default function CyclicalReadout() {
   // over); the calm background's minute clock once a second.
   const fast = sandbox.on || sandbox.clock.glide !== null;
   const [now, setNow] = useState<number | null>(null);
+  // The real moment of the same tick, for the time scale (render reads no clock of its own).
+  const [real, setReal] = useState(0);
   useEffect(() => {
     if (!shown) return;
-    const tick = () => setNow(simNow(sandboxNow().clock, Date.now()));
+    const tick = () => {
+      const at = Date.now();
+      setReal(at);
+      setNow(simNow(sandboxNow().clock, at));
+    };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);
     return () => window.clearInterval(timer);
@@ -66,7 +72,7 @@ export default function CyclicalReadout() {
         <div>{lines.title}</div>
         <div data-cyclical-clock="">{lines.status}</div>
         <div className="time-scale" data-time-scale="">
-          {scaleWords(easedRate(cosmosRate(sandbox.clock, Date.now(), minutes), NO_EASE(Infinity)))}
+          {scaleWords(easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
         </div>
       </div>
       {lines.panes.slice(1).map((line, j) => (
