@@ -257,6 +257,7 @@ const planted = {
     same(view.matchWhy(row), 'OFFICIAL AUDIO, SAME LENGTH, SAME ARTIST: THE CLOSEST OF THE 5 VERSIONS FOUND', "MATCH's explain: its reasons and how many were found");
     same(view.versionWords(row.versions[2]), '61% · INTERNET ARCHIVE · Harbour · LIVE', 'a version line: score, source, channel, reasons (no length when not known)');
     same(view.versionWords(row.versions[0]), '91% · YOUTUBE · Channel 2 · 3:22 · SAME ARTIST', 'and its length when known');
+    same(view.versionDetails(row.versions[0]), 'YOUTUBE · Channel 2 · 3:22 · SAME ARTIST', "the row's line beside its own % column: the same without the score");
     same(view.versionsRow({ trackId: 'site:song-1', addedAt: NOW }), null, 'a song added by hand: no MATCH, no VERSIONS');
     same(view.versionsRow({ trackId: `youtube:${v(9)}`, addedAt: NOW, link: { url: 'https://www.youtube.com/watch?v=x', kind: 'youtube', title: 'x' }, from: { title: 'Old', artist: 'A' } }), null, 'an import saved before scores were kept: no MATCH either');
     same(view.versionsRow(draftLib.playlistItems(draftWith([yt(7, 80)]), NOW)[0]).found, 1, 'one version found: MATCH, and no others');

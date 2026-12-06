@@ -6,7 +6,7 @@ import type { ItemAlt, Playlist, PlaylistItem } from '../lib/audio/library';
 import { pickVersion, versionLink } from '../lib/playlists/import-draft';
 import { openImport } from '../lib/playlists/import-window';
 import { rememberVersions, subscribeToVersions, versionsState, wontPlay } from '../lib/playlists/play-versions';
-import { matchWhy, versionKeys, versionWords, versionsRow } from '../lib/playlists/versions-view';
+import { matchWhy, versionDetails, versionKeys, versionWords, versionsRow } from '../lib/playlists/versions-view';
 import { playInMainRoom } from '../lib/watch/main-room-play';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useCatalogue } from '../lib/media/catalogue';
@@ -308,9 +308,14 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                         {row === null || folded ? null : (
                           <ol className="mb-1 ml-4 flex flex-col gap-0.5 border-l border-dotted border-ink pl-2" aria-label={`Other versions of ${songTitle}`} data-playlist-version-list>
                             {row.versions.map((alt) => (
-                              <li key={alt.id} className="flex flex-wrap items-center gap-2" data-playlist-version={alt.id}>
-                                <span className="min-w-0 flex-1 truncate" title={`${alt.title} · ${versionWords(alt)}`}>
-                                  <span className="font-bold">{alt.title}</span> · {versionWords(alt)}
+                              <li key={alt.id} className="flex flex-wrap items-center gap-2" title={`${alt.title} · ${versionWords(alt)}`} data-playlist-version={alt.id}>
+                                {/* The match in a column of its own, the same width on every row: the title is cut, never the %. */}
+                                <span className="w-10 shrink-0 text-right font-bold tabular-nums" data-playlist-version-match>
+                                  <span className="sr-only">Match </span>
+                                  {alt.score}%
+                                </span>
+                                <span className="min-w-0 flex-1 truncate">
+                                  <span className="font-bold">{alt.title}</span> · {versionDetails(alt)}
                                 </span>
                                 {keys.includes('try') ? (
                                   <button type="button" className={PLATE} disabled={busy} onClick={() => tryVersion(list, alt)} aria-label={`Try ${alt.title}`} data-playlist-try {...explain('Plays this version now, in your room, in the place of what is playing.', 'Your queue is left as it is: the playlist carries on after it.')}>

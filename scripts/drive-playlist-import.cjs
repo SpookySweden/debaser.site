@@ -233,6 +233,36 @@ const sectionTitles = (page) => page.locator('[data-import-section] [data-import
 const sectionOf = (page, title) => page.locator('[data-import-section]').filter({ has: page.locator('[data-import-song-title]', { hasText: title }) });
 
 /** Step n (R1206-06 push 2), its own function so `--only n` runs it alone. */
+/**
+ * Every version row shows its own match % (its score) in a column of the same place and width on every row, whole
+ * (never cut by the title's ellipsis); the full title is in the row's tooltip.
+ */
+async function percentColumn(rows, scores, where) {
+  const seen = await rows.evaluateAll((items) =>
+    items.map((row) => {
+      const cell = row.querySelector('[data-playlist-version-match]');
+      const words = row.querySelector('[data-playlist-version-match] + span');
+      const box = cell?.getBoundingClientRect();
+      return {
+        text: (cell?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        shown: cell === null ? '' : [...cell.childNodes].filter((node) => node.nodeType === 3).map((node) => node.textContent).join('').trim(),
+        whole: cell !== null && cell.scrollWidth <= cell.clientWidth + 1 && (box?.width ?? 0) > 0,
+        left: Math.round(box?.left ?? -1),
+        right: Math.round(box?.right ?? -1),
+        titleLeft: Math.round(words?.getBoundingClientRect().left ?? -1),
+        tooltip: row.getAttribute('title') ?? '',
+        title: (row.querySelector('[data-playlist-version-match] + span .font-bold')?.textContent ?? '').trim(),
+      };
+    }),
+  );
+  assert.deepEqual(seen.map((row) => row.shown), scores.map((score) => `${score}%`), `each version row shows its own match % ${where}, its score (${JSON.stringify(seen)})`);
+  assert.ok(seen.every((row) => row.text.startsWith('Match ')), `and a screen reader hears "Match" before it ${where}`);
+  assert.ok(seen.every((row) => row.whole), `the % is never cut ${where} (${JSON.stringify(seen)})`);
+  assert.equal(new Set(seen.map((row) => row.left)).size, 1, `the % sits in one column on every row ${where} (${seen.map((row) => row.left).join(',')})`);
+  assert.ok(seen.every((row) => row.right <= row.titleLeft), `the title starts after the % ${where}`);
+  assert.ok(seen.every((row) => row.title !== '' && row.tooltip.startsWith(`${row.title} · `)), `the row's tooltip holds the whole title ${where}`);
+}
+
 async function versionsStep(browser) {
   // n. R1206-06 push 2: SEE THEM, BEST PLAYS, FALLBACK, on a playlist with a song's kept versions.
   const seen = await open(browser, { width: 1366, height: 900 });
@@ -300,8 +330,9 @@ async function versionsStep(browser) {
   await pierRow.locator('[data-playlist-versions]').click();
   const versionRows = pierRow.locator('[data-playlist-version]');
   assert.deepEqual(await versionRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-playlist-version'))), [id('pierSong', 2), id('pierSong', 3), 'ia:oldtunes:2'], 'VERSIONS opens under the song, best first');
-  assert.match((await versionRows.first().textContent()) ?? '', /Pier Song \(take 2\).*89% · YOUTUBE · Channel 2 · 3:22 · SAME ARTIST/, 'each with its score, source, channel, length and reasons');
-  assert.match((await versionRows.nth(2).textContent()) ?? '', /70% · INTERNET ARCHIVE/, 'an Archive version says so');
+  assert.match((await versionRows.first().textContent()) ?? '', /Pier Song \(take 2\) · YOUTUBE · Channel 2 · 3:22 · SAME ARTIST/, 'each with its source, channel, length and reasons');
+  assert.match((await versionRows.nth(2).textContent()) ?? '', /Pier Song \(tape\) · INTERNET ARCHIVE/, 'an Archive version says so');
+  await percentColumn(versionRows, [89, 80, 70], 'on the profile');
   assert.equal(await versionRows.first().locator('[data-playlist-try]').count(), 1, 'TRY on each');
   assert.equal(await versionRows.first().locator('[data-playlist-use]').count(), 1, 'and USE THIS for the owner');
   pass('R1206-06 push 2: an imported song shows MATCH 92% and VERSIONS (3); a song added by hand neither; VERSIONS opens under the row best first, each with score, source, channel, length, reasons, TRY and USE THIS');
@@ -372,6 +403,7 @@ async function versionsStep(browser) {
   const onlyRows = onlyPier.locator('[data-playlist-version]');
   assert.deepEqual(await onlyRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-playlist-version'))), [PIER, id('pierSong', 3), 'ia:oldtunes:2'], 'the only view: VERSIONS best first');
   assert.equal(await onlyRows.first().locator('[data-playlist-try]').count(), 1, 'the only view: TRY');
+  await percentColumn(onlyRows, [92, 80, 70], 'in the only view');
   await sleep(400);
   await p6.screenshot({ path: join(SHOTS, 'versions-only-view-1366.png') });
   await onlyRows.first().locator('[data-playlist-use]').click();

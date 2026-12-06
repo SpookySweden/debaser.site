@@ -56,7 +56,12 @@ export function lengthWords(seconds: number | undefined): string {
 
 /** One version's line under the row: score, source, channel, length and reasons. */
 export function versionWords(alt: ItemAlt): string {
-  return [`${alt.score}%`, sourceWords(alt), alt.channel, lengthWords(alt.seconds), alt.reasons.join(', ')].filter((part) => part !== '').join(' · ');
+  return [`${alt.score}%`, versionDetails(alt)].filter((part) => part !== '').join(' · ');
+}
+
+/** The same line without the score, which the row shows in its own column so a cut title never hides it. */
+export function versionDetails(alt: ItemAlt): string {
+  return [sourceWords(alt), alt.channel, lengthWords(alt.seconds), alt.reasons.join(', ')].filter((part) => part !== '').join(' · ');
 }
 
 /** The keys on each version: TRY for anyone who can play, USE THIS for the playlist's owner only. */
