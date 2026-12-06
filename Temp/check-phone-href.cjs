@@ -68,6 +68,8 @@ check('other built places follow the proxy rule', () => {
   assert.equal(at('/forum?watch=r%201'), '/m/room/r%201');
   assert.equal(at('/forum?watch=new&media=m1'), null, 'a room not on yet');
   assert.equal(at('/forum?watch=r1&join=' + 'a'.repeat(32)), null, 'a private room link');
+  assert.equal(at('/forum?join=' + 'a'.repeat(32) + '&search=1'), null, 'a private room link beside another window word');
+  assert.equal(at('/forum?watch=new&media=m1&music=1'), null, 'a room not on yet beside another window word');
   assert.equal(at('/api/x?watch=r1'), null, 'an API address');
   assert.equal(at('/stream'), '/m/stream');
   assert.equal(at('/stream?tab=canvases'), null);

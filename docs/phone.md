@@ -99,8 +99,8 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   to `/m/search` (`?q=<words>`). Each is read by the desktop window's own reader, so the two can't drift; they are plain
   word reads, so the proxy runs them as they are and nothing is copied. Only the window's own values cross: every other
   word on the address is dropped (`/forum?letter=abc&utm_source=x` to `/m/letters/abc`). A room not on yet
-  (`?watch=new`), a private room's link (`&join=`) and VANITY (`?music=vanity`) are not on the phone: the page's own rule
-  decides. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
+  (`?watch=new`) and a private room's link (`?join=`) keep the whole address on the desktop page, even beside another
+  window word, so the room is never lost; VANITY (`?music=vanity`) is not on the phone either. The same table answers a link tapped inside the phone (`phoneHref`), where a post's `#thread-` still wins.
   **A link preview's fetcher is never forwarded:** WhatsApp's, Discord's, Slack's, Telegram's and Facebook's fetch a
   shared link first to draw its card; Next's `userAgent` reads them as bots (Slack's picture fetcher as no phone), so
   they get the desktop page with its title and picture. `Temp/check-phone-parity.cjs` asks with each one's user agent

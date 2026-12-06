@@ -23,6 +23,11 @@
 //    PHONE VIEW opens HOME and saves PHONE, back on /forum DESKTOP VIEW saves DESKTOP and AUTOMATIC takes the cookie away.
 // 6. A computer on a phone address (R1205-28): sent to the desktop page showing the same thing; a phone, the ANDROID app's
 //    web view and a saved PHONE stay; the LAYOUT switch still answers a computer (`--only=computer`).
+// 7. A shared window link (R1201-18's last piece, the coordinator 2026-12-06): a phone opening `/forum?letter=<id>` (with
+//    a junk word) follows the proxy's 307 to `/m/letters/<id>`, the junk word dropped, on a phone screen; WhatsApp's link
+//    preview fetcher asking the same address gets the desktop page itself (200, with its title), no forward
+//    (`--only=window`). The letter id is a made-up one: mock letters live in the page's memory, so the letter's screen
+//    says this browser cannot see it, which is still the letter's own phone screen.
 const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
@@ -419,8 +424,30 @@ async function computerRuns() {
   ok('6 the LAYOUT switch is reached by a computer: PHONE VIEW saves PHONE and goes to /m, DESKTOP VIEW saves DESKTOP', toPhone.to === '/m' && /debaser-layout=phone-always/.test(toPhone.set) && toDesktop.to === '/forum' && /debaser-layout=desktop/.test(toDesktop.set), JSON.stringify({ toPhone, toDesktop }));
 }
 
+/* --- 7. a shared window link ------------------------------------------------------------------------------ */
+const WHATSAPP = { 'user-agent': 'WhatsApp/2.23.20.0 A' };
+async function windowRuns() {
+  const LETTER = 'drive-letter-1';
+  const session = await phoneSession(PHONE);
+  try {
+    await goto(session.page, `${base}/forum?letter=${LETTER}&utm_source=whatsapp`, { settle: 1500 });
+    const landed = await waitFor(session.page, () => location.pathname.startsWith('/m/letters/') && document.querySelector('main.phone-screen') !== null, 30000);
+    const at = where(session.page);
+    ok('7 a phone opening a shared letter link (/forum?letter=<id>&utm_source=x) lands on /m/letters/<id>, the junk word dropped, on a phone screen', landed && at.path === `/m/letters/${LETTER}` && at.search === '', `at ${at.path}${at.search}; sent ${session.sent}`);
+  } finally {
+    await close(session);
+  }
+  const response = await fetch(`${base}/forum?letter=${LETTER}`, { redirect: 'manual', headers: WHATSAPP });
+  const html = response.status === 200 ? await response.text() : '';
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null;
+  // The desktop page itself, not a phone screen (the site sets no share picture today: the card shows the title).
+  const desktop = html.length > 0 && !html.includes('phone-screen');
+  ok('7 WhatsApp\'s link preview fetcher on the same address gets the desktop page (200, with its title), never a forward', response.status === 200 && response.headers.get('location') === null && title !== null && desktop, JSON.stringify({ status: response.status, location: response.headers.get('location'), title, desktop }));
+}
+
 (async () => {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
+  if (only === null || only === 'window') await windowRuns();
   if (only === null || only === 'computer') await computerRuns();
   if (only === null || only === 'report') await reportRuns();
   if (only === null || only === 'return') await returnRuns();

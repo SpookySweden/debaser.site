@@ -413,6 +413,8 @@ check('a window opened from an address goes to its own phone screen, from any fo
   // A room not on yet, a private room's link and VANITY are not on the phone: the page's own rule decides (/forum keeps
   // the desktop board, as before).
   for (const search of ['?watch=new&media=m1', '?watch=r1&join=s1', '?music=vanity']) assert.equal(ask('/forum', { search }), null, search);
+  // ...and with another window word beside them (code review, 2026-12-06): the room is never lost to the other window.
+  for (const search of ['?watch=r1&join=s1&search=1', '?watch=new&media=m1&music=1', '?join=s1&letter=l1', '?invite=i1&join=s1']) assert.equal(ask('/forum', { search }), null, search);
   // Already on the phone, or not a page: left alone.
   assert.equal(ask('/m/forum', { search: '?letter=l1', choice: 'phone' }), null, '/m/forum?letter=l1');
   assert.equal(ask('/api/x', { search: '?letter=l1', choice: 'phone' }), null, '/api/x?letter=l1');

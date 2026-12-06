@@ -66,6 +66,9 @@ export function isPageAddress(pathname: string): boolean {
 export function phoneWindowAddress(pathname: string, search: string): string | null {
   if (!isPageAddress(pathname) || isPhonePath(pathname)) return null;
   const words = new URLSearchParams(search);
+  // A private room's link (`?join=<secret>`, with or without `?watch=`) and a room not on yet (`?watch=new`) are not on
+  // the phone: the whole address keeps the desktop page, whatever other window it also names, so the room is never lost.
+  if (words.has('join') || words.get('watch') === 'new') return null;
 
   // A letter (step 8c): its own screen, from whatever page the link names (a profile, the board, a message).
   const letter = letterIdFromSearch(search);
@@ -76,10 +79,9 @@ export function phoneWindowAddress(pathname: string, search: string): string | n
   // The ARCADE (step 11b): `?arcade`, `?invite=<id>` or `?challenge=<id>&game=<id>`, asked the same thing.
   const arcade = arcadeFocusFromSearch(search);
   if (arcade !== null) return phoneArcadeHref(arcade);
-  // A room (step 11a): `?watch=<id>`, the room full screen. A room not on yet (`?watch=new`) and a private room's link
-  // (`&join=`) keep the desktop page.
+  // A room (step 11a): `?watch=<id>`, the room full screen (not on yet, or private: above).
   const watch = watchFocusFromSearch(search);
-  if (watch !== null && watch.kind === 'room' && !words.has('join')) return phoneRoomAddress(watch.roomId);
+  if (watch !== null && watch.kind === 'room') return phoneRoomAddress(watch.roomId);
   // MY MUSIC (step 5): `?music=1` or `?music=mine` is the reader's own music, MY MUSIC's own tab. VANITY isn't on the phone.
   if (musicRequested(search) && musicScreenRequested(search) !== 'vanity') return musicTabAddress('mine');
   // The QUEUES window (step 5): its three tabs are tabs of MY MUSIC on the phone.
