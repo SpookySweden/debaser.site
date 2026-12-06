@@ -167,5 +167,10 @@ assert.match(yours, /<WebYouTubeHome /, "YOUR YOUTUBE is the MEDIA page's own");
 assert.match(yours, /page\.ownerId === me/, 'KEPT lists your own pages only');
 assert.match(yours, /user !== null && user\.email !== ''/, "a room's guest (no address) is not an account");
 assert.match(yours, /ACCOUNT_GIVES\.map/, 'signed out it says what an account adds, in the ACCOUNT window\'s words');
+assert.match(yours, /NEEDS_ACCOUNT: readonly YoursList\[\] = \['playlists', 'kept', 'youtube'\]/, 'signed out, UP NEXT and HISTORY still show; only PLAYLISTS, KEPT and YOUR YOUTUBE ask for an account (coordinator-1206, (C))');
+// QUEUE's own list, borrowed with `only`: without it, it starts shut and lists every playlist, as before.
+const queueLists = read('app/components/QueuePlaylists.tsx');
+assert.match(queueLists, /useState<string \| null>\(only \?\? null\)/, 'QueuePlaylists without `only` starts with nothing open');
+assert.match(queueLists, /lists \?\? \(only === undefined \? library\.playlists : /, 'QueuePlaylists without `only` lists every playlist');
 
 console.log('media window: all checks passed');

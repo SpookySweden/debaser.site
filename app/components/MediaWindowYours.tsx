@@ -48,6 +48,13 @@ const LISTS: readonly { list: YoursList; label: string; what: string; why: strin
   { list: 'youtube', label: 'YOUR YOUTUBE', what: "New videos from the YouTube channels you watch, and your likes.", why: 'It needs YouTube linked to your account.' },
 ];
 
+/**
+ * The lists that are kept on an account. Signed out, or a room's guest, these say what an account adds in their place; UP NEXT
+ * (a visitor's room is kept in the browser) and HISTORY (kept in the browser) work without one, so they show (coordinator-1206,
+ * 2026-12-06: hiding things that work would read as broken).
+ */
+const NEEDS_ACCOUNT: readonly YoursList[] = ['playlists', 'kept', 'youtube'];
+
 /** Cards a list shows at first (HISTORY, YOUR YOUTUBE); MORE shows this many more. */
 const STEP = 24;
 
@@ -60,7 +67,8 @@ const STEP = 24;
  * Every list is the site's own, read the way its own place reads it: your room's queue (WATCHING's UP NEXT), MY MUSIC's
  * playlists, opened through QUEUE's own playlist list (`QueuePlaylists`, never a copy), BROWSER's kept pages (yours only),
  * HISTORY's log and its [ ▶ ], and the MEDIA page's YOUR YOUTUBE (`WebYouTubeHome`) with the grid's cards. Signed out, or
- * a room's guest, it lists nothing and says what an account adds (the ACCOUNT window's words).
+ * a room's guest, UP NEXT and HISTORY still show, and PLAYLISTS, KEPT and YOUR YOUTUBE say what an account adds (the
+ * ACCOUNT window's words) in their place.
  */
 export default function MediaWindowYours({
   columns,
@@ -91,37 +99,32 @@ export default function MediaWindowYours({
 
   return (
     <div id={MEDIA_WINDOW_YOURS_ID} className="flex min-h-0 flex-1 flex-col gap-2" onKeyDown={onKey} data-media-window-yours data-keeps-escape>
-      {!member ? (
-        <SignedOut />
-      ) : (
-        <>
-          <div role="group" aria-label="Yours" className="flex flex-wrap items-center gap-1 px-1">
-            {LISTS.map((each) => {
-              const on = list === each.list;
-              return (
-                <button
-                  key={each.list}
-                  type="button"
-                  onClick={() => setList(each.list)}
-                  aria-pressed={on}
-                  className={on ? FILTER_KEY_ON : FILTER_KEY}
-                  data-media-window-yours-list={each.list}
-                  {...explain(each.what, each.why)}
-                >
-                  {on ? each.label : `[ ${each.label} ]`}
-                </button>
-              );
-            })}
-          </div>
-          <div className="dock-gap-foot min-h-32 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-window-yours-cards={list}>
-            {list === 'up-next' ? <UpNext columns={columns} /> : null}
-            {list === 'playlists' ? <Playlists columns={columns} /> : null}
-            {list === 'kept' ? <Kept columns={columns} me={user.id} /> : null}
-            {list === 'history' ? <History columns={columns} /> : null}
-            {list === 'youtube' ? <YourYouTubeList columns={columns} extraHosts={extraHosts} canGrow={canGrow} canPreview={canPreview} onWatch={onWatch} /> : null}
-          </div>
-        </>
-      )}
+      <div role="group" aria-label="Yours" className="flex flex-wrap items-center gap-1 px-1">
+        {LISTS.map((each) => {
+          const on = list === each.list;
+          return (
+            <button
+              key={each.list}
+              type="button"
+              onClick={() => setList(each.list)}
+              aria-pressed={on}
+              className={on ? FILTER_KEY_ON : FILTER_KEY}
+              data-media-window-yours-list={each.list}
+              {...explain(each.what, each.why)}
+            >
+              {on ? each.label : `[ ${each.label} ]`}
+            </button>
+          );
+        })}
+      </div>
+      <div className="dock-gap-foot min-h-32 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4" data-media-window-yours-cards={list}>
+        {!member && NEEDS_ACCOUNT.includes(list) ? <SignedOut list={LISTS.find((each) => each.list === list)?.label ?? ''} /> : null}
+        {list === 'up-next' ? <UpNext columns={columns} /> : null}
+        {list === 'history' ? <History columns={columns} /> : null}
+        {member && list === 'playlists' ? <Playlists columns={columns} /> : null}
+        {member && list === 'kept' ? <Kept columns={columns} me={user.id} /> : null}
+        {member && list === 'youtube' ? <YourYouTubeList columns={columns} extraHosts={extraHosts} canGrow={canGrow} canPreview={canPreview} onWatch={onWatch} /> : null}
+      </div>
     </div>
   );
 }
@@ -142,15 +145,16 @@ function leaveWindow() {
   closeMediaWindow();
 }
 
-function SignedOut() {
+/** In a list kept on an account (PLAYLISTS, KEPT, YOUR YOUTUBE), signed out: what that list and an account add, and LOG IN. */
+function SignedOut({ list }: { list: string }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-4" data-media-window-yours-account>
+    <div className="py-2" data-media-window-yours-account>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link href="/account" onClick={leaveWindow} className={PLATE_MAIN} {...explain('Goes to the account page to log in or make an account, and shuts this window.', 'The forms live on the page.')}>
           [ LOG IN ]
         </Link>
         <p className="min-w-0 grow basis-64 text-label text-ink">
-          YOURS KEEPS YOUR QUEUE, YOUR PLAYLISTS, THE PAGES YOU KEEP, WHAT YOU PLAYED AND YOUR YOUTUBE IN ONE PLACE, ON YOUR ACCOUNT. AN ACCOUNT ALSO GIVES YOU:
+          {list} NEEDS AN ACCOUNT. UP NEXT AND HISTORY WORK WITHOUT ONE, IN THIS BROWSER. AN ACCOUNT ALSO GIVES YOU:
         </p>
       </div>
       <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">

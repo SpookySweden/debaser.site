@@ -173,7 +173,11 @@ Stage 4, YOURS (the coordinator's GO, 2026-12-06):
 2. YOURS opens on UP NEXT.
 3. PLAYLISTS in YOURS shows playlist cards (name, count, cover). Opening one draws its songs through the existing
    QueuePlaylists list component, not a copy, so what DOWNLOADS adds there (R1206-06: MATCH %, VERSIONS) arrives by itself.
-   Read-only use of its pieces; none of its files change without a line to the coordinator first.
+   Read-only use of its pieces; none of its files change without a line to the coordinator first. The one change, OK'd
+   (coordinator-1206, (A)): QueuePlaylists takes `only?: string`, three lines, and without it draws exactly as before.
+4. Signed out, or a room's guest, YOURS still shows UP NEXT and HISTORY, which work in the browser without an account
+   (hiding things that work would read as broken); only PLAYLISTS, KEPT and YOUR YOUTUBE show the ACCOUNT window's words
+   with `[ LOG IN ]` in their place (coordinator-1206's answer (C), 2026-12-06).
 
 ## Stage 4 as built (YOURS)
 - A **YOURS** key after FILTERS. One press shows five keys, `[ UP NEXT ] [ PLAYLISTS ] [ KEPT ] [ HISTORY ] [ YOUR YOUTUBE ]`
@@ -189,7 +193,9 @@ Stage 4, YOURS (the coordinator's GO, 2026-12-06):
   room, from where you left it; then the room and MEDIA are set side by side, MEDIA in front, as for WATCHING).
 - **YOUR YOUTUBE**: the MEDIA page's own YOUR YOUTUBE (its LINK, IMPORT, REFRESH and UNLINK keys), its videos as the grid's
   own cards, which play, queue and preview as anywhere in the window.
-- Signed out, or a room's guest (an account with no address): YOURS lists nothing; it says what YOURS keeps, with the
-  ACCOUNT window's own words for what an account gives, and `[ LOG IN ]`.
+- Signed out, or a room's guest (an account with no address): the same five keys, opening on UP NEXT. UP NEXT (a visitor's
+  room is kept in the browser) and HISTORY (kept in the browser) show their real lists; PLAYLISTS, KEPT and YOUR YOUTUBE
+  say that list needs an account, with the ACCOUNT window's own words for what an account gives, and `[ LOG IN ]`.
 - Every list is read where its own place reads it, so the mock and Supabase sides come with them; nothing new is stored.
-- Proof: drive-media-window step 16 (red first: no YOURS key), 30/0.
+- Proof: drive-media-window step 16 (red first: no YOURS key), 30/0; then (C) and the `only` guard: red first on the old build
+  (8 signed-out asserts), then steps 13 and 16 together 62/0, with QUEUE's own PLAYLISTS tab checked unchanged (every playlist, each shut).

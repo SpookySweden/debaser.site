@@ -30,7 +30,8 @@
  *  16. stage 4: one YOURS key beside FILTERS opens on UP NEXT (your room's queue as cards), then PLAYLISTS (cards with name
  *      and count; a press opens its songs through QUEUE's own playlist list), KEPT (your kept pages), HISTORY (your plays; a
  *      press puts one on again) and YOUR YOUTUBE (the grid's own cards), moving nothing above; Esc and a second press shut it;
- *      FILTERS and YOURS take turns; 390 wide scrolls nothing sideways; signed out it says what an account adds and lists nothing.
+ *      FILTERS and YOURS take turns; 390 wide scrolls nothing sideways; signed out UP NEXT and HISTORY still show, and PLAYLISTS,
+ *      KEPT and YOUR YOUTUBE say what an account adds, with LOG IN.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -1019,7 +1020,7 @@ const step = async (n, name, run) => {
     await ctx.close();
   });
 
-  await step(16, 'stage 4: YOURS holds UP NEXT, PLAYLISTS, KEPT, HISTORY and YOUR YOUTUBE; signed out it says what an account adds', async () => {
+  await step(16, 'stage 4: YOURS holds UP NEXT, PLAYLISTS, KEPT, HISTORY and YOUR YOUTUBE; signed out the last three say what an account adds', async () => {
     const yoursKey = `${WIN} [data-media-window-yours-key]`;
     const fold = `${WIN} [data-media-window-yours]`;
     const listKey = (which) => `${fold} [data-media-window-yours-list="${which}"]`;
@@ -1190,23 +1191,56 @@ const step = async (n, name, run) => {
     await p.click(yoursKey);
     await waitYours(p, (n) => !n.open && n.key === 'false', 'a second press shuts it');
 
+
     // 390 wide with YOURS open: nothing scrolls sideways.
     await p.click(yoursKey);
     await p.setViewportSize({ width: 390, height: 844 });
     await sleep(800);
     const wide = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
     check(wide.scroll <= wide.view, '390 wide, YOURS open: no sideways scroll', `${wide.scroll} in ${wide.view}`);
+
+    // QUEUE's own PLAYLISTS tab, which YOURS borrows with `only`, draws as it did without it: every playlist, each shut. The QUEUE
+    // window is opened by its own address (the room's [ QUEUE ] key is the room's queue pop-up, not this window).
+    await p.setViewportSize({ width: 1366, height: 900 });
+    await p.goto(`${BASE}/forum?queues=playlists`, { waitUntil: 'load', timeout: 120000 });
+    const queueWin = '[data-dock-window="queue"]';
+    let queueLists = [];
+    for (let i = 0; i < 60 && queueLists.length < 2; i += 1) {
+      await sleep(250);
+      queueLists = await p.$$eval(`${queueWin} [data-queue-playlists] [data-playlist]`, (rows) => rows.map((row) => `${row.getAttribute('data-playlist')}:${row.querySelector('[data-playlist-open]')?.getAttribute('aria-expanded')}`)).catch(() => []);
+    }
+    const queueTabs = await p.$$eval(`${queueWin} [role="tab"]`, (tabs) => tabs.map((each) => `${(each.textContent ?? '').trim()}${each.getAttribute('aria-selected') === 'true' ? '*' : ''}`)).catch(() => []);
+    check(queueLists.join(' ') === 'LATE NIGHT:false MORNING:false', "QUEUE's PLAYLISTS tab without `only`: every playlist, each shut, as before", `${queueLists.join(' ')} tabs: ${queueTabs.join(' ')}`);
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-12q-queue-playlists.png') });
     await ctx.close();
 
-    // Signed out: YOURS says what an account adds, and lists nothing.
+    // Signed out (coordinator-1206, (C)): UP NEXT and HISTORY work in the browser without an account, so they show; PLAYLISTS,
+    // KEPT and YOUR YOUTUBE say what an account adds, with LOG IN, in their place.
     const out = await newContext(browser);
+    await out.addInitScript(() => {
+      if (localStorage.getItem('mw-yours-out-seeded') !== null) return;
+      localStorage.setItem('mw-yours-out-seeded', '1');
+      const at = new Date(Date.now() - 5 * 60_000).toISOString();
+      const play = { id: 'b:mw-out-1', kind: 'song', ref: `${location.origin}/drive-audio/visitor-song.mp3`, title: 'A Visitor Song', maker: 'A Band', picture: null, how: 'yourself', whereLabel: 'MEDIA', whereHref: null, addedBy: null, addedByName: '', roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: at, stoppedAt: null, leftAtSeconds: null, lengthSeconds: 200 };
+      localStorage.setItem('debaser.plays.mock.v1', JSON.stringify([play]));
+    });
     const q = await newPage(out);
     await openFromDock(q);
+    await shutFirstLook(q);
     await q.click(yoursKey).catch(() => undefined);
-    const guest = await waitYours(q, (n) => n.open && n.account !== null, 'signed out: YOURS says what an account adds');
-    check(guest.cards === 0 && guest.lists.length === 0, 'and lists nothing', JSON.stringify({ cards: guest.cards, lists: guest.lists }));
-    check(/LOG IN/.test(guest.account ?? ''), 'with the LOG IN key', guest.account ?? '');
+    const guest = await waitYours(q, (n) => n.open && n.lists.length > 0 && (n.cards >= 1 || n.empty !== null), 'signed out: YOURS opens on UP NEXT with its own list (cards or its empty words)');
+    check(guest.lists.join(' ') === 'up-next* playlists kept history youtube', 'signed out: the same five keys, UP NEXT lit', guest.lists.join(' '));
+    check(guest.account === null, 'signed out: UP NEXT is not swapped for the account words', guest.account ?? '');
     if (SHOTS) await q.screenshot({ path: join(SHOTS, 'media-window-12-yours-signed-out.png') });
+    await q.click(listKey('history')).catch(() => undefined);
+    const visitorHistory = await waitYours(q, (n) => n.lists.includes('history*') && n.cards >= 1, 'signed out: HISTORY shows what this browser played');
+    check(visitorHistory.titles.some((title) => /A Visitor Song/.test(title)) && visitorHistory.account === null, "signed out: the browser's play is there", visitorHistory.titles.join(' | '));
+    for (const which of ['playlists', 'kept', 'youtube']) {
+      await q.click(listKey(which)).catch(() => undefined);
+      const shown = await waitYours(q, (n) => n.lists.includes(`${which}*`) && n.account !== null, `signed out: ${which.toUpperCase()} says what an account adds`);
+      check(shown.cards === 0 && /LOG IN/.test(shown.account ?? ''), `signed out: ${which.toUpperCase()} lists nothing and has LOG IN`, JSON.stringify({ cards: shown.cards, account: shown.account }));
+      if (SHOTS && which === 'playlists') await q.screenshot({ path: join(SHOTS, 'media-window-12b-yours-signed-out-playlists.png') });
+    }
     await out.close();
   });
 
