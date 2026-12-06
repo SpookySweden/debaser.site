@@ -279,6 +279,9 @@ const STAGES = [
 const LIGHTS = [
   { name: 'DAY', l: [-0.5, -0.45, -0.75] },
   { name: 'SUNSET', l: [0.97, -0.22, 0.12] },
+  // (T3) A low sun from the camera's side: the line into night seen at a slant, where it curves with the globe. SUNSET
+  // sees it edge-on, and a circle seen edge-on is a straight line whatever its width.
+  { name: 'DUSK', l: [0.8, -0.25, -0.55] },
   { name: 'NIGHT', l: [0.42, -0.2, 0.88] },
 ];
 const SIZES = [
@@ -369,7 +372,7 @@ function printStages(L, args) {
     // TERRAIN_NO_WEATHER=1: the same frames without clouds (to see what the weather costs).
     const weather = grid === null || process.env.TERRAIN_NO_WEATHER === '1' ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt };
     for (const size of SIZES) {
-      // A sheet: rows the stages, columns day, sunset and night; each cell one pixel (the real look is three: see the hero).
+      // A sheet: rows the stages, columns day, sunset (edge-on), dusk (at a slant) and night; each cell one pixel (the real look is three: see the hero).
       const SW = size.w * LIGHTS.length;
       const SH = size.h * STAGES.length;
       const sheet = new Uint32Array(SW * SH);

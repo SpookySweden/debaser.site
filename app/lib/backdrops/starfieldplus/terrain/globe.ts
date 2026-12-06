@@ -195,6 +195,21 @@ const ML = MOST_LEVEL;
 const DS = DISSOLVE;
 /** Cloud cover past which every cell is cloud whatever its dither (a cell is cloud when cover * 4.5 passes its dither, under 1). */
 const SOLID = 1 / 4.5 + 1e-3;
+/**
+ * THE LINE INTO NIGHT (T3, coordinator-1206: "a narrow warm band that follows the sphere's curve and fades into night, with
+ * the dither, not a column"). By the sun's height (mu, the cosine from overhead): night dithered in from NIGHT_FROM to all
+ * of it at NIGHT_TO; the warm band within DUSK_HALF of the line; clouds lit above CLOUD_LIT, dusk-lit to the line, dark by
+ * CLOUD_DARK; the land's own light fading over DAY_FROM to DAY_TO. On the sphere these are circles about the sun's point,
+ * so the band bends with the globe. (T2 had them about 3.5 times wider: a column across the disc in ORBIT LOW.)
+ */
+const NIGHT_FROM = 0.02;
+const NIGHT_TO = -0.045;
+const NIGHT_SPAN = NIGHT_FROM - NIGHT_TO;
+const DUSK_HALF = 0.02;
+const CLOUD_LIT = 0.04;
+const CLOUD_DARK = -0.04;
+const DAY_FROM = 0.06;
+const DAY_TO = -0.02;
 
 // Per-sample scratch, grown as needed (module level holds only scratch: one galaxy state per thread, SPEC-3).
 let cap = 0;
@@ -293,6 +308,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const thick = air.thick;
   const reach = thick > 0 && air.height * r >= 0.75 ? 1 + air.height : 1;
   const hazeK = 0.05 + 0.1 * thick;
+  // The warm band's share of cells: full from orbit, a third of it close in, where the same band covers a wide stretch of
+  // the ground (T3: ATMOSPHERE LOW's sunset read as a heavy orange sweep).
+  const duskK = 0.6 * thick * (1 - 0.65 * near);
   const weather = v.weather;
   const drift = v.clock * 0.004;
 
@@ -439,7 +457,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const ny = qy - kRelief * gy;
         const nz = qz - kRelief * gz;
         const lit = (nx * Px + ny * Py + nz * Pz) / Math.sqrt(nx * nx + ny * ny + nz * nz);
-        const day = mu > 0.12 ? 1 : (mu + 0.12) / 0.24;
+        const day = mu > DAY_FROM ? 1 : mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
         const relit = mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
       }
@@ -546,9 +564,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         // A cloud: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker.
         const fury = sStorm[s00] * w00 + sStorm[s10] * w10 + sStorm[s01] * w01 + sStorm[s11] * w11;
         if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
-        else if (mu > 0.12) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
-        else if (mu > 0) c = bayer < mu / 0.12 ? cloudLit : cloudDusk;
-        else c = bayer < (mu + 0.16) / 0.16 ? cloudDusk : cloudNight;
+        else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
+        else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
+        else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
         pixels[i] = part < 0.04 ? c : blend(c, air.sky[airBin(mu)], part);
         return;
       }
@@ -557,8 +575,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const k = fu > bayer ? (fv > 1 - bayer ? s11 : s10) : fv > 1 - bayer ? s01 : s00;
     const biome = sBiome[k];
     const sea = SEA_OF[biome];
-    // Night across the line into it: dithered from the first of the dark (mu 0.04) to all of it (mu -0.16).
-    if (bayer > (mu + 0.16) / 0.2) {
+    // Night across the line into it: dithered from the first of the dark (NIGHT_FROM) to all of it (NIGHT_TO).
+    if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
       c = nightPal[biome];
       if (v.manmade && sea === 0 && LIGHTS_OF[biome] === 1 && sH[s00] * w00 + sH[s10] * w10 + sH[s01] * w01 + sH[s11] * w11 < 0.07) {
         // Life's lights, tied to the ground (a hash of where it is, never a shape).
@@ -602,7 +620,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
     }
     // Along the line into night, the air's warm band over land and sea alike.
-    if (thick > 0 && mu > -0.07 && mu < 0.07 && bayer < (1 - Math.abs(mu) / 0.07) * 0.5 * thick) c = blend(c, dusk, 0.35);
+    if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
     pixels[i] = part < 0.04 ? c : blend(c, air.sky[airBin(mu)], part);
   };
 
@@ -648,9 +666,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           if (cover * 4.5 > bayer) {
             const fury = (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv;
             if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
-            else if (mu > 0.12) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
-            else if (mu > 0) c = bayer < mu / 0.12 ? cloudLit : cloudDusk;
-            else c = bayer < (mu + 0.16) / 0.16 ? cloudDusk : cloudNight;
+            else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
+            else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
+            else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
             pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
             continue;
           }
@@ -659,7 +677,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const down = fv > 1 - bayer;
         const biome = right ? (down ? b11 : b10) : down ? b01 : b00;
         const sea = SEA_OF[biome];
-        if (bayer > (mu + 0.16) / 0.2) {
+        if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
           c = nightPal[biome];
           if (manmade && sea === 0 && LIGHTS_OF[biome] === 1 && (h00 * (1 - fu) + h10 * fu) * gv + (h01 * (1 - fu) + h11 * fu) * fv < 0.07) {
             const w00 = (1 - fu) * gv;
@@ -708,7 +726,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             c = pal[biome * TONES + tone];
           }
         }
-        if (thick > 0 && mu > -0.07 && mu < 0.07 && bayer < (1 - Math.abs(mu) / 0.07) * 0.5 * thick) c = blend(c, dusk, 0.35);
+        if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
         pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
       }
     }
@@ -760,8 +778,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       // day: one cloud colour, hazed as the plain day block is (what `general` would give each cell, without its sums).
       const c00 = weather === null ? -1 : sCloud[s00];
       const solid = c00 > SOLID && sCloud[s10] > SOLID && sCloud[s01] > SOLID && sCloud[s11] > SOLID;
-      const dayUp = m00 > 0.12 && m10 > 0.12 && m01 > 0.12 && m11 > 0.12;
-      const nightDown = m00 < -0.16 && m10 < -0.16 && m01 < -0.16 && m11 < -0.16;
+      const dayUp = m00 > CLOUD_LIT && m10 > CLOUD_LIT && m01 > CLOUD_LIT && m11 > CLOUD_LIT;
+      const nightDown = m00 < CLOUD_DARK && m10 < CLOUD_DARK && m01 < CLOUD_DARK && m11 < CLOUD_DARK;
       if (solid && ((dayUp && sStorm[s00] <= 0.05 && sStorm[s10] <= 0.05 && sStorm[s01] <= 0.05 && sStorm[s11] <= 0.05) || nightDown)) {
         const c = dayUp ? cloudLit : cloudNight;
         const p00 = sPart[s00];
@@ -787,7 +805,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
       // No cover at any corner is no cloud anywhere between (a cell shows cloud only past its dither, above 0).
       const plain = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11] && (weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0));
-      if (plain && m00 > 0.07 && m10 > 0.07 && m01 > 0.07 && m11 > 0.07 && (SEA_OF[b00] === 0 || (sGlint[s00] < 0.991 && sGlint[s10] < 0.991 && sGlint[s01] < 0.991 && sGlint[s11] < 0.991))) {
+      if (plain && m00 > NIGHT_FROM && m10 > NIGHT_FROM && m01 > NIGHT_FROM && m11 > NIGHT_FROM && m00 > DUSK_HALF && m10 > DUSK_HALF && m01 > DUSK_HALF && m11 > DUSK_HALF && (SEA_OF[b00] === 0 || (sGlint[s00] < 0.991 && sGlint[s10] < 0.991 && sGlint[s01] < 0.991 && sGlint[s11] < 0.991))) {
         // A plain day block: the tone blended across it, this cell's dither, the haze.
         const row = b00 * TONES;
         const most = SEA_OF[b00] === 1 ? 3 : 4;
@@ -818,7 +836,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             pixels[i] = part < 0.04 ? c : blend(c, sky, part);
           }
         }
-      } else if (plain && m00 < -0.16 && m10 < -0.16 && m01 < -0.16 && m11 < -0.16 && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
+      } else if (plain && m00 < NIGHT_TO && m10 < NIGHT_TO && m01 < NIGHT_TO && m11 < NIGHT_TO && m00 < -DUSK_HALF && m10 < -DUSK_HALF && m01 < -DUSK_HALF && m11 < -DUSK_HALF && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
         // A plain night block with no lights to show: its biome's night colour.
         const c = nightPal[b00];
         for (let y = ys; y <= ye; y += 1) pixels.fill(c, y * width + xs, y * width + xe + 1);

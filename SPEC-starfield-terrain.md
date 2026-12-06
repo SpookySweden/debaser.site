@@ -257,3 +257,12 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   - Look order (coordinator-1206): the sunset terminator first in T3 (a narrow warm band following the sphere's curve,
     dithered into night, not a straight brown column; ATMOSPHERE LOW's heavy sunset with it); desert flatness and
     blocky cloud edges in T4/T7.
+- **T3, first part: THE LINE INTO NIGHT** (2026-12-06, behind `TERRAIN.on`). By the sun's height mu (the cosine from
+  overhead), so every edge is a circle about the sun's point and bends with the globe: night dithered in from mu 0.02 to
+  -0.045 (T2: 0.07 to -0.16); the warm band within 0.02 (T2: 0.07), a share of its cells that falls to a third close in
+  (ATMOSPHERE LOW); clouds lit above 0.04, dark by -0.04; the air warms only once under 0.4% of the blue gets through (T2:
+  12%) and its light is gone by mu -0.05. Seen edge-on (the print's SUNSET light) any circle is a straight line, so the
+  print has a DUSK column too, a low sun from the camera's side, where the band curves. TERMINATOR claim: on open sea the
+  air's warmth lies within 0.04 of the line (measured 0.019), night is whole past -0.06, nothing above 0.04 is night; T2's
+  band, night dither and warm haze each turn it red. The fast paths still match the per-cell path (4-150 cells of 2-4
+  million differ, the block-averaged haze colour, as in T2).

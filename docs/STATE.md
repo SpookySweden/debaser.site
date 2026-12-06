@@ -300,10 +300,11 @@ the old notes folders (`docs/sessions.md`, "Notes").
   from tiles (`tiles.ts`, a cube-sphere quadtree baked 1.5 ms a frame, finer tiles dissolving in): relief light, biomes,
   ocean glint, the air's rim and sunset band (`atmosphere.ts`), night coasts and city lights, clouds. A ray every 1-3
   cells by the disc's size, the cells between blended. `node scripts/starfield-terrain.cjs --stages <s> <p>` prints each
-  stage at day, sunset and night. `Temp/check-starfield-terrain.cjs` 449 claims, 13 planted faults caught. Gaming PC,
+  stage at day, sunset (edge-on), dusk (at a slant) and night. T3's first part, the line into night: a narrow warm band
+  (a third as wide as T2's) dithered into night, fainter close in. `Temp/check-starfield-terrain.cjs` 453 claims, 16
+  planted faults caught. Gaming PC,
   alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
-  (PRESENTABLE's terrain step: T7). Known: desert worlds flat, the sunset band heavy brown close in. Next: T3 (camera,
-  `terrain/time.ts`).
+  (PRESENTABLE's terrain step: T7). Known: desert worlds flat. Next: the rest of T3 (camera, `terrain/time.ts`).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended

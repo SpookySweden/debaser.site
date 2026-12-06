@@ -62,15 +62,17 @@ export function makeAir(palette: Palette, world: number, sun: number, thick: num
     // The sun's path through the air (an airmass that stays finite at the horizon), and its light fading out past it as the
     // ground's shadow covers the air above.
     const m = 1 / (Math.max(0, mu) + 0.035 + 0.12 * Math.max(0, -mu));
-    const reach = Math.min(1, Math.max(0, (mu + 0.22) / 0.27));
+    const reach = Math.min(1, Math.max(0, (mu + 0.05) / 0.08));
     // What reaches the air of each colour: red passes, blue is thinned along the path. The air stays blue while enough blue
     // gets through (a high sun) and warms only once most of it is gone (the sun low: the long path).
     const through = Math.exp(-RAYLEIGH[2] * depth * m * 0.32);
     const r = RAYLEIGH[0] * Math.exp(-RAYLEIGH[0] * depth * m * 0.32);
     const b = RAYLEIGH[2] * through;
-    const warmth = Math.min(1, Math.max(0, 1 - through / 0.12));
-    const lit = Math.min(1, (r + b) * 0.9) * reach * reach;
-    const sky = warmth < 0.5 ? mix(blue, warm, warmth * 2) : mix(warm, red, (warmth - 0.5) * 2);
+    // (T3: warm only once under 2% of the blue gets through, a sun a few degrees up, not 9; T2's 12% browned the land of a
+    // low sun. The haze goes gold, then only part of the way to red.)
+    const warmth = Math.min(1, Math.max(0, 1 - through / 0.004));
+    const lit = Math.min(1, (r + b) * 0.9) * reach * reach * (1 - 0.55 * warmth);
+    const sky = warmth < 0.6 ? mix(blue, warm, warmth / 0.6) : mix(warm, red, ((warmth - 0.6) / 0.4) * 0.7);
     colour[n] = mix(night, sky, Math.min(1, 0.25 + lit));
     light[n] = lit;
     skyOf[n] = sky;

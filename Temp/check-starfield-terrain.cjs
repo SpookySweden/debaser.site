@@ -31,12 +31,18 @@
  *   BUDGET   a settled ORBIT LOW frame at 1366 (456x256 cells, the disc filling the screen) draws in under 30 ms here (the
  *            real budget is measured alone by `scripts/starfield-terrain.cjs --stages`; this only catches a gross slip)
  *
+ * T3, THE LINE INTO NIGHT (globe.ts, atmosphere.ts; coordinator-1206: "a narrow warm band that follows the sphere's curve and
+ * fades into night, with the dither, not a column"):
+ *   TERMINATOR  under a low sun, on open sea: the air's warmth (the cells that change when its red dye does) lies within
+ *            TERM_WARM of the line in mu, so it is a band about the sun's point and bends with the globe; the night is whole
+ *            past mu -0.06 (the same cells as with the sun behind the planet) and no cell above mu 0.04 is night
+ *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
  * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
- * no dissolve) is patched into a copy of the compiled code and must turn its claim red.
+ * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -62,6 +68,8 @@ const SLOPE_LAND = 0.65;
 const GLOBE_SHARE = 0.95;
 /** ...and away from every coast (no coast within two cells), at most this many of 1000 cells wrong. */
 const GLOBE_INLAND = 2;
+/** TERMINATOR: the air's warmth (its dusk band, its warm haze) within this of the line into night, in mu (the cosine of the sun from overhead): measured 0.019 (2026-12-06); T2's band reached 0.07. */
+const TERM_WARM = 0.04;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -620,6 +628,66 @@ function claims(L) {
     claim('RIPPLE', changed(half) > full * 0.2 && changed(half) < full * 0.9, `half way ${changed(half)} of ${full} cells changed`);
   }
   {
+    // TERMINATOR (T3): under a low sun, the air's warmth sits in a narrow band along the line into night and the night is
+    // whole just past it. Measured on open sea (no sea biome uses deep-red), against two other frames of the same globe and
+    // tiles: one with the palette's deep-red swapped (on sea, only the air's dusk and its warm haze use it, so the cells that
+    // change are the air's warmth), one with the sun behind the planet (the whole disc night).
+    // A low sun from the camera's side: the line runs down the right of the disc at a slant, so its band is cells wide.
+    const len = Math.hypot(0.62, -0.15, -0.77);
+    const sunset = { lx: 0.62 / len, ly: -0.15 / len, lz: -0.77 / len };
+    const swapped = { ...palette, 'deep-red': palette['light-blue'] };
+    const settled = (over) => {
+      const ts = T.makeTerrainState();
+      let f;
+      for (let n = 0; n < 40; n += 1) {
+        f = drawGlobe(temperate, ts, { airHeight: 0.05, clock: 100 + n, ...over }, 200, 90);
+        if (f.stats.wanted === 0 && f.stats.baked === 0) break;
+      }
+      return drawGlobe(temperate, ts, { airHeight: 0.05, clock: 150, ...over }, 200, 90);
+    };
+    const a = settled(sunset);
+    const b = settled({ ...sunset, palette: swapped });
+    const dark = settled({ lx: 0, ly: 0, lz: 1 });
+    let warmTop = -Infinity;
+    let warmLow = Infinity;
+    let band = 0;
+    let darkWrong = 0;
+    let litWrong = 0;
+    let seen = 0;
+    // Every cell near the line, every fourth elsewhere (the open-sea test reads 17 points a cell).
+    for (let y = 0; y < a.size; y += 1) for (let x = 0; x < a.size; x += 1) {
+      const ux = (x + 0.5 - a.v.cx) / a.v.r;
+      const vy = (y + 0.5 - a.v.cy) / a.v.r;
+      const q = ux * ux + vy * vy;
+      if (q >= 0.95) continue;
+      const mu = ux * sunset.lx + vy * sunset.ly - Math.sqrt(1 - q) * sunset.lz;
+      if (Math.abs(mu) > 0.16 && ((x | y) & 1) === 1) continue;
+      if (kindAt(temperate, a.v, ux, vy) !== 1) continue;
+      let open = true;
+      for (let d = 1; d <= 2 && open; d += 1) {
+        for (let oy = -1; oy <= 1 && open; oy += 1) for (let ox = -1; ox <= 1 && open; ox += 1) {
+          if ((ox !== 0 || oy !== 0) && kindAt(temperate, a.v, ux + (ox * d) / a.v.r, vy + (oy * d) / a.v.r) !== 1) open = false;
+        }
+      }
+      if (!open) continue;
+      seen += 1;
+      const i = y * a.size + x;
+      if (a.pixels[i] !== b.pixels[i]) {
+        if (mu > warmTop) warmTop = mu;
+        if (mu < warmLow) warmLow = mu;
+        if (Math.abs(mu) < 0.02) band += 1;
+      }
+      if (mu < -0.06 && a.pixels[i] !== dark.pixels[i]) darkWrong += 1;
+      if (mu > 0.04 && a.pixels[i] === dark.pixels[i]) litWrong += 1;
+    }
+    terminatorSeen.push({ warmTop, warmLow, band, seen });
+    if (process.env.TERM_DEBUG) console.log('TERMINATOR', JSON.stringify(terminatorSeen.at(-1)), darkWrong, litWrong);
+    claim('TERMINATOR', seen > 1500 && band >= 20, `only ${band} warm cells within 0.02 of the line (${seen} open-sea cells measured)`);
+    claim('TERMINATOR', warmTop < TERM_WARM && warmLow > -TERM_WARM, `the air's warmth reaches from mu ${warmLow.toFixed(3)} to ${warmTop.toFixed(3)} (a narrow band: within ${TERM_WARM})`);
+    claim('TERMINATOR', darkWrong === 0, `${darkWrong} open-sea cells past mu -0.06 are not yet night`);
+    claim('TERMINATOR', litWrong === 0, `${litWrong} open-sea cells above mu 0.04 are already night`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -648,6 +716,8 @@ function claims(L) {
 let budgetMs = NaN;
 /** GLOBE's two measures, for the final line. */
 const globeSeen = [];
+/** TERMINATOR's measure, for the final line (the first run's). */
+const terminatorSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -683,6 +753,10 @@ const MUTATIONS = [
   },
   { name: 'a missing parent (a tile drawn before it is baked)', file: 'tiles.js', from: /if \(child\.asked\)\s*return t;/, to: 'if (false) return t;', red: ['FIRST'] },
   { name: 'no dissolve (a finer tile pops in whole)', file: 'globe.js', from: /if \(age < DS && t\.parent !== null\)/, to: 'if (false && t.parent !== null)', red: ['RIPPLE'] },
+  // T3: the line into night (T2's widths back).
+  { name: "T2's wide warm band (DUSK_HALF 0.07)", file: 'globe.js', from: /const DUSK_HALF = 0\.02;/, to: 'const DUSK_HALF = 0.07;', red: ['TERMINATOR'] },
+  { name: "T2's long night dither (to mu -0.16)", file: 'globe.js', from: /const NIGHT_TO = -0\.045;/, to: 'const NIGHT_TO = -0.16;', red: ['TERMINATOR'] },
+  { name: "T2's early warm haze (warm once 12% of the blue is gone)", file: 'atmosphere.js', from: /through \/ 0\.004/, to: 'through / 0.12', red: ['TERMINATOR'] },
 ];
 
 function copyDir(from, to) {
@@ -693,7 +767,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells))`);
 
 if (MUTANTS) {
   let survived = 0;
