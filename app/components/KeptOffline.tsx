@@ -13,7 +13,7 @@ import { useKeep } from './KeepOfflineKey';
  * used ("1.2 GB OF 2 GB"); [ FREE SPACE ], which asks first; the MADE ROOM and NOT KEPT words of the last keep; and the
  * browser's refusal to keep the space, when it refused.
  */
-export default function KeptOfflinePart({ userId }: { userId: string }) {
+export default function KeptOffline({ userId }: { userId: string }) {
   const status = useKeep(userId);
   const kept = status.kept;
   const groups = keptGroups(kept);
