@@ -10,7 +10,8 @@ the decisions; it points at files instead of copying them.
 
 ## Before starting it
 - Its own worktree (`use_worktree: true`) unless it only reads. Check no running session owns the files you will give
-  it (`coordinator-notes.md`). Few heavy builders at once: SERVER has 16 GB.
+  it (`coordinator-notes.md`). Up to 10 builders at once (Luke, 2026-12-05): SERVER has 32 GB, the gaming PC takes the
+  heavy steps first.
 - The lightest model that can do the job (Luke, 2026-11-28: "new tasks need to be started in lighter models where
   possible"; on Ultra, 2026-11-30: "Fable for the hardest too"): pass `model` to start_session. Haiku for spelled-out
   bulk edits; Sonnet for the `quick` lane, small fixes with a clear proof, docs, routine tooling and read-only work; Opus
@@ -54,6 +55,20 @@ explained before you read them (`npm run fm:drafts -- why <log>`, which falls ba
 `node scripts/free-models/why.mjs <log> --command "..."`); a free first read of the diff before the push line
 (`npm run ask -- prereview [range]`, in the background: about 3 min); every report ends with
 `npm run ask -- ledger --line --caller <LANE>`; and "nothing" only with the reason>
+
+## Heavy steps (the card: `docs/sessions.md`, "The heavy-step turn"; copy these lines into every brief)
+1. A red-first proof is ONE call: one script runs red, green and every planted bug.
+2. After a red run, re-run only what failed (`--only`); the whole drive or `checks:changed` runs once, at the end.
+3. Two red runs of the same step: read the log (`npm run fm:drafts -- why <log>`) before a third.
+4. Scratch scripts live in the worktree's `Temp/<group>/` (`git add -f` once), never the session scratchpad: a
+   scratchpad path can't go to the PC.
+5. One real command per call: no `node -e`, no `bash -c` chains.
+6. A step under a minute with no browser, build or dev server: `--light`.
+7. One drive shape: `node Temp/run-mock-drive.cjs scripts/drive-<x>.cjs`, pictures under `Temp/` (copy them out after).
+8. Claim only when drives must share one server, 10 minutes at most.
+9. A timing script: `--alone`, in git, with a time limit of its own. It never holds a machine for more than 15 minutes.
+10. Ask for the push word BEFORE verify:clean; then fetch, rebase, verify:clean, push with no pause. The STATE line
+    rides in the next push, never alone.
 
 ## Files you own
 <paths or folders; everything else is read-only for you. Shared files (app/globals.css, shared checks): your own

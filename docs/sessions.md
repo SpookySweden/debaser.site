@@ -193,6 +193,24 @@ the new code.
   was proved, and what wasn't. Never "should work".
 
 ## The heavy-step turn (ONE AT A TIME ON SERVER, 2026-11-27)
+**The card (2026-12-06, from the queue audit `I:\DEBASER\sessions\scouts\efficiency-2026-12-05.md`; the history below
+explains each line).** On 2026-12-05, 71% of job time was waiting, and most of it came from how steps were asked:
+1. A red-first proof is ONE call: one script runs red, green and every planted bug (one 20-second check was queued 27
+   times that day).
+2. After a red run, re-run only what failed (`--only`); the whole drive or `checks:changed` runs once, at the end.
+3. Two red runs of the same step: read the log (`npm run fm:drafts -- why <log>`) before a third.
+4. Scratch scripts live in the worktree's `Temp/<group>/` (`git add -f` once), never the session scratchpad: a
+   scratchpad path can't go to the PC.
+5. One real command per call: no `node -e`, no `bash -c` chains (the lane can't read them, so they stay on SERVER).
+6. A step under a minute with no browser, build or dev server: `--light`.
+7. One drive shape: `node Temp/run-mock-drive.cjs scripts/drive-<x>.cjs`, pictures under `Temp/` (copy them out after).
+8. Claim only when drives must share one server, 10 minutes at most.
+9. A timing script: `--alone`, in git, with a time limit of its own. It never holds a machine for more than 15 minutes
+   (on 2026-12-05 one held SERVER alone for 5 hours and seven steps waited 100 to 150 minutes behind it).
+10. Ask for the push word BEFORE verify:clean; then fetch, rebase, verify:clean, push with no pause. The STATE line
+    rides in the next push, never alone (33 of 89 commits that day were STATE lines pushed alone, each moving `main`
+    under every lane waiting to push).
+
 SERVER hosts the live site, its database and the media apps. On 2026-11-27, in 16 GB, four heavy steps side by side took it
 to 15.5 GB. Since 2026-12-04 it has 32 GB, and its CPU (an i5-8500, 6 threads) is the limit, so heavy steps still go one at
 a time there, and CPU-heavy ones go to the gaming PC first (Luke, 2026-12-04: "the server now has doubled ram, use most cpu
