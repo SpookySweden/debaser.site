@@ -2733,6 +2733,68 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 10c. AN AGE PER STATE (SPEC-starfield-3 R3, 2026-12-06) */
+{
+  // For CYCLICAL OMEGA's phase (push 3): a galaxy may be old. Unset (every pin in this check) nothing changes; set, its suns
+  // are redder, a share of them DWARF (the same ones each time), its holes larger, and THE universe's holes untouched.
+  const P = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const env = envOf();
+  const values = vals({ moments: 0 });
+  const dwarfs = (st) => {
+    const list = [];
+    for (let k = 0; k < st.systems.length; k += 1) if (st.sb.how[k] === P.DWARF) list.push(k);
+    return list;
+  };
+  const home = ST.newStars(W, H);
+  const bornR = home.holes.map((hole) => hole.r);
+  assert.deepEqual([home.age, home.holes === home.holesBorn, dwarfs(home).length], [undefined, true, 0], 'R3: unset, no age, the born holes, no dwarfs');
+  assert.ok(ST.newStars(W, H, { age: undefined }).holes === home.holes, 'R3: age undefined is the same as none');
+
+  const old = ST.newStars(W, H, { age: 1 });
+  const n = old.systems.length;
+  const d1 = dwarfs(old);
+  assert.ok(old.age === 1 && d1.length > n * 0.35 && d1.length < n * 0.65, `R3: at age 1 about half the suns are DWARF (${d1.length} of ${n})`);
+  assert.ok(old.holes !== home.holes && old.holes.every((hole, i) => Math.abs(hole.r - bornR[i] * (1 + ST.AGE_HOLES)) < 1e-9 && hole.x === home.holes[i].x), 'R3: its holes larger, in the same places');
+  assert.deepEqual(home.holes.map((hole) => hole.r), bornR, 'R3: THE holes never change');
+
+  const mid = ST.newStars(W, H, { age: 0.5 });
+  const dm = dwarfs(mid);
+  assert.ok(dm.length > 0 && dm.length < d1.length && dm.every((k) => d1.includes(k)), `R3: a younger age has fewer dwarfs, all of them among the older's (${dm.length} of ${d1.length})`);
+  ST.ageStars(mid, 1);
+  assert.deepEqual(dwarfs(mid), d1, 'R3: aged on, the same dwarfs as a galaxy born that old');
+
+  const j = old.systems.findIndex((_, k) => old.sb.how[k] === P.WHOLE);
+  old.sb.how[j] = P.DWARF; // as POWERS would
+  ST.ageStars(old, 0);
+  assert.deepEqual([dwarfs(old), old.holes === old.holesBorn, old.age], [[j], true, 0], 'R3: made young, only its age\'s dwarfs come back (one POWERS made stays), the born holes');
+  ST.ageStars(old, Number.NaN);
+  assert.equal(old.age, undefined, 'R3: no number, no age');
+
+  const clr = ST.newStars(W, H, { age: 1 });
+  engine.action(clr, 'clear', values, env);
+  assert.deepEqual(dwarfs(clr), d1, 'R3: CLEAR puts back what POWERS did, not the age');
+  const young = ST.newStars(W, H);
+  young.sb.how[3] = P.DWARF;
+  engine.action(young, 'clear', values, env);
+  assert.equal(dwarfs(young).length, 0, 'R3: with no age, CLEAR as before');
+
+  // Drawn. The colour alone (the age set by hand, no dwarfs or holes): in the 'sky' colours more salmon suns.
+  const sky = vals({ moments: 0, colours: 'sky' });
+  const [a, b] = [ST.newStars(W, H), ST.newStars(W, H)];
+  b.age = 1;
+  for (let m = 0; m < 40; m += 1) [a, b].forEach((st) => engine.step(st, sky, env));
+  const salmon = (px) => px.reduce((c, v) => c + (v === palette.salmon ? 1 : 0), 0);
+  const [pa, pb] = [picture(a, sky), picture(b, sky)];
+  assert.ok(salmon(pb) > salmon(pa), `R3: an old galaxy's suns are redder (salmon cells ${salmon(pa)} young, ${salmon(pb)} old)`);
+  // All of it, in the default colours: another picture.
+  const [c, e] = [ST.newStars(W, H), ST.newStars(W, H, { age: 1 })];
+  for (let m = 0; m < 40; m += 1) [c, e].forEach((st) => engine.step(st, values, env));
+  const [pc, pe] = [picture(c, values), picture(e, values)];
+  let differ = 0;
+  for (let i = 0; i < pc.length; i += 1) if (pc[i] !== pe[i]) differ += 1;
+  assert.ok(differ > 0, `R3: an old galaxy draws differently (${differ} cells)`);
+}
+
 /* ------------------------------------------------------------------ 5k. SKYLINE and ATMOSPHERES (R1201-40 push 3): Temp/check-starfieldplus-skyline.cjs */
 require('./check-starfieldplus-skyline.cjs')({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT });
 
@@ -2754,6 +2816,7 @@ console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band cr
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
 console.log('  r1        : (SPEC-starfield-3 R1) a universe per state: given nothing THE universe, its holes and the browser\'s atlas; given one, its own holes, its own atlas or none, THE store never touched; too many refused');
+console.log('  r3        : (SPEC-starfield-3 R3) an age per state: unset nothing changes; at 1 suns redder, about half DWARF (the same ones, a younger age gives back only its own), holes 2.5x (THE holes untouched); CLEAR keeps the age');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');

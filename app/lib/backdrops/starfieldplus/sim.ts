@@ -183,6 +183,15 @@ export type StarState = {
    * used, as always); a store of its own; or null, kept nowhere (a galaxy of its own, unless it is given one).
    */
   atlasKeeper: AtlasStore | null | 'shared';
+  /**
+   * AGE (SPEC-starfield-3 R3, for CYCLICAL OMEGA's phase): how far through its life this galaxy is, 0 young ... 1 spent;
+   * undefined, as STARFIELDPLUS has always been. Set by `ageStars`: its suns redder, a share of them DWARF, its holes larger.
+   */
+  age: number | undefined;
+  /** R3: the holes as this galaxy was born (aged holes are copies of these; these, and THE holes, never change). */
+  holesBorn: Hole[];
+  /** R3: 1 for each sun its age made a DWARF (a younger age gives back only these, never one POWERS made). */
+  agedDwarf: Uint8Array;
   atlasCount: number;
   newFind: number;
   /** MUSIC (STARFIELDPLUS-2 step 6, `./music.ts`): how swelled the sky is by what plays, 0 to 1, eased, times the knob. */
@@ -252,7 +261,7 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  * those systems by `makeHoles`), and where its atlas is kept (unset: nowhere, so another galaxy never marks THE universe's
  * finds; a store to keep one). Nothing given: THE universe, its holes and the browser's atlas, as STARFIELDPLUS has always had.
  */
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number };
 
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
   const own = world.systems !== undefined;
@@ -269,11 +278,12 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stars[n * 3 + 2] = r * Math.sin(turn);
     starTone[n] = random();
   }
+  const holes = world.holes ?? (own ? makeHoles(world.systems!) : theHoles());
   const state: StarState = {
     w,
     h,
     systems: own ? world.systems! : theUniverse(),
-    holes: world.holes ?? (own ? makeHoles(world.systems!) : theHoles()),
+    holes,
     camera: newCamera(),
     t: 0,
     simT: 0,
@@ -316,6 +326,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),
     atlasKeeper: world.atlas !== undefined ? world.atlas : own ? null : 'shared',
+    age: undefined,
+    holesBorn: holes,
+    agedDwarf: new Uint8Array(MOST_SYSTEMS),
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
@@ -333,6 +346,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
   };
   placeCamera(state);
   loadAtlas(state);
+  if (world.age !== undefined) ageStars(state, world.age);
   return state;
 }
 
@@ -843,6 +857,48 @@ function projectNear(camera: Camera, x: number, y: number, z: number, w: number,
 }
 
 /** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
+/**
+ * AGE (R3): at age 1, a sun's heat is this much cooler (so in the 'sky' colours it is drawn redder: SUN_HEAT runs from
+ * salmon up to light blue), this share of the suns are DWARF, and the holes this much larger (2.5 times). First picks:
+ * OMEGA tunes them.
+ */
+export const AGE_COOL = 0.75;
+export const AGE_DWARFS = 0.5;
+export const AGE_HOLES = 1.5;
+
+/** A sun's own fixed draw for ageing, 0..1: the same every time for the same system, so an older age only adds dwarfs. */
+const ageDraw = (k: number): number => {
+  let x = Math.imul(k + 1, 0x9e3779b1) ^ 0x5bd1e995;
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b);
+  x ^= x >>> 13;
+  return (x >>> 0) / 4294967296;
+};
+
+/**
+ * Sets this state's age (R3; clamped to 0..1; undefined: as STARFIELDPLUS has always been). A share of its living suns
+ * become DWARF (the same ones each time; a younger age gives back only those its age made), and its holes are copies of
+ * the born ones, larger. The suns' colour reads `state.age` when drawn. CLEAR (POWERS) keeps the age.
+ */
+export function ageStars(state: StarState, age: number | undefined): void {
+  const a = age === undefined || !Number.isFinite(age) ? undefined : Math.min(1, Math.max(0, age));
+  state.age = a;
+  const share = (a ?? 0) * AGE_DWARFS;
+  const how = state.sb.how;
+  const count = Math.min(state.systems.length, MOST_SYSTEMS);
+  for (let k = 0; k < count; k += 1) {
+    const dwarf = ageDraw(k) < share;
+    if (dwarf && how[k] === WHOLE) {
+      how[k] = DWARF;
+      state.agedDwarf[k] = 1;
+    } else if (!dwarf && state.agedDwarf[k] === 1) {
+      if (how[k] === DWARF) how[k] = WHOLE;
+      state.agedDwarf[k] = 0;
+    }
+  }
+  const grow = 1 + AGE_HOLES * (a ?? 0);
+  state.holes = grow === 1 ? state.holesBorn : state.holesBorn.map((hole) => ({ ...hole, r: hole.r * grow }));
+}
+
 /** Where this state's atlas is kept now (R1): THE universe's shared store, its own, or none. */
 const keeperOf = (state: StarState): AtlasStore | null => (state.atlasKeeper === 'shared' ? atlasStore.current : state.atlasKeeper);
 
@@ -1006,6 +1062,11 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     }
     case 'clear':
       clearSandbox(sb);
+      // R3: CLEAR puts back what POWERS did, not the galaxy's age.
+      if (state.age !== undefined) {
+        state.agedDwarf.fill(0);
+        ageStars(state, state.age);
+      }
       return;
     case 'nearest': {
       const k = nearestTo(state, values, camera.x, camera.y, camera.z, visit === null ? [] : [visit.system]);
@@ -1967,7 +2028,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const chosen = values.colours as string;
   const set = chosen === 'rainbow' || chosen === 'sky' ? null : (SETS[chosen] ?? SETS.white).map((name) => dye(palette, name));
   const fromSet = (tone: number) => (set === null ? wheel(tone) : set[Math.floor(tone * set.length) % set.length]);
-  const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * SUN_HEAT.length))]) : fromSet(tone));
+  // R3: an aged galaxy's suns are cooler (undefined age: 1, the heat as it always was).
+  const cool = 1 - AGE_COOL * (state.age ?? 0);
+  const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
   const planetColour = (tone: number) => (chosen === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
