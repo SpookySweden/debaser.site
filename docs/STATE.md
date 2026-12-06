@@ -615,11 +615,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   `scripts/drive-leaguebot-builds.cjs`. Push 3a is live (2026-12-06, f0a631c6): every build card has TAGS (the first
   eight, `[ +N MORE ]`, each saying what it means); pressing one lists BUILDS TAGGED <WORD> (most played first, a row
   opens that build); IN SHORT heads RIOT CHANGED for a champion on Riot's own page, marked as worded by an AI model.
-  Tags from the numbers on all 549 builds of 26.23; the model's tags (Haiku 5.5 batches, a reviewed 121-tag list) only
-  on the 3-champion pilot (Annie, Garen, Thresh; $0.0087, $0.0121 in December with the tag list). Files in
-  `I:\DEBASER\leaguebot-builds` (`vocabulary.json`, `<patch>\index.json`, `tags.json`; `scripts/leaguebot-builds.mjs
-  vocab|submit|collect|index|daily`), route `?tag=`; `Temp/check-leaguebot-tags.cjs`. Next: 3b (the full patch, its
-  price to Luke first, with and without the deep-cuts pass; the daily task Luke registers himself by double-click).
+  Tags from the numbers on all 549 builds of 26.23; the model's tags (Haiku 5.5 batches, a reviewed 121-tag list) on
+  every champion and build since 3b (2026-12-06, Luke's yes with the deep cuts): real $0.1011 (dry $0.3818), December
+  $0.1132; 13 champions with IN SHORT; the second look (P8) judges only the deep cuts (it kept 89 of 929); Luke's
+  corrections in `overrides.json` (by build "86:TOP" or champion "86"). Files in `I:\DEBASER\leaguebot-builds`
+  (`vocabulary.json`, `overrides.json`, `<patch>\index.json`, `tags.json`; `scripts/leaguebot-builds.mjs
+  vocab|submit|collect|index|daily`), route `?tag=`; `Temp/check-leaguebot-tags.cjs`. WAITING ON LUKE: double-click
+  `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
+  `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
   three pushes live. 6a live 2026-12-06, a7fe2852 (Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the
   stat display. A big number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`); LATELY's CHANGE says

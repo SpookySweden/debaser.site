@@ -569,6 +569,39 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   each caught. `scripts/drive-leaguebot-builds.cjs`
   step 2b drives TAGS, the list and IN SHORT by keyboard on the mock.
 
+## As built, push 3b (LEAGUEBOT 20 session, 2026-12-06; Luke via coordinator-1206: "you have the yes for the deep cuts on the tagging")
+- **The full patch (26.23), every pass, each priced `--dry` first** (Haiku 5.5 batches): P1+P2+P4+P5 (743 requests) dry
+  at most $0.2514, real $0.0529 (738 kept, 5 refused, all 5 kept on the retry: dry $0.0019, real $0.0004); P7 deep cuts
+  (173) dry $0.0573, real $0.0210 (105 kept, 68 refused for reasons over 100 characters; after the tidy change below,
+  all 68 kept on the retry: dry $0.0225, real $0.0081); P8 second look (173) dry $0.0487, real $0.0187 (173 kept).
+  **3b real $0.1011 (dry $0.3818 in all); December $0.1132.** The dry price again ran about four times the real one.
+- **What the full run changed in the pipeline** (each a planted bug in `Temp/check-leaguebot-tags.cjs`, now eleven):
+  (1) a deep cut with an unsound reason (too long, a digit, none) is dropped with its reason, not the whole answer;
+  (2) **P8 judges only the deep cuts** (`modelForIndex` in prompt.mjs): as a judge of everything it was erratic. It
+  dropped every tag of 32 champions (Garen kept none, not even TANKY), 80% or more of 17 more, and 1,598 build tags the
+  champion pass never gave, while dropping nothing of others (Master Yi). On the deep cuts it kept 89 of 929; those 89
+  join the champion's tags. (3) Of tags that contradict (LOW/MEDIUM/HIGH DIFFICULTY, LOW/HIGH SKILL CEILING,
+  TANKY/FRAGILE) the first met stands, the build's over the champion's (70 builds had two difficulties, 18 both TANKY and
+  FRAGILE). (4) `overrides.json` takes a champion alone as its key ("86": every build of Garen).
+- **overrides.json** (I:\DEBASER\leaguebot-builds, from the spot read): drop FLASHY from Garen (86), Ivern (427) and
+  Renata Glasc (888), OUTPLAY POTENTIAL from Renata, SOLO HERO from Jarvan IV (59). Luke can change or empty it; the
+  next `index` (or the daily run) applies it.
+- **Spot read of the 'fun' tags** (the family most open to taste): FLASHY on 35 champions, mostly right (Yasuo, Zed,
+  Draven, Samira, Kai'Sa, Akshan, Zoe); wrong on Ivern and Renata (dropped). COSY on Nunu, Janna, Taric, Yuumi, Milio:
+  right. SATISFYING KILLS, CHAOTIC TEAMFIGHTS, SOLO HERO mostly right (Jarvan IV's dropped). FRUSTRATING TO FACE given
+  once only (Nilah): stingy, not wrong. On builds: FLASHY 129, HIGH RISK 88, TEAM PLAYER 54, SATISFYING KILLS 53.
+- **Index after:** 549 builds, 152 tags in use, 14 to 31 a build (median 22; the card shows eight), **13 IN SHORT
+  sentences** (Annie, Galio, LeBlanc, Master Yi, Ezreal, Syndra, Gnar, Vel'Koz, Vi, Azir, Bard, Mel, K'Sante), each read
+  against Riot's lines: right ability, right direction, nothing added. Live as data the moment `index` wrote it (the
+  route reads the file): `?tag=flashy` gave 129 builds, none Garen's.
+- **The daily task** (written, not run, not copied; Luke double-clicks): `scripts/host/register-leaguebot-builds-task.cmd`
+  says on screen what it will do, waits for a key, copies `scripts/host/leaguebot-builds-daily.cjs` to
+  `G:\DEBASER-HOST\leaguebot-builds-daily.cjs` and adds the task DebaserLeaguebotBuilds (05:30 daily, as Luke, only while
+  he is signed in), then prints the remove line (`schtasks /delete /tn DebaserLeaguebotBuilds /f`). The launcher runs
+  the served copy's `leaguebot-builds.mjs daily` (fetch, collect if a batch waits, index) and logs to
+  `G:\DEBASER-HOST\logs\leaguebot-builds-<date>.log` (last 14 kept). It never sends a batch: when a new patch comes, its
+  builds get number tags at once and model tags only when a builder (or a later `--submit`, Luke's word) sends one.
+
 ## Proof per push (house loop each time)
 Each push: `npm run verify` → `checks:changed` → capture + audit (visual pushes) → `code-reviewer` → commit → one
 `verify:clean` → push on the coordinator's word → `deploy-status` → `npm run read` → `docs/STATE.md`. All behaviour is
