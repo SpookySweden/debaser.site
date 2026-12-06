@@ -203,7 +203,8 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   normally goes to your room (Luke, 2026-11-16), which plays the platform's own player: so online a kept video plays
   there as before, and with no connection `MusicRoomKeeper.tsx` lets the kept copy play in the floating player (the room
   can't be reached offline). In your room's queue (`takeNext`), a YouTube entry kept only as SONG ONLY plays in the bar.
-- KEPT (one word, the row's ink, `KeptMark` in `KeepOfflineKey.tsx`): on a playlist's song rows and on MEDIA rows. Not
+- KEPT (one word, the row's ink, `KeptMark` in `KeepOfflineKey.tsx`): on a playlist's song rows and on MEDIA rows (on the
+  KIND · DATE line, which is always whole: a card cuts its title at two lines). Not
   on the QUEUE window's rows (the shared room window: a follow-up), and not on the shelf window in `MusicPlayer.tsx`,
   which nothing opens.
 - No connection: a song not kept is passed over as it loads (the bar's own end of a song walks on, so a list goes to its
