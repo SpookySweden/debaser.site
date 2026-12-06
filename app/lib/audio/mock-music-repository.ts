@@ -4,6 +4,7 @@ import type { BroadcastQueue } from './broadcast';
 import { validateTrackFile } from './catalogue';
 import { playlistId, validatePlaylistName, type LikedTrack, type Playlist, type PlaylistItem } from './library';
 import type { WatchLink } from '../watch/types';
+import { readPlaylistItems } from '../playlists/import-draft';
 import type { CreateFolderInput, LibraryRead, MusicFolder, MusicRepository, OwnQueue, PublishQueueInput, UploadTrackInput } from './repository';
 import { normaliseAudioTags } from './tags';
 import type { AudioTrack } from './tracks';
@@ -217,7 +218,10 @@ function loadLibrary(): LibraryState {
           ? candidate.likes.filter((like) => typeof (like as LikedTrack)?.trackId === 'string')
           : [],
         playlists: Array.isArray(candidate.playlists)
-          ? candidate.playlists.filter((list) => typeof (list as Playlist)?.id === 'string')
+          ? candidate.playlists
+              .filter((list) => typeof (list as Playlist)?.id === 'string')
+              // Each item's kept versions through the one read guard (R1206-06), as the Supabase repository does.
+              .map((list) => ({ ...list, items: readPlaylistItems(list.items) }))
           : [],
         barrs: Array.isArray(candidate.barrs) ? candidate.barrs.filter((src) => typeof src === 'string') : [],
       };

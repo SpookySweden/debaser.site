@@ -54,6 +54,29 @@ export type PlaylistItem = {
    * original's title and artist kept beside it"), so the IMPORT window can re-open the playlist and re-pick.
    */
   from?: { title: string; artist: string };
+  /**
+   * KEEP THE VERSIONS (SPEC-playlist-versions.md, R1206-06): how closely the version kept matches the original, as the
+   * import's matcher scored it (0-100 and its reasons). Absent on songs added by hand and on imports saved before.
+   */
+  fit?: ItemFit;
+  /** The other versions the import found for this song, best first, at most 4 (`readItemVersions` checks them). */
+  alts?: ItemAlt[];
+};
+
+export type ItemFit = { score: number; reasons: string[] };
+
+/** One other version of an imported song: a video, an Internet Archive file or one of the site's own songs. */
+export type ItemAlt = {
+  id: string;
+  title: string;
+  channel: string;
+  seconds?: number;
+  source?: 'youtube' | 'youtube-music' | 'archive' | 'debaser';
+  score: number;
+  reasons: string[];
+  /** A file source's track id and address, as the import's match has them. */
+  trackId?: string;
+  url?: string;
 };
 
 /** Longest a playlist name may be, shared by the form and the store. */

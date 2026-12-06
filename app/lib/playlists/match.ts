@@ -403,6 +403,21 @@ function reasonsFor(song: SourceSong, candidate: MatchCandidate, result: Result,
   return reasons.slice(0, 4);
 }
 
+/** The reasons the import itself gives: a YouTube playlist's own video, and a version found by the person's own search. */
+const IMPORT_REASONS: readonly string[] = ['FROM THE PLAYLIST', 'YOUR SEARCH'];
+const FIXED_REASONS: readonly string[] = ['SAME LENGTH', 'OFFICIAL AUDIO', 'OFFICIAL VIDEO', 'LYRIC VIDEO', 'SAME ARTIST', 'SAME ALBUM'];
+
+/**
+ * Whether a reason is one the matcher (`reasonsFor`) or the import gives (KEEP THE VERSIONS, R1206-06): what a saved
+ * playlist's versions may show, so nothing else stored in an item reaches the page.
+ */
+export function isMatchReason(reason: unknown): reason is string {
+  if (typeof reason !== 'string') return false;
+  if (FIXED_REASONS.includes(reason) || IMPORT_REASONS.includes(reason)) return true;
+  if (/^\d{1,5}S (APART|LONGER|SHORTER)$/.test(reason)) return true;
+  return FORBIDDEN_WORDS.some((word) => word.toUpperCase() === reason);
+}
+
 /** Every result that passes, best first; at most `MAX_MATCHES`. */
 export function rankCandidates(song: SourceSong, candidates: readonly MatchCandidate[]): ScoredMatch[] {
   const seen = new Set<string>();

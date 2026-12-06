@@ -1,10 +1,10 @@
-import { MAX_PLAYLIST_NAME, type Playlist, type PlaylistItem } from '../audio/library';
+import { MAX_PLAYLIST_NAME, type ItemAlt, type ItemFit, type Playlist, type PlaylistItem } from '../audio/library';
 import { youtubeIdOf, youtubeWatchUrl } from '../watch/links';
 import { songLink } from '../watch/songs';
 import { parseWebTrackId, webAudioFilePath } from '../web/web-audio';
 import type { ImportRead } from './import-parse';
 import { MAX_IMPORT_SONGS } from './import-parse';
-import { MAX_MATCHES, type MatchSource, type ScoredMatch, type SourceSong } from './match';
+import { isMatchReason, MAX_MATCHES, type MatchSource, type ScoredMatch, type SourceSong } from './match';
 
 /**
  * An import in progress (SPEC-downloads-playlists.md part 3, step 3: "customizable from the whole process"): one section
@@ -32,7 +32,51 @@ export type DraftSection = {
    * offered again.
    */
   gone?: string[];
+  /**
+   * KEEP THE VERSIONS (R1206-06): the id of a saved playlist's version whose score was never kept (imported before this
+   * push). It is saved with no fit and is never kept as another version, so no made-up 100 is stored.
+   */
+  unscored?: string;
 };
+
+/** At most this many other versions are kept with an imported song (the matcher finds more; one is the pick). */
+export const MAX_ALTS = 4;
+const ALT_TEXT = 120;
+/** What the window says of the version a saved playlist holds now: never stored as a reason. */
+const NOW_REASON = 'IN THE PLAYLIST NOW';
+
+const storedReasons = (reasons: readonly unknown[]): string[] => reasons.filter((r): r is string => r !== NOW_REASON && isMatchReason(r)).slice(0, 4);
+
+/** A version as a saved playlist keeps it beside the pick. */
+function altOf(match: ScoredMatch): ItemAlt {
+  return {
+    id: match.id,
+    title: match.title.slice(0, ALT_TEXT),
+    channel: match.channel.slice(0, ALT_TEXT),
+    ...(match.durationSeconds !== undefined ? { seconds: Math.round(match.durationSeconds) } : {}),
+    ...(match.source !== undefined ? { source: match.source } : {}),
+    score: match.score,
+    reasons: storedReasons(match.reasons),
+    ...(match.trackId !== undefined ? { trackId: match.trackId } : {}),
+    ...(match.url !== undefined ? { url: match.url } : {}),
+  };
+}
+
+/** A kept version back as one of the IMPORT window's matches (RE-PICK). */
+function matchOfAlt(alt: ItemAlt): ScoredMatch {
+  return {
+    id: alt.id,
+    title: alt.title,
+    channel: alt.channel,
+    ...(alt.seconds !== undefined ? { durationSeconds: alt.seconds } : {}),
+    ...(alt.source !== undefined ? { source: alt.source } : {}),
+    ...(alt.trackId !== undefined ? { trackId: alt.trackId } : {}),
+    ...(alt.url !== undefined ? { url: alt.url } : {}),
+    score: alt.score,
+    official: false,
+    reasons: alt.reasons,
+  };
+}
 
 export type ImportDraft = {
   version: typeof IMPORT_DRAFT_VERSION;
@@ -184,7 +228,12 @@ function draftFromSaved(playlist: Playlist): ImportDraft {
       continue;
     }
     const song: SourceSong = item.from ? { title: item.from.title, artists: item.from.artist ? [item.from.artist] : [] } : { title: item.link.title, artists: [] };
-    sections.push(section(song, [file ?? { id: id as string, title: item.link.title, channel: '', score: 100, official: false, reasons: ['IN THE PLAYLIST NOW'] }]));
+    const own: ScoredMatch = file ?? { id: id as string, title: item.link.title, channel: '', score: 100, official: false, reasons: [NOW_REASON] };
+    // Its kept score and other versions come back with it (KEEP THE VERSIONS), so RE-PICK + SAVE loses neither.
+    const { fit, alts } = readItemVersions(item);
+    const picked: ScoredMatch = fit ? { ...own, score: fit.score, reasons: [NOW_REASON, ...fit.reasons] } : own;
+    const versions = (alts ?? []).map(matchOfAlt).filter((m) => m.id !== picked.id);
+    sections.push({ ...section(song, [picked, ...versions]), ...(fit ? {} : { unscored: picked.id }) });
   }
   return { version: IMPORT_DRAFT_VERSION, ownerId: playlist.ownerId, name: playlist.name, sections, playlistId: playlist.id, ...(others.length > 0 ? { others } : {}) };
 }
@@ -274,6 +323,23 @@ export function pickedMatch(one: DraftSection): ScoredMatch | null {
 const isFileSource = (match: ScoredMatch): boolean => match.source === 'archive' || match.source === 'debaser';
 
 /**
+ * KEEP THE VERSIONS (R1206-06): the pick's score and reasons, and up to `MAX_ALTS` other versions found, best first.
+ * Never kept: the pick itself, a video found gone, and an old pick whose score was never known.
+ */
+function keptVersions(one: DraftSection, chosen: ScoredMatch): { fit?: ItemFit; alts?: ItemAlt[] } {
+  const gone = new Set(one.gone ?? []);
+  const alts = one.matches
+    .filter((m) => m.id !== chosen.id && m.id !== one.unscored && !gone.has(m.id))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_ALTS)
+    .map(altOf);
+  return {
+    ...(chosen.id !== one.unscored ? { fit: { score: chosen.score, reasons: storedReasons(chosen.reasons) } } : {}),
+    ...(alts.length > 0 ? { alts } : {}),
+  };
+}
+
+/**
  * What SAVE stores: the included sections with a pick, in order, each with the original beside it. A video (YouTube,
  * YouTube Music) is kept as its link; an Archive file or one of the site's own songs by its track id, with a song link
  * (`songLink`, the way a stored queue keeps a song) for its title, so the music library plays it like any other.
@@ -289,11 +355,12 @@ export function playlistItems(draft: ImportDraft, now: string): PlaylistItem[] {
     if (seen.has(trackId)) continue;
     seen.add(trackId);
     const from = { title: one.song.title, artist: one.song.artists.join(', ') };
+    const versions = keptVersions(one, chosen);
     if (file) {
-      items.push({ trackId, addedAt: now, ...(chosen.url ? { link: songLink({ src: chosen.url, title: chosen.title }) } : {}), from });
+      items.push({ trackId, addedAt: now, ...(chosen.url ? { link: songLink({ src: chosen.url, title: chosen.title }) } : {}), from, ...versions });
       continue;
     }
-    items.push({ trackId, addedAt: now, link: { url: youtubeWatchUrl(chosen.id), kind: 'youtube', title: chosen.title.slice(0, 200) }, from });
+    items.push({ trackId, addedAt: now, link: { url: youtubeWatchUrl(chosen.id), kind: 'youtube', title: chosen.title.slice(0, 200) }, from, ...versions });
   }
   for (const other of draft.others ?? []) {
     if (!seen.has(other.trackId)) items.push(other);
@@ -336,8 +403,54 @@ function readMatch(value: unknown): ScoredMatch | null {
     ...(file?.url !== undefined ? { url: file.url } : {}),
     score: Math.max(0, Math.min(100, Math.round(m.score))),
     official: m.official === true,
-    reasons: Array.isArray(m.reasons) ? m.reasons.filter(isText).slice(0, 4) : [],
+    // Five: the matcher's four, and IN THE PLAYLIST NOW on a saved playlist's pick.
+    reasons: Array.isArray(m.reasons) ? m.reasons.filter(isText).slice(0, 5) : [],
   };
+}
+
+const score100 = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+
+function readFit(value: unknown): ItemFit | null {
+  if (!value || typeof value !== 'object') return null;
+  const f = value as Record<string, unknown>;
+  if (!score100(f.score) || !Array.isArray(f.reasons)) return null;
+  return { score: Math.round(f.score), reasons: storedReasons(f.reasons) };
+}
+
+/** A kept version read back: a video id, or a file source whose id, track id and address agree (`readMatch`). */
+function readAlt(value: unknown): ItemAlt | null {
+  if (!value || typeof value !== 'object') return null;
+  const a = value as Record<string, unknown>;
+  if (!score100(a.score)) return null;
+  const match = readMatch({ ...a, durationSeconds: a.seconds });
+  if (match === null || (a.url !== undefined && a.url !== match.url)) return null;
+  return altOf(match);
+}
+
+/**
+ * The one read guard for a playlist item's versions (KEEP THE VERSIONS, R1206-06), used by both music repositories and
+ * the kept draft: a visitor reads another person's public playlist, so nothing unchecked reaches the page. At most
+ * `MAX_ALTS` alts, valid ids only, titles cut to 120, scores 0-100, reasons from the matcher's own list; the song's own
+ * version and a repeat dropped. Every other field of the item is left as it was.
+ */
+export function readItemVersions(item: PlaylistItem): PlaylistItem {
+  const { fit, alts, ...rest } = item as PlaylistItem & { fit?: unknown; alts?: unknown };
+  const goodFit = readFit(fit);
+  const ownVideo = isText(item.trackId) && item.trackId.startsWith('youtube:') ? item.trackId.slice('youtube:'.length) : null;
+  const goodAlts: ItemAlt[] = [];
+  for (const raw of Array.isArray(alts) ? alts.slice(0, 4 * MAX_ALTS) : []) {
+    const alt = readAlt(raw);
+    if (alt === null || alt.id === ownVideo || (alt.trackId !== undefined && alt.trackId === item.trackId) || goodAlts.some((a) => a.id === alt.id)) continue;
+    goodAlts.push(alt);
+    if (goodAlts.length === MAX_ALTS) break;
+  }
+  return { ...rest, ...(goodFit ? { fit: goodFit } : {}), ...(goodAlts.length > 0 ? { alts: goodAlts } : {}) };
+}
+
+/** A playlist's stored items as the repositories hand them over: each through `readItemVersions`. */
+export function readPlaylistItems(value: unknown): PlaylistItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => (item && typeof item === 'object' && isText((item as PlaylistItem).trackId) ? readItemVersions(item as PlaylistItem) : item) as PlaylistItem);
 }
 
 function readSong(value: unknown): SourceSong | null {
@@ -367,8 +480,11 @@ export function readDraft(value: unknown, ownerId: string): ImportDraft | null {
     // A song still being asked about when the window closed is asked again when it opens.
     const state: SectionState = matches.length > 0 ? 'matched' : r.state === 'none' ? 'none' : 'waiting';
     const gone = Array.isArray(r.gone) ? r.gone.filter((id): id is string => isText(id) && VIDEO_ID.test(id)).slice(0, MAX_MATCHES) : [];
-    sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false, ...(gone.length > 0 ? { gone } : {}) });
+    const unscored = isText(r.unscored) && matches.some((m) => m.id === r.unscored) ? r.unscored : null;
+    sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false, ...(gone.length > 0 ? { gone } : {}), ...(unscored !== null ? { unscored } : {}) });
   }
-  const others = (Array.isArray(d.others) ? d.others : []).filter((item): item is PlaylistItem => !!item && typeof item === 'object' && isText((item as PlaylistItem).trackId) && isText((item as PlaylistItem).addedAt));
+  const others = (Array.isArray(d.others) ? d.others : [])
+    .filter((item): item is PlaylistItem => !!item && typeof item === 'object' && isText((item as PlaylistItem).trackId) && isText((item as PlaylistItem).addedAt))
+    .map(readItemVersions);
   return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}), ...(others.length > 0 ? { others } : {}), ...(isText(d.note) ? { note: d.note.slice(0, 400) } : {}) };
 }

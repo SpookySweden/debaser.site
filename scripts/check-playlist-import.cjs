@@ -363,7 +363,7 @@ const SHELF = [
   draft = draftLib.withMatches(draft, draft.sections[1].key, [siteMatch]);
   draft = draftLib.withMatches(draft, draft.sections[2].key, [{ id: 'fJ9rUzIMcZQ', title: 'Bohemian Rhapsody', channel: 'Queen', source: 'youtube-music', artists: ['Queen'], score: 99, official: true, reasons: [] }]);
   const items = draftLib.playlistItems(draft, '2026-12-04T10:00:00.000Z');
-  same(items[0], { trackId: 'web:internet_archive:rh2008:1', addedAt: '2026-12-04T10:00:00.000Z', link: { url: '/api/web/audio/internet_archive/rh2008/1', kind: 'audio', title: 'Weird Fishes/Arpeggi' }, from: { title: 'Weird Fishes/Arpeggi', artist: 'Radiohead' } }, 'an Archive pick: its MEDIA track id, a song link, the original beside it');
+  same(items[0], { trackId: 'web:internet_archive:rh2008:1', addedAt: '2026-12-04T10:00:00.000Z', link: { url: '/api/web/audio/internet_archive/rh2008/1', kind: 'audio', title: 'Weird Fishes/Arpeggi' }, from: { title: 'Weird Fishes/Arpeggi', artist: 'Radiohead' }, fit: { score: 90, reasons: [] } }, 'an Archive pick: its MEDIA track id, a song link, the original beside it, its fit (R1206-06: updated on purpose)');
   same(items[1].trackId, 'hexham-gridlock', "a site pick: the song's own track id");
   same(items[1].link, { url: '/audio/gridlock.mp3', kind: 'audio', title: 'Gridlock' }, 'with a song link');
   same(items[2].trackId, 'youtube:fJ9rUzIMcZQ', 'a YouTube Music pick: a YouTube link, as before');

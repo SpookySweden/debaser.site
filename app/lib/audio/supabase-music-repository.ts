@@ -6,6 +6,7 @@ import type { MirrorRow } from './mirror';
 import { MUSIC_BUCKET, extensionForTrack, trackStoragePath, validateTrackFile } from './catalogue';
 import { playlistId, validatePlaylistName, type LikedTrack, type Playlist, type PlaylistItem } from './library';
 import type { WatchLink } from '../watch/types';
+import { readPlaylistItems } from '../playlists/import-draft';
 import type { CreateFolderInput, LibraryRead, MusicFolder, MusicRepository, OwnQueue, PublishQueueInput, UploadTrackInput } from './repository';
 import { normaliseAudioTags } from './tags';
 import type { AudioTrack, DescribedAudio, StoredAudio } from './tracks';
@@ -165,7 +166,8 @@ function toPlaylist(row: PlaylistRow): Playlist {
     ownerId: row.owner_id,
     name: row.name,
     createdAt: row.created_at,
-    items: Array.isArray(row.items) ? row.items : [],
+    // Each item's kept versions through the one read guard (R1206-06): public playlists are read by others.
+    items: readPlaylistItems(row.items),
     isPublic: row.is_public === true,
   };
 }
