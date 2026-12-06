@@ -58,8 +58,12 @@ export type MixLanes = {
 /** How many screens of 12 the default feed shows at first, and how many more each LOAD MORE adds. */
 export const FEED_FIRST_BLOCKS = 4;
 export const FEED_MORE_BLOCKS = 4;
-/** How long the first screen waits for the lives (SPEC-live-streams.md) before it draws without them. */
-export const LIVE_WAIT_MS = 3000;
+/**
+ * How long the first screen waits for the lives (SPEC-live-streams.md) before it draws without them. Luke, 2026-12-05
+ * (R1130-64 B), to "how long should the first screen wait for live streams from outside sites?": "1 second (Recommended)".
+ * A visit with the lives kept (use-live-lane.ts) has them at once and never waits.
+ */
+export const LIVE_WAIT_MS = 1000;
 
 /** What a person filed (a letter, a recommendation), with the maker and title the saved stream knows for it. */
 export function filedWithMaker(things: readonly FiledThing[], byId: ReadonlyMap<string, WebStreamItem>): { ref: string; title: string; maker?: string }[] {

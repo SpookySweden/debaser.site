@@ -9,7 +9,7 @@ import { liveAsk, orderLives, playedChannel } from './live-lane';
 import type { Taste } from './recommend';
 import type { WebItem } from './types';
 
-/** The lives as last ordered here are kept this long (R1130-64; the coordinator's call, 2026-12-02: LIVE_WAIT_MS stays). */
+/** The lives as last ordered here are kept this long (R1130-64); a visit without them waits LIVE_WAIT_MS, 1 s since Luke's answer of 2026-12-05 (R1130-64 B). */
 export const LIVE_KEPT_MS = 2 * 60_000;
 const LIVE_KEPT = 'media.live';
 const LIVE_KEPT_VERSION = 1;
