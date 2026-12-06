@@ -1,15 +1,27 @@
 #!/usr/bin/env node
 /**
- * CYCLICAL OMEGA's drive (SPEC-starfield-2.md). Push 1, the rails: no browser yet. It says where the one shared universe
- * is right now on the real clock (Luke: "Real clock, same for all (Recommended)"): which cycle, which phase (his words),
- * the meters, and its black holes. Push 2 adds the browser drive of the picture.
+ * CYCLICAL OMEGA's drive (SPEC-starfield-2.md). It says where the one shared universe is right now on the real clock
+ * (Luke: "Real clock, same for all (Recommended)"): which cycle, which phase (his words), the meters, and its black holes.
  *
  *   node scripts/drive-cyclical.cjs [--at <ISO time>] [--minutes <cycle length, 10 to 180>] [--detail high|medium|low]
+ *   node Temp/run-mock-drive.cjs scripts/drive-cyclical.cjs [--shots]     (the browser drive, push 2 on)
  *
- * The frame's cost is timed by `scripts/cyclical-frame.cjs` (not a drive: a speed reading the PC may take).
+ * With `--base` (a local dev server on mock data only: it signs nobody in, and nothing may reach the live database) it also
+ * drives the picture in a real browser, at 1366 x 768:
+ *   1. CYCLICAL OMEGA is drawn on the background thread (its canvas handed over), with no page errors;
+ *   2. what is on the screen is the engine's own picture of this moment: the lit squares read off the screen against the
+ *      same moment drawn here in Node at the same grid (the screen can't see the darkest goo tones in a dark theme, so it is
+ *      held to at least a quarter and at most a little over all of them);
+ *   3. what it costs the page: frames a second (held at 30 or more) and the main thread's busy share, against TILE;
+ *   4. reduced motion: the still frame is drawn (on the page);
+ *   5. 390 wide: no sideways scroll.
+ * Until push 3 CYCLICAL OMEGA is in no list: the drive needs its hookup (the registry, the list row, the component and the
+ * thread), which ships at push 3. Without it the drive says so and stops.
  *
- * It compiles the cyclical files into Temp/cyclical-out first (the same compile as Temp/check-cyclical.cjs). Light: one
- * cycle is made, well under a second.
+ * The frame's cost alone is timed by `scripts/cyclical-frame.cjs` (not a drive: a speed reading the PC may take).
+ *
+ * It compiles the cyclical files into Temp/cyclical-out first (the same compile as Temp/check-cyclical.cjs). Without
+ * `--base` it is light: one cycle is made, well under a second. It stops itself after 10 minutes, whatever it is doing.
  */
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
@@ -20,6 +32,11 @@ const arg = (name, fallback) => {
   const at = process.argv.indexOf(name);
   return at >= 0 && process.argv[at + 1] !== undefined ? process.argv[at + 1] : fallback;
 };
+// Its own time limit (docs/sessions.md, "The heavy-step turn", the card's line 9): never holds a machine past 10 minutes.
+setTimeout(() => {
+  console.error('drive-cyclical: stopped at its 10-minute limit');
+  process.exit(3);
+}, 10 * 60_000).unref();
 
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
@@ -62,3 +79,172 @@ console.log(`  FRICTION  ${bar(state.frictionNow)}`);
 console.log(`  black holes: ${born} of ${cycle.holes.length} born (${cycle.holes.filter((h) => h.inherited).length} carried from earlier cycles)`);
 console.log(`  inside them: ${inside} of ${cycle.matter.n} matter, ${gooInside} of ${cycle.goo.n} goo (the goo at POINT B: '${cycle.gooAtPointB}')`);
 console.log(`  constants: gravity ${cycle.constants.gravity.toFixed(3)}, burn ${cycle.constants.burn.toFixed(3)}; made in ${built.toFixed(0)} ms at ${detail.toUpperCase()}`);
+
+const BASE = arg('--base', null);
+if (BASE !== null) {
+  browserDrive(BASE).catch((error) => {
+    console.error(`drive-cyclical: FAILED: ${error && error.message ? error.message : error}`);
+    process.exit(1);
+  });
+}
+
+/** The browser drive (push 2 on): see the header. */
+async function browserDrive(base) {
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs');
+  const { chromium } = require('playwright-core');
+  const { findChrome } = require('./browser.cjs');
+  const { backdropCells } = require('./backdrop-pixels.cjs');
+  const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+  const E = require(path.join(OUT, 'engine.js'));
+  const SHOTS = path.join(ROOT, 'Temp', 'browse', 'cyclical');
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const keepShots = process.argv.includes('--shots');
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  let passed = 0;
+  const pass = (what) => {
+    passed += 1;
+    console.log(`  ok  ${what}`);
+  };
+
+  /** The same moment drawn here, at the screen's grid: how many squares show something. */
+  const drawnHere = (w, h) => {
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+    const values = { minutes, detail: 'auto', cell: 3 };
+    const hex = (value) => E.pixelFromHex(value);
+    const palette = { 'light-blue': hex('#8ecae6'), white: hex('#ffffff'), daffodil: hex('#ffe135'), tangerine: hex('#f28500'), salmon: hex('#fa8072'), 'deep-red': hex('#8b0000'), ash: hex('#9a9a9a'), 'moon-ink': hex('#c8d0e0') };
+    const state = S.cyclicalEngine.init(env, values);
+    const pixels = new Uint32Array(w * h);
+    S.cyclicalEngine.render(state, values, pixels, palette, env);
+    return pixels.reduce((sum, p) => sum + (p === 0 ? 0 : 1), 0);
+  };
+
+  /** Frames a second and the main thread's busy share over a few seconds (Chrome's own counters), as STARFIELDPLUS's drive. */
+  const cost = async (page, seconds = 4) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Performance.enable');
+    const metric = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+    const before = await metric();
+    const gaps = await page.evaluate(
+      (ms) =>
+        new Promise((resolve) => {
+          const seen = [];
+          let last = performance.now();
+          const end = last + ms;
+          const tick = (now) => {
+            seen.push(now - last);
+            last = now;
+            if (now < end) requestAnimationFrame(tick);
+            else resolve(seen);
+          };
+          requestAnimationFrame(tick);
+        }),
+      seconds * 1000,
+    );
+    const after = await metric();
+    await cdp.detach();
+    const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    return { fps: 1000 / mean, busy: ((after.TaskDuration - before.TaskDuration) / (after.Timestamp - before.Timestamp)) * 1000 };
+  };
+
+  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+    await context.addInitScript((id) => {
+      try {
+        localStorage.setItem('debaser.site.backdrop.v3', id);
+      } catch {
+        // No storage: the run fails on what it expects next.
+      }
+    }, backdrop);
+    // Nothing may reach the live database from here.
+    await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
+    if (backdrop !== 'tile') await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+    await sleep(3000);
+    return { context, page, errors };
+  };
+
+  const whole = async (page, name) => {
+    const size = page.viewportSize();
+    const file = path.join(SHOTS, `${name}.png`);
+    const seen = await backdropCells(page, { x: 0, y: 0, width: size.width, height: size.height }, file);
+    if (!keepShots) fs.rmSync(file, { force: true });
+    return seen;
+  };
+
+  console.log(`BROWSER DRIVE on ${base}`);
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  try {
+    {
+      const { context, page, errors } = await open(browser);
+      const chosen = await page.evaluate(() => localStorage.getItem('debaser.site.backdrop.v3'));
+      const offered = await page.evaluate(() => document.querySelector('.backdrop-canvas') !== null);
+      if (!offered || chosen !== 'cyclical') {
+        console.error('drive-cyclical: CYCLICAL OMEGA is not offered on this site (its hookup ships at push 3); nothing to drive');
+        process.exit(2);
+      }
+      // 1. Who draws it: a canvas handed to the thread gives the page no context of its own.
+      const threaded = await page.evaluate(() => {
+        try {
+          return document.querySelector('.backdrop-canvas').getContext('2d') === null;
+        } catch {
+          return true;
+        }
+      });
+      assert.ok(threaded, 'CYCLICAL OMEGA is drawn on the background thread (its canvas handed over)');
+      pass('drawn on the background thread, off the page');
+
+      // 2. The engine's own picture of this moment.
+      // The grid as the page makes it (`CanvasBackdrop`'s build): a canvas handed to a thread no longer says its own size.
+      const grid = await page.evaluate(() => {
+        const cell = Number(document.querySelector('.backdrop-canvas').dataset.cell);
+        return { cell, w: Math.ceil(window.innerWidth / cell), h: Math.ceil(window.innerHeight / cell) };
+      });
+      const seen = await whole(page, 'cyclical-1366');
+      const here = drawnHere(grid.w, grid.h);
+      console.log(`      ${phase.word}: ${seen.count} squares lit on the screen of ${seen.cells}; ${here} drawn here at ${grid.w} x ${grid.h}`);
+      assert.equal(grid.cell, 3, 'the grid is 3 pixels a square (GRID\'s default)');
+      assert.ok(seen.count >= here * 0.25 && seen.count <= here * 1.1 + 50, `the screen shows this moment's picture (${seen.count} lit against ${here} drawn here)`);
+      pass(`the screen shows this moment's picture: ${seen.count} squares lit, ${here} in the engine's own`);
+
+      // 3. What it costs the page.
+      const sky = await cost(page);
+      console.log(`      CYCLICAL OMEGA: ${sky.fps.toFixed(1)} frames a second; main thread busy ${sky.busy.toFixed(0)} ms a second`);
+      assert.ok(sky.fps >= 30, `at least 30 frames a second (${sky.fps.toFixed(1)})`);
+      pass(`${sky.fps.toFixed(1)} frames a second`);
+      assert.deepEqual(errors, [], 'no page errors');
+      await context.close();
+    }
+    {
+      const { context, page } = await open(browser, { backdrop: 'tile' });
+      const tile = await cost(page);
+      console.log(`      TILE: ${tile.fps.toFixed(1)} frames a second; main thread busy ${tile.busy.toFixed(0)} ms a second (the page's own, to set CYCLICAL OMEGA's against)`);
+      await context.close();
+    }
+    {
+      // 4. Reduced motion: the still frame, drawn on the page.
+      const { context, page, errors } = await open(browser, { motion: 'reduce' });
+      const still = await whole(page, 'cyclical-still');
+      assert.ok(still.count > 0, `reduced motion: the still frame is drawn (${still.count} squares lit)`);
+      pass(`reduced motion: the still frame is drawn (${still.count} squares lit)`);
+      assert.deepEqual(errors, [], 'no page errors (reduced motion)');
+      await context.close();
+    }
+    {
+      // 5. 390 wide: no sideways scroll.
+      const { context, page, errors } = await open(browser, { width: 390, height: 844 });
+      const wide = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
+      await page.screenshot({ path: path.join(SHOTS, 'cyclical-390.png') });
+      assert.ok(wide.scroll <= wide.view, `390 wide: no sideways scroll (${wide.scroll} against ${wide.view})`);
+      pass(`390 wide: no sideways scroll (the picture is Temp/browse/cyclical/cyclical-390.png)`);
+      assert.deepEqual(errors, [], 'no page errors (390 wide)');
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`drive-cyclical: OK (${passed} held)`);
+}

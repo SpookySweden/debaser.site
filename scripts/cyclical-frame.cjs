@@ -19,6 +19,13 @@ const arg = (name, fallback) => {
   return at >= 0 && process.argv[at + 1] !== undefined ? process.argv[at + 1] : fallback;
 };
 
+// Its own time limit (docs/sessions.md, "The heavy-step turn", the card's line 9): it takes about 10 seconds alone, and never
+// holds a machine past 5 minutes.
+setTimeout(() => {
+  console.error('cyclical-frame: stopped at its 5-minute limit');
+  process.exit(3);
+}, 5 * 60_000).unref();
+
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 execFileSync(
   process.execPath,
