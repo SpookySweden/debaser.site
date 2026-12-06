@@ -47,7 +47,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-media-feed.md` | MEDIA's default feed (Luke's second list, 2026-11-16) | 5761 |
 | `SPEC-media-picks.md` | MEDIA picks (Luke, 2026-11-04) | 1471 |
 | `SPEC-media-servers.md` | media servers in WEB (/web) | 1912 |
-| `SPEC-media-window.md` | the medium MEDIA window (R1205-10) | 4417 |
+| `SPEC-media-window.md` | the medium MEDIA window (R1205-10) | 5021 |
 | `SPEC-reader.md` | the DEBASER reader (Luke, 2026-11-11) | 1368 |
 | `SPEC-reading-places.md` | keeping your place in every book (Luke, 2026-11-13) | 1392 |
 | `SPEC-recommendations.md` | recommendations (Luke, 2026-11-10) | 1199 |
@@ -159,7 +159,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 35443 |
+| `docs/STATE.md` | State of the site (the one current picture) | 35870 |
 | `docs/commands.md` | Commands | 5733 |
 | `docs/decisions.md` | Luke's standing decisions | 5760 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -174,7 +174,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 12152 |
 | `SPEC-bedrock-horizons.md` | BEDROCK HORIZONS: the mod, a crossplay server on SERVER, and its page on /projects (Luke, 2026-12-05) | 6684 |
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
-| `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11653 |
+| `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11875 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
 | `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5159 |
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
@@ -188,6 +188,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 9423 |
 | `SPEC-starfield-3.md` | CYCLICAL OMEGA, ONE UNIVERSE (STARFIELD-3, R1206-08) (drafted by the STARFIELD-3 scout, committed by coordinator-1206 2026-12-06) | 8168 |
 | `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 2990 |
+| `SPEC-starfield-terrain.md` | STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages | 5663 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |
 | `docs/how-this-works.md` | How the Claude sessions get their instructions (for Luke, 2026-11-27) | 1465 |

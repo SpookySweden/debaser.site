@@ -1,0 +1,240 @@
+# SPEC: STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages
+Written by the TERRAIN SCOUT (read-only, Opus 5.5), 2026-12-06; settled and committed by coordinator-1206 the same day.
+Questions 1-3 at the end are open with Luke: the builder starts on the recommended answers and changes course if he picks
+otherwise (his answer is written in here, dated, word for word). Question 4 is settled: our own free method.
+Background: `I:\DEBASER\sessions\scouts\R1206-09.md` (how the descent works now and the ground's bugs, B1-B14),
+`I:\DEBASER\sessions\reuse-cards\R1206-09.md` (the REUSE CARD), `SPEC-starfield-descent.md` (pushes 1-7a, live),
+`I:\DEBASER\sessions\scouts\SPEC-starfield-3.md` (CYCLICAL OMEGA, D10 and "What may be imported").
+
+## Luke's words
+2026-12-06 ~17:02Z, after DESCENT push 7a (the ground) went live: "its live but super buggy, i need the terrain to be like a
+better version of planetary annhialation titans, get to work on different biomes and terrain generation, or find free
+code online that does this and reverse engineer or implement it, and make it so that we still strictly adhere to the lod
+method and the weather looks nice and we zoom in stages like i described before, we need to adhere to those design
+aspects for it to work, zooming to the orbitstage,  atmosphere stage, sky stage, terrain stage and all the way down now
+like pa titans, make it so camera movement is much claener too when close to a planet"
+2026-12-06 ~17:06Z, with three screenshots of the live ground: "these look nice but i need them to look fantastic and
+alluring scenes".
+2026-12-06 ~16:55Z: "okay make sure most updates that can be easily are applied to starfield and every single one is
+worked into the new omega" (SPEC-starfield-3 D10).
+2026-12-04 (SPEC-starfield-descent): the surface "should work with LODS and be done in such a way that doesn't interfere
+with the current aesthetic and feels seamless on the way down to the surface"; "Lights and trails only (Recommended)".
+"Planetary Annihilation: Titans" names the FEEL only (a whole round world you zoom from orbit to the ground, smoothly).
+Nothing of its look, names, code or assets.
+
+## Fixed (not reopened)
+The five stages and the LOD method (coarse first, refined in place, rippling: `zoomfx.ts` rungs). STARFIELDPLUS's
+dithered dots on its worker; its list entry, gate, defaults and saved knobs. Art: terrain, weather, planets are
+simulation ("A simulated background isn't artwork"); lights and trails only for anything life-made; never a silhouette of
+a city, building, boat, plane, monument or tree. Module gates are shared by every importer in a thread. No database
+change, no keys, no new package (none needed: methods are ported). Test locally.
+
+## What Luke will see
+Following a rocky world with air, the wheel goes down through five stages. Each loads coarse first and sharpens in
+place with the ripple he already knows; nothing pops, blanks or jumps; scrolling back climbs out the same way.
+1. **ORBIT** (from the system view down to 2.4 radii): the whole round world turning, the same world he will land on:
+   continents with mountain ranges and basins, coasts with pale shelves, ice caps, deserts, forests and jungles in their
+   belts, seas that glint where the sun hits them, the cloud bands of its own weather casting soft shadows, a thin
+   glowing rim of air, and a warm band of sunset along the day-night line. The night side shows its coasts by city light
+   (MAN-MADE), lava glow on a volcanic world, aurora curtains near the poles of a world with thick air.
+2. **ATMOSPHERE** (2.4 to 1.1 radii, today's tipping to SKYLINE): the curve of the world fills the bottom of the screen,
+   the rim of air thickens into a glowing band, the cloud deck lies below with storms you can look down into (lightning
+   flickering inside them), the land under it sharpening.
+3. **SKY** (1.1 to about 1.01): you are inside the air. A sky coloured by its own air (blue, amber, violet: worked out
+   from the planet's air and sun), a hazy horizon, the sunset glow if the sun is low; you pass DOWN THROUGH the cloud
+   deck (a moment of grey-white dither, then the land below in the clouds' shadow); contrails, glints and meteors as now.
+4. **TERRAIN** (about 1.01 to 1.0015): the land seen across, in perspective: mountain ranges rising against the sky with
+   their sunlit and shaded faces, valleys with rivers winding to the coast, forests giving way to grassland and desert
+   behind a range (its rain shadow), snow on the peaks, the far land fading blue into the haze.
+5. **SURFACE** (down to about 1.00005, a low flight over the land): close relief, each biome with its own dither of ground
+   (sand ripples, forest speckle, snow, rock, ice), surf on the shore, waves catching the sun, and at night only lights:
+   city lights along coasts and rivers, boat lights with dotted wakes (MAN-MADE), lava, aurora.
+The camera close to a world moves smoothly (Q3): it glides, turns and tilts on soft springs, the horizon never leaves the
+screen below SKY, and it never snaps to a top-down view. Left alone near the ground it drifts slowly across the land,
+turning toward coasts and mountains: a scene worth stopping on.
+Gas giants, rings and anomalies keep DESCENT 7b's plan (stop in the cloud tops, fly through the ring's particle disc,
+each anomaly its own pattern), drawn with this SPEC's globe and air (T8).
+
+## The look (built as carefully as the engine)
+- **Palettes from each world's own colours** (Q2): every biome has a natural hue (sea blue-teal, shelf turquoise, sand,
+  grass, forest, jungle, tundra, ice, rock, snow, basalt, lava, rust, metal) mixed toward its world's colour and the
+  theme's inks, so two worlds never look alike and each sits in the site's palette. Each biome is a 5-tone ramp whose
+  shadow end leans cool (toward the world's night colour) and lit end warm (toward its sun's colour): light, not grey.
+- **Light from its sun across relief**: normals from the height's gradient; low sun gives long dithered shading, ranges
+  read as ranges. Terminator: a band of the air table's sunset colour on land, cloud and sky.
+- **Air**: one small table per planet (sun angle x view angle x height -> colour, `terrain/atmosphere.ts`, ported from
+  glsl-atmosphere, Unlicense) gives the rim glow, the sky's colour, the horizon haze and aerial perspective: far land
+  shifts toward the sky's colour. Thin air: dark sky, crisp horizon; thick air: bright hazy sky, soft far land.
+- **Oceans**: colour by depth (shelf to abyss), a sun glint (a short dithered streak of bright cells toward the sun),
+  surf lines on shores, swell dithers at SURFACE.
+- **Clouds**: the climate grid decides WHERE (as now); a detail noise drifted by the grid's wind gives their SHAPE at
+  each stage; tops lit, undersides darker, shadows offset toward the sun on land and sea.
+- **Night**: never empty: dim moonlit land when a moon is up (its light from bodies.ts), coasts traced by lights
+  (MAN-MADE), lava glow, aurora on thick-air worlds near the poles (curtains of dithered light, light only).
+- **Dither that stays on the ground** (`terrain/dither.ts`, our own from runevision's Dither3D idea): the pattern is tied
+  to the ground's coordinates and doubles or halves by whole Bayer levels as the scale changes, so zooming through a
+  stage never crawls or seams; screen-tied dither stays for the sky and space.
+- **Target pictures** (the builder proves each push with a stage sheet the coordinator judges before `verify:clean`):
+  ORBIT: a marbled globe with three or more biomes visible, clouds with shadows, rim and sunset band. ATMOSPHERE: the
+  curve across the lower third, glowing rim, cloud deck with a storm. SKY: coloured gradient sky, haze, the deck from
+  below or the land through its gaps. TERRAIN: a range across the middle distance, a river valley in front, haze behind.
+  SURFACE: low over a coast at golden hour, surf, sand, forest behind, long shadows. NIGHT: a lit coastline and a river
+  of lights under aurora. Each at 1366x768 and 1920x1080, on four worlds: wet temperate, desert, ice, volcanic or metal.
+
+## The terrain model (one planet, shared by every stage and by the weather)
+- **One seeded function on the sphere** (`terrain/planet.ts`): height and gradient at any point of the unit sphere in
+  3D (no latitude/longitude, so no seam and no pole). Layers: continents (warped low-frequency noise, sea level from the
+  world's water), ranges (ridged noise along cellular "plate" edges, so mountains come in chains), hills and valleys
+  (derivative-damped fbm: each octave quieter where the land is already steep, which reads as erosion), craters on
+  airless worlds (cellular). The noise: 3D simplex with its gradient, ported from webgl-noise (MIT). Octaves are added
+  by LOD: a sample only computes the octaves its footprint can show (this is the LOD at its root).
+- **Orbit equals ground**: every stage reads this function (through tiles); bandedDisc's 128x64 patch map retires for
+  rocky worlds close up (it stays for gas giants and far discs). climate.ts reads its seas and heights from it too (H5),
+  so the weather comes from the real land.
+- **Tiles** (`terrain/tiles.ts`): a cube-sphere quadtree (6 faces), tiles of 33x33 samples (height, biome, river), baked
+  in the worker in priority of their size on screen, at most ~1.5 ms a frame; the parent always exists (the six roots are
+  baked on arrival, under 5 ms), so nothing is ever blank; between levels heights MORPH (CDLOD) so a finer tile arriving
+  never steps, and it ripples in through `rungOf`/`rippleDraw` as every LOD change does. LRU cache ~600 tiles (~8 MB),
+  keyed by (galaxy seed, system, planet).
+- **Precision**: the camera lives in the PLANET frame in doubles: a ground point (unit vector) plus height in radii; rays
+  are made in that frame; tiles store heights relative to their own mean in Float32; noise is sampled in doubles (the
+  finest octave at SURFACE is about 2^17 waves round the planet: well inside a double). The Float32 scratch rule holds.
+- **Rivers** (`terrain/rivers.ts`): mapgen4's method on a coarse cube-sphere grid (6 x 96 x 96), priority-flood then flow
+  accumulation, baked in slices when SKY begins; drawn as dithered lines that widen downstream, refined by noise
+  meanders at SURFACE.
+- **Spin**: the camera turns WITH the planet below 2.4 radii (the land never slides under you); the sun moves across the
+  sky at the day speed (Q1).
+
+## The biome model (`terrain/biome.ts`)
+- Inputs per point: mean heat and water from the climate grid (bilinear), height above sea (heat drops with height),
+  latitude, distance to coast, RAIN SHADOW (height upwind along the grid's wind: mapgen4's method), river nearness.
+- A Whittaker table (heat x water): ice sheet, tundra, boreal forest, temperate forest, grassland, savanna, hot desert,
+  cold desert, jungle, wetland; plus coast sand, shelf, deep sea, bare rock and snow by height and slope.
+- World types from bodies.ts and the climate: METAL (metal plains, mirror flats that glint, rust), VOLCANIC (basalt,
+  glowing lava channels, ash), ICE WORLD, OCEAN WORLD (archipelagos), DESERT WORLD (dunes, salt flats), AIRLESS (regolith
+  and craters, no air stages: ORBIT then straight to TERRAIN).
+- Biome edges dithered (never hard lines); the same biome map drives the palettes, the ground dithers and where lights
+  can be (cities on coasts, rivers and plains; never on ice, high rock or open desert).
+
+## Weather over the terrain
+climate.ts stays the weather's brain (Luke's "emergent and understandable"); this SPEC draws it better: clouds by
+stage (bands from orbit, a deck with storms in ATMOSPHERE, the deck crossed in SKY, low cloud and fog in valleys at
+TERRAIN), cloud shadows, rain as dithered grey veils under storms, snow over cold biomes, lightning (sky.ts) inside
+storms. Weather and land in one frame (fixes B2), turning with the planet.
+
+## The camera near a planet (`terrain/camera.ts`)
+- Below 2.4 radii a planet-local camera replaces the orbit's Euler yaw/pitch: ground point, heading, tilt, height (log).
+  Each has a target and a critically damped spring (no overshoot; ~0.25 s pan, ~0.35 s height, ~0.3 s turn), so every
+  move eases in and out. No world "up", so no pole lock and no gimbal swing (B3).
+- Tilt follows height by default (looking at the planet's middle at 2.4 radii, toward the horizon lower down, the
+  horizon about a third from the top at SURFACE), plus the user's offset; below SKY the horizon is always on screen.
+- Hand-over at 2.4 radii: the orbit's pose becomes the ground point and heading once, blended over 0.5 s; climbing out
+  the reverse.
+- Controls (Q3): drag grabs the ground (the point under the pointer stays under it), the wheel goes down toward the
+  pointer, right-drag (or SHIFT-drag) turns and tilts, arrows pan, ESC climbs one stage. Idle near the ground: a slow
+  scenic drift (Luke's IDLE TOUR can use it). Windows: the horizon is placed in the bare patch of desk, as today.
+- Wheel: each notch takes the same share off the height (log height, as now), about 26 notches from 2.4 radii to the
+  floor; a fast flick of the wheel moves farther.
+
+## The bug fixes (from the scout, B1-B14)
+- **Now, STARFIELD lane's sweep** (small, each live on its own): B3 pitch guard in the air; B5 night/ripple order; find
+  and fix B10 (dark strokes) and B11 (the near body cut at a vertical edge); B9 depth by surface for glints and near bodies.
+- **By this SPEC:** B1, B2, B6, B12-B14 by T2/T3/T5; B4, B7, B8 by T2/T4/T6 (one renderer per stage, no mixed dithers;
+  relief, biomes and a lit night); `ground.ts`'s groundView retires after T5 (its light rules move); its removal is
+  Luke's word, asked then.
+
+## Budget
+DESCENT's ceilings hold, alone on SERVER at 1366x768 (456x256 cells): every stage's view at most the SKYLINE ceiling,
+9.39 ms median, 95% under 12 ms, labelled; the gaming PC measured too. The terrain REPLACES bandedDisc, nightTexture,
+groundView and cloudDisc for the followed planet (together ~5 ms close up today), which pays for it. Tile, river and
+air-table baking in slices of at most 1.5 ms a frame. Over budget: PRESENTABLE steps down once (globe samples per 2x2
+block, then raycast columns two cells wide). A hidden tab draws nothing; reduced motion: one still frame.
+
+## The pushes (each live on its own; red first; verify, checks:changed, capture + audit, the stage sheet judged by the
+coordinator, push on the coordinator's word, deploy-status, npm run read, docs/STATE.md)
+1. **T1 THE WORLD AS DATA (M):** `terrain/noise.ts`, `planet.ts`, `biome.ts`, `palette.ts`. Nothing on screen changes.
+   `scripts/starfield-terrain.cjs <system> <planet>` prints a world's map (a PNG of height, biomes, palette) for the
+   coordinator. *Proof:* same seed same world on every machine; 20 worlds all distinct; deserts in dry belts, ice at the
+   poles, rain shadows behind ranges, airless worlds cratered; a sample under 2 us. *Red first:* a seed ignored, a
+   biome table flipped, no lapse rate.
+2. **T2 THE GLOBE (L, ORBIT and ATMOSPHERE):** `globe.ts`, `tiles.ts` (roots and first levels), `atmosphere.ts`,
+   `dither.ts`; hook H1. Each cell a ray onto the sphere (perspective right: fixes B1's mapping close up), relief light,
+   biomes, ocean glint, rim and sunset band, night coasts, clouds through the same projection (H5 so they sit over their
+   seas). *Proof:* 1000 points: the globe's sea/land equals planet.ts's (>= 99%); no seam across cube faces; never a
+   blank cell while tiles bake; ripples on each arrival; budget. *Red first:* a face rotated, a stale tile, a missing
+   parent.
+3. **T3 THE CAMERA (M):** `camera.ts`; hooks H2-H4. *Proof:* 1,000 random drags, wheels and turns: the horizon always on
+   screen below SKY, no frame-to-frame jump over a set bound, no pitch lock, the ground point stays under the pointer
+   while grabbed, the land does not slide (co-rotation), the hand-over at 2.4 radii without a step. *Red first:* Euler
+   clamp restored (B3 returns), springs off, co-rotation off.
+4. **T4 SKY AND WEATHER (M):** the sky from the air table, the cloud deck crossed, cloud shapes from detail noise on the
+   grid's wind, cloud shadows, rain veils, valley fog; H6 (sky.ts's lights placed on the true horizon). *Proof:* clouds
+   stay over the same land as time passes (B2), shadows offset toward the sun, the deck crossed with no blank frame.
+5. **T5 TERRAIN (L):** `raycast.ts` (Voxel Space columns in the planet frame: near to far, a y-buffer, curvature, LOD by
+   distance from the tiles with morphing), `rivers.ts`; the wheel's floor down to 1.0015; MAN-MADE lights moved onto it.
+   *Proof:* hills hide what is behind them; a coast in TERRAIN matches the same coast seen from orbit; no LOD seam
+   (adjacent levels differ by under a set height at their border); budget. *Red first:* no y-buffer, no morph, wrong
+   curvature sign.
+6. **T6 SURFACE (M):** the floor to 1.00005; extra octaves near; biome ground dithers; surf and waves; the idle scenic
+   drift; night lights, lava, aurora. *Proof:* the floor holds, dither tied to the ground (a still camera's dither does
+   not change as the clock runs; a zoom adds dots without moving the old ones).
+7. **T7 OMEGA AND THE LOOK PASS (S):** the per-state API checked from CYCLICAL's wrapper (a galaxy's world lands the same
+   as STARFIELDPLUS's), the look pass on the coordinator's notes from the sheets, the budget re-measured on SERVER and
+   the PC, PRESENTABLE's terrain step.
+8. **T8 GAS GIANTS, RINGS, ANOMALIES (M; DESCENT 7b on the new globe):** cloud tops among moving bands, the ring's
+   particle disc flown through, anomaly patterns. The coordinator decides whether this is the TERRAIN builder's or the
+   STARFIELD lane's (it shares the globe and air: I'd give it to TERRAIN).
+
+## File ownership
+- **TERRAIN builder (new lane)** owns `app/lib/backdrops/starfieldplus/terrain/*` (`noise.ts`, `planet.ts`, `biome.ts`,
+  `palette.ts`, `rivers.ts`, `tiles.ts`, `globe.ts`, `atmosphere.ts`, `dither.ts`, `camera.ts`, `raycast.ts`,
+  `weather-view.ts`, `index.ts`), `Temp/check-starfield-terrain.cjs`, `scripts/starfield-terrain.cjs`,
+  `scripts/drive-starfield-terrain.cjs` (its own drive, so it never edits the STARFIELD drive).
+- **STARFIELD lane (local_24c2f2e4)** keeps `sim.ts`, `air.ts`, `ground.ts`, `climate.ts`, `sky.ts`, `closeup.ts`,
+  `zoomfx.ts`, `stages.ts`, `layers.ts`, `bodies.ts`, `scripts/drive-starfieldplus.cjs`. The hooks are requests to it,
+  each small and behind `TERRAIN.on` (off: every STARFIELDPLUS pin dot for dot):
+  - **H1** drawPlanet: for the followed rocky world close up, `terrainDraw(...)` instead of bandedDisc + nightTexture +
+    groundView + cloudDisc.
+  - **H2** visitStep: below 2.4 radii the camera's basis comes from `terrain/camera.ts` (set rx..fz directly, no Euler).
+  - **H3** input: drag, wheel, arrows and ESC in a terrain stage go to the terrain camera.
+  - **H4** zoomLeast / airDistance: the floor follows the stage (1.03 today, 1.0015 after T5, 1.00005 after T6).
+  - **H5** climate.ts conditionsOf reads seas and heights from `terrain/planet.ts` for rocky worlds (its pins move: gated).
+  - **H6** sky.ts places its lights along the terrain camera's true horizon.
+  - **H7** (the sweep) depth by surface for glints and near bodies (B9).
+  If a hook can't land in time, the push ships without that part and says so; nothing in `starfieldplus/` is forked.
+
+## What CYCLICAL OMEGA reuses (D10)
+- `terrain/index.ts` exports pure functions: `makeWorld(body, seed)` (from bodies.ts's descriptor), `terrainDraw(ts,
+  ...)`, `terrainCamera(ts, ...)`. All per-view state lives in a `TerrainState` held by the `StarState` (tile cache,
+  camera, air table, rivers); module level holds only the shared gate `TERRAIN.on` and screen-sized scratch, safe
+  because CYCLICAL keeps one galaxy state per thread (SPEC-3).
+- Tiles are keyed by (galaxy seed, system, planet), so a dive into another galaxy never reuses another world's tiles.
+- An optional `age` (SPEC-3's R3, 0 young to 1 spent) feeds the world: young worlds more volcanic and sharper, old
+  worlds smoother and more eroded, spent worlds frozen. Unset = as STARFIELDPLUS.
+- Nothing here needs the GPU; CYCLICAL's card path (D4) may later bake tiles there, behind the same API.
+
+## Questions for Luke (ready for the box; at most four, recommendation first)
+1. **How fast does a day pass when you are down at the ground?** (Today a day is about 79 seconds; down low the land
+   would slide by.)
+   - **About 10 minutes a day near the ground (Recommended):** the sun moves slowly across the sky, sunsets last about a
+     minute, and the land stays still under you; from orbit it turns as it does now.
+   - **The same as from orbit (about 79 s):** sunrise to sunset in under a minute, the light always sweeping.
+   - **Frozen while you are low:** the moment you arrived stays, until you climb back up.
+2. **What colours should the land be?**
+   - **Natural colours, tinted by each world (Recommended):** green forests, sand deserts, white ice, blue-teal seas,
+     each shifted toward its world's own colour and the theme, so a red world has rust deserts and dark crimson forests.
+   - **The world's one colour:** every biome a shade of the planet's colour, closest to today's look, most stylised.
+   - **Wild colours per world:** each world its own invented palette (violet forests, teal deserts), alien.
+3. **How should the mouse move you close to a planet?**
+   - **Grab the ground (Recommended):** drag slides the land under the pointer, the wheel goes down toward where you
+     point, right-drag turns and tilts; left alone it drifts slowly over the land.
+   - **As now, smoothed:** drag still turns the view round the planet, just softer and never losing the horizon.
+4. **Mountains: SETTLED by coordinator-1206, 2026-12-06: our own free erosion method** (ridges and eroded slopes from
+   derivative-damped noise and the rain-shadow and river pass; nothing MPL comes into the site, so nothing to ask Luke).
+
+## Proof for every push
+Red first (a planted fault per claim, each caught); every Temp/check-starfieldplus*.cjs print unchanged with
+`TERRAIN.on` off; the new `Temp/check-starfield-terrain.cjs` for the push's claims (it tests what is drawn and what the
+camera does, not strings); frames measured alone through heavy-step, labelled by machine; the stage sheet (four worlds x
+the push's stages x day/dusk/night, 1366 and 1920) sent to the coordinator, who judges it against "fantastic and
+alluring scenes" before verify:clean; a local drive (its own `scripts/drive-starfield-terrain.cjs`, the gaming PC first).
