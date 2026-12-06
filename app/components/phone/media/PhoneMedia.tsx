@@ -6,6 +6,7 @@ import { formatWebSearch, parseWebSearch, searchAddress, sortOf, SOURCE_OPTIONS,
 import { PLATFORM_LABELS } from '../../../lib/web/types';
 import { orderLabel, type SortChoice } from '../../../lib/web/web-sort';
 import { searchWordsShown } from '../../../lib/web/media-request';
+import { moreResultsLabel } from '../../../lib/web/live-merge';
 import { onMediaAsk } from '../../../lib/phone/media/media-ask';
 import { phoneMediaAddress, useMediaFeed } from '../../../lib/phone/media/use-media-feed';
 import { YOUTUBE_LINK_ON } from '../../../lib/web/youtube-link';
@@ -201,7 +202,7 @@ export default function PhoneMedia() {
         </p>
         {feed.list.held.length > 0 ? (
           <button type="button" className="phone-key phone-media-held" onClick={feed.showMore} data-explain="Shows the results that arrived while you were reading. New ones wait here so the list does not jump under your thumb.">
-            {`${feed.list.held.length} MORE RESULTS`}
+            {moreResultsLabel(feed.list, feed.busy)}
           </button>
         ) : null}
         {feed.browsing && cards.length > 0 ? <p className="phone-media-line phone-media-quiet">PICKED FOR YOU</p> : null}

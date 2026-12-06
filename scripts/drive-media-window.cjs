@@ -589,12 +589,12 @@ const step = async (n, name, run) => {
       await sleep(250);
       after = await cardIds(p);
       held = await p.$eval(`${WIN} [data-media-window-held]:not(.invisible)`, (node) => node.textContent ?? '').catch(() => '');
-      if (after.length > before.length || /[1-9]/.test(held)) break;
+      if (after.length > before.length || held !== '') break;
     }
     await sleep(1000);
     after = await cardIds(p);
     const atAfter = await cardNow(p, before[0]);
-    check(answered > 0 && (after.length > before.length || /[1-9]/.test(held)), 'the late sources brought rows (else this step judges nothing)', `answered ${answered}, cards ${before.length} -> ${after.length}, held "${held}"`);
+    check(answered > 0 && (after.length > before.length || held !== ''), 'the late sources brought rows (else this step judges nothing)', `answered ${answered}, cards ${before.length} -> ${after.length}, held "${held}"`);
     const moved = before.filter((id, i) => after[i] !== id);
     check(before.length >= 3 && moved.length === 0, 'every card shown keeps its place', `${moved.length} of ${before.length} moved`);
     check(atAfter !== null && Math.abs(atAfter.slot.top - at.slot.top) < 1 && Math.abs(atAfter.slot.left - at.slot.left) < 1, 'the card under the pointer has not moved', `${JSON.stringify(at.slot)} -> ${JSON.stringify(atAfter && atAfter.slot)}`);

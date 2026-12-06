@@ -78,7 +78,8 @@ ok(/for \(const source of sources\) ask\(asked, source, next, null, false\);/.te
 // The rows the filters allow (`items`, check-web-filters.cjs) join as they arrive.
 ok(/arrive\(current, items, end\)/.test(page), 'each answer joins the list as it arrives');
 ok(/\['wheel', 'touchmove', 'pointerdown', 'keydown'\]/.test(page) && /freeze\(current\)/.test(page), 'scrolling or pressing anything freezes the list');
-ok(/MORE RESULTS/.test(page) && /setList\(release\)/.test(page), 'the held results are one press away');
+// R1205-24: the key's words come from moreResultsLabel (held by the section at the end).
+ok(/moreResultsLabel\(list, busy\)/.test(page) &&/setList\(release\)/.test(page), 'the held results are one press away');
 ok(!/Promise\.all\(/.test(page), 'the page never waits for every source together');
 
 /* ---------------------------------------------------------------- the chosen order (SPEC-web-sort.md, 2026-11-02, on purpose) */

@@ -27,6 +27,7 @@ import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
 import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { useReaderSettings } from '../lib/web/use-reader-settings';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
+import { moreResultsLabel } from '../lib/web/live-merge';
 import DockWindow from './DockWindow';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
@@ -296,7 +297,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
               data-media-window-held
               {...explain('Shows the results that came while you were looking.', 'New ones wait here so the grid never moves under the pointer.')}
             >
-              {`${Math.max(feed.list.held.length, 1)} MORE RESULTS`}
+              {moreResultsLabel(feed.list, feed.busy) || 'MORE RESULTS'}
             </button>
           </div>
         ) : null}

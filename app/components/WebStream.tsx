@@ -24,7 +24,7 @@ import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import WebYouTubeHome from './WebYouTubeHome';
 import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
-import { arrive, EMPTY_LIVE, type LiveList } from '../lib/web/live-merge';
+import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/live-merge';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
 import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
 import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-player';
@@ -1075,7 +1075,7 @@ export default function WebStream() {
       {list.held.length > 0 ? (
         <div className="my-1">
           <button type="button" onClick={showMore} className={PLATE} {...explain('Shows the results that arrived while you were reading.', 'New rows are held back so the list does not jump under you; this lets them in.')}>
-            {`[ ${list.held.length} MORE RESULTS ]`}
+            {`[ ${moreResultsLabel(list, busy)} ]`}
           </button>
         </div>
       ) : null}
