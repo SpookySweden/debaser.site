@@ -12,7 +12,8 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME_FOOTPRINT, biomeAt } from './biome';
+import { BIOME, BIOME_FOOTPRINT, biomeAt } from './biome';
+import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
@@ -151,6 +152,55 @@ const P = new Float64Array(3);
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
+/** How far (radians of ground) an airless world's maria shores wander, how fine the wander is (T3b2). */
+const SHORE_RAGGED = 0.012;
+const SHORE_F = 40;
+/** The dither's reach, in footprints (the scale the tile is baked at). */
+const SHORE_DITHER = 3.5;
+/** Only ground this near the shore's height is read again (the warp moves the line, not the heights far from it). */
+const SHORE_GATE = 0.35;
+/** The finest footprint the shore's height is read at (the maria are a plate's feature: their line needs no finer, and it is cheaper). */
+const SHORE_FOOTPRINT = 0.002;
+const shores = new WeakMap<World, Noise>();
+const Q = new Float64Array(3);
+
+/**
+ * T3b2 (coordinator-1206: "a dithered, uneven edge between highland and mare", not "a hard posterised cut"): an airless
+ * world's maria end at a cliff in its height (where plates meet), sharper than a sample, so the line drawn by the height
+ * alone is a straight hard cut. Here the height is read a little to one side of the point instead (a domain warp): pushed
+ * up to SHORE_RAGGED by two octaves of noise tied to the ground (the coast wanders: bays and capes), and by a fine noise
+ * of SHORE_DITHER footprints (the coast dithers, at whatever scale the tile is drawn). Tied to the point on the sphere, so
+ * a shared edge sample is the same in every tile, and the coast is the same from orbit to the ground. Only mare and
+ * highland trade places; everything else biome.ts decides.
+ */
+/** One direction of the shore's shift: the ragged coast (fixed on the sphere) plus a dither a sample wide (o offsets it). */
+function shoreShift(n: Noise, x: number, y: number, z: number, o: number, f: number, f2: number, fd: number, d: number): number {
+  return SHORE_RAGGED * 0.9 * (snoise(n, x * f + o, y * f, z * f) + 0.5 * snoise(n, x * f2 + o, y * f2, z * f2)) + d * snoise(n, x * fd + o, y * fd, z * fd);
+}
+
+function shoreAt(w: World, fp: number, jitter: number): number {
+  let n = shores.get(w);
+  if (n === undefined) {
+    n = makeNoise(hash32(w.seed, 91));
+    shores.set(w, n);
+  }
+  const x = P[0];
+  const y = P[1];
+  const z = P[2];
+  // A shift in all three directions, its part along the ground what moves the point (the part toward the middle goes when
+  // Q is brought back to the sphere): no axes along the ground to pick, so no seam where a choice of axes would change.
+  const f = SHORE_F;
+  const f2 = f * 2.3;
+  const fd = 0.5 / fp;
+  const d = SHORE_DITHER * fp;
+  Q[0] = x + shoreShift(n, x, y, z, 0, f, f2, fd, d);
+  Q[1] = y + shoreShift(n, x, y, z, 31.7, f, f2, fd, d);
+  Q[2] = z + shoreShift(n, x, y, z, -57.3, f, f2, fd, d);
+  const ql = Math.sqrt(Q[0] * Q[0] + Q[1] * Q[1] + Q[2] * Q[2]);
+  const there = sample(w, Q[0] / ql, Q[1] / ql, Q[2] / ql, fp > SHORE_FOOTPRINT ? fp : SHORE_FOOTPRINT, false);
+  return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
+}
+
 /** Bake one tile: every sample's height, slope and biome. */
 export function bakeTile(w: World, t: Tile, clock: number): void {
   for (let sj = 0; sj < TILE; sj += 1) {
@@ -173,7 +223,9 @@ export function bakeTile(w: World, t: Tile, clock: number): void {
       // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
       const gi = t.i * STEPS + si;
       const gj = t.j * STEPS + sj;
-      t.biome[k] = biomeAt(w, P[0], P[1], P[2], h, bs, BAYER4[(gi & 3) + ((gj & 3) << 2)]);
+      const jitter = BAYER4[(gi & 3) + ((gj & 3) << 2)];
+      const biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
+      t.biome[k] = w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
     }
   }
   t.born = clock;

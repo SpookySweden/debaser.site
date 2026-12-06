@@ -36,6 +36,10 @@
  *   TERMINATOR  under a low sun, on open sea: the air's warmth (the cells that change when its red dye does) lies within
  *            TERM_WARM of the line in mu, so it is a band about the sun's point and bends with the globe; the night is whole
  *            past mu -0.06 (the same cells as with the sun behind the planet) and no cell above mu 0.04 is night
+ *   CONTRAST    (T3b) an airless world's highlands at least CONTRAST_MARIA times as light as its maria; the living biomes'
+ *            colour spread at least CONTRAST_VIVID under a mint and an orchid world
+ *   RELIEF      (T3b2) an airless world from orbit, where the sun is high: neighbouring highland cells differ by at least
+ *            RELIEF_LEAST in lightness on average (crater rims and shadows read; T3b's near-white highlands: 2.52)
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -73,6 +77,8 @@ const TERM_WARM = 0.04;
 /** CONTRAST: an airless world's highlands against its maria (middle tones' lightness), and the living biomes' least mean channel spread. Measured 2026-12-06: 3.08 and 84.4 (T2: 1.41 and 52.1; the tint back at 0.24 alone: 73.6; no vivid push: 64.8). */
 const CONTRAST_MARIA = 2.5;
 const CONTRAST_VIVID = 78;
+/** RELIEF: the least mean lightness step between neighbouring sunlit highland cells (mu 0.6 up) of an airless world from orbit: 70% of T2's. Measured 2026-12-06: 8.06 (T2's palette, 93b80f13: 9.91; T3b's, f24387dc: 2.52). */
+const RELIEF_LEAST = 6.9;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -710,6 +716,48 @@ function claims(L) {
     claim('TERMINATOR', litWrong === 0, `${litWrong} open-sea cells above mu 0.04 are already night`);
   }
   {
+    // RELIEF (T3b2, coordinator-1206: "highlands clearly lighter than maria but still textured, so crater rims and shadows
+    // read in them"): an airless world from orbit, a big disc; where the sun is high (mu 0.6 and up, where T3b's highlands
+    // washed to flat near-white), the mean lightness step between neighbouring highland cells, under the worst ink.
+    const lumOf = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+    const SIZE = 240;
+    const R = 110;
+    let least = Infinity;
+    for (const w of worldsOf(['airless'], 2)) {
+      const ink = { world: palette.mint, sun: palette['light-blue'] };
+      const colours = T.paletteOf(w, palette, ink);
+      const high = new Set();
+      for (let t = 0; t < T.TONES; t += 1) high.add(colours[T.BIOME.REGOLITH * T.TONES + t]);
+      const ts = T.makeTerrainState();
+      const v = view({ cx: SIZE / 2, cy: SIZE / 2, r: R, lx: 0.55, ly: -0.25, lz: -0.8, colour: ink.world, sun: ink.sun });
+      const pixels = new Uint32Array(SIZE * SIZE);
+      for (let n = 0; n < 60; n += 1) {
+        const s = T.terrainDraw(ts, w, pixels, SIZE, SIZE, { ...v, clock: 100 + n });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      const ll = Math.hypot(v.lx, v.ly, v.lz);
+      let steps = 0;
+      let sum = 0;
+      for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE - 1; x += 1) {
+        const ux = (x + 0.5 - v.cx) / R;
+        const vy = (y + 0.5 - v.cy) / R;
+        const q = ux * ux + vy * vy;
+        if (q > 0.85) continue;
+        if ((ux * v.lx + vy * v.ly - Math.sqrt(1 - q) * v.lz) / ll < 0.6) continue;
+        const a = pixels[y * SIZE + x];
+        const b = pixels[y * SIZE + x + 1];
+        if (!high.has(a) || !high.has(b)) continue;
+        steps += 1;
+        sum += Math.abs(lumOf(a) - lumOf(b));
+      }
+      claim('RELIEF', steps > 2000, `only ${steps} sunlit highland neighbours measured`);
+      least = Math.min(least, steps ? sum / steps : 0);
+    }
+    if (reliefSeen.length === 0) reliefSeen.push(least);
+    if (process.env.TERM_DEBUG) console.log('RELIEF', least.toFixed(2));
+    claim('RELIEF', least >= RELIEF_LEAST, `sunlit highland relief only ${least.toFixed(2)} (wanted ${RELIEF_LEAST})`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -742,6 +790,8 @@ const globeSeen = [];
 const terminatorSeen = [];
 /** CONTRAST's measures (the first run's). */
 const contrastSeen = [];
+/** RELIEF's measure (the first run's). */
+const reliefSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -787,10 +837,19 @@ const MUTATIONS = [
   {
     name: "T2's grey highlands (REGOLITH and MARE both nigrosine and moon-ink)",
     file: 'palette.js',
-    from: /\['moon-ink', 'sepia-paper', 0\.3, 'nigrosine', 0\.12\]/,
+    from: /\['nigrosine', 'moon-ink', 0\.55, 'sepia-paper', 0\.15\]/,
     to: "['nigrosine', 'moon-ink', 0.42]",
     red: ['CONTRAST'],
   },
+  // T3b2: the airless highlands' relief (T3b's near-white back; the highlands' longer lit steps off).
+  {
+    name: "T3b's near-white highlands, no longer lit steps (f24387dc)",
+    file: 'palette.js',
+    from: /\['nigrosine', 'moon-ink', 0\.55, 'sepia-paper', 0\.15\]([\s\S]*)const STEP_LIT = new Set\(\[biome_1\.BIOME\.REGOLITH\]\);/,
+    to: "['moon-ink', 'sepia-paper', 0.3, 'nigrosine', 0.12]$1const STEP_LIT = new Set([]);",
+    red: ['RELIEF'],
+  },
+  { name: "the highlands' longer lit steps off", file: 'palette.js', from: /const STEP_LIT = new Set\(\[biome_1\.BIOME\.REGOLITH\]\);/, to: 'const STEP_LIT = new Set([]);', red: ['RELIEF'] },
 ];
 
 function copyDir(from, to) {
@@ -801,7 +860,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}))`);
 
 if (MUTANTS) {
   let survived = 0;

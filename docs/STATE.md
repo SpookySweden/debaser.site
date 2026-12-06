@@ -316,8 +316,9 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   cells by the disc's size, the cells between blended. `node scripts/starfield-terrain.cjs --stages <s> <p>` prints each
   stage at day, sunset (edge-on), dusk (at a slant) and night. T3's first part, the line into night: a narrow warm band
   (a third as wide as T2's) dithered into night, fainter close in. T3b, biome contrast under the tint: dark maria on
-  bright highlands on airless worlds, stronger greens, ochres and seas, the world's colour a lean (15%, was 24%).
-  `Temp/check-starfield-terrain.cjs` 455 claims, 19 planted faults caught. Gaming PC,
+  bright highlands on airless worlds, stronger greens, ochres and seas, the world's colour a lean (15%, was 24%). T3b2:
+  the airless highlands textured again (crater rims and shadows read in sunlight) and the maria's shores ragged and
+  dithered, not a straight cut. `Temp/check-starfield-terrain.cjs` 458 claims, 21 planted faults caught. Gaming PC,
   alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
   (PRESENTABLE's terrain step: T7). Known: desert worlds flat. Next: the rest of T3 (camera, `terrain/time.ts`).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the

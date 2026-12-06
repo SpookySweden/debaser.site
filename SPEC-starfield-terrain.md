@@ -273,4 +273,20 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   sepia-paper) on near-black maria (MARE: nigrosine). CONTRAST claim, under a mint and an orchid world: highlands at least
   2.5 times as light as maria (measured 3.08; T2 1.41), the living biomes' middle tones spread at least 78 (measured 84.4;
   T2 52.1); T2's tint, muted hues and grey highlands each turn it red. Known: at ORBIT LOW an airless world's highlands
-  read near white, with little shading.
+  read near white, with little shading (fixed in T3b2).
+- **T3b2: AIRLESS HIGHLANDS TEXTURED, MARIA SHORES RAGGED** (2026-12-06, coordinator-1206 on T3b's pictures: "highlands
+  clearly lighter than maria but still textured, so crater rims and shadows read in them ... and a dithered, uneven edge
+  between highland and mare"). `palette.ts`: REGOLITH is a mid-light warm grey (nigrosine with 0.55 moon-ink and a little
+  sepia-paper), not T3b's near-white, and its lit tones step further toward white (0.16 and 0.36, as T2's did: `STEP_LIT`);
+  MARE a touch darker to keep them apart (highlands 2.75 times as light). `tiles.ts`: the maria end at a cliff in the
+  height (where plates meet), sharper than a sample, so no rule on the height could move the line; an airless world's
+  mare or highland sample near the shore's height is decided by the height read a little to one side (a domain warp: up
+  to 0.012 radians by two octaves of noise tied to the ground, plus a fine noise of 3.5 footprints for the dither). Tied
+  to the point on the sphere, so shared tile edges agree and the ragged coast is the same from orbit to the ground; only
+  its fine dither, a sample wide, is drawn anew at each level, as the biome jitter is. The shift is taken in all three
+  directions, so no axes along the ground are picked and nothing jumps near the poles (the credit review caught the first
+  version switching axes about 6 degrees from each pole: a jump of up to 0.038 radians there, now 3e-8). RELIEF claim:
+  an airless world from orbit, where the sun is high (mu 0.6 up), neighbouring highland cells differ in lightness by at
+  least 6.9 on average, 70% of T2's 9.91 (measured 8.06; T3b's palette 2.52, red first); T3b's near-white highlands and
+  the longer lit steps off each turn it red. Temperate and desert prints are unchanged pixel for pixel; ATMOSPHERE LOW
+  airless looks as before.

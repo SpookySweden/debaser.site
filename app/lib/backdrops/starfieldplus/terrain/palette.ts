@@ -74,12 +74,17 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.METAL]: ['moon-ink', 'nigrosine', 0.45, 'royal-blue', 0.08],
   [BIOME.MIRROR]: ['moon-ink', 'light-blue', 0.15],
   [BIOME.RUST]: ['deep-red', 'sepia-ink', 0.4, 'light-red', 0.18],
-  // (T3b, coordinator-1206: "dark maria against bright highlands") Highlands pale and a little warm; maria near black.
-  [BIOME.REGOLITH]: ['moon-ink', 'sepia-paper', 0.3, 'nigrosine', 0.12],
-  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.1, 'sepia-ink', 0.12],
+  // (T3b, coordinator-1206: "dark maria against bright highlands") Highlands light and a little warm; maria near black.
+  // (T3b2: the highlands a mid-light grey, not T3b's near-white, so their lit tones have room to step and crater rims and
+  // shadows read in them; the maria darker to keep them apart.)
+  [BIOME.REGOLITH]: ['nigrosine', 'moon-ink', 0.55, 'sepia-paper', 0.15],
+  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
 };
+
+/** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
+const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
 
 /** Biomes that make their own light (drawn at full tone by night too). */
 export const GLOWS: ReadonlySet<number> = new Set([BIOME.LAVA]);
@@ -144,8 +149,11 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     const water = b <= BIOME.SEA_ICE;
     // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
     // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
-    out[k + 3] = atLeast(mix(lighter(base, water ? 0.08 : 0.08, white), inks.sun, water ? 0.1 : 0.16), out[k + 2], white);
-    out[k + 4] = atLeast(mix(lighter(base, water ? 0.18 : 0.2, white), inks.sun, water ? 0.16 : 0.2), out[k + 3], white);
+    // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
+    // and shade is all the relief they show.)
+    const steps = STEP_LIT.has(b);
+    out[k + 3] = atLeast(mix(lighter(base, steps ? 0.16 : 0.08, white), inks.sun, water ? 0.1 : 0.16), out[k + 2], white);
+    out[k + 4] = atLeast(mix(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), inks.sun, water ? 0.16 : 0.2), out[k + 3], white);
   }
   return out;
 }
