@@ -20,6 +20,12 @@ working sessions' status notes.
   number counts as "up"; the restart waits 40 s after `wsl --shutdown`. A game on SERVER (Hearthstone, 2026-11-29) pins
   all 6 cores: REMOTE's engines then missed the 2 s availability ask and vanished from the list. Fixed (59dadbbe, live
   2026-11-29): the ask waits 5 s, opening REMOTE's list asks again, and the owner sees THE PC's NOT ANSWERING line.
+  2026-12-05 ~20:09Z to 2026-12-06 ~13:15Z the file store (avatars, uploads, the pool) answered every read and write
+  with 500 EINVAL while Docker called it healthy: Docker Desktop's link to `I:` (the 9p mount of `/mnt/host/i` inside
+  docker-desktop) had gone stale. `docker restart supabase-storage` FAILS in that state ("mkdir
+  /run/desktop/mnt/host/i: file exists"). Fix: `I:\DEBASER\sessions\tools\remount-i.sh`, run with
+  `wsl -d docker-desktop -u root --exec sh /mnt/host/c/...` (re-attaches `I:`), list the buckets through it, then
+  `docker start supabase-storage`. A storage probe in keep-running's watch is being built (TOOLING).
 - **Minecraft server on SERVER (Bedrock Horizons, testing; since 2026-12-05; `SPEC-bedrock-horizons.md`, step B as
   built):**
   - What runs: Paper 26.3, Geyser + Floodgate (Bedrock joins too), GriefPrevention, and CoreProtect built from source.
