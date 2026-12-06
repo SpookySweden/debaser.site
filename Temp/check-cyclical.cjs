@@ -674,6 +674,12 @@ const K = require(path.join(OUT, 'knobs.js'));
         });
         assert.equal(lit, parallel === '4' ? 2 : 1, `PARALLEL ${parallel}: every pane with black holes, but the one at POINT B, pulsed`);
         assert.ok(before.every((p, j) => p === after[j]), `PARALLEL ${parallel}: after the pulse the sky is as it was (light only, nothing left behind)`);
+        // Under reduced motion (the page's one still frame, env.still) there is no pulse: drawn at the pulse's middle, the
+        // rings stay at their resting light, every pane as before it.
+        S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts / 2;
+        const quiet = new Uint32Array(w * h);
+        S.cyclicalEngine.render(state, v, quiet, PALETTE, { ...env, still: true });
+        assert.ok(before.every((p, j) => p === quiet[j]), `PARALLEL ${parallel}: under reduced motion the realm does not pulse (the still frame drawn at a pulse's middle is the resting sky)`);
       }
     }
 

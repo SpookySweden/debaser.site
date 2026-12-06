@@ -318,14 +318,19 @@ sesison run on the gaming pc").
   not pulse. PARALLEL's tip: "ONE REALM: NOW AND THEN EVERY BLACK HOLE, IN EVERY PANE, BRIGHTENS AT ONCE. A POSSIBILITY
   IN THE THEORY, NOT A CLAIM". Holes take mass from the rails only from about 0.22 of the cycle (push 1), so a pane in
   OPEN, PRIMORDIAL BLACK HOLES or DARK MATTER has no holes to pulse, and the flicker shows from FRICTION to EVENT HORIZON.
+  Never two pulses within 40 seconds, by construction: each 80-second slot starts its pulse 20 to 60 seconds in. **Under
+  reduced motion there is no pulse** (coordinator-1206's pick of the two offered): the page shows one still frame and
+  redraws it only when a knob, the window or the theme changes, so a pulse caught in it would stay lit. The rings stay at
+  their resting light; PARALLEL and SPREAD work as ever.
 - **PBH SPREAD** NARROW, MIDDLE (default, the universe as it was) or WIDE: the rails' spread of primordial black hole
   masses, 0, 0.5 and 1. The check holds, for cycles 4, 17, 24 and 30, that WIDE leaves more big holes (mass 20 or more)
   at POINT B than NARROW, and an earlier web.
 - **The readout** with PARALLEL on: the title `CYCLICAL OMEGA` once, then `CYCLE 7 · FRICTION` at the bottom-left of
   each pane; the clock and the strips stay the main timeline's.
-- **Shown red:** nine planted bugs in the engine (SPREAD ignored, every pane the main timeline, no shared budget, the
+- **Shown red:** ten planted bugs in the engine (SPREAD ignored, every pane the main timeline, no shared budget, the
   pulse at POINT B, each pane pulsing on its own frame, PBH SPREAD not passed on, the readout's panes at the main moment,
-  a tall pane drawn upright, no divider) each turn the check red (`Temp/cyclical/mutate4.cjs`, 9/9 on the PC), and two
+  a tall pane drawn upright, the pulse under reduced motion, no divider) each turn the check red
+  (`Temp/cyclical/mutate4.cjs`: 9/9 on the PC, the reduced-motion plant added after and shown red alone), and two
   in the readout (`mutate-readout.cjs`, 5/5 with push 3's).
 
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)

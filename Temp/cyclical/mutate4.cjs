@@ -28,10 +28,13 @@ const MUTATIONS = [
   { name: 'PBH SPREAD knob not passed on', file: 'cyclical/sim.js', from: "return values.pbh === 'narrow' ? 0 : values.pbh === 'wide' ? 1 : 0.5;", to: 'return 0.5;' },
   { name: 'the readout\'s pane lines all at the main moment', file: 'cyclical/readout.js', from: 'inStep ? 0 : i / panes', to: '0' },
   { name: 'a tall pane drawn upright', file: 'cyclical/sim.js', from: 'const turned = k > 1 &&', to: 'const turned = false &&' },
+  { name: 'the pulse ignores reduced motion', file: 'cyclical/sim.js', from: 'env.still === true ? 0 :', to: 'false ? 0 :' },
   { name: 'no divider', file: 'cyclical/sim.js', from: 'for (let y = 0; y < h; y += 2)\n            pixels[y * w + x] = ink;', to: 'for (let y = 0; y < h; y += 2)\n            ;' },
 ];
 let bad = 0;
-for (const m of MUTATIONS) {
+// MUTATE_ONLY=<words>: only the mutations whose name holds them (to show one new plant red without the whole run).
+const only = process.env.MUTATE_ONLY;
+for (const m of MUTATIONS.filter((x) => only === undefined || x.name.includes(only))) {
   fs.rmSync(MUT, { recursive: true, force: true });
   fs.cpSync(OUT, MUT, { recursive: true });
   const file = path.join(MUT, m.file);

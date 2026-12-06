@@ -731,8 +731,9 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
 }
 
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
-  // The realm's pulse is read once for the frame, so it lands on the same frame in every pane.
-  const pulse = realmPulse(CYCLICAL_CLOCK.now());
+  // The realm's pulse is read once for the frame, so it lands on the same frame in every pane. Under reduced motion there is
+  // none (coordinator-1206): the one still frame (`env.still`) would otherwise keep a pulse caught in it until the next knob.
+  const pulse = env.still === true ? 0 : realmPulse(CYCLICAL_CLOCK.now());
   const k = state.panes.length + 1;
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse);
