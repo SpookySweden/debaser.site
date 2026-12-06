@@ -35,6 +35,10 @@ const BASE = opt('--base', `http://localhost:${PORT}`);
 const SERVE = args.includes('--serve');
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'leaguebot-builds') : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+// Riot's address is only an expected href the drive compares (step 2, "Riot's own page is linked"): the drive opens
+// nothing but BASE, so heavy-step may run it on any lane.
+const LANE_HOSTS_ARE_DATA = ['www.leagueoflegends.com'];
+void LANE_HOSTS_ARE_DATA;
 
 let failed = 0;
 let passed = 0;
