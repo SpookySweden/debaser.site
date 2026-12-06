@@ -8,6 +8,8 @@ type ChooseFileKeyProps = {
   /** What a screen reader hears, since the key itself only says CHOOSE FILE. */
   label: string;
   onChoose: (file: File) => void;
+  /** The key's own words, when CHOOSE FILE says too little (a PICTURE FRAME's FILE A PICTURE). */
+  text?: string;
 };
 
 /**
@@ -18,7 +20,7 @@ type ChooseFileKeyProps = {
  * eye - and the key is its label, so pressing the key opens the same picker. Its focus ring is the
  * key's, read off the hidden input (`peer-focus-visible`).
  */
-export default function ChooseFileKey({ id, accept, label, onChoose }: ChooseFileKeyProps) {
+export default function ChooseFileKey({ id, accept, label, onChoose, text = '[ CHOOSE FILE ]' }: ChooseFileKeyProps) {
   return (
     <span className="block">
       <input
@@ -38,7 +40,7 @@ export default function ChooseFileKey({ id, accept, label, onChoose }: ChooseFil
         htmlFor={id}
         className={`${PLATE} inline-block peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-focus-ring`}
       >
-        [ CHOOSE FILE ]
+        {text}
       </label>
     </span>
   );

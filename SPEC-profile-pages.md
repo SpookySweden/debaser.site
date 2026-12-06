@@ -96,10 +96,12 @@ Every piece on today's page becomes a block, so no profile loses anything:
 
 New blocks in the first round, Luke's pick (none draws anything; each shows things people already made or typed):
 - **TEXT BOX**: a titled box of the owner's own words (Steam's "custom info box"). Plain text, same length limit as the
-  bio (400), reported and hidden like any comment. The owner may place several.
+  bio (400), reported and hidden like any comment. The owner may place several (up to four; reporting as built in 5a:
+  "Settled by default" under Decisions).
 - **SHOWCASE**: up to 4 things from the site picked by the owner (a file from FILES, a book, a song, a post), shown as
   their existing cards. Pictures in it are files people uploaded, never code-drawn.
-- **PICTURE FRAME**: one more of the owner's own uploaded pictures, framed, with no comments.
+- **PICTURE FRAME**: one more of the owner's own uploaded pictures, framed, with no comments. It has its own
+  [ FILE A PICTURE ] (Luke, 2026-12-06, Q2 B), which files a picture without making it the main one.
 Not picked (2026-12-05): **FEATURED POST** (one of their forum posts, opened in place). Not built; a later idea.
 Later ideas, not in this SPEC: FEATURED POST, guestbook-style blocks, a friends block, a "now playing in my room" block.
 
@@ -214,7 +216,15 @@ small part of the same migration and is said so in the OK request.
    mock with real audio.
 5. **New blocks** (Luke's pick, 2026-12-05): TEXT BOX, SHOWCASE and PICTURE FRAME (not FEATURED POST), each with its
    validation in `layout.ts` and moderation for typed words. Then a word with the ANDROID lane that `PhoneProfile`
-   stacks the new blocks well (their files, their push).
+   stacks the new blocks well (their files, their push). Split in two (coordinator-1206, 2026-12-06: "Q3: YES, split
+   into 5a and 5b"):
+   - **5a**: the groundwork (a kind may be placed more than once; a block may carry its own content in the layout), up
+     to four TEXT BOXes (title 40, words 400, plain text) and one PICTURE FRAME (one of the owner's filed pictures, or
+     one filed through the frame's own [ FILE A PICTURE ], Luke's Q2 B). No
+     database change: the words and the picture's id live inside `profile_layout`, under the page's 12 KB cap (the
+     fullest layout the rules allow is about 6.4 KB). A visitor's [ ! ] on a box files the usual account report through
+     the existing path, its form starting with the box's title and words (at most 440 characters).
+   - **5b**: SHOWCASE and its picker; plan lines after 5a is live.
 
 Each push: verify, checks:changed, capture + audit, push on the coordinator's word, deploy-status, read, STATE.md line.
 
@@ -264,6 +274,16 @@ Asked as written by coordinator-1205 and relayed word for word (2026-12-05):
 4. LUKE, 2026-12-05, to "PROFILE PAGES: every part of today's profile becomes a block. Which NEW blocks should the first
    round add?": "TEXT BOX (Recommended), SHOWCASE (Recommended), PICTURE FRAME" (not FEATURED POST). Push 5 builds those
    three; FEATURED POST moves to later ideas.
+
+### Push 5a's two questions (Luke, 2026-12-06 14:44Z, through coordinator-1206: "1a 2b")
+- **Q1, reporting a TEXT BOX: A.** No database change: a small [ ! ] on a box files the usual account report with the
+  box's words copied in (at most 440 characters, through the existing report path); no hide for one box.
+- **Q2, what a PICTURE FRAME holds: B.** The frame lists the owner's filed pictures (P1, P2, ...) AND has its own
+  [ FILE A PICTURE ]. That files a picture without making it the main one: the same upload, the same bucket and the same
+  size and type limits as PICTURE (PNG, JPG, WEBP or GIF, up to 2 MB), the same catalogue rule (a drawing already on the
+  site is used where it is), and it appears in the PICTURE history with the note FILED FOR A PICTURE FRAME. Only the
+  owner, into their own folder: the existing storage rules and the "avatar versions insert own" policy decide, with no
+  new policy and no database change. The picture is filed the moment it is chosen; the frame holds it from SAVE LAYOUT.
 
 Still waiting on Luke: his OK for the push-2 migration (the three profile columns in "The database part"), asked
 separately by the coordinator before push 2 starts. Push 1 needs no OK beyond the coordinator's push word.

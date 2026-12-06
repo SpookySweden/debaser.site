@@ -235,6 +235,11 @@ export type AddAvatarVersionInput = {
   src: string;
   alt?: string;
   note?: string;
+  /**
+   * `false` files the picture into the history only: the main picture stays as it is. A PICTURE FRAME's own
+   * [ FILE A PICTURE ] does that (Luke, 2026-12-06, SPEC-profile-pages.md: "1a 2b"). Left out, the new picture is the main one.
+   */
+  makeMain?: boolean;
 };
 
 export type AddSongVersionInput = {
@@ -283,7 +288,7 @@ export type ProfileCommentEntry = {
  * Supabase swap-in plan (build order step 3, alongside the forum tables):
  *   `getProfile`          -> `select *, profile_avatar_versions(*), profile_tags(*), profile_comments(*)`
  *   `saveProfile`         -> `update profiles set display_name, name_colour, bio, show_* where id = auth.uid()`
- *   `addAvatarVersion`    -> insert into profile_avatar_versions + set profiles.current_version_id
+ *   `addAvatarVersion`    -> insert into profile_avatar_versions + set profiles.current_version_id (not with makeMain: false)
  *   `restoreAvatarVersion`-> insert a new version row that copies the old `src`
  *   `giveTag`             -> insert into profile_tags (given_by = auth.uid())
  *   `setTagVisibility`    -> update profile_tags set hidden where the owner matches

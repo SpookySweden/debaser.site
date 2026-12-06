@@ -13,13 +13,20 @@ import {
   readingOrder,
   removeBlock,
   sameLayout,
+  TEXT_BOX_TITLE_MAX,
+  TEXT_BOX_WORDS_MAX,
+  withBoxWords,
+  withFramePicture,
   type LayoutNudge,
   type ProfileLayout,
+  type ProfileLayoutBlock,
 } from '../lib/profile/layout';
 import type { UnsavedChange } from '../lib/profile/unsaved-changes';
-import { PLATE, PLATE_LARGE } from '../lib/ui/controls';
+import { AVATAR_ACCEPT, MAX_AVATAR_BYTES } from '../lib/profile/avatar-catalogue';
+import { FIELD, PLATE, PLATE_LARGE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import { ProfileBlockInner, blockFrame, type ProfileBlockMap } from './ProfileBlocks';
+import { ProfileBlockInner, blockFrame, contentOf, type ProfileBlockMap, type ProfileBlockOwnContent } from './ProfileBlocks';
+import ChooseFileKey from './ChooseFileKey';
 import UnsavedPrompt from './UnsavedPrompt';
 
 type ProfileLayoutEditorProps = {
@@ -27,11 +34,23 @@ type ProfileLayoutEditorProps = {
   layout: ProfileLayout;
   /** The page's own blocks, so the owner arranges exactly what visitors get. */
   blocks: ProfileBlockMap;
+  /** The page's blocks that carry their own content (a TEXT BOX, a PICTURE FRAME), drawn from the draft. */
+  own?: ProfileBlockOwnContent;
+  /** The owner's filed pictures, newest first, for a PICTURE FRAME to hold. */
+  pictures?: { id: string; tag: string }[];
+  /**
+   * Files a new picture for a PICTURE FRAME and answers its id (Luke, 2026-12-06: "1a 2b"): into the owner's PICTURE
+   * history, never as the main picture. Throws with words the bar shows. Left out, the frame offers no FILE key.
+   */
+  onFilePicture?: (file: File) => Promise<string>;
   /** Stores a layout (`null` = the default arrangement). Throws with words the bar shows when the store refuses. */
   onSave: (layout: ProfileLayout | null) => Promise<void>;
   /** The editor is done: saved, or the owner left without saving. */
   onClose: () => void;
 };
+
+/** A TEXT BOX's words as a layout holds them now. */
+const wordsIn = (layout: ProfileLayout, id: string) => layout.find((block) => block.id === id)?.text ?? { title: '', words: '' };
 
 // Free placement with nothing packing upward (Luke, 2026-12-05: "Free grid (Recommended)"): a block dropped onto
 // another snaps back rather than pushing it, and a gap the owner leaves stays a gap.
@@ -59,13 +78,38 @@ const MOVES: { label: string; nudge: LayoutNudge; what: string }[] = [
  * (`next/dynamic` in PublicProfileWindow.tsx): a visitor's page never downloads it. Its stylesheet is not imported;
  * globals.css (PROFILE PAGES) draws the drop preview and the resize corner in the tokens.
  */
-export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }: ProfileLayoutEditorProps) {
+export default function ProfileLayoutEditor({ layout, blocks, own, pictures = [], onFilePicture, onSave, onClose }: ProfileLayoutEditorProps) {
   const [draft, setDraft] = useState<ProfileLayout>(layout);
   const [chosen, setChosen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // The block whose own content is open for editing: a TEXT BOX's words or a PICTURE FRAME's picture.
+  const [editing, setEditing] = useState<string | null>(null);
+  // A block + BLOCK just put on the page, scrolled into view once it is drawn: the first free place is often below
+  // the window's edge. Brought up to just under the sticky bar and its panel (`scroll-margin-top`, globals.css).
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (added === null) return;
+    // The grid draws a new block a frame or two after the layout changes, so look for it for up to half a second.
+    let tries = 0;
+    let frame = 0;
+    const look = () => {
+      const block = document.querySelector(`[data-edit-block="${CSS.escape(added)}"]`);
+      if (block === null && tries < 30) {
+        tries += 1;
+        frame = window.requestAnimationFrame(look);
+        return;
+      }
+      block?.scrollIntoView({ block: 'start' });
+      // Once: typing in the panel afterwards must not pull the page back to it.
+      setAdded(null);
+    };
+    frame = window.requestAnimationFrame(look);
+    return () => window.cancelAnimationFrame(frame);
+  }, [added]);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [filing, setFiling] = useState(false);
   const { width, containerRef, mounted } = useContainerWidth();
 
   // The grid's own measures, read off the page so they follow the reader's spacing scale exactly as the drawn page
@@ -119,9 +163,31 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
     }
   };
 
-  const unsaved: UnsavedChange[] = dirty ? [{ tab: 'layout', label: 'LAYOUT', detail: 'BLOCKS MOVED, RESIZED, ADDED OR TAKEN OFF' }] : [];
+  // A PICTURE FRAME's own picture: filed at once (it is an upload), then held by the frame in the draft until SAVE LAYOUT.
+  const fileForFrame = async (blockId: string, file: File) => {
+    if (onFilePicture === undefined || filing) return;
+    setFiling(true);
+    setProblem(null);
+    try {
+      const id = await onFilePicture(file);
+      setDraft((current) => withFramePicture(current, blockId, id));
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : 'THE PICTURE WAS NOT FILED.');
+    } finally {
+      setFiling(false);
+    }
+  };
+
+  const unsaved: UnsavedChange[] = dirty ? [{ tab: 'layout', label: 'LAYOUT', detail: 'BLOCKS MOVED, RESIZED, ADDED, TAKEN OFF OR FILLED IN' }] : [];
   const chosenBlock = draft.find((block) => block.id === chosen) ?? null;
+  const editingBlock = draft.find((block) => block.id === editing) ?? null;
   const missing = kindsNotPlaced(draft);
+
+  // A block's name in the editor: a TEXT BOX by its own title once it has one, so four boxes can be told apart.
+  const nameOf = (block: ProfileLayoutBlock) => {
+    const title = block.kind === 'textbox' ? (block.text?.title.trim() ?? '') : '';
+    return title === '' ? PROFILE_BLOCKS[block.kind].label : `${PROFILE_BLOCKS[block.kind].label}: ${title.toUpperCase()}`;
+  };
 
   const gridLayout: Layout = draft.map((block) => {
     const spec = PROFILE_BLOCKS[block.kind];
@@ -138,7 +204,7 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
         <div className="title-line text-accent-ink">
           <span>EDIT LAYOUT</span>
           <span className="flex flex-wrap items-center gap-1">
-            <button type="button" className={PLATE_LARGE} disabled={busy} onClick={() => void save()} {...explain('Saves this arrangement: visitors see it at once.', 'The blocks keep their content; only where they sit is saved.')}>
+            <button type="button" className={PLATE_LARGE} disabled={busy} onClick={() => void save()} {...explain('Saves this arrangement: visitors see it at once.', 'Where the blocks sit, and the words and pictures of text boxes and picture frames.')}>
               {busy ? '[ SAVING… ]' : '[ SAVE LAYOUT ]'}
             </button>
             <button type="button" className={PLATE} disabled={busy} onClick={() => (dirty ? setAsking(true) : onClose())} {...explain('Leaves the layout editor and goes back to the page.', dirty ? 'Asks first: you have moves that are not saved.' : 'Nothing has changed.')}>
@@ -147,7 +213,17 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
             <button type="button" className={PLATE} disabled={busy} onClick={() => change(DEFAULT_PROFILE_LAYOUT.map((block) => ({ ...block })), '')} {...explain('Puts every block back where a new profile has it.', 'Nothing is saved until SAVE LAYOUT.')}>
               [ START AGAIN ]
             </button>
-            <button type="button" className={PLATE} aria-expanded={adding} disabled={busy || missing.length === 0} onClick={() => setAdding((open) => !open)} {...explain('Lists the blocks that are not on the page.', missing.length === 0 ? 'Every block is on the page.' : 'Choose one to put it in the first free space.')}>
+            <button
+              type="button"
+              className={PLATE}
+              aria-expanded={adding}
+              disabled={busy || missing.length === 0}
+              onClick={() => {
+                setEditing(null);
+                setAdding((open) => !open);
+              }}
+              {...explain('Lists the blocks the page can take: those not on it, and another TEXT BOX up to four.', missing.length === 0 ? 'The page has every block it can take.' : 'Choose one to put it in the first free space.')}
+            >
               [ + BLOCK ]
             </button>
           </span>
@@ -163,8 +239,13 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
                 type="button"
                 className={PLATE}
                 onClick={() => {
-                  change(placeBlock(draft, kind), 'NO ROOM LEFT ON THE PAGE FOR THAT BLOCK.');
-                  setChosen(kind);
+                  const next = placeBlock(draft, kind);
+                  change(next, 'NO ROOM LEFT ON THE PAGE FOR THAT BLOCK.');
+                  // The new block is chosen; one that carries its own content opens for filling in.
+                  const fresh = next?.find((block) => !draft.some((old) => old.id === block.id));
+                  setChosen(fresh?.id ?? null);
+                  setEditing(fresh !== undefined && (fresh.kind === 'textbox' || fresh.kind === 'frame') ? fresh.id : null);
+                  setAdded(fresh?.id ?? null);
                   setAdding(false);
                 }}
                 {...explain(`Puts ${PROFILE_BLOCKS[kind].label} on the page, in the first free space.`)}
@@ -175,12 +256,99 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
           </div>
         ) : null}
 
+        {editingBlock?.kind === 'textbox' ? (
+          // A TEXT BOX's own words: plain text, kept in the layout and saved with it (SAVE LAYOUT). Drops over the grid.
+          <div className="frame absolute inset-x-0 top-full space-y-1 bg-sun-pale px-3 py-2 text-label text-ink" data-surface="window" data-box-editor>
+            <label className="block">
+              <span className="font-bold">TITLE</span>
+              <input
+                className={FIELD}
+                value={editingBlock.text?.title ?? ''}
+                maxLength={TEXT_BOX_TITLE_MAX}
+                onChange={(event) => {
+                  const title = event.target.value;
+                  // The other field from the latest draft, not this render's: two quick inputs must not undo each other.
+                  setDraft((current) => withBoxWords(current, editingBlock.id, { title, words: wordsIn(current, editingBlock.id).words }));
+                }}
+                placeholder="TEXT BOX"
+                data-box-title
+              />
+            </label>
+            <label className="block">
+              <span className="font-bold">WORDS</span> ({(editingBlock.text?.words ?? '').length} / {TEXT_BOX_WORDS_MAX})
+              <textarea
+                className={FIELD}
+                rows={5}
+                value={editingBlock.text?.words ?? ''}
+                maxLength={TEXT_BOX_WORDS_MAX}
+                onChange={(event) => {
+                  const words = event.target.value;
+                  setDraft((current) => withBoxWords(current, editingBlock.id, { title: wordsIn(current, editingBlock.id).title, words }));
+                }}
+                data-box-words
+              />
+            </label>
+            <p className="flex flex-wrap items-center justify-between gap-1">
+              <span className="text-ink-quiet">A BOX WITH NO WORDS IS NOT SHOWN TO VISITORS. SAVED WITH SAVE LAYOUT.</span>
+              <button type="button" className={PLATE} onClick={() => setEditing(null)} {...explain('Closes the words; the box keeps them.', 'Nothing is saved until SAVE LAYOUT.')}>
+                [ DONE ]
+              </button>
+            </p>
+          </div>
+        ) : editingBlock?.kind === 'frame' ? (
+          // A PICTURE FRAME holds one of the owner's filed pictures (P1, P2, ...), or one filed here for it (Luke's 2B).
+          <div className="frame absolute inset-x-0 top-full flex flex-wrap items-center gap-1 bg-sun-pale px-3 py-2 text-label text-ink" data-surface="window" data-frame-chooser>
+            <span className="font-bold">PICTURE:</span>
+            {pictures.length === 0 ? <span className="text-ink-quiet">NO PICTURES FILED YET.</span> : null}
+            {pictures.map((picture) => (
+              <button
+                key={picture.id}
+                type="button"
+                className={editingBlock.pictureId === picture.id ? PLATE_PRESSED : PLATE}
+                aria-pressed={editingBlock.pictureId === picture.id}
+                onClick={() => setDraft((current) => withFramePicture(current, editingBlock.id, picture.id))}
+                data-frame-pick={picture.tag}
+                {...explain(`Puts your picture ${picture.tag} in this frame.`, 'Nothing is saved until SAVE LAYOUT.')}
+              >
+                [ {picture.tag} ]
+              </button>
+            ))}
+            <button
+              type="button"
+              className={editingBlock.pictureId === undefined ? PLATE_PRESSED : PLATE}
+              aria-pressed={editingBlock.pictureId === undefined}
+              onClick={() => setDraft((current) => withFramePicture(current, editingBlock.id, null))}
+              {...explain('Empties the frame: visitors do not see it.')}
+            >
+              [ NONE ]
+            </button>
+            {onFilePicture === undefined ? null : filing ? (
+              <span className="font-bold" data-frame-filing>
+                FILING…
+              </span>
+            ) : (
+              <span data-frame-file {...explain('Files a new picture of yours for this frame.', `Your main picture stays as it is: this one goes into your PICTURE history. PNG, JPG, WEBP or GIF, up to ${Math.round(MAX_AVATAR_BYTES / (1024 * 1024))}MB.`)}>
+                <ChooseFileKey
+                  id={`frame-file-${editingBlock.id}`}
+                  accept={AVATAR_ACCEPT}
+                  label="File a new picture for this frame"
+                  text="[ FILE A PICTURE ]"
+                  onChoose={(file) => void fileForFrame(editingBlock.id, file)}
+                />
+              </span>
+            )}
+            <button type="button" className={PLATE} onClick={() => setEditing(null)} {...explain('Closes the picture list; the frame keeps its picture.')}>
+              [ DONE ]
+            </button>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-1 px-3 py-1 text-label text-ink" data-move-keys>
           {chosenBlock === null ? (
             <span className="text-ink-quiet">DRAG A BLOCK BY ITS TOP LINE, SIZE IT FROM ITS CORNER, OR CHOOSE ONE FOR THE MOVE AND SIZE KEYS.</span>
           ) : (
             <>
-              <span className="font-bold">{PROFILE_BLOCKS[chosenBlock.kind].label}:</span>
+              <span className="font-bold">{nameOf(chosenBlock)}:</span>
               {MOVES.map((move) => (
                 <button
                   key={move.label}
@@ -224,15 +392,33 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
             }}
           >
             {readingOrder(draft).map((block) => {
-              const content = blocks[block.kind] ?? { node: null };
+              const content = contentOf(block, blocks, own) ?? { node: null };
               const frame = blockFrame(block.kind, content);
               const required = PROFILE_BLOCKS[block.kind].required === true;
+              const fillable = block.kind === 'textbox' || block.kind === 'frame';
+              const name = nameOf(block);
               return (
-                <div key={block.id} {...frame} className={`${frame.className} profile-edit-item`} data-chosen={chosen === block.id ? 'true' : undefined}>
+                <div key={block.id} {...frame} aria-label={name} className={`${frame.className} profile-edit-item`} data-chosen={chosen === block.id ? 'true' : undefined} data-edit-block={block.id}>
                   <div className="profile-edit-handle">
-                    <button type="button" className="profile-edit-choose" aria-pressed={chosen === block.id} onClick={() => setChosen(block.id)} {...explain(`Chooses ${PROFILE_BLOCKS[block.kind].label} for the move and size keys.`, 'Or drag this line to move it.')}>
-                      ⠿ {PROFILE_BLOCKS[block.kind].label}
+                    <button type="button" className="profile-edit-choose" aria-pressed={chosen === block.id} onClick={() => setChosen(block.id)} {...explain(`Chooses ${name} for the move and size keys.`, 'Or drag this line to move it.')}>
+                      ⠿ {name}
                     </button>
+                    {fillable ? (
+                      <button
+                        type="button"
+                        className={`${PLATE} profile-edit-off`}
+                        aria-expanded={editing === block.id}
+                        onClick={() => {
+                          setAdding(false);
+                          setChosen(block.id);
+                          setEditing((open) => (open === block.id ? null : block.id));
+                        }}
+                        data-fill-key
+                        {...explain(block.kind === 'textbox' ? 'Opens this box\'s title and words.' : 'Opens the list of your pictures for this frame.', 'Nothing is saved until SAVE LAYOUT.')}
+                      >
+                        [ EDIT ]
+                      </button>
+                    ) : null}
                     {required ? null : (
                       <button
                         type="button"
@@ -240,8 +426,12 @@ export default function ProfileLayoutEditor({ layout, blocks, onSave, onClose }:
                         onClick={() => {
                           setDraft((current) => removeBlock(current, block.id));
                           if (chosen === block.id) setChosen(null);
+                          if (editing === block.id) setEditing(null);
                         }}
-                        {...explain(`Takes ${PROFILE_BLOCKS[block.kind].label} off the page.`, 'Its content is kept: + BLOCK puts it back.')}
+                        {...explain(
+                          `Takes ${name} off the page.`,
+                          fillable ? 'Its words or picture go with it once you SAVE LAYOUT.' : 'Its content is kept: + BLOCK puts it back.',
+                        )}
                       >
                         [ x ]
                       </button>

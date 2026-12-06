@@ -1,6 +1,6 @@
 /*
  * Check for the profile layout editor and its saving (SPEC-profile-pages.md, push 2; R1205-11), run from the root:
- *   npx tsc app/lib/profile/layout.ts app/lib/profile/supabase-profile-repository.ts app/lib/profile/mock-profile-repository.ts --outDir Temp/profile-editor-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/profile/layout.ts app/lib/profile/supabase-profile-repository.ts app/lib/profile/mock-profile-repository.ts app/lib/profile/frame-picture.ts --outDir Temp/profile-editor-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-profile-editor.cjs
  * (or both at once: node Temp/run-check-profile-editor.cjs)
  *
@@ -25,7 +25,8 @@ const Module = require('node:module');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const OUT = path.join(__dirname, 'profile-editor-out');
+// Temp/red-profile-frame-file.cjs points this at a planted copy.
+const OUT = process.env.PROFILE_EDITOR_CHECK_OUT || path.join(__dirname, 'profile-editor-out');
 const find = (tail) => {
   for (const base of [OUT, path.join(OUT, 'lib'), path.join(OUT, 'app', 'lib')]) {
     const file = path.join(base, tail);
@@ -56,13 +57,26 @@ const fakeClient = {
         return {
           eq(column, value) {
             reads.push({ table, columns });
-            return { maybeSingle: async () => answerOne(value), single: async () => answerOne(value) };
+            // The picture history (push 5a, Luke's 2B): the highest version number filed, newest first.
+            const versions = () => [...(TABLE.get(value)?.profile_avatar_versions ?? [])].sort((a, b) => b.version - a.version);
+            return {
+              maybeSingle: async () => answerOne(value),
+              single: async () => answerOne(value),
+              order: () => ({ limit: async (n) => ({ data: versions().slice(0, n).map((row) => ({ version: row.version })), error: null }) }),
+            };
           },
           in(column, values) {
             reads.push({ table, columns });
             return Promise.resolve({ data: values.filter((id) => TABLE.has(id)).map((id) => TABLE.get(id)), error: null });
           },
         };
+      },
+      insert(row) {
+        writes.push({ table, row: JSON.parse(JSON.stringify(row)) });
+        const id = `version-${row.user_id}-${row.version}`;
+        const owner = TABLE.get(row.user_id);
+        owner.profile_avatar_versions = [...owner.profile_avatar_versions, { id, restored_from_version: null, created_at: '2026-12-06T00:00:00Z', ...row }];
+        return { select: () => ({ single: async () => ({ data: { id }, error: null }) }) };
       },
       upsert(row) {
         writes.push({ table, row: JSON.parse(JSON.stringify(row)) });
@@ -74,8 +88,15 @@ const fakeClient = {
   },
 };
 const realLoad = Module._load;
+// The frame's upload road, stood in for (push 5a): the catalogue knows nothing, the upload answers an address.
+const uploads = [];
 Module._load = function load(request, parent, isMain) {
   if (/supabase\/client(\.js)?$/.test(request)) return { getSupabaseBrowserClient: () => fakeClient, hasSupabaseBrowserConfig: () => true };
+  if (/media\/upload(\.js)?$/.test(request)) return { findOriginal: async () => ({ fingerprint: {}, original: null }), recordMedia: async () => null };
+  if (/media\/uses(\.js)?$/.test(request)) return { recordUses: () => undefined };
+  if (/\.\/avatar-upload(\.js)?$/.test(request) && /frame-picture/.test(parent?.filename ?? '')) {
+    return { AVATAR_BUCKET: 'avatars', validateAvatarFile: () => undefined, uploadAvatarDrawing: async (input) => { uploads.push(input); return { ok: true, src: `https://files.test/avatars/${input.userId}/frame.png`, note: 'UPLOADED.' }; } };
+  }
   return realLoad.call(this, request, parent, isMain);
 };
 
@@ -91,6 +112,7 @@ const pick = (mod, source) => {
 };
 const supabase = pick(require(find('profile/supabase-profile-repository.js')), 'supabase');
 const mock = pick(require(find('profile/mock-profile-repository.js')), 'mock');
+const { filePictureForFrame } = require(find('profile/frame-picture.js'));
 
 let passed = 0;
 const ok = (what) => { passed += 1; console.log(`  ok  ${what}`); };
@@ -100,8 +122,9 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
 (async () => {
   // 1. The editor's moves.
   const withoutBio = clone(DEFAULT).filter((block) => block.kind !== 'bio');
-  assert.deepEqual(L.kindsNotPlaced(withoutBio), ['bio'], 'the + BLOCK list offers exactly what is missing');
-  assert.deepEqual(L.kindsNotPlaced(DEFAULT), [], 'and nothing when every block is placed');
+  // Push 5a: a TEXT BOX (up to four) and a PICTURE FRAME are not on the default page, so the list always offers them.
+  assert.deepEqual(L.kindsNotPlaced(withoutBio), ['bio', 'textbox', 'frame'], 'the + BLOCK list offers exactly what is missing');
+  assert.deepEqual(L.kindsNotPlaced(DEFAULT), ['textbox', 'frame'], 'and only the new blocks when every block of the default page is placed');
   const placed = L.placeBlock(withoutBio, 'bio');
   assert.ok(placed !== null, 'a missing block is placed');
   assert.equal(checkLayout(placed).ok, true, 'and the result passes the rules (no overlap, in the grid)');
@@ -207,6 +230,35 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
   assert.ok(reads.length > 0 && reads.every((r) => /profile_layout/.test(r.columns) && /profile_look/.test(r.columns) && /song_autoplay/.test(r.columns)), 'supabase: every read asks for the three columns');
   ok('supabase reads: the three columns on every read; a broken stored layout or a null autoplay reads safe');
 
+  // 3b. A PICTURE FRAME's own picture (Luke, 2026-12-06: "1a 2b"): filed into the PICTURE history, never the main picture.
+  for (const [name, store, id] of [['mock', mock, 'framer-mock'], ['supabase', supabase, 'framer-supa']]) {
+    if (name === 'supabase') TABLE.set(id, baseRow(id));
+    else await store.saveProfile(id, { displayName: 'FRAMER' });
+    const main = await store.addAvatarVersion(id, { src: 'https://files.test/main.png' });
+    const mainId = main.avatar.currentVersionId;
+    assert.ok(mainId !== null, `${name}: a picture filed the usual way is the main one`);
+
+    writes.length = 0;
+    uploads.length = 0;
+    const file = { name: 'frame.png', type: 'image/png', size: 1000 };
+    const framed = await filePictureForFrame({ file, userId: id, name: 'FRAMER', repository: store, nextVersion: 2 });
+    const after = await store.getProfile(id);
+    assert.equal(after.avatar.currentVersionId, mainId, `${name}: the frame's picture does NOT become the main picture`);
+    assert.equal(after.avatar.versions.length, 2, `${name}: it is in the PICTURE history`);
+    const entry = after.avatar.versions.find((version) => version.id === framed);
+    assert.ok(entry !== undefined, `${name}: the id answered is the version just filed`);
+    assert.deepEqual({ version: entry.version, src: entry.src, note: entry.note }, { version: 2, src: `https://files.test/avatars/${id}/frame.png`, note: 'FILED FOR A PICTURE FRAME' }, `${name}: numbered next, with its address and its note`);
+    assert.equal(uploads.length, 1, `${name}: through the same upload as PICTURE`);
+    assert.equal(uploads[0].userId, id, `${name}: into the owner's own folder`);
+    if (name === 'supabase') {
+      assert.deepEqual(writes.map((write) => write.table), ['profile_avatar_versions'], 'supabase: one history row written, and the profile row (its main picture) untouched');
+    }
+    // And the usual road still makes the main one: the switch is the frame's alone.
+    const next = await store.addAvatarVersion(id, { src: 'https://files.test/next.png' });
+    assert.equal(next.avatar.versions.find((version) => version.id === next.avatar.currentVersionId)?.src, 'https://files.test/next.png', `${name}: a picture filed the usual way still becomes the main one`);
+    ok(`${name} store: a PICTURE FRAME's own picture goes into the history, numbered next, and the main picture stays`);
+  }
+
   // 4. The page and the editor's loading.
   const sources = [];
   const walk = (dir) => {
@@ -225,6 +277,15 @@ const byId = (layout, id) => layout.find((block) => block.id === id);
   assert.match(page, /dynamic\(\(\) => import\('\.\/ProfileLayoutEditor'\), \{ ssr: false \}\)/, 'the page reaches it through next/dynamic, ssr off');
   assert.match(page, /layoutOrDefault\(profile\.layout \?\? null\)/, 'the page draws the stored layout');
   assert.match(page, /editingLayout && owner \?/, 'the editor is the owner\'s alone');
+  // A visitor sees no FILE key: it lives in the editor's frame panel only, and only when the page hands the editor its road.
+  const editor = fs.readFileSync(path.join(ROOT, 'app/components/ProfileLayoutEditor.tsx'), 'utf8');
+  assert.match(editor, /onFilePicture === undefined \? null/, 'the editor offers FILE A PICTURE only when given the road');
+  assert.equal((page.match(/onFilePicture=/g) ?? []).length, 1, 'and the page gives it in one place, the owner\'s editor');
+  const ownerBranch = page.indexOf('editingLayout && owner ?');
+  const visitorBranch = page.indexOf('<ProfileBlocks layout', ownerBranch);
+  const handed = page.indexOf('onFilePicture=');
+  assert.ok(ownerBranch > 0 && ownerBranch < handed && handed < visitorBranch, 'inside the owner\'s branch, before the page every visitor gets');
+  assert.equal((page.match(/data-frame-file/g) ?? []).length, 0, 'and the page itself draws no FILE key');
   ok('the drag library and the editor load only on demand, for the owner; the page draws the stored layout');
 
   console.log(`check-profile-editor: ${passed} groups passed`);

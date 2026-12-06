@@ -42,12 +42,20 @@
  *      Pictures in --pictures <dir> (default Temp/browse/profile-autoplay). Run alone with `--only autoplay`.
  *      At 390 wide on the phone's /m/profile/<id> (ANDROID, 2026-12-06): owner and visitor on, the song plays; the visitor's
  *      switch off, it doesn't. Run that part alone with `--only phone`.
+ *   j. TEXT BOX and PICTURE FRAME (push 5a), at 1366: + BLOCK offers both; a new box opens its TITLE and WORDS and shows
+ *      them as they are typed; an empty box says visitors don't see it; a new frame lists the owner's pictures (two filed
+ *      here, the site's own text icons) and its own [ FILE A PICTURE ] (Luke's 2B, 2026-12-06): a picture filed there goes
+ *      into the PICTURE history as P3, the main picture stays P2, and the frame shows it; SAVE LAYOUT draws both boxes and
+ *      the frame, the empty box not at all, and stores the words and picture in the layout; a reload keeps them; a visitor
+ *      sees the same with no FILE key and no editor, each
+ *      box with a report key whose form starts with the box's title and words; at 390 on /m/profile they stack with nothing
+ *      scrolling sideways. Run alone with `--only textbox`.
  * Screenshots in Temp/browse/profile-blocks/.
  */
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const { spawn, execSync } = require('node:child_process');
-const { mkdirSync, openSync, readFileSync } = require('node:fs');
+const { mkdirSync, openSync, readFileSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
@@ -401,6 +409,228 @@ async function editorDrive(browser) {
 }
 
 /** Three theme ids from the library itself (the first ids written in themes.ts' THEMES entries). */
+/** Two pictures filed on the owner's profile (the site's own text icons, served from public/), for a PICTURE FRAME. */
+function seedPictures({ owner }) {
+  const store = JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1'));
+  if (store === null || store.profiles[owner.id] === undefined) return;
+  // An init script runs on every load: only an empty history is filled, so a picture filed during the drive stays.
+  if ((store.profiles[owner.id].avatar?.versions ?? []).length > 0) return;
+  const at = new Date(Date.now() - 3600000).toISOString();
+  store.profiles[owner.id].avatar = {
+    versions: [
+      { id: 'drive-pic-1', version: 1, src: '/app-icon-192.png', alt: 'the first picture', note: '', createdAt: at },
+      { id: 'drive-pic-2', version: 2, src: '/app-icon-512.png', alt: 'the second picture', note: '', createdAt: at },
+    ],
+    currentVersionId: 'drive-pic-2',
+  };
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify(store));
+}
+
+/** What the TEXT BOXes and the PICTURE FRAME show on a page, read at once. */
+function readOwnBlocks(page) {
+  return page.evaluate(() => {
+    const shown = (el) => el.getClientRects().length > 0;
+    const boxes = [...document.querySelectorAll('[data-profile-blocks] [data-profile-block="textbox"]')].filter(shown).map((el) => ({
+      // The words alone: a visitor's box also carries the [ ! ] key, which the owner's does not.
+      text: el.innerText.replace(/\s*\[ ! \]\s*$/, '').trim(),
+      reportKeys: el.querySelectorAll('[data-report-key]').length,
+    }));
+    const frames = [...document.querySelectorAll('[data-profile-blocks] [data-profile-block="frame"]')].filter(shown).map((el) => {
+      const img = el.querySelector('img');
+      return { picture: el.querySelector('[data-frame-picture]')?.getAttribute('data-frame-picture') ?? null, src: img?.getAttribute('src') ?? null, loaded: img ? img.complete && img.naturalWidth > 0 : false };
+    });
+    return { boxes, frames, sideways: document.documentElement.scrollWidth > window.innerWidth };
+  });
+}
+
+/** j. TEXT BOX and PICTURE FRAME (push 5a): added, filled, saved, kept, seen by a visitor, reported, stacked at 390. */
+async function ownBlocksDrive(browser) {
+  const { context, page } = await open(browser, { width: 1366, height: 768 });
+  await context.addInitScript(seedPictures, { owner: OWNER });
+  const key = (words) => page.getByRole('button', { name: words, exact: true });
+  const editorBlock = (id) => page.locator(`[data-profile-editor] [data-edit-block="${id}"]`);
+
+  await profile(page, OWNER);
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 180000 });
+  await key('[ + BLOCK ]').click();
+  const offered = await page.locator('[data-block-list]').innerText();
+  await step('j: + BLOCK offers a TEXT BOX and a PICTURE FRAME', () => {
+    assert.match(offered, /TEXT BOX/);
+    assert.match(offered, /PICTURE FRAME/);
+  });
+
+  // The first box: a title and two lines of words, shown in the editor as they are typed.
+  await key('[ TEXT BOX ]').click();
+  await step('j: a new TEXT BOX opens its TITLE and WORDS', async () => assert.equal(await page.locator('[data-box-editor]').isVisible(), true));
+  await sleep(500);
+  await step('j: and is scrolled into view, at its starting size (4 x 4), not its smallest', async () => {
+    const seen = await editorBlock('textbox-1').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const scrollers = [];
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowY;
+        if (p.scrollHeight > p.clientHeight + 1) scrollers.push(`${p.tagName}.${String(p.className).slice(0, 40)}:${o}:${p.scrollTop}/${p.scrollHeight - p.clientHeight}`);
+      }
+      return { top: r.top, bottom: r.bottom, height: window.innerHeight, scrollers, docScroll: document.scrollingElement.scrollTop };
+    });
+    assert.ok(seen.top >= 0 && seen.bottom <= seen.height, JSON.stringify(seen));
+    const cells = await readCells(page, '[data-profile-editor] .react-grid-layout');
+    assert.deepEqual({ w: cells.textbox.w, h: cells.textbox.h }, { w: 4, h: 4 });
+  });
+  await page.locator('[data-box-title]').fill('MY FAVOURITE BANDS');
+  await page.locator('[data-box-words]').fill('pixies\nslint');
+  await sleep(300);
+  await step('j: the box shows its words in the editor as they are typed', async () => {
+    const words = await editorBlock('textbox-1').innerText();
+    assert.match(words, /MY FAVOURITE BANDS/);
+    assert.match(words, /pixies\s+slint/);
+  });
+  await key('[ DONE ]').click();
+
+  // A second box with words and no title, and a third left empty.
+  await key('[ + BLOCK ]').click();
+  await key('[ TEXT BOX ]').click();
+  await page.locator('[data-box-words]').fill('the second box says this');
+  await key('[ DONE ]').click();
+  await key('[ + BLOCK ]').click();
+  await key('[ TEXT BOX ]').click();
+  await key('[ DONE ]').click();
+  await step('j: an empty box says visitors do not see it', async () => {
+    const empty = await editorBlock('textbox-3').evaluate((el) => getComputedStyle(el.querySelector('[data-block-body]'), '::before').content);
+    assert.match(empty, /VISITORS DO NOT SEE/);
+  });
+
+  // The frame: one of the owner's filed pictures, then one filed through the frame's own key (Luke's 2B).
+  await key('[ + BLOCK ]').click();
+  await key('[ PICTURE FRAME ]').click();
+  const chooser = await page.locator('[data-frame-chooser]').innerText();
+  await step('j: a new PICTURE FRAME lists the owner\'s pictures and its own FILE key', () => {
+    assert.match(chooser, /\[ P1 \]/);
+    assert.match(chooser, /\[ P2 \]/);
+    assert.match(chooser, /\[ FILE A PICTURE \]/);
+  });
+  await key('[ P1 ]').click();
+  await sleep(300);
+  await step('j: the frame shows the picture chosen', async () => assert.equal(await editorBlock('frame').locator('[data-frame-picture="drive-pic-1"]').count(), 1));
+  const pictureStore = () => page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].avatar, OWNER.id);
+  await page.locator('[data-frame-file] input[type="file"]').setInputFiles(join(__dirname, '..', 'public', 'app-icon-192.png'));
+  await page.waitForSelector('[data-frame-chooser] [data-frame-pick="P3"][aria-pressed="true"]', { timeout: 30000 }).catch(() => undefined);
+  await sleep(800);
+  const afterFile = await pictureStore();
+  const framed = afterFile.versions.find((version) => version.version === 3);
+  await step('j: FILE A PICTURE files it into the PICTURE history as P3, and the main picture stays P2', () => {
+    assert.equal(afterFile.versions.length, 3, JSON.stringify(afterFile.versions.map((v) => v.id)));
+    assert.equal(framed?.note, 'FILED FOR A PICTURE FRAME');
+    assert.equal(afterFile.currentVersionId, 'drive-pic-2', 'the main picture did not change');
+  });
+  await step('j: and the frame holds it at once', async () => {
+    assert.equal(await page.locator('[data-frame-chooser] [data-frame-pick="P3"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await editorBlock('frame').locator(`[data-frame-picture="${framed?.id}"]`).count(), 1);
+  });
+  await page.screenshot({ path: join(SHOTS, 'own-blocks-editor-1366.png') });
+  await key('[ DONE ]').click();
+  await sleep(300);
+
+  await key('[ SAVE LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
+  await sleep(1500);
+  // The frame's picture is a fresh upload: give it time to arrive before reading the page.
+  await page.waitForFunction(() => { const img = document.querySelector('[data-profile-blocks] [data-profile-block="frame"] img'); return img !== null && img.complete && img.naturalWidth > 0; }, null, { timeout: 15000 }).catch(() => undefined);
+  const saved = await readOwnBlocks(page);
+  await page.screenshot({ path: join(SHOTS, 'own-blocks-1366.png') });
+  await step('j: SAVE LAYOUT draws both boxes with their words, the empty one not at all', () => {
+    assert.equal(saved.boxes.length, 2, JSON.stringify(saved.boxes));
+    assert.match(saved.boxes.map((b) => b.text).join('|'), /MY FAVOURITE BANDS[\s\S]*pixies\s+slint/);
+    assert.match(saved.boxes.map((b) => b.text).join('|'), /TEXT BOX[\s\S]*the second box says this/);
+  });
+  await step('j: and the frame with the picture filed for it', () => {
+    assert.equal(saved.frames.length, 1, JSON.stringify({ frames: saved.frames, framed }));
+    const seen = JSON.stringify({ frame: saved.frames[0], framed: framed?.src });
+    assert.equal(saved.frames[0].picture, framed?.id, seen);
+    // The image component may serve the address its own way: the file's name is what must match.
+    assert.ok((saved.frames[0].src ?? '').includes(String(framed?.src).split('/').pop()), seen);
+    assert.equal(saved.frames[0].loaded, true, seen);
+  });
+  await step('j: the owner sees no report key on their own boxes', () => assert.deepEqual(saved.boxes.map((b) => b.reportKeys), [0, 0]));
+  const stored = await page.evaluate((ownerId) => JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1')).profiles[ownerId].layout, OWNER.id);
+  await step('j: the words and the picture are stored in the layout', () => {
+    const first = stored.find((b) => b.id === 'textbox-1');
+    assert.deepEqual(first.text, { title: 'MY FAVOURITE BANDS', words: 'pixies\nslint' });
+    assert.equal(stored.find((b) => b.kind === 'frame').pictureId, framed?.id);
+  });
+
+  await profile(page, OWNER);
+  await sleep(1000);
+  const reloaded = await readOwnBlocks(page);
+  await step('j: a reload keeps them', () => {
+    assert.deepEqual(reloaded.boxes.map((b) => b.text), saved.boxes.map((b) => b.text));
+    assert.equal(reloaded.frames[0]?.picture, framed?.id, JSON.stringify(reloaded.frames));
+  });
+
+  // A visitor: sees the same, and each box carries the red [ ! ] that starts a report with the box's words.
+  await page.evaluate((otherId) => {
+    const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+    auth.sessionUserId = otherId;
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+  }, OTHER.id);
+  await profile(page, OWNER);
+  await sleep(1000);
+  const visitor = await readOwnBlocks(page);
+  await step('j: a visitor sees both boxes and the frame, not the empty box', () => {
+    assert.deepEqual(visitor.boxes.map((b) => b.text), saved.boxes.map((b) => b.text));
+    assert.equal(visitor.frames[0]?.picture, framed?.id, JSON.stringify(visitor.frames));
+    assert.equal(visitor.frames[0]?.loaded, true, 'the picture loaded');
+  });
+  await step('j: a visitor sees no FILE key and no editor', async () => {
+    assert.equal(await page.locator('[data-frame-file], [data-frame-chooser], [data-profile-editor]').count(), 0);
+    assert.equal(await key('[ EDIT LAYOUT ]').count(), 0);
+  });
+  await step('j: each box carries a report key for a visitor', () => assert.deepEqual(visitor.boxes.map((b) => b.reportKeys), [1, 1]));
+  await page.locator('[data-profile-blocks] [data-profile-block="textbox"] [data-report-key]').first().click();
+  await sleep(800);
+  const note = await page.evaluate(() => [...document.querySelectorAll('textarea')].map((t) => t.value).find((v) => v.includes('TEXT BOX')) ?? '');
+  await step('j: the report starts with the box\'s title and words (no more than 440 of them)', () => {
+    assert.match(note, /^ON THEIR PROFILE, A TEXT BOX:\nMY FAVOURITE BANDS\npixies\nslint$/);
+  });
+  await page.keyboard.press('Escape');
+  const pictures = await pictureStore();
+  await context.close();
+
+  // The phone: /m/profile at 390, as the visitor.
+  const phone = await open(browser, { width: 390, height: 844 });
+  await phone.context.addInitScript(seedPictures, { owner: OWNER });
+  await phone.page.addInitScript(
+    ({ ownerId, otherId, layout, pictures }) => {
+      const store = JSON.parse(window.localStorage.getItem('debaser.profile.mock.v1'));
+      store.profiles[ownerId].layout = layout;
+      store.profiles[ownerId].avatar = pictures;
+      window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify(store));
+      const auth = JSON.parse(window.localStorage.getItem('debaser.auth.mock.v1'));
+      auth.sessionUserId = otherId;
+      window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify(auth));
+    },
+    { ownerId: OWNER.id, otherId: OTHER.id, layout: stored, pictures },
+  );
+  await phone.page.goto(`${BASE}/m/profile/${OWNER.id}`, { waitUntil: 'domcontentloaded' });
+  await phone.page.waitForSelector('[data-profile-block="textbox"]', { timeout: 180000 });
+  await sleep(1500);
+  const small = await readOwnBlocks(phone.page);
+  await phone.page.screenshot({ path: join(SHOTS, 'own-blocks-390.png'), fullPage: true });
+  await step('j 390: on /m/profile the boxes and the frame are there, stacked, with nothing scrolling sideways', () => {
+    assert.equal(small.boxes.length, 2, JSON.stringify(small.boxes));
+    assert.equal(small.frames.length, 1, JSON.stringify(small.frames));
+    assert.equal(small.frames[0].loaded, true, 'the filed picture loaded');
+    assert.equal(small.sideways, false);
+  });
+  // The phone's tap floor (ANDROID, 2026-12-06): anything a block makes pressable is at least 44 px each way.
+  const tap = await phone.page.locator('[data-profile-block="textbox"] [data-report-key]').first().boundingBox();
+  await step('j 390: a box\'s [ ! ] is at least 44 px each way on the phone', () => assert.ok(tap !== null && tap.height >= 44 && tap.width >= 44, JSON.stringify(tap)));
+  await phone.context.close();
+  // The mock upload wrote the picture into the project's uploads folder: taken away again, so the drive leaves nothing.
+  if (framed !== undefined && framed.src.startsWith('/assets/profiles/uploads/')) rmSync(join(__dirname, '..', framed.src), { force: true });
+}
+
 function themeIds() {
   const source = readFileSync(join(__dirname, '..', 'app', 'lib', 'ui', 'themes.ts'), 'utf8');
   return [...new Set([...source.matchAll(/^\s+id: '([a-z0-9-]+)',$/gm)].map((match) => match[1]))];
@@ -1204,6 +1434,7 @@ function waitForServer() {
   try {
     // f first: the layout editor (push 2); then g: whose look (push 3). `--only editor` / `--only look` runs one alone.
     if (ONLY === null || ONLY === 'editor') await editorDrive(browser);
+    if (ONLY === null || ONLY === 'textbox') await ownBlocksDrive(browser);
     if (ONLY === null || ONLY === 'look') await lookDrive(browser);
     if (ONLY === null || ONLY === 'boot') await bootDrive(browser);
     if (ONLY === null || ONLY === 'autoplay' || ONLY === 'phone') await autoplayDrive();

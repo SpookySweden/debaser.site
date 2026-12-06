@@ -503,9 +503,12 @@ class SupabaseProfileRepository implements ProfileRepository {
 
     if (insertError !== null) this.fail(insertError.message);
 
-    await this.setCurrentVersion(userId, (inserted as { id: string }).id);
-    // A new picture, or an old one restored (restoreAvatarVersion comes through here): nothing held may predate it.
-    forgetAccountList();
+    // A PICTURE FRAME's own picture goes into the history only: the main picture (and the lists that show it) stay.
+    if (input.makeMain !== false) {
+      await this.setCurrentVersion(userId, (inserted as { id: string }).id);
+      // A new picture, or an old one restored (restoreAvatarVersion comes through here): nothing held may predate it.
+      forgetAccountList();
+    }
 
     return this.requireProfile(userId);
   }

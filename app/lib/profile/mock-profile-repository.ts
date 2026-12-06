@@ -441,6 +441,9 @@ class MockProfileRepository implements ProfileRepository {
         createdAt: new Date().toISOString(),
       };
 
+      // A PICTURE FRAME's own picture goes into the history only: the main picture and its square stay.
+      if (input.makeMain === false) return { ...profile, avatar: { ...profile.avatar, versions: [...profile.avatar.versions, entry] } };
+
       return {
         ...profile,
         avatar: { versions: [...profile.avatar.versions, entry], currentVersionId: entry.id },

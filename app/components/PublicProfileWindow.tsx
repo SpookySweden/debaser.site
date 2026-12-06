@@ -13,9 +13,11 @@ import {
   canCommentOnElement,
   currentProfileElement,
   profileElementById,
+  profileElements,
 } from '../lib/profile/elements';
 import { profileNameColour } from '../lib/profile/name-colours';
 import { countryName } from '../lib/profile/countries';
+import { filePictureForFrame } from '../lib/profile/frame-picture';
 import { getProfileRepository } from '../lib/profile/repository';
 import type { ProfileCommentKind, ProfileVisibility } from '../lib/profile/types';
 import { usePublicProfile } from '../lib/profile/use-public-profile';
@@ -34,9 +36,10 @@ import CountryFlag from './CountryFlag';
 import ElementComments from './ElementComments';
 import { useForum } from './ForumProvider';
 import ProfileAvatar from './ProfileAvatar';
-import ProfileBlocks, { type ProfileBlockMap } from './ProfileBlocks';
+import ProfileBlocks, { type ProfileBlockContent, type ProfileBlockMap } from './ProfileBlocks';
+import SheetImage from './SheetImage';
 import dynamic from 'next/dynamic';
-import { layoutOrDefault, type ProfileLayout } from '../lib/profile/layout';
+import { layoutOrDefault, textBoxReportWords, type ProfileLayout, type ProfileLayoutBlock } from '../lib/profile/layout';
 import ProfileBoardActivity from './ProfileBoardActivity';
 import ProfileCommentMenu, { type ProfileCommentOption } from './ProfileCommentMenu';
 import ProfileCommentPin from './ProfileCommentPin';
@@ -191,6 +194,14 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
 
   // SAVE LAYOUT: stored on the profile (null = the default), then read back so the page draws what the store holds.
   // A refusal throws with words the editor's bar shows (layoutSaveProblem in ../lib/profile/layout.ts).
+  // A PICTURE FRAME's own [ FILE A PICTURE ] (Luke, 2026-12-06: "1a 2b"): into the PICTURE history, never the main picture.
+  const filePicture = async (file: File) => {
+    const id = await filePictureForFrame({ file, userId, name: displayName, repository, nextVersion: profile.avatar.versions.length + 1 });
+    // The page draws the frame from the profile it holds: read the new picture in before the frame points at it.
+    await refresh().catch(() => undefined);
+    return id;
+  };
+
   const saveLayout = async (next: ProfileLayout | null) => {
     await repository.saveProfile(userId, { layout: next });
     // Stored by now: a failed read-back must not say "not saved" (the next read, or the store's own push, brings it).
@@ -416,13 +427,60 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
     },
   };
 
+  // The blocks that carry their own content (SPEC-profile-pages.md, push 5a): up to four TEXT BOXES, each with its
+  // own words, and a PICTURE FRAME holding one of the owner's filed pictures. Drawn from the block itself, so the
+  // layout editor shows what is being typed or chosen before it is saved. A box with no words, or a frame with no
+  // picture (or one whose picture is gone), draws nothing and is not shown to visitors.
+  const own = (block: ProfileLayoutBlock): ProfileBlockContent | undefined => {
+    if (block.kind === 'textbox') {
+      const title = block.text?.title.trim() ?? '';
+      const words = block.text?.words.trim() ?? '';
+      return {
+        title: title === '' ? 'TEXT BOX' : title,
+        node:
+          words === '' ? null : (
+            <div className="flex min-h-full flex-col">
+              <p className="flex-1 whitespace-pre-line p-3 text-prose leading-normal wrap-anywhere text-ink">{words}</p>
+              {/* The red [ ! ] for what a box says (Luke's Q1, A pending): the usual account report, starting with the
+                  box's words. Hidden for the owner and for guests, as everywhere. */}
+              <p className="flex justify-end px-3 pb-2">
+                <ReportKey label="[ ! ]" className={`${PLATE} max-sm:min-h-tap max-sm:min-w-tap`} target={{ accountId: userId, name: displayName, note: `ON THEIR PROFILE, A TEXT BOX:\n${textBoxReportWords(block.text)}` }} />
+              </p>
+            </div>
+          ),
+      };
+    }
+    if (block.kind === 'frame') {
+      // One of the owner's own uploads (Luke's Q2, A pending), drawn whole. The block's window is the frame: code
+      // draws no frame art (art.md).
+      const shown = profileElementById(profile, 'picture', block.pictureId);
+      return {
+        node:
+          shown === undefined ? null : (
+            <div className="profile-frame" data-frame-picture={shown.id}>
+              <SheetImage src={shown.src} alt={shown.credit} width={480} height={480} fit={{ mode: 'contain' }} />
+            </div>
+          ),
+      };
+    }
+    return undefined;
+  };
+
   return (
     <div data-profile-page>
       {/* The owner arranging the page (push 2): the same blocks in the editor, loaded only now. */}
       {editingLayout && owner ? (
-        <ProfileLayoutEditor layout={layout} blocks={blocks} onSave={saveLayout} onClose={() => setEditingLayout(false)} />
+        <ProfileLayoutEditor
+          layout={layout}
+          blocks={blocks}
+          own={own}
+          pictures={profileElements(profile, 'picture').map((element) => ({ id: element.id, tag: element.tag }))}
+          onFilePicture={filePicture}
+          onSave={saveLayout}
+          onClose={() => setEditingLayout(false)}
+        />
       ) : (
-        <ProfileBlocks layout={layout} blocks={blocks} />
+        <ProfileBlocks layout={layout} blocks={blocks} own={own} />
       )}
 
       {customising ? <ProfileCustomiserWindow userId={userId} onClose={() => setCustomising(false)} /> : null}

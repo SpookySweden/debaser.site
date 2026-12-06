@@ -43,7 +43,11 @@ export type ProfileBlockKind =
   | 'board'
   | 'letters'
   | 'playlists'
-  | 'room';
+  | 'room'
+  // Push 5a (Luke, 2026-12-05: "TEXT BOX (Recommended), SHOWCASE (Recommended), PICTURE FRAME"): blocks that carry their
+  // own content in the layout, so a page may hold more than one of a kind.
+  | 'textbox'
+  | 'frame';
 
 /** What the rules know about one kind. Sizes are in grid cells: `w` columns, `h` rows. */
 export type ProfileBlockSpec = {
@@ -56,7 +60,20 @@ export type ProfileBlockSpec = {
    * and BLOCK, which must always be reachable (SPEC part 1, "Blocks at first").
    */
   required?: boolean;
+  /** How many of it one page may hold; one when unset. */
+  most?: number;
+  /** The size + BLOCK gives it, for a kind the default page does not place (else its size there). */
+  start?: { w: number; h: number };
 };
+
+/** A TEXT BOX's own words: a title and the owner's text, plain, as typed. */
+export type TextBoxWords = { title: string; words: string };
+
+/** A TEXT BOX's title, and its words: the bio's limit (SPEC part 1, "Blocks at first"). */
+export const TEXT_BOX_TITLE_MAX = 40;
+export const TEXT_BOX_WORDS_MAX = 400;
+/** The most of a TEXT BOX a report copies: its title and its words, and nothing else (coordinator-1206, 2026-12-06). */
+export const TEXT_BOX_REPORT_MAX = TEXT_BOX_TITLE_MAX + TEXT_BOX_WORDS_MAX;
 
 export const PROFILE_BLOCKS: Record<ProfileBlockKind, ProfileBlockSpec> = {
   // At least 3 rows: its title line, the comment menu, the country and the status line need them.
@@ -72,19 +89,34 @@ export const PROFILE_BLOCKS: Record<ProfileBlockKind, ProfileBlockSpec> = {
   playlists: { label: 'PLAYLISTS', min: { w: 3, h: 2 }, max: { w: 12, h: 12 } },
   // The room needs width: its characters walk across it.
   room: { label: 'ROOM', min: { w: 8, h: 4 }, max: { w: 12, h: 14 } },
+  // The owner's words; up to four on a page. Three columns at least, so a title and a line of words fit beside the
+  // editor's keys.
+  textbox: { label: 'TEXT BOX', min: { w: 3, h: 3 }, max: { w: 12, h: 12 }, most: 4, start: { w: 4, h: 4 } },
+  // One more of the owner's own filed pictures, with no comments.
+  frame: { label: 'PICTURE FRAME', min: { w: 2, h: 3 }, max: { w: 8, h: 14 }, start: { w: 3, h: 6 } },
 };
 
 export const PROFILE_BLOCK_KINDS = Object.keys(PROFILE_BLOCKS) as ProfileBlockKind[];
 
+/** How many of a kind one page may hold. */
+export const mostOf = (kind: ProfileBlockKind): number => PROFILE_BLOCKS[kind].most ?? 1;
+
 /** One block placed on the grid: its top-left cell (`x` column, `y` row, both from 0) and its size in cells. */
 export type ProfileLayoutBlock = {
-  /** Unique within the layout. Today's kinds appear once each, so the kind is the id. */
+  /**
+   * Unique within the layout. A kind a page holds once has the kind as its id; one it may hold more of numbers them
+   * (`textbox-1`, `textbox-2`).
+   */
   id: string;
   kind: ProfileBlockKind;
   x: number;
   y: number;
   w: number;
   h: number;
+  /** A TEXT BOX's words (only a TEXT BOX keeps them). */
+  text?: TextBoxWords;
+  /** A PICTURE FRAME's picture: the id of one of the owner's filed pictures (P1, P2...). Unset: none chosen yet. */
+  pictureId?: string;
 };
 
 export type ProfileLayout = ProfileLayoutBlock[];
@@ -131,15 +163,38 @@ function overlaps(a: ProfileLayoutBlock, b: ProfileLayoutBlock): boolean {
 
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 
+/** Typed words kept as plain text: line ends made one kind, and every other control character taken out. */
+const CONTROL = /[\u0000-\u0009\u000B-\u001F\u007F]/g;
+// Half of an emoji (a surrogate without its pair) is not text, and the database refuses JSON that holds one.
+const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+export const plainWords = (text: string): string => text.replace(/\r\n?/g, '\n').replace(CONTROL, '').replace(HALF, '');
+
+/** A picture's id as the stores write them: no spaces, no quotes or angle brackets, not too long. */
+const PICTURE_ID = /^[^\s"'<>]{1,100}$/;
+
+/** A TEXT BOX's words read from anything, or the reason they can't be kept. */
+function readWords(raw: unknown): TextBoxWords | string {
+  if (raw === undefined || raw === null) return { title: '', words: '' };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return 'has words of the wrong shape';
+  const { title = '', words = '' } = raw as Record<string, unknown>;
+  if (typeof title !== 'string' || typeof words !== 'string') return 'has words of the wrong shape';
+  const clean = { title: plainWords(title), words: plainWords(words) };
+  if (clean.title.length > TEXT_BOX_TITLE_MAX) return `has a title longer than ${TEXT_BOX_TITLE_MAX}`;
+  if (clean.words.length > TEXT_BOX_WORDS_MAX) return `has words longer than ${TEXT_BOX_WORDS_MAX}`;
+  return clean;
+}
+
 export type LayoutCheck = { ok: true; layout: ProfileLayout } | { ok: false; problems: string[] };
 
 /**
  * Whether something is a layout the page may draw, and if not, every reason why. Accepts anything (a stored
- * value can be any shape) and returns a clean copy that holds only the known fields.
+ * value can be any shape) and returns a clean copy that holds only the known fields: a TEXT BOX's words (plain text,
+ * capped) and a PICTURE FRAME's picture id, and nothing else a request added.
  *
- * Refused: not a list; more than 24 blocks; an unknown kind; a duplicated id; a kind placed twice (every kind is
- * single today); a block outside the 12 columns or below row 60; a size outside its kind's smallest and largest;
- * two blocks overlapping; and a layout without exactly one NAME CARD.
+ * Refused: not a list; more than 24 blocks; an unknown kind; a duplicated id; a kind placed more often than its
+ * `most` (four TEXT BOXes, one of every other kind); a block outside the 12 columns or below row 60; a size outside its
+ * kind's smallest and largest; words of the wrong shape or past their caps; a picture id that is not one; two blocks
+ * overlapping; and a layout without exactly one NAME CARD.
  */
 export function checkLayout(value: unknown): LayoutCheck {
   if (!Array.isArray(value)) return { ok: false, problems: ['not a list of blocks'] };
@@ -148,7 +203,7 @@ export function checkLayout(value: unknown): LayoutCheck {
 
   const layout: ProfileLayout = [];
   const ids = new Set<string>();
-  const kinds = new Set<ProfileBlockKind>();
+  const kinds = new Map<ProfileBlockKind, number>();
 
   value.forEach((raw: unknown, index) => {
     const at = `block ${index + 1}`;
@@ -167,7 +222,9 @@ export function checkLayout(value: unknown): LayoutCheck {
     const id = typeof entry.id === 'string' && entry.id.length > 0 && entry.id.length <= 40 ? entry.id : null;
     if (id === null) problems.push(`${at} has no id`);
     else if (ids.has(id)) problems.push(`${at} repeats the id ${id}`);
-    if (kinds.has(kind as ProfileBlockKind)) problems.push(`${spec.label} is placed twice`);
+    const placed = (kinds.get(kind as ProfileBlockKind) ?? 0) + 1;
+    const most = mostOf(kind as ProfileBlockKind);
+    if (placed === most + 1) problems.push(most === 1 ? `${spec.label} is placed twice` : `${spec.label} is placed more than ${most} times`);
 
     const { x, y, w, h } = entry;
     if (!isWhole(x) || !isWhole(y) || !isWhole(w) || !isWhole(h)) {
@@ -181,8 +238,18 @@ export function checkLayout(value: unknown): LayoutCheck {
     if (w > spec.max.w || h > spec.max.h) problems.push(`${spec.label} is bigger than it may be`);
 
     if (id !== null) ids.add(id);
-    kinds.add(kind as ProfileBlockKind);
-    layout.push({ id: id ?? `${kind}-${index}`, kind: kind as ProfileBlockKind, x, y, w, h });
+    kinds.set(kind as ProfileBlockKind, placed);
+    const block: ProfileLayoutBlock = { id: id ?? `${kind}-${index}`, kind: kind as ProfileBlockKind, x, y, w, h };
+    if (kind === 'textbox') {
+      const words = readWords(entry.text);
+      if (typeof words === 'string') problems.push(`${spec.label} ${words}`);
+      else block.text = words;
+    }
+    if (kind === 'frame' && entry.pictureId !== undefined && entry.pictureId !== null) {
+      if (typeof entry.pictureId === 'string' && PICTURE_ID.test(entry.pictureId)) block.pictureId = entry.pictureId;
+      else problems.push(`${spec.label} has a picture that is not one`);
+    }
+    layout.push(block);
   });
 
   for (let i = 0; i < layout.length; i += 1) {
@@ -204,32 +271,48 @@ export function checkLayout(value: unknown): LayoutCheck {
 
 /* The editor's moves (push 2, `ProfileLayoutEditor.tsx`). Pure, so the check tests them without a browser. */
 
-/** Whether two layouts place the same blocks in the same places, whatever order they were listed in. */
+/**
+ * Whether two layouts place the same blocks in the same places, holding the same words and pictures, whatever order
+ * they were listed in.
+ */
 export function sameLayout(a: ProfileLayout, b: ProfileLayout): boolean {
   const key = (layout: ProfileLayout) =>
-    JSON.stringify(readingOrder(layout).map(({ id, kind, x, y, w, h }) => [id, kind, x, y, w, h]));
+    JSON.stringify(
+      readingOrder(layout).map(({ id, kind, x, y, w, h, text, pictureId }) => [id, kind, x, y, w, h, text?.title ?? null, text?.words ?? null, pictureId ?? null]),
+    );
   return key(a) === key(b);
 }
 
-/** The kinds a layout leaves off, in the order the + BLOCK list shows them. */
+/** The kinds a layout can take one more of, in the order the + BLOCK list shows them. */
 export function kindsNotPlaced(layout: ProfileLayout): ProfileBlockKind[] {
-  return PROFILE_BLOCK_KINDS.filter((kind) => !layout.some((block) => block.kind === kind));
+  return PROFILE_BLOCK_KINDS.filter((kind) => layout.filter((block) => block.kind === kind).length < mostOf(kind));
+}
+
+/** The id a new block of a kind gets: the kind itself for a kind held once, else the first free `kind-n`. */
+function newBlockId(layout: ProfileLayout, kind: ProfileBlockKind): string {
+  if (mostOf(kind) === 1) return kind;
+  for (let n = 1; ; n += 1) {
+    if (!layout.some((block) => block.id === `${kind}-${n}`)) return `${kind}-${n}`;
+  }
 }
 
 /**
  * The layout with one more block, put at the first free place reading top to bottom, then left to right: its size
- * on the default layout if that fits anywhere, else its smallest. `null` when the page has no room for it.
+ * on the default layout (or its `start` size, for a kind the default does not place) if that fits anywhere, else its
+ * smallest. `null` when the page has no room for it, or already
+ * holds as many of it as it may. A new TEXT BOX starts with no words; a new PICTURE FRAME with no picture.
  */
 export function placeBlock(layout: ProfileLayout, kind: ProfileBlockKind): ProfileLayout | null {
-  if (layout.some((block) => block.kind === kind) || layout.length >= PROFILE_GRID.maxBlocks) return null;
+  if (!kindsNotPlaced(layout).includes(kind) || layout.length >= PROFILE_GRID.maxBlocks) return null;
   const usual = DEFAULT_PROFILE_LAYOUT.find((block) => block.kind === kind);
-  const sizes = [usual === undefined ? null : { w: usual.w, h: usual.h }, PROFILE_BLOCKS[kind].min].filter(
+  const sizes = [usual === undefined ? (PROFILE_BLOCKS[kind].start ?? null) : { w: usual.w, h: usual.h }, PROFILE_BLOCKS[kind].min].filter(
     (size): size is { w: number; h: number } => size !== null,
   );
+  const id = newBlockId(layout, kind);
   for (const { w, h } of sizes) {
     for (let y = 0; y + h <= PROFILE_GRID.maxRows; y += 1) {
       for (let x = 0; x + w <= PROFILE_GRID.columns; x += 1) {
-        const candidate: ProfileLayoutBlock = { id: kind, kind, x, y, w, h };
+        const candidate: ProfileLayoutBlock = { id, kind, x, y, w, h, ...(kind === 'textbox' ? { text: { title: '', words: '' } } : {}) };
         if (!layout.some((block) => overlaps(block, candidate))) return [...layout, candidate];
       }
     }
@@ -253,9 +336,37 @@ export function nudgeBlock(layout: ProfileLayout, id: string, nudge: LayoutNudge
   return checkLayout(next).ok ? next : null;
 }
 
-/** The layout without one block (its content is kept; only its place goes). The NAME CARD cannot be taken off. */
+/**
+ * The layout without one block. A block of the page's own content keeps it (only its place goes); a TEXT BOX or a
+ * PICTURE FRAME takes its words or its choice of picture with it, since the layout is where they live. The NAME CARD
+ * cannot be taken off.
+ */
 export function removeBlock(layout: ProfileLayout, id: string): ProfileLayout {
   return layout.filter((block) => block.id !== id || PROFILE_BLOCKS[block.kind].required === true);
+}
+
+/** The layout with one TEXT BOX's words changed (plain text, cut to their caps as the box's fields cut them). */
+export function withBoxWords(layout: ProfileLayout, id: string, text: TextBoxWords): ProfileLayout {
+  // Cleaned again after the cut, which can split an emoji at the cap.
+  const cut = (words: string, most: number) => plainWords(plainWords(words).slice(0, most));
+  const clean = { title: cut(text.title, TEXT_BOX_TITLE_MAX), words: cut(text.words, TEXT_BOX_WORDS_MAX) };
+  return layout.map((block) => (block.id === id && block.kind === 'textbox' ? { ...block, text: clean } : block));
+}
+
+/** The layout with one PICTURE FRAME's picture chosen, or cleared with `null`. */
+export function withFramePicture(layout: ProfileLayout, id: string, pictureId: string | null): ProfileLayout {
+  return layout.map((block) => {
+    if (block.id !== id || block.kind !== 'frame') return block;
+    const { pictureId: _old, ...rest } = block;
+    void _old;
+    return pictureId === null ? rest : { ...rest, pictureId };
+  });
+}
+
+/** What a report about a TEXT BOX carries: its title and its words, at most `TEXT_BOX_REPORT_MAX` characters. */
+export function textBoxReportWords(text: TextBoxWords | undefined): string {
+  if (text === undefined) return '';
+  return [text.title.trim(), text.words.trim()].filter((part) => part.length > 0).join('\n').slice(0, TEXT_BOX_REPORT_MAX);
 }
 
 /**
