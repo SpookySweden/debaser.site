@@ -12,7 +12,8 @@
  *    0.6 s) and are there; a reload, another page, a page opened from the site (a same-site referrer) have no gate; a new tab
  *    typed does; the sky is sent flying in; the first-visit tour waits for the gate.
  * C  NOT HERE: under reduced motion no fly-in and no fade, but the gate and the click; never on /m, in a frame, or on a sign-in's
- *    return; with the page's scripts all blocked the gate still enters; no sideways scroll at 390 wide.
+ *    return; a profile opening in its owner's other background has it step aside; with the page's scripts all blocked the gate
+ *    still enters; no sideways scroll at 390 wide.
  * --shots: pictures at 1366 x 768 for Luke (the gate before the click, the fly-in midway, the fly-in landed, after entering).
  */
 const { chromium } = require('playwright-core');
@@ -226,6 +227,25 @@ async function partC(browser) {
     const { context, page } = await open(browser);
     await go(page, path);
     check(!(await gateUp(page)), `${name}: no gate`);
+    await context.close();
+  }
+  // A profile opening in its owner's look (PROFILE PAGES 3b, its first-paint script runs after the gate's): another background
+  // put on has the gate step aside before the first paint; a look with no background of its own leaves it up. The look comes
+  // through the profile page's mock-only `?look=` seam.
+  for (const [name, backdrop, expectUp] of [
+    ["a profile in its owner's look with FLUID", 'fluid', false],
+    ["a profile whose owner's look has no background", null, true],
+  ]) {
+    const { context, page } = await open(browser);
+    const look = encodeURIComponent(JSON.stringify({ v: 1, theme: null, constitution: null, backdrop }));
+    await go(page, `/profile/gate-drive-owner?look=${look}`);
+    const state = await page.evaluate(() => ({
+      gate: document.documentElement.getAttribute('data-gate'),
+      backdrop: document.documentElement.getAttribute('data-backdrop'),
+      entered: window.sessionStorage.getItem('debaser.gate.entered'),
+    }));
+    const ok = expectUp ? state.gate === 'up' && state.backdrop === 'starfieldplus' : state.gate === null && state.backdrop === backdrop && state.entered === '1';
+    check(ok, `${name}: ${expectUp ? 'the gate stays up' : 'the gate steps aside at once, and the visit counts as begun'}`, JSON.stringify(state));
     await context.close();
   }
   {

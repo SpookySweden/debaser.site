@@ -110,6 +110,15 @@ export function gateBootScript(): string {
     '},true);',
     'w.addEventListener("keyup",function(e){if(busy())eat(e);},true);',
     `document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById(${k(GATE_BUTTON_ID)});if(b&&up())b.focus({preventScroll:true});});`,
+    // The gate is only ever over the stars. A page that puts another background on (a profile opening in its owner's look,
+    // `../profile/look-boot.ts`, whose script runs after this one) has it step aside at once: no fade, the visit counted as
+    // begun. Heard as a microtask, so before that page's first paint.
+    'if(w.MutationObserver){var mo=new MutationObserver(function(){',
+    'if(!up()){mo.disconnect();return;}',
+    'if(d.getAttribute("data-backdrop")==="starfieldplus")return;',
+    `mo.disconnect();try{s.setItem(${k(GATE_ENTERED_KEY)},"1");}catch(e){}d.removeAttribute(${k(GATE_MARK)});`,
+    `try{w.dispatchEvent(new Event(${k(GATE_ENTERED_EVENT)}));}catch(e){}`,
+    '});mo.observe(d,{attributes:true,attributeFilter:["data-backdrop","data-gate"]});}',
     '}catch(e){}})();',
   ].join('');
 }

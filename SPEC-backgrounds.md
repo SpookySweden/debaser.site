@@ -814,7 +814,9 @@ browser whose background is STARFIELDPLUS (coordinator's A, 2026-12-01). Never i
 and under it); never on a sign-in's return (`?code=` or `#access_token=` / `#error_description=` in the address: the Google
 return lands on `/account` or `/media`); never in a window the site opened (an opener on this site: REMOTE's unlock pop-up); never
 when the page came from a page of this site (a same-site referrer: the same visit); never in a browser a script drives
-(`navigator.webdriver`) unless it sets localStorage `debaser.gate.drive`. The tab's own mark is `sessionStorage`
+(`navigator.webdriver`) unless it sets localStorage `debaser.gate.drive`. The gate is only ever over the stars: a page that puts
+another background on before its first paint (a profile opening in its owner's look, PROFILE PAGES 3b, whose script runs after
+the gate's) has it step aside at once, with no fade, the visit counted as begun. The tab's own mark is `sessionStorage`
 `debaser.gate.entered`; nothing else is stored. No PREFERENCES switch (coordinator).
 
 **How.** The gate's keys and press are plain script in the boot script, not React, so a slow bundle or a failed sky can never
