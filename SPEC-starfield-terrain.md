@@ -1,7 +1,6 @@
 # SPEC: STARFIELD TERRAIN (R1206-09): real planets, orbit to surface, in Luke's LOD stages
 Written by the TERRAIN SCOUT (read-only, Opus 5.5), 2026-12-06; settled and committed by coordinator-1206 the same day.
-Questions 2-3 at the end are open with Luke: the builder starts on the recommended answers and changes course if he picks
-otherwise (his answer is written in here, dated, word for word). Question 1 is answered (time, below). Question 4 is settled: our own free method.
+Every question at the end is settled: 1-3 answered by Luke, 4 by the coordinator.
 Background: `I:\DEBASER\sessions\scouts\R1206-09.md` (how the descent works now and the ground's bugs, B1-B14),
 `I:\DEBASER\sessions\reuse-cards\R1206-09.md` (the REUSE CARD), `SPEC-starfield-descent.md` (pushes 1-7a, live),
 `I:\DEBASER\sessions\scouts\SPEC-starfield-3.md` (CYCLICAL OMEGA, D10 and "What may be imported").
@@ -223,15 +222,11 @@ coordinator, push on the coordinator's word, deploy-status, npm run read, docs/S
      changes as it eases;
    - the rate and its readout are one piece shared with CYCLICAL OMEGA's time controls (SPEC-starfield-3 D10);
    - "Universe Sandbox 2" names the feel only.
-2. **What colours should the land be?**
-   - **Natural colours, tinted by each world (Recommended):** green forests, sand deserts, white ice, blue-teal seas,
-     each shifted toward its world's own colour and the theme, so a red world has rust deserts and dark crimson forests.
-   - **The world's one colour:** every biome a shade of the planet's colour, closest to today's look, most stylised.
-   - **Wild colours per world:** each world its own invented palette (violet forests, teal deserts), alien.
-3. **How should the mouse move you close to a planet?**
-   - **Grab the ground (Recommended):** drag slides the land under the pointer, the wheel goes down toward where you
-     point, right-drag turns and tilts; left alone it drifts slowly over the land.
-   - **As now, smoothed:** drag still turns the view round the planet, just softer and never losing the horizon.
+2. **Land colours: ANSWERED.** Luke, 2026-12-06 ~18:50Z, in the question box: "Natural, tinted (Recommended)": green
+   forests, sand deserts, white ice, blue-teal seas, each shifted toward its world's own colour and the theme.
+3. **The mouse close to a planet: ANSWERED.** Luke, 2026-12-06 ~18:50Z, in the question box: "Grab the ground
+   (Recommended)": drag slides the land under the pointer, the wheel goes toward where you point, right-drag turns and
+   tilts, left alone it drifts slowly over the land.
 4. **Mountains: SETTLED by coordinator-1206, 2026-12-06: our own free erosion method** (ridges and eroded slopes from
    derivative-damped noise and the rain-shadow and river pass; nothing MPL comes into the site, so nothing to ask Luke).
 
