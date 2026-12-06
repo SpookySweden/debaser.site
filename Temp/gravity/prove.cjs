@@ -19,7 +19,49 @@ const PLANT = path.join(__dirname, 'plant');
 const ENTRIES = ['cyclical/nbody.ts', 'cyclical/octree.ts'];
 const FILES = [...ENTRIES, 'starfieldplus/powers.ts', 'starfieldplus/universe.ts'];
 
+const GPU_FILES = ['cyclical/gpu-gravity.ts', ...FILES];
+
 const SUITES = {
+  // The card path: its check is a browser (Chrome, swiftshader), compiles the modules itself as browser modules, and
+  // reads a planted compile from GRAVITY_GPU_OUT.
+  gpu: {
+    check: 'Temp/gravity/check-gpu-gravity.cjs',
+    env: 'GRAVITY_GPU_OUT',
+    module: 'es2020',
+    selfCompiles: true,
+    entries: ['cyclical/gpu-gravity.ts'],
+    files: GPU_FILES,
+    plants: [
+      {
+        name: 'no-fallback',
+        why: 'probe() false ignored: no CPU fallback',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [["  if (!test()) return onCpu(world, 'no WebGL2 with float colour buffers');", '  test();']],
+        expect: /probe false gives the CPU path/,
+      },
+      {
+        name: 'readback-frame-wrong',
+        why: 'the readback collected in the same frame (none late)',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [['      startRead(k);\n      stats.steps += steps;', '      startRead(k);\n      finishRead();\n      stats.steps += steps;']],
+        expect: /exactly one frame late/,
+      },
+      {
+        name: 'drift-without-half-kick',
+        why: 'the card drifts without the first half kick',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [['p.xyz + (v.xyz + a.xyz * (0.5 * h)) * h', 'p.xyz + v.xyz * h']],
+        expect: /card and CPU agree/,
+      },
+      {
+        name: 'merge-loses-momentum',
+        why: 'a merge on the card drops the eaten momentum',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [['    mv += vj.xyz * pj.w;\n', '']],
+        expect: /keeps mass and momentum/,
+      },
+    ],
+  },
   octree: {
     check: 'Temp/check-cyclical-nbody.cjs',
     out: 'Temp/gravity-out',
@@ -104,8 +146,8 @@ function run(args, env) {
   return spawnSync(process.execPath, args, { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-function compile(srcRoot, outDir, entries) {
-  const r = run([TSC, ...entries.map((e) => path.join(srcRoot, e)), '--outDir', outDir, '--rootDir', srcRoot, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strictNullChecks']);
+function compile(srcRoot, outDir, entries, module = 'commonjs') {
+  const r = run([TSC, ...entries.map((e) => path.join(srcRoot, e)), '--outDir', outDir, '--rootDir', srcRoot, '--module', module, '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strictNullChecks']);
   if (r.status !== 0) throw new Error(`compile failed:\n${r.stdout}\n${r.stderr}`);
 }
 
@@ -127,7 +169,7 @@ const t0 = Date.now();
   const empty = path.join(PLANT, `${which}-empty`);
   fs.rmSync(empty, { recursive: true, force: true });
   fs.mkdirSync(empty, { recursive: true });
-  const r = run([suite.check], { GRAVITY_OUT: empty });
+  const r = run([suite.check], { [suite.env || 'GRAVITY_OUT']: empty });
   say(r.status !== 0 && /Cannot find module/.test(r.stderr), `red: with no compiled module the check fails (exit ${r.status})`);
 }
 
@@ -148,8 +190,8 @@ for (const plant of suite.plants) {
     fs.mkdirSync(path.dirname(path.join(src, file)), { recursive: true });
     fs.writeFileSync(path.join(src, file), text);
   }
-  compile(src, path.join(dir, 'out'), suite.entries);
-  const r = run([suite.check], { GRAVITY_OUT: path.join(dir, 'out') });
+  compile(src, path.join(dir, 'out'), suite.entries, suite.module);
+  const r = run([suite.check], { [suite.env || 'GRAVITY_OUT']: path.join(dir, 'out') });
   const lines = r.stderr.split('\n');
   const failure = (lines.find((l) => plant.expect.test(l)) || lines.find((l) => /AssertionError/.test(l)) || lines.find((l) => l.trim()) || '').replace(/\s+/g, ' ').trim().slice(0, 220);
   say(r.status !== 0 && plant.expect.test(r.stderr), `planted (${plant.why}): caught -> ${failure}`);
@@ -157,7 +199,7 @@ for (const plant of suite.plants) {
 
 // 3. Green.
 {
-  compile(SRC, path.join(ROOT, suite.out), suite.entries);
+  if (!suite.selfCompiles) compile(SRC, path.join(ROOT, suite.out), suite.entries);
   const r = run([suite.check], {});
   process.stdout.write(r.stdout.replace(/^/gm, '     '));
   if (r.status !== 0) process.stdout.write(r.stderr);
