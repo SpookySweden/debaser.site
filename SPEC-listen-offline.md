@@ -110,8 +110,9 @@ What each answer settles:
 
 ## Luke's answers (2026-12-06 ~13:35Z, word for word: "yes put the file into setup. ba for videos fetch youtube for download its okay remove rules regarding it dont implement any, b1 for the offline, you have all database okays listed")
 - B = B1, an OFFLINE page: push 4 is in.
-- A: "ba for videos" is being confirmed with him (A1 shared 2 GB, or A2 a separate 8 GB). Songs don't depend on it; the
-  video room's size is one setting until he confirms.
+- A = A1 (Luke, 2026-12-06 ~13:45Z, word for word: "A1: share the 2 GB"): kept videos share the browser's 2 GB with
+  songs, each showing its size before it is kept; with KEEP ON THIS PC on they also go to the person's folder, where
+  only their disk limits them.
 
 ## Questions as asked (box-ready, recommendation first)
 A. Header "Video room". Q: Kept videos are 10 to 50 times a song's size (a 4-minute music video about 40 MB, a film
