@@ -698,7 +698,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   3dce880d, 2026-12-06): a plain-word question box at the head of FIND A BUILD, read on the server by a word matcher
   (no AI, no library) into READ AS keys you can take off, then the builds that fit; 20 questions an hour and 60 a day per
   visitor, kept in the server's memory only, said in words with when it lifts; route `/api/leaguebot/ask`;
-  `Temp/check-leaguebot-ask.cjs`, drive step 1b. WAITING ON LUKE: double-click
+  `Temp/check-leaguebot-ask.cjs`, drive step 1b. Push 5 (THE FREE RUNGS, live 994bcf7e, 2026-12-06): a question the
+  matcher isn't sure of goes, as words only, to the saved answers (`asks.json`, 20,000 at most), then Groq
+  (`openai/gpt-oss-20b`, 200 calls a day), then Cloudflare (`@cf/openai/gpt-oss-20b`, 65 a day), 120 calls an hour
+  site-wide (`free-rungs.ts`, `free-day.json`); ANSWERED BY names who answered. A QUICK GUESS until Luke's keys are
+  placed in site.env (the coordinator runs `site-free-keys.cjs`; the names are in `merge-pasted-keys.cjs` since
+  575214de) and the site rebuilds. WAITING ON LUKE: double-click
   `scripts/host/register-leaguebot-builds-task.cmd` on SERVER for the daily refresh (05:30; it never spends; remove with
   `schtasks /delete /tn DebaserLeaguebotBuilds /f`).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
