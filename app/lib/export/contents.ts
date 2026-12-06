@@ -197,16 +197,19 @@ async function readPages(reader: ExportReader, part: ExportPart, filter: (query:
   const rows: ExportRow[] = [];
   // The owner column is read alongside, so `ownRows` can check it, and dropped from what the file keeps unless asked for.
   const ownerExtra = part.owner !== undefined && !part.columns.split(',').includes(part.owner) ? `,${part.owner}` : '';
-  for (let from = 0; ; from += PAGE_ROWS) {
+  // Until a page comes back empty, moving on by what actually came: a server that sends fewer rows per request than asked
+  // (its own row cap) still gives the whole part, at the cost of one last empty read.
+  for (let from = 0; ; ) {
     let query = filter(reader.from(part.table).select(part.columns + ownerExtra));
     if (part.liveOnly !== undefined) query = query.is(part.liveOnly, null);
     for (const column of part.order) query = query.order(column, { ascending: true });
     const { data, error } = await query.range(from, from + PAGE_ROWS - 1);
     if (error !== null) throw new Error(error.message);
     const page = (data ?? []) as ExportRow[];
+    if (page.length === 0) return { rows, capped: false };
     rows.push(...page);
     if (rows.length >= room) return { rows: rows.slice(0, room), capped: true };
-    if (page.length < PAGE_ROWS) return { rows, capped: false };
+    from += page.length;
   }
 }
 
@@ -237,6 +240,8 @@ export async function gatherMyThings(reader: ExportReader, member: ExportMember)
         ({ rows, capped } = await readPages(reader, part, (query) => query.eq(owner, me), MAX_ROWS_PER_PART));
         rows = withoutOwner(part, ownRows(part, rows, me));
       } else {
+        // A part this one reads from could not be read: this one is not known either, rather than shown as empty.
+        if (part.linked!.from.some((source) => result.failed.some((failed) => failed.part === source.part))) throw new Error('a part it reads from failed');
         const ids = idsFrom(part, result.parts);
         const column = part.linked!.column;
         for (let at = 0; at < ids.length && !capped; at += IDS_PER_ASK) {

@@ -40,7 +40,7 @@ const A = 'aaaaaaaa-0000-4000-8000-00000000000a';
 const B = 'bbbbbbbb-0000-4000-8000-00000000000b';
 
 /** A reader that records every query and answers from `tables`, honouring the filters unless `loose` (a broken row rule). */
-function recordingReader(tables, { loose = false, failTable = null } = {}) {
+function recordingReader(tables, { loose = false, failTable = null, serverCap = null } = {}) {
   const asked = [];
   const inner = createMockExportReader(tables);
   const everything = createMockExportReader(tables);
@@ -57,7 +57,8 @@ function recordingReader(tables, { loose = false, failTable = null } = {}) {
             in(c, v) { query.in.push([c, [...v]]); if (!loose) real = real.in(c, v); return filter; },
             is(c, v) { query.is.push([c, v]); if (!loose) real = real.is(c, v); return filter; },
             order(c, o) { query.order.push(c); real = real.order(c, o); return filter; },
-            range(f, t) { query.range = [f, t]; real = real.range(f, t); return filter; },
+            // A server row cap: fewer rows per request than asked for, as PostgREST's max-rows does.
+            range(f, t) { query.range = [f, t]; real = real.range(f, serverCap === null ? t : Math.min(t, f + serverCap - 1)); return filter; },
             then(done, failed) {
               if (table === failTable) return Promise.resolve({ data: null, error: { message: 'relation "secret_internal" does not exist' } }).then(done, failed);
               return real.then(done, failed);
@@ -126,8 +127,8 @@ const rowsNaming = (gathered, id) => Object.entries(gathered.parts).flatMap(([ke
 
   await step('COMMS: the read itself asks for A\'s lines only (author_id = A); the conversation and names only for "to whom"', () => {
     const lines = asked.filter((q) => q.table === 'comms_messages');
-    assert.equal(lines.length, 1);
-    assert.deepEqual(lines[0].eq, [['author_id', A]]);
+    assert.ok(lines.length >= 1);
+    for (const read of lines) assert.deepEqual(read.eq, [['author_id', A]]);
     assert.deepEqual(gathered.parts['comms-lines'].map((r) => r.body), ['YOUR LINE.']);
     assert.deepEqual(gathered.parts['comms-conversations'].map((r) => [r.participant_a, r.participant_b]), [[A, B]]);
     assert.deepEqual(gathered.parts['comms-people'].map((r) => r.display_name).sort(), ['SOMEONE ELSE', 'YOU']);
@@ -161,7 +162,7 @@ const rowsNaming = (gathered, id) => Object.entries(gathered.parts).flatMap(([ke
     }
   });
 
-  await step('paged and chunked reads come back whole: 2500 plays, a reply in each of 250 threads', async () => {
+  await step('paged and chunked reads come back whole: 2500 plays, a reply in each of 250 threads, even past a 300-row server cap', async () => {
     const tables = twoPeople();
     tables.user_plays = Array.from({ length: 2500 }, (_, i) => ({ id: i + 1, person: A, title: `PLAY ${i}` }));
     tables.forum_threads.push(...Array.from({ length: 250 }, (_, i) => ({ id: `t-${String(i).padStart(3, '0')}`, author_id: B, title: `T ${i}` })));
@@ -172,6 +173,10 @@ const rowsNaming = (gathered, id) => Object.entries(gathered.parts).flatMap(([ke
     assert.equal(new Set(many.parts.plays.map((r) => r.id)).size, 2500);
     assert.equal(many.parts['reply-threads'].length, 251);
     assert.ok(reader.asked.filter((q) => q.table === 'forum_threads' && q.in.length).every((q) => q.in[0][1].length <= IDS_PER_ASK));
+    const capped = await gatherMyThings(recordingReader(tables, { serverCap: 300 }), { id: A, anonymous: false });
+    assert.equal(capped.parts.plays.length, 2500, 'a server that sends 300 at a time still gives every play');
+    assert.equal(new Set(capped.parts.plays.map((r) => r.id)).size, 2500);
+    assert.deepEqual(capped.capped, []);
   });
 
   await step('a part that cannot be read is named in plain words, without the database\'s message; the rest carry on', async () => {
@@ -179,6 +184,9 @@ const rowsNaming = (gathered, id) => Object.entries(gathered.parts).flatMap(([ke
     assert.deepEqual(some.failed.map((f) => f.part), ['browsed']);
     assert.ok(!/relation|secret_internal/.test(some.failed[0].message) && /COULD NOT BE READ/.test(some.failed[0].message));
     assert.deepEqual(some.parts.posts.map((r) => r.title), ['YOUR THREAD']);
+    // A part that others read from fails: those are named too, never shown as "nobody was in them".
+    const lines = await gatherMyThings(recordingReader(twoPeople(), { failTable: 'comms_messages' }), { id: A, anonymous: false });
+    assert.deepEqual(lines.failed.map((f) => f.part), ['comms-lines', 'comms-conversations', 'comms-members', 'comms-people']);
   });
 
   await step('the database reader asks as the member: their token in the header, the public key, never the service key', () => {
