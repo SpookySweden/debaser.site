@@ -96,8 +96,17 @@ export type StarState = {
   /** The black holes between the systems (step 2 of STARFIELDPLUS-3); BLACK HOLES shows the first so many. */
   holes: Hole[];
   camera: Camera;
-  /** The universe's own time, in seconds: where every body is on its orbit. */
+  /** The universe's own time, in seconds: where every body is on its orbit (unless `simRate` is set: then `simT`). */
   t: number;
+  /**
+   * R7 (CYCLICAL OMEGA, SPEC-starfield-3): the sim's own rate, split from flight. Unset (the site's STARFIELDPLUS): the orbits
+   * read `t`, which TIME stretches with the drift, exactly as before. Set: the orbits, rails, moons and thrown bodies run on
+   * `simT`, which goes `simRate` seconds each sixtieth (0 holds them; BACKWARDS runs it back), while the camera's drift and the
+   * twinkle keep `t`. Read it through `simTime`.
+   */
+  simRate?: number;
+  /** The sim's own time when `simRate` is set (R7); unused while it is unset. */
+  simT: number;
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;
@@ -246,6 +255,7 @@ export function newStars(w: number, h: number): StarState {
     holes: theHoles(),
     camera: newCamera(),
     t: 0,
+    simT: 0,
     along: 0.6,
     gaze: 0,
     hyper: 0,
@@ -489,6 +499,12 @@ function breathe(state: StarState, values: Values): void {
   state.swell = state.breath * knob;
 }
 
+/** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
+const SANDBOX_MOST_STEP = 3 / 60;
+
+/** R7: where the orbits are in time: `t` (as before) unless the state runs a sim rate of its own, then `simT`. */
+export const simTime = (state: StarState): number => (state.simRate === undefined ? state.t : state.simT);
+
 /**
  * One step: a sixtieth of a second of the universe's own time, stretched by TIME (and run backwards with BACKWARDS: the planets
  * go back round, what was thrown flies back; your own flight still goes forward).
@@ -499,6 +515,13 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const real = (1 / 60) * num(values, 'time');
   const dt = values.backwards === true ? -real : real;
   state.t += dt;
+  // R7: with a sim rate of its own the sim's time goes at that rate (BACKWARDS still turns it round); thrown bodies take at
+  // most TIME's own top step (3x), so a rate of a million moves the orbits, solved exactly, without blowing them apart.
+  const rate = state.simRate;
+  const simStep = rate === undefined ? dt : (values.backwards === true ? -1 : 1) * (Math.max(0, rate) / 60);
+  // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
+  state.simT = rate === undefined ? state.t : state.simT + simStep;
+  const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
   state.clock += 1 / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
   if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, state.clock);
@@ -541,7 +564,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, state.camera, state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-  stepSandbox(sb, state.systems, count, Math.round(num(values, 'planets')), state.t, dt, num(values, 'pull'), env.random);
+  stepSandbox(sb, state.systems, count, Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random);
 }
 
 /** A warp jump. */
@@ -612,7 +635,7 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   out.y = system.y + off[visit.system * 3 + 1] + visit.oy;
   out.z = system.z + off[visit.system * 3 + 2] + visit.oz;
   if (visit.planet >= 0) {
-    placeOnOrbit(system.planets[visit.planet], state.t, orbitAt);
+    placeOnOrbit(system.planets[visit.planet], simTime(state), orbitAt);
     out.x += orbitAt.x;
     out.y += orbitAt.y;
     out.z += orbitAt.z;
@@ -917,7 +940,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     case 'nova': {
       // The sun you are at, or the nearest one ahead, blows apart.
       const k = visit !== null && sb.how[visit.system] === WHOLE ? visit.system : nearestTo(state, values, camera.x, camera.y, camera.z, [], (n) => sb.how[n] === WHOLE);
-      if (k >= 0) nova(sb, state.systems[k], k, most, state.t, random);
+      if (k >= 0) nova(sb, state.systems[k], k, most, simTime(state), random);
       return;
     }
     case 'hole': {
@@ -1249,7 +1272,7 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
     const k = sunUnder(state, values, x, y, Math.max(6, state.visit !== null ? state.sunR + 2 : 0));
     if (k < 0) return power === 'nova';
     if (power === 'nova') {
-      nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), state.t, random);
+      nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), simTime(state), random);
       return true;
     }
     // The system you are at stays where it is: the view is held to it (a press on its sun looks at it again).
@@ -2126,7 +2149,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
         const planet = system.planets[p];
-        placeOnOrbit(planet, state.t, at);
+        placeOnOrbit(planet, simTime(state), at);
         project(camera, bx + at.x, by + at.y, bz + at.z, w, h, haloAt);
         if (haloAt.depth < NEAR_PLANE) continue;
         let dx = haloAt.sx - where.sx, dy = haloAt.sy - where.sy;
@@ -2184,7 +2207,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           }
         }
       }
-      placeOnOrbit(planet, state.t, at);
+      placeOnOrbit(planet, simTime(state), at);
       const px = bx + at.x, py = by + at.y, pz = bz + at.z;
       // The planet followed is placed however near it is (SKYLINE brings a small one nearer than NEAR_PLANE).
       const followed = k === visiting && p === followedPlanet;
@@ -2254,7 +2277,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
             layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade, black);
             const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
             if (shown <= 0.02) continue;
-            placeOnOrbit(rail, state.t, layerAt);
+            placeOnOrbit(rail, simTime(state), layerAt);
             project(camera, px + layerAt.x * scale, py + layerAt.y * scale, pz + layerAt.z * scale, w, h, layerWhere);
             const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
             if (layerWhere.depth < NEAR_PLANE || gx < 0 || gx >= w || gy < 0 || gy >= h) continue;
@@ -2268,7 +2291,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (!moons || rad < 0.6) continue;
       for (const moon of planet.moons) {
         if (drawn >= MOST_DRAWN) break;
-        placeOnOrbit(moon, state.t, moonAt);
+        placeOnOrbit(moon, simTime(state), moonAt);
         project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;
         const mcol = planetColour(moon.tone * 0.3 + 0.55);

@@ -228,6 +228,58 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   return state;
 };
 {
+  // R7 (CYCLICAL OMEGA, SPEC-starfield-3): the sim's time split from flight. Unset (every pin here), the orbits read `t`
+  // exactly as before; set, they run on `simT` at that rate while the camera's drift keeps `t`.
+  const values = vals();
+  const env = envOf();
+  const s = fresh(values, 30, env);
+  assert.equal(s.simRate, undefined, 'R7: a sky starts with no sim rate of its own');
+  assert.equal(ST.simTime(s), s.t, 'and its orbits read t, as before');
+  const where = (k = 0, p = 0) => {
+    const at = { x: 0, y: 0, z: 0 };
+    U.placeOnOrbit(s.systems[k].planets[p], ST.simTime(s), at);
+    return [at.x, at.y, at.z];
+  };
+  // Held: a rate of 0 stops the orbits while the flight goes on. Set, it goes on from where the orbits were (no jump).
+  s.simRate = 0;
+  assert.equal(ST.simTime(s), s.t, 'R7: a rate set goes on from where the orbits were');
+  const [held, t0, along0] = [where(), s.t, s.along];
+  for (let n = 0; n < 60; n += 1) engine.step(s, values, env);
+  assert.deepEqual(where(), held, 'R7: a sim rate of 0 holds every planet where it is');
+  assert.ok(s.t > t0 && s.along !== along0, `while the flight's own time and drift go on (t ${t0.toFixed(2)} -> ${s.t.toFixed(2)})`);
+  // A million times: the sim's time goes a million sixtieths a second, the flight's at TIME; nothing comes apart.
+  s.simRate = 1e6;
+  const [simT0, t1] = [s.simT, s.t];
+  for (let n = 0; n < 60; n += 1) engine.step(s, values, env);
+  assert.ok(Math.abs(s.simT - simT0 - 1e6) < 1e-3, `R7: at a rate of a million the sim goes a million seconds in 60 steps (${(s.simT - simT0).toFixed(3)})`);
+  assert.ok(Math.abs(s.t - t1 - 60 * (1 / 60) * values.time) < 1e-9, 'and the flight still goes at TIME');
+  assert.ok(where().every(Number.isFinite) && Math.hypot(...where()) > 0, 'and the planets are still somewhere real');
+  const shot = picture(s, values);
+  assert.ok(shot.some((c) => c !== shot[0]), 'and the sky still draws');
+  // BACKWARDS runs the sim's time back too.
+  const simT1 = s.simT;
+  engine.step(s, { ...values, backwards: true }, env);
+  assert.ok(s.simT < simT1, 'R7: BACKWARDS runs the sim time back');
+  // Thrown bodies take at most TIME's top step (3x): after a nova, one step at a million moves a free body as far as one
+  // step at 3 does, not a million sixtieths of a second's worth.
+  engine.action(s, 'nova', values, env);
+  const free = s.sb.free.find((b) => Number.isFinite(b.x));
+  assert.ok(free, `R7: a nova sets bodies free (${s.sb.free.length})`);
+  const moved = (rate) => {
+    s.simRate = rate;
+    const was = [free.x, free.y, free.z];
+    engine.step(s, values, env);
+    return Math.hypot(free.x - was[0], free.y - was[1], free.z - was[2]);
+  };
+  const atTop = moved(3);
+  const atMillion = moved(1e6);
+  assert.ok(atTop > 0 && atMillion < atTop * 1.5 && atMillion > atTop / 1.5, `R7: at a million a free body steps as at TIME's top (${atMillion.toExponential(2)} against ${atTop.toExponential(2)})`);
+  assert.ok(s.sb.free.every((b) => [b.x, b.y, b.z].every(Number.isFinite)), 'and every free body is still somewhere real');
+  // Unset again: the orbits read t again.
+  delete s.simRate;
+  assert.equal(ST.simTime(s), s.t, 'R7: unset again, the orbits read t again');
+}
+{
   const values = vals();
   const state = fresh(values);
   const pixels = picture(state, values);
