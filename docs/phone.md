@@ -124,7 +124,7 @@ router) and tests what it draws, including that every key carries its words for 
 
 | # | Feature | Step | Phone now | Mirrors (desktop drawing) |
 |---|---|---|---|---|
-| 1 | Forum board, threads, comments, tags | 8 | `/m/forum` (FEED), `/m/thread/<id>`, NEW POST as a sheet (step 8a) | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
+| 1 | Forum board, threads, comments, tags | 8, 14b | `/m/forum` (FEED, GALLERY, STREAMS, ACTIVITY: 14b), `/m/thread/<id>`, NEW POST as a sheet (step 8a) | `ForumBoard.tsx`, `ForumThreadCard`, `ForumGalleryView`, `Comment*` |
 | 2 | SEARCH | 8 | `/m/search` (step 8b) | `SearchWindow.tsx`, `ForumSearchBox.tsx`, `ForumSearchResults.tsx` |
 | 3 | COMMS | 8 | `/m/comms` and the comms line (step 8c) | `CommsConsole.tsx`, `CommsThreadPanel`, `CommsGroupBar` |
 | 4 | Letters | 8 | `/m/letters/<id>` (step 8c); a profile's letter list and NEW LETTER on `/m/profile/<id>` (step 9a) | `LetterWindow`, `LetterCanvas`, `LetterDragLayer` |
@@ -316,7 +316,11 @@ router) and tests what it draws, including that every key carries its words for 
   by default, pinned posts first) from the same store (`useForum`). Each row is the desktop's own `ForumThreadCard`,
   closed: its title, credit strip, tags and the band of words. HOT / NEW / TOP (with its frames) and the tags are in the
   address in the desktop's own words (`sort`, `t`, `tags`, `match`), so the top line's DESKTOP key carries them over.
-  20 rows, then MORE. GALLERY, STREAMS, ACTIVITY and the other sorts (BY TAG, MOST REPLIES, TITLE): desktop only for now.
+  20 rows, then MORE. The four tabs (step 14b) sit above the sorts as chips: FEED, GALLERY (the desktop's own
+  `ForumGalleryView`, the posts with a picture as tiles), STREAMS and ACTIVITY, in the address as the desktop writes them
+  (`view`; FEED writes none), and all six sorts are offered. STREAMS and ACTIVITY set the tags aside and say so. An
+  empty tab says the desktop's own line (`emptyBoardLine`) with its CLEAR TAGS / FEED / ACTIVITY keys.
+  `drive-phone-forum.cjs` step 10.
 - **A post** (`PhoneThread.tsx`): a tap on a row's title opens `/m/thread/<id>` with the card open (the post, its
   replies, REPLY and the reply box), marked read as the board marks it. Its title row does not fold it shut (the back
   gesture leaves). A reply's own address, `#comment-<id>`, is scrolled to.

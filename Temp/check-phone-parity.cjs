@@ -354,12 +354,16 @@ check('/stream goes on only plain or on its ROOMS tab (step 6); every other tab 
   assert.equal(ask('/stream', { choice: 'desktop' }), null, 'a saved desktop choice keeps the desktop STREAM page');
   assert.deepEqual([...PHONE_QUERY['/stream']], ['tab']);
 });
-check('/forum goes on only as the plain board (FEED, tags, the phone sorts; step 8a); every window over it and every other tab stays on the desktop', () => {
+check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a and 14b); every window over it, an unknown tab or sort and ?layout=desktop stay on the desktop', () => {
   assert.equal(ask('/forum'), '/m/forum', 'a shared /forum#thread-x too: the # never reaches the server and the browser keeps it on the 307');
   assert.equal(ask('/forum', { search: '?tags=lore,art&match=all' }), '/m/forum?tags=lore,art&match=all');
   assert.equal(ask('/forum', { search: '?sort=top&t=month' }), '/m/forum?sort=top&t=month');
   assert.equal(ask('/forum', { search: '?view=feed&sort=new' }), '/m/forum?view=feed&sort=new');
-  for (const search of ['?music=1', '?search=1', '?search=moon', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?queues=1', '?desk=1', '?letter=l1', '?reports=1', '?history=1', '?watch=abc', '?view=gallery', '?view=streams', '?view=activity', '?sort=title', '?sort=tags', '?sort=replies', '?tags=lore&music=1', '?layout=desktop']) {
+  // Step 14b: GALLERY, STREAMS and ACTIVITY, and MOST REPLIES, TITLE and BY TAG, are on the phone's board.
+  for (const search of ['?view=gallery', '?view=streams', '?view=activity', '?sort=replies', '?sort=title', '?sort=tags', '?view=gallery&tags=lore&sort=replies', '?view=activity&sort=top&t=week']) {
+    assert.equal(ask('/forum', { search }), `/m/forum${search}`, search);
+  }
+  for (const search of ['?music=1', '?search=1', '?search=moon', '?arcade=1', '?invite=i', '?challenge=u&game=g', '?queues=1', '?desk=1', '?letter=l1', '?reports=1', '?history=1', '?watch=abc', '?view=wall', '?view=', '?sort=random', '?view=gallery&music=1', '?tags=lore&music=1', '?layout=desktop']) {
     assert.equal(ask('/forum', { search }), null, search);
     assert.equal(ask('/forum', { search, choice: 'phone' }), null, search + ' (saved phone choice)');
   }

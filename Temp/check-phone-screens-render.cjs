@@ -219,10 +219,11 @@ test('FORUM: twenty closed rows, MORE with the rest; posts only, HOT by default,
   assert.equal(asked.at(-1).sortMode, 'hot');
   assert.deepEqual(asked.at(-1).tagKeys, []);
   const pressed = [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map((m) => m[1]);
-  assert.equal(pressed.length, 1);
+  // Step 14b: one tab (FEED) and one sort (HOT) pressed.
+  assert.deepEqual(pressed, ['FEED', 'HOT']);
 });
 
-test('FORUM: ?sort=top&t=week asks TOP of the week and shows the six frames; a sort the phone lacks (title) reads as HOT', () => {
+test('FORUM: ?sort=top&t=week asks TOP of the week and shows the six frames; TITLE is asked as TITLE (14b); an unknown sort reads as HOT', () => {
   reset();
   forum.threads = [post(1)];
   address = 'sort=top&t=week';
@@ -233,8 +234,35 @@ test('FORUM: ?sort=top&t=week asks TOP of the week and shows the six frames; a s
   assert.equal(count(html.split('aria-label="Top of"')[1].split('</div>')[0], '<button'), 6);
   address = 'sort=title';
   html = render(el(PhoneForum));
-  assert.equal(asked.at(-1).sortMode, 'hot');
+  assert.equal(asked.at(-1).sortMode, 'title');
   assert.doesNotMatch(html, /aria-label="Top of"/);
+  address = 'sort=random';
+  html = render(el(PhoneForum));
+  assert.equal(asked.at(-1).sortMode, 'hot');
+});
+
+test('FORUM: the four tabs (14b): ?view=streams asks the stream records with the tags set aside and says so; an empty tab says the desktop\'s line', () => {
+  reset();
+  forum.threads = [post(1)];
+  let html = render(el(PhoneForum));
+  assert.equal(count(html.split('data-phone-forum-views')[1].split('</div>')[0], '<button'), 4);
+  address = 'view=streams&tags=lore';
+  html = render(el(PhoneForum));
+  assert.equal(asked.at(-1).sourceFilter, 'stream');
+  assert.deepEqual(asked.at(-1).tagKeys, []);
+  assert.match(html, /TAGS DON&#x27;T APPLY TO STREAMS\./);
+  assert.doesNotMatch(html, /data-phone-forum-tags/);
+  // GALLERY asks for the posts with a picture; with none (the stub does not filter pictures, so none are given) it says
+  // the desktop's own line with FEED.
+  address = 'view=gallery';
+  forum.threads = [];
+  html = render(el(PhoneForum));
+  assert.equal(asked.at(-1).imageOnly, true);
+  assert.match(html, /THE BOARD IS EMPTY\./);
+  forum.threads = [post(1)];
+  address = 'view=activity';
+  render(el(PhoneForum));
+  assert.equal(asked.at(-1).sourceFilter, 'activity');
 });
 
 test('FORUM: ?tags=lore narrows to it with a chip that takes it off; no post with it says so; an empty board says so', () => {
@@ -248,11 +276,13 @@ test('FORUM: ?tags=lore narrows to it with a chip that takes it off; no post wit
   assert.equal(count(html, 'data-desktop-inside="card"'), 1);
   forum.threads = [post(2)];
   html = render(el(PhoneForum));
-  assert.match(html, /NO POSTS WEAR THAT TAG\./);
+  // Step 14b: the desktop's own lines (emptyBoardLine), with its CLEAR TAGS key.
+  assert.match(html, /NOTHING TAGGED LORE\./);
+  assert.match(html, /data-phone-forum-empty[\s\S]*CLEAR TAGS/);
   address = '';
   forum.threads = [];
   html = render(el(PhoneForum));
-  assert.match(html, /NO POSTS YET\./);
+  assert.match(html, /THE BOARD IS EMPTY\./);
   assert.doesNotMatch(html, /data-phone-forum-more/);
 });
 

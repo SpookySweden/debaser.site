@@ -156,8 +156,8 @@ export const PHONE_QUERY: Readonly<Record<string, ReadonlySet<string>>> = {
 const PHONE_VALUES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   '/media': { home: ['youtube'] },
   '/stream': { tab: ['live'] },
-  // FEED is the phone's board; the sorts the phone's sort row offers (BY TAG, MOST REPLIES and TITLE stay on the desktop).
-  '/forum': { view: ['feed'], sort: ['hot', 'new', 'top'], t: ['hour', 'day', 'week', 'month', 'year', 'all'], match: ['any', 'all'] },
+  // The board's four tabs and all six sorts are on the phone's board (step 14b; board-address.ts BOARD_VIEWS, board-sort.ts BOARD_SORTS).
+  '/forum': { view: ['feed', 'gallery', 'streams', 'activity'], sort: ['hot', 'new', 'top', 'replies', 'title', 'tags'], t: ['hour', 'day', 'week', 'month', 'year', 'all'], match: ['any', 'all'] },
 };
 
 /**

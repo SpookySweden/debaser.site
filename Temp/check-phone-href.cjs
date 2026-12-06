@@ -47,12 +47,15 @@ check('a post, a reply and a tag on the board', () => {
   assert.equal(at('/forum#tag-user%3Alore'), '/m/forum?tags=user%3Alore');
   assert.equal(phoneThreadHref('t1', 'c 2'), '/m/thread/t1#comment-c%202');
 });
-check('the board itself: plain, tags and the phone sorts go on; windows, other tabs and other sorts stay', () => {
+check('the board itself: plain, its four tabs, tags and all six sorts go on (14b); windows, unknown tabs and sorts stay', () => {
   assert.equal(at('/forum'), '/m/forum');
   assert.equal(at('/forum?tags=lore,art&match=all'), '/m/forum?tags=lore,art&match=all');
   assert.equal(at('/forum?sort=top&t=month'), '/m/forum?sort=top&t=month');
   assert.equal(at('/forum?view=feed'), '/m/forum?view=feed');
-  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?view=gallery', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?layout=desktop']) {
+  for (const on of ['/forum?view=gallery', '/forum?view=streams', '/forum?view=activity', '/forum?sort=title', '/forum?sort=tags', '/forum?sort=replies']) {
+    assert.equal(at(on), `/m${on}`, on);
+  }
+  for (const away of ['/forum?music=1', '/forum?search=moon', '/forum?view=wall', '/forum?sort=random', '/forum?layout=desktop']) {
     assert.equal(at(away), null, away);
   }
 });

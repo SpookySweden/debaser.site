@@ -17,6 +17,10 @@
  *      the desktop board.
  *   8. REPORT on somebody's card opens the phone's sheet (the bridge), and BACK closes it.
  *   9. No sideways scroll at 390 and 360 wide on the board and on a post; the board's keys are 44 px; no desktop window on /m.
+ *  10. The four tabs and every sort (14b): /forum?view=gallery|streams|activity and ?sort=replies forward to /m/forum with it;
+ *      GALLERY shows post 7 (the one with a picture) as a tile, STREAMS the stream record, ACTIVITY the MADE row, FEED the 24
+ *      posts, MOST REPLIES leads with post 5, each a tap with no page load; an empty GALLERY says the desktop's line and
+ *      CLEAR TAGS clears it; STREAMS says the tags don't apply; no sideways scroll, chips 44 px, no desktop window.
  * --red: the drive stops every tap on a tag before the page's own handlers see it (a listener of the drive's, never the
  * app's), so the tag's link loads a page the old way and step 4 must FAIL: the proof that step 4 tests PhoneLinks.
  */
@@ -47,7 +51,10 @@ const ok = (name, pass, detail = '') => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The board: 24 posts by OTHER ACCOUNT, one month apart in minutes, the 3rd wearing LORE, the 5th with a reply. */
+/**
+ * The board: 24 posts by OTHER ACCOUNT, one month apart in minutes, the 3rd wearing LORE, the 5th with a reply, the 7th with a
+ * picture (GALLERY); and two rows off FEED: an unanswered stream record (STREAMS) and a MADE row (ACTIVITY).
+ */
 function seedThreads() {
   const other = { id: 'other-user', displayName: 'OTHER ACCOUNT' };
   const anchor = { kind: 'board', id: 'board-general', label: 'GENERAL BOARD', href: '/forum' };
@@ -65,11 +72,19 @@ function seedThreads() {
       tags: i === 3 ? [{ id: 'tag-lore', kind: 'user', label: 'LORE' }] : [],
       comments:
         i === 5
-          ? [{ id: 'phone-reply-1', threadId: id, body: 'A REPLY ON POST FIVE.', author: other, createdAt: new Date(now - 30000).toISOString(), tags: [] }]
+          ? [
+              { id: 'phone-reply-1', threadId: id, body: 'A REPLY ON POST FIVE.', author: other, createdAt: new Date(now - 30000).toISOString(), tags: [] },
+              // Two replies, so MOST REPLIES (step 10) leads with it even after step 6 files one on post 2.
+              { id: 'phone-reply-2', threadId: id, body: 'A SECOND REPLY ON POST FIVE.', author: other, createdAt: new Date(now - 20000).toISOString(), tags: [] },
+            ]
           : [],
       origin: 'user',
+      ...(i === 7 ? { media: { src: '/app-icon-192.png', alt: 'A PICTURE ON POST SEVEN', width: 192, height: 192 } } : {}),
     });
   }
+  const off = (id, title, anchorId, minutes) => ({ id, title, body: '', author: other, createdAt: new Date(now - minutes * 60000).toISOString(), anchor: { kind: 'board', id: anchorId, label: 'GENERAL BOARD', href: '/forum' }, tags: [], comments: [], origin: 'user' });
+  threads.push(off('phone-forum-stream', 'STREAM :: DRIVE ROOM :: 2026-12-05', 'watch:drive-room', 2));
+  threads.push(off('phone-forum-made', 'MADE :: OTHER ACCOUNT :: 2026-12-05', 'made:other-user:2026-12-05', 3));
   return threads;
 }
 
@@ -343,6 +358,86 @@ async function waitForServer() {
     const windowsFound = await desktopWindow(page);
     const noWindow = windowsFound.length === 0;
     ok('9 no sideways scroll (board 390/360, post 390/360), keys 44 px, no desktop window on /m', boardWide390 && boardWide360 && threadWide390 && threadWide360 && keysTall && noWindow, `board ${boardWide390}/${boardWide360} post ${threadWide390}/${threadWide360} keys=${keysTall} windows=${JSON.stringify(windowsFound)}`);
+
+    /* 10. The board's four tabs and every sort (14b). */
+    const tabsAsked = {};
+    for (const search of ['?view=gallery', '?view=streams', '?view=activity', '?sort=replies', '?view=gallery&sort=title']) {
+      const response = await fetch(`${BASE}/forum${search}`, { redirect: 'manual', headers: { 'user-agent': PHONE_UA } });
+      const to = response.status === 307 ? new URL(response.headers.get('location'), BASE) : null;
+      tabsAsked[search] = to === null ? null : to.pathname + to.search;
+    }
+    const tabsForwarded = Object.entries(tabsAsked).every(([search, to]) => to === `/m/forum${search}`);
+    const tab = (label) => page.locator('[data-phone-forum-views] button', { hasText: label }).first();
+    const tabs = { gallery: false, streams: false, activity: false, feed: false, replies: false, empty: false, setAside: false };
+    const tabNotes = [];
+    let tabKeys = false;
+    let tabWide = false;
+    try {
+      await page.goto(`${BASE}/m/forum`, { waitUntil: 'domcontentloaded' });
+      await rows(page).first().waitFor({ timeout: 30000 });
+      await page.evaluate(() => { window.__driveMark = 'kept'; });
+      const kept = () => page.evaluate(() => window.__driveMark === 'kept').catch(() => false);
+      // GALLERY: the one post with a picture, drawn open as a tile.
+      await tab('GALLERY').click();
+      const toGallery = await waitPath(page, (url) => url.pathname === '/m/forum' && url.searchParams.get('view') === 'gallery');
+      await page.locator('[data-phone-forum] ul[data-view="gallery"] > li').first().waitFor({ timeout: 15000 }).catch(() => {});
+      const tiles = await page.locator('[data-phone-forum] ul[data-view="gallery"] > li').count();
+      const galleryText = await page.locator('[data-phone-forum] ul[data-view="gallery"]').first().textContent().catch(() => '');
+      const pressed = await tab('GALLERY').getAttribute('aria-pressed');
+      tabWide = (await noSideways(page)) && (await page.setViewportSize({ width: 360, height: 800 }).then(() => sleep(300)).then(() => noSideways(page)));
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.screenshot({ path: join(SHOTS, 'gallery-390.png') });
+      tabs.gallery = toGallery && tiles === 1 && /PHONE POST 7/.test(galleryText ?? '') && pressed === 'true' && (await kept());
+      tabNotes.push(`gallery tiles=${tiles} pressed=${pressed}`);
+      // STREAMS: only the stream record (unanswered, so not on FEED).
+      await tab('STREAMS').click();
+      const toStreams = await waitPath(page, (url) => url.searchParams.get('view') === 'streams');
+      await page.waitForFunction(() => document.querySelectorAll('[data-phone-forum] article[id^="thread-"]').length === 1, null, { timeout: 15000 }).catch(() => {});
+      const streamIds = await rows(page).evaluateAll((all) => all.map((node) => node.id));
+      tabs.streams = toStreams && streamIds.length === 1 && streamIds[0] === 'thread-phone-forum-stream' && (await kept());
+      tabNotes.push(`streams=${JSON.stringify(streamIds)}`);
+      // ACTIVITY: only the MADE row.
+      await tab('ACTIVITY').click();
+      const toActivity = await waitPath(page, (url) => url.searchParams.get('view') === 'activity');
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-phone-forum] article[id^="thread-"]')].some((node) => node.id === 'thread-phone-forum-made'), null, { timeout: 15000 }).catch(() => {});
+      const activityIds = await rows(page).evaluateAll((all) => all.map((node) => node.id));
+      tabs.activity = toActivity && activityIds.length === 1 && activityIds[0] === 'thread-phone-forum-made' && (await kept());
+      tabNotes.push(`activity=${JSON.stringify(activityIds)}`);
+      // FEED: the word leaves the address (the desktop writes none for FEED), and the 24 posts are back (20 and MORE).
+      await tab('FEED').click();
+      const toFeed = await waitPath(page, (url) => url.pathname === '/m/forum' && url.searchParams.get('view') === null);
+      await page.waitForFunction(() => document.querySelectorAll('[data-phone-forum] article[id^="thread-"]').length === 20, null, { timeout: 15000 }).catch(() => {});
+      tabs.feed = toFeed && (await rows(page).count()) === 20 && (await kept());
+      // MOST REPLIES: the post with a reply leads.
+      await page.locator('[data-phone-forum] [role="group"][aria-label="Sort"] button', { hasText: 'MOST REPLIES' }).first().click();
+      const toReplies = await waitPath(page, (url) => url.searchParams.get('sort') === 'replies');
+      await page.waitForFunction(() => document.querySelector('[data-phone-forum] article[id^="thread-"]')?.id === 'thread-phone-forum-5', null, { timeout: 15000 }).catch(() => {});
+      const lead = await rows(page).first().getAttribute('id');
+      tabs.replies = toReplies && lead === 'thread-phone-forum-5' && (await kept());
+      tabNotes.push(`replies lead=${lead}`);
+      tabKeys = await page.evaluate(() => [...document.querySelectorAll('[data-phone-forum] .phone-chip')].every((key) => key.getBoundingClientRect().height >= 43.5));
+      // An empty GALLERY says the desktop's own line, and CLEAR TAGS brings the picture back.
+      await page.goto(`${BASE}/m/forum?view=gallery&tags=lore`, { waitUntil: 'domcontentloaded' });
+      const emptyLine = await page.locator('[data-phone-forum-empty]').first().textContent({ timeout: 30000 }).then((t) => (t ?? '').replace(/\s+/g, ' ').trim(), () => '');
+      await page.locator('[data-phone-forum-empty] button', { hasText: 'CLEAR TAGS' }).first().click();
+      const cleared = await waitPath(page, (url) => url.searchParams.get('view') === 'gallery' && url.searchParams.get('tags') === null);
+      await page.locator('[data-phone-forum] ul[data-view="gallery"] > li').first().waitFor({ timeout: 15000 }).catch(() => {});
+      tabs.empty = /^NO PICTURES TAGGED LORE\./.test(emptyLine) && /FEED/.test(emptyLine) && cleared && (await page.locator('[data-phone-forum] ul[data-view="gallery"] > li').count()) === 1;
+      tabNotes.push(`empty="${emptyLine}" cleared=${cleared}`);
+      // STREAMS sets a tag aside (12A): said, and the record still shows.
+      await page.goto(`${BASE}/m/forum?view=streams&tags=lore`, { waitUntil: 'domcontentloaded' });
+      await rows(page).first().waitFor({ timeout: 30000 }).catch(() => {});
+      const asideNote = await page.locator('[data-phone-forum]').getByText("TAGS DON'T APPLY TO STREAMS.").count();
+      tabs.setAside = asideNote === 1 && (await rows(page).count()) === 1 && (await page.locator('[data-phone-forum-tags]').count()) === 0;
+    } catch (error) {
+      tabNotes.push(`${error.message.split('\n')[0]} at ${pathOf(page)}`);
+    }
+    const tabWindows = await desktopWindow(page);
+    ok(
+      '10 the board\'s four tabs and every sort on the phone (14b): a phone asking for /forum?view=<tab> or ?sort=replies lands on /m/forum with it; GALLERY shows the picture post as a tile, STREAMS the stream record, ACTIVITY the MADE row, FEED the 24 posts again, MOST REPLIES leads with the post that has a reply, each with no page load; an empty GALLERY says the desktop\'s line and CLEAR TAGS clears it; STREAMS says the tags don\'t apply; no sideways scroll at 390/360, chips 44 px, no desktop window',
+      tabsForwarded && Object.values(tabs).every(Boolean) && tabKeys && tabWide && tabWindows.length === 0,
+      `asked=${JSON.stringify(tabsAsked)} ${JSON.stringify(tabs)} keys=${tabKeys} wide=${tabWide} windows=${JSON.stringify(tabWindows)} ${tabNotes.join('; ')}`,
+    );
     await phone.close();
   } finally {
     await browser.close();

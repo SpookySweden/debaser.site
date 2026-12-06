@@ -120,7 +120,7 @@ Last updated 2026-12-04 (steps 8a-9c live, Q9 and Q10 answered).
 
 | # | Feature | Status |
 |---|---|---|
-| 1 | Forum board, threads, comments, tags | ON THE PHONE (step 8a): `/m/forum` (the FEED), `/m/thread/<id>`, + NEW POST as a sheet; GALLERY, STREAMS, ACTIVITY desktop for now |
+| 1 | Forum board, threads, comments, tags | ON THE PHONE (step 8a): `/m/forum` (the FEED), `/m/thread/<id>`, + NEW POST as a sheet; GALLERY, STREAMS, ACTIVITY and all six sorts on the phone too (step 14b, 2026-12-06) |
 | 2 | SEARCH | ON THE PHONE (step 8b): `/m/search`, the desktop SEARCH body |
 | 3 | COMMS | ON THE PHONE (step 8c): `/m/comms` and the comms line |
 | 4 | Letters | ON THE PHONE (step 8c, 9a): `/m/letters/<id>`; a profile's letter list and NEW LETTER |
