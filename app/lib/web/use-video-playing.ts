@@ -1,3 +1,5 @@
+'use client';
+
 import { useSyncExternalStore } from 'react';
 import { floatingClock, floatingState, subscribeToFloating, subscribeToFloatingClock } from '../ui/floating-player';
 import { currentEntry } from '../watch/rules';
