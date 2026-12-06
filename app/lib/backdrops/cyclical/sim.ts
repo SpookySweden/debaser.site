@@ -159,6 +159,13 @@ export type CyclicalState = {
   gooLayer: Uint32Array;
   gooStale: boolean;
   band: number;
+  /**
+   * Luke, 2026-12-06: "cyclical has these kind of scan lines when viewing ... from top to bottom, as the pixels update". The
+   * bands are drawn here, behind, from the counts as they were when the round began (`gooFrozen`), and the finished picture
+   * is swapped with `gooLayer` after the last band, so the screen shows one moment's goo, never new rows over old.
+   */
+  gooBack: Uint32Array;
+  gooFrozen: Float32Array;
   /** The colour tables, made again when the palette or the ground changes. */
   palette: Palette | null;
   ground: number;
@@ -289,6 +296,8 @@ function buildPane(state: CyclicalState | null, values: Values, i: number): Cycl
     gooLayer: state?.gooLayer ?? new Uint32Array(0),
     gooStale: true,
     band: 0,
+    gooBack: state?.gooBack ?? new Uint32Array(0),
+    gooFrozen: state?.gooFrozen ?? new Float32Array(0),
     palette: null,
     ground: 0,
     matterLut: state?.matterLut ?? new Uint32Array(POTENTIAL_STEPS * BRIGHT_STEPS),
@@ -426,15 +435,13 @@ export function discOf(mass: number, s: number): number {
 }
 
 /**
- * The goo's rows `y0` to `y1` (not included) into `state.gooLayer`, from the kept counts: smoothed a little (1-2-1 each way),
+ * The goo's rows `y0` to `y1` (not included) into `layer`, from the counts `density`: smoothed a little (1-2-1 each way),
  * then cut to four tones with an ordered dither. Measured against every goo dot spread evenly, swallowed ones included, so
  * the sky darkens as the holes take it.
  */
-function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: number, y1: number): void {
+function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: number, y1: number, density: Float32Array, layer: Uint32Array): void {
   const goo = state.cycle.goo;
-  const density = state.density;
   const smoothed = state.smoothed;
-  const layer = state.gooLayer;
   // The rows' own, and one each side for the smoothing down the screen.
   for (let y = Math.max(0, y0 - 1); y <= Math.min(h - 1, y1); y += 1) {
     const row = y * w;
@@ -793,12 +800,24 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
 
   countGoo(state, w, h);
   if (state.gooStale) {
-    drawGoo(state, w, h, s, 0, h);
+    drawGoo(state, w, h, s, 0, h, state.density, state.gooLayer);
     state.gooStale = false;
+    state.band = 0;
   } else {
+    // A round of bands drawn behind from counts frozen at its start, then swapped in whole (Luke's scan lines, above).
     const band = state.band;
-    drawGoo(state, w, h, s, Math.floor((band * h) / GOO_PARTS), Math.floor(((band + 1) * h) / GOO_PARTS));
+    if (band === 0) {
+      if (state.gooFrozen.length !== state.density.length) state.gooFrozen = new Float32Array(state.density.length);
+      state.gooFrozen.set(state.density);
+      if (state.gooBack.length !== w * h) state.gooBack = new Uint32Array(w * h);
+    }
+    drawGoo(state, w, h, s, Math.floor((band * h) / GOO_PARTS), Math.floor(((band + 1) * h) / GOO_PARTS), state.gooFrozen, state.gooBack);
     state.band = (band + 1) % GOO_PARTS;
+    if (state.band === 0) {
+      const shown = state.gooLayer;
+      state.gooLayer = state.gooBack;
+      state.gooBack = shown;
+    }
   }
   pixels.set(state.gooLayer);
 

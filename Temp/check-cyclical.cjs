@@ -19,7 +19,9 @@
  *   8. the picture (push 2): every phase looks as the SPEC's table says (no hole before FRICTION, nothing burning before
  *      it, voids in DARK MATTER, the holes grown and the matter gone by EVENT HORIZON, only the holes and their faint
  *      light at POINT B, which is still); THEME recolours it and leaves its shape; the empty sky is the page's ground; the
- *      goo moved a quarter a step stays the moment's own; the six moments pinned; a frame under 6 ms of processor time.
+ *      goo moved a quarter a step stays the moment's own; the goo on the screen is one moment's, swapped in whole after a
+ *      round of bands, never a band creeping down (Luke's scan lines, 2026-12-06; red: Temp/cyclical/mutate-scanlines.cjs);
+ *      the six moments pinned; a frame under 6 ms of processor time.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/cycle.ts app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/cyclical-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
@@ -456,6 +458,46 @@ const K = require(path.join(OUT, 'knobs.js'));
     assert.ok(mean < 6, `a frame's step and picture under 6 ms of processor time on average (${mean.toFixed(2)})`);
   }
 
+  // The goo on the screen is one moment's (Luke, 2026-12-06: "scan lines ... from top to bottom, as the pixels update"). A
+  // frame sequence read from the goo layer each frame shows (`state.gooLayer`, what goes under the matter), with the goo moving
+  // fast (ten seconds a frame): a frame either keeps the goo as it was or changes it all over at once, about once a round of
+  // bands; never a band of rows a frame creeping down the screen. CYCLICAL_GOO_STRIP=1 prints the strip (frame:rows changed).
+  {
+    const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
+    const start = base + 0.3 * minutes * 60_000;
+    S.CYCLICAL_CLOCK.now = () => start;
+    const state = S.cyclicalEngine.init(env, values);
+    const pixels = new Uint32Array(w * h);
+    S.cyclicalEngine.render(state, values, pixels, PALETTE, env);
+    const frames = 4 * S.GOO_PARTS;
+    const band = Math.ceil(h / S.GOO_PARTS);
+    let last = Uint32Array.from(state.gooLayer);
+    const changing = [];
+    for (let k = 1; k <= frames; k += 1) {
+      S.CYCLICAL_CLOCK.now = () => start + k * 10_000;
+      S.cyclicalEngine.step(state, values, env);
+      S.cyclicalEngine.render(state, values, pixels, PALETTE, env);
+      const now = Uint32Array.from(state.gooLayer);
+      let top = -1;
+      let bottom = -1;
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          if (now[y * w + x] === last[y * w + x]) continue;
+          if (top < 0) top = y;
+          bottom = y;
+          break;
+        }
+      }
+      if (top >= 0) changing.push({ k, top, bottom });
+      last = now;
+    }
+    const where = changing.map((c) => `${c.k}:${c.top}-${c.bottom}`).join(' ');
+    if (process.env.CYCLICAL_GOO_STRIP === '1') console.log(`  goo strip (${frames} frames, ${h} rows, band ${band}): ${where}`);
+    assert.ok(changing.length >= 2, `the goo moves over ${frames} frames ten seconds apart (${where})`);
+    assert.ok(changing.length <= frames / S.GOO_PARTS + 1, `the goo on the screen changes about once a round of ${S.GOO_PARTS} bands, not a band every frame (${changing.length} frames of ${frames} changed: ${where})`);
+    for (const c of changing) assert.ok(c.bottom - c.top > 2 * band, `a frame that changes the goo changes it top to bottom at once, not one band of ${band} rows (frame ${c.k}: rows ${c.top} to ${c.bottom})`);
+  }
+
   // 9. The zoom into the next cycle (push 3): from POINT B's stillness the universe shrinks to a sixteenth, tiled (it is
   // periodic), the next cycle shows through it square by square, and the new cycle spreads back out. Watched a frame at a
   // time (30 a second) at points all through it: no frame changes more than a tenth of the screen (the spread's re-binning
@@ -700,4 +742,4 @@ const K = require(path.join(OUT, 'knobs.js'));
   S.CYCLICAL_CLOCK.now = () => Date.now();
 }
 
-console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, pinned, the frame; the readout; push 4: the PARALLEL panes are the siblings, spread or in step, on one budget, turned and divided; the realm pulses together, never at POINT B; PBH SPREAD)');
+console.log('check-cyclical: OK (clock and phases; same seed, same universe; straight equals stepped; 85/15; holes never shrink; nothing comes back; POINT B still with ENTROPY 0; burning peaks near a third; grows where old holes were; siblings; PBH SPREAD; the goo three ways; finite; under 150 ms; the picture phase by phase, still at POINT B, THEME, slices, the goo shown whole (no scan lines), pinned, the frame; the readout; push 4: the PARALLEL panes are the siblings, spread or in step, on one budget, turned and divided; the realm pulses together, never at POINT B; PBH SPREAD)');

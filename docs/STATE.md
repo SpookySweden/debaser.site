@@ -264,7 +264,10 @@ the old notes folders (`docs/sessions.md`, "Notes").
   the laptop (the slowest machine): OFF 2.77 / 3.94 ms, PARALLEL 4 2.36 / 3.26 (budget 4 / 6). Holes have mass only from
   about 0.22 of the cycle, so the flicker shows FRICTION to EVENT HORIZON. Push 4b (Luke: "3b"): the readout is a small
   two-line label in the bottom-left corner ABOVE the windows (its own layer 99; the floating video, panel menu and dock row
-  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Next: SPEC-starfield-3
+  stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Luke's scan lines
+  (R1206-17, 2026-12-06): since push 2 the goo was redrawn a band of rows a frame straight onto the screen, so a seam of new
+  rows over old crept down it; now the bands are drawn behind and swapped in whole (check-cyclical's frame sequence, red
+  under `Temp/cyclical/mutate-scanlines.cjs`). Next: SPEC-starfield-3
   (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"), which folds in SPEC-2's push 5:
   push 1 SANDBOX and TIME on the cosmos, the hover label, the POINTER.
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
