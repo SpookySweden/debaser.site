@@ -84,6 +84,14 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   additions (terrain, sky sound, the rest) reach OMEGA only, through per-state switches STARFIELDPLUS leaves off. Luke sees
   OMEGA when it is ready (SPEC-starfield-3 pushes 1-7), no previews before.
 
+- **A Claude Code lane paid from the API credit** (Luke, 2026-12-06 ~23:15Z, typed to coordinator-1206, answering whether TOOLING
+  should build a launcher that reads his API key from `.env.local` without showing it and runs an OMEGA builder billed to the
+  API credit instead of the weekly Claude limit: "a yes set it up"; earlier the same evening: "OMEGA only" for the rest of the
+  week's usage). The launcher puts the key only into the child process's environment (never printed, logged, written or
+  committed), caps each run's spend (default $25) and keeps at least $20 of the credit for drafts and reviews; runs are
+  recorded in the free-models ledger as caller API-LANE. The lane follows the same rules as any other: own worktree, heavy-step,
+  main only on the coordinator's word.
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.
