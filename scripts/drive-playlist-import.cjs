@@ -138,9 +138,9 @@ ANSWERS['Old Tune'] = [
   { id: 'ia:oldtunes:2', title: 'Old Tune', channel: 'Archive Band', durationSeconds: 182, source: 'archive', artists: ['Archive Band'], album: 'Old Tunes 1931', trackId: 'web:internet_archive:oldtunes:2', url: '/api/web/audio/internet_archive/oldtunes/2', score: 90, official: false, reasons: ['2S APART', 'SAME ARTIST'] },
 ];
 /** Half a second of silence as a WAV, made here: what a file PLAY is given instead of anything from outside. */
-function silentWav() {
+function silentWav(seconds = 0.5) {
   const rate = 8000;
-  const samples = rate / 2;
+  const samples = Math.round(rate * seconds);
   const wav = Buffer.alloc(44 + samples, 128);
   wav.write('RIFF', 0);
   wav.writeUInt32LE(36 + samples, 4);
@@ -167,6 +167,8 @@ const readAsks = [];
 const PAGE_GONE = 'THAT PAGE COULD NOT BE READ (IT MAY BE PRIVATE, GONE, OR THE PLATFORM CHANGED IT). PASTE THE SONGS INSTEAD (ONE A LINE: ARTIST - TITLE), OR UPLOAD A CSV (EXPORTIFY MAKES ONE FROM A SPOTIFY PLAYLIST).';
 
 let offSite = 0;
+/** Step n: the files answered here last a minute, so a song can be seen playing on. */
+let longFiles = false;
 async function open(browser, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
@@ -175,8 +177,10 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
   });
   // A file's PLAY (the Archive's site address, the shelf's song): answered here, so the dev server asks the Archive nothing.
   await context.route((url) => ['localhost', '127.0.0.1'].includes(url.hostname) && (url.pathname.startsWith('/api/web/audio/') || url.pathname.startsWith('/drive-audio/')), (route) => {
-    fileAsks.push(new URL(route.request().url()).pathname);
-    return route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav() });
+    const asked = new URL(route.request().url()).pathname;
+    fileAsks.push(asked);
+    // Step n's files play long enough for their time to be seen moving.
+    return route.fulfill({ status: 200, contentType: 'audio/wav', body: silentWav(longFiles ? 60 : 0.5) });
   });
   // Build 6: the page-reading route, answered here (the reading itself is proved by check-playlist-import's fixtures).
   await context.route('**/api/playlists/read', async (route) => {
@@ -227,6 +231,139 @@ async function profile(page) {
 
 const sectionTitles = (page) => page.locator('[data-import-section] [data-import-song-title]').allTextContents();
 const sectionOf = (page, title) => page.locator('[data-import-section]').filter({ has: page.locator('[data-import-song-title]', { hasText: title }) });
+
+/** Step n (R1206-06 push 2), its own function so `--only n` runs it alone. */
+async function versionsStep(browser) {
+  // n. R1206-06 push 2: SEE THEM, BEST PLAYS, FALLBACK, on a playlist with a song's kept versions.
+  const seen = await open(browser, { width: 1366, height: 900 });
+  const PIER = id('pierSong', 1);
+  await seen.context.addInitScript(({ owner, ids }) => {
+    if (window.sessionStorage.getItem('drive-n-planted') !== null) return;
+    window.sessionStorage.setItem('drive-n-planted', '1');
+    const at = '2026-12-06T00:00:00.000Z';
+    const pier = {
+      trackId: `youtube:${ids.pier}`,
+      addedAt: at,
+      link: { url: `https://www.youtube.com/watch?v=${ids.pier}`, kind: 'youtube', title: 'Pier Song (take 1)' },
+      from: { title: 'Pier Song', artist: 'Harbour Band' },
+      fit: { score: 92, reasons: ['OFFICIAL AUDIO', 'SAME LENGTH'] },
+      alts: [
+        { id: ids.two, title: 'Pier Song (take 2)', channel: 'Channel 2', seconds: 202, source: 'youtube', score: 89, reasons: ['SAME ARTIST'] },
+        { id: ids.three, title: 'Pier Song (take 3)', channel: 'Channel 3', seconds: 203, source: 'youtube', score: 80, reasons: ['3S APART'] },
+        { id: 'ia:oldtunes:2', title: 'Pier Song (tape)', channel: 'Harbour Band', seconds: 199, source: 'archive', score: 70, reasons: ['LIVE'], trackId: 'web:internet_archive:oldtunes:2', url: '/api/web/audio/internet_archive/oldtunes/2' },
+      ],
+    };
+    const walk = { trackId: 'song:long-walk', addedAt: at, link: { url: `${window.location.origin}/drive-audio/long-walk.wav`, kind: 'audio', title: 'Long Walk' } };
+    const lists = [
+      { id: `${owner.id}:VERSIONS-MIX`, ownerId: owner.id, name: 'Versions Mix', createdAt: at, items: [walk, pier] },
+    ];
+    window.localStorage.setItem('debaser.audio.library.v1', JSON.stringify({ [owner.id]: { likes: [], playlists: lists } }));
+  }, { owner: OWNER, ids: { pier: PIER, two: id('pierSong', 2), three: id('pierSong', 3) } });
+  // The bar's song plays in a `new Audio()` made outside the page's tree: kept in reach, as drive-one-at-a-time does.
+  await seen.context.addInitScript(() => {
+    const Orig = window.Audio;
+    window.__audios = [];
+    window.Audio = function (...given) { const made = new Orig(...given); window.__audios.push(made); return made; };
+    window.Audio.prototype = Orig.prototype;
+  });
+  const p6 = seen.page;
+  await profile(p6);
+  const shelf6 = p6.locator('[data-profile-playlists]');
+  const mix = shelf6.locator('[data-playlist="Versions Mix"]');
+  // One playlist is open at a time: open it only when shut, and wait for its songs.
+  const openList = async (list) => {
+    for (let tries = 0; tries < 4 && (await list.locator('[data-playlist-item]').count()) === 0; tries += 1) {
+      if ((await list.locator('[data-playlist-open]').getAttribute('aria-expanded')) !== 'true') await list.locator('[data-playlist-open]').click();
+      await list.locator('[data-playlist-item]').first().waitFor({ timeout: 8000 }).catch(() => undefined);
+    }
+  };
+  await openList(mix);
+  const pierRow = mix.locator('[data-playlist-item]').filter({ hasText: 'Pier Song (take 1)' });
+  const walkRow = mix.locator('[data-playlist-item]').filter({ hasText: 'Long Walk' });
+  assert.equal(((await pierRow.locator('[data-playlist-match]').textContent()) ?? '').trim(), 'MATCH 92%', 'an imported song shows MATCH, the fit of what plays');
+  assert.equal(((await pierRow.locator('[data-playlist-versions]').textContent()) ?? '').trim(), '[ VERSIONS (3) ]', 'and VERSIONS with how many');
+  assert.match((await pierRow.locator('[data-playlist-match]').getAttribute('data-explain')) ?? '', /OFFICIAL AUDIO, SAME LENGTH: THE CLOSEST OF THE 4 VERSIONS FOUND/, "MATCH's explain says why");
+  assert.equal(await walkRow.locator('[data-playlist-match], [data-playlist-versions]').count(), 0, 'a song added by hand: neither');
+  assert.equal(await pierRow.locator('[data-playlist-version]').count(), 0, 'the versions start folded');
+
+  // Your room, opened from its door on the bar: TRY plays there. (The shelf's PLAY fills the queue, but on a cold mock
+  // profile the room reads it empty, as drive-profile-playlists notes; the fallback's room path is the same for both.)
+  longFiles = true;
+  await mix.locator('[data-playlist-play]').click();
+  await mix.locator('[data-playlist-said]').waitFor({ timeout: 30000 });
+  const door =p6.locator('[data-room-shelf-key] button, [data-own-room-door] button');
+  await door.first().waitFor({ timeout: 30000 });
+  await door.first().click();
+  await p6.locator('[data-dock-window="stream"]').waitFor({ timeout: 30000 });
+  const tape = () => p6.evaluate(() => [...document.querySelectorAll('audio, video'), ...(window.__audios ?? [])].map((a) => ({ src: a.currentSrc || a.src, t: a.currentTime, paused: a.paused })).find((a) => a.src.includes('/api/web/audio/internet_archive/oldtunes/2') && !a.paused) ?? null);
+
+  await pierRow.locator('[data-playlist-versions]').click();
+  const versionRows = pierRow.locator('[data-playlist-version]');
+  assert.deepEqual(await versionRows.evaluateAll((rows) => rows.map((row) => row.getAttribute('data-playlist-version'))), [id('pierSong', 2), id('pierSong', 3), 'ia:oldtunes:2'], 'VERSIONS opens under the song, best first');
+  assert.match((await versionRows.first().textContent()) ?? '', /Pier Song \(take 2\).*89% · YOUTUBE · Channel 2 · 3:22 · SAME ARTIST/, 'each with its score, source, channel, length and reasons');
+  assert.match((await versionRows.nth(2).textContent()) ?? '', /70% · INTERNET ARCHIVE/, 'an Archive version says so');
+  assert.equal(await versionRows.first().locator('[data-playlist-try]').count(), 1, 'TRY on each');
+  assert.equal(await versionRows.first().locator('[data-playlist-use]').count(), 1, 'and USE THIS for the owner');
+  pass('R1206-06 push 2: an imported song shows MATCH 92% and VERSIONS (3); a song added by hand neither; VERSIONS opens under the row best first, each with score, source, channel, length, reasons, TRY and USE THIS');
+
+  // TRY the Archive version: it plays now, and what waits in the queue is left as it was.
+  const waiting = () => p6.evaluate(() => JSON.stringify((JSON.parse(window.localStorage.getItem('debaser.watch.v1') ?? '{}').queue ?? []).filter((row) => row.playedAt === null).map((row) => row.id)));
+  const waitingBefore = await waiting();
+  const filesBefore = fileAsks.filter((asked) => asked.includes('oldtunes')).length;
+  await versionRows.nth(2).locator('[data-playlist-try]').click();
+  await p6.waitForFunction(() => [...document.querySelectorAll('audio, video'), ...(window.__audios ?? [])].some((a) => (a.currentSrc || a.src).includes('/api/web/audio/internet_archive/oldtunes/2') && !a.paused && a.currentTime > 0.3), null, { timeout: 30000 });
+  assert.ok(fileAsks.filter((asked) => asked.includes('oldtunes')).length > filesBefore, 'TRY plays that version now (its file asked for)');
+  assert.equal(await waiting(), waitingBefore, 'TRY leaves what waits in the queue as it was');
+  // Folding and opening VERSIONS again plays nothing and stops nothing.
+  const playedBefore = await tape();
+  await pierRow.locator('[data-playlist-versions]').click();
+  await pierRow.locator('[data-playlist-versions]').click();
+  await versionRows.first().waitFor({ timeout: 5000 });
+  await sleep(1500);
+  const playedAfter = await tape();
+  assert.ok(playedBefore !== null && playedAfter !== null && playedAfter.t > playedBefore.t + 0.8, `with VERSIONS folded and opened again the song playing goes on, its time moving (${JSON.stringify([playedBefore, playedAfter])})`);
+  pass('R1206-06 push 2: TRY plays that version now in your room; what waits in the queue is left as it was; folding and opening VERSIONS stops nothing');
+
+  // The FALLBACK: TRY take 2, which won't play here (this drive cuts YouTube, so its player never loads). The room plays
+  // the next best not yet failed: the pick (take 1), which fails too and is marked WON'T PLAY, then take 3, then the tape.
+  const storedPier = () => p6.evaluate((owner) => JSON.stringify(JSON.parse(window.localStorage.getItem('debaser.audio.library.v1'))[owner].playlists.find((list) => list.name === 'Versions Mix').items[1]), OWNER.id);
+  const pierBefore = await storedPier();
+  await versionRows.first().locator('[data-playlist-try]').click();
+  await p6.waitForFunction(() => document.body.innerText.includes("PIER SONG: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST"), null, { timeout: 45000 });
+  await p6.screenshot({ path: join(SHOTS, 'fallback-note-1366.png') });
+  await pierRow.locator('[data-playlist-wont-play]').waitFor({ timeout: 20000 });
+  assert.equal(await pierRow.locator('[data-playlist-find-another]').count(), 1, "the owner's row: WON'T PLAY with FIND ANOTHER");
+  await p6.waitForFunction(() => [...document.querySelectorAll('audio, video'), ...(window.__audios ?? [])].some((a) => (a.currentSrc || a.src).includes('/api/web/audio/internet_archive/oldtunes/2') && !a.paused), null, { timeout: 30000 });
+  assert.equal(await storedPier(), pierBefore, 'a fallback saves nothing: the playlist keeps its pick');
+  pass("R1206-06 push 2: a version that won't play is replaced by the next best at once, the bar saying PIER SONG: THE PICKED VERSION WON'T PLAY, PLAYING THE NEXT BEST, ending on the tape; the owner's row says WON'T PLAY with FIND ANOTHER; the playlist is unchanged");
+
+  // USE THIS: take 2 becomes the one the playlist plays, the old pick among the versions.
+  await openList(mix);
+  if ((await pierRow.locator('[data-playlist-version]').count()) === 0) await pierRow.locator('[data-playlist-versions]').click();
+  await pierRow.locator('[data-playlist-version]').first().locator('[data-playlist-use]').click();
+  await p6.waitForFunction(() => document.body.innerText.includes('PIER SONG NOW PLAYS THE 89% VERSION.'), null, { timeout: 10000 });
+  const usedRow = mix.locator('[data-playlist-item]').filter({ hasText: 'Pier Song (take 2)' }).first();
+  assert.equal(((await usedRow.locator('[data-playlist-match]').textContent()) ?? '').trim(), 'MATCH 89%', 'USE THIS: the row shows the new MATCH');
+  const savedMix = await p6.evaluate((owner) => JSON.parse(window.localStorage.getItem('debaser.audio.library.v1'))[owner].playlists.find((list) => list.name === 'Versions Mix').items[1], OWNER.id);
+  assert.equal(savedMix.trackId, `youtube:${id('pierSong', 2)}`, 'and it is saved at once');
+  assert.deepEqual(savedMix.alts.map((alt) => alt.id), [PIER, id('pierSong', 3), 'ia:oldtunes:2'], 'the old pick joins the versions by its score');
+  pass('R1206-06 push 2: USE THIS saves the version as the playlist\'s pick at once; the row shows MATCH 89%; the old pick is among the versions');
+
+  // The picture of VERSIONS open (the room folded to its key on the bar, so it covers nothing).
+  const fold = p6.locator('[data-dock-window="stream"] button[aria-label^="Fold"]');
+  if (await fold.count()) await fold.first().click();
+  await usedRow.scrollIntoViewIfNeeded();
+  await sleep(600);
+  await p6.screenshot({ path: join(SHOTS, 'versions-open-1366.png') });
+
+  // 390 wide with VERSIONS open: nothing scrolls sideways.
+  await p6.setViewportSize({ width: 390, height: 844 });
+  await sleep(600);
+  const over6 = await p6.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(over6 <= 1, `no sideways scroll at 390 wide with VERSIONS open (${over6}px over)`);
+  pass('R1206-06 push 2: at 390 wide with VERSIONS open, nothing scrolls sideways');
+  await seen.context.close();
+}
 
 async function run(browser) {
   const { context, page } = await open(browser);
@@ -511,6 +648,8 @@ async function run(browser) {
   pass('R1206-06: a song imported before versions were kept starts with its saved version only; FIND OTHER VERSIONS finds the rest and the pick stays');
   await older.context.close();
 
+  await versionsStep(browser);
+
   // k. build 6: a Spotify link read by the server; an Apple Music link that can't be read says the paste way.
   const linked = await open(browser);
   const p3 = linked.page;
@@ -667,7 +806,8 @@ async function run(browser) {
       assert.equal(status, 200, 'the dev server answers');
     }
     browser = await chromium.launch({ executablePath: findChrome(), headless: !flag('--headed'), args: ['--no-first-run', '--mute-audio'] });
-    await run(browser);
+    if (opt('--only', '') === 'n') await versionsStep(browser);
+    else await run(browser);
   } catch (error) {
     failed.push(String(error.message ?? error).split('\n')[0]);
     console.log(`  STOPPED ${String(error.stack ?? error).slice(0, 1200)}`);
