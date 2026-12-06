@@ -77,7 +77,7 @@ working sessions' status notes.
   The filler (which runs the night shift) loads its code only when it starts (SERVER's sign-in), so the 12-02 and 12-03
   night stamps said commit "". Since 562315f3 (R1204-18), a stamp whose log names no commit takes the commit the night
   asked for; it takes effect at the filler's next start. The night shift runs only on the PC, never on SERVER: a hot card
-  (over 80 °C, or over 60 °C with the fan at 0%) means no run that night. 2026-12-04 17:27Z: a daytime full run of
+  (over 80 °C; since 2026-12-06 a job on the card starts only under 80 °C whatever the fan reads and ends at 85 °C, and a job that leaves the card idle starts with a still fan only at 75 °C or under) means no run that night. 2026-12-04 17:27Z: a daytime full run of
   562315f3 passed 368/369 (only the known red). The day stamp was written by hand on the coordinator's word, because main
   moved mid-run. Since heavy-step d245f856 (R1204-20, 2026-12-04 18:3xZ) a whole run's day stamp names the commit it
   started on (origin/main's tip then) if HEAD is still that commit with nothing uncommitted at its end, wherever main is
