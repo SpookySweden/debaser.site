@@ -21,7 +21,113 @@ const FILES = [...ENTRIES, 'starfieldplus/powers.ts', 'starfieldplus/universe.ts
 
 const GPU_FILES = ['cyclical/gpu-gravity.ts', ...FILES];
 
+// Push 4, THE SERVER HELPS: the bakers, the cache, the client and the route, compiled from app/ (the route lives in app/api).
+const APP = path.join(ROOT, 'app');
+const BAKE_ENTRIES = ['lib/backdrops/shared/bakers.ts', 'lib/backdrops/shared/bake-cache.ts', 'lib/backdrops/shared/bake-client.ts', 'api/omega/bake/[kind]/[key]/route.ts'];
+const BAKE_FILES = [...BAKE_ENTRIES, 'lib/seeing/server/cache.ts', 'lib/seeing/server/limits.ts', 'lib/web/search/rate-limit.ts', 'lib/net/visitor-address.ts'];
+
 const SUITES = {
+  bake: {
+    check: 'Temp/gravity/check-bake.cjs',
+    env: 'GRAVITY_BAKE_OUT',
+    root: APP,
+    out: 'Temp/gravity/bake-out',
+    entries: BAKE_ENTRIES,
+    files: BAKE_FILES,
+    plants: [
+      {
+        name: 'cache-flips-a-byte',
+        why: 'the cache hands over one byte changed',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['        .then(async (body) => {\n', '        .then(async (body) => {\n          body[body.length >> 1] ^= 1;\n']],
+        expect: /the cache hands over the very bytes/,
+      },
+      {
+        name: 'old-version-served',
+        why: 'a key of an old version accepted',
+        file: 'lib/backdrops/shared/bakers.ts',
+        edits: [['  if (!baker || !match || Number(match[1]) !== baker.version || !baker.check(match[2])) return null;', '  if (!baker || !match || !baker.check(match[2])) return null;']],
+        expect: /keys are checked/,
+      },
+      {
+        name: 'disk-never-trimmed',
+        why: 'the disk copy never trimmed to its bound',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['      if (diskSize <= diskMost) break;\n', '      break;\n']],
+        expect: /the disk stays within its bound/,
+      },
+      {
+        name: 'restart-forgets-disk',
+        why: 'a restart does not look at what is on disk',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['      for (const name of await readdir(/* turbopackIgnore: true */ dir)) {', '      for (const name of (await readdir(dir)).slice(0, 0)) {']],
+        expect: /a restart keeps the disk/,
+      },
+      {
+        name: 'no-queue-cap',
+        why: 'no cap on bakes waiting',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [["      if (!inFlight.has(name) && queue.length >= waitingMost) return { status: 'busy' };\n", '']],
+        expect: /busy past the waiting cap/,
+      },
+      {
+        name: 'no-dedupe',
+        why: 'the same key asked at once is baked again each time',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['    let job = inFlight.get(name);\n    if (!job) {', '    let job: Promise<Uint8Array> | undefined;\n    if (!job) {']],
+        expect: /asked at once is baked once/,
+      },
+      {
+        name: 'cpu-gate-gone',
+        why: 'pre-baking while the processor is busy',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['      if (cpu() > BAKE_LIMITS.prebakeCpu) {\n        stats.prebakeSkips += 1;\n        continue;\n      }\n', '']],
+        expect: /no pre-bake while the processor is busy/,
+      },
+      {
+        name: 'gate-at-95',
+        why: 'the pre-bake gate at 95% busy, not 80%',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['  prebakeCpu: 0.8,', '  prebakeCpu: 0.95,']],
+        expect: /no pre-bake while the processor is busy/,
+      },
+      {
+        name: 'gate-at-70',
+        why: 'the pre-bake gate at 70% busy, not 80%',
+        file: 'lib/backdrops/shared/bake-cache.ts',
+        edits: [['  prebakeCpu: 0.8,', '  prebakeCpu: 0.7,']],
+        expect: /pre-bakes when quiet/,
+      },
+      {
+        name: 'client-trusts-download',
+        why: 'the client takes a download without checking its sum',
+        file: 'lib/backdrops/shared/bake-client.ts',
+        edits: [["    if (sum === null || sum !== sumOf(body)) return here(`the download did not match its sum (${sum ?? 'none'} vs ${sumOf(body)})`);\n", '']],
+        expect: /a cut-short download is refused/,
+      },
+      {
+        name: 'client-no-fallback',
+        why: 'the client gives up when the server is down',
+        file: 'lib/backdrops/shared/bake-client.ts',
+        edits: [['  } catch (error) {\n    return here(', '  } catch (error) {\n    throw error;\n    return here(']],
+        expect: /the server down: baked here/,
+      },
+      {
+        name: 'route-flips-a-byte',
+        why: 'the route sends one byte changed',
+        file: 'api/omega/bake/[kind]/[key]/route.ts',
+        edits: [['  return new Response(answer.body as BodyInit, {', '  return new Response(answer.body.map((b, i) => (i === 7 ? b ^ 1 : b)) as BodyInit, {']],
+        expect: /the route serves the very bytes/,
+      },
+      {
+        name: 'route-no-limit',
+        why: 'the route has no per-address limit',
+        file: 'api/omega/bake/[kind]/[key]/route.ts',
+        edits: [["  if (!perMinute.allow(address) || !perHour.allow(address)) return words(429, 'Too many bakes asked for. Wait a minute.', { 'Retry-After': '60' });\n", '']],
+        expect: /the route limits each address/,
+      },
+    ],
+  },
   // The card path: its check is a browser (Chrome, swiftshader), compiles the modules itself as browser modules, and
   // reads a planted compile from GRAVITY_GPU_OUT.
   gpu: {
@@ -193,8 +299,10 @@ const t0 = Date.now();
   const empty = path.join(PLANT, `${which}-empty`);
   fs.rmSync(empty, { recursive: true, force: true });
   fs.mkdirSync(empty, { recursive: true });
+  // The check itself must be here, or "Cannot find module" would be about the check, not the module (a false red).
+  const here = fs.existsSync(path.join(ROOT, suite.check));
   const r = run([suite.check], { [suite.env || 'GRAVITY_OUT']: empty });
-  say(r.status !== 0 && /Cannot find module/.test(r.stderr), `red: with no compiled module the check fails (exit ${r.status})`);
+  say(here && r.status !== 0 && /Cannot find module/.test(r.stderr), here ? `red: with no compiled module the check fails (exit ${r.status})` : `red: the check ${suite.check} is not here (not sent over?)`);
 }
 
 // 2. Each planted bug, caught by its own assertion.
@@ -203,7 +311,7 @@ for (const plant of suite.plants) {
   fs.rmSync(dir, { recursive: true, force: true });
   const src = path.join(dir, 'src');
   for (const file of suite.files) {
-    let text = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\r\n/g, '\n');
+    let text = fs.readFileSync(path.join(suite.root || SRC, file), 'utf8').replace(/\r\n/g, '\n');
     if (file === plant.file) {
       for (const [from, to] of plant.edits) {
         const at = text.indexOf(from);
@@ -223,7 +331,7 @@ for (const plant of suite.plants) {
 
 // 3. Green.
 {
-  if (!suite.selfCompiles) compile(SRC, path.join(ROOT, suite.out), suite.entries);
+  if (!suite.selfCompiles) compile(suite.root || SRC, path.join(ROOT, suite.out), suite.entries);
   const r = run([suite.check], {});
   process.stdout.write(r.stdout.replace(/^/gm, '     '));
   if (r.status !== 0) process.stdout.write(r.stderr);
