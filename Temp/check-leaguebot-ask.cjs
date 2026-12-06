@@ -3,7 +3,7 @@
  * lexicon (patch 16_23's tag words, also.json, Data Dragon's names: Temp/leaguebot-ask-fixture.json), a hand-made index,
  * no model and no network. Red first in the same call: six planted bugs (in copies of the compiled files) must each make
  * a section fail, or the check itself fails.
- *   npx tsc app/lib/leaguebot/builds/ask.ts --rootDir app --outDir Temp/leaguebot-ask-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
+ *   npx tsc app/lib/leaguebot/builds/ask.ts app/lib/leaguebot/builds/free-rungs.ts --rootDir app --outDir Temp/leaguebot-ask-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-leaguebot-ask.cjs
  *
  * A. readings: tags, lanes and champions for questions players type; stop words neither placed nor listed; lanes before
@@ -16,6 +16,16 @@
  *    total still counted; nothing read is nothing found; tags taken off are searched again from the index's own tags only
  * D. limits: 20 an hour and 60 a day per visitor, in memory; the 21st in an hour refused with when it lifts; another
  *    visitor unaffected; the words on screen ("20 ASKS AN HOUR: AGAIN AT 14:05")
+ * E. the free rungs (push 5), with fake providers and temporary files: the exact request (frame, question, tag ids; no
+ *    field that could say who asked); a free answer checked against the index; a sure reading stands, a free answer
+ *    replaces the tags, none is A QUICK GUESS with the matcher's builds; saved answers (same words in any order come back
+ *    saved, a different question never; nothing about who asked on disk; one the index has outgrown dropped; a late
+ *    answer saved; the least recently used go past the cap); providers down (the next answers, or nothing within the
+ *    time); the site's 120 calls an hour; each provider's day share, kept across a restart, new at midnight UTC
+ * F. no built browser chunk names a key (the scan proved on a planted chunk first)
+ * Planted bugs for push 5 (the coordinator's three, and more): the guess removed (a free model down shows an error); a
+ * rung's fault thrown up the ladder; the time limit gone; the hour's ceiling off; the day share off; the saved answers'
+ * key ignored; a made-up tag let through; a field naming the visitor sent.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -34,7 +44,7 @@ function planted(file, from, to) {
   return require(copy);
 }
 
-const real = { m: require(path.join(out, 'match.js')), a: require(path.join(out, 'ask.js')) };
+const real = { m: require(path.join(out, 'match.js')), a: require(path.join(out, 'ask.js')), f: require(path.join(out, 'free-rungs.js')) };
 
 const lexiconOf = (m) => m.buildLexicon({ words: fixture.words, also: fixture.also, champions: fixture.names });
 const id = (name) => Number(Object.keys(fixture.names).find((k) => fixture.names[k] === name));
@@ -198,14 +208,181 @@ function sectionD(L) {
   assert.equal(day.againAt, new Date(first + 86_400_000).toISOString());
 }
 
-const SECTIONS = { A: sectionA, B: (L) => sectionB(L, false), C: sectionC, D: sectionD };
+/* ---- push 5: the free rungs (fake providers, temporary files, no network) ---- */
 
-function main() {
+const os = require('node:os');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lb-ask-'));
+const KEYS = ['GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN'];
+/** A rung that answers `text` (or throws, or never answers) after `wait` ms, counting its calls. */
+function fakeRung(name, o) {
+  const r = { name, ms: o.ms ?? 60, ready: o.ready ?? true, calls: 0, asked: [] };
+  r.ask = (system, user) => {
+    r.calls += 1;
+    r.asked.push({ system, user });
+    if (o.never) return new Promise(() => {});
+    return new Promise((resolve, reject) => setTimeout(() => (o.fail ? reject(Object.assign(new Error('down'), { status: o.status })) : resolve({ text: typeof o.text === 'function' ? o.text(r.calls) : o.text, tokens: 100 })), o.wait ?? 0));
+  };
+  return r;
+}
+const BIG = { groq: { calls: 1e6, tokens: 1e12 }, cloudflare: { calls: 1e6, tokens: 1e12 } };
+const noBackoff = () => ({ waiting: () => null, refused() {}, refusals: () => 0, answered() {} });
+const within = (ms, p) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`took longer than ${ms} ms`)), ms))]);
+
+async function sectionE(L) {
+  const { f, a } = L;
+  const lex = a.lexiconFor(INDEX, null, {});
+  const ctx = (q) => ({ index: INDEX, lexicon: lex, read: a.answerQuestion(q, INDEX, lex).read });
+  // The saved answers' key: order and case don't matter, different words do.
+  assert.equal(f.normaliseQuestion('Tanky AP top'), f.normaliseQuestion('top  tanky ap'));
+  assert.notEqual(f.normaliseQuestion('tanky ap top'), f.normaliseQuestion('tanky ap mid'));
+
+  // What goes out: the fixed frame, the question and tag ids only; the exact body, no field that could say who asked.
+  const sent = [];
+  const fakeFetch = async (url, init) => {
+    sent.push({ url, body: JSON.parse(init.body), headers: init.headers });
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"tags":["poke"]}' } }], usage: { total_tokens: 321 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const frame = f.framePrompt('poke mid', ['poke', 'tanky'], INDEX);
+  assert.equal(frame.user, 'Tags: poke, tanky\nQuestion: poke mid');
+  const g = await f.groqRung('k', fakeFetch).ask(frame.system, frame.user);
+  assert.deepEqual(g, { text: '{"tags":["poke"]}', tokens: 321 });
+  assert.equal(new URL(sent[0].url).host, 'api.groq.com');
+  assert.deepEqual(Object.keys(sent[0].body).sort(), ['max_completion_tokens', 'messages', 'model', 'reasoning_effort', 'temperature']);
+  assert.deepEqual(sent[0].body.messages, [{ role: 'system', content: frame.system }, { role: 'user', content: frame.user }]);
+  await f.cloudflareRung('0123456789abcdef0123456789abcdef', 't', fakeFetch).ask(frame.system, frame.user);
+  assert.equal(new URL(sent[1].url).host, 'api.cloudflare.com');
+  assert.deepEqual(Object.keys(sent[1].body).sort(), ['max_tokens', 'messages', 'model']);
+  assert.equal(f.cloudflareRung('not-an-account', 't').ready, false);
+  assert.equal(f.groqRung(undefined).ready, false, 'no key: the rung is skipped');
+
+  // A free answer checked: tags the index knows only, the first of contradicting tags stands, real lanes only.
+  assert.deepEqual(a.checkFree({ tags: ['tanky', 'made-up', 'fragile', 'poke'], lanes: ['TOP', 'SPACE'] }, { ...INDEX, words: { ...WORDS, fragile: { word: 'FRAGILE' } } }), { tags: ['tanky', 'poke'], lanes: ['TOP'], clashed: ['fragile'] });
+  assert.equal(a.checkFree({ tags: ['made-up'], lanes: [] }, INDEX), null);
+  // After the ladder: a sure reading stands; a free answer replaces the tags (lanes join, champions stay); none is A QUICK GUESS.
+  const sure = a.answerQuestion('tanky top', INDEX, lex);
+  assert.equal(a.answerAfterLadder(sure, { by: 'groq', tags: ['burst'], lanes: [] }, INDEX), sure);
+  const unsure = a.answerQuestion('tanky torky top', INDEX, lex);
+  assert.equal(unsure.sure, false);
+  const viaGroq = a.answerAfterLadder(unsure, { by: 'groq', tags: ['magic-damage'], lanes: ['MID'] }, INDEX);
+  assert.equal(viaGroq.by, 'groq');
+  assert.equal(viaGroq.sure, true);
+  assert.deepEqual(viaGroq.read.tags.map((t) => t.id), ['magic-damage']);
+  assert.deepEqual(viaGroq.read.lanes, ['MID', 'TOP']);
+  const guess = a.answerAfterLadder(unsure, null, INDEX);
+  assert.equal(guess.by, 'guess');
+  assert.deepEqual(guess.builds, unsure.builds, 'the matcher\'s builds still shown');
+
+  // The ladder: Groq answers, its answer is saved, the same question in other words comes back saved without a call.
+  let dir = tmp();
+  let groq = fakeRung('groq', { text: '{"tags":["tanky","made-up"],"lanes":["TOP","SPACE"]}' });
+  let cloud = fakeRung('cloudflare', { text: '{"tags":["burst"]}' });
+  let ladder = f.createLadder({ rungs: [groq, cloud], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.deepEqual(await ladder.ask('tanky torky top', ctx('tanky torky top')), { by: 'groq', tags: ['tanky'], lanes: ['TOP'] });
+  assert.deepEqual(await ladder.ask('TOP torky tanky', ctx('TOP torky tanky')), { by: 'saved', tags: ['tanky'], lanes: ['TOP'] });
+  assert.equal(groq.calls, 1, 'a saved answer costs no call');
+  assert.ok(!groq.asked[0].user.includes('visitor') && groq.asked[0].user.endsWith('\nQuestion: tanky torky top'), 'only the question goes out');
+  // A different question is never served another's saved answer.
+  groq = fakeRung('groq', { text: '{"tags":["burst"]}' });
+  ladder = f.createLadder({ rungs: [groq, cloud], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.deepEqual(await ladder.ask('tanky torky', ctx('tanky torky')), { by: 'groq', tags: ['burst'], lanes: [] }, 'a shorter question is its own');
+  assert.deepEqual(await ladder.ask('squishy mid', ctx('squishy mid')), { by: 'groq', tags: ['burst'], lanes: [] });
+  assert.deepEqual((await ladder.ask('top tanky torky', ctx('top tanky torky'))).by, 'saved', 'kept on disk for a new server');
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'asks.json'), 'utf8'));
+  for (const v of Object.values(kept.asks)) assert.deepEqual(Object.keys(v).sort(), ['at', 'by', 'lanes', 'tags'], 'nothing about who asked is saved');
+
+  // Free models down: Groq refuses, Cloudflare answers; both down: nothing, within the time, and the route shows the guess.
+  dir = tmp();
+  groq = fakeRung('groq', { fail: true, status: 500 });
+  cloud = fakeRung('cloudflare', { text: '{"tags":["poke"]}' });
+  ladder = f.createLadder({ rungs: [groq, cloud], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.deepEqual(await within(2000, ladder.ask('poke torky', ctx('poke torky'))), { by: 'cloudflare', tags: ['poke'], lanes: [] });
+  groq = fakeRung('groq', { never: true, ms: 80 });
+  cloud = fakeRung('cloudflare', { never: true, ms: 80 });
+  ladder = f.createLadder({ rungs: [groq, cloud], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.equal(await within(2000, ladder.ask('wobble florp', ctx('wobble florp'))), null, 'nothing answers in time: no free answer');
+  assert.equal(groq.calls + cloud.calls, 2);
+  // An answer that arrives after the ladder moved on is saved for next time.
+  groq = fakeRung('groq', { text: '{"tags":["tanky"]}', ms: 30, wait: 120 });
+  ladder = f.createLadder({ rungs: [groq], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.equal(await ladder.ask('slow tanky thing', ctx('slow tanky thing')), null);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await ladder.ask('slow tanky thing', ctx('slow tanky thing'))).by, 'saved', 'the late answer was saved');
+  // A saved answer whose tags the index no longer has is dropped and asked again.
+  dir = tmp();
+  fs.writeFileSync(path.join(dir, 'asks.json'), JSON.stringify({ version: 1, asks: { [f.normaliseQuestion('old words here')]: { tags: ['gone'], lanes: [], by: 'groq', at: 'x' } } }));
+  groq = fakeRung('groq', { text: '{"tags":["poke"]}' });
+  ladder = f.createLadder({ rungs: [groq], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  assert.equal((await ladder.ask('old words here', ctx('old words here'))).by, 'groq');
+
+  // The site's hour: 120 calls, then no more (each question new, each answer unusable so nothing is saved).
+  dir = tmp();
+  groq = fakeRung('groq', { text: '{}' });
+  ladder = f.createLadder({ rungs: [groq], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(path.join(dir, 'day.json'), BIG), backoff: noBackoff() });
+  for (let n = 0; n < f.FREE_CALLS_PER_HOUR + 5; n += 1) await ladder.ask(`question number w${n}x`, ctx(`question number w${n}x`));
+  assert.equal(groq.calls, f.FREE_CALLS_PER_HOUR, `the site's hour stops at ${f.FREE_CALLS_PER_HOUR} calls`);
+  // A provider's day: its share, counted in the day file (counts only), kept across a restart, new at midnight UTC.
+  dir = tmp();
+  let t = Date.parse('2026-12-06T22:00:00Z');
+  const shares = { groq: { calls: 3, tokens: 1e9 }, cloudflare: { calls: 0, tokens: 1e9 } };
+  groq = fakeRung('groq', { text: '{}' });
+  cloud = fakeRung('cloudflare', { text: '{}' });
+  const dayFile = path.join(dir, 'free-day.json');
+  ladder = f.createLadder({ rungs: [groq, cloud], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(dayFile, shares, () => t), backoff: noBackoff(), ceiling: { take: () => true } });
+  for (let n = 0; n < 5; n += 1) await ladder.ask(`day ask q${n}z`, ctx(`day ask q${n}z`));
+  assert.equal(groq.calls, 3, 'Groq stops at its share');
+  assert.equal(cloud.calls, 0, 'a share of nothing is never asked');
+  assert.deepEqual(JSON.parse(fs.readFileSync(dayFile, 'utf8')), { day: '2026-12-06', groq: { calls: 3, tokens: 300 }, cloudflare: { calls: 0, tokens: 0 } });
+  ladder = f.createLadder({ rungs: [groq], cache: f.createAsksCache(path.join(dir, 'asks.json')), day: f.createFreeDay(dayFile, shares, () => t), backoff: noBackoff(), ceiling: { take: () => true } });
+  await ladder.ask('after a restart q9z', ctx('after a restart q9z'));
+  assert.equal(groq.calls, 3, 'the day survives a restart');
+  t = Date.parse('2026-12-07T00:00:01Z');
+  await ladder.ask('a new day q10z', ctx('a new day q10z'));
+  assert.equal(groq.calls, 4, 'a new UTC day starts at nothing');
+
+  // The saved answers' size: the least recently used go first; reading one keeps it.
+  dir = tmp();
+  const small = f.createAsksCache(path.join(dir, 'asks.json'), 3);
+  for (const k of ['a', 'b', 'c']) await small.put(k, { tags: ['poke'], lanes: [], by: 'groq', at: 'x' });
+  await small.get('a');
+  await small.put('d', { tags: ['poke'], lanes: [], by: 'groq', at: 'x' });
+  assert.equal(await small.size(), 3);
+  assert.equal(await small.get('b'), null, 'the least recently used went');
+  assert.ok(await small.get('a'), 'one read lately stays');
+  assert.equal(f.ASKS_SAVED_MAX, 20000);
+}
+
+/** Built browser chunks that name a key (they must not exist). */
+function chunksNaming(dir) {
+  const hits = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(js|mjs|html|json)$/.test(e.name) && KEYS.some((k) => fs.readFileSync(p, 'utf8').includes(k))) hits.push(p);
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir);
+  return hits;
+}
+
+function sectionF() {
+  // The scan finds a planted name, so its silence on the real build means something.
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'chunk.js'), 'var k=process.env.GROQ_API_KEY;');
+  assert.equal(chunksNaming(dir).length, 1, 'the scan finds a key name in a chunk');
+  const built = path.join(__dirname, '..', '.next', 'static');
+  if (fs.existsSync(built)) assert.deepEqual(chunksNaming(built), [], 'no browser chunk names a key');
+  else console.log('  (no .next/static here: the build-side scan skipped)');
+}
+
+const SECTIONS = { A: sectionA, B: (L) => sectionB(L, false), C: sectionC, D: sectionD, E: sectionE, F: sectionF };
+
+async function main() {
   let failed = 0;
   for (const [name, fn] of Object.entries(SECTIONS)) {
     try {
       if (name === 'B') sectionB(real, true);
-      else fn(real);
+      else await fn(real);
       console.log(`ok - ${name}`);
     } catch (e) {
       failed += 1;
@@ -225,10 +402,19 @@ function main() {
     ['a champion after "vs" taken as wanted', 'A', plantedMatch("if (found && found.target.kind === 'champion' && afterAgainst(i))", 'if (false)')],
     ['the per-visitor limit off', 'D', { m: real.m, a: planted('ask.js', 'if (hour.length >= exports.ASKS_PER_HOUR)', 'if (false)') }],
     ['a made-up tag searched after a take-off', 'C', { m: real.m, a: planted('ask.js', 'vocabulary_1.ANY_TAG_ID.test(t) && own(index.words, t)', 'vocabulary_1.ANY_TAG_ID.test(t)') }],
+    // push 5
+    ['a free model down shows an error, not the guess', 'E', { ...real, a: planted('ask.js', "return { ...matched, by: 'guess' };", "throw new Error('no free answer');") }],
+    ["a rung's fault thrown up the ladder (Cloudflare never asked)", 'E', { ...real, f: planted('free-rungs.js', 'await o.day.spent(rung.name, 0);', "throw new Error('down');") }],
+    ['the time limit gone (a stalled provider holds the visitor)', 'E', { ...real, f: planted('free-rungs.js', 'Math.min(rung.ms, left)', '1e9') }],
+    ["the site's hourly ceiling off", 'E', { ...real, f: planted('free-rungs.js', 'if (!ceiling.take())', 'if (false)') }],
+    ["a provider's day share off", 'E', { ...real, f: planted('free-rungs.js', 'return d[rung].calls < shares[rung].calls && d[rung].tokens < shares[rung].tokens;', 'return true;') }],
+    ["the saved answers serve another question's answer", 'E', { ...real, f: planted('free-rungs.js', 'const found = map.get(key);', 'const found = map.get(key) ?? map.values().next().value;') }],
+    ['a made-up tag let through from a model', 'E', { ...real, a: planted('ask.js', ' || !own(index.words, t) || tags.includes(t)', ' || tags.includes(t)') }],
+    ['a field naming the visitor sent with the question', 'E', { ...real, f: planted('free-rungs.js', 'temperature: 0 }', "temperature: 0, user: 'visitor-1' }") }],
   ];
   for (const [what, want, lib] of plants) {
     try {
-      SECTIONS[want](lib);
+      await SECTIONS[want](lib);
       failed += 1;
       console.error(`not ok - planted bug NOT caught by ${want}: ${what}`);
     } catch {
@@ -241,6 +427,8 @@ function main() {
     process.exit(1);
   }
   console.log('all passed');
+  // A planted stall leaves a long timer behind: end here rather than wait for it.
+  process.exit(0);
 }
 
 main();
