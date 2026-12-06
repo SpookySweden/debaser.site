@@ -348,6 +348,13 @@ the old notes folders (`docs/sessions.md`, "Notes").
   brightest patch taken for a sun; NOVA from a CLEAR). Later STARFIELD pushes get the full drive.
   Next: DESCENT push 7a THE GROUND (R1202-08 folded in), then 7b; R1204-26 (the drive's --shots ORBITS flake). R1201-14
   steps 3-6 go to a second STARFIELDPLUS-4 lane (coordinator, 2026-12-05; engine hooks are requests to STARFIELD).
+  Step 3 THE DEFAULT has been live since R1201-34. Step 4 THE LOADING SCREEN is live (2026-12-06, Luke: "Yes, as pictured"):
+  the first page of a visit on STARFIELDPLUS opens on the sky alone, DEBASER, [ ENTER ] and OR PRESS ANY KEY low on a black
+  plate, the sky flown in to a system (A BIG ONE, until STARFIELD's `arrive`); a click, tap or key enters and reaches nothing
+  under it; the windows fade in over 0.6 s. Never in a frame, on /m, on a sign-in's return, for the same visit, over a profile
+  in its owner's other background, or in a test browser unless it sets `debaser.gate.drive`. `app/lib/ui/gate.ts`; drive
+  `scripts/drive-starfield-default.cjs` (A-C, red under four planted faults). Steps 5a (a slow machine steps down) and 6
+  (IDLE TOUR) are built, being proved.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a
