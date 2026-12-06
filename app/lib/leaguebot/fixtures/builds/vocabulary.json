@@ -1,0 +1,15 @@
+{
+  "version": "mock-1",
+  "tags": [
+    { "id": "burst", "word": "BURST", "family": "damage", "means": "Deals most of its damage in one quick combo." },
+    { "id": "poke", "word": "POKE", "family": "damage", "means": "Chips at enemies from range before a fight starts." },
+    { "id": "pick-off", "word": "PICK-OFF", "family": "style", "means": "Catches a lone enemy and removes them." },
+    { "id": "roams", "word": "ROAMS", "family": "style", "means": "Leaves lane to help other lanes win fights." },
+    { "id": "engage", "word": "ENGAGE", "family": "style", "means": "Starts fights for the team." },
+    { "id": "tanky", "word": "TANKY", "family": "defence", "means": "Takes a lot of damage before going down." },
+    { "id": "vs-tanks", "word": "VS TANKS", "family": "counters", "means": "Good into teams with several tanks." },
+    { "id": "easy-to-learn", "word": "EASY TO LEARN", "family": "difficulty", "means": "Simple to pick up for a new player." },
+    { "id": "hard-to-learn", "word": "HARD TO LEARN", "family": "difficulty", "means": "Takes many games before it plays well." },
+    { "id": "scales-late", "word": "SCALES LATE", "family": "phase", "means": "Weak early, strongest once its items are built." }
+  ]
+}

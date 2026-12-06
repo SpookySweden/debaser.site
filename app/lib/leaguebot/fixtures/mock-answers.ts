@@ -22,6 +22,8 @@ import { decideBuilds, type BuildSlice, type BuildsAnswer } from '../builds/ugg-
 import ahriNow from './builds/ahri-16_23.json';
 import ahriBefore from './builds/ahri-16_22.json';
 import patchNotes from './builds/notes-16_23.json';
+import tagIndex from './builds/index-16_23.json';
+import { tagSearch, withTags, type TagAnswer, type TagIndex } from '../builds/tags';
 import { withNotes, type PatchNotes, type PatchNotesAnswer } from '../builds/patch-notes';
 import liveGame from './live-game.json';
 import lpOpgg from './lp-opgg.json';
@@ -352,7 +354,16 @@ export async function mockBuild(championId: number, lane: Lane, rank: RankId): P
     slice: async (ugg) => (championId === 799 ? null : ({ ...(ugg === '16_23' ? ahriNow : ahriBefore), championId } as unknown as BuildSlice)),
   });
   if (answer.status !== 200) throw new Error((answer.body as { error: string }).error);
-  return withNotes(answer.body as BuildsAnswer, patchNotes as PatchNotes);
+  return withTags(withNotes(answer.body as BuildsAnswer, patchNotes as PatchNotes), tagIndex as TagIndex);
+}
+
+/**
+ * Click-a-tag search's mock (SPEC-leaguebot-builds.md, push 3): a small hand-made index in the script's shape (seven
+ * builds, made-up games), searched by the route's own function.
+ */
+export async function mockTag(id: string): Promise<TagAnswer> {
+  await new Promise((done) => setTimeout(done, 200));
+  return tagSearch(tagIndex as TagIndex, id);
 }
 
 /**

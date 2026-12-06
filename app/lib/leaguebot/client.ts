@@ -17,6 +17,7 @@ import type { PairAdvice } from './advice-notes';
 import type { FirstFifteen } from './first-fifteen';
 import type { ChampionMinutesAnswer, RankId } from './champion-minutes';
 import type { PatchNotesAnswer } from './builds/patch-notes';
+import type { TagAnswer } from './builds/tags';
 import type { BuildsAnswer } from './builds/ugg-overview';
 import type { TopPlayersAnswer } from './top-players-answer';
 import { STATS_GAMES, type ChampionGamesAnswer, type Lane, type MatchSummary, type PlayerAnswer } from './types';
@@ -246,6 +247,29 @@ export function lookUpBuild(championId: number, lane: Lane, rank: RankId): Promi
       if (answer.kind !== 'found') buildsSeen.delete(key);
     },
     () => buildsSeen.delete(key),
+  );
+  return asking;
+}
+
+const tagsSeen = new Map<string, Promise<TagAnswer>>();
+
+/**
+ * Click-a-tag search (SPEC-leaguebot-builds.md, push 3): the builds of this patch that carry one tag, read from the index
+ * SERVER's per-patch run wrote. Kept for the page; a failure or "none" is not kept.
+ */
+export function lookUpTag(id: string): Promise<TagAnswer> {
+  const kept = tagsSeen.get(id);
+  if (kept) return kept;
+  const asking =
+    LEAGUEBOT_DATA_SOURCE === 'mock'
+      ? import('./fixtures/mock-answers').then(({ mockTag }) => mockTag(id))
+      : getAnswer<TagAnswer>('/api/leaguebot/builds', { tag: id });
+  tagsSeen.set(id, asking);
+  asking.then(
+    (answer) => {
+      if (answer.kind !== 'tag') tagsSeen.delete(id);
+    },
+    () => tagsSeen.delete(id),
   );
   return asking;
 }

@@ -1,0 +1,33 @@
+{
+  "ugg": "16_23",
+  "built": "2026-12-06T00:00:00.000Z",
+  "words": {
+    "burst": { "word": "BURST", "family": "damage", "means": "Deals most of its damage in one quick combo." },
+    "poke": { "word": "POKE", "family": "damage", "means": "Chips at enemies from range before a fight starts." },
+    "pick-off": { "word": "PICK-OFF", "family": "style", "means": "Catches a lone enemy and removes them." },
+    "roams": { "word": "ROAMS", "family": "style", "means": "Leaves lane to help other lanes win fights." },
+    "engage": { "word": "ENGAGE", "family": "style", "means": "Starts fights for the team." },
+    "tanky": { "word": "TANKY", "family": "defence", "means": "Takes a lot of damage before going down." },
+    "easy-to-learn": { "word": "EASY TO LEARN", "family": "difficulty", "means": "Simple to pick up for a new player." },
+    "hard-to-learn": { "word": "HARD TO LEARN", "family": "difficulty", "means": "Takes many games before it plays well." },
+    "n:popular": { "word": "POPULAR", "family": "numbers", "means": "Among the most played builds in its lane this patch." },
+    "n:main-lane": { "word": "MAIN LANE", "family": "numbers", "means": "The lane most of this champion's games are played in." },
+    "n:off-lane": { "word": "OFF-LANE", "family": "numbers", "means": "A lane this champion is rarely played in." },
+    "n:buffed": { "word": "BUFFED THIS PATCH", "family": "numbers", "means": "Riot's changes to this champion this patch were mostly buffs." },
+    "n:max-q": { "word": "MAX Q FIRST", "family": "numbers", "means": "Most players put their points in Q first." },
+    "k:8112": { "word": "ELECTROCUTE", "family": "numbers", "means": "The keystone most players take: Electrocute." }
+  },
+  "builds": [
+    { "championId": 103, "lane": "MID", "games": 412000, "wins": 211000, "tags": ["burst", "poke", "pick-off", "roams", "n:popular", "n:main-lane", "n:buffed", "n:max-q", "k:8112", "hard-to-learn"] },
+    { "championId": 84, "lane": "MID", "games": 300000, "wins": 148000, "tags": ["burst", "roams", "hard-to-learn", "n:popular", "n:main-lane"] },
+    { "championId": 86, "lane": "TOP", "games": 280000, "wins": 143000, "tags": ["tanky", "easy-to-learn", "n:popular", "n:main-lane"] },
+    { "championId": 134, "lane": "MID", "games": 150000, "wins": 76000, "tags": ["burst", "poke", "n:main-lane", "n:max-q", "k:8112"] },
+    { "championId": 7, "lane": "MID", "games": 120000, "wins": 60500, "tags": ["burst", "pick-off", "roams", "hard-to-learn", "n:main-lane", "k:8112"] },
+    { "championId": 1, "lane": "MID", "games": 90000, "wins": 46000, "tags": ["burst", "easy-to-learn", "n:main-lane", "n:buffed", "k:8112"] },
+    { "championId": 1, "lane": "SUPPORT", "games": 30000, "wins": 15200, "tags": ["burst", "engage", "easy-to-learn", "n:off-lane", "n:buffed"] }
+  ],
+  "said": {
+    "103": "Ahri's orb hits a little harder at every rank, while her charm comes back a little slower.",
+    "1": "Tibbers burns a little harder around him."
+  }
+}
