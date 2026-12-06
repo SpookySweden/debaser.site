@@ -14,6 +14,7 @@ export default function MediaPictureCard({
   id,
   picture,
   mark,
+  badge,
   title,
   quiet,
   onPress,
@@ -27,6 +28,8 @@ export default function MediaPictureCard({
   id: string;
   picture: string | null;
   mark: MediaMarkKind;
+  /** Words at the picture's foot, as a MEDIA card's length or ● LIVE (a live room, stage 5). */
+  badge?: string;
   title: string;
   quiet?: string;
   onPress: () => void;
@@ -61,6 +64,7 @@ export default function MediaPictureCard({
               <MediaKindMark kind={mark} size="card" />
             </span>
           )}
+          {badge !== undefined ? <span className="pointer-events-none absolute bottom-1 right-1 border border-ink-plate bg-paper px-0.5 text-label font-strong text-ink">{badge}</span> : null}
         </span>
         <span className="line-clamp-2 pt-1 text-title font-strong text-ink wrap-anywhere" data-picture-card-title {...titleData}>
           {title}

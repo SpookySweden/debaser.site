@@ -157,7 +157,7 @@ assert.match(win, /useFilterSuggestions\(/, 'the search box offers filter values
 const yours = read('app/components/MediaWindowYours.tsx');
 assert.match(win, /data-media-window-yours-key/, 'the window draws the YOURS key');
 assert.match(win, /aria-controls=\{MEDIA_WINDOW_YOURS_ID\}/, 'the YOURS key names what it opens');
-assert.match(win, /hidden=\{watched !== null \|\| yoursOpen\}/, 'YOURS stands in the grid\'s place, the feed kept underneath');
+assert.match(win, /hidden=\{watched !== null \|\| titled !== null \|\| art \|\| yoursOpen\}/, 'YOURS (and TITLE, STREAM ART) stand in the grid\'s place, the feed kept underneath');
 for (const list of ["'up-next'", "'playlists'", "'kept'", "'history'", "'youtube'"]) assert.ok(yours.includes(`list: ${list}`), `YOURS has ${list}`);
 assert.match(yours, /useState<YoursList>\('up-next'\)/, 'it opens on UP NEXT (coordinator-1206, 2026-12-06)');
 assert.match(yours, /<QueuePlaylists key=\{chosen\.id\} only=\{chosen\.id\} \/>/, "a playlist's songs are QUEUE's own list, not a copy");
@@ -172,5 +172,26 @@ assert.match(yours, /NEEDS_ACCOUNT: readonly YoursList\[\] = \['playlists', 'kep
 const queueLists = read('app/components/QueuePlaylists.tsx');
 assert.match(queueLists, /useState<string \| null>\(only \?\? null\)/, 'QueuePlaylists without `only` starts with nothing open');
 assert.match(queueLists, /lists \?\? \(only === undefined \? library\.playlists : /, 'QueuePlaylists without `only` lists every playlist');
+
+// 11. Stage 5, LIVE AND MORE (coordinator-1206's GO, 2026-12-06): the page's own pieces, borrowed whole.
+const live = read('app/components/MediaWindowLive.tsx');
+const title = read('app/components/MediaWindowTitle.tsx');
+const finds = read('app/components/WebCatalogueFinds.tsx');
+const page = read('app/components/WebStream.tsx');
+assert.match(live, /useLiveStreams\(\)/, "live rooms are the ROOM list's own (never a private one)");
+assert.match(live, /roomsMatching\(rooms, query\)/, 'matched as the MEDIA page matches them');
+assert.match(live, /enterRoom\(room\.roomId, room\.kind\)/, "a press joins as the page's JOIN does");
+assert.match(win, /shown\.kind === 'search' \|\| \(shown\.kind === 'stream' && shown\.filters\.live === true\)/, 'live rooms only under a search or LIVE ONLY (add 4)');
+assert.match(title, /<WebMediaRow item=\{item\} titleId=\{titleId\} \/> : <KinoRow item=\{item\} titleId=\{titleId\} \/>/, "TITLE draws the page's own row whole");
+assert.match(title, /data-keeps-escape/, 'TITLE keeps the first Esc from the window (add 1)');
+assert.match(win, /function MediaWindowArt[\s\S]*data-keeps-escape[\s\S]*<StreamArtShelf \/>/, 'STREAM ART is the shelf whole and keeps the first Esc (add 1)');
+assert.match(filtersFold, /<FilterRow label="LANGUAGE">[\s\S]*>ALSO:<\/span>\s*<button[\s\S]*data-media-window-art-key[\s\S]*<\/FilterRow>\s*<\/div>/, "STREAM ART ends FILTERS, after ALSO: in its last row ((b))");
+assert.match(card, /useSeriesCount\(item\)/, "the SERIES mark is the page's own count");
+assert.match(card, /data-series-mark/, 'the SERIES mark is drawn on the card');
+assert.match(win, /<WebCatalogueFinds[\s\S]*listClass=/, "the window passes its grid to the catalogue's finds");
+// (a): the page passes no listClass, so its list is as before (the render check draws both).
+assert.match(page, /<WebCatalogueFinds key=\{searchAddress\(\{ \.\.\.shown\.filters, text: shown\.query \}\)\} finds=\{finds\} resultIds=\{resultIds\} renderRow=/, 'the MEDIA page passes no listClass');
+assert.doesNotMatch((page.match(/<WebCatalogueFinds[^\n]*/) ?? [''])[0], /listClass/, 'the MEDIA page passes WebCatalogueFinds no listClass');
+assert.match(finds, /className=\{listClass \?\? viewListClass\(view\)\}/, "no listClass: the view's own list, as before");
 
 console.log('media window: all checks passed');

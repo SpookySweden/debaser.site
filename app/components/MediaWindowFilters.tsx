@@ -14,18 +14,25 @@ export const MEDIA_WINDOW_FILTERS_ID = 'media-window-filters';
  * WHERE FROM, WHAT KIND (with [ ● LIVE ]), SORT and LANGUAGE, the MEDIA page's own rows and keys (`WebFilterFold.tsx`, the choices
  * of web-filters.ts and web-sort.ts). As on the page, a key only writes its word into the search box (`in:youtube`,
  * `type:video`, `sort:newest`), which stays the one truth, and the search runs at once: one press opens, one press picks.
+ * Last, at the foot of the LANGUAGE row after ALSO:, `[ STREAM ART ]`, the drawings people kept from their rooms (stage 5;
+ * coordinator-1206's GO, (b)), which shows in the grid's place. A row of its own left the fold too tall for the window, as LIVE's did.
  */
 export default function MediaWindowFilters({
   search,
   open,
   onPick,
   onSort,
+  art,
+  onArt,
 }: {
   /** What the box says now (`parseWebSearch` of it). */
   search: WebSearch;
   open: boolean;
   onPick: (key: FilterKey, value: string) => void;
   onSort: (choice: SortChoice) => void;
+  /** Whether STREAM ART shows in the grid's place, and the press that shows it. */
+  art: boolean;
+  onArt: () => void;
 }) {
   const sort = sortOf(search);
   const sourceKey = (option: { value: SourceValue; label: string }) => {
@@ -127,6 +134,17 @@ export default function MediaWindowFilters({
             </button>
           );
         })}
+        <span className="text-label text-ink-quiet">ALSO:</span>
+        <button
+          type="button"
+          onClick={onArt}
+          aria-pressed={art}
+          className={art ? FILTER_KEY_ON : FILTER_KEY}
+          data-media-window-art-key
+          {...explain('Shows STREAM ART here: the drawings people kept from their rooms.', 'BACK or Esc returns to the grid where you were; a search leaves it too.')}
+        >
+          {art ? 'STREAM ART' : '[ STREAM ART ]'}
+        </button>
       </FilterRow>
     </div>
   );

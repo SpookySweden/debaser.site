@@ -10,6 +10,8 @@ import { explain } from '../lib/ui/explain';
 import { placeOf, playFloating } from '../lib/ui/floating-player';
 import { setSiteHidden } from '../lib/ui/site-hidden';
 import { pictureLink } from '../lib/watch/pictures';
+import { seriesMark } from '../lib/watch/series';
+import { useSeriesCount } from '../lib/watch/series-client';
 import { formatMediaTime } from '../lib/watch/rules';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { readingRowAddresses } from '../lib/web/brief/addresses';
@@ -26,6 +28,7 @@ import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
 import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { isBarAudioPlatform, playsInBar } from '../lib/web/web-audio';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
+import { yearOfDate } from '../lib/web/search-intent';
 import { useAuth } from './AuthProvider';
 import HoverPreview from './HoverPreview';
 import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
@@ -66,6 +69,7 @@ export default function MediaGridCard({
   canGrow,
   canPreview,
   onWatch,
+  onTitle,
 }: {
   item: WebStreamItem;
   index: number;
@@ -77,6 +81,8 @@ export default function MediaGridCard({
   canPreview: boolean;
   /** Told when a press put a video on in your room, so the window shows its WATCHING page (stage 2). */
   onWatch?: (item: WebStreamItem, why?: FeedWhy) => void;
+  /** Told when a KINO title or a media server's title is pressed: it has more to choose than a press can say, so the window opens its TITLE view (stage 5). */
+  onTitle?: (item: WebStreamItem) => void;
 }) {
   const router = useRouter();
   const { user, status } = useAuth();
@@ -109,6 +115,8 @@ export default function MediaGridCard({
   const barItem = inBar && isBarAudioPlatform(item.platform) ? { platform: item.platform, externalId: item.externalId } : null;
   const queueHalf = useQueueHalf({ bar: barItem, room: roomSource, playId, title: item.title, onPress: opened });
   const hiddenShort = useHiddenShort(item);
+  const seriesCount = useSeriesCount(item);
+  const titled = item.media !== undefined && (item.media.type === 'movie' || item.media.type === 'tv') && onTitle !== undefined;
   const canDownload = !reading && downloadPlan(item.live ? { platform: item.platform, kind: item.kind, live: true } : item).kind !== 'none';
   const preview = grown && canPreview ? previewFor(item, embed, typeof window === 'undefined' ? '' : window.location.hostname) : null;
 
@@ -178,6 +186,10 @@ export default function MediaGridCard({
   /** The card's press: the picture and the title. */
   const press = () => {
     endRest();
+    if (titled) {
+      onTitle?.(item);
+      return;
+    }
     if (readable) {
       opened();
       setSiteHidden(false);
@@ -200,7 +212,9 @@ export default function MediaGridCard({
       openOutside(link);
     }
   };
-  const pressWhat = readable
+  const pressWhat = titled
+    ? 'Opens this title here: every way to watch it, its seasons and episodes.'
+    : readable
     ? "Opens this book in the site's reader."
     : inBar
       ? 'Plays this sound in the music bar at the foot of the screen.'
@@ -263,6 +277,10 @@ export default function MediaGridCard({
   const edge = columns > 1 && column === 0 ? 'left' : columns > 1 && column === columns - 1 ? 'right' : 'middle';
   const top = index < columns;
   const titleId = mediaCardTitleId(item.id);
+  // A KINO title or a server's title says what it is and its year (FILM · 1979), as the page's row does.
+  const media = item.media;
+  const titleYear = media === undefined ? null : yearOfDate(media.details?.date ?? item.publishedAt);
+  const titleKind = media === undefined || (media.type !== 'movie' && media.type !== 'tv') ? null : [media.type === 'tv' ? 'SHOW' : 'FILM', titleYear].filter((part) => part !== null).join(' · ');
 
   return (
     <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
@@ -304,6 +322,11 @@ export default function MediaGridCard({
               )
             ) : null}
           </span>
+          {seriesCount !== null ? (
+            <span className="pointer-events-none absolute bottom-1 left-1 bg-acid px-1 text-label font-bold text-ink-plate" data-series-mark>
+              {seriesMark(seriesCount)}
+            </span>
+          ) : null}
           {length !== null || item.live ? (
             <span className="pointer-events-none absolute bottom-1 right-1 border border-ink-plate bg-paper px-0.5 text-label font-strong text-ink">{item.live ? '● LIVE' : length}</span>
           ) : null}
@@ -322,6 +345,11 @@ export default function MediaGridCard({
             <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere" data-media-card-title>
               {item.title}
             </span>
+            {titleKind !== null ? (
+              <span className="mt-0.5 block truncate text-label font-strong text-ink" data-media-card-title-kind>
+                {titleKind}
+              </span>
+            ) : null}
             {quiet.length > 0 ? <span className="mt-0.5 block truncate text-label text-ink">{quiet}</span> : null}
           </button>
           <button

@@ -32,6 +32,14 @@
  *      press puts one on again) and YOUR YOUTUBE (the grid's own cards), moving nothing above; Esc and a second press shut it;
  *      FILTERS and YOURS take turns; 390 wide scrolls nothing sideways; signed out UP NEXT and HISTORY still show, and PLAYLISTS,
  *      KEPT and YOUR YOUTUBE say what an account adds, with LOG IN.
+ *  17. stage 5 (coordinator-1206's GO and its adds 1-5): with no search and LIVE ONLY off no live rooms show; under a search the
+ *      site's live rooms come first as picture cards (the first row, then [ ALL n ROOMS ]); an Archive series has its SERIES mark
+ *      and a single video none; the tagged catalogue's finds come after the results as the grid's cards; a server title or a KINO
+ *      title says SHOW or FILM and its year, and a press opens its TITLE view (the page's own row, its WATCH key whole, nothing
+ *      sideways, at 760 and at 520 wide); the first Esc goes back to the grid where it was and the window stays, the next shuts
+ *      it as today; STREAM ART from the foot of FILTERS shows the shelf in the grid's place, left by BACK, Esc or a search, with
+ *      the same Esc order; a podcast episode plays in the bar; a music room's JOIN leaves the bar playing it, a video room's opens
+ *      it. The rooms and the drawing are seeded in the mock's own stores; the outside answers are the drive's own.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -45,8 +53,9 @@ const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
 // For heavy-step's lane: www.youtube.com here is data (a link typed into the box, a PLAYER_HOSTS pattern answered by the
-// drive's own blank page), never a page the drive opens, so the drive may run away from SERVER.
-const LANE_HOSTS_ARE_DATA = ['www.youtube.com'];
+// drive's own blank page), never a page the drive opens, so the drive may run away from SERVER. So are archive.org and
+// www.themoviedb.org in step 17: the addresses in the drive's own search answers, whose frames and pages it answers itself.
+const LANE_HOSTS_ARE_DATA = ['www.youtube.com', 'archive.org', 'www.themoviedb.org'];
 void LANE_HOSTS_ARE_DATA;
 
 const args = process.argv.slice(2);
@@ -113,7 +122,12 @@ async function newPage(context) {
     if (response.status() >= 400) loadFails.push(`step ${stepNow} ${response.status()} ${type} ${response.url().slice(0, 160)}`);
   });
   page.on('console', (message) => {
-    if (message.type() === 'error' && !/^Failed to load resource/.test(message.text())) consoleErrors.push(`step ${stepNow} ${message.text().split('\n').slice(0, 3).join(' ').slice(0, 400)}`);
+    if (message.type() !== 'error' || /^Failed to load resource/.test(message.text())) return;
+    const at = stepNow;
+    // React's warnings carry what they are about as arguments (`%s`): the duplicated key, said in the line.
+    const said = message.text().split('\n').slice(0, 3).join(' ').slice(0, 300);
+    if (!/same key/.test(said)) return void consoleErrors.push(`step ${at} ${said}`);
+    void Promise.all(message.args().slice(1, 2).map((arg) => arg.jsonValue().catch(() => '?'))).then((values) => consoleErrors.push(`step ${at} two children with the same key: ${JSON.stringify(values)}`));
   });
   return page;
 }
@@ -844,11 +858,13 @@ const step = async (n, name, run) => {
       return { cut, cards: Math.round(scroll.getBoundingClientRect().height) };
     }, WIN);
     check(whole !== null && whole.cut.length === 0 && whole.cards >= 120, 'every row shows whole, and the cards keep a strip below', JSON.stringify(whole));
-    // The keyboard reaches the fold's keys: Tab from FILTERS lands in it.
+    // The keyboard reaches the fold's keys: Tab from FILTERS lands in it. Updated on purpose (stage 5, 2026-12-06): since stage 4
+    // YOURS sits beside FILTERS, so the first Tab stops on YOURS (only YOURS) and the next lands in the fold.
     await p.focus(filtersKey);
     await p.keyboard.press('Tab');
-    const tabbed = await p.evaluate((WIN) => document.activeElement?.closest(`${WIN} [data-media-window-filters]`) !== null, WIN);
-    check(tabbed, 'Tab from FILTERS reaches its keys');
+    if (await p.evaluate((WIN) => document.activeElement?.matches(`${WIN} [data-media-window-yours-key]`) === true, WIN)) await p.keyboard.press('Tab');
+    const tabbed = await p.evaluate((WIN) => ({ inside: document.activeElement?.closest(`${WIN} [data-media-window-filters]`) !== null, focused: (() => { const a = document.activeElement; if (a === null) return 'none'; const dock = a.closest('[data-dock-window]')?.getAttribute('data-dock-window') ?? 'no window'; const data = [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => x.name).slice(0, 3).join(','); return `${a.tagName.toLowerCase()}[${data}] in ${dock}`; })() }), WIN);
+    check(tabbed.inside, 'Tab from FILTERS reaches its keys', tabbed.focused);
 
     // WHAT KIND: VIDEO writes type:video and searches; every card is a video; the key counts one filter on.
     await pointerAway(p);
@@ -1242,6 +1258,377 @@ const step = async (n, name, run) => {
       if (SHOTS && which === 'playlists') await q.screenshot({ path: join(SHOTS, 'media-window-12b-yours-signed-out-playlists.png') });
     }
     await out.close();
+  });
+
+  await step(17, 'stage 5: live rooms first, the SERIES mark, catalogue finds, TITLE views, STREAM ART, a podcast in the bar, joining a room', async () => {
+    const box = `${WIN} [data-media-window-search] input`;
+    const gridArea = `${WIN} [data-media-window-scroll]`;
+    const card = (id) => `${WIN} [data-media-card="${id}"]`;
+    const SERIES = 'internet_archive:stagefive-series';
+    const SINGLE = 'internet_archive:stagefive-single';
+    const SERVED = 'media:tmdb-tv-1399';
+    const KINO = 'media:tmdb-movie-348';
+    const FOUND = 'internet_archive:stagefive-tagged';
+    const at = '2026-11-20T00:00:00.000Z';
+    const item = (id, platform, kind, title, extra = {}) => ({ id: `${platform}:${id}`, platform, externalId: id, kind, url: `https://archive.org/details/${id}`, canonicalUrl: `https://archive.org/details/${id}`, title, creator: 'Drive Maker', publishedAt: at, fetchedAt: at, ...extra });
+    const archiveVideo = (id, title) => item(id, 'internet_archive', 'video', title, { embedUrl: `https://archive.org/embed/${id}`, durationSeconds: 600 });
+    // What the outside sources answer for "stagefive": two Archive videos (one a series), a server's show (the Archive request
+    // carries the media servers' lookup, as the route does), sixteen more Archive videos so the grid scrolls; KINO a film.
+    const ANSWERS = [
+      archiveVideo('stagefive-series', 'Stagefive A Series'),
+      archiveVideo('stagefive-single', 'Stagefive A Single Video'),
+      { ...item('tmdb-tv-1399', 'luke_server', 'video', 'Stagefive Server Show'), id: SERVED, url: 'https://www.themoviedb.org/tv/1399', canonicalUrl: 'https://www.themoviedb.org/tv/1399', media: { type: 'tv', tmdbId: 1399, copies: [{ server: 'luke_server', episodes: [[1, 1], [1, 2]] }], details: { title: 'Stagefive Server Show', date: '2011-04-17', genres: ['Drama'], seasons: [{ season: 1, episodes: 2 }] } } },
+      ...Array.from({ length: 16 }, (_, n) => archiveVideo(`stagefive-filler-${String(n + 1).padStart(2, '0')}`, `Stagefive Filler ${n + 1}`)),
+      { ...item('movie-348', 'kino', 'video', 'Stagefive Alien'), id: KINO, url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', description: 'A drive film.', media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Stagefive Alien', date: '1979-05-25', runtimeMinutes: 117, genres: ['Horror', 'Science Fiction'] } } },
+    ];
+    const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+    const ctx = await newContext(browser, { signedIn: true });
+    // The rooms (in the mock's watch store, beating ten minutes ahead so none goes quiet during the step) and one saved drawing.
+    await ctx.addInitScript(() => {
+      const now = new Date().toISOString();
+      const ahead = new Date(Date.now() + 10 * 60_000).toISOString();
+      const tables = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? 'null') ?? { rooms: [], queue: [], messages: [], crowns: [], members: [], passwords: {}, attempts: [], privateRows: [] };
+      const ours = (id) => id.startsWith('room-s5-');
+      tables.rooms = (tables.rooms ?? []).filter((room) => !ours(room.id));
+      tables.queue = (tables.queue ?? []).filter((entry) => !ours(entry.roomId));
+      const add = (id, hostId, label, origin, title, link) => {
+        tables.rooms.push({ id, originalHostId: hostId, originalHostLabel: label, hostId, forumThreadId: null, currentEntryId: `${id}-on`, positionSeconds: 10, isPlaying: true, startedAt: now, updatedAt: ahead, endedAt: null, origin, isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true });
+        tables.queue.push({ id: `${id}-on`, roomId: id, position: 0, inQueue: true, mediaItemId: null, link: { ...link, title }, series: null, addedBy: hostId, addedAt: now, playedAt: now, playIndex: 0 });
+      };
+      add('room-s5-film', 'mock-bo', 'BO', 'stream', 'STAGEFIVE FILM NIGHT', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', kind: 'youtube' });
+      add('room-s5-music', 'mock-ana', 'ANA', 'music', 'STAGEFIVE MUSIC SET', { url: `${location.origin}/drive-audio/stagefive-set.mp3`, kind: 'audio' });
+      add('room-s5-x1', 'mock-cy', 'CY', 'stream', 'STAGEFIVE EXTRA ONE', { url: 'https://www.youtube.com/watch?v=ScMzIvxBSi4', kind: 'youtube' });
+      add('room-s5-x2', 'mock-dee', 'DEE', 'stream', 'STAGEFIVE EXTRA TWO', { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE', kind: 'youtube' });
+      localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+      if (localStorage.getItem('mw-s5-art') !== null) return;
+      localStorage.setItem('mw-s5-art', '1');
+      const art = JSON.parse(localStorage.getItem('debaser.canvas.v1') ?? 'null') ?? { canvases: [], inputs: [], snapshots: [], seq: 0 };
+      art.canvases.push({ id: 'canvas-s5', roomId: 'room-s5-film', hostId: 'mock-bo', hostLabel: 'BO', title: 'A STAGEFIVE DRAWING', openedAt: now, closedAt: now, savedAt: now, savedBy: 'mock-bo', savedByLabel: 'BO', hidden: false });
+      localStorage.setItem('debaser.canvas.v1', JSON.stringify(art));
+    });
+    await ctx.route('**/api/web/search?*', (route) => {
+      const url = new URL(route.request().url());
+      if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
+      const provider = url.searchParams.get('provider');
+      const items = ANSWERS.filter((each) => (provider === 'kino' ? each.platform === 'kino' : each.platform !== 'kino' && (provider === null || provider === 'internet_archive')));
+      return json(route, { items, statuses: [], nextCursor: null });
+    });
+    await ctx.route('**/api/web/kino/sources?*', (route) => {
+      const titles = (new URL(route.request().url()).searchParams.get('titles') ?? '').split(',');
+      const sources = {};
+      for (const key of titles) if (key === 'movie-348') sources[key] = { watch: { free: ['DRIVE TV'], ads: [] }, free: [{ platform: 'internet_archive', id: 'stagefive-alien-copy', publicDomain: false, label: 'A STAGEFIVE COPY', seconds: 7020 }] };
+      return json(route, { sources });
+    });
+    await ctx.route('**/api/web/series?*', (route) => {
+      const asked = new URL(route.request().url()).searchParams.get('counts');
+      if (asked === null) return route.continue();
+      const counts = {};
+      for (const id of asked.split(',')) counts[id] = id === 'stagefive-series' ? 6 : 0;
+      return json(route, { counts, subs: {} });
+    });
+    await ctx.route('**/api/tag-station/more?*', (route) => {
+      if (!(new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
+      const find = { ...item('stagefive-tagged', 'internet_archive', 'audio', 'A Stagefive Tagged Find'), id: FOUND, words: [{ word: 'stagefive', claude: false, platform: true }], catalogue: true };
+      return json(route, { items: [find], next: null, files: 1, tags: ['stagefive'] });
+    });
+    // A podcast episode's files, as the route lists them (its file itself is refused: the bar has the track either way).
+    await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+\/\d+/, (route) => route.fulfill({ status: 404, body: '' }));
+    await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+(\?.*)?$/, (route) => json(route, { title: 'A DRIVE EPISODE', creator: 'Mock Host', files: [{ title: 'A DRIVE EPISODE', seconds: 300 }] }));
+    await ctx.route(/^https:\/\/www\.themoviedb\.org\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>tmdb</title>' }));
+
+    const liveNow = (p) =>
+      p.evaluate(({ WIN }) => {
+        const section = document.querySelector(`${WIN} [data-media-window-live-rooms]`);
+        const grid = document.querySelector(`${WIN} [data-media-grid]`);
+        const cards = section === null ? [] : [...section.querySelectorAll('[data-media-window-live-room]')];
+        return {
+          total: section === null ? 0 : Number(section.getAttribute('data-media-window-live-rooms')),
+          cards: cards.map((each) => each.getAttribute('data-media-window-live-room')),
+          texts: cards.map((each) => (each.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)),
+          all: section?.querySelector('[data-media-window-live-all]')?.textContent?.trim() ?? null,
+          above: section !== null && grid !== null ? section.getBoundingClientRect().bottom <= grid.getBoundingClientRect().top + 1 : null,
+          gridCards: grid === null ? 0 : grid.querySelectorAll('[data-media-card]').length,
+        };
+      }, { WIN });
+    const titleNow = (p) =>
+      p.evaluate(({ WIN }) => {
+        const frame = document.querySelector(WIN);
+        const view = document.querySelector(`${WIN} [data-media-window-title]`);
+        const grid = document.querySelector(`${WIN} [data-media-window-scroll]`);
+        const gridHidden = grid === null || grid.hidden || grid.offsetParent === null;
+        if (frame === null || view === null) return { open: false, window: frame !== null, gridHidden };
+        const area = view.querySelector('[data-media-window-title-scroll]') ?? view;
+        const f = frame.getBoundingClientRect();
+        const a = area.getBoundingClientRect();
+        const watch = view.querySelector('[data-watch] button[aria-label^="Watch"]');
+        const w = watch?.getBoundingClientRect();
+        const keys = [...view.querySelectorAll('button, a')].filter((key) => key.offsetParent !== null && key.getBoundingClientRect().width > 0);
+        return {
+          open: true,
+          window: true,
+          id: view.getAttribute('data-media-window-title'),
+          width: Math.round(f.width),
+          sideways: area.scrollWidth - area.clientWidth,
+          frameSideways: frame.scrollWidth - frame.clientWidth,
+          watch: watch ? (watch.textContent ?? '').trim() : null,
+          watchInside: w ? w.left >= a.left - 1 && w.right <= a.right + 1 && w.left >= f.left && w.right <= f.right : null,
+          clipped: keys.filter((key) => key.getBoundingClientRect().right > a.right + 1 || key.getBoundingClientRect().left < a.left - 1).map((key) => (key.textContent ?? '').trim().slice(0, 30)),
+          gridHidden,
+          focusInside: document.activeElement?.closest('[data-media-window-title]') !== null,
+          focused: (() => { const a = document.activeElement; if (a === null) return 'none'; const dock = a.closest('[data-dock-window]')?.getAttribute('data-dock-window') ?? 'no window'; const data = [...a.attributes].filter((x) => x.name.startsWith('data-')).map((x) => x.name).slice(0, 3).join(','); return `${a.tagName.toLowerCase()}[${data}] in ${dock}`; })(),
+          text: (view.textContent ?? '').replace(/\s+/g, ' ').slice(0, 220),
+        };
+      }, { WIN });
+    const waitFor = async (read, test, tries = 60) => {
+      let now = null;
+      for (let i = 0; i < tries; i += 1) {
+        now = await read();
+        if (test(now)) return now;
+        await sleep(250);
+      }
+      return now;
+    };
+    /** Words into the window's box and searched; then waits (up to 20 s) for `ready`. */
+    const run = async (p, words, ready) => {
+      await pointerAway(p);
+      await p.fill(box, words);
+      await p.press(box, 'Enter');
+      for (let i = 0; i < 80; i += 1) {
+        if (await ready()) return true;
+        await sleep(250);
+      }
+      return false;
+    };
+    const has = (p, selector) => p.$(selector).then((node) => node !== null);
+    const textOf = (p, selector) => p.$eval(selector, (node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim()).catch(() => null);
+    const scrollTop = (p) => p.$eval(gridArea, (node) => node.scrollTop).catch(() => null);
+    /** The grid scrolled so this card sits 40 px under the area's top; the scroll it ends at. */
+    const scrollTo = (p, id) =>
+      p.evaluate(({ WIN, id }) => {
+        const area = document.querySelector(`${WIN} [data-media-window-scroll]`);
+        const target = document.querySelector(`${WIN} [data-media-card="${CSS.escape(id)}"]`);
+        if (area === null || target === null) return null;
+        area.scrollTo(0, Math.max(0, area.scrollTop + target.getBoundingClientRect().top - area.getBoundingClientRect().top - 40));
+        return area.scrollTop;
+      }, { WIN, id });
+    const edge = async (p, from, to) => {
+      const frame = await p.$eval(WIN, (node) => node.getBoundingClientRect().toJSON());
+      const y = frame.top + frame.height / 2;
+      await p.mouse.move(frame.left + from, y);
+      await p.mouse.down();
+      await p.mouse.move(frame.left + from + (to - from) / 2, y, { steps: 4 });
+      await p.mouse.move(frame.left + to, y, { steps: 4 });
+      await p.mouse.up();
+      await sleep(600);
+    };
+    /** The window frame's own sideways overflow as it stands (its edges and handles). */
+    const frameBase = (p) => p.$eval(WIN, (frame) => frame.scrollWidth - frame.clientWidth).catch(() => 0);
+    /** Measured on the plain grid before any press: the baseline a TITLE view must not add to. */
+    let gridFrame = 0;
+    /** The windows on screen and their layers, for a failed Esc's detail. */
+    const dockWindows = (p) =>
+      p
+        .evaluate(() => {
+          const windows = [...document.querySelectorAll('[data-dock-window]')].map((node) => `${node.getAttribute('data-dock-window')}@${getComputedStyle(node).zIndex}`);
+          // What DockWindow lets take Esc first (DockWindow.tsx `escapeFrontWindow`), and what has the keyboard.
+          const first = [...document.querySelectorAll('[role="dialog"][aria-modal="true"], [data-tour-card], [data-escape-first], [data-seeing-lens-list], [data-seeing-keyrow][data-open]')].map((node) => node.outerHTML.slice(0, 80));
+          const at = document.activeElement;
+          const focus = at === null ? 'none' : `${at.tagName}${at.getAttribute('data-media-card-title-key') !== null ? '[title-key]' : ''} keeps=${at.closest('[data-keeps-escape]') !== null}`;
+          return [...windows, `first=${JSON.stringify(first)}`, `focus=${focus}`];
+        })
+        .catch(() => []);
+    /** MEDIA in front for an Esc that should reach it: shuts the privacy first look if it came late (a window too, and Esc shuts the front one). */
+    const mediaInFront = async (p) => {
+      const privacy = p.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+      if ((await privacy.count()) > 0) await privacy.first().click().catch(() => undefined);
+      // The loading screen (LoadingGate.tsx) is never raised in a test browser, but its hidden box stays in every page marked
+      // aria-modal, and DockWindow lets no Esc close a window while any such box exists, seen or not (since R1201-14,
+      // 2026-12-05; reported to the coordinator). Lifted here so Esc works as the site means it to (R1130-46) and both Escs
+      // below are real tests: the first must be kept by the view, the second must reach the window.
+      await p.evaluate(() => document.getElementById('debaser-gate')?.removeAttribute('aria-modal')).catch(() => undefined);
+      await sleep(300);
+    };
+    const titleChecks = async (p, id, label, shot) => {
+      const base = gridFrame;
+      const view = await waitFor(() => titleNow(p), (n) => n.open && n.watch !== null);
+      check(view.open && view.id === id, `${label}: a press opens its TITLE view in the window`, JSON.stringify(view).slice(0, 300));
+      check(view.watch !== null && view.watchInside === true, `${label}: its WATCH key is there, whole`, `${view.watch} inside ${view.watchInside}`);
+      check(view.sideways <= 0 && view.frameSideways <= base && (view.clipped ?? []).length === 0, `${label}: nothing scrolls sideways and no key is cut`, JSON.stringify({ sideways: view.sideways, frame: view.frameSideways, frameOnTheGrid: base, clipped: view.clipped, width: view.width }));
+      if (SHOTS) await p.screenshot({ path: join(SHOTS, shot) });
+      return view;
+    };
+    const back = async (p) => {
+      await p.click(`${WIN} [data-media-window-title-back]`).catch(() => undefined);
+      return waitFor(() => titleNow(p), (n) => !n.open && !n.gridHidden, 20);
+    };
+
+    const p = await newPage(ctx);
+    await openFromDock(p);
+    await shutFirstLook(p);
+    gridFrame = await frameBase(p);
+    // Esc on the plain grid, before any TITLE or STREAM ART: what "the next Esc does what it does today" compares with.
+    // mediaInFront lifts the hidden loading screen's modal mark first: left in the page, it stops every Esc (a bug reported apart).
+    await mediaInFront(p);
+    await p.focus(`${WIN} [data-media-card-title-key]`).catch(() => undefined);
+    await p.keyboard.press('Escape');
+    await sleep(1500);
+    const escOnGridShuts = (await p.$(WIN)) === null;
+    console.log(`  (Esc on the plain grid today: ${escOnGridShuts ? 'shuts the window' : 'leaves it open'})`);
+    if (escOnGridShuts) await openFromDock(p);
+    /** The window after the next Esc, read as Esc on the grid left it: shut (waited for) or still open (read after the same pause). */
+    const afterNextEsc = async () => (escOnGridShuts ? waitFor(() => p.$(WIN).then((node) => node === null), (n) => n === true, 20) : (await sleep(1500), (await p.$(WIN)) === null));
+
+    // Add 4: the feed, no search and LIVE ONLY off: no live rooms, the grid as it was.
+    await sleep(2000);
+    const feedLive = await liveNow(p);
+    check(feedLive.total === 0 && feedLive.cards.length === 0 && feedLive.gridCards >= 6, 'no search, LIVE ONLY off: no live rooms show, the grid as today', JSON.stringify(feedLive));
+
+    // A search: the site's live rooms first, the first row and [ ALL n ROOMS ].
+    await run(p, 'stagefive', async () => (await has(p, card(SERIES))) && (await liveNow(p)).total > 0);
+    const live = await liveNow(p);
+    check(live.total === 4 && live.cards.length === 3 && live.all === '[ ALL 4 ROOMS ]', 'under a search: the live rooms that match, the first row of 3 and [ ALL 4 ROOMS ]', JSON.stringify(live).slice(0, 400));
+    check(live.above === true, 'the live rooms come before the results', String(live.above));
+    const music = live.texts[live.cards.indexOf('room-s5-music')] ?? '';
+    const film = live.texts[live.cards.indexOf('room-s5-film')] ?? '';
+    check(/STAGEFIVE MUSIC SET/.test(music) && /ANA'S ROOM/.test(music) && /● LIVE · MUSIC/.test(music), "a room's card: what is on, HOST'S ROOM, ● LIVE · MUSIC", music);
+    check(/STAGEFIVE FILM NIGHT/.test(film) && /BO'S ROOM/.test(film) && /● LIVE · VIDEO/.test(film), 'and a video room says VIDEO', film);
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-13-live-rooms.png') });
+    await p.click(`${WIN} [data-media-window-live-all]`).catch(() => undefined);
+    const allRooms = await waitFor(() => liveNow(p), (n) => n.cards.length === 4, 20);
+    check(allRooms.cards.length === 4 && allRooms.all === null, '[ ALL 4 ROOMS ] shows the rest', JSON.stringify(allRooms.cards));
+
+    // Add 5 and line 4: the SERIES mark on an Archive series, none on a single video.
+    const mark = await waitFor(() => textOf(p, `${card(SERIES)} [data-series-mark]`), (n) => n !== null, 40);
+    check(mark === 'SERIES :: 6 EPISODES', 'an Archive series card carries its SERIES mark', String(mark));
+    check(!(await has(p, `${card(SINGLE)} [data-series-mark]`)) && (await has(p, card(SINGLE))), 'a single Archive video has no mark', '');
+    const showLine = await textOf(p, `${card(SERVED)} [data-media-card-title-kind]`);
+    check(showLine === 'SHOW · 2011', "a server's show says SHOW and its year", String(showLine));
+
+    // Line 3: the tagged catalogue's finds after the results, as the grid's cards.
+    const finds = await waitFor(
+      () =>
+        p.evaluate(({ WIN, FOUND }) => {
+          const section = document.querySelector(`${WIN} [data-catalogue-finds]`);
+          const grid = document.querySelector(`${WIN} [data-media-grid]`);
+          if (section === null) return null;
+          return { card: section.querySelector(`[data-media-card="${CSS.escape(FOUND)}"]`) !== null, after: grid !== null && section.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1, columns: getComputedStyle(section.querySelector('ul')).gridTemplateColumns.split(' ').length };
+        }, { WIN, FOUND }),
+      (n) => n !== null && n.card,
+      40,
+    );
+    check(finds !== null && finds.card && finds.after, "the catalogue's finds come after the results, as the grid's cards", JSON.stringify(finds));
+    check(finds !== null && finds.columns === 3, 'in the grid\'s columns (3 at 760)', JSON.stringify(finds));
+
+    // Line 2 and add 1: the server's show opens its TITLE view; the first Esc goes back to the grid where it was, the window
+    // stays; the next Esc shuts the window as it does today.
+    const before = await scrollTo(p, SERVED);
+    await sleep(300);
+    const scrollBefore = await scrollTop(p);
+    const address = p.url();
+    await mediaInFront(p);
+    await p.click(`${card(SERVED)} [data-media-card-press]`).catch(() => undefined);
+    const served = await titleChecks(p, SERVED, "a server's show", 'media-window-14-title-server.png');
+    check(served.gridHidden && served.focusInside && /Stagefive Server Show/.test(served.text ?? ''), 'the grid steps aside and the keyboard is in the TITLE view', JSON.stringify({ gridHidden: served.gridHidden, focus: served.focusInside, focused: served.focused }));
+    await p.keyboard.press('Escape');
+    const afterEsc = await waitFor(() => titleNow(p), (n) => !n.open, 20);
+    const scrollAfter = await scrollTop(p);
+    check(served.open && !afterEsc.open && afterEsc.window && !afterEsc.gridHidden && p.url() === address, 'the first Esc: back to the grid, the window still open', JSON.stringify(afterEsc));
+    check(scrollBefore !== null && scrollBefore > 0 && Math.abs(scrollAfter - scrollBefore) <= 2, 'at the same scroll spot', `${before} ${scrollBefore} -> ${scrollAfter}`);
+    await p.keyboard.press('Escape');
+    const shut = await afterNextEsc();
+    check(shut === escOnGridShuts, 'the next Esc does what Esc on the grid does today', `shut ${shut}, on the grid ${escOnGridShuts} :: ${(await dockWindows(p)).join(' ')}`);
+
+    // KINO: FILM and its year on the card; its TITLE view draws the page's KINO row, its WATCH key listing 2 ways.
+    await openFromDock(p);
+    await run(p, 'in:kino stagefive', () => has(p, card(KINO)));
+    const filmLine = await textOf(p, `${card(KINO)} [data-media-card-title-kind]`);
+    check(filmLine === 'FILM · 1979', 'a KINO title says FILM and its year', String(filmLine));
+    await p.click(`${card(KINO)} [data-media-card-press]`).catch(() => undefined);
+    const kino = await titleChecks(p, KINO, 'a KINO title', 'media-window-15-title-kino.png');
+    check(/WATCH · 2/.test(kino.watch ?? '') && /FILM · 1979 · 117 MIN/.test(kino.text ?? ''), "it is the page's KINO row: FILM · 1979 · 117 MIN, WATCH · 2", JSON.stringify({ watch: kino.watch, text: (kino.text ?? '').slice(0, 120) }));
+    const kinoBack = await back(p);
+    check(!kinoBack.open && !kinoBack.gridHidden, 'BACK goes back to the grid', JSON.stringify(kinoBack));
+
+    // Add 2: about 520 wide, both TITLE views fit: nothing sideways, no WATCH key cut.
+    await edge(p, 1, 241);
+    const narrowWidth = await p.$eval(WIN, (node) => Math.round(node.getBoundingClientRect().width));
+    check(narrowWidth >= 500 && narrowWidth <= 540, 'the window narrowed to about 520', String(narrowWidth));
+    await p.click(`${card(KINO)} [data-media-card-press]`).catch(() => undefined);
+    await titleChecks(p, KINO, 'a KINO title at 520', 'media-window-15n-title-kino-520.png');
+    await back(p);
+    await run(p, 'stagefive', () => has(p, card(SERVED)));
+    await p.click(`${card(SERVED)} [data-media-card-press]`).catch(() => undefined);
+    await titleChecks(p, SERVED, "a server's show at 520", 'media-window-14n-title-server-520.png');
+    await back(p);
+    await edge(p, 1, -239);
+
+    // Line 5: [ STREAM ART ] at the foot of FILTERS shows the shelf in the grid's place; BACK, Esc and a search leave it; the
+    // first Esc keeps the window and the next shuts it.
+    const artNow = () =>
+      p.evaluate(({ WIN }) => {
+        const view = document.querySelector(`${WIN} [data-media-window-art]`);
+        const grid = document.querySelector(`${WIN} [data-media-window-scroll]`);
+        return { open: view !== null, piece: view?.querySelector('[data-stream-art-piece="canvas-s5"]') !== null && view !== null, gridHidden: grid === null || grid.hidden || grid.offsetParent === null, window: document.querySelector(WIN) !== null };
+      }, { WIN });
+    const openArt = async () => {
+      if ((await p.$eval(`${WIN} [data-media-window-filters]`, (node) => node.hidden).catch(() => true)) === true) await p.click(`${WIN} [data-media-window-filters-key]`).catch(() => undefined);
+      await p.click(`${WIN} [data-media-window-art-key]`).catch(() => undefined);
+      return waitFor(artNow, (n) => n.open && n.piece, 20);
+    };
+    const artKey = await p
+      .evaluate(({ WIN }) => {
+        const key = document.querySelector(`${WIN} [data-media-window-filters] [data-media-window-art-key]`);
+        const rows = [...document.querySelectorAll(`${WIN} [data-media-window-filters] [data-filter-row], ${WIN} [data-media-window-filters] > *`)];
+        const before = key?.previousElementSibling;
+        return key === null ? null : { words: (key.textContent ?? '').trim(), last: rows.length > 0 && rows[rows.length - 1].contains(key) && key.nextElementSibling === null, after: (before?.textContent ?? '').trim() };
+      }, { WIN })
+      .catch(() => null);
+    check(artKey !== null && artKey.words === '[ STREAM ART ]' && artKey.last && artKey.after === 'ALSO:', 'FILTERS ends with ALSO: [ STREAM ART ], last in its last row', JSON.stringify(artKey));
+    await p.$eval(gridArea, (node) => node.scrollTo(0, 200)).catch(() => undefined);
+    const artScroll = await scrollTop(p);
+    const art = await openArt();
+    check(art.open && art.piece && art.gridHidden, "STREAM ART: the room drawings, in the grid's place", JSON.stringify(art));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-16-stream-art.png') });
+    await p.click(`${WIN} [data-media-window-art-back]`).catch(() => undefined);
+    const artBack = await waitFor(artNow, (n) => !n.open && !n.gridHidden, 20);
+    check(!artBack.open && !artBack.gridHidden, 'BACK leaves it', JSON.stringify(artBack));
+    await openArt();
+    await run(p, 'stagefive', async () => !(await artNow()).open);
+    check(!(await artNow()).open, 'a search leaves it', '');
+    await p.$eval(gridArea, (node) => node.scrollTo(0, 200)).catch(() => undefined);
+    const artScroll2 = await scrollTop(p);
+    await mediaInFront(p);
+    await openArt();
+    await p.keyboard.press('Escape');
+    const artEsc = await waitFor(artNow, (n) => !n.open, 20);
+    const artScrollAfter = await scrollTop(p);
+    check(!artEsc.open && artEsc.window && !artEsc.gridHidden, 'the first Esc: back to the grid, the window still open', JSON.stringify(artEsc));
+    check(artScroll2 !== null && artScroll2 > 0 && Math.abs(artScrollAfter - artScroll2) <= 2, 'at the same scroll spot', `${artScroll} / ${artScroll2} -> ${artScrollAfter}`);
+    await p.keyboard.press('Escape');
+    const artShut = await afterNextEsc();
+    check(artShut === escOnGridShuts, 'the next Esc does what Esc on the grid does today', `shut ${artShut}, on the grid ${escOnGridShuts} :: ${(await dockWindows(p)).join(' ')}`);
+
+    // Line 4: a podcast episode is a card, and a press plays it in the bar.
+    await openFromDock(p);
+    const barText = () => p.evaluate(() => [...document.querySelectorAll('[data-tour="music"], [data-stream-bar]')].map((node) => node.textContent ?? '').join(' ').replace(/\s+/g, ' '));
+    await run(p, WORDS, async () => (await cardIds(p, 'podcast')).length > 0);
+    const episode = (await cardIds(p, 'podcast'))[0];
+    if (episode !== undefined) await p.click(`${card(episode)} [data-media-card-press]`).catch(() => undefined);
+    const inBar = await waitFor(barText, (n) => /A DRIVE EPISODE/i.test(n), 40);
+    check(episode !== undefined && /A DRIVE EPISODE/i.test(inBar), 'a podcast episode plays in the bar', `${episode} :: ${inBar.slice(0, 200)}`);
+
+    // Add 3: JOIN. A music room leaves the bar playing that room; a video room opens it.
+    await run(p, 'stagefive', async () => (await liveNow(p)).cards.includes('room-s5-music'));
+    await p.$eval(`${WIN} [data-media-window-live-room="room-s5-music"] [data-picture-card-press]`, (node) => node.click()).catch(() => undefined);
+    const musicBar = await waitFor(barText, (n) => /STAGEFIVE MUSIC SET/.test(n), 60);
+    const windows = await p.$$eval('[data-dock-window]', (nodes) => nodes.map((node) => node.getAttribute('data-dock-window')));
+    check(/STAGEFIVE MUSIC SET/.test(musicBar), "a music room's JOIN: the bar plays that room", `${musicBar.slice(0, 200)} :: windows ${windows.join(',')}`);
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-17-joined-music.png') });
+    await p.$eval(`${WIN} [data-media-window-live-room="room-s5-film"] [data-picture-card-press]`, (node) => node.click()).catch(() => undefined);
+    const filmRoom = await roomShows(p, 'STAGEFIVE FILM NIGHT');
+    check(filmRoom.shows, "a video room's JOIN opens it", JSON.stringify(filmRoom));
+    await ctx.close();
   });
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));

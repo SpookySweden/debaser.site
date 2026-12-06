@@ -51,7 +51,7 @@ export function CatalogueLine({ finds }: { finds: CatalogueFinds }) {
  * The rows themselves, below the outside sites' results. A row an outside site has already found is left to that site's result, except one already on the screen, which stays where it is: an outside
  * site answering late never takes a row away from under the reader.
  */
-export default function WebCatalogueFinds({ finds, resultIds, renderRow }: { finds: CatalogueFinds; resultIds: ReadonlySet<string>; renderRow: (item: WebItem) => ReactNode }) {
+export default function WebCatalogueFinds({ finds, resultIds, renderRow, listClass }: { finds: CatalogueFinds; resultIds: ReadonlySet<string>; renderRow: (item: WebItem) => ReactNode; /** The MEDIA window's grid (R1205-10 stage 5); the page passes none and keeps its view's list. */ listClass?: string }) {
   const view = useMediaView();
   const [shown, setShown] = useState(STEP);
   const [pinned, setPinned] = useState<{ ids: readonly string[]; found: ReadonlySet<string> }>({ ids: [], found: new Set() });
@@ -70,7 +70,7 @@ export default function WebCatalogueFinds({ finds, resultIds, renderRow }: { fin
   return (
     <section id={SECTION_ID} aria-label="From the tagged catalogue" className="mt-3" data-catalogue-finds={rows.length}>
       <p className="text-label font-bold text-ink-quiet">ALSO TAGGED WITH YOUR WORDS</p>
-      <ul className={viewListClass(view)}>
+      <ul className={listClass ?? viewListClass(view)}>
         {rows.slice(0, shown).map((item) => (item.seenOnly ? <NoPlayerRow key={item.id} item={item} /> : renderRow({ ...item, tags: item.words.map((word) => word.word) })))}
       </ul>
       {rows.length > shown || finds.more ? (

@@ -47,7 +47,9 @@ assert.match(stream, /\{`\[ VIEW: \$\{viewLabel\(view\)\} \]`\}/, 'the VIEW key 
 assert.match(stream, /aria-expanded=\{folds\.has\('media-view'\)\} aria-controls="media-view-panel"/, '... and says whether its choices are open');
 assert.equal((stream.match(/playFloating\(\{/g) ?? []).length, 1, 'a video still plays only through the floating player');
 assert.ok(fs.readFileSync('app/components/WebPickedList.tsx', 'utf8').includes("className={viewListClass(view)}"), 'RECOMMENDED and DISCOVER follow it');
-assert.ok(fs.readFileSync('app/components/WebCatalogueFinds.tsx', 'utf8').includes('<ul className={viewListClass(view)}>'), 'the tagged catalogue follows it');
+// Updated on purpose 2026-12-06 (R1205-10 stage 5, coordinator-1206's (a)): the MEDIA window passes its grid as `listClass`;
+// the page passes none and keeps its view (check-media-window-render draws the page's list with no prop: 'media-grid').
+assert.ok(fs.readFileSync('app/components/WebCatalogueFinds.tsx', 'utf8').includes('<ul className={listClass ?? viewListClass(view)}>'), 'the tagged catalogue follows it');
 assert.equal((fs.readFileSync('app/components/WebMediaRow.tsx', 'utf8').match(/rule-pixel col-span-full py-2/g) ?? []).length, 2, 'KINO and media-server cards keep their whole-width card in a GRID');
 
 const key = fs.readFileSync('app/components/WebViewKey.tsx', 'utf8');

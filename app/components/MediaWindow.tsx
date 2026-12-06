@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { useCatalogue } from '../lib/media/catalogue';
 import { useMediaFeed, type FeedWhy } from '../lib/phone/media/use-media-feed';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
@@ -37,15 +37,22 @@ import { useReaderSettings } from '../lib/web/use-reader-settings';
 import { moreResultsLabel } from '../lib/web/live-merge';
 import { authorsOf, formatWebSearch, parseWebSearch, searchAddress, withFilter, type FilterKey } from '../lib/web/web-filters';
 import type { SortChoice } from '../lib/web/web-sort';
+import type { MediaInfo } from '../lib/web/media-titles';
 import DidYouMean from './DidYouMean';
 import DockWindow from './DockWindow';
 import FilterSuggestions from './FilterSuggestions';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
+import MediaWindowLive from './MediaWindowLive';
+import StreamArtShelf from './StreamArtShelf';
+import WebCatalogueFinds, { useCatalogueFinds } from './WebCatalogueFinds';
 import MediaWatching, { type Watched } from './MediaWatching';
 import MediaWindowFilters, { MEDIA_WINDOW_FILTERS_ID } from './MediaWindowFilters';
 import MediaWindowYours, { MEDIA_WINDOW_YOURS_ID } from './MediaWindowYours';
 import WebSiteFiles from './WebSiteFiles';
+
+/** TITLE (stage 5) draws the MEDIA page's KINO and server rows, read only when a title is pressed. */
+const MediaWindowTitle = lazy(() => import('./MediaWindowTitle'));
 
 /** The window starts on MEDIA's own feed whatever the page's address says: it is read from nothing. */
 const NO_PARAMS = { get: () => null };
@@ -164,24 +171,46 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   // WATCHING (stage 2): what a press put on in your room. The grid stays drawn underneath, hidden, so BACK finds it as it was.
   const [watched, setWatched] = useState<Watched | null>(null);
-  /** Where the grid was when WATCHING opened: its scroll and the card pressed, for BACK. */
-  const leftGrid = useRef<{ scroll: number; card: string } | null>(null);
+  /** Where the grid was when WATCHING, TITLE or STREAM ART opened: its scroll and the card pressed (none: STREAM ART, whose BACK goes to FILTERS), for BACK. */
+  const leftGrid = useRef<{ scroll: number; card: string | null } | null>(null);
   /** Set by BACK, spent once the grid is drawn again. */
   const returning = useRef(false);
   const watch = (item: WebStreamItem, why?: FeedWhy) => {
     // A card pressed on WATCHING itself (RELATED) leaves the way back to the grid as it was.
-    if (watched === null) leftGrid.current = { scroll: scroller.current?.scrollTop ?? 0, card: item.id };
+    if (watched === null && titled === null) leftGrid.current = { scroll: scroller.current?.scrollTop ?? 0, card: item.id };
+    setTitled(null);
     setWatched({ item, why });
   };
   const backToGrid = () => {
     returning.current = true;
     setWatched(null);
+    setTitled(null);
+    setArt(false);
+  };
+  // TITLE (stage 5): a KINO title or a server's title, its page row whole in WATCHING's place; the grid waits underneath.
+  const [titled, setTitled] = useState<(WebStreamItem & { media: MediaInfo }) | null>(null);
+  const openTitle = (item: WebStreamItem) => {
+    if (item.media === undefined) return;
+    leftGrid.current = { scroll: scroller.current?.scrollTop ?? 0, card: item.id };
+    setTitled({ ...item, media: item.media });
+  };
+  // STREAM ART (stage 5): the drawings people kept from their rooms, in the grid's place, from FILTERS' ALSO row.
+  const [art, setArt] = useState(false);
+  const openArt = () => {
+    if (!art) leftGrid.current = { scroll: scroller.current?.scrollTop ?? 0, card: null };
+    setFiltersOpen(false);
+    setYoursOpen(false);
+    setWatched(null);
+    setTitled(null);
+    setArt(true);
   };
 
   /** A new search from anywhere in the window (the box, a filter key, a suggestion, DID YOU MEAN): a new grid, from its top, even from WATCHING. */
   const fresh = (box: string) => {
     setRan(box.trim());
     setWatched(null);
+    setTitled(null);
+    setArt(false);
     setYoursOpen(false);
     leftGrid.current = null;
     scroller.current?.scrollTo(0, 0);
@@ -204,6 +233,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   // FILTERS (stage 3): one key beside SEARCH that says how many are on, folding open the page's filter rows under the box.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersKey = useRef<HTMLButtonElement>(null);
   // YOURS (stage 4): one key beside FILTERS; the two take turns, one fold at a time.
   const [yoursOpen, setYoursOpen] = useState(false);
   const yoursKey = useRef<HTMLButtonElement>(null);
@@ -244,6 +274,11 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   // DEBASER.SITE first: the site's own files a search finds, from the catalogue the whole site shares (the page's way).
   const catalogue = useCatalogue();
   const siteFiles = useMemo(() => siteFilesFor(shown, catalogue.entries), [shown, catalogue.entries]);
+  // The tagged catalogue's finds, after the results, as the page lists them (WebStream.tsx): a search in English.
+  const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters) } : null);
+  const resultIds = useMemo(() => new Set(rows.map(({ item }) => item.id)), [rows]);
+  // This site's live rooms first, where the page draws its own (WebStream.tsx): under a search or LIVE ONLY, every source, video or any kind, no from:.
+  const liveRooms = (shown.kind === 'search' || (shown.kind === 'stream' && shown.filters.live === true)) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0;
 
   /** `keepScroll`: BACK, which has put the scroll back itself; otherwise the card is brought into view as it is focused. */
   const focusCard = (id: string | null, keepScroll = false) => {
@@ -252,16 +287,17 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     (wanted ?? keys[0])?.focus({ preventScroll: keepScroll });
   };
 
-  // BACK: the grid at the scroll it had, the keyboard on the card that was pressed.
+  // BACK: the grid at the scroll it had, the keyboard on the card that was pressed (from STREAM ART, on FILTERS).
   useLayoutEffect(() => {
-    if (watched !== null || !returning.current) return;
+    if (watched !== null || titled !== null || art || !returning.current) return;
     returning.current = false;
     const left = leftGrid.current;
     leftGrid.current = null;
     if (left === null) return;
     scroller.current?.scrollTo(0, left.scroll);
-    focusCard(left.card, true);
-  }, [watched]);
+    if (left.card === null) filtersKey.current?.focus({ preventScroll: true });
+    else focusCard(left.card, true);
+  }, [watched, titled, art]);
 
   /** `/` anywhere in the window but a field: to the search box (YouTube's key). */
   const onWindowKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -354,6 +390,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           OPEN IN OS
         </Link>
         <button
+          ref={filtersKey}
           type="button"
           onClick={() => {
             setYoursOpen(false);
@@ -383,7 +420,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           YOURS
         </button>
       </div>
-      <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} />
+      <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} art={art} onArt={openArt} />
 
       {yoursOpen ? (
         <MediaWindowYours
@@ -399,9 +436,15 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         />
       ) : null}
       {watched !== null && !yoursOpen ? <MediaWatching key={watched.item.id} watched={watched} columns={columns} extraHosts={feed.extraHosts} canGrow={canGrow} onBack={backToGrid} onWatch={watch} /> : null}
+      {titled !== null && watched === null && !yoursOpen ? (
+        <Suspense fallback={null}>
+          <MediaWindowTitle key={titled.id} item={titled} onBack={backToGrid} />
+        </Suspense>
+      ) : null}
+      {art && watched === null && titled === null && !yoursOpen ? <MediaWindowArt onBack={backToGrid} /> : null}
       <div
         ref={scroller}
-        hidden={watched !== null || yoursOpen}
+        hidden={watched !== null || titled !== null || art || yoursOpen}
         // The pointer over the cards is the reader looking: from then on, late answers wait behind MORE RESULTS and nothing
         // shown moves (the SPEC's stage 1), as the MEDIA page does once you scroll or press.
         onPointerMove={() => {
@@ -437,6 +480,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
             </button>
           </div>
         ) : null}
+        {liveRooms ? <MediaWindowLive key={`live:${searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })}`} query={shown.kind === 'search' ? shown.query : ''} columns={columns} /> : null}
         {shown.kind === 'search' ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
         {line !== null ? (
           <p role="status" className="px-1 py-2 text-label text-ink" data-media-window-line>
@@ -459,7 +503,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           data-media-grid-columns={columns}
         >
           {rows.map(({ item, why }, index) => (
-            <MediaGridCard key={item.id} item={item} index={index} columns={columns} extraHosts={feed.extraHosts} found={feed.liveIds.has(item.id)} why={why} canGrow={canGrow} canPreview={canPreview} onWatch={watch} />
+            <MediaGridCard key={item.id} item={item} index={index} columns={columns} extraHosts={feed.extraHosts} found={feed.liveIds.has(item.id)} why={why} canGrow={canGrow} canPreview={canPreview} onWatch={watch} onTitle={openTitle} />
           ))}
         </ul>
         <div ref={foot} aria-hidden="true" className="h-px" data-media-window-foot />
@@ -482,11 +526,54 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
             </button>
           </div>
         ) : null}
+        {shown.kind === 'search' ? (
+          <WebCatalogueFinds
+            key={`finds:${searchAddress({ ...shown.filters, text: shown.query })}`}
+            finds={finds}
+            resultIds={resultIds}
+            listClass={`grid gap-x-3 gap-y-4 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}
+            renderRow={(item) => (
+              <MediaGridCard key={item.id} item={{ ...item, alsoOn: [] } as WebStreamItem} index={Math.max(0, finds.rows.findIndex((row) => row.id === item.id))} columns={columns} extraHosts={feed.extraHosts} found canGrow={canGrow} canPreview={canPreview} onWatch={watch} onTitle={openTitle} />
+            )}
+          />
+        ) : null}
       </div>
     </div>
   );
 }
 
+
+/**
+ * STREAM ART in the grid's place (stage 5; coordinator-1206's GO, (b)): the room drawings shelf the ROOM page shows, whole.
+ * BACK or Esc returns to the grid where it was; the next Esc does what it did before (the window's own).
+ */
+function MediaWindowArt({ onBack }: { onBack: () => void }) {
+  const back = useRef<HTMLButtonElement>(null);
+  // The keyboard on BACK, so Esc is heard here and never reaches the window (WATCHING's way).
+  useEffect(() => {
+    back.current?.focus({ preventScroll: true });
+  }, []);
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    onBack();
+  };
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKey} data-media-window-art data-keeps-escape>
+      <div className="dock-gap-foot min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 pb-4">
+        <div className="flex flex-wrap items-center gap-2 border border-ink-plate bg-paper px-1 py-1">
+          <button ref={back} type="button" onClick={onBack} className={PLATE} data-media-window-art-back {...explain('Back to the grid, where you were.', 'Key: Esc.')}>
+            ← BACK
+          </button>
+          <p className="min-w-0 flex-1 truncate text-label font-strong text-ink">STREAM ART</p>
+        </div>
+        <div className="pt-1">
+          <StreamArtShelf />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** The site's own files a search finds, as the page lists them: a search in English, not LIVE ONLY (WebStream.tsx `siteFiles`). */
 function siteFilesFor(shown: Shown, entries: Parameters<typeof siteFileMatches>[0]) {

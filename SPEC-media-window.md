@@ -179,6 +179,13 @@ Stage 4, YOURS (the coordinator's GO, 2026-12-06):
    (hiding things that work would read as broken); only PLAYLISTS, KEPT and YOUR YOUTUBE show the ACCOUNT window's words
    with `[ LOG IN ]` in their place (coordinator-1206's answer (C), 2026-12-06).
 
+Stage 5, LIVE AND MORE (the coordinator's GO, 2026-12-06):
+1. (a) WebCatalogueFinds takes an optional `listClass`, so the window's grid draws the catalogue's finds; the MEDIA page passes
+   nothing and its list keeps the classes it had (a render check draws both).
+2. (b) `[ STREAM ART ]` sits at the foot of FILTERS, after ALSO: at the end of its last row (LANGUAGE): a row of its own left
+   the fold too tall for the window and was cut, as LIVE ONLY's was in stage 3. It is not in YOURS.
+3. (c) A KINO title or a media server's title opens a TITLE view inside the window, not on the MEDIA page.
+
 ## Stage 4 as built (YOURS)
 - A **YOURS** key after FILTERS. One press shows five keys, `[ UP NEXT ] [ PLAYLISTS ] [ KEPT ] [ HISTORY ] [ YOUR YOUTUBE ]`
   (UP NEXT lit first), and that list's cards stand in the grid's place; the feed waits underneath as it was. Esc, or the key
@@ -199,3 +206,20 @@ Stage 4, YOURS (the coordinator's GO, 2026-12-06):
 - Every list is read where its own place reads it, so the mock and Supabase sides come with them; nothing new is stored.
 - Proof: drive-media-window step 16 (red first: no YOURS key), 30/0; then (C) and the `only` guard: red first on the old build
   (8 signed-out asserts), then steps 13 and 16 together 62/0, with QUEUE's own PLAYLISTS tab checked unchanged (every playlist, each shut).
+
+## Stage 5 as built (LIVE AND MORE)
+- **Live rooms first.** Under a search, or with LIVE ONLY on (EVERYWHERE, VIDEO or any kind, no `from:`), the site's own live
+  rooms that match come above the results as picture cards: what is on, `<HOST>'S ROOM`, and `● LIVE · MUSIC` or `· VIDEO`,
+  with `● LIVE` on the picture. The first row shows, then `[ ALL n ROOMS ]`. One press joins as the page's JOIN does: a music
+  room plays in the music bar, a video room opens its window. With no search and LIVE ONLY off, nothing new shows.
+- **Films and shows.** A KINO title or a server's title says `FILM · 1979` or `SHOW · 2011` under its name. A press opens its
+  TITLE view in WATCHING's place: `← BACK`, then the MEDIA page's own row whole (KINO's row, or the server's row when a
+  server holds it), with its WATCH key listing every way to watch, the seasons and episodes. BACK, or the first Esc, returns
+  to the grid at the same scroll spot, the keyboard on that card; the next Esc shuts the window as before.
+- **Catalogue finds** come after a search's results, as the grid's own cards in its columns (`ALSO TAGGED WITH YOUR WORDS`).
+- **Series.** An Archive video that is one of a series carries `SERIES :: n EPISODES` at the foot of its picture, the
+  page's own mark and count; a single video carries none. A podcast episode's press plays it in the music bar.
+- **STREAM ART**: `[ STREAM ART ]` at the foot of FILTERS (after ALSO:) shows the room drawings shelf (the ROOM page's own) in the grid's
+  place. BACK, the first Esc, or any search leaves it, back to the grid where it was.
+- Every piece is read where its own place reads it (the ROOM list, KINO and the servers, the catalogue, the series count,
+  the drawings), so the mock and Supabase sides come with them; nothing new is stored.

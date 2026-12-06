@@ -83,6 +83,8 @@ function test(name, run) {
   } catch (error) {
     failures += 1;
     console.log(`  FAIL ${name}\n       ${error.message.split('\n')[0]}`);
+    // npm run checks shows a failing check's first AssertionError line: say which test, so the summary names it.
+    console.error(`AssertionError (${name}): ${error.message.split('\n')[0]}`);
   }
 }
 
@@ -174,6 +176,37 @@ test('FILTERS counts what the box has on; the heading says the search in plain w
   assert.match(html, /data-media-window-type="video"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-media-window-type="video"/, 'VIDEO lit');
   assert.match(html, /data-media-window-heading[^>]*>RESULTS FOR &quot;CATS&quot;</, 'the heading names the words, quoted as on the page');
   assert.doesNotMatch(html, /data-did-you-mean/, 'no DID YOU MEAN before the platforms answer');
+});
+
+// Stage 5 (coordinator-1206's GO, (a)): WebCatalogueFinds takes the window's grid as `listClass`; the MEDIA page passes none and
+// its list keeps the classes it had (the view's own, `viewListClass`).
+const { default: WebCatalogueFinds } = require(`${OUT}/components/WebCatalogueFinds.js`);
+const { viewListClass } = require(`${OUT}/lib/web/media-view.js`);
+const findsOf = (rows) => ({ rows, more: false, loading: false, digging: false, asked: true, answer: { items: rows }, dig: () => undefined });
+const found = { ...card(1), id: 'internet_archive:tagged', platform: 'internet_archive', words: [{ word: 'cats' }] };
+const drawFinds = (props) => renderToStaticMarkup(React.createElement(WebCatalogueFinds, { finds: findsOf([found]), resultIds: new Set(), renderRow: (item) => React.createElement('li', { key: item.id, 'data-row': item.id }, item.title), ...props }));
+const listClassOf = (html) => (html.match(/<ul class="([^"]*)"/) ?? html.match(/<ul>/) ?? [null, null])[1] ?? '';
+
+test("the MEDIA page's catalogue finds: no listClass, the same classes as before (the view's own list)", () => {
+  const html = drawFinds({});
+  assert.match(html, /data-catalogue-finds="1"/, 'the finds are drawn');
+  // A server render reads the page's default view, GRID: its list was `media-grid` before stage 5 and still is.
+  assert.equal(listClassOf(html), viewListClass('grid'), "the page's list keeps its view's classes");
+  assert.equal(listClassOf(html), 'media-grid', "the page's list: media-grid, as before");
+  assert.match(html, /data-row="internet_archive:tagged"/, 'its row is the renderRow given');
+});
+
+test("the window's catalogue finds: listClass is the grid's", () => {
+  const html = drawFinds({ listClass: 'grid gap-x-3 gap-y-4 grid-cols-3' });
+  assert.equal(listClassOf(html), 'grid gap-x-3 gap-y-4 grid-cols-3', "the window's grid classes");
+});
+
+test("stage 5: STREAM ART at FILTERS' foot after ALSO:, shut; no live rooms with no search; no TITLE view at rest", () => {
+  const html = draw(740);
+  assert.match(html, /data-media-window-art-key[^>]*>\[ STREAM ART \]</, 'FILTERS ends with [ STREAM ART ]');
+  assert.doesNotMatch(html, /data-media-window-live-rooms/, 'no live rooms on the feed');
+  assert.doesNotMatch(html, /data-media-window-title=/, 'no TITLE view');
+  assert.doesNotMatch(html, /data-media-window-art[ >=]/, 'no STREAM ART view');
 });
 
 console.log(failures === 0 ? 'check-media-window-render: all passed' : `check-media-window-render: ${failures} failed`);
