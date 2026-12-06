@@ -178,7 +178,14 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 
 ## Half-done
-- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 2 live 617b11b2 (2026-12-06): LIVE on /cardbot, the log
+- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 3 live 930835de (2026-12-06): LIVE during a match: the match
+  line (mode, format, turn, whose turn, first or coin), your deck's cards left with each one's chance of being the next draw
+  (from the zone moves; the deck picked by PLAY NEXT), the opponent's hand and deck counts and every card of theirs played or
+  revealed and how (SPEC kinds 1-7, tokens folded into one "summoned" line), [ FLOAT ] (Document Picture-in-Picture,
+  Edge/Chrome 116+, waits for its stylesheets), the quiet never-sleep line. No database. Proof: `Temp/check-cardbot-match.cjs`
+  (12 HearthSim CC0 logs, gzipped, answer files naming their source; red first), `scripts/drive-cardbot-match.cjs` (every
+  kind, FLOAT contrast, face, strips and % column). Owed on Luke's first game: the A5 fixture cut from his own Power.log, the
+  real junction-folder run, real-log proof of discarded/burned/milled/pulled/took/copied/joust. Push 2 live 617b11b2: the log
   reader (CONNECT LOGS FOLDER / RECONNECT, the folder kept per account in this browser, a worker following Power.log by byte
   offset, the connection line in every state incl. NO NEW LOGS SINCE, the setup steps by hand; "N MATCHES FINISHED", the
   match itself is push 3). In the installed app the CARDBOT key and the icon's CARDBOT shortcut open its own window (D1),
@@ -193,8 +200,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   STATS saying what comes; Blizzard's notice under the window (art.md's sixth exception). Tables `card_decks` and
   `card_matches` live (migration 20261206113618, owner only, Luke's OK; live check `Temp/cardbot-rls-live.cjs`, outside
   the suite). Deckstrings vendored (`app/lib/cardbot/vendor/deckstrings/`). Checks `Temp/check-cardbot-{deck,setup}.cjs`.
-  The phone shows its desktop-only card until `/m/cardbot`. Next: push 3, the match itself (and a quiet line on LIVE:
-  use the installed CARDBOT window or Edge's never-sleep list, as Edge may put a background tab to sleep).
+  The phone shows its desktop-only card until `/m/cardbot`. Next: push 4, storing finished matches (card_matches) and
+  HISTORY, after Luke's typed OK.
 - PIXEL MODE in ANIMATE (R1206-05, `SPEC-pixel-mode.md`, pushes 1-5): push 1 live aedbfbe9 (read 2026-12-06). MENU > PROJECTS > NEW:
   [ PIXEL ] makes a pixel project (16-256 squares, any size to 512, DRAW FOR A SLOT at the exact size `npm run art` checks); PENCIL B,
   ERASER E, BUCKET G, PICK I, LINE L, BOX U, OVAL Shift+U, sizes 1-16, pixel perfect, whole-step zoom, pixel grid from 4x, tile grid,
