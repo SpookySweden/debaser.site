@@ -249,7 +249,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   reads `profile_look` on the server, at most 1.5 s, and a small script puts it on before the first paint; a MY LOOK
   viewer gets nothing of it); moving to it inside the site still cross-fades. Known: a viewer the owner blocked sees the
   look until the page has loaded. Live read as TEST ACCOUNT A passed (saved, served in the page, seen by B, reset).
-  Next: 4 (song autoplay), 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+  Push 4 (fd3b87d8, live 2026-12-06; Luke: "Owner off, visitor on (Recommended)"): a profile's song starts by itself
+  when the owner's PLAY MY SONG TO VISITORS (off by default, `profiles.song_autoplay`) and the visitor's PLAY PROFILE
+  SONGS WHEN I VISIT (on by default, synced `profileAutoplay`; the same switch in PREFERENCES, the SONG block and the
+  player's OPTIONS, which replaced AUTOPLAY PROFILES; an old ON carries over) are both on. Never over the visitor's own
+  song (the SONG key glows PLAY THEIR SONG), never on your own profile; a tab not yet pressed says PRESS ANYWHERE TO HEAR;
+  leaving stops it unless touched (any press, media key or headset counts). Untouched it is no listen, HISTORY, FOR YOU,
+  RADI-OH or QUEUE row, unless it plays to its end. Proof: drive-profile-blocks `--only autoplay` 37/37 on mock (reds
+  first), check-profile-autoplay 21 steps + 9 plants; live read as TEST ACCOUNT A passed (on, served to a signed-out
+  visitor, reset, reads off again). Not driven: the phone's compact profile panel, headset/OS media keys, a window
+  re-opened on the same profile. Rides along unseen: the player's in-memory list keeps an autoplayed song (no window draws it).
+  Next: 5 (TEXT BOX, SHOWCASE, PICTURE FRAME). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
 - MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
   key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
   a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
