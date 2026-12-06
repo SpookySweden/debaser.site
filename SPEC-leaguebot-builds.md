@@ -713,11 +713,32 @@ card is finished** (its lane edits the same tab files; two writers never touch t
   - **Calls used** (the keys' own allowances; local runs don't count in the site's `free-day.json`):
     - Groq: 43 calls, 24,071 tokens.
     - Cloudflare: 18 calls, about 14,000 tokens and about 320 Neurons, including 3 probes.
+  - **The first live ask cut off, so push 5b also gives both services 1,000 tokens instead of 400.** After the keys'
+    rebuild, "how to survive early game as nasus" came back A QUICK GUESS. The live `free-day.json` held Groq 1 call,
+    808 tokens and Cloudflare 1 call, 807 tokens: the question plus exactly 400 each, so both services ran out while
+    still thinking.
+    - **How long the thinking runs varies from ask to ask.** On eight hard questions at 400, Groq cut off in 5. At
+      1,000 it cut off in none (the longest used 691 tokens, 1.3 s). The same Nasus question asked again four times
+      (two at each cap) answered every time in about 134 tokens. So the cut-off comes and goes, and 1,000 leaves room
+      for the long ones.
+    - **The 25 unplaced questions again, on this code:** Groq 24, Cloudflare 1, A QUICK GUESS 0. Groq used 25 calls
+      and 14,354 tokens, about 574 a call. The top-three read is unchanged at 40 of 60.
+    - **What the bigger cap costs:**
+      - **Groq's 8,000 tokens a minute.** A worst-case ask is the question (about 450 tokens) plus the full 1,000,
+        about 1,450. That is 5 asks a minute at worst before Groq refuses and Cloudflare takes over (it was 9 at
+        400). At the measured 574 a call it is about 13.
+      - **The site's ceiling of 120 an hour** averages 2 a minute, under both figures. A burst of more than 5
+        unplaced asks in one minute can still spill to Cloudflare.
+      - **Groq's day:** at worst about 124 asks before its 180,000-token share ends (200 calls at the typical size).
+        That is under its real 1,000 requests and 200,000 tokens.
+      - **Cloudflare's day:** at worst 35 Neurons an ask. The 70,000-token share ends first, at about 48 asks. Even
+        if every token were answer it is about 1,950 Neurons, under the 2,000 promised to the session pool.
 - **Check:** `Temp/check-leaguebot-ask.cjs` E (the ladder, with fake services) and F (no browser file names a key). It
   plants eight more bugs, each caught: a free model down shows an error instead of the guess; a service's fault
   thrown up the ladder (Cloudflare never asked); the time limit gone; the site's hourly ceiling off; a provider's day
   share off; the saved answers serving another question's answer; a made-up tag let through from a model; a field
-  naming the visitor sent with the question. Drive: `scripts/drive-leaguebot-builds.cjs` step 1b (mock: the note, and
+  naming the visitor sent with the question. Push 5b adds two: Cloudflare's low reasoning dropped, and the answer
+  cap back at 400. Drive: `scripts/drive-leaguebot-builds.cjs` step 1b (mock: the note, and
   A QUICK GUESS for "tanky top for carries").
 
 ## Proof per push (house loop each time)
