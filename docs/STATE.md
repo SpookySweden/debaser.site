@@ -181,6 +181,13 @@ coordinator, pinned, on Fable 5.2 since Luke moved to the Ultra plan (2026-11-30
 `tooling`, `quick`), each in its own worktree. Kept idle on purpose, never archived: BROWSER-FIREFOX (waits for the
 Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sessions did before 2026-11-30: git log and
 the old notes folders (`docs/sessions.md`, "Notes").
+OMEGA ONLY until the weekly reset (Luke, 2026-12-06 ~23:00Z: "OMEGA only"; weekly usage 89%, resets 2026-12-11 01:00Z).
+Working: CYCLICAL, STARFIELD, TERRAIN (each with its own push word for OMEGA pushes), six cloud lanes on their own
+branches (`claude/cloud-omega-gravity2`, `-edit`, `-phase`, `-scenes`, `claude/cloud-terrain-dunes`, `-clouds`) and the
+API-credit lane (`scripts/host/claude-api-lane.cjs`, branch `claude/omega-api`; docs/decisions.md 501bb247). heavy-step
+serves those three groups first (`first-groups.json`; empty it to turn that off). Paused with their work committed and
+unpushed: PIXEL (stages B-D), DOWNLOADS (offline push 2 + R1206-18), CARDBOT (switch-on push), TOOLING; their hand-overs
+say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
 - CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 3 live 930835de (2026-12-06): LIVE during a match: the match
