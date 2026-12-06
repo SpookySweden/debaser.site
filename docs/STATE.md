@@ -250,8 +250,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Next: SPEC-starfield-3
   (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"), which folds in SPEC-2's push 5:
   push 1 SANDBOX and TIME on the cosmos, the hover label, the POINTER.
-  Physics core pushes 1-2 are on main and unwired (the GRAVITY lane, R1206-08, 2026-12-06; SPEC-starfield-3 "Physics core
-  (as built)").
+  Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
+  SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,
     the aim line, the `Gravity` shape. PORTABLE: it imports only STARFIELDPLUS's powers.
   - `cyclical/octree.ts`: Barnes-Hut past 1,024 bodies.
