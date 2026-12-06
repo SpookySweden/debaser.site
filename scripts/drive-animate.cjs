@@ -2398,6 +2398,101 @@ phases.server5 = async (page, shot) => {
   await page.evaluate(() => window.localStorage.removeItem('debaser.auth.mock.v1'));
 };
 
+phases.share5 = async (page, shot) => {
+  console.log('Phase share5: SHARE LINK (push 5 stage D, the mock door)');
+  await page.evaluate(() => {
+    const user = { id: 'drive-sharer', email: 'drive-sharer@debaser.site', displayName: 'SHARER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true } } }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.evaluate(() => window.__animate.newProject('SHARED WALK', 320, 240, 12));
+  await page.waitForFunction(() => window.__animate.project.name === 'SHARED WALK', null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  await penStroke(page, line(40, 40, 260, 180));
+  await page.waitForFunction(() => document.querySelector('[data-animate-server-status]')?.getAttribute('data-animate-server-status') === 'kept', null, { timeout: 90000 });
+
+  await menuItem(page, 'file.server');
+  const panel = page.getByRole('dialog', { name: 'ON THE SERVER' });
+  await panel.waitFor();
+  check('the panel offers SHARE LINK, with no link yet', (await panel.locator('[data-animate-share-section="none"]').count()) === 1);
+  await panel.locator('[data-animate-share-make]').click();
+  await panel.locator('[data-animate-share-url]').waitFor({ timeout: 90000 });
+  const url = await panel.locator('[data-animate-share-url]').inputValue();
+  check('SHARE LINK makes a link with a 43-letter secret', /\/animate\/share\/[A-Za-z0-9_-]{43}$/.test(url), url.replace(/[A-Za-z0-9_-]{43}$/, '<secret>'));
+  await panel.locator('[data-animate-share-download]').click();
+  await page.waitForFunction(() => document.querySelector('[data-animate-share-download]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 10000 });
+  check('ALLOW DOWNLOAD turns on', true);
+  await shot('share-panel');
+
+  // The link opened in another tab, as whoever was sent it would.
+  const viewer = await page.context().newPage();
+  await viewer.setViewportSize({ width: 1366, height: 900 });
+  const answer = await viewer.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  const said = answer?.headers() ?? {};
+  check('the share address is answered with X-Robots-Tag noindex, nofollow', said['x-robots-tag'] === 'noindex, nofollow', said['x-robots-tag']);
+  // A dev server writes its own Cache-Control over every page's (next/dist/server/base-server.js), so private, no-store is read on a built server (the live check).
+  const devCache = said['cache-control'] === 'no-cache, must-revalidate';
+  check('and Cache-Control private, no-store (on a built server)', devCache || (/\bprivate\b/.test(said['cache-control'] ?? '') && /\bno-store\b/.test(said['cache-control'] ?? '')), devCache ? 'a dev server overrides it: read live instead' : said['cache-control']);
+  const forum = (await page.request.get(new URL('/forum', url).toString())).headers();
+  check('a page that is not a share link gets neither', forum['x-robots-tag'] === undefined && forum['cache-control'] !== 'private, no-store', `${forum['x-robots-tag']} / ${forum['cache-control']}`);
+  await viewer.waitForFunction(() => !['loading', null].includes(document.querySelector('[data-animate-share]')?.getAttribute('data-animate-share') ?? null), null, { timeout: 60000 });
+  const plays = await viewer
+    .waitForFunction(() => !['0', null].includes(document.querySelector('[data-animate-share="ready"]')?.getAttribute('data-animate-share-frame') ?? null), null, { timeout: 15000 })
+    .then(() => true, () => false);
+  check('it plays by itself, frame after frame', plays);
+  // Frame 1, where the stroke is (the rest are empty): PAUSE, then a frame at a time back to it, before reading the canvas.
+  await viewer.locator('[data-animate-share-play]').click();
+  for (let i = 0; i < 60 && (await viewer.locator('[data-animate-share="ready"]').getAttribute('data-animate-share-frame')) !== '0'; i += 1) await viewer.locator('[data-animate-share-back]').click();
+  check('PAUSE, then < steps a frame at a time back to frame 1', (await viewer.locator('[data-animate-share="ready"]').getAttribute('data-animate-share-frame')) === '0');
+  const seen = await viewer.evaluate(() => {
+    const canvas = document.querySelector('[data-animate-share-canvas]');
+    let inked = 0;
+    if (canvas) {
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 300) inked += 1;
+    }
+    return {
+      state: document.querySelector('[data-animate-share]')?.getAttribute('data-animate-share'),
+      name: document.querySelector('[data-animate-share] h2')?.textContent,
+      width: canvas?.width ?? 0,
+      inked,
+      downloads: document.querySelector('[data-animate-share-downloads]') !== null,
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') ?? '',
+      referrer: document.querySelector('meta[name="referrer"]')?.getAttribute('content') ?? '',
+    };
+  });
+  check('the link opens the drawing, its stroke on frame 1', seen.state === 'ready' && seen.name === 'SHARED WALK' && seen.width >= 320 && seen.inked > 50, JSON.stringify({ ...seen, robots: undefined }));
+  check('with DOWNLOAD GIF / PNG, because its owner allowed them', seen.downloads);
+  check('search engines are told to stay out, and the address is never sent on', /noindex/.test(seen.robots) && /nofollow/.test(seen.robots) && seen.referrer === 'no-referrer', `${seen.robots} / ${seen.referrer}`);
+  await viewer.screenshot({ path: path.join(OUT, 'share-player.png') });
+  console.log(`  shot ${path.join(OUT, 'share-player.png')}`);
+  await viewer.setViewportSize({ width: 390, height: 844 });
+  await viewer.waitForTimeout(400);
+  const wide = await viewer.evaluate(() => document.documentElement.scrollWidth);
+  check('at 390 wide the shared drawing causes no sideways scroll', wide <= 390, `scrollWidth ${wide}`);
+  await viewer.setViewportSize({ width: 1366, height: 900 });
+
+  // TURN OFF LINK: the open tab, reloaded, says THIS LINK IS OFF.
+  await panel.locator('[data-animate-share-off]').click();
+  await page.waitForFunction(() => document.querySelector('[data-animate-share-section]')?.getAttribute('data-animate-share-section') === 'off', null, { timeout: 10000 });
+  await viewer.reload({ waitUntil: 'domcontentloaded' });
+  await viewer.waitForFunction(() => !['loading', null].includes(document.querySelector('[data-animate-share]')?.getAttribute('data-animate-share') ?? null), null, { timeout: 60000 });
+  const off = await viewer.evaluate(() => ({ state: document.querySelector('[data-animate-share]')?.getAttribute('data-animate-share'), words: document.querySelector('[data-animate-share]')?.textContent?.trim() }));
+  check('TURN OFF LINK: the link says THIS LINK IS OFF', off.state === 'off' && off.words === 'THIS LINK IS OFF.', JSON.stringify(off));
+  await viewer.screenshot({ path: path.join(OUT, 'share-off.png') });
+  console.log(`  shot ${path.join(OUT, 'share-off.png')}`);
+
+  // A made-up link is off too.
+  await viewer.goto(url.replace(/[A-Za-z0-9_-]{43}$/, 'x'.repeat(43)), { waitUntil: 'domcontentloaded' });
+  await viewer.waitForFunction(() => !['loading', null].includes(document.querySelector('[data-animate-share]')?.getAttribute('data-animate-share') ?? null), null, { timeout: 60000 });
+  check('a made-up link says THIS LINK IS OFF', (await viewer.locator('[data-animate-share]').getAttribute('data-animate-share')) === 'off');
+  await viewer.close();
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.localStorage.removeItem('debaser.auth.mock.v1'));
+};
+
 phases.pixel4 = async (page, shot) => {
   console.log('Phase pixel4: PIXEL MODE export and the switch');
   await freshProject(page);

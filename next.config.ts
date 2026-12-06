@@ -113,6 +113,11 @@ const nextConfig: NextConfig = {
     if (process.env.VERCEL) return [];
     return [{ source: '/api/screens/site-socket', destination: 'http://127.0.0.1:8481/api/screens/site-socket' }];
   },
+
+  // ANIMATE's SHARE LINK pages (SPEC-pixel-mode.md): the link's secret is in the address, so no search engine lists it and no cache keeps it.
+  async headers() {
+    return [{ source: '/animate/share/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'private, no-store' }] }];
+  },
 };
 
 export default nextConfig;

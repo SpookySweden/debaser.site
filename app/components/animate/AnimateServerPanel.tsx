@@ -8,13 +8,149 @@
 import { useEffect, useState } from 'react';
 import { formatStamp } from '../../lib/forum/format';
 import { serverKeeper, serverWords } from '../../lib/animate/server-keeper';
-import type { ServerProject, ServerVersion } from '../../lib/animate/server-repository';
+import type { ServerProject, ServerShare, ServerVersion } from '../../lib/animate/server-repository';
+import { makeShareLink, shareUrl, tokenFor, updateShareLink } from '../../lib/animate/share-link';
 import { useStudio } from '../../lib/animate/store';
-import { PLATE_MEDIUM } from '../../lib/ui/controls';
+import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { AnimatePanelFrame } from './AnimatePanels';
 
 // A no-break space keeps the number with its unit; the line wraps at the dots instead.
+/**
+ * SHARE LINK: one link per drawing. It shows what is on screen when it's made (kept on the server first, as a KEPT version); UPDATE LINK
+ * shows newer work on the same link; TURN OFF LINK closes it at once; NEW LINK turns the old one off and makes another. The link's secret
+ * stays in the browser that made it, so another browser can only make a NEW LINK to copy.
+ */
+function ShareSection({ localId, round, onChange }: { localId: string; round: number; onChange: () => void }) {
+  const [share, setShare] = useState<ServerShare | null>(null);
+  const [made, setMade] = useState<{ shareId: string; token: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const [versions, setVersions] = useState<ServerVersion[]>([]);
+
+  useEffect(() => {
+    let live = true;
+    void serverKeeper.versionsOf(localId).then(async (found) => {
+      if (!live || found === null) return;
+      setVersions(found.versions);
+      const got = await serverKeeper.door?.getShare(found.project.id);
+      if (live && got?.ok) setShare(got.value);
+    });
+    return () => {
+      live = false;
+    };
+  }, [localId, round]);
+
+  /** What is on screen goes up as a KEPT version first, so the link shows exactly that. */
+  const run = async (work: (project: ServerProject, version: ServerVersion) => Promise<string>) => {
+    const door = serverKeeper.door;
+    if (door === null || busy) return;
+    setBusy(true);
+    setSaid('');
+    try {
+      await serverKeeper.keep(true);
+      const found = await serverKeeper.versionsOf(localId);
+      const head = found?.versions.find((v) => v.id === found.project.headVersion);
+      setSaid(found && head ? await work(found.project, head) : 'KEEP A VERSION ON THE SERVER FIRST.');
+    } finally {
+      setBusy(false);
+      onChange();
+    }
+  };
+
+  const make = () =>
+    run(async (project, version) => {
+      const door = serverKeeper.door;
+      if (door === null) return '';
+      const link = await makeShareLink(door, project, version);
+      if (!link.ok) return link.why;
+      setMade({ shareId: link.value.share.id, token: link.value.token });
+      return 'LINK MADE. ANYONE WITH IT CAN WATCH THIS DRAWING.';
+    });
+  const update = () =>
+    run(async (_project, version) => {
+      const door = serverKeeper.door;
+      if (door === null || share === null) return '';
+      const updated = await updateShareLink(door, share, version);
+      return updated.ok ? 'THE LINK NOW SHOWS THIS VERSION.' : updated.why;
+    });
+  const change = async (what: { isOn?: boolean; allowDownload?: boolean }, words: string) => {
+    const door = serverKeeper.door;
+    if (door === null || share === null) return;
+    const changed = await door.changeShare(share.id, what);
+    setSaid(changed.ok ? words : changed.why);
+    onChange();
+  };
+
+  const token = share === null ? null : made?.shareId === share.id ? made.token : tokenFor(share.id);
+  const url = token === null || typeof window === 'undefined' ? null : shareUrl(token, window.location.origin);
+  return (
+    <section className="flex flex-col gap-1" data-animate-share-section={share === null ? 'none' : share.isOn ? 'on' : 'off'}>
+      <h3 className="text-title text-accent-ink">SHARE LINK</h3>
+      {share === null || !share.isOn ? (
+        <>
+          <p>{share === null ? 'NOBODY CAN SEE THIS DRAWING. A LINK LETS ANYONE WHO HAS IT WATCH IT PLAY.' : 'THE LINK IS OFF: NOBODY CAN OPEN IT.'}</p>
+          <div>
+            <button
+              type="button"
+              className={PLATE_MEDIUM}
+              disabled={busy}
+              data-animate-share-make
+              onClick={() => void make()}
+              {...explain('Makes a link that plays this drawing, as it is now, to anyone who has it.', 'It is never listed anywhere; you can turn it off at once.')}
+            >
+              {share === null ? '[ SHARE LINK ]' : '[ NEW LINK ]'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {url !== null ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input readOnly value={url} aria-label="The share link" className="min-w-0 flex-1 border-line border-ink bg-paper px-1 text-key" data-animate-share-url onFocus={(event) => event.currentTarget.select()} />
+              <button type="button" className={PLATE_MEDIUM} onClick={() => void navigator.clipboard?.writeText(url).then(() => setSaid('COPIED.'))} {...explain('Copies the link.', 'Send it to whoever should see this drawing.')}>
+                [ COPY ]
+              </button>
+            </div>
+          ) : (
+            <p>THE LINK WAS MADE IN ANOTHER BROWSER. NEW LINK MAKES ONE TO COPY HERE (THE OLD ONE GOES OFF).</p>
+          )}
+          <p>
+            SHOWS THE VERSION OF {formatStamp(versions.find((v) => v.id === share.version)?.createdAt ?? share.updatedAt)} · OPENED {share.opens}{' '}
+            {share.opens === 1 ? 'TIME' : 'TIMES'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={PLATE_MEDIUM} disabled={busy} data-animate-share-update onClick={() => void update()} {...explain('The same link now shows the drawing as it is now.', 'Whoever has it sees the newer work.')}>
+              [ UPDATE LINK ]
+            </button>
+            <button type="button" className={PLATE_MEDIUM} disabled={busy} data-animate-share-off onClick={() => void change({ isOn: false }, 'THE LINK IS OFF.')} {...explain('Turns the link off at once.', 'Nobody can open it any more.')}>
+              [ TURN OFF LINK ]
+            </button>
+            <button type="button" className={PLATE_MEDIUM} disabled={busy} data-animate-share-new onClick={() => void make()} {...explain('Turns this link off and makes a new one.', 'For when the old one went somewhere it should not.')}>
+              [ NEW LINK ]
+            </button>
+            <button
+              type="button"
+              aria-pressed={share.allowDownload}
+              className={share.allowDownload ? PLATE_PRESSED : PLATE_MEDIUM}
+              data-animate-share-download
+              onClick={() => void change({ allowDownload: !share.allowDownload }, share.allowDownload ? 'NO DOWNLOAD KEYS ON THE LINK.' : 'THE LINK HAS DOWNLOAD GIF AND PNG KEYS.')}
+              {...explain(share.allowDownload ? 'Takes the download keys off the link.' : 'Adds DOWNLOAD GIF and PNG keys to the link.', 'Whatever is on screen can still be screenshotted.')}
+            >
+              [ ALLOW DOWNLOAD ]
+            </button>
+          </div>
+        </>
+      )}
+      {said !== '' && (
+        <p role="status" data-animate-share-said>
+          {said}
+        </p>
+      )}
+    </section>
+  );
+}
+
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 export default function AnimateServerPanel() {
@@ -87,6 +223,7 @@ export default function AnimateServerPanel() {
                 ))}
               </ul>
             )}
+            <ShareSection localId={localId} round={round} onChange={() => setRound((n) => n + 1)} />
             <h3 className="text-title text-accent-ink">YOUR OTHER PROJECTS ON THE SERVER</h3>
             {others === null || others.length === 0 ? (
               <p>NONE.</p>

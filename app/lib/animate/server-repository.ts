@@ -57,6 +57,27 @@ export function paletteFactsOk(facts: Partial<PaletteFacts>): boolean {
   return true;
 }
 
+/** A SHARE LINK (animate_shares). The link's secret is never stored: only its SHA-256 (`tokenHash`, 64 hex letters). */
+export type ServerShare = {
+  id: string;
+  project: string;
+  version: string | null;
+  isOn: boolean;
+  allowDownload: boolean;
+  createdAt: string;
+  updatedAt: string;
+  opens: number;
+};
+
+/** What a visitor gets for a link that is on (animate_share_open). */
+export type ShareOpen = { name: string; width: number; height: number; fps: number; frames: number; pixel: boolean; manifest: string; allowDownload: boolean };
+
+/** The visitor's side of a link: no account, no session. Opens only with the whole secret; reads only files an on link lists. */
+export interface AnimateShareVisitor {
+  open(token: string): Promise<ShareOpen | 'busy' | null>;
+  readFile(path: string): Promise<Saved<Blob>>;
+}
+
 export interface AnimateServerRepository {
   readonly kind: 'mock' | 'supabase';
   readonly owner: string;
@@ -82,7 +103,26 @@ export interface AnimateServerRepository {
   addPalette(facts: PaletteFacts): Promise<Saved<ServerPalette>>;
   changePalette(id: string, change: Partial<PaletteFacts>): Promise<Saved<ServerPalette>>;
   deletePalette(id: string): Promise<Saved<true>>;
+  /** The project's newest link (on or off), or null. */
+  getShare(project: string): Promise<Saved<ServerShare | null>>;
+  /** A new link: any other link of the project goes off first (one on per project). `files`: every path the version needs. */
+  makeShare(project: string, version: string, tokenHash: string, files: string[]): Promise<Saved<ServerShare>>;
+  /** UPDATE LINK: the same link, now showing another version of the project, and only that version's files. */
+  updateShare(id: string, version: string, files: string[]): Promise<Saved<ServerShare>>;
+  changeShare(id: string, change: { isOn?: boolean; allowDownload?: boolean }): Promise<Saved<ServerShare>>;
 }
+
+/** A link's secret: 32 random bytes as 43 base64url letters (what animate_share_open accepts). */
+export const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/** The link's secret as the table keeps it: SHA-256 of its letters, as 64 hex letters. */
+export async function shareTokenHash(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The rate limit on opening one link (animate_share_open): 60 a minute, 600 an hour. */
+export const SHARE_OPENS = { minute: 60, hour: 600 } as const;
 
 export const filePath = (owner: string, project: string, fingerprint: string): string => `${owner}/${project}/files/${fingerprint}`;
 export const manifestPath = (owner: string, project: string, version: string): string => `${owner}/${project}/versions/${version}.json`;

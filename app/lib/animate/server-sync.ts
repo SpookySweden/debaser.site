@@ -13,8 +13,11 @@ export type ServerSaved = { project: ServerProject; version: ServerVersion; sent
 
 const SENDING_AT_ONCE = 4;
 
-async function readJson<T>(repo: AnimateServerRepository, path: string, read: (raw: unknown) => T | null): Promise<T | null> {
-  const got = await repo.readFile(path);
+/** Reads one file of the server copy: an owner's door, or a visitor's on a share link. */
+export type ReadServerFile = (path: string) => Promise<Saved<Blob>>;
+
+async function readJson<T>(readFile: ReadServerFile, path: string, read: (raw: unknown) => T | null): Promise<T | null> {
+  const got = await readFile(path);
   if (!got.ok) return null;
   try {
     return read(JSON.parse(await got.value.text()));
@@ -74,13 +77,13 @@ export async function dropOldVersions(repo: AnimateServerRepository, project: Se
   const dropIds = new Set(drop.map((v) => v.id));
   const staying: ServerManifest[] = [];
   for (const version of versions.value.filter((v) => !dropIds.has(v.id))) {
-    const manifest = await readJson(repo, version.manifestPath, readManifest);
+    const manifest = await readJson((path) => repo.readFile(path), version.manifestPath, readManifest);
     if (manifest === null) return 0; // Can't tell what a staying version needs: remove nothing.
     staying.push(manifest);
   }
   const dropped: ServerManifest[] = [];
   for (const version of drop) {
-    const manifest = await readJson(repo, version.manifestPath, readManifest);
+    const manifest = await readJson((path) => repo.readFile(path), version.manifestPath, readManifest);
     if (manifest !== null) dropped.push(manifest);
     await repo.deleteVersion(version);
   }
@@ -89,34 +92,66 @@ export async function dropOldVersions(repo: AnimateServerRepository, project: Se
   return drop.length;
 }
 
-/** A server version as a project file (a ZIP `readProjectFile` opens), or why not. */
-export async function projectFileFromServer(repo: AnimateServerRepository, version: ServerVersion): Promise<Saved<Blob>> {
-  const manifest = await readJson(repo, version.manifestPath, readManifest);
+/** One version's manifest, or null when it can't be read. */
+export function readServerManifest(readFile: ReadServerFile, path: string): Promise<ServerManifest | null> {
+  return readJson(readFile, path, readManifest);
+}
+
+export type VersionParts = { manifest: ServerManifest; project: Project; planes: Map<string, Uint8Array>; assets: Map<string, Uint8Array> };
+
+/** Every path one version needs: its manifest and every file it lists (what a SHARE LINK lets a visitor read). */
+export function versionPaths(manifestPath: string, manifest: ServerManifest): string[] {
+  const [owner, project] = manifestPath.split('/');
+  return [manifestPath, ...Object.keys(manifest.files).map((sha) => filePath(owner, project, sha))];
+}
+
+/**
+ * One server version, read back: the project with its drawings, and the bytes of every plane and asset it has. The owner and project come
+ * from the manifest's own path (owner/project/versions/id.json), so a visitor on a share link reads it the same way as its owner.
+ */
+export async function readVersionParts(readFile: ReadServerFile, manifestPath: string): Promise<Saved<VersionParts>> {
+  const manifest = await readJson(readFile, manifestPath, readManifest);
   if (manifest === null) return { ok: false, why: 'THAT VERSION IS GONE FROM THE SERVER' };
-  const owner = version.manifestPath.split('/')[0];
+  const [owner, projectId] = manifestPath.split('/');
   const part = async (sha: string): Promise<Uint8Array | null> => {
-    const got = await repo.readFile(filePath(owner, version.project, sha));
+    const got = await readFile(filePath(owner, projectId, sha));
     if (!got.ok) return null;
     return manifest.files[sha]?.type === 'application/gzip' ? gunzip(got.value) : new Uint8Array(await got.value.arrayBuffer());
   };
+  const missing: Saved<never> = { ok: false, why: 'PART OF THAT VERSION IS MISSING ON THE SERVER' };
   const decoder = new TextDecoder();
-  const headBytes = await part(manifest.head);
-  if (headBytes === null) return { ok: false, why: 'PART OF THAT VERSION IS MISSING ON THE SERVER' };
-  const head = JSON.parse(decoder.decode(headBytes)) as Project;
-  const drawings: Project['drawings'] = {};
-  for (const [id, sha] of Object.entries(manifest.drawings)) {
-    const bytes = await part(sha);
-    if (bytes === null) return { ok: false, why: 'PART OF THAT VERSION IS MISSING ON THE SERVER' };
-    drawings[id] = JSON.parse(decoder.decode(bytes));
+  try {
+    const headBytes = await part(manifest.head);
+    if (headBytes === null) return missing;
+    const head = JSON.parse(decoder.decode(headBytes)) as Project;
+    const drawings: Project['drawings'] = {};
+    for (const [id, sha] of Object.entries(manifest.drawings)) {
+      const bytes = await part(sha);
+      if (bytes === null) return missing;
+      drawings[id] = JSON.parse(decoder.decode(bytes));
+    }
+    const planes = new Map<string, Uint8Array>();
+    for (const [key, sha] of Object.entries(manifest.planes)) {
+      const bytes = await part(sha);
+      if (bytes !== null) planes.set(key, bytes);
+    }
+    const assets = new Map<string, Uint8Array>();
+    for (const [id, sha] of Object.entries(manifest.assets)) {
+      const bytes = await part(sha);
+      if (bytes !== null) assets.set(id, bytes);
+    }
+    return { ok: true, value: { manifest, project: { ...head, drawings }, planes, assets } };
+  } catch {
+    return missing;
   }
-  const entries: ZipEntry[] = [{ name: 'project.json', bytes: new TextEncoder().encode(JSON.stringify({ ...head, drawings })) }];
-  for (const [key, sha] of Object.entries(manifest.planes)) {
-    const bytes = await part(sha);
-    if (bytes !== null) entries.push({ name: projectFileName('plane', key), bytes });
-  }
-  for (const [id, sha] of Object.entries(manifest.assets)) {
-    const bytes = await part(sha);
-    if (bytes !== null) entries.push({ name: projectFileName('asset', id), bytes });
-  }
+}
+
+/** A server version as a project file (a ZIP `readProjectFile` opens), or why not. */
+export async function projectFileFromServer(repo: AnimateServerRepository, version: ServerVersion): Promise<Saved<Blob>> {
+  const parts = await readVersionParts((path) => repo.readFile(path), version.manifestPath);
+  if (!parts.ok) return parts;
+  const entries: ZipEntry[] = [{ name: 'project.json', bytes: new TextEncoder().encode(JSON.stringify(parts.value.project)) }];
+  for (const [key, bytes] of parts.value.planes) entries.push({ name: projectFileName('plane', key), bytes });
+  for (const [id, bytes] of parts.value.assets) entries.push({ name: projectFileName('asset', id), bytes });
   return { ok: true, value: new Blob(zipParts(entries), { type: 'application/zip' }) };
 }

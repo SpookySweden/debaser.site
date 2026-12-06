@@ -2,9 +2,10 @@
  * ANIMATE on the server, push 5 (SPEC-pixel-mode.md "The server plan"), the mock door: a save sends only what the server hasn't got, a
  * version opens back byte for byte through the project-file reader, versions past the newest 10 unkept fall out with only their own files,
  * the door keeps the migration's rules (own folder, own project, 64 MB, the folder's types, NEARLY FULL), the autosave rule, and MY
- * PALETTES following you (stage C: the merge on signing in, then only what changed).
+ * PALETTES following you (stage C: the merge on signing in, then only what changed), and SHARE LINK (stage D: a link reads only its own
+ * version, TURN OFF closes it at once, NEW LINK, one on per drawing, 60 opens a minute).
  * No database: the mock door in memory. The Supabase door is proved live after Luke's OK to the migration.
- *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts app/lib/animate/share-link.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const C = require('./animate-server-out/animate/server-copy.js');
@@ -243,6 +244,76 @@ function readersFor(planes, assets) {
   assert.equal((await shared.listPalettes()).value.length, 0, 'and so does a delete');
   PS.paletteKeeper.stop();
   console.log('  ok    two browsers, one account: a palette kept in one comes to the other, and its rename and delete go back up');
+
+  {
+  /* --- SHARE LINK (stage D) ------------------------------------------------------------------------------------------------- */
+  const SL = require('./animate-server-out/animate/share-link.js');
+  const shelf = M.memoryShelf();
+  let clock = 5_000_000;
+  const owner = M.createMockServerRepository(OWNER, shelf, () => new Date(clock));
+  const visitor = M.createMockShareVisitor(shelf, () => new Date(clock));
+  const shareMade = makeProject();
+  const sharePlanes = new Map([[`${shareMade.a}.line`, png(11)], [`${shareMade.b}.line`, png(12)], [`${shareMade.b}.colour`, png(13)]]);
+  const shareReaders = readersFor(sharePlanes, new Map([['a_pic', new Blob([new Uint8Array([9, 9, 9])])]]));
+  const v1 = await S.saveToServer(owner, shareMade.project, shareReaders, { now: clock });
+  assert.ok(v1.ok, 'a version to share');
+  const link = await SL.makeShareLink(owner, v1.value.project, v1.value.version);
+  assert.ok(link.ok, `SHARE LINK makes a link: ${link.why}`);
+  assert.match(link.value.token, /^[A-Za-z0-9_-]{43}$/, 'the secret is 43 letters (32 random bytes)');
+  assert.equal((await owner.listVersions(v1.value.project.id)).value.find((v) => v.id === v1.value.version.id).kept, true, 'the shared version is KEPT, so it never falls out');
+  const opened = await visitor.open(link.value.token);
+  assert.equal(opened.name, 'WALK CYCLE', 'a visitor opens the link');
+  assert.equal(opened.allowDownload, false, 'no download keys unless allowed');
+  const readBack = await S.readVersionParts((path) => visitor.readFile(path), opened.manifest);
+  assert.ok(readBack.ok, `a visitor reads the shared version through the link: ${readBack.why}`);
+  assert.deepEqual(Object.keys(readBack.value.project.drawings).sort(), [shareMade.a, shareMade.b].sort(), 'with its drawings');
+  assert.equal(readBack.value.planes.size, 3, 'and its pictures');
+  console.log('  ok    SHARE LINK: a 43-letter secret, the shared version KEPT, and a visitor with no account reads exactly that version');
+
+  assert.equal(await visitor.open('x'.repeat(43)), null, 'a wrong secret opens nothing');
+  assert.equal(await visitor.open(link.value.token.slice(0, 42)), null, 'part of the secret opens nothing');
+  assert.equal(await visitor.open(`${link.value.token}x`), null, 'a longer one opens nothing');
+  // Newer work: a new drawing's picture is not readable through the link until UPDATE LINK.
+  const newer = { ...shareMade.project, name: 'WALK CYCLE', nodes: shareMade.project.nodes };
+  sharePlanes.set(`${shareMade.a}.line`, png(21));
+  const v2 = await S.saveToServer(owner, newer, shareReaders, { now: (clock += 120_000) });
+  assert.ok(v2.ok, 'a newer version');
+  const newPlane = `${OWNER}/${v2.value.project.id}/files/${(await S.readServerManifest((p) => owner.readFile(p), v2.value.version.manifestPath)).planes[`${shareMade.a}.line`]}`;
+  assert.equal((await visitor.readFile(newPlane)).ok, false, 'a file of a newer version is not readable through the link');
+  assert.equal((await visitor.readFile(v2.value.version.manifestPath)).ok, false, "nor the newer version's manifest");
+  const shareRow = (await owner.getShare(v1.value.project.id)).value;
+  const updated = await SL.updateShareLink(owner, shareRow, v2.value.version);
+  assert.ok(updated.ok, 'UPDATE LINK');
+  assert.equal((await visitor.readFile(newPlane)).ok, true, 'after UPDATE LINK the newer work is readable');
+  assert.equal((await visitor.open(link.value.token)).manifest, v2.value.version.manifestPath, 'and the same link opens the newer version');
+  console.log('  ok    a link reads only its own version: newer work only after UPDATE LINK, same secret');
+
+  await owner.changeShare(shareRow.id, { allowDownload: true });
+  assert.equal((await visitor.open(link.value.token)).allowDownload, true, 'ALLOW DOWNLOAD reaches the player');
+  await owner.changeShare(shareRow.id, { isOn: false });
+  assert.equal(await visitor.open(link.value.token), null, 'TURN OFF LINK: it opens nothing');
+  assert.equal((await visitor.readFile(newPlane)).ok, false, 'and every file it listed is closed at once');
+  const fresh = await SL.makeShareLink(owner, v2.value.project, v2.value.version);
+  assert.ok(fresh.ok && fresh.value.token !== link.value.token, 'NEW LINK: a new secret');
+  assert.equal(await visitor.open(link.value.token), null, 'the old link stays off');
+  assert.equal((await visitor.open(fresh.value.token)).name, 'WALK CYCLE', 'the new one opens');
+  const again2 = await SL.makeShareLink(owner, v2.value.project, v2.value.version);
+  assert.equal(await visitor.open(fresh.value.token), null, 'one link on per drawing: a newer link turns the older off');
+  assert.equal((await owner.changeShare(fresh.value.share.id, { isOn: true })).ok, false, 'and an old link cannot be turned back on beside it');
+  console.log('  ok    TURN OFF LINK closes it and its files at once; NEW LINK makes a fresh secret; one link on per drawing');
+
+  const stranger = M.createMockServerRepository('mock-user-b', shelf);
+  assert.equal((await stranger.makeShare(v2.value.project.id, v2.value.version.id, 'a'.repeat(64), [v2.value.version.manifestPath])).ok, false, "another account can't share your drawing");
+  const own = await stranger.upsertProject({ localId: 'b-1', name: 'B', width: 8, height: 8, frames: 1, fps: 12, pixel: false });
+  assert.equal((await owner.makeShare(v2.value.project.id, v2.value.version.id, 'b'.repeat(64), [`mock-user-b/${own.value.id}/versions/${v2.value.version.id}.json`])).ok, false, "a link can't list a file outside its own drawing");
+  console.log("  ok    only the owner can share a drawing, and a link lists only that drawing's own files");
+
+  for (let i = 0; i < 60; i += 1) assert.notEqual(await visitor.open(again2.value.token), 'busy', `open ${i + 1} of 60 in a minute`);
+  assert.equal(await visitor.open(again2.value.token), 'busy', 'the 61st open in a minute is refused');
+  clock += 61_000;
+  assert.notEqual(await visitor.open(again2.value.token), 'busy', 'a minute later it opens again');
+  console.log('  ok    at most 60 opens a minute per link');
+  }
 })().catch((error) => {
   console.error(error);
   process.exit(1);

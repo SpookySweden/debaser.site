@@ -5,8 +5,8 @@
  *   switch: server keeping stays off, so the live site never says KEPT ON THE SERVER for work that is only in the browser, until the
  *   `animate_*` tables exist (migration 20261206185736_animate_server.sql, after Luke's OK) and the switch is set.
  */
-import { createMockServerRepository } from './mock-server-repository';
-import type { AnimateServerRepository } from './server-repository';
+import { createMockServerRepository, createMockShareVisitor } from './mock-server-repository';
+import type { AnimateServerRepository, AnimateShareVisitor } from './server-repository';
 
 function readSource(value: string | undefined): string | undefined {
   return value === undefined || value.trim().length === 0 ? undefined : value.trim();
@@ -36,4 +36,14 @@ export function animateServerFor(userId: string, mockAccount: boolean): AnimateS
     doors.set(key, door);
   }
   return door;
+}
+
+/**
+ * The door a visitor on a SHARE LINK page uses: no account, no session. The mock accounts' links live in this browser, so with the mock
+ * sign-in (or the switch on mock) the page reads them here. The Supabase visitor (animate_share_open called signed out, then only the
+ * files the link lists) lands with the Supabase door; until then a link on the live site says share links aren't on yet.
+ */
+export function shareVisitorFor(mockAccount: boolean): AnimateShareVisitor | null {
+  if (ANIMATE_DATA_SOURCE === 'mock' || (mockAccount && ANIMATE_DATA_SOURCE !== 'supabase')) return createMockShareVisitor();
+  return null;
 }
