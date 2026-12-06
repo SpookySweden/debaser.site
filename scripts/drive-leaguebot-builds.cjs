@@ -22,7 +22,9 @@
  *  1b. ASK FOR A BUILD (push 4, run after 5 on a fresh first screen): the box above the champion search with a grey
  *      example; a plain question READ AS tags and a lane, the builds that carry most of them first; a tag taken off by
  *      keyboard (never counted) and the list follows; at 390 wide nothing scrolls sideways; a row opens its build; a
- *      question it can't read says so in words; the twenty-first question in an hour answers in words with when it lifts;
+ *      question it can't read says so in words; (push 5) the box says where unplaced questions go, and one the matcher
+ *      isn't sure of, with no free service to ask, lists builds as A QUICK GUESS; the twenty-first question in an hour
+ *      answers in words with when it lifts;
  *   6. no sideways scroll at 1366, and no errors in the console.
  *
  *   node scripts/drive-leaguebot-builds.cjs --serve [--port 3397] [--shots]   (starts and stops its own mock dev server)
@@ -378,6 +380,16 @@ async function drive() {
     await page.locator('[data-find-build="first"] [data-fb-ask-row="84:MID"]').click();
     await page.locator('[data-find-build="first"] [data-fb-card="84"]').waitFor({ timeout: 30000 });
     check(true, 'a row opens that build on the card below (AKALI)');
+    // Push 5: a question the matcher isn't sure of goes to the free rungs; the mock has no keys, so it is A QUICK GUESS.
+    const note = await oneLine('[data-find-build="first"] [data-fb-ask-note]').catch(() => '');
+    check(note.toUpperCase() === "QUESTIONS THE QUICK MATCHER CAN'T PLACE GO, AS WORDS ONLY, TO A FREE AI SERVICE (GROQ OR CLOUDFLARE).", `the box says where unplaced questions go: "${note}"`);
+    await ask('tanky top for carries');
+    const guessBy = await oneLine('[data-find-build="first"] [data-fb-answered-by]').catch(() => '');
+    check(guessBy.startsWith('ANSWERED BY: A QUICK GUESS: THE CLEVER MATCHERS ARE RESTING.') && (await askRows()).length > 0, `a question it isn't sure of, with no free service to ask, still lists builds as A QUICK GUESS: "${guessBy}"`);
+    if (SHOTS) {
+      await page.locator('[data-find-build="first"] [data-fb-ask-answer]').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, 'ask-quick-guess-1366.png') });
+    }
     await ask('wobble florp');
     const nothing = await oneLine('[data-find-build="first"] [data-fb-ask-nothing]').catch(() => '');
     check(nothing.startsWith('NOTHING IN "WOBBLE FLORP" MATCHED A TAG, A LANE OR A CHAMPION.') && (await page.locator('[data-find-build="first"] [data-fb-ask-list]').count()) === 0, `a question it can't read says so in words: "${nothing}"`);
@@ -385,8 +397,8 @@ async function drive() {
       await page.locator('[data-find-build="first"] [data-fb-ask-box]').scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(SHOTS, 'ask-no-match-1366.png') });
     }
-    // Two asked so far (taking ROAMS off is never counted): eighteen more reach twenty, the twenty-first meets the limit.
-    for (let n = 0; n < 18; n += 1) await ask('tanky top');
+    // Three asked so far (taking ROAMS off is never counted): seventeen more reach twenty, the twenty-first meets the limit.
+    for (let n = 0; n < 17; n += 1) await ask('tanky top');
     check((await page.locator('[data-find-build="first"] [data-fb-ask-limit]').count()) === 0 && (await askRows()).join(' ') === '86:TOP', 'twenty questions in the hour all answered');
     await ask('tanky top');
     const limitLine = await oneLine('[data-find-build="first"] [data-fb-ask-limit="hour"]').catch(() => '');
