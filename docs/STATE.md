@@ -164,6 +164,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   [ CHAR ]; guests see names alone ("guests stay out"). One batched read per page (`portrait-cache.ts`, both repository
   halves). Checks `Temp/check-character-{portrait,daily}.cjs`, drive `scripts/drive-character-portrait.cjs`. Next: push 3
   (companion greets on the day's first page, ROOM, NAME CARD "TODAY: <MOOD>").
+- DOWNLOAD MY THINGS (R1130-69, `SPEC-download-my-things.md`, 4 pushes): push 1 "the gather list" live (962bed17,
+  2026-12-06), nothing on screen, no database change. `app/lib/export/contents.ts`: 33 parts (what you made, then what the
+  site keeps about you), each read only by its owner column or by ids gathered before it, exactly the named columns; COMMS
+  reads only your own lines (with to whom); any owned row naming someone else is dropped whatever the database sends;
+  visitors and guests refused before a read. Database half asks as the member (their token, public key, never the service
+  key); mock half uses mock tables made for the mock account (the mock repositories' rows live in the browser). Check
+  `scripts/check-export-contents.cjs` (tracked; red 5/5). Next: push 2, the SERVER job `/api/account/export` (plan lines,
+  code-reviewer and security read first).
 - CYCLICAL OMEGA (R1205-12, SPEC-starfield-2.md, Luke's cosmology as a background; 5 pushes, built from the gaming PC
   lane): push 1 "the rails" live (95635bf5, 2026-12-05), nothing on screen. The one shared universe on the real clock (an
   hour a cycle, his seven phase words), the sticky-web field, every dot's fate, holes that only grow and are carried into
