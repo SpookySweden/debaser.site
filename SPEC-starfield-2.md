@@ -233,6 +233,32 @@ sesison run on the gaming pc").
   to 2.3): over the 4 ms budget for the whole frame, so push 2 refreshes the goo a slice at a time (in an hour-long cycle it
   moves far less than a cell per step) and keeps that within budget.
 
+### Push 2: the picture, on its thread (2026-12-05/06, CYCLICAL-OMEGA; not in the list yet)
+- **Files:** `app/lib/backdrops/cyclical/sim.ts` (the engine the thread runs: step, picture, meters), `def.ts` (the knobs:
+  CYCLE minutes, DETAIL with AUTO/HIGH/MEDIUM/LOW, GRID), and in `rails.ts` the goo moved a sixteenth at a time. The check's
+  new section 8 pins a picture at a moment of each phase. `scripts/cyclical-frame.cjs` times the frame (Node only, no
+  browser). The list entry and the thread's hookup come at push 3, through the lane that owns those files.
+- **The goo** is drawn as a density, not as dots: how much goo is in each square of the sky, softened one square each way,
+  then four tones from the ground toward MOON INK by an ordered dither (the site's pixel look). The tones are measured
+  against all the goo there ever is, so as the holes swallow it the sky really darkens, to the plain ground at POINT B.
+  Each step moves a sixteenth of the goo (each bit about twice a second; it creeps a few hundredths of a square a second,
+  a tenth at most in a 10-minute cycle), the count per square is kept as bits change square, and one band of rows, a
+  sixteenth of the screen, is drawn again each frame. The first try redrew the whole goo every fourth frame: on SERVER
+  those frames took 7 ms, over the budget's 6, so the work was spread out so that no frame carries it.
+- **Matter** is coloured by how much potential it has left, from LIGHT BLUE (fresh) through WHITE, DAFFODIL, TANGERINE,
+  SALMON and DEEP RED to ASH (spent), and lit by how hard it is burning: half bright when idle, up to full at the peak of
+  FRICTION (brightness follows the square root of the burn, so the peak reads as a blaze and not as seven bright squares).
+- **Black holes** are black discs that grow with their mass, each with a faint dithered glow on the empty sky around it
+  (without it POINT B was a black screen with black holes on it; a hard rim was tried first and read as drawn circles). The
+  six biggest bend the sky behind them with STARFIELD+'s own lens (`starfieldplus/lensing.ts`, imported, not changed),
+  reaching three times the disc (five read as targets).
+- **THEME** recolours everything from the palette and leaves the ground to the page; the check holds that a recolour keeps
+  every count. POINT B is still: the check's picture after 299 frames equals the one after 3.
+- **Speed, the whole frame (step and picture), 456 x 256 squares at HIGH, timed alone, a moment in each phase:** the
+  gaming PC (Ryzen 5 3600): median 1.67 ms, 95% 2.24 ms (FRICTION the dearest: 2.18 / 2.30). SERVER (i5-8500):
+  median 2.56 ms, 95% 3.24 ms (FRICTION the dearest: 3.02 / 3.93). Both within the budget, median 4, 95% 6. Before the goo was spread over frames: the PC 2.33 / 4.91, SERVER
+  3.43 / 6.67.
+
 ## Luke's answers, word for word (coordinator-1205's questions, from `R1205-12-questions.md`)
 | Question | Answer |
 |---|---|
