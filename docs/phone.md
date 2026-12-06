@@ -90,6 +90,17 @@ server routes as the desktop. Only the drawing differs. The android lane owns `a
   below). `/forum` since step 8a only as the plain board (FORUM below); everything that opens over it (`?music=1`,
   `?search=1`...) stays the desktop page, so a phone is never locked out of it. Each build step adds its address to `PHONE_FORWARDS` and
   to proxy.ts's `matcher` (the parity check holds them equal).
+- **A computer on `/m` goes to the desktop page** (R1205-28 push 1; `desktopForward` in `destinations.ts`, `/m` and
+  `/m/:path*` in the matcher): a link to a phone address opened on a computer lands on the desktop page that shows the
+  same thing (`desktopAddressFor`: `/m/forum?view=gallery` to `/forum?view=gallery`, a post to `/forum#thread-<id>`,
+  an address with no screen to `/forum`). It only moves a request with NO sign of a phone: not the hint `?1`, not a
+  phone user agent (`phoneSign` in `device-server.ts`). The first drive showed why: Chrome re-asks the forwarded `/`
+  to `/m` step with `?0` and a phone user agent, and a hint-only rule sent the phone back to `/forum`. Never moved: PHONE VIEW
+  saved, a phone with DESKTOP saved that opens `/m` itself, the ANDROID app's web view (`; wv` user agent), and the handlers
+  that are not screens (`PHONE_ROUTES`: `/m/switch`, which must save a computer's choice, and `/m/queue`). A bot is
+  moved like a computer. Held by `Temp/check-phone-parity.cjs` and `scripts/drive-phone-layout.cjs` section 6
+  (`--only=computer`). The tools ask `/m` as a phone: `npm run read` with no `--ua`, `npm run shot` (the PHONE cookie),
+  and the phone drives warm up `/m` with the cookie.
 - **No cache rule may ever be put on `/`** (the coordinator, 2026-12-01) without first changing the computer's answer
   there: it is `307 /forum` with `Cache-Control: s-maxage=31536000` and no `Vary: User-Agent`, safe only because
   nothing between (Cloudflare reports DYNAMIC) keeps it. A cache that kept it would hand a phone the computer's answer;

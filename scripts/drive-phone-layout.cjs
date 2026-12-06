@@ -1,7 +1,7 @@
 // Phone view by default (R1201-18; Luke, 2026-12-01: "make the phone view on mobile devices default, they can still acess
 // desktop view through browser settings, make it an option in preferances too tho"), against a LOCAL dev server only
 // (mock data sources, mock sign-in):
-//   node scripts/drive-phone-layout.cjs http://localhost:3371
+//   node Temp/run-mock-drive.cjs scripts/drive-phone-layout.cjs [--only=<section>]   (or give a running server's address)
 // Never point it at the live site.
 //
 // What it drives, in a real browser at 390x700 with touch:
@@ -21,15 +21,27 @@
 // 5. LAYOUT in the desktop's PREFERENCES (R1201-18 commit 3), a computer at 1366x768 with PREFERENCES open: one line
 //    under BACKGROUND and above CURSOR, the height it adds (measured with it and with it taken out), the one on marked;
 //    PHONE VIEW opens HOME and saves PHONE, back on /forum DESKTOP VIEW saves DESKTOP and AUTOMATIC takes the cookie away.
+// 6. A computer on a phone address (R1205-28): sent to the desktop page showing the same thing; a phone, the ANDROID app's
+//    web view and a saved PHONE stay; the LAYOUT switch still answers a computer (`--only=computer`).
 const path = require('node:path');
 const fs = require('node:fs');
 const { open, goto, close } = require('./browser.cjs');
 
-const base = process.argv[2] || 'http://localhost:3371';
+// The server: `--base <url>` (Temp/run-mock-drive.cjs starts one and passes it) or the first argument.
+const baseAt = process.argv.indexOf('--base');
+const base = (baseAt !== -1 ? process.argv[baseAt + 1] : process.argv[2]?.startsWith('http') ? process.argv[2] : null) || '';
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) {
   console.error('drive-phone-layout: local dev servers only');
   process.exit(2);
 }
+// A hard limit of its own (coordinator, 2026-12-06: a run hung for hours holding a lane): at 10 minutes every open browser
+// is closed and the drive exits non-zero.
+const openSessions = new Set();
+setTimeout(async () => {
+  console.log('FAIL  drive-phone-layout: stopped at its 10-minute limit');
+  await Promise.race([Promise.all([...openSessions].map((s) => close(s).catch(() => null))), new Promise((r) => setTimeout(r, 10000))]);
+  process.exit(3);
+}, 10 * 60 * 1000).unref();
 const outDir = path.join(__dirname, '..', 'Temp', 'drive-phone-layout');
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -46,7 +58,17 @@ const DESKTOP_SITE = { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKi
 
 async function phoneSession(headers, cookie = null) {
   const session = await open({ size: [390, 700], mobile: true, reducedMotion: true });
+  openSessions.add(session);
   await session.context.setExtraHTTPHeaders(headers);
+  // The browser itself takes the user agent and the hint, so the page's own requests (Next's in-page navigation and
+  // prefetches) send them too, as a real phone does; extra headers alone left those on the desktop browser's own user
+  // agent and ?0, which the /m rule (R1205-28) rightly sends to the desktop page.
+  const phone = headers['sec-ch-ua-mobile'] === '?1';
+  const cdp = await session.context.newCDPSession(session.page);
+  await cdp.send('Network.setUserAgentOverride', {
+    userAgent: headers['user-agent'],
+    userAgentMetadata: { brands: [{ brand: 'Chromium', version: '131' }], fullVersion: '131.0.0.0', platform: phone ? 'Android' : 'Linux', platformVersion: phone ? '14.0.0' : '', architecture: phone ? '' : 'x86', model: phone ? 'Pixel 8' : '', mobile: phone },
+  });
   if (cookie !== null) await session.context.addCookies([{ name: 'debaser-layout', value: cookie, url: base }]);
   // What the browser actually sent for the first page (logged once per session, so a run shows the hint is real).
   session.sent = null;
@@ -218,7 +240,8 @@ async function desktopKeyRuns() {
       await sleep(2000);
       const at = where(session.page);
       ok('DESKTOP on MEDIA opens the desktop MEDIA with the same search, and saves DESKTOP', at.path === '/media' && at.search === '?q=moon' && (await layoutCookie(session)) === 'desktop', `${at.path}${at.search}; cookie ${await layoutCookie(session)}`);
-      await goto(session.page, `${base}/`, { settle: 1500 });
+      // The desktop board's first build on a cold mock server can take longer than goto's 20 seconds (seen on the PC).
+      await goto(session.page, `${base}/`, { settle: 1500, timeout: 60000 }).catch(() => goto(session.page, `${base}/`, { settle: 1500, timeout: 60000 }));
       ok('...and / stays on the desktop after it', where(session.page).path !== '/m', where(session.page).path);
       await goto(session.page, `${base}/forum`, { settle: 3000 });
       const back = await session.page.waitForSelector(`a[href^="/m/switch?to=phone-view"]`, { state: 'visible', timeout: 30000 }).catch(() => null);
@@ -266,7 +289,8 @@ async function desktopKeyRuns() {
 async function preferencesSession() {
   const screen = { w: 1366, h: 768 };
   const session = await open({ size: [screen.w, screen.h], reducedMotion: true });
-  const h = Math.min(620, Math.round((screen.h - 46) * 0.78));
+  openSessions.add(session);
+  const h =Math.min(620, Math.round((screen.h - 46) * 0.78));
   const layout = { standard: { screen, windows: { preferences: { rect: { x: screen.w - 392, y: screen.h - 112 - h, w: 384, h }, group: null, open: true, restore: null } }, order: ['preferences'] } };
   const seed = { 'debaser.site.backdrop.v2': 'aquarium', 'debaser.site.theme.v2': 'dark', 'debaser.windows.guest.v1': JSON.stringify(layout) };
   await session.context.addInitScript((s) => {
@@ -277,8 +301,8 @@ async function preferencesSession() {
 const ROW = '[data-dock-window="preferences"] [data-layout-section]';
 const marked = (page) => page.evaluate((row) => document.querySelector(`${row} [aria-current="true"]`)?.getAttribute('data-layout-choice') ?? 'none', ROW);
 
-async function onForumWithRow(page) {
-  await goto(page, `${base}/forum`);
+async function onForumWithRow(page, search = '') {
+  await goto(page, `${base}/forum${search}`);
   return waitFor(page, () => document.querySelector('[data-dock-window="preferences"] [data-layout-section] [aria-current="true"]') !== null, 60000);
 }
 
@@ -344,7 +368,8 @@ async function preferencesRuns() {
     await page.reload();
     ok('on the computer the saved PHONE now keeps the phone view (/ lands on HOME)', (await (async () => { await goto(page, `${base}/`); return where(page).path; })()) === '/m', where(page).path);
 
-    ok('back on /forum (the board stays the desktop) the row marks PHONE VIEW', (await onForumWithRow(page)) && (await marked(page)) === 'phone', await marked(page));
+    // With PHONE saved, /forum itself goes to /m/forum since step 8a: one visit on the desktop (?layout=desktop, nothing saved).
+    ok('back on the desktop /forum (one visit, ?layout=desktop) the row marks PHONE VIEW', (await onForumWithRow(page, '?layout=desktop')) && (await marked(page)) === 'phone', await marked(page));
     const toDesktop = await pressAndLand(session, 'desktop', '/forum');
     ok('DESKTOP VIEW stays on /forum and saves DESKTOP', toDesktop.at === '/forum' && toDesktop.cookie === 'desktop', JSON.stringify(toDesktop));
     await waitFor(page, () => document.querySelector('[data-dock-window="preferences"] [data-layout-section] [aria-current="true"]') !== null, 60000);
@@ -361,8 +386,42 @@ async function preferencesRuns() {
   }
 }
 
+/**
+ * 6. A computer on a phone address (R1205-28 push 1): asked as the server sees it (no browser needed for the answer).
+ * A computer asking /m, /m/forum?view=gallery or /m/thread/<id> is sent (307) to the desktop page showing the same thing;
+ * a phone, the ANDROID app's own web view (its exact user agent: Android, Mobile and "wv"; ANDROID APP lane, 2026-12-06)
+ * and a computer with PHONE saved are not; the LAYOUT switch (/m/switch) is reached by a computer and saves its choice.
+ */
+const ANDROID_APP = { 'user-agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36' };
+const COMPUTER = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'sec-ch-ua-mobile': '?0' };
+
+async function computerRuns() {
+  const asks = async (address, headers) => {
+    const response = await fetch(`${base}${address}`, { redirect: 'manual', headers });
+    const location = response.headers.get('location');
+    return { status: response.status, to: location === null ? null : (() => { const at = new URL(location, base); return at.pathname + at.search + at.hash; })(), set: response.headers.get('set-cookie') ?? '' };
+  };
+  const home = await asks('/m', COMPUTER);
+  const board = await asks('/m/forum?view=gallery', COMPUTER);
+  const post = await asks('/m/thread/phone-post-1', COMPUTER);
+  ok('6 a computer on /m, /m/forum?view=gallery and /m/thread/<id> is sent to the desktop page showing the same thing', home.status === 307 && home.to === '/forum' && board.status === 307 && board.to === '/forum?view=gallery' && post.status === 307 && post.to === '/forum#thread-phone-post-1', JSON.stringify({ home, board, post }));
+  const phone = await asks('/m/forum', PHONE);
+  const app = await asks('/m/forum', ANDROID_APP);
+  const appHome = await asks('/m', ANDROID_APP);
+  // A phone user agent with the hint saying ?0: what Chrome sends when it re-asks a forwarded request (seen in this drive).
+  const mixed = await asks('/m/forum', { ...PHONE, 'sec-ch-ua-mobile': '?0' });
+  ok('6 a phone, a phone whose hint says ?0, and the ANDROID app\'s own web view stay on /m', phone.status === 200 && app.status === 200 && appHome.status === 200 && mixed.status === 200, JSON.stringify({ phone: phone.status, app: app.status, appHome: appHome.status, phoneUaHintSaysNo: mixed.status }));
+  const saved = await asks('/m/forum', { ...COMPUTER, cookie: 'debaser-layout=phone-always' });
+  const savedDesktopPhone = await asks('/m/forum', { ...PHONE, cookie: 'debaser-layout=desktop' });
+  ok('6 a computer with PHONE saved stays; a phone with DESKTOP saved that opens /m itself stays', saved.status === 200 && savedDesktopPhone.status === 200, JSON.stringify({ saved: saved.status, savedDesktopPhone: savedDesktopPhone.status }));
+  const toPhone = await asks('/m/switch?to=phone-view&next=%2Fm', COMPUTER);
+  const toDesktop = await asks('/m/switch?to=desktop&next=%2Fforum', COMPUTER);
+  ok('6 the LAYOUT switch is reached by a computer: PHONE VIEW saves PHONE and goes to /m, DESKTOP VIEW saves DESKTOP', toPhone.to === '/m' && /debaser-layout=phone-always/.test(toPhone.set) && toDesktop.to === '/forum' && /debaser-layout=desktop/.test(toDesktop.set), JSON.stringify({ toPhone, toDesktop }));
+}
+
 (async () => {
   const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7) ?? null;
+  if (only === null || only === 'computer') await computerRuns();
   if (only === null || only === 'report') await reportRuns();
   if (only === null || only === 'return') await returnRuns();
   if (only === null || only === 'phone-view') await phoneViewRuns();

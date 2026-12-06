@@ -299,6 +299,8 @@ async function fit(browser) {
 async function phone(browser) {
   console.log('5. 390 WIDE');
   const { context, page } = await newContext(browser, {}, { width: 390, height: 844 });
+  // A computer's user agent on /m is sent to the desktop page since R1205-28: ask as PHONE VIEW saved.
+  await context.addCookies([{ name: 'debaser-layout', value: 'phone-always', url: BASE }]);
   await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
   await sleep(6000);
   const got = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, constitution: document.documentElement.dataset.constitution, wide: document.documentElement.scrollWidth, inner: innerWidth }));

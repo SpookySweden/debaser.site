@@ -226,6 +226,12 @@ export type ForwardAsk = {
   mobile: boolean;
   /** Next's `userAgent(request).isBot`: a search engine's crawler keeps the desktop pages. */
   bot: boolean;
+  /**
+   * The hint OR the user agent says phone (`deviceOf`). Only `desktopForward` reads it: a computer is moved off /m only
+   * when nothing says phone, so a phone whose hint and user agent disagree (a forward Chrome re-asks with `?0`, an app's
+   * web view) is never sent away. Left out, `mobile` stands in.
+   */
+  phoneSign?: boolean;
 };
 
 /**

@@ -21,7 +21,8 @@
  *      forwarded unless its phone screen is built (the coordinator, 2026-12-01: forwarding /forum would lock a phone out
  *      of the board and all that opens over it; since step 8a /forum goes on only as the plain board); /account goes on for every phone, with both of Google's return shapes;
  *      /media goes on only when every word of its query is one the phone's MEDIA honours (PHONE_QUERY); `layout=desktop`
- *      keeps one visit on the desktop; and proxy.ts's matcher lists exactly the forwarded addresses.
+ *      keeps one visit on the desktop; proxy.ts's matcher lists exactly the forwarded addresses and /m; and a computer on /m goes to
+ *      the desktop page that shows the same thing (R1205-28 push 1, desktopForward).
  *
  * Every check runs, and every failing one is listed, before the check fails.
  */
@@ -371,12 +372,12 @@ check('/forum goes on as the board (its four tabs, tags, all six sorts; steps 8a
   assert.equal(ask('/forum', { mobile: false }), null, 'a computer keeps the desktop board');
   assert.deepEqual([...PHONE_QUERY['/forum']].sort(), ['match', 'sort', 't', 'tags', 'view']);
 });
-check("proxy.ts's matcher lists exactly the forwarded addresses", () => {
+check("proxy.ts's matcher lists exactly the forwarded addresses, and the phone's own (/m, for a computer: R1205-28)", () => {
   const source = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
   const listed = /matcher:\s*\[([^\]]*)\]/.exec(source);
   assert.ok(listed !== null, 'proxy.ts has a matcher list');
   const addresses = [...listed[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
-  assert.deepEqual(addresses, Object.keys(PHONE_FORWARDS).sort());
+  assert.deepEqual(addresses, [...Object.keys(PHONE_FORWARDS), '/m', '/m/:path*'].sort());
 });
 
 // R1205-04: the way back. Every forwarded address, once on its phone screen, has a DESKTOP key that opens that same
@@ -399,6 +400,49 @@ check('every forward comes back: the phone screen it lands on goes to the same d
   for (const phone of ['/m/comic/studio', '/m/read/a/b', '/m/media/x', '/m/thread/t1', '/m/settings', '/m', '/m/profile/a/b']) {
     assert.equal(desktopRuleFor(phone), null, phone);
   }
+});
+
+check('a computer asking for a phone address goes to the desktop page that shows the same thing (R1205-28 push 1); a phone, a saved PHONE and anything off /m stay', () => {
+  const { desktopForward } = require(path.join(OUT, 'phone', 'destinations.js'));
+  const computer = (pathname, search = '', over = {}) => desktopForward({ pathname, search, choice: 'auto', mobile: false, bot: false, ...over });
+  assert.equal(computer('/m'), '/forum');
+  assert.equal(computer('/m/'), '/forum');
+  assert.equal(computer('/m/forum', '?view=gallery&sort=replies'), '/forum?view=gallery&sort=replies');
+  assert.equal(computer('/m/thread/t1'), '/forum#thread-t1');
+  assert.equal(computer('/m/read/books:OL1W'), '/read/books:OL1W');
+  assert.equal(computer('/m/nowhere-at-all'), '/forum');
+  // A crawler keeps the desktop pages, phone or not; a saved DESKTOP on a computer goes too.
+  assert.equal(computer('/m/forum', '', { mobile: true, bot: true }), '/forum');
+  assert.equal(computer('/m/forum', '', { choice: 'desktop' }), '/forum');
+  // Stays: a phone (with AUTO, or having saved DESKTOP and opened /m itself), a saved PHONE on a computer.
+  assert.equal(computer('/m/forum', '', { mobile: true }), null);
+  assert.equal(computer('/m/forum', '', { mobile: true, choice: 'desktop' }), null);
+  assert.equal(computer('/m/forum', '', { choice: 'phone' }), null);
+  // A phone whose hint and user agent disagree (Chrome re-asks a forwarded request with ?0; mobile false, phoneSign true)
+  // stays: only a request with no sign of a phone at all is moved.
+  assert.equal(computer('/m/forum', '', { phoneSign: true }), null);
+  assert.equal(computer('/m/forum', '', { phoneSign: false }), '/forum');
+  assert.equal(computer('/m/forum', '', { phoneSign: true, bot: true }), '/forum');
+  // Every handler under /m that is not a screen (app/m/<name>/route.ts) is reached as is: the LAYOUT switch must save a
+  // computer's PHONE / DESKTOP / AUTOMATIC before it sends it on.
+  const { PHONE_ROUTES } = require(path.join(OUT, 'phone', 'destinations.js'));
+  const routeDirs = readdirSync(path.join(__dirname, '..', 'app', 'm'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(path.join(__dirname, '..', 'app', 'm', entry.name, 'route.ts')))
+    .map((entry) => `/m/${entry.name}`)
+    .sort();
+  assert.deepEqual([...PHONE_ROUTES].sort(), routeDirs);
+  for (const route of routeDirs) assert.equal(computer(route, '?to=phone-view&next=%2Fm'), null, route);
+  // Off /m: never (and never a loop: no desktop address it sends to starts with /m).
+  for (const off of ['/forum', '/media', '/mx', '/music', '/']) assert.equal(computer(off), null, off);
+  for (const phone of ['/m', '/m/forum', '/m/thread/t1', '/m/settings', '/m/read/books:OL1W', '/m/profile/a']) {
+    const to = computer(phone);
+    assert.ok(to !== null && to !== '/m' && !to.startsWith('/m/'), `${phone} -> ${to}`);
+    assert.equal(phoneForward({ pathname: new URL(to, 'https://x.test').pathname, search: '', choice: 'auto', mobile: false, bot: false }), null, `${phone}: no forward back for a computer`);
+  }
+  // The proxy asks about /m at all.
+  const proxySource = readFileSync(path.join(__dirname, '..', 'proxy.ts'), 'utf8');
+  assert.match(proxySource, /'\/m', '\/m\/:path\*'/);
+  assert.match(proxySource, /phoneForward\(ask\) \?\? desktopForward\(ask\)/);
 });
 
 assert.ok(existsSync(path.join(OUT, 'phone', 'paths.js')));

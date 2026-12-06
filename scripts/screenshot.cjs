@@ -275,6 +275,14 @@ async function main() {
      */
     if (!browser.attached) await readySession(browser, { reload: false });
 
+    // A phone address (/m) asked from this computer browser keeps the PHONE choice, or the site sends it to the desktop
+    // page (R1205-28): the picture is of the address asked for.
+    const asked = new URL(url);
+    if (asked.pathname === '/m' || asked.pathname.startsWith('/m/')) {
+      await browser.page.context().addCookies([{ name: 'debaser-layout', value: 'phone-always', url: asked.origin }]);
+      note('phone', 'an /m address: asked with the PHONE choice saved (debaser-layout=phone-always)');
+    }
+
     const arrival = await goto(browser.page, url, { settle: fresh ? 0 : settle, waitFor, allowErrorPage });
     note('arrived', `${arrival.title} - ${arrival.href}`);
     if (allowErrorPage) note('warning', 'the error-page guard is off: this may be a picture of a refusal');

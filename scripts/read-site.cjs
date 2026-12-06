@@ -104,8 +104,10 @@ function target() {
 }
 
 (async () => {
-  const kind = visitor();
   const url = target();
+  // An /m address read with no --ua is read as a phone: a computer asking for it is sent to the desktop page (R1205-28).
+  const askedPath = new URL(url).pathname;
+  const kind = visitor() ?? (askedPath === '/m' || askedPath.startsWith('/m/') ? 'phone' : null);
   const { present, absent } = expectations();
 
   let html;

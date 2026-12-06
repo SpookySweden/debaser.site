@@ -162,9 +162,9 @@ function stopServer(child) {
 async function waitForServer() {
   for (let i = 0; i < 180; i += 1) {
     try {
-      const response = await fetch(`${BASE}/m`);
+      const response = await fetch(`${BASE}/m`, { headers: { cookie: 'debaser-layout=phone-always' } });
       if (response.ok) {
-        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users', '/m/leaguebot', '/m/browser', '/m/nowhere-at-all']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/desk', '/m/thread/mine', '/m/room/room-live', '/m/notifications', '/m/arcade', '/m/users', '/m/leaguebot', '/m/browser', '/m/nowhere-at-all']) await fetch(`${BASE}${warm}`, warm.startsWith('/m') ? { headers: { cookie: 'debaser-layout=phone-always' } } : undefined).catch(() => null);
         return true;
       }
     } catch {

@@ -161,10 +161,10 @@ function stopServer(child) {
 async function waitForServer() {
   for (let i = 0; i < 180; i += 1) {
     try {
-      const response = await fetch(`${BASE}/m`);
+      const response = await fetch(`${BASE}/m`, { headers: { cookie: 'debaser-layout=phone-always' } });
       if (response.ok) {
         // The first visit to each page compiles it: done here, before any step's clock starts.
-        for (const warm of ['/m/search', '/m/notifications', '/m/thread/warm', '/m/forum', '/forum']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/search', '/m/notifications', '/m/thread/warm', '/m/forum', '/forum']) await fetch(`${BASE}${warm}`, warm.startsWith('/m') ? { headers: { cookie: 'debaser-layout=phone-always' } } : undefined).catch(() => null);
         return true;
       }
     } catch {

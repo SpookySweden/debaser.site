@@ -137,9 +137,9 @@ function stopServer(child) {
 async function waitForServer() {
   for (let i = 0; i < 180; i += 1) {
     try {
-      const response = await fetch(`${BASE}/m`);
+      const response = await fetch(`${BASE}/m`, { headers: { cookie: 'debaser-layout=phone-always' } });
       if (response.ok) {
-        for (const warm of ['/m/settings', '/m/account', `/m/profile/${C}`, '/forum?layout=desktop']) await fetch(`${BASE}${warm}`).catch(() => null);
+        for (const warm of ['/m/settings', '/m/account', `/m/profile/${C}`, '/forum?layout=desktop']) await fetch(`${BASE}${warm}`, warm.startsWith('/m') ? { headers: { cookie: 'debaser-layout=phone-always' } } : undefined).catch(() => null);
         return true;
       }
     } catch {

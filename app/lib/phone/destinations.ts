@@ -1,5 +1,5 @@
 import { MODULES, type ModuleKey } from '../ui/modules';
-import { desktopRuleFor, PHONE_QUERY } from './forward';
+import { desktopRuleFor, PHONE_QUERY, type ForwardAsk } from './forward';
 import { PHONE_ROOT } from './paths';
 
 /**
@@ -111,6 +111,27 @@ export function desktopAddressFor(pathname: string, search: string): string {
   if (place === undefined) return '/forum';
   if (place.desktop.includes('?')) return place.desktop;
   return withWords(place.desktop, place.desktop, search);
+}
+
+/** The handlers under /m that are not screens (`app/m/<name>/route.ts`): a computer reaches them as a phone does. */
+export const PHONE_ROUTES: readonly string[] = [`${PHONE_ROOT}/switch`, `${PHONE_ROOT}/queue`];
+
+/**
+ * Where a computer asking for a phone address is sent instead, or null to leave it (R1205-28, push 1; Luke, 2026-12-05:
+ * "Phone swipe + desktop links"): a link to `/m/...` opened on a computer (shared from a phone, or typed) opens the desktop
+ * page that shows the same thing (`desktopAddressFor`), as `phoneForward` sends a phone the other way. A saved PHONE
+ * choice keeps the phone layout anywhere (the LAYOUT switch's promise); a phone, and a phone with DESKTOP saved (it
+ * chose to open this address), stay. A crawler is sent on too: it keeps the desktop pages. Lives here, not in
+ * forward.ts, because `desktopAddressFor` reads forward.ts (one way only).
+ */
+export function desktopForward({ pathname, search, choice, mobile, bot, phoneSign }: ForwardAsk): string | null {
+  if (pathname !== PHONE_ROOT && !pathname.startsWith(`${PHONE_ROOT}/`)) return null;
+  // Not a screen: the LAYOUT switch (it saves the choice a computer asks for, then sends it on) and the queue's answer.
+  if (PHONE_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))) return null;
+  if (choice === 'phone') return null;
+  // Any sign of a phone keeps /m: the hint and the user agent can disagree (Chrome re-asks a forwarded request with ?0).
+  if ((mobile || (phoneSign ?? mobile)) && !bot) return null;
+  return desktopAddressFor(pathname, search);
 }
 
 /**
