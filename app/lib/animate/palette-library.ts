@@ -1,11 +1,12 @@
 /**
  * MY PALETTES (SPEC-pixel-mode.md, "Palettes"): palettes a person keeps, named, ordered, starred ones on top, and the last one used,
- * which a new pixel project opens with. Kept in this browser for now; push 5 adds a copy on the server.
+ * which a new pixel project opens with. Kept in this browser, and signed in also on the server (push 5, `palette-sync.ts`).
  */
 import { create } from 'zustand';
 import type { Swatch } from './types';
 
-export type KeptPalette = { id: string; name: string; swatches: Swatch[]; starred: boolean };
+/** `serverId` and `serverOwner`: its row on the server once it has gone up (push 5), and whose account that is. */
+export type KeptPalette = { id: string; name: string; swatches: Swatch[]; starred: boolean; serverId?: string; serverOwner?: string };
 
 type Library = { palettes: KeptPalette[]; last: Swatch[] | null; loaded: boolean };
 
@@ -98,6 +99,11 @@ export function movePalette(id: string, by: -1 | 1): void {
   if (at < 0 || to < 0 || to >= shown.length || shown[to].starred !== shown[at].starred) return;
   [shown[at], shown[to]] = [shown[to], shown[at]];
   write({ palettes: shown });
+}
+
+/** The whole list at once: the server copy's merge (`palette-sync.ts`) and its answers (a palette's server id). */
+export function replacePalettes(palettes: KeptPalette[]): void {
+  write({ palettes });
 }
 
 /** Remembers the palette just loaded into the strip, for the next new pixel project. */

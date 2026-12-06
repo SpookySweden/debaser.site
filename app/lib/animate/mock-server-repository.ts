@@ -5,7 +5,20 @@
  * file is never replaced; a NEARLY FULL server refuses new files (`setFull`, for the checks).
  */
 import { isFingerprint, SERVER_FILE_MAX, SERVER_TYPES } from './server-copy';
-import { filePath, manifestPath, SERVER_WORDS, type AnimateServerRepository, type ProjectChange, type ProjectFacts, type Saved, type ServerProject, type ServerVersion } from './server-repository';
+import {
+  filePath,
+  manifestPath,
+  paletteFactsOk,
+  SERVER_WORDS,
+  type AnimateServerRepository,
+  type PaletteFacts,
+  type ProjectChange,
+  type ProjectFacts,
+  type Saved,
+  type ServerPalette,
+  type ServerProject,
+  type ServerVersion,
+} from './server-repository';
 
 /** A small async key-value shelf: memory for Node, IndexedDB in the browser. */
 export type Shelf = {
@@ -76,6 +89,8 @@ export function createMockServerRepository(owner: string, shelf: Shelf = typeof 
   let full = false;
   const projectKey = (id: string) => `p/${owner}/${id}`;
   const versionKey = (id: string) => `v/${owner}/${id}`;
+  const paletteKey = (id: string) => `pal/${owner}/${id}`;
+  const refusedPalette: Saved<never> = { ok: false, why: 'THE SERVER REFUSED THAT PALETTE' };
   const fileKey = (path: string) => `f/${path}`;
   const at = () => now().toISOString();
   const mine = async (id: string) => (await shelf.get(projectKey(id))) as ServerProject | undefined;
@@ -180,6 +195,28 @@ export function createMockServerRepository(owner: string, shelf: Shelf = typeof 
     },
     async deleteFiles(project, fingerprints) {
       for (const sha of fingerprints) if (isFingerprint(sha)) await shelf.del(fileKey(filePath(owner, project, sha)));
+      return { ok: true, value: true };
+    },
+    async listPalettes() {
+      const rows = await Promise.all((await shelf.keys(`pal/${owner}/`)).map((key) => shelf.get(key) as Promise<ServerPalette>));
+      return { ok: true, value: rows.sort((a, b) => a.position - b.position) };
+    },
+    async addPalette(facts: PaletteFacts) {
+      if (!paletteFactsOk(facts)) return refusedPalette;
+      const row: ServerPalette = { id: crypto.randomUUID(), ...facts, colours: [...facts.colours], updatedAt: at() };
+      await shelf.put(paletteKey(row.id), row);
+      return { ok: true, value: row };
+    },
+    async changePalette(id: string, change: Partial<PaletteFacts>) {
+      const row = (await shelf.get(paletteKey(id))) as ServerPalette | undefined;
+      if (!row) return gone;
+      if (!paletteFactsOk(change)) return refusedPalette;
+      const next: ServerPalette = { ...row, ...change, updatedAt: at() };
+      await shelf.put(paletteKey(id), next);
+      return { ok: true, value: next };
+    },
+    async deletePalette(id: string) {
+      await shelf.del(paletteKey(id));
       return { ok: true, value: true };
     },
   };

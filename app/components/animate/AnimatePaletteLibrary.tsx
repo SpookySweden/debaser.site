@@ -93,6 +93,7 @@ type Found = { name: string; swatches: Swatch[]; from: string };
  */
 export default function AnimatePaletteLibrary() {
   const palettes = useLibrary((state) => state.palettes);
+  const serverOn = useStudio((state) => state.serverState !== 'off' && state.serverState !== 'signedOut');
   const strip = useStudio((state) => state.project.palette);
   const [stripName, setStripName] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -153,6 +154,7 @@ export default function AnimatePaletteLibrary() {
   return (
     <div data-animate-palettes>
       <Heading>MY PALETTES</Heading>
+      {serverOn && <p className="mb-1 text-key" data-animate-palettes-server>KEPT ON THE SERVER TOO: THEY FOLLOW YOU TO ANY BROWSER YOU SIGN IN ON.</p>}
       {shown.length === 0 && <p className="mb-1 text-key">NONE KEPT YET. KEEP THE STRIP, A STARTER OR ONE YOU FIND BELOW.</p>}
       <ul className="flex flex-col gap-1">
         {shown.map((palette, index) => (

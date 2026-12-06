@@ -6,6 +6,7 @@
  */
 import { formatStamp } from '../forum/format';
 import { getEngine } from './engine';
+import { paletteKeeper } from './palette-sync';
 import { planeFile } from './planes';
 import { serverSaveDue } from './server-copy';
 import { SERVER_WORDS, type AnimateServerRepository, type ServerProject, type ServerVersion } from './server-repository';
@@ -56,9 +57,11 @@ class ServerKeeper {
     this.timer = setInterval(() => this.tick(), 1000);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onHidden);
     void this.readNewest();
+    void paletteKeeper.start(repo);
   }
 
   stop(): void {
+    paletteKeeper.stop();
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     this.unsubscribe?.();

@@ -36,6 +36,27 @@ export type ServerVersion = {
   manifestPath: string;
 };
 
+/** One kept palette on the server (animate_palettes): colours only, each #rrggbb in small letters, 1 to 256 of them. */
+export type ServerPalette = {
+  id: string;
+  name: string;
+  colours: string[];
+  source: string | null;
+  position: number;
+  starred: boolean;
+  updatedAt: string;
+};
+
+export type PaletteFacts = Pick<ServerPalette, 'name' | 'colours' | 'source' | 'position' | 'starred'>;
+
+/** The table's own shape rules, so both doors refuse the same palettes. */
+export const PALETTE_COLOUR = /^#[0-9a-f]{6}$/;
+export function paletteFactsOk(facts: Partial<PaletteFacts>): boolean {
+  if (facts.name !== undefined && (facts.name.length < 1 || facts.name.length > 60)) return false;
+  if (facts.colours !== undefined && (facts.colours.length < 1 || facts.colours.length > 256 || !facts.colours.every((c) => PALETTE_COLOUR.test(c)))) return false;
+  return true;
+}
+
 export interface AnimateServerRepository {
   readonly kind: 'mock' | 'supabase';
   readonly owner: string;
@@ -56,6 +77,11 @@ export interface AnimateServerRepository {
   putFile(project: string, fingerprint: string, blob: Blob, type: string): Promise<Saved<true>>;
   readFile(path: string): Promise<Saved<Blob>>;
   deleteFiles(project: string, fingerprints: string[]): Promise<Saved<true>>;
+  /** MY PALETTES on the server, in their order. */
+  listPalettes(): Promise<Saved<ServerPalette[]>>;
+  addPalette(facts: PaletteFacts): Promise<Saved<ServerPalette>>;
+  changePalette(id: string, change: Partial<PaletteFacts>): Promise<Saved<ServerPalette>>;
+  deletePalette(id: string): Promise<Saved<true>>;
 }
 
 export const filePath = (owner: string, project: string, fingerprint: string): string => `${owner}/${project}/files/${fingerprint}`;

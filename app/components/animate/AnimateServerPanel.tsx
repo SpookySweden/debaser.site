@@ -14,7 +14,8 @@ import { PLATE_MEDIUM } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { AnimatePanelFrame } from './AnimatePanels';
 
-const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+// A no-break space keeps the number with its unit; the line wraps at the dots instead.
+const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 export default function AnimateServerPanel() {
   const localId = useStudio((state) => state.project.id);
