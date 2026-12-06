@@ -26,7 +26,7 @@ export type ModelTags = {
   /** The second look (P8): tags it dropped, per champion. */
   dropped?: Record<string, string[]>;
 };
-/** Luke's hand-kept corrections, per build ("103:MID"): tags to add and tags to drop. Every patch keeps them. */
+/** Luke's hand-kept corrections, per build ("103:MID") or per champion ("103", all its builds): tags to add and tags to drop. Every patch keeps them. */
 export type Overrides = { add?: Record<string, string[]>; drop?: Record<string, string[]> };
 
 export const INDEX_RANK: RankId = 'emerald_plus';
@@ -47,11 +47,16 @@ export function isTagIndex(value: unknown): value is TagIndex {
   return !!v && typeof v === 'object' && typeof v.ugg === 'string' && Array.isArray(v.builds) && !!v.words && typeof v.words === 'object' && !!v.said && typeof v.said === 'object';
 }
 
-/** Build tags first, then the champion's, then the numbers'; once each; the second look's drops and Luke's drops gone; his adds kept. */
+/**
+ * Build tags first, then the champion's, then the numbers'; once each; the second look's drops and Luke's drops gone; his
+ * adds kept. An override keyed by the champion alone ("86") holds for every one of its builds, beside the build's own ("86:TOP").
+ */
 export function mergeTags(o: { build: string[]; champion: string[]; numbers: string[]; dropped: string[]; key: string; overrides: Overrides | null }): string[] {
-  const drop = new Set([...o.dropped, ...(o.overrides?.drop?.[o.key] ?? [])]);
+  const champion = o.key.split(':')[0];
+  const of = (list: Record<string, string[]> | undefined, key: string) => (list && own(list, key) && Array.isArray(list[key]) ? list[key] : []);
+  const drop = new Set([...o.dropped, ...of(o.overrides?.drop, champion), ...of(o.overrides?.drop, o.key)]);
   const out: string[] = [];
-  for (const tag of [...(o.overrides?.add?.[o.key] ?? []), ...o.build, ...o.numbers, ...o.champion]) if (!drop.has(tag) && !out.includes(tag)) out.push(tag);
+  for (const tag of [...of(o.overrides?.add, champion), ...of(o.overrides?.add, o.key), ...o.build, ...o.numbers, ...o.champion]) if (!drop.has(tag) && !out.includes(tag)) out.push(tag);
   return out;
 }
 
