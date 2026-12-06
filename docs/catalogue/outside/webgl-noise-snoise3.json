@@ -1,0 +1,22 @@
+{
+  "id": "webgl-noise-snoise3",
+  "name": "webgl-noise snoise with gradient",
+  "kind": "algorithm",
+  "url": "https://github.com/stegu/webgl-noise",
+  "repo": "https://github.com/stegu/webgl-noise",
+  "what": "3D simplex noise with its analytic gradient (Ashima Arts and Stefan Gustavson); method ported, with Gustavson's public-domain paper",
+  "licence": "MIT",
+  "maintenance": "stable, finished work",
+  "stackFit": "method ported to TypeScript, no package",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/backdrops/starfieldplus/terrain/noise.ts"
+  ],
+  "areas": [
+    "backdrops",
+    "starfieldplus"
+  ],
+  "notes": "R1206-09 T1. Kernel 0.5 (not the paper's 0.6, which steps across simplex faces), seeded permutation table.",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

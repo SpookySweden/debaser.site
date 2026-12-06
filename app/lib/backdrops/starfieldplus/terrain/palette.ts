@@ -1,0 +1,132 @@
+/**
+ * TERRAIN T1 (R1206-09, SPEC-starfield-terrain.md, "The look"): each world's colours. Every biome has a natural hue, mixed
+ * from the site's own dyes (never a written colour: a background is a simulation, and its colours are the dyes), then
+ * moved toward its world's own colour (the one the sky already draws it in) so two worlds never look alike and each sits
+ * in the theme. Each biome is a ramp of five tones: the shadow end leans cool (toward the world's night colour), the lit
+ * end warm (toward its sun's colour), so shading reads as light, not grey.
+ *
+ * Q2, Luke's answer (2026-12-06, SPEC 58e3fc65): "Natural, tinted (Recommended)": green forests, sand deserts, white ice,
+ * blue-teal seas, each shifted toward the world's own colour and the theme. One switch, `LAND_COLOURS`: 'natural' (his
+ * answer), 'world' (every biome a shade of the planet's colour) or 'wild' (each world its own invented hues).
+ */
+import { mix, shade, wheel, type Palette } from '../../engine';
+import { hash32 } from './noise';
+import { BIOME, BIOMES } from './biome';
+import type { World } from './planet';
+
+/** Q2's answer, Luke's (see the header). */
+export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
+
+/** How far each biome's natural hue moves toward its world's colour ('natural'). */
+const WORLD_TINT = 0.24;
+/** The seas less (water keeps its blue under any world). */
+const WATER_TINT = 0.12;
+/** Tones per biome: deep shadow, shadow, middle, lit, highlight. */
+export const TONES = 5;
+
+type DyeName = Parameters<typeof dyeOf>[1];
+/** A dye from the palette (the engine's names), black where it lacks one. */
+const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
+  palette[name] ?? 0;
+
+/**
+ * Each biome's natural hue: a dye, then up to two more mixed in, each by its share. Only dyes the STARFIELDPLUS theme does
+ * not repaint (`theme.ts`), so the land keeps its natural colours under every theme; the theme comes in through the world's
+ * colour and the sun's.
+ */
+const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, number?]> = {
+  [BIOME.DEEP]: ['royal-blue', 'nigrosine', 0.62],
+  [BIOME.SEA]: ['royal-blue', 'deep-green', 0.22, 'nigrosine', 0.25],
+  [BIOME.SHELF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
+  [BIOME.SEA_ICE]: ['moon-ink', 'royal-blue', 0.2],
+  [BIOME.SAND]: ['sepia-paper', 'sepia-ink', 0.18, 'flavine', 0.06],
+  [BIOME.GRASS]: ['deep-green', 'lime', 0.45, 'sepia-ink', 0.12],
+  [BIOME.SAVANNA]: ['sepia-paper', 'sepia-ink', 0.42, 'lime', 0.22],
+  [BIOME.HOT_DESERT]: ['sepia-paper', 'deep-red', 0.2, 'flavine', 0.1],
+  [BIOME.COLD_DESERT]: ['sepia-ink', 'sepia-paper', 0.45, 'moon-ink', 0.15],
+  [BIOME.FOREST]: ['deep-green', 'emerald', 0.22],
+  [BIOME.BOREAL]: ['deep-green', 'nigrosine', 0.35, 'royal-blue', 0.08],
+  [BIOME.JUNGLE]: ['deep-green', 'emerald', 0.42, 'lime', 0.08],
+  [BIOME.WETLAND]: ['deep-green', 'sepia-ink', 0.38, 'royal-blue', 0.12],
+  [BIOME.TUNDRA]: ['sepia-ink', 'moon-ink', 0.42, 'deep-green', 0.12],
+  [BIOME.ICE]: ['moon-ink', 'royal-blue', 0.1],
+  [BIOME.SNOW]: ['moon-ink', 'white', 0.5],
+  [BIOME.ROCK]: ['sepia-ink', 'nigrosine', 0.32, 'moon-ink', 0.16],
+  [BIOME.BASALT]: ['nigrosine', 'sepia-ink', 0.25],
+  [BIOME.LAVA]: ['rose', 'flavine', 0.42],
+  [BIOME.ASH]: ['nigrosine', 'moon-ink', 0.28],
+  [BIOME.METAL]: ['moon-ink', 'nigrosine', 0.45, 'royal-blue', 0.08],
+  [BIOME.MIRROR]: ['moon-ink', 'light-blue', 0.15],
+  [BIOME.RUST]: ['deep-red', 'sepia-ink', 0.4, 'light-red', 0.18],
+  [BIOME.REGOLITH]: ['nigrosine', 'moon-ink', 0.42],
+  [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.18],
+  [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
+  [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
+};
+
+/** Biomes that make their own light (drawn at full tone by night too). */
+export const GLOWS: ReadonlySet<number> = new Set([BIOME.LAVA]);
+
+export type Inks = {
+  /** The world's own colour, as the sky draws it now (sim.ts `planetColour`). */
+  world: number;
+  /** Its sun's colour (the lit end leans to it). */
+  sun: number;
+};
+
+/** A colour made lighter toward white by `by` (0 to 1), keeping its hue. */
+const lighter = (c: number, by: number, white: number): number => mix(c, white, by);
+/** How light a colour looks (0 to 255). */
+const lightness = (c: number): number => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
+/**
+ * `c`, lightened toward white until it is at least as light as `than`: a lit tone tinted by a dim sun (a pale blue on white
+ * ice) must still be lighter than the tone below it.
+ */
+const atLeast = (c: number, than: number, white: number): number => {
+  let out = c;
+  for (let n = 0; n < 8 && lightness(out) < lightness(than); n += 1) out = lighter(out, 0.2, white);
+  return out;
+};
+
+/**
+ * A world's palette: `BIOMES x TONES` colours (biome b's tones at b*TONES .. b*TONES+4), from the dyes the sky is drawn with
+ * and the world's and sun's colours. Made once per world and theme, then read per cell.
+ */
+export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
+  const out = new Uint32Array(BIOMES * TONES);
+  const white = dyeOf(palette, 'white');
+  // The night colour: the deep blue of the sky's own night, a little of the world in it.
+  const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
+  for (let b = 0; b < BIOMES; b += 1) {
+    const [first, second, part, third, part3] = NATURAL[b];
+    let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
+    if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
+    if (LAND_COLOURS.mode === 'natural') base = mix(base, inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    else if (LAND_COLOURS.mode === 'world') {
+      // Every biome a shade of the world's colour, by how light its natural hue is.
+      const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
+      base = light < 0.5 ? shade(inks.world, 0.25 + light * 1.2) : mix(inks.world, white, (light - 0.5) * 1.2);
+    } else {
+      // Its own invented hue per biome, from the world's seed, at the natural hue's lightness.
+      const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
+      base = mix(shade(wheel(hash32(w.seed, b) / 4294967296), 0.35 + light * 0.6), base, 0.35);
+    }
+    const k = b * TONES;
+    if (GLOWS.has(b)) {
+      out[k] = shade(base, 0.55);
+      out[k + 1] = shade(base, 0.75);
+      out[k + 2] = base;
+      out[k + 3] = lighter(base, 0.2, white);
+      out[k + 4] = lighter(base, 0.4, white);
+      continue;
+    }
+    out[k] = mix(shade(base, 0.32), night, 0.4);
+    out[k + 1] = mix(shade(base, 0.62), night, 0.2);
+    out[k + 2] = base;
+    // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
+    const water = b <= BIOME.SEA_ICE;
+    out[k + 3] = atLeast(mix(lighter(base, water ? 0.1 : 0.14, white), inks.sun, water ? 0.1 : 0.14), out[k + 2], white);
+    out[k + 4] = atLeast(mix(lighter(base, water ? 0.22 : 0.32, white), inks.sun, water ? 0.18 : 0.28), out[k + 3], white);
+  }
+  return out;
+}

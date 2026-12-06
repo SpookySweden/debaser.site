@@ -1,0 +1,22 @@
+{
+  "id": "mapgen4-method",
+  "name": "mapgen4 (wind-carried rain method)",
+  "kind": "algorithm",
+  "url": "https://www.redblobgames.com/maps/mapgen4/",
+  "repo": "https://github.com/redblobgames/mapgen4",
+  "what": "Red Blob Games' map generator: rain carried along the wind, falling on rising ground (rain shadows); the method only",
+  "licence": "Apache-2.0",
+  "maintenance": "Red Blob Games, stable",
+  "stackFit": "method re-written for a sphere's latitude rows, no code copied",
+  "status": "integrated",
+  "usedIn": [
+    "app/lib/backdrops/starfieldplus/terrain/biome.ts"
+  ],
+  "areas": [
+    "backdrops",
+    "starfieldplus"
+  ],
+  "notes": "R1206-09 T1 climate means (wetness, rain shadows).",
+  "checked": "2026-12-06",
+  "licenceClass": "permissive"
+}

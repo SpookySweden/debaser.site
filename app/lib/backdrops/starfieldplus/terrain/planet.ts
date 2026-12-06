@@ -1,0 +1,671 @@
+/**
+ * TERRAIN T1 (R1206-09, SPEC-starfield-terrain.md, "The terrain model"): ONE seeded function on the sphere for each planet:
+ * its height and the slope of that height at any point of the unit sphere, in 3D (no latitude and longitude inside, so no
+ * seam and no pole). Every stage reads it, from orbit to the ground, so the world seen from orbit is the world landed on.
+ *
+ * The layers, from the biggest to the smallest:
+ * - CONTINENTS: low-frequency noise, its sample point pushed about by another noise (a domain warp), so coasts wander;
+ * - PLATES: a few dozen plates (the nearest of a set of seeded points on the sphere); each is continental (raised) or
+ *   oceanic (sunk), blended across its edge; where two plates MEET, a mountain RANGE of ridged noise runs along the edge
+ *   (so mountains come in chains), and where they part, a rift;
+ * - HILLS AND VALLEYS: derivative-damped noise (Inigo Quilez's method from his "Elevated" and noise-derivatives articles;
+ *   our own code): each octave is quieter where the land is already steep, which reads as erosion (Q4, settled
+ *   2026-12-06: our own free method, nothing copyleft);
+ * - CRATERS on airless and thin-aired worlds: bowls with raised rims, seeded per cell of a 3D lattice, at several sizes.
+ * The ridged noise is F. Kenton Musgrave's ridged multifractal (Texturing and Modeling), written anew.
+ *
+ * LOD at its root: a sample is asked for with its FOOTPRINT (how much of the sphere it stands for, in radians), and only
+ * the octaves and crater sizes that footprint can show are computed; the last one fades in over a doubling, so a finer
+ * sample never steps. Doubles throughout: the finest octave near the ground is about 2^17 waves round the planet.
+ *
+ * Plain data and pure functions: a `World` is made once per planet (`makeWorld`) and is the same on every machine for the
+ * same seed (only `+ - * /`, `Math.floor`, `Math.sqrt` and integer hashes inside the noise).
+ */
+import type { Body, Sun } from '../bodies';
+import { UNIVERSE_SEED } from '../universe';
+import { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
+
+/** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
+export const RELIEF = 0.0012;
+
+/** What kind of world it is: picks its water, its craters and (biome.ts) its biome table. */
+export type WorldKind = 'temperate' | 'ocean' | 'desert' | 'ice' | 'volcanic' | 'metal' | 'airless' | 'gas' | 'anomaly';
+
+export type World = {
+  /** `${galaxy seed}:${body id}`: the key its tiles are kept under (a dive into another galaxy never shares them). */
+  key: string;
+  seed: number;
+  kind: WorldKind;
+  /** The body it was made from (bodies.ts): radius, air, spin, axis. */
+  radius: number;
+  air: number;
+  spin: number;
+  axis: number;
+  /** Its sunlight (as climate.ts works it out: about 1 for a middling planet) and how thick its air is, 0 to 1. */
+  light: number;
+  thick: number;
+  /** The share of its ground under sea (0: none, and `hasSea` false: its low plains are basins, not seas). */
+  water: number;
+  hasSea: boolean;
+  /** 0 young, 0.5 as STARFIELDPLUS makes it, 1 spent (CYCLICAL OMEGA's age, SPEC-starfield-3 R3). */
+  age: number;
+  /** The noises, each from its own seed. */
+  warpNoise: Noise;
+  contNoise: Noise;
+  ridgeNoise: Noise;
+  hillNoise: Noise;
+  /** The plates: their middles (x, y, z each), their lift (raised or sunk), how many. */
+  plates: Float64Array;
+  lift: Float64Array;
+  plateCount: number;
+  /** The shape's numbers, per world. */
+  warpAmp: number;
+  contFreq: number;
+  contAmp: number;
+  rangeAmp: number;
+  rangeWidth: number;
+  ridgeFreq: number;
+  /** The share of plate edges that are meeting (ranges); the rest part (rifts). */
+  meeting: number;
+  riftDepth: number;
+  hillFreq: number;
+  hillAmp: number;
+  erosion: number;
+  craterDensity: number;
+  craterScale: number;
+  /** The raw height of the sea (or the basins), before hills; then with them; and the scales to height 1 and -1. */
+  seaPre: number;
+  sea: number;
+  landScale: number;
+  seaScale: number;
+};
+
+/* ------------------------------------------------------------------ the world from its body */
+
+/** A planet's sunlight, as climate.ts's `conditionsOf` works it out (a planet 6 out round a middling sun: about 1). */
+export function lightOf(sunHeat: number, starDistance: number): number {
+  const r = 6 / starDistance;
+  return Math.min(3, Math.max(0.08, (0.45 + 1.1 * sunHeat) * r * r));
+}
+
+/** Air this thick (a share of the radius) counts as thick as any (climate.ts's `AIR_FULL`). */
+const AIR_FULL = 0.017;
+
+/** Which kind of world a body makes, from its kind, air and sunlight, and a roll of its own seed. */
+export function kindOf(body: Pick<Body, 'kind' | 'air'>, light: number, roll: number): WorldKind {
+  if (body.kind === 'gas') return 'gas';
+  if (body.kind === 'anomaly') return 'anomaly';
+  if (body.kind === 'metal') return 'metal';
+  if (body.kind === 'moon' || body.air <= 0) return 'airless';
+  if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
+  if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
+  if (light < 0.33) return 'ice';
+  return roll < 0.22 ? 'ocean' : 'temperate';
+}
+
+/** Each kind's share of sea (the low end and how much more a roll adds). */
+const WATER: Record<WorldKind, readonly [number, number]> = {
+  temperate: [0.5, 0.22],
+  ocean: [0.86, 0.08],
+  desert: [0.04, 0.12],
+  ice: [0.35, 0.3],
+  volcanic: [0.06, 0.1],
+  metal: [0, 0],
+  airless: [0, 0],
+  gas: [0, 0],
+  anomaly: [0, 0],
+};
+/** A world with no sea still has low plains (basins, maria, mirror flats): this share of its ground. */
+const BASINS = 0.3;
+
+/** The plates: at least this many, at most this many more. */
+const PLATES_LEAST = 14;
+const PLATES_MORE = 12;
+/** Spread of the blend across a plate's edge (in the dot-product gap between the nearest two). */
+const PLATE_BLEND = 0.09;
+
+/** Points to measure a new world's heights at (for its sea level), and the footprint they are measured with. */
+const BAKE_POINTS = 2048;
+const BAKE_FOOTPRINT = 0.02;
+
+/**
+ * A planet's world, from its body and its sun (bodies.ts). `galaxySeed` keys it to its galaxy (CYCLICAL OMEGA dives into
+ * others); `age` 0 young to 1 spent (unset: as STARFIELDPLUS, 0.5). The same arguments give the same world, anywhere.
+ */
+export function makeWorld(
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
+): World {
+  let idHash = 0;
+  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
+  const seed = hash32(galaxySeed, idHash, 0x7e44a1);
+  const random = stream(seed);
+  const light = lightOf(sun.heat, body.starDistance);
+  const kind = kindOf(body, light, random());
+  const [least, more] = WATER[kind];
+  const water = least + more * random();
+  const thick = Math.min(1, body.air / AIR_FULL);
+  const young = 1 - age;
+
+  const plateCount = PLATES_LEAST + Math.floor(random() * PLATES_MORE);
+  const plates = new Float64Array(plateCount * 3);
+  const lift = new Float64Array(plateCount);
+  // The more sea, the fewer plates are raised continents.
+  const raised = kind === 'ocean' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
+  for (let n = 0; n < plateCount; n += 1) {
+    // Fibonacci points, jittered: plates of about even size, never two on one spot.
+    const z = 1 - (2 * (n + 0.5)) / plateCount + (random() - 0.5) * (1.2 / plateCount);
+    const q = Math.sqrt(Math.max(0, 1 - z * z));
+    const a = n * 2.399963229728653 + random() * 1.4;
+    const [x, y] = [q * Math.cos(a), q * Math.sin(a)];
+    // Turned so the plates' own pole is not the planet's.
+    plates[n * 3] = x;
+    plates[n * 3 + 1] = z * 0.8 + y * 0.6;
+    plates[n * 3 + 2] = -z * 0.6 + y * 0.8;
+    lift[n] = random() < raised ? 0.16 + random() * 0.14 : -(0.2 + random() * 0.12);
+  }
+
+  const airless = kind === 'airless' || kind === 'metal';
+  const world: World = {
+    key: `${galaxySeed}:${body.id}`,
+    seed,
+    kind,
+    radius: body.radius,
+    air: body.air,
+    spin: body.spin,
+    axis: body.axis,
+    light,
+    thick,
+    water,
+    hasSea: water > 0,
+    age,
+    warpNoise: makeNoise(hash32(seed, 1)),
+    contNoise: makeNoise(hash32(seed, 2)),
+    ridgeNoise: makeNoise(hash32(seed, 3)),
+    hillNoise: makeNoise(hash32(seed, 4)),
+    plates,
+    lift,
+    plateCount,
+    // Airless worlds swirl less: no weather ever bent their ground, and their craters should lead.
+    warpAmp: (0.14 + random() * 0.16) * (airless ? 0.35 : 1),
+    contFreq: 1.0 + random() * 0.8,
+    contAmp: 0.5 + random() * 0.16,
+    rangeAmp: (airless ? 0.35 : 0.75 + random() * 0.45) * (0.8 + 0.4 * young),
+    rangeWidth: 0.05 + random() * 0.05,
+    ridgeFreq: 4.5 + random() * 2.5,
+    meeting: 0.5 + random() * 0.25,
+    riftDepth: kind === 'volcanic' ? 0.32 : 0.16,
+    hillFreq: 7 + random() * 4,
+    hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : 1),
+    erosion: (kind === 'desert' ? 0.12 : 0.25) * (0.6 + 0.8 * age) * (0.4 + 0.6 * thick),
+    craterDensity: kind === 'airless' ? 0.85 : kind === 'metal' ? 0.32 : thick < 0.6 ? 0.1 * (1 - thick) : 0,
+    craterScale: 3 + random() * 2,
+    seaPre: 0,
+    sea: 0,
+    landScale: 1,
+    seaScale: 1,
+  };
+  bakeLevels(world);
+  return world;
+}
+
+/** Fibonacci points round the unit sphere (x, y, z each). */
+export function fibonacci(count: number): Float64Array {
+  const out = new Float64Array(count * 3);
+  for (let n = 0; n < count; n += 1) {
+    const y = 1 - (2 * (n + 0.5)) / count;
+    const q = Math.sqrt(1 - y * y);
+    const a = n * 2.399963229728653;
+    out[n * 3] = q * Math.cos(a);
+    out[n * 3 + 1] = y;
+    out[n * 3 + 2] = q * Math.sin(a);
+  }
+  return out;
+}
+
+const quantile = (values: Float64Array, share: number): number => {
+  const sorted = Float64Array.from(values).sort();
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(share * sorted.length)))];
+};
+
+/** Sea level from the world's water: measured twice (without the hills, which use it to know land; then with them). */
+function bakeLevels(w: World): void {
+  const points = fibonacci(BAKE_POINTS);
+  const raw = new Float64Array(BAKE_POINTS);
+  const share = w.hasSea ? w.water : BASINS;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let n = 0; n < BAKE_POINTS; n += 1) raw[n] = rawHeight(w, points[n * 3], points[n * 3 + 1], points[n * 3 + 2], BAKE_FOOTPRINT, false, pass === 0);
+    if (pass === 0) w.seaPre = quantile(raw, share);
+  }
+  w.sea = quantile(raw, share);
+  // The highest 1% of the land reaches about 0.9; the deepest 2% of the sea about -0.9.
+  w.landScale = 0.9 / Math.max(1e-6, quantile(raw, 0.99) - w.sea);
+  w.seaScale = 0.9 / Math.max(1e-6, w.sea - quantile(raw, 0.02));
+}
+
+/* ------------------------------------------------------------------ the height */
+
+/**
+ * What the last `sample` found, read straight after it (module scratch: one thread, nothing between):
+ * 0 height (sea level 0, the tallest peaks about 1, the deepest sea about -1); 1-3 the slope of the height across the ground
+ * (x, y, z, along the sphere: height per radian); 4 how near a plate's edge (0 on it, larger inside); 5 that edge's kind
+ * (1 meeting: a range; -1 parting: a rift); 6 the plate's own lift (raised continent over 0, sunk under).
+ */
+export const OUT = new Float64Array(7);
+
+/** How many octaves at most (the finest near the ground is about 2^17 waves round the planet). */
+const HILL_OCTAVES = 18;
+const RIDGE_OCTAVES = 6;
+const CONT_OCTAVES = 5;
+const CRATER_LAYERS = 15;
+/** Each crater size this much finer than the last. */
+const CRATER_STEP = 1.9;
+
+/**
+ * An octave of frequency `f` seen with footprint `fp`: 1 while it can be shown, fading to 0 over the next doubling.
+ * (A noise of frequency f has features about 1/f radians across; one is shown while it spans at least half a footprint.)
+ */
+const fadeOf = (f: number, fp: number): number => {
+  const k = f * fp;
+  return k <= 1 ? 1 : k >= 2 ? 0 : 2 - k;
+};
+
+const smooth = (edge0: number, edge1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+/** The slope of `smooth` at x. */
+const smoothSlope = (edge0: number, edge1: number, x: number): number => {
+  const t = (x - edge0) / (edge1 - edge0);
+  return t <= 0 || t >= 1 ? 0 : (6 * t * (1 - t)) / (edge1 - edge0);
+};
+
+/**
+ * The world's height at (x, y, z) on the unit sphere, seen with `footprint` radians. Writes `OUT` (see it); returns the
+ * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
+ */
+export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
+  const above = raw >= w.sea;
+  const scale = above ? w.landScale : w.seaScale;
+  const lin = (raw - w.sea) * scale;
+  // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
+  const bent = above && w.hasSea;
+  const h = bent ? Math.pow(lin, LAND_BEND) : lin;
+  const bend = bent && lin > 1e-9 ? scale * LAND_BEND * Math.pow(lin, LAND_BEND - 1) : scale;
+  OUT[0] = h;
+  if (withSlope) {
+    // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
+    const gx = S[0] * bend;
+    const gy = S[1] * bend;
+    const gz = S[2] * bend;
+    const out = gx * x + gy * y + gz * z;
+    OUT[1] = gx - out * x;
+    OUT[2] = gy - out * y;
+    OUT[3] = gz - out * z;
+  }
+  return h;
+}
+
+/** Land heights are bent by this power (over 1: wide lowlands by the sea, tall peaks kept); worlds with a sea only. */
+const LAND_BEND = 1.7;
+
+/** The gradient `rawHeight` builds (raw units per unit of space). */
+const S = new Float64Array(3);
+/** Scratch for the plates near a point: each plate's closeness, the near ones, their edge distances and its slope. */
+const DOT = new Float64Array(PLATES_LEAST + PLATES_MORE);
+const NEAR = new Int32Array(PLATES_LEAST + PLATES_MORE);
+const EDGE = new Float64Array(PLATES_LEAST + PLATES_MORE);
+const DE = new Float64Array((PLATES_LEAST + PLATES_MORE) * 3);
+
+/**
+ * The height before the sea level and scales: the layers summed. `noHills` measures without hills and craters (the first
+ * pass of `bakeLevels`). Slope parts are summed into `S` when `slope` is asked for: each layer's own derivative and its
+ * blends (a plate's edge, a range's fade, the hills' land mask) at the warped point, then carried back through the warp
+ * (the chain rule); only the hills' erosion damping is held still (Quilez's method does the same).
+ */
+function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope: boolean, noHills: boolean): number {
+  let gx = 0;
+  let gy = 0;
+  let gz = 0;
+  // The warp: where the continents and ranges are sampled.
+  const wf = WARP_FREQ;
+  const wx = snoise(w.warpNoise, x * wf, y * wf, z * wf, slope);
+  if (slope) J.set(GRAD, 0);
+  const wy = snoise(w.warpNoise, x * wf + 31.4, y * wf + 17.2, z * wf - 9.1, slope);
+  if (slope) J.set(GRAD, 3);
+  const wz = snoise(w.warpNoise, x * wf - 22.6, y * wf + 8.3, z * wf + 41.7, slope);
+  if (slope) J.set(GRAD, 6);
+  const qx = x + w.warpAmp * wx;
+  const qy = y + w.warpAmp * wy;
+  const qz = z + w.warpAmp * wz;
+
+  // CONTINENTS: plain octaves of noise.
+  let height = 0;
+  let amp = w.contAmp;
+  let f = w.contFreq;
+  for (let o = 0; o < CONT_OCTAVES; o += 1) {
+    const fade = fadeOf(f, fp);
+    if (fade <= 0) break;
+    const n = snoise(w.contNoise, qx * f, qy * f, qz * f, slope);
+    height += amp * fade * n;
+    if (slope) {
+      gx += amp * fade * f * GRAD[0];
+      gy += amp * fade * f * GRAD[1];
+      gz += amp * fade * f * GRAD[2];
+    }
+    amp *= 0.5;
+    f *= 2.03;
+  }
+
+  // PLATES: every plate whose middle is nearly as near as the nearest one blends in, each by how near; ranges and rifts
+  // come from every such pair. Blending by all of them (never "the second nearest") keeps the ground whole where three
+  // plates meet: the second nearest changes there, and anything that hangs on it alone would step.
+  const ql = Math.sqrt(qx * qx + qy * qy + qz * qz);
+  const ux = qx / ql;
+  const uy = qy / ql;
+  const uz = qz / ql;
+  let d1 = -2;
+  let d2 = -2;
+  let a = 0;
+  let b = 0;
+  const { plates } = w;
+  for (let n = 0; n < w.plateCount; n += 1) {
+    const d = ux * plates[n * 3] + uy * plates[n * 3 + 1] + uz * plates[n * 3 + 2];
+    DOT[n] = d;
+    if (d > d1) {
+      d2 = d1;
+      b = a;
+      d1 = d;
+      a = n;
+    } else if (d > d2) {
+      d2 = d;
+      b = n;
+    }
+  }
+  const edge = d1 - d2;
+  const reach = PLATE_BLEND > w.rangeWidth ? PLATE_BLEND : w.rangeWidth;
+  let near = 0;
+  for (let n = 0; n < w.plateCount; n += 1) {
+    const e = d1 - DOT[n];
+    if (e >= reach) continue;
+    NEAR[near] = n;
+    EDGE[near] = e;
+    if (slope) {
+      // How this plate's edge distance (d1 - d_n = u . (Pa - Pn)) changes with the warped point.
+      const cx = plates[a * 3] - plates[n * 3];
+      const cy = plates[a * 3 + 1] - plates[n * 3 + 1];
+      const cz = plates[a * 3 + 2] - plates[n * 3 + 2];
+      const uc = ux * cx + uy * cy + uz * cz;
+      DE[near * 3] = (cx - uc * ux) / ql;
+      DE[near * 3 + 1] = (cy - uc * uy) / ql;
+      DE[near * 3 + 2] = (cz - uc * uz) / ql;
+    }
+    near += 1;
+  }
+  // Lift: each near plate's, weighted by how near it is (the nearest weighs 1; one on the edge, as much).
+  let weights = 0;
+  let lifted = 0;
+  for (let i = 0; i < near; i += 1) {
+    const wt = 1 - smooth(0, PLATE_BLEND, EDGE[i]);
+    weights += wt;
+    lifted += wt * w.lift[NEAR[i]];
+  }
+  const lift = lifted / weights;
+  height += lift;
+  if (slope) {
+    for (let i = 0; i < near; i += 1) {
+      const dl = (-(w.lift[NEAR[i]] - lift) * smoothSlope(0, PLATE_BLEND, EDGE[i])) / weights;
+      gx += dl * DE[i * 3];
+      gy += dl * DE[i * 3 + 1];
+      gz += dl * DE[i * 3 + 2];
+    }
+  }
+  const meetingOf = (i: number, j: number): boolean =>
+    hash32(i < j ? i : j, i < j ? j : i, w.seed) / 4294967296 < w.meeting;
+  OUT[4] = edge;
+  OUT[5] = meetingOf(a, b) ? 1 : -1;
+  OUT[6] = w.lift[a];
+
+  // How much range and how much rift: 1 - the product of (1 - each pair's share), so pairs add up but never past 1.
+  let keepR = 1;
+  let keepF = 1;
+  let rx = 0;
+  let ry = 0;
+  let rz = 0;
+  let fx = 0;
+  let fy = 0;
+  let fz = 0;
+  for (let i = 0; i < near; i += 1) {
+    const ni = 1 - smooth(0, w.rangeWidth, EDGE[i]);
+    if (ni <= 0) continue;
+    for (let j = i + 1; j < near; j += 1) {
+      const nj = 1 - smooth(0, w.rangeWidth, EDGE[j]);
+      if (nj <= 0) continue;
+      const pi = NEAR[i];
+      const pj = NEAR[j];
+      const pair = ni * nj;
+      // The pair's share's slope (per unit of share), only when asked.
+      let px = 0;
+      let py = 0;
+      let pz = 0;
+      if (slope) {
+        const si = -smoothSlope(0, w.rangeWidth, EDGE[i]) * nj;
+        const sj = -smoothSlope(0, w.rangeWidth, EDGE[j]) * ni;
+        px = si * DE[i * 3] + sj * DE[j * 3];
+        py = si * DE[i * 3 + 1] + sj * DE[j * 3 + 1];
+        pz = si * DE[i * 3 + 2] + sj * DE[j * 3 + 2];
+      }
+      if (meetingOf(pi, pj)) {
+        // Two raised plates meeting make the tallest ranges; a raised and a sunk one, coastal ranges; two sunk, island arcs.
+        const both = w.lift[pi] > 0 && w.lift[pj] > 0 ? 1 : w.lift[pi] > 0 || w.lift[pj] > 0 ? 0.45 : 0.3;
+        const share = pair * both;
+        if (slope) {
+          rx = rx * (1 - share) - keepR * both * px;
+          ry = ry * (1 - share) - keepR * both * py;
+          rz = rz * (1 - share) - keepR * both * pz;
+        }
+        keepR *= 1 - share;
+      } else {
+        const share = pair * pair;
+        if (slope) {
+          fx = fx * (1 - share) - keepF * 2 * pair * px;
+          fy = fy * (1 - share) - keepF * 2 * pair * py;
+          fz = fz * (1 - share) - keepF * 2 * pair * pz;
+        }
+        keepF *= 1 - share;
+      }
+    }
+  }
+  const range = 1 - keepR;
+  const rift = 1 - keepF;
+
+  // RANGES along meeting edges (ridged multifractal); RIFTS along parting ones.
+  if (range > 0) {
+    const k = w.rangeAmp * range;
+    let ridges = 0;
+    let weight = 1;
+    let ampR = 1;
+    let fr = w.ridgeFreq;
+    for (let o = 0; o < RIDGE_OCTAVES; o += 1) {
+      const fade = fadeOf(fr, fp);
+      if (fade <= 0) break;
+      const n = snoise(w.ridgeNoise, qx * fr, qy * fr, qz * fr, slope);
+      const v = 1 - Math.abs(n);
+      const ridge = v * v * weight;
+      height += k * ampR * fade * ridge;
+      ridges += ampR * fade * ridge;
+      if (slope) {
+        const dv = k * ampR * fade * weight * 2 * v * (n > 0 ? -1 : 1) * fr;
+        gx += dv * GRAD[0];
+        gy += dv * GRAD[1];
+        gz += dv * GRAD[2];
+      }
+      weight = Math.min(1, Math.max(0, ridge * 2));
+      ampR *= 0.5;
+      fr *= 2.1;
+    }
+    if (slope) {
+      // range = 1 - keepR, so its slope is minus keepR's.
+      const dr = -w.rangeAmp * ridges;
+      gx += dr * rx;
+      gy += dr * ry;
+      gz += dr * rz;
+    }
+  }
+  if (rift > 0) {
+    height -= w.riftDepth * rift;
+    if (slope) {
+      gx += w.riftDepth * fx;
+      gy += w.riftDepth * fy;
+      gz += w.riftDepth * fz;
+    }
+  }
+  if (noHills) {
+    if (slope) throughWarp(w, gx, gy, gz, 0, 0, 0);
+    return height;
+  }
+
+  // HILLS AND VALLEYS: derivative-damped octaves, stronger on high land than on the sea floor.
+  const landAt = 0.5 + 2.5 * (height - w.seaPre);
+  const land = Math.min(1, Math.max(0, landAt));
+  const kh = w.hillAmp * (0.25 + 0.75 * land);
+  // The land mask's own slope (it follows the height so far), applied once the hills' sum is known.
+  const mx = gx;
+  const my = gy;
+  const mz = gz;
+  let sum = 0;
+  let dx = 0;
+  let dy = 0;
+  let dz = 0;
+  amp = 1;
+  f = w.hillFreq;
+  for (let o = 0; o < HILL_OCTAVES; o += 1) {
+    const fade = fadeOf(f, fp);
+    if (fade <= 0) break;
+    const n = snoise(w.hillNoise, qx * f + 5.2, qy * f - 1.3, qz * f + 8.8, true);
+    dx += GRAD[0];
+    dy += GRAD[1];
+    dz += GRAD[2];
+    const damp = 1 / (1 + w.erosion * (dx * dx + dy * dy + dz * dz));
+    sum += amp * fade * damp * n;
+    if (slope) {
+      const g = kh * amp * fade * damp * f;
+      gx += g * GRAD[0];
+      gy += g * GRAD[1];
+      gz += g * GRAD[2];
+    }
+    amp *= 0.5;
+    f *= 2.0;
+  }
+  height += kh * sum;
+  if (slope && landAt > 0 && landAt < 1) {
+    const dm = w.hillAmp * 0.75 * 2.5 * sum;
+    gx += dm * mx;
+    gy += dm * my;
+    gz += dm * mz;
+  }
+
+  // CRATERS (at the point itself, not the warped one).
+  const cratered = w.craterDensity > 0;
+  if (cratered) height += craters(w, x, y, z, fp, slope);
+  if (slope) throughWarp(w, gx, gy, gz, cratered ? C[0] : 0, cratered ? C[1] : 0, cratered ? C[2] : 0);
+  return height;
+}
+
+/** The warp noises' gradients from the last `rawHeight` (rows: the x, y and z warps). */
+const J = new Float64Array(9);
+const WARP_FREQ = 1.6;
+
+/**
+ * The slope at the point from the slope at the warped point (q = p + amp w(p): dq/dp = I + amp wf dw/dp, so
+ * dh/dp = (dq/dp)^T dh/dq), plus what was found at the point itself; into S.
+ */
+function throughWarp(w: World, gx: number, gy: number, gz: number, px: number, py: number, pz: number): void {
+  const k = w.warpAmp * WARP_FREQ;
+  S[0] = gx + k * (gx * J[0] + gy * J[3] + gz * J[6]) + px;
+  S[1] = gy + k * (gx * J[1] + gy * J[4] + gz * J[7]) + py;
+  S[2] = gz + k * (gx * J[2] + gy * J[5] + gz * J[8]) + pz;
+}
+
+/** The craters' own gradient, from the last `craters` call. */
+const C = new Float64Array(3);
+
+/**
+ * Craters: each cell of a 3D lattice (at several sizes, each 1.9 times finer) may hold one, a bowl with a raised rim, its
+ * bowl no wider than a third of its cell and its rim no wider than half, so a point only has to look at the 8 cells nearest
+ * it (those hold every middle within half a cell). Seeded by the cell, so the same
+ * crater is there at every footprint that can show it.
+ */
+function craters(w: World, x: number, y: number, z: number, fp: number, slope: boolean): number {
+  let total = 0;
+  C[0] = 0;
+  C[1] = 0;
+  C[2] = 0;
+  let s = w.craterScale;
+  for (let layer = 0; layer < CRATER_LAYERS; layer += 1, s *= CRATER_STEP) {
+    // The biggest crater of this size is 0.33 / s radians across its radius; shown while that spans a footprint or more.
+    const fade = fadeOf(3 * s, fp * 1.4);
+    if (fade <= 0) break;
+    const px = x * s;
+    const py = y * s;
+    const pz = z * s;
+    const ix = Math.floor(px);
+    const iy = Math.floor(py);
+    const iz = Math.floor(pz);
+    const ox = px - ix < 0.5 ? -1 : 0;
+    const oy = py - iy < 0.5 ? -1 : 0;
+    const oz = pz - iz < 0.5 ? -1 : 0;
+    for (let c = 0; c < 8; c += 1) {
+      const cx = ix + ox + (c & 1);
+      const cy = iy + oy + ((c >> 1) & 1);
+      const cz = iz + oz + ((c >> 2) & 1);
+      const h0 = hash32(cx, cy, hash32(cz, layer, w.seed));
+      if (h0 / 4294967296 > w.craterDensity) continue;
+      const h1 = hash32(h0, 1);
+      const h2 = hash32(h0, 2);
+      const h3 = hash32(h0, 3);
+      const mx = cx + (h1 & 0xffff) / 65536;
+      const my = cy + (h1 >>> 16) / 65536;
+      const mz = cz + (h2 & 0xffff) / 65536;
+      const u = (h2 >>> 16) / 65536;
+      const r = 0.06 + 0.27 * u * u;
+      const ex = px - mx;
+      const ey = py - my;
+      const ez = pz - mz;
+      const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      const q = d / r;
+      if (q >= 1.5) continue;
+      // Depth in heights: deeper for bigger craters, softer on older worlds.
+      const R = r / s;
+      const depth = Math.min(0.85, 0.9 * Math.sqrt(R / 0.05)) * (1.15 - 0.5 * w.age) * fade * (0.6 + 0.4 * ((h3 & 255) / 255));
+      const rim = depth * 0.35;
+      let hq: number;
+      let dq: number;
+      if (q < 1) {
+        hq = (rim + depth) * q * q - depth;
+        dq = 2 * (rim + depth) * q;
+      } else {
+        const tq = (q - 1) / 0.5;
+        hq = rim * (1 - tq * tq * (3 - 2 * tq));
+        dq = rim * (-6 * tq + 6 * tq * tq) / 0.5;
+      }
+      total += hq;
+      if (slope && d > 1e-12) {
+        const g = (dq / r) * (s / d);
+        C[0] += g * ex;
+        C[1] += g * ey;
+        C[2] += g * ez;
+      }
+    }
+  }
+  return total;
+}
+
+/** Height in radii above the sea (or the basins), for a height from `sample`. */
+export const radiiOf = (h: number): number => h * RELIEF;
+
+/** The footprint of one sample, in radians, for `cells` samples across `span` radians of the sphere. */
+export const footprintOf = (span: number, cells: number): number => span / Math.max(1, cells);
