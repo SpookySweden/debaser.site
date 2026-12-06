@@ -28,6 +28,7 @@ import {
 } from '../../lib/backdrops/cyclical/sandbox';
 import { fireBackdropAction, onBackdropAction } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
+import { explainFrom } from '../../lib/ui/explain';
 import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 
 /**
@@ -219,11 +220,12 @@ function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: nu
             onClick={() => change({ tool: tool.id })}
             data-sandbox-tool={tool.id}
             aria-pressed={sandbox.tool === tool.id}
+            {...explainFrom({ what: tool.tip })}
           >
             {tool.word}
           </button>
         ))}
-        <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave">
+        <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave" data-explain="CLOSES SANDBOX: THE UNIVERSE GLIDES BACK TO THE SHARED MOMENT AND YOUR WINDOWS COME BACK">
           [ LEAVE ]
         </button>
       </div>
