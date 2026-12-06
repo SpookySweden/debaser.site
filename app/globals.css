@@ -3258,6 +3258,23 @@ button.media-card-key:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
+/* KEEP OFFLINE stays off a card's picture: there it ran down over the middle, where a press plays, and onto the bottom row
+   (R1206-18). The card has it in DETAILS, under MORE (WebDownloadKey.tsx `WebKeepKey`). */
+.media-card-download [data-web-keep] {
+  display: none;
+}
+
+/* At rest the keys on a card's picture keep to one line down to its narrowest (about 176 px wide, the window at 580): DOWNLOAD
+   without its brackets, like UP NEXT beside it, and no key breaks its words (R1206-18). */
+.media-card-download [data-key-bracket] {
+  display: none;
+}
+
+.media-card-key,
+.media-card-download [data-download-key] {
+  white-space: nowrap;
+}
+
 .media-card-menu {
   top: 100%;
 }

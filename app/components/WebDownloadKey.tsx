@@ -26,11 +26,13 @@ import { KeepThingKey } from './KeepOfflineKey';
  * the job's own words (`FETCHING FROM YOUTUBE 41%`, `MAKING THE MP3`), then the browser's own download starts by itself.
  *
  * Beside it, KEEP OFFLINE (SPEC-listen-offline.md push 1): the same file kept in this browser instead, a video as SONG
- * ONLY or VIDEO, with the size each will take (from its length).
+ * ONLY or VIDEO, with the size each will take (from its length). Not on a MEDIA window card's picture (R1206-18: there it
+ * covered the middle, where a press plays; `globals.css` keeps it off): a card has it in DETAILS, under MORE (`WebKeepKey`).
  */
+type DownloadItem = Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> & Partial<Pick<WebItem, 'url' | 'durationSeconds'>>;
 type Said = { state: 'asking' } | { state: 'working'; words: string } | { state: 'sent'; name: string } | { state: 'refused'; words: string } | null;
 
-export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform' | 'kind' | 'externalId' | 'title' | 'live'> & Partial<Pick<WebItem, 'url' | 'durationSeconds'>> }) {
+export default function WebDownloadKey({ item }: { item: DownloadItem }) {
   const { user, status } = useAuth();
   const [said, setSaid] = useState<Said>(null);
   const [choosing, setChoosing] = useState(false);
@@ -63,9 +65,6 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
 
   const asking = said?.state === 'asking' || said?.state === 'working';
   const made = plan.kind === 'job';
-  // What KEEP OFFLINE can keep it as: a sound or a video the plan already fetches (not a picture, a book or a file).
-  const keepForms: KeepForm[] = plan.kind === 'file' || plan.kind === 'job' ? (['audio', 'video'] as const).filter((form) => plan.choices.includes(form)) : [];
-  const userId = user.id;
   const how = made ? 'the server makes the file first, then your browser saves it' : "the platform's own file, through the site";
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-download>
@@ -79,7 +78,10 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
         data-download-key
         {...explain(`Saves this to your computer: ${how}.`, made ? 'Here and in DOWNLOADS it says how far the server has got; then your browser\'s own bar.' : 'Your browser\'s own download bar shows how far it has got.')}
       >
-        {asking ? '[ DOWNLOADING… ]' : '[ DOWNLOAD ]'}
+        {/* On a MEDIA window card the brackets go (globals.css), as UP NEXT beside it has none: both fit one line (R1206-18). */}
+        <span data-key-bracket>[ </span>
+        {asking ? 'DOWNLOADING…' : 'DOWNLOAD'}
+        <span data-key-bracket> ]</span>
       </button>
       {choosing && (plan.kind === 'file' || plan.kind === 'job')
         ? plan.choices.map((choice) => (
@@ -93,22 +95,34 @@ export default function WebDownloadKey({ item }: { item: Pick<WebItem, 'platform
           {said.state === 'sent' ? 'SENT TO YOUR BROWSER ✓' : said.words}
         </span>
       ) : null}
-      {keepForms.length > 0 && !item.live ? (
-        <KeepThingKey
-          userId={userId}
-          title={item.title}
-          forms={keepForms}
-          seconds={item.durationSeconds ?? null}
-          askFor={(form) => ({
-            thingId: `${item.platform}:${item.externalId}`,
-            title: item.title,
-            form,
-            url: item.url ?? `${item.platform}:${item.externalId}`,
-            seconds: item.durationSeconds ?? null,
-            source: { kind: 'download', again: { platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice: form } },
-          })}
-        />
-      ) : null}
+      <span className="contents" data-web-keep>
+        <WebKeepKey item={item} />
+      </span>
     </span>
+  );
+}
+
+/** KEEP OFFLINE for a MEDIA row or card: a sound or a video the download plan already fetches (not a picture, a book or a file). */
+export function WebKeepKey({ item }: { item: DownloadItem }) {
+  const { user, status } = useAuth();
+  if (user === null || status !== 'signed-in' || item.live) return null;
+  const plan = downloadPlan(item);
+  const keepForms: KeepForm[] = plan.kind === 'file' || plan.kind === 'job' ? (['audio', 'video'] as const).filter((form) => plan.choices.includes(form)) : [];
+  if (keepForms.length === 0) return null;
+  return (
+    <KeepThingKey
+      userId={user.id}
+      title={item.title}
+      forms={keepForms}
+      seconds={item.durationSeconds ?? null}
+      askFor={(form) => ({
+        thingId: `${item.platform}:${item.externalId}`,
+        title: item.title,
+        form,
+        url: item.url ?? `${item.platform}:${item.externalId}`,
+        seconds: item.durationSeconds ?? null,
+        source: { kind: 'download', again: { platform: item.platform, externalId: item.externalId, kind: item.kind, title: item.title, choice: form } },
+      })}
+    />
   );
 }

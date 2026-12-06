@@ -122,7 +122,7 @@ import WebLiveRooms from './WebLiveRooms';
 import StreamArtShelf from './StreamArtShelf';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { canWatch, WebDiscussKey } from './WebBridgeKeys';
-import WebDownloadKey from './WebDownloadKey';
+import WebDownloadKey, { WebKeepKey } from './WebDownloadKey';
 import { KeptMark } from './KeepOfflineKey';
 import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import SeeKey from './SeeKey';
@@ -1758,6 +1758,8 @@ export function WebDetails({
         ) : null}
         <div className="flex flex-wrap items-center gap-1">
           {keys}
+          {/* KEEP OFFLINE: a MEDIA window card has it here, not on its picture (R1206-18). */}
+          <WebKeepKey item={item} />
           {link === null ? null : (
             <a href={link} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open "${item.title}" on ${goName} (new tab)`} className={PLATE_LINK} data-details-go {...explain(`Opens this on ${goName}, its own site.`, 'For what the site does not show here: comments, the full page, the platform\'s own player.', NOTE.leaves)}>
               {`[ GO TO ${goName} ↗ ]`}
