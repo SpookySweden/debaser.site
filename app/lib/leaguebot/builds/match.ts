@@ -43,7 +43,8 @@ export const STOP_WORDS: ReadonlySet<string> = new Set([
   'at', 'by', 'from', 'as', 'so', 'if', 'it', 'its', 'this', 'some', 'any', 'good', 'best', 'great', 'strong',
   'nice', 'build', 'builds', 'champ', 'champs', 'champion', 'champions', 'pick', 'picks', 'play', 'plays', 'playing',
   'player', 'players', 'want', 'wanna', 'need', 'like', 'really', 'very', 'please', 'someone', 'something', 'lol',
-  'league', 'get', 'just', 'more', 'most', 'there', 'one', 'ones', 'thats', 'well', 'also', 'lane', 'role',
+  'league', 'get', 'just', 'more', 'most', 'there', 'ones', 'thats', 'well', 'also', 'lane', 'role',
+  'lots', 'lot', 'patch', 'damage', 'type', 'face',
 ]);
 
 /** Words before a tag that turn it into its counter: "beats tanks", "good against burst", "vs poke". */
@@ -99,6 +100,51 @@ export const HOUSE: Readonly<Record<string, string>> = {
   fun: 'flashy',
   relaxing: 'cosy',
   chill: 'cosy',
+  'one shot': 'burst',
+  oneshot: 'burst',
+  poky: 'poke',
+  'high reward': 'high-risk',
+  backline: 'dives',
+  global: 'global-presence',
+  'global ult': 'global-presence',
+  'crowd control': 'stun-heavy',
+  cc: 'stun-heavy',
+  'zone control': 'zones',
+  unkillable: 'tanky',
+  aery: 'k:8214',
+  gank: 'gank-ready',
+  ganks: 'gank-ready',
+  ganking: 'gank-ready',
+  ganker: 'gank-ready',
+  farming: 'relaxed-farming',
+  'solo queue': 'solo-queue-friendly',
+  soloq: 'solo-queue-friendly',
+  climb: 'solo-queue-friendly',
+  climbing: 'solo-queue-friendly',
+  bruiser: 'hit-and-stick',
+  bruisers: 'hit-and-stick',
+  'picks people off': 'picks-off',
+  'people off': 'picks-off',
+  splitpusher: 'split-push',
+  splitpushers: 'split-push',
+  frustrating: 'frustrating-to-face',
+  annoying: 'frustrating-to-face',
+  vision: 'vision-control',
+};
+
+/** Names players call a champion that Data Dragon's name doesn't spell (by champion number); left out when the number isn't there. */
+export const CHAMPION_ALIASES: Readonly<Record<string, number>> = {
+  'monkey king': 62,
+  mf: 21,
+  tf: 4,
+  j4: 59,
+  gp: 41,
+  ez: 81,
+  mundo: 36,
+  voli: 106,
+  morg: 25,
+  cass: 69,
+  kog: 96,
 };
 
 /** The lane words, before the tags in the lexicon so "jungler" is the lane, not a tag. */
@@ -142,6 +188,7 @@ export function buildLexicon(o: { words: Record<string, TagWord>; also: Record<s
     const first = name.split(/[\s.&]+/).filter(Boolean)[0] ?? '';
     if (first.length >= 4 && first.length < name.length) add(first, { kind: 'champion', id });
   }
+  for (const [alias, id] of Object.entries(CHAMPION_ALIASES)) if (Object.prototype.hasOwnProperty.call(o.champions, String(id))) add(alias, { kind: 'champion', id });
   return { entries, exact };
 }
 
@@ -238,15 +285,17 @@ export function matchQuestion(text: string, lexicon: Lexicon): Reading {
         if (placed.slice(i, i + n).some(Boolean)) continue;
         const key = keys.slice(i, i + n).join('');
         // "beats tanks": the counter tag spelt with "vs" first, then the plain tag turned into its counter.
-        if (counter && n >= 2) {
-          const rest = keys.slice(i + 1, i + n).join('');
+        // "counter to splitpushers": the words after AGAINST, less the stop words.
+        const after = keys.slice(i + 1, i + n).filter((k) => k !== '' && !STOP_WORDS.has(k));
+        if (counter && n >= 2 && after.length > 0) {
+          const rest = after.join('');
           const vs = best(lexicon, `vs${rest}`, false);
           if (vs && vs.target.kind === 'tag' && (vs.score >= 2 || allowTypos)) {
             take(vs.target, i, i + n, false);
             moved = true;
             break;
           }
-          const plain = best(lexicon, rest, n === 2);
+          const plain = best(lexicon, rest, after.length === 1);
           if (plain && plain.target.kind === 'tag' && (plain.score >= 2 || allowTypos)) {
             take(plain.target, i, i + n, true);
             moved = true;
