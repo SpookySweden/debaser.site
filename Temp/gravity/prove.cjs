@@ -15,13 +15,45 @@ const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'app', 'lib', 'backdrops');
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const PLANT = path.join(__dirname, 'plant');
+// One check holds every module's proof, so every suite compiles them all (as the check's header does).
+const ENTRIES = ['cyclical/nbody.ts', 'cyclical/octree.ts'];
+const FILES = [...ENTRIES, 'starfieldplus/powers.ts', 'starfieldplus/universe.ts'];
 
 const SUITES = {
+  octree: {
+    check: 'Temp/check-cyclical-nbody.cjs',
+    out: 'Temp/gravity-out',
+    entries: ENTRIES,
+    files: FILES,
+    plants: [
+      {
+        name: 'centre-not-mass',
+        why: 'a far cube pulls from its middle, not its centre of mass',
+        file: 'cyclical/octree.ts',
+        edits: [['          agg[na * 4] = t.mx[node];\n          agg[na * 4 + 1] = t.my[node];\n          agg[na * 4 + 2] = t.mz[node];', '          agg[na * 4] = t.cx[node];\n          agg[na * 4 + 1] = t.cy[node];\n          agg[na * 4 + 2] = t.cz[node];']],
+        expect: /theta 0\.5: the force is within/,
+      },
+      {
+        name: 'never-approximates',
+        why: 'theta ignored: every cube opened (exact, slow)',
+        file: 'cyclical/octree.ts',
+        edits: [['if (theta > 0 && d2 > far * far) {', 'if (theta > 0 && d2 > far * far && false) {']],
+        expect: /faster than all pairs/,
+      },
+      {
+        name: 'split-loses-bodies',
+        why: 'a leaf that splits drops its bodies',
+        file: 'cyclical/octree.ts',
+        edits: [['    insert(w, node, b, depth);\n    t = tree;', '    t = tree;']],
+        expect: /theta 0\.5: the force is within|theta 0 opens/,
+      },
+    ],
+  },
   nbody: {
     check: 'Temp/check-cyclical-nbody.cjs',
     out: 'Temp/gravity-out',
-    entry: 'cyclical/nbody.ts',
-    files: ['cyclical/nbody.ts', 'starfieldplus/powers.ts', 'starfieldplus/universe.ts'],
+    entries: ENTRIES,
+    files: FILES,
     plants: [
       {
         name: 'euler',
@@ -72,8 +104,8 @@ function run(args, env) {
   return spawnSync(process.execPath, args, { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-function compile(srcRoot, outDir, entry) {
-  const r = run([TSC, path.join(srcRoot, entry), '--outDir', outDir, '--rootDir', srcRoot, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strictNullChecks']);
+function compile(srcRoot, outDir, entries) {
+  const r = run([TSC, ...entries.map((e) => path.join(srcRoot, e)), '--outDir', outDir, '--rootDir', srcRoot, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strictNullChecks']);
   if (r.status !== 0) throw new Error(`compile failed:\n${r.stdout}\n${r.stderr}`);
 }
 
@@ -116,15 +148,16 @@ for (const plant of suite.plants) {
     fs.mkdirSync(path.dirname(path.join(src, file)), { recursive: true });
     fs.writeFileSync(path.join(src, file), text);
   }
-  compile(src, path.join(dir, 'out'), suite.entry);
+  compile(src, path.join(dir, 'out'), suite.entries);
   const r = run([suite.check], { GRAVITY_OUT: path.join(dir, 'out') });
-  const failure = (r.stderr.match(/AssertionError[^\n]*\n?[^\n]*/) || [r.stderr.split('\n').find((l) => l.trim()) || ''])[0].replace(/\s+/g, ' ').slice(0, 220);
+  const lines = r.stderr.split('\n');
+  const failure = (lines.find((l) => plant.expect.test(l)) || lines.find((l) => /AssertionError/.test(l)) || lines.find((l) => l.trim()) || '').replace(/\s+/g, ' ').trim().slice(0, 220);
   say(r.status !== 0 && plant.expect.test(r.stderr), `planted (${plant.why}): caught -> ${failure}`);
 }
 
 // 3. Green.
 {
-  compile(SRC, path.join(ROOT, suite.out), suite.entry);
+  compile(SRC, path.join(ROOT, suite.out), suite.entries);
   const r = run([suite.check], {});
   process.stdout.write(r.stdout.replace(/^/gm, '     '));
   if (r.status !== 0) process.stdout.write(r.stderr);

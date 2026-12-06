@@ -325,3 +325,30 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
 - Sharing a scene with another person (needs a table: database change).
 - Sound for the sandbox (`app/lib/audio/**` is another lane's).
 - The simulator game feeding planets (R1204-03, Luke: later).
+
+## Physics core (as built, the GRAVITY lane, 2026-12-06; nothing wired yet: CYCLICAL's push 4 and 6 hook it in)
+- **`cyclical/nbody.ts`** (push 4's engine). A world of live bodies (Float64, 3D, ids never reused) with a `forces` hook.
+  Leapfrog (kick, drift, kick), softened, on a **fixed step** (default 1/60 s) with the rest of each frame carried. So the
+  same throw flies the same way at any frame rate, and the dotted aim line (`predictPath`, the same step) is the flight:
+  exact up to 64 bodies; beyond that only the thrown body moves through the others' pull, 5e-6 off over 10 s in the
+  check. A frame stops at 8 steps and at a **5 ms processor budget** (the next step starts only if it still fits), and
+  returns the speed it really simulated. Merges keep mass and momentum (centre of mass, size by volume, a hole stays a
+  hole) and leave events for sparks. The snapshot ring (1 s, 120 kept) restores exactly: merges undone, and the replay is
+  identical number for number. Every path (CPU pairs, octree, card) wears one `Gravity` shape: add, remove, set,
+  advance, snapshot, restore, positions out, takeEvents.
+- **`cyclical/octree.ts`** (push 6's CPU half). Barnes-Hut as a `forces` hook. It walks once per leaf, over bodies packed
+  in tree order, and opens a cube unless it is farther than size/theta plus how far its mass sits off its middle.
+  Theta 0.5 on a clumped 2,000-body scene: force within 0.12% (median) and 1.2% (99th percentile) of all pairs (check
+  bounds 0.5% and 2%). `pairsOrOctree` uses exact all pairs up to 1,024 bodies.
+- **Measured** (physics only, nothing drawn, labelled): 1,000 bodies, one all-pairs step is **4.2-4.5 ms on SERVER
+  (i5-8500) and 4.2 ms on the LAPTOP (Ryzen 5 3500U)**. SERVER at x1 (one step a frame): median 4.2 ms, 95% 10.4 ms with
+  the site and other lanes running beside it. The pair loop's cost is its square root and division (packed and one-sided
+  loops measured the same), so in JavaScript **about 1,000 live bodies at x1 is the CPU's ceiling** within SANDBOX's
+  8 ms. Faster speeds drop to what fits and say so. Octree on the GAMING PC (Ryzen 5 3600, sharing with two other jobs):
+  4,000 bodies 30-61 ms a step against 73-177 ms for all pairs, 8,000 bodies 88 against 310 ms (theta 0.7 is about half
+  of 0.5). So the CPU octree serves big scenes at a slower simulated speed, not real time at 10k. **Real-time scale is
+  the card path (push 3 of this lane, `gpu-gravity.ts`).** The SPEC's estimate "octree ~10k" does not hold in JavaScript.
+- Proof: `node Temp/gravity/prove.cjs nbody|octree`, one call each: red with no module, every planted bug caught by its
+  named assertion (Euler, merge without momentum, rewind leaving a merge, aim line from the wrong start, cap ignored;
+  centre instead of centre of mass, theta ignored, a split losing bodies), green. Check: `Temp/check-cyclical-nbody.cjs`.
+  Bench: `Temp/gravity/bench-nbody.cjs` (`--alone`).
