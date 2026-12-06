@@ -241,6 +241,17 @@ the old notes folders (`docs/sessions.md`, "Notes").
   stay over it), clicking through, hidden under 640 wide; PARALLEL's pane lines stay faint in the sky. Next: SPEC-starfield-3
   (R1206-08, Luke: "a new itteration of starfieldplus ... like universe sandbox 2"), which folds in SPEC-2's push 5:
   push 1 SANDBOX and TIME on the cosmos, the hover label, the POINTER.
+  Physics core pushes 1-2 are on main and unwired (the GRAVITY lane, R1206-08, 2026-12-06; SPEC-starfield-3 "Physics core
+  (as built)").
+  - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,
+    the aim line, the `Gravity` shape. PORTABLE: it imports only STARFIELDPLUS's powers.
+  - `cyclical/octree.ts`: Barnes-Hut past 1,024 bodies.
+  - Proof: `node Temp/gravity/prove.cjs nbody|octree` (red, each planted bug caught, green); check
+    `Temp/check-cyclical-nbody.cjs`.
+  - 1,000 live bodies, physics only: SERVER (alone) at x1, median 4.2 ms and 95% 10.4 ms; the LAPTOP 4.2 ms a step.
+  - About 1,000 live bodies at x1 is the CPU's ceiling in JavaScript. Real-time scale is the card path (push 3,
+    `gpu-gravity.ts`, next).
+  - Both modules sit in check-structure's WAITING_WIRING until CYCLICAL's engine imports them.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
