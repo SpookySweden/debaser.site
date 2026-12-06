@@ -101,7 +101,8 @@ function watchedSeconds(play: Pick<Play, 'playedAt' | 'stoppedAt'>): number | nu
   return Number.isFinite(seconds) && seconds >= 1 ? Math.round(seconds) : null;
 }
 
-function canResume(play: Play): boolean {
+/** Whether a line can be played again (exported for the MEDIA window's YOURS > HISTORY). */
+export function canResume(play: Play): boolean {
   if (play.kind === 'book') return play.whereHref !== null || play.ref !== '';
   if (play.kind === 'song') return play.ref.startsWith('/') || /^https?:\/\//.test(play.ref);
   return videoSource(play) !== null;
@@ -130,8 +131,8 @@ function videoInRoom(source: MainRoomSource, title: string, at: number | null, o
   });
 }
 
-/** `[ ▶ ]`: the song from where you left it, the video in your room from there, the book at your place. */
-function resume(play: Play, player: MusicPlayerValue, go: (href: string) => void, onRoom: ((roomId: string) => void) | null): void {
+/** `[ ▶ ]`: the song from where you left it, the video in your room from there, the book at your place. Also a card's press in the MEDIA window's YOURS > HISTORY. */
+export function resume(play: Play, player: MusicPlayerValue, go: (href: string) => void, onRoom: ((roomId: string) => void) | null): void {
   if (play.kind === 'book') {
     go(play.whereHref ?? `/read/${play.ref}`);
     return;

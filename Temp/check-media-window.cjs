@@ -153,4 +153,19 @@ assert.match(win, /<DidYouMean/, 'the window offers DID YOU MEAN');
 assert.match(win, /<WebSiteFiles/, 'the window lists the site\'s own files it finds');
 assert.match(win, /useFilterSuggestions\(/, 'the search box offers filter values as they are typed');
 
+// 10. Stage 4, YOURS (SPEC-media-window.md stage 4): one key, five lists, each the site's own piece, never a copy.
+const yours = read('app/components/MediaWindowYours.tsx');
+assert.match(win, /data-media-window-yours-key/, 'the window draws the YOURS key');
+assert.match(win, /aria-controls=\{MEDIA_WINDOW_YOURS_ID\}/, 'the YOURS key names what it opens');
+assert.match(win, /hidden=\{watched !== null \|\| yoursOpen\}/, 'YOURS stands in the grid\'s place, the feed kept underneath');
+for (const list of ["'up-next'", "'playlists'", "'kept'", "'history'", "'youtube'"]) assert.ok(yours.includes(`list: ${list}`), `YOURS has ${list}`);
+assert.match(yours, /useState<YoursList>\('up-next'\)/, 'it opens on UP NEXT (coordinator-1206, 2026-12-06)');
+assert.match(yours, /<QueuePlaylists key=\{chosen\.id\} only=\{chosen\.id\} \/>/, "a playlist's songs are QUEUE's own list, not a copy");
+assert.match(yours, /<QueuedCard /, "UP NEXT is WATCHING's own queue card");
+assert.match(yours, /resume\(play, player/, "HISTORY's press is HISTORY's own [ ▶ ]");
+assert.match(yours, /<WebYouTubeHome /, "YOUR YOUTUBE is the MEDIA page's own");
+assert.match(yours, /page\.ownerId === me/, 'KEPT lists your own pages only');
+assert.match(yours, /user !== null && user\.email !== ''/, "a room's guest (no address) is not an account");
+assert.match(yours, /ACCOUNT_GIVES\.map/, 'signed out it says what an account adds, in the ACCOUNT window\'s words');
+
 console.log('media window: all checks passed');

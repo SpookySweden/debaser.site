@@ -159,7 +159,7 @@ export function AccountWindowBody({ width: before = 0 }: { width?: number }) {
  * What an account gives, each a part of the guest's card (R1205-17, Luke, 2026-12-05: "Yes, draft words for me"). DRAFT
  * WORDS until Luke has OK'd them. No word here may name a page-only part (`ACCOUNT_PAGE_ONLY`: no PASSWORD, no GOOGLE).
  */
-const ACCOUNT_GIVES = [
+export const ACCOUNT_GIVES = [
   { mark: 'music', title: 'YOUR MUSIC', words: 'YOUR SHELF, YOUR PLAYLISTS AND THE SONGS YOU SAVE STAY WITH YOU, ON ANY DEVICE YOU LOG IN ON.' },
   { mark: 'post', title: 'POST', words: 'START THREADS AND REPLY ON THE FORUM. THE BELL TELLS YOU WHEN SOMEONE ANSWERS.' },
   { mark: 'messages', title: 'MESSAGES', words: 'WRITE TO PEOPLE AND MAKE GROUPS IN COMMS.' },

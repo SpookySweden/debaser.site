@@ -7,5 +7,7 @@
 const { join } = require('node:path');
 
 process.env.NEXT_PUBLIC_WEB_MOCK_PAGE = '12';
+// YOUR YOUTUBE on, as on the live site (.env.production), so stage 4's YOURS has it to show (the mock reads a kept copy).
+process.env.NEXT_PUBLIC_GOOGLE_VIDEOS_LINK = 'on';
 process.argv = [process.argv[0], join(__dirname, 'run-mock-drive.cjs'), ...process.argv.slice(2)];
 require('./run-mock-drive.cjs');

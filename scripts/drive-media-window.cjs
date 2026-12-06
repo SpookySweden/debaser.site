@@ -27,6 +27,10 @@
  *      address shows that one card, which opens WATCHING; 390 wide with FILTERS open scrolls nothing sideways.
  *  15. the MEDIA page after stage 3 lifted its suggestion list and DID YOU MEAN out into shared pieces: in:you offers
  *      YOUTUBE, the box names the lit row, Esc shuts the list and keeps the words, Enter takes it and searches; DID YOU MEAN puts its words in the box.
+ *  16. stage 4: one YOURS key beside FILTERS opens on UP NEXT (your room's queue as cards), then PLAYLISTS (cards with name
+ *      and count; a press opens its songs through QUEUE's own playlist list), KEPT (your kept pages), HISTORY (your plays; a
+ *      press puts one on again) and YOUR YOUTUBE (the grid's own cards), moving nothing above; Esc and a second press shut it;
+ *      FILTERS and YOURS take turns; 390 wide scrolls nothing sideways; signed out it says what an account adds and lists nothing.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -1013,6 +1017,197 @@ const step = async (n, name, run) => {
       check((await p.$eval(box, (node) => node.value)).trim().toLowerCase() === 'marmalade', 'its press puts the words in the box', await p.$eval(box, (node) => node.value));
     }
     await ctx.close();
+  });
+
+  await step(16, 'stage 4: YOURS holds UP NEXT, PLAYLISTS, KEPT, HISTORY and YOUR YOUTUBE; signed out it says what an account adds', async () => {
+    const yoursKey = `${WIN} [data-media-window-yours-key]`;
+    const fold = `${WIN} [data-media-window-yours]`;
+    const listKey = (which) => `${fold} [data-media-window-yours-list="${which}"]`;
+    const cards = `${WIN} [data-media-window-yours-cards]`;
+    /** The YOURS area as it stands: which list key is lit, how many cards, the empty line. */
+    const yoursNow = (p) =>
+      p.evaluate(
+        ({ WIN }) => {
+          const key = document.querySelector(`${WIN} [data-media-window-yours-key]`);
+          const holder = document.querySelector(`${WIN} [data-media-window-yours]`);
+          const area = document.querySelector(`${WIN} [data-media-window-yours-cards]`);
+          const grid = document.querySelector(`${WIN} [data-media-window-scroll]`);
+          return {
+            key: key === null ? null : key.getAttribute('aria-expanded'),
+            open: holder !== null && !holder.hidden,
+            lists: holder === null ? [] : [...holder.querySelectorAll('[data-media-window-yours-list]')].map((each) => `${each.getAttribute('data-media-window-yours-list')}${each.getAttribute('aria-pressed') === 'true' ? '*' : ''}`),
+            cards: area === null ? 0 : area.querySelectorAll('[data-picture-card], [data-media-card], [data-media-window-playlist]').length,
+            titles: area === null ? [] : [...area.querySelectorAll('[data-picture-card-title], [data-media-card-title], [data-media-window-playlist]')].map((each) => (each.textContent ?? '').trim().slice(0, 40)),
+            empty: area?.querySelector('[data-media-window-yours-empty]')?.textContent?.trim() ?? null,
+            account: document.querySelector(`${WIN} [data-media-window-yours-account]`)?.textContent?.trim().slice(0, 120) ?? null,
+            gridHidden: grid === null || grid.hidden || grid.offsetParent === null,
+            box: document.querySelector(`${WIN} [data-media-window-search]`)?.getBoundingClientRect().top ?? null,
+          };
+        },
+        { WIN },
+      );
+    const waitYours = async (p, test, what) => {
+      let now = null;
+      for (let i = 0; i < 40; i += 1) {
+        now = await yoursNow(p);
+        if (test(now)) break;
+        await sleep(250);
+      }
+      check(test(now), what, JSON.stringify(now).slice(0, 400));
+      return now;
+    };
+
+    // Signed in, each list given something to show: a playlist (MY MUSIC's mock), two plays (HISTORY's mock), a YouTube copy
+    // (YOUR YOUTUBE's mock reads the copy this browser keeps), a kept page (BROWSER's own store), and one thing on the queue.
+    const ctx = await newContext(browser, { signedIn: true });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem('mw-yours-seeded') !== null) return;
+      localStorage.setItem('mw-yours-seeded', '1');
+      const me = 'drive-mw-a';
+      const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+      const song = (slug, title) => ({ trackId: `song:${slug}`, addedAt: ago(60), link: { url: `${location.origin}/drive-audio/${slug}.mp3`, kind: 'audio', title } });
+      const video = (id, title) => ({ trackId: `yt:${id}`, addedAt: ago(50), link: { url: `https://www.youtube.com/watch?v=${id}`, kind: 'youtube', title } });
+      localStorage.setItem(
+        'debaser.audio.library.v1',
+        JSON.stringify({
+          [me]: {
+            likes: [],
+            playlists: [
+              { id: `${me}:late`, ownerId: me, name: 'LATE NIGHT', createdAt: ago(120), isPublic: false, items: [video('dQw4w9WgXcQ', 'Night Drive'), song('harbour-walk', 'Harbour Walk')] },
+              { id: `${me}:morning`, ownerId: me, name: 'MORNING', createdAt: ago(110), isPublic: false, items: [song('early-light', 'Early Light')] },
+            ],
+          },
+        }),
+      );
+      const play = (n, kind, ref, title, maker) => ({ id: `b:mw-${n}`, kind, ref, title, maker, picture: null, how: 'yourself', whereLabel: 'MEDIA', whereHref: null, addedBy: null, addedByName: '', roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: ago(n * 10), stoppedAt: null, leftAtSeconds: null, lengthSeconds: 200 });
+      localStorage.setItem('debaser.plays.mock.v1', JSON.stringify([play(1, 'video', 'https://www.youtube.com/watch?v=M7lc1UVf-VE', 'A Played Video', 'Someone'), play(2, 'song', `${location.origin}/drive-audio/pier-song.mp3`, 'Pier Song', 'A Band')]));
+      const upload = (id, title) => ({ id: `youtube:${id}`, platform: 'youtube', externalId: id, kind: 'video', url: `https://www.youtube.com/watch?v=${id}`, canonicalUrl: `https://www.youtube.com/watch?v=${id}`, title, creator: 'A Channel', publishedAt: ago(30), fetchedAt: ago(1) });
+      localStorage.setItem('debaser.youtube-mine.v1', JSON.stringify({ user: me, at: Date.now(), uploads: [upload('aqz-KE-bpKQ', 'From Your Channel One'), upload('ScMzIvxBSi4', 'From Your Channel Two')], liked: [], channels: [], topics: [] }));
+    });
+    const p = await newPage(ctx);
+    await p.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
+    // A kept page, in BROWSER's own store for this account (IndexedDB), then the page read again so the store lists it.
+    await p.evaluate(
+      () =>
+        new Promise((done) => {
+          const request = indexedDB.open('debaser-seeing', 1);
+          request.onupgradeneeded = () => {
+            for (const name of ['pages', 'copies']) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' });
+          };
+          request.onsuccess = () => {
+            const db = request.result;
+            const t = db.transaction(['pages'], 'readwrite');
+            t.objectStore('pages').put({ id: '0e5f9a1c-0000-4000-8000-000000000001', ownerId: 'drive-mw-a', ownerLabel: 'DRIVE MW', address: 'https://example.org/a-kept-page', title: 'A Kept Page', description: '', site: 'example.org', picture: null, language: 'en', date: '', at: Date.now(), tags: [], note: '', quotes: [], hasCopy: false, private: false });
+            t.oncomplete = () => {
+              db.close();
+              done();
+            };
+          };
+        }),
+    );
+    await openFromDock(p);
+    await shutFirstLook(p);
+    // One thing on your room's queue: UP NEXT on a card.
+    await searchFor(p);
+    const firstVideo = (await cardIds(p, 'youtube'))[0];
+    if (firstVideo !== undefined) await p.click(`${WIN} [data-media-card="${firstVideo}"] [data-media-card-key="up-next"]`).catch(() => undefined);
+    await sleep(1500);
+    await pointerAway(p);
+
+    const before = await yoursNow(p);
+    check(before.key === 'false' && !before.open, 'a YOURS key beside FILTERS, shut', JSON.stringify(before));
+    if (before.key === null) {
+      await ctx.close();
+      return;
+    }
+    await p.click(yoursKey);
+    const first = await waitYours(p, (n) => n.open && n.cards >= 1, 'one press: YOURS opens on UP NEXT with your queue as cards');
+    check(first.lists.join(' ') === 'up-next* playlists kept history youtube', 'its keys: UP NEXT (lit), PLAYLISTS, KEPT, HISTORY, YOUR YOUTUBE', first.lists.join(' '));
+    check(first.key === 'true' && first.gridHidden, 'the key is pressed and the feed steps aside (kept underneath)', JSON.stringify({ key: first.key, gridHidden: first.gridHidden }));
+    check(before.box !== null && Math.abs(first.box - before.box) <= 1, 'nothing above moves (the search box)', `${before.box} -> ${first.box}`);
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-6-yours-up-next.png') });
+
+    await p.click(listKey('playlists'));
+    const lists = await waitYours(p, (n) => n.lists.includes('playlists*') && n.cards >= 2, 'PLAYLISTS: your playlists as cards (name, count)');
+    check(lists.titles.some((title) => /LATE NIGHT/.test(title) && /2/.test(title)), 'a card says its name and how many', lists.titles.join(' | '));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-7-yours-playlists.png') });
+    await p.click(`${cards} [data-media-window-playlist="LATE NIGHT"]`).catch(() => undefined);
+    let songs = [];
+    for (let i = 0; i < 20 && songs.length === 0; i += 1) {
+      await sleep(250);
+      songs = await p.$$eval(`${cards} [data-media-window-playlist-songs] [data-playlist-item]`, (rows) => rows.map((row) => (row.textContent ?? '').trim())).catch(() => []);
+    }
+    check(songs.some((song) => /Harbour Walk/.test(song)) && songs.some((song) => /Night Drive/.test(song)), "a press opens it: its songs, through QUEUE's own playlist list", songs.join(' | '));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-8-yours-playlist-open.png') });
+
+    await p.click(listKey('kept'));
+    const kept = await waitYours(p, (n) => n.lists.includes('kept*') && n.cards >= 1, 'KEPT: the pages you kept in BROWSER as cards');
+    check(kept.titles.some((title) => /A Kept Page/.test(title)), 'your kept page is there', kept.titles.join(' | '));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-9-yours-kept.png') });
+
+    await p.click(listKey('history'));
+    const history = await waitYours(p, (n) => n.lists.includes('history*') && n.cards >= 2, 'HISTORY: what you played, as cards');
+    check(history.titles.some((title) => /A Played Video/.test(title)) && history.titles.some((title) => /Pier Song/.test(title)), 'both plays are there, newest first', history.titles.join(' | '));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-10-yours-history.png') });
+    // A press plays it again, as HISTORY's own [ ▶ ] does: the video goes on in your room, and the two windows are set side by
+    // side with MEDIA in front (WATCHING's way), so YOURS is still there to press.
+    await p.click(`${cards} [data-picture-card="b:mw-1"] [data-picture-card-press]`).catch(() => undefined);
+    const replayed = await roomShows(p, 'A Played Video');
+    check(replayed.shows, 'a press on a play puts it on again in your room', JSON.stringify(replayed));
+    let beside = null;
+    for (let i = 0; i < 40; i += 1) {
+      beside = await p.evaluate(({ WIN }) => {
+        const media = document.querySelector(WIN)?.getBoundingClientRect();
+        const room = document.querySelector('[data-dock-window="stream"]')?.getBoundingClientRect();
+        if (!media || !room) return null;
+        const key = document.querySelector(`${WIN} [data-media-window-yours-list="youtube"]`)?.getBoundingClientRect();
+        const top = key ? document.elementFromPoint(key.left + key.width / 2, key.top + key.height / 2) : null;
+        return { apart: media.right <= room.left + 1 || room.right <= media.left + 1, reachable: top !== null && top.closest('[data-media-window-yours-list]') !== null };
+      }, { WIN });
+      if (beside?.apart && beside?.reachable) break;
+      await sleep(250);
+    }
+    check(beside?.apart === true && beside?.reachable === true, 'your room and MEDIA side by side, YOURS still in reach', JSON.stringify(beside));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-10b-yours-history-played.png') });
+
+    await p.click(listKey('youtube'));
+    const tube = await waitYours(p, (n) => n.lists.includes('youtube*') && n.cards >= 1, "YOUR YOUTUBE: your channels' videos as the grid's own cards");
+    check(tube.titles.some((title) => /From Your Channel/.test(title)), 'the kept copy\'s videos are there', tube.titles.join(' | '));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-11-yours-youtube.png') });
+
+    // Esc shuts it from inside, and the feed is back; the key opens it again, and a second press shuts it.
+    await p.focus(listKey('up-next'));
+    await p.keyboard.press('Escape');
+    await waitYours(p, (n) => !n.open && n.key === 'false' && !n.gridHidden, 'Esc shuts YOURS and the feed is back');
+    check((await p.$(WIN)) !== null, 'and the window stays open');
+    await p.click(yoursKey);
+    await waitYours(p, (n) => n.open, 'the key opens it again');
+    await p.click(`${WIN} [data-media-window-filters-key]`);
+    await waitYours(p, (n) => !n.open, 'FILTERS shuts YOURS (one fold at a time)');
+    await p.click(yoursKey);
+    const again = await p.$eval(`${WIN} [data-media-window-filters]`, (node) => node.hidden).catch(() => null);
+    check(again === true, 'and YOURS shuts FILTERS', String(again));
+    await p.click(yoursKey);
+    await waitYours(p, (n) => !n.open && n.key === 'false', 'a second press shuts it');
+
+    // 390 wide with YOURS open: nothing scrolls sideways.
+    await p.click(yoursKey);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await sleep(800);
+    const wide = await p.evaluate(() => ({ scroll: document.documentElement.scrollWidth, view: window.innerWidth }));
+    check(wide.scroll <= wide.view, '390 wide, YOURS open: no sideways scroll', `${wide.scroll} in ${wide.view}`);
+    await ctx.close();
+
+    // Signed out: YOURS says what an account adds, and lists nothing.
+    const out = await newContext(browser);
+    const q = await newPage(out);
+    await openFromDock(q);
+    await q.click(yoursKey).catch(() => undefined);
+    const guest = await waitYours(q, (n) => n.open && n.account !== null, 'signed out: YOURS says what an account adds');
+    check(guest.cards === 0 && guest.lists.length === 0, 'and lists nothing', JSON.stringify({ cards: guest.cards, lists: guest.lists }));
+    check(/LOG IN/.test(guest.account ?? ''), 'with the LOG IN key', guest.account ?? '');
+    if (SHOTS) await q.screenshot({ path: join(SHOTS, 'media-window-12-yours-signed-out.png') });
+    await out.close();
   });
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));

@@ -166,3 +166,30 @@ are reused as they are. New packages: none.
    WATCHING (Recommended)"**. This overrides stage 2 above: no player inside the window. The video plays in your room
    (friends can join); the window becomes the WATCHING page with DETAILS, ALSO ON, the comments link, UP NEXT and RELATED
    as big cards, and BACK returns to the grid where you were. Pop out and picture-in-picture stay the room window's own.
+
+## Settled by default (coordinator-1206, 2026-12-06; Luke may reverse either)
+Stage 4, YOURS (the coordinator's GO, 2026-12-06):
+1. HISTORY is in YOURS, as stage 4 above says (it is also a window of its own today, which stays).
+2. YOURS opens on UP NEXT.
+3. PLAYLISTS in YOURS shows playlist cards (name, count, cover). Opening one draws its songs through the existing
+   QueuePlaylists list component, not a copy, so what DOWNLOADS adds there (R1206-06: MATCH %, VERSIONS) arrives by itself.
+   Read-only use of its pieces; none of its files change without a line to the coordinator first.
+
+## Stage 4 as built (YOURS)
+- A **YOURS** key after FILTERS. One press shows five keys, `[ UP NEXT ] [ PLAYLISTS ] [ KEPT ] [ HISTORY ] [ YOUR YOUTUBE ]`
+  (UP NEXT lit first), and that list's cards stand in the grid's place; the feed waits underneath as it was. Esc, or the key
+  again, shuts it. FILTERS and YOURS take turns: opening one shuts the other. A new search shuts YOURS.
+- **UP NEXT**: your room's queue, in the order it plays, drawn with WATCHING's own queue card (`QueuedCard`); a press brings
+  your room forward.
+- **PLAYLISTS**: one card per playlist (its first YouTube video's picture, or the ♪ mark; the name and how many things). A
+  press opens that playlist under the cards through QUEUE's own list (`QueuePlaylists only=`): its songs, PLAY, + QUEUE and
+  `[ × ]`, so what DOWNLOADS adds to that list shows here too.
+- **KEPT**: your own pages kept in BROWSER (never anyone else's), as cards; a press opens it in BROWSER and shuts the window.
+- **HISTORY**: what you played, newest first, the same thing once; a press is HISTORY's own `[ ▶ ]` (a video goes on in your
+  room, from where you left it; then the room and MEDIA are set side by side, MEDIA in front, as for WATCHING).
+- **YOUR YOUTUBE**: the MEDIA page's own YOUR YOUTUBE (its LINK, IMPORT, REFRESH and UNLINK keys), its videos as the grid's
+  own cards, which play, queue and preview as anywhere in the window.
+- Signed out, or a room's guest (an account with no address): YOURS lists nothing; it says what YOURS keeps, with the
+  ACCOUNT window's own words for what an account gives, and `[ LOG IN ]`.
+- Every list is read where its own place reads it, so the mock and Supabase sides come with them; nothing new is stored.
+- Proof: drive-media-window step 16 (red first: no YOURS key), 30/0.

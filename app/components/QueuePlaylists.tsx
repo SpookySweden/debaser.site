@@ -35,15 +35,18 @@ import { NOTE, explain } from '../lib/ui/explain';
  * someone else's PUBLIC playlists, shown the same but read-only (no `[ × ]`; signed out, they open but PLAY and QUEUE
  * ask you to log in), and `rowKeys` puts the owner's PUBLIC / PRIVATE switch on each row. Without either it is the
  * queue window's tab exactly as it was.
+ *
+ * `only` (a playlist id; the MEDIA window's YOURS > PLAYLISTS, R1205-10 stage 4) draws that one playlist of yours, already open,
+ * with its own PLAY, + QUEUE and `[ × ]`.
  */
-export default function QueuePlaylists({ lists, rowKeys }: { lists?: Playlist[]; rowKeys?: (list: Playlist) => ReactNode } = {}) {
+export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playlist[]; rowKeys?: (list: Playlist) => ReactNode; only?: string } = {}) {
   const { user } = useAuth();
   const library = useMusicLibrary();
   const player = useMusicPlayer();
   const catalogue = useCatalogue();
   const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
   const ownRead = useWatchRoom(own.roomId, { follow: false }).read;
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(only ?? null);
   const [armed, setArmed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ list: string; words: string } | null>(null);
@@ -56,7 +59,7 @@ export default function QueuePlaylists({ lists, rowKeys }: { lists?: Playlist[];
   const waitingAtHome = ownRead === undefined || ownRead === null ? 0 : upcoming(ownRead.queue).length;
 
   const theirs = lists !== undefined;
-  const shownLists = lists ?? library.playlists;
+  const shownLists = lists ?? (only === undefined ? library.playlists : library.playlists.filter((list) => list.id === only));
   const canPlay = user !== null;
 
   if (!theirs && (user === null || !library.canWrite)) {

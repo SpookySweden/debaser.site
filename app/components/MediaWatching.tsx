@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { FeedWhy } from '../lib/phone/media/use-media-feed';
-import { KEY_FOCUS, PLATE, PLATE_LINK } from '../lib/ui/controls';
+import { PLATE, PLATE_LINK } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { showMainRoom } from '../lib/watch/main-room-play';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
@@ -21,6 +21,7 @@ import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
 import { matchesFilters, withAuthor } from '../lib/web/web-filters';
 import MediaGridCard from './MediaGridCard';
 import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import MediaPictureCard from './MediaPictureCard';
 
 /** DETAILS is the MEDIA page's own pop-up, read only when it is asked for (MediaGridCard's way). */
 const WebDetails = lazy(() => import('./WebStream').then((module) => ({ default: module.WebDetails })));
@@ -34,7 +35,8 @@ const QUEUED_MOST = 8;
 /** What the window is watching: the card pressed, and why it was in the feed (DETAILS says so). */
 export type Watched = { item: WebStreamItem; why?: FeedWhy };
 
-const gridClass = (columns: number) => `grid gap-x-3 gap-y-4 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`;
+/** The window's grid, 2 to 4 across (YOURS draws its lists in it too). */
+export const gridClass = (columns: number) => `grid gap-x-3 gap-y-4 ${columns === 4 ? 'grid-cols-4' : columns === 3 ? 'grid-cols-3' : 'grid-cols-2'}`;
 
 /**
  * WATCHING, the MEDIA window's stage 2 (R1205-10, SPEC-media-window.md; Luke, 2026-12-05, to where a pressed video plays:
@@ -224,29 +226,22 @@ export default function MediaWatching({
   );
 }
 
-/** One thing waiting on your room's queue: its picture (YouTube's own) or its kind's mark, and its title. A press shows your room, where it will play. */
-function QueuedCard({ entry }: { entry: WatchQueueEntry }) {
-  const [failed, setFailed] = useState(false);
-  const picture = failed ? null : queuePicture(entry.link);
-  const title = withSeries(entry, entry.link?.title ?? 'A FILE FROM FILES');
+/**
+ * One thing waiting on your room's queue: its picture (YouTube's own) or its kind's mark, and its title. A press shows your
+ * room, where it will play. WATCHING's UP NEXT, and YOURS > UP NEXT (stage 4).
+ */
+export function QueuedCard({ entry }: { entry: WatchQueueEntry }) {
   return (
-    <li className="min-w-0">
-      <button type="button" onClick={() => showMainRoom()} className={`block w-full min-w-0 cursor-pointer text-left ${KEY_FOCUS}`} {...explain('Waiting on your room\'s queue: it plays after what is on. This brings your room\'s window forward.', 'Your room\'s QUEUE moves and removes them.')}>
-        <span className="relative block aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
-          {picture !== null ? (
-            // eslint-disable-next-line @next/next/no-img-element -- YouTube's own picture of the video, hotlinked as MEDIA's rows are
-            <img src={picture} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center">
-              <MediaKindMark kind="video" size="card" />
-            </span>
-          )}
-        </span>
-        <span className="line-clamp-2 pt-1 text-title font-strong text-ink wrap-anywhere" data-media-watching-queued>
-          {title}
-        </span>
-      </button>
-    </li>
+    <MediaPictureCard
+      id={entry.id}
+      picture={queuePicture(entry.link)}
+      mark={entry.link?.kind === 'audio' ? 'audio' : 'video'}
+      title={withSeries(entry, entry.link?.title ?? 'A FILE FROM FILES')}
+      onPress={() => showMainRoom()}
+      what="Waiting on your room's queue: it plays after what is on. This brings your room's window forward."
+      why="Your room's QUEUE moves and removes them."
+      titleData={{ 'data-media-watching-queued': '' }}
+    />
   );
 }
 

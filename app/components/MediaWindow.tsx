@@ -44,6 +44,7 @@ import type { WebStreamItem } from '../lib/web/dedupe';
 import MediaGridCard from './MediaGridCard';
 import MediaWatching, { type Watched } from './MediaWatching';
 import MediaWindowFilters, { MEDIA_WINDOW_FILTERS_ID } from './MediaWindowFilters';
+import MediaWindowYours, { MEDIA_WINDOW_YOURS_ID } from './MediaWindowYours';
 import WebSiteFiles from './WebSiteFiles';
 
 /** The window starts on MEDIA's own feed whatever the page's address says: it is read from nothing. */
@@ -181,6 +182,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   const fresh = (box: string) => {
     setRan(box.trim());
     setWatched(null);
+    setYoursOpen(false);
     leftGrid.current = null;
     scroller.current?.scrollTo(0, 0);
   };
@@ -202,6 +204,13 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   // FILTERS (stage 3): one key beside SEARCH that says how many are on, folding open the page's filter rows under the box.
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // YOURS (stage 4): one key beside FILTERS; the two take turns, one fold at a time.
+  const [yoursOpen, setYoursOpen] = useState(false);
+  const yoursKey = useRef<HTMLButtonElement>(null);
+  const shutYours = () => {
+    setYoursOpen(false);
+    yoursKey.current?.focus({ preventScroll: true });
+  };
   const boxSearch = parseWebSearch(feed.draft);
   const onPick = (key: FilterKey, value: string) => searchBox(withFilter(feed.draft, key, value));
   const onSort = (choice: SortChoice) => onPick('sort', choice.sort === 'date' ? (choice.dir === 'asc' ? 'oldest' : 'newest') : choice.sort);
@@ -346,7 +355,10 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         </Link>
         <button
           type="button"
-          onClick={() => setFiltersOpen((was) => !was)}
+          onClick={() => {
+            setYoursOpen(false);
+            setFiltersOpen((was) => !was);
+          }}
           aria-expanded={filtersOpen}
           aria-controls={MEDIA_WINDOW_FILTERS_ID}
           className={filtersOpen ? PLATE_MAIN : PLATE}
@@ -355,13 +367,41 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
         >
           {filtersKeyWord(filtersOn(boxSearch))}
         </button>
+        <button
+          ref={yoursKey}
+          type="button"
+          onClick={() => {
+            setFiltersOpen(false);
+            setYoursOpen((was) => !was);
+          }}
+          aria-expanded={yoursOpen}
+          aria-controls={MEDIA_WINDOW_YOURS_ID}
+          className={yoursOpen ? PLATE_MAIN : PLATE}
+          data-media-window-yours-key
+          {...explain('Yours: your queue, playlists, kept pages, history and your YouTube, each one press away.', 'The feed waits underneath as it was. Key: Esc shuts it.')}
+        >
+          YOURS
+        </button>
       </div>
       <MediaWindowFilters search={boxSearch} open={filtersOpen} onPick={onPick} onSort={onSort} />
 
-      {watched !== null ? <MediaWatching key={watched.item.id} watched={watched} columns={columns} extraHosts={feed.extraHosts} canGrow={canGrow} onBack={backToGrid} onWatch={watch} /> : null}
+      {yoursOpen ? (
+        <MediaWindowYours
+          columns={columns}
+          extraHosts={feed.extraHosts}
+          canGrow={canGrow}
+          canPreview={canPreview}
+          onWatch={(item) => {
+            setYoursOpen(false);
+            watch(item);
+          }}
+          onShut={shutYours}
+        />
+      ) : null}
+      {watched !== null && !yoursOpen ? <MediaWatching key={watched.item.id} watched={watched} columns={columns} extraHosts={feed.extraHosts} canGrow={canGrow} onBack={backToGrid} onWatch={watch} /> : null}
       <div
         ref={scroller}
-        hidden={watched !== null}
+        hidden={watched !== null || yoursOpen}
         // The pointer over the cards is the reader looking: from then on, late answers wait behind MORE RESULTS and nothing
         // shown moves (the SPEC's stage 1), as the MEDIA page does once you scroll or press.
         onPointerMove={() => {
