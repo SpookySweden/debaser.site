@@ -132,7 +132,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-aquarium-settings.md` | AQUARIUM SETTINGS (Luke, 2026-11-15) | 3224 |
-| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 24325 |
+| `SPEC-backgrounds.md` | MORE BACKGROUNDS, AND AN EXPERIMENTAL SETTINGS WINDOW (Luke, 2026-11-15/16) | 24972 |
 | `SPEC-beatbox-ui.md` | Beat box usability overhaul (Luke, 2026-11-06) | 2093 |
 | `SPEC-less-text.md` | Less text, site-wide (2026-10-25) | 1172 |
 | `SPEC-readability.md` | Readability pass ("Gnorp windows") | 1568 |
@@ -159,7 +159,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 31958 |
+| `docs/STATE.md` | State of the site (the one current picture) | 32162 |
 | `docs/commands.md` | Commands | 5733 |
 | `docs/decisions.md` | Luke's standing decisions | 5484 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -174,14 +174,14 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-android-master.md` | SPEC-android-master: DEBASER on Android, the discovery report and a direction (R1201-21) | 12152 |
 | `SPEC-bedrock-horizons.md` | BEDROCK HORIZONS: the mod, a crossplay server on SERVER, and its page on /projects (Luke, 2026-12-05) | 5699 |
 | `SPEC-browser-hooked-in.md` | BROWSER HOOKED IN (BROWSER's media made easy, and BROWSER joined to the rest of the site) | 5028 |
-| `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11653 |
+| `SPEC-cardbot.md` | CARDBOT (card-game tool; first section HEARTHSTONE: decks and a live match tracker; card R1206-03; 2026-12-06) | 11770 |
 | `SPEC-constitution.md` | CONSTITUTION: what the site is made of (card R1130-30, 2026-11-30) | 2800 |
 | `SPEC-dock.md` | THE DOCK (modular buttons along the bottom, curated windows, pop-out window keys) (Luke, 2026-12-02) | 5159 |
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 5819 |
 | `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 3100 |
-| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 7025 |
+| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 7084 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
 | `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 2014 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 5533 |
