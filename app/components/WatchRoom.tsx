@@ -34,6 +34,7 @@ import { useOwnDevices, type OwnPlaces } from '../lib/watch/use-own-devices';
 import { OWN_PLACE_ASK_MS, OWN_PLACE_KEEPS_MS } from '../lib/watch/own-devices';
 import { YouTubePlayable } from '../lib/watch/youtube-player';
 import { offerRoomDevices } from '../lib/watch/room-devices-key';
+import { useRoomChatFolded, useRoomTitleTarget, useRoomTitleWide } from '../lib/watch/room-title-keys';
 import RoomDevicesWindow from './RoomDevicesWindow';
 import { ownRoomState, peekComeBack, subscribeToOwnRoom, takeComeBack } from '../lib/watch/own-room-client';
 import type { AudioTrack } from '../lib/audio/tracks';
@@ -1884,6 +1885,13 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // `[ BKG ]` (SPEC-rooms-your-room.md, part 4): off, a fullscreen video is as its player shows it, bars and all.
   const bkg = useSyncExternalStore(subscribeToStageBkg, stageBkgOn, stageBkgOnServer);
   const dressed = staged && bkg;
+  // VIS, CANVAS and REMOTE on the window's title line, right of the room's name (Luke, 2026-12-06, R1206-04: "when not in
+  // fulslcreen"): full screen, floating, or on a phone (no room on the title line) they stay in the picture's corner as before.
+  const titleTarget = useRoomTitleTarget();
+  const titleWide = useRoomTitleWide();
+  const keysOnTitle = titleTarget !== null && titleWide && !staged && !pictureFloats;
+  /** `[ CHAT ]` on the title line (R1206-04): the chat column folded away, the picture taking the window's width. */
+  const chatFolded = useRoomChatFolded();
   /**
    * The shape of the room's own `<video>`, as its file says once it has loaded; kept against the file's address, not the play:
    * the same file named again keeps its element, which says its size only once (list 4).
@@ -2625,12 +2633,14 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         {visitorRoom ? null : <RoomCanvas roomId={roomId} context={canvasContext} visible={screen === 'canvas'} />}
         {/* The owner's own PC screen (SPEC-screens.md, phase 3): drawn, and connected, only while it is the chosen view. */}
         {screen === 'screen' ? <RoomScreen roomId={roomId} audio={canvasAudio && !visitorRoom} /> : null}
-        <RoomCornerKeys box={pictureBox}>
-          <VisualiserToggle roomId={roomId} audio={canvasAudio} />
-          {visitorRoom ? null : <CanvasToggle roomId={roomId} audio={canvasAudio} />}
-          <ScreenToggle roomId={roomId} audio={canvasAudio && !visitorRoom} />
-          {visitorRoom ? null : <SeenTogether roomId={roomId} />}
-        </RoomCornerKeys>
+        {keysOnTitle ? null : (
+          <RoomCornerKeys box={pictureBox}>
+            <VisualiserToggle roomId={roomId} audio={canvasAudio} />
+            {visitorRoom ? null : <CanvasToggle roomId={roomId} audio={canvasAudio} />}
+            <ScreenToggle roomId={roomId} audio={canvasAudio && !visitorRoom} />
+            {visitorRoom ? null : <SeenTogether roomId={roomId} />}
+          </RoomCornerKeys>
+        )}
         {/* Only over the picture itself, never over the canvas or the PC's screen in its place. */}
         {screen === 'picture' ? pictureBar : null}
         {pictureFloats ? <RoomFloatChrome host={pictureBox} drag={floatDrag} title={entryTitle ?? (music ? 'ROOM' : 'STREAM')} /> : null}
@@ -2720,7 +2730,9 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // Top to bottom (Luke, 2026-11-02): the QUEUE line, which opens the queue as its own window; the strip of
   // who is watching with what is on and what is next, newswire-style, the width of the chat; then the chat.
   const side = (
-    <div className={sideFrame.className} style={sideFrame.style as CSSProperties | undefined}>
+    // Folded by [ CHAT ] it is only hidden, never taken out: what is typed stays, and the windows it opens (QUEUE, the cog,
+    // DEVICES) are drawn over the page, so the music bar's keys still open them.
+    <div id="room-chat-column" className={chatFolded ? 'hidden' : sideFrame.className} style={chatFolded ? undefined : (sideFrame.style as CSSProperties | undefined)} data-room-chat-column={chatFolded ? 'folded' : 'open'}>
       {/* The edge between the picture and this column: dragged, the chat is wider or narrower (Luke, 2026-11-16). */}
       <RoomSideGrip />
       {/* One key for the queue window, where everything is added and seen (Luke, 2026-11-02). */}
@@ -2816,6 +2828,18 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   return (
     <div className={ROOM_ROOT}>
       {musicBarPart}
+      {/* Out here, not in the picture's box: a press on them must not reach the picture's own (a double press is fullscreen). */}
+      {keysOnTitle && titleTarget !== null
+        ? createPortal(
+            <>
+              <VisualiserToggle roomId={roomId} audio={canvasAudio} onTitle />
+              {visitorRoom ? null : <CanvasToggle roomId={roomId} audio={canvasAudio} onTitle />}
+              <ScreenToggle roomId={roomId} audio={canvasAudio && !visitorRoom} onTitle />
+              {visitorRoom ? null : <SeenTogether roomId={roomId} />}
+            </>,
+            titleTarget,
+          )
+        : null}
       {ended ? (
         <p className="text-label font-bold text-ink" role="status">
           {music ? 'THIS ROOM IS CLOSED.' : room.endedAt === null ? 'THIS STREAM WENT QUIET.' : 'STREAM ENDED.'}{' '}

@@ -35,6 +35,13 @@ export function roomSide(width: number | null): { className: string; style: Reco
 }
 /** What fills the rest of the side column: a live room's chat, your room's JUST YOU HERE. */
 export const ROOM_SIDE_BODY = 'flex flex-col gap-1 sm:min-h-0 sm:flex-1';
+/**
+ * The room's own keys on its window's title line (R1206-04): VIS, CANVAS, REMOTE, DEVICES and CHAT, drawn as the line's other
+ * keys are (`[ FIT ]`), in the title line's own ink, not the black-plate look they have in the picture's corner.
+ */
+export const ROOM_TITLE_KEY = 'cursor-pointer key px-1 py-0.75 text-label font-bold leading-none';
+/** The same, switched on (VIS showing, the canvas or a remote screen up): filled with the ink, its words in the paper. */
+export const ROOM_TITLE_KEY_PRESSED = 'cursor-pointer key key-fill key-on [--key-fill:var(--color-ink)] px-1 py-0.75 text-label font-bold leading-none text-paper';
 /** The settings key's mark: the cog, asked for as a symbol rather than a coloured emoji. */
 export const ROOM_COG = '⚙︎';
 

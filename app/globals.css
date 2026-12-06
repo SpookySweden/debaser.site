@@ -2083,6 +2083,21 @@ img {
     text-align: center;
   }
 
+  /* The room window's title line (Luke, 2026-12-06, R1206-04: "remove also the ----"): no rules, the name at the left, the
+     room's own keys right after it (`.title-after`), and the window's keys at the right end, the second rule's place kept
+     as a clear gap between them. */
+  .title-unruled::before {
+    display: none;
+  }
+
+  .title-unruled::after {
+    background-color: transparent;
+  }
+
+  .title-line > .title-after {
+    order: 0;
+  }
+
   /* On a phone a title with extras gets two rows: `——— TITLE ———` across the top, the count or the
      keys on their own row under it, at the right. One row squeezed the title to `FOR…` beside its
      keys. A grid rather than wrapping, because a wrapped flex row drops the *title* to the second row

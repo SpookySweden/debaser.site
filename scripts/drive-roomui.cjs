@@ -20,7 +20,11 @@
  *   7. [ □ ] fills the whole page down to the bar, even with a companion out (it asks the room for room above itself), at
  *      Luke's 3440x1440 and a laptop's 1366x768; the bar still works; [ ❐ ] puts it back.
  *
- *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6]
+ *   8. The room window's title line (Luke, 2026-12-06, R1206-04): VIS, CANVAS (REMOTE and DEVICES when they show) and the new
+ *      [ CHAT ] right after the room's name, no ruled lines; CHAT folds the chat column away and a reload keeps it; full screen
+ *      keeps VIS and CANVAS in the picture's corner.
+ *
+ *   node scripts/drive-roomui.cjs --base http://localhost:3317 [--only 1,3,2,4,5,6,7,8]
  *
  * Start the server with Temp/browse/dev-mock-rooms.cjs (every data source on mock, Supabase empty): nothing reaches the
  * live database, and the "account" is a made-up one in the browser's mock store. From the network it asks only a
@@ -372,7 +376,8 @@ async function queueLink(page, url) {
       }));
       console.log(`     folded: key ${JSON.stringify(folded.key)}; bar ${JSON.stringify(folded.bar)}`);
       await page.screenshot({ path: join(SHOTS, '4-folded.png') });
-      assert.match(folded.key ?? '', /ROOM\s*PRIVATE/, 'the folded key says what the room is: PRIVATE, not LIVE (beside the TV, R1201-33)');
+      // The dock key reads PRIVATE alone now (R1206-12; it read ROOM PRIVATE before): what the room is, not LIVE.
+      assert.match(folded.key ?? '', /^PRIVATE$/, 'the folded key says what the room is: PRIVATE, not LIVE (beside the TV, R1201-33)');
       assert.match(folded.bar ?? '', /PRIVATE/, 'and the bar along the foot is still the room\'s');
       pass('folded: the key above the player says PRIVATE beside the TV and the bar is the room\'s');
 
@@ -416,7 +421,7 @@ async function queueLink(page, url) {
       await page.waitForSelector('[data-corner-shelf] [data-room-shelf-key]', { timeout: 30000 });
       await page.waitForSelector('[data-stream-bar] [data-stream-bar-screen]', { timeout: 15000 });
       assert.equal(await page.locator(ROOM).getAttribute('data-minimized'), 'true', 'back folded, the window out of sight');
-      assert.match(await page.locator('[data-room-shelf-key]').innerText(), /ROOM\s*PRIVATE/, 'its key above the player');
+      assert.match((await page.locator('[data-room-shelf-key]').innerText()).trim(), /^PRIVATE$/, 'its key above the player, reading PRIVATE (R1206-12)');
       assert.match(await page.locator('[data-stream-bar]').innerText(), /PRIVATE[\s\S]*DRIVE VIDEO/, 'the room\'s bar along the foot, naming the video');
       assert.equal(await page.locator('[data-own-room-door]').count(), 0, 'not the shut room\'s [ ▲ ROOM ] door');
       const still = async () => page.evaluate(() => {
@@ -701,6 +706,101 @@ async function queueLink(page, url) {
         pass(`${size.width}x${size.height}: [ □ ] fills the whole page down to the bar (a companion out), the bar works, [ ❐ ] puts it back`);
       }
       await page.evaluate(() => localStorage.removeItem('debaser-companion'));
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+
+    if (wants(8)) {
+      console.log('8. THE TITLE LINE: VIS, CANVAS (REMOTE, DEVICES) AND CHAT RIGHT OF THE NAME, NO RULES; CHAT FOLDS AND IS KEPT; FULL SCREEN KEEPS THE CORNER');
+      // Luke, 2026-12-06 (R1206-04): "the vis, canvas and remote, need to be moved into the top bar when not in fulslcreen, to the
+      // right of "swedens room" remove also the ---- . chat needs to be collapsable with a new button that sits with those ones,
+      // devices is effectively also included with them now". At his laptop's width.
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await open(page, '/files?kind=video');
+      if ((await page.locator('[data-main-room-live]').count()) === 0) await pressPlay(page);
+      await page.waitForSelector('[data-main-room-live]', { timeout: 30000 });
+      if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
+      await page.evaluate(() => localStorage.removeItem('debaser.site.room-chat-folded.v1'));
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 15000 });
+      const line = await page.evaluate((room) => {
+        const title = document.querySelector(`${room} .title-line`);
+        const box = (element) => (element === null ? null : element.getBoundingClientRect());
+        const name = box(title.firstElementChild);
+        const keyOf = (selector) => box(title.querySelector(selector));
+        const style = (which) => getComputedStyle(title, which);
+        return {
+          name: title.firstElementChild.innerText.trim(),
+          nameRight: name.right,
+          vis: keyOf('[data-visualiser-toggle]'),
+          canvas: keyOf('[data-canvas-toggle]'),
+          chat: keyOf('[data-room-chat-key]'),
+          chatText: title.querySelector('[data-room-chat-key]')?.innerText.trim() ?? null,
+          fold: keyOf('[data-window-key="fold"]') ?? keyOf('button[aria-label^="Fold"]'),
+          // Every room key, wherever it is, must sit in the place after the name (REMOTE and DEVICES show only with a PC or another device).
+          strays: [...title.querySelectorAll('[data-visualiser-toggle], [data-canvas-toggle], [data-screen-toggle], [data-room-devices-key], [data-room-chat-key]')].filter((key) => key.closest('[data-title-after]') === null).length,
+          inCorner: document.querySelectorAll(`${room} [data-room-corner-keys]`).length,
+          before: style('::before').display,
+          after: style('::after').backgroundColor,
+        };
+      }, ROOM);
+      console.log(`     title line: ${JSON.stringify({ name: line.name, nameRight: Math.round(line.nameRight), vis: Math.round(line.vis.left), canvas: Math.round(line.canvas.left), chat: Math.round(line.chat.left), fold: Math.round(line.fold.left), before: line.before, after: line.after })}`);
+      await page.screenshot({ path: join(SHOTS, '8-title-line.png') });
+      assert.match(line.name, /'S ROOM$/, `the title line starts with the room's own name (${line.name})`);
+      assert.ok(line.vis.left > line.nameRight && line.vis.left - line.nameRight < 40, `[ VIS ] sits right after the name (name ends ${Math.round(line.nameRight)}, VIS at ${Math.round(line.vis.left)})`);
+      assert.ok(line.canvas.left > line.vis.left && line.chat.left > line.canvas.left, 'then [ CANVAS ], then [ CHAT ], in that order');
+      assert.equal(line.chatText, '[ CHAT ]', 'the new key reads [ CHAT ]');
+      assert.ok(line.chat.right < line.fold.left, 'and all of them before the window\'s own keys at the right end');
+      assert.equal(line.strays, 0, 'no room key (VIS, CANVAS, REMOTE, DEVICES, CHAT) anywhere else on the title line');
+      assert.equal(line.inCorner, 0, 'not in the picture\'s corner any more while the window is not full screen');
+      assert.equal(line.before, 'none', 'no ruled line before the name');
+      assert.equal(line.after, 'rgba(0, 0, 0, 0)', 'no ruled line after it either (its place is a clear gap)');
+      pass('your room\'s title line: NAME\'S ROOM [ VIS ] [ CANVAS ] [ CHAT ], no ruled lines, the window\'s keys at the right');
+
+      // The keys still work from the title line: VIS on, then off.
+      await page.locator(`${ROOM} .title-line [data-visualiser-toggle]`).click();
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle="on"]`, { timeout: 5000 });
+      await page.locator(`${ROOM} .title-line [data-visualiser-toggle]`).click();
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle="off"]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM}[data-dock-window]`).getAttribute('data-minimized'), null, 'pressing it moved nothing and folded nothing');
+      pass('[ VIS ] on the title line switches the visualiser on and off');
+
+      // [ CHAT ]: folds the chat column away, the picture takes the width; kept after a reload; pressed again it is back.
+      const pictureWidth = async () => (await rectOf(page, `${ROOM} [data-room-picture]`))?.width ?? 0;
+      const openWidth = await pictureWidth();
+      await page.locator(`${ROOM} [data-room-chat-key]`).click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-column="folded"]`, { state: 'attached', timeout: 5000 });
+      await sleep(400);
+      const folded = { chat: await page.locator(`${ROOM} #watch-chat`).isVisible(), picture: await pictureWidth(), key: await page.locator(`${ROOM} [data-room-chat-key]`).getAttribute('aria-expanded') };
+      await page.screenshot({ path: join(SHOTS, '8-chat-folded.png') });
+      assert.equal(folded.chat, false, 'folded: the chat box is out of sight');
+      assert.ok(folded.picture > openWidth + 100, `and the picture is wider for it (${Math.round(openWidth)} -> ${Math.round(folded.picture)})`);
+      assert.equal(folded.key, 'false', 'the key says the chat is folded');
+      await open(page, '/files?kind=video');
+      if ((await page.locator(ROOM).getAttribute('data-minimized')) === 'true') await page.locator('[data-room-shelf-key] button').click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-key]`, { timeout: 30000 });
+      assert.equal(await page.locator(`${ROOM} [data-room-chat-column]`).getAttribute('data-room-chat-column'), 'folded', 'after a reload the chat is still folded (kept in this browser)');
+      await page.locator(`${ROOM} [data-room-chat-key]`).click();
+      await page.waitForSelector(`${ROOM} [data-room-chat-column="open"]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM} #watch-chat`).isVisible(), true, 'pressed again, the chat is back');
+      assert.equal(await page.evaluate(() => localStorage.getItem('debaser.site.room-chat-folded.v1')), null, 'and the browser keeps it open');
+      pass('[ CHAT ] folds the chat away (the picture wider), a reload keeps it folded, and it comes back');
+
+      // Full screen keeps what it had: the keys in the picture's corner. Out of it, they are back on the title line.
+      const ROOM_FULL = 'button[aria-label="Fullscreen"]:not([data-site-fullscreen-key])';
+      await page.waitForFunction((sel) => document.querySelector(sel) !== null, ROOM_FULL, { timeout: 20000 });
+      await page.evaluate((sel) => document.querySelector(sel).click(), ROOM_FULL);
+      await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 8000 });
+      await page.waitForFunction(() => document.fullscreenElement.querySelector('[data-room-corner-keys] [data-visualiser-toggle]') !== null, null, { timeout: 5000 });
+      const full = await page.evaluate((room) => ({
+        corner: document.fullscreenElement.querySelectorAll('[data-room-corner-keys] [data-visualiser-toggle], [data-room-corner-keys] [data-canvas-toggle]').length,
+        onTitle: document.querySelectorAll(`${room} .title-line [data-visualiser-toggle]`).length,
+      }), ROOM);
+      await page.screenshot({ path: join(SHOTS, '8-fullscreen.png') });
+      assert.deepEqual(full, { corner: 2, onTitle: 0 }, 'full screen: VIS and CANVAS are in the picture\'s corner, as before');
+      await page.evaluate(() => document.exitFullscreen());
+      await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 8000 });
+      await page.waitForSelector(`${ROOM} .title-line [data-visualiser-toggle]`, { timeout: 5000 });
+      assert.equal(await page.locator(`${ROOM} [data-room-corner-keys]`).count(), 0, 'out of full screen they are back on the title line, not the corner');
+      pass('full screen keeps VIS and CANVAS in the picture\'s corner; out of it they are on the title line again');
       await page.setViewportSize({ width: 1440, height: 900 });
     }
 

@@ -98,6 +98,13 @@ type DockWindowProps = {
    * pointer-down, as the keys here do, or pressing it would start a drag.
    */
   titleKeys?: ReactNode;
+  /**
+   * Keys that sit right after the window's name rather than at the right end (the room window's VIS, CANVAS, REMOTE, DEVICES and
+   * CHAT, R1206-04). Each stops its own pointer-down, as `titleKeys` do.
+   */
+  titleAfter?: ReactNode;
+  /** The title line without its two ruled lines either side of the name: the name sits at the left (the room window, R1206-04). */
+  titleUnruled?: boolean;
   /** Half see-through, frame and all: for a window whose whole job is to change what is behind it (the AQUARIUM window). */
   seeThrough?: boolean;
   children: ReactNode;
@@ -221,6 +228,8 @@ export default function DockWindow({
   aboveBottomBar = false,
   headroom,
   titleKeys,
+  titleAfter,
+  titleUnruled = false,
   seeThrough = false,
   children,
 }: DockWindowProps) {
@@ -345,10 +354,15 @@ export default function DockWindow({
       <div data-surface="window" className={`frame bg-sun-pale flex ${managed ? 'h-full' : 'max-h-full'} flex-col`}>
         <div
           {...titleHandlers}
-          className={`${WINDOW_TITLE_BAR} cursor-move touch-none select-none`}
+          className={`${WINDOW_TITLE_BAR} cursor-move touch-none select-none${titleUnruled ? ' title-unruled' : ''}`}
           title={grouped ? 'SHAKE WHILE DRAGGING TO DETACH' : status}
         >
           <span className="truncate">{title}</span>
+          {titleAfter === undefined ? null : (
+            <span className="title-after flex items-center gap-1" data-title-after>
+              {titleAfter}
+            </span>
+          )}
           <span className="flex items-center gap-2">
             {badge === undefined ? null : <span>{badge}</span>}
             <WindowKeys>
