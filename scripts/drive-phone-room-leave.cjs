@@ -18,8 +18,10 @@
  *  8. A third stream ended from elsewhere (another page of the account) while you stay on it: a thumb-bar key goes
  *     straight through, and one back from there opens the room again (the guard's step went with the guard).
  *  9. A stream someone else hosts: a thumb-bar key goes straight through.
+ * 11. The room screen gone by a move the guard never saw (the drive moves the screen with the dev server's own router, as
+ *     any unguarded way out would): the guard goes with the screen, and a thumb-bar key goes straight through.
  * 10. Nothing sideways at 390 with the question up.
- * Red: on main's code steps 1, 2 and 4-6 fail; with a guard planted that is never cleared, 7 and 8 fail. Hard limit 6 minutes.
+ * Red: on main's code steps 1-6 fail; with a guard planted that is never cleared, 11 fails (a held link). Hard limit 6 minutes.
  */
 const { open, goto, close } = require('./browser.cjs');
 
@@ -47,7 +49,7 @@ setTimeout(async () => {
 const UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const ME = 'drive-leave';
 const OTHER = 'drive-leave-other';
-const ROOMS = { a: 'drive-leave-a', b: 'drive-leave-b', c: 'drive-leave-c', theirs: 'drive-leave-theirs' };
+const ROOMS = { a: 'drive-leave-a', b: 'drive-leave-b', c: 'drive-leave-c', d: 'drive-leave-d', theirs: 'drive-leave-theirs' };
 
 // Once per run (a localStorage mark): the account, and the streams, live (their last write ahead of now, so none goes quiet mid-drive).
 const SEED = `(() => {
@@ -63,7 +65,7 @@ const SEED = `(() => {
     const profile = (id, name) => ({ userId: id, displayName: name, bio: '', tags: [], comments: [], updatedAt: at, privacySeen: true });
     localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { '${ME}': profile('${ME}', 'TEST DRIVE'), '${OTHER}': profile('${OTHER}', 'OTHER ACCOUNT') } }));
     const room = (id, host, label) => ({ id, originalHostId: host, originalHostLabel: label, hostId: host, forumThreadId: null, currentEntryId: null, positionSeconds: 0, isPlaying: false, startedAt: at, updatedAt: ahead, endedAt: null, origin: 'stream', isPublic: true, privacy: 'open', clearedAt: null, name: id.toUpperCase(), topic: null, addMode: 'anyone', guestsCanTalk: true });
-    const mine = [${JSON.stringify(ROOMS.a)}, ${JSON.stringify(ROOMS.b)}, ${JSON.stringify(ROOMS.c)}];
+    const mine = [${JSON.stringify(ROOMS.a)}, ${JSON.stringify(ROOMS.b)}, ${JSON.stringify(ROOMS.c)}, ${JSON.stringify(ROOMS.d)}];
     const rooms = [...mine.map((id) => room(id, '${ME}', 'TEST DRIVE')), room(${JSON.stringify(ROOMS.theirs)}, '${OTHER}', 'OTHER ACCOUNT')];
     const crowns = rooms.map((held) => ({ roomId: held.id, userId: held.hostId, givenBy: held.hostId, givenAt: at }));
     const members = rooms.map((held) => ({ roomId: held.id, userId: held.hostId, label: held.originalHostLabel, removedAt: null }));
@@ -224,6 +226,16 @@ async function settle(page, ms = 4000) {
     await tapThumb(page, keysT[0]);
     const through9 = await until(async () => pathOf(page) === keysT[0], 6000);
     ok('9 a stream someone else hosts: a thumb-bar key goes straight through, no question', through9 && (await questions(page)) === 0, pathOf(page));
+
+    /* 11. The room screen gone by a move the guard never saw: the guard goes with it. */
+    await enter(page, ROOMS.d);
+    await page.evaluate(() => window.next.router.push('/m/forum'));
+    const moved = await until(async () => pathOf(page) === '/m/forum', 10000);
+    ok('11 setup: the screen moved off stream D without the guard (the dev router)', moved, pathOf(page));
+    const keysD = (await thumbKeys(page)).filter((href) => href !== pathOf(page));
+    await tapThumb(page, keysD[0]);
+    const through11 = await until(async () => pathOf(page) === keysD[0], 6000);
+    ok('11 with the room screen gone the guard is gone: a thumb-bar key goes straight through', through11 && (await questions(page)) === 0, `${pathOf(page)} (wanted ${keysD[0]})`);
 
     ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (error) {

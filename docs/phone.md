@@ -328,6 +328,19 @@ router) and tests what it draws, including that every key carries its words for 
   MEDIA's WATCH IN A ROOM on the phone: not yet.
 - **LEAVE:** your own main room is not left by it (it plays on, as when its window is folded on a computer); anybody
   else is asked about an unsaved canvas first, and a live room's host who hosts next.
+- **Walking away without LEAVE (R1202-03):** a live stream's host who leaves any other way (a thumb-bar or top-line key,
+  any same-site link, ◀, the edge swipe, Android's back, a link the app opens, a window the site opens as a screen, the
+  COMMS banner) gets the same question first, and the screen stays until it is answered. END STREAM or LEAVE goes where
+  they were going (the last way out pressed: a second key while the question is up only changes that, never a second
+  question); STAY stays. One guard at a time, `app/lib/phone/leave-guard.ts`, set by `PhoneRoom` only while there is a
+  question to ask (you host, the stream is live, not your own room, not a music room) and cleared on every way out: the
+  room screen goes, the stream ends, hosting passes on, you sign out. Back can't be asked about before it happens, so
+  while the guard is set the room keeps one history step of its own on top (as a sheet does); back takes it, the question
+  comes up and the step goes back, so one more back asks again. Leaving replaces or skips the step and clearing takes it
+  back, so one back from the screen you land on opens the room's address, as without the guard. A link is clicked again
+  once the step is gone, so it does what it always does (DESKTOP still loads the desktop page). The room's own close says
+  it was left a second time once END STREAM ends the stream; `PhoneRoom` acts on the first only. Not covered: closing
+  the tab or the app (the room hands itself over once the tab is gone, as on a computer). The desktop is unchanged.
 - **Not on the phone (desktop only for now, Q4's default):** SCREENS and REMOTE (sharing a screen or a device into a
   room). The picture's float key (PIP) does nothing on the phone: the picture already fills the screen.
 
@@ -707,6 +720,16 @@ whenever the art registry should list them.
   box is on screen and nothing covers it; LEAVE goes back to STREAM; GO LIVE opens your room with its settings on WHO
   CAN JOIN, fitting 390; no desktop room window opens at any point. Red first (`--red`: the drive stops the phone tab
   hearing the room): the jump step fails, everything else passes.
+- R1202-03 (2026-12-06, `scripts/drive-phone-room-leave.cjs` through `Temp/run-mock-drive.cjs`, run on the gaming PC,
+  23 of 23): a phone (390x700) hosting seeded live streams. A thumb-bar key asks NOBODY ELSE IS HERE. END THE STREAM? and
+  the screen stays; a second key opens no second question; STAY stays; back asks, and after STAY back asks again; a key
+  while back's question is up, then END STREAM, lands on that key's screen with the stream ended, one back opens the
+  room's address and a second the screen before it; after LEAVE (END STREAM) a key on STREAM goes straight through; a
+  stream ended elsewhere while you stay on it: a key goes straight through and one back opens the room again; a stream
+  someone else hosts: straight through; the screen moved off a stream by the dev server's own router (a way out the
+  guard never sees): the guard goes with it and a key goes straight through; nothing sideways at 390 with the question
+  up. Red first: on main's code 13 of 21 (every ask failing); with a guard planted that is never cleared, step 11 fails
+  (the key is held).
 - HISTORY's PLAY, the coordinator's (B) (2026-12-02, `drive-phone-rooms.cjs --serve` step 8, 20 of 20): PLAY on a video
   in MY MUSIC's HISTORY on the phone lands on `/m/room/<id>` with that video on, and no desktop room window opens. Red
   first (`--red`): 19 of 20, step 8 alone failing. `Temp/check-play-unopened.cjs` (5 cases: the desktop's PLAY with no
