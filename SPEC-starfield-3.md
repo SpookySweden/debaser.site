@@ -15,6 +15,46 @@ So: no questions to Luke on this SPEC. The coordinator settles every choice unde
 the smaller ones and writes them here. "Universe Sandbox 2" is the genre only: nothing of that game's look, interface,
 names, sounds or assets; every tool is named in the site's own words, and nothing calls this a recreation.
 
+## Luke's additions (2026-12-06, later; these OVERRIDE anything below that disagrees)
+2026-12-06 ~16:58Z: "regarding cylical omega, make sure that like in universe sandbox 2 you can click on a body to edit
+its proportions with all the same aspects."
+2026-12-06 ~17:00Z: "regarding cyclical omega, ensure it runs well even on poorer hardware, find ways with lods and keeping
+necessary things loaded and using the servers ram if that somehow helps, find ingenious enginuitive ways also you mentioned
+something about "frozen in point b" i want the simulation to still be running when zoomed in on a system and i want the
+process of zooming in to have the same inspiration as we had in starfield plus when loading lods and zooming on a planet"
+Settled by coordinator-1206 under those words:
+- **D6 EDIT EVERYTHING:** click any body (sun, planet, moon, black hole, added body) and its card lists every property the
+  simulation actually uses, each editable live: mass, radius, density (from the two), surface temperature / brightness for
+  suns, spin, velocity (speed and direction, drag-to-aim on the body), orbit (distance, eccentricity, inclination, shown and
+  set), composition/type (rock, ice, gas, star class, dwarf, hole), atmosphere and rings where the body has them, and its
+  moons (add, remove). A change acts at once: a heavier sun pulls harder, a faster planet takes a wider orbit, a body made a
+  hole swallows. Units real (from `bodies.ts`), with a plain tip per row. `[ RESET ]` restores the rails exactly. Push 5 is
+  widened to this; the original card was mass, radius, speed and orbit only. Our own words and layout: no copied look.
+- **D7 NEVER FROZEN INSIDE A SYSTEM:** POINT B's stillness is the COSMOS scale only (the web stops). Zoomed into any galaxy
+  or system, orbits, spins and live gravity keep running in every phase, POINT B included. The phase still decides WHAT is
+  there (young suns, dwarfs, holes); it never stops the motion. This replaces "POINT B = the galaxy is not stepped" in How it
+  works and push 3's "POINT B frames identical inside a galaxy" (that proof becomes: inside a galaxy at POINT B, orbits
+  advance and only the cosmos web is still).
+- **D8 THE ZOOM FEELS LIKE STARFIELDPLUS'S:** every rung change loads the way STARFIELDPLUS's close-ups and DESCENT do:
+  coarse first, then detail refining in place as it arrives (its dithered progressive look), never a blank or a pop. The
+  dive (push 2) and system/planet close-ups reuse STARFIELDPLUS's own loading path by import wherever it fits.
+- **D9 RUNS WELL ON POORER HARDWARE** (reference machine: the LAPTOP, Ryzen 5 3500U with Vega 8, 5.9 GB: the cosmos, a
+  galaxy and a system view each hold 30 fps there at the AUTO step it picks, measured alone and labelled LAPTOP):
+  (a) LOD rungs by distance with hysteresis; only the rung in view and its two neighbours are resident; the next rung is
+      prefetched in the worker's idle time while the zoom heads toward it; far bodies drawn as cheap stand-ins;
+  (b) a frame governor: AUTO steps detail down on measured frame time and back up only after a quiet spell (no flapping);
+  (c) KEEP LOADED: generated galaxies and atlases kept in an in-memory LRU in the worker plus IndexedDB, so a revisit is
+      instant and a reload doesn't regenerate;
+  (d) THE SERVER HELPS (Luke: "using the servers ram if that somehow helps"): everything is a pure function of seeds, so
+      SERVER can pre-bake the expensive pieces (the cycle's field, 63-102 ms each; galaxy atlases) once and keep them in
+      its RAM (bounded LRU, a disk copy for restarts) behind one small read-only, cacheable route. A weak client fetches the
+      bytes instead of computing them; the bytes must equal the local computation exactly (checked), and the client falls
+      back to computing locally whenever the route is slow or down. No accounts, no database, no per-user data; rate-limited.
+  (e) the graphics-card path where it helps (D4), CPU Barnes-Hut where it doesn't; a hidden tab draws nothing.
+- **Who builds what:** CYCLICAL builds (a)-(c), (e)'s wiring, D6-D8 in its pushes. GRAVITY builds (d) as its push 4
+  (the route, the server cache and the client fetch-or-compute helper, given the pure functions by CYCLICAL), after its
+  three physics pushes. Weak-hardware numbers on the LAPTOP ride every push from 2 on.
+
 ## The decisions (coordinator-1206, 2026-12-06, under Luke's words)
 - **D1 WHERE:** the background stays calm behind the windows, as CYCLICAL OMEGA is today. A full-screen **SANDBOX** mode
   works every control: the windows are tucked away, ESC returns them. It reuses STARFIELDPLUS's FULLSCREEN and HIDE WINDOW
