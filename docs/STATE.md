@@ -218,8 +218,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   reads only your own lines (with to whom); any owned row naming someone else is dropped whatever the database sends;
   visitors and guests refused before a read. Database half asks as the member (their token, public key, never the service
   key); mock half uses mock tables made for the mock account (the mock repositories' rows live in the browser). Check
-  `scripts/check-export-contents.cjs` (tracked; red 5/5). Next: push 2, the SERVER job `/api/account/export` (plan lines,
-  code-reviewer and security read first).
+  `scripts/check-export-contents.cjs` (tracked; red 5/5). Push 2 "the job" live (8238779b, 2026-12-06), still nothing on
+  screen until push 4: `/api/account/export` on SERVER (POST start, GET state then a one-time ticket, DELETE) builds your
+  zip streamed into `export/` beside the site's tmp folder: your own rows plus your own uploads only (the public buckets,
+  your own folder, the house storage address only, never the service key), one zip a day each, 10 GB free kept, a zip
+  deleted once fetched or after 30 minutes, leftovers swept at start-up (fire-and-forget in `instrumentation.ts`). Check `scripts/check-export-job.cjs` (10
+  steps; red `scripts/red-export-job.cjs` 23/23), mock drive 7/7. Live read as TEST ACCOUNT A: zip made and fetched once
+  (216 KB, checksums good, 2 uploads, 2 files left out as odd addresses), 0 addresses on the old cloud host; A's day is
+  now used. Next: push 3, the page in the zip (OPEN-ME.html), then push 4 the key.
 - CYCLICAL OMEGA (R1205-12, SPEC-starfield-2.md, Luke's cosmology as a background; 5 pushes, built from the gaming PC
   lane): push 1 "the rails" live (95635bf5, 2026-12-05), nothing on screen. The one shared universe on the real clock (an
   hour a cycle, his seven phase words), the sticky-web field, every dot's fate, holes that only grow and are carried into
