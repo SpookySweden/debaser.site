@@ -108,7 +108,7 @@ for (const file of AWAITING_LUKE) {
 // GRAVITY 2026-12-06: physics core not wired yet; remove when CYCLICAL's engine imports it (SPEC-starfield-3 push 4).
 // The coordinator's word (2026-12-06): an allowance, not a red check on main while it waits. An entry fails once a module
 // outside this list imports it (then it is wired: take it off), or once it is gone, so the list cannot outlive its reason.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/nbody.ts', 'app/lib/backdrops/cyclical/octree.ts']);
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/nbody.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);

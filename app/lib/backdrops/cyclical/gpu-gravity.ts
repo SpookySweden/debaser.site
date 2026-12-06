@@ -30,7 +30,7 @@
  * Rewind: on this path take snapshots through `gravity.snapshot()` / `gravity.restore()`, not `ringTick(ring, world)`
  * straight on the world (that would skip collecting the frame in flight).
  */
-import { ClampToEdgeWrapping, DataTexture, FloatType, NearestFilter, RGBAFormat, WebGLRenderer, type ShaderMaterial, type WebGLRenderTarget } from 'three';
+import { ClampToEdgeWrapping, FloatType, NearestFilter, WebGLRenderer, type DataTexture, type ShaderMaterial, type WebGLRenderTarget } from 'three';
 import { GPUComputationRenderer } from 'three/examples/jsm/misc/GPUComputationRenderer.js';
 import { HOLE, MOST_EVENTS, addBody, clearWorld, cpuGravity, newWorld, positionsOut, removeBody, restore as restoreWorld, setBody, snapshot as snapshotWorld, takeEvents as takeWorldEvents, type Advanced, type BodyInit, type Gravity, type Limits, type Snapshot, type World } from './nbody';
 import { pairsOrOctree } from './octree';
