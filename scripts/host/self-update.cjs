@@ -9,6 +9,14 @@
  * written to logs\update.log, and is not retried until a newer commit arrives. One run at a time (update.lock): a run
  * asked while another builds is skipped, with a line in the log, and deploy-status asks again when the lock has gone.
  *
+ * THE LOCK OF A LIVE BUILD IS NEVER TAKEN (coordinator-1206, 2026-12-06): at 18:04Z a run took the lock of one still
+ * building (its build had waited 15 min in heavy-step's queue and run 19 min under load: the lock was 42 min old and read
+ * as dead) and reset that run's folder under its build. Now the lock is rewritten every minute all through a run (a keeper
+ * process beside each long child: clone, npm ci, the build and its queue; the settle and download waits touch it too), and
+ * a lock counts as stale only when the process it names has ended (a live pid that is not a self-update counts as ended:
+ * Windows reuses pids). An unreadable lock keeps the 40-minute age rule; a live self-update whose lock has not been
+ * rewritten for 3 hours counts as stuck.
+ *
  * The build goes through the sessions' heavy-step.cjs (HEAVY below), so it takes SERVER's turn or second lane with their
  * builds and drives, but waits for them at most 5 minutes (--wait-max 5), then builds beside them: a deploy is never half an
  * hour late behind a claimed drive (coordinator-1204, 2026-12-04). When HEAVY is missing, or is an older heavy-step that
@@ -25,13 +33,21 @@
  * After a switch it asks the new site for DISCOVER's packed map once (R1130-54, Luke 2026-12-02: "Yes, add it"), so the first reader
  * does not wait for it. That never fails or delays an update: it runs after the lock is let go, and every problem is only a line in the log.
  *
+ * RUNS AT ABOVE-NORMAL PRIORITY (Luke, 2026-12-06 ~18:50Z: "Above normal": rebuilds finish fastest; his games on SERVER may
+ * stutter for the few minutes one runs). The task DebaserUpdate starts this at Task Scheduler's priority 7 (below normal),
+ * which Windows hands down to every child; on a busy SERVER the 18:34Z run's git reset had 0.73 s of processor in 6 min. So
+ * the first thing a run does is raise itself to above normal (never lowers a higher one). Windows hands only below-normal
+ * and idle down to children: the children of an above-normal process start at normal, so git and npm ci run at normal
+ * (never below it again), and heavy-step raises the build's own tree to above normal (its HOSTING-UPDATE watcher).
+ * RUN_PRIORITY below is the one setting.
+ *
  * The site's settings (server keys, the Supabase address) live in G:\DEBASER-HOST\site.env and are copied into the
  * building copy as .env.production.local before each build.
  *
  *   node self-update.cjs            the normal run
  *   node self-update.cjs --force    rebuild even when the served copy is already on origin/main
  */
-const { execFileSync, spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync, spawn } = require('node:child_process');
 const { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync, appendFileSync, statSync } = require('node:fs');
 const { createHash } = require('node:crypto');
 const { join } = require('node:path');
@@ -42,7 +58,10 @@ const SERVICES = join(HOST, 'services.json');
 const SETTINGS = join(HOST, 'site.env');
 const LOG = join(HOST, 'logs', 'update.log');
 const STATUS = join(HOST, 'logs', 'update-status.json');
-const LOCK = join(HOST, 'update.lock');
+const LOCK = process.env.DEBASER_UPDATE_LOCK_FOR_TEST || join(HOST, 'update.lock'); // the override is for the lane test only
+const LOCK_TOUCH_MS = Number(process.env.DEBASER_UPDATE_LOCK_TOUCH_MS) > 0 ? Number(process.env.DEBASER_UPDATE_LOCK_TOUCH_MS) : 60 * 1000;
+const LOCK_AGE_RULE_MS = 40 * 60 * 1000; // an unreadable lock only
+const LOCK_STUCK_MS = 3 * 60 * 60 * 1000; // a live holder that stopped rewriting its lock
 // The lane folder every session's brief names (docs/sessions.md); a real folder, not under the Claude app's Packages box.
 const HEAVY = 'C:\\Users\\lukek\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\side-session-notes\\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383\\heavy-step.cjs';
 const WAIT_MAX_MIN = '5';
@@ -102,22 +121,69 @@ function waitForSettle({ status, now = Date.now, sleep = sleepSync, siteCommit =
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const readJson = (file, fallback) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; } };
 
+// ---- The lock (coordinator-1206, 2026-12-06: refreshed all through a run; stale only when its process has ended) ----------
+/** Whether a pid is a running self-update (a reused pid is not). Unsure (the question fails): a live pid counts. */
+function selfUpdateAlive(pid) {
+  try { process.kill(pid, 0); } catch (err) { if (err.code !== 'EPERM') return false; }
+  try {
+    const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${Number(pid)}').CommandLine`], { encoding: 'utf8', windowsHide: true, timeout: 30000 });
+    return /self-update/i.test(out);
+  } catch { return true; }
+}
+/** The whole decision, with no clock or process table: text (the lock's contents), ageMs (since last written; null: none). */
+function decideLock({ text, ageMs, isAlive }) {
+  if (ageMs === null || ageMs === undefined) return { take: true, why: 'no lock' };
+  const pid = Number(String(text || '').trim());
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return ageMs < LOCK_AGE_RULE_MS ? { take: false, why: `an unreadable lock, ${Math.round(ageMs / 60000)} min old (under 40)` } : { take: true, why: `an unreadable lock, ${Math.round(ageMs / 60000)} min old` };
+  }
+  if (!isAlive(pid)) return { take: true, why: `its run (pid ${pid}) has ended` };
+  if (ageMs >= LOCK_STUCK_MS) return { take: true, why: `pid ${pid} lives but has not rewritten the lock for ${Math.round(ageMs / 60000)} min: stuck` };
+  return { take: false, why: `pid ${pid}, alive, lock rewritten ${Math.round(ageMs / 60000)} min ago` };
+}
+/** A keeper process that rewrites the lock every LOCK_TOUCH_MS while this run lives and the lock still names it. Returns its stop. */
+function keepLockFresh() {
+  const js = `const fs=require('fs');const L=${JSON.stringify(LOCK)};const P=${process.pid};setInterval(()=>{try{process.kill(P,0)}catch(e){if(e.code!=='EPERM')process.exit(0)}try{if(fs.readFileSync(L,'utf8').trim()===String(P))fs.writeFileSync(L,String(P))}catch{}},${LOCK_TOUCH_MS})`;
+  let child = null;
+  try { child = spawn(process.execPath, ['-e', js], { stdio: 'ignore', windowsHide: true }); child.on('error', () => {}); } catch { return () => {}; }
+  return () => { try { child.kill(); } catch { /* gone */ } };
+}
+
 function run(cwd, command, args, env) {
-  const r = spawnSync(command, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  const stopKeeper = keepLockFresh(); // a clone, npm ci or the build (its heavy-step queue too) can run for longer than an hour
+  let r;
+  try {
+    r = spawnSync(command, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  } finally {
+    stopKeeper();
+  }
   appendFileSync(LOG, (r.stdout || '') + (r.stderr || ''));
   return r.status === 0;
 }
 
+const RUN_PRIORITY = 'PRIORITY_ABOVE_NORMAL'; // Luke 2026-12-06: "Above normal"; 'PRIORITY_NORMAL' if his games stutter too much
+/** Raises this process to RUN_PRIORITY when it runs lower (the task's priority 7 is below normal); its children then start at normal, not below. */
+function runAboveNormal() {
+  const os = require('node:os');
+  const TARGET = os.constants.priority[RUN_PRIORITY];
+  try {
+    const was = os.getPriority(0);
+    if (was > TARGET) { os.setPriority(0, TARGET); return { was, now: os.getPriority(0) }; }
+    return { was, now: was };
+  } catch (e) {
+    return { was: null, now: null, why: e.message };
+  }
+}
+
 function main() {
   let switched = false;
-  // One run at a time; a lock older than 40 minutes is a run that died.
+  // One run at a time: a lock is taken over only when the run it names has ended (decideLock above).
   let lockAge = null;
-  try { lockAge = Date.now() - statSync(LOCK).mtimeMs; } catch { /* no lock */ }
-  if (lockAge !== null && lockAge < 40 * 60 * 1000) {
-    let holder = '?';
-    try { holder = readFileSync(LOCK, 'utf8').trim() || '?'; } catch { /* gone just now */ }
-    return log(`asked while a build runs (update.lock, pid ${holder}, ${Math.round(lockAge / 60000)} min old): skipped; that build finishes first`);
-  }
+  let lockText = '';
+  try { lockAge = Date.now() - statSync(LOCK).mtimeMs; lockText = readFileSync(LOCK, 'utf8'); } catch { /* no lock */ }
+  const lockSays = decideLock({ text: lockText, ageMs: lockAge, isAlive: selfUpdateAlive });
+  if (!lockSays.take) return log(`asked while a build runs (update.lock: ${lockSays.why}): skipped; that build finishes first`);
+  if (lockAge !== null) log(`update.lock taken over: ${lockSays.why}`);
   writeFileSync(LOCK, String(process.pid));
   try {
     const services = readJson(SERVICES, []);
@@ -231,10 +297,11 @@ async function warmDiscover(target) {
   }
 }
 
-module.exports = { decideSettle, waitForSettle, markWarmed, SETTLE_MAX_MS };
+module.exports = { decideSettle, waitForSettle, markWarmed, SETTLE_MAX_MS, decideLock, selfUpdateAlive, keepLockFresh, run, LOCK_STUCK_MS, runAboveNormal };
 
 // Only when run as the program (the DebaserUpdate task, deploy-status), never when a check loads the settle rule.
 if (require.main === module) {
+  runAboveNormal();
   if (main()) {
     const target = readJson(STATUS, {}).serving;
     if (target) warmDiscover(String(target));
