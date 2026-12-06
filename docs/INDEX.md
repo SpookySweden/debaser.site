@@ -146,7 +146,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | File | What | ≈ tokens |
 |---|---|---|
 | `SPEC-leaguebot-20.md` | LEAGUEBOT 20, more specific game data, Riot's icons on the stats, twenty features (card R1201-20; 2026-12-01) | 17936 |
-| `SPEC-leaguebot-builds.md` | LEAGUEBOT BUILDS, a build searcher with every change noted, plain-word build questions, and a Deadlock-inspired LEAGUEBOT (card R1205-08; 2026-12-05) | 16100 |
+| `SPEC-leaguebot-builds.md` | LEAGUEBOT BUILDS, a build searcher with every change noted, plain-word build questions, and a Deadlock-inspired LEAGUEBOT (card R1205-08; 2026-12-05) | 17013 |
 | `SPEC-leaguebot-live-champs.md` | LEAGUEBOT LIVE, pick any champion (2026-11-22) | 3319 |
 | `SPEC-leaguebot-restyle.md` | LEAGUEBOT RESTYLE (as built) | 2432 |
 | `SPEC-leaguebot-timescale.md` | LEAGUEBOT TIME, a scale of game time, then a friendlier LEAGUEBOT (card R1130-31; 2026-11-30) | 5550 |
@@ -159,7 +159,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 8947 |
-| `docs/STATE.md` | State of the site (the one current picture) | 30921 |
+| `docs/STATE.md` | State of the site (the one current picture) | 31958 |
 | `docs/commands.md` | Commands | 5733 |
 | `docs/decisions.md` | Luke's standing decisions | 5484 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |
@@ -180,10 +180,12 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-download-my-things.md` | DOWNLOAD MY THINGS (R1130-69) | 2496 |
 | `SPEC-downloads-playlists.md` | downloads and playlists (Luke, 2026-12-01; cards R1201-41, R1201-42, R1201-43, R1201-44) | 9220 |
 | `SPEC-free-models.md` | FREE MODELS (Luke, 2026-11-30) | 5819 |
-| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 4987 |
+| `SPEC-listen-offline.md` | SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23) | 3100 |
+| `SPEC-pixel-mode.md` | PIXEL MODE in ANIMATE (SPEC-pixel-mode.md) | 7025 |
 | `SPEC-player-tv.md` | a little TV in the player bar, and the character who watches it (Luke, 2026-11-28) | 2390 |
+| `SPEC-playlist-versions.md` | SPEC-playlist-versions.md: an imported song's other versions, shown neatly, the best one playing (card R1206-06) | 2014 |
 | `SPEC-profile-pages.md` | profile pages (R1205-11, PROFILE PAGES) | 5533 |
-| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 6927 |
+| `SPEC-starfield-2.md` | CYCLICAL OMEGA (STARFIELD-2, R1205-12) — DRAFT, waiting for Luke's OK | 7861 |
 | `SPEC-starfield-descent.md` | STARFIELD DESCENT (R1204-02) | 2990 |
 | `SPEC-up-next.md` | UP NEXT, YOUR YOUTUBE in queue search, and suggestions that learn from more (Luke, 2026-11-28) | 5645 |
 | `SPEC-visitor-operator.md` | VISITOR / OPERATOR modes (R1130-67) | 1992 |

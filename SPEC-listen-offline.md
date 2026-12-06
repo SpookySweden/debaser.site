@@ -1,0 +1,137 @@
+# SPEC-listen-offline.md: keep songs and videos to play with no connection (card R1205-23)
+
+DRAFT by DOWNLOADS, 2026-12-06, for coordinator-1206 to commit. Size L, area media (downloads, players). No database
+change: everything kept lives in the person's own browser or folder; the server only does what DOWNLOAD already does.
+Its sister card R1206-06 (other versions shown, the best playing) is its own short SPEC: `SPEC-playlist-versions.md`.
+
+## Luke's words (2026-12-06 ~12:10Z, verbatim, to the five questions in downloads-r1205-23-questions.md)
+"1a, but it can also be kept on their pc in their file system if they want to prevent wiping, 2everywhere that media is
+including videos that are downloaded and music videos 3a 4 dont worry about these for now until we find a better way 5b
+also regarding this i want you to make sure that the playlist infrastructure, ..." (the rest is R1206-06).
+
+What each answer settles:
+- Q1 1a: "Up to 2 GB, a size shown, FREE SPACE key": about 400 songs (the option's own figure); past that, the songs played longest ago go first,
+  and the person is told. PLUS (his addition): KEEP ON THIS PC, a folder of their own choosing, so the browser clearing
+  its space never loses them.
+- Q2 "everywhere that media is including videos that are downloaded and music videos": not only the music bar; every
+  player on the site plays the kept copy, and videos (music videos, any video DOWNLOAD fetches) can be kept and play
+  offline too. This is newer than 3a's "a video link stays online only" (that was the option's wording): videos are
+  keepable wherever DOWNLOAD can fetch them.
+- Q3 3a: every song DOWNLOAD can already fetch (YouTube and YouTube Music through SERVER's yt-dlp job, the Internet
+  Archive, Commons, Openverse, podcasts, LibriVox, PeerTube, the site's own shelves), and by Q2 their videos.
+- Q4: SEND OUT shelved ("dont worry about these for now until we find a better way"): nothing built, nothing registered.
+- Q5 5b (every signed-in member) is recorded for SEND OUT's return. Offline: every signed-in member gets it (downloads
+  are for signed-in members: SPEC-downloads-playlists.md decision 1). Guests and visitors: no KEEP key.
+
+## What there is today (scouted on main 45963a70)
+- DOWNLOAD (R1201-41, pushes 2a/2b/3): files pass through `/api/web/download` (one-use ticket, every hop held to the
+  platform's hosts); YouTube, Vimeo, Twitch are made on SERVER by yt-dlp jobs (`download-jobs.ts`, choices VIDEO, AUDIO,
+  MP3), 2 at a time an account, 6 on the server, 4 GB and 60 minutes each. The playlist zip (build 7) fetches a list's
+  songs one at a time the same way. The DOWNLOADS window lists this browser's downloads (Luke: "Keep this browser only").
+- Big files in the browser: the animator keeps pictures in the Origin Private File System (OPFS,
+  `navigator.storage.getDirectory`) with IndexedDB for the index and a fallback (`app/lib/animate/storage.ts`, a worker
+  writes: `save.worker.ts`). A folder on the person's own computer: BROWSER's extension store asks for one with the File
+  System Access picker and keeps the handle in IndexedDB (`app/lib/seeing/extension-store.ts`, `folderCanBePicked`).
+- Players: the music bar is one `<audio>` above every page (`MusicPlayerProvider.tsx`); every video, YouTube or a file,
+  plays in the one floating player (`FloatingPlayer.tsx`: a YouTube iframe, or a plain `<video>` for a file); MEDIA rows,
+  the MEDIA window, profiles and playlists all play through those two. Stream rooms keep their own player.
+- The service worker (`public/sw.js`) has no fetch handler and caches nothing, on purpose: today, with no connection the
+  site does not open at all.
+
+## The pushes
+### Push 1: KEEP OFFLINE (the keep, in this browser)
+- `[ KEEP OFFLINE ]` beside `[ DOWNLOAD ]` on a playlist row (every song in it), and in a MEDIA row's opened area and a
+  song's keys (that one thing). Signed-in members only. For a video the key offers SONG ONLY (audio) or VIDEO, with the
+  size each will take once SERVER knows it.
+- Each thing is fetched through the paths DOWNLOAD already has (no new route that fetches the outside; the zip's
+  one-at-a-time and the job limits hold), written to OPFS by a worker, and indexed in IndexedDB per account (another
+  account on the same computer sees nothing; a sign-out keeps the files but hides them until that account signs in
+  again: settled by default, see below).
+- The room: 2 GB in the browser (Luke's 1a). The DOWNLOADS window gains a KEPT OFFLINE part: what is kept (by playlist,
+  then single things), each one's size, the total "1.2 GB OF 2 GB", `[ FREE SPACE ]` (asks first, then removes all)
+  and `[ × ]` on each. Past 2 GB the things played longest ago go first, and the window and the key say which ("3 SONGS
+  MADE ROOM: ..."). The browser is asked to keep the space (`navigator.storage.persist()`); its answer is shown
+  ("THE BROWSER MAY CLEAR THESE WHEN THE DISK IS FULL: KEEP ON THIS PC TO BE SURE" when refused).
+- A kept playlist follows its playlist: a song added later is kept on the next visit (asked, not by itself, for a
+  playlist over 50 songs); a song removed is let go.
+- Proof, red first: `check-listen-offline` (index per account, the 2 GB sum, oldest-played first, persist's answer
+  shown, junk index entries dropped; planted: no account in the key, newest-first eviction, a size over 2 GB kept, each
+  red). `drive-listen-offline` on mock with the download routes answered by the drive: KEEP on a 3-song playlist, the
+  window shows 3 and their sizes, FREE SPACE asks then empties OPFS (read back in the page), the 2 GB room with a
+  shrunk test room (a test switch, mock only) lets the oldest go and says so.
+
+### Push 2: PLAYS EVERYWHERE (the kept copy first, online or not)
+- The music bar and the floating player ask the keep first: a kept copy plays from the browser (a blob address), with
+  or without a connection; online, that also saves SERVER and the platform a fetch. So every place that plays through
+  them (MEDIA rows, the MEDIA window, profiles, playlists, the queue) plays kept copies with no change of its own.
+  A kept YouTube video plays in the floating player's `<video>`, not the iframe; a kept SONG ONLY plays in the bar.
+- A kept copy is marked where it is listed: `KEPT` on the row (one word, in the row's ink), so the person knows what
+  will play with no connection.
+- When the connection drops mid-listen, the queue skips to the next kept thing instead of stopping, and the bar says
+  "OFFLINE: PLAYING WHAT IS KEPT (12 OF 30)".
+- Stream rooms are left out (they are shared, live and in sync with others): settled by default.
+- Proof, red first: drive step with the network cut (`context.setOffline(true)` after the page loads): a kept song
+  plays (its time moves), a kept video plays in the floating player, a not-kept one is skipped with the note; online, a
+  kept song plays without asking the download route (counted); planted: player ignores the keep -> red.
+
+### Push 3: KEEP ON THIS PC (Luke's addition to 1a)
+- `[ KEEP ON THIS PC ]` in KEPT OFFLINE: the person picks a folder on their own computer (the File System Access picker,
+  extension-store.ts's pattern); every kept thing is also written there as a plain file (`Artist - Title.m4a`, videos
+  `.mp4`), with each kept playlist's `.m3u8` beside them, so they open in any player even without the site.
+- That folder has no size limit of ours (the disk's free space is shown); a browser clearing its own space loses
+  nothing there: on the next visit the site reads the folder back into the keep (after the browser asks the person
+  once to allow it again; Chrome can remember "allow on every visit").
+- Browsers: Chrome, Edge, Opera and other Chromium browsers can pick a folder. Firefox and Safari cannot: there the key
+  says so and offers the existing zip (DOWNLOAD on the playlist) as the way to keep a copy on the computer.
+- Proof, red first: unit check of the folder writer and reader against a fake directory handle (names made safe, the
+  .m3u8 matches, a read-back restores the index; planted: unsafe name kept, read-back skipped -> red). A drive cannot
+  press the browser's own picker, so the drive hands the page a fake folder, and the lane does one real check by hand
+  in Chrome (headed, on the PC) and says so.
+
+### Push 4: OPENS WITH NO CONNECTION (only if Luke picks it: question B)
+- The service worker gains a fetch handler for ONE page only: with no connection, any address opens a small OFFLINE
+  page (cached when KEEP is first used) that lists the kept playlists and things and plays them, with the house look.
+  Every other request goes to the network exactly as today (no stale site after a deploy).
+- Reuse: Serwist (MIT, already a catalogue candidate) or a hand-written handler of ~40 lines; the builder picks after
+  the reuse-first card (hand-written is likely enough for one page).
+- Proof, red first: drive opens the site with the network cut: the OFFLINE page shows and plays a kept song; online,
+  every page still comes from the network (no cached page served: planted cache-everything -> red).
+
+## Settled by default (the lane's choices; Luke can reverse any)
+- Signed-in members only; guests and visitors have no KEEP key.
+- Per account: another account on the same computer sees nothing kept by another; a sign-out hides that account's kept
+  things without deleting them (deleting 2 GB on every sign-out would be costly; FREE SPACE deletes).
+- One thing at a time is fetched for the keep (the zip's rule), inside DOWNLOAD's existing limits.
+- Stream rooms play online only.
+- SONG ONLY is the default for a music video on a playlist (a fraction of the size); VIDEO when chosen.
+- Risk named once: keeping YouTube copies is against YouTube's terms outside its own app (as DOWNLOAD already is), and
+  yt-dlp breaks when YouTube changes; a song that cannot be fetched is listed as NOT KEPT with the reason, as the zip's
+  MISSING.txt does.
+
+## Questions still open (box-ready, recommendation first)
+A. Header "Video room". Q: Kept videos are 10 to 50 times a song's size (a 4-minute music video about 40 MB, a film
+   1-2 GB). How should they count against the 2 GB?
+   - **Same 2 GB; the PC folder has no limit (Recommended)**: videos share the browser's 2 GB with songs (each shows
+     its size before you keep it); with KEEP ON THIS PC on, they also go to your folder, where only your disk limits
+     them.
+   - **Videos get their own 8 GB in the browser**: songs keep their 2 GB; videos have a separate room.
+   - **Videos only in the PC folder**: the browser keeps songs only; a video can be kept once a folder is picked.
+B. Header "No connection". Q: With no connection at all, the site can't open today. What should happen?
+   - **An OFFLINE page (Recommended)**: any address opens a small page listing what you kept, and plays it; the rest of
+     the site still loads only from the internet, so it is never out of date.
+   - **Only while the site is open**: kept things play when the connection drops after a page has loaded; with no
+     connection the site doesn't open (the PC folder still plays in any player).
+
+## Reuse (REUSE CARD, short)
+Already here: OPFS + IndexedDB + a writing worker (`app/lib/animate/storage.ts`, `save.worker.ts`); the folder picker
+and kept handle (`app/lib/seeing/extension-store.ts`); every fetch path (`/api/web/download`, yt-dlp jobs, the zip's
+one-at-a-time); the DOWNLOADS window; the two players (`MusicPlayerProvider.tsx`, `FloatingPlayer.tsx` with its
+`<video>`); the service worker (`public/sw.js`, push only). Outside: Serwist (MIT, candidate) for push 4 only, if a hand
+handler isn't enough; localforage was rejected before (not needed). New dependencies: none expected. New code: the
+keep's index and worker, the KEEP keys, the players' keep-first lookup, the folder mirror, the offline page.
+Android: the ANDROID app's web view has OPFS too, so the keep works there unchanged; the lock-screen player is the
+Android lane's (androidx-media3 candidate), not this SPEC's.
+
+## Order and size
+Push 1 and 2 first (together they are LISTEN OFFLINE), then 3, then 4 if B is A. Each its own push under the push
+rule, pictures at 1366 to the coordinator before verify:clean for each push that shows something new.
