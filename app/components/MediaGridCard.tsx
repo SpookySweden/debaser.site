@@ -37,6 +37,9 @@ import { useBarPlay } from './useBarPlay';
 import { canWatch } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
 
+/** The SERIES mark without its last word (SERIES :: 6), for a card too narrow for the whole of it. */
+const seriesShort = (count: number): string => seriesMark(count).replace(/ EPISODES?$/, '');
+
 /** DETAILS is the MEDIA page's own pop-up, read only when it is asked for, so the window doesn't carry the page's stream. */
 const WebDetails = lazy(() => import('./WebStream').then((module) => ({ default: module.WebDetails })));
 
@@ -285,7 +288,7 @@ export default function MediaGridCard({
   return (
     <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
-        <div className="relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
+        <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
           {thumb !== null ? (
             // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host, as MEDIA's rows are
             <img src={thumb} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
@@ -322,13 +325,20 @@ export default function MediaGridCard({
               )
             ) : null}
           </span>
-          {seriesCount !== null ? (
-            <span className="pointer-events-none absolute bottom-1 left-1 bg-acid px-1 text-label font-bold text-ink-plate" data-series-mark>
-              {seriesMark(seriesCount)}
+          {/* The picture's bottom row: the SERIES mark on the left, the length on the right, side by side, never over each other
+              (R1206-16). A card too narrow for the mark's last word shows SERIES :: n. */}
+          {seriesCount !== null || length !== null || item.live ? (
+            <span className="pointer-events-none absolute inset-x-1 bottom-1 flex items-end gap-1" data-media-card-foot>
+              {seriesCount !== null ? (
+                <span className="min-w-0 truncate bg-acid px-1 text-label font-bold text-ink-plate" data-series-mark>
+                  {seriesShort(seriesCount)}
+                  <span className="hidden @3xs:inline">{seriesMark(seriesCount).slice(seriesShort(seriesCount).length)}</span>
+                </span>
+              ) : null}
+              {length !== null || item.live ? (
+                <span className="ml-auto shrink-0 border border-ink-plate bg-paper px-0.5 text-label font-strong text-ink">{item.live ? '● LIVE' : length}</span>
+              ) : null}
             </span>
-          ) : null}
-          {length !== null || item.live ? (
-            <span className="pointer-events-none absolute bottom-1 right-1 border border-ink-plate bg-paper px-0.5 text-label font-strong text-ink">{item.live ? '● LIVE' : length}</span>
           ) : null}
         </div>
         <div className="flex min-w-0 items-start gap-1 pt-1">

@@ -1627,6 +1627,36 @@ const phoneNow = (p) =>
     const mark = await waitFor(() => textOf(p, `${card(SERIES)} [data-series-mark]`), (n) => n !== null, 40);
     check(mark === 'SERIES :: 6 EPISODES', 'an Archive series card carries its SERIES mark', String(mark));
     check(!(await has(p, `${card(SINGLE)} [data-series-mark]`)) && (await has(p, card(SINGLE))), 'a single Archive video has no mark', '');
+    // R1206-16 (coordinator-1206: the gold mark "runs under the 10:00 length badge in the picture's bottom row, so it reads cut"):
+    // the mark and the badge sit side by side, never over each other, and the mark's words are never cut off.
+    /** The series card's bottom row: the mark, the badge beside it, how much they overlap, and whether the mark is cut. */
+    const seriesFoot = () =>
+      p.evaluate((at) => {
+        const mark = document.querySelector(at);
+        if (mark === null) return null;
+        mark.closest('[data-media-card]').scrollIntoView({ block: 'center' });
+        const badge = mark.nextElementSibling;
+        const a = mark.getBoundingClientRect();
+        const b = badge === null ? null : badge.getBoundingClientRect();
+        const across = b === null ? 0 : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const down = b === null ? 0 : Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return {
+          shows: mark.innerText.trim(),
+          badge: badge === null ? null : badge.textContent.trim(),
+          overlap: across > 0.5 && down > 0.5 ? Math.round(across) : 0,
+          cut: mark.scrollWidth > mark.clientWidth + 1,
+          card: Math.round(mark.closest('[data-media-card]').getBoundingClientRect().width),
+        };
+      }, `${card(SERIES)} [data-series-mark]`);
+    const seriesChecks = async (where, shot) => {
+      const foot = await waitFor(seriesFoot, (n) => n !== null && n.badge !== null, 40);
+      check(foot !== null && foot.badge === '10:00', `${where}: the series card has its mark and its 10:00 badge`, JSON.stringify(foot));
+      check(foot !== null && foot.overlap === 0, `${where}: the SERIES mark and the length badge don't overlap`, JSON.stringify(foot));
+      check(foot !== null && !foot.cut && /^SERIES :: 6( EPISODES)?$/.test(foot.shows), `${where}: the mark's words are whole`, JSON.stringify(foot));
+      if (SHOTS && shot !== null) await p.screenshot({ path: join(SHOTS, shot) });
+      return foot;
+    };
+    const widest = await seriesChecks('in the grid', 'media-window-17-series-grid.png');
     const showLine = await textOf(p, `${card(SERVED)} [data-media-card-title-kind]`);
     check(showLine === 'SHOW · 2011', "a server's show says SHOW and its year", String(showLine));
 
@@ -1676,7 +1706,18 @@ const phoneNow = (p) =>
     check(!kinoBack.open && !kinoBack.gridHidden, 'BACK goes back to the grid', JSON.stringify(kinoBack));
 
     // Add 2: about 520 wide, both TITLE views fit: nothing sideways, no WATCH key cut.
-    await edge(p, 1, 241);
+    // The window narrowed 60 px at a time to about 520: the cards narrow inside each row of columns (to about 190 wide), and the
+    // mark and the badge stay side by side at every width.
+    await run(p, 'stagefive', () => has(p, card(SERIES)));
+    let narrowest = widest;
+    for (const [step, shot] of [[1, null], [2, 'media-window-17n-series-narrow.png'], [3, null], [4, 'media-window-17n-series-520.png']]) {
+      await edge(p, 1, step === 4 ? 62 : 61);
+      const width = await p.$eval(WIN, (node) => Math.round(node.getBoundingClientRect().width));
+      const foot = await seriesChecks(`the window at ${width}`, shot);
+      if (foot !== null && (narrowest === null || foot.card < narrowest.card)) narrowest = foot;
+    }
+    await run(p, 'in:kino stagefive', () => has(p, card(KINO)));
+    check(narrowest !== null && narrowest.card <= 200, 'the walk reached cards about 190 wide (where the mark ran under the badge)', JSON.stringify(narrowest));
     const narrowWidth = await p.$eval(WIN, (node) => Math.round(node.getBoundingClientRect().width));
     check(narrowWidth >= 500 && narrowWidth <= 540, 'the window narrowed to about 520', String(narrowWidth));
     await p.click(`${card(KINO)} [data-media-card-press]`).catch(() => undefined);
