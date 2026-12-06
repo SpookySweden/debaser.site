@@ -49,7 +49,7 @@ import {
   DWARF,
   GONE,
   HOLE,
-  MOST_FREE,
+  MOST_FREE_EVER,
   MOST_SPARKS,
   PLANET,
   SUN,
@@ -86,7 +86,7 @@ export const HYPER_SECONDS = 2;
 /** Farther than this nothing of the universe is drawn (the far stars are drawn at any distance: they have none). */
 const FAR = 1100;
 /** Most things one step can draw: every sun, planet and moon there is, and everything added. */
-const MOST_DRAWN = 3200 + MOST_FREE;
+const MOST_DRAWN = 3200 + MOST_FREE_EVER;
 /** The most planets a visit can pick from (PLANETS goes to 7). */
 const MOST_PICKED = 12;
 
@@ -3171,7 +3171,7 @@ export const starfieldplusEngine: Engine<StarState> = {
       value: state.visit === null ? state.atlasCount : state.systems[state.visit.system].planets.length,
       most: state.visit === null ? MOST_SYSTEMS : 8,
     },
-    { id: 'added', label: 'ADDED', value: state.sb.free.length, most: MOST_FREE },
+    { id: 'added', label: 'ADDED', value: state.sb.free.length, most: state.sb.mostFree },
   ],
   stillSteps: 30,
 };

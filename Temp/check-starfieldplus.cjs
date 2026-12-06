@@ -2795,6 +2795,70 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   assert.ok(differ > 0, `R3: an old galaxy draws differently (${differ} cells)`);
 }
 
+/* ------------------------------------------------------------------ 10d. A STEPPER HOOK AND A FREE CAP PER STATE (SPEC-starfield-3 R4, 2026-12-06) */
+{
+  // For CYCLICAL OMEGA's live gravity (push 4): a state may move its free bodies its own way and hold more of them. Unset
+  // (every pin in this check) STARFIELDPLUS's own step and its 160.
+  const P = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const env = envOf();
+  const values = vals({ moments: 0 });
+  const home = ST.newStars(W, H);
+  assert.deepEqual([home.sb.stepper, home.sb.mostFree, P.MOST_FREE, P.MOST_FREE_EVER], [null, 160, 160, 2000], 'R4: unset, no stepper and the 160');
+  const sun = home.systems[0];
+  const near = (st) => ({ x: st.systems[0].x + 30, y: st.systems[0].y, z: st.systems[0].z });
+
+  // ownStep set by hand is the same as none: bodies and pushed systems where they would be.
+  const [a, b] = [ST.newStars(W, H), ST.newStars(W, H)];
+  b.sb.stepper = P.ownStep;
+  for (const st of [a, b]) {
+    P.addFree(st.sb, P.HOLE, near(st), { x: 0, y: 0, z: 0 }, 40, 1, 0.3, 0);
+    P.addFree(st.sb, P.PLANET, { ...near(st), y: near(st).y + 6 }, { x: 0, y: 0, z: 3 }, 0.05, 0.3, 0.5, 0);
+  }
+  for (let n = 0; n < 60; n += 1) [a, b].forEach((st) => engine.step(st, values, env));
+  const where = (st) => JSON.stringify([st.sb.free.map((body) => [body.x, body.y, body.z]), Array.from(st.sb.off.slice(0, 30))]);
+  assert.equal(where(b), where(a), 'R4: STARFIELDPLUS\'s own step, set as the stepper, moves everything as unset does');
+  assert.ok(Array.from(a.sb.off).some((v) => v !== 0), 'R4: (and something did move: a hole pulls the systems about)');
+
+  // A stepper of its own: called twice a step (the substeps) with the step's h; what it moves is where the body goes; the
+  // collisions after it stay STARFIELDPLUS's (a planet set inside a sun is swallowed with a flash, with a stepper that moves nothing).
+  const c = ST.newStars(W, H);
+  const calls = [];
+  c.sb.stepper = (sb, systems, count, h, strength) => {
+    calls.push([h, strength, count === Math.min(systems.length, count)]);
+    for (const body of sb.free) body.x += 1;
+  };
+  const drifter = P.addFree(c.sb, P.PLANET, { x: sun.x + 200, y: sun.y + 200, z: sun.z }, { x: 0, y: 0, z: 0 }, 0.05, 0.3, 0.5, 0);
+  const x0 = drifter.x;
+  engine.step(c, values, env);
+  assert.ok(calls.length === 2 && calls.every(([h]) => h === calls[0][0] && h !== 0), `R4: the stepper is called for each of the two substeps (${calls.length})`);
+  assert.ok(Math.abs(drifter.x - x0 - 2) < 1e-9 && drifter.alive, `R4: and moves the bodies as it says, not by gravity (${drifter.x - x0})`);
+  c.sb.stepper = () => {};
+  const inSun = P.addFree(c.sb, P.PLANET, { x: sun.x, y: sun.y, z: sun.z }, { x: 0, y: 0, z: 0 }, 0.05, 0.3, 0.5, 0);
+  const flashes = c.sb.flashes.length;
+  engine.step(c, values, env);
+  assert.ok(!inSun.alive && c.sb.flashes.length > flashes, 'R4: collisions stay STARFIELDPLUS\'s own whatever the stepper');
+
+  // The cap per state: 160 unset, what it is set to (past it the oldest goes), never past MOST_FREE_EVER; CLEAR keeps both.
+  const fill = (st, n) => {
+    for (let i = 0; i < n; i += 1) P.addFree(st.sb, P.PLANET, { x: sun.x + 300 + i, y: sun.y + 300, z: sun.z }, { x: 0, y: 0, z: 0 }, 0.01, 0.2, 0.5, 0);
+    return st.sb.free.length;
+  };
+  assert.equal(fill(ST.newStars(W, H), 300), 160, 'R4: unset, at most 160 free bodies');
+  const d = ST.newStars(W, H);
+  d.sb.mostFree = 500;
+  assert.equal(fill(d, 700), 500, 'R4: set to 500, at most 500');
+  const meter = engine.meters(d).find((m) => m.id === 'added');
+  assert.deepEqual([meter.value, meter.most], [500, 500], 'R4: the ADDED meter reads the state\'s cap');
+  const e = ST.newStars(W, H);
+  e.sb.mostFree = 99999;
+  assert.equal(fill(e, 2300), 2000, 'R4: never past MOST_FREE_EVER');
+  const pic = picture(e, values);
+  assert.ok(pic.length === W * H, 'R4: 2000 free bodies draw without trouble');
+  d.sb.stepper = P.ownStep;
+  engine.action(d, 'clear', values, env);
+  assert.deepEqual([d.sb.free.length, d.sb.mostFree, d.sb.stepper === P.ownStep], [0, 500, true], 'R4: CLEAR empties the sandbox and keeps the stepper and the cap');
+}
+
 /* ------------------------------------------------------------------ 5k. SKYLINE and ATMOSPHERES (R1201-40 push 3): Temp/check-starfieldplus-skyline.cjs */
 require('./check-starfieldplus-skyline.cjs')({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT });
 
@@ -2817,6 +2881,7 @@ console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first se
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
 console.log('  r1        : (SPEC-starfield-3 R1) a universe per state: given nothing THE universe, its holes and the browser\'s atlas; given one, its own holes, its own atlas or none, THE store never touched; too many refused');
 console.log('  r3        : (SPEC-starfield-3 R3) an age per state: unset nothing changes; at 1 suns redder, about half DWARF (the same ones, a younger age gives back only its own), holes 2.5x (THE holes untouched); CLEAR keeps the age');
+console.log('  r4        : (SPEC-starfield-3 R4) a stepper hook and a free cap per state: unset STARFIELDPLUS\'s own step and 160; ownStep set = unset; a stepper moves, collisions stay; cap 500 holds, never past 2000; CLEAR keeps both');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');

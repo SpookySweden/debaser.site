@@ -15,6 +15,8 @@ import { placeOnOrbit, KEPLER, MOST_SYSTEMS, type Camera, type StarSystem, type 
 export const G = KEPLER * KEPLER;
 /** The most free bodies at once (the oldest goes first), sparks and flashes. */
 export const MOST_FREE = 160;
+/** R4: the most free bodies a state may be given room for (`sb.mostFree`); what the drawing makes room for. */
+export const MOST_FREE_EVER = 2000;
 export const MOST_SPARKS = 2400;
 const MOST_FLASHES = 24;
 /** What a free body is. */
@@ -93,7 +95,22 @@ export type Sandbox = {
   well: Vec | null;
   /** Whether anything has been done to the universe since the last CLEAR (a clean universe skips all of this). */
   touched: boolean;
+  /**
+   * R4 (SPEC-starfield-3, for CYCLICAL OMEGA's live gravity): what moves things for each substep; null, this file's own
+   * (`ownStep`). Collisions, sparks, flashes and the drawing stay STARFIELDPLUS's either way. CLEAR keeps it.
+   */
+  stepper: Stepper | null;
+  /** R4: the most free bodies at once (past it the oldest that is not a black hole goes); MOST_FREE unless set, at most MOST_FREE_EVER. CLEAR keeps it. */
+  mostFree: number;
 };
+
+/**
+ * R4: moves the free bodies and the pushed systems through one substep of `h` seconds of the universe's time (negative when
+ * it runs backwards). `count`: the systems shown; `strength`: GRAVITY's pull (`pullOf`). It may change positions and
+ * speeds (`sb.off`, `sb.vel`, `sb.moving`, each free body's x/y/z, vx/vy/vz and its light lx/ly/lz), never add or remove
+ * anything: collisions come after it.
+ */
+export type Stepper = (sb: Sandbox, systems: readonly StarSystem[], count: number, h: number, strength: number) => void;
 
 export function newSandbox(): Sandbox {
   return {
@@ -109,6 +126,8 @@ export function newSandbox(): Sandbox {
     grab: null,
     well: null,
     touched: false,
+    stepper: null,
+    mostFree: MOST_FREE,
   };
 }
 
@@ -151,7 +170,7 @@ function setMoving(sb: Sandbox, k: number): void {
 export function addFree(sb: Sandbox, kind: number, at: Vec, v: Vec, m: number, r: number, tone: number, heat: number): Free {
   const body: Free = { kind, x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, m, r, tone, heat, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
   sb.free.push(body);
-  if (sb.free.length > MOST_FREE) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
+  if (sb.free.length > Math.min(MOST_FREE_EVER, Math.max(1, sb.mostFree))) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
   sb.touched = true;
   return body;
 }
@@ -272,92 +291,9 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
 
   const SUBSTEPS = 2;
   const h = dt / SUBSTEPS;
+  const move = sb.stepper ?? ownStep;
   for (let step = 0; step < SUBSTEPS; step += 1) {
-    pullers.length = 0;
-    for (const b of sb.free) if (b.alive && b.kind !== PLANET) pullers.push({ x: b.x, y: b.y, z: b.z, m: b.m * (b.kind === HOLE ? strength : 1) });
-    if (sb.well !== null) pullers.push({ x: sb.well.x, y: sb.well.y, z: sb.well.z, m: 45 * strength });
-
-    // Whole systems pulled about by what you added (a free sun only nearby; a black hole and the well from anywhere).
-    if (pullers.length > 0) {
-      for (let k = 0; k < count; k += 1) {
-        if (sb.how[k] === GONE || (sb.grab !== null && sb.grab.what === 'system' && sb.grab.index === k)) continue;
-        const system = systems[k];
-        const cx = system.x + sb.off[k * 3];
-        const cy = system.y + sb.off[k * 3 + 1];
-        const cz = system.z + sb.off[k * 3 + 2];
-        let moved = false;
-        for (const p of pullers) {
-          const dx = p.x - cx;
-          const dy = p.y - cy;
-          const dz = p.z - cz;
-          const r2 = dx * dx + dy * dy + dz * dz + 1;
-          if (p.m < 10 && r2 > 70 * 70) continue;
-          const a = (G * p.m) / (r2 * Math.sqrt(r2));
-          sb.vel[k * 3] += dx * a * h;
-          sb.vel[k * 3 + 1] += dy * a * h;
-          sb.vel[k * 3 + 2] += dz * a * h;
-          moved = true;
-        }
-        if (moved) setMoving(sb, k);
-      }
-    }
-    for (const k of sb.moving) {
-      if (sb.grab !== null && sb.grab.what === 'system' && sb.grab.index === k) continue;
-      sb.off[k * 3] += sb.vel[k * 3] * h;
-      sb.off[k * 3 + 1] += sb.vel[k * 3 + 1] * h;
-      sb.off[k * 3 + 2] += sb.vel[k * 3 + 2] * h;
-    }
-
-    // Free bodies: pulled by the suns of the systems near them and by what pulls.
-    for (const b of sb.free) {
-      if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;
-      // Plain numbers in these loops, never little arrays: they run for every body against every sun, twice a step.
-      let ax = 0;
-      let ay = 0;
-      let az = 0;
-      let hardest = 0;
-      for (let k = 0; k < count; k += 1) {
-        if (sb.how[k] === GONE) continue;
-        const system = systems[k];
-        const dx = system.x + sb.off[k * 3] - b.x;
-        const dy = system.y + sb.off[k * 3 + 1] - b.y;
-        const dz = system.z + sb.off[k * 3 + 2] - b.z;
-        if (dx > 90 || dx < -90 || dz > 90 || dz < -90) continue;
-        const r2 = dx * dx + dy * dy + dz * dz + 0.25;
-        if (r2 > 90 * 90) continue;
-        const d = Math.sqrt(r2);
-        const a = (G * massOf(sb, system, k)) / (r2 * d);
-        ax += dx * a;
-        ay += dy * a;
-        az += dz * a;
-        if (a * d > hardest) {
-          hardest = a * d;
-          b.lx = dx / d;
-          b.ly = dy / d;
-          b.lz = dz / d;
-        }
-      }
-      for (const p of pullers) {
-        const dx = p.x - b.x;
-        const dy = p.y - b.y;
-        const dz = p.z - b.z;
-        const r2 = dx * dx + dy * dy + dz * dz + 0.25;
-        if (r2 < 0.3) continue;
-        const a = (G * p.m) / (r2 * Math.sqrt(r2));
-        ax += dx * a;
-        ay += dy * a;
-        az += dz * a;
-      }
-      b.vx += ax * h;
-      b.vy += ay * h;
-      b.vz += az * h;
-    }
-    for (const b of sb.free) {
-      if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;
-      b.x += b.vx * h;
-      b.y += b.vy * h;
-      b.z += b.vz * h;
-    }
+    move(sb, systems, count, h, strength);
     collide(sb, systems, count, shown, t, random);
   }
   collideSystems(sb, systems, count, shown, t, random);
@@ -366,6 +302,95 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
   if (sb.free.some((b) => !b.alive)) sb.free = sb.free.filter((b) => b.alive);
   if (sb.grab !== null && ((sb.grab.body !== null && !sb.grab.body.alive) || (sb.grab.what === 'system' && sb.how[sb.grab.index] === GONE))) sb.grab = null;
 }
+
+/** STARFIELDPLUS's own substep (R4's default stepper): a free sun pulls nearby, a black hole and the well from anywhere. */
+export const ownStep: Stepper = (sb, systems, count, h, strength) => {
+  pullers.length = 0;
+  for (const b of sb.free) if (b.alive && b.kind !== PLANET) pullers.push({ x: b.x, y: b.y, z: b.z, m: b.m * (b.kind === HOLE ? strength : 1) });
+  if (sb.well !== null) pullers.push({ x: sb.well.x, y: sb.well.y, z: sb.well.z, m: 45 * strength });
+
+  // Whole systems pulled about by what you added (a free sun only nearby; a black hole and the well from anywhere).
+  if (pullers.length > 0) {
+    for (let k = 0; k < count; k += 1) {
+      if (sb.how[k] === GONE || (sb.grab !== null && sb.grab.what === 'system' && sb.grab.index === k)) continue;
+      const system = systems[k];
+      const cx = system.x + sb.off[k * 3];
+      const cy = system.y + sb.off[k * 3 + 1];
+      const cz = system.z + sb.off[k * 3 + 2];
+      let moved = false;
+      for (const p of pullers) {
+        const dx = p.x - cx;
+        const dy = p.y - cy;
+        const dz = p.z - cz;
+        const r2 = dx * dx + dy * dy + dz * dz + 1;
+        if (p.m < 10 && r2 > 70 * 70) continue;
+        const a = (G * p.m) / (r2 * Math.sqrt(r2));
+        sb.vel[k * 3] += dx * a * h;
+        sb.vel[k * 3 + 1] += dy * a * h;
+        sb.vel[k * 3 + 2] += dz * a * h;
+        moved = true;
+      }
+      if (moved) setMoving(sb, k);
+    }
+  }
+  for (const k of sb.moving) {
+    if (sb.grab !== null && sb.grab.what === 'system' && sb.grab.index === k) continue;
+    sb.off[k * 3] += sb.vel[k * 3] * h;
+    sb.off[k * 3 + 1] += sb.vel[k * 3 + 1] * h;
+    sb.off[k * 3 + 2] += sb.vel[k * 3 + 2] * h;
+  }
+
+  // Free bodies: pulled by the suns of the systems near them and by what pulls.
+  for (const b of sb.free) {
+    if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;
+    // Plain numbers in these loops, never little arrays: they run for every body against every sun, twice a step.
+    let ax = 0;
+    let ay = 0;
+    let az = 0;
+    let hardest = 0;
+    for (let k = 0; k < count; k += 1) {
+      if (sb.how[k] === GONE) continue;
+      const system = systems[k];
+      const dx = system.x + sb.off[k * 3] - b.x;
+      const dy = system.y + sb.off[k * 3 + 1] - b.y;
+      const dz = system.z + sb.off[k * 3 + 2] - b.z;
+      if (dx > 90 || dx < -90 || dz > 90 || dz < -90) continue;
+      const r2 = dx * dx + dy * dy + dz * dz + 0.25;
+      if (r2 > 90 * 90) continue;
+      const d = Math.sqrt(r2);
+      const a = (G * massOf(sb, system, k)) / (r2 * d);
+      ax += dx * a;
+      ay += dy * a;
+      az += dz * a;
+      if (a * d > hardest) {
+        hardest = a * d;
+        b.lx = dx / d;
+        b.ly = dy / d;
+        b.lz = dz / d;
+      }
+    }
+    for (const p of pullers) {
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const dz = p.z - b.z;
+      const r2 = dx * dx + dy * dy + dz * dz + 0.25;
+      if (r2 < 0.3) continue;
+      const a = (G * p.m) / (r2 * Math.sqrt(r2));
+      ax += dx * a;
+      ay += dy * a;
+      az += dz * a;
+    }
+    b.vx += ax * h;
+    b.vy += ay * h;
+    b.vz += az * h;
+  }
+  for (const b of sb.free) {
+    if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;
+    b.x += b.vx * h;
+    b.y += b.vy * h;
+    b.z += b.vz * h;
+  }
+};
 
 /** Faster than this (units a second, one against the other) a collision shatters; slower, it merges. */
 const SHATTER = 22;
