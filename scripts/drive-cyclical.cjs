@@ -28,6 +28,10 @@
  *      phase's words whole (no cell clipped), the corner label kept, the strip's keys, WATCH THE CYCLE stopped by a touch, the hover label after a rest and gone on a move, ESC
  *      (LOOK first, then out), the dock's OS button; and AUTO's ladder stepping DETAIL down six times slower. Run right after
  *      step 1; `--sandbox-only` stops there, `--plant esc` shows it red.
+ *  10. (SPEC-starfield-3 push 2a) THE DIVE: = to the deepest zoom and once more dives into the dot in the middle (a galaxy,
+ *      round a sun); FIND, FOLLOW, DESCENT into the air by STARFIELDPLUS's own keys in OMEGA's window; ESC up, out of the
+ *      visit, out onto the web; in again (frames through the hand-over) and out with -. Runs before step 9; `--dive-only`
+ *      stops after it.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
  *
@@ -238,6 +242,103 @@ async function browserDrive(base) {
       assert.deepEqual(errors, [], 'no page errors');
       await context.close();
     }
+    if (!process.argv.includes('--sandbox-only')) {
+      // 10. (SPEC-starfield-3 push 2a) THE DIVE: the = key down to the cosmos's deepest zoom and once more dives into the dot in
+      // the middle: a galaxy, round a sun at the far end of the PULL-BACK, and from there STARFIELDPLUS's own keys in OMEGA's
+      // window: FIND (NEAREST), FOLLOW, the = key on into the planet's air (DESCENT); then ESC up to SKYLINE, ESC out of the
+      // visit, ESC out of the galaxy onto the web; in again with = (the hand-over's frames counted) and out with -. What is
+      // drawn, dot for dot, and the same dot in and out are Temp/check-cyclical-dive.cjs's; here: the page and its thread do it.
+      const { context, page, errors } = await open(browser);
+      const SETTINGS = '[data-dock-window="aquarium"]';
+      const sheet = async () => {
+        if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+        await page.locator(SETTINGS).waitFor({ timeout: 30000 });
+      };
+      const shut = async () => {
+        await page.keyboard.press('Escape');
+        await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 });
+        await sleep(300);
+      };
+      // The sky's keys are heard only with nothing in focus (the page itself).
+      const sky = async (key) => {
+        await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+        await page.keyboard.press(key);
+      };
+      const meter = async () => {
+        await sheet();
+        const text = (await page.locator(`${SETTINGS} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+        await shut();
+        return text;
+      };
+      const inside = (text) => /SYSTEMS IN VIEW/.test(text);
+      // The = key, not +: Playwright reads a lone '+' as the joint of a key chord and presses nothing.
+      for (let n = 0; n < 14; n += 1) {
+        await sky('=');
+        await sleep(80);
+      }
+      await sleep(1500);
+      let at = await meter();
+      // No dot within reach of the middle: the arrows pan the cosmos a little, then = again.
+      let tries = 0;
+      for (; tries < 8 && !inside(at); tries += 1) {
+        await sky('ArrowLeft');
+        await sleep(300);
+        await sky('=');
+        await sleep(1800);
+        at = await meter();
+      }
+      assert.ok(inside(at), `the = key at the deepest zoom dives into the dot in the middle (${at.slice(0, 100)})`);
+      // The visit's meter: `AT TOVUM-29 (NEW)` and its planets; `, PLANET 2` while one is followed.
+      const sun = (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1];
+      assert.ok(sun !== null && !/, PLANET \d/.test(at),`it lands round a sun, no planet followed (${at.slice(0, 100)})`);
+      if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
+      await sheet();
+      await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
+      await sleep(5000);
+      await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
+      await sleep(4000);
+      await shut();
+      at = await meter();
+      const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
+      assert.ok(planet !== null, `FIND (NEAREST) then FOLLOW: a planet followed (${at.slice(0, 100)})`);
+      if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-planet.png') });
+      const skyline = await whole(page, 'cyclical-dive-skyline');
+      for (let n = 0; n < 24; n += 1) {
+        await sky('=');
+        await sleep(150);
+      }
+      await sleep(5000);
+      const air = await whole(page, 'cyclical-dive-air');
+      at = await meter();
+      assert.ok(at.includes(planet), `DESCENT: rolled all the way in, still on the planet (${at.slice(0, 100)})`);
+      assert.ok(air.count !== skyline.count, `DESCENT: the picture changed on the way down (${skyline.count} lit squares at the planet, ${air.count} in its air)`);
+      await sky('Escape');
+      await sleep(5000);
+      await sky('Escape');
+      await sleep(3000);
+      at = await meter();
+      assert.ok(inside(at) && /FREE FLIGHT/.test(at), `ESC climbs to SKYLINE, the next ESC leaves the visit: STARFIELDPLUS's open sky (${at.slice(0, 100)})`);
+      await sky('Escape');
+      await sleep(2500);
+      at = await meter();
+      assert.ok(!inside(at) && /ENTROPY/.test(at), `ESC in the open sky climbs out of the galaxy onto the web (${at.slice(0, 100)})`);
+      // In again over the same dot, the hand-over's frames counted as it goes.
+      await sky('=');
+      const handover = await cost(page, 1.2);
+      console.log(`      the hand-over: ${handover.fps.toFixed(1)} frames a second; main thread busy ${handover.busy.toFixed(0)} ms a second`);
+      assert.ok(handover.fps >= 30, `at least 30 frames a second through the hand-over (${handover.fps.toFixed(1)})`);
+      await sleep(500);
+      at = await meter();
+      assert.ok(inside(at), `= at the deepest zoom over the same dot dives again (${at.slice(0, 100)})`);
+      await sky('-');
+      await sleep(2500);
+      at = await meter();
+      assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${at.slice(0, 100)})`);
+      assert.deepEqual(errors, [], 'no page errors (the dive)');
+      await context.close();
+      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -`);
+      if (process.argv.includes('--dive-only')) return;
+    }
     {
       // 9. SANDBOX (SPEC-starfield-3 push 1): the settings window's [ SANDBOX ] key puts the windows away and the strip along
       // the bottom (the corner label stays, the dock's row goes; every phase's words whole); the strip's keys; WATCH THE CYCLE stopped by a touch; the hover
@@ -343,7 +444,7 @@ async function browserDrive(base) {
         await page.mouse.move(700, 330);
         await sleep(1500);
         await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox.png') });
-        for (let n = 0; n < 14; n += 1) {
+        for (let n = 0; n < 13; n += 1) {
           await page.mouse.wheel(0, -120);
           await sleep(60);
         }

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
-import { cyclicalEngine } from '../../lib/backdrops/cyclical/sim';
+import { omegaEngine } from '../../lib/backdrops/cyclical/dive';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
@@ -36,7 +36,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldEngine} stage />
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
-      <CanvasBackdrop engine={cyclicalEngine} stage />
+      <CanvasBackdrop engine={omegaEngine} stage />
     </>
   );
 }
@@ -49,7 +49,7 @@ export default function Backdrops() {
       <CanvasBackdrop engine={starfieldEngine} />
       <CanvasBackdrop engine={starfieldplusEngine} />
       <CanvasBackdrop engine={mystifyEngine} />
-      <CanvasBackdrop engine={cyclicalEngine} />
+      <CanvasBackdrop engine={omegaEngine} />
       <CyclicalReadout />
     </>
   );

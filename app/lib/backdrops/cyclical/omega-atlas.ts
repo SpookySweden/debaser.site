@@ -1,0 +1,64 @@
+import type { AtlasStore } from '../starfieldplus/atlas';
+
+/**
+ * CYCLICAL OMEGA's own atlas (SPEC-starfield-3, push 2a; "How it works", Saving): the systems visited inside a galaxy are kept
+ * in THIS browser under CYCLICAL's own database, never STARFIELDPLUS's (`debaser-starfieldplus`), so diving through OMEGA
+ * never marks STARFIELDPLUS's own atlas. The same shape as STARFIELDPLUS's store (`AtlasStore`), handed to the galaxy when it
+ * is made (STARFIELD's R1: `newStars(w, h, { atlas })`), so its own code keeps its finds here. Push 2a has the home galaxy only (key `home`); 2b keys each galaxy by its
+ * seed. With no IndexedDB (Node) nothing is kept; the checks swap in their own.
+ */
+
+const DB = 'debaser-cyclical';
+const TABLE = 'atlas';
+
+function open(then: (table: IDBObjectStore | null, done: () => void) => void, write: boolean): void {
+  try {
+    const request = indexedDB.open(DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(TABLE);
+    request.onerror = () => then(null, () => {});
+    request.onsuccess = () => {
+      const db = request.result;
+      try {
+        then(db.transaction(TABLE, write ? 'readwrite' : 'readonly').objectStore(TABLE), () => db.close());
+      } catch {
+        db.close();
+      }
+    };
+  } catch {
+    then(null, () => {});
+  }
+}
+
+const numbers = (raw: unknown): number[] => (Array.isArray(raw) ? raw.filter((n: unknown): n is number => typeof n === 'number') : []);
+
+/** One galaxy's atlas in OMEGA's database, under `key`. */
+export function omegaStore(key: string): AtlasStore {
+  return {
+    load: (done) =>
+      open((table, close) => {
+        if (table === null) return;
+        const get = table.get(key);
+        get.onsuccess = () => {
+          done(numbers(get.result));
+          close();
+        };
+        get.onerror = close;
+      }, false),
+    save: (list, over = false) =>
+      open((table, close) => {
+        if (table === null) return;
+        table.transaction.oncomplete = close;
+        table.transaction.onerror = close;
+        if (over) {
+          table.put(list, key);
+          return;
+        }
+        // Read and written in the one transaction, so another tab's write cannot come between them.
+        const get = table.get(key);
+        get.onsuccess = () => table.put([...new Set([...numbers(get.result), ...list])].sort((a, b) => a - b), key);
+      }, true),
+  };
+}
+
+/** The atlas the dive hands its galaxy: the home galaxy's in this browser, none in Node. Swappable for the checks. */
+export const OMEGA_ATLAS: { current: AtlasStore | null } = { current: typeof indexedDB === 'undefined' ? null : omegaStore('home') };

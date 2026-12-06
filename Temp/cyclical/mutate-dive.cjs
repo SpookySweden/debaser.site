@@ -1,0 +1,90 @@
+// CYCLICAL OMEGA's dive, shown red (R1206-08, SPEC-starfield-3 push 2a): each plant breaks one promise in a fresh compile and
+// Temp/check-cyclical-dive.cjs must fail on it; the compile is restored after each. Compiles its own copy
+// (Temp/cyclical/dive-plant-out), so the check's own compile is never touched:
+//   node Temp/cyclical/mutate-dive.cjs
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+setTimeout(() => process.exit(3), 15 * 60_000).unref();
+const ROOT = path.join(__dirname, '..', '..');
+const OUT = path.join(__dirname, 'dive-plant-out');
+const CHECK = path.join(ROOT, 'Temp', 'check-cyclical-dive.cjs');
+
+const tsc = spawnSync(
+  'npx',
+  [
+    'tsc',
+    'app/lib/backdrops/cyclical/dive.ts',
+    'app/lib/backdrops/cyclical/def.ts',
+    'app/lib/backdrops/starfieldplus/def.ts',
+    'app/lib/backdrops/backdrop.worker.ts',
+    'app/lib/backdrops/knobs.ts',
+    'app/lib/backdrops/engine.ts',
+    '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strict',
+  ],
+  { cwd: ROOT, encoding: 'utf8', shell: true },
+);
+if (tsc.status !== 0) {
+  console.log(`mutate-dive: the compile failed\n${tsc.stdout}${tsc.stderr}`);
+  process.exit(2);
+}
+
+const DIVE = 'backdrops/cyclical/dive.js';
+const WORKER = 'backdrops/backdrop.worker.js';
+// Each plant: the file, then `from` (a string, or a RegExp) and `to`.
+const PLANTS = [
+  // Luke's rules for 2a (the coordinator, R1206-08: "red first: gates toggled globally, atlas written to STARFIELDPLUS's store,
+  // a hand-over that cuts").
+  { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: "require('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;" },
+  { name: "the galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{}' },
+  { name: 'the galaxy made with no atlas at all', file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{ atlas: null }' },
+  { name: 'the hand-over cuts', file: DIVE, from: 'steps: 72,', to: 'steps: 1,' },
+  // The dive and the climb.
+  { name: 'the climb lands somewhere else', file: DIVE, from: /if \(state\.dot >= 0\)\s*\(0, \w+\.centreOnDot\)\(state\.cosmos, state\.dot, \w+\.ZOOM\.most\);/, to: '' },
+  { name: 'the wheel dives at any zoom', file: DIVE, from: / && state\.cosmos\.root\.camTo\.z >= \w+\.ZOOM\.most \* 0\.999/, to: '' },
+  { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
+  { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
+  // Inside it is STARFIELDPLUS.
+  { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, values, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, values, env); $1.starfieldplusEngine.step(galaxy, values, env);$2if (state.rung === 'in')" },
+  { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, values\);/, to: '' },
+  { name: "a press inside is not STARFIELDPLUS's", file: DIVE, from: /else if \(state\.rung === 'galaxy' && state\.galaxy !== null\)/, to: 'else if (false)' },
+  // The thread.
+  { name: 'a hover question before the first picture is left hanging', file: WORKER, from: /if \(message\.type === 'probe'\)\s*say\(\{ type: 'probed', id: message\.id, text: null \}\);/, to: '' },
+  { name: 'the thread runs the old engine', file: WORKER, from: /cyclical: [^,\n]*omegaEngine/, to: "cyclical: require('./cyclical/sim').cyclicalEngine" },
+];
+
+const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));
+const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, to));
+let bad = 0;
+for (const plant of PLANTS) {
+  const file = path.join(OUT, plant.file);
+  const original = fs.readFileSync(file, 'utf8');
+  if (!has(original, plant.from)) {
+    console.log(`MISSING ${plant.name}: not in the compile of ${plant.file}`);
+    bad += 1;
+    continue;
+  }
+  try {
+    fs.writeFileSync(file, swap(original, plant.from, plant.to));
+    const t0 = Date.now();
+    const run = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 5 * 60_000, env: { ...process.env, CYCLICAL_DIVE_OUT: OUT } });
+    const secs = ((Date.now() - t0) / 1000).toFixed(0);
+    if (run.error !== undefined || run.signal !== null) {
+      bad += 1;
+      console.log(`TIMED OUT  ${plant.name} (${secs} s)`);
+      continue;
+    }
+    const why = /AssertionError[^:]*: ([^\n]*)/.exec(run.stderr)?.[1] ?? run.stderr.split('\n').find((l) => l.trim()) ?? '';
+    if (run.status === 0) bad += 1;
+    console.log(`${run.status === 0 ? 'STILL GREEN' : 'red'}  ${plant.name} (${secs} s): ${why.slice(0, 160)}`);
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+}
+const clean = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CYCLICAL_DIVE_OUT: OUT } });
+if (clean.status !== 0) {
+  bad += 1;
+  console.log(`the unplanted compile fails: ${clean.stderr.slice(0, 300)}`);
+}
+console.log(bad === 0 ? `mutate-dive: every plant (${PLANTS.length}) turned the check red; unplanted it is green` : `mutate-dive: ${bad} plant(s) not caught`);
+process.exit(bad === 0 ? 0 : 1);

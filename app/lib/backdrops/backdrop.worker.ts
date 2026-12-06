@@ -1,4 +1,4 @@
-import { cyclicalEngine } from './cyclical/sim';
+import { omegaEngine } from './cyclical/dive';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -54,7 +54,7 @@ export type FromBackdropThread =
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: cyclicalEngine as Engine<unknown>,
+  cyclical: omegaEngine as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -116,7 +116,11 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       pixels = new Uint32Array(image.data.buffer);
       return;
     }
-    if (engine === null || state === null) return;
+    if (engine === null || state === null) {
+      // The hover label waits for its answer before it asks again: one asked before the thread has a picture is told "nothing".
+      if (message.type === 'probe') say({ type: 'probed', id: message.id, text: null });
+      return;
+    }
     if (message.type === 'step') {
       if (message.values !== undefined) values = message.values;
       if (message.palette !== undefined) palette = message.palette;

@@ -1458,6 +1458,36 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   return `KNOT ${owner + 1} · ${phase.word} · ${suns}`;
 }
 
+/**
+ * The matter dot drawn nearest a cell, within `reach` cells, or -1 (push 2a: the dot the wheel dives into at the cosmos's
+ * deepest zoom). The one universe on the screen only, at its full size: with PARALLEL's panes, or once the universe is drawn
+ * small at the end of its cycle, there is no dive.
+ */
+export function dotUnder(state: CyclicalState, x: number, y: number, env: EngineEnv, reach: number): number {
+  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return -1;
+  const rails = state.rails;
+  const view = viewAt(env.w, env.h, state.root.cam);
+  const at = cellToUniverse(view, x, y);
+  let best = -1;
+  let bestD = reach;
+  for (let i = 0; i < state.cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1) continue;
+    const d = Math.hypot(nearOn(rails.matterX[i] - at.x, W), nearOn(rails.matterY[i] - at.y, H)) * view.s;
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** The camera put round dot `i` at zoom `z` at once, no glide (push 2a: the climb back out of a galaxy lands on its dot). */
+export function centreOnDot(state: CyclicalState, i: number, z: number): void {
+  const cam = { x: state.rails.matterX[i], y: state.rails.matterY[i], z: Math.min(ZOOM.most, z) };
+  state.root.cam = { ...cam };
+  state.root.camTo = { ...cam };
+}
+
 export const cyclicalEngine: Engine<CyclicalState> = {
   id: 'cyclical',
   cell: (values) => num(values, 'cell', 3),

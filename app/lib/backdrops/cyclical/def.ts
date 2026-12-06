@@ -1,4 +1,5 @@
 import type { BackdropDef, Values } from '../knobs';
+import { STARFIELD_PLUS_DEF } from '../starfieldplus/def';
 import { CYCLE_MINUTES } from './cycle';
 
 /**
@@ -20,7 +21,7 @@ const DEFAULTS: Values = {
   pointer: 'friction',
 };
 
-export const CYCLICAL_DEF: BackdropDef = {
+const OWN: BackdropDef = {
   id: 'cyclical',
   label: 'CYCLICAL OMEGA',
   tabs: [
@@ -125,3 +126,28 @@ export const CYCLICAL_DEF: BackdropDef = {
   defaults: DEFAULTS,
   looks: [{ id: 'cycle', label: 'CYCLE', tip: 'ONE UNIVERSE, AN HOUR A CYCLE, AS IT COMES', values: DEFAULTS }],
 };
+
+/**
+ * Push 2a (SPEC-starfield-3; Luke, 2026-12-06: "i want it to retain the planets and stars and the controls we have there too"):
+ * OMEGA's window holds every STARFIELDPLUS knob and key beside its own, by import (STARFIELDPLUS's own def, never copied), under
+ * one GRID, CYCLICAL's (the cosmos and the galaxy are drawn on the one grid). CYCLE first, then STARFIELDPLUS's tabs; LOOK is
+ * shared, CYCLICAL's knobs first. They are OMEGA's own copies: a knob changed here leaves STARFIELDPLUS's as it is. A galaxy
+ * reads them; the cosmos reads its own. PORTABLE: KNOBS.
+ */
+export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, STARFIELD_PLUS_DEF);
+
+function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
+  const ours = new Set(own.knobs.map((knob) => knob.key));
+  const theirs = galaxy.tabs.map((tab) => own.tabs.find((o) => o.id === tab.id) ?? tab);
+  const defaults: Values = { ...galaxy.defaults, ...own.defaults };
+  return {
+    ...own,
+    tabs: [...own.tabs.filter((tab) => !galaxy.tabs.some((g) => g.id === tab.id)), ...theirs],
+    knobs: [...own.knobs, ...galaxy.knobs.filter((knob) => !ours.has(knob.key))],
+    widgets: [...own.widgets, ...galaxy.widgets],
+    actions: [...own.actions, ...galaxy.actions],
+    defaults,
+    looks: own.looks.map((look) => ({ ...look, values: { ...galaxy.defaults, ...look.values } })),
+    ...(galaxy.partyRests === undefined ? {} : { partyRests: galaxy.partyRests }),
+  };
+}
