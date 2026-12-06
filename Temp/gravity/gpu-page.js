@@ -207,6 +207,40 @@ async function main() {
     ok(removed && card.world.n === 64 && N.indexOf(card.world, id) < 0, 'edits on the card', `removed: ${card.world.n} bodies left`);
     card.dispose();
   }
+
+  // 8. The card lost in the middle of a frame (before its event can come): the very next advance runs on the CPU, from
+  //    the last frame read back with the clock put back to it, so it lands where the CPU alone would; dispose lets go.
+  {
+    const FRAMES = 40;
+    const canvas = new OffscreenCanvas(1, 1);
+    const card = gpuGravity(fill(world(), disc(64)), { canvas });
+    const cpu = N.cpuGravity(fill(world(), disc(64)));
+    for (let k = 0; k < FRAMES; k += 1) {
+      card.advance(1 / 60, 1);
+      cpu.advance(1 / 60, 1);
+    }
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();
+    card.advance(1 / 60, 1);
+    const path = card.path;
+    const a = new Float32Array(64 * 3);
+    const b = new Float32Array(64 * 3);
+    card.positions(a);
+    cpu.positions(b);
+    const off = maxDiff(a, b, 64);
+    const clock = card.world.time - cpu.world.time;
+    ok(path === 'pairs', 'a lost card falls back at once', `path '${path}' on the advance right after the loss`);
+    ok(Math.abs(clock) < 1e-9 && off < 2e-3, 'a lost card falls back at once', `clock ${clock.toExponential(2)} s off the CPU's (${FRAMES} frames each), bodies within ${off.toExponential(2)}`);
+    card.dispose();
+
+    const canvas2 = new OffscreenCanvas(1, 1);
+    const card2 = gpuGravity(fill(world(), disc(16)), { canvas: canvas2 });
+    card2.advance(1 / 60, 1);
+    card2.dispose();
+    const gone = canvas2.getContext('webgl2').isContextLost();
+    card2.add({ kind: N.PLANET, x: 1, y: 0, z: 0, m: 1e-6, r: 0.01 });
+    const after = card2.advance(1 / 60, 1);
+    ok(gone && card2.path === 'pairs' && after.substeps === 1, 'dispose lets go of the card', `context lost at once: ${gone}; afterwards on '${card2.path}', ${after.substeps} step`);
+  }
 }
 
 new Promise((go) => setTimeout(go, 0))

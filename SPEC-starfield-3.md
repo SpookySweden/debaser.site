@@ -356,24 +356,32 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
   shape. It is built on three's own `GPUComputationRenderer`, after three.js's GPGPU protoplanet example, on a hidden
   WebGL2 OffscreenCanvas, so it also runs in the backdrop worker. One texel per body. Each step is a few full-screen
   passes: drift, half kick, all-pairs pull, half kick. With merges on, two more: each body finds its eater (the heaviest
-  heavier body it touches), then the merge, which keeps mass and momentum exactly. A chain (A eats B while B eats C)
-  finishes over the next steps. The rules match nbody.ts, in float32 against a float64 origin.
+  heavier body it touches), then the merge, which keeps mass and momentum exactly. In a chain (A eats B while B eats C)
+  C waits and merges the next step only if it still touches: one of nbody.ts's own outcomes, since it takes touching
+  pairs in sweep order. The rules match nbody.ts, in float32 against a float64 origin. While paused, the caller keeps
+  calling `advance` at speed 0 (it collects the last frame and its merge events).
   - **Readback is exactly one frame late:** each frame first collects what the last one computed, through a pixel
     buffer, then runs its own passes. An edit or a snapshot collects the frame in flight first, so the CPU copy is
     exactly the card's state.
   - **Fallback:** `probe()` false (no WebGL2 with float colour buffers), a card that won't start, or a lost context gives
-    the CPU path (all pairs, octree past 1,024 bodies) on the same world, with `reason` saying why.
+    the CPU path (all pairs, octree past 1,024 bodies) on the same world, with `reason` saying why. A context lost
+    mid-frame is noticed on the next call (the context is asked, not only its late event): the frame in flight is
+    dropped, the clock is put back to the last frame read, and the CPU works that frame again. `dispose` lets go of the
+    context at once (browsers keep about 16).
   - **Rewind on this path:** go through `gravity.snapshot()` and `gravity.restore()`, not `ringTick` straight on the
     world.
   - **Not built:** the density-grid splat for far-off dust (drawing can use `positions()`). Frame times on the real
     card are not measured yet.
   - **Proof:** `node Temp/gravity/prove.cjs gpu`, in Chrome on SwiftShader (`Temp/gravity/check-gpu-gravity.cjs`). It is
-    red with no module, and four planted bugs are each caught: no fallback, readback in the same frame, drift without
-    the half kick, a merge dropping momentum. Green:
+    red with no module, and seven planted bugs are each caught: no fallback, readback in the same frame, drift without
+    the half kick, a merge dropping momentum, a lost context not asked about, the clock not put back, dispose keeping
+    the context. Green:
     - card and CPU agree within 4e-4 over 1,000 steps at 512 bodies (bound 2e-3, scene 20 across);
     - every frame matches the CPU's previous frame, and the nearest wrong frame is 3.8e-2 away;
     - probe false gives the CPU's numbers exactly;
     - merges of two bodies and of three at once keep mass and momentum, and a hole eating a heavier sun keeps the sun's
       id and becomes a hole;
     - a restore undoes a merge and the replay repeats 120 frames bit for bit;
-    - add, set and remove land before the next step.
+    - add, set and remove land before the next step;
+    - a context lost mid-frame: the very next advance is on the CPU, its clock exactly the CPU's after 40 frames, the
+      bodies within 1.7e-5; after `dispose` the context is lost at once.

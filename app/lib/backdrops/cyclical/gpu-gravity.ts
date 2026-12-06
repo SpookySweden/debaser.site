@@ -13,19 +13,23 @@
  * after that frame's passes, into a pixel buffer, so by now it is usually done: no stall), then runs this frame's
  * passes and starts their read. So `world` and `positions()` show the bodies as they were after the previous frame.
  * An edit (`add`, `remove`, `set`), `snapshot` or the merge clean-up first collects the read in flight, so the CPU copy
- * is exactly the card's state; the change is uploaded before the next step. Positions go to the card less an origin
+ * is exactly the card's state; the change is uploaded before the next step. While paused, keep calling `advance` (a
+ * speed of 0 steps nothing but still collects the last frame and its merge events). Positions go to the card less an origin
  * (the centre of mass at upload, in float64 on the CPU) so float32 keeps its precision far from (0, 0, 0).
  *
  * MERGES on the card, in parallel and conserving mass and momentum exactly: each body finds its eater (the heaviest
  * touching body heavier than it; a tie: the older), and a body is eaten only if its eater is not itself being eaten
- * this step (a chain finishes over the next steps). A body that eats gathers everything whose eater it is (centre of
+ * this step. So in a chain (A eats B while B eats C) C waits, and merges the next step only if it still touches: one of
+ * the CPU's own outcomes (nbody.ts takes the touching pairs in sweep order, so laid out A, B, C it does the same, and
+ * laid out C, B, A it gives A all three). A body that eats gathers everything whose eater it is (centre of
  * mass, momentum, size by volume, a hole stays a hole, as nbody.ts's merge). Simplification: only the eater's own pull
  * is worked out again after a merge; the others keep theirs for the next half kick (the eaten mass sits within one
  * radius of where it was).
  *
  * FALLBACK: `probe()` (WebGL2 with float colour buffers) false, or the card refusing to start, gives the CPU path
  * (all pairs, Barnes-Hut past 1,024 bodies) on the same world, `path` 'pairs' and `reason` saying why. A lost context
- * later falls back the same way, from the last frame read back.
+ * later falls back the same way, from the last frame read back, its clock put back to that frame (the frame in flight
+ * is dropped, and the CPU works it again). `dispose` lets go of the context at once (browsers keep only about 16).
  *
  * Rewind: on this path take snapshots through `gravity.snapshot()` / `gravity.restore()`, not `ringTick(ring, world)`
  * straight on the world (that would skip collecting the frame in flight).
@@ -49,6 +53,8 @@ export type CardOptions = {
   probe?: () => boolean;
   /** Steps a frame at most (the card has no processor budget; this is its cap). Default: the world's `limits.most`. */
   most?: number;
+  /** The hidden canvas to compute on (one of its own by default). */
+  canvas?: OffscreenCanvas | HTMLCanvasElement;
 };
 
 /** True when this browser (or worker) can run the card path: WebGL2 with float colour buffers. */
@@ -272,10 +278,12 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
   let renderer: WebGLRenderer;
   let gl: WebGL2RenderingContext;
   let lost = false;
+  let made: WebGLRenderer | null = null;
   try {
-    const canvas = makeCanvas();
+    const canvas = options.canvas ?? makeCanvas();
     if (!canvas) return onCpu(world, 'no canvas here');
-    renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    made = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    renderer = made;
     gl = renderer.getContext() as WebGL2RenderingContext;
     if (!renderer.extensions.has('EXT_color_buffer_float')) {
       renderer.dispose();
@@ -286,6 +294,11 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
       lost = true;
     });
   } catch (error) {
+    try {
+      made?.dispose();
+    } catch {
+      // Already broken: nothing more to free.
+    }
     return onCpu(world, `the card would not start (${error instanceof Error ? error.message : String(error)})`);
   }
 
@@ -295,6 +308,9 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
   let dirty = true;
   let fence: WebGLSync | null = null;
   let inFlight = 0;
+  // The clock as it was when the frame in flight began: put back if that frame is lost with the card.
+  let readTime = 0;
+  let readCarry = 0;
   const origin: [number, number, number] = [0, 0, 0];
   const stats: CardStats = { side: 0, bodies: 0, frames: 0, steps: 0, stalls: 0, uploads: 0 };
 
@@ -460,6 +476,8 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
   const finishRead = () => {
     const k = kit;
     if (!fence || !k) return;
+    // A lost context answers nothing (its reads leave the old numbers in place), and its event comes later: ask it.
+    if (gl.isContextLost()) return loseRead();
     if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) stats.stalls += 1;
     const floats = Math.max(1, Math.ceil(inFlight / k.side)) * k.side * 4;
     for (const p of [k.P, k.V, k.A]) {
@@ -467,6 +485,7 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
       gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, p.read, 0, floats);
     }
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    if (gl.isContextLost()) return loseRead();
     gl.deleteSync(fence);
     fence = null;
     apply(k.P.read, k.V.read, k.A.read, inFlight);
@@ -474,6 +493,16 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
 
   const dropRead = () => {
     if (fence) gl.deleteSync(fence);
+    fence = null;
+  };
+
+  /** The card is gone: the frame in flight is dropped and the clock put back to the last frame read back. */
+  const loseRead = () => {
+    lost = true;
+    if (fence) {
+      world.time = readTime;
+      world.carry = readCarry;
+    }
     fence = null;
   };
 
@@ -531,15 +560,15 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
 
   const fallBack = (): CardGravity => {
     if (!cpu) {
-      dropRead();
+      loseRead();
       cpu = onCpu(world, 'the card was lost');
     }
     return cpu;
   };
 
   const advance = (frameSeconds: number, speed: number): Advanced => {
+    if (!lost) finishRead();
     if (lost) return fallBack().advance(frameSeconds, speed);
-    finishRead();
     const limits: Limits = world.limits;
     const most = options.most ?? limits.most;
     const want = frameSeconds * speed;
@@ -552,6 +581,8 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
       if (dirty || !kit) upload();
       const k = kit as Kit;
       for (let s = 0; s < steps; s += 1) step(k, limits.h);
+      readTime = world.time;
+      readCarry = world.carry;
       startRead(k);
       stats.steps += steps;
     }
@@ -602,10 +633,17 @@ export function gpuGravity(world: World = newWorld(), options: CardOptions = {})
     takeEvents: () => takeWorldEvents(world),
     stats: () => ({ ...stats }),
     dispose: () => {
-      dropRead();
-      if (kit) freeKit(kit);
+      if (!lost) {
+        dropRead();
+        if (kit) freeKit(kit);
+      }
+      fence = null;
       kit = null;
+      // Let go of the context now, not at garbage collection; anything called later runs on the CPU over an empty world.
+      renderer.forceContextLoss();
       renderer.dispose();
+      lost = true;
+      cpu?.dispose();
       clearWorld(world);
     },
   } as CardGravity;

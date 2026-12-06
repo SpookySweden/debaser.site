@@ -60,6 +60,30 @@ const SUITES = {
         edits: [['    mv += vj.xyz * pj.w;\n', '']],
         expect: /keeps mass and momentum/,
       },
+      {
+        name: 'lost-not-checked',
+        why: 'a lost context not asked about: its stale read is taken as the frame',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [
+          ['    if (gl.isContextLost()) return loseRead();\n    if (gl.getSyncParameter', '    if (gl.getSyncParameter'],
+          ['    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);\n    if (gl.isContextLost()) return loseRead();\n    gl.deleteSync(fence);', '    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);\n    gl.deleteSync(fence);'],
+        ],
+        expect: /a lost card falls back at once/,
+      },
+      {
+        name: 'lost-clock-kept',
+        why: 'the clock not put back when the frame in flight is lost',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [['    if (fence) {\n      world.time = readTime;\n      world.carry = readCarry;\n    }\n', '']],
+        expect: /a lost card falls back at once/,
+      },
+      {
+        name: 'dispose-keeps-context',
+        why: 'dispose leaves the context to garbage collection',
+        file: 'cyclical/gpu-gravity.ts',
+        edits: [['      renderer.forceContextLoss();\n', '']],
+        expect: /dispose lets go of the card/,
+      },
     ],
   },
   octree: {
