@@ -182,6 +182,7 @@ export function p8Text(champion, given) {
 
 /** The most tags a pass keeps per list (P1 champion, P2 build, P4/P5 per item or rune, P7 niche). */
 const MOST_TAGS = { P1: 14, P2: 10, P4: 6, P5: 6, P7: 6 };
+const FOR_WHAT_MOST = 120;
 
 /**
  * Tidies one answer before it is checked, so one stray word doesn't cost the whole answer (the pilot, 2026-12-06: 11 of
@@ -203,6 +204,12 @@ export function tidyAnswer(pass, answer, known) {
   };
   const a = structuredClone(answer);
   if (pass === 'P1' || pass === 'P2') a.tags = tidy(a.tags, MOST_TAGS[pass]);
+  // P2's line is kept for ASK only (never on the card): a bad one is dropped, not the build's tags with it (the pilot
+  // lost Garen's top build to a line over the length). P1's IN SHORT is on the card, so it is still refused.
+  if (pass === 'P2' && typeof a.forWhat === 'string' && (NO_DIGITS.test(a.forWhat) || a.forWhat.length > FOR_WHAT_MOST || a.forWhat.trim() === '')) {
+    a.forWhat = null;
+    dropped += 1;
+  }
   else if ((pass === 'P4' || pass === 'P5') && Array.isArray(a[pass === 'P4' ? 'items' : 'runes'])) {
     for (const each of a[pass === 'P4' ? 'items' : 'runes']) if (each && typeof each === 'object') each.tags = tidy(each.tags, MOST_TAGS[pass]);
   } else if (pass === 'P6' && Array.isArray(a.tags)) {
@@ -250,7 +257,7 @@ export function answerProblems(pass, answer, known, asked = null) {
     if (!Array.isArray(answer.questions) || answer.questions.length > 4) out.push('questions: wanted up to four');
   } else if (pass === 'P2') {
     tagsOk(answer.tags, 'tags', 2, 10);
-    sentence(answer.forWhat, 'forWhat', 120);
+    if (answer.forWhat !== null) sentence(answer.forWhat, 'forWhat', FOR_WHAT_MOST);
   } else if (pass === 'P4' || pass === 'P5') {
     const list = pass === 'P4' ? answer.items : answer.runes;
     if (!Array.isArray(list)) return ['no list'];

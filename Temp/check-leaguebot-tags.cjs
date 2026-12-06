@@ -199,8 +199,12 @@ function sections(L) {
     assert.deepEqual(tidyP4.answer.items[0].tags, ['burst']);
     assert.deepEqual(p.tidyAnswer('P6', { tags: [{ id: 'burst', also: ['one shot', '1v9'] }] }, known).answer.tags[0].also, ['one shot']);
     assert.deepEqual(p.tidyAnswer('P7', { niche: [{ tag: 'burst', why: 'a' }, { tag: 'invented', why: 'b' }, { tag: 'burst', why: 'c' }] }, known).answer.niche, [{ tag: 'burst', why: 'a' }]);
-    const sentence = p.tidyAnswer('P2', { tags: ['burst', 'poke'], forWhat: 'Builds for 2 items.' }, known).answer;
-    assert.ok(p.answerProblems('P2', sentence, known).some((x) => /number/.test(x)), 'a sentence with a digit is still refused');
+    const shown = p.tidyAnswer('P1', { tags: ['burst', 'poke', 'roams', 'tanky'], changed: 'Her orb does 5 more damage.', questions: [] }, known).answer;
+    assert.ok(p.answerProblems('P1', shown, known).some((x) => /number/.test(x)), 'IN SHORT (on the card) with a digit is still refused');
+    const line = p.tidyAnswer('P2', { tags: ['burst', 'poke'], forWhat: 'x'.repeat(130) }, known);
+    assert.equal(line.answer.forWhat, null, 'a too-long ASK-only line is dropped');
+    assert.deepEqual(line.answer.tags, ['burst', 'poke'], 'the build keeps its tags');
+    assert.deepEqual(p.answerProblems('P2', line.answer, known), []);
   });
 
   section('G money', () => {
