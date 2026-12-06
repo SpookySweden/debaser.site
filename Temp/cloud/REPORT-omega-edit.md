@@ -1,4 +1,4 @@
-STATE: blocked (the work is done and committed, 70bdaee on claude/cloud-omega-edit, but the push was refused: this cloud session has no GitHub access to SpookySweden/debaser.site)
+STATE: done
 
 # REPORT: CYCLICAL OMEGA, INSPECT and EDIT (SPEC-starfield-3.md push 5, Luke's D6 "EDIT EVERYTHING")
 
@@ -165,11 +165,11 @@ rail. 3a's own "an edit sets the body loose" would catch it next, but the run st
 
 ## Push
 
-`git push -u origin claude/cloud-omega-edit` was refused twice with a 403: "Claude doesn't have GitHub access to
-SpookySweden/debaser.site for your organization". The commit is local only (`70bdaee`, one commit on top of `3fc8294`).
-Fix: Luke reconnects GitHub at https://claude.ai/connect-github and, if the Claude GitHub App is not installed on the
-repository, installs it from the same page; then this session (or a new one) pushes the branch. Until then, the four
-files can be copied by hand from this report's list, since they are all new.
+Pushed to `claude/cloud-omega-edit` (two commits on top of `3fc8294`: the code, check and proof in `70bdaee`, then
+this report). Two pushes before that were refused with a 403 ("Claude doesn't have GitHub access..."); the third went
+through with nothing changed on this side, so the access fault was passing. Never pushed to main, no pull request.
+`Temp/cloud/*` is gitignored, so the proof script and this report were added with `git add -f`. `Temp/check-*.cjs` is
+tracked normally.
 
 ## What wasn't proved
 
