@@ -189,9 +189,9 @@ export function makeWorld(
     lift,
     plateCount,
     // Airless worlds swirl less: no weather ever bent their ground, and their craters should lead.
-    warpAmp: (0.14 + random() * 0.16) * (airless ? 0.35 : 1),
+    warpAmp: (0.06 + random() * 0.07) * (airless ? 0.5 : 1),
     contFreq: 1.0 + random() * 0.8,
-    contAmp: 0.5 + random() * 0.16,
+    contAmp: 0.3 + random() * 0.1,
     rangeAmp: (airless ? 0.35 : 0.75 + random() * 0.45) * (0.8 + 0.4 * young),
     rangeWidth: 0.05 + random() * 0.05,
     ridgeFreq: 4.5 + random() * 2.5,
@@ -528,7 +528,9 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     return height;
   }
 
-  // HILLS AND VALLEYS: derivative-damped octaves, stronger on high land than on the sea floor.
+  // HILLS AND VALLEYS: derivative-damped octaves, stronger on high land than on the sea floor. Sampled at the point itself,
+  // not the warped one (T2, the coordinator's look note 1): fine noise pushed about by the warp drew concentric swirls inside
+  // the continents, like marble. The warp shapes the coasts and ranges only.
   const landAt = 0.5 + 2.5 * (height - w.seaPre);
   const land = Math.min(1, Math.max(0, landAt));
   const kh = w.hillAmp * (0.25 + 0.75 * land);
@@ -536,6 +538,10 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   const mx = gx;
   const my = gy;
   const mz = gz;
+  // The hills' own slope, at the point itself (not carried through the warp).
+  let hx = 0;
+  let hy = 0;
+  let hz = 0;
   let sum = 0;
   let dx = 0;
   let dy = 0;
@@ -545,7 +551,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   for (let o = 0; o < HILL_OCTAVES; o += 1) {
     const fade = fadeOf(f, fp);
     if (fade <= 0) break;
-    const n = snoise(w.hillNoise, qx * f + 5.2, qy * f - 1.3, qz * f + 8.8, true);
+    const n = snoise(w.hillNoise, x * f + 5.2, y * f - 1.3, z * f + 8.8, true);
     dx += GRAD[0];
     dy += GRAD[1];
     dz += GRAD[2];
@@ -553,9 +559,9 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     sum += amp * fade * damp * n;
     if (slope) {
       const g = kh * amp * fade * damp * f;
-      gx += g * GRAD[0];
-      gy += g * GRAD[1];
-      gz += g * GRAD[2];
+      hx += g * GRAD[0];
+      hy += g * GRAD[1];
+      hz += g * GRAD[2];
     }
     amp *= 0.5;
     f *= 2.0;
@@ -571,7 +577,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   // CRATERS (at the point itself, not the warped one).
   const cratered = w.craterDensity > 0;
   if (cratered) height += craters(w, x, y, z, fp, slope);
-  if (slope) throughWarp(w, gx, gy, gz, cratered ? C[0] : 0, cratered ? C[1] : 0, cratered ? C[2] : 0);
+  if (slope) throughWarp(w, gx, gy, gz, hx + (cratered ? C[0] : 0), hy + (cratered ? C[1] : 0), hz + (cratered ? C[2] : 0));
   return height;
 }
 

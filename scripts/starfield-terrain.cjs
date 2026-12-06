@@ -21,7 +21,7 @@ const { execFileSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'Temp', 'starfield-terrain-print-out');
-const SOURCES = ['app/lib/backdrops/starfieldplus/terrain/index.ts', 'app/lib/backdrops/starfieldplus/bodies.ts', 'app/lib/ui/themes.ts'];
+const SOURCES = ['app/lib/backdrops/starfieldplus/terrain/index.ts', 'app/lib/backdrops/starfieldplus/bodies.ts', 'app/lib/backdrops/starfieldplus/climate.ts', 'app/lib/ui/themes.ts'];
 
 function load() {
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
@@ -37,6 +37,8 @@ function load() {
     T: require(path.join(dir, 'terrain', 'index.js')),
     B: require(path.join(dir, 'bodies.js')),
     U: require(path.join(dir, 'universe.js')),
+    C: require(path.join(dir, 'climate.js')),
+    K: require(path.join(dir, 'closeup.js')),
     E: require(path.join(OUT_DIR, 'backdrops', 'engine.js')),
     themes: require(path.join(OUT_DIR, 'ui', 'themes.js')),
   };
@@ -264,15 +266,153 @@ function printSheet(L, args) {
   console.log(`picture: ${path.relative(ROOT, out)}`);
 }
 
+/* ------------------------------------------------------------------ T2: the globe as STARFIELDPLUS draws it */
+
+/** The stages shown: the camera's distance in radii, and where the disc sits (the curve low on the screen in ATMOSPHERE). */
+const STAGES = [
+  { name: 'ORBIT', away: 6 },
+  { name: 'ORBIT LOW', away: 2.6 },
+  { name: 'ATMOSPHERE', away: 1.6 },
+  { name: 'ATMOSPHERE LOW', away: 1.15 },
+];
+/** Toward the sun, in the frame facing the planet (x right, y down, z away from the camera). */
+const LIGHTS = [
+  { name: 'DAY', l: [-0.5, -0.45, -0.75] },
+  { name: 'SUNSET', l: [0.97, -0.22, 0.12] },
+  { name: 'NIGHT', l: [0.42, -0.2, 0.88] },
+];
+const SIZES = [
+  { name: '1366', w: 456, h: 256 },
+  { name: '1920', w: 640, h: 360 },
+];
+
+/** One frame: the sky's ground, a few stars, the globe (and its air) as terrainDraw draws it. Returns the cells. */
+function frame(L, ts, one, weather, size, stage, light, opts = {}) {
+  const { w, h } = size;
+  const pixels = new Uint32Array(w * h);
+  const focal = w * 0.95;
+  const r = focal / Math.sqrt(stage.away * stage.away - 1);
+  const cy = stage.away > 2 ? h / 2 : h * 0.42 + r;
+  const ll = Math.hypot(...light.l);
+  // Drawn until no tile is still wanted (the look once it has settled), unless `opts.once` (the first frame of an arrival).
+  let stats;
+  let clock = opts.clock ?? 100;
+  for (let pass = 0; pass < 42; pass += 1) {
+    pixels.fill(0);
+    // A few stars (seeded), dim, as the far sky.
+    let s = 12345;
+    const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+    for (let n = 0; n < (w * h) / 300; n += 1) {
+      const i = Math.floor(rnd() * w * h);
+      pixels[i] = L.E.mix(L.E.pixel(0, 0, 0), one.palette.white, 0.25 + rnd() * 0.5);
+    }
+    stats = drawOnce();
+    if (opts.once || (stats.wanted === 0 && stats.baked === 0)) break;
+    clock += 1;
+  }
+  // What a settled frame costs to draw (the median of 20; nothing left to bake, the pixels drawn over each time).
+  if (opts.time) {
+    const kept = Uint32Array.from(pixels);
+    const took = [];
+    for (let n = 0; n < 20; n += 1) {
+      pixels.set(kept);
+      const t0 = performance.now();
+      drawOnce();
+      took.push(performance.now() - t0);
+    }
+    pixels.set(kept);
+    took.sort((a, b) => a - b);
+    stats.ms = took[10];
+  }
+  function drawOnce() {
+    return L.T.terrainDraw(ts, one.world, pixels, w, h, {
+    cx: w / 2,
+    cy,
+    r,
+    away: stage.away,
+    lx: light.l[0] / ll,
+    ly: light.l[1] / ll,
+    lz: light.l[2] / ll,
+    spin: opts.spin ?? 0.9,
+    tilt: (one.body.axis ?? 0) * 0.5,
+    colour: one.inks.world,
+    sun: one.inks.sun,
+    airHeight: one.body.air,
+    palette: one.palette,
+    clock,
+    manmade: true,
+    weather,
+    bakeMs: opts.bakeMs ?? 1e9,
+    });
+  }
+  const ground = L.E.pixel(10, 9, 16);
+  for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
+  return { pixels, stats };
+}
+
+/** Copy a frame into a sheet at (ox, oy), each cell `scale` pixels square (as the screen draws a cell). */
+function blit(sheet, SW, cells, w, h, ox, oy, scale) {
+  for (let y = 0; y < h * scale; y += 1) for (let x = 0; x < w * scale; x += 1) sheet[(oy + y) * SW + ox + x] = cells[Math.floor(y / scale) * w + Math.floor(x / scale)];
+}
+
+function printStages(L, args) {
+  const systems = L.U.makeUniverse();
+  const all = L.B.makeBodies(systems);
+  const pairs = [];
+  for (let n = 0; n + 1 < args.positional.length; n += 2) pairs.push([Number(args.positional[n]), Number(args.positional[n + 1])]);
+  const dir = path.join(ROOT, 'Temp', 'starfield-terrain');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [system, planet] of pairs) {
+    const one = worldOf(L, all, systems, system, planet, -1);
+    const c = L.C.conditionsOf(systems, system, planet);
+    const grid = c === null ? null : L.C.ruleGrid(c, 100);
+    // TERRAIN_NO_WEATHER=1: the same frames without clouds (to see what the weather costs).
+    const weather = grid === null || process.env.TERRAIN_NO_WEATHER === '1' ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt };
+    for (const size of SIZES) {
+      // A sheet: rows the stages, columns day, sunset and night; each cell one pixel (the real look is three: see the hero).
+      const SW = size.w * LIGHTS.length;
+      const SH = size.h * STAGES.length;
+      const sheet = new Uint32Array(SW * SH);
+      const ts = L.T.makeTerrainState();
+      const t0 = Date.now();
+      STAGES.forEach((stage, row) =>
+        LIGHTS.forEach((light, col) => {
+          const { pixels, stats } = frame(L, ts, one, weather, size, stage, light, { time: true });
+          blit(sheet, SW, pixels, size.w, size.h, col * size.w, row * size.h, 1);
+          console.log(`  ${size.name} ${one.name} ${stage.name.padEnd(14)} ${light.name.padEnd(6)} cells ${String(stats.cells).padStart(6)} tiles ${stats.tiles} deepest level ${stats.deepest}  draw ${stats.ms.toFixed(2)} ms`);
+        }),
+      );
+      const out = path.join(dir, `stages-${one.body.id}-${size.name}.png`);
+      fs.writeFileSync(out, png(SW, SH, sheet));
+      console.log(`picture: ${path.relative(ROOT, out)} (${Date.now() - t0} ms, rows ${STAGES.map((s) => s.name).join(' / ')}; columns ${LIGHTS.map((l) => l.name).join(' / ')})`);
+    }
+    // The hero frames at the real size (three pixels a cell, 1366 x 768).
+    const ts = L.T.makeTerrainState();
+    for (const [si, li] of [[2, 0], [0, 1], [3, 1], [1, 2]]) {
+      const { pixels } = frame(L, ts, one, weather, SIZES[0], STAGES[si], LIGHTS[li]);
+      const big = new Uint32Array(SIZES[0].w * 3 * SIZES[0].h * 3);
+      blit(big, SIZES[0].w * 3, pixels, SIZES[0].w, SIZES[0].h, 0, 0, 3);
+      const out = path.join(dir, `hero-${one.body.id}-${STAGES[si].name.replace(' ', '-').toLowerCase()}-${LIGHTS[li].name.toLowerCase()}.png`);
+      fs.writeFileSync(out, png(SIZES[0].w * 3, SIZES[0].h * 3, big));
+      console.log(`picture: ${path.relative(ROOT, out)}`);
+    }
+  }
+}
+
 function census(L) {
   const systems = L.U.makeUniverse();
   const all = L.B.makeBodies(systems);
   const counts = {};
-  for (const entry of all) for (const body of entry.bodies) {
-    const kind = L.T.makeWorld(body, entry.suns[0]).kind;
-    counts[kind] = (counts[kind] ?? 0) + 1;
-  }
+  const first = {};
+  all.forEach((entry, s) => {
+    for (const body of entry.bodies) {
+      const kind = L.T.makeWorld(body, entry.suns[0]).kind;
+      counts[kind] = (counts[kind] ?? 0) + 1;
+      if (first[kind] === undefined && body.moon === -1) first[kind] = `${s} ${body.planet}`;
+    }
+  });
   console.log(`worlds by kind across ${all.length} systems:`, counts);
+  console.log('the first planet of each kind (system planet):', first);
 }
 
 function parse(argv) {
@@ -284,6 +424,7 @@ function parse(argv) {
     else if (a === '--mode') args.mode = argv[++n];
     else if (a === '--sheet') args.sheet = true;
     else if (a === '--census') args.census = true;
+    else if (a === '--stages') args.stages = true;
     else args.positional.push(a);
   }
   return args;
@@ -294,6 +435,7 @@ const L = load();
 if (args.mode) L.T.LAND_COLOURS.mode = args.mode;
 if (args.census) census(L);
 else if (args.sheet) printSheet(L, args);
+else if (args.stages) printStages(L, args);
 else if (args.positional.length >= 2) printOne(L, args);
 else {
   console.log('usage: node scripts/starfield-terrain.cjs <system> <planet> [--moon m] | --sheet | --census  [--out file] [--mode world|wild]');

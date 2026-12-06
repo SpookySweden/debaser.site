@@ -21,11 +21,22 @@
  *   PALETTE  every biome's tones go dark to light; under a warm sun the shadow end is cooler than the lit end; under any
  *            sun the lit tone is nearer the sun's colour than the middle one; worlds' palettes differ
  *
+ * T2, THE GLOBE (terrain/tiles.ts, globe.ts, atmosphere.ts: the world drawn, behind TERRAIN.on):
+ *   GLOBE    the drawn globe's sea and land are planet.ts's, at two turns: 95% of 1000 cells, and at most 2 wrong with no
+ *            coast within two cells (a coast's edge is dithered one tile sample wide; anywhere else it is the world)
+ *   FIRST    the first frame (only the six roots baked) has no blank cell and is already the world (85%); so is every frame
+ *            while finer tiles arrive a few at a time
+ *   FACES    no seam where the cube's faces meet: both faces' tiles give the same height along every edge
+ *   RIPPLE   a finer tile dissolves in over DISSOLVE (little changes on its first frame, part at half time), never pops
+ *   BUDGET   a settled ORBIT LOW frame at 1366 (456x256 cells, the disc filling the screen) draws in under 30 ms here (the
+ *            real budget is measured alone by `scripts/starfield-terrain.cjs --stages`; this only catches a gross slip)
+ *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
- * slope's chain rule broken) is patched into a copy of the compiled code and must turn its claim red.
+ * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
+ * no dissolve) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -38,7 +49,7 @@ const given = path.resolve(argv.find((a) => !a.startsWith('--')) ?? path.join(__
 const ROOT_OUT = fs.existsSync(path.join(given, 'backdrops')) ? given : path.dirname(given);
 
 /** The fingerprint of three worlds' heights and biomes (SAME): pinned, so another machine must make the same worlds. */
-const PINNED = '0545e5d205cad6fb';
+const PINNED = 'ed94c10c6709986e';
 
 const DEG = Math.PI / 180;
 /** Two points this far apart (radians) are the same place, as far as a seam is concerned. */
@@ -47,6 +58,10 @@ const HAIR = 1e-8;
 const SLOPE_CLOSE = 0.8;
 /** The same on land (where the land bend acts; ridge creases are thicker there): 75.5% measured, 49% with the bend's chain rule broken. */
 const SLOPE_LAND = 0.65;
+/** GLOBE: the drawn globe's sea and land against planet.ts: a coast's cells may take either side (dithered edges, a tile sample wide). */
+const GLOBE_SHARE = 0.95;
+/** ...and away from every coast (no coast within two cells), at most this many of 1000 cells wrong. */
+const GLOBE_INLAND = 2;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -392,8 +407,247 @@ function claims(L) {
     }
     claim('PALETTE', lists[0].some((c, n) => c !== lists[1][n]), 'two worlds with different colours have the same palette');
   }
+
+  /* ---------------------------------------------------------------- T2 THE GLOBE (what terrainDraw draws) */
+  const palette = {};
+  for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
+  const temperate = worldsOf(['temperate'], 1)[0];
+  const inks = { world: palette['light-blue'], sun: palette.flavine };
+  const view = (over) => ({
+    cx: 0,
+    cy: 0,
+    r: 1,
+    away: Infinity,
+    lx: 0,
+    ly: 0,
+    lz: -1,
+    spin: 0.7,
+    tilt: 0.2,
+    colour: inks.world,
+    sun: inks.sun,
+    airHeight: 0,
+    palette,
+    clock: 100,
+    manmade: false,
+    weather: null,
+    bakeMs: 1e9,
+    ...over,
+  });
+  /** The planet's frame for a facing point (as globe.ts turns it: F, then the lean, then the spin). */
+  const toPlanet = (spin, tilt, hx, hy, hz) => {
+    const ct = Math.cos(tilt);
+    const st = Math.sin(tilt);
+    const fx = hx;
+    const fy = -hy;
+    const fz = -hz;
+    const rx = ct * fx - st * fy;
+    const ry = st * fx + ct * fy;
+    const cs = Math.cos(spin);
+    const ss = Math.sin(spin);
+    return [cs * rx + ss * fz, ry, -ss * rx + cs * fz];
+  };
+  const seaInk = (w) => {
+    // Each drawn colour back to sea or land (a colour two kinds share is left out).
+    const colours = T.paletteOf(w, palette, inks);
+    const kind = new Map();
+    for (let b = 0; b < T.BIOMES; b += 1) {
+      for (let t = 0; t < T.TONES; t += 1) {
+        const c = colours[b * T.TONES + t];
+        const k = T.isSea(b) ? 1 : 0;
+        kind.set(c, kind.has(c) && kind.get(c) !== k ? -1 : k);
+      }
+    }
+    return kind;
+  };
+  /** A frame of a world, from orbit, flat-on, small enough that every cell is its own sample (STRIDE 1). */
+  const drawGlobe = (w, ts, over = {}, size = 120, r = 40) => {
+    const pixels = new Uint32Array(size * size);
+    const v = view({ cx: size / 2, cy: size / 2, r, ...over });
+    const stats = T.terrainDraw(ts, w, pixels, size, size, v);
+    return { pixels, stats, v, size };
+  };
+  /** The sea or land planet.ts gives a facing point, at the footprint the globe's tiles were baked at for it (its level, as globe.ts picks it, one sample a cell). */
+  const kindAt = (w, v, ux, vy) => {
+    const q = ux * ux + vy * vy;
+    if (q >= 1) return -1;
+    const [px, py, pz] = toPlanet(v.spin, v.tilt, ux, vy, -Math.sqrt(1 - q));
+    T.faceOf(px, py, pz);
+    const fa = T.FA[1];
+    const fb = T.FA[2];
+    const facing = Math.sqrt(1 - q);
+    const lx = (2 / 16) * v.r * Math.sqrt(Math.max(facing, 0.12)) / Math.sqrt(1 + fa * fa + fb * fb);
+    const level = lx <= 1 ? 0 : Math.min(T.MOST_LEVEL, Math.ceil(Math.log2(lx)));
+    return T.isSea(read(w, px, py, pz, T.footprintAt(level, fa, fb)).biome) ? 1 : 0;
+  };
+  /**
+   * Sea or land drawn against planet.ts's, at up to `count` disc cells (spread by a fixed stride). `inland` counts the cells
+   * that disagree with no coast within two cells of them: a coast's cells may take either side (its edge is dithered, one
+   * tile sample wide), anywhere else the drawn kind is the world's.
+   */
+  const agree = ({ pixels, v, size }, w, count) => {
+    const kind = seaInk(w);
+    let same = 0;
+    let total = 0;
+    let blank = 0;
+    let inland = 0;
+    const cells = [];
+    for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+      const ux = (x + 0.5 - v.cx) / v.r;
+      const vy = (y + 0.5 - v.cy) / v.r;
+      if (ux * ux + vy * vy < 0.9) cells.push([x, y, ux, vy]);
+    }
+    const step = Math.max(1, Math.floor(cells.length / count));
+    for (let n = 0; n < cells.length && total < count; n += step) {
+      const [x, y, ux, vy] = cells[n];
+      const c = pixels[y * size + x];
+      if (c === 0) {
+        blank += 1;
+        continue;
+      }
+      const k = kind.get(c);
+      if (k === undefined || k === -1) continue;
+      total += 1;
+      if (kindAt(w, v, ux, vy) === k) {
+        same += 1;
+        continue;
+      }
+      let coast = false;
+      for (let d = 1; d <= 2 && !coast; d += 1) {
+        for (let oy = -1; oy <= 1 && !coast; oy += 1) for (let ox = -1; ox <= 1 && !coast; ox += 1) {
+          if ((ox !== 0 || oy !== 0) && kindAt(w, v, ux + (ox * d) / v.r, vy + (oy * d) / v.r) === k) coast = true;
+        }
+      }
+      if (!coast) inland += 1;
+    }
+    return { share: total === 0 ? 0 : same / total, total, blank, inland };
+  };
+  {
+    // GLOBE: the drawn globe's sea and land are planet.ts's (1000 cells, the tiles settled).
+    const ts = T.makeTerrainState();
+    let f;
+    for (let n = 0; n < 40; n += 1) {
+      f = drawGlobe(temperate, ts, { clock: 100 + n });
+      if (f.stats.wanted === 0 && f.stats.baked === 0) break;
+    }
+    const a = agree(f, temperate, 1000);
+    claim('GLOBE', a.total >= 900 && a.share >= GLOBE_SHARE && a.inland <= GLOBE_INLAND, `sea and land drawn agree with planet.ts at ${(a.share * 100).toFixed(1)}% of ${a.total} cells, ${a.inland} wrong away from a coast`);
+    if (globeSeen.length < 2) globeSeen.push(a);
+    // And from another side, turned and leaning the other way.
+    const ts2 = T.makeTerrainState();
+    let g;
+    for (let n = 0; n < 40; n += 1) {
+      g = drawGlobe(temperate, ts2, { clock: 100 + n, spin: 2.9, tilt: -0.5 });
+      if (g.stats.wanted === 0 && g.stats.baked === 0) break;
+    }
+    const b = agree(g, temperate, 1000);
+    claim('GLOBE', b.total >= 900 && b.share >= GLOBE_SHARE && b.inland <= GLOBE_INLAND, `turned: sea and land agree at ${(b.share * 100).toFixed(1)}% of ${b.total} cells, ${b.inland} wrong away from a coast`);
+    if (globeSeen.length < 2) globeSeen.push(b);
+  }
+  {
+    // FIRST: the very first frame, nothing baked but the six roots, is never blank, and is already the world (coarse).
+    const ts = T.makeTerrainState();
+    const f = drawGlobe(temperate, ts, { bakeMs: 0 });
+    const a = agree(f, temperate, 1000);
+    claim('FIRST', a.blank === 0, `${a.blank} blank cells on the first frame`);
+    claim('FIRST', a.total >= 900 && a.share >= 0.85, `the first frame's sea and land agree at only ${(a.share * 100).toFixed(1)}% of ${a.total}`);
+    // And while finer tiles arrive a few at a time, every frame stays the world.
+    let worst = 1;
+    for (let n = 0; n < 12; n += 1) {
+      const g = drawGlobe(temperate, ts, { bakeMs: 0.3, clock: 100 + n * 0.1, r: 52, size: 140 });
+      const b = agree(g, temperate, 400);
+      if (b.blank > 0) worst = 0;
+      worst = Math.min(worst, b.share);
+    }
+    claim('FIRST', worst >= 0.85, `while tiles bake a frame's sea and land agree at only ${(worst * 100).toFixed(1)}%`);
+  }
+  {
+    // FACES: no seam where the cube's faces meet: at points on every edge, the two faces' tiles give the same height.
+    const wt = T.makeWorldTiles(temperate);
+    const P = new Float64Array(3);
+    let worst = 0;
+    let tried = 0;
+    const tileAt = (x, y, z, level) => {
+      T.faceOf(x, y, z);
+      const face = T.FA[0];
+      const a = T.FA[1];
+      const b = T.FA[2];
+      let t = T.finest(wt, face, a, b, level, 1);
+      for (let n = 0; n <= level && t.level < level; n += 1) {
+        while (wt.wanted.length > 0) T.bakeSome(wt, 100, 1e9, () => 0, 1);
+        t = T.finest(wt, face, a, b, level, 1);
+      }
+      return t.level === level ? T.readTile(t, t.height, a, b) : null;
+    };
+    for (let face = 0; face < 6; face += 1) {
+      for (let n = 0; n < 12; n += 1) {
+        const b = -0.95 + (1.9 * n) / 11;
+        for (const a of [-1, 1]) {
+          T.facePoint(face, a * 0.999999, b, P);
+          const inside = [P[0], P[1], P[2]];
+          T.facePoint(face, a, b, P);
+          // A hair over the edge, onto the next face.
+          const out = [P[0] * 2 - inside[0], P[1] * 2 - inside[1], P[2] * 2 - inside[2]];
+          const ol = Math.hypot(...out);
+          const h0 = tileAt(inside[0], inside[1], inside[2], 4);
+          const h1 = tileAt(out[0] / ol, out[1] / ol, out[2] / ol, 4);
+          if (h0 === null || h1 === null) continue;
+          tried += 1;
+          worst = Math.max(worst, Math.abs(h0 - h1));
+        }
+      }
+    }
+    claim('FACES', tried >= 120 && worst < 2e-4, `across a face edge two tiles' heights differ by ${worst.toFixed(5)} (${tried} points)`);
+  }
+  {
+    // RIPPLE: a finer tile arriving dissolves in from its middle over DISSOLVE: on the frame it arrives almost nothing
+    // changes, half way some, after it all of it.
+    const ts = T.makeTerrainState();
+    const over = { r: 52, size: 140, bakeMs: 0 };
+    // The roots alone; then one frame bakes every finer tile the first asked for (the clock still), and later frames bake
+    // nothing more, so all that changes after is the dissolve.
+    const before = drawGlobe(temperate, ts, { ...over, clock: 100 });
+    const age0 = drawGlobe(temperate, ts, { ...over, clock: 100, bakeMs: 1e9 });
+    const half = drawGlobe(temperate, ts, { ...over, clock: 100 + T.DISSOLVE / 2 });
+    const done = drawGlobe(temperate, ts, { ...over, clock: 100 + T.DISSOLVE * 1.1 });
+    const changed = (f) => {
+      let n = 0;
+      for (let i = 0; i < f.pixels.length; i += 1) if (f.pixels[i] !== before.pixels[i]) n += 1;
+      return n;
+    };
+    const full = changed(done);
+    claim('RIPPLE', full > 200, `the finer tiles changed only ${full} cells (nothing arrived to watch)`);
+    claim('RIPPLE', changed(age0) < full * 0.25, `on arrival ${changed(age0)} of ${full} cells already changed (a pop, not a dissolve)`);
+    claim('RIPPLE', changed(half) > full * 0.2 && changed(half) < full * 0.9, `half way ${changed(half)} of ${full} cells changed`);
+  }
+  {
+    // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
+    // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
+    const W = 456;
+    const H = 256;
+    const pixels = new Uint32Array(W * H);
+    const ts = T.makeTerrainState();
+    const v = view({ cx: W / 2, cy: H * 0.42 + 0.42 * H, r: (W * 0.95) / Math.sqrt(2.6 * 2.6 - 1), away: 2.6, airHeight: 0.04, lx: -0.5, ly: -0.45, lz: -0.75 });
+    for (let n = 0; n < 40; n += 1) {
+      pixels.fill(0);
+      const s = T.terrainDraw(ts, temperate, pixels, W, H, { ...v, clock: 100 + n });
+      if (s.wanted === 0 && s.baked === 0) break;
+    }
+    const took = [];
+    for (let n = 0; n < 15; n += 1) {
+      pixels.fill(0);
+      const t0 = performance.now();
+      T.terrainDraw(ts, temperate, pixels, W, H, { ...v, clock: 140 });
+      took.push(performance.now() - t0);
+    }
+    took.sort((a, b) => a - b);
+    if (Number.isNaN(budgetMs)) budgetMs = took[7];
+    claim('BUDGET', budgetMs < 30, `a settled ORBIT LOW frame at 1366 took ${budgetMs.toFixed(1)} ms (median of 15)`);
+  }
   return { failed, passed };
 }
+let budgetMs = NaN;
+/** GLOBE's two measures, for the final line. */
+const globeSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -412,6 +666,23 @@ const MUTATIONS = [
   { name: "the slope's chain rule broken", file: 'planet.js', from: /const gx = S\[0\] \* bend;/, to: 'const gx = S[0] * scale;', red: ['SLOPE'] },
   { name: "the noise's 0.6 kernel (steps across simplex faces)", file: 'noise.js', from: /const KERNEL = 0\.5;/, to: 'const KERNEL = 0.6;', red: ['SEAMLESS'] },
   { name: 'the warp left out of the slope', file: 'planet.js', from: /const k = w\.warpAmp \* WARP_FREQ;/, to: 'const k = 0;', red: ['SLOPE'] },
+  // T2: the globe.
+  {
+    name: 'a face rotated (its tiles baked turned a quarter, read straight)',
+    file: 'tiles.js',
+    from: /function facePoint\(face, a, b, P\) \{\s*const f = FACES\[face\];/,
+    to: 'function facePoint(face, a, b, P) { const f = face === 4 ? [0, 0, 1, 0, 1, 0, 1, 0, 0] : FACES[face];',
+    red: ['FACES'],
+  },
+  {
+    name: "a stale tile (the last tile read reused past its edges)",
+    file: 'globe.js',
+    from: /if \(last !== null && lastWant === want && last\.face === face && a >= last\.a0 && a <= last\.a0 \+ last\.side && b >= last\.b0 && b <= last\.b0 \+ last\.side\)/,
+    to: 'if (last !== null && lastWant === want && last.face === face)',
+    red: ['GLOBE'],
+  },
+  { name: 'a missing parent (a tile drawn before it is baked)', file: 'tiles.js', from: /if \(child\.asked\)\s*return t;/, to: 'if (false) return t;', red: ['FIRST'] },
+  { name: 'no dissolve (a finer tile pops in whole)', file: 'globe.js', from: /if \(age < DS && t\.parent !== null\)/, to: 'if (false && t.parent !== null)', red: ['RIPPLE'] },
 ];
 
 function copyDir(from, to) {
@@ -422,7 +693,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE)`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here))`);
 
 if (MUTANTS) {
   let survived = 0;

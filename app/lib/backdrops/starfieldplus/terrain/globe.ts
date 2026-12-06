@@ -1,0 +1,909 @@
+/**
+ * TERRAIN T2 (R1206-09, SPEC-starfield-terrain.md, "T2 THE GLOBE"): a world drawn as itself, ORBIT and ATMOSPHERE.
+ *
+ * Every STRIDE cells (each way) a ray from the camera onto the sphere, in true perspective (so close up the ground near the
+ * limb is foreshortened as it is, not spread out: B1), turned into the planet's own frame (its axis tilt and its spin), and
+ * read from the finest tile baked there (`tiles.ts`): its height, its slope and its biome. The cells between are blended
+ * from their four samples, each cell's own dither choosing its tone, biome and cloud edge (the budget: one ray a cell cost
+ * 7 to 110 ms a frame on SERVER). Then:
+ * - LIGHT across the relief: the ground's normal from its slope (the relief made taller the farther out, so ranges read
+ *   from orbit), its sun's light on it in five tones of its biome (`palette.ts`), dithered between them;
+ * - SEAS that glint where the sun's reflection falls (a short dithered streak of bright cells), flat, coloured by depth;
+ * - the AIR (`atmosphere.ts`): a rim against space on the sunny side, haze thickening toward the limb, a warm band where
+ *   day turns to night, all from its own air table; airless worlds have a crisp edge;
+ * - NIGHT: the dark side dim in its biomes' darkest tones, lava glowing, and with MAN-MADE on the lights of life along
+ *   the coasts and plains (lights only, never a shape);
+ * - CLOUDS from the planet's own climate grid (climate.ts, while it has one) through the same projection, ragged by a
+ *   detail map of the world's own, casting their shadows toward the sun.
+ * A tile arriving dissolves in from its middle over DISSOLVE (the ripple of every LOD change), so nothing pops.
+ *
+ * `terrainDraw` is the one call (hook H1 in sim.ts draws it in place of bandedDisc + nightTexture + groundView + cloudDisc
+ * for the followed rocky world close up); everything it keeps lives in a `TerrainState` the StarState holds.
+ */
+import { mix, pixel, type Palette } from '../../engine';
+import { makeBodies, type SystemBodies } from '../bodies';
+import type { StarSystem } from '../universe';
+import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
+import { BIOME, BIOMES, isSea, lightsCanBe } from './biome';
+import { BAYER4, groundBayer, screenBayer } from './dither';
+import { hash32, makeNoise, snoise } from './noise';
+import { GLOWS, TONES, paletteOf } from './palette';
+import { RELIEF, makeWorld, type World } from './planet';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, type Tile, type WorldTiles } from './tiles';
+
+const STEPS = TILE - 1;
+
+/** What one world keeps between frames. */
+type Seen = {
+  tiles: WorldTiles;
+  /** Its palette and air, and what they were made from (remade when the theme or its colours change). */
+  pal: Uint32Array;
+  nightPal: Uint32Array;
+  air: Air;
+  made: string;
+  /** Its clouds' detail map (DETAIL_W x DETAIL_H round the sphere, 0 to 1). */
+  detail: Float32Array;
+};
+
+export type TerrainState = {
+  seen: Map<string, Seen>;
+  /** The universe's bodies (bodies.ts), made the first time a world is asked for. */
+  bodies: SystemBodies[] | null;
+  worlds: Map<string, World | null>;
+  frame: number;
+};
+
+export function makeTerrainState(): TerrainState {
+  return { seen: new Map(), bodies: null, worlds: new Map(), frame: 0 };
+}
+
+/**
+ * The world for a system's planet (or one of its moons), made once and kept: null for the bodies the terrain does not draw
+ * (gas giants and anomalies keep DESCENT's look until T8).
+ */
+export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, moon = -1): World | null {
+  const key = `${system}:${planet}:${moon}`;
+  const known = ts.worlds.get(key);
+  if (known !== undefined) return known;
+  if (ts.bodies === null) ts.bodies = makeBodies(systems);
+  const sys = ts.bodies[system];
+  const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  const world = body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : makeWorld(body, sys.suns[0]);
+  ts.worlds.set(key, world);
+  return world;
+}
+
+export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number };
+
+export type GlobeView = {
+  /** The disc on the screen (cells), as bandedDisc takes it. */
+  cx: number;
+  cy: number;
+  r: number;
+  /** The camera's distance from the planet's middle, in radii (Infinity: far, drawn flat-on). */
+  away: number;
+  /** Toward its sun, in the frame facing the planet (x right, y down, z away from the camera), as bandedDisc takes it. */
+  lx: number;
+  ly: number;
+  lz: number;
+  /** Its turn about its axis (radians) and how far the axis leans across the screen. */
+  spin: number;
+  tilt: number;
+  /** Its own colour (as the sky draws it) and its sun's. */
+  colour: number;
+  sun: number;
+  /** Its air's shell, a share of its radius (closeup.ts airOf; 0 none). */
+  airHeight: number;
+  palette: Palette;
+  clock: number;
+  manmade: boolean;
+  weather: Weather | null;
+  /** The tile baking's share of this frame (milliseconds; default BAKE_MS) and the clock it is measured with. */
+  bakeMs?: number;
+  now?: () => number;
+};
+
+/** A frame's baking at most (SPEC "Budget": slices of at most 1.5 ms). */
+export const BAKE_MS = 1.5;
+/** The relief made this much taller from orbit (so ranges read), down to none at the ground. */
+const RELIEF_FAR = 14;
+const RELIEF_NEAR = 5;
+/** How much more the relief's slopes turn the light than the sphere's curve does. */
+const RELIEF_SHADE = 1.8;
+/** The clouds' detail map. */
+const DETAIL_W = 512;
+const DETAIL_H = 256;
+
+export type DrawStats = { cells: number; baked: number; tiles: number; wanted: number; deepest: number };
+
+const now0 = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+function detailOf(w: World): Float32Array {
+  const out = new Float32Array(DETAIL_W * DETAIL_H);
+  const n = makeNoise(hash32(w.seed, 77));
+  for (let j = 0; j < DETAIL_H; j += 1) {
+    const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
+    const c = Math.cos(lat);
+    const s = Math.sin(lat);
+    for (let i = 0; i < DETAIL_W; i += 1) {
+      const lon = ((i + 0.5) / DETAIL_W) * Math.PI * 2;
+      const x = c * Math.cos(lon);
+      const z = c * Math.sin(lon);
+      let v = 0;
+      let amp = 0.5;
+      let f = 5;
+      for (let o = 0; o < 4; o += 1) {
+        v += amp * snoise(n, x * f, s * f, z * f);
+        amp *= 0.5;
+        f *= 2.1;
+      }
+      out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
+    }
+  }
+  return out;
+}
+
+function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
+  let seen = ts.seen.get(w.key);
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}`;
+  if (seen !== undefined && seen.made === made) return seen;
+  const pal = paletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  const black = pixel(0, 0, 0);
+  const nightPal = new Uint32Array(BIOMES);
+  for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight);
+  if (seen === undefined) {
+    seen = { tiles: makeWorldTiles(w), pal, nightPal, air, made, detail: detailOf(w) };
+    ts.seen.set(w.key, seen);
+  } else {
+    seen.pal = pal;
+    seen.nightPal = nightPal;
+    seen.air = air;
+    seen.made = made;
+  }
+  return seen;
+}
+
+/** The facing frame -> the planet's frame (row-major 3 x 3), for this frame. */
+const M = new Float64Array(9);
+function frameOf(spin: number, tilt: number): void {
+  // F: facing (x right, y down, z away) to (x right, y up, z toward the camera); then the axis leaned by `tilt` across the
+  // screen; then turned by `spin` about the axis (y).
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const cs = Math.cos(spin);
+  const ss = Math.sin(spin);
+  // Rz(-tilt) * F
+  const a = [ct, -st, 0, st, ct, 0, 0, 0, 1];
+  const rzf = [a[0], -a[1], -a[2], a[3], -a[4], -a[5], a[6], -a[7], -a[8]];
+  // Ry(spin) * that
+  const ry = [cs, 0, ss, 0, 1, 0, -ss, 0, cs];
+  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) M[r * 3 + c] = ry[r * 3] * rzf[c] + ry[r * 3 + 1] * rzf[3 + c] + ry[r * 3 + 2] * rzf[6 + c];
+}
+
+/**
+ * Cells between the globe's samples, each way, at most: the cells between are blended from the four round them (SPEC
+ * "Budget"). A small disc is sampled finer (every cell, or every other), since it has few cells to pay for.
+ */
+export const STRIDE = 3;
+/** Disc sizes (cells) up to which a sample a cell, then one every other cell, still fit the budget. */
+const EVERY_CELL = 6000;
+const EVERY_OTHER = 24000;
+// The tiles' constants as plain module constants (an import is read as a property each time in the cell loops).
+const TL = TILE;
+const ML = MOST_LEVEL;
+const DS = DISSOLVE;
+/** Cloud cover past which every cell is cloud whatever its dither (a cell is cloud when cover * 4.5 passes its dither, under 1). */
+const SOLID = 1 / 4.5 + 1e-3;
+
+// Per-sample scratch, grown as needed (module level holds only scratch: one galaxy state per thread, SPEC-3).
+let cap = 0;
+let sMu = new Float32Array(0);
+let sTv = new Float32Array(0);
+let sCloud = new Float32Array(0);
+let sStorm = new Float32Array(0);
+let sGlint = new Float32Array(0);
+let sPart = new Float32Array(0);
+let sHx = new Float32Array(0);
+let sHy = new Float32Array(0);
+let sQx = new Float32Array(0);
+let sQy = new Float32Array(0);
+let sQz = new Float32Array(0);
+let sH = new Float32Array(0);
+let sBiome = new Uint8Array(0);
+/** A sample's biome slot when it lies too far off the disc to be wanted. */
+const OFF = 255;
+
+function grow(n: number): void {
+  if (n <= cap) return;
+  cap = Math.ceil(n * 1.25);
+  sMu = new Float32Array(cap);
+  sTv = new Float32Array(cap);
+  sCloud = new Float32Array(cap);
+  sStorm = new Float32Array(cap);
+  sGlint = new Float32Array(cap);
+  sPart = new Float32Array(cap);
+  sHx = new Float32Array(cap);
+  sHy = new Float32Array(cap);
+  sQx = new Float32Array(cap);
+  sQy = new Float32Array(cap);
+  sQz = new Float32Array(cap);
+  sH = new Float32Array(cap);
+  sBiome = new Uint8Array(cap);
+}
+
+/** Per biome: a sea, may have lights, glows (tables, so the cell loop asks no Set). */
+const SEA_OF = new Uint8Array(256);
+const LIGHTS_OF = new Uint8Array(256);
+const GLOW_OF = new Uint8Array(256);
+for (let b = 0; b < BIOMES; b += 1) {
+  SEA_OF[b] = isSea(b) ? 1 : 0;
+  LIGHTS_OF[b] = lightsCanBe(b) ? 1 : 0;
+  GLOW_OF[b] = GLOWS.has(b) ? 1 : 0;
+}
+
+/** Two pixels blended, `t` (0 to 1) of the way to the second: integer arithmetic, for the cell loop. */
+function blend(from: number, to: number, t: number): number {
+  const k = t <= 0 ? 0 : t >= 1 ? 256 : (t * 256) | 0;
+  const ik = 256 - k;
+  const rb = ((((from & 0xff00ff) * ik + (to & 0xff00ff) * k) >>> 8) & 0xff00ff) >>> 0;
+  const g = ((((from & 0xff00) * ik + (to & 0xff00) * k) >>> 8) & 0xff00) >>> 0;
+  return (0xff000000 | rb | g) >>> 0;
+}
+
+/** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
+export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, v: GlobeView): DrawStats {
+  ts.frame += 1;
+  const frame = ts.frame;
+  const seen = seenOf(ts, w, v);
+  const wt = seen.tiles;
+  const { pal, nightPal, air, detail } = seen;
+  const baked = bakeSome(wt, v.clock, v.bakeMs ?? BAKE_MS, v.now ?? now0, frame);
+  const black = pixel(0, 0, 0);
+  const white = v.palette.white ?? pixel(255, 255, 255);
+  const glint = mix(white, v.sun, 0.3);
+  const glintSoft = mix(mix(white, v.sun, 0.3), pal[BIOME.SEA * TONES + 3], 0.45);
+  const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
+  const lightDim = mix(lightOn, black, 0.45);
+  const cloudLit = mix(v.colour, white, 0.8);
+  const cloudShade = mix(v.colour, white, 0.5);
+  const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
+  const cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
+  const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
+  const dusk = air.dusk;
+
+  const { cx, cy, r } = v;
+  const persp = Number.isFinite(v.away) && v.away > 1.0001;
+  const D = persp ? v.away : 0;
+  const kp = persp ? 1 / Math.sqrt(D * D - 1) : 0;
+  const focal = persp ? r * Math.sqrt(D * D - 1) : r;
+  const ll = Math.hypot(v.lx, v.ly, v.lz) || 1;
+  const Lx = v.lx / ll;
+  const Ly = v.ly / ll;
+  const Lz = v.lz / ll;
+  frameOf(v.spin, v.tilt);
+  // The sun in the planet's frame.
+  const Px = M[0] * Lx + M[1] * Ly + M[2] * Lz;
+  const Py = M[3] * Lx + M[4] * Ly + M[5] * Lz;
+  const Pz = M[6] * Lx + M[7] * Ly + M[8] * Lz;
+  const sunLon = Math.atan2(Pz, Px);
+  // How tall the relief is drawn: from RELIEF_FAR out past 2.4 radii to RELIEF_NEAR at 1.1.
+  const near = persp ? Math.min(1, Math.max(0, (2.4 - D) / 1.3)) : 0;
+  const kRelief = RELIEF * (RELIEF_FAR + (RELIEF_NEAR - RELIEF_FAR) * near);
+  const thick = air.thick;
+  const reach = thick > 0 && air.height * r >= 0.75 ? 1 + air.height : 1;
+  const hazeK = 0.05 + 0.1 * thick;
+  const weather = v.weather;
+  const drift = v.clock * 0.004;
+
+  const x0 = Math.max(0, Math.floor(cx - r * reach));
+  const x1 = Math.min(width - 1, Math.ceil(cx + r * reach));
+  const y0 = Math.max(0, Math.floor(cy - r * reach));
+  const y1 = Math.min(height - 1, Math.ceil(cy + r * reach));
+  if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length, deepest: 0 };
+  const reach2 = reach * reach;
+  let deepest = 0;
+  // The stride for this disc: its cells on the screen, about.
+  const disc = Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
+  const SN = disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : STRIDE;
+
+  // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
+  // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.
+  const GW = Math.floor((x1 - x0) / SN) + 2;
+  const GH = Math.floor((y1 - y0) / SN) + 2;
+  grow(GW * GH);
+  const lim = 1 + (SN * 1.5) / r;
+  const lim2 = lim * lim;
+  let last: Tile | null = null;
+  let lastWant = -1;
+  for (let gj = 0; gj < GH; gj += 1) {
+    const y = y0 + gj * SN;
+    const vy = (y + 0.5 - cy) / r;
+    for (let gi = 0; gi < GW; gi += 1) {
+      const s = gj * GW + gi;
+      const x = x0 + gi * SN;
+      const ux = (x + 0.5 - cx) / r;
+      const q = ux * ux + vy * vy;
+      if (q >= lim2) {
+        sBiome[s] = OFF;
+        continue;
+      }
+      const bayer = screenBayer(x, y);
+      let dx = 0;
+      let dy = 0;
+      let dz = 1;
+      let hx: number;
+      let hy: number;
+      let hz: number;
+      let dist: number;
+      if (persp) {
+        dx = ux * kp;
+        dy = vy * kp;
+        const n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+        dx *= n;
+        dy *= n;
+        dz = n;
+        const b2 = D * D * (1 - dz * dz);
+        dist = D * dz - Math.sqrt(b2 < 1 ? 1 - b2 : 0);
+        hx = dist * dx;
+        hy = dist * dy;
+        hz = -D + dist * dz;
+        if (b2 >= 1) {
+          const hl = Math.sqrt(hx * hx + hy * hy + hz * hz);
+          hx /= hl;
+          hy /= hl;
+          hz /= hl;
+        }
+      } else if (q >= 1) {
+        const d = Math.sqrt(q);
+        hx = ux / d;
+        hy = vy / d;
+        hz = 0;
+        dist = 1;
+      } else {
+        hx = ux;
+        hy = vy;
+        hz = -Math.sqrt(1 - q);
+        dist = 1;
+      }
+      const mu = hx * Lx + hy * Ly + hz * Lz;
+      const facing = -(hx * dx + hy * dy + hz * dz);
+      const qx = M[0] * hx + M[1] * hy + M[2] * hz;
+      const qy = M[3] * hx + M[4] * hy + M[5] * hz;
+      const qz = M[6] * hx + M[7] * hy + M[8] * hz;
+      faceOf(qx, qy, qz);
+      const face = FA[0];
+      const a = FA[1];
+      const b = FA[2];
+      // The footprint of a cell on the ground (radians), and the tile level whose samples are about a stride apart. Toward
+      // the limb a cell is stretched one way only (1/facing across the limb, 1 along it): the level is set by the middle of
+      // the two (their geometric mean), so coasts along the limb stay sharp.
+      const fp = dist / (focal * Math.sqrt(facing > 0.12 ? facing : 0.12));
+      // The level is the whole number of halvings up to 2^level >= lx: its bit count, no logarithm.
+      const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * SN * fp);
+      const want = lx <= 1 ? 0 : lx >= 1 << ML ? ML : 32 - Math.clz32(Math.ceil(lx) - 1);
+      let t: Tile;
+      if (last !== null && lastWant === want && last.face === face && a >= last.a0 && a <= last.a0 + last.side && b >= last.b0 && b <= last.b0 + last.side) t = last;
+      else {
+        t = finest(wt, face, a, b, want, frame);
+        last = t;
+        lastWant = want;
+      }
+      // Arriving: dissolved in from its middle over DISSOLVE (the parent drawn where it has not reached yet).
+      const age = v.clock - t.born;
+      if (age < DS && t.parent !== null) {
+        const half = t.side / 2;
+        const ea = Math.abs(a - (t.a0 + half)) / half;
+        const eb = Math.abs(b - (t.b0 + half)) / half;
+        if ((ea > eb ? ea : eb) > (age / DS) * 1.3 - bayer * 0.3) t = t.parent;
+      }
+      if (t.level > deepest) deepest = t.level;
+      let fu = ((a - t.a0) / t.side) * STEPS;
+      let fv = ((b - t.b0) / t.side) * STEPS;
+      fu = fu < 0 ? 0 : fu > STEPS ? STEPS : fu;
+      fv = fv < 0 ? 0 : fv > STEPS ? STEPS : fv;
+      const i0 = fu >= STEPS ? STEPS - 1 : fu | 0;
+      const j0 = fv >= STEPS ? STEPS - 1 : fv | 0;
+      fu -= i0;
+      fv -= j0;
+      const k = j0 * TL + i0;
+      const w00 = (1 - fu) * (1 - fv);
+      const w10 = fu * (1 - fv);
+      const w01 = (1 - fu) * fv;
+      const w11 = fu * fv;
+      const H = t.height;
+      // The biome: one of the four corners, picked by a dither tied to the ground (its edges dithered, and they stay put).
+      const gb = groundBayer(t.i * STEPS + i0, t.j * STEPS + j0, fu, fv);
+      const biome = t.biome[k + (fu > gb ? 1 : 0) + (fv > 1 - gb ? TL : 0)];
+      let tv: number;
+      let gl = 0;
+      if (SEA_OF[biome] === 1) {
+        // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
+        tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
+        if (mu > 0 && biome !== BIOME.SEA_ICE) {
+          const gx = Lx - dx;
+          const gy = Ly - dy;
+          const gz = Lz - dz;
+          const gn = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
+          gl = (hx * gx + hy * gy + hz * gz) / gn;
+        }
+      } else {
+        // LAND: the normal from the slope (the relief drawn taller from far out), its light and shade made stronger than the
+        // sphere's curve (ranges read as ridges), day fading into night across the line.
+        const S = t.slope;
+        const k3 = k * 3;
+        const gx = S[k3] * w00 + S[k3 + 3] * w10 + S[k3 + TL * 3] * w01 + S[k3 + TL * 3 + 3] * w11;
+        const gy = S[k3 + 1] * w00 + S[k3 + 4] * w10 + S[k3 + TL * 3 + 1] * w01 + S[k3 + TL * 3 + 4] * w11;
+        const gz = S[k3 + 2] * w00 + S[k3 + 5] * w10 + S[k3 + TL * 3 + 2] * w01 + S[k3 + TL * 3 + 5] * w11;
+        const nx = qx - kRelief * gx;
+        const ny = qy - kRelief * gy;
+        const nz = qz - kRelief * gz;
+        const lit = (nx * Px + ny * Py + nz * Pz) / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        const day = mu > 0.12 ? 1 : (mu + 0.12) / 0.24;
+        const relit = mu + (lit - mu) * RELIEF_SHADE;
+        tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
+      }
+      let cover = -1;
+      let fury = 0;
+      if (weather !== null) {
+        cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift);
+        fury = STORM[0];
+      }
+      // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
+      let part = 0;
+      if (thick > 0) {
+        const kb = ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1);
+        const bin = kb <= 0 ? 0 : kb >= AIR_BINS - 1 ? AIR_BINS - 1 : kb | 0;
+        // How much of the light the path takes up (rising like 1 - e^-z, without the exponential).
+        const z = (1.3 * hazeK) / ((facing > 0 ? facing : 0) + 0.06);
+        part = (z / (1 + z)) * air.light[bin];
+        if (part > 0.6) part = 0.6;
+      }
+      sMu[s] = mu;
+      sTv[s] = tv;
+      sCloud[s] = cover;
+      sStorm[s] = fury;
+      sGlint[s] = gl;
+      sPart[s] = part;
+      sHx[s] = hx;
+      sHy[s] = hy;
+      sQx[s] = qx;
+      sQy[s] = qy;
+      sQz[s] = qz;
+      sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
+      sBiome[s] = biome;
+    }
+  }
+  // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
+  // it as the screen shows that step), by day.
+  if (weather !== null) {
+    const step = (0.035 * r) / SN;
+    for (let gj = 0; gj < GH; gj += 1) {
+      for (let gi = 0; gi < GW; gi += 1) {
+        const s = gj * GW + gi;
+        const biome = sBiome[s];
+        if (biome === OFF || SEA_OF[biome] === 1) continue;
+        const mu = sMu[s];
+        if (mu <= -0.05) continue;
+        const si = Math.round(gi + (Lx - mu * sHx[s]) * step);
+        const sj = Math.round(gj + (Ly - mu * sHy[s]) * step);
+        if (si < 0 || sj < 0 || si >= GW || sj >= GH) continue;
+        const o = sj * GW + si;
+        if (sBiome[o] !== OFF && sCloud[o] > 0) sTv[s] -= 1.4;
+      }
+    }
+  }
+
+  // 2. THE CELLS: each blended from its four samples, its own dither choosing the tone, the cloud's edge and the biome.
+  // Block by block (the cells between four samples): a plain block (one biome, no cloud near, all day or all night, no
+  // glint) takes a short path; the rest go cell by cell.
+
+  /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). */
+  const rimCell = (x: number, y: number, ux: number, vy: number, q: number): void => {
+    const i = y * width + x;
+    if (pixels[i] !== 0 || thick === 0) return;
+    const bayer = screenBayer(x, y);
+    if (persp) {
+      let dx = ux * kp;
+      let dy = vy * kp;
+      const n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      dx *= n;
+      dy *= n;
+      const dz = n;
+      const hgt = Math.sqrt(D * D * (1 - dz * dz)) - 1;
+      if (hgt >= air.height) return;
+      const tc = D * dz;
+      const mx = tc * dx;
+      const my = tc * dy;
+      const mz = -D + tc * dz;
+      const ml = Math.sqrt(mx * mx + my * my + mz * mz);
+      rim(pixels, i, air, (mx * Lx + my * Ly + mz * Lz) / ml, hgt, bayer, black);
+    } else {
+      const d = Math.sqrt(q);
+      const hgt = d - 1;
+      if (hgt >= air.height) return;
+      rim(pixels, i, air, (ux * Lx + vy * Ly) / d, hgt, bayer, black);
+    }
+  };
+
+  /** A cell of the disc, the whole way: blended from its four samples (s00 the top left one; fu, fv across them). */
+  const general = (x: number, y: number, s00: number, fu: number, fv: number): void => {
+    const bayer = screenBayer(x, y);
+    const s10 = s00 + 1;
+    const s01 = s00 + GW;
+    const s11 = s01 + 1;
+    const w00 = (1 - fu) * (1 - fv);
+    const w10 = fu * (1 - fv);
+    const w01 = (1 - fu) * fv;
+    const w11 = fu * fv;
+    const mu = sMu[s00] * w00 + sMu[s10] * w10 + sMu[s01] * w01 + sMu[s11] * w11;
+    const part = sPart[s00] * w00 + sPart[s10] * w10 + sPart[s01] * w01 + sPart[s11] * w11;
+    const i = y * width + x;
+    let c: number;
+    if (weather !== null) {
+      const cover = sCloud[s00] * w00 + sCloud[s10] * w10 + sCloud[s01] * w01 + sCloud[s11] * w11;
+      if (cover * 4.5 > bayer) {
+        // A cloud: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker.
+        const fury = sStorm[s00] * w00 + sStorm[s10] * w10 + sStorm[s01] * w01 + sStorm[s11] * w11;
+        if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+        else if (mu > 0.12) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
+        else if (mu > 0) c = bayer < mu / 0.12 ? cloudLit : cloudDusk;
+        else c = bayer < (mu + 0.16) / 0.16 ? cloudDusk : cloudNight;
+        pixels[i] = part < 0.04 ? c : blend(c, air.sky[airBin(mu)], part);
+        return;
+      }
+    }
+    // The ground: one of the four samples' biomes, picked by this cell's dither.
+    const k = fu > bayer ? (fv > 1 - bayer ? s11 : s10) : fv > 1 - bayer ? s01 : s00;
+    const biome = sBiome[k];
+    const sea = SEA_OF[biome];
+    // Night across the line into it: dithered from the first of the dark (mu 0.04) to all of it (mu -0.16).
+    if (bayer > (mu + 0.16) / 0.2) {
+      c = nightPal[biome];
+      if (v.manmade && sea === 0 && LIGHTS_OF[biome] === 1 && sH[s00] * w00 + sH[s10] * w10 + sH[s01] * w01 + sH[s11] * w11 < 0.07) {
+        // Life's lights, tied to the ground (a hash of where it is, never a shape).
+        const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
+        const qy = sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11;
+        const qz = sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11;
+        const cell = hash32(Math.floor(qx * 900) | 0, Math.floor(qy * 900) | 0, Math.floor(qz * 900) | 0) / 4294967296;
+        if (cell < 0.07) c = cell < 0.025 ? lightOn : lightDim;
+      }
+    } else {
+      // Its tone from the samples of its own kind (sea with sea, land with land), so coasts stay crisp.
+      let tw = 0;
+      let tv = 0;
+      if (SEA_OF[sBiome[s00]] === sea) {
+        tw += w00;
+        tv += sTv[s00] * w00;
+      }
+      if (SEA_OF[sBiome[s10]] === sea) {
+        tw += w10;
+        tv += sTv[s10] * w10;
+      }
+      if (SEA_OF[sBiome[s01]] === sea) {
+        tw += w01;
+        tv += sTv[s01] * w01;
+      }
+      if (SEA_OF[sBiome[s11]] === sea) {
+        tw += w11;
+        tv += sTv[s11] * w11;
+      }
+      tv = (tw > 1e-6 ? tv / tw : sTv[k]) + (bayer - 0.5);
+      if (sea === 1) {
+        const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
+        c = pal[biome * TONES + tone];
+        const g = sGlint[s00] * w00 + sGlint[s10] * w10 + sGlint[s01] * w01 + sGlint[s11] * w11;
+        if (g > 0.9975) c = glint;
+        else if (g > 0.991 && bayer < (g - 0.991) / 0.0065) c = glintSoft;
+      } else {
+        let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
+        if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
+        c = pal[biome * TONES + tone];
+      }
+    }
+    // Along the line into night, the air's warm band over land and sea alike.
+    if (thick > 0 && mu > -0.07 && mu < 0.07 && bayer < (1 - Math.abs(mu) / 0.07) * 0.5 * thick) c = blend(c, dusk, 0.35);
+    pixels[i] = part < 0.04 ? c : blend(c, air.sky[airBin(mu)], part);
+  };
+
+  /**
+   * A whole block inside the disc the way `general` draws each cell (the same choices, cell for cell), its four corners read
+   * once and the smooth values carried along each row instead of summed from the corners per cell.
+   */
+  const manmade = v.manmade;
+  const skyOf = air.sky;
+  const binOf = airBin;
+  const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+    const s10 = s00 + 1;
+    const s01 = s00 + GW;
+    const s11 = s01 + 1;
+    const mu00 = sMu[s00], mu10 = sMu[s10], mu01 = sMu[s01], mu11 = sMu[s11];
+    const pa00 = sPart[s00], pa10 = sPart[s10], pa01 = sPart[s01], pa11 = sPart[s11];
+    const cl = weather !== null;
+    const cv00 = sCloud[s00], cv10 = sCloud[s10], cv01 = sCloud[s01], cv11 = sCloud[s11];
+    const st00 = sStorm[s00], st10 = sStorm[s10], st01 = sStorm[s01], st11 = sStorm[s11];
+    const gl00 = sGlint[s00], gl10 = sGlint[s10], gl01 = sGlint[s01], gl11 = sGlint[s11];
+    const h00 = sH[s00], h10 = sH[s10], h01 = sH[s01], h11 = sH[s11];
+    const tv00 = sTv[s00], tv10 = sTv[s10], tv01 = sTv[s01], tv11 = sTv[s11];
+    const b00 = sBiome[s00], b10 = sBiome[s10], b01 = sBiome[s01], b11 = sBiome[s11];
+    const k00 = SEA_OF[b00], k10 = SEA_OF[b10], k01 = SEA_OF[b01], k11 = SEA_OF[b11];
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) / SN;
+      const gv = 1 - fv;
+      const muL = mu00 + (mu01 - mu00) * fv;
+      const muR = mu10 + (mu11 - mu10) * fv;
+      const paL = pa00 + (pa01 - pa00) * fv;
+      const paR = pa10 + (pa11 - pa10) * fv;
+      const cvL = cv00 + (cv01 - cv00) * fv;
+      const cvR = cv10 + (cv11 - cv10) * fv;
+      let i = y * width + xs;
+      for (let x = xs; x <= xe; x += 1, i += 1) {
+        const fu = (x - xs) / SN;
+        const bayer = BAYER4[(x & 3) + ((y & 3) << 2)];
+        const mu = muL + (muR - muL) * fu;
+        const part = paL + (paR - paL) * fu;
+        let c: number;
+        if (cl) {
+          const cover = cvL + (cvR - cvL) * fu;
+          if (cover * 4.5 > bayer) {
+            const fury = (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv;
+            if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+            else if (mu > 0.12) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
+            else if (mu > 0) c = bayer < mu / 0.12 ? cloudLit : cloudDusk;
+            else c = bayer < (mu + 0.16) / 0.16 ? cloudDusk : cloudNight;
+            pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
+            continue;
+          }
+        }
+        const right = fu > bayer;
+        const down = fv > 1 - bayer;
+        const biome = right ? (down ? b11 : b10) : down ? b01 : b00;
+        const sea = SEA_OF[biome];
+        if (bayer > (mu + 0.16) / 0.2) {
+          c = nightPal[biome];
+          if (manmade && sea === 0 && LIGHTS_OF[biome] === 1 && (h00 * (1 - fu) + h10 * fu) * gv + (h01 * (1 - fu) + h11 * fu) * fv < 0.07) {
+            const w00 = (1 - fu) * gv;
+            const w10 = fu * gv;
+            const w01 = (1 - fu) * fv;
+            const w11 = fu * fv;
+            const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
+            const qy = sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11;
+            const qz = sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11;
+            const cell = hash32(Math.floor(qx * 900) | 0, Math.floor(qy * 900) | 0, Math.floor(qz * 900) | 0) / 4294967296;
+            if (cell < 0.07) c = cell < 0.025 ? lightOn : lightDim;
+          }
+        } else {
+          const w00 = (1 - fu) * gv;
+          const w10 = fu * gv;
+          const w01 = (1 - fu) * fv;
+          const w11 = fu * fv;
+          let tw = 0;
+          let tv = 0;
+          if (k00 === sea) {
+            tw += w00;
+            tv += tv00 * w00;
+          }
+          if (k10 === sea) {
+            tw += w10;
+            tv += tv10 * w10;
+          }
+          if (k01 === sea) {
+            tw += w01;
+            tv += tv01 * w01;
+          }
+          if (k11 === sea) {
+            tw += w11;
+            tv += tv11 * w11;
+          }
+          tv = (tw > 1e-6 ? tv / tw : right ? (down ? tv11 : tv10) : down ? tv01 : tv00) + (bayer - 0.5);
+          if (sea === 1) {
+            const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
+            c = pal[biome * TONES + tone];
+            const g = (gl00 * (1 - fu) + gl10 * fu) * gv + (gl01 * (1 - fu) + gl11 * fu) * fv;
+            if (g > 0.9975) c = glint;
+            else if (g > 0.991 && bayer < (g - 0.991) / 0.0065) c = glintSoft;
+          } else {
+            let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
+            if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
+            c = pal[biome * TONES + tone];
+          }
+        }
+        if (thick > 0 && mu > -0.07 && mu < 0.07 && bayer < (1 - Math.abs(mu) / 0.07) * 0.5 * thick) c = blend(c, dusk, 0.35);
+        pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
+      }
+    }
+  };
+
+  let cells = 0;
+  const qOf = (gi: number, gj: number): number => {
+    const ux = (x0 + gi * SN + 0.5 - cx) / r;
+    const vy = (y0 + gj * SN + 0.5 - cy) / r;
+    return ux * ux + vy * vy;
+  };
+  for (let bj = 0; bj < GH - 1; bj += 1) {
+    const ys = y0 + bj * SN;
+    const ye = Math.min(ys + SN - 1, y1);
+    for (let bi = 0; bi < GW - 1; bi += 1) {
+      const xs = x0 + bi * SN;
+      const xe = Math.min(xs + SN - 1, x1);
+      const s00 = bj * GW + bi;
+      const s10 = s00 + 1;
+      const s01 = s00 + GW;
+      const s11 = s01 + 1;
+      const b00 = sBiome[s00];
+      const off = b00 === OFF || sBiome[s10] === OFF || sBiome[s01] === OFF || sBiome[s11] === OFF;
+      const inside = !off && qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1;
+      if (!inside) {
+        // At the limb or off it: each cell asks whether it is on the disc, in the rim, or empty.
+        for (let y = ys; y <= ye; y += 1) {
+          const vy = (y + 0.5 - cy) / r;
+          const fv = (y - ys) / SN;
+          for (let x = xs; x <= xe; x += 1) {
+            const ux = (x + 0.5 - cx) / r;
+            const q = ux * ux + vy * vy;
+            if (q >= reach2) continue;
+            if (q >= 1) rimCell(x, y, ux, vy, q);
+            else if (!off) {
+              cells += 1;
+              general(x, y, s00, (x - xs) / SN, fv);
+            }
+          }
+        }
+        continue;
+      }
+      cells += (xe - xs + 1) * (ye - ys + 1);
+      const m00 = sMu[s00];
+      const m10 = sMu[s10];
+      const m01 = sMu[s01];
+      const m11 = sMu[s11];
+      // A block under solid cloud (every corner's cover past any dither's reach), the sun well up or well down and no storm by
+      // day: one cloud colour, hazed as the plain day block is (what `general` would give each cell, without its sums).
+      const c00 = weather === null ? -1 : sCloud[s00];
+      const solid = c00 > SOLID && sCloud[s10] > SOLID && sCloud[s01] > SOLID && sCloud[s11] > SOLID;
+      const dayUp = m00 > 0.12 && m10 > 0.12 && m01 > 0.12 && m11 > 0.12;
+      const nightDown = m00 < -0.16 && m10 < -0.16 && m01 < -0.16 && m11 < -0.16;
+      if (solid && ((dayUp && sStorm[s00] <= 0.05 && sStorm[s10] <= 0.05 && sStorm[s01] <= 0.05 && sStorm[s11] <= 0.05) || nightDown)) {
+        const c = dayUp ? cloudLit : cloudNight;
+        const p00 = sPart[s00];
+        const p10 = sPart[s10];
+        const p01 = sPart[s01];
+        const p11 = sPart[s11];
+        if (p00 < 0.04 && p10 < 0.04 && p01 < 0.04 && p11 < 0.04) {
+          for (let y = ys; y <= ye; y += 1) pixels.fill(c, y * width + xs, y * width + xe + 1);
+          continue;
+        }
+        const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+        for (let y = ys; y <= ye; y += 1) {
+          const fv = (y - ys) / SN;
+          const pl = p00 + (p01 - p00) * fv;
+          const pr = p10 + (p11 - p10) * fv;
+          let i = y * width + xs;
+          for (let x = xs; x <= xe; x += 1, i += 1) {
+            const part = pl + (pr - pl) * ((x - xs) / SN);
+            pixels[i] = part < 0.04 ? c : blend(c, sky, part);
+          }
+        }
+        continue;
+      }
+      // No cover at any corner is no cloud anywhere between (a cell shows cloud only past its dither, above 0).
+      const plain = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11] && (weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0));
+      if (plain && m00 > 0.07 && m10 > 0.07 && m01 > 0.07 && m11 > 0.07 && (SEA_OF[b00] === 0 || (sGlint[s00] < 0.991 && sGlint[s10] < 0.991 && sGlint[s01] < 0.991 && sGlint[s11] < 0.991))) {
+        // A plain day block: the tone blended across it, this cell's dither, the haze.
+        const row = b00 * TONES;
+        const most = SEA_OF[b00] === 1 ? 3 : 4;
+        const glow = GLOW_OF[b00] === 1;
+        const t00 = sTv[s00] - 0.5;
+        const t10 = sTv[s10] - 0.5;
+        const t01 = sTv[s01] - 0.5;
+        const t11 = sTv[s11] - 0.5;
+        const p00 = sPart[s00];
+        const p10 = sPart[s10];
+        const p01 = sPart[s01];
+        const p11 = sPart[s11];
+        const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+        for (let y = ys; y <= ye; y += 1) {
+          const fv = (y - ys) / SN;
+          const tl = t00 + (t01 - t00) * fv;
+          const tr = t10 + (t11 - t10) * fv;
+          const pl = p00 + (p01 - p00) * fv;
+          const pr = p10 + (p11 - p10) * fv;
+          let i = y * width + xs;
+          for (let x = xs; x <= xe; x += 1, i += 1) {
+            const fu = (x - xs) / SN;
+            const tv = tl + (tr - tl) * fu + BAYER4[(x & 3) + ((y & 3) << 2)];
+            let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
+            if (glow && tone < 2) tone = 2;
+            const c = pal[row + tone];
+            const part = pl + (pr - pl) * fu;
+            pixels[i] = part < 0.04 ? c : blend(c, sky, part);
+          }
+        }
+      } else if (plain && m00 < -0.16 && m10 < -0.16 && m01 < -0.16 && m11 < -0.16 && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
+        // A plain night block with no lights to show: its biome's night colour.
+        const c = nightPal[b00];
+        for (let y = ys; y <= ye; y += 1) pixels.fill(c, y * width + xs, y * width + xe + 1);
+      } else generalBlock(xs, xe, ys, ye, s00);
+    }
+  }
+  return { cells, baked, tiles: wt.count, wanted: wt.wanted.length, deepest };
+}
+
+/** The air's colour over a sun height, from its table. */
+const airAt = (air: Air, mu: number): number => {
+  const k = ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1);
+  return air.colour[k <= 0 ? 0 : k >= AIR_BINS - 1 ? AIR_BINS - 1 : k | 0];
+};
+const lightAt = (air: Air, mu: number): number => {
+  const k = ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1);
+  return air.light[k <= 0 ? 0 : k >= AIR_BINS - 1 ? AIR_BINS - 1 : k | 0];
+};
+
+/** The rim against space: three stepped shades, dithered only where it fades. */
+function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, bayer: number, black: number): void {
+  const density = Math.exp(-hgt / (air.height * 0.35));
+  const k = density * (0.15 + 0.85 * lightAt(air, mu)) * (0.55 + 0.45 * air.thick) * 1.35;
+  if (k <= 0.03) return;
+  const c = airAt(air, mu);
+  if (k > 0.66) pixels[i] = c;
+  else if (k > 0.36) pixels[i] = mix(black, c, 0.62);
+  else if (k > bayer * 0.36) pixels[i] = mix(black, c, 0.34);
+}
+
+/** The storm strength the last `cloudAt` found. */
+const STORM = new Float64Array(1);
+
+/**
+ * How far into a cloud a point of the planet (its frame) is: above 0 cloud, below clear. The climate grid (rows north to south, columns round, turned so
+ * its sun is over the lit side as cloudDisc turns it) made ragged by the world's detail map, drifting slowly.
+ */
+function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number): number {
+  const lat = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);
+  const lon = Math.atan2(z, x);
+  // The detail map, read first: it also bends where the grid is read (by up to about two of its cells), so the grid's rows
+  // and columns never show as straight edges close up.
+  const u = ((lon + Math.PI) / (Math.PI * 2) + drift) * DETAIL_W;
+  const vv = ((Math.PI / 2 - lat) / Math.PI) * DETAIL_H;
+  const coarse = detailRead(detail, u, vv);
+  const bend = detailRead(detail, u + DETAIL_W / 2, DETAIL_H - 1 - vv);
+  let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + (coarse - 0.5) * 4;
+  row = row < 0 ? 0 : row > g.rows - 1 ? g.rows - 1 : row;
+  let col = (lon - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5 + (bend - 0.5) * 4;
+  col -= Math.floor(col / g.cols) * g.cols;
+  if (col >= g.cols) col = 0;
+  const r0 = row | 0;
+  const r1 = r0 + 1 < g.rows ? r0 + 1 : r0;
+  const c0 = col | 0;
+  const c1 = c0 + 1 < g.cols ? c0 + 1 : 0;
+  const fr = row - r0;
+  const fc = col - c0;
+  const cl = g.cloud;
+  const st = g.storm;
+  const cover = (cl[r0 * g.cols + c0] * (1 - fc) + cl[r0 * g.cols + c1] * fc) * (1 - fr) + (cl[r1 * g.cols + c0] * (1 - fc) + cl[r1 * g.cols + c1] * fc) * fr;
+  STORM[0] = (st[r0 * g.cols + c0] * (1 - fc) + st[r0 * g.cols + c1] * fc) * (1 - fr) + (st[r1 * g.cols + c0] * (1 - fc) + st[r1 * g.cols + c1] * fc) * fr;
+  if (cover <= 0.02) return -1;
+  // The grid says how much of the sky is cloud; the detail map says where: cloud wherever the map stands above the level
+  // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
+  const d = coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3;
+  return d - (0.72 - 0.42 * cover * 0.85);
+}
+
+/** A value folded back and forth over the detail map's rows (so a finer read of it has no seam at the poles). */
+const mirror = (v: number): number => {
+  const m = v - Math.floor(v / (2 * DETAIL_H)) * 2 * DETAIL_H;
+  return m < DETAIL_H ? m : 2 * DETAIL_H - m;
+};
+
+/** The detail map read smoothly (bilinear, round in u, clamped in v). */
+function detailRead(detail: Float32Array, u: number, v: number): number {
+  u -= 0.5;
+  v -= 0.5;
+  u -= Math.floor(u / DETAIL_W) * DETAIL_W;
+  v = v < 0 ? 0 : v > DETAIL_H - 1 ? DETAIL_H - 1 : v;
+  const i0 = u | 0;
+  const j0 = v | 0;
+  const i1 = i0 + 1 < DETAIL_W ? i0 + 1 : 0;
+  const j1 = j0 + 1 < DETAIL_H ? j0 + 1 : j0;
+  const fu = u - i0;
+  const fv = v - j0;
+  return (detail[j0 * DETAIL_W + i0] * (1 - fu) + detail[j0 * DETAIL_W + i1] * fu) * (1 - fv) + (detail[j1 * DETAIL_W + i0] * (1 - fu) + detail[j1 * DETAIL_W + i1] * fu) * fv;
+}

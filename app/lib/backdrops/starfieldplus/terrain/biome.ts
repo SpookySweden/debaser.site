@@ -73,7 +73,18 @@ export type Means = {
   height: Float32Array;
   /** The world's mean temperature (degrees). */
   global: number;
+  /** Degrees between the equator's and the poles' sunshine (`heatAt` works a latitude's heat out from these). */
+  spread: number;
 };
+
+/**
+ * The year's mean temperature at sea level at latitude sine `s`, worked out exactly (not read off the grid: a grid read bends
+ * at each row, and the ice edge drew straight segments along the rows near the poles; T2).
+ */
+function heatAt(w: World, global: number, spread: number, s: number): number {
+  const s2 = s * s;
+  return global + spread * (sunshine(s, w.axis) - 1) - POLE_EXTRA * s2 * s2 * s2;
+}
 
 /** Degrees colder per height 1 (height 1 is RELIEF radii, about 7.6 km on an Earth: 6.5 degrees a kilometre). */
 export const LAPSE = 6.5 * (RELIEF * 6371);
@@ -83,7 +94,7 @@ const PER_DOUBLING = 38;
 /** Degrees between the equator's and the poles' year-mean sunshine (Earth-like air), more with thin air. */
 const POLE_SPREAD = 50;
 /** The poles colder still (ice and snow reflect the little light they get): degrees at the pole, falling off fast. */
-const POLE_EXTRA = 14;
+const POLE_EXTRA = 6;
 /** Each kind's mean temperature is held between these (degrees): its name is what it looks like. */
 const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   temperate: [8, 20],
@@ -137,8 +148,7 @@ export function bakeMeans(w: World): Means {
     const lat = -90 + ((j + 0.5) * 180) / MEAN_LAT;
     const s = Math.sin((lat * Math.PI) / 180);
     const c = Math.cos((lat * Math.PI) / 180);
-    const s2 = s * s;
-    const t = global + spread * (sunshine(s, w.axis) - 1) - POLE_EXTRA * s2 * s2 * s2;
+    const t = heatAt(w, global, spread, s);
     // The belt nearest the equator blows west (trade winds), the next east, and so on.
     wind[j] = Math.floor(Math.abs(lat) / belt) % 2 === 0 ? -1 : 1;
     for (let i = 0; i < MEAN_LON; i += 1) {
@@ -208,7 +218,7 @@ export function bakeMeans(w: World): Means {
     }
     wet.set(blurred);
   }
-  return { heat, wet, wind, height, global };
+  return { heat, wet, wind, height, global, spread };
 }
 
 /** Bilinear read of a means grid at a point on the unit sphere (y is the spin axis). */
@@ -243,7 +253,9 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   // A slower, bigger swing too, so the ice edge and the belts wander rather than follow a latitude line.
   const slow = snoise(w.contNoise, x * 2.2 - 7.7, y * 2.2 + 3.1, z * 2.2 + 5.5);
   const mid = snoise(w.hillNoise, x * 4.5 + 1.9, y * 4.5 - 6.2, z * 4.5 + 3.3);
-  let t = readMeans(m.heat, x, y, z) + 3 * n + 7 * slow + 4 * mid;
+  // And a fine one, so the ice's edge is ragged, not a smooth line (the coordinator's look note 3, T2).
+  const fine = snoise(w.ridgeNoise, x * 15 - 3.3, y * 15 + 9.9, z * 15 - 1.4);
+  let t = heatAt(w, m.global, m.spread, y) + 3 * n + 7 * slow + 4 * mid + 2.5 * fine;
   // The sea holds the year's heat: its cold is milder (so the ice edge sits farther out, and wanders).
   if (w.hasSea && h < 0) t = t * 0.75 + m.global * 0.25;
   CLIMATE[0] = t - LAPSE * Math.max(0, h);
@@ -284,7 +296,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   }
 
   if (w.hasSea && h < 0) {
-    if (t < -10) return BIOME.SEA_ICE;
+    if (t < -15) return BIOME.SEA_ICE;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;
     return h > -0.45 ? BIOME.SEA : BIOME.DEEP;
   }

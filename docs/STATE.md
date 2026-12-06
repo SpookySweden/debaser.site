@@ -286,13 +286,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
       WAITING_WIRING.
     - Proof: `node Temp/gravity/prove.cjs bake` (17 plants caught, the 80% gate pinned from both sides) and a real
       `next dev` drive (`Temp/gravity/drive-bake-route.cjs`).
-- STARFIELDPLUS TERRAIN (R1206-09, `SPEC-starfield-terrain.md`, 8 pushes T1-T8): T1 THE WORLD AS DATA is on main
-  (2026-12-06; nothing on screen changes, `TERRAIN.on` false). Every rocky world and moon is a world in data
-  (`app/lib/backdrops/starfieldplus/terrain/`): plates with ranges and rifts, hills, craters, sea level, climate with
-  wind-carried rain, 27 biomes, "Natural, tinted" colours (Luke's Q2). `node scripts/starfield-terrain.cjs --sheet`
-  prints 20 worlds; `Temp/check-starfield-terrain.cjs` 439 claims, 9 planted faults caught. Known: a sample is under 2 us
-  at ORBIT only (2.5-5 us closer); T2 reuses parent tiles. Next: T2 (ORBIT and ATMOSPHERE on screen, the coordinator's
-  look notes: less marbling on land, bolder coasts, smaller pole caps, the sea-ice edge).
+- STARFIELDPLUS TERRAIN (R1206-09, `SPEC-starfield-terrain.md`, 8 pushes T1-T8): T1 THE WORLD AS DATA live
+  (4a327038, 2026-12-06). T2 THE GLOBE on main, still behind `TERRAIN.on` (false): nothing on screen changes until hook
+  H1 lands in sim.ts (asked of the STARFIELD lane through the coordinator). `terrain/globe.ts` draws the followed planet
+  from tiles (`tiles.ts`, a cube-sphere quadtree baked 1.5 ms a frame, finer tiles dissolving in): relief light, biomes,
+  ocean glint, the air's rim and sunset band (`atmosphere.ts`), night coasts and city lights, clouds. A ray every 1-3
+  cells by the disc's size, the cells between blended. `node scripts/starfield-terrain.cjs --stages <s> <p>` prints each
+  stage at day, sunset and night. `Temp/check-starfield-terrain.cjs` 449 claims, 13 planted faults caught. Gaming PC,
+  alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
+  (PRESENTABLE's terrain step: T7). Known: desert worlds flat, the sunset band heavy brown close in. Next: T3 (camera,
+  `terrain/time.ts`).
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
