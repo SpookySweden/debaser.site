@@ -21,6 +21,8 @@ export const dynamic = 'force-static';
 const STORE = 'debaser-asleep-v1';
 const LAST = '/asleep/last';
 const RETRY_MS = 30000;
+/** How long one ask may take before it counts as no answer. */
+const ASK_MS = 10000;
 const ASLEEP_TITLE = 'DEBASER_OS IS ASLEEP';
 const ASLEEP_WHY = 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW. EVERYTHING IS STILL THERE FOR WHEN IT WAKES.';
 const OFFLINE_TITLE = 'THIS PHONE IS OFFLINE';
@@ -49,8 +51,12 @@ function page(): string {
     "var key=document.getElementById('again'),line=document.getElementById('last'),busy=false;",
     // When the site last answered, as the worker noted it: in the phone's own time.
     "if(window.caches){caches.open(STORE).then(function(c){return c.match(LAST)}).then(function(r){return r?r.text():null}).then(function(t){var n=Number(t);if(!t||!n)return;var d=new Date(n);line.textContent='IT LAST ANSWERED '+d.toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).toUpperCase()+'.';line.hidden=false}).catch(function(){})}",
-    // Awake again once the site answers its version: then the page asked for loads.
-    "function ask(){if(busy)return;busy=true;key.disabled=true;key.textContent='[ ASKING... ]';fetch('/api/version',{cache:'no-store'}).then(function(r){if(r.ok){location.reload();return}throw 0}).catch(function(){busy=false;key.disabled=false;key.textContent='[ TRY AGAIN ]'})}",
+    // Awake again once the site answers its version: then the page asked for loads (/asleep itself, opened straight,
+    // goes to the phone's front page instead, or it would reload itself for ever). A site that takes the call and never
+    // answers is given up on after ASK_MS, so the key and the 30-second round never stick.
+    `var ASK_MS=${ASK_MS};`,
+    "function wake(){if(location.pathname==='/asleep'||location.pathname.indexOf('/asleep/')===0)location.replace('/m');else location.reload()}",
+    "function ask(){if(busy)return;busy=true;key.disabled=true;key.textContent='[ ASKING... ]';var stop=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort()},ASK_MS);fetch('/api/version',{cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){if(r.ok){wake();return}throw 0}).catch(function(){clearTimeout(timer);busy=false;key.disabled=false;key.textContent='[ TRY AGAIN ]'})}",
     "say();window.addEventListener('offline',say);window.addEventListener('online',function(){say();ask()});key.addEventListener('click',ask);setInterval(ask,RETRY);",
     '})();',
   ].join('');

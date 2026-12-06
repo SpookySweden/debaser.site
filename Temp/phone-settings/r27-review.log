@@ -1,0 +1,21 @@
+DRAFT second opinion from claude-sonnet-5-5: nothing was changed, and nothing here is checked. Reproduce a point before acting on it.
+Sent: the diff of 3 file(s): app/asleep/route.ts, app/components/phone/PhoneShell.tsx, app/lib/shell/asleep-worker.ts. Left out: 1 file(s).
+Saved: I:\DEBASER\sessions\reviews\20261206T135736Z-android-review-head-6bb3ac9d0108d6d38c64d8fdea5dd4f3cb6.md
+
+Nothing here that is certain to break, but a few things can go wrong. The first two are the most likely to bite.
+
+1. **`app/asleep/route.ts`, the `ask` function in the inline script.** `fetch('/api/version')` has no timeout or abort, and `busy` is only cleared in the `.catch`. If the connection stalls without failing, for example a phone on a dead Wi-Fi network or a tunnel that accepts the connection and never answers, the promise can stay pending for minutes. During that time `busy` stays true, the button shows "[ ASKING... ]" and is disabled, the 30-second interval does nothing, and the `online` event handler is also swallowed by `if(busy)return`. To reproduce, open the page, then throttle or black-hole `/api/version` (for example a DevTools request that never completes) and watch the page stop retrying.
+
+2. **`app/asleep/route.ts`, `location.reload()` inside `ask`.** When the site is up and someone loads `/asleep` directly (a bookmark, a link, or a worker that redirects instead of answering at the original URL), `/api/version` returns ok, so the page reloads itself. It reloads `/asleep` again, which is also a 200, so it reloads every 30 seconds indefinitely and never leaves the page. The code assumes the page is always served at the URL the user originally asked for. I can't see `sw.js`, so I don't know whether that holds. To reproduce, visit `/asleep` while the site is up.
+
+3. **`app/lib/shell/asleep-worker.ts`, line 15 (guessing).** The Android app is detected only through `window.debaserShell !== undefined`, read inside a `useEffect`. If the Android wrapper injects its bridge after the page starts rather than before, or only on some routes or WebView versions, the worker registers inside the app. It would then hide the app's native asleep screen, which the comment says must not happen. Nothing unregisters a worker that was already registered, so a WebView that ever registered one keeps it. To reproduce, open the app on a build or route where the bridge arrives late and check `navigator.serviceWorker.getRegistrations()`.
+
+4. **`public/sw.js` (guessing, not in the diff).** The diff has no change to `sw.js`, but now every phone page registers it for scope `/` and relies on it to:
+   - precache `/asleep`;
+   - serve `/asleep` only when the site is unreachable;
+   - write `/asleep/last` into the `debaser-asleep-v1` cache;
+   - let `/api/version` pass through untouched.
+
+   If the existing worker does not do these things, the asleep page never appears. If its fetch handler returns the cached page for `/api/version`, the page can never see the site come back, or it reloads in a loop. Check this against the actual `sw.js` before merging.
+
+[Luke's Claude credit: claude claude-sonnet-5-5, 21.5 s, $0.0330]

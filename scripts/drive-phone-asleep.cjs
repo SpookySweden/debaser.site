@@ -11,6 +11,8 @@
  *  4. TRY AGAIN while still unreachable: it stays, the key comes back.
  *  5. The connection back: the page opens the address asked for by itself, no tap.
  *  6. The page as SERVER off shows it (the phone online): DEBASER_OS IS ASLEEP and the switched-off line.
+ *  7. A site that takes the call and never answers: the ask is given up on after 10 s and TRY AGAIN comes back.
+ *  8. /asleep opened straight while the site is up: TRY AGAIN opens /m (no reload loop).
  * What the worker does with each kind of answer (a 530, a 404, data requests) is Temp/check-asleep-sw.cjs. The worker
  * and its store are removed from the drive's browser profile on the way out. Hard limit 8 minutes.
  */
@@ -172,6 +174,32 @@ const load = (page, where) => goto(page, `${base}${where}`, { settle: 2000, time
       console.log(`      server off: ${error.message.split('\n')[0]}`);
     }
     ok('6 the phone online (SERVER off): DEBASER_OS IS ASLEEP and the switched-off line', off !== null && off.why === 'asleep' && off.title === 'DEBASER_OS IS ASLEEP' && /SWITCHED OFF/.test(off.line ?? ''), JSON.stringify(off));
+
+    /* 7. A site that takes the call and never answers: the ask is given up on (10 s), the key comes back. */
+    let stuck = null;
+    if (off !== null) {
+      await page.evaluate(() => {
+        window.__realFetch = window.fetch;
+        window.fetch = (url, options) => new Promise((resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      });
+      await page.click('#again');
+      const asking = await page.evaluate(() => document.getElementById('again')?.textContent);
+      await sleep(12000);
+      stuck = await page.evaluate(() => ({ key: document.getElementById('again')?.textContent, disabled: document.getElementById('again')?.disabled }));
+      stuck.asking = asking;
+      await page.evaluate(() => { window.fetch = window.__realFetch; });
+    }
+    ok('7 a site that never answers: given up on after 10 s, TRY AGAIN back', stuck !== null && stuck.asking === '[ ASKING... ]' && stuck.key === '[ TRY AGAIN ]' && stuck.disabled === false, JSON.stringify(stuck));
+
+    /* 8. /asleep opened straight with the site up: TRY AGAIN goes to the phone's front page, not round in a loop. */
+    let front = null;
+    if (off !== null) {
+      await page.click('#again');
+      front = await page.waitForURL((u) => new URL(u).pathname === '/m', { timeout: 30000 }).then(() => new URL(page.url()).pathname).catch(() => new URL(page.url()).pathname);
+    }
+    ok('8 /asleep opened straight, site up: TRY AGAIN opens /m', front === '/m', String(front));
     ok('no page errors', session.log.errors.length === 0, session.log.errors.slice(0, 3).join(' | '));
   } finally {
     await offline(session, false).catch(() => null);
