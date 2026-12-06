@@ -95,7 +95,8 @@ for (const def of BACKDROP_DEFS) {
     assert.equal(layout.defaultRect(spec, { w: 1920, h: 1080 }, TOP).h, size.h, `${def.label}: opens at its whole height on 1920 x 1080`);
     // Never counted or printed as passed: its own line, every run.
     console.log(`KNOWN SHORT ON 1366 FOR GUESTS (R1201-10): ${def.label} ${size.h} in ${rect.h}`);
-  } else assert.equal(rect.h, size.h, `${def.label}: opens at its whole height on 1366 x 768 (${rect.h} of ${size.h}), not cut short`);
+  // (2026-12-06, CYCLICAL OMEGA) A sheet shorter than the window's least height opens at that height: whole, with room over.
+  } else assert.equal(rect.h, Math.max(size.h, spec.min.h), `${def.label}: opens at its whole height on 1366 x 768 (${rect.h} of ${size.h}), not cut short`);
   assert.equal(rect.w, size.w, `${def.label}: and its whole width (${size.w})`);
   assert.ok(rect.y + rect.h <= SMALL.h - 112, `${def.label}: its foot clear of the music bar (${rect.y + rect.h})`);
   assert.ok(rect.x >= 0, `${def.label}: on the screen`);
