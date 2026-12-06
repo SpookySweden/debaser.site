@@ -19,6 +19,9 @@ import { everPressed, soundJustCame, soundRefused, soundWaiting, subscribeSoundG
 import { notePlay } from '../lib/history/plays';
 import { autoplayEndNote, createListenCounter, keptSrc, remembersPlay, stopsAtEnd, tellsOwnRoom, type ListenCounter } from '../lib/profile/autoplay';
 import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/bridge';
+import { emptyKeepStatus, keepStatus, showKeepOf, subscribeKeep } from '../lib/offline/keep-fetch';
+import { offlineWords } from '../lib/offline/keep-index';
+import { isKeptNow, keptAddress, onlineNow, playedFromKeep, startKeepPlay, subscribeOnline, thingOfAddress } from '../lib/offline/keep-play';
 
 /**
  * The site's one audio element, and the queue it plays.
@@ -244,6 +247,21 @@ export type RoomBinding = {
   /** The room's songs still to play: the host's up-next while they host (what PLAY FOR YOU tops up). */
   waiting: AudioTrack[];
 };
+
+/** With no connection, how many songs not kept in a row are passed over before the bar stops. */
+const MOST_PASSED_OVER = 200;
+
+/**
+ * Takes a song it can't fetch with no connection off the bar's element. The empty address takes back any plain reload
+ * the sound tap has waiting (a dropped stream's network error asks for one, and the browser's cache would answer it), and
+ * the pause stops what the buffer still holds. Its `pause` event lands before the `ended` the caller sends next, so a list
+ * still walks on to its next kept song.
+ */
+function letGoOffline(audio: HTMLAudioElement): void {
+  prepareForAnalysis(audio, '');
+  audio.removeAttribute('src');
+  audio.pause();
+}
 
 const MusicPlayerContext = createContext<MusicPlayerValue | null>(null);
 
@@ -482,6 +500,11 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   // barred song on the reader's own player that they have not said PLAY ANYWAY to: the bar shows it
   // paused with the question, and the speaker stays silent. The allowance lasts until the track changes.
   const barred = useSyncExternalStore(subscribeToBarrs, barredSrcs, barredSrcs);
+  // PLAYS EVERYWHERE (SPEC-listen-offline.md push 2): a kept copy plays from the browser; with no connection, what is kept
+  // plays and the rest is passed over, and the caption says how much of the queue is kept.
+  const online = useSyncExternalStore(subscribeOnline, onlineNow, () => true);
+  const keep = useSyncExternalStore(subscribeKeep, keepStatus, emptyKeepStatus);
+  const passedOver = useRef(0);
   const followingHost = useSyncExternalStore(subscribeToFollow, followState, followState).hostId !== null;
   /** The room bound now (`bindRoom`), as state for the render and as a ref for the handlers. */
   const [roomBinding, setRoomBinding] = useState<RoomBinding | null>(null);
@@ -612,6 +635,33 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * your room, like any song.
    */
   const listenerId = useAuth().user?.id ?? null;
+  // The signed-in account's keep is read for the bar itself: no KEEP key needs to be on the page.
+  useEffect(() => {
+    startKeepPlay();
+    showKeepOf(listenerId);
+  }, [listenerId]);
+  // Counted over what the bar is playing and what it shows coming next (a playlist pressed, a room's up-next), as UP NEXT reads.
+  const offlineNow = useMemo(() => {
+    if (online || keep.account === null) return null;
+    const coming = roomBinding !== null && roomBinding.hosting ? roomBinding.waiting : ownBinding !== null ? ownBinding.waiting : upNext;
+    const playingNow = track === undefined ? coming : [track, ...coming];
+    const kept = playingNow.filter((one) => isKeptNow({ url: one.src, thingId: thingOfAddress(one.src) }, 'audio')).length;
+    return offlineWords(kept, playingNow.length);
+  }, [online, keep, track, roomBinding, ownBinding, upNext]);
+  // The connection drops mid-listen: a song streaming from its address can't go on, so the bar moves on as at its end,
+  // and the load passes over what is not kept until a kept one plays (SPEC-listen-offline.md push 2). A kept copy (a
+  // blob address) plays on. A room keeps its own player.
+  useEffect(() => {
+    if (online) return;
+    const audio = audioRef.current;
+    if (audio === null || !intendsToPlay.current || roomRef.current !== null) return;
+    const src = audio.currentSrc || audio.getAttribute('src') || '';
+    if (src === '' || src.startsWith('blob:')) return;
+    // Let go of it whole: a later press on the same song loads it afresh (and is passed over), not resumed from the buffer.
+    letGoOffline(audio);
+    loadedSrc.current = null;
+    window.setTimeout(() => audio.dispatchEvent(new Event('ended')), 0);
+  }, [online]);
   /** The track playing, for FOR YOU's history note (its title and credit) when a listen is logged. */
   const historyTrack = useRef(track);
   useEffect(() => {
@@ -739,9 +789,28 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     if (track !== undefined && loadedSrc.current !== track.src) {
       swappedAt.current = Date.now();
       loadedSrc.current = track.src;
+      const kept = keptAddress({ url: track.src, thingId: thingOfAddress(track.src) }, 'audio');
+      // With no connection a song that is not kept is passed over: the bar's own end of a song walks on to the next thing
+      // (a list, the queue) as if it had played. A long run of them stops the bar rather than go round for ever. Not playing
+      // (a dropped stream's pause landing here), it is only let go: that drop already sent its one end.
+      if (kept === null && !onlineNow() && roomRef.current === null) {
+        letGoOffline(audio);
+        if (!intendsToPlay.current) {
+          // Still not loaded: PLAY pressed on it later comes back here, and is passed over then.
+          loadedSrc.current = null;
+          return;
+        }
+        passedOver.current += 1;
+        if (passedOver.current <= MOST_PASSED_OVER) window.setTimeout(() => audio.dispatchEvent(new Event('ended')), 0);
+        else window.setTimeout(() => setPlaying(false), 0);
+        return;
+      }
+      passedOver.current = 0;
+      const address = kept?.address ?? track.src;
+      if (kept !== null) playedFromKeep(kept.key);
       // Asked so the sound graph and the room's visualiser may hear it (lib/watch/audio-tap.ts). A host that refuses gets
       // the song asked for again plainly, and it plays on from here.
-      prepareForAnalysis(audio, track.src, () => {
+      prepareForAnalysis(audio, address, () => {
         if (!intendsToPlay.current) return;
         void audio.play().catch((refusal: unknown) => {
           if (refusal instanceof Error && refusal.name === 'AbortError') return;
@@ -750,7 +819,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
           setError('PRESS PLAY TO START.');
         });
       });
-      audio.src = track.src;
+      audio.src = address;
       audio.load();
     } else if (track !== undefined && playing && audio.error !== null) {
       // The last load failed (the Internet Archive's file servers answer 500 now and then): an element in
@@ -1601,7 +1670,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       // A held barred song reads as paused: nothing is coming out of the speaker.
       playing: playing && !held,
       loading,
-      error,
+      error: error ?? offlineNow,
       elapsed,
       duration,
       volume,
@@ -1647,6 +1716,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       soundStartHeld,
       loading,
       error,
+      offlineNow,
       elapsed,
       duration,
       volume,

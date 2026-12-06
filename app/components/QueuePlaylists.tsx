@@ -22,6 +22,8 @@ import { useAuth } from './AuthProvider';
 import ConfirmKey from './ConfirmKey';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
+import { KeptMark } from './KeepOfflineKey';
+import { youtubeThingOf } from '../lib/offline/keep-play';
 import { NOTE, explain } from '../lib/ui/explain';
 
 /**
@@ -206,7 +208,7 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
           return (
             <li key={list.id} className="px-2 py-1" data-playlist={list.name}>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="min-w-0 flex-1 cursor-pointer truncate text-left font-bold hover:underline max-sm:min-h-tap" aria-expanded={shown} {...explain(shown ? 'Folds this playlist shut.' : 'Opens this playlist to show what is in it.', 'To see, play or take out its things one by one.')} onClick={() => setOpen(shown ? null : list.id)} data-playlist-open>
+                <button type="button" className="min-w-40 flex-1 cursor-pointer truncate text-left font-bold hover:underline max-sm:min-h-tap" aria-expanded={shown} {...explain(shown ? 'Folds this playlist shut.' : 'Opens this playlist to show what is in it.', 'To see, play or take out its things one by one.')} onClick={() => setOpen(shown ? null : list.id)} data-playlist-open>
                   {shown ? '▾' : '▸'} {list.name} ({list.items.length})
                 </button>
                 {inLiveRoom || !canPlay ? null : (
@@ -262,6 +264,7 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                         <span className="min-w-0 flex-1 truncate" title={titleOf(item)}>
                           {titleOf(item)}
                         </span>
+                        <KeptMark ask={{ thingId: (item.link === undefined ? null : youtubeThingOf(item.link.url)) ?? item.trackId, url: item.link?.url ?? null }} />
                         {row === null ? null : (
                           <span className="shrink-0 font-bold" title={matchWhy(row)} data-playlist-match={row.match} {...explain(`MATCH ${row.match}%: ${matchWhy(row)}.`, 'How closely the version that plays matches the song on the playlist it came from.')}>
                             MATCH {row.match}%

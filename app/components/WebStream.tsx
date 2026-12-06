@@ -123,6 +123,7 @@ import StreamArtShelf from './StreamArtShelf';
 import { watchLinkForItem } from '../lib/web/bridges';
 import { canWatch, WebDiscussKey } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
+import { KeptMark } from './KeepOfflineKey';
 import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import SeeKey from './SeeKey';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
@@ -1463,6 +1464,7 @@ export function WebRow({
             {item.title}
             <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
 ${item.description}` : item.title)} className="ml-1.5" />
+            <KeptMark ask={{ thingId: item.id, url: item.url ?? null }} className="ml-1.5 text-label" />
           </p>
           {!full ? null : item.creator && authorWords(item.creator) !== null ? (
             <p className={slot.creator}>

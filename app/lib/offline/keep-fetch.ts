@@ -21,7 +21,7 @@ import type { Playlist } from '../audio/library';
 import { FILE_ITEM } from '../watch/music-rooms';
 import { songTitle, sourceOf } from '../playlists/export';
 import type { WatchLink } from '../watch/types';
-import { KEEP_ROOM_BYTES, followPlaylist, keepKey, madeRoomWords, makeRoom, type KeepForm, type KeptThing } from './keep-index';
+import { KEEP_ROOM_BYTES, followPlaylist, keepKey, madeRoomWords, makeRoom, markPlayed, type KeepForm, type KeptThing } from './keep-index';
 import { TOO_BIG_FOR_ROOM, askToKeepSpace, readIndex, readListNames, readSeen, removeAllKept, removeKeptFile, spaceKept, writeIndex, writeListNames, writeSeen, writeStream } from './keep-store';
 
 export type KeepSource =
@@ -351,6 +351,16 @@ export function letGoList(account: string, listId: string): Promise<void> {
     await writeListNames(account, listNames);
     await writeSeen(account, seen);
     updateFor(account, { kept, listNames, seen });
+  });
+}
+
+/** A play from the keep (push 2): that thing is marked played now, so what makes room goes by real plays. */
+export function notePlayed(account: string, key: string): Promise<void> {
+  return inTurn(async () => {
+    if (!(await reread(account)) || !status.kept.some((one) => one.key === key)) return;
+    const kept = markPlayed(status.kept, key, new Date().toISOString());
+    await writeIndex(account, kept);
+    updateFor(account, { kept });
   });
 }
 

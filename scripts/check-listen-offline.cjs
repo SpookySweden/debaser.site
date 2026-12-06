@@ -138,4 +138,23 @@ same(keep.readKeepIndex([thing(A, 'via', { lists: ['L'] })], A)[0].own, false, '
 // KEPT OFFLINE's order: by playlist, then things kept on their own.
 same(keep.keptGroups(listed).map((group) => [group.listId, group.things.map((one) => one.thingId)]), [['L', ['s1', 's2', 's3']], ['M', ['s3']], [null, ['own']]], 'by playlist, then the single things last');
 
+// Push 2: the players ask the keep first.
+const shelf = [
+  thing(A, 'song-a', { url: '/api/web/audio/archive/a/0' }),
+  thing(A, 'youtube:vid1', { form: 'video', url: 'https://www.youtube.com/watch?v=vid1' }),
+  thing(A, 'youtube:vid2', { url: 'https://youtu.be/vid2' }),
+];
+same(keep.keptFor(shelf, { url: '/api/web/audio/archive/a/0' }, 'audio')?.thingId, 'song-a', 'the bar finds a kept song by the address it plays');
+same(keep.keptFor(shelf, { thingId: 'youtube:vid2', url: 'https://www.youtube.com/embed/vid2' }, 'audio')?.thingId, 'youtube:vid2', 'and by its id, whatever address the row has');
+same(keep.keptFor(shelf, { thingId: 'youtube:vid1' }, 'audio')?.form, 'video', "a kept VIDEO's sound plays in the bar");
+same(keep.keptFor(shelf, { thingId: 'youtube:vid2' }, 'video'), undefined, 'SONG ONLY has no picture: the floating player plays it online');
+same(keep.keptFor(shelf, { thingId: 'youtube:vid1' }, 'video')?.form, 'video', 'a kept VIDEO plays in the floating player');
+same(keep.keptFor(shelf, { url: '/api/web/audio/archive/other/0', thingId: '' }, 'audio'), undefined, 'not kept: nothing');
+same(keep.markPlayed(shelf, shelf[0].key, '2026-12-07T10:00:00.000Z').map((one) => one.playedAt), ['2026-12-07T10:00:00.000Z', shelf[1].playedAt, shelf[2].playedAt], 'a play from the keep marks that one played, only it');
+const keptAt = new Set([1, 4]);
+same(keep.nextKept(6, 1, (i) => keptAt.has(i)), 4, 'with no connection the queue skips to the next kept one');
+same(keep.nextKept(6, 4, (i) => keptAt.has(i)), 1, 'the last kept one leads back round to the first');
+same(keep.nextKept(6, 2, () => false), -1, 'nothing kept: nowhere to go');
+same([keep.offlineWords(12, 30), keep.offlineWords(0, 5)], ['OFFLINE: PLAYING WHAT IS KEPT (12 OF 30)', 'OFFLINE: NOTHING IN THIS QUEUE IS KEPT'], "the bar's line with no connection");
+
 console.log(`check-listen-offline: ${passed} passed`);

@@ -20,6 +20,7 @@ import { isSongLink, songLink, trackForSong } from '../lib/watch/songs';
 import type { WatchRoom, WatchRoomRead } from '../lib/watch/types';
 import { keepOwnCopy, useWatchRoom } from '../lib/watch/use-watch-room';
 import { webTrackNow } from '../lib/web/web-track-lookup';
+import { isKeptNow, onlineNow, youtubeThingOf } from '../lib/offline/keep-play';
 import { useAuth } from './AuthProvider';
 import { useMusicPlayer, type MusicPlayerValue } from './MusicPlayerProvider';
 import { useOwnBarVolume } from '../lib/watch/use-own-bar-volume';
@@ -161,11 +162,22 @@ export default function MusicRoomKeeper() {
         playFloating({ id: `own:${entry.id}`, title: item.title, shape: 'video', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src } });
         return 'other';
       }
+      // isSongLink narrows what follows it to nothing (its guard names the same type), so the link is held here first.
+      const link = entry.link;
       if (isSongLink(entry.link)) {
         // The room has moved on from whatever was on its screen.
         closeFloating();
         return { track: trackForSong(entry.link, now.current.queue, webTrackNow(entry.link.url)) };
       }
+      // Kept for listening (SPEC-listen-offline.md push 2): a video kept only as SONG ONLY plays in the bar, from the keep;
+      // with no connection a video kept neither way is passed over, as a video with no player is.
+      const thing = { thingId: youtubeThingOf(link.url), url: link.url };
+      const keptVideo = isKeptNow(thing, 'video');
+      if (!keptVideo && isKeptNow(thing, 'audio')) {
+        closeFloating();
+        return { track: trackForSong(link, now.current.queue, webTrackNow(link.url)) };
+      }
+      if (!keptVideo && !onlineNow()) continue;
       const screen = floatingForLink(entry.link, `own:${entry.id}`, window.location.origin);
       // No player for it outside a live room: it is passed over, and the one after it has its turn.
       if (screen === null) continue;
@@ -438,6 +450,12 @@ export default function MusicRoomKeeper() {
       // Each PLAY once, including one pressed while your room was still being read (list 4, ./lib/watch/row-handoff.ts).
       const entry = takeUnhandledPlay(floatingState().entry);
       if (entry === null) return;
+      // With no connection a kept video (the keep swapped in its own copy, keep-play.ts) plays here in the floating player:
+      // your room can't be reached, and its screen would ask the platform (SPEC-listen-offline.md push 2).
+      if (entry.player.kind === 'file' && entry.player.src.startsWith('blob:') && !onlineNow()) {
+        if (now.current.playing) now.current.steer(false);
+        return;
+      }
       // PLAY on a row's video opens your main room's window with it on screen, not the floating player
       // (SPEC-rooms-perpetual.md, Luke 2026-11-16), a signed-out visitor's too (list 3). Not a video this keeper put on
       // from the queue (`own:`). In somebody else's room you are asked first (Luke, Q2 A).

@@ -124,8 +124,19 @@ const KEEP_IN_VIEW_MS = 6000;
 /** How far each video got this visit, for a row that plays it again. Memory only: never stored, never sent. */
 const places = new Map<string, number>();
 
+export type FloatingAsk = Omit<FloatingEntry, 'play' | 'home'>;
+/**
+ * What a new video may be swapped for before it plays: the keep's kept copy (SPEC-listen-offline.md push 2,
+ * `app/lib/offline/keep-play.ts` sets it). A hook rather than an import, so this module stays free of the keep's storage.
+ */
+let swapBeforePlay: ((next: FloatingAsk) => FloatingAsk) | null = null;
+export function setFloatingSwap(swap: ((next: FloatingAsk) => FloatingAsk) | null): void {
+  swapBeforePlay = swap;
+}
+
 /** Starts a video, replacing whatever was playing. Asked for by the reader's own press of PLAY, always. */
-export function playFloating(next: Omit<FloatingEntry, 'play' | 'home'>): void {
+export function playFloating(asked: FloatingAsk): void {
+  const next = swapBeforePlay === null ? asked : swapBeforePlay(asked);
   plays += 1;
   leftInBox = false;
   kept = null;

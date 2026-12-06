@@ -172,3 +172,48 @@ export function keptGroups(kept: readonly KeptThing[]): { listId: string | null;
   const single = groups.get(null);
   return single === undefined ? lists : [...lists, { listId: null, things: single }];
 }
+
+// Push 2 (PLAYS EVERYWHERE): the players ask the keep first.
+
+/** What a player asks the keep for: the address it would play, and the thing's own id where it knows one. */
+export type PlayAsk = { url?: string | null; thingId?: string | null };
+
+/**
+ * The kept copy a player plays instead, or undefined. Found by the thing's id first (a YouTube video is one id wherever
+ * it was kept), else by the address it plays from. The music bar (`audio`) takes SONG ONLY first, then a kept VIDEO (its
+ * sound plays the same); the floating player (`video`) takes only a kept VIDEO: SONG ONLY has no picture.
+ */
+export function keptFor(kept: readonly KeptThing[], ask: PlayAsk, want: KeepForm): KeptThing | undefined {
+  const forms: KeepForm[] = want === 'audio' ? ['audio', 'video'] : ['video'];
+  const id = ask.thingId ?? null;
+  const url = ask.url ?? null;
+  for (const form of forms) {
+    const byId = id === null || id === '' ? undefined : kept.find((one) => one.form === form && one.thingId === id);
+    if (byId !== undefined) return byId;
+    const byUrl = url === null || url === '' ? undefined : kept.find((one) => one.form === form && one.url === url);
+    if (byUrl !== undefined) return byUrl;
+  }
+  return undefined;
+}
+
+/** A play from the keep: that thing is the one played most lately (what makes room goes by this). */
+export function markPlayed(kept: readonly KeptThing[], key: string, at: string): KeptThing[] {
+  return kept.map((one) => (one.key === key ? { ...one, playedAt: at } : one));
+}
+
+/**
+ * With no connection, the place in the queue to play next: the next kept one after `at`, going round once (so the last
+ * kept song leads back to the first); -1 when nothing in the queue is kept.
+ */
+export function nextKept(count: number, at: number, isKept: (index: number) => boolean): number {
+  for (let step = 1; step <= count; step += 1) {
+    const index = (((at + step) % count) + count) % count;
+    if (isKept(index)) return index;
+  }
+  return -1;
+}
+
+/** The bar's line with no connection: "OFFLINE: PLAYING WHAT IS KEPT (12 OF 30)". */
+export function offlineWords(kept: number, total: number): string {
+  return kept === 0 ? 'OFFLINE: NOTHING IN THIS QUEUE IS KEPT' : `OFFLINE: PLAYING WHAT IS KEPT (${kept} OF ${total})`;
+}

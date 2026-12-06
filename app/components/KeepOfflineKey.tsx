@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Playlist } from '../lib/audio/library';
-import { estimateWords, keepKey, type KeepForm } from '../lib/offline/keep-index';
+import { estimateWords, keepKey, keptFor, type KeepForm, type PlayAsk } from '../lib/offline/keep-index';
 import {
   emptyKeepStatus,
   everySongFound,
@@ -32,6 +32,20 @@ export function useKeep(account: string | null): KeepStatus {
   useEffect(() => showKeepOf(account), [account]);
   const status = useSyncExternalStore(subscribeKeep, keepStatus, emptyKeepStatus);
   return status.account === account ? status : emptyKeepStatus();
+}
+
+/**
+ * KEPT (SPEC-listen-offline.md push 2): a quiet mark on a row whose song or video is kept in this browser for the signed-in
+ * account (the music bar shows its keep). It plays from here, with or without a connection. `audio`: kept either way.
+ */
+export function KeptMark({ ask, want = 'audio', className = '' }: { ask: PlayAsk; want?: KeepForm; className?: string }) {
+  const status = useSyncExternalStore(subscribeKeep, keepStatus, emptyKeepStatus);
+  if (status.account === null || keptFor(status.kept, ask, want) === undefined) return null;
+  return (
+    <span className={`shrink-0 font-bold text-ink ${className}`} data-kept-mark {...explain('KEPT: it is kept in this browser, and plays from here, with or without a connection.', 'DOWNLOADS (Ctrl+J), KEPT OFFLINE, lists what is kept.')}>
+      KEPT
+    </span>
+  );
 }
 
 const FOLLOW_ASK = (adding: number) => `${adding} SONGS WERE ADDED TO THIS KEPT PLAYLIST SINCE. KEEP THEM TOO?`;
