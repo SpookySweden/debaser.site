@@ -369,6 +369,259 @@ export function paintRunsOnBytes(data: Uint8ClampedArray | Uint8Array, width: nu
   }
 }
 
+// ── SELECTION (push 2): a set of whole cells; moving, flipping and turning it is a whole-cell map ──────────────────
+
+/** Cells whose centres lie inside a lasso's shape (even-odd, as ANIMATE's own lasso). */
+export function polygonCells(points: readonly (readonly [number, number])[], width: number, height: number): CellSet {
+  const set = new CellSet(width, height);
+  if (points.length < 3) return set;
+  const ys = points.map((p) => p[1]);
+  const top = Math.max(0, Math.floor(Math.min(...ys)));
+  const bottom = Math.min(height - 1, Math.ceil(Math.max(...ys)));
+  for (let y = top; y <= bottom; y += 1) {
+    const cy = y + 0.5;
+    const crossings: number[] = [];
+    for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+      const [xi, yi] = points[i];
+      const [xj, yj] = points[j];
+      if (yi > cy !== yj > cy) crossings.push(((xj - xi) * (cy - yi)) / (yj - yi) + xi);
+    }
+    crossings.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < crossings.length; k += 2) {
+      // A cell is in when its centre is: from the first centre at or past the crossing to the last before the next.
+      const from = Math.max(0, Math.ceil(crossings[k] - 0.5));
+      const to = Math.min(width - 1, Math.ceil(crossings[k + 1] - 0.5) - 1);
+      for (let x = from; x <= to; x += 1) set.add(x, y);
+    }
+  }
+  return set;
+}
+
+/** Every cell of a box from one corner cell to the other, inclusive. */
+export function rectCells(x0: number, y0: number, x1: number, y1: number, width: number, height: number): CellSet {
+  const set = new CellSet(width, height);
+  for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(height - 1, Math.max(y0, y1)); y += 1) {
+    for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(width - 1, Math.max(x0, x1)); x += 1) set.add(x, y);
+  }
+  return set;
+}
+
+/** All of the canvas. */
+export function allCells(width: number, height: number): CellSet {
+  return rectCells(0, 0, width - 1, height - 1, width, height);
+}
+
+/** Cells of `from` joined with `more` (Shift adds to a selection). */
+export function joinCells(from: CellSet, more: CellSet): CellSet {
+  const set = new CellSet(from.width, from.height);
+  for (const i of from.indexes) set.indexes.add(i);
+  for (const i of more.indexes) set.indexes.add(i);
+  return set;
+}
+
+/** The box a cell set covers, or null when it is empty. */
+export function cellBounds(set: CellSet): { x: number; y: number; w: number; h: number } | null {
+  if (set.size === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const index of set.indexes) {
+    const y = Math.floor(index / set.width);
+    const x = index - y * set.width;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+/**
+ * A whole-cell map: x' = a·x + c·y + e, y' = b·x + d·y + f, with a..d each -1, 0 or 1 and e, f whole numbers. Moves, flips and quarter
+ * turns are all of this kind, so a selection only ever lands on whole pixels and no colour is mixed.
+ */
+export type CellMap = readonly [number, number, number, number, number, number];
+export const CELL_IDENTITY: CellMap = [1, 0, 0, 1, 0, 0];
+
+export function mapCell(m: CellMap, x: number, y: number): Cell {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+/** `second` after `first`. */
+export function thenMap(first: CellMap, second: CellMap): CellMap {
+  const [a1, b1, c1, d1, e1, f1] = first;
+  const [a2, b2, c2, d2, e2, f2] = second;
+  return [a2 * a1 + c2 * b1, b2 * a1 + d2 * b1, a2 * c1 + c2 * d1, b2 * c1 + d2 * d1, a2 * e1 + c2 * f1 + e2, b2 * e1 + d2 * f1 + f2];
+}
+
+/** A slide by whole pixels (a pen's drag is rounded to the nearest whole pixel first). */
+export function slideMap(dx: number, dy: number): CellMap {
+  return [1, 0, 0, 1, Math.round(dx), Math.round(dy)];
+}
+
+/** FLIP and TURN about the selection's own box: the box stays where it is (a turn keeps its top-left corner). */
+export function boxMap(kind: 'flipX' | 'flipY' | 'turnRight' | 'turnLeft', box: { x: number; y: number; w: number; h: number }): CellMap {
+  const { x, y, w, h } = box;
+  if (kind === 'flipX') return [-1, 0, 0, 1, 2 * x + w - 1, 0];
+  if (kind === 'flipY') return [1, 0, 0, -1, 0, 2 * y + h - 1];
+  // Clockwise: (x, y) → (x + (h - 1) - (y - y0), y0 + (x - x0)); anticlockwise is its mirror.
+  if (kind === 'turnRight') return [0, 1, -1, 0, x + y + h - 1, y - x];
+  return [0, -1, 1, 0, x - y, y + x + w - 1];
+}
+
+/** The cells a selection covers after a map (those that land off the canvas are dropped). */
+export function mapCells(set: CellSet, m: CellMap): CellSet {
+  const out = new CellSet(set.width, set.height);
+  for (const index of set.indexes) {
+    const y = Math.floor(index / set.width);
+    const x = index - y * set.width;
+    const [nx, ny] = mapCell(m, x, y);
+    out.add(nx, ny);
+  }
+  return out;
+}
+
+/** The colour of a pixel as `#rrggbb`, or null for a clear one (alpha under half counts as clear in pixel mode). */
+export function pixelHex(data: Uint8ClampedArray | Uint8Array, width: number, x: number, y: number): string | null {
+  const p = (y * width + x) * 4;
+  if (data[p + 3] < 128) return null;
+  return `#${[data[p], data[p + 1], data[p + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** A pixel mark as plain data: what a PixelOp carries besides its id and plane. */
+export type PixelMark = { colour: string; runs: number[]; erase?: true };
+
+/**
+ * Lift what a selection holds and put it down through a whole-cell map, as pixel marks: first the selection's cells cleared, then one
+ * mark per colour where the pixels land. Replaying the marks gives the same bytes every time, and every pixel that lands has a colour
+ * that was in the selection. A null map takes the selection away (DELETE).
+ */
+export function liftAndPlace(data: Uint8ClampedArray | Uint8Array, width: number, height: number, set: CellSet, map: CellMap | null): PixelMark[] {
+  const marks: PixelMark[] = [];
+  const cleared = cellsToRuns(set);
+  if (cleared.length > 0) marks.push({ colour: '#000000', runs: cleared, erase: true });
+  if (map === null) return marks;
+  const byColour = new Map<string, CellSet>();
+  for (const index of set.indexes) {
+    const y = Math.floor(index / width);
+    const x = index - y * width;
+    const hex = pixelHex(data, width, x, y);
+    if (hex === null) continue;
+    const [nx, ny] = mapCell(map, x, y);
+    if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+    let cells = byColour.get(hex);
+    if (cells === undefined) {
+      cells = new CellSet(width, height);
+      byColour.set(hex, cells);
+    }
+    cells.add(nx, ny);
+  }
+  for (const [colour, cells] of [...byColour.entries()].sort((p, q) => (p[0] < q[0] ? -1 : 1))) marks.push({ colour, runs: cellsToRuns(cells) });
+  return marks;
+}
+
+/** Pixels copied out of a selection: each solid pixel's place and colour (COPY, CUT, PASTE). */
+export type PixelClip = { width: number; height: number; cells: { x: number; y: number; colour: string }[] };
+
+export function copyCells(data: Uint8ClampedArray | Uint8Array, width: number, height: number, set: CellSet): PixelClip {
+  const cells: PixelClip['cells'] = [];
+  for (const index of [...set.indexes].sort((a, b) => a - b)) {
+    const y = Math.floor(index / width);
+    const x = index - y * width;
+    const colour = pixelHex(data, width, x, y);
+    if (colour !== null) cells.push({ x, y, colour });
+  }
+  return { width, height, cells };
+}
+
+/** PASTE as pixel marks at the same place (off-canvas pixels dropped), and the cells it covers, which become the selection. */
+export function pasteMarks(clip: PixelClip, width: number, height: number): { marks: PixelMark[]; covered: CellSet } {
+  const covered = new CellSet(width, height);
+  const byColour = new Map<string, CellSet>();
+  for (const { x, y, colour } of clip.cells) {
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    covered.add(x, y);
+    let cells = byColour.get(colour);
+    if (cells === undefined) {
+      cells = new CellSet(width, height);
+      byColour.set(colour, cells);
+    }
+    cells.add(x, y);
+  }
+  const marks = [...byColour.entries()].sort((p, q) => (p[0] < q[0] ? -1 : 1)).map(([colour, cells]) => ({ colour, runs: cellsToRuns(cells) }));
+  return { marks, covered };
+}
+
+/** Marks laying cells by colour, in a fixed order (cells off the canvas dropped). */
+function colourMarks(cells: PixelClip['cells'], width: number, height: number): PixelMark[] {
+  const byColour = new Map<string, CellSet>();
+  for (const { x, y, colour } of cells) {
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    let set = byColour.get(colour);
+    if (set === undefined) {
+      set = new CellSet(width, height);
+      byColour.set(colour, set);
+    }
+    set.add(x, y);
+  }
+  return [...byColour.entries()].sort((p, q) => (p[0] < q[0] ? -1 : 1)).map(([colour, set]) => ({ colour, runs: cellsToRuns(set) }));
+}
+
+/**
+ * A paste FLOATS until it is let go, as in Aseprite: moving, flipping or turning it moves only the pasted pixels, and what was under them
+ * comes back from `base` (the layer as it was before the paste). `map` null takes the paste away. `cells` are where the pasted pixels are
+ * now, kept even past the canvas edge so they come back when moved in again. The marks: clear where it was, put the base back there, then
+ * lay the pasted pixels where the map takes them.
+ */
+export function moveFloating(
+  base: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  cells: PixelClip['cells'],
+  map: CellMap | null,
+): { marks: PixelMark[]; cells: PixelClip['cells']; covered: CellSet } {
+  const was = new CellSet(width, height);
+  const under: PixelClip['cells'] = [];
+  for (const { x, y } of cells) {
+    if (x < 0 || y < 0 || x >= width || y >= height || was.has(x, y)) continue;
+    was.add(x, y);
+    const colour = pixelHex(base, width, x, y);
+    if (colour !== null) under.push({ x, y, colour });
+  }
+  const marks: PixelMark[] = [];
+  const cleared = cellsToRuns(was);
+  if (cleared.length > 0) marks.push({ colour: '#000000', runs: cleared, erase: true });
+  marks.push(...colourMarks(under, width, height));
+  const moved = map === null ? [] : cells.map(({ x, y, colour }) => {
+    const [nx, ny] = mapCell(map, x, y);
+    return { x: nx, y: ny, colour };
+  });
+  marks.push(...colourMarks(moved, width, height));
+  const covered = new CellSet(width, height);
+  for (const { x, y } of moved) if (x >= 0 && y >= 0 && x < width && y < height) covered.add(x, y);
+  return { marks, cells: moved, covered };
+}
+
+/** True while every pasted pixel on the canvas is still exactly where and what it was laid: nothing drawn over the float since. */
+export function floatIntact(data: Uint8ClampedArray | Uint8Array, width: number, height: number, cells: PixelClip['cells']): boolean {
+  return cells.every(({ x, y, colour }) => x < 0 || y < 0 || x >= width || y >= height || pixelHex(data, width, x, y) === colour);
+}
+
+/** The outline of a cell set as unit edges (x0, y0, x1, y1 in pixels), for the marching line around a selection. */
+export function cellEdges(set: CellSet): number[] {
+  const edges: number[] = [];
+  for (const index of set.indexes) {
+    const y = Math.floor(index / set.width);
+    const x = index - y * set.width;
+    if (y === 0 || !set.has(x, y - 1)) edges.push(x, y, x + 1, y);
+    if (y === set.height - 1 || !set.has(x, y + 1)) edges.push(x, y + 1, x + 1, y + 1);
+    if (x === 0 || !set.has(x - 1, y)) edges.push(x, y, x, y + 1);
+    if (x === set.width - 1 || !set.has(x + 1, y)) edges.push(x + 1, y, x + 1, y + 1);
+  }
+  return edges;
+}
+
 // ── DRAW FOR A SLOT ────────────────────────────────────────────────────────────────────────────
 
 type SlotLike = { id: string; label: string; path: string; shown: readonly (readonly [number, number])[]; k: number; placeholder?: true };

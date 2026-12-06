@@ -25,6 +25,9 @@ const TOOL_WORD: Record<ToolId, string> = {
   pxline: 'LINE',
   pxbox: 'BOX',
   pxoval: 'OVAL',
+  pxselect: 'SELECT',
+  pxlasso: 'LASSO',
+  pxwand: 'WAND',
 };
 
 /** The current tool, colour and size, and the quiet word about saving: read, not pressed. */
@@ -35,11 +38,14 @@ export function StatusWords() {
   const saveState = useStudio((state) => state.saveState);
   const smartOn = useStudio((state) => state.smartOn);
   const pixelSize = useStudio((state) => state.settings.pixelTools.size);
+  const colour2 = useStudio((state) => state.colour2);
+  const pixel = useStudio((state) => state.project.pixel !== undefined);
   const brush = getEngine().brushForTool(tool);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-key text-ink" data-animate-status>
       <span>{TOOL_WORD[tool]}</span>
       <span aria-label={`Colour ${colour}`} className="inline-block h-4 w-4 border-line border-ink" style={{ backgroundColor: colour }} />
+      {pixel && <span aria-label={`Second colour ${colour2}`} title="X SWAPS THEM" className="-ml-1 inline-block h-3 w-3 self-end border-line border-ink" style={{ backgroundColor: colour2 }} />}
       {brush !== null && <span>{Math.round(brushes[brush].size)}</span>}
       {(tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline') && <span>{pixelSize}</span>}
       {!smartOn && <span className="bg-bubble-pale px-1 text-ink-bar">SMART OFF</span>}
@@ -110,7 +116,9 @@ export function WhenItApplies() {
   const side = useStudio((state) => state.traceSide);
   const on = useStudio((state) => state.shiftTraceOn);
   const uiScale = useStudio((state) => state.settings.uiScale);
-  if (tool !== 'shift' && !hasSelection) return null;
+  // A pixel selection has its own keys in the tools pop-up; MAKE SMART is for ANIMATE's drawn colour.
+  const pixel = useStudio((state) => state.project.pixel !== undefined);
+  if (tool !== 'shift' && (!hasSelection || pixel)) return null;
   return (
     <div className="absolute bottom-1 left-1 z-20 flex max-w-full flex-wrap gap-x-1 bg-paper" style={{ zoom: uiScale }}>
       {tool === 'shift' && (

@@ -5,6 +5,7 @@ import { pixelSizeBy, toggleFull, toggleMenu } from '../../lib/animate/actions';
 import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from '../../lib/animate/pixel';
 import { inkOn } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
+import { copyPixels, cutPixels, deletePixels, flipSideways, flipUpDown, pastePixels, selectAll, selectNone, swapColours, turnLeft, turnRight } from '../../lib/animate/pixel-select';
 import { newRow } from '../../lib/animate/layers';
 import { toggleSmarts } from '../../lib/animate/smart';
 import { updateSettings, useStudio, type PixelToolSettings } from '../../lib/animate/store';
@@ -106,6 +107,9 @@ function PixelSteps() {
   const tool = useStudio((state) => state.tool);
   const t = useStudio((state) => state.settings.pixelTools);
   const tileGrid = useStudio((state) => state.project.pixel?.tileGrid ?? 0);
+  const hasSelection = useStudio((state) => state.hasSelection);
+  const colour = useStudio((state) => state.colour);
+  const colour2 = useStudio((state) => state.colour2);
   const columns = useTileColumns(4);
   const set = (change: Partial<PixelToolSettings>) => {
     updateSettings({ pixelTools: { ...t, ...change } });
@@ -122,9 +126,26 @@ function PixelSteps() {
   if (tool === 'pxbox' || tool === 'pxoval') {
     items.push({ label: t.filled ? 'FILLED' : 'OUTLINE', run: () => set({ filled: !t.filled }), words: { what: t.filled ? 'Shapes are filled; press for outlines.' : 'Shapes are outlines; press for filled.', why: 'Hold Shift while dragging for a square or a circle.' } });
   }
-  if (tool === 'bucket') {
-    items.push({ label: t.every ? 'EVERY' : 'TOUCHING', run: () => set({ every: !t.every }), words: { what: t.every ? 'Fills every pixel of that colour on the layer; press for only those touching.' : 'Fills the pixels of that colour touching the one pressed; press for every one.', why: 'EVERY recolours a colour all over in one press.' } });
+  if (tool === 'bucket' || tool === 'pxwand') {
+    items.push({ label: t.every ? 'EVERY' : 'TOUCHING', run: () => set({ every: !t.every }), words: { what: `${tool === 'pxwand' ? 'Selects' : 'Fills'} ${t.every ? 'every pixel of that colour on the layer; press for only those touching.' : 'the pixels of that colour touching the one pressed; press for every one.'}`, why: tool === 'pxwand' ? 'EVERY picks a colour all over in one press.' : 'EVERY recolours a colour all over in one press.' } });
   }
+  // The selection's keys: they act on what is selected, or on the whole layer when nothing is.
+  const what = hasSelection ? 'the selected pixels' : 'the whole layer';
+  if (tool === 'pxselect' || tool === 'pxlasso' || tool === 'pxwand' || hasSelection) {
+    items.push(
+      { label: 'FLIP SIDEWAYS', run: flipSideways, words: { what: `Flips ${what} left to right (SHIFT + H).`, why: 'Pixels stay whole: nothing is blurred or added.' } },
+      { label: 'FLIP UPSIDE DOWN', run: flipUpDown, words: { what: `Flips ${what} top to bottom (SHIFT + V).`, why: 'Pixels stay whole: nothing is blurred or added.' } },
+      { label: 'TURN RIGHT', run: turnRight, words: { what: `Turns ${what} a quarter turn clockwise (SHIFT + R).`, why: 'A quarter turn keeps every pixel whole.' } },
+      { label: 'TURN LEFT', run: turnLeft, words: { what: `Turns ${what} a quarter turn anticlockwise (SHIFT + L).`, why: 'A quarter turn keeps every pixel whole.' } },
+      { label: 'COPY', disabled: !hasSelection, run: () => void copyPixels(), words: { what: 'Copies the selected pixels (CTRL + C).', why: 'Greyed out until something is selected.' } },
+      { label: 'CUT', disabled: !hasSelection, run: cutPixels, words: { what: 'Copies the selected pixels and clears them (CTRL + X).', why: 'Greyed out until something is selected.' } },
+      { label: 'PASTE', run: pastePixels, words: { what: 'Puts the copied pixels back where they were copied from, selected, ready to drag (CTRL + V).', why: 'Drag them or nudge them with the arrows.' } },
+      { label: 'DELETE', disabled: !hasSelection, run: deletePixels, words: { what: 'Clears the selected pixels (DELETE).', why: 'Greyed out until something is selected.' } },
+      { label: 'ALL', run: selectAll, words: { what: 'Selects the whole canvas (CTRL + A).', why: 'For flipping or moving everything on the layer.' } },
+      { label: 'NONE', disabled: !hasSelection, run: selectNone, words: { what: 'Lets go of the selection (CTRL + D).', why: 'Arrows nudge a selection by a pixel; SHIFT + arrows by 8.' } },
+    );
+  }
+  items.push({ label: 'SWAP', run: swapColours, words: { what: `Swaps the colour in hand (${colour}) with the second colour (${colour2}) (X).`, why: 'For flicking between two colours while you draw.' } });
   const nextGrid = TILE_GRIDS[(TILE_GRIDS.indexOf(tileGrid) + 1) % TILE_GRIDS.length];
   items.push({
     label: tileGrid === 0 ? 'TILE GRID OFF' : `TILE GRID ${tileGrid}`,
@@ -146,7 +167,7 @@ function PixelSteps() {
           moreWords={{ what: 'Makes the pixel brush one pixel bigger, up to 16.', why: 'The pop-up stays open, so you can press it again.' }}
         />
       )}
-      {tool === 'bucket' && (
+      {(tool === 'bucket' || tool === 'pxwand') && (
         <Stepper
           label="TOLERANCE"
           value={String(t.tolerance)}
@@ -206,6 +227,9 @@ export default function AnimatePopup() {
     pick('pxline', 'LINE', 'Takes up the line: drag from one end to the other.', 'Hold Shift to keep it flat, upright or at 45 degrees.'),
     pick('pxbox', 'BOX', 'Takes up the box: drag from corner to corner.', 'Hold Shift for a square; FILLED or OUTLINE below.'),
     pick('pxoval', 'OVAL', 'Takes up the oval: drag across the box it fits in.', 'Hold Shift for a circle; FILLED or OUTLINE below.'),
+    pick('pxselect', 'SELECT', 'Takes up the box select: drag a box of whole pixels (M).', 'Drag inside it to move it; SHIFT adds to it.'),
+    pick('pxlasso', 'LASSO', 'Takes up the lasso: draw round the pixels to select (Q).', 'Drag inside it to move it; SHIFT adds to it.'),
+    pick('pxwand', 'WAND', 'Takes up the magic wand: press a colour to select it (W).', 'TOUCHING or EVERY and TOLERANCE below, as for the bucket.'),
     pick('hand', 'HAND', 'Takes up the hand, for dragging the sheet around the window.', 'The drawing is not moved on the sheet.'),
   ];
   const tools: TileItem[] = isPixel ? pixelTools : [

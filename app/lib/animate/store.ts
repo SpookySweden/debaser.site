@@ -10,8 +10,8 @@ import type { BrushShape } from './pixel';
 import type { BrushId, PlaneName, Project } from './types';
 
 /** PIXEL MODE's own tools (SPEC-pixel-mode.md): only in a pixel project. PICK and HAND are shared with drawing projects. */
-export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval';
-export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval'];
+export type PixelToolId = 'pxpencil' | 'pxeraser' | 'bucket' | 'pxline' | 'pxbox' | 'pxoval' | 'pxselect' | 'pxlasso' | 'pxwand';
+export const PIXEL_TOOLS: readonly PixelToolId[] = ['pxpencil', 'pxeraser', 'bucket', 'pxline', 'pxbox', 'pxoval', 'pxselect', 'pxlasso', 'pxwand'];
 
 export type ToolId = BrushId | PixelToolId | 'lasso' | 'rect' | 'pick' | 'hand' | 'shift';
 
@@ -124,6 +124,8 @@ export type StudioState = {
   plane: PlaneName;
   tool: ToolId;
   colour: string;
+  /** PIXEL MODE's second colour: X swaps it with the colour in hand. */
+  colour2: string;
   brushes: Record<BrushId, BrushSettings>;
   settings: Settings;
   /** The master toggle: smarts on or off. */
@@ -165,6 +167,7 @@ export const useStudio = create<StudioState>(() => ({
   plane: 'line',
   tool: 'ink',
   colour: DEFAULT_INK,
+  colour2: '#ffffff',
   brushes: DEFAULT_BRUSHES,
   settings: DEFAULT_SETTINGS,
   smartOn: true,

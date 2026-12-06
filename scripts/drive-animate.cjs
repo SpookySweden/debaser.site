@@ -121,8 +121,15 @@ async function waitSaved(page) {
 // Updated on purpose for SPEC-animate-ui.md: the strip, the tools and the timeline's keys moved into the pop-up, the menu and the timeline's menu.
 /** Open the tools with their key and press a swatch. */
 async function pickColour(page, name) {
-  await page.keyboard.press('x');
+  await openTools(page);
   await page.locator('[data-animate-popup]').getByRole('button', { name, exact: true }).click();
+}
+
+/** The tool pop-up: X in a drawing project; in a pixel project X swaps the colours, so the [ TOOLS ] key. */
+async function openTools(page) {
+  if (await page.evaluate(() => window.__animate.isPixel)) await page.locator('[data-animate-tools-key]').click();
+  else await page.keyboard.press('x');
+  await page.locator('[data-animate-popup]').waitFor();
 }
 
 /** Press a row of the menu, opened with its key. */
@@ -1795,7 +1802,7 @@ phases.pixel = async (page, shot) => {
     afterPencil === null ? 'no drawing' : `solid ${afterPencil.solid}, between ${afterPencil.between}, ${[...afterPencil.colours].join(' ')}`,
   );
   await shot('pixel-pencil');
-  await page.keyboard.press('x');
+  await openTools(page);
   await page.waitForTimeout(150);
   await shot('pixel-tools');
   await page.keyboard.press('Escape');
@@ -1842,6 +1849,183 @@ phases.pixel = async (page, shot) => {
   await page.waitForTimeout(150);
   const smooth = alphaCount(await planeBytes(page));
   check('a drawing project\'s brush still smooths its edges', smooth.between > 0, `between ${smooth.between}`);
+};
+
+/** Bytes of a W-wide picture moved by whole pixels (what a selection of everything solid should look like after a move). */
+function shifted(bytes, w, dx, dy) {
+  const h = bytes.length / 4 / w;
+  const out = new Array(bytes.length).fill(0);
+  for (let y = 0; y < h; y += 1)
+    for (let x = 0; x < w; x += 1) {
+      const tx = x + dx;
+      const ty = y + dy;
+      if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+      for (let c = 0; c < 4; c += 1) out[(ty * w + tx) * 4 + c] = bytes[(y * w + x) * 4 + c];
+    }
+  return out;
+}
+
+const hexAt = (bytes, w, x, y) => {
+  const i = (y * w + x) * 4;
+  return bytes[i + 3] === 0 ? 'clear' : `#${[bytes[i], bytes[i + 1], bytes[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+};
+
+// PIXEL MODE, push 2 (SPEC-pixel-mode.md): SELECT, moves and nudges by whole pixels, FLIP, TURN, COPY/PASTE, DELETE, X swaps the colours;
+// PALETTES: a starter, KEEP, a reload, a new project opening with the last one, Lospec (answered by the drive, not the network), a coolors
+// link, a picture with 12 colours, a smooth picture cut to 8, and FROM THIS DRAWING.
+phases.pixel2 = async (page, shot) => {
+  console.log('Phase pixel2: PIXEL MODE selection and palettes');
+  await freshProject(page);
+  await page.evaluate(() => window.__animate.newPixelProject('SELECT', 32, 32));
+  await page.waitForFunction(() => window.__animate.isPixel && window.__animate.project.width === 32, null, { timeout: 10000 });
+  await page.waitForTimeout(300);
+  // A 4 x 3 black block at x 4-7, y 4-6, with one rose pixel at its top right, so a flip or a turn shows.
+  for (const y of [4.5, 5.5, 6.5]) await penStroke(page, [[4.5, y, 0.5], [7.5, y, 0.5]]);
+  await pickColour(page, 'ROSE');
+  await penStroke(page, [[7.5, 4.5, 0.5]]);
+  await page.waitForTimeout(150);
+  const start = await planeBytes(page);
+  const startCount = alphaCount(start);
+  check('a block of 12 pixels to select, one of them rose', startCount.solid === 12 && hexAt(start, 32, 7, 4) === '#e6004c', `${startCount.solid} ${hexAt(start, 32, 7, 4)}`);
+
+  await page.keyboard.press('m');
+  check('M picks SELECT', (await toolWord(page)) === 'SELECT', await toolWord(page));
+  await penStroke(page, [[4.2, 4.2, 0.5], [6, 5.5, 0.5], [7.8, 6.8, 0.5]]);
+  await page.waitForTimeout(150);
+  // (The arrows below move only a selection, so they prove the box selected.)
+  await shot('pixel-select');
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  const nudged = await planeBytes(page);
+  check('three arrow presses move the selection exactly 3 whole pixels', JSON.stringify(nudged) === JSON.stringify(shifted(start, 32, 3, 0)));
+  // Dragging inside moves it by whole pixels: 2.4 down lands 2 down, no new colours, nothing half there.
+  await penStroke(page, [[9.5, 5.5, 0.5], [9.5, 6.7, 0.5], [9.5, 7.9, 0.5]]);
+  await page.waitForTimeout(200);
+  const dragged = await planeBytes(page);
+  const draggedCount = alphaCount(dragged);
+  check(
+    'dragging moves it by whole pixels, with no new colours',
+    JSON.stringify(dragged) === JSON.stringify(shifted(start, 32, 3, 2)) && draggedCount.between === 0 && draggedCount.colours.size === 2,
+    `between ${draggedCount.between}, ${[...draggedCount.colours].join(' ')}`,
+  );
+  await page.keyboard.press('Shift+H');
+  await page.waitForTimeout(200);
+  const flipped = await planeBytes(page);
+  check('SHIFT + H flips it sideways: the rose pixel goes to the other end', hexAt(flipped, 32, 7, 6) === '#e6004c' && hexAt(flipped, 32, 10, 6) === '#000000', `${hexAt(flipped, 32, 7, 6)} ${hexAt(flipped, 32, 10, 6)}`);
+  await page.keyboard.press('Shift+R');
+  await page.waitForTimeout(200);
+  const turned = alphaCount(await planeBytes(page));
+  check('SHIFT + R turns it with every pixel kept whole', turned.solid === 12 && turned.between === 0 && turned.colours.size === 2, `solid ${turned.solid}`);
+  await openTools(page);
+  await shot('pixel-select-tools');
+  check('the pop-up has the selection keys, COPY lit by the selection', (await page.locator('[data-animate-popup] [data-animate-tile="FLIP SIDEWAYS"]').count()) === 1 && (await page.locator('[data-animate-popup] [data-animate-tile="COPY"]').isEnabled()));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  for (let i = 0; i < 6; i += 1) await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(200);
+  check('COPY, PASTE and a nudge leave two copies', alphaCount(await planeBytes(page)).solid === 24, alphaCount(await planeBytes(page)).solid);
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(200);
+  check('DELETE clears the selected pixels', alphaCount(await planeBytes(page)).solid === 12, alphaCount(await planeBytes(page)).solid);
+  await page.keyboard.press('Control+z');
+  await page.waitForTimeout(200);
+  check('undo brings them back', alphaCount(await planeBytes(page)).solid === 24);
+  await page.keyboard.press('Control+d');
+
+  // X swaps the colour in hand and the second colour.
+  const before = await colourNow(page);
+  await page.keyboard.press('x');
+  check('X swaps the colour for the second colour', (await colourNow(page)) === 'Colour #ffffff' && before === 'Colour #e6004c', `${before} -> ${await colourNow(page)}`);
+  check('the popup did not open', (await page.locator('[data-animate-popup]').count()) === 0);
+  await page.keyboard.press('x');
+
+  // PALETTES.
+  await openTools(page);
+  await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  await page.locator('[data-animate-palettes]').waitFor();
+  await page.locator('[data-animate-starter="pico-8"]').click();
+  const strip = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
+  check('a starter loads into the strip', strip.length === 16 && strip[0] === '#000000' && strip[15] === '#ffccaa', strip.join(' '));
+  await page.getByLabel('Name for the strip').fill('mine');
+  await page.locator('[data-animate-keep-strip]').click();
+  check('KEEP THE STRIP adds it to MY PALETTES', (await page.locator('[data-animate-my-palette="MINE"]').count()) === 1);
+  await shot('pixel-my-palettes');
+
+  await page.route('https://lospec.com/palette-list/*.json', (route) =>
+    route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ name: 'Test Three', author: 'Somebody', colors: ['112233', '445566', '778899'] }) }),
+  );
+  const asked = page.waitForRequest((request) => request.url().includes('lospec.com/palette-list/'));
+  await page.getByLabel('Lospec name or link, or coolors link').fill('Test Three');
+  await page.locator('[data-animate-palette-get]').click();
+  const lospecUrl = (await asked).url();
+  await page.locator('[data-animate-found="3"]').waitFor({ timeout: 5000 }).catch(() => {});
+  check('a Lospec name asks Lospec for its file and shows its colours', lospecUrl === 'https://lospec.com/palette-list/test-three.json' && (await page.locator('[data-animate-found="3"]').count()) === 1, lospecUrl);
+  await page.getByLabel('Lospec name or link, or coolors link').fill('https://coolors.co/264653-2a9d8f-e9c46a-f4a261-e76f51');
+  await page.locator('[data-animate-palette-get]').click();
+  await page.locator('[data-animate-found-use]').click();
+  const coolors = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
+  check('a coolors link gives its colours, and USE loads them', coolors.join(' ') === '#264653 #2a9d8f #e9c46a #f4a261 #e76f51', coolors.join(' '));
+
+  // A picture with exactly 12 colours gives those 12; a smooth picture cut to 8 gives 8 that all occur in it.
+  const picture = (kind) =>
+    page.evaluate(async (k) => {
+      const canvas = new OffscreenCanvas(48, 32);
+      const ctx = canvas.getContext('2d');
+      const colours = [];
+      if (k === 'twelve') {
+        for (let i = 0; i < 12; i += 1) {
+          const c = `#${((i * 0x15a3c7 + 0x203040) & 0xffffff).toString(16).padStart(6, '0')}`;
+          colours.push(c);
+          ctx.fillStyle = c;
+          ctx.fillRect((i % 6) * 8, Math.floor(i / 6) * 16, 8, 16);
+        }
+      } else {
+        for (let x = 0; x < 48; x += 1)
+          for (let y = 0; y < 32; y += 1) {
+            ctx.fillStyle = `rgb(${x * 5}, ${y * 7}, ${128 + x - y})`;
+            ctx.fillRect(x, y, 1, 1);
+          }
+      }
+      const data = ctx.getImageData(0, 0, 48, 32).data;
+      const all = new Set();
+      for (let i = 0; i < data.length; i += 4) all.add(`#${[data[i], data[i + 1], data[i + 2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+      const blob = await canvas.convertToBlob({ type: 'image/png' });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let text = '';
+      for (const b of bytes) text += String.fromCharCode(b);
+      return { png: btoa(text), colours: [...all] };
+    }, kind);
+  const twelve = await picture('twelve');
+  await page.locator('[data-animate-palette-picture]').setInputFiles({ name: 'twelve.png', mimeType: 'image/png', buffer: Buffer.from(twelve.png, 'base64') });
+  await page.locator('[data-animate-found="12"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator('[data-animate-found-use]').click();
+  const fromTwelve = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
+  check('a picture with 12 colours gives exactly those 12', twelve.colours.length === 12 && fromTwelve.length === 12 && fromTwelve.every((c) => twelve.colours.includes(c)), `${twelve.colours.length} in the picture, ${fromTwelve.length} picked`);
+  await shot('pixel-palettes');
+  const smooth = await picture('smooth');
+  await page.locator('[data-animate-palette-picture]').setInputFiles({ name: 'smooth.png', mimeType: 'image/png', buffer: Buffer.from(smooth.png, 'base64') });
+  await page.locator('[data-animate-how-many="8"]').click();
+  await page.locator('[data-animate-found="8"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator('[data-animate-found-use]').click();
+  const fromSmooth = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
+  check('a smooth picture cut to 8 gives 8 colours that all occur in it', smooth.colours.length > 500 && fromSmooth.length === 8 && fromSmooth.every((c) => smooth.colours.includes(c)), `${smooth.colours.length} in the picture, ${fromSmooth.length} picked`);
+  await page.locator('[data-animate-palette-drawing]').click();
+  await page.locator('[data-animate-found="2"]').waitFor({ timeout: 5000 }).catch(() => {});
+  check('FROM THIS DRAWING gives the drawing\'s two colours', (await page.locator('[data-animate-found="2"]').count()) === 1);
+
+  // Kept after a reload, and a new pixel project opens with the palette last used (the 8 from the smooth picture).
+  await waitSaved(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  await openTools(page);
+  await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  check('MY PALETTES are still there after a reload', (await page.locator('[data-animate-my-palette="MINE"]').count()) === 1);
+  await page.evaluate(() => window.__animate.newPixelProject('NEXT', 16, 16));
+  await page.waitForFunction(() => window.__animate.project.width === 16, null, { timeout: 10000 });
+  const opened = await state(page, () => window.__animate.project.palette.map((s) => s.colour));
+  check('a new pixel project opens with the palette last used', opened.join(' ') === fromSmooth.join(' '), opened.join(' '));
 };
 
 (async () => {

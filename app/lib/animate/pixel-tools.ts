@@ -6,7 +6,7 @@
 import { getEngine, type AnimateEngine } from './engine';
 import { copyRect, type PlanePatch } from './history';
 import { paintPixelOp } from './paint';
-import { bucketCells, boxCells, CellSet, constrainLine, lineCells, ovalCells, runsBounds, spanBox, stampPath, strokeCells, cellsToRuns, type Cell } from './pixel';
+import { bucketCells, boxCells, CellSet, constrainLine, lineCells, ovalCells, runsBounds, spanBox, stampPath, strokeCells, cellsToRuns, type Cell, type PixelMark } from './pixel';
 import { planeKey } from './planes';
 import { toolHandlers } from './pointer';
 import { addDrawing, addOp, findNode } from './project';
@@ -14,10 +14,10 @@ import { isFigure } from './tags';
 import { useStudio, type PixelToolId } from './store';
 import type { LayerNode, PixelOp, PlaneName } from './types';
 
-type Target = { node: LayerNode; plane: PlaneName };
+export type Target = { node: LayerNode; plane: PlaneName };
 
 /** The layer and plane a pixel tool works on, or null (with the reason said) when it can't. */
-function targetFor(engine: AnimateEngine, needsDrawing: boolean): Target | null {
+export function targetFor(engine: AnimateEngine, needsDrawing: boolean): Target | null {
   const state = useStudio.getState();
   if (state.playing) return null;
   if (engine.isBusy()) {
@@ -43,8 +43,24 @@ const opId = () => `x_${Date.now().toString(36)}${(opCount++).toString(36)}`;
 
 /** Lay a pixel mark as one undo step: a new drawing on this frame if there is none, the picture painted, its before and after kept. */
 function commit(engine: AnimateEngine, target: Target, label: string, runs: number[], colour: string, erase: boolean): void {
-  const bounds = runsBounds(runs);
+  commitMarks(engine, target, label, [{ colour, runs, ...(erase ? { erase: true as const } : {}) }]);
+}
+
+/** Several pixel marks as one undo step (a selection moved, flipped, pasted or deleted), laid in order. */
+export function commitMarks(engine: AnimateEngine, target: Target, label: string, marks: PixelMark[], landed?: () => void): void {
+  let bounds: { x: number; y: number; w: number; h: number } | null = null;
+  for (const mark of marks) {
+    const b = runsBounds(mark.runs);
+    if (b === null) continue;
+    if (bounds === null) bounds = b;
+    else {
+      const x = Math.min(bounds.x, b.x);
+      const y = Math.min(bounds.y, b.y);
+      bounds = { x, y, w: Math.max(bounds.x + bounds.w, b.x + b.w) - x, h: Math.max(bounds.y + bounds.h, b.y + b.h) - y };
+    }
+  }
   if (bounds === null) return;
+  const rect = bounds;
   const before = engine.project;
   const node = findNode(before, target.node.id);
   if (node === null) return;
@@ -55,20 +71,23 @@ function commit(engine: AnimateEngine, target: Target, label: string, runs: numb
     after = made.project;
     cel = made.cel;
   }
-  const op: PixelOp = { kind: 'pixel', id: opId(), plane: target.plane, colour, runs, ...(erase ? { erase: true } : {}) };
+  const ops: PixelOp[] = marks.map((mark) => ({ kind: 'pixel', id: opId(), plane: target.plane, colour: mark.colour, runs: mark.runs, ...(mark.erase ? { erase: true } : {}) }));
   const key = planeKey(cel.drawingId, target.plane);
   const drawingId = cel.drawingId;
   const generation = engine.swapCount;
   const land = (canvas: OffscreenCanvas) => {
     const ctx = canvas.getContext('2d');
     if (ctx === null) return;
-    const copyBefore = copyRect(canvas, bounds);
-    paintPixelOp(ctx, op);
-    const patches: PlanePatch[] = [{ key, rect: bounds, before: copyBefore, after: copyRect(canvas, bounds) }];
+    const copyBefore = copyRect(canvas, rect);
+    for (const op of ops) paintPixelOp(ctx, op);
+    const patches: PlanePatch[] = [{ key, rect, before: copyBefore, after: copyRect(canvas, rect) }];
     engine.planes.markDirty(key);
-    engine.pushStep(label, before, addOp(after, drawingId, target.plane, op), patches);
+    let next = after;
+    for (const op of ops) next = addOp(next, drawingId, target.plane, op);
+    engine.pushStep(label, before, next, patches);
     engine.paintNow();
     engine.afterStroke(node.id, drawingId, target.plane);
+    landed?.();
   };
   const canvas = engine.planes.openNow(key);
   if (canvas !== null) {
@@ -81,7 +100,7 @@ function commit(engine: AnimateEngine, target: Target, label: string, runs: numb
 }
 
 /** The plane's picture as RGBA bytes, for the bucket. A frame with no drawing yet is all clear. */
-function planeBytes(engine: AnimateEngine, node: LayerNode, plane: PlaneName): Uint8ClampedArray | null {
+export function planeBytes(engine: AnimateEngine, node: LayerNode, plane: PlaneName): Uint8ClampedArray | null {
   const { width, height } = engine.project;
   const cel = engine.celForDrawing(node);
   if (cel === null) return new Uint8ClampedArray(width * height * 4);
@@ -152,7 +171,7 @@ function endDrag(engine: AnimateEngine): void {
 const cellOf = (x: number, y: number): Cell => [Math.floor(x), Math.floor(y)];
 
 function dragHandlers(tool: PixelToolId) {
-  const label = { pxpencil: 'PENCIL', pxeraser: 'ERASE', bucket: 'BUCKET', pxline: 'LINE', pxbox: 'BOX', pxoval: 'OVAL' }[tool];
+  const label = ({ pxpencil: 'PENCIL', pxeraser: 'ERASE', bucket: 'BUCKET', pxline: 'LINE', pxbox: 'BOX', pxoval: 'OVAL' } as Record<string, string>)[tool] ?? tool.toUpperCase();
   return {
     penDown: (x: number, y: number, event: PointerEvent): boolean => {
       const engine = getEngine();

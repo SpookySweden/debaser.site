@@ -191,6 +191,93 @@ function lCorners(cells) {
   for (let i = 1; i < ranks.length; i += 1) assert.ok(ranks[i - 1] <= ranks[i], 'waiting slots come first');
   assert.equal(X.slotFileName('assets/icons/pen.png'), 'pen.png');
 
+  // ── SELECTION (push 2): whole cells in, whole cells out, no colour that wasn't there ────────
+  {
+    const SW = 16;
+    const SH = 12;
+    const pic = new Uint8ClampedArray(SW * SH * 4);
+    const put = (x, y, hex) => X.paintRunsOnBytes(pic, SW, SH, [y, x, x], hex, false);
+    for (let y = 2; y < 6; y += 1) for (let x = 2; x < 7; x += 1) put(x, y, (x + y) % 3 === 0 ? '#ff0000' : (x + y) % 3 === 1 ? '#00ff00' : '#0000ff');
+    const colours = new Set();
+    for (let i = 0; i < pic.length; i += 4) if (pic[i + 3] === 255) colours.add(X.pixelHex(pic, SW, (i / 4) % SW, Math.floor(i / 4 / SW)));
+    const sel = X.rectCells(2, 2, 6, 5, SW, SH);
+    assert.equal(sel.size, 20, 'a 5 x 4 box selects 20 cells');
+    // A pen drag of 3.4, 2.6 pixels is a slide of exactly 3, 3.
+    const marks = X.liftAndPlace(pic, SW, SH, sel, X.slideMap(3.4, 2.6));
+    const moved = new Uint8ClampedArray(pic);
+    for (const m of marks) X.paintRunsOnBytes(moved, SW, SH, m.runs, m.colour, m.erase === true);
+    for (let i = 0; i < moved.length; i += 4) {
+      assert.ok(moved[i + 3] === 0 || moved[i + 3] === 255, 'a moved selection leaves only solid or clear pixels');
+      if (moved[i + 3] === 255) assert.ok(colours.has(X.pixelHex(moved, SW, (i / 4) % SW, Math.floor(i / 4 / SW))), 'no colour that was not in the selection');
+    }
+    for (let y = 2; y < 6; y += 1) for (let x = 2; x < 7; x += 1) assert.equal(X.pixelHex(moved, SW, x + 3, y + 3), X.pixelHex(pic, SW, x, y), `(${x}, ${y}) lands on (${x + 3}, ${y + 3})`);
+    assert.equal(X.pixelHex(moved, SW, 2, 2), null, 'where it was is clear');
+    // FLIP and TURN about the selection's box.
+    const box = X.cellBounds(sel);
+    assert.deepEqual(box, { x: 2, y: 2, w: 5, h: 4 });
+    const id = (m) => [0, 1, 2, 3, 4, 5].every((k) => m[k] === X.CELL_IDENTITY[k]);
+    const fx = X.boxMap('flipX', box);
+    assert.ok(id(X.thenMap(fx, fx)), 'flipping twice is no flip');
+    assert.deepEqual(X.mapCell(fx, 2, 3), [6, 3], 'FLIP sideways swaps the box edges');
+    const right = X.boxMap('turnRight', box);
+    const turned = X.mapCells(sel, right);
+    assert.deepEqual(X.cellBounds(turned), { x: 2, y: 2, w: 4, h: 5 }, 'a quarter turn keeps the top-left corner and swaps the sides');
+    assert.deepEqual(X.mapCell(right, 2, 5), [2, 2], 'the bottom-left goes to the top-left turning right');
+    const back = X.boxMap('turnLeft', X.cellBounds(turned));
+    assert.ok(id(X.thenMap(right, back)), 'turning right then left is no turn');
+    // DELETE clears and lays nothing.
+    const gone = X.liftAndPlace(pic, SW, SH, sel, null);
+    assert.equal(gone.length, 1, 'DELETE is one clearing mark');
+    assert.ok(gone[0].erase === true);
+    // COPY then PASTE puts back the same pixels, and the pasted cells become the selection.
+    const clip = X.copyCells(pic, SW, SH, sel);
+    const pasted = X.pasteMarks(clip, SW, SH);
+    const fresh = new Uint8ClampedArray(SW * SH * 4);
+    for (const m of pasted.marks) X.paintRunsOnBytes(fresh, SW, SH, m.runs, m.colour, false);
+    assert.deepEqual([...fresh], [...pic], 'PASTE gives back the copied pixels exactly');
+    assert.equal(pasted.covered.size, 20);
+    // LASSO: a square shape selects the cells whose centres are inside it, the same as a box.
+    const lasso = X.polygonCells([[2, 2], [7, 2], [7, 6], [2, 6]], SW, SH);
+    assert.deepEqual([...lasso.indexes].sort((a, b) => a - b), [...sel.indexes].sort((a, b) => a - b), 'a square lasso is the box');
+    // The marching line goes round the outside only: a 5 x 4 box has 18 unit edges.
+    assert.equal(X.cellEdges(sel).length / 4, 18, 'the outline of a 5 x 4 box is 18 unit edges');
+
+    // A PASTE FLOATS: pasted in place over the original, then moved, the original is still there and the copy is beside it.
+    const lay = (bytes, marks) => {
+      const out = Uint8ClampedArray.from(bytes);
+      for (const m of marks) X.paintRunsOnBytes(out, SW, SH, m.runs, m.colour, m.erase === true);
+      return out;
+    };
+    const solid = (bytes) => {
+      let n = 0;
+      for (let i = 3; i < bytes.length; i += 4) n += bytes[i] === 255 ? 1 : 0;
+      return n;
+    };
+    const base = Uint8ClampedArray.from(pic);
+    const inPlace = lay(base, pasted.marks);
+    assert.ok(X.floatIntact(inPlace, SW, SH, clip.cells), 'right after PASTE the float is intact');
+    const slid = X.moveFloating(base, SW, SH, clip.cells, X.slideMap(6, 0));
+    const afterSlide = lay(inPlace, slid.marks);
+    assert.equal(solid(afterSlide), 40, 'moving a paste made in place leaves the original and the copy: 40 pixels');
+    for (const { x, y, colour } of clip.cells) {
+      assert.equal(X.pixelHex(afterSlide, SW, x, y), colour, 'the original is still there under where the paste was');
+      if (x + 6 < SW) assert.equal(X.pixelHex(afterSlide, SW, x + 6, y), colour, 'the copy is 6 pixels along');
+    }
+    // Moved past the edge and back, nothing is lost.
+    const offEdge = X.moveFloating(base, SW, SH, slid.cells, X.slideMap(10, 0));
+    const backIn = X.moveFloating(base, SW, SH, offEdge.cells, X.slideMap(-10, 0));
+    const roundTrip = lay(lay(afterSlide, offEdge.marks), backIn.marks);
+    assert.deepEqual([...roundTrip], [...afterSlide], 'a float moved off the edge and back comes back whole');
+    // Taken away (DELETE on a float), the layer is as it was before the paste.
+    const away = X.moveFloating(base, SW, SH, slid.cells, null);
+    assert.deepEqual([...lay(afterSlide, away.marks)], [...base], 'DELETE on a floating paste puts the layer back as it was');
+    // Something drawn over the float: it is no longer intact, so it lands for good.
+    const drawnOver = Uint8ClampedArray.from(afterSlide);
+    const c0 = slid.cells.find((c) => c.x < SW);
+    X.paintRunsOnBytes(drawnOver, SW, SH, [c0.y, c0.x, c0.x], '#123456', false);
+    assert.equal(X.floatIntact(drawnOver, SW, SH, slid.cells), false, 'a float drawn over is no longer floating');
+  }
+
   // ── NEW > PIXEL's form: a square key fills WIDE and TALL and is lit; typing a side unlights it (coordinator-1206) ──
   const squared = X.chooseSquare(32);
   assert.deepEqual(squared, { width: 32, height: 32, square: 32 }, 'pressing [ 32 ] makes WIDE and TALL 32 and lights it');

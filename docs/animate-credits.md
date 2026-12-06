@@ -14,3 +14,27 @@ The gap-closing and region work is written from the published paper: Fourey, Tsc
 Semi-guided Algorithm for Flat Coloring Line-arts". GIMP's implementation is GPL and was not read or copied. Other apps' ideas
 (Harmony, Clip Studio, TVPaint, Krita, Blender, Fresco, OpenToon Studio, Celstomp, Callipeg, Procreate Dreams, Pencil2D) are listed
 in the plan's table; no code came from any of them.
+
+## Palettes
+A colour list is a fact, not artwork; each starter palette is still credited. The colours were fetched from Lospec's public palette
+files on 2026-12-06. Where Lospec lists no author, the table says so.
+
+| Palette | Author (as Lospec lists it) | Source |
+|---|---|---|
+| PICO-8 | none listed | https://lospec.com/palette-list/pico-8 |
+| DawnBringer 16 | none listed | https://lospec.com/palette-list/dawnbringer-16 |
+| DawnBringer 32 | none listed | https://lospec.com/palette-list/dawnbringer-32 |
+| Endesga 32 | ENDESGA | https://lospec.com/palette-list/endesga-32 |
+| AAP-64 | Adigun A. Polack | https://lospec.com/palette-list/aap-64 |
+| Sweetie 16 | none listed | https://lospec.com/palette-list/sweetie-16 |
+| Resurrect 64 | Kerrie Lake | https://lospec.com/palette-list/resurrect-64 |
+| Nintendo Game Boy (bgb) | none listed | https://lospec.com/palette-list/nintendo-gameboy-bgb |
+| NES | none listed | https://lospec.com/palette-list/nintendo-entertainment-system |
+| Commodore 64 | none listed | https://lospec.com/palette-list/commodore64 |
+| CGA | none listed | https://lospec.com/palette-list/color-graphics-adapter |
+
+The palette file readers and writers (.gpl, .hex, .pal, Paint.NET .txt) are written from the format descriptions; no code was copied.
+
+PIXEL MODE's selection (box, lasso, wand, whole-pixel moves, flips, quarter turns, the floating paste) and FROM A PICTURE are written
+from scratch; nothing of Aseprite's or LibreSprite's code was read or copied. FROM A PICTURE asks gifenc (MIT, already in the site for
+GIF export) for a first set of colours, then refines them in OKLab and keeps only colours that occur in the picture.

@@ -14,6 +14,7 @@ import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } f
 import { dabCells, fitZoom, GRID_FROM_ZOOM, stepZoom } from './pixel';
 import { planeFile, planeKey, PlaneStore } from './planes';
 import { addDrawing, addOp, celAt, createPixelProject, createProject, findNode, firstLayer, neighbourFrame } from './project';
+import { lastUsedPalette } from './palette-library';
 import { assetIdsOf, buildProjectFile, FILE_EXTENSION, readProjectFile, safeFileName, saveBlobAs } from './project-file';
 import { askToKeepStorage, deleteProjectData, getMeta, listProjects, listFiles, loadProjectData, readFile, saveProjectData, setMeta, writeFile, deleteFile, type ProjectListing } from './storage';
 import { isPixelTool, saveSettings, useStudio, type ToolId } from './store';
@@ -1194,7 +1195,10 @@ export class AnimateEngine {
   /** A new PIXEL project, at most 512 a side unless it was asked for by an art slot (SPEC-pixel-mode.md). */
   async newPixelProject(name: string, width: number, height: number, slot: { id: string; file: string } | null = null): Promise<void> {
     if (!(await this.readyToLeave())) return;
-    const project = createPixelProject(newProjectId(), name, Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), slot);
+    const made = createPixelProject(newProjectId(), name, Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), slot);
+    // It opens with the palette last used (MY PALETTES), or the house palette the first time.
+    const last = lastUsedPalette();
+    const project = last === null ? made : { ...made, palette: last };
     this.swapProject(project);
     await this.saveWhole(project);
     this.notify(`NEW PIXEL PROJECT ${project.width} x ${project.height}`);

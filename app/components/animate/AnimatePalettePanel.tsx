@@ -3,11 +3,24 @@
 import { useRef } from 'react';
 import { inkOn, readPalette } from '../../lib/animate/colours';
 import { getEngine } from '../../lib/animate/engine';
+import { readPaletteFile, writeGpl, writeHex, writePaintNet, writePal } from '../../lib/animate/palette-formats';
+import { markUsed } from '../../lib/animate/palette-library';
 import { saveBlobAs } from '../../lib/animate/project-file';
+import type { Swatch } from '../../lib/animate/types';
+import AnimatePaletteLibrary from './AnimatePaletteLibrary';
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM } from '../../lib/ui/controls';
 import { AnimatePanelFrame } from './AnimatePanels';
 import { explain } from '../../lib/ui/explain';
+
+/** The palette file kinds SAVE AS writes: Aseprite, GIMP and Lospec read .gpl, .hex and .pal; Paint.NET reads .txt; .json is ANIMATE's own. */
+const SAVE_KINDS: { ext: string; write: (name: string, swatches: Swatch[]) => string; what: string }[] = [
+  { ext: '.gpl', write: writeGpl, what: 'a GIMP palette, which Aseprite, Krita and GIMP open' },
+  { ext: '.hex', write: (_, swatches) => writeHex(swatches), what: 'a list of colour codes, as Lospec gives them' },
+  { ext: '.pal', write: (_, swatches) => writePal(swatches), what: 'a JASC palette, which Aseprite and many older programs open' },
+  { ext: '.txt', write: (_, swatches) => writePaintNet(swatches), what: 'a Paint.NET palette' },
+  { ext: '.json', write: (_, swatches) => JSON.stringify({ animatePalette: 1, swatches }, null, 2), what: "ANIMATE's own palette file" },
+];
 
 /** Any colour at all, the palette, and carrying a palette between projects as a file. The pop-up has the swatches; this is the rest. */
 export default function AnimatePalettePanel() {
@@ -17,7 +30,7 @@ export default function AnimatePalettePanel() {
   const has = palette.some((swatch) => swatch.colour === colour);
   const engine = getEngine();
   return (
-    <AnimatePanelFrame title="COLOURS">
+    <AnimatePanelFrame title="COLOURS" wide>
       <label className="mb-2 flex items-center gap-2 text-title">
         <span>ANY COLOUR</span>
         <input
@@ -66,22 +79,28 @@ export default function AnimatePalettePanel() {
         >
           [ DROP IT ]
         </button>
-        <button
-          type="button"
-          className={PLATE_MEDIUM}
-          aria-label="Save the palette as a file"
-          {...explain('Saves the palette to a file (palette.json) where you choose.', 'For carrying these colours to another project.')}
-          onClick={() => void saveBlobAs(new Blob([JSON.stringify({ animatePalette: 1, swatches: palette }, null, 2)], { type: 'application/json' }), 'palette.json', 'Palette', ['.json'])}
-        >
-          [ SAVE ]
-        </button>
-        <button type="button" className={PLATE_MEDIUM} aria-label="Load a palette file" onClick={() => file.current?.click()} {...explain('Loads a palette file in place of the whole palette.', 'UNDO brings the old palette back.')}>
+        <button type="button" className={PLATE_MEDIUM} aria-label="Load a palette file" onClick={() => file.current?.click()} {...explain('Loads a palette file (.gpl, .hex, .pal, .txt or .json) in place of the whole strip.', 'UNDO brings the old palette back.')}>
           [ LOAD ]
         </button>
+      </div>
+      <div role="group" aria-label="Save the palette as a file" className="mt-1 flex flex-wrap items-center gap-x-1">
+        <span>SAVE AS</span>
+        {SAVE_KINDS.map((kind) => (
+          <button
+            key={kind.ext}
+            type="button"
+            className={PLATE_MEDIUM}
+            aria-label={`Save the palette as ${kind.ext}`}
+            {...explain(`Saves the strip as ${kind.what} (palette${kind.ext}), where you choose.`, 'For carrying these colours to another project or program.')}
+            onClick={() => void saveBlobAs(new Blob([kind.write(engine.project.name, palette)], { type: kind.ext === '.json' ? 'application/json' : 'text/plain' }), `palette${kind.ext}`, 'Palette', [kind.ext])}
+          >
+            [ {kind.ext.slice(1).toUpperCase()} ]
+          </button>
+        ))}
         <input
           ref={file}
           type="file"
-          accept=".json"
+          accept=".json,.gpl,.hex,.pal,.txt"
           className="sr-only"
           tabIndex={-1}
           aria-label="Palette file"
@@ -90,13 +109,17 @@ export default function AnimatePalettePanel() {
             event.target.value = '';
             if (chosen === undefined) return;
             void chosen.text().then((text) => {
-              const swatches = readPalette(text);
+              const swatches = chosen.name.toLowerCase().endsWith('.json') ? readPalette(text) : readPaletteFile(chosen.name, text);
               if (swatches === null) engine.notify('THAT IS NOT A PALETTE FILE', true);
-              else engine.edit('PALETTE', (project) => ({ ...project, palette: swatches }));
+              else {
+                engine.edit('PALETTE', (project) => ({ ...project, palette: swatches }));
+                markUsed(swatches);
+              }
             });
           }}
         />
       </div>
+      <AnimatePaletteLibrary />
     </AnimatePanelFrame>
   );
 }

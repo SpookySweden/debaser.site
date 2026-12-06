@@ -118,6 +118,23 @@ const PIXEL_ACTIONS: Action[] = [
 const KEPT_IN_PIXEL = new Set(['tool.hand', 'tool.pick']);
 const givesWayInPixel = (action: Action) => (action.id.startsWith('tool.') && !KEPT_IN_PIXEL.has(action.id)) || action.id.startsWith('smart.');
 
+/** PIXEL MODE's selection and colour keys (`pixel-select.ts`), added when it loads. */
+export function addPixelActions(list: Action[]): void {
+  for (const action of list) {
+    if (!PIXEL_ACTIONS.some((other) => other.id === action.id)) PIXEL_ACTIONS.push(action);
+  }
+}
+
+/**
+ * For a pixel key that means something only with a selection (COPY, PASTE, DELETE): what the same key does in ANIMATE otherwise (copy
+ * or paste the drawing, remove a frame), so it keeps working when nothing is selected.
+ */
+export function runDrawingKey(key: string): void {
+  drawingActions()
+    .find((action) => keyOf(action) === key)
+    ?.run();
+}
+
 export function allActions(): Action[] {
   const all = drawingActions();
   if (useStudio.getState().project.pixel === undefined) return all;
