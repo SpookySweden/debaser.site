@@ -14,6 +14,12 @@
  * C  NOT HERE: under reduced motion no fly-in and no fade, but the gate and the click; never on /m, in a frame, or on a sign-in's
  *    return; a profile opening in its owner's other background has it step aside; with the page's scripts all blocked the gate
  *    still enters; no sideways scroll at 390 wide.
+ * D  IDLE TOUR (step 6; the wait shortened by localStorage debaser.idle.drive): untouched, a tour is sent and lands at a system,
+ *    then on to another; a moving mouse and a playing video hold it; reduced motion, another background and a test browser
+ *    that did not ask never get one.
+ * E  A SLOW MACHINE STEPS DOWN (step 5a; localStorage debaser.sky.ease.drive): on the software renderer (a few steps a second)
+ *    fewer systems, then a bigger dot, then no more, nothing saved; never for a reader who moved a knob or a test browser that
+ *    did not ask. With --gpu: nothing changes on a machine that keeps up.
  * --shots: pictures at 1366 x 768 for Luke (the gate before the click, the fly-in midway, the fly-in landed, after entering).
  */
 const { chromium } = require('playwright-core');
@@ -25,7 +31,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3014');
 const SHOTS = opt('--shots', null);
-const ONLY = opt('--only', 'ABC');
+const ONLY = opt('--only', 'ABCDE');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
@@ -275,6 +281,191 @@ async function partC(browser) {
   }
 }
 
+/** The BACKGROUND window's meters, read and closed again: "AT <name>" or "FREE FLIGHT", and SYSTEMS IN VIEW. */
+async function meters(page) {
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  await page.locator('[data-backdrop-meters]').first().waitFor({ timeout: 10000 }).catch(() => undefined);
+  const text = (await page.locator('[data-backdrop-meters]').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+  await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+  // The whole name (one or two words), so two systems that share a first word are not taken for one.
+  const at = /(?:^|\s)AT ([A-Z0-9-]+(?: [A-Z][A-Z0-9-]*)?)/.exec(text);
+  return { text: text.slice(0, 200), at: at ? at[1] : null };
+}
+
+async function partD(browser) {
+  console.log('D  IDLE TOUR (the wait shortened to 3 s by the drive key)');
+  const IDLE = '3000';
+  const idleOpen = async (opts = {}) => {
+    const opened = await open(browser, opts);
+    await opened.context.addInitScript((wait) => window.localStorage.setItem('debaser.idle.drive', wait), IDLE);
+    return opened;
+  };
+  const tours = (page) => page.evaluate(() => Number(document.documentElement.getAttribute('data-idle-tour') ?? 0));
+  {
+    const { context, page } = await idleOpen({ gate: false });
+    await go(page);
+    await settled(page);
+    await page.mouse.move(700, 400);
+    // 3 s untouched, then 4 pulls 0.45 s apart and NEXT: within 7 s.
+    const first = await page.waitForFunction(() => document.documentElement.getAttribute('data-idle-tour') === '1', null, { timeout: 12000 }).then(() => true, () => false);
+    check(first, 'untouched for the wait: a tour is sent');
+    // The mark goes on with the 'next' itself; the meters report every half second: a moment for the visit to reach them.
+    await sleep(1500);
+    const one = await meters(page);
+    check(one.at !== null, 'it travels to a system (the meters read AT <a name>)', one.text);
+    // Still untouched (the meters are read with a script's click, no pointer): the next after the wait again.
+    const second = await page.waitForFunction(() => document.documentElement.getAttribute('data-idle-tour') === '2', null, { timeout: 15000 }).then(() => true, () => false);
+    // The meters report every half second: a moment for the new visit to reach them.
+    await sleep(1500);
+    const two = await meters(page);
+    check(second && two.at !== null && two.at !== one.at, 'and on to another one while still untouched', `${one.at} then ${two.at}`);
+    // A mouse moving every second: no tour in 8 s.
+    const before = await tours(page);
+    for (let i = 0; i < 8; i += 1) {
+      await page.mouse.move(600 + i * 10, 400);
+      await sleep(1000);
+    }
+    check((await tours(page)) === before, 'a mouse moving holds it', `${before} -> ${await tours(page)}`);
+    // A video playing on the page holds it.
+    await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      canvas.getContext('2d').fillRect(0, 0, 16, 16);
+      const video = document.createElement('video');
+      video.muted = true;
+      video.srcObject = canvas.captureStream(5);
+      video.setAttribute('data-drive-video', '');
+      document.body.appendChild(video);
+      await video.play();
+    });
+    const held = await tours(page);
+    await sleep(8000);
+    check((await tours(page)) === held, 'a video playing holds it', `${held} -> ${await tours(page)}`);
+    await page.evaluate(() => document.querySelector('[data-drive-video]').pause());
+    const resumed = await page.waitForFunction((n) => Number(document.documentElement.getAttribute('data-idle-tour') ?? 0) > n, held, { timeout: 12000 }).then(() => true, () => false);
+    check(resumed, 'the video paused: the tours go on after the wait');
+    await context.close();
+  }
+  {
+    const { context, page } = await idleOpen({ gate: false, reducedMotion: 'reduce' });
+    await go(page);
+    await settled(page);
+    await sleep(9000);
+    check((await tours(page)) === 0, 'reduced motion: never');
+    await context.close();
+  }
+  {
+    const { context, page } = await idleOpen({ gate: false, backdrop: 'fluid' });
+    await go(page);
+    await settled(page);
+    await sleep(9000);
+    check((await tours(page)) === 0, 'another background (FLUID): never');
+    await context.close();
+  }
+  {
+    // A test browser that did not ask: never (other lanes' drives keep the sky still).
+    const { context, page } = await open(browser, { gate: false });
+    await go(page);
+    await settled(page);
+    await sleep(9000);
+    check((await tours(page)) === 0, 'a test browser that did not ask: never');
+    await context.close();
+  }
+}
+
+async function partE(browser) {
+  console.log('E  A SLOW MACHINE STEPS DOWN (the page kept busy on purpose: about 10 frames a second)');
+  const KEY = 'debaser.site.backdrop.starfieldplus.v1';
+  // The software renderer keeps the sky near 60 steps a second (SERVER and the laptop, 2026-12-06), and slowing the
+  // processor (DevTools' throttling) barely touches it: the sky steps and draws on its own thread. So a slow machine is made
+  // the way one is slow to the sky: the page's own thread busy 90 ms of every 100, which leaves room for about 10 frames a
+  // second (3 steps a frame at most: 30 steps a second, under the 50), on any machine. Every case below gets it, so its
+  // "never" means something.
+  const slowDown = (page) =>
+    page.evaluate(() => {
+      window.setInterval(() => {
+        const until = performance.now() + 90;
+        while (performance.now() < until) {
+          // busy, as a slow machine is
+        }
+      }, 100);
+    });
+  const easeOpen = async (opts = {}, seedScene = null) => {
+    const opened = await open(browser, { gate: false, ...opts });
+    await opened.context.addInitScript(
+      ({ key, scene }) => {
+        window.localStorage.setItem('debaser.sky.ease.drive', '1');
+        if (scene !== null) window.localStorage.setItem(key, scene);
+      },
+      { key: KEY, scene: seedScene },
+    );
+    return opened;
+  };
+  const eased = (page) => page.evaluate(() => document.documentElement.getAttribute('data-sky-eased'));
+  const stepsNow = async (page) => /STEPS A SECOND (\d+)/.exec((await meters(page)).text)?.[1] ?? '?';
+  // A "never" waits as long as the easing case took and says what the sky read meanwhile (slow, or it proves nothing).
+  const watchSteps = async (page) => {
+    const readings = [];
+    for (let i = 0; i < 8; i += 1) {
+      readings.push(await stepsNow(page));
+      await sleep(2000);
+    }
+    return readings.join(' ');
+  };
+  if (args.includes('--gpu')) {
+    // On the graphics card it keeps 60: nothing changes.
+    const { context, page } = await easeOpen();
+    await go(page);
+    await settled(page);
+    await sleep(14000);
+    check((await eased(page)) === null, 'on a machine that keeps up: nothing changes', String(await eased(page)));
+    await context.close();
+    return;
+  }
+  {
+    const { context, page } = await easeOpen();
+    await go(page);
+    await settled(page);
+    await slowDown(page);
+    // What the sky's own meter reads while it waits, so a fail says which side is wrong.
+    const readings = [];
+    let one = false;
+    for (let i = 0; i < 15 && !one; i += 1) {
+      readings.push(await stepsNow(page));
+      one = (await page.waitForFunction(() => document.documentElement.getAttribute('data-sky-eased') !== null, null, { timeout: 2000 }).then(() => true, () => false));
+    }
+    one = one && (await eased(page)) !== null;
+    check(one, 'slow for 3 s after the warm-up: fewer systems', `steps a second: ${readings.join(' ')}; eased ${await eased(page)}`);
+    const two = await page.waitForFunction(() => document.documentElement.getAttribute('data-sky-eased') === '2', null, { timeout: 30000 }).then(() => true, () => false);
+    check(two, 'still slow: a bigger dot too', `steps a second ${await stepsNow(page)}`);
+    await sleep(12000);
+    check((await eased(page)) === '2', 'and then no more');
+    check((await page.evaluate((key) => window.localStorage.getItem(key), KEY)) === null, 'nothing saved (the browser copy of the knobs is untouched)');
+    await context.close();
+  }
+  {
+    // A reader who moved a knob of their own: theirs, never stepped down.
+    const { context, page } = await easeOpen({}, JSON.stringify({ twinkle: 5, _d: 2 }));
+    await go(page);
+    await settled(page);
+    await slowDown(page);
+    const readings = await watchSteps(page);
+    check((await eased(page)) === null, 'a reader who moved a knob: never', `eased ${await eased(page)}; steps a second ${readings}`);
+    await context.close();
+  }
+  {
+    // A test browser that did not ask: never.
+    const { context, page } = await open(browser, { gate: false });
+    await go(page);
+    await settled(page);
+    await slowDown(page);
+    const readings = await watchSteps(page);
+    check((await eased(page)) === null, 'a test browser that did not ask: never', `eased ${await eased(page)}; steps a second ${readings}`);
+    await context.close();
+  }
+}
+
 async function shots(browser) {
   console.log('SHOTS (1366 x 768)');
   const { context, page } = await open(browser);
@@ -303,6 +494,8 @@ async function shots(browser) {
     if (ONLY.includes('A')) await partA(browser);
     if (ONLY.includes('B')) await partB(browser);
     if (ONLY.includes('C')) await partC(browser);
+    if (ONLY.includes('D')) await partD(browser);
+    if (ONLY.includes('E')) await partE(browser);
     if (SHOTS) await shots(browser);
   } catch (error) {
     failed += 1;

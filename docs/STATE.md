@@ -392,8 +392,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   plate, the sky flown in to a system (A BIG ONE, until STARFIELD's `arrive`); a click, tap or key enters and reaches nothing
   under it; the windows fade in over 0.6 s. Never in a frame, on /m, on a sign-in's return, for the same visit, over a profile
   in its owner's other background, or in a test browser unless it sets `debaser.gate.drive`. `app/lib/ui/gate.ts`; drive
-  `scripts/drive-starfield-default.cjs` (A-C, red under four planted faults). Steps 5a (a slow machine steps down) and 6
-  (IDLE TOUR) are built, being proved.
+  `scripts/drive-starfield-default.cjs` (A-C, red under four planted faults). Step 5a PRESENTABLE is live (2026-12-06): a
+  machine that can't keep STARFIELDPLUS at 50 steps a second steps down once, quietly (fewer systems, then a dot one bigger),
+  for that page only, never saved, never for a reader who moved its knobs or while a profile's look is worn
+  (`app/lib/ui/sky-ease.ts`, the store's EASED layer). Step 5b dropped (an idea kept for STARFIELD). Step 6 IDLE TOUR is live
+  (2026-12-06): after 3 minutes untouched the sky pulls back and travels on to another system, then the next every 60 s; any
+  touch, key, wheel or mouse move stops it; never while hidden, behind the loading screen, for reduced motion, on another
+  background or while anything plays (`app/lib/ui/idle-tour.ts`). Drive parts D and E (E on a browser slowed 12 times, since
+  the software renderer keeps the sky near 60 on SERVER). Left: swap 'big' for STARFIELD's `arrive` when it is live.
 - ANDROID APP, the master brief (R1201-21, `SPEC-android-master.md`, `docs/android/`): the discovery report is written
   (2026-12-01) and nothing else: no app code, no download, no database change. It recommends a small real Android app
   around the site (the `/m` phone layout inside it, native parts added one at a time: sound with the screen off, a

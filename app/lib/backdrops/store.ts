@@ -263,9 +263,36 @@ function wornKnobs(id: string): Values | null {
   return wornScene !== null && wornScene.id === id && backdropState() !== savedBackdropState() ? wornScene.values : null;
 }
 
-/** A background's settings as drawn: worn knobs ahead of the reader's own. The same object until one of its knobs changes. */
+/*
+ * EASED, NOT SAVED (R1201-14 step 5, `../ui/sky-ease.ts`): a slow machine's STARFIELDPLUS steps down once, quietly (fewer
+ * systems, then a bigger dot), for this page only. Drawn under a profile's worn knobs and over the reader's own; never saved
+ * anywhere. A knob of the reader's own ends it (they are in charge from then on).
+ */
+let eased: { id: string; values: Values } | null = null;
+
+/** Eases some of a background's knobs for this page (`null` ends it). The rest stay the reader's own. */
+export function easeBackdropValues(id: string, changes: Values | null): void {
+  if (changes === null && eased === null) return;
+  eased = changes === null ? null : { id, values: { ...savedBackdropValues(id), ...changes } };
+  for (const listener of wornSceneListeners) listener();
+}
+
+function easedKnobs(id: string): Values | null {
+  return eased !== null && eased.id === id ? eased.values : null;
+}
+
+/** Whether the reader's own knobs for a background are its defaults: nobody has moved one. */
+export function backdropUntouched(id: string): boolean {
+  const def = backdropDef(id);
+  return def !== null && sameValues(def, savedBackdropValues(id), def.defaults);
+}
+
+/** Whether a profile's knobs are being worn now. */
+export const backdropKnobsWorn = (): boolean => wornScene !== null;
+
+/** A background's settings as drawn: worn knobs ahead of eased ones ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
-  return wornKnobs(id) ?? savedBackdropValues(id);
+  return wornKnobs(id) ?? easedKnobs(id) ?? savedBackdropValues(id);
 }
 
 /** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */
@@ -399,6 +426,7 @@ function setScene(id: string, scene: Scene): void {
   }
   changes += 1;
   touched.add(id);
+  if (eased !== null && eased.id === id) eased = null;
   scenesSlot.set({ ...scenesSlot.state(), [id]: scene });
   writeBrowser(id, scene);
   saveSoon();
@@ -408,7 +436,8 @@ export function setBackdropValues(id: string, asked: Values): void {
   const def = backdropDef(id);
   const held = scenesSlot.state()[id];
   // Turned while a profile's knobs were worn: only the knobs the reader changed become their own, never the owner's rest.
-  const worn = wornKnobs(id);
+  // The same for a slow machine's eased knobs (step 5): the eased ones never become the reader's by another knob's turn.
+  const worn = wornKnobs(id) ?? easedKnobs(id);
   const next = worn === null || held === undefined ? asked : { ...held.values, ...Object.fromEntries(Object.entries(asked).filter(([key, value]) => worn[key] !== value)) };
   if (def === null || held === undefined || sameValues(def, next, held.values)) return;
   setScene(id, { ...held, values: next });

@@ -828,6 +828,36 @@ behind the gate on a page that fills its window (`runtime.ts`, `backgroundCovere
 **Waiting on STARFIELD:** an engine action `arrive` (start pulled far back, every system a far coloured star, and fly in over
 about 3 s) to replace A BIG ONE, asked 2026-12-05; one string in `GateSky.tsx` when it lands.
 
+### Step 5, PRESENTABLE: a slow machine steps down (R1201-14, 2026-12-06)
+**What you see.** On a machine that cannot keep STARFIELDPLUS at 50 steps a second, after the sky's first 5 s and 3 s more of
+it staying slow, the sky quietly draws half the systems (to tens, never under 60). If it is still slow after another 5 s and
+3 s, each dot is one size bigger (that starts the sky again, once). Then it stops trying. Nothing is saved: a new visit starts
+whole. The settings window shows what is drawn (the fewer systems); moving any knob there makes the sky yours again: only the
+knob you moved is saved, and the stepped-down ones go back to your own. A tab out of sight, or a sky resting behind a filled
+window, never counts as slow.
+
+**Who.** Only a reader who never moved a STARFIELDPLUS knob, never while a profile's look is worn, and never in a test browser
+unless it sets localStorage `debaser.sky.ease.drive` (other lanes' drives run the sky on a slow software renderer). A knob of
+your own ends it: from then on the sky is yours.
+
+**How.** The rule is `app/lib/ui/sky-ease.ts` (pure), fed by `app/components/SkyEase.tsx` from the sky's own STEPS A SECOND
+meter; the knobs are worn through the store's EASED layer (`app/lib/backdrops/store.ts`), under a profile's worn knobs and over
+the reader's own, never written anywhere. The coordinator dropped the other half of the old plan (the busiest moments kept off
+the middle): it is inside the engine, an idea for STARFIELD's list.
+
+### Step 6, IDLE TOUR (R1201-14, 2026-12-06)
+**What you see** (Luke: "Yes, after 3 minutes (Recommended)"). After 3 minutes with no mouse move, key, wheel, touch or scroll,
+the sky pulls back four steps (about 2 s) and travels on to the nearest sun not yet seen (FIND's NEXT). While still untouched it
+goes on to the next one every 60 s (the coordinator's default, 2026-12-06). Any touch stops it at once, mid-pull too.
+
+**Never:** while the tab is out of sight, while the loading screen is up, under reduced motion, on another background, or while
+a room's window is open, a video is in the player, the music plays, or any sound or video plays on the page. Never in a test
+browser unless it sets localStorage `debaser.idle.drive` (a number in it, 1000 ms or more, is the drive's own shorter wait).
+
+**How.** The rules are `app/lib/ui/idle-tour.ts` (pure); `app/components/IdleTour.tsx` watches the page and sends the sky only
+what it already understands (`zoom-out`, then `next`). Proofs: `Temp/check-sky-ease.cjs` and `scripts/drive-starfield-default.cjs`
+parts D and E.
+
 ### R1201-40 push 3, SKYLINE and ATMOSPHERES (2026-12-02)
 Luke, 2026-12-01: "for the starfield, make it so that zooming with lods is much cooler with a slighly rippling or bouncing
 affect and an eye adjusting affect, make it so planets have atmospheres and you can zoom up real close this is where the lods

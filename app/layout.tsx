@@ -52,6 +52,8 @@ import { backdropBootScript } from './lib/ui/backdrop-slot';
 import { gateBootScript } from './lib/ui/gate';
 import LoadingGate from './components/LoadingGate';
 import GateSky from './components/GateSky';
+import SkyEase from './components/SkyEase';
+import IdleTour from './components/IdleTour';
 import { constitutionBootScript } from './lib/ui/constitution-slot';
 import Aquarium from './components/Aquarium';
 import Backdrops from './components/backdrops/Backdrops';
@@ -139,6 +141,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           <Backdrops />
           {/* The sky flies in behind the loading screen while it is up; draws nothing. */}
           <GateSky />
+          {/* PRESENTABLE: a slow machine's STARFIELDPLUS steps down once, quietly, never saved; draws nothing. */}
+          <SkyEase />
         </DesktopOnly>
 
         <AuthProvider>
@@ -254,6 +258,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           name. It reads the character store, which is why it is drawn here rather than
                           inside the customiser: the shelf outlives the window that opened it. */}
                       <CharacterBrowserWindow />
+                      {/* IDLE TOUR: after 3 minutes untouched the stars travel on to another system. Here, inside the music
+                          player, because anything playing holds it. Draws nothing. */}
+                      <IdleTour />
 
                       </DesktopOnly>
                       {/* The one video playing (SPEC-floating-player.md): above every page, so it never reloads as
