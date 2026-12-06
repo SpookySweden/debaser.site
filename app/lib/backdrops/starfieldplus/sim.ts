@@ -1,7 +1,7 @@
 import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
-import { atlasStore } from './atlas';
+import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, cloudDisc, CLOSE, sunClose } from './closeup';
@@ -178,6 +178,11 @@ export type StarState = {
   moments: Moments;
   /** DISCOVERY (STARFIELDPLUS-2 step 4, `./atlas.ts`): 1 for every system ever visited (kept in this browser), how many, and the one found just now (-1: none). */
   atlas: Uint8Array;
+  /**
+   * Where this state's atlas is kept (SPEC-starfield-3 R1): 'shared', THE universe's own (`atlasStore.current`, read when
+   * used, as always); a store of its own; or null, kept nowhere (a galaxy of its own, unless it is given one).
+   */
+  atlasKeeper: AtlasStore | null | 'shared';
   atlasCount: number;
   newFind: number;
   /** MUSIC (STARFIELDPLUS-2 step 6, `./music.ts`): how swelled the sky is by what plays, 0 to 1, eased, times the knob. */
@@ -241,7 +246,17 @@ const theUniverse = () => (universe ??= makeUniverse());
 let holesOut: Hole[] | null = null;
 const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 
-export function newStars(w: number, h: number): StarState {
+/**
+ * A galaxy for a state of its own (SPEC-starfield-3 R1, for CYCLICAL OMEGA's dive): its systems (at most MOST_SYSTEMS: the
+ * state's arrays are that long; made by `makeUniverse(seed)`, never pushed into THE universe), its holes (unset: made from
+ * those systems by `makeHoles`), and where its atlas is kept (unset: nowhere, so another galaxy never marks THE universe's
+ * finds; a store to keep one). Nothing given: THE universe, its holes and the browser's atlas, as STARFIELDPLUS has always had.
+ */
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null };
+
+export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
+  const own = world.systems !== undefined;
+  if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
   const random = seeded(77);
   const stars = new Float32Array(MOST_STARS * 3);
   const starTone = new Float32Array(MOST_STARS);
@@ -257,8 +272,8 @@ export function newStars(w: number, h: number): StarState {
   const state: StarState = {
     w,
     h,
-    systems: theUniverse(),
-    holes: theHoles(),
+    systems: own ? world.systems! : theUniverse(),
+    holes: world.holes ?? (own ? makeHoles(world.systems!) : theHoles()),
     camera: newCamera(),
     t: 0,
     simT: 0,
@@ -300,6 +315,7 @@ export function newStars(w: number, h: number): StarState {
     wheelOut: -1,
     moments: newMoments(),
     atlas: new Uint8Array(MOST_SYSTEMS),
+    atlasKeeper: world.atlas !== undefined ? world.atlas : own ? null : 'shared',
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
@@ -827,9 +843,12 @@ function projectNear(camera: Camera, x: number, y: number, z: number, w: number,
 }
 
 /** Sets off for a system (and, from inside one, a planet of it or its sun), from wherever the camera is now. */
+/** Where this state's atlas is kept now (R1): THE universe's shared store, its own, or none. */
+const keeperOf = (state: StarState): AtlasStore | null => (state.atlasKeeper === 'shared' ? atlasStore.current : state.atlasKeeper);
+
 /** The atlas as it was kept: those systems are marked (when it arrives, which may be a moment after the start). */
 function loadAtlas(state: StarState): void {
-  const store = atlasStore.current;
+  const store = keeperOf(state);
   if (store === null) return;
   state.atlasWait = 'waiting';
   store.load((list) => {
@@ -851,7 +870,7 @@ function loadAtlas(state: StarState): void {
 
 /** Writes the atlas to where it is kept: onto what is there, or `over` it (FORGET ATLAS). */
 function keepAtlas(state: StarState, over = false): void {
-  const store = atlasStore.current;
+  const store = keeperOf(state);
   if (store === null) return;
   if (state.atlasWait !== 'none') {
     if (state.atlasWait === 'waiting') state.atlasWait = 'save';

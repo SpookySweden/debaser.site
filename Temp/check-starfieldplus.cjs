@@ -2667,6 +2667,72 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   }
 }
 
+/* ------------------------------------------------------------------ 10b. A UNIVERSE PER STATE (SPEC-starfield-3 R1, 2026-12-06) */
+{
+  // For CYCLICAL OMEGA's dive (push 2): a state may be given a galaxy of its own. Given nothing (every pin in this check), it
+  // is THE universe, its holes and the browser's atlas, as STARFIELDPLUS always had; given its own, nothing of it reaches THE
+  // universe's atlas unless a store is passed.
+  const A = require(path.join(OUT, 'starfieldplus/atlas.js'));
+  const env = envOf();
+  const values = vals({ moments: 0 });
+  const wasStore = A.atlasStore.current;
+  try {
+    const shared = { loads: 0, saves: 0 };
+    A.atlasStore.current = {
+      load: (done) => {
+        shared.loads += 1;
+        done([5]);
+      },
+      save: () => {
+        shared.saves += 1;
+      },
+    };
+    const home = ST.newStars(W, H);
+    const home2 = engine.init(env, values);
+    assert.ok(home.systems === home2.systems && home.holes === home2.holes, 'R1: given nothing, every state shares one universe and its holes');
+    const seedSky = (systems) => JSON.stringify(systems.slice(0, 12).map((sys) => [sys.x, sys.y, sys.z, sys.heat, sys.planets.length]));
+    assert.equal(seedSky(home.systems), seedSky(U.makeUniverse(U.UNIVERSE_SEED)), 'R1: and it is THE universe (seed 1998)');
+    assert.equal(seedSky(home.holes.map((hole) => ({ ...hole, heat: 0, planets: [] }))), seedSky(U.makeHoles(home.systems).map((hole) => ({ ...hole, heat: 0, planets: [] }))), 'R1: with THE holes');
+    assert.deepEqual([home.atlasKeeper, home.atlas[5], home.atlasCount], ['shared', 1, 1], 'R1: and the browser\'s atlas');
+
+    const other = U.makeUniverse(U.UNIVERSE_SEED + 1);
+    const g = ST.newStars(W, H, { systems: other });
+    assert.ok(g.systems === other, 'R1: a galaxy of its own is the one given');
+    assert.equal(seedSky(g.holes.map((hole) => ({ ...hole, heat: 0, planets: [] }))), seedSky(U.makeHoles(other).map((hole) => ({ ...hole, heat: 0, planets: [] }))), 'R1: its holes made from its own systems');
+    assert.ok(g.holes !== home.holes, 'R1: not THE holes');
+    assert.deepEqual([g.atlasKeeper, g.atlas[5], g.atlasCount], [null, 0, 0], 'R1: and none of THE universe\'s atlas');
+    const [loads, saves] = [shared.loads, shared.saves];
+    for (let n = 0; n < 30; n += 1) engine.step(g, values, env);
+    engine.action(g, 'nearest', values, env);
+    engine.action(g, 'forget', values, env);
+    engine.action(g, 'nearest', values, env);
+    assert.deepEqual([g.atlasCount, shared.loads, shared.saves], [1, loads, saves], 'R1: a find in it is marked in its own atlas, and THE universe\'s store is never read or written');
+
+    const own = { list: [], saves: 0 };
+    const g2 = ST.newStars(W, H, { systems: other, atlas: { load: (done) => done([2]), save: (list) => { own.list = list.slice(); own.saves += 1; } } });
+    assert.deepEqual([g2.atlas[2], g2.atlasCount], [1, 1], 'R1: given a store, its atlas comes from it');
+    engine.action(g2, 'nearest', values, env);
+    assert.ok(own.saves >= 1 && own.list.includes(g2.visit.system) && shared.saves === saves, 'R1: and its finds are written there, not to THE universe\'s');
+    const g3 = ST.newStars(W, H, { atlas: null });
+    assert.deepEqual([g3.atlasKeeper, g3.atlasCount, g3.systems === home.systems], [null, 0, true], 'R1: THE universe with its atlas off');
+
+    const holes = U.makeHoles(other, 99);
+    assert.ok(ST.newStars(W, H, { systems: other, holes }).holes === holes, 'R1: holes given are the ones used');
+    assert.throws(() => ST.newStars(W, H, { systems: [...other, ...other] }), /at most 320/, 'R1: more systems than the state holds is refused');
+
+    // Drawn: the given galaxy is the sky (another sky from the same camera), THE universe's the same as before.
+    const a = engine.init(env, values);
+    const b = ST.newStars(W, H, { systems: other });
+    for (let n = 0; n < 40; n += 1) [a, b].forEach((st) => engine.step(st, values, env));
+    const [pa, pb] = [picture(a, values), picture(b, values)];
+    let differ = 0;
+    for (let i = 0; i < pa.length; i += 1) if (pa[i] !== pb[i]) differ += 1;
+    assert.ok(differ > pa.length * 0.01, `R1: another galaxy draws another sky (${differ} of ${pa.length} cells differ)`);
+  } finally {
+    A.atlasStore.current = wasStore;
+  }
+}
+
 /* ------------------------------------------------------------------ 5k. SKYLINE and ATMOSPHERES (R1201-40 push 3): Temp/check-starfieldplus-skyline.cjs */
 require('./check-starfieldplus-skyline.cjs')({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT });
 
@@ -2687,6 +2753,7 @@ console.log('  powers    : untouched costs nothing, MOVE holds and throws a syst
 console.log('  galaxy    : GALAXY 0 is step 5 dot for dot, the knob, the band crowds along it with a dark lane, an even sky at 0, nine far galaxies, star heats and glints');
 console.log('  moments   : MOMENTS 0 is step 1 dot for dot, none in the first seconds, the knob, streaks, showers out of a radiant, comets with a tail one way, flares, born on bare desk, half as often at 50, off at once');
 console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the sun darker at its edge and not flat, it turns, a corona (none at GLOW 0), stripes and patches, three rings');
+console.log('  r1        : (SPEC-starfield-3 R1) a universe per state: given nothing THE universe, its holes and the browser\'s atlas; given one, its own holes, its own atlas or none, THE store never touched; too many refused');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
