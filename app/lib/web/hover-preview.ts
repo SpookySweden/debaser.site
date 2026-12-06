@@ -7,6 +7,7 @@ import type { WebItem } from './types';
  *   - which item can preview, and the muted address each platform's own player is asked for;
  *   - the rest before it starts (0.6 s) and the longest it plays (30 s);
  *   - when nothing previews or grows: reduced motion (neither), save-data and a pointer that can't hover (no preview);
+ *   - none while a video plays (stage 6): on the floating player (your room's screen) or a room's own stage;
  *   - one card at a time: the card the pointer last rested on owns the grow and the preview, and leaving gives it up.
  * The preview is the one exception to "a video is never drawn in its row" (SPEC-floating-player.md): a throwaway muted
  * frame that never moves and is removed when the pointer leaves, so its restarting doesn't matter.
@@ -106,6 +107,21 @@ export function growAllowed(settings: Pick<ReaderSettings, 'reducedMotion'>): bo
 /** Whether a card may preview: never under reduced motion, when the browser asks to save data, or with no hover (touch). */
 export function previewAllowed(settings: ReaderSettings): boolean {
   return !settings.reducedMotion && !settings.saveData && settings.canHover;
+}
+
+/**
+ * What is playing, as far as a card's preview needs to know (R1205-10 stage 6; coordinator-1206's GO, (1): "No preview while a
+ * video plays anywhere: floating player or own room"). `screen`: what the site's one floating player holds (your room's screen,
+ * and any row's video): a video, something else (a song's strip, a picture), or nothing. `screenPaused`: what its player last
+ * said, or null when it has said nothing (most outside players never do). `room`: the room the stream window shows, which plays
+ * on its own stage when it is live: whether it plays, and whether what is on is a video.
+ */
+export type PlayingNow = { screen: 'video' | 'other' | null; screenPaused: boolean | null; room: { playing: boolean; video: boolean } | null };
+
+/** Whether a video plays: one on the floating player, unless its player has said it is paused; else the shown room's video, playing. */
+export function videoPlaying(now: PlayingNow): boolean {
+  if (now.screen === 'video') return now.screenPaused !== true;
+  return now.room !== null && now.room.playing && now.room.video;
 }
 
 /** The muted picture an Archive item's files offer first: an mp4 or webm file of its own, on archive.org, else null. */

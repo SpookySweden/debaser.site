@@ -30,10 +30,11 @@ import { loadRelated } from '../lib/web/everywhere-client';
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
 import { requestFor, searchWordsShown, type Shown } from '../lib/web/media-request';
 import { shortsVersion, subscribeShorts } from '../lib/web/shorts-client';
-import { siteFileMatches } from '../lib/web/site-server';
+import { SITE_SERVER_LABEL, siteFileMatches } from '../lib/web/site-server';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import { hiddenShortNow } from '../lib/web/use-hidden-short';
 import { useReaderSettings } from '../lib/web/use-reader-settings';
+import { useVideoPlaying } from '../lib/web/use-video-playing';
 import { moreResultsLabel } from '../lib/web/live-merge';
 import { authorsOf, formatWebSearch, parseWebSearch, searchAddress, withFilter, type FilterKey } from '../lib/web/web-filters';
 import type { SortChoice } from '../lib/web/web-sort';
@@ -126,7 +127,9 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   const feed = useMediaFeed(NO_PARAMS, { address: NO_ADDRESS });
   const settings = useReaderSettings();
   const canGrow = growAllowed(settings);
-  const canPreview = previewAllowed(settings);
+  // No preview while a video plays anywhere: in your room, floating, or on a room's own stage (stage 6; coordinator-1206's GO, (1)).
+  const videoPlaying = useVideoPlaying();
+  const canPreview = previewAllowed(settings) && !videoPlaying;
 
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -274,6 +277,13 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   // DEBASER.SITE first: the site's own files a search finds, from the catalogue the whole site shares (the page's way).
   const catalogue = useCatalogue();
   const siteFiles = useMemo(() => siteFilesFor(shown, catalogue.entries), [shown, catalogue.entries]);
+  // ...unless they come after this search's cards are up (the catalogue answered late): then they wait in the heading's row as
+  // DID YOU MEAN does, moving no card, and show first when pressed (stage 6; coordinator-1206's GO, (5)). A new search empties the
+  // cards as it starts, so files in hand by then are placed first, as before.
+  const siteKey = shown.kind === 'search' ? searchAddress({ ...shown.filters, text: shown.query }) : '';
+  const [sitePlaced, setSitePlaced] = useState<{ key: string; first: boolean } | null>(null);
+  if (siteFiles.length > 0 && sitePlaced?.key !== siteKey) setSitePlaced({ key: siteKey, first: rows.length === 0 });
+  const [siteOpened, setSiteOpened] = useState<string | null>(null);
   // The tagged catalogue's finds, after the results, as the page lists them (WebStream.tsx): a search in English.
   const finds = useCatalogueFinds(shown.kind === 'search' && (shown.filters.lang ?? 'en') === 'en' ? { query: shown.query, source: shown.filters.source, type: shown.filters.type, authors: authorsOf(shown.filters) } : null);
   const resultIds = useMemo(() => new Set(rows.map(({ item }) => item.id)), [rows]);
@@ -332,6 +342,8 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
 
   const osHref = ran.length > 0 ? searchAddress(parseWebSearch(ran)) : '/media';
   const searching = feed.shown.kind !== 'stream' && !feed.browsing;
+  /** The site's files show first: in hand before the cards, pressed from the heading's row, or with no heading to wait in. */
+  const siteShown = !searching || (sitePlaced?.key === siteKey ? sitePlaced.first : rows.length === 0) || siteOpened === siteKey;
   // The heading says what was searched as the page does: the words and the filters in plain words (`searchWordsShown`).
   const heading = shown.kind === 'link' ? 'FROM THE LINK' : shown.kind === 'search' ? `${authorsOf(shown.filters).length > 0 ? '' : 'RESULTS FOR '}${searchWordsShown(shown.query, shown.filters)}` : '';
   const line = feed.empty
@@ -459,6 +471,18 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
             <p className="min-w-0 flex-1 truncate text-label text-ink" data-media-window-heading>
               {heading}
             </p>
+            {/* DEBASER.SITE come late, in the same kept row: pressed, its files show first. */}
+            {siteFiles.length > 0 && !siteShown ? (
+              <button
+                type="button"
+                onClick={() => setSiteOpened(siteKey)}
+                className={`${PLATE} shrink-0`}
+                data-media-window-site-late
+                {...explain(`Shows the site's own files this search found, first.`, 'They came after the cards, so they wait here rather than move what you are looking at.')}
+              >
+                {`[ ${SITE_SERVER_LABEL} :: ${siteFiles.length} ]`}
+              </button>
+            ) : null}
             {/* DID YOU MEAN in the heading's row, whose height MORE RESULTS already keeps: arriving late, it moves no card. */}
             {shown.kind === 'search' && suggestion !== null ? (
               <div className="shrink-0">
@@ -481,7 +505,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
           </div>
         ) : null}
         {liveRooms ? <MediaWindowLive key={`live:${searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })}`} query={shown.kind === 'search' ? shown.query : ''} columns={columns} /> : null}
-        {shown.kind === 'search' ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
+        {shown.kind === 'search' && siteShown ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
         {line !== null ? (
           <p role="status" className="px-1 py-2 text-label text-ink" data-media-window-line>
             {line}

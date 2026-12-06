@@ -117,4 +117,19 @@ assert.match(card, /const grown = canGrow && resting === item\.id/, 'only the re
 assert.match(card, /grown && canPreview \? previewFor\(/, 'and previews only while grown, and only where allowed');
 assert.match(card, /event\.pointerType === 'mouse' && startRest\(\)/, 'a finger never starts the rest');
 
+// 9. None while a video plays (stage 6; coordinator-1206's GO, (1): "No preview while a video plays anywhere: floating player or
+// own room"). In a browser: scripts/drive-media-window.cjs step 18.
+const playing = (screen, screenPaused, room = null) => P.videoPlaying({ screen, screenPaused, room });
+assert.equal(playing(null, null), false, 'nothing on: previews may play');
+assert.equal(playing('video', null), true, 'a video on the floating player whose player has said nothing counts as playing');
+assert.equal(playing('video', false), true, 'its player says it plays');
+assert.equal(playing('video', true), false, 'its player says paused: previews come back');
+assert.equal(playing('other', null), false, 'a song strip or a picture on the floating player is not a video');
+assert.equal(playing(null, null, { playing: true, video: true }), true, 'a room playing a video on its own stage');
+assert.equal(playing(null, null, { playing: false, video: true }), false, 'that room paused');
+assert.equal(playing(null, null, { playing: true, video: false }), false, 'a room playing a song');
+assert.equal(playing('video', true, { playing: true, video: true }), false, 'your room on the floating player: its player, not the room record, says paused');
+const windowCode = read('app/components/MediaWindow.tsx');
+assert.match(windowCode, /const canPreview = previewAllowed\(settings\) && !videoPlaying;/, 'the window\'s cards preview only while no video plays');
+
 console.log('hover preview: all checks passed');

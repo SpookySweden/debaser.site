@@ -40,6 +40,13 @@
  *      it as today; STREAM ART from the foot of FILTERS shows the shelf in the grid's place, left by BACK, Esc or a search, with
  *      the same Esc order; a podcast episode plays in the bar; a music room's JOIN leaves the bar playing it, a video room's opens
  *      it. The rooms and the drawing are seeded in the mock's own stores; the outside answers are the drive's own.
+ *  18. stage 6 (coordinator-1206's GO): with nothing on, a rested card previews; with a video playing in your room none does, as
+ *      the room says it plays, and they come back once it says it is paused (another of your devices pausing it: its stage's
+ *      YouTube player can't be reached here); a DEBASER.SITE answer that comes after the cards
+ *      moves none of them and waits in the heading's row until pressed; filled, each view (the grid, TITLE, STREAM ART, each YOURS
+ *      list, WATCHING) scrolls its last line clear of the dock, and the measure catches a column whose strip is taken off.
+ *  19. 390 wide, every view (the feed, FILTERS open, a search with live rooms, each YOURS list, both TITLE views, STREAM ART,
+ *      WATCHING): nothing scrolls sideways and no key is cut off.
  * Frames and files from YouTube, PeerTube, Vimeo, Twitch and the Archive are answered here with a blank page, so the drive
  * never depends on them: what is checked is the address the window asks for.
  *
@@ -274,6 +281,88 @@ const waitingInRooms = (page) =>
 
 const barQueue = (page) => page.evaluate(() => Number(document.querySelector('[data-bar-queue]')?.getAttribute('data-bar-queue') ?? NaN));
 
+/** Step 17's search answers and seeds, shared with steps 18 and 19: the ids its cards carry. */
+const SERIES = 'internet_archive:stagefive-series';
+const SINGLE = 'internet_archive:stagefive-single';
+const SERVED = 'media:tmdb-tv-1399';
+const KINO = 'media:tmdb-movie-348';
+const FOUND = 'internet_archive:stagefive-tagged';
+
+/**
+ * A signed-in context with step 17's world: four live rooms and a saved drawing in the mock's stores, and the outside answers
+ * for "stagefive" (two Archive videos, one a series; a server's show; sixteen fillers; a KINO film; a tagged find).
+ */
+async function stageFiveContext(browser, options = {}) {
+  const at = '2026-11-20T00:00:00.000Z';
+  const item = (id, platform, kind, title, extra = {}) => ({ id: `${platform}:${id}`, platform, externalId: id, kind, url: `https://archive.org/details/${id}`, canonicalUrl: `https://archive.org/details/${id}`, title, creator: 'Drive Maker', publishedAt: at, fetchedAt: at, ...extra });
+  const archiveVideo = (id, title) => item(id, 'internet_archive', 'video', title, { embedUrl: `https://archive.org/embed/${id}`, durationSeconds: 600 });
+  // What the outside sources answer for "stagefive": two Archive videos (one a series), a server's show (the Archive request
+  // carries the media servers' lookup, as the route does), sixteen more Archive videos so the grid scrolls; KINO a film.
+  const ANSWERS = [
+    archiveVideo('stagefive-series', 'Stagefive A Series'),
+    archiveVideo('stagefive-single', 'Stagefive A Single Video'),
+    { ...item('tmdb-tv-1399', 'luke_server', 'video', 'Stagefive Server Show'), id: SERVED, url: 'https://www.themoviedb.org/tv/1399', canonicalUrl: 'https://www.themoviedb.org/tv/1399', media: { type: 'tv', tmdbId: 1399, copies: [{ server: 'luke_server', episodes: [[1, 1], [1, 2]] }], details: { title: 'Stagefive Server Show', date: '2011-04-17', genres: ['Drama'], seasons: [{ season: 1, episodes: 2 }] } } },
+    ...Array.from({ length: 16 }, (_, n) => archiveVideo(`stagefive-filler-${String(n + 1).padStart(2, '0')}`, `Stagefive Filler ${n + 1}`)),
+    { ...item('movie-348', 'kino', 'video', 'Stagefive Alien'), id: KINO, url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', description: 'A drive film.', media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Stagefive Alien', date: '1979-05-25', runtimeMinutes: 117, genres: ['Horror', 'Science Fiction'] } } },
+  ];
+  const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+  const ctx = await newContext(browser, { signedIn: true, ...options });
+  // The rooms (in the mock's watch store, beating ten minutes ahead so none goes quiet during the step) and one saved drawing.
+  await ctx.addInitScript(() => {
+    const now = new Date().toISOString();
+    const ahead = new Date(Date.now() + 10 * 60_000).toISOString();
+    const tables = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? 'null') ?? { rooms: [], queue: [], messages: [], crowns: [], members: [], passwords: {}, attempts: [], privateRows: [] };
+    const ours = (id) => id.startsWith('room-s5-');
+    tables.rooms = (tables.rooms ?? []).filter((room) => !ours(room.id));
+    tables.queue = (tables.queue ?? []).filter((entry) => !ours(entry.roomId));
+    const add = (id, hostId, label, origin, title, link) => {
+      tables.rooms.push({ id, originalHostId: hostId, originalHostLabel: label, hostId, forumThreadId: null, currentEntryId: `${id}-on`, positionSeconds: 10, isPlaying: true, startedAt: now, updatedAt: ahead, endedAt: null, origin, isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true });
+      tables.queue.push({ id: `${id}-on`, roomId: id, position: 0, inQueue: true, mediaItemId: null, link: { ...link, title }, series: null, addedBy: hostId, addedAt: now, playedAt: now, playIndex: 0 });
+    };
+    add('room-s5-film', 'mock-bo', 'BO', 'stream', 'STAGEFIVE FILM NIGHT', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', kind: 'youtube' });
+    add('room-s5-music', 'mock-ana', 'ANA', 'music', 'STAGEFIVE MUSIC SET', { url: `${location.origin}/drive-audio/stagefive-set.mp3`, kind: 'audio' });
+    add('room-s5-x1', 'mock-cy', 'CY', 'stream', 'STAGEFIVE EXTRA ONE', { url: 'https://www.youtube.com/watch?v=ScMzIvxBSi4', kind: 'youtube' });
+    add('room-s5-x2', 'mock-dee', 'DEE', 'stream', 'STAGEFIVE EXTRA TWO', { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE', kind: 'youtube' });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+    if (localStorage.getItem('mw-s5-art') !== null) return;
+    localStorage.setItem('mw-s5-art', '1');
+    const art = JSON.parse(localStorage.getItem('debaser.canvas.v1') ?? 'null') ?? { canvases: [], inputs: [], snapshots: [], seq: 0 };
+    art.canvases.push({ id: 'canvas-s5', roomId: 'room-s5-film', hostId: 'mock-bo', hostLabel: 'BO', title: 'A STAGEFIVE DRAWING', openedAt: now, closedAt: now, savedAt: now, savedBy: 'mock-bo', savedByLabel: 'BO', hidden: false });
+    localStorage.setItem('debaser.canvas.v1', JSON.stringify(art));
+  });
+  await ctx.route('**/api/web/search?*', (route) => {
+    const url = new URL(route.request().url());
+    if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
+    const provider = url.searchParams.get('provider');
+    const items = ANSWERS.filter((each) => (provider === 'kino' ? each.platform === 'kino' : each.platform !== 'kino' && (provider === null || provider === 'internet_archive')));
+    return json(route, { items, statuses: [], nextCursor: null });
+  });
+  await ctx.route('**/api/web/kino/sources?*', (route) => {
+    const titles = (new URL(route.request().url()).searchParams.get('titles') ?? '').split(',');
+    const sources = {};
+    for (const key of titles) if (key === 'movie-348') sources[key] = { watch: { free: ['DRIVE TV'], ads: [] }, free: [{ platform: 'internet_archive', id: 'stagefive-alien-copy', publicDomain: false, label: 'A STAGEFIVE COPY', seconds: 7020 }] };
+    return json(route, { sources });
+  });
+  await ctx.route('**/api/web/series?*', (route) => {
+    const asked = new URL(route.request().url()).searchParams.get('counts');
+    if (asked === null) return route.continue();
+    const counts = {};
+    for (const id of asked.split(',')) counts[id] = id === 'stagefive-series' ? 6 : 0;
+    return json(route, { counts, subs: {} });
+  });
+  await ctx.route('**/api/tag-station/more?*', (route) => {
+    if (!(new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
+    const find = { ...item('stagefive-tagged', 'internet_archive', 'audio', 'A Stagefive Tagged Find'), id: FOUND, words: [{ word: 'stagefive', claude: false, platform: true }], catalogue: true };
+    return json(route, { items: [find], next: null, files: 1, tags: ['stagefive'] });
+  });
+  // A podcast episode's files, as the route lists them (its file itself is refused: the bar has the track either way).
+  await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+\/\d+/, (route) => route.fulfill({ status: 404, body: '' }));
+  await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+(\?.*)?$/, (route) => json(route, { title: 'A DRIVE EPISODE', creator: 'Mock Host', files: [{ title: 'A DRIVE EPISODE', seconds: 300 }] }));
+  await ctx.route(/^https:\/\/www\.themoviedb\.org\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>tmdb</title>' }));
+  return ctx;
+}
+
 const step = async (n, name, run) => {
   if (ONLY !== null && !ONLY.has(n)) return;
   console.log(`${n}. ${name}`);
@@ -286,6 +375,118 @@ const step = async (n, name, run) => {
     check(false, `${name}: ran to its end`, error.message.split('\n')[0]);
   }
 };
+
+/** Reads `read` until `test` holds (a quarter second apart), and gives the last reading either way. */
+async function waitUntil(read, test, tries = 60) {
+  let now = null;
+  for (let i = 0; i < tries; i += 1) {
+    now = await read();
+    if (test(now)) return now;
+    await sleep(250);
+  }
+  return now;
+}
+
+/** Words into the window's box and searched, the pointer away; then up to 20 s for `ready`. */
+async function searchWindow(p, words, ready) {
+  await pointerAway(p);
+  await p.fill(`${WIN} [data-media-window-search] input`, words);
+  await p.press(`${WIN} [data-media-window-search] input`, 'Enter');
+  for (let i = 0; i < 80; i += 1) {
+    if (await ready()) return true;
+    await sleep(250);
+  }
+  return false;
+}
+
+/** Every card the window shows, where it stands on screen (its slot, which a grown card's transform leaves alone). */
+const cardPlaces = (p) =>
+  p.evaluate((WIN) => {
+    const out = {};
+    for (const card of document.querySelectorAll(`${WIN} [data-media-card], ${WIN} [data-picture-card]`)) {
+      const box = card.getBoundingClientRect();
+      if (box.width > 0) out[card.getAttribute('data-media-card') ?? card.getAttribute('data-picture-card')] = `${Math.round(box.left)},${Math.round(box.top)}`;
+    }
+    return out;
+  }, WIN);
+
+/**
+ * The window's visible scroll columns, each scrolled to its foot (R1205-16's measure, drive-dock.cjs `columnsAtFoot`): where its
+ * last line ends against the dock's top, and the empty strip after it. `plant`: the column's dock-gap-foot taken off while it is
+ * measured and put back after, to show the measure catches a column without it.
+ */
+const footNow = (p, plant = false) =>
+  p.evaluate(
+    ({ WIN, plant }) => {
+      const frame = document.querySelector(WIN);
+      const dock = document.querySelector('[data-dock]');
+      if (frame === null || dock === null) return null;
+      const plate = (dock.querySelector('.dock-plate') ?? dock).getBoundingClientRect();
+      const root = getComputedStyle(document.documentElement);
+      const scrollers = [...frame.querySelectorAll('*')].filter((element) => {
+        const style = getComputedStyle(element);
+        return (style.overflowY === 'auto' || style.overflowY === 'scroll') && element.clientHeight > 40 && element.offsetParent !== null && !element.closest('[role="dialog"]');
+      });
+      const columns = scrollers.filter((element) => !scrollers.some((other) => other !== element && element.contains(other)));
+      return {
+        dockTop: Math.round(plate.top),
+        filled: Math.round(frame.getBoundingClientRect().width) >= innerWidth - 4,
+        gapWanted: Math.max(0, (parseFloat(root.getPropertyValue('--stream-box')) || 0) - (parseFloat(root.getPropertyValue('--music-top')) || 0)),
+        columns: columns.map((column) => {
+          const planted = plant && column.classList.contains('dock-gap-foot');
+          if (planted) column.classList.remove('dock-gap-foot');
+          column.scrollTop = column.scrollHeight;
+          const box = column.getBoundingClientRect();
+          let last = -Infinity;
+          for (const inner of column.querySelectorAll('*')) {
+            const rect = inner.getBoundingClientRect();
+            if (rect.height > 0 && rect.width > 0 && getComputedStyle(inner).visibility !== 'hidden') last = Math.max(last, rect.bottom);
+          }
+          const over = box.left < plate.right && box.right > plate.left;
+          const strip = Math.round(parseFloat(getComputedStyle(column, '::after').height) || 0);
+          if (planted) column.classList.add('dock-gap-foot');
+          return { name: [...column.attributes].map((a) => a.name).find((n) => n.startsWith('data-') && n !== 'data-surface') ?? column.className.slice(0, 40), scrolls: column.scrollHeight > column.clientHeight + 1, over, last: Math.round(last), strip };
+        }),
+      };
+    },
+    { WIN, plant },
+  );
+
+/**
+ * The page and the window at phone width: the page's sideways scroll, any column inside the window that scrolls sideways, and
+ * every key (a button, a link, a field, a tab) cut off by the window's edge, the screen's or a box that clips it.
+ */
+const phoneNow = (p) =>
+  p.evaluate((WIN) => {
+    const page = { scroll: document.documentElement.scrollWidth, inner: innerWidth };
+    const frame = document.querySelector(WIN);
+    if (frame === null) return { page, window: false, cut: [], sideways: [] };
+    const f = frame.getBoundingClientRect();
+    const clipOf = (element) => {
+      let box = { left: Math.max(0, f.left), right: Math.min(innerWidth, f.right) };
+      for (let above = element.parentElement; above !== null && above !== frame.parentElement; above = above.parentElement) {
+        if (getComputedStyle(above).overflowX === 'visible') continue;
+        const r = above.getBoundingClientRect();
+        box = { left: Math.max(box.left, r.left), right: Math.min(box.right, r.right) };
+      }
+      return box;
+    };
+    const keys = [...frame.querySelectorAll('button, a[href], input, select, [role="tab"]')].filter((key) => key.offsetParent !== null && getComputedStyle(key).visibility !== 'hidden' && key.getBoundingClientRect().width > 0 && key.closest('[aria-hidden="true"]') === null);
+    const cut = keys
+      .filter((key) => {
+        const r = key.getBoundingClientRect();
+        const c = clipOf(key);
+        return r.left < c.left - 1 || r.right > c.right + 1;
+      })
+      .map((key) => `${(key.getAttribute('aria-label') ?? key.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 30)} [${Math.round(key.getBoundingClientRect().left)}-${Math.round(key.getBoundingClientRect().right)}]`);
+    const sideways = [...frame.querySelectorAll('*')]
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        return (style.overflowX === 'auto' || style.overflowX === 'scroll') && element.scrollWidth > element.clientWidth + 1 && element.offsetParent !== null;
+      })
+      .map((element) => [...element.attributes].map((a) => a.name).find((n) => n.startsWith('data-')) ?? element.className.slice(0, 40));
+    return { page, window: true, width: Math.round(f.width), left: Math.round(f.left), cut, sideways };
+  }, WIN);
 
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -1264,78 +1465,7 @@ const step = async (n, name, run) => {
     const box = `${WIN} [data-media-window-search] input`;
     const gridArea = `${WIN} [data-media-window-scroll]`;
     const card = (id) => `${WIN} [data-media-card="${id}"]`;
-    const SERIES = 'internet_archive:stagefive-series';
-    const SINGLE = 'internet_archive:stagefive-single';
-    const SERVED = 'media:tmdb-tv-1399';
-    const KINO = 'media:tmdb-movie-348';
-    const FOUND = 'internet_archive:stagefive-tagged';
-    const at = '2026-11-20T00:00:00.000Z';
-    const item = (id, platform, kind, title, extra = {}) => ({ id: `${platform}:${id}`, platform, externalId: id, kind, url: `https://archive.org/details/${id}`, canonicalUrl: `https://archive.org/details/${id}`, title, creator: 'Drive Maker', publishedAt: at, fetchedAt: at, ...extra });
-    const archiveVideo = (id, title) => item(id, 'internet_archive', 'video', title, { embedUrl: `https://archive.org/embed/${id}`, durationSeconds: 600 });
-    // What the outside sources answer for "stagefive": two Archive videos (one a series), a server's show (the Archive request
-    // carries the media servers' lookup, as the route does), sixteen more Archive videos so the grid scrolls; KINO a film.
-    const ANSWERS = [
-      archiveVideo('stagefive-series', 'Stagefive A Series'),
-      archiveVideo('stagefive-single', 'Stagefive A Single Video'),
-      { ...item('tmdb-tv-1399', 'luke_server', 'video', 'Stagefive Server Show'), id: SERVED, url: 'https://www.themoviedb.org/tv/1399', canonicalUrl: 'https://www.themoviedb.org/tv/1399', media: { type: 'tv', tmdbId: 1399, copies: [{ server: 'luke_server', episodes: [[1, 1], [1, 2]] }], details: { title: 'Stagefive Server Show', date: '2011-04-17', genres: ['Drama'], seasons: [{ season: 1, episodes: 2 }] } } },
-      ...Array.from({ length: 16 }, (_, n) => archiveVideo(`stagefive-filler-${String(n + 1).padStart(2, '0')}`, `Stagefive Filler ${n + 1}`)),
-      { ...item('movie-348', 'kino', 'video', 'Stagefive Alien'), id: KINO, url: 'https://www.themoviedb.org/movie/348', canonicalUrl: 'https://www.themoviedb.org/movie/348', description: 'A drive film.', media: { type: 'movie', tmdbId: 348, copies: [], details: { title: 'Stagefive Alien', date: '1979-05-25', runtimeMinutes: 117, genres: ['Horror', 'Science Fiction'] } } },
-    ];
-    const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-
-    const ctx = await newContext(browser, { signedIn: true });
-    // The rooms (in the mock's watch store, beating ten minutes ahead so none goes quiet during the step) and one saved drawing.
-    await ctx.addInitScript(() => {
-      const now = new Date().toISOString();
-      const ahead = new Date(Date.now() + 10 * 60_000).toISOString();
-      const tables = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? 'null') ?? { rooms: [], queue: [], messages: [], crowns: [], members: [], passwords: {}, attempts: [], privateRows: [] };
-      const ours = (id) => id.startsWith('room-s5-');
-      tables.rooms = (tables.rooms ?? []).filter((room) => !ours(room.id));
-      tables.queue = (tables.queue ?? []).filter((entry) => !ours(entry.roomId));
-      const add = (id, hostId, label, origin, title, link) => {
-        tables.rooms.push({ id, originalHostId: hostId, originalHostLabel: label, hostId, forumThreadId: null, currentEntryId: `${id}-on`, positionSeconds: 10, isPlaying: true, startedAt: now, updatedAt: ahead, endedAt: null, origin, isPublic: true, privacy: 'open', clearedAt: null, name: null, topic: null, addMode: 'anyone', guestsCanTalk: true });
-        tables.queue.push({ id: `${id}-on`, roomId: id, position: 0, inQueue: true, mediaItemId: null, link: { ...link, title }, series: null, addedBy: hostId, addedAt: now, playedAt: now, playIndex: 0 });
-      };
-      add('room-s5-film', 'mock-bo', 'BO', 'stream', 'STAGEFIVE FILM NIGHT', { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', kind: 'youtube' });
-      add('room-s5-music', 'mock-ana', 'ANA', 'music', 'STAGEFIVE MUSIC SET', { url: `${location.origin}/drive-audio/stagefive-set.mp3`, kind: 'audio' });
-      add('room-s5-x1', 'mock-cy', 'CY', 'stream', 'STAGEFIVE EXTRA ONE', { url: 'https://www.youtube.com/watch?v=ScMzIvxBSi4', kind: 'youtube' });
-      add('room-s5-x2', 'mock-dee', 'DEE', 'stream', 'STAGEFIVE EXTRA TWO', { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE', kind: 'youtube' });
-      localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
-      if (localStorage.getItem('mw-s5-art') !== null) return;
-      localStorage.setItem('mw-s5-art', '1');
-      const art = JSON.parse(localStorage.getItem('debaser.canvas.v1') ?? 'null') ?? { canvases: [], inputs: [], snapshots: [], seq: 0 };
-      art.canvases.push({ id: 'canvas-s5', roomId: 'room-s5-film', hostId: 'mock-bo', hostLabel: 'BO', title: 'A STAGEFIVE DRAWING', openedAt: now, closedAt: now, savedAt: now, savedBy: 'mock-bo', savedByLabel: 'BO', hidden: false });
-      localStorage.setItem('debaser.canvas.v1', JSON.stringify(art));
-    });
-    await ctx.route('**/api/web/search?*', (route) => {
-      const url = new URL(route.request().url());
-      if (!(url.searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
-      const provider = url.searchParams.get('provider');
-      const items = ANSWERS.filter((each) => (provider === 'kino' ? each.platform === 'kino' : each.platform !== 'kino' && (provider === null || provider === 'internet_archive')));
-      return json(route, { items, statuses: [], nextCursor: null });
-    });
-    await ctx.route('**/api/web/kino/sources?*', (route) => {
-      const titles = (new URL(route.request().url()).searchParams.get('titles') ?? '').split(',');
-      const sources = {};
-      for (const key of titles) if (key === 'movie-348') sources[key] = { watch: { free: ['DRIVE TV'], ads: [] }, free: [{ platform: 'internet_archive', id: 'stagefive-alien-copy', publicDomain: false, label: 'A STAGEFIVE COPY', seconds: 7020 }] };
-      return json(route, { sources });
-    });
-    await ctx.route('**/api/web/series?*', (route) => {
-      const asked = new URL(route.request().url()).searchParams.get('counts');
-      if (asked === null) return route.continue();
-      const counts = {};
-      for (const id of asked.split(',')) counts[id] = id === 'stagefive-series' ? 6 : 0;
-      return json(route, { counts, subs: {} });
-    });
-    await ctx.route('**/api/tag-station/more?*', (route) => {
-      if (!(new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase().includes('stagefive')) return route.continue();
-      const find = { ...item('stagefive-tagged', 'internet_archive', 'audio', 'A Stagefive Tagged Find'), id: FOUND, words: [{ word: 'stagefive', claude: false, platform: true }], catalogue: true };
-      return json(route, { items: [find], next: null, files: 1, tags: ['stagefive'] });
-    });
-    // A podcast episode's files, as the route lists them (its file itself is refused: the bar has the track either way).
-    await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+\/\d+/, (route) => route.fulfill({ status: 404, body: '' }));
-    await ctx.route(/\/api\/web\/audio\/podcast\/[^/?]+(\?.*)?$/, (route) => json(route, { title: 'A DRIVE EPISODE', creator: 'Mock Host', files: [{ title: 'A DRIVE EPISODE', seconds: 300 }] }));
-    await ctx.route(/^https:\/\/www\.themoviedb\.org\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>tmdb</title>' }));
+    const ctx = await stageFiveContext(browser);
 
     const liveNow = (p) =>
       p.evaluate(({ WIN }) => {
@@ -1633,6 +1763,226 @@ const step = async (n, name, run) => {
     await sleep(2000);
     const sameKeys = consoleErrors.filter((line) => /same key/.test(line)).slice(keysBefore);
     check(pageRooms > 0 && sameKeys.length === 0, 'the MEDIA page, a search with live rooms: no "same key" warning', `rooms ${pageRooms} :: ${sameKeys.slice(0, 2).join(' | ')}`);
+    await ctx.close();
+  });
+
+  await step(18, 'stage 6: no preview while a video plays; a late DEBASER.SITE answer moves no card; filled, each view clears the dock', async () => {
+    const ctx = await stageFiveContext(browser);
+    const p = await newPage(ctx);
+    await openFromDock(p);
+    await shutFirstLook(p);
+
+    // (1) The preview budget: none while a video plays, in your room or floating.
+    check(await searchFor(p), `"${WORDS}" brings YouTube cards to rest on`, '');
+    const youtube = await cardIds(p, 'youtube');
+    /** Rests on a card for 1.2 s, from away, and counts the previews then. */
+    const restOn = async (id) => {
+      await pointerAway(p);
+      await sleep(500);
+      const box = await cardNow(p, id);
+      if (box === null) return -1;
+      await p.mouse.move(box.x, box.y);
+      await sleep(1200);
+      return (await windowNow(p))?.previews.length ?? -1;
+    };
+    const restCard = youtube[2] ?? youtube[0];
+    check(youtube.length >= 2 && (await restOn(restCard)) === 1, 'nothing playing: a rested card previews (the check means something)', String(youtube.length));
+    await pointerAway(p);
+    const played = youtube[1];
+    const playedTitle = await p.$eval(`${WIN} [data-media-card="${played}"] [data-media-card-title]`, (node) => node.textContent.trim()).catch(() => '');
+    await p.click(`${WIN} [data-media-card="${played}"] [data-media-card-press]`).catch(() => undefined);
+    const room = await roomShows(p, playedTitle);
+    check(room.shows, 'a press plays a video in your room', JSON.stringify(room));
+    await waitUntil(() => p.$(`${WIN} [data-media-watching-back]`), (node) => node !== null, 20);
+    await p.click(`${WIN} [data-media-watching-back]`).catch(() => undefined);
+    await sleep(800);
+    /** What is playing, as the page shows it: the floating layer's frame and your room's record. */
+    const playingNow = () =>
+      p.evaluate(() => {
+        const tables = JSON.parse(localStorage.getItem('debaser.watch.v1') ?? '{}');
+        const frames = [...document.querySelectorAll('iframe')].filter((frame) => /youtube/.test(frame.src) && frame.closest('[data-hover-preview]') === null).map((frame) => frame.src.slice(0, 70));
+        const every = [...document.querySelectorAll('iframe, video')].map((node) => `${node.tagName} ${(node.src || node.currentSrc || '').slice(0, 60)} ${node.closest('[data-hover-preview]') ? 'preview' : ''}${node.closest('[data-floating-stage]') ? 'floating' : ''}${node.closest('[data-dock-window="stream"]') ? 'stream' : ''}`);
+        const stage = document.querySelector('[data-floating-stage]')?.getAttribute('data-floating-stage') ?? null;
+        return { frames, every, stage, playingRooms: (tables.rooms ?? []).filter((each) => each.isPlaying && !String(each.id).startsWith('room-s5-')).length };
+      });
+    const before = await playingNow();
+    check((await restOn(restCard)) === 0, "a video on in your room, its player silent: a rested card doesn't preview", JSON.stringify(before));
+    /**
+     * Your room says it plays or is paused, as another of your devices would say it: its record changed in this browser's
+     * storage, and the storage event the mock's room store reads again on. (With your room's window open the video plays on
+     * the room's own stage, whose YouTube player the drive can't reach: its script is refused here.)
+     */
+    const roomSays = async (playing) => {
+      const changed = await p.evaluate((playing) => {
+        const key = 'debaser.watch.v1';
+        const tables = JSON.parse(localStorage.getItem(key) ?? '{}');
+        let changed = 0;
+        for (const each of tables.rooms ?? []) {
+          if (String(each.id).startsWith('room-s5-') || each.currentEntryId === null) continue;
+          each.isPlaying = playing;
+          changed += 1;
+        }
+        localStorage.setItem(key, JSON.stringify(tables));
+        window.dispatchEvent(new StorageEvent('storage', { key }));
+        return changed;
+      }, playing);
+      await sleep(600);
+      return changed;
+    };
+    check((await restOn(restCard)) === 0, 'a little later, still playing: still no preview', JSON.stringify(await playingNow()));
+    const paused = await roomSays(false);
+    check(paused === 1 && (await restOn(restCard)) === 1, 'your room paused: previews come back', JSON.stringify({ paused, ...(await playingNow()) }));
+    await roomSays(true);
+    check((await restOn(restCard)) === 0, 'playing again: none', JSON.stringify(await playingNow()));
+    await roomSays(false);
+    await pointerAway(p);
+
+    // (5) A DEBASER.SITE answer that comes after the cards moves none of them: it waits in the heading's row.
+    await searchWindow(p, 'stagefive', async () => (await cardIds(p)).length >= 12);
+    await sleep(3000);
+    const ids = await cardIds(p);
+    const under = await cardNow(p, ids[1] ?? ids[0]);
+    await p.mouse.move(under.x, under.y, { steps: 3 });
+    await sleep(800);
+    const placedFirst = await cardPlaces(p);
+    await p.evaluate(() => {
+      const key = 'debaser.media.items.v1';
+      const items = JSON.parse(localStorage.getItem(key) ?? '[]').filter((held) => held.id !== 'mw-s6-site');
+      items.push({ id: 'mw-s6-site', kind: 'video', bucket: '', path: '', src: 'https://drive-media.example.org/stagefive.webm', sha256: 'mw-s6-site', bytes: 1, mime: 'video/webm', length: '3:00', title: 'STAGEFIVE SITE FILM', credit: 'THE DRIVE', tags: [], source: 'upload', uploadedBy: null, uploadedByLabel: 'THE DRIVE', createdAt: new Date().toISOString() });
+      localStorage.setItem(key, JSON.stringify(items));
+      // As another tab's write is heard: the mock catalogue reads again.
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+    });
+    const heard = await waitUntil(
+      () => p.evaluate((WIN) => ({ files: document.querySelector(`${WIN} [data-site-files]`) !== null, late: document.querySelector(`${WIN} [data-media-window-site-late]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? null }), WIN),
+      (n) => n.files || n.late !== null,
+      40,
+    );
+    await sleep(600);
+    const placedLater = await cardPlaces(p);
+    const moved = Object.keys(placedFirst).filter((id) => placedLater[id] !== placedFirst[id]);
+    check(heard.files || heard.late !== null, 'the late DEBASER.SITE answer arrives (else this judges nothing)', JSON.stringify(heard));
+    check(Object.keys(placedFirst).length >= 6 && moved.length === 0, 'it moves no card shown', `${moved.length} of ${Object.keys(placedFirst).length} moved${moved.length > 0 ? `; first ${moved[0]} ${placedFirst[moved[0]]} -> ${placedLater[moved[0]]}` : ''}`);
+    check(!heard.files && /DEBASER\.SITE/.test(heard.late ?? '') && /1/.test(heard.late ?? ''), "it waits in the heading's row, saying DEBASER.SITE and how many", JSON.stringify(heard));
+    if (SHOTS) await p.screenshot({ path: join(SHOTS, 'media-window-18-site-late.png') });
+    if (heard.late !== null) {
+      await p.click(`${WIN} [data-media-window-site-late]`).catch(() => undefined);
+      const shown = await waitUntil(
+        () => p.evaluate((WIN) => {
+          const section = document.querySelector(`${WIN} [data-site-files]`);
+          const grid = document.querySelector(`${WIN} [data-media-grid]`);
+          return section === null ? null : { text: (section.textContent ?? '').slice(0, 120), above: grid === null || section.getBoundingClientRect().top < grid.getBoundingClientRect().top };
+        }, WIN),
+        (n) => n !== null,
+        20,
+      );
+      check(shown !== null && /STAGEFIVE SITE FILM/.test(shown.text) && shown.above, 'a press shows them first, as a search that had them in hand does', JSON.stringify(shown));
+    }
+    await pointerAway(p);
+
+    // (3) Filled, each view scrolls its last line clear of the dock (R1205-16's strip at every column's foot).
+    const fill = async () => {
+      if ((await p.$eval(`${WIN} [data-window-maximise]`, (node) => node.getAttribute('data-window-maximise')).catch(() => 'on')) === 'off') await p.click(`${WIN} [data-window-maximise]`).catch(() => undefined);
+      await sleep(1200);
+    };
+    const clears = async (label, shot) => {
+      await pointerAway(p);
+      await sleep(400);
+      const now = await footNow(p);
+      if (now === null || now.columns.length === 0) return check(false, `filled, ${label}: measured`, JSON.stringify(now));
+      check(now.filled, `filled, ${label}: the window fills the page`, JSON.stringify(now));
+      for (const column of now.columns) {
+        check(column.last <= now.dockTop, `filled, ${label} (${column.name}) at its foot: the last line ends above the dock's top`, `last ${column.last}, dock top ${now.dockTop}`);
+        check(Math.abs(column.strip - now.gapWanted) <= 1, `filled, ${label} (${column.name}): the strip is the dock's height above the bar`, `${column.strip} for ${now.gapWanted}`);
+      }
+      if (SHOTS && shot) await p.screenshot({ path: join(SHOTS, shot) });
+      return now;
+    };
+    await fill();
+    const grid = await clears('the grid', 'media-window-18-filled-grid-foot.png');
+    check(grid?.columns.some((column) => column.scrolls && column.over) === true, 'filled, the grid scrolls where the dock stands (the measure means something)', JSON.stringify(grid?.columns));
+    const planted = await footNow(p, true);
+    check(planted !== null && planted.columns.some((column) => column.last > planted.dockTop), 'with its strip taken off, the grid\'s last line falls behind the dock (the measure catches it)', JSON.stringify(planted && { dockTop: planted.dockTop, columns: planted.columns }));
+    await p.click(`${WIN} [data-media-card="${SERVED}"] [data-media-card-press]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-window-title-scroll]`), (node) => node !== null, 40);
+    await sleep(800);
+    await clears('TITLE', 'media-window-18-filled-title-foot.png');
+    await p.click(`${WIN} [data-media-window-title-back]`).catch(() => undefined);
+    await sleep(600);
+    if ((await p.$eval(`${WIN} [data-media-window-filters]`, (node) => node.hidden).catch(() => true)) === true) await p.click(`${WIN} [data-media-window-filters-key]`).catch(() => undefined);
+    await p.click(`${WIN} [data-media-window-art-key]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-window-art] [data-stream-art-piece]`), (node) => node !== null, 40);
+    await clears('STREAM ART', 'media-window-18-filled-art-foot.png');
+    await p.click(`${WIN} [data-media-window-art-back]`).catch(() => undefined);
+    await sleep(600);
+    await p.click(`${WIN} [data-media-window-yours-key]`).catch(() => undefined);
+    for (const list of ['up-next', 'playlists', 'kept', 'history', 'youtube']) {
+      await p.click(`${WIN} [data-media-window-yours-list="${list}"]`).catch(() => undefined);
+      await sleep(1000);
+      await clears(`YOURS ${list.toUpperCase()}`, list === 'history' ? 'media-window-18-filled-yours-foot.png' : null);
+    }
+    await p.click(`${WIN} [data-media-window-yours-key]`).catch(() => undefined);
+    await sleep(600);
+    await p.click(`${WIN} [data-media-card="${SINGLE}"] [data-media-card-press]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-watching]`), (node) => node !== null, 40);
+    await sleep(2500);
+    await fill();
+    await clears('WATCHING', 'media-window-18-filled-watching-foot.png');
+    await ctx.close();
+  });
+
+  await step(19, '390 wide, every view: nothing scrolls sideways, no key cut off', async () => {
+    const ctx = await stageFiveContext(browser, { viewport: { width: 390, height: 844 } });
+    const p = await newPage(ctx);
+    await p.goto(`${BASE}/forum?mediawin=1`, { waitUntil: 'load', timeout: 120000 });
+    await shutFirstLook(p);
+    await waitWindow(p, (n) => n !== null && n.cards > 0, 'opened by its address at 390');
+    const phone = async (label, shot) => {
+      await pointerAway(p);
+      await sleep(600);
+      const now = await phoneNow(p);
+      check(now.window && now.page.scroll <= now.page.inner, `390, ${label}: the page doesn't scroll sideways`, JSON.stringify(now.page));
+      check(now.window && now.sideways.length === 0, `390, ${label}: nothing in the window scrolls sideways`, now.sideways.join(' | '));
+      check(now.window && now.cut.length === 0, `390, ${label}: no key cut off`, `${now.cut.slice(0, 6).join(' | ')} (window ${now.left}+${now.width})`);
+      if (SHOTS && shot) await p.screenshot({ path: join(SHOTS, shot) });
+    };
+    await phone('the feed', 'media-window-19-390-feed.png');
+    await p.click(`${WIN} [data-media-window-filters-key]`).catch(() => undefined);
+    await sleep(500);
+    await phone('FILTERS open', 'media-window-19-390-filters.png');
+    await p.click(`${WIN} [data-media-window-filters-key]`).catch(() => undefined);
+    await searchWindow(p, 'stagefive', async () => (await p.$(`${WIN} [data-media-window-live-room]`)) !== null && (await cardIds(p)).length >= 6);
+    await sleep(1500);
+    await phone('a search with live rooms', 'media-window-19-390-live-rooms.png');
+    await p.click(`${WIN} [data-media-window-yours-key]`).catch(() => undefined);
+    for (const list of ['up-next', 'playlists', 'kept', 'history', 'youtube']) {
+      await p.click(`${WIN} [data-media-window-yours-list="${list}"]`).catch(() => undefined);
+      await sleep(900);
+      await phone(`YOURS ${list.toUpperCase()}`, list === 'up-next' ? 'media-window-19-390-yours.png' : null);
+    }
+    await p.click(`${WIN} [data-media-window-yours-key]`).catch(() => undefined);
+    await sleep(500);
+    await p.click(`${WIN} [data-media-card="${SERVED}"] [data-media-card-press]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-window-title] [data-watch]`), (node) => node !== null, 40);
+    await phone("a server's show's TITLE", 'media-window-19-390-title-server.png');
+    await p.click(`${WIN} [data-media-window-title-back]`).catch(() => undefined);
+    await sleep(500);
+    await searchWindow(p, 'in:kino stagefive', async () => (await p.$(`${WIN} [data-media-card="${KINO}"]`)) !== null);
+    await p.click(`${WIN} [data-media-card="${KINO}"] [data-media-card-press]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-window-title] [data-watch]`), (node) => node !== null, 40);
+    await phone("a KINO title's TITLE", 'media-window-19-390-title-kino.png');
+    await p.click(`${WIN} [data-media-window-title-back]`).catch(() => undefined);
+    await sleep(500);
+    await p.click(`${WIN} [data-media-window-filters-key]`).catch(() => undefined);
+    await p.click(`${WIN} [data-media-window-art-key]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-window-art] [data-stream-art-piece]`), (node) => node !== null, 40);
+    await phone('STREAM ART', 'media-window-19-390-art.png');
+    await p.click(`${WIN} [data-media-window-art-back]`).catch(() => undefined);
+    await searchWindow(p, 'stagefive', async () => (await p.$(`${WIN} [data-media-card="${SINGLE}"]`)) !== null);
+    await p.click(`${WIN} [data-media-card="${SINGLE}"] [data-media-card-press]`).catch(() => undefined);
+    await waitUntil(() => p.$(`${WIN} [data-media-watching]`), (node) => node !== null, 40);
+    await sleep(2500);
+    await phone('WATCHING', 'media-window-19-390-watching.png');
     await ctx.close();
   });
 
