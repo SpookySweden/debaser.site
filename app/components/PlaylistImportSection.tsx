@@ -133,6 +133,11 @@ export default function PlaylistImportSection({
       </div>
 
       <div className="mt-1 pl-6 pr-1">
+        {section.gone !== undefined && section.gone.length > 0 ? (
+          <p className="text-label font-bold text-accent-ink" data-import-gone {...explain('The version this playlist had is gone from YouTube: removed, made private, or no longer allowed to play outside YouTube.', 'Its best matches were looked for again; pick one, or skip the song.')}>
+            GONE FROM YOUTUBE: NEW CHOICES BELOW.
+          </p>
+        ) : null}
         {section.state === 'waiting' ? (
           <p className="text-label text-ink" role="status" data-import-looking>
             LOOKING…

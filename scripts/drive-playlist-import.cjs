@@ -25,6 +25,9 @@
  *      pick; a song added and still being looked for when SAVE is pressed is not lost (the draft stays, STILL LOOKING
  *      FOR 1), and a second SAVE adds it; START OVER asks first, then drops the draft; a song the site never answers
  *      is given up on within the window's 30 s: it says THE SITE TOOK TOO LONG and offers MATCH AGAIN;
+ *   m. R1205-22: CHECK SONGS on the imported playlist asks nothing until pressed, then one ask (only the videos, signed
+ *      in; answered here) says 1 GONE; FIND ANOTHER opens it with that song marked GONE and looked for again alone, the
+ *      gone video never offered, the order kept; SAVE writes the fix in place;
  *   i. at 390 wide with the window open, nothing scrolls sideways;
  *   j. IMPORT 2: a song only the site's own shelf has is matched by it (DEBASER); another shows a YOUTUBE MUSIC line with
  *      its album and an INTERNET ARCHIVE line; each file PLAYs in the floating player (from the site's own address, answered
@@ -186,6 +189,8 @@ async function open(browser, viewport = { width: 1440, height: 900 }) {
     const request = route.request();
     const body = JSON.parse(request.postData() ?? '{}');
     matchAsks.push({ who: request.headers()['x-debaser-mock-user'] ?? null, body });
+    // R1205-22 CHECK SONGS: Pier Song's take 4 is gone from YouTube, the rest are there.
+    if (Array.isArray(body.alive)) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ alive: body.alive.map((one) => (one === id('pierSong', 4) ? 'gone' : 'here')) }) });
     if (typeof body.search === 'string') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ matches: HAND }) });
     const results = (body.songs ?? []).map((song) => ({ matches: ANSWERS[song.title] ?? [] }));
     if ((body.songs ?? []).some((song) => song.title === 'Slow Song')) await sleep(SLOW_MS);
@@ -380,6 +385,46 @@ async function run(browser) {
   await window.locator('[data-import-from]').waitFor({ timeout: 10000 });
   assert.equal(await made.count(), 1, 'the saved playlist is untouched');
   pass('RE-PICK opens without an old SAVED line; START OVER asks first, then drops only the draft');
+
+  // m. R1205-22 HEAL A PLAYLIST: CHECK SONGS asks only on the press; FIND ANOTHER marks the gone song and finds others.
+  const aliveAsks = () => matchAsks.filter((ask) => 'alive' in ask.body);
+  assert.equal(aliveAsks().length, 0, 'no CHECK SONGS ask before the press (the shelf has been showing all along)');
+  await page.getByRole('button', { name: 'Close IMPORT A PLAYLIST', exact: true }).click();
+  const checkKey = made.locator('[data-playlist-check]');
+  assert.match((await checkKey.textContent()) ?? '', /\[ CHECK SONGS \]/, 'an imported playlist has CHECK SONGS');
+  assert.equal(await shelf.locator('[data-playlist="LATE NIGHT"] [data-playlist-check]').count(), 0, 'a playlist not imported has none');
+  await checkKey.click();
+  await made.locator('[data-playlist-checked]').waitFor({ timeout: 15000 });
+  assert.equal((await made.locator('[data-playlist-checked]').textContent())?.trim(), '1 GONE', 'it says how many are gone');
+  assert.equal(aliveAsks().length, 1, 'one ask for the whole playlist');
+  const aliveAsk = aliveAsks()[0];
+  assert.equal(aliveAsk.who, OWNER.id, 'asked signed in');
+  assert.deepEqual(Object.keys(aliveAsk.body), ['alive'], 'the ask holds only the videos');
+  assert.deepEqual(aliveAsk.body.alive, [id('earlyLgt', 1), id('pierSong', 4), id('slowSong', 1)], 'the playlist\'s videos, in order');
+  const asksBeforeHeal = matchAsks.length;
+  await made.locator('[data-playlist-find-another]').click();
+  await window.locator('[data-import-draft]').waitFor({ timeout: 20000 });
+  const pierGone = sectionOf(page, 'Pier Song');
+  await pierGone.locator('[data-import-gone]').waitFor({ timeout: 10000 });
+  assert.match((await window.locator('[data-import-note]').textContent()) ?? '', /^1 SONG WAS GONE FROM YOUTUBE/, 'the note says what was gone');
+  await page.waitForFunction(() => document.querySelectorAll('[data-import-section][data-import-state="waiting"]').length === 0, null, { timeout: 20000 });
+  const healAsks = matchAsks.slice(asksBeforeHeal).flatMap((ask) => ask.body.songs ?? []);
+  assert.deepEqual(healAsks.map((song) => song.title), ['Pier Song'], `only the gone song is looked for again (${JSON.stringify(healAsks.map((song) => song.title))})`);
+  assert.deepEqual(await sectionTitles(page), ['Early Light', 'Pier Song', 'Slow Song'], 'the order stays');
+  if (await pierGone.locator('[data-import-more]').count()) await pierGone.locator('[data-import-more]').click();
+  assert.equal(await pierGone.locator(`[data-import-match="${id('pierSong', 4)}"]`).count(), 0, 'the gone video is not offered again');
+  assert.equal(await pierGone.locator('[data-import-match]').count(), 4, 'the other four are offered');
+  assert.equal(await sectionOf(page, 'Early Light').locator('[data-import-gone]').count(), 0, 'a song still there is not marked');
+  await page.screenshot({ path: join(SHOTS, 'heal-1440.png') });
+  await pierGone.locator(`[data-import-match="${id('pierSong', 2)}"] [data-import-pick]`).click();
+  await window.locator('[data-import-save]').click();
+  await window.locator('[data-import-from] [data-import-saved]').waitFor({ timeout: 10000 });
+  const healed = await page.evaluate((owner) => {
+    const all = JSON.parse(window.localStorage.getItem('debaser.audio.library.v1') ?? '{}');
+    return (all[owner]?.playlists ?? []).filter((list) => list.name === 'Harbour Picks').map((list) => list.items.map((item) => item.trackId));
+  }, OWNER.id);
+  assert.deepEqual(healed, [[`youtube:${id('earlyLgt', 1)}`, `youtube:${id('pierSong', 2)}`, `youtube:${id('slowSong', 1)}`]], `SAVE writes the fix in place, in order (${JSON.stringify(healed)})`);
+  pass('R1205-22: CHECK SONGS asks only on the press (only the videos, signed in), says 1 GONE; FIND ANOTHER opens it with that song marked GONE and looked for again alone, the gone video never offered, the order kept; SAVE writes the fix in place');
 
   // A song the site never answers: the window gives up within its 30 s, says so, and offers MATCH AGAIN.
   await window.locator('[data-import-text]').fill('Lost Band - Stuck Song');

@@ -6,6 +6,8 @@ import {
   addSong,
   draftFromPage,
   draftFromPlaylist,
+  markGone,
+  offersAny,
   draftFromRead,
   draftFromVideos,
   move,
@@ -60,12 +62,12 @@ export default function PlaylistImportWindow() {
   if (!state.open || !member) return null;
   return (
     <DockWindow title="IMPORT A PLAYLIST" onClose={closeImport} id="playlist-import" defaultSize={IMPORT_WINDOW.size} minSize={IMPORT_WINDOW.min} status="KEPT IN THIS BROWSER UNTIL SAVED">
-      <ImportBody key={user.id} userId={user.id} playlistId={state.playlistId} />
+      <ImportBody key={user.id} userId={user.id} playlistId={state.playlistId} gone={state.gone} />
     </DockWindow>
   );
 }
 
-function ImportBody({ userId, playlistId }: { userId: string; playlistId: string | null }) {
+function ImportBody({ userId, playlistId, gone }: { userId: string; playlistId: string | null; gone: readonly string[] }) {
   const library = useMusicLibrary();
   const [draft, setDraft] = useState<ImportDraft | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -106,9 +108,12 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
     // here before, so it goes.
     setNotice(null);
     setProblem(null);
-    setDraft(draftFromPlaylist(reopening));
+    setDraft(draftFromPlaylist(reopening, gone));
   }
   const adopted = loaded && reopening !== null && draft !== null && draft.playlistId === reopening.id;
+  // FIND ANOTHER (R1205-22) on a playlist already being re-picked here: its gone songs are marked and looked for again in
+  // the draft as it stands (the picks made so far kept), once: after it nothing offers a gone video any more.
+  if (adopted && draft !== null && gone.length > 0 && offersAny(draft, gone)) setDraft(markGone(draft, gone));
   useEffect(() => {
     if (adopted) settleImportPlaylist();
   }, [adopted]);
@@ -268,7 +273,7 @@ function ImportBody({ userId, playlistId }: { userId: string; playlistId: string
             question="[ YES, DROP THE OTHER IMPORT ]"
             onConfirm={() => {
               round.current += 1;
-              setDraft(draftFromPlaylist(reopening));
+              setDraft(draftFromPlaylist(reopening, gone));
               settleImportPlaylist();
             }}
             what="Asks first, then drops the import in progress and opens this playlist to re-pick."

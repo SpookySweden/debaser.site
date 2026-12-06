@@ -26,6 +26,12 @@ export type DraftSection = {
   /** The id of the picked match, or null. */
   picked: string | null;
   included: boolean;
+  /**
+   * HEAL A PLAYLIST (R1205-22): the YouTube videos this song had that CHECK SONGS found gone (removed, private, or no
+   * longer allowed to play outside YouTube). Present and not empty: the section is marked GONE, and none of these is
+   * offered again.
+   */
+  gone?: string[];
 };
 
 export type ImportDraft = {
@@ -120,8 +126,53 @@ function fileMatch(trackId: string, url: string | undefined, title: string): Sco
   };
 }
 
-/** A saved playlist opened in the IMPORT window again to re-pick: its songs, each with its current version picked. */
-export function draftFromPlaylist(playlist: Playlist): ImportDraft {
+/**
+ * A saved playlist opened in the IMPORT window again to re-pick: its songs, each with its current version picked. With
+ * `gone` (FIND ANOTHER, R1205-22), the songs whose video is gone are marked and looked for again (`markGone`).
+ */
+export function draftFromPlaylist(playlist: Playlist, gone: readonly string[] = []): ImportDraft {
+  const draft = draftFromSaved(playlist);
+  return gone.length > 0 ? markGone(draft, gone) : draft;
+}
+
+/** The YouTube videos of a saved playlist, each once, in order: what CHECK SONGS asks about. */
+export function playlistVideoIds(playlist: Playlist): string[] {
+  const ids: string[] = [];
+  for (const item of playlist.items) {
+    const id = item.link ? youtubeIdOf(item.link) : null;
+    if (id !== null && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** Whether any section still offers one of these videos (so FIND ANOTHER has something left to do). */
+export function offersAny(draft: ImportDraft, gone: readonly string[]): boolean {
+  return draft.sections.some((one) => one.matches.some((m) => gone.includes(m.id)));
+}
+
+const goneNote = (n: number): string =>
+  `${n} ${n === 1 ? 'SONG WAS' : 'SONGS WERE'} GONE FROM YOUTUBE (REMOVED, PRIVATE OR NOT PLAYABLE OUTSIDE IT): EACH IS MARKED GONE BELOW, WITH NEW CHOICES. SAVE PLAYLIST KEEPS THE FIX.`;
+
+/**
+ * FIND ANOTHER (R1205-22): every section offering a gone video loses it, is marked GONE and is looked for again by the
+ * import's own matcher (waiting), so its best 3 come back and the best is picked. The list keeps its order: saving moves
+ * nothing. Sections with nothing gone are left as they are.
+ */
+export function markGone(draft: ImportDraft, gone: readonly string[]): ImportDraft {
+  const set = new Set(gone);
+  let marked = 0;
+  const sections = draft.sections.map((one) => {
+    const lost = one.matches.filter((m) => set.has(m.id)).map((m) => m.id);
+    if (lost.length === 0) return one;
+    marked += 1;
+    const matches = one.matches.filter((m) => !set.has(m.id));
+    const picked = matches.some((m) => m.id === one.picked) ? one.picked : null;
+    return { ...one, matches, picked, state: 'waiting' as const, gone: [...new Set([...(one.gone ?? []), ...lost])].slice(0, MAX_MATCHES) };
+  });
+  return marked === 0 ? draft : { ...draft, sections, note: goneNote(marked) };
+}
+
+function draftFromSaved(playlist: Playlist): ImportDraft {
   const sections: DraftSection[] = [];
   const others: PlaylistItem[] = [];
   for (const item of playlist.items) {
@@ -150,7 +201,8 @@ export function withMatches(draft: ImportDraft, key: string, matches: ScoredMatc
   return change(draft, key, (one) => {
     const kept = one.matches.filter((m) => m.reasons.includes('FROM THE PLAYLIST') || m.reasons.includes('IN THE PLAYLIST NOW'));
     const seen = new Set(kept.map((m) => m.id));
-    const merged = [...kept, ...matches.filter((m) => !seen.has(m.id))].slice(0, MAX_MATCHES);
+    const gone = new Set(one.gone ?? []);
+    const merged = [...kept, ...matches.filter((m) => !seen.has(m.id) && !gone.has(m.id))].slice(0, MAX_MATCHES);
     const picked = merged.some((m) => m.id === one.picked) ? one.picked : (merged[0]?.id ?? null);
     return { ...one, matches: merged, picked, state: merged.length > 0 ? 'matched' : 'none' };
   });
@@ -314,7 +366,8 @@ export function readDraft(value: unknown, ownerId: string): ImportDraft | null {
     const picked = isText(r.picked) && matches.some((m) => m.id === r.picked) ? r.picked : null;
     // A song still being asked about when the window closed is asked again when it opens.
     const state: SectionState = matches.length > 0 ? 'matched' : r.state === 'none' ? 'none' : 'waiting';
-    sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false });
+    const gone = Array.isArray(r.gone) ? r.gone.filter((id): id is string => isText(id) && VIDEO_ID.test(id)).slice(0, MAX_MATCHES) : [];
+    sections.push({ key: r.key, song, state, matches, picked, included: r.included !== false, ...(gone.length > 0 ? { gone } : {}) });
   }
   const others = (Array.isArray(d.others) ? d.others : []).filter((item): item is PlaylistItem => !!item && typeof item === 'object' && isText((item as PlaylistItem).trackId) && isText((item as PlaylistItem).addedAt));
   return { version: IMPORT_DRAFT_VERSION, ownerId, name: tidyName(d.name), sections, ...(isText(d.playlistId) ? { playlistId: d.playlistId } : {}), ...(others.length > 0 ? { others } : {}), ...(isText(d.note) ? { note: d.note.slice(0, 400) } : {}) };

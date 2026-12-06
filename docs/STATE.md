@@ -231,6 +231,8 @@ the old notes folders (`docs/sessions.md`, "Notes").
   cards, no preview while a video plays); once the room has opened, the two are set side by side and MEDIA comes forward;
   BACK or Esc returns to the grid's scroll and the pressed card. Proof: drive step 13 27/0 (red 8 FAILs on the old window),
   steps 6/7/13 41/0 after review fixes, verify:clean, WATCHING's words in the live script files. Stage 3 (filters) is planned.
+  MORE RESULTS says its number only once nothing more can come (R1205-24, live 6af1d361, 2026-12-06; Luke: "Yes, small
+  fix (Recommended)"): on the MEDIA page, the phone and the MEDIA window, else just MORE RESULTS.
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
@@ -299,6 +301,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   ACCOUNT A: 5 songs in 22.8 s, 43.2 MB, one in MISSING.txt, SERVER's CPU 61% average; a stop mid-song left nothing.
   `check-playlist-download` 93 (19 planted bugs red), drive 20/20; live, `/api/playlists/zip` answers 401 signed out.
   Not checked: a signed-in zip on the live site.
+  HEAL A PLAYLIST (R1205-22; Luke, 2026-12-05: "Build it (Recommended)") is live: an imported playlist on the owner's
+  shelf has [ CHECK SONGS ] beside RE-PICK. Only on the press, the site asks YouTube's public oEmbed once a video (only
+  the ids leave, at most 50 an ask, signed in, the match route's limits; no redirect followed off YouTube) and says
+  "N GONE", "ALL THERE" or "N NOT CHECKED: TRY AGAIN LATER" (an answer other than 401/404 is never called gone).
+  [ FIND ANOTHER ] opens it in IMPORT with each gone song marked GONE FROM YOUTUBE and looked for again by the best-3
+  matcher, the gone video never offered; the order stays; SAVE writes the fix in place. Nothing stored, no database
+  change. Proof: `check-playlist-heal` 56 (6 planted bugs red), `drive-playlist-import` 21/21 on mock.
+  Not checked: a real oEmbed answer for a removed video on the live site.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
   R1201-11 push (b): rolling out on a followed sun backs away to a disc of the whole cloud with a small dotted bracket on that
   sun, and never drops it by itself (ESC or a click on empty sky leaves); RUSH draws its repeats as far stars out to 1800.

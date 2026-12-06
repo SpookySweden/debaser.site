@@ -81,6 +81,41 @@ export async function askByHand(words: string, song: SourceSong, userId: string)
   }
 }
 
+/** What CHECK SONGS found: the videos gone, and how many could not be checked (never counted as gone). */
+export type AliveAnswer = { gone: string[]; unknown: number; checked: number } | { words: string };
+
+/** At most this many videos an ask (the server's `MAX_ALIVE`). */
+const ALIVE_BATCH = 50;
+
+/**
+ * CHECK SONGS (R1205-22): which of a playlist's YouTube videos are gone, asked 50 at a time, only on the owner's press.
+ * Only the ids are sent. An ask that is refused part way leaves the rest UNKNOWN; refused before any answer, its words.
+ */
+export async function askAlive(ids: readonly string[], userId: string): Promise<AliveAnswer> {
+  const gone: string[] = [];
+  let checked = 0;
+  for (let at = 0; at < ids.length; at += ALIVE_BATCH) {
+    const batch = ids.slice(at, at + ALIVE_BATCH);
+    let states: unknown[] | null = null;
+    let words = 'THE SONGS COULD NOT BE CHECKED JUST NOW.';
+    try {
+      const response = await post({ alive: batch }, userId);
+      const body = (await response.json().catch(() => null)) as { alive?: unknown; error?: string } | null;
+      if (response.ok && Array.isArray(body?.alive) && body.alive.length === batch.length) states = body.alive;
+      else if (typeof body?.error === 'string') words = body.error;
+    } catch (failure) {
+      words = wordsFor(failure);
+    }
+    if (states === null) return checked === 0 ? { words } : { gone, unknown: ids.length - checked, checked };
+    states.forEach((state, i) => {
+      if (state === 'gone') gone.push(batch[i]);
+    });
+    // Checked means answered HERE or GONE; everything else is UNKNOWN (ids.length - checked).
+    checked += states.filter((state) => state === 'gone' || state === 'here').length;
+  }
+  return { gone, unknown: ids.length - checked, checked };
+}
+
 export type PageAnswer = { read: ImportRead; info: PageReadInfo } | { words: string };
 
 /** The platforms' pages can be slow (Apple's is about 700 KB); SERVER gives up on one after 12 s. */

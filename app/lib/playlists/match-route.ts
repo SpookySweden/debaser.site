@@ -1,5 +1,7 @@
 import { downloadMember, type MemberVerifier } from '../web/download-member';
 import { clientAddress, makeRateLimiter } from '../web/search/rate-limit';
+import type { FetchLike } from '../web/safe-fetch';
+import { isVideoId, MAX_ALIVE, videoAlive } from './alive';
 import type { SourceSong } from './match';
 import { defaultSources, findMatches, makeAnswerCache, onlySource, searchByHand, type AnswerCache, type SearchSource, type SongSource } from './match-sources';
 
@@ -8,6 +10,8 @@ import { defaultSources, findMatches, makeAnswerCache, onlySource, searchByHand,
  * answers kept a short while in memory, nothing stored"):
  *   { songs: [SourceSong, ...] }          -> { results: [{ matches: [...] } | { failed: true }, ...] } in the same order
  *   { search: "words", song: SourceSong } -> { matches: [...] }   (a search by hand in one song's section)
+ *   { alive: ["videoId", ...] }           -> { alive: ['here' | 'gone' | 'unknown', ...] } in the same order (CHECK SONGS,
+ *                                            R1205-22, `alive.ts`: at most 50 ids, nothing else sent on)
  * Signed out (or a guest) is refused. Nothing about the account or the songs is written anywhere.
  */
 
@@ -34,7 +38,12 @@ export type MatchDeps = {
   sources?: SongSource[];
   cache?: AnswerCache;
   limits?: { account: ReturnType<typeof makeRateLimiter>; server: ReturnType<typeof makeRateLimiter> };
+  /** The checks' fake YouTube oEmbed (CHECK SONGS). */
+  aliveFetch?: FetchLike;
 };
+
+/** Videos asked about at once inside one CHECK SONGS ask. */
+const ALIVE_AT_ONCE = 5;
 
 function answer(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -81,6 +90,14 @@ export async function matchSongs(request: Request, deps: MatchDeps = {}): Promis
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const sources = deps.sources ?? (deps.source ? onlySource(deps.source) : defaultSources());
   const cache = deps.cache ?? (shared.cache ??= makeAnswerCache());
+
+  // CHECK SONGS (R1205-22): which of these YouTube videos are still there. Ids only; at most MAX_ALIVE.
+  if (body !== null && 'alive' in body) {
+    const ids = body.alive;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_ALIVE || !ids.every(isVideoId)) return answer({ error: BAD_ASK }, 400);
+    const alive = await inTurns(ids, ALIVE_AT_ONCE, (id) => videoAlive(id, deps.aliveFetch));
+    return answer({ alive }, 200);
+  }
 
   if (typeof body?.search === 'string') {
     const words = text(body.search, 200);

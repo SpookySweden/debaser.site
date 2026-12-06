@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Playlist } from '../lib/audio/library';
 import { getMusicRepository } from '../lib/audio/repository';
+import { askAlive, type AliveAnswer } from '../lib/playlists/import-client';
+import { playlistVideoIds } from '../lib/playlists/import-draft';
 import { openImport } from '../lib/playlists/import-window';
-import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { useAuth } from './AuthProvider';
 import { useMusicLibrary } from './MusicLibraryProvider';
@@ -22,7 +24,8 @@ import QueuePlaylists from './QueuePlaylists';
  * - Anyone else sees only the owner's PUBLIC ones, read-only, and no shelf at all when there are none. The database's
  *   read rule is the lock; this only asks for the public ones.
  * The owner also has `[ IMPORT A PLAYLIST ]` (part 3: the IMPORT window), and `[ RE-PICK ]` on a playlist that was
- * imported, which opens it in the IMPORT window again. Every signed-in reader has `[ DOWNLOAD ]` on each row it sees
+ * imported, which opens it in the IMPORT window again, and `[ CHECK SONGS ]` beside it (R1205-22, `CheckSongs` below:
+ * the gone songs, and FIND ANOTHER). Every signed-in reader has `[ DOWNLOAD ]` on each row it sees
  * (build 7, `PlaylistDownload.tsx`): its playlist file, or a zip of its songs.
  */
 export default function ProfilePlaylists({ userId, owner }: { userId: string; owner: boolean }) {
@@ -79,6 +82,7 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
           [ RE-PICK ]
         </button>
       ) : null}
+      {imported && user !== null ? <CheckSongs list={list} userId={user.id} /> : null}
       <button
         type="button"
         className={isPublic ? PLATE_PRESSED : PLATE}
@@ -126,5 +130,65 @@ export default function ProfilePlaylists({ userId, owner }: { userId: string; ow
       )}
       {owner ? <QueuePlaylists rowKeys={switchKey} /> : <QueuePlaylists lists={theirs ?? []} rowKeys={visitorKeys} />}
     </section>
+  );
+}
+
+/**
+ * HEAL A PLAYLIST (card R1205-22; Luke, 2026-12-05: "Build it (Recommended)"), the owner's only, on an imported playlist:
+ * `[ CHECK SONGS ]` asks once whether each of its YouTube videos is still there (only on the press: one lookup a song),
+ * then says how many are GONE with `[ FIND ANOTHER ]`, which opens the IMPORT window with those songs marked GONE and
+ * looked for again by the import's own best-3 matcher. A song that could not be checked is never called gone.
+ */
+function CheckSongs({ list, userId }: { list: Playlist; userId: string }) {
+  const ids = useMemo(() => playlistVideoIds(list), [list]);
+  const [found, setFound] = useState<{ ids: string[]; answer: AliveAnswer | null } | null>(null);
+  // An answer belongs to the songs it was asked about: a playlist changed since (a re-pick saved) is checked again.
+  const now = found !== null && found.ids.length === ids.length && found.ids.every((id, i) => id === ids[i]) ? found.answer : undefined;
+  if (ids.length === 0) return null;
+  const checking = found !== null && found.answer === null;
+
+  async function check() {
+    setFound({ ids, answer: null });
+    const answer = await askAlive(ids, userId);
+    setFound({ ids, answer });
+  }
+
+  const said =
+    now === undefined || now === null
+      ? null
+      : 'words' in now
+        ? now.words
+        : [now.gone.length > 0 ? `${now.gone.length} GONE` : now.unknown === 0 ? 'ALL THERE' : null, now.unknown > 0 ? `${now.unknown} NOT CHECKED: TRY AGAIN LATER` : null].filter(Boolean).join(' · ');
+  return (
+    <>
+      <button
+        type="button"
+        className={PLATE}
+        disabled={checking}
+        onClick={() => void check()}
+        aria-label={`Check whether the songs of ${list.name} are still on YouTube`}
+        data-playlist-check
+        {...explain('Asks YouTube once whether each song of this playlist is still there (removed, private or not playable outside YouTube counts as gone).', 'Only when you press it; nothing about you or the playlist is sent, only the videos.')}
+      >
+        {checking ? '[ CHECKING… ]' : '[ CHECK SONGS ]'}
+      </button>
+      {said === null ? null : (
+        <span className="text-label font-bold text-ink" role="status" data-playlist-checked>
+          {said}
+        </span>
+      )}
+      {now !== undefined && now !== null && !('words' in now) && now.gone.length > 0 ? (
+        <button
+          type="button"
+          className={PLATE_MAIN}
+          onClick={() => openImport(list.id, now.gone)}
+          aria-label={`Find other versions of the ${now.gone.length} gone songs of ${list.name}`}
+          data-playlist-find-another
+          {...explain('Opens this playlist in the IMPORT window with the gone songs marked GONE and looked for again: pick one for each.', 'SAVE PLAYLIST there writes the fix back; the order stays as it is.')}
+        >
+          [ FIND ANOTHER ]
+        </button>
+      ) : null}
+    </>
   );
 }
