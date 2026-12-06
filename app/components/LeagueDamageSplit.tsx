@@ -24,9 +24,11 @@ import { useChampionMinutes, useUsualRank } from './LeagueUsual';
 
 type State = { kind: 'closed' } | { kind: 'reading' } | { kind: 'answer'; answer: DamageSplitAnswer } | { kind: 'failed' };
 
+/* Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot damage split"): the bar's parts are one plain neutral fill, told apart by a
+   line between them and the word written in each; the family colour stays only on the numbers beside the bar (rule 2). */
 const KINDS = [
-  { key: 'physical', word: 'PHYSICAL', part: 'bg-sun text-ink-plate' },
-  { key: 'magic', word: 'MAGIC', part: 'bg-ena text-ink-bar' },
+  { key: 'physical', word: 'PHYSICAL', part: 'bg-pointed text-ink' },
+  { key: 'magic', word: 'MAGIC', part: 'bg-pointed text-ink' },
   { key: 'true', word: 'TRUE', part: 'bg-pointed text-ink' },
 ] as const;
 
@@ -43,7 +45,7 @@ export function SideSplit({ who, side }: { who: string; side: DamageSide }) {
       <div className="flex h-5 w-full overflow-hidden border border-line text-label" aria-hidden="true">
         {KINDS.map((k) =>
           pct[k.key] > 0 ? (
-            <span key={k.key} className={`${k.part} overflow-hidden whitespace-nowrap px-1 leading-5`} style={{ width: `${pct[k.key]}%` }}>
+            <span key={k.key} className={`${k.part} overflow-hidden whitespace-nowrap px-1 leading-5 [&:not(:first-child)]:border-l [&:not(:first-child)]:border-line`} style={{ width: `${pct[k.key]}%` }}>
               {pct[k.key] >= 14 ? `${k.word} ${pct[k.key]}%` : ''}
             </span>
           ) : null,

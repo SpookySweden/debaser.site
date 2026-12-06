@@ -146,6 +146,12 @@ export function Team({ title, id, players, me, data, picked, onPick }: { title: 
                         <LeagueIcon src={champion?.icon} name={champ} size="md" decorative />
                         <span className="whitespace-nowrap">{champ}</span>
                       </button>
+                      {/* R1206-01: the family in a quiet word too, so it is never the edge colour alone (the screen reader has it above). */}
+                      {family ? (
+                        <span aria-hidden="true" data-champion-word="true" className={`shrink-0 ${SMALL_PRINT}`}>
+                          {FAMILY_WORD[family]}
+                        </span>
+                      ) : null}
                       <span className="flex gap-0.5 max-sm:hidden">
                         {p.spells.slice(0, 2).map((s) => (
                           <LeagueIcon key={s} src={data?.spells.get(s)?.icon} name={data?.spells.get(s)?.name ?? 'Summoner spell'} size="sm" />

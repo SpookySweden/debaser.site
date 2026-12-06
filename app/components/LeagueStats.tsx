@@ -395,6 +395,12 @@ export default function LeagueStats({
                         <span className="flex items-center gap-2">
                           <LeagueIcon src={icon(c.championId)} name={name(c.championId)} size="md" decorative />
                           <span className="truncate">{name(c.championId)}</span>
+                          {/* R1206-01: the family in a quiet word too, so it is never the edge colour alone (the screen reader has it below). */}
+                          {family ? (
+                            <span aria-hidden="true" data-champion-word="true" className={`shrink-0 ${SMALL_PRINT}`}>
+                              {FAMILY_WORD[family]}
+                            </span>
+                          ) : null}
                           {family ? <span className="sr-only">, LEANS TO {FAMILY_WORD[family]}</span> : null}
                         </span>
                       </th>

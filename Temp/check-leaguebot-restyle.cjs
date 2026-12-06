@@ -89,6 +89,20 @@ const champRows = stats.slice(stats.indexOf('data-chunk="stats:champions"'), sta
 check(/data-champion-family="magic"[^>]*class="[^"]*border-queue-next-ink/.test(champRows) || /class="[^"]*border-queue-next-ink[^"]*"[^>]*data-champion-family="magic"/.test(champRows), 'STATS CHAMPIONS: Ahri wears the MAGIC edge');
 check(/data-champion-family="attack"/.test(champRows), 'STATS CHAMPIONS: a champion leaning to attack wears the ATTACK edge');
 check(/sr-only[^>]*>[^<]*MAGIC/.test(champRows), 'STATS CHAMPIONS: the family is said in words for screen readers, not by colour alone');
+// Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot magic / attack"): a quiet MAGIC or ATTACK word beside each name.
+const champCells = [...champRows.matchAll(/<th scope="row" class="[^"]*" data-champion-family="(\w+)">([\s\S]*?)<\/th>/g)].map((m) => ({ family: m[1], inner: m[2] }));
+check(
+  champCells.length >= 2 && champCells.some((c) => c.family === 'magic') && champCells.some((c) => c.family === 'attack'),
+  `STATS CHAMPIONS follow-up: both families are in the rows (${champCells.map((c) => c.family).join(', ')})`,
+);
+check(
+  champCells.every((c) => new RegExp(`<span aria-hidden="true" data-champion-word="true" class="[^"]*text-label[^"]*text-ink-quiet[^"]*">${c.family.toUpperCase()}</span>`).test(c.inner)),
+  'STATS CHAMPIONS follow-up: every row carries the quiet word (label size, quiet ink) matching its edge, for the eye only',
+);
+check(
+  champCells.every((c) => c.inner.indexOf('data-champion-word') > c.inner.indexOf('class="truncate"') && c.inner.indexOf('class="truncate"') > -1),
+  'STATS CHAMPIONS follow-up: the word comes after the name',
+);
 
 // REVIEW, an opened game.
 const detail = html(el(Review.ReviewDetail, { review, data, usualOf: () => null, who: 'x', id: ME, matches, region: 'EUW', startedAt: 0 }));
@@ -113,6 +127,15 @@ check(/data-champion-legend[^>]*>[^]*LEANS TO MAGIC[^]*LEANS TO ATTACK/.test(cha
 const side = html(el(Split.SideSplit, { who: 'YOU', side: { total: 23456, physical: 4000, magic: 18000, true: 1456, turrets: 0, objectives: 0, taken: 0, mitigated: 0 } }));
 check(/text-queue-played-ink[^>]*>[^<]*4,000<\/span> PHYSICAL/.test(side) && /text-queue-next-ink[^>]*>[^<]*18,000<\/span> MAGIC/.test(side), 'DAMAGE SPLIT: PHYSICAL in the ATTACK ink and MAGIC in the MAGIC ink, each beside its word');
 
+// Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot damage split"): the bar's fills are plain and neutral; the family
+// colour stays only on the numbers beside it (rule 2).
+const barAt = side.indexOf('<div class="flex h-5');
+const bar = side.slice(barAt, side.indexOf('<p', barAt));
+const barParts = [...bar.matchAll(/<span class="([^"]*)" style="width:[^"]*">/g)].map((m) => m[1]);
+check(barParts.length === 3 && barParts.every((c) => /\bbg-pointed\b/.test(c) && /\btext-ink\b/.test(c)), `DAMAGE SPLIT bar: every part is the plain neutral fill with the plain ink (${barParts.length} parts)`);
+check(!/bg-(sun|ena|queue-|accent-ink)/.test(bar) && !/text-queue-|text-accent-ink/.test(bar), 'DAMAGE SPLIT bar: no family or old colour in the bar');
+check(/PHYSICAL \d+%/.test(text(bar)) && /MAGIC \d+%/.test(text(bar)), 'DAMAGE SPLIT bar: the words and percents stay written in the parts');
+
 // IMPROVE's records.
 const bests = html(el(Bests, { games: matches, nameOf: (id) => champions.get(id)?.name ?? String(id), now: new Date(matches.reduce((a, m) => Math.max(a, m.at), 0) + 1000) }));
 const rows = [...bests.matchAll(/<tr[^>]*data-best="[^"]+"[^>]*>/g)].map((m) => m[0]);
@@ -124,7 +147,7 @@ check(!/bg-queue-(played|next|now)-ink|bg-accent-ink/.test(all), 'a family ink i
 check(!/NaN|undefined|Infinity/.test(text(all)), 'no broken numbers');
 
 if (failures.length) {
-  console.error(`\n${failures.length} failed`);
+  console.error(`\n${failures.length} failed: ${failures.join(' ; ')}`);
   process.exit(1);
 }
 console.log('\nall restyle 6a checks pass');

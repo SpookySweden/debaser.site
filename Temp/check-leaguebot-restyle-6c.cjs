@@ -59,6 +59,12 @@ const cells = [...team.matchAll(/<th scope="row" class="([^"]*)" data-champion-f
 check(cells.length === allies.length && cells[0].family === 'magic' && cells.slice(1).every((c) => c.family === 'attack'), `LIVE: every champion cell in its family (${cells.map((c) => c.family).join(', ')})`);
 check(cells.length === allies.length && cells.every((c) => /border-l-thick/.test(c.cls) && c.cls.includes(c.family === 'magic' ? 'border-queue-next-ink' : 'border-queue-played-ink')), 'LIVE: each wears a thin edge in its family ink');
 check(cells.length === allies.length && cells.every((c) => new RegExp(`sr-only">LEANS TO ${c.family.toUpperCase()}`).test(c.inner)), 'LIVE: the family is said in words for screen readers');
+// Follow-up R1206-01 (Luke 2026-12-06, "a for leaguebot magic / attack"): a quiet word beside each champion's name.
+check(
+  cells.length === allies.length &&
+    cells.every((c) => new RegExp(`</button><span aria-hidden="true" data-champion-word="true" class="[^"]*text-label[^"]*text-ink-quiet[^"]*">${c.family.toUpperCase()}</span>`).test(c.inner)),
+  'LIVE follow-up: each champion carries the quiet word (label size, quiet ink) matching its edge, after the name, for the eye only',
+);
 const records = allies.filter((p) => p.championGames > 0).map((p) => `${Math.round(((p.championWins ?? 0) / p.championGames) * 100)}% WIN · ${p.championGames} GAMES`);
 check(records.length > 0 && records.every((r) => text(team).includes(r)), `LIVE: ON THIS CHAMPION names WIN and the games apart (${records[0]})`);
 
@@ -81,7 +87,7 @@ check(!/bg-queue-(played|next|now)-ink|bg-accent-ink/.test(all), 'a family ink i
 check(!/NaN|undefined|Infinity/.test(text(all)), 'no broken numbers');
 
 if (failures.length) {
-  console.error(`\n${failures.length} failed`);
+  console.error(`\n${failures.length} failed: ${failures.join(' ; ')}`);
   process.exit(1);
 }
 console.log('\nall restyle 6c checks pass');

@@ -164,6 +164,16 @@ async function look(page, theme) {
   const inks = {};
   for (const [family, cls] of Object.entries(INK)) inks[family] = await inkOf(page, cls);
   check(rows.length > 0 && rows.every((r) => r.edge === inks[r.family] && parseFloat(r.width) > 0 && r.said.includes(r.family.toUpperCase())), `CHAMPIONS: ${rows.length} rows with an edge in their family's own ink, said in words (${[...new Set(rows.map((r) => r.family))].join(', ')})`);
+  const champWords = await page.locator('[data-chunk="stats:champions"] th[data-champion-family]').evaluateAll((cells) => {
+    const wordOf = (c) => {
+      const w = c.querySelector('[data-champion-word]');
+      const box = w ? w.getBoundingClientRect() : null;
+      const cell = c.getBoundingClientRect();
+      return { family: c.dataset.championFamily, word: w ? w.textContent : '', inside: !!box && box.width > 0 && box.left >= cell.left - 0.5 && box.right <= cell.right + 0.5 };
+    };
+    return cells.map(wordOf);
+  });
+  check(champWords.length > 0 && champWords.every((w) => w.word === w.family.toUpperCase() && w.inside), `CHAMPIONS: every row says its family in a quiet word, inside its cell (${[...new Set(champWords.map((w) => w.word))].join(', ')})`);
   const legend = page.locator('[data-champion-legend]');
   check((await legend.isVisible()) && /LEANS TO MAGIC/.test(await legend.innerText()) && /LEANS TO ATTACK/.test(await legend.innerText()), 'CHAMPIONS: the edge is said in visible words under the table');
   await shot(page.locator('[data-chunk="stats:champions"]'), `stats-champions-${theme}-1366.png`);
@@ -199,6 +209,10 @@ async function look(page, theme) {
     await page.locator('[data-split-side], [data-split-miss]').first().waitFor({ timeout: 30000 });
     const sides = await page.locator('[data-split-side]').count();
     check(sides > 0, `DAMAGE SPLIT opens with ${sides} side(s)`);
+    // R1206-01: the bar's parts are one plain fill, none of them a family ink; the family colour is on the numbers only.
+    const fills = await page.locator('[data-split-side] [aria-hidden="true"] > span').evaluateAll((parts) => parts.map((p) => getComputedStyle(p).backgroundColor));
+    const famInks = new Set(Object.values(inks));
+    check(fills.length >= 2 && new Set(fills).size === 1 && !fills.some((f) => famInks.has(f)), `DAMAGE SPLIT: the bar is one plain fill (${fills.length} parts, ${fills[0]})`);
     await shot(split, `review-split-${theme}-1366.png`);
   }
   check((await page.evaluate(() => document.documentElement.scrollWidth)) <= 1366, 'REVIEW: no sideways scroll at 1366');
@@ -282,6 +296,16 @@ async function lookLive(page, theme, inks) {
     list.map((th) => ({ family: th.dataset.championFamily, edge: getComputedStyle(th).borderLeftColor, said: th.querySelector('.sr-only')?.textContent ?? '' })),
   );
   check(liveCells.length === 10 && liveCells.every((c) => c.edge === inks[c.family] && c.said.startsWith(`LEANS TO ${c.family.toUpperCase()}`)), `LIVE: all ${liveCells.length} champions edged in their family ink, the word for screen readers`);
+  const liveWords = await page.locator('th[data-champion-family]').evaluateAll((cells) => {
+    const wordOf = (c) => {
+      const w = c.querySelector('[data-champion-word]');
+      const box = w ? w.getBoundingClientRect() : null;
+      const cell = c.getBoundingClientRect();
+      return { family: c.dataset.championFamily, word: w ? w.textContent : '', inside: !!box && box.width > 0 && box.left >= cell.left - 0.5 && box.right <= cell.right + 0.5 };
+    };
+    return cells.map(wordOf);
+  });
+  check(liveWords.length === 10 && liveWords.every((w) => w.word === w.family.toUpperCase() && w.inside), `LIVE: all ${liveWords.length} champions say their family in a quiet word, inside the cell`);
   const liveLegend = (await page.locator('[data-leaguebot-live] [data-champion-legend]').innerText().catch(() => '')).trim();
   check(/LEANS TO MAGIC/.test(liveLegend) && /LEANS TO ATTACK/.test(liveLegend), 'LIVE: the edge explained in words under the teams');
   const records = await page.locator('section[aria-labelledby="lb-allies"], section[aria-labelledby="lb-enemies"]').evaluateAll((tables) => tables.map((t) => t.innerText).join(' '));
