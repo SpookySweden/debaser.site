@@ -399,6 +399,16 @@ the old notes folders (`docs/sessions.md`, "Notes").
   apart). Proof: drive step 17 red first (20 FAILs), 46/0 on the real code after the Esc fix 49d69068 (rooms and a drawing
   seeded on mock), the same-key assert caught red with the old keys, full drive once, verify:clean, the words in the live
   script files. Not checked: a real account's live rooms live.
+  Stage 6 (FINISH) is live (2026-12-06, fdfc2dc9 + a432303f, served from a432303f): no card previews while a video plays
+  (on the floating player unless its player says paused, or in the room the stream window shows while it plays a video;
+  `app/lib/web/use-video-playing.ts`); a DEBASER.SITE answer that comes after the cards waits in the heading's row as
+  [ DEBASER.SITE :: n ] and moves no card, pressed it shows the files first (window only; the page is coordinator-1206's
+  card). Every view at 390 wide (feed, FILTERS, live rooms, the 5 YOURS lists, both TITLEs, STREAM ART, WATCHING) has no
+  sideways scroll and no cut-off key, and each view's last line clears the dock in a filled window (drive steps 18-19).
+  Proof: step 18 red first (5 FAILs), steps 14+18+19 102/0, full drive 263/1 (the known pasted-address flake), verify:clean,
+  the key's words in the live script files. Not checked: a real YouTube player pausing your room (the test browser refuses
+  its script: the drive pauses the room's record as another device would). Seen: the SERIES label runs under the length
+  badge on a series card (stage 5's); at 390 the search box squeezes (R1206-15, phone backlog).
 - DOWNLOADS + PLAYLISTS (R1201-41/42/43/44, `SPEC-downloads-playlists.md`, seven pushes): the PLAYLISTS shelf on a
   profile, under LETTERS, is live (cc5e8265, then 8d88d769, 2026-12-02). Each playlist has a [ PRIVATE ] / [ PUBLIC ] switch
   for its owner (all start private; `music_playlists.is_public`, migration applied). Anyone else sees only the owner's
