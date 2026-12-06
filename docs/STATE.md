@@ -612,7 +612,14 @@ the old notes folders (`docs/sessions.md`, "Notes").
   champions, items, runes and other, a champion key opening that champion's build. Notes read from Riot's patch page
   (www.leagueoflegends.com, structured lines only, with a link to Riot's page, never its prose) by
   `scripts/leaguebot-builds.mjs` into `I:\DEBASER\leaguebot-builds\<patch>\notes.json`; `Temp/check-leaguebot-notes.cjs`,
-  `scripts/drive-leaguebot-builds.cjs`. Next: push 3 (dense tags, the daily task).
+  `scripts/drive-leaguebot-builds.cjs`. Push 3a is live (2026-12-06, f0a631c6): every build card has TAGS (the first
+  eight, `[ +N MORE ]`, each saying what it means); pressing one lists BUILDS TAGGED <WORD> (most played first, a row
+  opens that build); IN SHORT heads RIOT CHANGED for a champion on Riot's own page, marked as worded by an AI model.
+  Tags from the numbers on all 549 builds of 26.23; the model's tags (Haiku 5.5 batches, a reviewed 121-tag list) only
+  on the 3-champion pilot (Annie, Garen, Thresh; $0.0087, $0.0121 in December with the tag list). Files in
+  `I:\DEBASER\leaguebot-builds` (`vocabulary.json`, `<patch>\index.json`, `tags.json`; `scripts/leaguebot-builds.mjs
+  vocab|submit|collect|index|daily`), route `?tag=`; `Temp/check-leaguebot-tags.cjs`. Next: 3b (the full patch, its
+  price to Luke first, with and without the deep-cuts pass; the daily task Luke registers himself by double-click).
 - LEAGUEBOT RESTYLE (R1205-15, `SPEC-leaguebot-restyle.md`, the restyle rules of `SPEC-leaguebot-builds.md`): done, all
   three pushes live. 6a live 2026-12-06, a7fe2852 (Luke: "Yes, exactly as pictured"): STATS, REVIEW and IMPROVE in the
   stat display. A big number's change sits on its own line with ▲/▼ and a word (`-12% ▼ WORSE`); LATELY's CHANGE says
