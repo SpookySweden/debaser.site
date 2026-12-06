@@ -26,5 +26,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/app-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/app-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // A right-click on the installed app's icon offers CARDBOT, straight into its own window (SPEC-cardbot.md, D1). Chrome
+    // shows it once it next refreshes the installed app's manifest, on its own schedule (a reinstall forces it).
+    shortcuts: [{ name: 'CARDBOT', short_name: 'CARDBOT', url: '/cardbot' }],
   };
 }

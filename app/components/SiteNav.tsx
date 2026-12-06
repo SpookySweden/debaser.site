@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { moduleBarColour, useWornConstitution, WipTag } from './ModulesWindow';
 import { glassBars } from '../lib/ui/glass';
 import SiteArrows from './SiteArrows';
@@ -41,6 +41,7 @@ import { reportsWindowServerState, reportsWindowState, subscribeToReportsWindow,
 import { getModerationStore } from '../lib/moderation/repository';
 import { LIBRARY_HREF } from '../lib/audio/music-window';
 import { explain, explainFrom, NOTE } from '../lib/ui/explain';
+import { openCardBotWindow } from '../lib/cardbot/live/window';
 
 /**
  * The window's keys, and the mark each one wears.
@@ -346,8 +347,10 @@ export default function SiteNav({ active, endKey }: { active?: NavKey; /** A key
         const isActive = module.key === active;
         // The page you are on keeps its word's colour under the pointer too (`--module-ink` is what the hover rule reads; the rules set it).
         const look = !isActive ? hover : wordRules === '' ? { style: { '--module-ink': 'var(--color-ink)' } as CSSProperties } : { 'data-module': module.key };
+        // Inside the installed app, CARDBOT's key opens its own window beside the game (SPEC-cardbot.md, D1); in a tab, the link.
+        const ownWindow = module.key === 'cardbot' ? { onClick: (event: MouseEvent) => { if (openCardBotWindow()) event.preventDefault(); } } : {};
         return (
-          <Link key={module.key} href={module.href} aria-current={isActive ? 'page' : undefined} className={`${wordClass(isActive)} module-key`} {...look} {...explainFrom(isActive ? { ...MODULE_EXPLAIN[module.key], what: `You are on ${module.label} now. Pressing it takes you back to its first page.` } : MODULE_EXPLAIN[module.key])}>
+          <Link key={module.key} href={module.href} aria-current={isActive ? 'page' : undefined} className={`${wordClass(isActive)} module-key`} {...ownWindow} {...look} {...explainFrom(isActive ? { ...MODULE_EXPLAIN[module.key], what: `You are on ${module.label} now. Pressing it takes you back to its first page.` } : MODULE_EXPLAIN[module.key])}>
             {module.label}
             {module.wip ? <WipTag /> : null}
           </Link>

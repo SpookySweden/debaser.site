@@ -23,12 +23,22 @@ export type WindowFacts = {
   desktopPointer: boolean;
   /** The page's path: the phone's own pages live under /m. */
   path: string;
+  /** `window.name`: CARDBOT's own window is named `cardbot` (SPEC-cardbot.md, D1). */
+  windowName?: string;
 };
 
-/** An installed app's window on a desktop, not the phone pages. */
+/** The name CARDBOT's window is opened with (`app/lib/cardbot/live/window.ts`). */
+export const CARDBOT_WINDOW_NAME = 'cardbot';
+
+/**
+ * An installed app's window on a desktop, not the phone pages, and not CARDBOT's own window (SPEC-cardbot.md, D1: it sits
+ * beside the game at its own size, wherever it is sent from there, and opened straight at /cardbot by the app icon's
+ * CARDBOT shortcut).
+ */
 export function installedDesktopWindow(facts: WindowFacts): boolean {
   const phonePage = facts.path === '/m' || facts.path.startsWith('/m/');
-  return facts.standalone && facts.desktopPointer && !phonePage;
+  const cardbotWindow = facts.path === '/cardbot' || facts.path.startsWith('/cardbot/') || facts.windowName === CARDBOT_WINDOW_NAME;
+  return facts.standalone && facts.desktopPointer && !phonePage && !cardbotWindow;
 }
 
 export type Press = {
@@ -83,6 +93,7 @@ export function armInstalledFullscreen(): () => void {
     standalone: window.matchMedia('(display-mode: standalone)').matches,
     desktopPointer: window.matchMedia('(pointer: fine) and (hover: hover)').matches,
     path: window.location.pathname,
+    windowName: window.name,
   };
   if (!installedDesktopWindow(facts) || !siteCanFullscreen() || readSession(LEFT_KEY)) return () => undefined;
 

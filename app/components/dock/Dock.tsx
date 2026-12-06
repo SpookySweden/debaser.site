@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { musicAddressSpentByClose, musicScreenForHref, musicWindowState, subscribeToMusicWindow, toggleMusic } from '../../lib/audio/music-window';
 import { queueWindowState, queuesAddressSpentByClose, subscribeToQueueWindow, toggleQueues } from '../../lib/audio/queue-window';
 import { deskWindowState, subscribeToDeskWindow, toggleDesk } from '../../lib/desk/desk-window';
+import { openCardBotWindow } from '../../lib/cardbot/live/window';
 import { accountWindowState, subscribeToAccountWindow, toggleAccountWindow } from '../../lib/auth/account-window';
 import { forumWindowState, subscribeToForumWindow, toggleForumWindow } from '../../lib/forum/forum-window';
 import { arcadeAddressSpentByClose, arcadeWindowState, subscribeToArcadeWindow, toggleArcade } from '../../lib/games/arcade-window';
@@ -172,7 +173,10 @@ export default function Dock() {
     users: () => goTo('/users'),
     files: () => goTo('/files'),
     leaguebot: () => goTo('/leaguebot'),
-    cardbot: () => goTo('/cardbot'),
+    // Inside the installed app, CARDBOT opens as its own window beside the game (SPEC-cardbot.md, D1); in a tab, the page.
+    cardbot: () => {
+      if (!openCardBotWindow()) goTo('/cardbot');
+    },
     arcade: () => pressShelf(arcadeWindowState().open, arcadeAddressSpentByClose, toggleArcade),
     music: () => pressShelf(musicWindowState().open, musicAddressSpentByClose, () => toggleMusic(musicScreenForHref(SIDE_MUSIC.href))),
     queue: () => pressShelf(queueWindowState().open, queuesAddressSpentByClose, () => toggleQueues()),

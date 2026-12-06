@@ -1,7 +1,7 @@
 /*
  * CARDBOT's DECKS (SPEC-cardbot.md, push 1), offline: deck codes both ways, the card facts, the saved-deck doors and the
  * list as it renders. Nothing here asks the network or a database.
- *   npx tsc app/lib/cardbot/hearthstone/deck.ts app/lib/cardbot/hearthstone/card-facts.ts app/lib/cardbot/mock-cardbot-repository.ts app/lib/cardbot/supabase-cardbot-repository.ts app/components/CardBotDecks.tsx app/components/CardBot.tsx --rootDir app --outDir Temp/cardbot-deck-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule
+ *   npx tsc app/lib/cardbot/hearthstone/deck.ts app/lib/cardbot/hearthstone/card-facts.ts app/lib/cardbot/mock-cardbot-repository.ts app/lib/cardbot/supabase-cardbot-repository.ts app/components/CardBotDecks.tsx app/components/CardBot.tsx app/components/CardBotLive.tsx --rootDir app --outDir Temp/cardbot-deck-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --resolveJsonModule
  *   node Temp/check-cardbot-deck.cjs
  *
  * - the five deck codes from deckstrings' own tests (CANONICAL, NONCANONICAL, PRESIDEBOARD, CLASSIC, SIDEBOARD) decode
@@ -15,8 +15,10 @@
  *   the database door is on and never sends an owner; switched off, it saves nothing and says so without asking a database
  * - the list renders: each card's strip is HearthstoneJSON's tile at 256x59 from art.hearthstonejson.com (and nothing
  *   else of anyone's), a card the list doesn't know shows its line and no picture, a legendary shows a star for its one
- *   copy; the whole card is the 256x388 render; CARDBOT's window carries Blizzard's notice word for word and the three
- *   views still to come say so
+ *   copy; the whole card is the 256x388 render; CARDBOT's window carries Blizzard's notice word for word
+ * - LIVE (push 2) renders each state of its connection line with the one key it needs: CONNECT LOGS FOLDER and the
+ *   setup steps by hand with no folder, RECONNECT when the browser wants a press, the line and the matches count when
+ *   connected, NO NEW LOGS SINCE for an old newest folder; every key has its words; HISTORY and STATS still say when
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -37,6 +39,7 @@ const deckLib = require(path.join(OUT, 'lib/cardbot/hearthstone/deck.js'));
 const facts = require(path.join(OUT, 'lib/cardbot/hearthstone/card-facts.js'));
 const { createMockCardbotRepository } = require(path.join(OUT, 'lib/cardbot/mock-cardbot-repository.js'));
 const { createSupabaseCardbotRepository, SUPABASE_SAVING_ON } = require(path.join(OUT, 'lib/cardbot/supabase-cardbot-repository.js'));
+const CardBotLive = require('./cardbot-deck-out/components/CardBotLive.js').default;
 const { CardRow, WholeCard } = require('./cardbot-deck-out/components/CardBotDecks.js');
 const CardBot = require('./cardbot-deck-out/components/CardBot.js').default;
 
@@ -276,6 +279,38 @@ const pairs = (deck) => deck.cards.map((c) => [c.dbfId, c.count]).sort((a, b) =>
     assert.ok(footer.includes(notice), `notice not word for word: ${footer}`);
     assert.ok(!/data-explain="[^"]*"[^>]*>[^<]*<\/footer/.test(out));
     for (const m of out.matchAll(/<button[^>]*>/g)) assert.match(m[0], /data-explain="/, `a key without words: ${m[0]}`);
+  });
+
+  await check("LIVE: each state's line and its one key, the setup steps with no folder, every key with words", () => {
+    const live = (status) => renderToStaticMarkup(React.createElement(CardBotLive, { live: { status, lines: 3664, refused: 2 } }));
+    const keysIn = (out) => [...out.matchAll(/data-cardbot-key="([^"]+)"/g)].map((m) => m[1]);
+    let out = live({ kind: 'none' });
+    assert.deepEqual(keysIn(out), ['CONNECT LOGS FOLDER']);
+    assert.match(out, /data-cardbot-setup-steps/);
+    assert.match(out, /mklink \/J &quot;C:\\Program Files \(x86\)\\Hearthstone\\Logs&quot; &quot;%USERPROFILE%\\Hearthstone-Logs&quot;/);
+    assert.match(out, /FileSizeLimit\.Int=-1/);
+    assert.match(out, /Verbose=true/);
+    out = live({ kind: 'ask', picked: 'Hearthstone-Logs' });
+    assert.deepEqual(keysIn(out), ['RECONNECT']);
+    assert.doesNotMatch(out, /data-cardbot-setup-steps/);
+    out = live({ kind: 'connected', picked: 'Hearthstone-Logs', folder: 'Hearthstone_2026_12_06_09_12_50', size: 2202010, inMatch: false, finished: 1, quietMs: 0 });
+    assert.deepEqual(keysIn(out), []);
+    assert.match(out, /CONNECTED: Hearthstone_2026_12_06_09_12_50, Power\.log 2\.1 MB, WAITING FOR A MATCH/);
+    assert.match(out, /1 MATCH FINISHED IN THIS LOG/);
+    assert.match(out, /data-live-finished="1"/);
+    assert.match(out, /data-live-lines="3664"/);
+    assert.match(out, /\[ FORGET FOLDER \]/);
+    out = live({ kind: 'connected', picked: 'Hearthstone-Logs', folder: 'Hearthstone_2020_01_01_09_12_50', size: 10, inMatch: false, finished: 0, quietMs: 120000 });
+    assert.match(out, /NO NEW LOGS SINCE 2020-01-01: IF YOU&#x27;VE PLAYED SINCE, RUN RUN-ME-hearthstone-logs AGAIN/);
+    assert.match(out, /data-cardbot-live="stale"/);
+    out = live({ kind: 'unsupported' });
+    assert.match(out, /LIVE TRACKING NEEDS CHROME OR EDGE/);
+    assert.deepEqual(keysIn(out), []);
+    for (const status of [{ kind: 'none' }, { kind: 'ask', picked: 'X' }, { kind: 'gone', picked: 'X' }, { kind: 'empty', picked: 'X' }]) {
+      for (const m of live(status).matchAll(/<button[^>]*>/g)) assert.match(m[0], /data-explain="/, `a key without words: ${m[0]}`);
+    }
+    const window = renderToStaticMarkup(React.createElement(CardBot));
+    assert.doesNotMatch(window, /LIVE COMES NEXT/);
   });
 
   console.log(`check-cardbot-deck: ${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

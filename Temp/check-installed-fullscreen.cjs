@@ -68,6 +68,11 @@ const flush = () => new Promise((r) => setImmediate(r));
   assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/m' }), false, 'the phone pages never');
   assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/m/forum' }), false, 'the phone pages never');
   assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/media' }), true, '/media is not /m');
+  // CARDBOT's own window stays a window (SPEC-cardbot.md, D1): at /cardbot, and named cardbot wherever it goes from there.
+  assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/cardbot' }), false, 'CARDBOT never');
+  assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/forum', windowName: 'cardbot' }), false, "CARDBOT's window never");
+  assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/cardbots' }), true, 'only /cardbot itself');
+  assert.equal(installedDesktopWindow({ standalone: true, desktopPointer: true, path: '/forum', windowName: '' }), true, 'an unnamed window arms');
   console.log('  ok  only an installed desktop window arms: not a tab, a touch screen or /m');
   // The press rules.
   assert.equal(pressGoesFullscreen({ kind: 'pointer', onFullscreenKey: false }), true, 'a click goes fullscreen');
