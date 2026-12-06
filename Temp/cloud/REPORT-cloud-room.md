@@ -1,6 +1,21 @@
 # REPORT: CLOUD ROOM (R1206-04, R1206-12)
 
-STATE: ready
+STATE: ready (built and proved), BLOCKED on the push
+
+**The push failed.** `git push -u origin claude/cloud-room` was refused with 403, 5 tries:
+`Claude doesn't have GitHub access to SpookySweden/debaser.site for your organization`. Reading GitHub still works.
+The fix is Luke's:
+
+1. Reconnect GitHub at https://claude.ai/connect-github.
+2. Make sure the Claude GitHub App is installed on the repository. Then the branch can be pushed from this session.
+
+Until then the commits are in this cloud container, and also in two files:
+
+- `Temp/cloud/cloud-room.bundle`: a git bundle. Fetch it with
+  `git fetch Temp/cloud/cloud-room.bundle claude/cloud-room:claude/cloud-room`.
+- `Temp/cloud/cloud-room.patch`: the same commits for `git am`.
+
+Both are on top of 3fc8294. They are only reachable while this container lives, or through the Claude app.
 
 Branch `claude/cloud-room`, built on main at 3fc8294. Tip: the commit that adds this report (`git log -1 claude/cloud-room`).
 Before this report the branch tip was 0d0683e. Not landed on main: the coordinator does that.
