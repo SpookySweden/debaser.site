@@ -3,12 +3,14 @@
 import { useSyncExternalStore } from 'react';
 import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
+import { cyclicalEngine } from '../../lib/backdrops/cyclical/sim';
 import { fluidEngine } from '../../lib/backdrops/fluid/sim';
 import { mystifyEngine } from '../../lib/backdrops/mystify/sim';
 import { sandEngine } from '../../lib/backdrops/sand/sim';
 import { starfieldEngine } from '../../lib/backdrops/starfield/sim';
 import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
+import CyclicalReadout from './CyclicalReadout';
 
 /**
  * The simulated backgrounds (SPEC-backgrounds.md), each drawn only while it is the one chosen in PREFERENCES > BACKGROUND. One
@@ -34,6 +36,7 @@ export function StageBackdrop() {
       <CanvasBackdrop engine={starfieldEngine} stage />
       <CanvasBackdrop engine={starfieldplusEngine} stage />
       <CanvasBackdrop engine={mystifyEngine} stage />
+      <CanvasBackdrop engine={cyclicalEngine} stage />
     </>
   );
 }
@@ -46,6 +49,8 @@ export default function Backdrops() {
       <CanvasBackdrop engine={starfieldEngine} />
       <CanvasBackdrop engine={starfieldplusEngine} />
       <CanvasBackdrop engine={mystifyEngine} />
+      <CanvasBackdrop engine={cyclicalEngine} />
+      <CyclicalReadout />
     </>
   );
 }

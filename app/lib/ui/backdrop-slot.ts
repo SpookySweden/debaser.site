@@ -10,7 +10,7 @@
 import { noteSettingChanged, subscribeToAccountSettings } from '../settings/settings-bus';
 import { createWindowSlot } from './window-slot';
 
-export type BackdropId = 'aquarium' | 'sand' | 'fluid' | 'starfield' | 'starfieldplus' | 'mystify' | 'tile';
+export type BackdropId = 'aquarium' | 'sand' | 'fluid' | 'starfield' | 'starfieldplus' | 'mystify' | 'cyclical' | 'tile';
 
 export type Backdrop = {
   id: BackdropId;
@@ -26,6 +26,7 @@ export const BACKDROPS: readonly Backdrop[] = [
   { id: 'starfield', label: 'STARFIELD', note: 'THE WINDOWS 98 FLIGHT THROUGH THE STARS' },
   { id: 'starfieldplus', label: 'STARFIELDPLUS', note: 'A UNIVERSE OF STAR SYSTEMS: PLANETS GO ROUND THEIR SUNS AS YOU DRIFT THROUGH' },
   { id: 'mystify', label: 'MYSTIFY', note: 'THE WINDOWS 98 BOUNCING SHAPES AND THEIR TRAILS' },
+  { id: 'cyclical', label: 'CYCLICAL OMEGA', note: 'ONE UNIVERSE ON THE REAL CLOCK: IT GROWS, BURNS, IS SWALLOWED AND BEGINS AGAIN' },
   { id: 'tile', label: 'TILE', note: "THE DOTTED DESKTOP, IN THE THEME'S OWN COLOURS" },
 ];
 

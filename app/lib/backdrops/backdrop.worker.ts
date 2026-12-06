@@ -1,3 +1,4 @@
+import { cyclicalEngine } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -47,6 +48,7 @@ export type FromBackdropThread = { type: 'drawn'; meters: Reading[] | null } | {
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
+  cyclical: cyclicalEngine as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;

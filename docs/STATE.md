@@ -190,7 +190,12 @@ the old notes folders (`docs/sessions.md`, "Notes").
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),
   six pinned pictures in the check, frame ALONE SERVER 2.56 / 3.24 ms, the PC 1.67 / 2.24 (budget 4 / 6). The browser
   drive (`node Temp/run-mock-drive.cjs scripts/drive-cyclical.cjs`) needs push 3's hookup; green with it in a worktree.
-  Next: push 3, the list entry (through STARFIELDPLUS-4), POINT B's stillness and zoom, the readout.
+  Push 3 "the turn" live (d2bbb4b3, 2026-12-06): POINT B holds still, then the picture zooms into one of its own small
+  copies, which becomes the next cycle; the corner readout (CYCLE, phase in his words, TIME stopping at POINT B, ENTROPY /
+  POTENTIAL / FRICTION as text bars; READOUT on/off); the dimmer web (Luke: "lets go for the dimmer web"). Push 3b, the
+  hookup (CYCLICAL OMEGA in the backgrounds list, on its thread, the readout mounted), landed by CYCLICAL on the
+  coordinator's word (STARFIELDPLUS-4 silent 15 min). `Temp/check-cyclical-readout.cjs` renders the readout. Whole-cycle
+  frame on a busy SERVER 4.77 ms median (budget 4): an ALONE reading on the PC is owed. Next: pushes 4 and 5.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended
