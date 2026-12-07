@@ -101,3 +101,7 @@ On the gaming PC (DESKTOP-E824OMR, AMD Ryzen 5 3600, node v24.21.0), alone, thro
 ## Questions for CYCLICAL / TERRAIN
 - Do you want rivers to feed the biome's "river nearness" through `net.flow` directly (cheaper than `riverAt`)? It is public.
 - Should `index.ts` call `bakeRiversSome(net, 1.5)` from the tile-bake slice budget, or its own?
+
+## Launcher (2026-12-07T04:54:35.195Z)
+api-lane: rivers ended: success; claude-sonnet-5-5, 2852 s, 87 turns, $3.3636 (CLI $3.3636, watchdog $2.1607) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0407-rivers.log
