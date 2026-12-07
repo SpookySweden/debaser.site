@@ -85,3 +85,7 @@ generated types, missing in a fresh worktree). `eslint raycast.ts`: no output (c
 - Cost depends on `most`: the walk past the horizon is longer the taller it is. For TERRAIN pass the real tallest height.
 - Question for CYCLICAL/TERRAIN (no one to ask; default taken: nothing wired): should globe.ts keep camRay for the pure sphere (high orbit, no heights) and call
   raycastGrid only below some altitude? raycastGrid gives the same answers either way but costs 3 to 7 ms where camRay costs far less.
+
+## Launcher (2026-12-07T06:32:48.185Z)
+api-lane: raycast ended: success; claude-sonnet-5-5, 1005 s, 32 turns, $1.7364 (CLI $1.7364, watchdog $0.7997) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0616-raycast.log
