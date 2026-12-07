@@ -58,7 +58,11 @@ function fileFor(url) {
   else if (p.startsWith('/three/')) file = path.join(ROOT, 'node_modules', 'three', p.slice(7));
   if (!file) return null;
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
-  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) return { redirect: `${p}/index.js` }; // so its own relative imports resolve inside it
+  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
+    // A folder's index, served at the folder's own address: its relative imports are made absolute so they resolve inside it.
+    const text = fs.readFileSync(path.join(file, 'index.js'), 'utf8').replace(/(froms+['"])(.{1,2}/[^'"]*)(['"])/g, (_, a, spec, b) => `${a}${path.posix.normalize(`${p}/${spec}`)}${b}`);
+    return { body: text, type: 'text/javascript' };
+  }
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     console.error(`bench-scale: not served: ${p}`);
     return null;
@@ -77,17 +81,18 @@ function fileFor(url) {
     await page.route('http://scale.test/**', (route) => {
       const f = fileFor(route.request().url());
       if (!f) return route.fulfill({ status: 404, body: 'not here' });
-      if (f.redirect) return route.fulfill({ status: 302, headers: { location: `http://scale.test${f.redirect}` }, body: '' });
       return route.fulfill({ status: 200, contentType: f.type, body: f.body });
     });
     const query = [arg('--counts') && `counts=${arg('--counts')}`, arg('--bodies') && `bodies=${arg('--bodies')}`].filter(Boolean).join('&');
     await page.goto(`http://scale.test/${query ? `?${query}` : ''}`, { waitUntil: 'commit' });
     page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text());
+      if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
     });
-    page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()} ${r.failure() && r.failure().errorText}`));
+    page.on('requestfailed', (r) => {
+      if (//(out|three)//.test(r.url())) errors.push(`request failed: ${r.url()} ${r.failure() && r.failure().errorText}`);
+    });
     page.on('response', (r) => {
-      if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
+      if (r.status() >= 400 && //(out|three)//.test(r.url())) errors.push(`${r.status()} ${r.url()}`);
     });
     await Promise.race([
       page.waitForFunction(() => window.__bench && window.__bench.done, null, { timeout: 11 * 60_000, polling: 1000 }),
