@@ -17,7 +17,10 @@
  *      SPRING) is touched, and its atlas is never read or written: the galaxy is made with OMEGA's own store (STARFIELD's R1),
  *      even when the store answers later (the browser's storage does) and STARFIELDPLUS writes from inside that answer;
  *   5. the knobs: every STARFIELDPLUS knob and key is in OMEGA's window under one GRID (CYCLICAL's), CYCLE first;
- *   6. the thread runs the wrapper (a dive happens there as on the page, picture for picture).
+ *   6. the thread runs the wrapper (a dive happens there as on the page, picture for picture);
+ *   7. a galaxy of its own per dot (push 2b): named by where the dot started (the same galaxy at every DETAIL, so on every
+ *      machine; a pinned seed), new each cycle, two dots of two patches two galaxies; the dot the universe's middle starts in
+ *      holds the HOME galaxy, STARFIELDPLUS's own universe; a galaxy dived into again comes from the keep, not made again.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -30,6 +33,8 @@ const path = require('node:path');
 const OUT = path.join(process.env.CYCLICAL_DIVE_OUT || path.join(__dirname, 'cyclical-dive-out'), 'backdrops');
 const O = require(path.join(OUT, 'cyclical/dive.js'));
 const OA = require(path.join(OUT, 'cyclical/omega-atlas.js'));
+const G = require(path.join(OUT, 'cyclical/galaxies.js'));
+const R = require(path.join(OUT, 'cyclical/rails.js'));
 const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
@@ -51,6 +56,8 @@ const GATES = {
   SPRING: require(path.join(OUT, 'starfieldplus/zoomfx.js')).SPRING,
 };
 const gatesNow = () => JSON.stringify(GATES);
+// Patch 10, 7 of universe 0's cycle 24 (section 7): the galaxy there on every machine.
+const PINNED_SEED = 2441969781;
 const SHIPPED = gatesNow();
 
 let passed = 0;
@@ -90,7 +97,7 @@ const stagesOff = (draw) => {
 /** A fresh OMEGA already inside the HOME galaxy, with nothing done there yet: the galaxy as STARFIELDPLUS makes its own. */
 function inGalaxy(env, values) {
   const state = engine.init(env, values);
-  state.galaxy = ST.newStars(env.w, env.h, { atlas: OA.OMEGA_ATLAS.current });
+  state.galaxy = ST.newStars(env.w, env.h, { atlas: OA.OMEGA_ATLAS.of('home') });
   state.rung = 'galaxy';
   return state;
 }
@@ -143,6 +150,12 @@ function aDot(cosmos) {
   for (let i = Math.floor(n / 5); i < n; i += 1) if (cosmos.rails.matterIn[i] !== 1) return i;
   return -1;
 }
+/** A dot of the web, not swallowed, that started in the HOME patch (it holds the HOME galaxy). */
+function homeDot(cosmos) {
+  for (let i = 0; i < cosmos.cycle.matter.n; i += 1)
+    if (cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i) === G.HOME_SEED) return i;
+  return -1;
+}
 const settled = (state, values, env, most = 200) => {
   for (let n = 0; n < most && (state.rung === 'in' || state.rung === 'out'); n += 1) engine.step(state, values, env);
 };
@@ -167,12 +180,35 @@ const settled = (state, values, env, most = 200) => {
   empty.cosmos.rails.matterIn.fill(1);
   engine.action(empty, 'wheel-in', v, voidEnv);
   ok(empty.rung === 'cosmos', 'over the void the wheel does not dive');
+  engine.action(empty, 'zoom-in', v, voidEnv);
+  ok(empty.rung === 'cosmos', 'nor the + key, with no dot left on the screen');
+  // Between dots (none within the wheel's reach of the middle, some on the screen): the wheel there zooms, the + key (nothing
+  // to aim with) dives into the dot nearest the middle.
+  {
+    const keyEnv = envOf({ pointer: centre });
+    let between = null;
+    for (let k = 1; k < 400 && between === null; k += 1) {
+      const probe = engine.init(keyEnv, v);
+      engine.step(probe, v, keyEnv);
+      const c = probe.cosmos;
+      const cam = { x: c.rails.matterX[dot] + (k % 20) * 0.0004, y: c.rails.matterY[dot] + Math.floor(k / 20) * 0.0004, z: S.ZOOM.most };
+      c.root.cam = { ...cam };
+      c.root.camTo = { ...cam };
+      if (S.dotUnder(c, centre.x, centre.y, keyEnv, O.DIVE.reach) < 0 && S.dotUnder(c, centre.x, centre.y, keyEnv, Math.min(w, h) / 2) >= 0) between = probe;
+    }
+    ok(between !== null, 'a place between dots at the deepest zoom');
+    const nearest = S.dotUnder(between.cosmos, centre.x, centre.y, keyEnv, Math.min(w, h) / 2);
+    engine.action(between, 'wheel-in', v, keyEnv);
+    ok(between.rung === 'cosmos', 'between dots the wheel does not dive');
+    engine.action(between, 'zoom-in', v, keyEnv);
+    ok(between.rung === 'in' && between.dot === nearest, `between dots the + key dives into the dot nearest the middle (${between.dot}, ${nearest})`);
+  }
 
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.galaxy !== null && state.dot === under, 'over a dot at the deepest zoom the wheel dives into it');
   const visit = state.galaxy.visit;
   ok(visit !== null && visit.planet < 0 && Math.abs(visit.zoom - ST.zoomMost(state.galaxy, visit, v)) < 1e-9, 'it lands round a sun, at the far end of the PULL-BACK');
-  ok(state.galaxy.systems.length > 0 && state.galaxy.systems[visit.system].name.length > 0, `in the HOME galaxy (at ${state.galaxy.systems[visit.system].name})`);
+  ok(state.galaxy.systems.length > 0 && state.galaxy.systems[visit.system].name.length > 0, `in the dot's galaxy (at ${state.galaxy.systems[visit.system].name})`);
   settled(state, v, env);
   ok(state.rung === 'galaxy' && O.atFarEnd(state, v), 'the hand-over ends inside, still at the far end');
   // Rolling out from the far end climbs back onto the same dot.
@@ -220,6 +256,77 @@ const settled = (state, values, env, most = 200) => {
   engine.action(calm, 'wheel-out', v, still);
   ok(calm.rung === 'cosmos', 'motion off: out at once');
   ok(gatesNow() === SHIPPED, 'no switch of STARFIELDPLUS touched by a dive or a climb');
+}
+
+/* ------------------------------------------------------------------ 7. a galaxy of its own per dot */
+{
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const cosmos = state.cosmos;
+  const matter = cosmos.cycle.matter;
+  const { u, n } = cosmos;
+  const seedOf = (i) => G.galaxySeed(u, n, matter, i);
+  // Named by where the dot started: the same galaxy at every DETAIL. LOW's dot (r, c) starts inside patch (c, r) (its jitter
+  // stays inside its own cell), so each of these HIGH dots has a LOW dot that started in its patch.
+  const low = R.makeCycle(u, n, { detail: 'low' }).matter;
+  ok(cosmos.detail === 'high' && matter.n > low.n, `the web at HIGH (${matter.n} dots) and at LOW (${low.n})`);
+  let same = 0;
+  for (let i = 0; i < matter.n; i += 37) {
+    const [c, r] = G.patchOf(matter.qx[i], matter.qy[i]);
+    const j = r * G.PATCHES[0] + c;
+    assert.deepEqual(G.patchOf(low.qx[j], low.qy[j]), [c, r], `LOW's dot ${j} started in patch ${c}, ${r}`);
+    assert.equal(G.galaxySeed(u, n, low, j), seedOf(i), `HIGH's dot ${i} and LOW's dot ${j} hold one galaxy`);
+    same += 1;
+  }
+  ok(same > 100, `the same dot holds the same galaxy at HIGH and at LOW (${same} dots)`);
+  // On every machine: the seed is a pure hash, pinned.
+  ok(G.patchSeed(0, 24, 10, 7) === PINNED_SEED, `patch 10, 7 of cycle 24 holds galaxy ${G.patchSeed(0, 24, 10, 7)} on every machine`);
+  ok(G.patchSeed(0, 25, 10, 7) !== G.patchSeed(0, 24, 10, 7), 'and the next cycle holds a new one there');
+  const seeds = new Set();
+  for (let i = 0; i < matter.n; i += 1) seeds.add(seedOf(i));
+  ok(seeds.size > 4000, `the web's dots hold ${seeds.size} galaxies (${G.PATCHES[0] * G.PATCHES[1]} patches)`);
+  // Home.
+  const homeAt = homeDot(cosmos);
+  ok(homeAt >= 0 && G.HOME_SEED === 1998, `a dot of the web holds the HOME galaxy (dot ${homeAt})`);
+  O.dive(state, homeAt, v, env);
+  const universe = ST.newStars(env.w, env.h).systems;
+  ok(state.seed === 1998 && state.galaxy.systems === universe, "the HOME galaxy is STARFIELDPLUS's own universe (its 320 systems, made once for the page)");
+  settled(state, v, env);
+  engine.action(state, 'wheel-out', v, env);
+  settled(state, v, env);
+  // Two dots of two patches: two galaxies; the same dot again: the same galaxy, from the keep.
+  const a = aDot(cosmos);
+  let b = -1;
+  for (let i = a + 1; i < matter.n && b < 0; i += 1) if (cosmos.rails.matterIn[i] !== 1 && seedOf(i) !== seedOf(a) && seedOf(i) !== G.HOME_SEED) b = i;
+  ok(a >= 0 && b >= 0 && seedOf(a) !== G.HOME_SEED, `two dots of two patches (${a}, ${b})`);
+  const visit = (dot) => {
+    O.dive(state, dot, v, env);
+    settled(state, v, env);
+    const out = { seed: state.seed, systems: state.galaxy.systems, holes: state.galaxy.holesBorn, made: G.MADE.count };
+    engine.action(state, 'wheel-out', v, env);
+    settled(state, v, env);
+    return out;
+  };
+  const made0 = G.MADE.count;
+  const first = visit(a);
+  const other = visit(b);
+  const again = visit(a);
+  const sameAs = (x, y) => JSON.stringify(x.slice(0, 8)) === JSON.stringify(y.slice(0, 8));
+  ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
+  ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
+  ok(first.systems.length === 320 && sameAs(first.systems, ST.newStars(env.w, env.h, { systems: require(path.join(OUT, 'starfieldplus/universe.js')).makeUniverse(first.seed) }).systems), "and it is STARFIELDPLUS's universe maker's, at that seed");
+  {
+    const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
+    const own = UV.makeHoles(first.systems, first.seed + 7);
+    ok(Array.isArray(first.holes) && JSON.stringify(first.holes) === JSON.stringify(own), "its black holes STARFIELDPLUS's maker's, from the galaxy's own seed (seed + 7, as THE universe's are 1998 + 7)");
+    const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1;
+    ok(other.holes.filter((h, i) => near(h, first.holes[i])).length < other.holes.length / 2, 'two galaxies, their black holes in different places');
+  }
+  ok(again.seed === first.seed && again.systems === first.systems, 'the same dot again: the same galaxy');
+  ok(again.made === other.made && other.made - made0 <= 2, `and kept: diving back made nothing (${G.MADE.count - made0} made for three dives)`);
+  ok(gatesNow() === SHIPPED, 'no switch of STARFIELDPLUS touched');
 }
 
 /* ------------------------------------------------------------------ 1b. inside, it is STARFIELDPLUS, step for step */
@@ -404,9 +511,13 @@ const settled = (state, values, env, most = 200) => {
   const later = [];
   const mine = { loads: 0, saves: [], load(done) { this.loads += 1; later.push(() => done([2, 5])); }, save(list, over) { this.saves.push([list.length, over === true]); } };
   const wasTheirs = A.atlasStore.current;
-  const wasMine = OA.OMEGA_ATLAS.current;
+  const wasMine = OA.OMEGA_ATLAS.of;
+  const keys = [];
   A.atlasStore.current = theirs;
-  OA.OMEGA_ATLAS.current = mine;
+  OA.OMEGA_ATLAS.of = (key) => {
+    keys.push(key);
+    return mine;
+  };
   try {
     const v = omegaValues({});
     const env = envOf({ pointer: centre });
@@ -414,6 +525,7 @@ const settled = (state, values, env, most = 200) => {
     S.centreOnDot(state.cosmos, aDot(state.cosmos), S.ZOOM.most);
     engine.action(state, 'wheel-in', v, env);
     ok(mine.loads === 1 && theirs.loads === 0, "the galaxy's atlas is asked of OMEGA's store, never STARFIELDPLUS's");
+    ok(keys.length === 1 && keys[0] === `g${state.seed}`, `under the galaxy's own key (${keys.join(', ')})`);
     ok(A.atlasStore.current === theirs, "STARFIELDPLUS's store left where it was");
     settled(state, v, env);
     engine.action(state, 'next', v, env);
@@ -427,9 +539,14 @@ const settled = (state, values, env, most = 200) => {
     ok(mine.saves.some(([, over]) => over), "FORGET ATLAS wipes OMEGA's, in place");
     ok(theirs.loads === 0 && theirs.saves.length === 0, "STARFIELDPLUS's own atlas never read nor written");
     ok(A.atlasStore.current === theirs, 'and its store in place after it all');
+    // The HOME galaxy's too: OMEGA's store, under `home` (STARFIELDPLUS's own universe, never STARFIELDPLUS's own atlas).
+    const home = engine.init(env, v);
+    O.dive(home, homeDot(home.cosmos), v, env);
+    ok(home.seed === G.HOME_SEED && keys.at(-1) === 'home' && mine.loads === 2, `the HOME galaxy's atlas is OMEGA's too, under home (${keys.at(-1)})`);
+    ok(theirs.loads === 0 && theirs.saves.length === 0, "and STARFIELDPLUS's still never read nor written");
   } finally {
     A.atlasStore.current = wasTheirs;
-    OA.OMEGA_ATLAS.current = wasMine;
+    OA.OMEGA_ATLAS.of = wasMine;
   }
 }
 

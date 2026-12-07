@@ -541,9 +541,59 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   inside a galaxy (under THEME it takes OMEGA's); STARFIELDPLUS's looks in OMEGA's window (CYCLE only); D9(b) the frame
   governor climbing back.
 
+### Push 2b: a galaxy of its own in every dot; the governor climbs back; galaxies kept loaded (2026-12-07, CYCLICAL)
+- **What Luke sees.** Each dot of the web now holds its own galaxy: dive into two dots and you find two different skies of
+  320 systems (other suns, other names, other planets), each with every STARFIELDPLUS control as in 2a. The same dot always
+  holds the same galaxy, on every machine and at every DETAIL. The dot that starts the cycle in the middle of the universe
+  (where the view starts) holds the HOME galaxy: STARFIELDPLUS's own universe, its pictures dot for dot. Each cycle's web
+  holds new galaxies (home stays home). Diving back into a dot already visited is instant. On a slow machine DETAIL AUTO now
+  steps back up after a quiet minute instead of staying down for good.
+- **The seed** (`cyclical/galaxies.ts`): the SPEC's (cycle seed, cycle number, dot index), with the index made machine-proof.
+  A dot's index changes with DETAIL and SHARE, so the dot is named by where it STARTED the cycle, on the coarsest lattice
+  there is (LOW's matter, 94 x 47 patches): `hash(CYCLICAL_SEED, 12, universe, cycle, column, row)`. Two dots that started side
+  by side in one patch share their galaxy (one galaxy seen from two of its stars) and land round different suns of it (an 8 x 8
+  grid inside the patch picks the sun). The HOME patch (the universe's middle, 47, 23) is seed 1998 in every cycle, made by
+  `newStars` with no systems, so it is THE universe STARFIELDPLUS makes once for the page; no other patch hashes to 1998.
+  Every other galaxy is `makeUniverse(seed)` and `makeHoles(systems, seed + 7)` (its holes from its own seed, as THE
+  universe's are from 1998 + 7), STARFIELDPLUS's own makers by import, handed in through R1
+  (`newStars(w, h, { systems, holes, atlas })`).
+- **Kept loaded** (D9 (c); `cyclical/keep.ts`, PORTABLE: KEEP, from the API lane, wired here): a galaxy takes about 27 ms to make
+  on a busy SERVER (87 at worst) and holds about 800 KB (`Temp/cyclical/galaxy-cost.cjs`), so the thread keeps the last thirty
+  or so (24 MB), the one in view pinned, the oldest let go first. Only systems and holes are kept, never a sky's state: one
+  galaxy state at a time, as the SPEC says. Not put in the browser's storage: making one again (27 ms) is cheaper than reading
+  800 KB back, and a galaxy's finds are kept there already. Each galaxy's atlas has its own key in OMEGA's database (`home`
+  for the HOME galaxy, as in 2a, and `g<seed>` for the rest).
+- **The governor** (D9 (b); `cyclical/governor.ts`, PORTABLE: GOVERNOR, from the API lane, wired here) replaces AUTO's one-way
+  ladder (`sim.ts` `watchFrame`). Windows of 5 s back to back: a median frame over 8 ms steps DETAIL down one; a minute of calm
+  windows (a median at most 0.6 of 8 ms) climbs it back one; between the two nothing moves (the dead band, so it never flaps);
+  a climb that fails at once doubles the quiet it waits for next time (up to 16 minutes); a hidden tab's gap starts the window
+  afresh. Still blind to SANDBOX's own time and glide, and to a DETAIL chosen by hand. It watches the cosmos only: inside a
+  galaxy the cosmos is not drawn, and STARFIELDPLUS has no frame ladder of its own (a galaxy's detail on a slow machine is
+  D9 (a), later); coming back out, the gap starts its window afresh. A slow machine now steps down a window at a time (5 s), not one step a
+  minute.
+- **The + key dives into the dot nearest the middle.** At the deepest zoom the dots lie some 40 cells apart and the dive
+  reached 6 cells, so the key (which has no pointer to aim with) found a dot about one press in fifteen (the drive found it by
+  luck in 2a). It now takes the dot nearest the middle anywhere on the screen; the wheel still dives only into the dot under
+  the pointer. Section 2 of the dive check holds both; two plants (the key narrowed, the wheel widened) are red.
+- **Proof.** `Temp/check-cyclical-dive.cjs` section 7: HIGH's and LOW's dots that started in one patch hold one galaxy (over
+  a hundred dots checked); a pinned seed (patch 10, 7 of cycle 24: 2441969781) on every machine; the next cycle holds a new
+  galaxy there; the web's dots hold over 4,000 galaxies; the HOME patch's dot dives into THE universe (the very systems
+  STARFIELDPLUS makes); two dots of two patches give two galaxies, each `makeUniverse`'s at its seed; diving back into the
+  first gives the same systems and makes nothing; each galaxy's atlas asked of OMEGA's store under its own key, the HOME
+  galaxy's under `home`, STARFIELDPLUS's never. `Temp/check-cyclical-sandbox.cjs` section 6: steps down a window at a time to
+  LOW and no further; nothing climbs before a quiet minute; a quiet minute climbs one, another climbs back to HIGH; frames in
+  the dead band never climb. The API lane's own `check-cyclical-governor` and `check-cyclical-keep` (15 and 19 plants red on
+  its branch). Plants: `mutate-dive` 23 of 23 red (10 new: the + key narrowed, every galaxy's holes from THE universe's seed, the wheel widened, the seed from the dot's index, the cycle left out, another hash, home not THE universe, every galaxy the HOME galaxy, one atlas for all, nothing kept; the seed ones each caught by section 7 itself), `mutate-sandbox` 26 of 26 (the ladder never steps, never climbs back, the dead band climbs). Drive step 10 takes its pictures with every window put away (the site's own SANDBOX rule), last, after every promise: hiding the windows in the middle of a visit re-centres it, and after that two ESCs from a planet's air did not leave the visit in the browser (not reproduced in Node; told to the STARFIELD lane as a suspected STARFIELDPLUS quirk)
+  and dives into a second dot: another galaxy round a sun of another name.
+- **Not yet:** the phase layer on a galaxy (push 3: a burning dot's young galaxy, an ash dot's dying one; home always alive);
+  D9 (a)'s prefetch of the galaxy under the pointer (the 27 ms to make one falls on the dive's first frame: the hand-over's own
+  frame times are measured after it); planets' details (`bodies.ts`) are seeded from STARFIELDPLUS's own seed and a system's
+  place, so system 12 of two galaxies shares its surface rolls while its sun, orbits and planets differ (STARFIELDPLUS's to
+  change, if wanted).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
-Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (the HOME galaxy,
-THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.
+Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
+dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.
 Later STARFIELDPLUS additions that sit behind its switches (terrain, sky sound) come through STARFIELD's per-state `features`.
 | STARFIELDPLUS feature | In OMEGA | When |
 |---|---|---|
@@ -555,7 +605,8 @@ Later STARFIELDPLUS additions that sit behind its switches (terrain, sky sound) 
 | Controls and keys (wheel, arrows, ESC, settings) | yes: the cosmos's own outside, STARFIELDPLUS's inside; every STARFIELDPLUS knob in OMEGA's window (`withGalaxy`) | push 2a |
 | Hover label (`bodyUnder`, R5) | yes: the cosmos's own `probe` outside, `bodyUnder`'s names inside | push 2a |
 | The atlas (visits kept) | yes, OMEGA's own store (`debaser-cyclical`), never STARFIELDPLUS's | push 2a |
-| A galaxy of its own per dot | the HOME galaxy from every dot | push 2b (R1's `{ systems }`) |
+| A galaxy of its own per dot | yes: seeded by where the dot started, the HOME patch THE universe, kept loaded | push 2b (R1's `{ systems, holes }`) |
+| The frame governor (D9 (b)) | the cosmos only, climbing back after a quiet minute; inside a galaxy, none yet | push 2b; a galaxy's rungs D9 (a), later |
 | Sim time and speed (`simRate`, `simTime`, R7) | STARFIELDPLUS's own time inside, never frozen; SANDBOX's clock is the cosmos's | push 3: `simRate` fed by `easedRate`, on the time scale |
 | THEME's STARFIELDPLUS colours inside a galaxy | OMEGA's colours | later |
 | Thrown bodies (SANDBOX_MOST_STEP) | not yet | push 3 (MOVE) |

@@ -1,3 +1,4 @@
+import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendSky, BIGGEST_DISC } from '../starfieldplus/lensing';
@@ -58,22 +59,23 @@ export function pokeMass(age: number): number {
 }
 
 /**
- * AUTO's ladder (SPEC-starfield-2, "Fallback ladder"): DETAIL AUTO watches its own frame for the first `window` ms and then the
- * same again every `every` ms; a median over `over` ms drops it one step (HIGH, MEDIUM, LOW) and it never climbs back while the
- * page is open (`level` lives with the thread, so a new grid keeps it). The 4-pixel grid after LOW is the page's to set and is
- * not done here. `on`: the checks turn it off where they pin pictures.
+ * AUTO's ladder (SPEC-starfield-2, "Fallback ladder"; SPEC-starfield-3 D9 (b), push 2b): DETAIL AUTO watches its own frame in
+ * windows of `window` ms, back to back (`governor.ts`, PORTABLE: GOVERNOR). A window whose median frame is over `over` ms
+ * drops it one step (HIGH, MEDIUM, LOW); `every` ms of calm windows (a median at most 0.6 of `over`) climbs it back one, and
+ * a climb that fails at once doubles the quiet it waits for next time, so it never flaps. `level` lives with the thread, so
+ * a new grid keeps it. The 4-pixel grid after LOW is the page's to set and is not done here. `on`: the checks turn it off
+ * where they pin pictures.
  */
 // `least`: the fewest frames a window decides on. Kept low: a machine slow enough to need it may draw only a handful of frames
 // in five seconds (at 20, a 300 ms frame never stepped down).
 export const AUTO = { on: true, level: 0, window: 5_000, every: 60_000, over: 8, least: 5 };
 const LADDER: readonly Detail[] = ['high', 'medium', 'low'];
-/** The ladder's watch, kept with its level (a sky started again at a new grid does not watch its first five seconds again). */
-const WATCH = { samples: [] as number[], from: -1 };
+/** The ladder's watch, kept with its level (a sky started again at a new grid goes on watching where it was). */
+const GOVERNOR = newGovernor({ rungs: LADDER.length, budgetMs: AUTO.over, window: AUTO.window, least: AUTO.least, quietMs: AUTO.every });
 /** AUTO back at HIGH with its first window to come (the checks, between their runs). */
 export function resetAuto(): void {
-  AUTO.level = 0;
-  WATCH.samples = [];
-  WATCH.from = -1;
+  reset(GOVERNOR);
+  AUTO.level = rungOf(GOVERNOR);
 }
 
 /** What a black hole's mass is in suns, for the hover label (masses run from about 0.3 to 40: a few hundred thousand to tens of millions). */
@@ -983,28 +985,20 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
 const DIVIDER = 0.6;
 
 /**
- * AUTO's ladder (`AUTO`): this frame's time (from its first step to the end of its picture) goes into the window while one is
- * open; when it closes, a median over the bound drops DETAIL one step, and the next window opens a minute later.
+ * AUTO's ladder (`AUTO`): this frame's time (from its first step to the end of its picture) is fed to the governor, which says
+ * when DETAIL steps down or back up.
  */
 function watchFrame(state: CyclicalState, values: Values | undefined): void {
   const root = state.root;
   const from = root.frameFrom;
   root.frameFrom = -1;
-  if (!AUTO.on || values === undefined || values.detail !== 'auto' || from < 0 || AUTO.level >= LADDER.length - 1) return;
+  if (!AUTO.on || values === undefined || values.detail !== 'auto' || from < 0) return;
   // SANDBOX's own time (x1M, a scrub, WATCH THE CYCLE) and the glide back move the whole sky at once each frame: not the calm
-  // background's cost, so not counted (else one visit could leave the calm sky stepped down for good).
+  // background's cost, so not counted (and the gap they leave starts the governor's window afresh: `JUMP_MS`).
   if (root.sandbox.on || gliding(root.sandbox.clock, CYCLICAL_CLOCK.now())) return;
   const t = CYCLICAL_CLOCK.perf();
-  if (WATCH.from < 0) WATCH.from = t;
-  if (t < WATCH.from) return;
-  if (t - WATCH.from <= AUTO.window) {
-    WATCH.samples.push(t - from);
-    return;
-  }
-  const samples = WATCH.samples.sort((a, b) => a - b);
-  if (samples.length >= AUTO.least && samples[samples.length >> 1] > AUTO.over) AUTO.level += 1;
-  WATCH.samples = [];
-  WATCH.from = t + AUTO.every;
+  const moved = feed(GOVERNOR, t - from, t);
+  if (moved !== null) AUTO.level = moved;
 }
 
 /** A position on the screen and its copies one universe away each side, those within `reach` of the screen (`size` wide). */

@@ -31,6 +31,7 @@ if (tsc.status !== 0) {
 
 const DIVE = 'backdrops/cyclical/dive.js';
 const WORKER = 'backdrops/backdrop.worker.js';
+const GALAXIES = 'backdrops/cyclical/galaxies.js';
 // The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
@@ -38,12 +39,23 @@ const PLANTS = [
   // Luke's rules for 2a (the coordinator, R1206-08: "red first: gates toggled globally, atlas written to STARFIELDPLUS's store,
   // a hand-over that cuts").
   { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: `${NEED}('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;` },
-  { name: "the galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{}' },
-  { name: 'the galaxy made with no atlas at all', file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{ atlas: null }' },
+  { name: "the HOME galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.of\('home'\) \}/, to: '{}' },
+  { name: 'a galaxy made with no atlas at all', file: DIVE, from: /atlas: \w+\.OMEGA_ATLAS\.of\(`g\$\{seed\}`\)/, to: 'atlas: null' },
+  // Push 2b: a galaxy of its own per dot (the SPEC's "red first: wrong seed").
+  { name: 'wrong seed: the dot\'s index, not where it started', file: GALAXIES, from: /const \[c, r\] = patchOf\(matter\.qx\[i\], matter\.qy\[i\]\);\s*return patchSeed\(u, n, c, r\);/, to: 'return patchSeed(u, n, i % 94, 0);' },
+  { name: 'wrong seed: the cycle left out', file: GALAXIES, from: 'CYCLICAL_SEED, 12, u, n, c, r)', to: 'CYCLICAL_SEED, 12, u, 0, c, r)' },
+  { name: 'wrong seed: another hash', file: GALAXIES, from: 'CYCLICAL_SEED, 12, u, n, c, r)', to: 'CYCLICAL_SEED, 14, u, n, c, r)' },
+  { name: 'home is not STARFIELDPLUS\'s own universe', file: DIVE, from: /if \(seed === \w+\.HOME_SEED\)/, to: 'if (false)' },
+  { name: 'every galaxy is the HOME galaxy (push 2a\'s)', file: GALAXIES, from: 'function patchSeed(u, n, c, r) {', to: 'function patchSeed(u, n, c, r) {\n    return exports.HOME_SEED;' },
+  { name: 'one atlas for every galaxy', file: DIVE, from: /OMEGA_ATLAS\.of\(`g\$\{seed\}`\)/, to: "OMEGA_ATLAS.of('home')" },
+  { name: 'nothing kept: every dive makes its galaxy again', file: GALAXIES, from: /if \(kept !== undefined\)\s*return kept;/, to: '' },
+  { name: "every galaxy's black holes from THE universe's seed", file: GALAXIES, from: 'makeHoles)(systems, seed + 7)', to: 'makeHoles)(systems)' },
   { name: 'the hand-over cuts', file: DIVE, from: 'steps: 72,', to: 'steps: 1,' },
   // The dive and the climb.
   { name: 'the climb lands somewhere else', file: DIVE, from: /root\.cam = \{ \.\.\.root\.camTo \};/, to: '' },
   { name: 'the wheel dives at any zoom', file: DIVE, from: / && state\.cosmos\.root\.camTo\.z >= \w+\.ZOOM\.most \* 0\.999/, to: '' },
+  { name: 'the + key aims as narrowly as the wheel', file: DIVE, from: 'Math.min(env.w, env.h) / 2', to: 'exports.DIVE.reach' },
+  { name: 'the wheel reaches as far as the + key', file: DIVE, from: /aimed !== null \? exports\.DIVE\.reach :/, to: 'aimed !== null ? 1e9 :' },
   { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
   { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
   // Inside it is STARFIELDPLUS.
@@ -58,7 +70,9 @@ const PLANTS = [
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));
 const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, to));
 let bad = 0;
-for (const plant of PLANTS) {
+// MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
+const ONLY = process.env.MUTATE_ONLY;
+for (const plant of PLANTS.filter((p) => ONLY === undefined || p.name.includes(ONLY))) {
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');
   if (!has(original, plant.from)) {

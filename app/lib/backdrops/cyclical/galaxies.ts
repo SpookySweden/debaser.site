@@ -1,0 +1,97 @@
+import { makeHoles, makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
+import { get, newKeep, pin, put, unpin, type Keep } from './keep';
+import { CYCLICAL_SEED, H, hash, LATTICES, W, type Species } from './rails';
+
+/**
+ * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
+ * galaxy a dot of the web holds, and the galaxies kept loaded (D9 (c)).
+ *
+ * - **The seed.** A dot's index is not the same dot on every machine (DETAIL and SHARE change how many dots the web has), so the
+ *   dot is named by where it STARTED the cycle, on the coarsest lattice there is (LOW's matter: 94 x 47 patches of the
+ *   universe): `hash(CYCLICAL_SEED, 12, universe, cycle, patch)`. The same dot gives the same galaxy on every machine at every
+ *   DETAIL; two dots that started side by side in one patch share it (one galaxy, seen from two of its stars).
+ * - **Home.** The patch the universe's middle starts in (where the view starts, HOME_CAM) holds the HOME galaxy in every
+ *   cycle: STARFIELDPLUS's own universe, seed 1998, its 320 systems and holes made once for the page (`newStars` with no
+ *   systems), so its pictures are STARFIELDPLUS's pictures. No other patch's hash is ever 1998.
+ * - **Kept loaded.** A galaxy of its own takes about 27 ms to make on a busy SERVER (87 at worst) and holds about 800 KB
+ *   (Temp/cyclical/galaxy-cost.cjs), so the last ones are kept in the thread's memory (`keep.ts`, PORTABLE: KEEP), the one in
+ *   view pinned: diving back into a dot is instant. They are not put in the browser's storage: making one again (27 ms) is
+ *   cheaper than reading 800 KB back, and a galaxy's FINDS (its atlas) are kept there already (`omega-atlas.ts`). Only systems
+ *   and holes are kept, never a sky's state: only one galaxy state exists at a time (the SPEC; STARFIELDPLUS's module scratch
+ *   assumes one sky a thread). A galaxy's systems are never changed once made, as THE universe's never are.
+ */
+
+/** LOW's matter lattice: the patches a dot's starting place is named by. */
+export const PATCHES: readonly [number, number] = LATTICES.low.matter;
+
+/** The HOME galaxy's seed: STARFIELDPLUS's own universe. */
+export const HOME_SEED = UNIVERSE_SEED;
+
+/** The patch (column, row) a starting place falls in. */
+export function patchOf(qx: number, qy: number): [number, number] {
+  const [cols, rows] = PATCHES;
+  const c = Math.floor(((((qx / W) % 1) + 1) % 1) * cols);
+  const r = Math.floor(((((qy / H) % 1) + 1) % 1) * rows);
+  return [Math.min(cols - 1, c), Math.min(rows - 1, r)];
+}
+
+/** The patch the universe's middle starts in: home. */
+export const HOME_PATCH: readonly [number, number] = patchOf(W / 2, H / 2);
+
+/** The galaxy in patch (`c`, `r`) of cycle `n` of universe `u`. */
+export function patchSeed(u: number, n: number, c: number, r: number): number {
+  if (c === HOME_PATCH[0] && r === HOME_PATCH[1]) return HOME_SEED;
+  const seed = hash(CYCLICAL_SEED, 12, u, n, c, r);
+  return seed === HOME_SEED ? seed + 1 : seed;
+}
+
+/** The galaxy dot `i` of the web holds (`matter`: the cycle's matter, `u` and `n` its universe and cycle). */
+export function galaxySeed(u: number, n: number, matter: Species, i: number): number {
+  const [c, r] = patchOf(matter.qx[i], matter.qy[i]);
+  return patchSeed(u, n, c, r);
+}
+
+/**
+ * Which of the galaxy's `shown` suns dot `i` lands at: by where in its patch the dot started (an 8 x 8 grid inside the
+ * patch), so this too is the same on every machine, and dots of one patch land round different suns.
+ */
+export function sunOf(matter: Species, i: number, seed: number, shown: number): number {
+  const [cols, rows] = PATCHES;
+  const fx = Math.min(7, Math.floor(((((((matter.qx[i] / W) % 1) + 1) % 1) * cols) % 1) * 8));
+  const fy = Math.min(7, Math.floor(((((((matter.qy[i] / H) % 1) + 1) % 1) * rows) % 1) * 8));
+  return hash(seed, 13, fx, fy) % Math.max(1, shown);
+}
+
+export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[] };
+
+/** One galaxy's size in the keep, as measured (Temp/cyclical/galaxy-cost.cjs: about 800 KB). */
+export const GALAXY_BYTES = 800 * 1024;
+/** How much the keep holds: about thirty galaxies. */
+export const KEPT_BYTES = 24 << 20;
+
+const GALAXIES: Keep<Galaxy> = newKeep<Galaxy>({ budgetBytes: KEPT_BYTES, size: () => GALAXY_BYTES });
+
+/** How many galaxies have been made (the checks: a dive back into a kept galaxy makes none). */
+export const MADE = { count: 0 };
+
+/**
+ * Galaxy `seed`'s systems and holes, from the keep or made now, and pinned as the one in view (the last one pinned is let go).
+ * Home is not kept here: STARFIELDPLUS makes THE universe once for the page.
+ */
+export function enterGalaxy(seed: number): Galaxy {
+  pin(GALAXIES, seed);
+  const kept = get(GALAXIES, seed);
+  if (kept !== undefined) return kept;
+  const systems = makeUniverse(seed);
+  // Its black holes from a seed of its own, as STARFIELDPLUS's are from THE universe's (UNIVERSE_SEED + 7): with the default
+  // every galaxy would try the same spots for its holes.
+  const made: Galaxy = { seed, systems, holes: makeHoles(systems, seed + 7) };
+  MADE.count += 1;
+  put(GALAXIES, seed, made);
+  return made;
+}
+
+/** The galaxy in view is no longer pinned (it stays kept until the keep needs the room). */
+export function leaveGalaxy(seed: number): void {
+  unpin(GALAXIES, seed);
+}

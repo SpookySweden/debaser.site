@@ -282,6 +282,16 @@ async function browserDrive(base) {
         return text;
       };
       const inside = (text) => /SYSTEMS IN VIEW/.test(text);
+      // The pictures (--shots): every window put away by the site's own rule for SANDBOX (html[data-sandbox]: the windows, the
+      // dock's row and the corner label), so the sky fills the frame; then back as it was. A visit glides to the middle of the
+      // whole screen when the windows go (STARFIELDPLUS's spot), so the picture waits for it.
+      const bare = async (name) => {
+        if (!keepShots) return;
+        await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+        await sleep(2500);
+        await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+        await page.evaluate(() => document.documentElement.removeAttribute('data-sandbox'));
+      };
       // The = key, not +: Playwright reads a lone '+' as the joint of a key chord and presses nothing.
       for (let n = 0; n < 14; n += 1) {
         await sky('=');
@@ -289,7 +299,8 @@ async function browserDrive(base) {
       }
       await sleep(1500);
       let at = await meter();
-      // No dot within reach of the middle: the arrows pan the cosmos a little, then = again.
+      // The = key dives into the dot nearest the middle (push 2b; it was the one within 6 cells of it, a 1-in-15 chance at the
+      // deepest zoom). None on the screen: the arrows pan the cosmos a little, then = again.
       let tries = 0;
       for (; tries < 8 && !inside(at); tries += 1) {
         await sky('ArrowLeft');
@@ -298,7 +309,7 @@ async function browserDrive(base) {
         await sleep(1800);
         at = await meter();
       }
-      assert.ok(inside(at), `the = key at the deepest zoom dives into the dot in the middle (${at.slice(0, 100)})`);
+      assert.ok(inside(at), `the = key at the deepest zoom dives into the dot nearest the middle (${at.slice(0, 100)})`);
       // The visit's meter: `AT TOVUM-29 (NEW)` and its planets; `, PLANET 2` while one is followed.
       const sun = (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1];
       assert.ok(sun !== null && !/, PLANET \d/.test(at),`it lands round a sun, no planet followed (${at.slice(0, 100)})`);
@@ -345,9 +356,47 @@ async function browserDrive(base) {
       await sleep(2500);
       at = await meter();
       assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${at.slice(0, 100)})`);
+      // Push 2b: another dot, another galaxy (its own seed: Temp/check-cyclical-dive.cjs, section 7). The arrows pan the web on
+      // to other dots and = dives, until it lands round a sun of another name.
+      let other = null;
+      for (let n = 0; n < 8 && (other === null || other === sun); n += 1) {
+        for (let k = 0; k < 3; k += 1) {
+          await sky('ArrowLeft');
+          await sleep(200);
+        }
+        await sky('=');
+        await sleep(2000);
+        at = await meter();
+        other = inside(at) ? (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1] : null;
+        if (other !== null && other !== sun) break;
+        if (inside(at)) {
+          await sky('-');
+          await sleep(2500);
+        }
+      }
+      assert.ok(other !== null && other !== sun, `another dot dives into another galaxy (round ${other}, the first round ${sun})`);
       assert.deepEqual(errors, [], 'no page errors (the dive)');
+      // The pictures with every window put away (--shots), last, after every promise above: hiding the windows mid-visit
+      // re-centres the visit on the whole screen, and the ESCs from a planet's air are proved on the page as people have it.
+      // Here, in the second galaxy: round its sun, then FIND and FOLLOW, at SKYLINE, and down in the air.
+      if (keepShots) {
+        await bare('cyclical-dive-galaxy-2');
+        await sheet();
+        await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
+        await sleep(5000);
+        await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
+        await sleep(4000);
+        await shut();
+        await bare('cyclical-dive-skyline-bare');
+        for (let n = 0; n < 24; n += 1) {
+          await sky('=');
+          await sleep(150);
+        }
+        await sleep(5000);
+        await bare('cyclical-dive-air-bare');
+      }
       await context.close();
-      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -`);
+      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other})`);
       if (process.argv.includes('--dive-only')) return;
     }
     {

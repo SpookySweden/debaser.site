@@ -1,6 +1,7 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, sunOf } from './galaxies';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { readSandboxAction } from './sandbox';
 import { cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
@@ -21,10 +22,12 @@ import { cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
  * - Rate 60, STARFIELDPLUS's own (its flight is stepped a sixtieth at a time); the cosmos is stepped every second step, its
  *   30 a second as before, and not at all while it is out of sight (its rails run on the clock, so it is where it should be
  *   when it comes back).
- * - Push 2a: every dot dives into the HOME galaxy (THE universe, seed 1998), each dot to one of its suns. Push 2b gives each
- *   dot its own galaxy through STARFIELD's R1 (`newStars(w, h, { systems })`).
- * - The atlas: STARFIELDPLUS's own store is never written. The galaxy is made with OMEGA's own store (STARFIELD's R1,
- *   `newStars(w, h, { atlas })`: THE universe's systems and holes, its finds kept in `debaser-cyclical`).
+ * - Push 2b: each dot holds a galaxy of its own (`galaxies.ts`: its seed from the universe, the cycle and where the dot
+ *   started, the same on every machine), made through STARFIELD's R1 (`newStars(w, h, { systems, holes })`) and kept loaded,
+ *   so diving back is instant. The dot the universe's middle starts in holds the HOME galaxy (THE universe, seed 1998:
+ *   STARFIELDPLUS's own, its pictures dot for dot).
+ * - The atlas: STARFIELDPLUS's own store is never written. Each galaxy is made with OMEGA's own store under its own key
+ *   (STARFIELD's R1, `newStars(w, h, { atlas })`: its finds kept in `debaser-cyclical`).
  * - SANDBOX's time keys drive the cosmos; a galaxy runs on its own time, never frozen (D7).
  */
 
@@ -40,6 +43,8 @@ export type OmegaState = {
   fade: number;
   /** The dot dived into (a matter index of the cosmos), -1 before the first dive. */
   dot: number;
+  /** The galaxy's seed (`galaxies.ts`; HOME_SEED for the home galaxy), -1 before the first dive. */
+  seed: number;
   odd: boolean;
   /** The cosmos's picture during a hand-over. */
   under: Uint32Array | null;
@@ -56,17 +61,28 @@ export function galaxyShare(state: OmegaState): number {
   return state.rung === 'in' ? t : 1 - t;
 }
 
-/** Into the galaxy under `dot`: the HOME galaxy, at the far end of the PULL-BACK round the dot's sun. */
+/** The sky of galaxy `seed`: the HOME galaxy as STARFIELDPLUS makes its own, any other from the keep (or made now). */
+export function galaxyOf(seed: number, env: EngineEnv): StarState {
+  if (seed === HOME_SEED) return newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home') });
+  const { systems, holes } = enterGalaxy(seed);
+  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`) });
+}
+
+/** Into the galaxy under `dot`, at the far end of the PULL-BACK round the dot's sun. */
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
-  const galaxy = newStars(env.w, env.h, { atlas: OMEGA_ATLAS.current });
+  const cosmos = state.cosmos;
+  const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
+  if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
+  const galaxy = galaxyOf(seed, env);
   // The suns SYSTEMS shows (STARFIELDPLUS draws the first that many).
   const asked = typeof values.systems === 'number' ? values.systems : galaxy.systems.length;
   const shown = Math.max(1, Math.min(galaxy.systems.length, Math.round(asked)));
-  goTo(galaxy, dot % shown, values);
+  goTo(galaxy, sunOf(cosmos.cycle.matter, dot, seed, shown), values);
   if (galaxy.visit !== null) galaxy.visit.arrive = 1;
   holdFar(galaxy, values);
   state.galaxy = galaxy;
   state.dot = dot;
+  state.seed = seed;
   state.rung = 'in';
   state.fade = 0;
   // Motion off: no steps run between the still frames, so the hand-over is made at once, the galaxy let settle as
@@ -120,6 +136,8 @@ function settle(state: OmegaState): void {
   else if (state.rung === 'out') {
     state.rung = 'cosmos';
     state.galaxy = null;
+    // Kept, no longer pinned: the keep may let it go when it needs the room.
+    leaveGalaxy(state.seed);
   }
   state.fade = 0;
 }
@@ -177,10 +195,12 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   if (state.rung === 'cosmos') {
-    // The wheel dives into the dot under the pointer, the + key (which zooms at the middle) into the one in the middle.
+    // The wheel dives into the dot under the pointer. The + key (which zooms at the middle) has nothing to aim with, and at the
+    // deepest zoom the dots lie some 40 cells apart: it dives into the dot nearest the middle, anywhere on the screen.
     if ((action === 'wheel-in' || action === 'zoom-in') && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
-      const at = action === 'wheel-in' && env.pointer !== null ? env.pointer : { x: env.w / 2, y: env.h / 2 };
-      const dot = dotUnder(state.cosmos, at.x, at.y, env, DIVE.reach);
+      const aimed = action === 'wheel-in' ? env.pointer : null;
+      const at = aimed ?? { x: env.w / 2, y: env.h / 2 };
+      const dot = dotUnder(state.cosmos, at.x, at.y, env, aimed !== null ? DIVE.reach : Math.min(env.w, env.h) / 2);
       if (dot >= 0) {
         dive(state, dot, values, env);
         return;
@@ -233,7 +253,7 @@ export const omegaEngine: Engine<OmegaState> = {
   id: 'cyclical',
   cell: (values) => cyclicalEngine.cell(values),
   rate: () => 60,
-  init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, odd: false, under: null }),
+  init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null }),
   step: stepOmega,
   render: renderOmega,
   action: actOmega,

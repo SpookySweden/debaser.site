@@ -24,6 +24,7 @@ const SIM = 'cyclical/sim.js';
 const SANDBOX = 'cyclical/sandbox.js';
 const PROBE = 'probe.js';
 const DEF = 'cyclical/def.js';
+const GOV = 'cyclical/governor.js';
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`; `also` is a second [from, to] in the same file.
 const PLANTS = [
   // 1. The clock.
@@ -50,8 +51,9 @@ const PLANTS = [
   { name: 'a late answer is shown', file: PROBE, from: 'fresh: (id) => id === asking,', to: 'fresh: (id) => true,' },
   { name: 'the label is asked over and over', file: PROBE, from: /if \(asked \|\| time - at\.from < [\w.]*PROBE_REST_MS\)/, to: 'if (time - at.from < 500)' },
   // 6. AUTO's ladder.
-  { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level \+= 1;/, to: '$1.level += 0;' },
-  { name: 'the ladder climbs back on fast frames', file: SIM, from: /([\w.]*AUTO)\.level \+= 1;/, to: '$1.level += 1;\n    else if ($1.level > 0)\n        $1.level -= 1;' },
+  { name: 'the ladder never steps', file: SIM, from: /([\w.]*AUTO)\.level = moved;/, to: '$1.level = 0;' },
+  { name: 'the ladder never climbs back (push 2a\'s)', file: GOV, from: 'g.rung -= 1;', to: 'g.rung -= 0;' },
+  { name: 'the dead band climbs (it flaps)', file: GOV, from: 'exports.CALM = 0.6;', to: 'exports.CALM = 1;' },
   { name: 'a DETAIL chosen by hand is stepped', file: SIM, from: "values.detail !== 'auto' || ", to: '' },
   { name: 'a slow machine\'s few frames never decide', file: SIM, from: 'least: 5 }', to: 'least: 20 }' },
   { name: 'SANDBOX\'s frames counted by AUTO', file: SIM, from: 'root.sandbox.on || (0, sandbox_1.gliding)', to: 'false && (0, sandbox_1.gliding)' },

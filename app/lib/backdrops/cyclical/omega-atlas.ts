@@ -4,8 +4,9 @@ import type { AtlasStore } from '../starfieldplus/atlas';
  * CYCLICAL OMEGA's own atlas (SPEC-starfield-3, push 2a; "How it works", Saving): the systems visited inside a galaxy are kept
  * in THIS browser under CYCLICAL's own database, never STARFIELDPLUS's (`debaser-starfieldplus`), so diving through OMEGA
  * never marks STARFIELDPLUS's own atlas. The same shape as STARFIELDPLUS's store (`AtlasStore`), handed to the galaxy when it
- * is made (STARFIELD's R1: `newStars(w, h, { atlas })`), so its own code keeps its finds here. Push 2a has the home galaxy only (key `home`); 2b keys each galaxy by its
- * seed. With no IndexedDB (Node) nothing is kept; the checks swap in their own.
+ * is made (STARFIELD's R1: `newStars(w, h, { atlas })`), so its own code keeps its finds here. Each galaxy has its own key:
+ * `home` for the HOME galaxy (push 2a's), `g<seed>` for the rest (push 2b). With no IndexedDB (Node) nothing is kept; the
+ * checks swap in their own.
  */
 
 const DB = 'debaser-cyclical';
@@ -60,5 +61,7 @@ export function omegaStore(key: string): AtlasStore {
   };
 }
 
-/** The atlas the dive hands its galaxy: the home galaxy's in this browser, none in Node. Swappable for the checks. */
-export const OMEGA_ATLAS: { current: AtlasStore | null } = { current: typeof indexedDB === 'undefined' ? null : omegaStore('home') };
+/** The atlas the dive hands the galaxy kept under `key`: in this browser's OMEGA database, none in Node. Swappable for the checks. */
+export const OMEGA_ATLAS: { of: (key: string) => AtlasStore | null } = {
+  of: (key) => (typeof indexedDB === 'undefined' ? null : omegaStore(key)),
+};
