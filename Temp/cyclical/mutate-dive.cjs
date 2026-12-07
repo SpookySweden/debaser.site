@@ -32,6 +32,7 @@ if (tsc.status !== 0) {
 const DIVE = 'backdrops/cyclical/dive.js';
 const WORKER = 'backdrops/backdrop.worker.js';
 const GALAXIES = 'backdrops/cyclical/galaxies.js';
+const AIM = 'backdrops/cyclical/aim-path.js';
 // The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
@@ -91,6 +92,18 @@ const PLANTS = [
   { name: '[ < ] goes back one second, not REWIND_S', file: DIVE, from: /(\(0, \w+\.rewindBack\)\(state\.rewind, galaxy\.sb, )\w+\.REWIND_S\);/, to: '$11);' },
   { name: 'the ring kept from the last dive', file: DIVE, from: /state\.rewind = \(0, (\w+)\.newRewind\)\(\);/, to: 'state.rewind = state.rewind ?? (0, $1.newRewind)();' },
   { name: 'the LIVE reading counts nothing', file: DIVE, from: /value: galaxy\.sb\.free\.length/, to: 'value: 0' },
+  // Push 4, AIM (section 12).
+  { name: 'AIM: the line never made', file: DIVE, from: /\(0, (\w+)\.stepAimPath\)\(state\.aimPath, galaxy, gv\);/, to: '' },
+  { name: 'AIM: the line never drawn', file: DIVE, from: /\(0, (\w+)\.drawAimPath\)\(state\.aimPath, galaxy, pixels, palette, env\.w, env\.h\);/, to: '' },
+  { name: 'AIM: the throw without THROW', file: AIM, from: /v\[0\] = grab\.vx \* sim_1\.THROW;/, to: 'v[0] = grab.vx;' },
+  { name: 'AIM: the substep a whole step, not half', file: AIM, from: 'return step > 0 && Number.isFinite(step) ? step / 2 : 0;', to: 'return step > 0 && Number.isFinite(step) ? step : 0;' },
+  { name: 'AIM: STARFIELDPLUS\'s own step, not the live one', file: AIM, from: /sb\.stepper === null \? powers_1\.ownStep : ap\.stepper/g, to: 'powers_1.ownStep' },
+  { name: 'AIM: every planet flown', file: AIM, from: 'if (b === body || b.kind !== powers_1.PLANET)', to: 'if (true)' },
+  { name: 'AIM: BACKWARDS still has a line', file: AIM, from: /if \(values\.backwards === true\)\s*return 0;/, to: '' },
+  { name: 'AIM: RUSH still has a line', file: AIM, from: ' || galaxy.rushing)', to: ')' },
+  { name: 'AIM: each frame flies from the real sandbox again, not on from the copy', file: AIM, from: 'r = (0, aim_ahead_1.aimAhead)(ap.aim, ap.aim.sb, galaxy.systems', to: 'r = (0, aim_ahead_1.aimAhead)(ap.aim, ap.view, galaxy.systems' },
+  { name: 'AIM: a new line not shown while it grows', file: AIM, from: /else if \(!ap\.whole\)\s*show\(ap, false\);/, to: '' },
+  { name: 'AIM: a slow orbit planet still has a line', file: AIM, from: '&& grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3)', to: '&& false)' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
   { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, gv\);/, to: '' },

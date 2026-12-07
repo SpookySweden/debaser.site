@@ -689,6 +689,39 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   weighed instead of the nearest (the last caught the first cut: at the deepest zoom many dots lie within 40 cells, and the
   32 slots filled in list order before the dot under the pointer).
 
+### Push 4: live gravity, the aim line and [ < ] inside a galaxy (2026-12-07, CYCLICAL)
+- **What Luke sees.** Inside a galaxy, what he adds with POWERS pulls on everything else added: two planets left near each
+  other fall together, a planet flung past a sun bends round it. The corner's `[ LIVE ]` reading counts the loose bodies (up
+  to LIVE_MOST; past that the oldest goes). While he holds a body, a dotted line shows where it flies if he lets go now,
+  fading along, four dots round its end where it would fall into a system's sun. `[ < ]` on the SANDBOX strip takes the
+  galaxy back five seconds a press (a crash undone, both bodies whole again); pressed on, back to the galaxy as it was made.
+  STARFIELDPLUS's own background is unchanged (its own cap and step).
+- **How.** R4 (`starfieldplus/powers.ts`, STARFIELD's): each OMEGA galaxy gets `mostFree` LIVE_MOST and the live stepper
+  (`cyclical/live-step.ts`, from `claude/omega-api-livestep` e8ef1eda, on `cyclical/nbody.ts`): every pair of loose bodies
+  on the CPU, softening 0.05, no octree (coordinator-1206's ruling). R5 (STARFIELD, 3ba2f502) made the collisions cheap
+  (a box test first: 1000 bodies 37.6 to 7.9 ms on the PC). The stepper reads the systems' places and the free suns once a
+  pass, and marks the moving systems in a flag array (a heavy free sun pulls every system; the list's `includes` per system
+  was count times count a substep). `[ < ]`: `cyclical/sandbox-rewind.ts` (from `claude/omega-api-rewind` a6e10625), a
+  snapshot a second of the galaxy's own time, new at each dive. AIM: `cyclical/aim-ahead.ts` (from `claude/omega-api-aim`
+  5ea05b80; its sun radii now worked out once a call) flies a scratch copy ahead; `cyclical/aim-path.ts` wires it: the throw
+  the let-go gives (`THROW`, exported by STARFIELD, 48a2c518), the substep the galaxy's next step takes, the other loose
+  planets left out of the copy (their pulls are small; hundreds flown 1200 substeps ahead is too dear). Built over frames
+  for poorer hardware (D7): `AIM_WORK` a frame (about 4 ms on SERVER), the copy resumed where it stopped (the same numbers
+  as in one go); a new hold shows its line growing at once, then the last whole line stays up, moved with the body, while
+  the next is built (about ten frames apart with 320 systems shown, every frame or two with 40). None in RUSH, BACKWARDS,
+  with time stopped, or for a slow planet that the let-go sets on an orbit.
+- **Budget (SERVER, ALONE, the whole galaxy step).** Median / 95th / worst ms with N live bodies: 0: 1.86 / 3.21 / 17.6;
+  200: 4.49 / 5.26 / 7.5; 250: 5.30 / 6.03 / 13.5; 300: 6.77 / 9.99 / 13.1; 350: 7.21 / 8.01 / 12.6; 400: 8.74 / 13.29 /
+  22.5; 500: 11.29 / 13.05 / 18.7; 1000: 31.5 / 43.8 / 62.1. Holding one (the line built): 250: 9.4; 300: 10.9; 350: 12.4
+  median. LIVE_MOST is the coordinator's to set from this table (median 8 ms or less, 95th 12 or less).
+- **Proof.** `check-cyclical-dive` section 11 (LIVE_MOST held, STARFIELDPLUS's own sky keeps MOST_FREE and its own step, the
+  ring ticks untouched, a crash undone by one press and not by less, pressed on to the galaxy as made, two planets at rest
+  pull together, a new dive a new ring) and section 12 (the whole line equals the real flight point for point, worst 0, a
+  free sun bending it; built over more than two frames; a body added starts it again, shown growing; other planets left out
+  of the copy; drawn; none in RUSH, BACKWARDS, stopped time, a slow orbit planet, or with nothing held). Plants
+  (`mutate-dive`, `mutate-push4.cjs`): 9 for section 11, 11 for AIM, each red. The two brought-in modules changed here keep
+  their own checks green (`check-cyclical-live-step`, `check-cyclical-aim`).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

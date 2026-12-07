@@ -4,6 +4,7 @@ import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, typ
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
+import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
@@ -87,6 +88,8 @@ export type OmegaState = {
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
   rewind?: Rewind | null;
   liveS?: number;
+  /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
+  aimPath?: AimPath | null;
 };
 
 /** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
@@ -412,6 +415,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       state.liveS = (state.liveS ?? 0) + 1 / 60;
       rewindTick(state.rewind, galaxy.sb, state.liveS);
     }
+    if (state.rung === 'galaxy') {
+      state.aimPath ??= newAimPath();
+      stepAimPath(state.aimPath, galaxy, gv);
+    }
   }
   if (state.rung === 'in' || state.rung === 'out') {
     state.fade += 1;
@@ -432,6 +439,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   if (state.rung === 'galaxy') {
     starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
     if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
+    if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
     return;
   }
   if (state.under === null || state.under.length !== pixels.length) state.under = new Uint32Array(pixels.length);

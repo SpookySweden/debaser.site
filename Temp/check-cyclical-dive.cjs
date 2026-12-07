@@ -29,6 +29,8 @@
  *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
  *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to LIVE_MOST (500) live bodies (STARFIELDPLUS's own MOST_FREE), LIVE counts
  *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
+ *  12. push 4, AIM: a held body's dotted line is its flight if let go now, point for point (no other planets about; they are
+ *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -1083,6 +1085,114 @@ const settled = (state, values, env, most = 200) => {
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && ring() === 0, `a new dive starts a new ring (${ring()} kept)`);
   settled(state, v, env);
+}
+
+// 12. Push 4, AIM inside a galaxy: while a free body is held, the dotted line is where it flies if let go now. With no other
+// planets about it is the flight itself, point for point (the live stepper, a free sun bending it); other planets are left
+// out of the copy; nothing held, a slow planet set on an orbit, BACKWARDS, a stopped clock or RUSH: no line; it is drawn.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const AP = require(path.join(OUT, 'cyclical/aim-path.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'galaxy', 'dived into a galaxy (aim)');
+  const galaxy = state.galaxy;
+  const sb = galaxy.sb;
+  const hand = { x: centre.x + 20, y: centre.y - 10, down: true };
+  const held = envOf({ pointer: hand });
+  const loose = envOf({ pointer: { ...hand, down: false } });
+  const planet = PW.addFree(sb, PW.PLANET, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0.3, 0.5, 0.4, 0);
+  // Held well inside the universe (the galaxy's camera is out past its edge): six tenths of the way to the middle.
+  const cam = galaxy.camera;
+  const toMid = -(cam.x * cam.fx + cam.y * cam.fy + cam.z * cam.fz);
+  const grab = { what: 'free', index: 0, body: planet, depth: toMid * 0.6, vx: 9, vy: 1, vz: -4, handX: hand.x, handY: hand.y, moved: 40, shiftX: 0, shiftY: 0, shiftZ: 0, startX: 0, startY: 0, startZ: 0, orbit: false };
+  sb.grab = grab;
+  engine.step(state, v, held);
+  ok(sb.grab === grab && state.aimPath && state.aimPath.points > 0, `a held planet has a line (${state.aimPath && state.aimPath.points} points)`);
+  // A free sun to one side of where it flies, so the line is bent.
+  const [px, py, pz] = [planet.x, planet.y, planet.z];
+  const sun = PW.addFree(sb, PW.SUN, { x: px + 25, y: py + 12, z: pz }, { x: 0, y: 0, z: 0 }, 30, 1.5, 0.5, 0.5);
+  engine.step(state, v, held);
+  const ap = state.aimPath;
+  ok(ap.building && !ap.whole && ap.points > 0 && ap.points < 100, `a body added starts the line again, shown growing (${ap.points} points after one frame)`);
+  // Built over frames (D7): the real sandbox left as it is while the rest is flown.
+  const gv0 = O.galaxyValues(state, v);
+  let frames = 1;
+  while (ap.building && frames < 100) {
+    AP.stepAimPath(ap, galaxy, gv0);
+    frames += 1;
+  }
+  ok(!ap.building && ap.whole && frames > 2, `the whole line built over ${frames} frames, a frame's work each`);
+  ok(ap.others.length === 2 && ap.points > 50, `the line flown with the planet and the sun (${ap.others.length} bodies, ${ap.points} points, hit ${ap.hit})`);
+  const line = Array.from(ap.path.slice(0, ap.points * 3));
+  const points = ap.points;
+  // Let go: the next step's let-go gives the same throw, and the galaxy's own step flies it.
+  const real = [];
+  for (let k = 0; k < points * 3 && planet.alive && sun.alive; k += 1) {
+    engine.step(state, v, loose);
+    if ((k + 1) % (AP.AIM_EVERY / 2) === 0) real.push(planet.x, planet.y, planet.z);
+  }
+  ok(sb.grab === null && state.aimPath.points === 0, 'let go: no line');
+  const compared = Math.min(real.length, line.length) / 3;
+  let worst = 0;
+  for (let i = 0; i < compared * 3; i += 1) worst = Math.max(worst, Math.abs(line[i] - Math.fround(real[i])));
+  ok(compared >= 50 && worst === 0, `the line is the flight, point for point (${compared} points compared, worst ${worst})`);
+  // Bent: the middle point off the straight line from the first to the last compared.
+  {
+    const p = (i) => [line[i * 3], line[i * 3 + 1], line[i * 3 + 2]];
+    const [a, b, m] = [p(0), p(compared - 1), p(Math.floor(compared / 2))];
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const am = [m[0] - a[0], m[1] - a[1], m[2] - a[2]];
+    const len = Math.hypot(...ab);
+    const along = (am[0] * ab[0] + am[1] * ab[1] + am[2] * ab[2]) / len;
+    const off = Math.sqrt(Math.max(0, am[0] ** 2 + am[1] ** 2 + am[2] ** 2 - along ** 2));
+    ok(off > 0.05, `the sun bends it (the middle ${off.toFixed(3)} off the straight line)`);
+  }
+  // Other planets about: left out of the copy (the line still made).
+  const p2 = PW.addFree(sb, PW.PLANET, { x: planet.x, y: planet.y, z: planet.z }, { x: 0, y: 0, z: 0 }, 0.3, 0.5, 0.4, 0);
+  for (let k = 0; k < 50; k += 1) PW.addFree(sb, PW.PLANET, { x: -1000 + k * 10, y: 1000, z: 1000 }, { x: 0, y: 0, z: 0 }, 0.3, 0.5, 0.5, 0);
+  sb.grab = { ...grab, body: p2, vx: 9, vy: 1, vz: -4 };
+  engine.step(state, v, held);
+  ok(state.aimPath.points > 0 && state.aimPath.others.length === 1 + sb.free.filter((b) => b.kind !== PW.PLANET).length, `other planets left out of the copy (${state.aimPath.others.length} of ${sb.free.length} flown)`);
+  // Drawn: the frame with the line differs from the same frame without it.
+  {
+    const withLine = new Uint32Array(w * h);
+    engine.render(state, v, withLine, palette, held);
+    const keep = state.aimPath.points;
+    state.aimPath.points = 0;
+    const without = new Uint32Array(w * h);
+    engine.render(state, v, without, palette, held);
+    state.aimPath.points = keep;
+    let differ = 0;
+    for (let i = 0; i < withLine.length; i += 1) if (withLine[i] !== without[i]) differ += 1;
+    ok(differ > 0, `the line is drawn (${differ} cells)`);
+  }
+  const gv = O.galaxyValues(state, v);
+  const again = (values) => {
+    AP.stepAimPath(state.aimPath, galaxy, values);
+    return state.aimPath.points;
+  };
+  ok(again(gv) > 0, 'asked again: a line');
+  ok(again({ ...gv, backwards: true }) === 0, 'BACKWARDS: no line');
+  ok(again({ ...gv, time: 0 }) === 0, 'a stopped clock: no line');
+  galaxy.rushing = true;
+  ok(again(gv) === 0, 'RUSH: no line');
+  galaxy.rushing = false;
+  sb.grab.orbit = true;
+  sb.grab.vx = 0.5;
+  sb.grab.vy = 0;
+  sb.grab.vz = 0;
+  ok(again(gv) === 0, 'a planet let go slowly, set on an orbit: no line');
+  sb.grab.vx = 9;
+  ok(again(gv) > 0, 'thrown hard, an orbit-ready planet still has its line');
+  sb.grab = null;
+  ok(again(gv) === 0, 'nothing held: no line');
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

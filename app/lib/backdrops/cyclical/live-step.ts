@@ -1,5 +1,5 @@
 import { G, GONE, HOLE, PLANET, SUN, freeCap, massOf, type Sandbox, type Stepper } from '../starfieldplus/powers';
-import type { StarSystem } from '../starfieldplus/universe';
+import { MOST_SYSTEMS, type StarSystem } from '../starfieldplus/universe';
 import { allPairs, clearWorld, newWorld, type Forces, type World } from './nbody';
 
 /**
@@ -39,6 +39,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let slot = new Int32Array(64); // world index -> index in sb.free
   let sunIdx = new Int32Array(64); // the free suns' world indices, listed each light pass
   let sysAt = new Float64Array(0); // each shown system's place this pass (x, y, z; FAR when gone)
+  let onMoving = new Uint8Array(0); // which systems are on sb.moving this call (its `includes` per system was count x count)
   let pulls = new Float64Array(4 * 8); // moving pullers for systems: x, y, z, m
   const wellAt = { x: 0, y: 0, z: 0 };
   // What the last call's closing pull stood for: if the next call finds exactly this, that pull is the opening pull (half the cost).
@@ -185,6 +186,9 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       np += 1;
     }
     if (np > 0) {
+      if (onMoving.length < count) onMoving = new Uint8Array(Math.max(count, MOST_SYSTEMS));
+      onMoving.fill(0, 0, count);
+      for (const k of sb.moving) if (k < count) onMoving[k] = 1;
       for (let k = 0; k < count; k += 1) {
         if (sb.how[k] === GONE || k === grabbedSystem) continue;
         const system = systems[k];
@@ -205,7 +209,10 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
           sb.vel[k * 3 + 2] += dz * a * h;
           moved = true;
         }
-        if (moved && !sb.moving.includes(k)) sb.moving.push(k);
+        if (moved && onMoving[k] === 0) {
+          onMoving[k] = 1;
+          sb.moving.push(k);
+        }
       }
     }
     for (const k of sb.moving) {
