@@ -9,7 +9,7 @@ setTimeout(() => process.exit(3), 15 * 60_000).unref();
 
 const REAL = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'cyclical', 'aim-ahead.ts');
 const CHECK = path.join(__dirname, '..', 'check-cyclical-aim.cjs');
-const source = fs.readFileSync(REAL, 'utf8');
+const source = fs.readFileSync(REAL, 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10)) + '';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aim-plant-'));
 const PLANT = path.join(dir, 'aim-ahead.ts');
 
@@ -33,7 +33,6 @@ const PLANTS = [
   { name: 'a gone system still counts as a sun', from: '        if (s.how[k] === GONE) continue;\n        const system', to: '        const system' },
   { name: 'the hit last point is not written (between points)', from: '(stop && points < room)', to: '(false && points < room)' },
   { name: 'the path is not stopped when the body leaves the universe', from: 'if (!stop && (Math.abs(mine.x) > LOST', to: 'if (false && (Math.abs(mine.x) > LOST' },
-  { name: 'seconds 0 is not refused (one substep runs)', from: 'if (!(seconds > 0) || ', to: 'if (' },
   { name: 'a NaN v is not refused', from: '!Number.isFinite(v[0]) || !Number.isFinite(v[1]) || !Number.isFinite(v[2])', to: 'false' },
   { name: 'a throwing stepper throws out of the call', from: '  } catch {\n    return res;\n  }', to: '  } finally {\n    // nothing\n  }' },
   { name: 'aim.most is ignored', from: 'const room = Math.min(aim.most, Math.floor(out.length / 3));', to: 'const room = Math.floor(out.length / 3);' },

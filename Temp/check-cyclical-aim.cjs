@@ -191,6 +191,35 @@ const pullHome = (sb, systems, count, h, strength) => {
   }
 }
 
+// 1b. A pushed system close to the path moves on in the copy as it does in the real flight (sb.moving, sb.vel, sb.off are copied).
+{
+  const systems = [system(18, 0, 0, 5), system(-40, 0, 25, 3)];
+  const w = (() => {
+    const sb = P.newSandbox();
+    sb.off[2] = 2;
+    sb.vel[0] = 0;
+    sb.vel[2] = 6;
+    sb.moving.push(0);
+    const body = P.addFree(sb, P.PLANET, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0.01, 0.2, 0, 0);
+    return { sb, systems, body, count: 2 };
+  })();
+  const v = [0, 0, -3];
+  const out = new Float64Array(1800);
+  const got = A.aimAhead(A.newAim(), w.sb, systems, 2, 1, P.ownStep, w.body, v, 4, 1 / 60, out, 6);
+  assert.equal(got.hit, -1);
+  const real = realFlight(w, P.ownStep, v, 4, 1 / 60, 6, 1);
+  assert.equal(got.points, real.length, '1b: points');
+  let worst = 0;
+  for (let i = 0; i < real.length; i += 1) for (let a = 0; a < 3; a += 1) worst = Math.max(worst, Math.abs(out[i * 3 + a] - real[i][a]));
+  assert.ok(worst <= 1e-12, `1b: the path is ${worst} from the real flight with a pushed system`);
+  // And the pushed system really did matter (the same flight with it held still is elsewhere).
+  const still = { ...w, sb: P.newSandbox() };
+  still.sb.free = w.sb.free.map((b) => ({ ...b }));
+  still.body = still.sb.free[0];
+  const flat = realFlight(still, P.ownStep, v, 4, 1 / 60, 6, 1);
+  assert.ok(Math.hypot(flat[flat.length - 1][0] - real[real.length - 1][0], flat[flat.length - 1][2] - real[real.length - 1][2]) > 0.05, '1b: the pushed system moves the path');
+}
+
 // 2. The sandbox is bit-for-bit unchanged (frozen objects, the held body grabbed).
 {
   const snap = (w) => ({
