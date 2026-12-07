@@ -49,7 +49,8 @@
  *   CAMVIEW     a camera placed where the disc's own view looks from draws what the disc draws (CAMVIEW_SAME of the
  *            cells, two distances, the planet turned and leaning); low below SKY every cell whose ray meets the ground is
  *            drawn, the ground fills CAMVIEW_GROUND of the screen and the horizon crosses it; with no air nothing is drawn
- *            more than CAMVIEW_OFF cells clear of the planet, nor where a ray points away from it
+ *            more than CAMVIEW_OFF cells clear of the planet, nor where a ray points away from it, nor anything looking
+ *            straight up
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -475,7 +476,7 @@ function claims(L) {
     claim('TIME', Math.abs(T.timeEase(1 + T.EASE_FLOOR / 10) - 1 / 600) < 1e-12, 'below the floor the ease moves');
     // (T3d) terrainEase, the TimeEase shape (height above the ground): the same factor a radius on, so the ground is the floor.
     for (const h of [0, T.EASE_FLOOR, 0.01, 0.4, 1.4, 1e6]) claim('TIME', T.terrainEase(h) === T.timeEase(1 + h), `terrainEase(${h}) is ${T.terrainEase(h)}, timeEase(${1 + h}) ${T.timeEase(1 + h)}`);
-    claim('TIME', T.terrainEase(0) === T.EASE_BOTTOM && T.terrainEase(1.4) === 1, `terrainEase: ${T.terrainEase(0)} at the ground (wanted the bottom, ${T.EASE_BOTTOM}), ${T.terrainEase(1.4)} at a height of 1.4 radii (wanted 1)`);
+    claim('TIME', Math.abs(T.terrainEase(0) - T.EASE_BOTTOM) < 1e-12 && T.terrainEase(1.4) === 1, `terrainEase: ${T.terrainEase(0)} at the ground (wanted the bottom, ${T.EASE_BOTTOM}), ${T.terrainEase(1.4)} at a height of 1.4 radii (wanted 1)`);
     const N = 4000;
     const top = Math.log(T.EASE_FROM - 1 + 0.2);
     const bottom = Math.log(T.EASE_FLOOR / 4);
@@ -1087,6 +1088,16 @@ function claims(L) {
     let clear = 0;
     let drawnClear = 0;
     for (let i = 0; i < bare.length; i += 1) if (kind[i] === 2) (clear += 1), bare[i] !== 0 && (drawnClear += 1);
+    // Looking straight up from the same height (the user's tilt can raise the view): every ray points away from the planet,
+    // though its line run backward meets it, so with no air nothing at all is drawn.
+    const ul = Math.hypot(cb.px, cb.py, cb.pz);
+    const [ux, uy, uz] = [cb.px / ul, cb.py / ul, cb.pz / ul];
+    const [wx, wy, wz] = [uy * cb.rz - uz * cb.ry, uz * cb.rx - ux * cb.rz, ux * cb.ry - uy * cb.rx];
+    const up = new Uint32Array(W * H);
+    settle(T.makeTerrainState(), up, W, H, { ...v, airHeight: 0, camera: { ...cb, fx: ux, fy: uy, fz: uz, dx: wx, dy: wy, dz: wz } });
+    let drawnUp = 0;
+    for (let i = 0; i < up.length; i += 1) if (up[i] !== 0) drawnUp += 1;
+    claim('CAMVIEW', drawnUp === 0, `looking straight up with no air, ${drawnUp} cells were drawn (ground met behind the camera)`);
     if (camviewSeen.length === 0) camviewSeen.push({ same, ground: ground / pix.length, holes, clear, drawnClear });
     if (process.env.TERM_DEBUG) console.log('CAMVIEW same', same.map((s) => s.toFixed(4)), 'ground', (ground / pix.length).toFixed(3), 'holes', holes, 'clear', clear, 'drawn clear', drawnClear, 'horizon', horizon);
     same.forEach((s, n) => claim('CAMVIEW', s >= CAMVIEW_SAME, `a camera at the disc's viewpoint (view ${n + 1}) drew ${(s * 100).toFixed(2)}% of the cells as the disc does (wanted ${CAMVIEW_SAME * 100}%)`));

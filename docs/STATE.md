@@ -328,7 +328,7 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   slows time near the ground (1 from 2.4 radii out, a day in ~10 minutes at the floor; CYCLICAL owns the readout) and
   `terrain/camera.ts` grabs the ground, springs every move, never locks at a pole. T3d: the globe drawn through that
   camera from any height, with the horizon and the air above it (`--low` prints 1.4 to 1.01 radii); without a camera
-  every frame unchanged. `Temp/check-starfield-terrain.cjs` 493 claims, 33 planted faults caught. Gaming PC,
+  every frame unchanged. `Temp/check-starfield-terrain.cjs` 494 claims, 33 planted faults caught. Gaming PC,
   alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
   (PRESENTABLE's terrain step: T7). Known: desert worlds flat (T4, cloud lane A). Next: OMEGA's `features.terrain` hooks (H2-H4), then T4.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the

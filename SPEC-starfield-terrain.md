@@ -328,7 +328,8 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   claim, judged against plain ray arithmetic in the check: a camera at the disc's own viewpoint, the planet turned and
   leaning, draws 99.90% and 100% of the cells as the disc does (bar 99.5%, at 2.4 and 1.6 radii); low at 0.06 radii every
   cell whose ray meets the ground is drawn (no holes; ground 62% of the screen, bar 30%, the horizon across it); with no air
-  no cell more than 2 cells clear of the planet or looking away from it is drawn (0 of 11,742). Red first: the basis turned
+  no cell more than 2 cells clear of the planet or looking away from it is drawn (0 of 11,742), nor any looking
+  straight up from 0.06 radii (where every ray's line run backward meets the planet). Red first: the basis turned
   by M instead of its transpose, every block taken as wholly on the ground, and ground met behind the camera each turn
   CAMVIEW red. `node scripts/starfield-terrain.cjs --low <s> <p>` prints 1.4, 1.1, 1.03 and 1.01 radii at four lights
   (a settled frame 5-11 ms at 1366 on a busy machine; the alone figure goes with the gate). `terrainEase` (time.ts) is
