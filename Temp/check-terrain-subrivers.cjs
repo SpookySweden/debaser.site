@@ -894,14 +894,24 @@ const getPatches = () => {
   }
   // A net made active by hand but not baked, with its heights all land: still nothing.
   const forced = R.makeRivers(temperate[0]);
-  forced.height.fill(0.3);
-  forced.down.fill(1);
-  forced.flow.fill(1);
-  forced.rain.fill(1);
-  for (let i = 0; i < 2000; i += 1) {
-    S.subriverAt(forced, pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2], FPU, out);
-    assert.ok(out.river === 0 && out.carve === 0, 'a stream on a net with data but not baked');
+  for (const key of ['height', 'filled', 'rain', 'down', 'flow', 'tEnd', 'lake', 'nbr', 'area', 'fp']) forced[key].set(tA[key]);
+  forced.active = true;
+  forced.baked = false;
+  let forcedHits = 0;
+  for (const pt of getPatches()) {
+    for (let k = 0; k < NPX * NPX; k += 7) {
+      if (pt.sub[k] < 0.05) continue;
+      const x = pt.pts[k * 3];
+      const y = pt.pts[k * 3 + 1];
+      const z = pt.pts[k * 3 + 2];
+      S.subriverAt(tA, x, y, z, FPU, out);
+      const had = out.river;
+      S.subriverAt(forced, x, y, z, FPU, out);
+      if (had > 0.05) forcedHits += 1;
+      assert.ok(out.river === 0 && out.carve === 0, 'a stream on a net with all its data but not baked');
+    }
   }
+  assert.ok(forcedHits > 200, 'the unbaked test found streams to hide (' + forcedHits + ')');
   lines.push(`DRY ok: 0 in ${seaCells} sea cells and on ${lakePts} lake points; ${seaShown} of ${sea} points really under the sea show a stream (${((100 * seaShown) / sea).toFixed(2)}%, bound ${SEA_SHARE * 100}%: the grid's coast); 0 on ${inactive} points of ${dry.map((d) => d.kind).join('/')} worlds and ${unbaked} of an unbaked net`);
 }
 

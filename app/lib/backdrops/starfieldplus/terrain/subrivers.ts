@@ -11,24 +11,24 @@
  * and Genevaux et al.'s hierarchical river drawing are the idea: each finer level is a branch that runs into the next coarser
  * one at an acute angle, so the whole is one tree). Level 0 is the cell's own channel (rivers.ts's segment from P[s] toward
  * P[down[s]]); level 1 has SUB_BRANCH[0] branches that end ON it; each branch has SUB_BRANCH[k] children that end ON it, and
- * so on for SUB_LEVELS levels (each a little over half the length of its parent: about a third of a cell, then a fifth, a ninth, a sixteenth).
+ * so on for SUB_LEVELS levels (each about half to two thirds the length of its parent, and each a chain of three bent chords).
  * Everything of a cell is generated from hash32(world seed, cell index, segment, k): nothing is stored in the net, and the
  * same cell always grows the same tree whatever the footprint (the footprint only chooses how many levels are looked at).
  *
  * FLOW is handed down. A branch's flow along it is mouth * (G + (1 - G) t^2): G of the mouth's flow at its head, all of it at
- * the mouth, never falling downstream. The level-1 branches of a cell share at most 0.9 of the cell's own rain (rain[s]; it
+ * the mouth, never falling downstream. The level-1 branches of a cell share at most SUB_SHARE (0.95) of the cell's own rain (rain[s]; it
  * already carries the cell's share of the sphere), each at most SUB_MAX (under LINE_HALF, where riverAt's own lines begin);
- * a branch's children share at most 0.9 * G of its mouth flow. So whatever joins a parent is at most the parent's flow
+ * a branch's children share at most SUB_SHARE * G of its mouth flow. So whatever joins a parent is at most the parent's flow
  * where it joins (it is at most the parent's head flow), and never reaches LINE_HALF.
  *
  * SPACE. The point is first moved by rivers.ts's own meander (copied: the same octaves, so every bend of a coarse channel is
  * every sub-channel's bend too and they stay joined); in that moved space the main channel and every branch are straight
  * chords joined end to end, distances taken along the sphere (the chord's sag below the surface is not counted). A join is
  * exact there. Across a cell's edge nothing is cut: a query looks at the cell of the moved point and its eight neighbours
- * (the table rivers.ts baked, across cube faces too), and a tree reaches at most about 2 cells from its cell's centre at the very most.
+ * (the table rivers.ts baked, across cube faces too), and a tree is looked for within REACH (2) cells of its cell's centre.
  *
  * SHOWN. A channel's width is RIVER_WIDTH * sqrt(flow); it shows only once that is over about a footprint and is fully there
- * at two (smooth), is drawn at least LINE_W * 0.6 footprints wide, and everything is 0 from LINE_FP up (fading in over its
+ * at one and a half (smooth), is drawn at least LINE_W footprints wide, and everything is 0 from LINE_FP up (fading in over its
  * last half), so from orbit nothing changes. A cell's tree fades in with its main channel's flow (LINE_HALF to LINE_SHOW: the
  * same ramp riverAt draws its own thin lines with), so a tree never hangs on a channel riverAt does not draw. None on the
  * sea, on lakes or within three quarters of a cell of them, none on a net that is not active (airless, volcanic, metal, gas)
