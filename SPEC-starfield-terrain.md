@@ -290,3 +290,27 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   least 6.9 on average, 70% of T2's 9.91 (measured 8.06; T3b's palette 2.52, red first); T3b's near-white highlands and
   the longer lit steps off each turn it red. Temperate and desert prints are unchanged pixel for pixel; ATMOSPHERE LOW
   airless looks as before.
+- **T3c: THE CAMERA AND TIME, AS PURE MODULES** (2026-12-07, behind `TERRAIN.on`; nothing is drawn through them yet:
+  T3d makes `globe.ts` draw through the camera, and STARFIELD wires them into OMEGA). `time.ts` (Q1, the split with
+  CYCLICAL): ONE pure function, `timeEase(away, floor?)`: 1 from 2.4 radii out (`away` is the distance from the
+  planet's middle in radii, as GlobeView.away, so 1 is the ground), then a smootherstep in log height down to 1/600 at the
+  floor (a day in about ten minutes when the orbit runs a day a second); no label and no drawing (CYCLICAL owns the rate,
+  the readout and its drawing). `camera.ts` (Q3, "Grab the ground"): the pose lives in the planet's frame (a ground
+  point, a heading carried along by parallel transport, so no world up and no pole lock, log height, the user's tilt);
+  every aim is reached through a critically damped spring (pan 0.25 s, height 0.35 s, turn 0.3 s). Tilt follows height:
+  straight down at 2.4 radii, the horizon about a third from the top at SKY (1.1) and below, held on screen. Drag grabs the
+  ground (the point under the pointer stays under it; one drag move is capped at 3 heights, and a cut move re-grabs),
+  letting go glides, the wheel takes the same share off the height each notch (26 from 2.4 radii to the floor) toward the
+  pointer, right-drag turns and tilts, arrows pan, idle near the ground drifts slowly after 8 s. `cameraFromOrbit` is
+  the hand-over at 2.4 radii (exact, no step); `worldBasis` turns the planet-frame basis into the scene's, so the land
+  turns with the planet (co-rotation). TIME claim: exactly 1 from 2.4 radii out, never rising coming down, 1/600 at the
+  floor, no step over 1% across 4,000 even steps in log height (worst 0.34%). CAMERA claim: 1,000 seeded random drags,
+  wheels, turns and pans: every grabbed point held to 1e-14 (601 holds), at most 15% of drag moves cut (58 of 659), the
+  horizon on screen in all 15,176 frames below SKY, no frame turning more than 0.2 rad (worst 0.125), moving more than 8
+  heights (worst 6.0) or changing height by more than 0.12 in log (worst 0.074), 35 pole crossings with no lock, the land
+  not sliding, the hand-over exact. Red first: time in eight steps, a bottom ten times too fast, springs off, the heading
+  locked to north (the pole lock), co-rotation off and the hold never pinned each turn their claim red. The credit review
+  found two let-go faults, both fixed and claimed red first: a still pointer sends no moves, so a pan's last speed was
+  flung on let-go after a pause (0.9 of a height; now the held speed fades over 0.1 s, HOLD_FADE: 2e-7), and after a hold
+  past 8 s the idle drift began the moment the ground was let go (letting go now counts as input). Hooks H2-H4 now go
+  to OMEGA's per-state `features.terrain` (STARFIELDPLUS is frozen at tag starfieldplus-1).

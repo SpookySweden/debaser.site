@@ -7,6 +7,7 @@
  * T2, THE GLOBE (ORBIT and ATMOSPHERE): `terrainDraw` draws a world over its disc, from tiles baked in slices (`tiles.ts`),
  * with its air (`atmosphere.ts`). Everything a view keeps is in a `TerrainState` (`makeTerrainState`) the StarState holds;
  * module level holds only the shared gate and scratch (safe: one galaxy state per thread, SPEC-3).
+ * T3, THE CAMERA: `timeEase` (`time.ts`), how much slower time runs close in (CYCLICAL owns the rate and its readout).
  */
 export { RELIEF, OUT, fibonacci, footprintOf, kindOf, lightOf, makeWorld, radiiOf, sample, type World, type WorldKind } from './planet';
 export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt, climateAt, isSea, lightsCanBe, meansOf, slopeOfOut, BIOME_FOOTPRINT, type Biome, type Means } from './biome';
@@ -16,6 +17,31 @@ export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, 
 export { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';
 export { BAKE_MS, STRIDE, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
+export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, timeEase } from './time';
+export {
+  CAMERA_FROM,
+  CAMERA_SKY,
+  DRAG_MOST,
+  IDLE_AFTER,
+  NOTCHES,
+  awayOf,
+  cameraBasis,
+  cameraClimb,
+  cameraDrag,
+  cameraFromOrbit,
+  cameraGrab,
+  cameraLetGo,
+  cameraPan,
+  cameraStep,
+  cameraTurn,
+  cameraWheel,
+  groundAt,
+  makeCamera,
+  tiltOf,
+  worldBasis,
+  type CameraBasis,
+  type TerrainCamera,
+} from './camera';
 
 /**
  * The gate, shared by every importer in a thread (never toggled per state). Off until T2 draws anything: with it off every

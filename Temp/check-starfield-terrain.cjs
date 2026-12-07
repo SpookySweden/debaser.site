@@ -40,13 +40,18 @@
  *            colour spread at least CONTRAST_VIVID under a mint and an orchid world
  *   RELIEF      (T3b2) an airless world from orbit, where the sun is high: neighbouring highland cells differ by at least
  *            RELIEF_LEAST in lightness on average (crater rims and shadows read; T3b's near-white highlands: 2.52)
+ * T3, THE CAMERA (camera.ts, time.ts):
+ *   TIME        the ease is exactly 1 from 2.4 radii out, never rises coming down, is 1/600 at the floor, never steps
+ *   CAMERA      1,000 seeded random drags, wheels, turns and pans: the point grabbed stays under the pointer, the horizon
+ *            on screen below SKY, no frame jump, no pole lock, the land does not slide, the hand-over at 2.4 radii exact;
+ *            let go after holding still, the camera neither glides on nor starts its idle drift at once
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
  * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
- * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria) is patched into a copy of the compiled code and must turn its claim red.
+ * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease or a bottom ten times too fast) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -79,6 +84,14 @@ const CONTRAST_MARIA = 2.5;
 const CONTRAST_VIVID = 78;
 /** RELIEF: the least mean lightness step between neighbouring sunlit highland cells (mu 0.6 up) of an airless world from orbit: 70% of T2's. Measured 2026-12-06: 8.06 (T2's palette, 93b80f13: 9.91; T3b's, f24387dc: 2.52). */
 const RELIEF_LEAST = 6.9;
+/** TIME: the most one of 4,000 even steps in log height may change the ease, as a log (0.01: 1%). Measured: see the final line. */
+const TIME_STEP = 0.01;
+/** CAMERA: the most the view may turn (radians), the camera move (a share of its height) and the height change (log) in one frame. Measured 2026-12-06: 0.125, 6.0 (two moves cut at DRAG_MOST, 3 heights each) and 0.074. */
+const CAM_TURN = 0.2;
+const CAM_MOVE = 8;
+const CAM_HEIGHT = 0.12;
+/** CAMERA: the share of drag moves that may be cut short (near the horizon, DRAG_MOST). Measured 2026-12-06: 58 of 659 (8.8%) in the random walk, whose presses often fall near the horizon. */
+const CAM_CUT = 0.15;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -444,6 +457,217 @@ function claims(L) {
     claim('CONTRAST', vividLeast >= CONTRAST_VIVID, `the living biomes' middle tones spread only ${vividLeast.toFixed(1)} (wanted ${CONTRAST_VIVID})`);
   }
 
+  // TIME (T3, Q1 as split by coordinator-1206): the ease factor is exactly 1 from 2.4 radii out, never rises as the camera
+  // comes down, falls to the bottom value (a day in about ten minutes at one day a second) at the floor, and never steps:
+  // over 4,000 even steps in log height no step changes it by more than TIME_STEP of its own size.
+  {
+    for (const away of [2.4, 2.41, 3, 10, 1e6, Infinity]) claim('TIME', T.timeEase(away) === 1, `away ${away}: the ease is ${T.timeEase(away)}, not 1`);
+    claim('TIME', Math.abs(T.timeEase(1 + T.EASE_FLOOR) - 1 / 600) < 1e-12, `at the floor the ease is ${T.timeEase(1 + T.EASE_FLOOR)}, not 1/600`);
+    claim('TIME', Math.abs(T.timeEase(1 + T.EASE_FLOOR / 10) - 1 / 600) < 1e-12, 'below the floor the ease moves');
+    const N = 4000;
+    const top = Math.log(T.EASE_FROM - 1 + 0.2);
+    const bottom = Math.log(T.EASE_FLOOR / 4);
+    let rises = 0;
+    let worst = 0;
+    let was = T.timeEase(1 + Math.exp(top));
+    for (let n = 1; n <= N; n += 1) {
+      const e = T.timeEase(1 + Math.exp(top + ((bottom - top) * n) / N));
+      if (e > was + 1e-15) rises += 1;
+      worst = Math.max(worst, Math.abs(Math.log(e / was)));
+      was = e;
+    }
+    timeSeen.push({ worst });
+    timeSeen[timeSeen.length - 1].bottom = T.timeEase(1 + T.EASE_FLOOR);
+    claim('TIME', rises === 0, `the ease rises ${rises} times as the camera comes down`);
+    claim('TIME', worst < TIME_STEP, `one step in log height changes the ease by ${(Math.exp(worst) * 100 - 100).toFixed(2)}% (a step; wanted under ${(Math.exp(TIME_STEP) * 100 - 100).toFixed(2)}%)`);
+  }
+
+  // CAMERA (T3, SPEC "The camera near a planet", Q3 "Grab the ground"): 1,000 seeded random drags, wheels, turns, pans and
+  // idles, 60 frames a second, judged on what the camera does:
+  //  - the point grabbed stays under the pointer while held (to 1e-9);
+  //  - below SKY the horizon is always on the screen (a ray up the screen's top edge misses the planet, one at the bottom
+  //    hits it);
+  //  - no frame jumps: the view turns at most CAM_TURN radians a frame, the camera moves at most CAM_MOVE of its height, the
+  //    height changes at most CAM_HEIGHT (as a log);
+  //  - no pole lock: drags straight over both poles, the heading always a unit vector along the ground, nothing NaN;
+  //  - the land does not slide: with the planet turning and no input, the ground under the screen's middle stays put;
+  //  - the hand-over at 2.4 radii is the orbit's view exactly, and the tilt starts from nothing there.
+  {
+    let seed = 0x7e44a1;
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const FOV = 0.5;
+    const DT = 1 / 60;
+    const basis = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+    const cam = T.makeCamera(0.3, 0.5, 0.81, 0, 0, 1, 2.3, 0.00005);
+    let b0 = T.cameraBasis(cam, basis());
+    let heldWrong = 0;
+    let heldTried = 0;
+    let horizonWrong = 0;
+    let horizonSeen = 0;
+    let worstTurn = 0;
+    let worstMove = 0;
+    let worstHeight = 0;
+    let broken = 0;
+    let lowSeen = 0;
+    let doing = 'start';
+    let dragMoves = 0;
+    let dragCut = 0;
+    let moveBy = '';
+    let heldWorst = 0;
+    const p = new Float64Array(3);
+    const top = new Float64Array(3);
+    const frame = () => {
+      const lhWas = cam.lh;
+      T.cameraStep(cam, DT, FOV);
+      const b = T.cameraBasis(cam, basis());
+      const vals = [...cam.g, ...cam.t, cam.lh, cam.user, b.fx, b.fy, b.fz, b.px];
+      if (vals.some((x) => !Number.isFinite(x)) || Math.abs(Math.hypot(...cam.t) - 1) > 1e-9 || Math.abs(cam.t[0] * cam.g[0] + cam.t[1] * cam.g[1] + cam.t[2] * cam.g[2]) > 1e-9) broken += 1;
+      const h = Math.exp(cam.lh);
+      worstTurn = Math.max(worstTurn, Math.acos(Math.min(1, b.fx * b0.fx + b.fy * b0.fy + b.fz * b0.fz)), Math.acos(Math.min(1, b.dx * b0.dx + b.dy * b0.dy + b.dz * b0.dz)));
+      const moved = Math.hypot(b.px - b0.px, b.py - b0.py, b.pz - b0.pz) / h;
+      if (moved > worstMove) moveBy = `${doing} at height ${h.toExponential(2)}`;
+      worstMove = Math.max(worstMove, moved);
+      worstHeight = Math.max(worstHeight, Math.abs(cam.lh - lhWas));
+      if (1 + h <= T.CAMERA_SKY) {
+        lowSeen += 1;
+        horizonSeen += 1;
+        const sky = T.groundAt(cam, 0, -1, top, b);
+        const land = T.groundAt(cam, 0, 1, p, b);
+        if (sky || !land) horizonWrong += 1;
+      }
+      b0 = b;
+    };
+    for (let n = 0; n < 1000; n += 1) {
+      const kind = rnd();
+      if (kind < 0.4) {
+        // A drag: press, a few small moves, let go.
+        const u = rnd() * 1.6 - 0.8;
+        const v = rnd() * 1.6 - 0.8;
+        doing = 'drag';
+        if (T.cameraGrab(cam, u, v)) {
+          let x = u;
+          let y = v;
+          const moves = 2 + Math.floor(rnd() * 10);
+          for (let m = 0; m < moves; m += 1) {
+            x = Math.max(-1, Math.min(1, x + (rnd() - 0.5) * 0.12));
+            y = Math.max(-1, Math.min(1, y + (rnd() - 0.5) * 0.12));
+            const done = T.cameraDrag(cam, x, y, DT);
+            if (done !== 'off') dragMoves += 1;
+            if (done === 'cut') dragCut += 1;
+            frame();
+            if (done === 'held' && T.groundAt(cam, x, y, p)) {
+              heldTried += 1;
+              const held = cam.held;
+              const off = Math.hypot(p[0] - held[0], p[1] - held[1], p[2] - held[2]);
+              heldWorst = Math.max(heldWorst, off);
+              if (off > 1e-9) heldWrong += 1;
+            }
+          }
+          T.cameraLetGo(cam);
+        }
+      } else if (kind < 0.7) (doing = 'wheel'), T.cameraWheel(cam, Math.round((rnd() - 0.35) * 6), rnd() * 1.6 - 0.8, rnd() * 1.6 - 0.8);
+      else if (kind < 0.85) (doing = 'turn'), T.cameraTurn(cam, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.4);
+      else if (kind < 0.95) (doing = 'pan'), T.cameraPan(cam, Math.round((rnd() - 0.5) * 2), Math.round((rnd() - 0.5) * 2));
+      const frames = 1 + Math.floor(rnd() * 30);
+      for (let f = 0; f < frames; f += 1) frame();
+    }
+    // Over both poles: from the equator straight north and on, a drag at a time; the camera must come out the far side.
+    const polar = T.makeCamera(1, 0, 0, 0, 0, 1, 1.05, 0.00005);
+    let crossed = 0;
+    let wasZ = 0;
+    let polarTurn = 0;
+    let pb = T.cameraBasis(polar, basis());
+    for (let n = 0; n < 4000; n += 1) {
+      T.cameraPan(polar, 0, 1);
+      T.cameraStep(polar, DT, FOV);
+      const b = T.cameraBasis(polar, basis());
+      polarTurn = Math.max(polarTurn, Math.acos(Math.min(1, b.fx * pb.fx + b.fy * pb.fy + b.fz * pb.fz)));
+      pb = b;
+      if (![...polar.g, ...polar.t].every(Number.isFinite)) broken += 1;
+      const z = polar.g[0];
+      if (wasZ > 0 && z <= 0) crossed += 1;
+      wasZ = z;
+    }
+    // The land does not slide: the planet turns (about a leaning axis), the camera settled, no input.
+    const still = T.makeCamera(0.2, 0.9, 0.4, 0, 0, 1, 1.02, 0.00005);
+    T.cameraStep(still, DT, FOV);
+    const ground0 = new Float64Array(3);
+    T.groundAt(still, 0.2, 0.1, ground0);
+    let slid = 0;
+    for (let n = 1; n <= 120; n += 1) {
+      const a = n * 0.05;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      // The planet's turn: about z, then leaned 0.4 about x.
+      const cl = Math.cos(0.4);
+      const sl = Math.sin(0.4);
+      const m = [c, -s, 0, cl * s, cl * c, -sl, sl * s, sl * c, cl];
+      const world = T.worldBasis(T.cameraBasis(still, basis()), m, basis());
+      // Back into the planet's frame through the planet's turn now, the ray through the same screen point.
+      const back = (x, y, z) => [m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z];
+      const k = Math.tan(FOV);
+      const [px, py, pz] = back(world.px, world.py, world.pz);
+      let [dx, dy, dz] = back(world.fx + (0.2 * world.rx + 0.1 * world.dx) * k, world.fy + (0.2 * world.ry + 0.1 * world.dy) * k, world.fz + (0.2 * world.rz + 0.1 * world.dz) * k);
+      // The sky's own frame stays put (the planet turns under it): what the camera sees is the planet as it now is.
+      const l = Math.hypot(dx, dy, dz);
+      dx /= l;
+      dy /= l;
+      dz /= l;
+      const pd = px * dx + py * dy + pz * dz;
+      const sd = -pd - Math.sqrt(Math.max(0, pd * pd - (px * px + py * py + pz * pz - 1)));
+      const g = [px + sd * dx, py + sd * dy, pz + sd * dz];
+      if (Math.hypot(g[0] - ground0[0], g[1] - ground0[1], g[2] - ground0[2]) > 1e-9) slid += 1;
+    }
+    // The hand-over: the orbit's camera along dir with up along up, at 2.4 radii, looking at the middle.
+    const dir = [0.48, -0.6, 0.64];
+    const up = [0.8 / Math.hypot(0.8, 0.64), 0.64 / Math.hypot(0.8, 0.64), 0];
+    const hand = T.cameraBasis(T.cameraFromOrbit(dir, up, 2.4, 0.00005), basis());
+    const handOff = Math.max(Math.abs(hand.fx + dir[0]), Math.abs(hand.fy + dir[1]), Math.abs(hand.fz + dir[2]), Math.abs(hand.px - 2.4 * dir[0]), Math.abs(hand.pz - 2.4 * dir[2]), Math.abs(hand.dx + up[0]), Math.abs(hand.dy + up[1]));
+    // Letting go after holding still (the credit review of 1aeb63ce): a fast drag, then the pointer held still with the button
+    // down for 1.5 s (no move events come from a still pointer), then let go: the camera must not glide on.
+    const rest = T.makeCamera(0.2, 0.9, 0.4, 0, 0, 1, 1.02, 0.00005);
+    for (let n = 0; n < 30; n += 1) T.cameraStep(rest, DT, FOV);
+    T.cameraGrab(rest, 0, 0.2);
+    for (let n = 1; n <= 6; n += 1) {
+      T.cameraDrag(rest, n * 0.05, 0.2, DT);
+      T.cameraStep(rest, DT, FOV);
+    }
+    for (let n = 0; n < 90; n += 1) T.cameraStep(rest, DT, FOV);
+    const restG = Float64Array.from(rest.g);
+    T.cameraLetGo(rest);
+    for (let n = 0; n < 60; n += 1) T.cameraStep(rest, DT, FOV);
+    const restGlide = Math.hypot(rest.g[0] - restG[0], rest.g[1] - restG[1], rest.g[2] - restG[2]) / Math.exp(rest.lh);
+    // ...and the idle drift waits IDLE_AFTER from the let-go, not from the last move before a long hold.
+    const wait = T.makeCamera(0.2, 0.9, 0.4, 0, 0, 1, 1.02, 0.00005);
+    for (let n = 0; n < 30; n += 1) T.cameraStep(wait, DT, FOV);
+    T.cameraGrab(wait, 0, 0.2);
+    for (let n = 0; n < 60 * (T.IDLE_AFTER + 1); n += 1) T.cameraStep(wait, DT, FOV);
+    const waitG = Float64Array.from(wait.g);
+    T.cameraLetGo(wait);
+    for (let n = 0; n < 60; n += 1) T.cameraStep(wait, DT, FOV);
+    const waitDrift = Math.hypot(wait.g[0] - waitG[0], wait.g[1] - waitG[1], wait.g[2] - waitG[2]) / Math.exp(wait.lh);
+    if (process.env.TERM_DEBUG) console.log('CAMERA rest glide', restGlide.toExponential(2), 'drift after a long hold', waitDrift.toExponential(2));
+    claim('CAMERA', restGlide < 1e-6, `let go after holding still, the camera glided ${restGlide.toExponential(2)} of its height (a stale fling)`);
+    claim('CAMERA', waitDrift < 1e-6, `let go after a ${T.IDLE_AFTER + 1} s hold, the idle drift moved ${waitDrift.toExponential(2)} of its height in the first second`);
+    cameraSeen.push({ moveBy, heldWorst, dragMoves, dragCut, heldTried, horizonSeen, worstTurn, worstMove, worstHeight, crossed, polarTurn });
+    claim('CAMERA', heldTried > 500 && heldWrong === 0, `the point grabbed left the pointer ${heldWrong} times in ${heldTried}`);
+    claim('CAMERA', dragCut <= dragMoves * CAM_CUT, `${dragCut} of ${dragMoves} drag moves were cut short (more than ${CAM_CUT * 100}%: the hold slips too often)`);
+    claim('CAMERA', horizonSeen > 2000 && horizonWrong === 0, `below SKY the horizon left the screen ${horizonWrong} times in ${horizonSeen} frames`);
+    claim('CAMERA', worstTurn < CAM_TURN, `the view turned ${worstTurn.toFixed(3)} radians in one frame (wanted under ${CAM_TURN})`);
+    claim('CAMERA', worstMove < CAM_MOVE, `the camera moved ${worstMove.toFixed(3)} of its height in one frame (wanted under ${CAM_MOVE})`);
+    claim('CAMERA', worstHeight < CAM_HEIGHT, `the height changed by ${worstHeight.toFixed(3)} (log) in one frame (wanted under ${CAM_HEIGHT})`);
+    claim('CAMERA', broken === 0, `${broken} frames with the pose broken (NaN, or the heading off the ground)`);
+    claim('CAMERA', crossed >= 2 && polarTurn < CAM_TURN, `over the poles: ${crossed} crossings, a ${polarTurn.toFixed(3)}-radian turn in one frame (a pole lock)`);
+    claim('CAMERA', slid === 0, `the land slid under the camera ${slid} times in 120 frames of the planet turning`);
+    claim('CAMERA', handOff < 1e-9 && T.tiltOf(2.4, 0, FOV) === 0 && T.tiltOf(2.3999, 0, FOV) < 1e-6, `the hand-over at 2.4 radii is off the orbit's view by ${handOff}`);
+    claim('CAMERA', lowSeen > 0, 'the random walk never came below SKY');
+  }
+
   /* ---------------------------------------------------------------- T2 THE GLOBE (what terrainDraw draws) */
   const palette = {};
   for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
@@ -792,6 +1016,10 @@ const terminatorSeen = [];
 const contrastSeen = [];
 /** RELIEF's measure (the first run's). */
 const reliefSeen = [];
+/** TIME's worst step (the first run's). */
+const timeSeen = [];
+/** CAMERA's measures (the first run's). */
+const cameraSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -850,6 +1078,17 @@ const MUTATIONS = [
     red: ['RELIEF'],
   },
   { name: "the highlands' longer lit steps off", file: 'palette.js', from: /const STEP_LIT = new Set\(\[biome_1\.BIOME\.REGOLITH\]\);/, to: 'const STEP_LIT = new Set([]);', red: ['RELIEF'] },
+  // T3: time's ease (a stepped curve, a bottom ten times too fast).
+  { name: 'time eased in eight steps', file: 'time.js', from: /const s = t \* t \* t \* \(t \* \(t \* 6 - 15\) \+ 10\);/, to: 'const s = Math.round(t * 8) / 8;', red: ['TIME'] },
+  { name: 'a day in a minute at the floor (1/60)', file: 'time.js', from: /exports\.EASE_BOTTOM = 1 \/ 600;/, to: 'exports.EASE_BOTTOM = 1 / 60;', red: ['TIME'] },
+  // T3: the camera (the SPEC's red-first list: springs off, the Euler-style lock back, co-rotation off; and the hold let go).
+  { name: 'springs off (every aim reached at once)', file: 'camera.js', from: /return aim \+ \(change \+ temp\) \* e;/, to: 'return aim;', red: ['CAMERA'] },
+  { name: 'the heading locked to north (the pole lock, B3)', file: 'camera.js', from: /const k = dot\(t, g\);/, to: 't[0] = 0; t[1] = 0; t[2] = 1; const k = dot(t, g);', red: ['CAMERA'] },
+  { name: 'co-rotation off (the camera keeps still while the planet turns)', file: 'camera.js', from: /function worldBasis\(b, m, out\) \{/, to: 'function worldBasis(b, m, out) { m = [1, 0, 0, 0, 1, 0, 0, 0, 1];', red: ['CAMERA'] },
+  { name: 'the hold never pinned (every drag cut short)', file: 'camera.js', from: /if \(angle <= most\) \{/, to: 'if (false) {', red: ['CAMERA'] },
+  // T3c, from the credit review of 1aeb63ce: a still pointer's stale speed flung on let-go; the drift starting at once after a long hold.
+  { name: "a held pan's speed never fades (a stale fling after a pause)", file: 'camera.js', from: /const fade = Math\.exp\(-dt \/ exports\.HOLD_FADE\);/, to: 'const fade = 1;', red: ['CAMERA'] },
+  { name: 'letting go is not input (the drift may start at once)', file: 'camera.js', from: /c\.idle = 0;(\s*)const speed = /, to: '$1const speed = ', red: ['CAMERA'] },
 ];
 
 function copyDir(from, to) {
@@ -860,7 +1099,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings))`);
 
 if (MUTANTS) {
   let survived = 0;
