@@ -1,0 +1,69 @@
+// The phase layer's check, shown red: each plant breaks one promise in a copy of phase-layer.ts (the real file is never
+// touched) and Temp/check-cyclical-phase.cjs, pointed at the copy with PHASE_SRC, must fail on it. Unplanted it must be
+// green (run first). Run: node Temp/cyclical/mutate-phase.cjs
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+setTimeout(() => process.exit(3), 10 * 60_000).unref();
+
+const REAL = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'cyclical', 'phase-layer.ts');
+const CHECK = path.join(__dirname, '..', 'check-cyclical-phase.cjs');
+const source = fs.readFileSync(REAL, 'utf8').replace(/\r\n/g, '\n');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phase-plant-'));
+const PLANT = path.join(dir, 'phase-layer.ts');
+
+const PLANTS = [
+  { name: 'home follows the cycle by default', from: 'if (at.home === true && !follows) return neutral(own);', to: 'if (at.home === true && false) return neutral(own);' },
+  { name: 'homeFollows does nothing (home stays neutral)', from: 'const follows = opts?.homeFollows === true;', to: 'const follows = false;' },
+  { name: 'home is neutral in values but gets an age', from: 'age: undefined, stepped: true });', to: 'age: 0, stepped: true });' },
+  { name: 'home at POINT B is not stepped', from: 'age: undefined, stepped: true });', to: 'age: undefined, stepped: false });' },
+  { name: 'holes fall instead of rising', from: 'values[KEY_HOLES] = laid(KEY_HOLES, h, RANGES.holes.max, p);', to: 'values[KEY_HOLES] = laid(KEY_HOLES, h, RANGES.holes.min, p);' },
+  { name: 'systems rise instead of falling', from: 'values[KEY_SYSTEMS] = laid(KEY_SYSTEMS, s, RANGES.systems.min, p);', to: 'values[KEY_SYSTEMS] = laid(KEY_SYSTEMS, s, RANGES.systems.max, p);' },
+  { name: 'glow is left alone', from: 'values[KEY_GLOW] = laid(KEY_GLOW, g, RANGES.glow.min, p);', to: 'values[KEY_GLOW] = g;' },
+  { name: 'swallowed is no further along than spent', from: "  if (stage === 'swallowed') return 1;\n  const [lo, hi]", to: "  if (stage === 'swallowed') return PROGRESS_LIT_TO;\n  const [lo, hi]" },
+  { name: 'a stage age outside its band is not held to the band', from: 'const a = age === undefined ? lo : Math.min(hi, Math.max(lo, age));', to: 'const a = age === undefined ? lo : age;' },
+  { name: 'POINT B is still stepped', from: 'stepped: at.pointB !== true };', to: 'stepped: true };' },
+  { name: 'values are not snapped to the knob step', from: 'const snapped = r.min + Math.round((x - r.min) / r.step) * r.step;', to: 'const snapped = x;' },
+  { name: 'values can leave the knob range (no clamp)', from: 'return Math.min(r.max, Math.max(r.min, snapped));', to: 'return snapped + (p >= 1 ? r.step * 40 : 0);' },
+  { name: 'own is written (holes written back into the reader’s values)', from: 'const values: Record<string, unknown> = { ...base };', to: 'const values: Record<string, unknown> = base;' },
+  { name: 'age is not clamped to 1', from: 'return typeof age === \'number\' && Number.isFinite(age) ? clamp01(age) : undefined;', to: 'return typeof age === \'number\' && Number.isFinite(age) ? Math.max(0, age) : undefined;' },
+  { name: 'a NaN age becomes 0 instead of undefined', from: 'return typeof age === \'number\' && Number.isFinite(age) ? clamp01(age) : undefined;', to: 'return typeof age === \'number\' && Number.isFinite(age) ? clamp01(age) : 0;' },
+  { name: 'swallowed passes its own age, not 1', from: "  if (stage === 'swallowed') return 1;\n  return typeof age", to: "  return typeof age" },
+  { name: 'AGE_DWARFS drifts from ageStars', from: 'export const AGE_DWARFS = 0.5;', to: 'export const AGE_DWARFS = 0.4;' },
+  { name: 'AGE_HOLES drifts from ageStars', from: 'export const AGE_HOLES = 1.5;', to: 'export const AGE_HOLES = 2;' },
+  { name: 'weights: dwarf share ignores age', from: 'const dwarf = Math.round(count * a * AGE_DWARFS);', to: 'const dwarf = Math.round(count * AGE_DWARFS);' },
+  { name: 'weights: hot + dwarf is not n', from: 'return { hot: count - dwarf, dwarf, holeGrowth };', to: 'return { hot: count, dwarf, holeGrowth };' },
+  { name: 'weights: a swallowed galaxy keeps its suns', from: "if (stage === 'swallowed') return { hot: 0, dwarf: 0, holeGrowth };", to: "if (stage === 'swallowed') return { hot: count, dwarf: 0, holeGrowth };" },
+  { name: 'an unknown stage throws', from: "if (at === null || typeof at !== 'object' || !isStage(at.stage)) return neutral(own);", to: "if (at === null || typeof at !== 'object') return neutral(own);\n  if (!isStage(at.stage)) throw new Error('unknown stage');" },
+  { name: 'an unknown stage is not neutral (treated as burning)', from: "if (at === null || typeof at !== 'object' || !isStage(at.stage)) return neutral(own);", to: "if (at === null || typeof at !== 'object') return neutral(own);\n  if (!isStage(at.stage)) at = { ...at, stage: 'burning' };" },
+  { name: 'a null `at` throws', from: "if (at === null || typeof at !== 'object' || !isStage(at.stage)) return neutral(own);", to: "if (!isStage(at.stage)) return neutral(own);" },
+  { name: 'neutral hands back the reader’s own object (no copy)', from: 'values: { ...(own ?? {}) }, age: undefined', to: 'values: own, age: undefined' },
+];
+
+function runCheck(src) {
+  return spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, PHASE_SRC: src } });
+}
+
+let bad = 0;
+try {
+  const base = runCheck(REAL);
+  console.log(`${base.status === 0 ? 'green' : 'RED  '}  unplanted: ${(base.stdout + base.stderr).split('\n').find((l) => l.trim()) ?? ''}`);
+  if (base.status !== 0) bad += 1;
+  for (const p of PLANTS) {
+    if (!source.includes(p.from)) {
+      console.log(`MISSING ${p.name}: text not in phase-layer.ts`);
+      bad += 1;
+      continue;
+    }
+    fs.writeFileSync(PLANT, source.replace(p.from, p.to));
+    const run = runCheck(PLANT);
+    const why = /AssertionError[^:]*: ([^\n]*)/.exec(run.stderr)?.[1] ?? run.stderr.split('\n').find((l) => l.trim()) ?? '';
+    if (run.status === 0) bad += 1;
+    console.log(`${run.status === 0 ? 'STILL GREEN' : 'red'}  ${p.name}: ${why.slice(0, 150)}`);
+  }
+} finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(bad === 0 ? `mutate-phase: unplanted green, all ${PLANTS.length} plants turned the check red` : `mutate-phase: ${bad} problem(s)`);
+process.exit(bad === 0 ? 0 : 1);
