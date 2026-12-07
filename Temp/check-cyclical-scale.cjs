@@ -186,6 +186,29 @@ function compare(a, b, tag) {
   compare(a, b, 'a universe too wide for the grid');
 }
 
+// 3b. The grid is really what runs: with the bodies' own pull switched off, so only the systems part is timed, it is
+//     clearly quicker (1.4x at least) than the plain loop at 400 bodies x 320 systems (a block of nine cells holds about a third of them).
+{
+  const none = (w) => {
+    w.ax.fill(0, 0, w.n);
+    w.ay.fill(0, 0, w.n);
+    w.az.fill(0, 0, w.n);
+  };
+  const systems = universe(14);
+  const timeIt = (opts) => {
+    const sb = scene(9, 400);
+    const step = LS.makeLiveStepper({ forces: none, ...opts });
+    for (let call = 0; call < 20; call += 1) step(sb, systems, SYSTEMS, H, 1);
+    const t0 = process.hrtime.bigint();
+    for (let call = 0; call < 150; call += 1) step(sb, systems, SYSTEMS, H, 1);
+    return Number(process.hrtime.bigint() - t0) / 1e6;
+  };
+  const best = (opts) => Math.min(timeIt(opts), timeIt(opts), timeIt(opts));
+  const plain = best({ grid: false });
+  const grid = best({});
+  assert.ok(plain >= 1.4 * grid, `the grid is at least 1.4x as quick as the plain loop (plain ${plain.toFixed(0)} ms, grid ${grid.toFixed(0)} ms for 150 calls)`);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // C. The live cap.
 
@@ -255,6 +278,14 @@ function run(cap, state, ms, costOf, rand) {
   assert.ok(seen.length >= 1 && seen[0].i < 40, `drops at once on slow frames (after ${seen[0] && seen[0].i + 1} frames)`);
   for (const c of seen) assert.equal(c.from - c.to, 50, 'one step, never two');
   assert.ok(seen.length <= 3, `one step per slow stretch, not one per frame (${seen.length} in 60 frames)`);
+  // A lone spike right after a step, when the window holds only a few frames (under 20), changes nothing either.
+  {
+    const capX = CAP.makeLiveCap();
+    let now = capX(1);
+    const start = now;
+    while (now === start) now = capX(3);
+    for (let i = 0; i < 12; i += 1) assert.equal(capX(i === 1 ? 400 : 3), now, 'a spike among the first frames at a new cap changes nothing');
+  }
   // A p95 that is over (one frame in ten at 30 ms, the median fine) also drops it.
   const cap2 = CAP.makeLiveCap();
   const s2 = { t: 0, cap: cap2(1) };

@@ -84,6 +84,22 @@ async function main() {
     cf.dispose();
   }
 
+  // 1b. `least`: a crowd under it goes to the CPU (pairsOrOctree's numbers exactly), one over it to the card.
+  {
+    const cf = cardForces({ least: 600 });
+    const small = cloud(512, 20);
+    const refSmall = copyOf(small);
+    cf(small);
+    pairsOrOctree()(refSmall);
+    ok(same(small, refSmall, 512), 'a crowd under least runs on the CPU (exact numbers)', same(small, refSmall, 512) ? 'identical' : 'different');
+    const big = cloud(700, 20);
+    const refBig = copyOf(big);
+    cf(big);
+    pairsOrOctree()(refBig);
+    ok(!same(big, refBig, 700) && worst(big, refBig, 700) <= 1e-4, 'a crowd over least runs on the card', `worst against the CPU ${worst(big, refBig, 700).toExponential(2)}`);
+    cf.dispose();
+  }
+
   // 2. A forced probe false gives pairsOrOctree's numbers exactly (512: all pairs; 1,500: past the octree line).
   for (const n of [512, 1500]) {
     const w = cloud(n, 20);

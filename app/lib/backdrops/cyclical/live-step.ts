@@ -47,7 +47,10 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let cellFill = new Int32Array(0);
   let cellItems = new Int32Array(0); // system indices by cell, ascending within a cell
   let cellOf = new Int32Array(0);
-  let cand = new Int32Array(0); // one body's candidate systems
+  let cand = new Int32Array(0); // 0 .. count - 1, for a body with no place
+  let listStart = new Int32Array(0); // per cell: where its candidate list starts in pool (-1: not made this pass)
+  let listLen = new Int32Array(0);
+  let pool = new Int32Array(0); // the candidate lists, one after another
   let pulls = new Float64Array(4 * 8); // moving pullers for systems: x, y, z, m
   const wellAt = { x: 0, y: 0, z: 0 };
   // What the last call's closing pull stood for: if the next call finds exactly this, that pull is the opening pull (half the cost).
@@ -197,7 +200,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     if (!finite) return outerAll(sb, systems, count, strength, light);
     const nx = maxCx >= minCx ? maxCx - minCx + 1 : 0;
     const nz = maxCz >= minCz ? maxCz - minCz + 1 : 0;
-    if (nx * nz > MOST_CELLS) return outerAll(sb, systems, count, strength, light);
+    if ((nx + 2) * (nz + 2) > MOST_CELLS) return outerAll(sb, systems, count, strength, light);
     if (cellStart.length < nx * nz + 1) cellStart = new Int32Array(nx * nz + 1);
     if (cellItems.length < count) {
       cellItems = new Int32Array(count);
@@ -218,9 +221,16 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     if (cellFill.length < nx * nz) cellFill = new Int32Array(nx * nz);
     for (let c = 0; c < nx * nz; c += 1) cellFill[c] = cellStart[c];
     for (let k = 0; k < count; k += 1) if (cellOf[k] >= 0) cellItems[cellFill[cellOf[k]]++] = k;
-    let lastGx = Number.NaN;
-    let lastGz = 0;
-    let lastNc = 0;
+    // Each cell's candidate list (its block of nine cells, ascending system index) is made the first time a body needs it
+    // this pass and shared by every body in that cell. The cells run one past the systems' own on every side.
+    const ex = nx + 2;
+    const ez = nz + 2;
+    if (listStart.length < ex * ez) {
+      listStart = new Int32Array(ex * ez);
+      listLen = new Int32Array(ex * ez);
+    }
+    listStart.fill(-1, 0, ex * ez);
+    let poolUsed = 0;
     let suns = 0;
     if (light) for (let j = 0; j < n; j += 1) if (w.kind[j] === SUN) sunIdx[suns++] = j;
     for (let i = 0; i < n; i += 1) {
@@ -237,40 +247,53 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       const bz = w.z[i];
       // The candidates: the systems in this body's cell and the eight round it, in ascending system index (so every sum is
       // taken in the order outerAll takes it). A body with no place (NaN) takes every system, as outerAll does.
+      let src = pool;
+      let off = 0;
       let nc = 0;
       if (bx - bx === 0 && bz - bz === 0) {
         const gx = Math.floor(bx / REACH) - minCx;
         const gz = Math.floor(bz / REACH) - minCz;
-        if (gx === lastGx && gz === lastGz) {
-          nc = lastNc;
-        } else {
-          for (let cz = gz - 1; cz <= gz + 1; cz += 1) {
-            if (cz < 0 || cz >= nz) continue;
-            for (let cx = gx - 1; cx <= gx + 1; cx += 1) {
-              if (cx < 0 || cx >= nx) continue;
-              const c = cz * nx + cx;
-              for (let p = cellStart[c]; p < cellStart[c + 1]; p += 1) cand[nc++] = cellItems[p];
+        if (gx >= -1 && gx <= nx && gz >= -1 && gz <= nz) {
+          const key = (gz + 1) * ex + gx + 1;
+          if (listStart[key] < 0) {
+            if (pool.length < poolUsed + count) {
+              const grown = new Int32Array(Math.max(pool.length * 2, poolUsed + count));
+              grown.set(pool);
+              pool = grown;
             }
-          }
-          for (let p = 1; p < nc; p += 1) {
-            const v = cand[p];
-            let q = p - 1;
-            while (q >= 0 && cand[q] > v) {
-              cand[q + 1] = cand[q];
-              q -= 1;
+            let made = 0;
+            for (let cz = gz - 1; cz <= gz + 1; cz += 1) {
+              if (cz < 0 || cz >= nz) continue;
+              for (let cx = gx - 1; cx <= gx + 1; cx += 1) {
+                if (cx < 0 || cx >= nx) continue;
+                const cell = cz * nx + cx;
+                for (let p = cellStart[cell]; p < cellStart[cell + 1]; p += 1) pool[poolUsed + made++] = cellItems[p];
+              }
             }
-            cand[q + 1] = v;
+            for (let p = 1; p < made; p += 1) {
+              const v = pool[poolUsed + p];
+              let q = p - 1;
+              while (q >= 0 && pool[poolUsed + q] > v) {
+                pool[poolUsed + q + 1] = pool[poolUsed + q];
+                q -= 1;
+              }
+              pool[poolUsed + q + 1] = v;
+            }
+            listStart[key] = poolUsed;
+            listLen[key] = made;
+            poolUsed += made;
           }
-          lastGx = gx;
-          lastGz = gz;
-          lastNc = nc;
+          src = pool;
+          off = listStart[key];
+          nc = listLen[key];
         }
       } else {
-        for (let k = 0; k < count; k += 1) cand[nc++] = k;
-        lastGx = Number.NaN;
+        for (let k = 0; k < count; k += 1) cand[k] = k;
+        src = cand;
+        nc = count;
       }
       for (let c = 0; c < nc; c += 1) {
-        const k = cand[c];
+        const k = src[off + c];
         const dx = sysAt[k * 3] - bx;
         const dz = sysAt[k * 3 + 2] - bz;
         if (dx > REACH || dx < -REACH || dz > REACH || dz < -REACH) continue;
