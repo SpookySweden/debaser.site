@@ -261,7 +261,7 @@ try {
 
   // 8. The kept pull never changes a result: one stepper kept across calls against a fresh stepper for every call, with the
   //    things the pull depends on changed between calls (a mass, a place, the well, a system's push, the strength, a body gone).
-  {
+  for (const [withSystems, holes] of [[false, false], [true, true]]) {
     const systems = Object.freeze([
       Object.freeze({ name: 'a', x: 6, y: 0, z: 0, mass: 6, radius: 1, heat: 0.5, planets: Object.freeze([]), reach: 5 }),
       Object.freeze({ name: 'b', x: -8, y: 2, z: 3, mass: 3, radius: 1, heat: 0.5, planets: Object.freeze([]), reach: 5 }),
@@ -269,7 +269,7 @@ try {
     const build = () => {
       const sb = sandbox();
       const rand = rng(21);
-      for (let i = 0; i < 14; i += 1) add(sb, i % 4 === 0 ? SUN : i % 7 === 1 ? HOLE : PLANET, (rand() - 0.5) * 24, (rand() - 0.5) * 24, (rand() - 0.5) * 24, (rand() - 0.5), (rand() - 0.5), (rand() - 0.5), 0.5 + rand() * 3, 0.01);
+      for (let i = 0; i < 14; i += 1) add(sb, i % 4 === 0 ? SUN : i % 7 === 1 && holes ? HOLE : PLANET, (rand() - 0.5) * 24, (rand() - 0.5) * 24, (rand() - 0.5) * 24, (rand() - 0.5), (rand() - 0.5), (rand() - 0.5), 0.5 + rand() * 3, 0.01);
       return sb;
     };
     const kept = build();
@@ -294,14 +294,16 @@ try {
         if (which === 2 && kept.well !== null) assert.ok(true);
       }
       s = call % 37 === 0 ? 1 + (call % 3) * 0.5 : s;
-      keptStep(kept, systems, 2, H, s);
-      LS.makeLiveStepper()(fresh, systems, 2, H, s);
+      const shown = withSystems ? 2 : 0;
+      keptStep(kept, systems, shown, H, s);
+      LS.makeLiveStepper()(fresh, systems, shown, H, s);
     }
     assert.equal(kept.free.length, fresh.free.length, 'same bodies');
     kept.free.forEach((b, i) => {
       const f = fresh.free[i];
       assert.deepEqual([b.x, b.y, b.z, b.vx, b.vy, b.vz], [f.x, f.y, f.z, f.vx, f.vy, f.vz], 'a kept stepper steps exactly as a fresh one (body ' + i + ')');
     });
+    if (!withSystems) assert.ok(kept.well !== undefined);
     assert.deepEqual(Array.from(kept.off), Array.from(fresh.off), 'the systems move the same');
   }
 } finally {
