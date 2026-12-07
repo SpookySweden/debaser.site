@@ -21,6 +21,9 @@
  *   9  NO POP         coming down from 0.01 to 1e-6 in 1% steps, the river at a point never moves more than POP_STEP
  *   10 ALLOC          riverAt allocates no object or array per call
  *   11 CARVE          valleys: never negative nor over CARVE_MAX, under the big rivers, deeper along bigger ones
+ *   12 LINES          close in (footprint 0.0005) the small rivers show as thin lines (at least LINES_MIN points on a
+ *                     channel under RIVER_SHOW / 2 flow, which shows only that way), none from LINE_FP out; coming down
+ *                     from 0.01 to 1e-4 in 1% steps a thin line's point never steps more than POP_STEP
  * Speed (printed, nothing asserted): node Temp/check-terrain-rivers.cjs --speed, through heavy-step --alone.
  * RIVERS_SRC names another rivers.ts to test (the mutate script's plants). The modules are transpiled in memory.
  * Run: node Temp/check-terrain-rivers.cjs
@@ -50,6 +53,8 @@ const BLOCKY_SHARE = 0.15;
 const ALLOC_BYTES = 120;
 /** The biggest change in `river` at a point between footprints 1% apart. */
 const POP_STEP = 0.06;
+/** LINES: the points of 12,000 on a thin line close in, at least. */
+const LINES_MIN = 40;
 
 /* ------------------------------------------------------------------ loading: .ts transpiled in memory */
 
@@ -568,6 +573,36 @@ const nets = [tA, bake(temperate[1]), bake(ocean), bake(ice), bake(desert)];
   const body = text.slice(from, text.indexOf('\n}\n', from));
   assert.ok(!/\bnew\b|\.slice\(|\.subarray\(|\.map\(|\.concat\(|\.\.\.|Array\(/.test(body), 'riverAt makes an object or array per call');
   lines.push(`10 ALLOC ok: heap grew ${(mine / 1e6).toFixed(1)} MB over 400,000 calls against ${(base / 1e6).toFixed(1)} MB for the one noise call alone`);
+}
+
+/* ------------------------------------------------------------------ 12 LINES */
+{
+  const net = tA;
+  const out = R.makeRiverOut();
+  const pa = P.fibonacci(12000);
+  const thinAt = (fp) => {
+    const at = [];
+    for (let i = 0; i < 12000; i += 1) {
+      R.riverAt(net, pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2], fp, out);
+      if (out.river > (fp < R.LINE_FP ? 0.5 : 0.01) && out.flow < R.RIVER_SHOW * 0.5) at.push(i);
+    }
+    return at;
+  };
+  const near = thinAt(5e-4);
+  const far = thinAt(R.LINE_FP);
+  assert.ok(near.length >= LINES_MIN, `close in ${near.length} points on thin lines (wanted at least ${LINES_MIN})`);
+  assert.ok(far.length === 0, `from LINE_FP out ${far.length} points on thin lines (wanted none)`);
+  let worst = 0;
+  for (const i of near.slice(0, 60)) {
+    let last = -1;
+    for (let fp = 0.01; fp > 1e-4; fp *= 0.99) {
+      R.riverAt(net, pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2], fp, out);
+      if (last >= 0) worst = Math.max(worst, Math.abs(out.river - last));
+      last = out.river;
+    }
+  }
+  assert.ok(worst <= POP_STEP, `a thin line steps ${worst.toFixed(3)} for a 1% step of footprint (bound ${POP_STEP})`);
+  lines.push(`12 LINES ok: close in ${near.length} of 12000 points on thin lines, ${far.length} from ${R.LINE_FP}; worst step ${worst.toFixed(3)} over ${Math.min(60, near.length)} (bound ${POP_STEP})`);
 }
 
 /* ------------------------------------------------------------------ 11 CARVE */

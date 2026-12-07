@@ -454,13 +454,15 @@ function printLow(L, args) {
     // (T5) TERRAIN_AT=river stands the camera over the world's greatest drawn river instead (the land cell of most flow
     // where riverAt shows one: the greatest often ends at the coast).
     let g = toPlanet(spin, tilt, 0, 0, -1);
-    if (process.env.TERRAIN_AT === 'river') {
+    // TERRAIN_AT=inland: the same over upland (the land cell of most flow on ground above 0.03), where the tributaries are.
+    const at = process.env.TERRAIN_AT;
+    if (at === 'river' || at === 'inland') {
       const net = L.T.makeRivers(one.world);
       L.T.bakeRiversSome(net, Infinity);
       const o = L.T.makeRiverOut();
       let best = -1;
       for (let c = 0; c < net.cells; c += 1) {
-        if (net.height[c] < 0 || (best >= 0 && net.flow[c] <= net.flow[best])) continue;
+        if (net.height[c] < (at === 'inland' ? 0.03 : 0) || (best >= 0 && net.flow[c] <= net.flow[best])) continue;
         L.T.riverAt(net, net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2], 2e-4, o);
         if (o.river > 0.5) best = c;
       }
@@ -469,7 +471,7 @@ function printLow(L, args) {
     const stageAt = (low) => {
       // Over a river, stand two heights south of it so it lies ahead (the camera looks north).
       let s = g;
-      if (process.env.TERRAIN_AT === 'river') {
+      if (at === 'river' || at === 'inland') {
         const back = 2 * (low.away - 1);
         const nx = -g[0] * g[1];
         const ny = 1 - g[1] * g[1];

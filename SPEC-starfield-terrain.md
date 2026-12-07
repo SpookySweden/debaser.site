@@ -399,5 +399,19 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   raised; 1,899 lake samples all at their lake's level; an ice world's rivers frozen (65 samples), an airless world's none;
   coming in by slices the settled frame is the same as at once, and dry first). Red first: the tiles never baked again
   once the rivers are done, the carve ignored, a lake not at its level, rivers never frozen. The rivers check's NO POP
-  claim now descends on 400 river points (was 60): with thinner rivers 60 left the meander pop-in plant green. Still T5:
-  biome river nearness (the river's flow read into the biomes), `raycast.ts`.
+  claim now descends on 400 river points (was 60): with thinner rivers 60 left the meander pop-in plant green.
+- **T5 (second part): TRIBUTARIES AND GREEN BANKS** (2026-12-07, behind `TERRAIN.on`; coordinator-1206's polish note: "at
+  1.01-1.03 the tributaries should read as thin winding lines over land, reaching inland"). Close in (a footprint under
+  `LINE_FP` 0.004, fading in over a factor of two) a channel is drawn at least `LINE_W` 3 footprints wide with a
+  footprint-soft edge, and channels from `LINE_SHOW` 0.5 cells of flow show (fading in from 0.15): the small rivers as
+  thin lines, every wet enough cell draining; truly dry ground (wetness under about 0.2) none. The great rivers keep
+  their width; from orbit nothing changes. River nearness: inside a big river's valley (its carve) dry biomes (hot and
+  cold desert, dunes, salt) turn to grass and savanna to forest, strongest at the channel and dithered out to the
+  valley's rim (the Nile's green strip). Limit: the river grid is 96 cells a face (a cell ~110 km on an Earth-sized
+  world), so right under a 1.01 camera there are only a cell or two and no finer channels; sub-cell tributaries would be
+  their own piece. Claims: the rivers check's 12 LINES (close in 141 of 12,000 points on thin lines, none from LINE_FP,
+  worst step coming down 0.029 against 0.06), RIVERS green banks (32 dry samples greened, none outside a valley). Red
+  first: no thin lines, the lines popping in, the lines seen from orbit, no green banks, banks outside the valleys.
+  Found on the way: a line about a sample wide with a half-footprint edge jumped 0.19 between points 3e-6 apart as the
+  meander bent it (the rivers check's seam claim): the edge is now a footprint soft close in. Prints:
+  `TERRAIN_AT=river|inland`. Still T5: `raycast.ts`.

@@ -19,7 +19,7 @@ const PLANT = path.join(dir, 'rivers.ts');
 const FILL = 'net.filled[to] = g > lc ? g : lc;';
 const SCALE = "Math.min(WET_MOST, Math.max(w.kind === 'ice' ? WET_ICE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)))";
 const RAIN = 'export const rainOf = (wet: number): number => 3 * wet * wet;';
-const FADE = 'const r = cover * smooth(fp, 2 * fp, width);';
+const FADE = 'const seen = Math.max(head * smooth(fp, 2 * fp, width), thin);';
 const PLANTS = [
   { name: 'no priority flood (pits stay: a cell fills only to its own ground)', edits: [[FILL, 'net.filled[to] = g;']] },
   { name: 'flow not accumulated downstream', edits: [['if (d >= 0) net.flow[d] += net.flow[c];', 'if (d >= 0) net.flow[d] += 0;']] },
@@ -32,8 +32,11 @@ const PLANTS = [
   { name: "riverAt's lake level drifts across the lake", edits: [['out.level = best >= 0 ? net.filled[best] : 0;', 'out.level = best >= 0 ? net.filled[best] + 0.01 * au : 0;']] },
   { name: 'every land cell a lake (a lake with no rim)', edits: [['net.filled[c] - h > LAKE_DEPTH ? 1 : 0', 'net.filled[c] - h > -1 ? 1 : 0']] },
   { name: 'no meander (grid-straight channels)', edits: [['export const MEANDER_BEND = 0.12;', 'export const MEANDER_BEND = 0;']] },
-  { name: 'no fade by footprint (thin rivers show from orbit)', edits: [[FADE, 'const r = cover;']] },
-  { name: 'the fade by footprint is a hard step (rivers pop coming down)', edits: [[FADE, 'const r = cover * (width > 1.5 * fp ? 1 : 0);']] },
+  { name: 'no fade by footprint (thin rivers show from orbit)', edits: [[FADE, 'const seen = Math.max(head, thin);']] },
+  { name: 'the fade by footprint is a hard step (rivers pop coming down)', edits: [[FADE, 'const seen = Math.max(head * (width > 1.5 * fp ? 1 : 0), thin);']] },
+  { name: 'no thin lines close in (the tributaries hidden)', edits: [['const thin = low * smooth(LINE_HALF, LINE_SHOW, f);', 'const thin = 0;']] },
+  { name: 'the thin lines a hard step (they pop in coming down)', edits: [['const low = 1 - smooth(LINE_FP * 0.5, LINE_FP, fp);', 'const low = fp < LINE_FP ? 1 : 0;']] },
+  { name: 'the thin lines seen from orbit (no footprint limit)', edits: [['const low = 1 - smooth(LINE_FP * 0.5, LINE_FP, fp);', 'const low = 1;']] },
   { name: 'meander octaves pop in (no fade by footprint)', edits: [['const fade = Math.min(1, Math.max(0, 2 * (1 - fp / lambda)));', 'const fade = fp < lambda ? 1 : 0;']] },
   { name: 'Math.random in the rain', edits: [[RAIN, 'export const rainOf = (wet: number): number => 3 * wet * wet * (0.9 + 0.2 * Math.random());']] },
   { name: 'the world is written to (an input mutated)', edits: [['  const active = KINDS_WITH_RIVERS.includes(w.kind);', '  (w as { water: number }).water = w.water;\n  const active = KINDS_WITH_RIVERS.includes(w.kind);']] },

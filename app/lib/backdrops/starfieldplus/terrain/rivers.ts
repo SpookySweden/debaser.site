@@ -45,6 +45,16 @@ export const RIVER_SHOW = 6;
 export const RIVER_WIDTH = 2.5e-4;
 /** A lake is land under its filled level by more than this (height units; 1 is about 7.6 km on an Earth-sized world). */
 export const LAKE_DEPTH = 0.01;
+/**
+ * Close in, the small rivers as thin lines (TERRAIN T5, coordinator-1206: "the tributaries should read as thin winding lines
+ * over land, reaching inland"): under LINE_FP (fading in over a factor of two, so nothing pops) a channel is drawn at least
+ * LINE_W footprints wide, and channels from LINE_SHOW cells of flow show (fading in from LINE_HALF). The great rivers keep
+ * their real width; from orbit nothing changes.
+ */
+export const LINE_FP = 4e-3;
+export const LINE_W = 3;
+export const LINE_SHOW = 0.5;
+export const LINE_HALF = 0.15;
 /** The deepest a valley is carved (height units), and how fast it deepens with sqrt(flow). */
 export const CARVE_MAX = 0.03;
 export const CARVE_K = 0.0025;
@@ -466,6 +476,9 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   const qz = z + DISP[2];
   const c = cellAt(net, qx, qy, qz);
   const half = RIVER_SHOW * 0.5;
+  // How far in the thin lines are: 1 under half of LINE_FP, 0 from LINE_FP.
+  const low = 1 - smooth(LINE_FP * 0.5, LINE_FP, fp);
+  const least = low > 0 ? LINE_HALF : half;
   let river = 0;
   let carve = 0;
   let bestScore = 0;
@@ -477,7 +490,7 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     const d = net.down[s];
     if (d < 0) continue;
     const fd = net.flow[d];
-    if (fd < half || net.height[s] < 0) continue;
+    if (fd < least || net.height[s] < 0) continue;
     const ax = net.P[s * 3];
     const ay = net.P[s * 3 + 1];
     const az = net.P[s * 3 + 2];
@@ -494,13 +507,21 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     const dist = Math.sqrt(rx * rx + ry * ry + rz * rz);
     const fc = net.flow[s];
     const f = fc + (fd - fc) * t * t;
-    if (f < half) continue;
+    if (f < least) continue;
     const width = RIVER_WIDTH * Math.sqrt(f);
     const hw = width * 0.5;
-    const soft = Math.max(0.3 * hw, 0.5 * fp);
     const head = smooth(half, RIVER_SHOW, f);
-    const cover = (1 - smooth(hw - soft, hw + soft, dist)) * head;
-    const r = cover * smooth(fp, 2 * fp, width);
+    // Drawn: the real width, or close in at least the thin line's; shown by the real width against the footprint, or
+    // close in as a thin line from a lower flow.
+    const lw = Math.max(width, LINE_W * fp * low) * 0.5;
+    // Close in a footprint soft (half of one from LINE_FP out): a line about a sample wide with a harder edge would jump
+    // between neighbouring points as the meander bends it (the seam claim, 3e-6 apart).
+    const soft = Math.max(0.3 * lw, 0.5 * fp * (1 + low));
+    const thin = low * smooth(LINE_HALF, LINE_SHOW, f);
+    const seen = Math.max(head * smooth(fp, 2 * fp, width), thin);
+    const edge = 1 - smooth(lw - soft, lw + soft, dist);
+    const cover = edge * Math.max(head, thin);
+    const r = edge * seen;
     if (r > river) {
       river = r;
       shownFlow = f;

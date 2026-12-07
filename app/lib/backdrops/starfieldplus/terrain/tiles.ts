@@ -16,7 +16,7 @@ import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
-import { bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
+import { CARVE_K, CARVE_MAX, bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
 export const TILE = 17;
@@ -81,6 +81,8 @@ export type WorldTiles = {
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
+/** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
+const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -264,6 +266,10 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
           t.slope[k * 3] = 0;
           t.slope[k * 3 + 1] = 0;
           t.slope[k * 3 + 2] = 0;
+        } else if (RO.carve > 0 && BANKS.has(t.biome[k])) {
+          // Green banks: the valley's share of its deepest (1 at the channel, 0 at the valley's rim), dithered.
+          const depth = Math.min(CARVE_MAX, CARVE_K * Math.sqrt(RO.flow));
+          if (depth > 0 && RO.carve / depth > jitter) t.biome[k] = t.biome[k] === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
         }
       }
     }
