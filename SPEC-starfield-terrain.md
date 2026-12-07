@@ -337,3 +337,20 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   TimeEase is wanted (coordinator-1206: called straight, timeEase would read the ground a radius too low); claimed equal to
   timeEase(1 + h) from the ground out, the bottom at the ground, red first with the radius dropped. Next: OMEGA's
   `features.terrain` (H2-H4) asked of STARFIELD through the coordinator.
+- **T4 (first part): THE SKY FROM BELOW** (2026-12-07, behind `TERRAIN.on`). Through a camera lower than 0.1 radii
+  above the ground (`SKY_FROM`, the SKY stage's 1.1) the sky fills what the ground leaves, fading in on a smootherstep to
+  all of it at 0.01 radii (`SKY_FULL`), on worlds with air only: coloured by the air table at the sun's height over the
+  camera, deeper overhead (a fifth of the way to the night's air) and paler at the horizon (lifted toward white: the
+  haze), with a warm glow toward a low sun near the horizon that outlasts sunset a little (the twilight arch). Its
+  strength is drawn in five dithered steps (the screen's own Bayer); from 0.3 it covers what is already there (the stars,
+  by day), fainter it fills empty cells only, so stars stay at night and show through at dusk. The rim (the shell seen from
+  outside) fades out as the sky fades in. Without a camera, or above 1.1 radii, every frame is byte for byte as before
+  (the disc's stage prints of three worlds compared). SKY claim (judged against each cell's own ray in the check, a level
+  camera over the temperate world): at 1.01 radii by day the sky covers 100% of 15,530 open-sky cells, the stars beneath
+  it included (bar 95%), the horizon 1.46 times lighter than overhead (bar 1.15); at night 100% of the stars stay and no
+  sky cell is lit; at 1.2 radii no star is covered; coming down from 1.12 radii the sky rises with a worst step of 4.4%
+  of its whole rise (bar 12%). Red first: the sky begun a radius up, never drawn over the stars, the gradient flipped,
+  lit as by day whatever the sun's height, and switched on in one step each turn SKY red. The first run of the claim
+  caught a real fault: low down, the rim's glow (a limb seen from outside) beat the sky and left half the day sky's stars
+  showing; hence the rim's fade. Still T4: the deserts' dunes (cloud lane A), the cloud deck crossed and rain veils (with
+  T7's clouds), valley fog.

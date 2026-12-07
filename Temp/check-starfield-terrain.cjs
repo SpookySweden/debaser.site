@@ -51,13 +51,18 @@
  *            drawn, the ground fills CAMVIEW_GROUND of the screen and the horizon crosses it; with no air nothing is drawn
  *            more than CAMVIEW_OFF cells clear of the planet, nor where a ray points away from it, nor anything looking
  *            straight up
+ * T4, THE SKY FROM BELOW (globe.ts, a camera inside the air):
+ *   SKY         at 1.01 radii by day the sky covers SKY_COVER of the open sky, the stars beneath it included, lighter at
+ *            the horizon than overhead by SKY_HAZE; at night the stars stay (SKY_COVER of them) and the sky is dark; at
+ *            1.2 radii (above SKY) no star is covered; coming down from 1.12 to the ground the sky fades in with no step
+ *            larger than SKY_STEP of its whole rise
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
  * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
- * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease, a bottom ten times too fast or terrainEase a radius too low); for the camera's view the basis turned the wrong way (M for its transpose), every block taken as wholly on the ground, or ground met behind the camera is patched into a copy of the compiled code and must turn its claim red.
+ * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease, a bottom ten times too fast or terrainEase a radius too low); for the camera's view the basis turned the wrong way (M for its transpose), every block taken as wholly on the ground, or ground met behind the camera; for the sky from below begun a radius up, never over the stars, the gradient flipped, lit as by day at night, or switched on in one step) is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -102,6 +107,10 @@ const CAM_CUT = 0.15;
 const CAMVIEW_SAME = 0.995;
 const CAMVIEW_GROUND = 0.3;
 const CAMVIEW_OFF = 2;
+/** SKY: the share of open-sky cells covered by day (and of stars kept at night); how much lighter the sky is at the horizon than overhead; the largest step in its strength between two heights 0.0025 radii apart, as a share of the whole. */
+const SKY_COVER = 0.95;
+const SKY_HAZE = 1.15;
+const SKY_STEP = 0.12;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -1106,6 +1115,123 @@ function claims(L) {
     claim('CAMVIEW', clear > 1000 && drawnClear === 0, `with no air, ${drawnClear} of ${clear} cells clear of the planet were drawn`);
   }
   {
+    // SKY (T4, SPEC stage SKY "you are inside the air. A sky coloured by its own air..., a hazy horizon"): a level camera
+    // over the temperate world, its basis built here (up from the ground, looking along it), the sun put overhead or under
+    // the ground through the facing frame as globe.ts reads it (a planet-frame vector into facing by the transpose of
+    // toPlanet's turn). Open sky: a cell whose ray points above level (it can meet neither the ground nor, from 1.2 radii, the air).
+    const settle = (ts, pixels, w, h, v) => {
+      for (let n = 0; n < 60; n += 1) {
+        pixels.fill(0);
+        const s = T.terrainDraw(ts, temperate, pixels, w, h, { ...v, clock: 100 + n });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+    };
+    const W = 240;
+    const H = 135;
+    const FOV = 0.5;
+    const k = Math.tan(FOV);
+    const R = H / 2;
+    const spin = 0.9;
+    const tilt = 0.2;
+    const un = (x, y, z) => {
+      const n = Math.hypot(x, y, z);
+      return [x / n, y / n, z / n];
+    };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const up = un(0.3, 0.5, 0.81);
+    const f = un(...cross(up, [0, 0, 1]));
+    const d = [-up[0], -up[1], -up[2]];
+    const r = cross(d, f);
+    const ex = toPlanet(spin, tilt, 1, 0, 0);
+    const ey = toPlanet(spin, tilt, 0, 1, 0);
+    const ez = toPlanet(spin, tilt, 0, 0, 1);
+    const facing = (p) => [p[0] * ex[0] + p[1] * ex[1] + p[2] * ex[2], p[0] * ey[0] + p[1] * ey[1] + p[2] * ey[2], p[0] * ez[0] + p[1] * ez[1] + p[2] * ez[2]];
+    const sunAt = (p) => {
+      const [lx, ly, lz] = facing(p);
+      return { lx, ly, lz };
+    };
+    const day = sunAt(un(up[0] + 0.5 * f[0], up[1] + 0.5 * f[1], up[2] + 0.5 * f[2]));
+    const night = sunAt([-up[0], -up[1], -up[2]]);
+    const AIR = 0.04;
+    const camAt = (D) => ({ px: up[0] * D, py: up[1] * D, pz: up[2] * D, rx: r[0], ry: r[1], rz: r[2], dx: d[0], dy: d[1], dz: d[2], fx: f[0], fy: f[1], fz: f[2] });
+    const at = (D, sun) => view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: camAt(D), ...sun });
+    // Each cell's ray: its height over level (sine) where it is open sky, else NaN.
+    const openOf = (D) => {
+      const out = new Float32Array(W * H).fill(NaN);
+      for (let y = 0; y < H; y += 1) {
+        for (let x = 0; x < W; x += 1) {
+          const u = (x + 0.5 - W / 2) / R;
+          const w = (y + 0.5 - H / 2) / R;
+          const [rx, ry, rz] = un(f[0] + (u * r[0] + w * d[0]) * k, f[1] + (u * r[1] + w * d[1]) * k, f[2] + (u * r[2] + w * d[2]) * k);
+          const lift = rx * up[0] + ry * up[1] + rz * up[2];
+          if (lift > 0.02) out[y * W + x] = lift;
+        }
+      }
+      return out;
+    };
+    const lit = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+    const STAR = 0xff0a0b0c;
+    // A frame drawn over a sky of stars once its tiles are baked (settle first, then the stars, then one more draw).
+    const starred = (ts, D, sun) => {
+      const v = at(D, sun);
+      const pix = new Uint32Array(W * H);
+      settle(ts, pix, W, H, v);
+      pix.fill(STAR);
+      T.terrainDraw(ts, temperate, pix, W, H, { ...v, clock: 400 });
+      return pix;
+    };
+    const ts = T.makeTerrainState();
+    const lowOpen = openOf(1.01);
+    const dayPix = starred(ts, 1.01, day);
+    const nightPix = starred(ts, 1.01, night);
+    let open = 0;
+    let covered = 0;
+    let kept = 0;
+    let nightLit = 0;
+    const lifts = [];
+    for (let i = 0; i < lowOpen.length; i += 1) {
+      if (Number.isNaN(lowOpen[i])) continue;
+      open += 1;
+      if (dayPix[i] !== STAR && dayPix[i] !== 0) covered += 1;
+      if (nightPix[i] === STAR) kept += 1;
+      else nightLit = Math.max(nightLit, lit(nightPix[i]));
+      if (dayPix[i] !== STAR && dayPix[i] !== 0) lifts.push([lowOpen[i], lit(dayPix[i])]);
+    }
+    lifts.sort((a, b) => a[0] - b[0]);
+    const third = Math.floor(lifts.length / 3);
+    const mean = (xs) => xs.reduce((s, x) => s + x[1], 0) / Math.max(1, xs.length);
+    const nearHorizon = mean(lifts.slice(0, third));
+    const overhead = mean(lifts.slice(lifts.length - third));
+    // Above SKY (1.2 radii), by day: every star clear of the air stays.
+    const highOpen = openOf(1.2);
+    const highPix = starred(ts, 1.2, day);
+    let highOpenN = 0;
+    let highCovered = 0;
+    for (let i = 0; i < highOpen.length; i += 1) if (!Number.isNaN(highOpen[i])) (highOpenN += 1), highPix[i] !== STAR && (highCovered += 1);
+    // Coming down: the open sky's mean lightness (empty counted as 0) at heights 0.0025 apart, from 1.12 to 1.0025.
+    const rise = [];
+    for (let D = 1.12; D > 1.002; D -= 0.0025) {
+      const o = openOf(D);
+      const v = at(D, day);
+      const pix = new Uint32Array(W * H);
+      settle(ts, pix, W, H, v);
+      let s = 0;
+      let n = 0;
+      for (let i = 0; i < o.length; i += 1) if (!Number.isNaN(o[i])) (s += lit(pix[i])), (n += 1);
+      rise.push(n > 0 ? s / n : 0);
+    }
+    const whole = Math.max(...rise) - Math.min(...rise);
+    let worst = 0;
+    for (let n = 1; n < rise.length; n += 1) worst = Math.max(worst, Math.abs(rise[n] - rise[n - 1]));
+    if (skySeen.length === 0) skySeen.push({ open, covered: covered / Math.max(1, open), haze: nearHorizon / Math.max(1e-9, overhead), kept: kept / Math.max(1, open), nightLit, highOpenN, highCovered, step: worst / Math.max(1e-9, whole) });
+    if (process.env.TERM_DEBUG) console.log('SKY', skySeen[0], 'horizon', nearHorizon.toFixed(1), 'overhead', overhead.toFixed(1), 'rise', rise.map((x) => x.toFixed(0)).join(' '));
+    claim('SKY', open > 3000 && covered >= open * SKY_COVER, `at 1.01 radii by day the sky covered ${covered} of ${open} open-sky cells (wanted ${SKY_COVER * 100}%, the stars beneath it included)`);
+    claim('SKY', nearHorizon >= overhead * SKY_HAZE, `the sky at the horizon is ${nearHorizon.toFixed(1)} light, overhead ${overhead.toFixed(1)} (wanted the horizon ${SKY_HAZE} times lighter)`);
+    claim('SKY', kept >= open * SKY_COVER && nightLit < 40, `at night ${kept} of ${open} stars kept (wanted ${SKY_COVER * 100}%), the brightest sky cell ${nightLit.toFixed(1)} light (wanted under 40)`);
+    claim('SKY', highOpenN > 3000 && highCovered === 0, `at 1.2 radii (above SKY) ${highCovered} of ${highOpenN} stars clear of the air were covered`);
+    claim('SKY', whole > 40 && worst <= whole * SKY_STEP, `coming down the sky rose by ${whole.toFixed(1)} with a worst step of ${worst.toFixed(1)} (wanted at most ${SKY_STEP * 100}% of the rise)`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -1146,6 +1272,8 @@ const timeSeen = [];
 const cameraSeen = [];
 /** CAMVIEW's measures (the first run's). */
 const camviewSeen = [];
+/** SKY's measures (the first run's). */
+const skySeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -1226,6 +1354,12 @@ const MUTATIONS = [
   },
   { name: 'every block taken as wholly on the ground (no per-cell rays at the horizon)', file: 'globe.js', from: /sHit\[s00\] \+ sHit\[s10\] \+ sHit\[s01\] \+ sHit\[s11\] === 4/, to: 'true', red: ['CAMVIEW'] },
   { name: 'ground met behind the camera', file: 'globe.js', from: /if \(disc >= 0 && -b - Math\.sqrt\(disc\) > 0\) \{/, to: 'if (disc >= 0) {', red: ['CAMVIEW'] },
+  // T4: the sky from below (begun far above SKY; never over the stars; the gradient flipped; the sun overhead always; a step).
+  { name: 'the sky begun a radius up (far above SKY)', file: 'globe.js', from: /exports\.SKY_FROM = 0\.1;/, to: 'exports.SKY_FROM = 1;', red: ['SKY'] },
+  { name: 'the sky never drawn over the stars', file: 'globe.js', from: /const SKY_OVER = 0\.3;/, to: 'const SKY_OVER = 99;', red: ['SKY'] },
+  { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/, to: 'const low = a * a * a;', red: ['SKY'] },
+  { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
+  { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
 ];
 
 function copyDir(from, to) {
@@ -1236,7 +1370,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise))`);
 
 if (MUTANTS) {
   let survived = 0;

@@ -189,6 +189,18 @@ function frameOf(spin: number, tilt: number): void {
   for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) M[r * 3 + c] = ry[r * 3] * rzf[c] + ry[r * 3 + 1] * rzf[3 + c] + ry[r * 3 + 2] * rzf[6 + c];
 }
 
+/**
+ * T4 SKY (SPEC "SKY: 1.1 to about 1.01: you are inside the air"): through a camera lower than SKY_FROM above the ground
+ * (radii) the sky fills what the ground leaves, fading in smoothly to all of it at SKY_FULL: coloured by the air table at
+ * the sun's height over the camera, lighter and hazier toward the horizon, warm toward a low sun. SKY_OVER: from this
+ * strength the sky is drawn over what is already there (the stars, by day); fainter, it fills empty cells only.
+ */
+export const SKY_FROM = 0.1;
+export const SKY_FULL = 0.01;
+const SKY_OVER = 0.3;
+/** The sky's steps of strength, dithered between (a gradient in a few flat shades, the screen's own Bayer). */
+const SKY_STEPS = 5;
+
 /** T3d: the camera in the facing frame (where it is, right, down, ahead: 3 each), and a ray's scratch (direction, then hit). */
 const CE = new Float64Array(12);
 const RAY = new Float64Array(8);
@@ -396,6 +408,21 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // The warm band's share of cells: full from orbit, a third of it close in, where the same band covers a wide stretch of
   // the ground (T3: ATMOSPHERE LOW's sunset read as a heavy orange sweep).
   const duskK = 0.6 * thick * (1 - 0.65 * near);
+  // T4 SKY: how far inside the air the camera is (0 above SKY_FROM, 1 from SKY_FULL down, a smootherstep between), the
+  // sun's height over it, the horizon's dip below level, and the sky's colours at the top and the horizon for this sun.
+  const skyT = viaCam ? (SKY_FROM - (D - 1)) / (SKY_FROM - SKY_FULL) : 0;
+  const skyS = skyT <= 0 ? 0 : skyT >= 1 ? 1 : skyT * skyT * skyT * (skyT * (skyT * 6 - 15) + 10);
+  const skyIn = thick > 0 && air.height > 0 ? skyS * (0.5 + 0.5 * thick) : 0;
+  const upX = viaCam ? CE[0] / D : 0;
+  const upY = viaCam ? CE[1] / D : 0;
+  const upZ = viaCam ? CE[2] / D : 0;
+  const muCam = upX * Lx + upY * Ly + upZ * Lz;
+  const dip = viaCam ? -Math.sqrt(Math.max(0, 1 - 1 / (D * D))) : 0;
+  // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
+  const skyTop = mix(airAt(air, muCam), air.night, 0.2);
+  const skyLow = mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.3);
+  const skyLit = 0.2 + 0.8 * lightAt(air, muCam);
+  const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
   const weather = v.weather;
   const drift = v.clock * 0.004;
 
@@ -637,6 +664,33 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). */
   const rimCell = (x: number, y: number, ux: number, vy: number, q: number): void => {
     const i = y * width + x;
+    if (skyIn > 0) {
+      // T4 SKY: the ray's sky, against the rim's glow where the ray passes through the shell: the brighter is drawn.
+      camRay(ux, vy, camK);
+      const bayer = screenBayer(x, y);
+      let a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
+      a = a < 0 ? 0 : a > 1 ? 1 : a;
+      const low = (1 - a) * (1 - a) * (1 - a);
+      // Toward the sun near the horizon the air glows (the twilight arch), and keeps glowing a little after sunset.
+      const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
+      const toSun = sd > 0 ? sd * sd * low : 0;
+      const kS = skyIn * (skyLit * (0.55 + 0.45 * low) + twilight * toSun * 1.2);
+      const hgt = RAY[7];
+      // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
+      const kR = hgt < air.height ? rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt) * (1 - skyS) : 0;
+      if (kS < kR) {
+        if (pixels[i] === 0) rim(pixels, i, air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt, bayer, black);
+        return;
+      }
+      if (pixels[i] !== 0 && kS < SKY_OVER) return;
+      const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer)) / SKY_STEPS;
+      if (f <= 0) return;
+      let c = mix(skyTop, skyLow, low);
+      const warm = twilight * toSun * 1.6;
+      if (warm > 0.02) c = mix(c, dusk, warm);
+      pixels[i] = f >= 1 ? c : mix(black, c, f);
+      return;
+    }
     if (pixels[i] !== 0 || thick === 0) return;
     const bayer = screenBayer(x, y);
     if (viaCam) {
@@ -997,9 +1051,12 @@ const lightAt = (air: Air, mu: number): number => {
 };
 
 /** The rim against space: three stepped shades, dithered only where it fades. */
-function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, bayer: number, black: number): void {
+function rimK(air: Air, mu: number, hgt: number): number {
   const density = Math.exp(-hgt / (air.height * 0.35));
-  const k = density * (0.15 + 0.85 * lightAt(air, mu)) * (0.55 + 0.45 * air.thick) * 1.35;
+  return density * (0.15 + 0.85 * lightAt(air, mu)) * (0.55 + 0.45 * air.thick) * 1.35;
+}
+function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, bayer: number, black: number): void {
+  const k = rimK(air, mu, hgt);
   if (k <= 0.03) return;
   const c = airAt(air, mu);
   if (k > 0.66) pixels[i] = c;
