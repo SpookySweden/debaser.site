@@ -9,9 +9,7 @@ setTimeout(() => process.exit(3), 12 * 60_000).unref();
 
 const REAL = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'cyclical', 'prefetch.ts');
 const CHECK = path.join(__dirname, '..', 'check-cyclical-prefetch.cjs');
-const source = fs.readFileSync(REAL, 'utf8').replace(/
-/g, '
-'); // a checkout may have CRLF; the anchors are LF
+const source = fs.readFileSync(REAL, 'utf8').split('\r\n').join('\n'); // a checkout may have CRLF; the anchors are LF
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prefetch-plant-'));
 const PLANT = path.join(dir, 'prefetch.ts');
 
