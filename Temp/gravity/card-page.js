@@ -112,7 +112,7 @@ async function main() {
     const refBig = copyOf(big);
     cf(big);
     pairsOrOctree()(refBig);
-    ok(!same(big, refBig, 500), 'by default 500 bodies run on the card', 'float32 numbers, not the CPU's');
+    ok(!same(big, refBig, 500), 'by default 500 bodies run on the card', 'float32 numbers, not the CPU numbers');
     cf.dispose();
   }
 

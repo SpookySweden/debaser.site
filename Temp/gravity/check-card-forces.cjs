@@ -60,7 +60,17 @@ function fileFor(url) {
       return route.fulfill({ status: 200, contentType: f.type, body: f.body });
     });
     await page.goto('http://gravity.test/', { waitUntil: 'commit' });
-    await page.waitForFunction(() => window.__gravity && window.__gravity.done, null, { timeout: LIMIT_MS - 20_000, polling: 250 });
+    // A page that fails to load (a syntax error, a missing module) never finishes: stop at the first page error instead of waiting.
+    const broke = new Promise((_, reject) => {
+      const t = setInterval(() => {
+        if (errors.length) {
+          clearInterval(t);
+          reject(new Error(`the page failed: ${errors.join(' | ').slice(0, 500)}`));
+        }
+      }, 500);
+      t.unref();
+    });
+    await Promise.race([page.waitForFunction(() => window.__gravity && window.__gravity.done, null, { timeout: LIMIT_MS - 20_000, polling: 250 }), broke]);
     const result = await page.evaluate(() => window.__gravity);
     for (const line of result.lines) console.log(line);
     for (const line of result.rows) console.log(`     ${line}`);
