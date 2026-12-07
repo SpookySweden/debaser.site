@@ -884,7 +884,16 @@ claim('8 SAME', () => {
 claim('9 SAMEANSWER', () => {
   const g = grid(152, 86);
   const notes = [];
-  for (const { name, cam, peak } of REF_CAMS) {
+  // The REF_CAMS, and cameras looking away from the planet or along its limb (the ground behind or beside them: the walk's
+  // view angle crosses the backward axis there, where the turn count keeps the order).
+  const AWAY = [
+    { name: '1.01 straight up', cam: camera(1.01, 10, 20, 30, 180), peak: 0.006 },
+    { name: '1.1 tilt 172', cam: camera(1.1, -20, 120, 30, 172, 20), peak: 0.006 },
+    { name: '1.003 tilt 165', cam: camera(1.003, 50, 300, 200, 165), peak: 0.003 },
+    { name: '1.02 tilt 120', cam: camera(1.02, 0, 60, 10, 120, -30), peak: 0.006 },
+    { name: '1.005 tilt 100', cam: camera(1.005, -35, 10, 250, 100), peak: 0.004 },
+  ];
+  for (const { name, cam, peak } of [...REF_CAMS, ...AWAY]) {
     const h = sines(peak);
     const a = R.makeRayGrid();
     const b = OLD.makeRayGrid();
