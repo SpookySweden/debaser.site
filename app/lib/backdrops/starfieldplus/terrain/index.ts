@@ -16,8 +16,11 @@ export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 export { DRAA_F, DRAA_TALL, DUNE, DUNE_CLEAR, DUNE_F, DUNE_STOSS, DUNE_TALL, dunesAt, sandOf } from './dunes';
 export { CARVE_MAX, LAKE_DEPTH, RIVER_N, RIVER_SHOW, RIVER_WIDTH, bakeRiversSome, makeRiverOut, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
 export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, finest, footprintAt, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
+export { MORPH, heightAt, levelOf } from './heights';
 export { AIR_BINS, AIR_LOW, KIND_AIR, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';
+export { RAYCAST_FROM, RAYCAST_FULL, rayLast } from './globe';
+export { RAY_MOST, RAY_STEP, makeRayGrid, raycastGrid, type HeightAt, type RayGrid } from './raycast';
 export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, fogOf, globeFrame, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
 export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {

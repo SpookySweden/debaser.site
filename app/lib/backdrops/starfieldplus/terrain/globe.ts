@@ -27,7 +27,9 @@ import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BIOME, BIOMES, isSea, lightsCanBe } from './biome';
 import type { CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
+import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
+import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, paletteOf } from './palette';
 import { RELIEF, makeWorld, type World } from './planet';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
@@ -356,6 +358,38 @@ let sSy = new Float32Array(0);
  * clouds bring shadows of their own).
  */
 const CAM_SHADOW_MOST = 8;
+/**
+ * T5 RAYCAST (SPEC T5: "hills hide what is behind them"): through a camera lower than RAYCAST_FROM above the sphere the
+ * ground stands up. raycast.ts meets each sample column's rays with the ground's real heights (heights.ts, from the tiles,
+ * morphing between levels), near to far with a y-buffer; the heights grow in from nothing at RAYCAST_FROM to all of them
+ * at RAYCAST_FULL (a smoothstep), so coming down nothing pops. They are drawn as tall as the light draws the relief close
+ * in (RELIEF_NEAR), so silhouettes and shading agree; the camera rides that far above the ground under it (read a
+ * footprint its own height wide, so it glides over hills instead of bobbing).
+ */
+export const RAYCAST_FROM = 0.03;
+export const RAYCAST_FULL = 0.02;
+/** The tallest ground a ray may meet past the sphere's horizon, in planet.ts height units. */
+const RAYCAST_MOST = 1.3;
+/**
+ * The march's step in sample footprints (raycast.ts `step`; the heights read as smooth). 2 for the frame's budget: at 1 the
+ * march took ~12 ms of a 19 ms frame at 1.01 radii (SERVER, 1366); the silhouettes soften a little, nothing flickers.
+ */
+const RAYCAST_STEP = 2;
+const RG = makeRayGrid();
+let rayUs = new Float64Array(0);
+let rayVs = new Float64Array(0);
+/** Per sample column: the first fine row (from the top) whose ray meets the ground (rows + 1: none). */
+let rayTop = new Int32Array(0);
+/** Per sample column, the ground's skyline in cell rows from the drawn area's top (raycast.ts `top`; Infinity: none). */
+let raySky = new Float64Array(0);
+/** The last frame's raycast, for the check (COASTMATCH): its camera (lifted, facing frame), k, whether it ran. */
+const RAY_CAM = new Float64Array(12);
+const RAY_LAST = { on: false, k: 0, cols: 0, rows: 0 };
+/** T5 RAYCAST, for the check: the last frame's grid with its camera, k and samples; null when it did not run. */
+export function rayLast(): { grid: RayGrid; cam: Float64Array; k: number; us: Float64Array; vs: Float64Array } | null {
+  if (!RAY_LAST.on) return null;
+  return { grid: RG, cam: RAY_CAM, k: RAY_LAST.k, us: rayUs.subarray(0, RAY_LAST.cols), vs: rayVs.subarray(0, RAY_LAST.rows) };
+}
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
 
@@ -433,6 +467,25 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     toFacing(cam.dx, cam.dy, cam.dz, CE, 6);
     toFacing(cam.fx, cam.fy, cam.fz, CE, 9);
   }
+  // T5 RAYCAST: how much of the ground's height stands up (0 above RAYCAST_FROM), and the camera lifted over the ground.
+  let rayLift = 0;
+  if (cam !== undefined) {
+    const d0 = Math.hypot(CE[0], CE[1], CE[2]);
+    const h0 = d0 - 1;
+    const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
+    const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
+    rayLift = rs * RELIEF * RELIEF_NEAR;
+    if (rayLift > 0) {
+      const hx = CE[0] / d0;
+      const hy = CE[1] / d0;
+      const hz = CE[2] / d0;
+      const under = heightAt(wt, M[0] * hx + M[1] * hy + M[2] * hz, M[3] * hx + M[4] * hy + M[5] * hz, M[6] * hx + M[7] * hy + M[8] * hz, Math.max(h0, 1e-6), frame, v.clock, false);
+      const k = (d0 + under * rayLift) / d0;
+      CE[0] *= k;
+      CE[1] *= k;
+      CE[2] *= k;
+    }
+  }
   const camK = Math.tan(v.fovHalf ?? 0.5);
   const persp = viaCam || (Number.isFinite(v.away) && v.away > 1.0001);
   const D = viaCam ? Math.hypot(CE[0], CE[1], CE[2]) : persp ? v.away : 0;
@@ -497,6 +550,77 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const lim2 = lim * lim;
   let last: Tile | null = null;
   let lastWant = -1;
+  // T5 RAYCAST: the samples met with the ground's heights, column by column; each column's skyline comes back finer than
+  // the rows (so a ridge's line against the sky is placed to the cell; between columns it is drawn straight from one to
+  // the next).
+  const rayOn = rayLift > 0;
+  const rayRows = GH;
+  RAY_LAST.on = rayOn;
+  if (rayOn) {
+    if (rayUs.length < GW) {
+      rayUs = new Float64Array(GW);
+      rayTop = new Int32Array(GW);
+      raySky = new Float64Array(GW);
+    }
+    if (rayVs.length < rayRows) rayVs = new Float64Array(rayRows);
+    const us = rayUs.subarray(0, GW);
+    const vs = rayVs.subarray(0, rayRows);
+    for (let gi = 0; gi < GW; gi += 1) us[gi] = (x0 + gi * SN + 0.5 - cx) / r;
+    for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
+    const groundOf = (x: number, y: number, z: number, fp: number): number =>
+      heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
+    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP);
+    RAY_CAM.set(CE);
+    RAY_LAST.k = camK;
+    RAY_LAST.cols = GW;
+    RAY_LAST.rows = rayRows;
+    for (let gi = 0; gi < GW; gi += 1) {
+      let top = rayRows + 1;
+      for (let gj = 0; gj < rayRows; gj += 1) {
+        if (RG.hit[gj * GW + gi] === 1) {
+          top = gj;
+          break;
+        }
+      }
+      rayTop[gi] = top;
+      const sky = RG.top[gi];
+      raySky[gi] = sky === Infinity ? Infinity : sky * r + cy - 0.5 - y0;
+    }
+  }
+  /** T5 RAYCAST: a sample's ray from the grid into RAY (as camRay would; a miss near a ridge takes the ridge's top). */
+  const gridRay = (gi: number, gj: number, u: number, vv: number): boolean => {
+    const i = gj * GW + gi;
+    if (RG.hit[i] === 1) {
+      let dx = CE[9] + (u * CE[3] + vv * CE[6]) * camK;
+      let dy = CE[10] + (u * CE[4] + vv * CE[7]) * camK;
+      let dz = CE[11] + (u * CE[5] + vv * CE[8]) * camK;
+      const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+      dx *= n;
+      dy *= n;
+      dz *= n;
+      RAY[0] = dx;
+      RAY[1] = dy;
+      RAY[2] = dz;
+      RAY[3] = RG.gx[i];
+      RAY[4] = RG.gy[i];
+      RAY[5] = RG.gz[i];
+      RAY[6] = RG.t[i];
+      RAY[7] = 0;
+      return true;
+    }
+    camRay(u, vv, camK);
+    const top = rayTop[gi];
+    // Within two strides above the ground's line: kept, standing on the ridge's top (so the ridge's cells have samples).
+    if (top <= rayRows && gj >= top - 2) {
+      const t = top * GW + gi;
+      RAY[3] = RG.gx[t];
+      RAY[4] = RG.gy[t];
+      RAY[5] = RG.gz[t];
+      RAY[6] = RG.t[t];
+      RAY[7] = 0;
+    }
+    return false;
+  };
   for (let gj = 0; gj < GH; gj += 1) {
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
@@ -513,7 +637,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (viaCam) {
         // Through a camera: a ray that misses is kept as a sample at the sphere's side only when it passes within about a
         // stride and a half of it (so a cell at the horizon has four to blend), as the disc keeps its limb.
-        met = camRay(ux, vy, camK);
+        met = rayOn ? gridRay(gi, gj, ux, vy) : camRay(ux, vy, camK);
         if (!met && (RAY[6] <= 0 || (RAY[7] / RAY[6]) * focal > SN * 1.5)) {
           sBiome[s] = OFF;
           continue;
@@ -985,6 +1109,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const vy = (y0 + gj * SN + 0.5 - cy) / r;
     return ux * ux + vy * vy;
   };
+  /** T5 RAYCAST: whether fine row `yy` lies on the ground at `fx` (0..1) of the way from sample column `gi` to the next. */
+  const rayGround = (gi: number, fx: number, yy: number): boolean => {
+    const a = raySky[gi];
+    const b = raySky[gi + 1];
+    if (a === Infinity && b === Infinity) return false;
+    const line = a === Infinity ? b : b === Infinity ? a : a + (b - a) * fx;
+    return yy >= line;
+  };
   for (let bj = 0; bj < GH - 1; bj += 1) {
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -1005,7 +1137,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const fv = (y - ys) / SN;
           for (let x = xs; x <= xe; x += 1) {
             const ux = (x + 0.5 - cx) / r;
-            if (!camRay(ux, vy, camK)) rimCell(x, y, ux, vy, 0);
+            if (!(rayOn ? rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) rimCell(x, y, ux, vy, 0);
             else if (!off) {
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
