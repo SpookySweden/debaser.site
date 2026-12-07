@@ -72,3 +72,7 @@ On branch claude/omega-api-livestep, pushed to origin on that branch only: see `
 ## Questions for CYCLICAL (safe default taken for each)
 1. Keep free-free softening 0.05, or use ownStep's 0.5 for gentler close passes? (Default: 0.05, settable with `soft`.)
 2. Want an octree switch inside the stepper above about 500-1,000 bodies? (Default: no.)
+
+## Launcher (2026-12-07T04:44:11.918Z)
+api-lane: livestep ended: success; claude-sonnet-5-5, 961 s, 46 turns, $1.1749 (CLI $1.1749, watchdog $0.7161) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0428-livestep.log
