@@ -282,8 +282,14 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   is, to 16, with smudges from 3x; POINTER FRICTION / BLACK HOLE / IGNORE on the calm sky, pokes fading back in three
   minutes; the hover label after half a second still (`Engine.probe`, a worker question); AUTO steps DETAIL down, never
   back; a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
-  `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list. Next:
-  push 2, the dive into galaxies with every STARFIELDPLUS control (STARFIELD's R5 `bodyUnder` and R7 `simRate` are live).
+  `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list.
+  Push 2a (2026-12-07; Luke 23:20Z: OMEGA IS STARFIELDPLUS-2, STARFIELDPLUS frozen at tag `starfieldplus-1`): at the deepest
+  zoom, rolling once more over a dot dissolves the web dot by dot (a 4x4 dither, 1.2 s) into the HOME galaxy, which IS
+  STARFIELDPLUS (`cyclical/dive.ts` `omegaEngine` wraps the cosmos and one `starfieldplusEngine` state, imported): FIND,
+  FOLLOW, close-ups, DESCENT, POWERS, PHOTO, the hover names, every STARFIELDPLUS knob in OMEGA's window (`withGalaxy`);
+  rolling out past the PULL-BACK climbs back onto the same dot. Visits kept in OMEGA's own store (`omega-atlas.ts`, R1's
+  `newStars(w, h, { atlas })`). `Temp/check-cyclical-dive.cjs` (red under 13 plants); drive step 10 (`--dive-only`).
+  Next: 2b, a galaxy of its own per dot (R1's `{ systems }`); push 3, phase on galaxies (R3 `ageStars`).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

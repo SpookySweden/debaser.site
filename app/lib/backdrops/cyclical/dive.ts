@@ -3,7 +3,7 @@ import type { Values } from '../knobs';
 import { bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { readSandboxAction } from './sandbox';
-import { centreOnDot, cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
+import { cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
 
 /**
  * CYCLICAL OMEGA's dive (SPEC-starfield-3, push 2a; Luke, 2026-12-06: "cyclical omega is supposed to be a new itteration of
@@ -95,11 +95,13 @@ function holdFar(galaxy: StarState, values: Values): void {
 
 /**
  * Back out to the web: the cosmos brought to the moment now (it was not stepped while out of sight, and the web moves on the
- * real clock), put round the dot dived into at its deepest zoom, and the galaxy faded into it.
+ * real clock), its camera at rest where the dive left it aimed (the deepest zoom, the dot dived into under the pointer as it
+ * was: a dive taken mid-zoom, or with motion off, would otherwise come back still easing), and the galaxy faded into it.
  */
 export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
   cyclicalEngine.step(state.cosmos, values, env);
-  if (state.dot >= 0) centreOnDot(state.cosmos, state.dot, ZOOM.most);
+  const root = state.cosmos.root;
+  root.cam = { ...root.camTo };
   state.rung = 'out';
   state.fade = 0;
   if (env.still === true) settle(state);

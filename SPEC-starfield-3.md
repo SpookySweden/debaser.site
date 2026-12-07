@@ -499,18 +499,63 @@ coordinator's word, `deploy-status`, `npm run read`, `docs/STATE.md`.
   Here too: `check-cyclical-sandbox` section 8 reads the shown layer over 64 frames (it changes at most once a round, and each
   change covers more than one band); red under the plant "the goo's bands drawn straight to the screen".
 
+### Push 2a: the dive into the HOME galaxy, with every STARFIELDPLUS control (2026-12-06/07, CYCLICAL)
+The coordinator split push 2 (R1206-08, SPEED-UP): 2a dives into the HOME galaxy (THE universe, seed 1998) from every dot, by
+import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each dot its own galaxy (R1's `{ systems }`).
+- **What Luke sees.** Zoom the web all the way in (the wheel, or `+`) and roll once more over a dot: the web dissolves dot by
+  dot into a galaxy, a disc of coloured stars round one sun, STARFIELDPLUS's own PULL-BACK picture at its far end (held there through the hand-over: `zoomMost` reads the galaxy's aim, set by its first step). From there it
+  IS STARFIELDPLUS: roll in to the system, FIND (NEAREST, NEXT, A BIG ONE, UNVISITED), FOLLOW, the close-up suns, SKYLINE,
+  DESCENT into a planet's air, POWERS, PHOTO, every STARFIELDPLUS knob in OMEGA's window (FLIGHT, UNIVERSE, SKY, LOOK, FIND,
+  POWERS after CYCLE). Resting the pointer on a sun or a planet names it (`TOVUM-29 · SUN · 5 PLANETS`, `TOVUM-29 III · PLANET
+  · 2 MOONS · RINGED`). Roll out past the PULL-BACK's far end (or `-`, or ESC from the open sky) and the galaxy dissolves back
+  into its dot, the web round it at the deepest zoom.
+- **One engine wrapping two** (`app/lib/backdrops/cyclical/dive.ts`, `omegaEngine`, id `cyclical`; the page and the thread
+  both run it). The cosmos is CYCLICAL's own state as pushes 1-4 built it; the galaxy is ONE STARFIELDPLUS state, made, stepped,
+  drawn and steered by `starfieldplusEngine` itself (imported, never copied). Rate 60 (STARFIELDPLUS's flight is stepped a
+  sixtieth at a time); the cosmos is stepped every second step (its 30 a second as before) and not at all while out of sight:
+  its rails run on the real clock, so it is where it should be when it comes back. A galaxy runs on its own time and is never
+  frozen (D7); SANDBOX's clock and tools are the cosmos's, whatever is in view.
+- **The hand-over** (`DIVE.steps` 72, 1.2 s): both skies drawn each frame (the cosmos into a second picture, STARFIELDPLUS last,
+  because its hover lookup reads the last sky it drew), mixed cell by cell by a 4x4 ordered dither: the fade is made of the
+  site's own dots. With reduced motion it is made at once (no steps run between still frames).
+- **The knobs** (`cyclical/def.ts`, `withGalaxy`): STARFIELDPLUS's def imported and merged: CYCLICAL's knobs, then every
+  STARFIELDPLUS knob but its GRID (one grid, CYCLICAL's 2-6 px, since the cosmos and the galaxy share the canvas); CYCLE first,
+  then STARFIELDPLUS's tabs, LOOK shared; [ SANDBOX ] then STARFIELDPLUS's keys. OMEGA's own copies: changing one in OMEGA's
+  window leaves STARFIELDPLUS's as it is. PORTABLE: KNOBS (`withGalaxy(own, galaxy)` is generic).
+- **The atlas** (`cyclical/omega-atlas.ts`): visits inside OMEGA's galaxies are kept in OMEGA's own IndexedDB
+  (`debaser-cyclical`, key `home`; 2b keys by seed), never STARFIELDPLUS's. The galaxy is made with OMEGA's store (STARFIELD's R1,
+  `newStars(w, h, { atlas })`: THE universe's systems and holes, the finds kept where it is told), so STARFIELDPLUS's own
+  code keeps them there, the late answer from the browser's storage included; `atlasStore.current` is never touched.
+- **Untouched.** No STARFIELDPLUS switch (AIR, WEATHER, GROUND, LAYERS, SKY, STAGES, TERRAIN, CLOSE, LENS, SPRING) is set; nothing
+  in `starfieldplus/` changed; GateSky, IdleTour and SkyEase still speak to STARFIELDPLUS only.
+- **Proof.** `Temp/check-cyclical-dive.cjs`: STARFIELDPLUS's pinned DRIFT and RUSH (check-starfieldplus's own prints) through
+  the wrapper with OMEGA's merged settings, dot for dot; from the moment a dive lands, every picture, reading and hover answer
+  through the wrapper equals a plain STARFIELDPLUS's (the same seeded dive replayed) through FIND, FOLLOW, the wheel into the air,
+  the keys, a press and ESC; a press on a planet drawn; the dive only at the deepest zoom and only over a dot; the climb comes back at rest where the web was aimed, the dot dived into still under the pointer (even rolled in fast with motion off); the
+  hand-over never cuts (both skies in the middle, each frame a dither step) and its frames inside 12 ms at 1366 x 768 (run
+  alone); the switches as shipped; STARFIELDPLUS's store never read or written, including the late answer; the thread dives as
+  the page does. Red under every plant of `Temp/cyclical/mutate-dive.cjs`. Drive step 10 (`--dive-only`): the = key dives,
+  FIND then FOLLOW, DESCENT into the air, ESC up, out of the visit, out onto the web; in again (frames through the hand-over)
+  and out with `-`.
+- **Not yet** (2b and later): a galaxy of its own per dot (R1); the phase layer on a galaxy; THEME's STARFIELDPLUS colours
+  inside a galaxy (under THEME it takes OMEGA's); STARFIELDPLUS's looks in OMEGA's window (CYCLE only); D9(b) the frame
+  governor climbing back.
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
-Push 1 has only the cosmos: no system to dive into yet, so no STARFIELDPLUS feature is wired in OMEGA. The dive (push 2,
-D8) brings them by import of `starfieldplus/` modules on per-state instances.
+Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (the HOME galaxy,
+THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.
+Later STARFIELDPLUS additions that sit behind its switches (terrain, sky sound) come through STARFIELD's per-state `features`.
 | STARFIELDPLUS feature | In OMEGA | When |
 |---|---|---|
-| Planets and their orbits | not yet | push 2 (the dive into a system) |
-| Moons | not yet | push 2 |
-| Close-ups (LOD loading; the 7a sweep's pitch clamp, horizon hider and whole big sun, 96e274f0) | not yet | push 2 (D8: the zoom loads this way), by import of `sim.ts` and `closeup.ts`'s `sunClose`, never copied |
-| Rings, gas-giant cloud tops | not yet | push 2 |
-| DESCENT (air, weather, sky, ground) | not yet | push 2 onwards, one hookup per DESCENT push |
-| MAN-MADE | not yet | push 2 onwards |
-| Controls and keys (wheel, arrows, ESC, settings) | the cosmos has its own wheel, arrows, `+`/`-`, ESC | in a system: push 2 |
-| Hover label (`bodyUnder`, R5) | the cosmos has its own (`probe`) | bodies: push 2, through `bodyUnder` |
-| Sim time and speed (`simRate`, `simTime`, R7) | the cosmos has SANDBOX's clock | in a system: push 2, `simRate` fed by `easedRate` |
+| Planets and their orbits, moons, rings, gas-giant cloud tops | yes, inside a dive | push 2a |
+| Close-ups (LOD loading; the 7a sweep's pitch clamp, horizon hider and whole big sun, 96e274f0) | yes, STARFIELDPLUS's own | push 2a |
+| DESCENT (air, weather, sky, ground) | yes, as STARFIELDPLUS ships it (its switches untouched) | push 2a; later switches by `features` |
+| MAN-MADE | yes, as STARFIELDPLUS ships it | push 2a |
+| FIND, FOLLOW, POWERS, PHOTO, SKYLINE, the PULL-BACK | yes | push 2a |
+| Controls and keys (wheel, arrows, ESC, settings) | yes: the cosmos's own outside, STARFIELDPLUS's inside; every STARFIELDPLUS knob in OMEGA's window (`withGalaxy`) | push 2a |
+| Hover label (`bodyUnder`, R5) | yes: the cosmos's own `probe` outside, `bodyUnder`'s names inside | push 2a |
+| The atlas (visits kept) | yes, OMEGA's own store (`debaser-cyclical`), never STARFIELDPLUS's | push 2a |
+| A galaxy of its own per dot | the HOME galaxy from every dot | push 2b (R1's `{ systems }`) |
+| Sim time and speed (`simRate`, `simTime`, R7) | STARFIELDPLUS's own time inside, never frozen; SANDBOX's clock is the cosmos's | push 3: `simRate` fed by `easedRate`, on the time scale |
+| THEME's STARFIELDPLUS colours inside a galaxy | OMEGA's colours | later |
 | Thrown bodies (SANDBOX_MOST_STEP) | not yet | push 3 (MOVE) |

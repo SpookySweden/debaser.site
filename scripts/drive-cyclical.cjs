@@ -166,7 +166,14 @@ async function browserDrive(base) {
 
   // `knobs`: CYCLICAL OMEGA's settings as this browser keeps them (the store's own copy, `debaser.site.backdrop.cyclical.v1`).
   // `throttle`: Chrome runs the page (and the sky's thread) that many times slower from the first frame (AUTO's ladder, step 9).
-  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion, knobs, throttle } = {}) => {
+  // `at`: the page and the sky's thread see the clock moved to this moment (running at its own speed from there): a step that
+  // needs the web formed does not depend on where the real cycle happens to be (at POINT B every dot is swallowed).
+  const shift = (at) => {
+    const real = Date.now.bind(Date);
+    const by = at - real();
+    Date.now = () => real() + by;
+  };
+  const open = async (browser, { width = 1366, height = 768, backdrop = 'cyclical', motion, knobs, throttle, at } = {}) => {
     const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
     await context.addInitScript(
       ([id, held]) => {
@@ -179,12 +186,14 @@ async function browserDrive(base) {
       },
       [backdrop, knobs ?? null],
     );
+    if (at !== undefined) await context.addInitScript(shift, at);
     // Nothing may reach the live database from here.
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
     if (throttle !== undefined) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
+    if (at !== undefined) page.on('worker', (worker) => worker.evaluate(shift, at).catch(() => {}));
     await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
     if (backdrop !== 'tile') await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
     await sleep(3000);
@@ -248,7 +257,9 @@ async function browserDrive(base) {
       // window: FIND (NEAREST), FOLLOW, the = key on into the planet's air (DESCENT); then ESC up to SKYLINE, ESC out of the
       // visit, ESC out of the galaxy onto the web; in again with = (the hand-over's frames counted) and out with -. What is
       // drawn, dot for dot, and the same dot in and out are Temp/check-cyclical-dive.cjs's; here: the page and its thread do it.
-      const { context, page, errors } = await open(browser);
+      // On a moment with the web well formed: the next cycle, a little after the middle of DARK MATTER's stretch.
+      const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.3) * 60 * 60_000;
+      const { context, page, errors } = await open(browser, { at: webbed });
       const SETTINGS = '[data-dock-window="aquarium"]';
       const sheet = async () => {
         if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());

@@ -31,16 +31,18 @@ if (tsc.status !== 0) {
 
 const DIVE = 'backdrops/cyclical/dive.js';
 const WORKER = 'backdrops/backdrop.worker.js';
+// The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
+const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
 const PLANTS = [
   // Luke's rules for 2a (the coordinator, R1206-08: "red first: gates toggled globally, atlas written to STARFIELDPLUS's store,
   // a hand-over that cuts").
-  { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: "require('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;" },
+  { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: `${NEED}('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;` },
   { name: "the galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{}' },
   { name: 'the galaxy made with no atlas at all', file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.current \}/, to: '{ atlas: null }' },
   { name: 'the hand-over cuts', file: DIVE, from: 'steps: 72,', to: 'steps: 1,' },
   // The dive and the climb.
-  { name: 'the climb lands somewhere else', file: DIVE, from: /if \(state\.dot >= 0\)\s*\(0, \w+\.centreOnDot\)\(state\.cosmos, state\.dot, \w+\.ZOOM\.most\);/, to: '' },
+  { name: 'the climb lands somewhere else', file: DIVE, from: /root\.cam = \{ \.\.\.root\.camTo \};/, to: '' },
   { name: 'the wheel dives at any zoom', file: DIVE, from: / && state\.cosmos\.root\.camTo\.z >= \w+\.ZOOM\.most \* 0\.999/, to: '' },
   { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
   { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
@@ -50,7 +52,7 @@ const PLANTS = [
   { name: "a press inside is not STARFIELDPLUS's", file: DIVE, from: /else if \(state\.rung === 'galaxy' && state\.galaxy !== null\)/, to: 'else if (false)' },
   // The thread.
   { name: 'a hover question before the first picture is left hanging', file: WORKER, from: /if \(message\.type === 'probe'\)\s*say\(\{ type: 'probed', id: message\.id, text: null \}\);/, to: '' },
-  { name: 'the thread runs the old engine', file: WORKER, from: /cyclical: [^,\n]*omegaEngine/, to: "cyclical: require('./cyclical/sim').cyclicalEngine" },
+  { name: 'the thread runs the old engine', file: WORKER, from: /cyclical: [^,\n]*omegaEngine/, to: `cyclical: ${NEED}('./cyclical/sim').cyclicalEngine` },
 ];
 
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));

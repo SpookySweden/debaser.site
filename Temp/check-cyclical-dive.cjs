@@ -183,6 +183,24 @@ const settled = (state, values, env, most = 200) => {
   const cam = state.cosmos.root.cam;
   ok(cam.z === S.ZOOM.most && Math.abs(cam.x - state.cosmos.rails.matterX[dot]) < 1 && Math.abs(cam.y - state.cosmos.rails.matterY[dot]) < 1, 'the camera round the dot dived into, at the deepest zoom');
   ok(S.dotUnder(state.cosmos, centre.x, centre.y, env, O.DIVE.reach) === under, 'the same dot under the pointer as before the dive');
+  // A dive taken by rolling in fast with motion off and the pointer a little off the middle: the wheel moves where the camera
+  // is going (it gets there step by step, and with motion off no steps run), and it zooms where the pointer is. The climb
+  // brings the web back at rest where it was aimed, the dot dived into still under the pointer, not still easing.
+  {
+    const still = { ...env, still: true, pointer: { x: centre.x + 4, y: centre.y } };
+    const fast = engine.init(still, v);
+    engine.step(fast, v, still);
+    S.centreOnDot(fast.cosmos, dot, fast.cosmos.root.camTo.z);
+    for (let n = 0; n < 80 && fast.rung === 'cosmos'; n += 1) engine.action(fast, 'wheel-in', v, still);
+    ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z < S.ZOOM.most * 0.9, `rolled in fast, motion off: inside at once, the web's zoom left mid-ease (at ${fast.cosmos.root.cam.z.toFixed(2)})`);
+    const dived = fast.dot;
+    ok(O.atFarEnd(fast, v), 'and at the far end');
+    engine.action(fast, 'wheel-out', v, still);
+    ok(fast.rung === 'cosmos', 'motion off: out at once');
+    const { cam: at, camTo: aim } = fast.cosmos.root;
+    ok(at.x === aim.x && at.y === aim.y && at.z === aim.z && at.z === S.ZOOM.most, `the web comes back at rest where it was aimed, at the deepest zoom (at ${at.z.toFixed(2)})`);
+    ok(S.dotUnder(fast.cosmos, still.pointer.x, still.pointer.y, still, O.DIVE.reach) === dived, 'the dot dived into still under the pointer');
+  }
 
   // ESC from the open sky climbs too; ESC inside a visit is STARFIELDPLUS's own (it leaves the visit first).
   engine.action(state, 'wheel-in', v, env);
@@ -227,13 +245,13 @@ const settled = (state, values, env, most = 200) => {
   const plain = inside().galaxy;
   // The script both play: [what, ...] - steps then a picture, actions, presses, the pointer.
   const script = [
-    ['step', 30], ['action', 'nearest'], ['step', 400], ['action', 'follow'], ['step', 300],
+    ['step', 30], ['action', 'nearest'], ['step', 400], ['pressBody'], ['step', 200], ['action', 'follow'], ['step', 300],
     ['pointer', { x: 60, y: 40, down: false }], ['step', 40], ['probe', 60, 40],
     ['action', 'wheel-in'], ['action', 'wheel-in'], ['action', 'wheel-in'], ['step', 200],
     ['action', 'left'], ['action', 'zoom-in'], ['step', 60], ['press', 100, 70, false], ['step', 30],
     ['action', 'wide'], ['step', 120], ['action', 'next'], ['step', 300], ['action', 'wide'], ['step', 120],
   ];
-  const play = (step, render, act, press, probe, meters) => {
+  const play = (step, render, act, press, probe, meters, galaxy) => {
     Math.random = seeded(11);
     try {
       const e = envOf({ pointer: centre });
@@ -248,6 +266,17 @@ const settled = (state, values, env, most = 200) => {
         } else if (what === 'action') act(a, e);
         else if (what === 'press') press(a, b, c, e);
         else if (what === 'pointer') e.pointer = a;
+        else if (what === 'pressBody') {
+          // A planet drawn in the last picture (its own, in each play), pressed: a press on a body flies to it.
+          let at = null;
+          for (let y = 0; y < h && at === null; y += 1)
+            for (let x = 0; x < w && at === null; x += 1) {
+              const body = ST.bodyUnder(galaxy(), x, y);
+              if (body !== null && body[1] >= 0) at = { x, y, body };
+            }
+          if (at !== null) press(at.x, at.y, false, e);
+          out.push(`pressed ${JSON.stringify(at)}`);
+        }
         else if (what === 'probe') out.push(`probe ${probe(a, b, e)}`);
       }
       return out;
@@ -263,6 +292,7 @@ const settled = (state, values, env, most = 200) => {
     (x, y, m, e) => engine.press(state, x, y, v, e, m),
     (x, y, e) => engine.probe(state, x, y, v, e),
     (e) => engine.meters(state, v, e),
+    () => state.galaxy,
   );
   const own = play(
     (e) => SFP.step(plain, v, e),
@@ -271,10 +301,12 @@ const settled = (state, values, env, most = 200) => {
     (x, y, m, e) => SFP.press(plain, x, y, v, e, m),
     (x, y) => words(plain, x, y),
     (e) => SFP.meters(plain, v, e),
+    () => plain,
   );
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
   passed += 1;
+  ok(through.some((line) => line.startsWith('pressed {')), 'a planet was found and pressed');
   ok(new Set(through).size > 4, `the script moved the sky (${new Set(through).size} different frames)`);
   // The hover label: over a sun drawn in the last picture, its name, SUN and its planets; over a planet, its numeral and moons.
   const px = new Uint32Array(w * h);

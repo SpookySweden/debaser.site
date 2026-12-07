@@ -391,8 +391,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(renderToString(React.createElement(Backdrops)), '', 'the server draws no simulated background');
   const engine = { id: 'toy', cell: () => 4, rate: () => 30, init: () => ({}), step: () => {}, render: () => {}, stillSteps: 0 };
   assert.equal(renderToString(React.createElement(CanvasBackdrop, { engine })), '', 'whichever engine it is given');
+  // The engines the shell mounts, by their own ids (CYCLICAL OMEGA's is `omegaEngine`, id `cyclical`: SPEC-starfield-3 push 2a).
+  const shell = fs.readFileSync('app/components/backdrops/Backdrops.tsx', 'utf8');
+  const mountedIds = new Set(
+    [...shell.matchAll(/engine=\{(\w+)\}/g)].map(([, name]) => {
+      const from = new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\.\\./\\.\\./lib/([^']+)'`).exec(shell);
+      return from === null ? null : require(path.join(OUT, 'lib', `${from[1]}.js`))[name]?.id;
+    }),
+  );
   for (const def of registry.BACKDROP_DEFS.filter((each) => each.id !== 'aquarium')) {
-    assert.ok(fs.readFileSync('app/components/backdrops/Backdrops.tsx', 'utf8').includes(`${def.id}Engine`), `${def.label} is mounted by the shell`);
+    assert.ok(mountedIds.has(def.id), `${def.label} is mounted by the shell`);
     assert.ok(require(path.join(OUT, 'lib/ui/backdrop-slot.js')).BACKDROPS.some((row) => row.id === def.id), `and offered in PREFERENCES`);
   }
 
