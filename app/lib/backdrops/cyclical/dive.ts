@@ -507,6 +507,9 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push({ id: 'galaxy-age', label: 'AGE', value: phase.place.age, most: 1, quiet: true });
     out.push({ id: 'galaxy-years', label: 'YEARS', value: phase.place.years, most: Math.max(1, phase.place.years), quiet: true });
   }
+  // Push 4: LIVE, how many bodies the live gravity is moving (what POWERS added, and their debris).
+  const galaxy = state.galaxy;
+  if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   const speed = typeof values.time === 'number' ? values.time : 1;
   out.push({ id: 'galaxy-rate', label: 'RATE', value: (values.backwards === true ? -1 : 1) * speed * GALAXY_DAY_S, most: 3 * GALAXY_DAY_S, quiet: true });
   return out;

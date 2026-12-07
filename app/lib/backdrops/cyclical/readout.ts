@@ -96,15 +96,18 @@ export const SCALES = ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'] as const;
  * a galaxy that is not home, the dot's own stage in words (`THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`: why it looks as it
  * does, which is not the shared phase); and the galaxy's time rate for the time scale's line (null: the cosmos's).
  */
-export function galaxyLines(meters: readonly { id: string; value: number }[]): { scale: string | null; galaxy: string | null; rate: number | null } {
+export function galaxyLines(meters: readonly { id: string; value: number }[]): { scale: string | null; galaxy: string | null; rate: number | null; live: string | null } {
   const of = (id: string) => meters.find((meter) => meter.id === id)?.value;
   const scale = of('scale');
   const stage = of('galaxy-stage');
   const rate = of('galaxy-rate');
+  const live = of('galaxy-live');
   const named = stage === undefined ? undefined : STAGES[stage];
   return {
     scale: scale === undefined ? null : (SCALES[scale] ?? null),
     galaxy: named === undefined ? null : `THIS GALAXY · ${wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years: of('galaxy-years') ?? 0 })}`,
     rate: rate === undefined ? null : rate,
+    // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
+    live: live === undefined || !(live > 0) ? null : `[ LIVE ] ${Math.round(live)} ${Math.round(live) === 1 ? 'BODY' : 'BODIES'}`,
   };
 }
