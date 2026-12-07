@@ -94,7 +94,7 @@ Keep, 19 plants, `node Temp/cyclical/mutate-keep.cjs`: "unplanted green, all 19 
 - First run: 3 plants survived. Two were holes in my check (pin switch trim, clear's pin), and I fixed the check. The third was an equivalent mutant (the first guard `<` vs `<=`, which the loop's break already covers), and I dropped that plant.
 
 ## Commits and branch
-- Branch `claude/omega-api`. Nothing pushed.
+- Branch `claude/omega-api`, pushed to origin (that branch only; main untouched).
 - `e8a29577` CYCLICAL-API: governor.ts with its check and 15 plants.
 - keep.ts, its check, its plants and this report are in the next commit on the same branch (see `git log`).
 
@@ -109,4 +109,4 @@ Keep, 19 plants, `node Temp/cyclical/mutate-keep.cjs`: "unplanted green, all 19 
   - quietMs, once backed off, only returns to its base on `reset`. A long-held climb does not shrink it back.
   - A frame the governor cannot measure (NaN or negative) is ignored without resetting.
 - Question for the coordinator (no one to ask in this run): should a held climb decay quietMs back toward its base? I took the simple option (no).
-- Lint: it was still running when this was written; see the last line if it was appended.
+- Lint: `npx eslint app/lib/backdrops/cyclical/governor.ts app/lib/backdrops/cyclical/keep.ts` through heavy-step: exit 0, no warnings printed (the second run; the first was lost in the queue).
