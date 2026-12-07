@@ -50,7 +50,15 @@ const PLANTS = [
   { name: 'the second kick is dropped (drift-kick only)', edits: [['      b.vx = w.vx[i] + w.ax[i] * half;', '      b.vx = w.vx[i];'], ['      b.vy = w.vy[i] + w.ay[i] * half;', '      b.vy = w.vy[i];'], ['      b.vz = w.vz[i] + w.az[i] * half;', '      b.vz = w.vz[i];']] },
   { name: 'reads the clock', edits: [['    const free = sb.free;\n', '    const free = sb.free;\n    void performance.now();\n']] },
   { name: 'draws a random number', edits: [['    const free = sb.free;\n', '    const free = sb.free;\n    void Math.random();\n']] },
-  { name: 'the light is never set', edits: [['          b.lx = lx;\n', '']] },
+  { name: 'the light is never set', edits: [['          b.lx = lx;
+          b.ly = ly;
+          b.lz = lz;
+', '']] },
+  { name: 'the kept pull ignores a changed mass', edits: [['seen[i * 5 + 3] !== w.m[i] || ', '']] },
+  { name: 'the kept pull ignores a changed place', edits: [['seen[i * 5] !== w.x[i] || ', '']] },
+  { name: 'the kept pull ignores a system pushed', edits: [['for (let k = 0; same && k < count * 3; k += 1) if (seenOff[k] !== sb.off[k]) same = false;', '']] },
+  { name: 'the kept pull ignores the well', edits: [['same = well === null ? seenWell[0] === 0 : seenWell[0] === 1 && seenWell[1] === well.x && seenWell[2] === well.y && seenWell[3] === well.z;', 'void well;']] },
+  { name: 'the kept pull ignores the strength', edits: [['seenStrength === strength && ', '']] },
   { name: 'the free list is rebuilt (a new array)', edits: [['    const free = sb.free;\n', '    sb.free = sb.free.slice();\n    const free = sb.free;\n']] },
   { name: 'the moving systems do not drift', edits: [['      sb.off[k * 3] += sb.vel[k * 3] * h;\n', '']] },
 ];

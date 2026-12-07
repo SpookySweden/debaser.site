@@ -32,6 +32,16 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let slot = new Int32Array(64); // world index -> index in sb.free
   let pulls = new Float64Array(4 * 8); // moving pullers for systems: x, y, z, m
   const wellAt = { x: 0, y: 0, z: 0 };
+  // What the last call's closing pull stood for: if the next call finds exactly this, that pull is the opening pull (half the cost).
+  let seen = new Float64Array(64 * 5); // x, y, z, m, kind per body
+  let seenN = -1;
+  let seenSystems: readonly StarSystem[] | null = null;
+  let seenCount = -1;
+  let seenStrength = Number.NaN;
+  let seenWell = new Float64Array(4); // present, x, y, z
+  let seenOff = new Float32Array(0);
+  let seenHow = new Uint8Array(0);
+  let seenGrown = new Float32Array(0);
 
   /** The pull of everything but the free bodies on each free body (suns of systems, the well); fills light when asked. */
   const outer = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
@@ -125,6 +135,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     if (world.cap < need) {
       world = newWorld({ soft, cap: need });
       slot = new Int32Array(world.cap);
+      seenN = -1; // the new world holds no pull
     }
 
     // ---- the systems (ownStep's part) ----
@@ -206,7 +217,21 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     w.n = n;
     if (n === 0) return;
     const half = h * 0.5;
-    accelerate(sb, systems, count, strength, false);
+    // The closing pull of the last call is this call's opening pull when nothing it depended on has changed since.
+    let same = seenN === n && seenSystems === systems && seenCount === count && seenStrength === strength && seen.length >= n * 5;
+    if (same) {
+      const well = sb.well;
+      same = well === null ? seenWell[0] === 0 : seenWell[0] === 1 && seenWell[1] === well.x && seenWell[2] === well.y && seenWell[3] === well.z;
+    }
+    if (same) {
+      same = seenOff.length === sb.off.length && seenHow.length === sb.how.length && seenGrown.length === sb.grown.length;
+      for (let k = 0; same && k < count * 3; k += 1) if (seenOff[k] !== sb.off[k]) same = false;
+      for (let k = 0; same && k < count; k += 1) if (seenHow[k] !== sb.how[k] || seenGrown[k] !== sb.grown[k]) same = false;
+    }
+    for (let i = 0; same && i < n; i += 1) {
+      if (seen[i * 5] !== w.x[i] || seen[i * 5 + 1] !== w.y[i] || seen[i * 5 + 2] !== w.z[i] || seen[i * 5 + 3] !== w.m[i] || seen[i * 5 + 4] !== w.kind[i]) same = false;
+    }
+    if (!same) accelerate(sb, systems, count, strength, false);
     for (let i = 0; i < n; i += 1) {
       if (i === held) continue;
       w.vx[i] += w.ax[i] * half;
@@ -227,5 +252,30 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       b.y = w.y[i];
       b.z = w.z[i];
     }
+    // Remember what the closing pull (still in the world's ax/ay/az) stands for.
+    if (seen.length < n * 5) seen = new Float64Array(w.cap * 5);
+    for (let i = 0; i < n; i += 1) {
+      seen[i * 5] = w.x[i];
+      seen[i * 5 + 1] = w.y[i];
+      seen[i * 5 + 2] = w.z[i];
+      seen[i * 5 + 3] = w.m[i];
+      seen[i * 5 + 4] = w.kind[i];
+    }
+    seenN = n;
+    seenSystems = systems;
+    seenCount = count;
+    seenStrength = strength;
+    seenWell[0] = sb.well === null ? 0 : 1;
+    if (sb.well !== null) {
+      seenWell[1] = sb.well.x;
+      seenWell[2] = sb.well.y;
+      seenWell[3] = sb.well.z;
+    }
+    if (seenOff.length !== sb.off.length) seenOff = new Float32Array(sb.off.length);
+    if (seenHow.length !== sb.how.length) seenHow = new Uint8Array(sb.how.length);
+    if (seenGrown.length !== sb.grown.length) seenGrown = new Float32Array(sb.grown.length);
+    seenOff.set(sb.off);
+    seenHow.set(sb.how);
+    seenGrown.set(sb.grown);
   };
 }
