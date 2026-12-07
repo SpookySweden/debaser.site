@@ -3,7 +3,9 @@
  * dive lands in, turned into values laid over the reader's own knob values (as the store's EASED layer lays its values), plus
  * the `age` for STARFIELD's `ageStars` (R3) and whether the galaxy is stepped at all.
  *
- *   BLACK HOLES (`holes`) rise through the stages, SYSTEMS (`systems`, living suns) and GLOW (`glow`) fall; `swallowed` is the
+ *   `unlit` is the DARK end (SPEC-starfield-3.md: dark-matter threads with no stars yet): systems at the knob's minimum, glow 0,
+ *   holes at the knob's minimum, age undefined. `young` is the brightest (the reader's own values). From `young` on, BLACK HOLES
+ *   (`holes`) rise through the stages, SYSTEMS (`systems`, living suns) and GLOW (`glow`) fall; `swallowed` is the
  *   hole-dominated end (holes at their top, systems and glow at their bottom).
  *
  * The HOME galaxy (seed 1998) is ALWAYS ALIVE: neutral in every stage and at POINT B (values equal the reader's own, age
@@ -51,8 +53,8 @@ const BAND: Readonly<Record<'young' | 'burning' | 'fading' | 'spent', readonly [
   spent: [1, 1],
 };
 
-/** How far along the cycle the layer's look is: unlit 0, the lit stages 0.1..0.9 by age, swallowed 1. */
-export const PROGRESS_LIT_FROM = 0.1;
+/** How far along the cycle the layer's look is: the lit stages 0..0.9 by age (young at 0 is the reader's own), swallowed 1. */
+export const PROGRESS_LIT_FROM = 0;
 export const PROGRESS_LIT_TO = 0.9;
 
 export type PhaseAt = { stage: Stage; age: number; home: boolean; pointB: boolean };
@@ -66,10 +68,14 @@ const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 /** What `ageStars` is given: undefined for junk, clamped 0..1 otherwise; a swallowed dot is fully aged (1). */
 function ageFor(stage: Stage, age: number): number | undefined {
   if (stage === 'swallowed') return 1;
+  if (stage === 'unlit') return undefined; // suns that do not exist yet do not age
   return typeof age === 'number' && Number.isFinite(age) ? clamp01(age) : undefined;
 }
 
-/** 0..1 through the cycle: monotone across the stages even if a stage is given an age outside its own band. */
+/**
+ * 0..1 through the lit part of the cycle (young at age 0 = 0, the reader's own look; swallowed 1): monotone across the stages
+ * even if a stage is given an age outside its own band. `unlit` is not on this line (it is the dark end, see phaseLayer).
+ */
 function progressOf(stage: Stage, age: number | undefined): number {
   if (stage === 'unlit') return 0;
   if (stage === 'swallowed') return 1;
@@ -107,8 +113,15 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
   if (at.home === true && !follows) return neutral(own);
   const base = own ?? {};
   const age = ageFor(at.stage, at.age);
-  const p = progressOf(at.stage, age);
   const values: Record<string, unknown> = { ...base };
+  if (at.stage === 'unlit') {
+    // the darkest look: dark-matter threads with no stars yet; no grown holes
+    values[KEY_HOLES] = RANGES.holes.min;
+    values[KEY_SYSTEMS] = RANGES.systems.min;
+    values[KEY_GLOW] = RANGES.glow.min;
+    return { values, age, stepped: at.pointB !== true };
+  }
+  const p = progressOf(at.stage, age);
   const h = ownOf(base, KEY_HOLES);
   const s = ownOf(base, KEY_SYSTEMS);
   const g = ownOf(base, KEY_GLOW);

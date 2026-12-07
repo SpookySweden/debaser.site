@@ -49,3 +49,58 @@ claude/omega-api-phase; one commit (see `git log`), pushed to origin on that bra
 ## Launcher (2026-12-07T01:20:56.753Z)
 api-lane: phase ended: success; claude-sonnet-5-5, 466 s, 22 turns, $0.5233 (CLI $0.5233, watchdog $0.2978) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
 Log: I:\DEBASER\sessions\api-lane\2026-12-07T0113-phase.log
+
+## Fix (2026-12-07): an UNLIT galaxy is dark (coordinator's ruling, brief CYCLICAL-API-PHASE fix)
+What changed in `phase-layer.ts` (API unchanged; same snippet as above):
+- `unlit`: holes 0, systems 20, glow 0 (the knobs' minimums, whatever the reader's own); `age` undefined (also in `weights`: n hot, no dwarfs, growth 1); `stepped` still false only at POINT B (the check's POINT B promise covers every stage).
+- `young` at age 0 is the reader's own values (the brightest; `PROGRESS_LIT_FROM` 0.1 -> 0). Lit stages run p 0..0.9 by age, swallowed 1: holes up, systems and glow down, as before.
+- Home stays neutral in every stage; homeFollows unchanged.
+Check's promise 2 now: unlit is the dark end (systems min, glow 0, holes min, no other stage darker); a newborn young keeps own; from young on monotone; swallowed is the hole-dominated end. Promise 5 (age) and 6 (weights) read unlit as no-age.
+
+Check output (`node Temp/check-cyclical-phase.cjs`, heavy-step light lane):
+```
+phase layer: all 7 promises hold (AGE_DWARFS 0.5, AGE_HOLES 1.5, ranges from def.ts)
+```
+Plants (`node Temp/cyclical/mutate-phase.cjs`, heavy-step), word for word:
+```
+green  unplanted: phase layer: all 7 promises hold (AGE_DWARFS 0.5, AGE_HOLES 1.5, ranges from def.ts)
+red  home follows the cycle by default: home neutral values at unlit pointB=false
+red  homeFollows does nothing (home stays neutral): homeFollows makes home follow like any galaxy at unlit
+red  home is neutral in values but gets an age: home age undefined at unlit
+red  home at POINT B is not stepped: home stepped at unlit pointB=false
+red  holes fall instead of rising: young never brighter than newborn (holes)
+red  systems rise instead of falling: young never brighter than newborn (holes)
+red  glow is left alone: swallowed: glow at min
+red  swallowed is no further along than spent: swallowed: holes at max
+red  a stage age outside its band is not held to the band: banded: fading at age 0 is not younger than burning at 0.99
+red  POINT B is still stepped: unlit at POINT B is not stepped
+red  values are not snapped to the knob step: holes=61.25 on its step
+red  values can leave the knob range (no clamp): systems non-increasing spent -> swallowed
+red  own is written (holes written back into the reader’s values): <anonymous_script>:110
+red  age is not clamped to 1: age 1.7 at young
+red  a NaN age becomes 0 instead of undefined: age Infinity at young
+red  swallowed passes its own age, not 1: swallowed is fully aged
+red  unlit is treated as the brightest (the old behaviour: own values): unlit: holes at the knob minimum (no grown holes)
+red  unlit gets grown holes: unlit: holes at the knob minimum (no grown holes)
+red  unlit keeps more than the minimum of suns: unlit: systems at the knob minimum
+red  unlit has some glow: unlit: glow at 0
+red  unlit gets an age: unlit has no age (given 0)
+red  unlit is never stepped: unlit off POINT B is stepped
+red  young starts dimmer than the reader’s own: a newborn young galaxy keeps the reader's own holes
+red  AGE_DWARFS drifts from ageStars: AGE_DWARFS copied right
+red  AGE_HOLES drifts from ageStars: AGE_HOLES copied right
+red  weights: dwarf share ignores age: unlit weights: no age, n hot (n=1)
+red  weights: hot + dwarf is not n: hot + dwarf = n (n=1, young, 1)
+red  weights: a swallowed galaxy keeps its suns: swallowed: no suns
+red  an unknown stage throws: Got unwanted exception: unknown stage  does not throw
+red  an unknown stage is not neutral (treated as burning): unknown stage  is neutral
+red  a null `at` throws: Got unwanted exception.
+red  neutral hands back the reader’s own object (no copy): values is a copy, not own
+mutate-phase: unplanted green, all 32 plants turned the check red
+```
+25 old plants kept (one's text updated to the new source) + 7 new (unlit as brightest, unlit holes, unlit suns, unlit glow, unlit age, unlit never stepped, young dimmer than own). No equivalent mutants dropped. (First run: unplanted was red because the check read AGES.young=0.12 as "own"; fixed the check to use age 0, re-ran.)
+
+Not proved / notes:
+- `npx tsc --noEmit -p .` on the worker exited non-zero with 16 errors, all `Cannot find name 'LayoutProps'/'PageProps'` in app/ route files (Next's generated route types are absent in that lane copy); none in phase-layer.ts or cyclical/. The previous run got exit 0 on a copy that had them. I could not get a clean tsc here; phase-layer.ts itself has no error listed.
+- eslint on phase-layer.ts printed nothing (no findings); I did not see its exit code line.
+- Choice beyond brief: `stepped` for unlit is `pointB !== true` (as every stage), not always true, because the original promise 4 says every non-home galaxy is still at POINT B. Question for CYCLICAL: if an unlit galaxy should keep moving at POINT B, say so.
