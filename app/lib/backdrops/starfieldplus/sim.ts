@@ -12,7 +12,29 @@ import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, desc
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
 import { skyLights, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
-import { makeTerrainState, terrainDraw, terrainWorld, TERRAIN, type TerrainState } from './terrain';
+import {
+  CAMERA_FROM,
+  awayOf,
+  globeFrame,
+  cameraBasis,
+  cameraClimb,
+  cameraDrag,
+  cameraFromOrbit,
+  cameraGrab,
+  cameraLetGo,
+  cameraPan,
+  cameraStep,
+  cameraTurn,
+  cameraWheel,
+  makeTerrainState,
+  terrainDraw,
+  terrainWorld,
+  worldBasis,
+  TERRAIN,
+  type CameraBasis,
+  type TerrainCamera,
+  type TerrainState,
+} from './terrain';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -284,6 +306,37 @@ export type StarFeatures = { terrain?: boolean; skySound?: boolean };
 
 export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures };
 
+/**
+ * THE DRIVE'S SWITCH (coordinator-1206, R1206-09 H2-H4: "a drive or env override that nothing shipped reads"). The local
+ * mock-data drive (`scripts/drive-starfieldplus.cjs`, TERRAIN ON OMEGA) sets `globalThis.__debaserDriveTerrain` in the sky's
+ * thread, and the next OMEGA galaxy made (one given an atlas: only CYCLICAL's dive gives one) takes `features.terrain`, once;
+ * the switch is spent with it. It also leaves `__debaserDriveSeen`, an object this module fills each step for a state with
+ * `features.terrain` (how far the terrain camera is, the planet, whether it could take the planet), the drive's only window
+ * into the thread. Nothing shipped sets either, so on the served site both are absent and nothing changes.
+ */
+const DRIVE_TERRAIN = '__debaserDriveTerrain';
+const DRIVE_SEEN = '__debaserDriveSeen';
+function driveTerrain(world: StarWorld): boolean {
+  const g = globalThis as Record<string, unknown>;
+  if (world.atlas === undefined || g[DRIVE_TERRAIN] !== true) return false;
+  g[DRIVE_TERRAIN] = false;
+  return true;
+}
+function driveSeen(state: StarState): void {
+  const seen = (globalThis as Record<string, unknown>)[DRIVE_SEEN];
+  if (typeof seen !== 'object' || seen === null || !state.features.terrain) return;
+  const visit = state.visit;
+  const c = visit?.terrain?.c ?? null;
+  Object.assign(seen, {
+    away: terrainAway(state),
+    planet: visit?.planet ?? -1,
+    can: visit !== null && terrainCanFollow(state, visit),
+    climbed: visit?.climbed === true,
+    camera: c === null ? null : { g: [...c.g], t: [...c.t], lh: c.lh, user: c.user, held: c.held !== null },
+    steps: ((seen as { steps?: number }).steps ?? 0) + 1,
+  });
+}
+
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
   const own = world.systems !== undefined;
   if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
@@ -352,7 +405,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     age: undefined,
     holesBorn: holes,
     agedDwarf: new Uint8Array(MOST_SYSTEMS),
-    features: { terrain: world.features?.terrain === true, skySound: world.features?.skySound === true },
+    features: { terrain: world.features?.terrain === true || driveTerrain(world), skySound: world.features?.skySound === true },
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
@@ -571,6 +624,7 @@ export const simTime = (state: StarState): number => (state.simRate === undefine
  * go back round, what was thrown flies back; your own flight still goes forward).
  */
 export function stepStars(state: StarState, values: Values, env: EngineEnv): void {
+  driveSeen(state);
   state.w = env.w;
   state.h = env.h;
   const real = (1 / 60) * num(values, 'time');
@@ -658,7 +712,76 @@ export type Visit = {
   arrive: number;
   seconds: number;
   from: Pose;
+  /** TERRAIN H2 (this state's `features.terrain` only): the terrain camera, while it holds the view below CAMERA_FROM radii. */
+  terrain?: TerrainView | null;
+  /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */
+  climbed?: boolean;
 };
+
+/**
+ * TERRAIN H2-H4 (R1206-09; CYCLICAL OMEGA's galaxies, `features.terrain`): below CAMERA_FROM radii the planet followed is
+ * seen through TERRAIN's own camera (`terrain/camera.ts`), not the orbit. `face` is the frame facing the planet at the
+ * hand-over (right, up, ahead), held for as long as the camera is: the planet's land is drawn in it, turned by its spin, so
+ * the ground under the camera turns with the planet and never slides.
+ */
+type TerrainView = {
+  c: TerrainCamera;
+  system: number;
+  planet: number;
+  face: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
+  /** This frame's camera in the planet's frame (as terrainDraw takes it) and in the sky's. */
+  basis: CameraBasis;
+  sky: CameraBasis;
+  /** The press: SHIFT held turns the view (H3, the coordinator's 3a: no right button reaches a background), and where it was. */
+  turning: boolean;
+  lastX: number;
+  lastY: number;
+};
+
+/** H4: the lowest the wheel takes the terrain camera, in radii over the ground (TERRAIN's floor until T6's SURFACE). */
+export const TERRAIN_FLOOR = 0.003;
+/** H3: a SHIFT drag across the screen's half-height turns the view this many radians. */
+const TERRAIN_TURN = 1.6;
+/** H3: one arrow press pans this many screen heights of ground. */
+const TERRAIN_PAN = 0.25;
+/** H3: one wheel notch, and one press of the zoom keys (notches). */
+const TERRAIN_NOTCH = 1;
+const TERRAIN_KEY_NOTCHES = 2;
+
+const newBasis = (): CameraBasis => ({ px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 });
+
+/** A planet's axis lean as the sky draws it (the same as the body list's `tilt`). */
+const tiltOfPlanet = (tone: number): number => (((tone * 53.3) % 1) - 0.5) * 0.9;
+
+/**
+ * The planet's turn now: its frame into the sky's (row-major 3 x 3), from the held facing frame and its spin and lean as
+ * terrainDraw puts them (TERRAIN's globeFrame, the very matrix terrainDraw uses: facing (x right, y down, z away) to the planet's frame, whose transpose is used).
+ */
+const PLANET_M = new Float64Array(9);
+const PLANET_TURN = new Float64Array(9);
+function planetTurn(face: TerrainView['face'], spin: number, tilt: number): Float64Array {
+  globeFrame(spin, tilt, PLANET_M);
+  // The facing frame's axes in the sky: x right, y DOWN, z away.
+  const axes = [face.rx, -face.ux, face.fx, face.ry, -face.uy, face.fy, face.rz, -face.uz, face.fz];
+  // sky <- facing <- planet: axes * transpose(M).
+  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) PLANET_TURN[r * 3 + c] = axes[r * 3] * PLANET_M[c * 3] + axes[r * 3 + 1] * PLANET_M[c * 3 + 1] + axes[r * 3 + 2] * PLANET_M[c * 3 + 2];
+  return PLANET_TURN;
+}
+/** A sky vector into the planet's frame (the turn's transpose). */
+const toPlanet = (m: ArrayLike<number>, x: number, y: number, z: number): [number, number, number] => [m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z, m[2] * x + m[5] * y + m[8] * z];
+
+/** H2's gate: this state's `features.terrain`, a planet followed that the terrain draws (rocky, no bands), arrived at. */
+function terrainCanFollow(state: StarState, visit: Visit): boolean {
+  if (!state.features.terrain || visit.planet < 0 || visit.arrive < 1) return false;
+  const planet = state.systems[visit.system].planets[visit.planet];
+  return planet !== undefined && planet.radius <= 0.36 && terrainWorld(state.terrain, state.systems, visit.system, visit.planet) !== null;
+}
+
+/** How far the terrain camera is from the planet's middle (radii), for CYCLICAL's time ease; null while it holds no view. */
+export function terrainAway(state: StarState): number | null {
+  const terrain = state.visit?.terrain;
+  return terrain === undefined || terrain === null ? null : awayOf(terrain.c);
+}
 
 type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
 
@@ -1046,6 +1169,20 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
   const most = Math.round(num(values, 'planets'));
   const random = env?.random ?? Math.random;
   const here = visit === null ? null : visitTarget(state, visit, { x: 0, y: 0, z: 0 });
+  // TERRAIN H3: while the terrain camera holds the view, the wheel, the zoom keys, the arrows and ESC are its (ESC climbs back
+  // up to the hand-over, where H2's back-out gives the view to the orbit; the next ESC leaves). Every other key as ever.
+  const terrain = visit?.terrain;
+  if (terrain !== undefined && terrain !== null) {
+    const c = terrain.c;
+    const [u, v] = terrainPoint(state, env);
+    if (action === 'wide') return void cameraClimb(c, CAMERA_FROM);
+    if (action === 'wheel-in' || action === 'wheel-out') return void cameraWheel(c, action === 'wheel-in' ? TERRAIN_NOTCH : -TERRAIN_NOTCH, u, v);
+    if (action === 'zoom-in' || action === 'zoom-out') return void cameraWheel(c, action === 'zoom-in' ? TERRAIN_KEY_NOTCHES : -TERRAIN_KEY_NOTCHES, 0, 0);
+    if (action === 'left' || action === 'right') return void cameraPan(c, action === 'left' ? -TERRAIN_PAN : TERRAIN_PAN, 0);
+    if (action === 'up' || action === 'down') return void cameraPan(c, 0, action === 'up' ? TERRAIN_PAN : -TERRAIN_PAN);
+  }
+  // THE ESC CLIMB REMEMBERED (`features.terrain` only, coordinator-1206's ruling on CYCLICAL's drive): any zoom forgets it.
+  if (visit !== null && state.features.terrain && (action === 'zoom-in' || action === 'zoom-out' || action === 'wheel-in' || action === 'wheel-out')) visit.climbed = false;
   switch (action) {
     case 'nova': {
       // The sun you are at, or the nearest one ahead, blows apart.
@@ -1148,8 +1285,12 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
       // INTO THE AIR: down in a planet's air, ESC (WIDE) climbs back up to SKYLINE first; the next one leaves.
       if (AIR.on && visit !== null && visit.planet >= 0) {
         const skyline = skylineZoom(state, visit, values);
-        if (visit.zoom < skyline * 0.999) {
+        // With `features.terrain` (CYCLICAL OMEGA's) a climb is remembered: SKYLINE follows the bare patch of desk, which eases
+        // for a second or two after the windows move, so a second ESC could find itself under it again and climb again
+        // (CYCLICAL's drive: hide and show every window, then two ESCs did not leave). STARFIELDPLUS as frozen: as ever.
+        if (visit.zoom < skyline * 0.999 && !(state.features.terrain && visit.climbed === true)) {
           visit.zoom = skyline;
+          if (state.features.terrain) visit.climbed = true;
           return;
         }
       }
@@ -1186,6 +1327,8 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
 function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
   const { camera } = state;
+  // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
+  if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
@@ -1264,9 +1407,108 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
     if (aimAt.depth > NEAR_LEAST && (Math.abs(aimAt.sx - wantX) >= 0.5 || Math.abs(aimAt.sy - wantY) >= 0.5)) aimExactly(camera, target, wantX, wantY, state.w, state.h);
   }
+  // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
+  // just where the orbit put it (this frame drawn through it already).
+  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) handOver(state, visit, target, radius, distance);
   // How fast the camera moves, for the dust and the streaks.
   state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
 }
+
+/** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
+function handOver(state: StarState, visit: Visit, target: Vec, radius: number, distance: number): void {
+  const { camera } = state;
+  facingFrame(camera, target.x, target.y, target.z);
+  const held = { ...face };
+  const planet = state.systems[visit.system].planets[visit.planet];
+  const m = planetTurn(held, state.clock * 0.08, tiltOfPlanet(planet.tone));
+  const out = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
+  const length = Math.hypot(out[0], out[1], out[2]) || 1;
+  const dir = toPlanet(m, out[0] / length, out[1] / length, out[2] / length);
+  const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
+  const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
+  c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
+  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0 };
+  // The orbit looks a little above the middle as it nears SKYLINE (its tip): that much more of the user's own tilt, so the
+  // first frame looks just where the orbit's last did (TERRAIN's camera starts looking at the middle).
+  const [f0x, f0y, f0z] = [camera.fx, camera.fy, camera.fz];
+  placeFromTerrain(state, visit, visit.terrain, target, radius);
+  const tip = Math.atan2(f0x * camera.ux + f0y * camera.uy + f0z * camera.uz, f0x * camera.fx + f0y * camera.fy + f0z * camera.fz);
+  c.user += tip;
+  c.userAim = c.user;
+  placeFromTerrain(state, visit, visit.terrain, target, radius);
+}
+
+/** H2: the scene camera (stars, the other bodies, the sun) put where the terrain camera is, turned with the planet. */
+function placeFromTerrain(state: StarState, visit: Visit, terrain: TerrainView, target: Vec, radius: number): void {
+  const { camera } = state;
+  const planet = state.systems[visit.system].planets[visit.planet];
+  cameraBasis(terrain.c, terrain.basis);
+  const sky = worldBasis(terrain.basis, planetTurn(terrain.face, state.clock * 0.08, tiltOfPlanet(planet.tone)), terrain.sky);
+  camera.x = target.x + sky.px * radius;
+  camera.y = target.y + sky.py * radius;
+  camera.z = target.z + sky.pz * radius;
+  Object.assign(camera, { rx: sky.rx, ry: sky.ry, rz: sky.rz, ux: -sky.dx, uy: -sky.dy, uz: -sky.dz, fx: sky.fx, fy: sky.fy, fz: sky.fz });
+  // Its yaw and pitch only for what reads them (a flight back after WIDE starts from them); the roll is in the vectors.
+  camera.yaw = Math.atan2(sky.fx, sky.fz);
+  camera.pitch = Math.asin(Math.max(-1, Math.min(1, sky.fy)));
+}
+
+/**
+ * H2 and H3: one step of the terrain camera, the pointer's input first (a press grabs the ground, SHIFT held turns the view;
+ * let go, it glides). False once it has climbed back out past CAMERA_FROM: the orbit has its distance and direction back and
+ * takes this frame.
+ */
+function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, values: Values, env: EngineEnv): boolean {
+  const { camera } = state;
+  const c = terrain.c;
+  if (terrain.system !== visit.system || terrain.planet !== visit.planet || !terrainCanFollow(state, visit)) {
+    visit.terrain = null;
+    return false;
+  }
+  camera.focal = Math.max(state.w, state.h) * 0.55;
+  const fovHalf = Math.atan(state.h / 2 / camera.focal);
+  const dt = 1 / 60;
+  const pointer = env.pointer;
+  const half = Math.max(1, state.h / 2);
+  if (pointer !== null && pointer.down && state.sb.grab === null) {
+    const [u, v] = [(pointer.x - state.w / 2) / half, (pointer.y - state.h / 2) / half];
+    if (terrain.turning) cameraTurn(c, -((pointer.x - terrain.lastX) / half) * TERRAIN_TURN, ((pointer.y - terrain.lastY) / half) * TERRAIN_TURN);
+    else if (c.held !== null) cameraDrag(c, u, v, dt);
+    terrain.lastX = pointer.x;
+    terrain.lastY = pointer.y;
+  } else {
+    if (c.held !== null) cameraLetGo(c);
+    terrain.turning = false;
+  }
+  cameraStep(c, dt, fovHalf);
+  const target = visitTarget(state, visit, visitAt);
+  const radius = radiusOf(state, visit, values);
+  if (awayOf(c) > CAMERA_FROM - 1e-3) {
+    // BACK OUT: the orbit looks at the planet's middle from where the camera is, CAMERA_FROM radii out.
+    placeFromTerrain(state, visit, terrain, target, radius);
+    const [ox, oy, oz] = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
+    const length = Math.hypot(ox, oy, oz) || 1;
+    visit.yaw = Math.atan2(-ox, -oz);
+    visit.pitch = clampPitch(Math.asin(Math.max(-1, Math.min(1, -oy / length))));
+    const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+    const zoom = (CAMERA_FROM * 1.0005 * radius) / Math.max(1e-9, visitDistance(state, visit, values, room, 1));
+    visit.zoom = zoom;
+    visit.shown = zoom;
+    visit.swing = 0;
+    visit.terrain = null;
+    return false;
+  }
+  placeFromTerrain(state, visit, terrain, target, radius);
+  state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
+  return true;
+}
+
+/** H3: the pointer's (u, v) on the terrain camera's screen (half-heights from the middle), the middle without one. */
+const terrainPoint = (state: StarState, env?: EngineEnv): [number, number] => {
+  const pointer = env?.pointer ?? null;
+  const half = Math.max(1, state.h / 2);
+  return pointer === null ? [0, 0] : [(pointer.x - state.w / 2) / half, (pointer.y - state.h / 2) / half];
+};
 
 /** After WIDE in DRIFT: the drift's loop is where the camera is going, flown to from where the visit left it. */
 function flyBack(state: StarState): void {
@@ -1688,6 +1930,18 @@ function pickedInVisit(state: StarState, visit: Visit, x: number, y: number): nu
  */
 export function pressSky(state: StarState, x: number, y: number, values: Values, env?: EngineEnv, move = false): void {
   const chosen = typeof values.press === 'string' ? values.press : 'look';
+  const terrain = state.visit?.terrain;
+  if (terrain !== undefined && terrain !== null) {
+    // TERRAIN H3: on the terrain camera a press grabs the ground under it (nothing held off the planet), or with SHIFT turns
+    // the view; never a click that leaves. PRESS's own POWERS still act when chosen.
+    if (!move && chosen !== 'look' && pressPower(state, x, y, values, chosen, env?.random ?? Math.random)) return;
+    terrain.turning = move;
+    terrain.lastX = x;
+    terrain.lastY = y;
+    const half = Math.max(1, state.h / 2);
+    if (!move) cameraGrab(terrain.c, (x - state.w / 2) / half, (y - state.h / 2) / half);
+    return;
+  }
   const power = move ? 'move' : chosen;
   if (power !== 'look' && pressPower(state, x, y, values, power, env?.random ?? Math.random)) return;
   // The drag is measured from here: the first step already counts how far the hand has gone since the press.
@@ -2203,6 +2457,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const s = scratch;
   const visiting = state.visit === null ? -1 : state.visit.system;
   const followedPlanet = state.visit === null ? -1 : state.visit.planet;
+  // TERRAIN H2: the terrain camera, while it holds the view (`features.terrain` only).
+  const terrainNow = state.visit !== null && state.visit.terrain !== undefined ? state.visit.terrain : null;
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
   const bracket = pulledBack(state.visit, true);
   // RIPPLE: the body followed is picked a rung by where the zoom is going (its size there: `ahead` times its size now), and
@@ -2380,14 +2636,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const px = bx + at.x, py = by + at.y, pz = bz + at.z;
       // The planet followed is placed however near it is (SKYLINE brings a small one nearer than NEAR_PLANE).
       const followed = k === visiting && p === followedPlanet;
+      // TERRAIN H2: through the terrain camera the planet followed fills the screen whatever its middle does (below the
+      // horizon, behind the camera): drawn at the screen's middle, half its height across, as far as its middle is.
+      const terra = followed && terrainNow !== null;
       if (followed) projectNear(camera, px, py, pz, w, h, where);
       else project(camera, px, py, pz, w, h, where);
-      if ((followed ? where.depth <= NEAR_LEAST : where.depth < NEAR_PLANE) || where.depth > farSys || drawn >= MOST_DRAWN) continue;
-      let rad = (planet.radius * size * focal) / where.depth;
+      if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];
+      else if ((followed ? where.depth <= NEAR_LEAST : where.depth < NEAR_PLANE) || where.depth > farSys || drawn >= MOST_DRAWN) continue;
+      if (terra && drawn >= MOST_DRAWN) continue;
+      let rad = terra ? h / 2 : (planet.radius * size * focal) / where.depth;
       // SKYLINE: close up, the true size of a ball seen this near (bigger than its depth says), blended in from LIMB_FROM
       // radii away, so farther out it is drawn as it always was.
       const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size) : Infinity;
-      if (away < LIMB_FROM) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
+      if (away < LIMB_FROM && !terra) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
       if (followed) followedAway = away;
       if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
       if (near && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) bodiesInView += 1;
@@ -2411,7 +2672,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (away < LIMB_FROM) {
         // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
         // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
-        facingFrame(camera, px, py, pz);
+        // (Through the terrain camera: the frame facing the planet at the hand-over, the one its land is drawn in.)
+        if (terra && terrainNow !== null) Object.assign(face, terrainNow.face);
+        else facingFrame(camera, px, py, pz);
         s.lx[drawn] = (tx * face.rx + ty * face.ry + tz * face.rz) / length;
         s.ly[drawn] = -(tx * face.ux + ty * face.uy + tz * face.uz) / length;
         s.lz[drawn] = (tx * face.fx + ty * face.fy + tz * face.fz) / length;
@@ -2637,8 +2900,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         ? rungOf(state.rungs, -0.5 - s.which[n] /* the half-steps between the air sky's keys */, state.clock, still, (was) => (over(was < 0 ? null : was > 0, descentOf(1 + (followedAway - 1) / ah), GROUND_FROM) ? 1 : 0))
         : null;
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
+    // TERRAIN H2: the planet followed seen through the terrain camera: drawn whole by the terrain, through that camera, with
+    // no ring, no ripple and no air sky of the disc's (the terrain draws its own air).
+    const terraHere = mine && terrainNow !== null && s.kind[n] === 1;
     const drawPlanet = (close: boolean) => {
-      if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
+      if (ring >= 0 && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
@@ -2647,10 +2913,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         terrainDraw(state.terrain, world, pixels, w, h, {
-          cx: s.sx[n],
-          cy: s.sy[n],
-          r,
+          cx: terraHere ? w / 2 : s.sx[n],
+          cy: terraHere ? h / 2 : s.sy[n],
+          r: terraHere ? h / 2 : r,
           away,
+          ...(terraHere && terrainNow !== null ? { camera: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal) } : {}),
           lx: s.lx[n],
           ly: s.ly[n],
           lz: s.lz[n],
@@ -2682,12 +2949,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
-    if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
+    if (terraHere) drawPlanet(true);
+    else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
     // so a new band ripples in from the horizon.
-    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0) {
+    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0 && !terraHere) {
       const d = descentOf(followedAway);
       if (d > 0) {
         const going = descentOf(1 + (followedAway - 1) / ah);

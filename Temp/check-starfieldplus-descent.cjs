@@ -1812,4 +1812,208 @@ let soundLine = '';
   soundLine = `heard in ${heardFrames}/120 frames down in the air (${flashesSeen} flashes), 0 above SKYLINE and with weather off; ${heardFlashes} flashes heard = drawn over 240 slots; pictures ${pictureDiff} cells apart with the knob up`;
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine})`);
+// ------------------------------------------------------------------ TERRAIN H2-H4 (R1206-09; CYCLICAL OMEGA's features.terrain only)
+// Below CAMERA_FROM radii the planet followed is seen through TERRAIN's camera: the hand-over from the orbit, the stages down
+// (SKY, TERRAIN), the input while it holds the view (grab, SHIFT-turn, wheel, arrows, ESC), the climb back out; and the ESC
+// climb remembered. STARFIELDPLUS (frozen, features off) never hands over and keeps its ESC as it was.
+let terrainLine = '';
+const awayD = (s, k, p) => {
+  const planet = s.systems[k].planets[p];
+  const sys = s.systems[k];
+  const o = { x: 0, y: 0, z: 0 };
+  U.placeOnOrbit(planet, s.simT, o);
+  const [x, y, z] = [sys.x + s.sb.off[k * 3] + s.visit.ox + o.x, sys.y + s.sb.off[k * 3 + 1] + s.visit.oy + o.y, sys.z + s.sb.off[k * 3 + 2] + s.visit.oz + o.z];
+  return Math.hypot(x - s.camera.x, y - s.camera.y, z - s.camera.z) / (planet.radius * (0.5 + 0.5 * still.size));
+};
+{
+  const T = require(path.join(OUT, 'starfieldplus/terrain/index.js'));
+  const rocky = (systemsAll, k, i, planet) => planet.radius <= 0.36 && C.airOf(planet.radius, planet.tone) > 0 && T.terrainWorld(T.makeTerrainState(), systemsAll, k, i) !== null;
+  const a = follow(rocky);
+  const b = follow(rocky);
+  ok(a !== null && b !== null && a.k === b.k && a.p === b.p, 'TERRAIN H2: a rocky planet with air followed, twice the same');
+  const [frozen, omega] = [a.s, b.s];
+  omega.features.terrain = true;
+  const both = (fn) => [fn(frozen), fn(omega)];
+  // Down a notch at a time, both alike, until OMEGA's hands over (the frame before is the orbit's last, drawn as TERRAIN.on
+  // draws it, the same globe: the hand-over frame is compared with that).
+  let orbitLast = null;
+  let handFrame = null;
+  let notches = 0;
+  let frozenAt = null;
+  for (; notches < 200 && ST.terrainAway(omega) === null; notches += 1) {
+    both((s) => engine.action(s, 'zoom-in', still, env));
+    for (let m = 0; m < 12 && ST.terrainAway(omega) === null; m += 1) {
+      T.TERRAIN.on = true;
+      try {
+        orbitLast = draw(omega, still);
+      } finally {
+        T.TERRAIN.on = false;
+      }
+      both((s) => engine.step(s, still, env));
+    }
+  }
+  handFrame = draw(omega, still);
+  frozenAt = ST.terrainAway(frozen);
+  const handAway = ST.terrainAway(omega);
+  ok(frozenAt === null && frozen.visit.terrain == null, 'TERRAIN H2: STARFIELDPLUS (frozen, features off) never hands over to the terrain camera');
+  ok(handAway !== null && handAway < T.CAMERA_FROM && handAway > T.CAMERA_FROM - 0.2, `TERRAIN H2: OMEGA hands over just under CAMERA_FROM (${handAway?.toFixed(3)} radii, after ${notches} notches)`);
+  // The orbit's pose at the same moment: STARFIELDPLUS's, in step with OMEGA's to here. The terrain camera takes it exactly
+  // (position and every direction), and draws the planet's outline where the orbit's globe (TERRAIN.on) has it. How the
+  // globe's colours come out through a camera rather than as a disc is TERRAIN's to judge (its frames are sent to it).
+  const poseGap = Math.max(...['x', 'y', 'z', 'rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz'].map((key) => Math.abs(frozen.camera[key] - omega.camera[key])));
+  ok(poseGap < 1e-6, `TERRAIN H2: the hand-over takes the orbit's pose exactly (largest gap ${poseGap.toExponential(1)})`);
+  T.TERRAIN.on = true;
+  let orbitNow;
+  try {
+    orbitNow = draw(frozen, still);
+  } finally {
+    T.TERRAIN.on = false;
+  }
+  let outline = 0;
+  for (let i = 0; i < handFrame.length; i += 1) if ((handFrame[i] === 0) !== (orbitNow[i] === 0)) outline += 1;
+  const handDiff = changed(orbitNow, handFrame).length;
+  ok(outline < SW * SH * 0.01, `TERRAIN H2: the hand-over frame has the orbit's outline (${outline} of ${SW * SH} cells drawn in one, empty in the other; ${handDiff} differ in colour)`);
+  // The pair as PNGs for TERRAIN to judge (the check's own palette, not a theme's): the orbit's globe and the terrain camera,
+  // the same moment. Written, never read back.
+  {
+    const zlib = require('node:zlib');
+    const CRC = new Uint32Array(256).map((_, n) => {
+      let c = n;
+      for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      return c >>> 0;
+    });
+    const crc32 = (buf) => {
+      let c = 0xffffffff;
+      for (const byte of buf) c = CRC[(c ^ byte) & 255] ^ (c >>> 8);
+      return (c ^ 0xffffffff) >>> 0;
+    };
+    const png = (pixels) => {
+      const raw = Buffer.alloc((SW * 3 + 1) * SH);
+      for (let y = 0; y < SH; y += 1) {
+        for (let x = 0; x < SW; x += 1) {
+          const p = pixels[y * SW + x];
+          const o = y * (SW * 3 + 1) + 1 + x * 3;
+          raw[o] = p & 255;
+          raw[o + 1] = (p >>> 8) & 255;
+          raw[o + 2] = (p >>> 16) & 255;
+        }
+      }
+      const chunk = (type, data) => {
+        const len = Buffer.alloc(4);
+        len.writeUInt32BE(data.length);
+        const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+        const crc = Buffer.alloc(4);
+        crc.writeUInt32BE(crc32(body));
+        return Buffer.concat([len, body, crc]);
+      };
+      const header = Buffer.alloc(13);
+      header.writeUInt32BE(SW, 0);
+      header.writeUInt32BE(SH, 4);
+      header[8] = 8;
+      header[9] = 2;
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+    };
+    const dir = path.join(__dirname, 'browse', 'starfieldplus-terrain');
+    require('node:fs').mkdirSync(dir, { recursive: true });
+    require('node:fs').writeFileSync(path.join(dir, 'node-handover-orbit-globe.png'), png(orbitNow));
+    require('node:fs').writeFileSync(path.join(dir, 'node-handover-terrain-camera.png'), png(handFrame));
+  }
+  // Down through SKY to TERRAIN (the wheel at the middle), each stage drawn: ground in the lower part, sky above.
+  const stageOf = (d) => (d > 1.4 ? 'ATMOSPHERE' : d > T.CAMERA_SKY ? 'ATMOSPHERE' : d > 1.01 ? 'SKY' : 'TERRAIN');
+  const seenStages = new Set();
+  const lowerDrawn = [];
+  for (let n = 0; n < 60; n += 1) {
+    engine.action(omega, 'wheel-in', still, env);
+    for (let m = 0; m < 20; m += 1) engine.step(omega, still, env);
+    const d = ST.terrainAway(omega);
+    if (d === null) break;
+    const stage = stageOf(d);
+    if (!seenStages.has(stage)) {
+      seenStages.add(stage);
+      const px = draw(omega, still);
+      let low = 0;
+      for (let y = Math.floor(SH * 0.75); y < SH; y += 1) for (let x = 0; x < SW; x += 1) if (px[y * SW + x] !== 0) low += 1;
+      lowerDrawn.push([stage, d.toFixed(4), (low / (SW * Math.ceil(SH * 0.25))).toFixed(2)]);
+    }
+  }
+  const lowest = ST.terrainAway(omega);
+  ok(seenStages.has('SKY') && seenStages.has('TERRAIN') && lowest !== null && lowest - 1 >= ST.TERRAIN_FLOOR * 0.99 && lowest - 1 < ST.TERRAIN_FLOOR * 1.5, `TERRAIN H4: the wheel goes down through SKY to TERRAIN and stops at the floor (${lowest?.toFixed(5)} radii; floor ${ST.TERRAIN_FLOOR})`);
+  // Up in ATMOSPHERE the planet is still a ball in the middle (its bottom quarter half covered); from SKY down the ground fills it.
+  ok(lowerDrawn.every(([stage, , share]) => Number(share) > (stage === 'ATMOSPHERE' ? 0.3 : 0.95)), `TERRAIN H2: the planet drawn at every stage, the ground filling the bottom quarter from SKY down (${JSON.stringify(lowerDrawn)})`);
+
+  // H3, input while it holds the view.
+  const c = () => omega.visit.terrain.c;
+  const vec = (v) => Array.from(v).map((x) => x.toFixed(6)).join(',');
+  const yawWas = omega.visit.yaw;
+  const gWas = vec(c().gAim);
+  engine.action(omega, 'right', still, env);
+  ok(vec(c().gAim) !== gWas && omega.visit.yaw === yawWas, 'TERRAIN H3: an arrow pans the ground under the terrain camera (the orbit\'s turn untouched)');
+  for (let m = 0; m < 60; m += 1) engine.step(omega, still, env);
+  // A press on the ground grabs it; a drag moves it; let go, nothing held.
+  const at = (x, y, down) => ({ ...env, pointer: { x, y, down } });
+  engine.press(omega, SW / 2, SH * 0.8, still, at(SW / 2, SH * 0.8, true), false);
+  const grabbed = c().held !== null;
+  const gBefore = vec(c().gAim);
+  for (let m = 0; m < 10; m += 1) engine.step(omega, still, at(SW / 2 + m * 3, SH * 0.8, true));
+  const dragged = vec(c().gAim) !== gBefore;
+  engine.step(omega, still, at(SW / 2 + 30, SH * 0.8, false));
+  ok(grabbed && dragged && c().held === null && omega.pending === null, `TERRAIN H3: a press grabs the ground, a drag moves it, letting go holds nothing (and is no click: still ${omega.visit === null ? 'gone' : 'following'})`);
+  ok(omega.visit !== null && ST.terrainAway(omega) !== null, 'TERRAIN H3: a press and let go on the ground leave nothing (no click that leaves)');
+  // SHIFT turns: the heading moves, nothing grabbed.
+  const tBefore = vec(c().tAim);
+  engine.press(omega, SW / 2, SH / 2, still, at(SW / 2, SH / 2, true), true);
+  for (let m = 0; m < 10; m += 1) engine.step(omega, still, at(SW / 2 + m * 4, SH / 2, true));
+  const turned = vec(c().tAim) !== tBefore;
+  const heldWhileTurning = c().held !== null;
+  engine.step(omega, still, at(SW / 2 + 40, SH / 2, false));
+  ok(turned && !heldWhileTurning, 'TERRAIN H3: SHIFT and a drag turn the view, holding no ground (no right button reaches a background: the coordinator\'s 3a)');
+  const lhWas = c().lhAim;
+  engine.action(omega, 'wheel-out', still, env);
+  ok(c().lhAim > lhWas, 'TERRAIN H3: the wheel out raises it');
+  // ESC climbs back to the hand-over, and the orbit takes the view at CAMERA_FROM; the next ESC leaves.
+  engine.action(omega, 'wide', still, env);
+  let climbSteps = 0;
+  for (; climbSteps < 1200 && ST.terrainAway(omega) !== null; climbSteps += 1) engine.step(omega, still, env);
+  const outAt = omega.visit === null ? NaN : awayD(omega, a.k, a.p);
+  ok(omega.visit !== null && ST.terrainAway(omega) === null && Math.abs(outAt - T.CAMERA_FROM) < 0.05, `TERRAIN H2: ESC climbs back, and the orbit takes the view at CAMERA_FROM (${outAt.toFixed(3)} radii, ${climbSteps} steps)`);
+  for (let m = 0; m < 30; m += 1) engine.step(omega, still, env);
+  ok(ST.terrainAway(omega) === null && omega.visit !== null, 'TERRAIN H2: out at CAMERA_FROM it stays the orbit\'s (no hand-over back without the wheel)');
+  engine.action(omega, 'wide', still, env);
+  ok(omega.visit === null, 'TERRAIN H2: then ESC leaves the visit');
+  terrainLine = `hand-over at ${handAway.toFixed(3)} radii after ${notches} notches, the pose exact, ${outline} cells of outline and ${handDiff} of colour apart from the orbit at the same moment; stages ${JSON.stringify(lowerDrawn)}; out again in ${climbSteps} steps`;
+}
+
+// ------------------------------------------------------------------ the ESC climb remembered (features.terrain only)
+// CYCLICAL's drive: hide and show every window, then two ESCs from the air did not leave. SKYLINE follows the bare patch of
+// desk, which eases after the windows move: a climb is remembered with features.terrain; STARFIELDPLUS keeps its ESC.
+let escLine = '';
+{
+  const giant = (_, k, i, planet) => planet.radius > 0.55 && C.airOf(planet.radius, planet.tone) > 0;
+  const shown = { ...env, solids: [{ x0: 0, y0: 0, x1: Math.floor(SW * 0.62), y1: SH }] };
+  const run = (terrain, order) => {
+    const v = follow(giant);
+    const s = v.s;
+    s.features.terrain = terrain;
+    const [first, second] = order === 'grow' ? [shown, env] : [env, shown];
+    for (let n = 0; n < 200; n += 1) engine.step(s, still, first);
+    for (let n = 0; n < 90; n += 1) {
+      engine.action(s, 'zoom-in', still, first);
+      for (let m = 0; m < 6; m += 1) engine.step(s, still, first);
+    }
+    const inAir = s.visit !== null && awayD(s, v.k, v.p) < ST.SKYLINE * 0.99;
+    // The windows go (or come back): the patch of desk eases toward its new size; two ESCs a few frames apart.
+    engine.step(s, still, second);
+    engine.action(s, 'wide', still, second);
+    for (let m = 0; m < 4; m += 1) engine.step(s, still, second);
+    engine.action(s, 'wide', still, second);
+    return { inAir, left: s.visit === null };
+  };
+  const results = {};
+  for (const order of ['grow', 'shrink']) for (const terrain of [false, true]) results[`${terrain ? 'omega' : 'frozen'}-${order}`] = run(terrain, order);
+  ok(Object.values(results).every((one) => one.inAir), 'ESC: each run down in the air first');
+  ok(results['omega-grow'].left && results['omega-shrink'].left, `ESC: with features.terrain, two ESCs from the air leave however the windows just moved (${JSON.stringify(results)})`);
+  ok(!results['frozen-grow'].left && results['frozen-shrink'].left, `ESC: STARFIELDPLUS (frozen) as ever: the patch growing, the second ESC climbs again; shrinking, it leaves (${JSON.stringify(results)})`);
+  escLine = JSON.stringify(results);
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine}. TERRAIN H2-H4: ${terrainLine}. ESC: ${escLine})`);

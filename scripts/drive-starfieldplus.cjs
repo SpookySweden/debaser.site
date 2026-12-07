@@ -43,6 +43,13 @@
  *   4j. SKY SOUND (R1205-18; CYCLICAL OMEGA only since 2026-12-06): STARFIELDPLUS costs nothing for it: given a skysound
  *       value, down in a planet's air, no readings in its meters, the page part draws nothing and no sound engine is made
  *       by anything, before and after a real press (--skip sound);
+ *   4k. TERRAIN ON OMEGA (R1206-09 H2-H4, 2026-12-07; CYCLICAL OMEGA's galaxies only): the drive alone turns
+ *       `features.terrain` on for one OMEGA galaxy (`__debaserDriveTerrain` set in the sky's thread, read only by sim.ts's
+ *       driveTerrain; nothing shipped sets it). Dived into a galaxy, a rocky planet followed: the wheel (=) hands the view to
+ *       the terrain camera under 2.4 radii, goes on through SKY to TERRAIN; a drag, a SHIFT drag and an arrow move it there;
+ *       ESC climbs back out to the orbit and the next ESC leaves. Then, in a planet's air, every window hidden and shown again
+ *       (html[data-sandbox], SANDBOX's own rule): two ESCs still leave the air (coordinator-1206's fix of CYCLICAL's ESC quirk). Frames of each
+ *       stage, the sky alone, in Temp/browse/starfieldplus-terrain/ for TERRAIN to judge (--skip terrain).
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -107,8 +114,18 @@ const SHELF = `
   } catch (error) {}
 `;
 
-async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null, countAudio = false } = {}) {
+// `at` (TERRAIN ON OMEGA): the page and the sky's thread see the clock moved to this moment, as scripts/drive-cyclical.cjs does.
+const shiftClock = (at) => {
+  const real = Date.now.bind(Date);
+  const by = at - real();
+  Date.now = () => real() + by;
+};
+async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null, countAudio = false, at } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+  if (at !== undefined) {
+    await context.addInitScript(shiftClock, at);
+    context.on('page', (opened) => opened.on('worker', (worker) => worker.evaluate(shiftClock, at).catch(() => {})));
+  }
   // countAudio (SKY SOUND): every sound engine the page makes is counted in window.__audioContexts.
   if (countAudio) {
     await context.addInitScript(() => {
@@ -516,8 +533,214 @@ async function cost(page, seconds = 5) {
   return { fps: 1000 / mean, p95: frames[Math.floor(frames.length * 0.95)], busy, script };
 }
 
+/**
+ * 4k. TERRAIN ON OMEGA (R1206-09 H2-H4; coordinator-1206: "Give the drive alone a way to turn features.terrain on for one
+ * OMEGA galaxy state ... Then send TERRAIN the hand-over frame and the frames of each stage"; and "hide and show every window,
+ * then two ESCs leave the air"). The thread is read through `__debaserDriveSeen` (sim.ts's driveSeen): the terrain camera's
+ * distance from the planet's middle in radii (`away`, null while the orbit view holds), its pose, and the planet followed.
+ * What it draws, cell for cell, and the hand-over's pose are Temp/check-starfieldplus-descent.cjs's.
+ */
+async function terrainOnOmega(browser) {
+  console.log('TERRAIN ON OMEGA (R1206-09 H2-H4)');
+  const FRAMES = join('Temp', 'browse', 'starfieldplus-terrain');
+  fs.mkdirSync(FRAMES, { recursive: true });
+  // A moment with the web well formed (as drive-cyclical's dive): the next cycle, a little after the middle of DARK MATTER.
+  const { execFileSync } = require('node:child_process');
+  const OUT = join('Temp', 'starfieldplus-drive-out');
+  execFileSync(process.execPath, [join('node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/cycle.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--skipLibCheck'], { stdio: 'inherit' });
+  const C = require(join(process.cwd(), OUT, 'cycle.js'));
+  const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.3) * 60 * 60_000;
+  const { context, page, errors } = await open(browser, { width: 1366, height: 768, backdrop: 'cyclical', at: webbed });
+  const sheet = async () => {
+    if ((await page.locator(WINDOW).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+  };
+  const shut = async () => {
+    await page.keyboard.press('Escape');
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+    await sleep(300);
+  };
+  const sky = async (key) => {
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    await page.keyboard.press(key);
+  };
+  const meter = async () => {
+    await sheet();
+    const text = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+    await shut();
+    return text;
+  };
+  const knob = async (id, wait) => {
+    await sheet();
+    await page.locator(`${WINDOW} [data-backdrop-knob="${id}"]`).click();
+    await sleep(wait);
+    await shut();
+  };
+  // The thread's own word, from whichever worker runs the sky.
+  const seen = async () => {
+    for (const worker of page.workers()) {
+      const value = await worker.evaluate(() => globalThis.__debaserDriveSeen ?? null).catch(() => null);
+      if (value !== null && value.steps > 0) return value;
+    }
+    return null;
+  };
+  const frame = async (name) => {
+    await peek(page);
+    await page.screenshot({ path: join(FRAMES, `${name}.png`) });
+    await unpeek(page);
+  };
+  const inside = (text) => /SYSTEMS IN VIEW/.test(text);
+  // The switch, set in every worker before the dive (spent by the first OMEGA galaxy made).
+  for (const worker of page.workers()) {
+    await worker.evaluate(() => {
+      globalThis.__debaserDriveTerrain = true;
+      globalThis.__debaserDriveSeen = {};
+    }).catch(() => {});
+  }
+  for (let n = 0; n < 14; n += 1) {
+    await sky('=');
+    await sleep(80);
+  }
+  await sleep(1500);
+  let at = await meter();
+  for (let tries = 0; tries < 8 && !inside(at); tries += 1) {
+    await sky('ArrowLeft');
+    await sleep(300);
+    await sky('=');
+    await sleep(1800);
+    at = await meter();
+  }
+  assert.ok(inside(at), `dived into a galaxy (${at.slice(0, 100)})`);
+  // A rocky planet with air: NEAREST, then FOLLOW on round the planets until the terrain could take one.
+  await knob('nearest', 5000);
+  let now = null;
+  for (let n = 0; n < 10 && !(now?.can === true); n += 1) {
+    await knob('follow', 3500);
+    now = await seen();
+    if (n === 4 && !(now?.can === true)) await knob('next', 6000);
+  }
+  assert.ok(now !== null, 'the drive switch reached the galaxy (the thread fills __debaserDriveSeen with features.terrain on)');
+  assert.ok(now.can === true, `a planet the terrain can take is followed (${JSON.stringify(now)})`);
+  const planet = (await meter()).match(/AT .*?, PLANET \d+/)?.[0] ?? '(no planet line)';
+  // Down, a notch at a time, until the terrain camera has the view.
+  let notches = 0;
+  for (; notches < 40 && now.away === null; notches += 1) {
+    await frame('1-orbit-last');
+    await sky('=');
+    await sleep(400);
+    now = await seen();
+  }
+  assert.ok(now.away !== null && now.away > 1.5 && now.away < 2.4, `the wheel hands the view to the terrain camera under 2.4 radii (${now.away} after ${notches} notches)`);
+  const handAway = now.away;
+  await frame('2-hand-over');
+  const stages = [['3-sky', 1.1], ['4-terrain', 1.01]];
+  const reached = {};
+  for (const [name, under] of stages) {
+    for (let n = 0; n < 40 && now.away !== null && now.away >= under; n += 1) {
+      await sky('=');
+      await sleep(350);
+      now = await seen();
+    }
+    await sleep(1500);
+    now = await seen();
+    assert.ok(now.away !== null && now.away < under, `${name}: the terrain camera goes on down under ${under} radii (${now.away})`);
+    reached[name] = now.away;
+    await frame(name);
+  }
+  // Input down here: a drag over the ground holds it and moves the camera; SHIFT and a drag turns; an arrow pans.
+  const pose = async () => (await seen()).camera;
+  const gap = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  // A press counts on the bare desk only (runtime.ts onBareBackground): a column of it beside the site's window, as the sweep finds one.
+  const deskY = 560;
+  const deskX = await page.evaluate((ys) => {
+    for (let x = 30; x < window.innerWidth - 30; x += 20) {
+      const bare = ys.every((y) => {
+        const under = document.elementFromPoint(x, y);
+        return under !== null && under.closest('[data-site-window="desk"]') !== null && under.closest('[data-site-window="frame"]') === null;
+      });
+      if (bare) return x;
+    }
+    return null;
+  }, [deskY - 100, deskY]);
+  assert.ok(deskX !== null, 'a column of bare desk to press on');
+  let before = await pose();
+  await page.mouse.move(deskX, deskY);
+  await page.mouse.down();
+  await sleep(150);
+  const held = (await pose()).held;
+  for (let n = 1; n <= 8; n += 1) {
+    await page.mouse.move(deskX + n * 2, deskY - n * 12);
+    await sleep(40);
+  }
+  await page.mouse.up();
+  await sleep(800);
+  let after = await pose();
+  assert.ok(held === true && gap(before.g, after.g) > 1e-5, `a drag holds the ground and moves the camera over it (held ${held}, the ground point moved ${gap(before.g, after.g).toExponential(2)})`);
+  before = after;
+  await page.keyboard.down('Shift');
+  await page.mouse.move(deskX, deskY);
+  await page.mouse.down();
+  for (let n = 1; n <= 8; n += 1) {
+    await page.mouse.move(deskX + n * 25, deskY);
+    await sleep(40);
+  }
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await sleep(800);
+  after = await pose();
+  assert.ok(gap(before.t, after.t) > 1e-3, `SHIFT and a drag turns the heading (${gap(before.t, after.t).toExponential(2)})`);
+  before = after;
+  await sky('ArrowUp');
+  await sleep(800);
+  after = await pose();
+  assert.ok(gap(before.g, after.g) > 1e-5, `an arrow pans over the ground (${gap(before.g, after.g).toExponential(2)})`);
+  now = await seen();
+  assert.ok(now.away !== null, `the terrain camera still holds the view after the input (${now.away})`);
+  // ESC climbs back up; the orbit takes the view back at 2.4 radii, still on the planet; the next ESC leaves.
+  await sky('Escape');
+  for (let n = 0; n < 40 && (await seen()).away !== null; n += 1) await sleep(250);
+  now = await seen();
+  assert.ok(now.away === null && now.planet >= 0, `ESC climbs back out to the orbit view, still on the planet (${JSON.stringify({ away: now.away, planet: now.planet })})`);
+  await sleep(1000);
+  await frame('5-back-out');
+  await sky('Escape');
+  await sleep(3000);
+  at = await meter();
+  assert.ok(inside(at) && /FREE FLIGHT/.test(at), `the next ESC leaves the visit (${at.slice(0, 100)})`);
+  // The ESC quirk (CYCLICAL's drive, coordinator-1206's fix): a planet's air, every window hidden and shown again, two ESCs leave.
+  await knob('nearest', 5000);
+  await knob('follow', 3500);
+  for (let n = 0; n < 6 && (await seen()).can === true; n += 1) await knob('follow', 3500);
+  now = await seen();
+  const airy = now.can !== true;
+  for (let n = 0; n < 24; n += 1) {
+    await sky('=');
+    await sleep(150);
+  }
+  await sleep(4000);
+  // Every window put away by the site's own rule for SANDBOX (html[data-sandbox], as drive-cyclical's pictures do: the
+  // visit's spot glides to the whole screen's middle), then back: the move CYCLICAL's drive found the quirk with.
+  await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+  await sleep(2500);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-sandbox'));
+  await sleep(2500);
+  const down = await meter();
+  assert.ok(/, PLANET \d+/.test(down), `down at a planet with the windows back (${down.slice(0, 100)})`);
+  await sky('Escape');
+  await sleep(5000);
+  await sky('Escape');
+  await sleep(3000);
+  at = await meter();
+  assert.ok(inside(at) && /FREE FLIGHT/.test(at), `every window hidden and shown again, two ESCs leave the ${airy ? 'air' : 'terrain'} (${at.slice(0, 100)})`);
+  assert.deepEqual(errors, [], 'no page errors (TERRAIN ON OMEGA)');
+  await context.close();
+  const line = `TERRAIN ON OMEGA: ${planet}; handed over at ${handAway.toFixed(3)} radii after ${notches} notches; SKY ${reached['3-sky'].toFixed(4)}, TERRAIN ${reached['4-terrain'].toFixed(4)}; drag, SHIFT turn and arrow moved it; ESC out to the orbit, the next ESC left; windows hidden and shown, two ESCs left the ${airy ? 'air' : 'terrain'}; frames in ${FRAMES}`;
+  console.log(`      ${line}`);
+  pass(line);
+}
+
 async function main() {
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  const browser =await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
   try {
     {
       // The screen's reading is the canvas's own, cell for cell: the still frame (reduced motion) is always drawn on the page
@@ -1627,6 +1850,9 @@ async function main() {
       pass(`SKY SOUND: STARFIELDPLUS costs nothing (nothing drawn, ${after.engines} sound engines made, before or after a real press)`);
       await context.close();
     }
+
+    if (SKIP.includes('terrain')) console.log('TERRAIN ON OMEGA skipped (--skip terrain)');
+    else await terrainOnOmega(browser);
 
     // A dialogue that is showing still takes ESC first (the coordinator, 2026-12-06, with the fix that stopped the loading
     // screen's hidden dialogue from taking it): the tour's card is open over the board, the settings window behind it; ESC
