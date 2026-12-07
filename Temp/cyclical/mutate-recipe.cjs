@@ -34,7 +34,7 @@ const PLANTS = [
   { name: 'later phases give younger galaxies', from: 'clamp01(p * 0.9 + 0.05', to: 'clamp01(0.95 - p * 0.9' },
   { name: 'phase ignored', from: 'clamp01(p * 0.9 + 0.05', to: 'clamp01(0.5' },
   { name: 'age not young at phase 0 (a floor of 0.3)', from: 'clamp01(p * 0.9 + 0.05', to: 'clamp01(0.3 + p * 0.6' },
-  { name: 'NaN mass gives a giant galaxy', from: 'const t = m > MASS_LO ?', to: 'const t = !(m <= MASS_LO) ?' },
+  { name: 'NaN and light mass give a giant galaxy', from: '/ Math.log(MASS_HI / MASS_LO)) : 0;', to: '/ Math.log(MASS_HI / MASS_LO)) : 1;' },
   { name: 'the input is written to', from: '  const m = dot.mass;', to: '  (dot as Dot).phase = 0.5;\n  const m = dot.mass;' },
   { name: 'fewest ignored', from: '? (opts.fewest as number) : FEWEST_SYSTEMS', to: '? FEWEST_SYSTEMS : FEWEST_SYSTEMS' },
   { name: 'the default fewest is not 24', from: 'export const FEWEST_SYSTEMS = 24;', to: 'export const FEWEST_SYSTEMS = 40;' },
