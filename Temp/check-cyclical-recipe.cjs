@@ -65,6 +65,9 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     assert.notEqual(R.galaxyRecipe({ ...d, i: d.i + 1 }).seed, a.seed, '2: a new dot gives a new seed');
     assert.deepEqual(d, dot(d.i, d.mass, d.cycle, d.phase), '2: input unchanged');
   }
+  // Bits above 32 count too: a dot 2^32 on, or a cycle 2^32 on, is another galaxy.
+  assert.notEqual(R.galaxyRecipe(dot(9, 1, 3, 0.5)).seed, R.galaxyRecipe(dot(9 + 2 ** 32, 1, 3, 0.5)).seed, '2: high bits of i count');
+  assert.notEqual(R.galaxyRecipe(dot(9, 1, 3, 0.5)).seed, R.galaxyRecipe(dot(9, 1, 3 + 2 ** 32, 0.5)).seed, '2: high bits of cycle count');
   // The seed is the dot's and the cycle's alone (mass and phase don't move it): the galaxy of a dot is the same through a cycle.
   assert.equal(R.galaxyRecipe(dot(7, 0.5, 2, 0.1)).seed, R.galaxyRecipe(dot(7, 30, 2, 0.9)).seed, '2: seed ignores mass and phase');
 }
