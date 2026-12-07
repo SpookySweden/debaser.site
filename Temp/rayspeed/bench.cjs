@@ -1,7 +1,7 @@
 // timing of one raycast.ts in its own process: node Temp/rayspeed/bench.cjs <old|new> <cheap|sines|busy>
 const fs = require('node:fs'); const path = require('node:path'); const ts = require('typescript');
 const which = process.argv[2]; const kind = process.argv[3];
-const SRC = which === 'old' ? path.join(__dirname, 'raycast-old.ts') : path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'raycast.ts');
+const SRC = which.startsWith('file:') ? path.resolve(which.slice(5)) : which === 'old' ? path.join(__dirname, 'raycast-old.ts') : path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain', 'raycast.ts');
 const js = ts.transpileModule(fs.readFileSync(SRC, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const mod = { exports: {} }; new Function('module', 'exports', js)(mod, mod.exports); const R = mod.exports;
 const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
