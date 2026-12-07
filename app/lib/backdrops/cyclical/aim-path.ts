@@ -18,17 +18,23 @@ import { makeLiveStepper } from './live-step';
  * - The other loose planets are left out of the copy: flying hundreds of them 1200 substeps ahead is too dear, and a planet's
  *   pull is small. Suns, black holes, the well and the systems are all in it, so with no other planets about the line is
  *   the flight exactly (the check holds it to the real one).
- * - D7 (poorer hardware): the line is built over frames, `AIM_WORK` a frame (the copy's flight resumed where it stopped, the
- *   same numbers as in one go). A new hold shows its line growing at once; after that the last whole line stays up, moved
- *   with the held body, while the next is built from where it is now (a few frames apart in a crowded galaxy, every frame
- *   in an empty one). Anything added, or TIME, PULL or SYSTEMS changed, starts the line again.
+ * - D7 (poorer hardware): the line is built over frames, `AIM_MS` of each (pieces of `AIM_PIECE` substeps, at least one a
+ *   frame; the copy's flight resumed where it stopped, the same numbers as in one go), so a slower machine takes more frames,
+ *   not longer ones. A new hold shows its line growing at once; after that the last whole line stays up, moved with the held
+ *   body, while the next is built from where it is now. Anything added, or TIME, PULL or SYSTEMS changed, starts it again.
  */
 
 /** The most substeps flown ahead (ten seconds at TIME 1), a point every this many (200 points at most). */
 export const AIM_SUBSTEPS = 1200;
 export const AIM_EVERY = 6;
-/** The work a frame: substeps times (systems shown + 40), about 4 ms on SERVER (a substep costs about 90 ns a system there). */
-export const AIM_WORK = 48_000;
+/**
+ * The time a frame the line may take, in ms (coordinator-1206: holding keeps the frame budget, capped by time; a frame in a
+ * visit is ~7.7 ms on SERVER with LIVE_MOST bodies and no line, so the line gets what is left of 8), and the substeps a
+ * piece (one point; about 0.2 ms with 320 systems shown on SERVER). The clock is read through AIM_CLOCK (a check sets it).
+ */
+export const AIM_MS = 0.3;
+export const AIM_PIECE = 6;
+export const AIM_CLOCK = { now: (): number => performance.now() };
 const AIM_MOST = AIM_SUBSTEPS / AIM_EVERY + 1;
 
 export type AimPath = {
@@ -42,13 +48,14 @@ export type AimPath = {
   /** The body the line shown is for; whether a whole line has been shown for it yet. */
   body: Free | null;
   whole: boolean;
-  /** The line being built: for which body, substep, systems, pull and free count; how far; its points so far and its start. */
+  /** The line being built: for which body, substep, systems and pull; how far; its points so far and its start. */
   building: boolean;
   bBody: Free | null;
   bH: number;
   bCount: number;
   bStrength: number;
-  bFree: number;
+  /** The newest loose body when the line was begun (one added since starts it again; bodies merging do not). */
+  bLast: Free | null;
   bDone: number;
   bPoints: number;
   bHit: number;
@@ -78,7 +85,7 @@ export function newAimPath(): AimPath {
     bH: 0,
     bCount: 0,
     bStrength: 0,
-    bFree: 0,
+    bLast: null,
     bDone: 0,
     bPoints: 0,
     bHit: -1,
@@ -134,49 +141,54 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
   const count = Math.min(galaxy.systems.length, Math.round(values.systems as number));
   const strength = pullOf(values.pull as number);
   if (ap.body !== null && ap.body !== body) none(ap);
-  const fresh = !ap.building || ap.bBody !== body || ap.bH !== h || ap.bCount !== count || ap.bStrength !== strength || ap.bFree !== sb.free.length;
+  const fresh = !ap.building || ap.bBody !== body || ap.bH !== h || ap.bCount !== count || ap.bStrength !== strength || ap.bLast !== (sb.free.length > 0 ? sb.free[sb.free.length - 1] : null);
   if (fresh && ap.building && ap.bBody === body) ap.whole = false; // what it was flown in changed: the line grows again
-  const chunk = Math.max(AIM_EVERY, Math.floor(AIM_WORK / (count + 40) / AIM_EVERY) * AIM_EVERY);
-  const steps = Math.min(chunk, AIM_SUBSTEPS - (fresh ? 0 : ap.bDone));
-  let r: { points: number; hit: number };
-  let mine: Free;
-  if (fresh) {
-    ap.building = true;
-    ap.bBody = body;
-    ap.bH = h;
-    ap.bCount = count;
-    ap.bStrength = strength;
-    ap.bFree = sb.free.length;
-    ap.bDone = 0;
-    ap.bPoints = 0;
-    ap.bHit = -1;
-    [ap.bFrom[0], ap.bFrom[1], ap.bFrom[2]] = [body.x, body.y, body.z];
-    ap.others.length = 0;
-    for (const b of sb.free) if (b === body || b.kind !== PLANET) ap.others.push(b);
-    Object.assign(ap.view, sb);
-    ap.view.free = ap.others;
-    r = aimAhead(ap.aim, ap.view, galaxy.systems, count, strength, sb.stepper === null ? ownStep : ap.stepper, body, v, steps * h, h, ap.chunk, AIM_EVERY);
-    mine = ap.aim.sb.free[ap.others.indexOf(body)];
-  } else {
-    // Resumed: the scratch copy flies on from where the last frame left it (its own copy of the body, at its own speed).
-    mine = ap.aim.sb.free[ap.others.indexOf(body)];
-    v[0] = mine.vx;
-    v[1] = mine.vy;
-    v[2] = mine.vz;
-    r = aimAhead(ap.aim, ap.aim.sb, galaxy.systems, count, strength, sb.stepper === null ? ownStep : ap.stepper, mine, v, steps * h, h, ap.chunk, AIM_EVERY);
-  }
-  const room = AIM_MOST - ap.bPoints;
-  const take = Math.min(r.points, room);
-  for (let i = 0; i < take * 3; i += 1) ap.bPath[ap.bPoints * 3 + i] = ap.chunk[i];
-  ap.bPoints += take;
-  ap.bDone += steps;
-  if (r.hit >= 0) ap.bHit = r.hit;
-  const lost = Math.abs(mine.x) > 1500 || Math.abs(mine.y) > 1500 || Math.abs(mine.z) > 1500;
-  const done = r.hit >= 0 || lost || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST;
-  if (done) {
-    show(ap, true);
-    ap.building = false;
-  } else if (!ap.whole) show(ap, false);
+  const stepper = sb.stepper === null ? ownStep : ap.stepper;
+  const t0 = AIM_CLOCK.now();
+  let first = fresh;
+  do {
+    const steps = Math.min(AIM_PIECE, AIM_SUBSTEPS - (first ? 0 : ap.bDone));
+    let r: { points: number; hit: number };
+    let mine: Free;
+    if (first) {
+      first = false;
+      ap.building = true;
+      ap.bBody = body;
+      ap.bH = h;
+      ap.bCount = count;
+      ap.bStrength = strength;
+      ap.bLast = sb.free.length > 0 ? sb.free[sb.free.length - 1] : null;
+      ap.bDone = 0;
+      ap.bPoints = 0;
+      ap.bHit = -1;
+      [ap.bFrom[0], ap.bFrom[1], ap.bFrom[2]] = [body.x, body.y, body.z];
+      ap.others.length = 0;
+      for (const b of sb.free) if (b === body || b.kind !== PLANET) ap.others.push(b);
+      Object.assign(ap.view, sb);
+      ap.view.free = ap.others;
+      r = aimAhead(ap.aim, ap.view, galaxy.systems, count, strength, stepper, body, v, steps * h, h, ap.chunk, AIM_EVERY);
+      mine = ap.aim.sb.free[ap.others.indexOf(body)];
+    } else {
+      // Resumed: the scratch copy flies on from where it was left (its own copy of the body, at its own speed).
+      mine = ap.aim.sb.free[ap.others.indexOf(body)];
+      v[0] = mine.vx;
+      v[1] = mine.vy;
+      v[2] = mine.vz;
+      r = aimAhead(ap.aim, ap.aim.sb, galaxy.systems, count, strength, stepper, mine, v, steps * h, h, ap.chunk, AIM_EVERY);
+    }
+    const take = Math.min(r.points, AIM_MOST - ap.bPoints);
+    for (let i = 0; i < take * 3; i += 1) ap.bPath[ap.bPoints * 3 + i] = ap.chunk[i];
+    ap.bPoints += take;
+    ap.bDone += steps;
+    if (r.hit >= 0) ap.bHit = r.hit;
+    const lost = Math.abs(mine.x) > 1500 || Math.abs(mine.y) > 1500 || Math.abs(mine.z) > 1500;
+    if (r.hit >= 0 || lost || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST) {
+      show(ap, true);
+      ap.building = false;
+      return;
+    }
+  } while (AIM_CLOCK.now() - t0 < AIM_MS);
+  if (!ap.whole) show(ap, false);
 }
 
 const where: Projected = { sx: 0, sy: 0, depth: 0 };

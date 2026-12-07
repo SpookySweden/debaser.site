@@ -293,10 +293,12 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
 }
 
 /**
- * Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160; R4's `mostFree`). 500 on the
- * CPU's all pairs (coordinator-1206: about what a frame's budget holds); more comes with the card path (gpu-gravity.ts).
+ * Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160, which pull nothing between
+ * them; R4's `mostFree`). 100 live bodies on the CPU path, every pair pulling; more with the card path (gpu-gravity.ts, not
+ * wired yet). coordinator-1206's rule: the largest count whose whole frame (step and drawing, in a visit, holding a body and
+ * not) keeps median 8 ms and 95th 12 on SERVER: 100 does (7.9 / 9.4), 125 does not (8.4).
  */
-export const LIVE_MOST = 500;
+export const LIVE_MOST = 100;
 
 /**
  * Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap): every

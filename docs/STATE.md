@@ -305,7 +305,12 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   lensed hole that took it, or the dark-matter web. It is mixed in through the dither and gone by the SYSTEM scale. Check: dive
   section 9, phase check widened. D9 (a) (2026-12-07): the galaxy of the dot under the pointer is made ahead while it rests
   there at the deepest zoom, so the dive's first frame no longer pays the ~27 ms (`prefetch.ts`, `makeAhead`; dive section
-  10). Next: push 4 (gravity).
+  10). Push 4 (2026-12-07): live gravity inside a galaxy. What POWERS adds pulls on everything else added (every pair, on
+  the CPU, `live-step.ts`): 100 live bodies on the CPU path, more with the card path (not wired). `[ LIVE ]` counts them.
+  Holding a body shows a dotted line where it flies if let go (`aim-path.ts` over `aim-ahead.ts`), built over frames at
+  0.3 ms a frame. `[ < ]` takes the galaxy back 5 s a press (`sandbox-rewind.ts`). The count is coordinator-1206's rule: a
+  whole frame (step and drawing, in a visit, holding or not) within median 8 / 95th 12 ms on SERVER. Checks: dive sections 11-12,
+  21 plants. Next: push 5 (EDIT).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

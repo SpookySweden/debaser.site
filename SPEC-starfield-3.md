@@ -691,8 +691,9 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
 
 ### Push 4: live gravity, the aim line and [ < ] inside a galaxy (2026-12-07, CYCLICAL)
 - **What Luke sees.** Inside a galaxy, what he adds with POWERS pulls on everything else added: two planets left near each
-  other fall together, a planet flung past a sun bends round it. The corner's `[ LIVE ]` reading counts the loose bodies (up
-  to LIVE_MOST; past that the oldest goes). While he holds a body, a dotted line shows where it flies if he lets go now,
+  other fall together, a planet flung past a sun bends round it. The corner's `[ LIVE ]` reading counts the loose bodies
+  (100 at most; past that the oldest goes): **100 live bodies on the CPU path; more with the card path** (`gpu-gravity.ts`,
+  not wired yet). STARFIELDPLUS's own sky holds 160, but those pull nothing between them. While he holds a body, a dotted line shows where it flies if he lets go now,
   fading along, four dots round its end where it would fall into a system's sun. `[ < ]` on the SANDBOX strip takes the
   galaxy back five seconds a press (a crash undone, both bodies whole again); pressed on, back to the galaxy as it was made.
   STARFIELDPLUS's own background is unchanged (its own cap and step).
@@ -705,21 +706,26 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   snapshot a second of the galaxy's own time, new at each dive. AIM: `cyclical/aim-ahead.ts` (from `claude/omega-api-aim`
   5ea05b80; its sun radii now worked out once a call) flies a scratch copy ahead; `cyclical/aim-path.ts` wires it: the throw
   the let-go gives (`THROW`, exported by STARFIELD, 48a2c518), the substep the galaxy's next step takes, the other loose
-  planets left out of the copy (their pulls are small; hundreds flown 1200 substeps ahead is too dear). Built over frames
-  for poorer hardware (D7): `AIM_WORK` a frame (about 4 ms on SERVER), the copy resumed where it stopped (the same numbers
-  as in one go); a new hold shows its line growing at once, then the last whole line stays up, moved with the body, while
-  the next is built (about ten frames apart with 320 systems shown, every frame or two with 40). None in RUSH, BACKWARDS,
-  with time stopped, or for a slow planet that the let-go sets on an orbit.
-- **Budget (SERVER, ALONE, the whole galaxy step).** Median / 95th / worst ms with N live bodies: 0: 1.86 / 3.21 / 17.6;
-  200: 4.49 / 5.26 / 7.5; 250: 5.30 / 6.03 / 13.5; 300: 6.77 / 9.99 / 13.1; 350: 7.21 / 8.01 / 12.6; 400: 8.74 / 13.29 /
-  22.5; 500: 11.29 / 13.05 / 18.7; 1000: 31.5 / 43.8 / 62.1. Holding one (the line built): 250: 9.4; 300: 10.9; 350: 12.4
-  median. LIVE_MOST is the coordinator's to set from this table (median 8 ms or less, 95th 12 or less).
+  planets left out of the copy (their pulls are small; flying them all 1200 substeps ahead is too dear). Built over
+  frames for poorer hardware (D7), capped by time (coordinator-1206: holding keeps the frame budget): `AIM_MS` 0.3 ms a
+  frame, in pieces of 6 substeps (one point), at least one a frame, the copy resumed where it stopped (the same numbers as
+  in one go), so a slower machine takes more frames, not longer ones. A new hold shows its line growing at once; then the
+  last whole line stays up, moved with the body, while the next is built (with 320 systems shown on SERVER about a point a
+  frame: a whole ten-second line every three seconds or so; far quicker with fewer systems). A body added starts it again;
+  bodies merging do not. None in RUSH, BACKWARDS, with time stopped, or for a slow planet that the let-go sets on an orbit.
+- **Budget (SERVER, ALONE).** coordinator-1206's rule: LIVE_MOST is the largest count whose WHOLE frame (step and drawing,
+  455 x 256 cells, in a visit with the bodies on screen) keeps median 8 ms and 95th 12, holding a body and not. A visit's
+  frame is already ~6.2 ms with no bodies (STARFIELDPLUS's own drawing), which is what sets the count. Whole frame, median /
+  95th ms, not holding | holding (`Temp/cyclical/bench-omega-frame.cjs`): 0: 6.44 / 10.60 | 5.93 / 7.07; 75: 7.74 / 13.46 |
+  7.43 / 9.31; **100: 7.88 / 9.36 | 7.85 / 9.32**; 125: 8.35 / 9.89 | 8.24 / 9.41 (over); before the time cap, at 4 then 2
+  ms of line a frame: 250: 11.43 | 11.92, 350: 14.25 | 12.67. The step alone (`bench-omega-live.cjs`, 228 x 128, no
+  drawing), median / 95th: 0: 1.86 / 3.21; 200: 4.49 / 5.26; 350: 7.21 / 8.01; 500: 11.29 / 13.05; 1000: 31.5 / 43.8.
 - **Proof.** `check-cyclical-dive` section 11 (LIVE_MOST held, STARFIELDPLUS's own sky keeps MOST_FREE and its own step, the
   ring ticks untouched, a crash undone by one press and not by less, pressed on to the galaxy as made, two planets at rest
   pull together, a new dive a new ring) and section 12 (the whole line equals the real flight point for point, worst 0, a
   free sun bending it; built over more than two frames; a body added starts it again, shown growing; other planets left out
   of the copy; drawn; none in RUSH, BACKWARDS, stopped time, a slow orbit planet, or with nothing held). Plants
-  (`mutate-dive`, `mutate-push4.cjs`): 9 for section 11, 11 for AIM, each red. The two brought-in modules changed here keep
+  (`mutate-dive`, `mutate-push4.cjs`): 9 for section 11, 12 for AIM, each red. The two brought-in modules changed here keep
   their own checks green (`check-cyclical-live-step`, `check-cyclical-aim`).
 
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)

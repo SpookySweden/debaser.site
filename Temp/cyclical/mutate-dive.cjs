@@ -102,7 +102,8 @@ const PLANTS = [
   { name: 'AIM: BACKWARDS still has a line', file: AIM, from: /if \(values\.backwards === true\)\s*return 0;/, to: '' },
   { name: 'AIM: RUSH still has a line', file: AIM, from: ' || galaxy.rushing)', to: ')' },
   { name: 'AIM: each frame flies from the real sandbox again, not on from the copy', file: AIM, from: 'r = (0, aim_ahead_1.aimAhead)(ap.aim, ap.aim.sb, galaxy.systems', to: 'r = (0, aim_ahead_1.aimAhead)(ap.aim, ap.view, galaxy.systems' },
-  { name: 'AIM: a new line not shown while it grows', file: AIM, from: /else if \(!ap\.whole\)\s*show\(ap, false\);/, to: '' },
+  { name: 'AIM: no time allowance (the whole line in one frame)', file: AIM, from: /while \(exports\.AIM_CLOCK\.now\(\) - t0 < exports\.AIM_MS\)/, to: 'while (true)' },
+  { name: 'AIM: a new line not shown while it grows', file: AIM, from: /if \(!ap\.whole\)\s*show\(ap, false\);/, to: '' },
   { name: 'AIM: a slow orbit planet still has a line', file: AIM, from: '&& grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3)', to: '&& false)' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },

@@ -27,7 +27,7 @@
  *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
  *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
- *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to LIVE_MOST (500) live bodies (STARFIELDPLUS's own MOST_FREE), LIVE counts
+ *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to LIVE_MOST (100) live bodies (STARFIELDPLUS's own MOST_FREE), LIVE counts
  *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
  *  12. push 4, AIM: a held body's dotted line is its flight if let go now, point for point (no other planets about; they are
  *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
@@ -1005,7 +1005,7 @@ const settled = (state, values, env, most = 200) => {
   ok(S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) === home && G.MADE.ahead === ahead, `the HOME dot's galaxy is never made ahead (${G.MADE.ahead - ahead})`);
 }
 
-// 11. Push 4, LIVE GRAVITY inside a galaxy: an OMEGA galaxy holds up to LIVE_MOST (500) live bodies (STARFIELDPLUS's own skies keep
+// 11. Push 4, LIVE GRAVITY inside a galaxy: an OMEGA galaxy holds up to LIVE_MOST (100) live bodies (STARFIELDPLUS's own skies keep
 // MOST_FREE); the corner's LIVE reading counts them; the rewind ring is new at each dive and ticks once a second inside the
 // galaxy, the untouched galaxy too; [ < ] puts a crash back (two bodies whole again) and, pressed on, the galaxy as it was
 // made; in the cosmos it does nothing.
@@ -1025,7 +1025,7 @@ const settled = (state, values, env, most = 200) => {
   settled(state, v, env);
   ok(state.rung === 'galaxy', 'dived into a galaxy');
   const sb = () => state.galaxy.sb;
-  ok(O.LIVE_MOST === 500 && sb().mostFree === O.LIVE_MOST && PW.freeCap(sb()) === O.LIVE_MOST, `an OMEGA galaxy holds up to 500 live bodies (${sb().mostFree})`);
+  ok(O.LIVE_MOST === 100 && sb().mostFree === O.LIVE_MOST && PW.freeCap(sb()) === O.LIVE_MOST, `an OMEGA galaxy holds up to 100 live bodies (${sb().mostFree})`);
   const own = ST.newStars(w, h);
   ok(own.sb.mostFree === PW.MOST_FREE && own.sb.stepper === null, `STARFIELDPLUS's own sky keeps MOST_FREE (${own.sb.mostFree}) and its own stepper`);
   ok(typeof sb().stepper === 'function', 'an OMEGA galaxy has the live stepper');
@@ -1036,7 +1036,7 @@ const settled = (state, values, env, most = 200) => {
   const ring = () => state.rewind.snaps.length;
   ok(sb().touched === false && ring() >= 2, `the ring ticks once a second inside the galaxy, untouched too (${ring()} kept over 130 steps)`);
   const live = () => engine.meters(state, v, env).find((r) => r.id === 'galaxy-live');
-  ok(live() !== undefined && live().value === 0 && live().most === O.LIVE_MOST && live().quiet === true, 'the LIVE reading: 0 of 500, quiet');
+  ok(live() !== undefined && live().value === 0 && live().most === O.LIVE_MOST && live().quiet === true, 'the LIVE reading: 0 of 100, quiet');
   // Two planets far out of the systems' way, heading slowly into each other (a crash well over one press of [ < ] away).
   const at = (x) => ({ x, y: 1200, z: 1200 });
   PW.addFree(sb(), PW.PLANET, at(1175), { x: 1, y: 0, z: 0 }, 1, 1, 0.3, 0);
@@ -1093,6 +1093,10 @@ const settled = (state, values, env, most = 200) => {
 {
   const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
   const AP = require(path.join(OUT, 'cyclical/aim-path.js'));
+  // The line's time allowance on a clock of the check's own: each read a tenth of a millisecond on (3 pieces a frame).
+  const realClock = AP.AIM_CLOCK.now;
+  let tick = 0;
+  AP.AIM_CLOCK.now = () => (tick += 0.1);
   const v = omegaValues({});
   const env = envOf({ pointer: centre });
   const state = engine.init(env, v);
@@ -1124,7 +1128,7 @@ const settled = (state, values, env, most = 200) => {
   // Built over frames (D7): the real sandbox left as it is while the rest is flown.
   const gv0 = O.galaxyValues(state, v);
   let frames = 1;
-  while (ap.building && frames < 100) {
+  while (ap.building && frames < 1000) {
     AP.stepAimPath(ap, galaxy, gv0);
     frames += 1;
   }
@@ -1193,6 +1197,7 @@ const settled = (state, values, env, most = 200) => {
   ok(again(gv) > 0, 'thrown hard, an orbit-ready planet still has its line');
   sb.grab = null;
   ok(again(gv) === 0, 'nothing held: no line');
+  AP.AIM_CLOCK.now = realClock;
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');
