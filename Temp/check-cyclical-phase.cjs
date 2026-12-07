@@ -1,10 +1,13 @@
 /**
  * CYCLICAL OMEGA's phase layer (app/lib/backdrops/cyclical/phase-layer.ts, SPEC-starfield-3.md "The phase layer"), held:
  *   1. home is neutral in every stage and at POINT B (deep-equal to own, age undefined, stepped true); homeFollows flips that;
- *   2. unlit is the DARK end (systems min, glow 0, holes min, age undefined); young is the brightest (the reader's own);
- *      from young on, monotone: holes up, systems and glow down, through young -> burning -> fading -> spent; swallowed is the
- *      hole-dominated end (holes at max, systems at min, glow at min);
- *   3. own is never written (frozen) and each value out is inside its knob's range and step (ranges read from def.ts);
+ *   2. unlit is the DARK end (systems min, glow 0, holes min, age undefined); young is the brightest, BRIGHTER than the reader's
+ *      own (push 3b: a newborn's systems and glow at their tops, holes fewer), back to the reader's own where the lift runs out
+ *      (LIFT_TO); from young on, monotone: holes up, systems, glow, far stars, band and nebulae down, through young -> burning
+ *      -> fading -> spent; spent is ash (below the reader's own, holes above it); fading, spent and swallowed in SKY colours;
+ *      swallowed is the hole-dominated end (holes at max, systems at min, glow at min);
+ *   3. own is never written (frozen) and each value out is inside its knob's range and step (ranges read from def.ts, the
+ *      sky's three included);
  *   4. POINT B: stepped false for every non-home galaxy (true otherwise);
  *   5. age is passed through clamped 0..1 (what ageStars expects; swallowed = 1; NaN = undefined);
  *   6. weights agree with AGE_DWARFS / AGE_HOLES (constants read from starfieldplus/sim.ts) and with ageStars's real count;
@@ -35,8 +38,11 @@ const rangeOf = (key) => {
   assert.ok(m, `range of ${key} in def.ts`);
   return { min: +m[1], max: +m[2], step: +m[3] };
 };
-const R = { holes: rangeOf('holes'), systems: rangeOf('systems'), glow: rangeOf('glow') };
-assert.deepEqual(R, { holes: { min: 0, max: 100, step: 5 }, systems: { min: 20, max: 320, step: 10 }, glow: { min: 0, max: 100, step: 5 } }, 'def.ts ranges as read');
+const R = { holes: rangeOf('holes'), systems: rangeOf('systems'), glow: rangeOf('glow'), stars: rangeOf('stars'), galaxy: rangeOf('galaxy'), nebulae: rangeOf('nebulae') };
+assert.deepEqual(R, { holes: { min: 0, max: 100, step: 5 }, systems: { min: 20, max: 320, step: 10 }, glow: { min: 0, max: 100, step: 5 }, stars: { min: 0, max: 1200, step: 20 }, galaxy: { min: 0, max: 100, step: 5 }, nebulae: { min: 0, max: 100, step: 5 } }, 'def.ts ranges as read');
+for (const k of ['stars', 'galaxy', 'nebulae']) for (const f of ['min', 'max', 'step']) assert.equal(P.LOOK_RANGES[k][f], R[k][f], `LOOK_RANGES.${k}.${f} copied from def.ts`);
+const MOVED = ['holes', 'systems', 'glow', 'stars', 'galaxy', 'nebulae'];
+const DIMS = ['systems', 'glow', 'stars', 'galaxy', 'nebulae'];
 
 // ageStars's own draw (sim.ts ageDraw), copied to count the dwarfs it really makes.
 const ageDraw = (k) => {
@@ -94,15 +100,26 @@ for (const own0 of OWNS) {
   for (let i = 1; i < rows.length; i += 1) {
     assert.ok(num(rows[i], 'systems') >= num(dark, 'systems') && num(rows[i], 'glow') >= num(dark, 'glow') && num(rows[i], 'holes') >= num(dark, 'holes'), `unlit is the dark end (${ALL[i]})`);
   }
-  // young is the brightest: the reader's own values (never fewer suns or less glow, never more holes)
+  // young is the brightest, brighter than the reader's own: a newborn's systems and glow at their tops, every dimming knob at
+  // least the reader's own, holes no more than the reader's own; the lift is gone where it runs out (LIFT_TO): the reader's own
   const newborn = P.phaseLayer(at('young', { age: 0 }), own0).values;
-  for (const k of ['holes', 'systems', 'glow']) if (k in own0) assert.equal(newborn[k], own0[k], `a newborn young galaxy keeps the reader's own ${k}`);
-  for (const k of ['holes', 'systems', 'glow']) if (k in own0) assert.ok(rows[1].systems <= newborn.systems && rows[1].glow <= newborn.glow && rows[1].holes >= newborn.holes, `young never brighter than newborn (${k})`);
+  assert.equal(newborn.systems, R.systems.max, 'a newborn young galaxy: systems at the knob top');
+  assert.equal(newborn.glow, R.glow.max, 'a newborn young galaxy: glow at the knob top');
+  for (const k of DIMS) if (typeof own0[k] === 'number' && own0[k] >= R[k].min && own0[k] <= R[k].max) assert.ok(newborn[k] >= own0[k], `a newborn is never dimmer than the reader's own ${k}`);
+  if (typeof own0.holes === 'number') assert.ok(newborn.holes <= own0.holes, "a newborn has no more holes than the reader's own");
+  const grown = P.phaseLayer({ stage: 'burning', age: P.LIFT_TO, home: false, pointB: false }, own0).values;
+  for (const k of MOVED) if (typeof own0[k] === 'number' && (own0[k] - R[k].min) % R[k].step === 0 && own0[k] <= R[k].max) assert.equal(grown[k], own0[k], `at the end of the lift (age ${P.LIFT_TO}) ${k} is the reader's own`);
+  assert.ok(rows[1].systems <= newborn.systems && rows[1].glow <= newborn.glow && rows[1].holes >= newborn.holes, 'young never brighter than newborn');
   for (let i = 2; i < rows.length; i += 1) {
     assert.ok(num(rows[i], 'holes') >= num(rows[i - 1], 'holes'), `holes non-decreasing ${ALL[i - 1]} -> ${ALL[i]} (${JSON.stringify(own0)})`);
-    assert.ok(num(rows[i], 'systems') <= num(rows[i - 1], 'systems'), `systems non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
-    assert.ok(num(rows[i], 'glow') <= num(rows[i - 1], 'glow'), `glow non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
+    for (const k of DIMS) assert.ok(num(rows[i], k) <= num(rows[i - 1], k), `${k} non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
   }
+  // spent is ash: fewer, dimmer suns than the reader's own, more holes; fading on in SKY colours (R3's cooled suns by heat)
+  const spent = rows[4];
+  const own = (k) => (typeof own0[k] === 'number' ? Math.min(R[k].max, Math.max(R[k].min, own0[k])) : P[k === 'holes' || k === 'systems' || k === 'glow' ? 'RANGES' : 'LOOK_RANGES'][k].dflt);
+  for (const k of ['systems', 'glow']) if (own(k) > R[k].min) assert.ok(spent[k] < own(k), `spent: ${k} below the reader's own (ash)`);
+  if (own('holes') < R.holes.max) assert.ok(spent.holes > own('holes'), "spent: holes above the reader's own");
+  for (const [i, stage] of ALL.entries()) assert.equal(rows[i].colours === 'sky', ['fading', 'spent', 'swallowed'].includes(stage) || own0.colours === 'sky', `colours SKY exactly from fading on (${stage})`);
   const end = rows[rows.length - 1];
   assert.equal(end.holes, R.holes.max, 'swallowed: holes at max');
   assert.equal(end.systems, R.systems.min, 'swallowed: systems at min');
@@ -134,13 +151,14 @@ for (const own0 of [...OWNS, { holes: 500, systems: 9999, glow: -40 }, { holes: 
   const own = deepFreeze(structuredClone(own0));
   for (const stage of ALL) for (const age of [0, 0.3, 1, 2, -1]) for (const home of [false, true]) {
     const out = P.phaseLayer({ stage, age, home, pointB: false }, own, { homeFollows: true });
-    for (const key of ['holes', 'systems', 'glow']) {
+    for (const key of MOVED) {
       const v = out.values[key];
       if (typeof v !== 'number') { assert.ok(home === false && false, `${key} must be a number out`); }
       assert.ok(v >= R[key].min && v <= R[key].max, `${key}=${v} inside ${R[key].min}..${R[key].max}`);
       assert.equal((v - R[key].min) % R[key].step, 0, `${key}=${v} on its step`);
     }
-    for (const k of Object.keys(own0)) if (!['holes', 'systems', 'glow'].includes(k)) assert.deepEqual(out.values[k], own0[k], `other knob ${k} passes through`);
+    for (const k of Object.keys(own0)) if (![...MOVED, 'colours'].includes(k)) assert.deepEqual(out.values[k], own0[k], `other knob ${k} passes through`);
+    if ('colours' in own0 && (home || !['fading', 'spent', 'swallowed'].includes(stage))) assert.equal(out.values.colours, own0.colours, 'colours pass through before fading');
   }
   assert.deepEqual(own, own0, 'own unchanged');
 }
@@ -216,4 +234,4 @@ assert.doesNotThrow(() => P.phaseLayer(at('burning'), undefined));
 assert.doesNotThrow(() => P.phaseLayer(null, null));
 assert.deepEqual(P.phaseLayer({ stage: 'zzz' }, undefined).values, {}, 'no own, junk: empty values');
 
-console.log(`phase layer: all 7 promises hold (AGE_DWARFS ${AGE_DWARFS}, AGE_HOLES ${AGE_HOLES}, ranges from def.ts)`);
+console.log(`phase layer (push 3b widened): all 7 promises hold (AGE_DWARFS ${AGE_DWARFS}, AGE_HOLES ${AGE_HOLES}, ranges from def.ts)`);

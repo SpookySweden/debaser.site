@@ -249,6 +249,8 @@ export type CyclicalState = {
   share: number;
   spread: number;
   lenses: number;
+  /** One more hole lensed besides the biggest (OMEGA's stage veil, push 3b: the hole that took the dot); unset or -1: none. */
+  lensAlso?: number;
   /**
    * PARALLEL's other panes, each a whole state of its own (empty when OFF: this state is the one pane), the knobs they were made
    * for (`layout`), and this pane's own picture before it is copied into its place (`buf`).
@@ -1155,8 +1157,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const born: number[] = [];
   for (let k = 0; k < cycle.holes.length; k += 1) if (rails.holeMass[k] > 0) born.push(k);
   born.sort((a, b) => rails.holeMass[b] - rails.holeMass[a]);
-  for (let j = 0; j < Math.min(state.lenses, born.length); j += 1) {
-    const k = born[j];
+  const lensed = born.slice(0, Math.min(state.lenses, born.length));
+  const also = state.lensAlso ?? -1;
+  if (also >= 0 && rails.holeMass[also] > 0 && !lensed.includes(also)) lensed.push(also);
+  for (const k of lensed) {
     const ring = discOf(rails.holeMass[k], s) * RING;
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, ring, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, ring, free)) bendSky(pixels, w, h, cx, cy, ring);
   }

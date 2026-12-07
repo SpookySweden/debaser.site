@@ -60,7 +60,7 @@ const PLANTS = [
   // Push 3 (SPEC: "Red first: phase ignored, holes shrinking, POINT B stepping"; D7 turns the last round: POINT B frozen inside).
   { name: 'the phase ignored (the knobs as they are)', file: DIVE, from: /if \(phase === null \|\| phase === undefined\)\s*return values;\s*if \(phase\.own !== values\)/, to: 'return values;\n    if (phase.own !== values)' },
   { name: 'the galaxy made without its age', file: DIVE, from: 'features, age });', to: 'features });' },
-  { name: 'the stage never read again inside', file: DIVE, from: /\n\s*rephase\(state, values\);/, to: '\n' },
+  { name: 'the stage never read again inside', file: DIVE, from: /\n\s*rephase\(state, values, env\);/, to: '\n' },
   { name: 'the shared phase, not the dot\'s own (every dot read as dot 0)', file: DIVE, from: /fateAt\)\(cosmos\.cycle, dot, FATE_BUF\)/, to: 'fateAt)(cosmos.cycle, 0, FATE_BUF)' },
   { name: 'holes shrinking as it ages (R3 given the age backwards)', file: DIVE, from: /ageStars\)\(galaxy, age\);/, to: 'ageStars)(galaxy, age === undefined ? undefined : 1 - age);' },
   { name: 'POINT B frozen inside a galaxy (a spent or swallowed dot not stepped)', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);/, to: "if (state.phase == null || (state.phase.place.stage !== 'spent' && state.phase.place.stage !== 'swallowed')) $1.starfieldplusEngine.step(galaxy, gv, env);" },
@@ -70,6 +70,11 @@ const PLANTS = [
   { name: 'PARTY turns SKY SOUND up', file: 'backdrops/cyclical/def.js', from: "unit: '%', party: [0, 0] }", to: "unit: '%', party: [0, 60] }" },
   { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
   { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
+  // Push 3b, the stage veil (coordinator-1206: "plants (veil off, wrong stage, home veiled, veil at SYSTEM scale)").
+  { name: 'the veil off (never mixed in)', file: 'backdrops/cyclical/veil.js', from: 'if (!(share > 0) || veil.length !== pixels.length)', to: 'if (true)' },
+  { name: 'the veil for the wrong stage (every galaxy read as unlit)', file: DIVE, from: /veilOf\)\(phase\.place\.stage\) > 0/, to: "veilOf)('unlit') > 0" },
+  { name: 'the HOME galaxy veiled', file: DIVE, from: /\|\| state\.seed === \w+\.HOME_SEED\)\s*return null;/, to: ') return null;' },
+  { name: 'the veil left on at SYSTEM scale', file: 'backdrops/cyclical/veil.js', from: /if \(!\(zoom > systemTo\) \|\| !\(far > systemTo\)\)\s*return 0;/, to: 'if (!(far > systemTo)) return 0;' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
   { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, gv\);/, to: '' },

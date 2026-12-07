@@ -299,8 +299,11 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   lane): unlit dark, young brightest, then fewer and dimmer suns, more dwarfs, bigger holes (R3 `ageStars`), read again each
   second, never frozen (D7); home always alive. The corner label names the scale (COSMOS, GALAXY, SYSTEM, PLANET), says
   `THIS GALAXY · <stage> · <years> IN`, and reads the galaxy's time rate (TIME at a day a second) inside one; OMEGA's label
-  readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants. Next: D9 (a) LOD +
-  prefetch, then push 4 (gravity).
+  readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants.
+  Push 3b (2026-12-07): the stages are plain where a dive lands. Young is brighter than your own settings, spent is ash in the
+  sky's heat colours, and swallowed and unlit carry the STAGE VEIL (`veil.ts`): the cosmos's own picture round the dot, the
+  lensed hole that took it, or the dark-matter web. It is mixed in through the dither and gone by the SYSTEM scale. Check: dive
+  section 9, phase check widened. Next: D9 (a) LOD + prefetch, then push 4 (gravity).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

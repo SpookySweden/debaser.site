@@ -20,7 +20,11 @@
  *   6. the thread runs the wrapper (a dive happens there as on the page, picture for picture);
  *   7. a galaxy of its own per dot (push 2b): named by where the dot started (the same galaxy at every DETAIL, so on every
  *      machine; a pinned seed), new each cycle, two dots of two patches two galaxies; the dot the universe's middle starts in
- *      holds the HOME galaxy, STARFIELDPLUS's own universe; a galaxy dived into again comes from the keep, not made again.
+ *      holds the HOME galaxy, STARFIELDPLUS's own universe; a galaxy dived into again comes from the keep, not made again;
+ *   8. push 3: the dot's own stage decides the galaxy's knobs and age; the readout names the scale; home is neutral;
+ *   9. push 3b, the stage veil: an unlit or swallowed galaxy (not home) is laid over with the cosmos's own render round its
+ *      dot (unlit's web; swallowed's hole in the middle, lensed), whole at the PULL-BACK's far end, fading as you roll in,
+ *      zero at SYSTEM scale and below and at a planet; the lit stages have none.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -489,7 +493,10 @@ const settled = (state, values, env, most = 200) => {
     galaxyPx.fill(0);
     luck();
     S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
-    SFP.render(state.galaxy, v, galaxyPx, palette, env);
+    // The galaxy's picture as OMEGA draws it: on the knobs laid for its stage (push 3b moves the far stars, band and colours
+    // too), with its stage veil if its dot's stage has one.
+    SFP.render(state.galaxy, O.galaxyValues(state, v), galaxyPx, palette, env);
+    if (state.veil) require(path.join(OUT, 'cyclical/veil.js')).mixVeil(galaxyPx, state.veil, O.veilShare(state, v), W);
     env.random = realRandom;
     Math.random = realRandom;
     let differ = 0;
@@ -790,6 +797,133 @@ const settled = (state, values, env, most = 200) => {
     ok(home >= 0 && state.seed === G.HOME_SEED, `a dot of the HOME galaxy (dot ${home}, seed ${state.seed})`);
     ok(got.holes === v.holes && got.systems === v.systems && got.glow === v.glow && state.galaxy.age === undefined, `the HOME galaxy: the reader's own look and no age, whatever its dot's stage (${state.phase.place.stage}; holes ${got.holes}/${v.holes}, age ${state.galaxy.age})`);
     ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-stage'), 'and the readout names no stage for it');
+    engine.render(state, v, new Uint32Array(env.w * env.h), palette, env);
+    ok(O.veilShare(state, v) === 0 && (state.veil ?? null) === null, `and no stage veil over it, whatever its dot's stage (${state.phase.place.stage}: push 3b)`);
+    engine.action(state, 'wheel-out', v, env);
+    settled(state, v, env);
+  }
+  S.CYCLICAL_CLOCK.now = () => REAL;
+}
+
+/* ------------------------------------------------------------- 9. push 3b: the stage veil (unlit's web, swallowed's hole) */
+{
+  const V = require(path.join(OUT, 'cyclical/veil.js'));
+  const at = (f) => {
+    S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * LENGTH + Math.round(f * LENGTH);
+  };
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  at(0.3);
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const cosmos = state.cosmos;
+  const matter = cosmos.cycle.matter;
+  const found = new Map();
+  for (const f of [0.3, 0.45, 0.55, 0.62, 0.7, 0.78]) {
+    at(f);
+    for (let i = 0; i < matter.n; i += 7) {
+      if (G.galaxySeed(cosmos.u, cosmos.n, matter, i) === G.HOME_SEED) continue;
+      const stage = O.dotPlace(cosmos, i, v).stage;
+      if (!found.has(stage)) found.set(stage, { dot: i, f });
+    }
+  }
+  ok(found.has('unlit') && found.has('swallowed') && found.has('burning'), `an unlit, a swallowed and a burning dot to dive into (${[...found.keys()].join(', ')})`);
+  const light = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
+  const frame = () => {
+    const px = new Uint32Array(env.w * env.h);
+    engine.render(state, v, px, palette, env);
+    return px;
+  };
+  // The cosmos as the veil should hold it: its own render, its camera on the dot at the stage's zoom (and the hole that took
+  // a swallowed dot lensed), the camera given back after.
+  const cosmosAt = (dot, z, lensAlso) => {
+    const was = cosmos.root.cam;
+    cosmos.root.cam = { x: cosmos.rails.matterX[dot], y: cosmos.rails.matterY[dot], z };
+    cosmos.lensAlso = lensAlso;
+    const px = new Uint32Array(env.w * env.h);
+    S.cyclicalEngine.render(cosmos, v, px, palette, env);
+    cosmos.root.cam = was;
+    cosmos.lensAlso = -1;
+    return px;
+  };
+  for (const stage of ['unlit', 'swallowed', 'burning', 'fading', 'spent', 'young'].filter((s) => found.has(s))) {
+    const { dot, f } = found.get(stage);
+    at(f);
+    O.dive(state, dot, v, env);
+    settled(state, v, env);
+    const shown = frame();
+    const want = V.veilOf(stage);
+    const share = O.veilShare(state, v);
+    if (want === 0) {
+      ok(share === 0 && (state.veil ?? null) === null, `a ${stage} galaxy: no veil (its look is its own suns, laid and aged)`);
+    } else {
+      ok(Math.abs(share - want) < 1e-9, `a ${stage} galaxy landed at the PULL-BACK's far end: the veil whole (${share.toFixed(2)} of ${want})`);
+      const veil = state.veil;
+      const z = V.VEIL_ZOOM[stage];
+      const truth = cosmosAt(dot, z, stage === 'swallowed' ? cosmos.cycle.owner[dot] : -1);
+      ok(veil !== null && hash(veil) === hash(truth), `and its picture is the cosmos's own render round the dot at zoom ${z}, nothing drawn of its own`);
+      let lit = 0;
+      for (const p of veil) lit += light(p) > 90 ? 1 : 0;
+      ok(lit > env.w * env.h * 0.02, `with light in it (${lit} cells)`);
+      // Without the veil the same galaxy is another picture: the veil is what changed it.
+      const bare = new Uint32Array(env.w * env.h);
+      state.veil = null;
+      SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
+      state.veil = veil;
+      let changed = 0;
+      for (let n = 0; n < bare.length; n += 1) changed += bare[n] !== shown[n] ? 1 : 0;
+      ok(changed > env.w * env.h * 0.02, `and it shows: ${changed} cells differ from the galaxy bare`);
+      if (stage === 'swallowed') {
+        const mid = Math.floor(env.h / 2) * env.w + Math.floor(env.w / 2);
+        ok(light(veil[mid]) === 0, 'the hole that took the dot is in the middle (its disc)');
+        ok(hash(cosmosAt(dot, z, -1)) !== hash(veil), 'and the light bent round it (lensed, the way the cosmos lenses its biggest)');
+      }
+      // It fades as you roll in and is gone at SYSTEM scale and below (the stage is the real suns and holes there).
+      const visit = state.galaxy.visit;
+      const far = visit.zoom;
+      const shares = [];
+      for (const k of [1, 0.75, 0.5, 0.25, 0]) {
+        visit.zoom = O.SYSTEM_TO + (far - O.SYSTEM_TO) * k;
+        shares.push(O.veilShare(state, v));
+      }
+      ok(shares.every((s, n) => n === 0 || s <= shares[n - 1]) && shares[2] > 0 && shares[2] < want, `fading as you roll in (${shares.map((s) => s.toFixed(2)).join(' > ')})`);
+      for (const zoom of [O.SYSTEM_TO, O.SYSTEM_TO * 0.5, 1, 0.2]) {
+        visit.zoom = zoom;
+        visit.shown = zoom;
+        const inside = frame();
+        state.veil = null;
+        const none = frame();
+        state.veil = veil;
+        ok(O.veilShare(state, v) === 0 && hash(inside) === hash(none), `zero at SYSTEM scale and below (zoom ${zoom.toFixed(2)}): the picture is the galaxy's alone`);
+      }
+      visit.planet = 0;
+      ok(O.veilShare(state, v) === 0, 'and none at a planet');
+      visit.planet = -1;
+      visit.zoom = far;
+      visit.shown = far;
+    }
+    engine.action(state, 'wheel-out', v, env);
+    settled(state, v, env);
+  }
+  ok(cosmos.lensAlso === -1 || cosmos.lensAlso === undefined, 'the cosmos lenses only its own biggest once the veil is painted');
+  // Home is neutral: a HOME dot of a veiled stage (unlit or swallowed) still has none.
+  {
+    let home = null;
+    for (const f of [0.3, 0.45, 0.55, 0.62, 0.7, 0.78] ) {
+      at(f);
+      engine.step(state, v, env);
+      for (let i = 0; i < matter.n && home === null; i += 1) {
+        if (G.galaxySeed(cosmos.u, cosmos.n, matter, i) !== G.HOME_SEED) continue;
+        const stage = O.dotPlace(cosmos, i, v).stage;
+        if (stage === 'unlit' || stage === 'swallowed') home = { dot: i, f, stage };
+      }
+      if (home !== null) break;
+    }
+    ok(home !== null, `a HOME dot of a veiled stage (${home?.stage} at ${home?.f})`);
+    O.dive(state, home.dot, v, env);
+    settled(state, v, env);
+    frame();
+    ok(state.seed === G.HOME_SEED && O.veilShare(state, v) === 0 && (state.veil ?? null) === null, `and the HOME galaxy has no veil though its dot is ${state.phase.place.stage}`);
     engine.action(state, 'wheel-out', v, env);
     settled(state, v, env);
   }

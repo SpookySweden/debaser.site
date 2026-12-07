@@ -9,6 +9,7 @@ import { phaseLayer } from './phase-layer';
 import { SCALES } from './readout';
 import { readSandboxAction } from './sandbox';
 import { cyclicalEngine, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
+import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
  * CYCLICAL OMEGA's dive (SPEC-starfield-3, push 2a; Luke, 2026-12-06: "cyclical omega is supposed to be a new itteration of
@@ -39,6 +40,9 @@ import { cyclicalEngine, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState
  *   swallowed end) and given to STARFIELD's R3 as its age (redder suns, a share of them dwarfs, holes grown). Read again about
  *   once a second as the cycle moves on. The HOME galaxy is always alive (neutral). D7 overrides the layer's `stepped`: inside
  *   a galaxy nothing is ever frozen, POINT B included; only the cosmos's web stands still there.
+ * - Push 3b (the stages too faint at the landing distance, coordinator-1206): the layer widened (young brighter than the
+ *   reader's own, spent ash in SKY colours), and for an unlit or swallowed dot the STAGE VEIL (`veil.ts`): the cosmos's own
+ *   picture round the dot (its web; the hole that took it) mixed over the galaxy's, fading out as you roll in to a system.
  */
 
 export const DIVE = { steps: 72, reach: 6 };
@@ -71,6 +75,10 @@ export type OmegaState = {
   under: Uint32Array | null;
   /** The galaxy's phase (push 3); null before a dive, and for a galaxy put in by hand (the checks): then the knobs as they are. */
   phase?: GalaxyPhase | null;
+  /** The stage veil's picture (push 3b, `veil.ts`): the cosmos as it stands round the dot; null when the stage has no veil. */
+  veil?: Uint32Array | null;
+  /** The veil is to be painted again by the next frame (in that frame's inks). */
+  veilDue?: boolean;
 };
 
 const FATE_BUF = newFate();
@@ -102,8 +110,61 @@ export function galaxyValues(state: OmegaState, values: Values): Values {
   return phase.laid;
 }
 
+/** The stage of the galaxy in view, when it has a veil (unlit, swallowed) and is not home; null otherwise. */
+function veiled(state: OmegaState): string | null {
+  const phase = state.phase;
+  if (phase === null || phase === undefined || state.seed === HOME_SEED) return null;
+  return veilOf(phase.place.stage) > 0 ? phase.place.stage : null;
+}
+
+/**
+ * The veil's picture painted: the cosmos drawn as it stands, its camera put on the dot at the stage's own zoom (`VEIL_ZOOM`)
+ * for this one picture and given back after. A swallowed dot sits on the hole that took it (rails.ts), so that hole is
+ * the middle of the picture, drawn and lensed the cosmos's own way; an unlit dot's web is round it. None if no veil.
+ */
+function paintVeil(state: OmegaState, values: Values, palette: Palette, env: EngineEnv): void {
+  const phase = state.phase;
+  if (veiled(state) === null || phase === null || phase === undefined) {
+    state.veil = null;
+    return;
+  }
+  const size = env.w * env.h;
+  if (state.veil === null || state.veil === undefined || state.veil.length !== size) state.veil = new Uint32Array(size);
+  state.veil.fill(0);
+  const cosmos = state.cosmos;
+  const root = cosmos.root;
+  const was = root.cam;
+  const dot = state.dot;
+  const swallowed = phase.place.stage === 'swallowed';
+  const cam = { x: cosmos.rails.matterX[dot], y: cosmos.rails.matterY[dot], z: VEIL_ZOOM[swallowed ? 'swallowed' : 'unlit'] };
+  root.cam = cam;
+  // The hole that took the dot bends the light round it, lensed by the cosmos's own render the way it lenses its biggest (it
+  // lenses only its few biggest; this is the one in the middle).
+  cosmos.lensAlso = swallowed ? cosmos.cycle.owner[dot] : -1;
+  try {
+    cyclicalEngine.render(cosmos, values, state.veil, palette, env);
+  } finally {
+    root.cam = was;
+    cosmos.lensAlso = -1;
+  }
+}
+
+/**
+ * How much of the veil is in the picture now (0 to 1): the stage's share, faded by the zoom (whole at the PULL-BACK's far end
+ * and in the open sky, none from SYSTEM scale in: `veilFade`), none at home, on a planet, or for a stage with no veil.
+ */
+export function veilShare(state: OmegaState, values: Values): number {
+  const stage = veiled(state);
+  const galaxy = state.galaxy;
+  if (stage === null || galaxy === null || state.rung === 'cosmos') return 0;
+  const visit = galaxy.visit;
+  if (visit !== null && visit.planet >= 0) return 0;
+  const fade = visit === null ? 1 : veilFade(visit.zoom, zoomMost(galaxy, visit, galaxyValues(state, values)), SYSTEM_TO);
+  return veilOf(stage) * fade;
+}
+
 /** The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. */
-function rephase(state: OmegaState, values: Values): void {
+function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   const phase = state.phase;
   const galaxy = state.galaxy;
   if (phase === null || phase === undefined || galaxy === null || state.dot < 0) return;
@@ -117,6 +178,9 @@ function rephase(state: OmegaState, values: Values): void {
     phase.age = age;
     ageStars(galaxy, age);
   }
+  // The veil's cosmos brought to now (it is not stepped while out of sight) and painted again by the next frame.
+  if (veiled(state) !== null) cyclicalEngine.step(state.cosmos, values, env);
+  state.veilDue = true;
 }
 
 /**
@@ -134,9 +198,6 @@ export function scaleOf(state: OmegaState): number {
   if (visit.planet >= 0) return 3;
   return visit.zoom < SYSTEM_TO ? 2 : 1;
 }
-
-/** The 4x4 ordered dither's thresholds (0 to 15), for the hand-over's mix. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /** How far into the galaxy the picture is: 0 the cosmos, 1 the galaxy. */
 export function galaxyShare(state: OmegaState): number {
@@ -177,6 +238,8 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   state.seed = seed;
   state.rung = 'in';
   state.fade = 0;
+  state.veil = null;
+  state.veilDue = true;
   // Motion off: no steps run between the still frames, so the hand-over is made at once, the galaxy let settle as
   // STARFIELDPLUS lets its own (its `stillSteps`).
   if (env.still === true) {
@@ -246,7 +309,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       phase.tick += 1;
       if (phase.tick >= PHASE_EVERY) {
         phase.tick = 0;
-        rephase(state, values);
+        rephase(state, values, env);
       }
     }
     const gv = galaxyValues(state, values);
@@ -265,8 +328,13 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
     return;
   }
+  if (state.veilDue === true) {
+    state.veilDue = false;
+    paintVeil(state, values, palette, env);
+  }
   if (state.rung === 'galaxy') {
     starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
+    if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
     return;
   }
   if (state.under === null || state.under.length !== pixels.length) state.under = new Uint32Array(pixels.length);
@@ -274,6 +342,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   under.fill(0);
   cyclicalEngine.render(state.cosmos, values, under, palette, env);
   starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
+  if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
   // Row by row, the dither's four columns worked out once a row (no division per cell: this runs on every cell of a frame).
   const share = galaxyShare(state) * 16;
   const w = env.w;

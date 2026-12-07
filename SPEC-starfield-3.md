@@ -633,6 +633,40 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
 - **Not yet:** the realm's pulse in a galaxy's holes (the SPEC's "too"; with push 4's gravity, where holes become bodies);
   THEME's colours inside a galaxy.
 
+### Push 3b: the stages made plain at the landing distance (2026-12-07, CYCLICAL; coordinator-1206's ruling)
+- **Why.** On push 3's pictures the stages read alike: where a dive lands the frame holds one sun and the far sky, so the
+  galaxy's own knobs had little to act on (lit cells 1571 against 1575 at the extremes). The coordinator's ruling: young
+  brighter than the reader's own, spent clearly ash, swallowed a hole you see, unlit a web, not an empty field.
+- **What Luke sees.** A YOUNG or early BURNING galaxy is brighter than his own settings: all 320 systems, full glow, more far
+  stars, a stronger band, some nebulae, fewer holes. By the end of burning it is back to his own look. FADING into SPENT it is
+  ash, drawn in the sky's heat colours (SKY: R3's cooled suns and dwarfs show as dull and red): about a quarter of the suns,
+  little glow, few far stars, a faint band, holes nearly at the top. A SWALLOWED dot's galaxy shows the hole that took it, in
+  the middle of the view, with the light bent round it into a ring, few or no suns. An UNLIT dot's galaxy shows the
+  dark-matter web it will form from: threads of goo, no suns. The HOME galaxy is untouched. As you roll in to a system, the
+  web or the hole thins out through the dither and is gone by the SYSTEM scale: inside a system the stage is only the real
+  suns and holes.
+- **How.** `phase-layer.ts`: a youth lift toward each knob's top (`LIFT`) that runs out at age 0.6 (`LIFT_TO`), then the ash
+  (`ASH`, `END` for swallowed), holes from half the reader's own at birth to most of the way to the top (`YOUNG_HOLES`,
+  `SPENT_HOLES`), FAR STARS, GALAXY and NEBULAE moved too (`LOOK_RANGES`, from def.ts), COLOURS 'sky' from fading on.
+  `veil.ts` (the STAGE VEIL, for unlit and swallowed only): `dive.ts` paints the cosmos's own picture into `state.veil`. It
+  is painted at the dive and each time the stage is read again (the cosmos is stepped to now first), with the cosmos camera
+  put on the dot for that one picture (`VEIL_ZOOM`: 2 for the web, 8 for the hole) and given back after. A swallowed dot sits
+  on its hole (rails.ts), and the cosmos's own render lenses that hole for this picture (`lensAlso`, beside its few biggest).
+  `mixVeil` lays the picture over the galaxy's through the hand-over's 4x4 dither, and only where the cosmos's cell is the
+  brighter, so no sun is ever covered. `veilShare` is the stage's share (0.75 unlit, 0.95 swallowed) times `veilFade` of the
+  zoom: whole at the PULL-BACK's far end, nothing from SYSTEM scale (zoom 8) in, none at a planet or at home. Nothing is drawn
+  that the two simulations don't draw themselves.
+- **Proof.** The stages sheet at the landing distance
+  (`I:/DEBASER/sessions/handovers/starfield-2-pictures/push3b/stages-sheet.png`, burning | spent / swallowed | unlit; by
+  `Temp/cyclical/stage-pictures.cjs`). Cells lit (channel sum over 90) and their colours: young 909 in 751, burning 431 in
+  278, fading 440 in 227, spent 247 in 148, swallowed 76,213 in 90, unlit 9,815 in 95. `check-cyclical-phase` holds the
+  widened layer (36 plants red). `check-cyclical-dive` section 9: for an unlit and a swallowed dot, the veil whole at the
+  landing, its picture byte for byte the cosmos's own render round the dot, with light in it, and the shown picture differing
+  from the bare galaxy; the swallowed hole's disc in the middle and lensed; the veil fading as you roll in, zero at
+  SYSTEM scale and below (the picture byte for byte the galaxy's alone) and at a planet; lit stages and a HOME dot of a
+  veiled stage with none. The hand-over check now compares against OMEGA's own galaxy picture (the laid knobs, the veil).
+  Plants: veil off, wrong stage, home veiled, veil at SYSTEM scale (`mutate-dive`).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

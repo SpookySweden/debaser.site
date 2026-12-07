@@ -119,11 +119,20 @@ for (const [stage, { dot, f }] of found) {
   pictures.set(stage, px);
   const one = Buffer.alloc(W * SCALE * H * SCALE * 4);
   blit(px, one, W * SCALE, 0, 0);
-  const lit = px.reduce((n, p) => n + (p !== px[0] ? 1 : 0), 0);
+  // Lit: a cell whose three channels sum past 90 (the dark ground and the faintest dither left out); colours: the lit cells' inks.
+  const light = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
+  let lit = 0;
+  const inks = new Set();
+  for (const p of px)
+    if (light(p) > 90) {
+      lit += 1;
+      inks.add(p);
+    }
   const laid = O.galaxyValues(state, v);
   const place = state.phase.place;
+  const share = O.veilShare ? O.veilShare(state, v) : 0;
   fs.writeFileSync(path.join(DEST, `stage-${stage}.png`), png(W * SCALE, H * SCALE, one));
-  console.log(`${stage.padEnd(9)} dot ${dot} at ${f} (seed ${state.seed}): ${place.years.toExponential(2)} years, age ${place.age.toFixed(2)}; holes ${laid.holes}, systems ${laid.systems}, glow ${laid.glow}; ${lit} cells off the ground colour`);
+  console.log(`${stage.padEnd(9)} dot ${dot} at ${f} (seed ${state.seed}): ${place.years.toExponential(2)} years, age ${place.age.toFixed(2)}; holes ${laid.holes}, systems ${laid.systems}, glow ${laid.glow}, stars ${laid.stars}, colours ${laid.colours}; veil ${share.toFixed(2)}; ${lit} cells lit in ${inks.size} colours`);
 }
 const SHEET = ['burning', 'spent', 'swallowed', 'unlit'].filter((s) => pictures.has(s));
 const sw = W * SCALE * 2;
