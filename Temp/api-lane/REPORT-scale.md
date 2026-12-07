@@ -172,3 +172,7 @@ Caveats on a few reds, said plainly:
 1. What does C get fed: whole-frame work ms or frame interval? (see above)
 2. Should `forces.dispose()` be called from the backdrop's teardown? Browsers keep only ~16 WebGL contexts.
 3. Is a 400-body `least` right for the real galaxy, or should it be tuned in the real frame once wired?
+
+## Launcher (2026-12-07T09:25:30.486Z)
+api-lane: scale ended: success; claude-sonnet-5-5, 6045 s, 134 turns, $7.0082 (CLI $7.0082, watchdog $5.5772) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0744-scale.log
