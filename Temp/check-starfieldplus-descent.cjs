@@ -2036,11 +2036,49 @@ const awayD = (s, k, p) => {
   // over the ground after TERRAIN had drawn it): the frame the same with every bend off (a ring of 0 bends nothing).
   const LZ = require(path.join(OUT, 'starfieldplus/lensing.js'));
   const ringWas = LZ.LENS.ring;
+  // TERRAIN bakes its tiles and (since T5) its rivers in slices of a few milliseconds a frame, so two draws can catch the
+  // ground at different points, the more so on a loaded machine (the rivers' slices change nothing seen until they are done,
+  // and then every tile is baked again). Settled the way TERRAIN counts it: drawn (no time passing), then everything it wants
+  // baked with no time limit, again until a draw leaves the rivers baked and no tile wanted or stale. Then bends on, off, and
+  // on again, the two "on" the same (the control).
+  const baking = () => [...omega.terrain.seen.values()].some((seen) => !seen.tiles.rivers.baked || seen.tiles.wanted.length > 0 || seen.tiles.stale.length > 0);
+  let settleDraws = 0;
+  for (; settleDraws < 60; settleDraws += 1) {
+    draw(omega, loud);
+    if (settleDraws > 0 && !baking()) break;
+    for (const seen of omega.terrain.seen.values()) T.bakeSome(seen.tiles, omega.clock, Infinity, () => 0, omega.terrain.frame);
+  }
   const bentPic = draw(omega, loud);
   LZ.LENS.ring = 0;
   const flatPic = draw(omega, loud);
   LZ.LENS.ring = ringWas;
-  ok(changed(bentPic, flatPic).length === 0, `under TERRAIN's camera no hole bends the view: ${changed(bentPic, flatPic).length} cells differ with every bend off`);
+  const bentAgain = draw(omega, loud);
+  // The bends themselves counted (a ground that looks the same bent or not would hide one from the pixels): none while the
+  // terrain camera holds the view; the same pose with the terrain camera off bends (the control: a hole is in view). The far
+  // holes are out of reach from down here, so one is added as POWERS adds it (under a spot on the screen, close in), and taken
+  // away after.
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const holeAt = PW.underScreen(omega.camera, omega.w, omega.h, omega.w / 2, omega.h * 0.2, 2, { x: 0, y: 0, z: 0 });
+  const addedHole = PW.addFree(omega.sb, PW.HOLE, holeAt, { x: 0, y: 0, z: 0 }, 1, 0.5, 0, 0);
+  const bendWas = LZ.bendSky;
+  let bends = 0;
+  LZ.bendSky = (...args) => {
+    if (args[5] >= 1) bends += 1;
+    return bendWas(...args);
+  };
+  draw(omega, loud);
+  const terraBends = bends;
+  const terrainWas = omega.visit.terrain;
+  omega.visit.terrain = null;
+  bends = 0;
+  draw(omega, loud);
+  const orbitBends = bends;
+  omega.visit.terrain = terrainWas;
+  LZ.bendSky = bendWas;
+  omega.sb.free = omega.sb.free.filter((body) => body !== addedHole);
+  ok(terraBends === 0 && orbitBends > 0, `under TERRAIN's camera no hole bends the view: ${terraBends} bends drawn (the same pose without the terrain camera: ${orbitBends})`);
+  ok(changed(bentPic, bentAgain).length === 0, `under TERRAIN's camera, the ground settled after ${settleDraws} draws: the same frame twice (${changed(bentPic, bentAgain).length} cells differ)`);
+  ok(changed(bentPic, flatPic).length === 0, `under TERRAIN's camera no hole bends the view: ${changed(bentPic, flatPic).length} cells differ with every bend off (settled after ${settleDraws} draws)`);
   terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged, floor ${ladder.map((near) => (near ** 1.2).toFixed(2)).join('<')}`;
 
   // H3, input while it holds the view.
