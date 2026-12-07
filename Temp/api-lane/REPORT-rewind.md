@@ -75,3 +75,7 @@ fixed before the runs above.)
 - A rewind restarts the spacing (next tick anchors, stores nothing) so the restored state isn't duplicated at once.
 - Seconds are counted in snapshots, not by stored clocks (rewindBack takes no clock). Does CYCLICAL want rewind by wall-clock?
 - Negative seconds = 0 back; NaN refused (false, nothing changed).
+
+## Launcher (2026-12-07T04:35:51.736Z)
+api-lane: rewind ended: success; claude-sonnet-5-5, 460 s, 22 turns, $0.5499 (CLI $0.5499, watchdog $0.3098) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0428-rewind.log
