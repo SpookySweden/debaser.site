@@ -322,6 +322,16 @@ function driveTerrain(world: StarWorld): boolean {
   g[DRIVE_TERRAIN] = false;
   return true;
 }
+const dayAt: Vec = { x: 0, y: 0, z: 0 };
+const dayOrbit: Vec = { x: 0, y: 0, z: 0 };
+function dayFrom(state: StarState, visit: Visit): number {
+  const target = visitTarget(state, visit, dayAt);
+  placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), dayOrbit);
+  const [cx, cy, cz] = [state.camera.x - target.x, state.camera.y - target.y, state.camera.z - target.z];
+  const lc = Math.hypot(cx, cy, cz) || 1;
+  const ls = Math.hypot(dayOrbit.x, dayOrbit.y, dayOrbit.z) || 1;
+  return -(cx * dayOrbit.x + cy * dayOrbit.y + cz * dayOrbit.z) / (lc * ls);
+}
 function driveSeen(state: StarState): void {
   const seen = (globalThis as Record<string, unknown>)[DRIVE_SEEN];
   if (typeof seen !== 'object' || seen === null || !state.features.terrain) return;
@@ -333,6 +343,12 @@ function driveSeen(state: StarState): void {
     can: visit !== null && terrainCanFollow(state, visit),
     climbed: visit?.climbed === true,
     camera: c === null ? null : { g: [...c.g], t: [...c.t], lh: c.lh, user: c.user, held: c.held !== null },
+    // How much the camera is over the planet's day side (1 under the sun, -1 under midnight): the drive comes down by day.
+    day: visit === null || visit.planet < 0 ? null : dayFrom(state, visit),
+    // Its air (0: none, so nothing for SKY SOUND to hear there).
+    air: visit === null || visit.planet < 0 ? 0 : airOf(state.systems[visit.system].planets[visit.planet].radius, state.systems[visit.system].planets[visit.planet].tone),
+    // SKY SOUND's hearing as it is, before the meters round it to whole percent.
+    hear: { near: state.heard.near, wind: state.hear.wind, storm: state.hear.storm, flashes: state.hear.flashes },
     steps: ((seen as { steps?: number }).steps ?? 0) + 1,
   });
 }
@@ -1455,11 +1471,36 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   placeFromTerrain(state, visit, visit.terrain, target, radius);
 }
 
+/**
+ * With windows open the orbit looks aside, so the planet sits in the bare patch of desk (`state.aim`); TERRAIN's camera always
+ * looks at its own middle. So the frame it is drawn through (and the scene camera with it) is turned aside by the same angle,
+ * round its own down: the hand-over keeps the planet where the orbit had it (coordinator-1206, (b)). 0 with no windows.
+ */
+const lookAside = (state: StarState): number => (Number.isNaN(state.aim.x) ? 0 : Math.atan((state.aim.x - state.w / 2) / Math.max(1, state.camera.focal)));
+function turnAside(b: CameraBasis, angle: number): void {
+  if (angle === 0) return;
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const [rx, ry, rz, fx, fy, fz] = [b.rx, b.ry, b.rz, b.fx, b.fy, b.fz];
+  [b.rx, b.ry, b.rz] = [rx * c + fx * s, ry * c + fy * s, rz * c + fz * s];
+  [b.fx, b.fy, b.fz] = [fx * c - rx * s, fy * c - ry * s, fz * c - rz * s];
+}
+/** A point on the screen as TERRAIN's own camera (not turned aside) sees it, in half-heights from the middle. */
+function terrainUV(state: StarState, x: number, y: number): [number, number] {
+  const half = Math.max(1, state.h / 2);
+  const f = Math.max(1, state.camera.focal);
+  const angle = lookAside(state);
+  const [a, b] = [(x - state.w / 2) / f, (y - state.h / 2) / f];
+  const z = a * Math.sin(angle) + Math.cos(angle);
+  if (angle === 0 || z <= 1e-3) return [(a * f) / half, (b * f) / half];
+  return [(((a * Math.cos(angle) - Math.sin(angle)) / z) * f) / half, ((b / z) * f) / half];
+}
+
 /** H2: the scene camera (stars, the other bodies, the sun) put where the terrain camera is, turned with the planet. */
 function placeFromTerrain(state: StarState, visit: Visit, terrain: TerrainView, target: Vec, radius: number): void {
   const { camera } = state;
   const planet = state.systems[visit.system].planets[visit.planet];
   cameraBasis(terrain.c, terrain.basis);
+  turnAside(terrain.basis, lookAside(state));
   const sky = worldBasis(terrain.basis, planetTurn(terrain.face, state.clock * 0.08, tiltOfPlanet(planet.tone)), terrain.sky);
   camera.x = target.x + sky.px * radius;
   camera.y = target.y + sky.py * radius;
@@ -1483,12 +1524,21 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
     return false;
   }
   camera.focal = Math.max(state.w, state.h) * 0.55;
+  // The bare patch glides after the windows as it does for the orbit (the view's look aside goes with it).
+  const spotNow = bareSpot(state.w, state.h, env.solids);
+  const bare = state.aim;
+  if (Number.isNaN(bare.x)) [bare.x, bare.y, bare.r] = [spotNow.x, spotNow.y, spotNow.r];
+  else {
+    bare.x += (spotNow.x - bare.x) * 0.06;
+    bare.y += (spotNow.y - bare.y) * 0.06;
+    bare.r += (spotNow.r - bare.r) * 0.06;
+  }
   const fovHalf = Math.atan(state.h / 2 / camera.focal);
   const dt = 1 / 60;
   const pointer = env.pointer;
   const half = Math.max(1, state.h / 2);
   if (pointer !== null && pointer.down && state.sb.grab === null) {
-    const [u, v] = [(pointer.x - state.w / 2) / half, (pointer.y - state.h / 2) / half];
+    const [u, v] = terrainUV(state, pointer.x, pointer.y);
     if (terrain.turning) cameraTurn(c, -((pointer.x - terrain.lastX) / half) * TERRAIN_TURN, ((pointer.y - terrain.lastY) / half) * TERRAIN_TURN);
     else if (c.held !== null) cameraDrag(c, u, v, dt);
     terrain.lastX = pointer.x;
@@ -1523,8 +1573,7 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
 /** H3: the pointer's (u, v) on the terrain camera's screen (half-heights from the middle), the middle without one. */
 const terrainPoint = (state: StarState, env?: EngineEnv): [number, number] => {
   const pointer = env?.pointer ?? null;
-  const half = Math.max(1, state.h / 2);
-  return pointer === null ? [0, 0] : [(pointer.x - state.w / 2) / half, (pointer.y - state.h / 2) / half];
+  return pointer === null ? [0, 0] : terrainUV(state, pointer.x, pointer.y);
 };
 
 /** After WIDE in DRIFT: the drift's loop is where the camera is going, flown to from where the visit left it. */

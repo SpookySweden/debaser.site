@@ -50,6 +50,9 @@
  *       ESC climbs back out to the orbit and the next ESC leaves. Then, in a planet's air, every window hidden and shown again
  *       (html[data-sandbox], SANDBOX's own rule): two ESCs still leave the air (coordinator-1206's fix of CYCLICAL's ESC quirk). Frames of each
  *       stage, the sky alone, in Temp/browse/starfieldplus-terrain/ for TERRAIN to judge (--skip terrain).
+ *   4l. SKY SOUND ON OMEGA (2026-12-07): OMEGA's knob at 60, the same drive switch, all by script down to the terrain
+ *       camera's floor: the wind is in the meters and the sound waits, silent; one real press and it plays; the tab hidden,
+ *       every node stopped, shown, it plays; ESC out of the air, silent within a second of nothing heard (--skip omegasound).
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -120,7 +123,7 @@ const shiftClock = (at) => {
   const by = at - real();
   Date.now = () => real() + by;
 };
-async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null, countAudio = false, at } = {}) {
+async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null, countAudio = false, honestPress = false, at } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
   if (at !== undefined) {
     await context.addInitScript(shiftClock, at);
@@ -138,6 +141,20 @@ async function open(browser, { width = 1920, height = 1080, backdrop = 'starfiel
           window.__audioContexts += 1;
         }
       };
+    });
+  }
+  // honestPress (SKY SOUND ON OMEGA): this browser counts the page pressed from the moment it opens (every script the drive
+  // runs on the page goes as a gesture), so the page is told the truth instead: pressed only once a real (trusted) key or
+  // click has reached it, as a visitor's browser says.
+  if (honestPress) {
+    await context.addInitScript(() => {
+      let real = false;
+      const mark = (event) => {
+        if (event.isTrusted) real = true;
+      };
+      window.addEventListener('pointerdown', mark, true);
+      window.addEventListener('keydown', mark, true);
+      Object.defineProperty(Navigator.prototype, 'userActivation', { configurable: true, get: () => ({ hasBeenActive: real, isActive: real }) });
     });
   }
   // --nothread: no OffscreenCanvas, so STARFIELDPLUS runs on the page (the fallback where a browser cannot hand a canvas over).
@@ -627,6 +644,17 @@ async function terrainOnOmega(browser) {
   assert.ok(now !== null, 'the drive switch reached the galaxy (the thread fills __debaserDriveSeen with features.terrain on)');
   assert.ok(now.can === true, `a planet the terrain can take is followed (${JSON.stringify(now)})`);
   const planet = (await meter()).match(/AT .*?, PLANET \d+/)?.[0] ?? '(no planet line)';
+  // Round to the day side first (TERRAIN, 2026-12-07: the night ground is drawn dark by design; the scenes are by day or at
+  // dusk): the orbit turned with the arrow until the camera is well over the sunny side.
+  let turns = 0;
+  for (; turns < 60 && !((now.day ?? 1) > 0.6); turns += 1) {
+    await sky('ArrowLeft');
+    await sleep(250);
+    now = await seen();
+  }
+  await sleep(1500);
+  now = await seen();
+  const dayAt = now.day;
   // Down, a notch at a time, until the terrain camera has the view.
   let notches = 0;
   for (; notches < 40 && now.away === null; notches += 1) {
@@ -739,9 +767,204 @@ async function terrainOnOmega(browser) {
   assert.ok(inside(at) && /FREE FLIGHT/.test(at), `every window hidden and shown again, two ESCs leave the ${airy ? 'air' : 'terrain'} (${at.slice(0, 100)})`);
   assert.deepEqual(errors, [], 'no page errors (TERRAIN ON OMEGA)');
   await context.close();
-  const line = `TERRAIN ON OMEGA: ${planet}; handed over at ${handAway.toFixed(3)} radii after ${notches} notches; SKY ${reached['3-sky'].toFixed(4)}, TERRAIN ${reached['4-terrain'].toFixed(4)}; drag, SHIFT turn and arrow moved it; ESC out to the orbit, the next ESC left; windows hidden and shown, two ESCs left the ${airy ? 'air' : 'terrain'}; frames in ${FRAMES}`;
+  const line = `TERRAIN ON OMEGA: ${planet}; turned to the day side (${dayAt?.toFixed(2)} after ${turns} arrows); handed over at ${handAway.toFixed(3)} radii after ${notches} notches; SKY ${reached['3-sky'].toFixed(4)}, TERRAIN ${reached['4-terrain'].toFixed(4)}; drag, SHIFT turn and arrow moved it; ESC out to the orbit, the next ESC left; windows hidden and shown, two ESCs left the ${airy ? 'air' : 'terrain'}; frames in ${FRAMES}`;
   console.log(`      ${line}`);
   pass(line);
+}
+
+// 4l. SKY SOUND ON OMEGA, under the terrain camera (coordinator-1206: "Down in the air is the whole point of it").
+async function skySoundOnOmega(browser) {
+  console.log('SKY SOUND ON OMEGA (R1205-18, under TERRAIN\'s camera)');
+  const { execFileSync } = require('node:child_process');
+  const OUT = join('Temp', 'starfieldplus-drive-out');
+  execFileSync(process.execPath, [join('node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/cycle.ts', '--outDir', OUT, '--module', 'commonjs', '--target', 'es2020', '--skipLibCheck'], { stdio: 'inherit' });
+  const C = require(join(process.cwd(), OUT, 'cycle.js'));
+  const webbed = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1.3) * 60 * 60_000;
+  // OMEGA's knob up (its default is 0: silent).
+  const { context, page, errors } = await open(browser, { width: 1366, height: 768, backdrop: 'cyclical', at: webbed, countAudio: true, honestPress: true, scene: { skysound: 60, _d: 2 } });
+  // Until the one real press, everything is done by script (clicks by script, the sky's keys as script events): a browser
+  // counts none of that as a press, so the sound must wait.
+  // Sent at the page's body and bubbling up, as a real key with nothing focused: the sky takes keys aimed at the body only
+  // (CanvasBackdrop's keyDown), and OMEGA's window shuts on the ESC as it passes the document, before the sky's own.
+  const scriptKey = (key) => page.evaluate((k) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), key);
+  const scriptClick = (selector) => page.evaluate((sel) => document.querySelector(sel).click(), selector);
+  const mark = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-sky-sound]');
+      return el === null ? null : { state: el.dataset.skySound, level: Number(el.dataset.skySoundLevel), nodes: el.dataset.skySoundNodes, pressed: navigator.userActivation?.hasBeenActive ?? null };
+    });
+  const meter = async () => {
+    if ((await page.locator(WINDOW).count()) === 0) await scriptClick('[data-backdrop-key]');
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    await sleep(1200);
+    const text = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+    await scriptKey('Escape');
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+    await sleep(300);
+    return text;
+  };
+  const knob = async (id, wait) => {
+    if ((await page.locator(WINDOW).count()) === 0) await scriptClick('[data-backdrop-key]');
+    await page.locator(WINDOW).waitFor({ timeout: 30000 });
+    await scriptClick(`${WINDOW} [data-backdrop-knob="${id}"]`);
+    await sleep(wait);
+    await scriptKey('Escape');
+    await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+    await sleep(300);
+  };
+  const seen = async () => {
+    for (let tries = 0; tries < 10; tries += 1) {
+      for (const worker of page.workers()) {
+        const value = await worker.evaluate(() => globalThis.__debaserDriveSeen ?? null).catch(() => null);
+        if (value !== null && value.steps > 0) return value;
+      }
+      await sleep(200);
+    }
+    return null;
+  };
+  const meterOf = (text, label) => Number((text.match(new RegExp(`${label}\\s+(\\d+)`)) ?? [0, NaN])[1]);
+  const inside = (text) => /SYSTEMS IN VIEW/.test(text);
+  const lines = [];
+  const pressedOpen = await page.evaluate(() => navigator.userActivation?.hasBeenActive ?? null);
+  for (const worker of page.workers()) {
+    await worker.evaluate(() => {
+      globalThis.__debaserDriveTerrain = true;
+      globalThis.__debaserDriveSeen = {};
+    }).catch(() => {});
+  }
+  for (let n = 0; n < 14; n += 1) {
+    await scriptKey('=');
+    await sleep(80);
+  }
+  await sleep(1500);
+  let at = await meter();
+  for (let tries = 0; tries < 8 && !inside(at); tries += 1) {
+    await scriptKey('ArrowLeft');
+    await sleep(300);
+    await scriptKey('=');
+    await sleep(1800);
+    at = await meter();
+  }
+  assert.ok(inside(at), `dived into a galaxy by script (${at.slice(0, 100)})`);
+  const pressedDive = await page.evaluate(() => navigator.userActivation?.hasBeenActive ?? null);
+  await knob('nearest', 5000);
+  // A planet the terrain can take that has air (an airless one has nothing to hear): FOLLOW round the planets, the next
+  // sun every fifth try.
+  let now = null;
+  const airy = (v) => v?.can === true && v.air > 0;
+  for (let n = 0; n < 20 && !airy(now); n += 1) {
+    await knob('follow', 3500);
+    now = await seen();
+    if (n % 5 === 4 && !airy(now)) await knob('next', 6000);
+  }
+  assert.ok(airy(now), `a planet the terrain can take, with air, is followed (${JSON.stringify(now)})`);
+  const pressedFollow = await page.evaluate(() => navigator.userActivation?.hasBeenActive ?? null);
+  // Down by script keys to the terrain camera's floor.
+  for (let n = 0; n < 120 && !(now.away !== null && now.away < 1.01); n += 1) {
+    await scriptKey('=');
+    await sleep(300);
+    now = await seen();
+  }
+  await sleep(2000);
+  now = await seen();
+  assert.ok(now.away !== null && now.away < 1.01, `down under the terrain camera by script (${now.away} radii)`);
+  // A windy spot: a small rocky planet's air is the thinnest there is (closeup.ts airOf: 0.008, about half what SKY SOUND
+  // hears at most), so where the air is calm too it is near silent. Panned along the ground by script arrows until the
+  // wind or storm heard is clear (a fifth of the most), turning now and then; still no press.
+  const findWind = async () => {
+    let windy = (await seen()).hear;
+    let pans = 0;
+    for (; pans < 80 && windy.wind + windy.storm < 0.2 * windy.near; pans += 1) {
+      await scriptKey(pans % 20 === 19 ? 'ArrowLeft' : 'ArrowUp');
+      await sleep(250);
+      windy = (await seen()).hear;
+    }
+    return `panned ${pans} times along the ground for wind: heard ${JSON.stringify(windy)}`;
+  };
+  lines.push(await findWind());
+  // Before a press: the air's readings show, the sound waits.
+  const before = await meter();
+  const waiting = [];
+  for (let n = 0; n < 2; n += 1) {
+    waiting.push(await mark());
+    await sleep(250);
+  }
+  const planet = (before.match(/AT .*?, PLANET \d+/) ?? ['(no planet line)'])[0];
+  // The sky's own hearing (the meters round to whole percent: a small planet's thin air can read 0 and still be heard).
+  const heardNow = (await seen()).hear;
+  lines.push(`under the terrain camera at ${now.away.toFixed(4)} radii, ${planet} (WIND HERE ${meterOf(before, 'WIND HERE')}, STORM HERE ${meterOf(before, 'STORM HERE')}; heard ${JSON.stringify(heardNow)}), before a press (a press counted: ${waiting[0]?.pressed}): ${waiting.map((m) => `${m?.state} ${m?.level.toFixed(3)} ${m?.nodes}`).join(', ')}`);
+  assert.ok(heardNow.near > 0 && heardNow.wind + heardNow.storm > 0, `under the terrain camera the wind is heard by the sky (${JSON.stringify(heardNow)}; ${before.slice(0, 200)})`);
+  assert.ok(waiting.every((m) => m !== null && m.pressed === false && m.state === 'waiting' && m.level === 0 && (m.nodes === 'stopped' || m.nodes === 'none')), `before a press, silent (a press counted after opening ${pressedOpen}, after the dive ${pressedDive}, after FOLLOW ${pressedFollow}; ${JSON.stringify(waiting)})`);
+  // The press: a real key the sky and the site leave alone (Q), so the camera and the spot heard stay where they are.
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.keyboard.press('q');
+  const playing = [];
+  for (let n = 0; n < 16; n += 1) {
+    await sleep(150);
+    const m = await mark();
+    const h = (await seen()).hear;
+    playing.push({ ...m, heard: Number((h.wind + h.storm).toFixed(3)) });
+  }
+  const loudest = Math.max(...playing.map((m) => m.level));
+  now = await seen();
+  lines.push(`after a press: ${playing.filter((_, n) => n % 4 === 3).map((m) => `${m.state} ${m.level.toFixed(3)} ${m.nodes}`).join(', ')}; loudest ${loudest.toFixed(3)}; still under the terrain camera at ${now.away}, heard ${JSON.stringify(now.hear)}; sound engines made ${await page.evaluate(() => window.__audioContexts)}`);
+  for (const line of lines) console.log(`      SKY SOUND ON OMEGA ${line}`);
+  lines.length = 0;
+  assert.ok(now.away !== null, 'the press left the terrain camera where it was');
+  assert.ok(playing.slice(-8).every((m) => m.state === 'playing' && m.nodes === 'running'), `after a press, under the terrain camera, it plays (${JSON.stringify(playing.slice(-8))})`);
+  assert.ok(loudest > 0.001, `and it is heard: the output's loudness ${loudest.toFixed(4)}`);
+  // The weather moves on (the wind here fell to a few percent in seconds): a windy spot again by script arrows, so the
+  // hidden tab's claims are tested with something to hear.
+  lines.push(`again, ${await findWind()}`);
+  // The tab hidden: every node stopped at once; shown again, it plays again.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await sleep(100);
+  const hidden = await mark();
+  await sleep(800);
+  const stillHidden = await mark();
+  lines.push(`tab hidden: at 0.1 s ${hidden.state} ${hidden.level.toFixed(3)} ${hidden.nodes}, at 0.9 s ${stillHidden.state} ${stillHidden.level.toFixed(3)} ${stillHidden.nodes}`);
+  assert.ok([hidden, stillHidden].every((m) => m.state === 'hidden' && m.nodes === 'stopped' && m.level === 0), `hidden: every node stopped (${JSON.stringify([hidden, stillHidden])})`);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  let back = null;
+  for (let n = 0; n < 16 && !(back !== null && back.state === 'playing' && back.level > 0.001); n += 1) {
+    await sleep(250);
+    back = await mark();
+  }
+  lines.push(`shown again: ${back.state} ${back.level.toFixed(3)} ${back.nodes}`);
+  assert.ok(back.state === 'playing' && back.level > 0.001, `shown again, it plays again (${JSON.stringify(back)})`);
+  // Leaving the air: ESC climbs out to the orbit; if the air is still around it there, the next ESC leaves the planet.
+  // Silent within a second of the sky saying nothing is heard, the nodes stopped soon after.
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  const left = Date.now();
+  await page.keyboard.press('Escape');
+  let [quietAt, silentAt, stoppedAt, second] = [null, null, null, null];
+  const trail = [];
+  while (Date.now() - left < 12000 && stoppedAt === null) {
+    const m = await mark();
+    const t = Date.now() - left;
+    trail.push(`${t} ${m.state} ${m.level.toFixed(3)} ${m.nodes}`);
+    if (quietAt === null && m.state === 'quiet') quietAt = t;
+    if (quietAt !== null && silentAt === null && m.level < 0.001) silentAt = t;
+    if (quietAt !== null && stoppedAt === null && m.nodes === 'stopped') stoppedAt = t;
+    if (quietAt === null && second === null && t > 6000) {
+      second = t;
+      await page.keyboard.press('Escape');
+    }
+    await sleep(50);
+  }
+  lines.push(`leaving (ESC at 0 ms${second === null ? '' : `, out at the orbit still in the air, a second ESC at ${second} ms`}): nothing heard at ${quietAt} ms, silent (under 0.001) at ${silentAt} ms, nodes stopped at ${stoppedAt} ms`);
+  assert.ok(quietAt !== null && silentAt !== null && stoppedAt !== null, `leaving the air goes quiet, silent and stopped (${trail.slice(-6).join(' | ')})`);
+  assert.ok(silentAt - quietAt <= 1000, `silent within a second of nothing heard (${silentAt - quietAt} ms; ${trail.join(' | ').slice(-600)})`);
+  assert.deepEqual(errors, [], 'no page errors (SKY SOUND ON OMEGA)');
+  await context.close();
+  for (const line of lines) console.log(`      SKY SOUND ON OMEGA ${line}`);
+  pass(`SKY SOUND ON OMEGA: under the terrain camera, silent before a press, playing after one (loudest ${loudest.toFixed(3)}), stopped when hidden, silent ${silentAt - quietAt} ms after nothing heard`);
 }
 
 async function main() {
@@ -1858,6 +2081,8 @@ async function main() {
 
     if (SKIP.includes('terrain')) console.log('TERRAIN ON OMEGA skipped (--skip terrain)');
     else await terrainOnOmega(browser);
+    if (SKIP.includes('omegasound')) console.log('SKY SOUND ON OMEGA skipped (--skip omegasound)');
+    else await skySoundOnOmega(browser);
 
     // A dialogue that is showing still takes ESC first (the coordinator, 2026-12-06, with the fix that stopped the loading
     // screen's hidden dialogue from taking it): the tour's card is open over the board, the settings window behind it; ESC

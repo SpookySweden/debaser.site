@@ -1818,6 +1818,7 @@ let soundLine = '';
 // climb remembered. STARFIELDPLUS (frozen, features off) never hands over and keeps its ESC as it was.
 let terrainLine = '';
 let terraSoundLine = '';
+let terrainAsideLine = '';
 const awayD = (s, k, p) => {
   const planet = s.systems[k].planets[p];
   const sys = s.systems[k];
@@ -1918,6 +1919,54 @@ const awayD = (s, k, p) => {
     require('node:fs').mkdirSync(dir, { recursive: true });
     require('node:fs').writeFileSync(path.join(dir, 'node-handover-orbit-globe.png'), png(orbitNow));
     require('node:fs').writeFileSync(path.join(dir, 'node-handover-terrain-camera.png'), png(handFrame));
+  }
+  // With a window over the left of the screen (coordinator-1206, (b)): the orbit looks aside to put the planet in the bare
+  // desk, and the terrain camera's first frame keeps it there (no jump to the middle).
+  {
+    env.solids = [{ x0: 0, y0: 0, x1: Math.round(SW * 0.45), y1: SH }];
+    try {
+      const fa = follow(rocky);
+      const fb = follow(rocky);
+      const [still2, aside] = [fa.s, fb.s];
+      aside.features.terrain = true;
+      for (let n = 0; n < 200 && ST.terrainAway(aside) === null; n += 1) {
+        for (const s of [still2, aside]) engine.action(s, 'zoom-in', still, env);
+        for (let m = 0; m < 12 && ST.terrainAway(aside) === null; m += 1) for (const s of [still2, aside]) engine.step(s, still, env);
+      }
+      const asideFrame = draw(aside, still);
+      T.TERRAIN.on = true;
+      let asideOrbit;
+      try {
+        asideOrbit = draw(still2, still);
+      } finally {
+        T.TERRAIN.on = false;
+      }
+      let asideOutline = 0;
+      for (let i = 0; i < asideFrame.length; i += 1) if ((asideFrame[i] === 0) !== (asideOrbit[i] === 0)) asideOutline += 1;
+      const asideX = aside.aim.x - SW / 2;
+      // Where each frame's drawn cells sit (their middle) and how many: for the message.
+      const mass = (px) => {
+        let [n, sx, sy] = [0, 0, 0];
+        for (let i = 0; i < px.length; i += 1) if (px[i] !== 0) [n, sx, sy] = [n + 1, sx + (i % SW), sy + Math.floor(i / SW)];
+        return `${n} at ${(sx / Math.max(1, n)).toFixed(0)},${(sy / Math.max(1, n)).toFixed(0)}`;
+      };
+      // The planet's middle on the screen through each camera (the scene camera is the terrain camera's frame, turned with the
+      // planet): the same cell. The outlines differ by more than when centred, and that is the orbit's: its globe is a circle
+      // round the middle, where through a camera a ball seen this far aside is a slightly bigger ellipse, pushed outward.
+      const middleX = (s) => {
+        const sys = s.systems[fb.k];
+        const o = { x: 0, y: 0, z: 0 };
+        U.placeOnOrbit(sys.planets[fb.p], s.simT, o);
+        const [x, y, z] = [sys.x + s.sb.off[fb.k * 3] + s.visit.ox + o.x - s.camera.x, sys.y + s.sb.off[fb.k * 3 + 1] + s.visit.oy + o.y - s.camera.y, sys.z + s.sb.off[fb.k * 3 + 2] + s.visit.oz + o.z - s.camera.z];
+        const c = s.camera;
+        return SW / 2 + (c.focal * (x * c.rx + y * c.ry + z * c.rz)) / (x * c.fx + y * c.fy + z * c.fz);
+      };
+      const [orbitMid, terrainMid] = [middleX(still2), middleX(aside)];
+      ok(ST.terrainAway(aside) !== null && Math.abs(asideX) > SW * 0.1 && Math.abs(orbitMid - terrainMid) < 2, `TERRAIN H2: with a window open the hand-over keeps the planet in the bare desk (${asideX.toFixed(0)} cells aside; its middle at ${orbitMid.toFixed(1)} in the orbit, ${terrainMid.toFixed(1)} through the terrain camera; ${asideOutline} of ${SW * SH} cells of outline apart, the orbit's circle against the camera's ellipse: orbit ${mass(asideOrbit)}, terrain ${mass(asideFrame)})`);
+      terrainAsideLine = `with a window open the planet's middle ${Math.abs(orbitMid - terrainMid).toFixed(2)} cells from the orbit's at the hand-over (${asideX.toFixed(0)} aside)`;
+    } finally {
+      env.solids = [];
+    }
   }
   // Down through SKY to TERRAIN (the wheel at the middle), each stage drawn: ground in the lower part, sky above.
   const stageOf = (d) => (d > 1.4 ? 'ATMOSPHERE' : d > T.CAMERA_SKY ? 'ATMOSPHERE' : d > 1.01 ? 'SKY' : 'TERRAIN');
@@ -2046,4 +2095,4 @@ let escLine = '';
   escLine = JSON.stringify(results);
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine}; ${terraSoundLine}. TERRAIN H2-H4: ${terrainLine}. ESC: ${escLine})`);
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine}; ${terraSoundLine}. TERRAIN H2-H4: ${terrainLine}; ${terrainAsideLine}. ESC: ${escLine})`);
