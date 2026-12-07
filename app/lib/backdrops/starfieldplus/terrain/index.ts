@@ -16,7 +16,7 @@ export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, finest, footprintAt, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
 export { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';
-export { BAKE_MS, STRIDE, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
+export { BAKE_MS, STRIDE, globeFrame, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
 export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {
   CAMERA_FROM,

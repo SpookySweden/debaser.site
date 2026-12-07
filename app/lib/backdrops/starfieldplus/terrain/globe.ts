@@ -175,6 +175,14 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
 /** The facing frame -> the planet's frame (row-major 3 x 3), for this frame. */
 const M = new Float64Array(9);
 function frameOf(spin: number, tilt: number): void {
+  globeFrame(spin, tilt, M);
+}
+/**
+ * The facing frame (x right, y down, z away from the camera) -> the planet's frame, row-major 3 x 3, written to `out` and
+ * returned: exactly the matrix terrainDraw turns a view's `spin` and `tilt` into (its transpose takes the planet's frame
+ * back to the facing one). Exported so OMEGA's scene camera (worldBasis's planet turn) uses the same one (STARFIELD, H2).
+ */
+export function globeFrame(spin: number, tilt: number, out: Float64Array | number[] = new Float64Array(9)): Float64Array | number[] {
   // F: facing (x right, y down, z away) to (x right, y up, z toward the camera); then the axis leaned by `tilt` across the
   // screen; then turned by `spin` about the axis (y).
   const ct = Math.cos(tilt);
@@ -186,7 +194,8 @@ function frameOf(spin: number, tilt: number): void {
   const rzf = [a[0], -a[1], -a[2], a[3], -a[4], -a[5], a[6], -a[7], -a[8]];
   // Ry(spin) * that
   const ry = [cs, 0, ss, 0, 1, 0, -ss, 0, cs];
-  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) M[r * 3 + c] = ry[r * 3] * rzf[c] + ry[r * 3 + 1] * rzf[3 + c] + ry[r * 3 + 2] * rzf[6 + c];
+  for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) out[r * 3 + c] = ry[r * 3] * rzf[c] + ry[r * 3 + 1] * rzf[3 + c] + ry[r * 3 + 2] * rzf[6 + c];
+  return out;
 }
 
 /**
@@ -419,9 +428,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const muCam = upX * Lx + upY * Ly + upZ * Lz;
   const dip = viaCam ? -Math.sqrt(Math.max(0, 1 - 1 / (D * D))) : 0;
   // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
-  const skyTop = mix(airAt(air, muCam), air.night, 0.2);
-  const skyLow = mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.3);
-  const skyLit = 0.2 + 0.8 * lightAt(air, muCam);
+  // (Only worked out when the sky is drawn: the disc's frames and airless worlds skip it; credit review of bccd171e.)
+  const skyTop = skyIn > 0 ? mix(airAt(air, muCam), air.night, 0.2) : 0;
+  const skyLow = skyIn > 0 ? mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.3) : 0;
+  const skyLit = skyIn > 0 ? 0.2 + 0.8 * lightAt(air, muCam) : 0;
   const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
   const weather = v.weather;
   const drift = v.clock * 0.004;

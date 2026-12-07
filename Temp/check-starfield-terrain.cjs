@@ -1107,6 +1107,16 @@ function claims(L) {
     let drawnUp = 0;
     for (let i = 0; i < up.length; i += 1) if (up[i] !== 0) drawnUp += 1;
     claim('CAMVIEW', drawnUp === 0, `looking straight up with no air, ${drawnUp} cells were drawn (ground met behind the camera)`);
+    // globeFrame (exported for OMEGA's scene camera) is the check's own toPlanet, column by column, at several poses.
+    let frameGap = 0;
+    for (const [s, l] of [[0, 0], [1.3, 0.35], [-2.2, -0.4], [7.9, 0.45]]) {
+      const m = T.globeFrame(s, l);
+      for (let c = 0; c < 3; c += 1) {
+        const p = toPlanet(s, l, c === 0 ? 1 : 0, c === 1 ? 1 : 0, c === 2 ? 1 : 0);
+        for (let r = 0; r < 3; r += 1) frameGap = Math.max(frameGap, Math.abs(m[r * 3 + c] - p[r]));
+      }
+    }
+    claim('CAMVIEW', frameGap < 1e-12, `globeFrame differs from the facing-to-planet turn by ${frameGap}`);
     if (camviewSeen.length === 0) camviewSeen.push({ same, ground: ground / pix.length, holes, clear, drawnClear });
     if (process.env.TERM_DEBUG) console.log('CAMVIEW same', same.map((s) => s.toFixed(4)), 'ground', (ground / pix.length).toFixed(3), 'holes', holes, 'clear', clear, 'drawn clear', drawnClear, 'horizon', horizon);
     same.forEach((s, n) => claim('CAMVIEW', s >= CAMVIEW_SAME, `a camera at the disc's viewpoint (view ${n + 1}) drew ${(s * 100).toFixed(2)}% of the cells as the disc does (wanted ${CAMVIEW_SAME * 100}%)`));
