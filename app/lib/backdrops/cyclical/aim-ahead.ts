@@ -136,8 +136,11 @@ export function aimAhead(
       s.how[i] = sb.how[i];
       s.grown[i] = sb.grown[i];
     }
-    s.moving.length = 0;
-    for (let i = 0; i < sb.moving.length; i += 1) s.moving.push(sb.moving[i]);
+    // Overwritten in place, the length touched only when it differs: setting an array's length (even back to its own size
+    // class) makes the engine drop and regrow its backing store.
+    const moving = sb.moving.length;
+    for (let i = 0; i < moving; i += 1) s.moving[i] = sb.moving[i];
+    if (s.moving.length !== moving) s.moving.length = moving;
     if (sb.well !== null) {
       aim.well.x = sb.well.x;
       aim.well.y = sb.well.y;

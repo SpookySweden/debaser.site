@@ -327,11 +327,7 @@ const pullHome = (sb, systems, count, h, strength) => {
   v8.setFlagsFromString('--expose-gc');
   const gc = vm.runInNewContext('gc');
   const w = world(11, { planetsOnly: true }, Pf);
-  const B = process.env.AIM_BISECT || '';
-  if (!B.includes('g')) holdIt(w);
-  if (B.includes('m')) w.sb.moving.length = 0;
-  if (B.includes('h')) w.sb.how.fill(0);
-  if (B.includes('o')) { w.sb.off.fill(0); w.sb.vel.fill(0); }
+  holdIt(w);
   const aim = Af.newAim(600);
   const out = new Float32Array(1800);
   const v = [8, 0, 3];
@@ -360,7 +356,6 @@ const pullHome = (sb, systems, count, h, strength) => {
   run(true); // warm up (the pool grows here)
   const control = run(false);
   const used = run(true);
-  if (process.env.AIM_BISECT !== undefined) console.log('BISECT', JSON.stringify(process.env.AIM_BISECT), 'used', used, 'control', control);
   assert.ok(sink > 0);
   const slack = 1_000_000;
   assert.ok(used <= control + slack, `3: aimAhead grew the heap by ${used} bytes over 40000 calls (control ${control})`);

@@ -23,8 +23,9 @@ const PLANTS = [
   { name: "the systems' how is ignored (GONE and dwarf suns pull and hit)", from: '      s.how[i] = sb.how[i];', to: '' },
   { name: "the systems' grown is ignored", from: '      s.grown[i] = sb.grown[i];', to: '' },
   { name: "the systems' speed (vel) is ignored", from: '      s.vel[i] = sb.vel[i];', to: '' },
-  { name: 'the pushed-systems list is not copied (they do not move)', from: '    for (let i = 0; i < sb.moving.length; i += 1) s.moving.push(sb.moving[i]);', to: '' },
-  { name: 'the scratch shares the real moving list', from: '    s.moving.length = 0;', to: '    s.moving = sb.moving;' },
+  { name: 'the pushed-systems list is not copied (they do not move)', from: '    for (let i = 0; i < moving; i += 1) s.moving[i] = sb.moving[i];', to: '' },
+  { name: 'the scratch shares the real moving list', from: '    const moving = sb.moving.length;', to: '    s.moving = sb.moving;
+    const moving = sb.moving.length;' },
   { name: 'the well is dropped', from: '    } else s.well = null;', to: '    } else s.well = null;\n    s.well = null;' },
   { name: 'the velocity v is ignored (the body flies at its own)', from: '    mine.vx = v[0];', to: '    mine.vx = mine.vx;' },
   { name: 'the path goes on after the hit', from: 'if (stop || points >= room) break;', to: 'if (points >= room) break;' },
