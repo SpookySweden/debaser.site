@@ -109,7 +109,7 @@ try {
     // A dot under the pointer wins whatever the heading (direction means nothing there).
     for (const h of [[1, 0], [-1, 0], [0, 1], null]) {
       const u = P.newPrefetch();
-      assert.equal(P.prefetchAt(u, view(100, 100, h), [dot(1, 100, 100), dot(2, 130, 100)], 0), 1, '2: under the pointer wins');
+      assert.equal(P.prefetchAt(u, view(100, 100, h), [dot(1, 100, 100), dot(2, 110, 100)], 0), 1, '2: under the pointer wins');
     }
     // Heading's length does not matter.
     const s1 = P.newPrefetch();
@@ -148,7 +148,8 @@ try {
     assert.ok(slow.changes >= 17 && slow.changes <= 20, `3: a slow swing switches about once per half period (${slow.changes})`);
 
     // A lead under the margin never wins, however long: pointer a little nearer B (score diff 0.05 < 0.15).
-    const near = run({}, 120_000, () => 121);
+    // (A is held first from 100; then B leads by 0.017 for two minutes.)
+    const near = run({}, 120_000, (t) => (t < 100 ? 100 : 121));
     assert.equal(near.changes, 0, '3: a lead under switchMargin never wins');
     assert.equal(near.log.length, 1, '3: ...and only the first pick is ever logged');
 
@@ -171,7 +172,7 @@ try {
     P.prefetchAt(q, view(100, 100), [A, B], 0);
     P.prefetchAt(q, view(130, 100), [A, B], 1000);
     assert.equal(P.prefetchAt(q, view(130, 100), [A, B], 1400), 1);
-    assert.equal(P.prefetchAt(q, view(120, 100), [A, B], 1450), 1, '3: the lead lapses (under the margin)');
+    assert.equal(P.prefetchAt(q, view(125, 100), [A, B], 1450), 1, '3: the lead lapses (B still nearer, but under the margin)');
     assert.equal(P.prefetchAt(q, view(130, 100), [A, B], 1500), 1, '3: it leads again: a fresh hold');
     assert.equal(P.prefetchAt(q, view(130, 100), [A, B], 1999), 1, '3: the earlier 400 ms do not count');
     assert.equal(P.prefetchAt(q, view(130, 100), [A, B], 2000), 2, '3: a whole holdMs of the new lead switches');
