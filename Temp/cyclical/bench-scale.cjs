@@ -97,6 +97,22 @@ function fileFor(url) {
     await Promise.race([
       page.waitForFunction(() => window.__bench && window.__bench.done, null, { timeout: 11 * 60_000, polling: 1000 }),
       new Promise((_, reject) => {
+        // A stall: no new line for 3 minutes.
+        let seen = -1;
+        let since = Date.now();
+        const t = setInterval(async () => {
+          const n = await page.evaluate(() => (window.__bench ? window.__bench.lines.length : -2)).catch(() => -3);
+          if (n !== seen) {
+            seen = n;
+            since = Date.now();
+          } else if (Date.now() - since > 180_000) {
+            clearInterval(t);
+            page.evaluate(() => (window.__bench ? window.__bench.lines : [])).then((l) => reject(new Error(`stalled after: ${l.join(' / ')}`)), () => reject(new Error('stalled')));
+          }
+        }, 5000);
+        t.unref();
+      }),
+      new Promise((_, reject) => {
         const t = setInterval(() => {
           if (errors.length) {
             clearInterval(t);

@@ -15,6 +15,7 @@ import { makeLiveStepper } from '/out/cyclical/live-step.js';
 import { cardForces } from '/out/cyclical/card-forces.js';
 
 const lines = [];
+window.__bench = { done: false, lines, booted: true };
 const say = (line) => lines.push(line);
 const params = new URLSearchParams(location.search);
 const COUNTS = (params.get('counts') || '100,200,400,800,1600').split(',').map(Number);
@@ -83,6 +84,7 @@ function one(n, make) {
     PW.addFree(sb, PW.PLANET, { x: c0.x + r * Math.cos(a), y: c0.y + (rand() - 0.5) * 6, z: c0.z + r * Math.sin(a) }, { x: -Math.sin(a) * 2, y: 0, z: Math.cos(a) * 2 }, 0.2, 0.3, rand(), 0);
   }
   PW.addFree(sb, PW.SUN, { x: c0.x + 90, y: c0.y, z: c0.z }, { x: 0, y: 0, z: 0 }, 30, 1.5, 0.5, 0.5);
+  say(`   ...built ${n} bodies, ${made.cf ? 'card' : 'cpu'} variant`);
   const frame = () => {
     const t0 = performance.now();
     engine.step(state, v, env);
@@ -99,6 +101,7 @@ function one(n, make) {
 }
 
 async function main() {
+  say('page started');
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
   say(`renderer: ${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl ? gl.getParameter(gl.RENDERER) : 'none'}; ${navigator.hardwareConcurrency} threads`);

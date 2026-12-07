@@ -1,0 +1,859 @@
+import { seeded } from '../starfieldplus/universe';
+import { fft2 } from './fft';
+import { STILL_FROM, growthAt, timeOfGrowth, universeTime } from './cycle';
+export const RAILS = { gooAtPointB: 'swallowed' };
+/** The one seed every visitor's universe comes from. */
+export const CYCLICAL_SEED = 1205;
+/** The universe is periodic, `W` across and `H` down (its own units), on a ripple grid of `GW` by `GH` (powers of two). */
+export const W = 1;
+export const H = 0.5;
+export const GW = 256;
+export const GH = 128;
+/**
+ * The dots, as lattices of columns by rows (twice as many columns as rows, as the universe is twice as wide). Goo and
+ * matter are 85 / 15 to within a fraction of a per cent at every detail.
+ */
+export const LATTICES = {
+    high: { goo: [452, 226], matter: [190, 95] },
+    medium: { goo: [320, 160], matter: [134, 67] },
+    low: { goo: [226, 113], matter: [94, 47] },
+};
+/** The ripples' shape: rising with size up to a turnover (`k0`, in waves across the universe), falling past it. */
+export const SPECTRUM = { k0: 6, smooth: 1.4 };
+/**
+ * How strongly the web grows: by POINT B about two dots in three have collapsed at least one way, most of them during DARK
+ * MATTER (a flat web saturates near 70%, so stronger only sharpens it).
+ */
+export const AMP = { base: 3.5 };
+/**
+ * When matter ignites (shares of the cycle): nothing before FRICTION starts (`from`), knots spread over `knot` after their
+ * collapse, sheets over `sheet`, voids from `void` over `voidSpread`. Tuned so burning peaks about a third of the way
+ * through (SPEC: "Burning peaks about a third of the way through and then dies down").
+ */
+export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 };
+/** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
+export const BUMP = { height: 2.4, width: 0.018 };
+/** How much small-scale ripple a wide PBH SPREAD adds. */
+const SPREAD_NOISE = 0.45;
+/** Matter follows the goo this far behind (a share of the cycle). */
+const LAG = 0.015;
+/** How long a dot takes to fall into its black hole (a share of the cycle). */
+export const FALL = 0.012;
+/** Everything that is swallowed is inside by here, just before POINT B. */
+export const LAST_SWALLOW = 0.845;
+/** Where the goo starts and finishes evening out ('even'). */
+const EVEN_FROM = 0.62;
+const EVEN_TO = 0.84;
+/** The burn time friction is measured against (a share of the cycle). */
+const TAU_REF = 0.05;
+/** How the black holes are born and how long they last. */
+export const HOLES = { born: 5, bornSpread: 6, longest: 8, lifePace: 2.6 };
+/** A small hash of whole numbers (for seeds). */
+export function hash(...parts) {
+    let h = 0x811c9dc5;
+    for (const part of parts) {
+        h = Math.imul(h ^ (part | 0), 0x01000193);
+        h ^= h >>> 13;
+        h = Math.imul(h, 0x5bd1e995);
+        h ^= h >>> 15;
+    }
+    return h >>> 0;
+}
+/** A normal random number (mean 0, spread 1). */
+function gauss(random) {
+    const a = Math.max(1e-12, random());
+    return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * random());
+}
+const wrapX = (x) => ((x % W) + W) % W;
+const wrapY = (y) => ((y % H) + H) % H;
+/** The shortest way from one point to another across the periodic universe. */
+const nearX = (d) => d - W * Math.round(d / W);
+const nearY = (d) => d - H * Math.round(d / H);
+/** The black holes born in cycle `m` of universe `u`. */
+function birthsOf(u, m, spread) {
+    const random = seeded(hash(CYCLICAL_SEED, 1, u, m));
+    const count = Math.round(HOLES.born + HOLES.bornSpread * spread);
+    const sigma = 0.25 + spread;
+    const out = [];
+    for (let j = 0; j < count; j += 1) {
+        const x = random() * W;
+        const y = random() * H;
+        const life = Math.min(HOLES.longest, 1 + Math.floor(-Math.log(1 - random() * 0.999999) * HOLES.lifePace));
+        const mass0 = Math.exp(sigma * gauss(random));
+        out.push({ id: hash(u, m, j), x, y, life, mass0 });
+    }
+    return out;
+}
+/** How a black hole's place shifts from one cycle to the next (the same in every universe). */
+function drift(m, id) {
+    const random = seeded(hash(CYCLICAL_SEED, 2, m, id));
+    return { dx: (random() - 0.5) * 0.012, dy: (random() - 0.5) * 0.012 };
+}
+/**
+ * The black holes of cycle `n` in universe `u`: the ones it was born with, and every hole of the cycles before that still
+ * lives (each lives a seeded number of cycles, at most `HOLES.longest`), shifted a little each cycle. So cycle n's holes
+ * come from seeds n-7..n alone, and "grows where old holes were" holds exactly with no endless chain back to cycle 0.
+ * A sibling universe (u > 0) inherits the main timeline's holes, its parent's, and is born with its own.
+ */
+export function holesOf(u, n, spread) {
+    const out = [];
+    for (let age = 0; age < HOLES.longest; age += 1) {
+        const m = n - age;
+        const births = birthsOf(age === 0 ? u : 0, m, spread);
+        for (const birth of births) {
+            if (age >= birth.life)
+                continue;
+            let x = birth.x;
+            let y = birth.y;
+            for (let j = m + 1; j <= n; j += 1) {
+                const step = drift(j, birth.id);
+                x += step.dx;
+                y += step.dy;
+            }
+            const random = seeded(hash(CYCLICAL_SEED, 6, birth.id, n));
+            out.push({
+                id: birth.id,
+                qx: wrapX(x),
+                qy: wrapY(y),
+                mass0: birth.mass0 * (1 + age),
+                born: age > 0 ? 0.22 + 0.06 * random() : 0.3 + 0.15 * random(),
+                age,
+                inherited: age > 0,
+            });
+        }
+    }
+    return out;
+}
+/** A cycle's constants of nature, as multiples of the usual: a slow seeded walk with the same memory as the holes (B9). */
+export function constantsOf(u, n) {
+    let gravity = 0;
+    let burn = 0;
+    for (let age = 0; age < HOLES.longest; age += 1) {
+        const random = seeded(hash(CYCLICAL_SEED, 3, age === 0 ? u : 0, n - age));
+        const weight = 1 - age / HOLES.longest;
+        gravity += weight * gauss(random) * 0.035;
+        burn += weight * gauss(random) * 0.035;
+    }
+    const clamp = (v) => Math.max(0.75, Math.min(1.25, 1 + v));
+    return { gravity: clamp(gravity), burn: clamp(burn) };
+}
+/** The ripples' power at wavenumber `k` (radians per unit). */
+function power(k) {
+    const k0 = 2 * Math.PI * SPECTRUM.k0;
+    const r = k / k0;
+    return k / ((1 + r * r) * (1 + r * r));
+}
+/** A field sampled between grid points (periodic). */
+function sample(field, x, y) {
+    const gx = (wrapX(x) / W) * GW;
+    const gy = (wrapY(y) / H) * GH;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const xa = x0 % GW;
+    const xb = (x0 + 1) % GW;
+    const ya = (y0 % GH) * GW;
+    const yb = ((y0 + 1) % GH) * GW;
+    return (field[ya + xa] * (1 - fx) + field[ya + xb] * fx) * (1 - fy) + (field[yb + xa] * (1 - fx) + field[yb + xb] * fx) * fy;
+}
+/**
+ * The four grid points and weights around one place, worked out once and read for several fields (`prepare`, then
+ * `read`): the build samples five fields at every dot, so this saves the index work four times over. Module scratch, so
+ * nothing is allocated per dot.
+ */
+let ia = 0;
+let ib = 0;
+let ic = 0;
+let id = 0;
+let wa = 0;
+let wb = 0;
+let wc = 0;
+let wd = 0;
+function prepare(x, y) {
+    const gx = (wrapX(x) / W) * GW;
+    const gy = (wrapY(y) / H) * GH;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const xa = x0 % GW;
+    const xb = (x0 + 1) % GW;
+    const ya = (y0 % GH) * GW;
+    const yb = ((y0 + 1) % GH) * GW;
+    ia = ya + xa;
+    ib = ya + xb;
+    ic = yb + xa;
+    id = yb + xb;
+    wa = (1 - fx) * (1 - fy);
+    wb = fx * (1 - fy);
+    wc = (1 - fx) * fy;
+    wd = fx * fy;
+}
+const read = (field) => field[ia] * wa + field[ib] * wb + field[ic] * wc + field[id] * wd;
+/** Sets a field's mean to 0 and its spread to 1. */
+function normalise(field) {
+    let sum = 0;
+    for (let i = 0; i < field.length; i += 1)
+        sum += field[i];
+    const mean = sum / field.length;
+    let sq = 0;
+    for (let i = 0; i < field.length; i += 1) {
+        field[i] -= mean;
+        sq += field[i] * field[i];
+    }
+    const rms = Math.sqrt(sq / field.length) || 1;
+    for (let i = 0; i < field.length; i += 1)
+        field[i] /= rms;
+}
+/**
+ * Where every black hole of the cycle before was, as this cycle's ripples see it: the ones carried on are this cycle's own
+ * inherited holes; the ones whose lives ended still leave their mark (their place, drifted one cycle, and their mass), so
+ * this universe grows where EVERY old hole was ("Grows where old holes were (Recommended)"). A sibling's cycle before is
+ * its parent's, the main timeline's.
+ */
+export function oldHolesOf(n, spread, holes) {
+    const out = holes.filter((hole) => hole.inherited);
+    for (const hole of holesOf(0, n - 1, spread)) {
+        if (holes.some((other) => other.id === hole.id))
+            continue;
+        const step = drift(n, hole.id);
+        out.push({ qx: wrapX(hole.qx + step.dx), qy: wrapY(hole.qy + step.dy), mass0: hole.mass0 });
+    }
+    return out;
+}
+/**
+ * The ripples of one cycle: the web's random ripples, PBH SPREAD's small ones, and a bump at every black hole of the
+ * cycle before (`oldHolesOf`) and at every new one (black holes sit on the ripples' peaks).
+ */
+function makeRipples(u, n, spread, holes) {
+    const count = GW * GH;
+    const re = new Float64Array(count);
+    const im = new Float64Array(count);
+    const random = seeded(hash(CYCLICAL_SEED, 4, u, n));
+    for (let i = 0; i < count; i += 1)
+        re[i] = gauss(random);
+    fft2(re, im, GW, GH);
+    const smooth = SPECTRUM.smooth / GW;
+    for (let iy = 0; iy < GH; iy += 1) {
+        const l = iy < GH / 2 ? iy : iy - GH;
+        const ky = (2 * Math.PI * l) / H;
+        for (let ix = 0; ix < GW; ix += 1) {
+            const m = ix < GW / 2 ? ix : ix - GW;
+            const kx = (2 * Math.PI * m) / W;
+            const k2 = kx * kx + ky * ky;
+            const i = iy * GW + ix;
+            const gain = k2 === 0 ? 0 : Math.sqrt(power(Math.sqrt(k2))) * Math.exp((-k2 * smooth * smooth) / 2);
+            re[i] *= gain;
+            im[i] *= gain;
+        }
+    }
+    fft2(re, im, GW, GH, true);
+    const field = new Float64Array(re);
+    normalise(field);
+    if (spread > 0) {
+        // Small ripples: white noise blurred twice over 3 x 3 cells (across, then down), then scaled.
+        const noise = seeded(hash(CYCLICAL_SEED, 7, u, n));
+        const a = new Float64Array(count);
+        const b = new Float64Array(count);
+        for (let i = 0; i < count; i += 1)
+            a[i] = gauss(noise);
+        for (let pass = 0; pass < 2; pass += 1) {
+            for (let y = 0; y < GH; y += 1) {
+                const row = y * GW;
+                for (let x = 0; x < GW; x += 1)
+                    b[row + x] = a[row + ((x + GW - 1) & (GW - 1))] + a[row + x] + a[row + ((x + 1) & (GW - 1))];
+            }
+            for (let y = 0; y < GH; y += 1) {
+                const up = ((y + GH - 1) & (GH - 1)) * GW;
+                const row = y * GW;
+                const down = ((y + 1) & (GH - 1)) * GW;
+                for (let x = 0; x < GW; x += 1)
+                    a[row + x] = (b[up + x] + b[row + x] + b[down + x]) / 9;
+            }
+        }
+        normalise(a);
+        for (let i = 0; i < count; i += 1)
+            field[i] += SPREAD_NOISE * spread * a[i];
+    }
+    const reach = Math.ceil((4 * BUMP.width * GW) / W);
+    const bumps = [...oldHolesOf(n, spread, holes), ...holes.filter((hole) => !hole.inherited)];
+    for (const hole of bumps) {
+        const height = BUMP.height * (1 + 0.5 * Math.log(1 + hole.mass0));
+        const cx = (hole.qx / W) * GW;
+        const cy = (hole.qy / H) * GH;
+        const sigma = (BUMP.width / W) * GW;
+        for (let dy = -reach; dy <= reach; dy += 1) {
+            const gy = Math.floor(cy) + dy;
+            const y = ((gy % GH) + GH) % GH;
+            for (let dx = -reach; dx <= reach; dx += 1) {
+                const gx = Math.floor(cx) + dx;
+                const x = ((gx % GW) + GW) % GW;
+                const ddx = gx - cx;
+                const ddy = gy - cy;
+                field[y * GW + x] += height * Math.exp(-(ddx * ddx + ddy * ddy) / (2 * sigma * sigma));
+            }
+        }
+    }
+    return field;
+}
+/** The push and the stretching (Zel'dovich displacement and its gradient) of a field, on the grid. */
+function makePush(field) {
+    const count = GW * GH;
+    const a = new Float64Array(field);
+    const b = new Float64Array(count);
+    fft2(a, b, GW, GH);
+    // Packed pairs: (px + i py), (txx + i tyy), and txy alone; each pair is two real fields in one inverse transform.
+    const pr = new Float64Array(count);
+    const pi = new Float64Array(count);
+    const tr = new Float64Array(count);
+    const ti = new Float64Array(count);
+    const xr = new Float64Array(count);
+    const xi = new Float64Array(count);
+    for (let iy = 0; iy < GH; iy += 1) {
+        const l = iy < GH / 2 ? iy : iy - GH;
+        const ky = (2 * Math.PI * l) / H;
+        for (let ix = 0; ix < GW; ix += 1) {
+            const i = iy * GW + ix;
+            if (ix === GW / 2 || iy === GH / 2)
+                continue; // Nyquist: no real derivative there.
+            const m = ix < GW / 2 ? ix : ix - GW;
+            const kx = (2 * Math.PI * m) / W;
+            const k2 = kx * kx + ky * ky;
+            if (k2 === 0)
+                continue;
+            const re = a[i] / k2;
+            const im = b[i] / k2;
+            // psi_k = i k delta_k / k^2 (so the divergence of the push is minus the ripples).
+            pr[i] = -kx * im - ky * re;
+            pi[i] = kx * re - ky * im;
+            // T_ij = -k_i k_j delta_k / k^2.
+            tr[i] = -kx * kx * re + ky * ky * im;
+            ti[i] = -kx * kx * im - ky * ky * re;
+            xr[i] = -kx * ky * re;
+            xi[i] = -kx * ky * im;
+        }
+    }
+    fft2(pr, pi, GW, GH, true);
+    fft2(tr, ti, GW, GH, true);
+    fft2(xr, xi, GW, GH, true);
+    return { px: pr, py: pi, txx: tr, txy: xr, tyy: ti };
+}
+/** Lays out one kind of dot on a jittered lattice and puts each on its rails. */
+function makeSpecies(cols, rows, seed, push, amp) {
+    const count = cols * rows;
+    const s = {
+        n: count,
+        cols,
+        rows,
+        qx: new Float32Array(count),
+        qy: new Float32Array(count),
+        px: new Float32Array(count),
+        py: new Float32Array(count),
+        d1: new Float32Array(count),
+        d2: new Float32Array(count),
+        ex: new Float32Array(count),
+        ey: new Float32Array(count),
+        slide: new Float32Array(count),
+    };
+    const random = seeded(seed);
+    for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+            const i = r * cols + c;
+            const x = ((c + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
+            const y = ((r + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
+            s.qx[i] = x;
+            s.qy[i] = y;
+            prepare(x, y);
+            const px = amp * read(push.px);
+            const py = amp * read(push.py);
+            const a = amp * read(push.txx);
+            const b = amp * read(push.txy);
+            const d = amp * read(push.tyy);
+            const mean = (a + d) / 2;
+            const spread = Math.sqrt(((a - d) / 2) * ((a - d) / 2) + b * b);
+            const l1 = mean - spread;
+            const l2 = mean + spread;
+            let ex;
+            let ey;
+            if (Math.abs(b) > 1e-12) {
+                ex = b;
+                ey = l2 - a;
+                const len = Math.hypot(ex, ey);
+                ex /= len;
+                ey /= len;
+            }
+            else if (a >= d) {
+                ex = 1;
+                ey = 0;
+            }
+            else {
+                ex = 0;
+                ey = 1;
+            }
+            s.px[i] = px;
+            s.py[i] = py;
+            s.d1[i] = l1 < 0 ? -1 / l1 : Infinity;
+            s.d2[i] = l2 < 0 ? -1 / l2 : Infinity;
+            s.ex[i] = ex;
+            s.ey[i] = ey;
+            s.slide[i] = px * ex + py * ey;
+        }
+    }
+    return s;
+}
+/** Where `webAt` and `fallInto` put their answer (module scratch, so the per-frame loops allocate nothing). */
+let atX = 0;
+let atY = 0;
+/** Where dot `i` of a species is at growth `g` (sticky Zel'dovich), unwrapped, into `atX`, `atY`. */
+function webAt(s, i, g) {
+    const d1 = s.d1[i];
+    if (g <= d1) {
+        atX = s.qx[i] + g * s.px[i];
+        atY = s.qy[i] + g * s.py[i];
+        return;
+    }
+    const d2 = s.d2[i];
+    const along = ((g < d2 ? g : d2) - d1) * s.slide[i];
+    atX = s.qx[i] + d1 * s.px[i] + along * s.ex[i];
+    atY = s.qy[i] + d1 * s.py[i] + along * s.ey[i];
+}
+/** Where a black hole is at growth `g`: on the web at its own place in the ripples. */
+function holeAt(push, amp, hole, g) {
+    return { x: hole.qx + g * amp * sample(push.px, hole.qx, hole.qy), y: hole.qy + g * amp * sample(push.py, hole.qx, hole.qy) };
+}
+/**
+ * A detail's lattices with `share` of their dots: the rows scaled by its square root (rounded down, so the panes together never
+ * have more dots than one), the columns twice the rows, so goo and matter stay 85 / 15 (to within a per cent).
+ */
+export function latticeOf(detail, share = 1) {
+    const base = LATTICES[detail];
+    if (!(share < 1))
+        return base;
+    const k = Math.sqrt(Math.max(0.05, share));
+    const scaled = (rows) => {
+        const r = Math.max(8, Math.floor(rows * k + 1e-9));
+        return [2 * r, r];
+    };
+    return { goo: scaled(base.goo[1]), matter: scaled(base.matter[1]) };
+}
+/**
+ * Makes cycle `n` of universe `u`: its ripples, every dot on its rails, every fate. Pure: the same arguments give the same
+ * cycle on every machine. Costs well under 150 ms at HIGH (the check measures it).
+ */
+export function makeCycle(u, n, options = {}) {
+    const detail = options.detail ?? 'high';
+    const spread = Math.max(0, Math.min(1, options.spread ?? 0.5));
+    const gooAtPointB = options.gooAtPointB ?? RAILS.gooAtPointB;
+    const holes = holesOf(u, n, spread);
+    const constants = constantsOf(u, n);
+    const ripples = makeRipples(u, n, spread, holes);
+    const push = makePush(ripples);
+    const amp = AMP.base * constants.gravity;
+    const lattice = latticeOf(detail, options.share ?? 1);
+    const goo = makeSpecies(lattice.goo[0], lattice.goo[1], hash(CYCLICAL_SEED, 8, u, n), push, amp);
+    const matter = makeSpecies(lattice.matter[0], lattice.matter[1], hash(CYCLICAL_SEED, 9, u, n), push, amp);
+    // Each hole's place in its ripples, as an unscaled push (the picture and the swallowing both read it).
+    const hx = new Float32Array(holes.length * 2);
+    const hy = new Float32Array(holes.length * 2);
+    for (let h = 0; h < holes.length; h += 1) {
+        hx[h * 2] = holes[h].qx;
+        hy[h * 2] = holes[h].qy;
+        hx[h * 2 + 1] = amp * sample(push.px, holes[h].qx, holes[h].qy);
+        hy[h * 2 + 1] = amp * sample(push.py, holes[h].qx, holes[h].qy);
+    }
+    const holeCount = holes.length;
+    const endX = new Float64Array(holeCount);
+    const endY = new Float64Array(holeCount);
+    const weight = new Float64Array(holeCount);
+    for (let h = 0; h < holeCount; h += 1) {
+        const end = holeAt(push, amp, holes[h], 1);
+        endX[h] = wrapX(end.x);
+        endY[h] = wrapY(end.y);
+        weight[h] = holes[h].mass0 + 0.5;
+    }
+    const spacing = Math.sqrt((W * H) / Math.max(1, holeCount));
+    /** The hole that pulls hardest on a point at the end (`picked`), and how far away it is (`pickedDistance`). */
+    let picked = 0;
+    let pickedDistance = 0;
+    const pick = (px, py) => {
+        const x = wrapX(px);
+        const y = wrapY(py);
+        let bestPull = -1;
+        let bestD2 = 0;
+        picked = 0;
+        for (let h = 0; h < holeCount; h += 1) {
+            let dx = endX[h] - x;
+            let dy = endY[h] - y;
+            dx = dx > W / 2 ? dx - W : dx < -W / 2 ? dx + W : dx;
+            dy = dy > H / 2 ? dy - H : dy < -H / 2 ? dy + H : dy;
+            const d2 = dx * dx + dy * dy;
+            const pull = weight[h] / (d2 + 1e-5);
+            if (pull > bestPull) {
+                bestPull = pull;
+                picked = h;
+                bestD2 = d2;
+            }
+        }
+        pickedDistance = Math.sqrt(bestD2);
+    };
+    /** How far a point is from hole `h` at the end. */
+    const distanceTo = (h, px, py) => {
+        let dx = endX[h] - wrapX(px);
+        let dy = endY[h] - wrapY(py);
+        dx = dx > W / 2 ? dx - W : dx < -W / 2 ? dx + W : dx;
+        dy = dy > H / 2 ? dy - H : dy < -H / 2 ? dy + H : dy;
+        return Math.sqrt(dx * dx + dy * dy);
+    };
+    /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. */
+    const when = (owner, distance, from, r) => {
+        const start = Math.max(from, holes[owner].born + FALL);
+        const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
+        return start + (LAST_SWALLOW - start) * s;
+    };
+    const fates = seeded(hash(CYCLICAL_SEED, 5, u, n));
+    const ignite = new Float32Array(matter.n);
+    const tau = new Float32Array(matter.n);
+    const owner = new Int16Array(matter.n);
+    const swallow = new Float32Array(matter.n);
+    const endGrowth = growthAt(STILL_FROM - LAG);
+    for (let i = 0; i < matter.n; i += 1) {
+        const r = fates();
+        const second = timeOfGrowth(matter.d2[i]) + LAG;
+        const first = timeOfGrowth(matter.d1[i]) + LAG;
+        if (second <= STILL_FROM) {
+            // In a thread or knot: ignites first and burns fast and bright.
+            ignite[i] = Math.max(IGNITE.from, second + 0.01) + IGNITE.knot * r;
+            tau[i] = (0.035 + 0.025 * fates()) / constants.burn;
+        }
+        else if (first <= STILL_FROM) {
+            // On a sheet: a little later, slower.
+            ignite[i] = Math.max(IGNITE.from, first + 0.02) + IGNITE.sheet * r;
+            tau[i] = (0.07 + 0.05 * fates()) / constants.burn;
+        }
+        else {
+            // In a void: late and slow, and some never ignite at all.
+            ignite[i] = r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * fates();
+            tau[i] = (0.12 + 0.08 * fates()) / constants.burn;
+        }
+        webAt(matter, i, endGrowth);
+        pick(atX, atY);
+        owner[i] = picked;
+        swallow[i] = when(picked, pickedDistance, 0, fates());
+    }
+    const gooOwner = new Int16Array(gooAtPointB === 'swallowed' ? goo.n : 0);
+    const gooSwallow = new Float32Array(gooAtPointB === 'swallowed' ? goo.n : 0);
+    if (gooAtPointB === 'swallowed') {
+        // The goo's hole is read from a coarse map of which hole pulls hardest at each cell's middle (the goo is drawn as
+        // density, so a dot right on a border going to the other hole shows nothing), then its distance is measured exactly.
+        const OWN_W = 128;
+        const OWN_H = 64;
+        const map = new Int16Array(OWN_W * OWN_H);
+        for (let r = 0; r < OWN_H; r += 1) {
+            for (let c = 0; c < OWN_W; c += 1) {
+                pick(((c + 0.5) / OWN_W) * W, ((r + 0.5) / OWN_H) * H);
+                map[r * OWN_W + c] = picked;
+            }
+        }
+        for (let i = 0; i < goo.n; i += 1) {
+            webAt(goo, i, 1);
+            const c = Math.min(OWN_W - 1, Math.floor((wrapX(atX) / W) * OWN_W));
+            const r = Math.min(OWN_H - 1, Math.floor((wrapY(atY) / H) * OWN_H));
+            const h = map[r * OWN_W + c];
+            gooOwner[i] = h;
+            gooSwallow[i] = when(h, distanceTo(h, atX, atY), 0.6, fates());
+        }
+    }
+    // Each hole's swallowing times, sorted: counted per hole first, then filled into one typed array (no growing lists).
+    const counts = new Int32Array(holeCount);
+    for (let i = 0; i < matter.n; i += 1)
+        counts[owner[i]] += 1;
+    for (let i = 0; i < gooOwner.length; i += 1)
+        counts[gooOwner[i]] += 1;
+    const all = new Float32Array(matter.n + gooOwner.length);
+    const takes = [];
+    const fill = new Int32Array(holeCount);
+    for (let h = 0, start = 0; h < holeCount; start += counts[h], h += 1) {
+        takes.push(all.subarray(start, start + counts[h]));
+    }
+    for (let i = 0; i < matter.n; i += 1)
+        takes[owner[i]][fill[owner[i]]++] = swallow[i];
+    for (let i = 0; i < gooOwner.length; i += 1)
+        takes[gooOwner[i]][fill[gooOwner[i]]++] = gooSwallow[i];
+    for (const list of takes)
+        list.sort();
+    const cycle = {
+        u,
+        n,
+        spread,
+        goo,
+        matter,
+        gooAtPointB,
+        holes,
+        constants,
+        ripples,
+        ignite,
+        tau,
+        owner,
+        swallow,
+        gooOwner,
+        gooSwallow,
+        takes,
+        unit: (2 * holes.length) / matter.n,
+        entropyMost: 1,
+        frictionMost: 1,
+        hx,
+        hy,
+    };
+    // The meters' tops: the cycle's own highest ENTROPY and FRICTION, sampled through it.
+    // Every dot adds to each sample time its burn, one dot at a time (one pass over the dots, no allocation per sample).
+    const SAMPLES = METER_SAMPLES;
+    const entropyAt = new Float64Array(SAMPLES + 1);
+    const frictionAt = new Float64Array(SAMPLES + 1);
+    const step = STILL_FROM / SAMPLES;
+    for (let i = 0; i < matter.n; i += 1) {
+        const from = ignite[i];
+        if (!(from < STILL_FROM))
+            continue;
+        const until = swallow[i];
+        const rate = 1 / tau[i];
+        for (let k = Math.max(0, Math.ceil(from / step)); k <= SAMPLES; k += 1) {
+            const t = k * step;
+            if (until <= t)
+                break;
+            const p = Math.exp(-(t - from) * rate);
+            entropyAt[k] += 1 - p;
+            frictionAt[k] += p * TAU_REF * rate;
+        }
+    }
+    let entropyMost = 0;
+    let frictionMost = 0;
+    for (let k = 0; k <= SAMPLES; k += 1) {
+        if (entropyAt[k] > entropyMost)
+            entropyMost = entropyAt[k];
+        if (frictionAt[k] > frictionMost)
+            frictionMost = frictionAt[k];
+    }
+    cycle.entropyMost = entropyMost || 1;
+    cycle.frictionMost = frictionMost || 1;
+    return cycle;
+}
+/** How many times through the cycle the meters' tops are sampled (every 1% of it). */
+const METER_SAMPLES = 85;
+export function newState(cycle) {
+    return {
+        f: -1,
+        t: -1,
+        gooX: new Float32Array(cycle.goo.n),
+        gooY: new Float32Array(cycle.goo.n),
+        gooIn: new Uint8Array(cycle.goo.n),
+        matterX: new Float32Array(cycle.matter.n),
+        matterY: new Float32Array(cycle.matter.n),
+        matterIn: new Uint8Array(cycle.matter.n),
+        potential: new Float32Array(cycle.matter.n),
+        friction: new Float32Array(cycle.matter.n),
+        holeX: new Float32Array(cycle.holes.length),
+        holeY: new Float32Array(cycle.holes.length),
+        holeMass: new Float64Array(cycle.holes.length),
+        holeCounted: new Int32Array(cycle.holes.length),
+        entropy: 0,
+        potentialLeft: 1,
+        frictionNow: 0,
+        settled: -1,
+        movedPart: 0,
+        movedParts: 0,
+    };
+}
+/** How many of a sorted list are at or before `t`. */
+function countUpTo(list, t) {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (list[mid] <= t)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}
+/** A dot falling into its hole: from its place on the web, spiralling in over FALL; into `atX`, `atY`. */
+function fallInto(webX, webY, holeX, holeY, left) {
+    const u = 1 - left / FALL;
+    const dx = nearX(webX - holeX);
+    const dy = nearY(webY - holeY);
+    const k = 1 - u * u * (3 - 2 * u);
+    const turn = u * 2.5;
+    const c = Math.cos(turn);
+    const s = Math.sin(turn);
+    atX = holeX + (dx * c - dy * s) * k;
+    atY = holeY + (dx * s + dy * c) * k;
+}
+/** Places every dot and hole at universe time `t` (positions are formulas of time). Masses are left to the caller. */
+// With `parts` over 1 only every `parts`-th goo dot from `part` is moved: the picture's slice. The goo creeps far less than a
+// cell a step, so a quarter of it a step is not seen, and the frame keeps its budget. Matter and holes always move, all of them.
+function place(cycle, state, t, part = 0, parts = 1) {
+    const g = growthAt(t);
+    const gm = growthAt(Math.max(0, t - LAG));
+    for (let h = 0; h < cycle.holes.length; h += 1) {
+        state.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
+        state.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
+    }
+    const goo = cycle.goo;
+    const evenBy = cycle.gooAtPointB === 'even' ? smooth((t - EVEN_FROM) / (EVEN_TO - EVEN_FROM)) : 0;
+    const swallowed = cycle.gooAtPointB === 'swallowed';
+    const gooX = state.gooX;
+    const gooY = state.gooY;
+    for (let i = part; i < goo.n; i += parts) {
+        // A dot already taken sits at its hole (the holes' places are wrapped already): no need to find its place on the web.
+        if (swallowed && cycle.gooSwallow[i] <= t) {
+            const h = cycle.gooOwner[i];
+            gooX[i] = state.holeX[h];
+            gooY[i] = state.holeY[h];
+            state.gooIn[i] = 1;
+            continue;
+        }
+        webAt(goo, i, g);
+        let x = atX;
+        let y = atY;
+        if (evenBy > 0) {
+            const c = i % goo.cols;
+            const r = (i - c) / goo.cols;
+            x += nearX(((c + 0.5) / goo.cols) * W - x) * evenBy;
+            y += nearY(((r + 0.5) / goo.rows) * H - y) * evenBy;
+        }
+        let inside = 0;
+        if (swallowed) {
+            const left = cycle.gooSwallow[i] - t;
+            const h = cycle.gooOwner[i];
+            if (left <= 0) {
+                inside = 1;
+                x = state.holeX[h];
+                y = state.holeY[h];
+            }
+            else if (left < FALL) {
+                fallInto(x, y, state.holeX[h], state.holeY[h], left);
+                x = atX;
+                y = atY;
+            }
+        }
+        // Wrapped into the universe: dots move far less than one width, so one fold either way is enough.
+        x = x < 0 ? x + W : x >= W ? x - W : x;
+        y = y < 0 ? y + H : y >= H ? y - H : y;
+        gooX[i] = x < 0 || x >= W ? wrapX(x) : x;
+        gooY[i] = y < 0 || y >= H ? wrapY(y) : y;
+        state.gooIn[i] = inside;
+    }
+    const matter = cycle.matter;
+    let entropy = 0;
+    let potential = 0;
+    let friction = 0;
+    for (let i = 0; i < matter.n; i += 1) {
+        const left = cycle.swallow[i] - t;
+        const h = cycle.owner[i];
+        if (left <= 0) {
+            // Taken: it sits at its hole and counts for nothing outside. Its potential and burn are still worked out for the arrays.
+            const since = t - cycle.ignite[i];
+            const inverse = 1 / cycle.tau[i];
+            const p = since >= 0 ? Math.exp(-since * inverse) : 1;
+            state.potential[i] = p;
+            state.friction[i] = since >= 0 ? p * TAU_REF * inverse : 0;
+            state.matterIn[i] = 1;
+            state.matterX[i] = state.holeX[h];
+            state.matterY[i] = state.holeY[h];
+            continue;
+        }
+        webAt(matter, i, gm);
+        let x = atX;
+        let y = atY;
+        const since = t - cycle.ignite[i];
+        let p = 1;
+        let rate = 0;
+        if (since >= 0) {
+            const inverse = 1 / cycle.tau[i];
+            p = Math.exp(-since * inverse);
+            rate = p * TAU_REF * inverse;
+        }
+        state.potential[i] = p;
+        state.friction[i] = rate;
+        state.matterIn[i] = 0;
+        if (left < FALL) {
+            fallInto(x, y, state.holeX[h], state.holeY[h], left);
+            x = atX;
+            y = atY;
+        }
+        entropy += 1 - p;
+        potential += p;
+        friction += rate;
+        x = x < 0 ? x + W : x >= W ? x - W : x;
+        y = y < 0 ? y + H : y >= H ? y - H : y;
+        state.matterX[i] = x < 0 || x >= W ? wrapX(x) : x;
+        state.matterY[i] = y < 0 || y >= H ? wrapY(y) : y;
+    }
+    state.entropy = Math.min(1, entropy / cycle.entropyMost);
+    state.potentialLeft = potential / matter.n;
+    state.frictionNow = Math.min(1, friction / cycle.frictionMost);
+}
+const smooth = (u) => {
+    const v = Math.min(1, Math.max(0, u));
+    return v * v * (3 - 2 * v);
+};
+/** The whole cycle at point `f`, worked out straight from the seed and the time. */
+export function stateAt(cycle, f, state = newState(cycle)) {
+    const t = universeTime(f);
+    place(cycle, state, t);
+    for (let h = 0; h < cycle.holes.length; h += 1) {
+        const counted = countUpTo(cycle.takes[h], t);
+        state.holeCounted[h] = counted;
+        state.holeMass[h] = t < cycle.holes[h].born ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
+    }
+    state.f = f;
+    state.t = t;
+    state.settled = t;
+    state.movedPart = 0;
+    state.movedParts = 1;
+    return state;
+}
+/**
+ * The cycle moved on to point `f` from where `state` was: the same answer as `stateAt`, but each hole's mass is counted on
+ * from where it was, not again from the start (what the picture does every frame). Going back starts afresh. `slice` moves
+ * only that share of the goo this time (see `place`); left out, all of it, and the answer is exactly `stateAt`'s.
+ */
+export function advance(cycle, state, f, slice) {
+    if (state.f < 0 || f < state.f)
+        return stateAt(cycle, f, state);
+    const t = universeTime(f);
+    if (t === state.t) {
+        // The universe's time has not moved (POINT B and the zoom hold it still): place everything once, then nothing to do.
+        state.movedPart = 0;
+        state.movedParts = 0;
+        if (state.settled !== t) {
+            place(cycle, state, t);
+            state.settled = t;
+            state.movedParts = 1;
+        }
+        state.f = f;
+        return state;
+    }
+    const parts = slice === undefined ? 1 : Math.max(1, Math.floor(slice.parts));
+    const part = slice === undefined ? 0 : ((Math.floor(slice.part) % parts) + parts) % parts;
+    place(cycle, state, t, part, parts);
+    state.settled = parts === 1 ? t : -1;
+    state.movedPart = part;
+    state.movedParts = parts;
+    for (let h = 0; h < cycle.holes.length; h += 1) {
+        const list = cycle.takes[h];
+        let counted = state.holeCounted[h];
+        while (counted < list.length && list[counted] <= t)
+            counted += 1;
+        state.holeCounted[h] = counted;
+        state.holeMass[h] = t < cycle.holes[h].born ? 0 : cycle.holes[h].mass0 + counted * cycle.unit;
+    }
+    state.f = f;
+    state.t = t;
+    return state;
+}
+/** The ripples' value at a point (spread 1 for the web's part): for the checks and the picture's first ripples. */
+export function rippleAt(cycle, x, y) {
+    return sample(cycle.ripples, x, y);
+}

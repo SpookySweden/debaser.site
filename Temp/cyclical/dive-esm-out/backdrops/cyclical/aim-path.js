@@ -1,0 +1,203 @@
+import { dye, mix } from '../engine';
+import { ownStep, PLANET, pullOf } from '../starfieldplus/powers';
+import { THROW } from '../starfieldplus/sim';
+import { NEAR_PLANE, project } from '../starfieldplus/universe';
+import { aimAhead, newAim } from './aim-ahead';
+import { makeLiveStepper } from './live-step';
+/**
+ * CYCLICAL OMEGA push 4, AIM (SPEC-starfield-3, "Push 4"): while a free body is held inside a galaxy, a dotted line shows
+ * where it flies if let go now (`aim-ahead.ts` flies a scratch copy of the sandbox ahead; nothing real is moved).
+ *
+ * - The throw is the one the let-go gives (`THROW` times the hand's eased speed, STARFIELDPLUS's own `letGo`); a planet let
+ *   go slowly that would be set on an orbit shows no line.
+ * - The substep is the one the galaxy's own step takes next (a sixtieth of a second stretched by TIME, or the sim rate held to
+ *   3x, then halved: STARFIELDPLUS's two substeps), so the line is the flight itself. BACKWARDS, a stopped clock and RUSH
+ *   (whose wrapped picture the line would not follow) show none.
+ * - The other loose planets are left out of the copy: flying hundreds of them 1200 substeps ahead is too dear, and a planet's
+ *   pull is small. Suns, black holes, the well and the systems are all in it, so with no other planets about the line is
+ *   the flight exactly (the check holds it to the real one).
+ * - D7 (poorer hardware): the line is built over frames, `AIM_MS` of each (pieces of `AIM_PIECE` substeps, at least one a
+ *   frame; the copy's flight resumed where it stopped, the same numbers as in one go), so a slower machine takes more frames,
+ *   not longer ones. A new hold shows its line growing at once; after that the last whole line stays up, moved with the held
+ *   body, while the next is built from where it is now. Anything added, or TIME, PULL or SYSTEMS changed, starts it again.
+ */
+/** The most substeps flown ahead (ten seconds at TIME 1), a point every this many (200 points at most). */
+export const AIM_SUBSTEPS = 1200;
+export const AIM_EVERY = 6;
+/**
+ * The time a frame the line may take, in ms (coordinator-1206: holding keeps the frame budget, capped by time; a frame in a
+ * visit is ~7.7 ms on SERVER with LIVE_MOST bodies and no line, so the line gets what is left of 8), and the substeps a
+ * piece (one point; about 0.2 ms with 320 systems shown on SERVER). The clock is read through AIM_CLOCK (a check sets it).
+ */
+export const AIM_MS = 0.3;
+export const AIM_PIECE = 6;
+export const AIM_CLOCK = { now: () => performance.now() };
+const AIM_MOST = AIM_SUBSTEPS / AIM_EVERY + 1;
+export function newAimPath() {
+    const aim = newAim(AIM_MOST);
+    return {
+        aim,
+        path: new Float32Array(3 * AIM_MOST),
+        points: 0,
+        hit: -1,
+        from: [0, 0, 0],
+        body: null,
+        whole: false,
+        building: false,
+        bBody: null,
+        bH: 0,
+        bCount: 0,
+        bStrength: 0,
+        bLast: null,
+        bDone: 0,
+        bPoints: 0,
+        bHit: -1,
+        bPath: new Float32Array(3 * AIM_MOST),
+        bFrom: [0, 0, 0],
+        chunk: new Float32Array(3 * AIM_MOST),
+        view: { ...aim.sb },
+        others: [],
+        v: [0, 0, 0],
+        stepper: makeLiveStepper(),
+    };
+}
+/** The substep the galaxy's next step takes (stepStars' sandbox step, halved); 0 when time stands or runs backwards. */
+export function aimStep(galaxy, values) {
+    if (values.backwards === true)
+        return 0;
+    const rate = galaxy.simRate;
+    const step = rate === undefined ? (1 / 60) * values.time : Math.min(3 / 60, Math.max(0, rate) / 60);
+    return step > 0 && Number.isFinite(step) ? step / 2 : 0;
+}
+function none(ap) {
+    ap.points = 0;
+    ap.hit = -1;
+    ap.body = null;
+    ap.whole = false;
+    ap.building = false;
+}
+/** The line shown becomes the one built so far (`whole`: it is all there). */
+function show(ap, whole) {
+    ap.path.set(ap.bPath.subarray(0, ap.bPoints * 3));
+    ap.points = ap.bPoints;
+    ap.hit = ap.bHit;
+    [ap.from[0], ap.from[1], ap.from[2]] = ap.bFrom;
+    ap.body = ap.bBody;
+    ap.whole = ap.whole || whole;
+}
+/** After a galaxy step: one frame's work on the line for what is held now (none when nothing free is held). */
+export function stepAimPath(ap, galaxy, values) {
+    const sb = galaxy.sb;
+    const grab = sb.grab;
+    if (grab === null || grab.what !== 'free' || grab.body === null || !grab.body.alive || galaxy.rushing)
+        return none(ap);
+    const h = aimStep(galaxy, values);
+    if (h <= 0)
+        return none(ap);
+    const body = grab.body;
+    const v = ap.v;
+    v[0] = grab.vx * THROW;
+    v[1] = grab.vy * THROW;
+    v[2] = grab.vz * THROW;
+    if (body.kind === PLANET && grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3)
+        return none(ap);
+    const count = Math.min(galaxy.systems.length, Math.round(values.systems));
+    const strength = pullOf(values.pull);
+    if (ap.body !== null && ap.body !== body)
+        none(ap);
+    const fresh = !ap.building || ap.bBody !== body || ap.bH !== h || ap.bCount !== count || ap.bStrength !== strength || ap.bLast !== (sb.free.length > 0 ? sb.free[sb.free.length - 1] : null);
+    if (fresh && ap.building && ap.bBody === body)
+        ap.whole = false; // what it was flown in changed: the line grows again
+    const stepper = sb.stepper === null ? ownStep : ap.stepper;
+    const t0 = AIM_CLOCK.now();
+    let first = fresh;
+    do {
+        const steps = Math.min(AIM_PIECE, AIM_SUBSTEPS - (first ? 0 : ap.bDone));
+        let r;
+        let mine;
+        if (first) {
+            first = false;
+            ap.building = true;
+            ap.bBody = body;
+            ap.bH = h;
+            ap.bCount = count;
+            ap.bStrength = strength;
+            ap.bLast = sb.free.length > 0 ? sb.free[sb.free.length - 1] : null;
+            ap.bDone = 0;
+            ap.bPoints = 0;
+            ap.bHit = -1;
+            [ap.bFrom[0], ap.bFrom[1], ap.bFrom[2]] = [body.x, body.y, body.z];
+            ap.others.length = 0;
+            for (const b of sb.free)
+                if (b === body || b.kind !== PLANET)
+                    ap.others.push(b);
+            Object.assign(ap.view, sb);
+            ap.view.free = ap.others;
+            r = aimAhead(ap.aim, ap.view, galaxy.systems, count, strength, stepper, body, v, steps * h, h, ap.chunk, AIM_EVERY);
+            mine = ap.aim.sb.free[ap.others.indexOf(body)];
+        }
+        else {
+            // Resumed: the scratch copy flies on from where it was left (its own copy of the body, at its own speed).
+            mine = ap.aim.sb.free[ap.others.indexOf(body)];
+            v[0] = mine.vx;
+            v[1] = mine.vy;
+            v[2] = mine.vz;
+            r = aimAhead(ap.aim, ap.aim.sb, galaxy.systems, count, strength, stepper, mine, v, steps * h, h, ap.chunk, AIM_EVERY);
+        }
+        const take = Math.min(r.points, AIM_MOST - ap.bPoints);
+        for (let i = 0; i < take * 3; i += 1)
+            ap.bPath[ap.bPoints * 3 + i] = ap.chunk[i];
+        ap.bPoints += take;
+        ap.bDone += steps;
+        if (r.hit >= 0)
+            ap.bHit = r.hit;
+        const lost = Math.abs(mine.x) > 1500 || Math.abs(mine.y) > 1500 || Math.abs(mine.z) > 1500;
+        if (r.hit >= 0 || lost || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST) {
+            show(ap, true);
+            ap.building = false;
+            return;
+        }
+    } while (AIM_CLOCK.now() - t0 < AIM_MS);
+    if (!ap.whole)
+        show(ap, false);
+}
+const where = { sx: 0, sy: 0, depth: 0 };
+/** The line as dots at least two cells apart, fading along; where it ends in a sun, four dots round the end. */
+export function drawAimPath(ap, galaxy, pixels, palette, w, h) {
+    if (ap.points === 0 || ap.body === null)
+        return;
+    const white = dye(palette, 'white');
+    const camera = galaxy.camera;
+    const path = ap.path;
+    const ox = ap.body.x - ap.from[0];
+    const oy = ap.body.y - ap.from[1];
+    const oz = ap.body.z - ap.from[2];
+    let lastX = -9;
+    let lastY = -9;
+    let endX = Number.NaN;
+    let endY = Number.NaN;
+    for (let p = 0; p < ap.points; p += 1) {
+        project(camera, path[p * 3] + ox, path[p * 3 + 1] + oy, path[p * 3 + 2] + oz, w, h, where);
+        if (where.depth < NEAR_PLANE)
+            continue;
+        const x = Math.floor(where.sx);
+        const y = Math.floor(where.sy);
+        if (p === ap.points - 1)
+            [endX, endY] = [x, y];
+        if (x < 0 || x >= w || y < 0 || y >= h)
+            continue;
+        if (Math.max(Math.abs(x - lastX), Math.abs(y - lastY)) < 2)
+            continue;
+        [lastX, lastY] = [x, y];
+        const i = y * w + x;
+        pixels[i] = mix(pixels[i], white, 0.9 - (0.6 * p) / AIM_MOST);
+    }
+    if (ap.hit < 0 || Number.isNaN(endX))
+        return;
+    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) {
+        const x = endX + dx;
+        const y = endY + dy;
+        if (x >= 0 && x < w && y >= 0 && y < h)
+            pixels[y * w + x] = white;
+    }
+}
