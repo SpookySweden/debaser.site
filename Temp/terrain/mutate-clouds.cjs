@@ -17,13 +17,13 @@ const PLANT = path.join(dir, 'clouds.ts');
 
 // `edits`: [from, to] pairs, every occurrence of `from` replaced.
 const PLANTS = [
-  { name: 'seed ignored (every world gets seed 0)', edits: [['export function makeClouds(seed: number): CloudField {\n  return {', 'export function makeClouds(seed: number): CloudField {\n  seed = 0;\n  return {']] },
+  { name: 'seed ignored (every world gets seed 0)', edits: [['export function makeClouds(seed: number): CloudField {', 'export function makeClouds(seed: number): CloudField {\n  seed = 0;']] },
   { name: 'time ignored (frozen clouds)', edits: [['const a = (t + f.phase) / DRIFT_PERIOD;', 'const a = f.phase / DRIFT_PERIOD;']] },
   { name: 'grid ignored (always half cloud)', edits: [['const share = GRID[0];', 'const share = 0.5;']] },
   { name: 'longitude seam (the grid\'s columns are clamped, not wrapped)', edits: [['fc -= Math.floor(fc / cols) * cols;', 'fc = fc < 0 ? 0 : fc > cols - 1 ? cols - 1 : fc;']] },
   { name: 'pole seam (no fade to the row\'s mean at the poles)', edits: [['pole = Math.min(1, -fr * 2);', 'pole = 0;'], ['pole = Math.min(1, (fr - (rows - 1)) * 2);', 'pole = 0;']] },
   { name: 'shadow cast away from the sun (the ray read the wrong way)', edits: [['let sx = x + lx * d;', 'let sx = x - lx * d;'], ['let sy = y + ly * d;', 'let sy = y - ly * d;'], ['let sz = z + lz * d;', 'let sz = z - lz * d;']] },
-  { name: 'rain under clear sky (rain ignores the storm)', edits: [['if (storm <= 0.12) return 0;', '']] },
+  { name: 'rain under clear sky (rain ignores the storm)', edits: [['if (storm <= 0.12) return 0;', ''], ['smooth(0.12, 0.6, storm) * (0.55 + 0.45 * veil)', '(0.55 + 0.45 * veil)']] },
   { name: 'storm in clear sky (not masked by the cloud)', edits: [['out.storm = clamp01(stormGrid * 1.25) * body;', 'out.storm = clamp01(stormGrid * 1.25);']] },
   { name: 'density above the top (the top neither cuts nor fades)', edits: [['if (h <= base || h >= top) return 0;', 'if (h <= base) return 0;'], ['const fall = 1 - smooth(top - 0.4 * thick, top, h);', 'const fall = 1;']] },
   { name: 'density steps at the base (no rise)', edits: [['const rise = smooth(base, base + 0.3 * thick, h);', 'const rise = 1;']] },

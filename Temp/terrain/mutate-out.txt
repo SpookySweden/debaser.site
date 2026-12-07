@@ -1,0 +1,44 @@
+heavy-step: remote lane: running on the GAMING PC (the GAMING PC can take it: 1 of 3 running, 8.4 GB memory available)
+remote lane: sent b920fc5 (as a bundle) + 1 changed/new file(s), 0 deleted, to the GAMING PC
+worker: started beside 1 other job(s) on the gaming PC (1 of 3 running, 8.4 GB memory available)
+worker (the gaming PC, lane copy TERRAIN-CLOUDS) at b920fc5: R1206-09 TERRAIN-API-CLOUDS: long drift period (true travel), check green
+worker: running on THE GAMING PC: node -e "eval(Buffer.from('Y29uc3QgcD1KU09OLnBhcnNlKEJ1ZmZlci5mcm9tKCdleUpoY21kMklqcGJJbFJsYlhBdmRHVnljbUZwYmk5dGRYUmhkR1V0WTJ4dmRXUnpMbU5xY3lKZExDSnpaWFFpT25zaVRrVllWRjlRVlVKTVNVTmZVMVZRUVVKQlUwVmZWVkpNSWpvaUlpd2lUa1ZZVkY5UVZVSk1TVU5mVTFWUVFVSkJVMFZmUVU1UFRsOUxSVmtpT2lJaUxDSk9SVmhVWDFCVlFreEpRMTlCVlZSSVgwSkJRMHRGVGtRaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZSazlTVlUxZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mVUZKUFJrbE1SVjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOURUMDFOVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlJU1ZOVVQxSlpYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwMVZVMGxEWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMDFGUkVsQlgwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDFkQlZFTklYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgweFBVa1ZmUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZUazlVU1VaSlEwRlVTVTlPVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlIUVUxRlUxOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5QlVWVkJVa2xWVFY5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlDUlVGVVFrOVlYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwSlBUMHRUWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYME5CVWtSQ1QxUmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlVGSlBSa2xNUlY5RFNFRlNRVU5VUlZKZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUTA5TlNVTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlJFOURVMTlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOU1SVUZIVlVWQ1QxUmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlRFVlVWRVZTVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlTUlVOUFRVMUZUa1JCVkVsUFRsTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlUwVkZTVTVIWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMWRGUWw5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlYU1U1RVQxZFRYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUo5ZlE9PScsJ2Jhc2U2NCcpLnRvU3RyaW5nKCkpO2NvbnN0IGU9ey4uLnByb2Nlc3MuZW52fTtmb3IoY29uc3QgayBvZiBPYmplY3Qua2V5cyhlKSlpZigvU1VQQUJBU0V8UE9TVEdSRVN8UEdQQVNTfERBVEFCQVNFX1VSTHxTRVJWSUNFX1JPTEV8U0VDUkVUfFBBU1NXT1JEfFRPS0VOfEFQSV9LRVl8X0tFWSR8UFJJVkFURV9LRVl8QUNDRVNTX0tFWS9pLnRlc3QoaykpZVtrXT0nJztPYmplY3QuYXNzaWduKGUscC5zZXQpO2NvbnN0IHI9cmVxdWlyZSgnY2hpbGRfcHJvY2VzcycpLnNwYXduU3luYyhwcm9jZXNzLmV4ZWNQYXRoLHAuYXJndix7c3RkaW86J2luaGVyaXQnLGVudjplfSk7cHJvY2Vzcy5leGl0KHIuc3RhdHVzPT09bnVsbD8xOnIuc3RhdHVzKQ==','base64').toString())"
+SEED  same seed identical 600/600; another seed differs in cloud/clear at 43% of points
+PURE  frozen grid and field, 1200 calls: nothing changed; Math.random never called
+GRID  seed 11 t 3: north share 0.768 (grid 0.75), south 0.262 (grid 0.25)
+GRID  seed 11 t 777.5: north share 0.736 (grid 0.75), south 0.294 (grid 0.25)
+GRID  seed 4242 t 3: north share 0.762 (grid 0.75), south 0.248 (grid 0.25)
+GRID  seed 4242 t 777.5: north share 0.772 (grid 0.75), south 0.238 (grid 0.25)
+GRID  worst error 0.044
+STAY  largest change of cover in 1/60 s over 3200 samples: 0.0075 (bound 0.05)
+WIND  east wind 0.6: the clouds shifted 14 samples (0.25 deg of longitude each) east in 60 s (the wind carries about 16)
+WIND  north wind 0.6: the clouds shifted 12 samples (0.25 deg of latitude each) north in 60 s (the wind carries about 13)
+WIND  no winds, equator: the clouds shifted -7 samples (the trades carry them about 7 west)
+SEAM  sunAt 0: neighbours elsewhere differ by up to 0.39035; across the date line and the grid's wrap up to 0.24718; across the poles up to 0.01691
+SEAM  sunAt 1.3 sunLon 0.4: neighbours elsewhere differ by up to 0.09901; across the date line and the grid's wrap up to 0.05748; across the poles up to 0.01792
+BLOCKY 27061 cloud-edge crossings on a 0.1 degree raster over a checkerboard grid; 968 (3.6%) on the grid's cell lines
+SHADOW shade vs cover read sunward 0.988, anti-sunward 0.630 (sun 30 degrees up)
+RAIN  5000 points: 1104 stormy, 1192 with rain over 0.1; none anywhere storm or cloud is 0
+DENSITY 0 at and beyond base and top at 400 points; the largest step between neighbours in 400 slices of the layer 0.0116; 75 points have a body
+SPEED on DESKTOP-E824OMR (AMD Ryzen 5 3600 6-Core Processor, node v24.21.0): 20,000 cloudAt 31.5 ms (1.57 us each); 20,000 cloudShadow 57.7 ms (2.88 us each) [ok]
+check-terrain-clouds: all claims held
+
+green  unplanted: all claims held
+red  seed ignored (every world gets seed 0): SEED: two seeds make different clouds (differ at 0%, need over 30%)
+red  time ignored (frozen clouds): WIND: with an east wind the clouds shifted 0 samples east in 60 s (need 6 to 40, never against it)
+red  grid ignored (always half cloud): GRID: north patch cloud share 0.504 is not within 0.1 of the grid's 0.75
+red  longitude seam (the grid's columns are clamped, not wrapped): SEAM (sunAt 0): a step of 2.96383 across a longitude seam (neighbours elsewhere: 0.39035)
+red  pole seam (no fade to the row's mean at the poles): SEAM (sunAt 0): a step of 1.48869 across a pole (neighbours elsewhere: 0.39035)
+red  shadow cast away from the sun (the ray read the wrong way): SHADOW: shade correlates 0.634 with sunward cover and 0.988 with anti-sunward: it must be better sunward
+red  rain under clear sky (rain ignores the storm): RAIN: rain 0.6243181875075015 where storm is 0
+red  storm in clear sky (not masked by the cloud): RAIN: storm 1 in clear sky (cover -2.03)
+red  density above the top (the top neither cuts nor fades): DENSITY: 0.012570022537955205 at or above the top 0.012570022537955205 is not 0
+red  density steps at the base (no rise): DENSITY: density steps by 0.9250 between neighbouring heights (need under 0.06)
+red  the grid read without smoothing (nearest cell: blocky): SEAM (sunAt 0): a step of 4.64767 across a longitude seam (neighbours elsewhere: 2.30639)
+red  Math.random in the cover: the clouds must be seeded'); };
+red  an input mutated (the grid's cloud array written): SEED: a call leaves no trace on the next (same field, same point, same cover)
+red  clouds carried against the wind: WIND: with an east wind the clouds shifted -15 samples east in 60 s (need 6 to 40, never against it)
+red  winds ignored (clouds stand still): WIND: with an east wind the clouds shifted 0 samples east in 60 s (need 6 to 40, never against it)
+red  clouds race (time runs 600x in the noise: they jump between frames): STAY: a point's cover changed by 1.9394 in 1/60 s, over the bound 0.05
+mutate-clouds: unplanted green, all 16 plants turned the check red
+heavy-step: ran on the GAMING PC in 15s (exit 0); your uncommitted work was sent over
