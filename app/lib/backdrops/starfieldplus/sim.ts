@@ -193,6 +193,12 @@ export type StarState = {
   holesBorn: Hole[];
   /** R3: 1 for each sun its age made a DWARF (a younger age gives back only these, never one POWERS made). */
   agedDwarf: Uint8Array;
+  /**
+   * What this state has switched on beyond STARFIELDPLUS (2026-12-06: STARFIELDPLUS is frozen as tag `starfieldplus-1`;
+   * every addition reaches CYCLICAL OMEGA, STARFIELDPLUS-2, through these). All false unless `newStars` is given them;
+   * may be switched while running.
+   */
+  features: { terrain: boolean; skySound: boolean };
   atlasCount: number;
   newFind: number;
   /** MUSIC (STARFIELDPLUS-2 step 6, `./music.ts`): how swelled the sky is by what plays, 0 to 1, eased, times the knob. */
@@ -262,7 +268,13 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  * those systems by `makeHoles`), and where its atlas is kept (unset: nowhere, so another galaxy never marks THE universe's
  * finds; a store to keep one). Nothing given: THE universe, its holes and the browser's atlas, as STARFIELDPLUS has always had.
  */
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number };
+/**
+ * The additions a state may switch on (all off: STARFIELDPLUS as frozen). `terrain`: the planet followed, rocky with no bands,
+ * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings (R1205-18; read once it lands).
+ */
+export type StarFeatures = { terrain?: boolean; skySound?: boolean };
+
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures };
 
 export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
   const own = world.systems !== undefined;
@@ -330,6 +342,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     age: undefined,
     holesBorn: holes,
     agedDwarf: new Uint8Array(MOST_SYSTEMS),
+    features: { terrain: world.features?.terrain === true, skySound: world.features?.skySound === true },
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
@@ -2613,10 +2626,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0) drawRing(pixels, state, n, ring, size, true, close);
-      // TERRAIN (R1206-09, hook H1): with its gate on, the planet followed, rocky with no bands, is drawn by the terrain (its
+      // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
-      const world = close && TERRAIN.on && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      const world = close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;

@@ -108,8 +108,9 @@ export type Sandbox = {
   mostFree: number;
 };
 
-/** R4: the free-body cap a sandbox holds to: its `mostFree`, whole, from 1 to MOST_FREE_EVER (MOST_FREE when it is not a number). */
-export const freeCap = (sb: Sandbox): number => (Number.isFinite(sb.mostFree) ? Math.min(MOST_FREE_EVER, Math.max(1, Math.floor(sb.mostFree))) : MOST_FREE);
+/** R4: the free-body cap a sandbox holds to: its `mostFree`, whole, from 1 to MOST_FREE_EVER (Infinity: MOST_FREE_EVER; MOST_FREE when it is not a number). */
+export const freeCap = (sb: Sandbox): number =>
+  typeof sb.mostFree === 'number' && !Number.isNaN(sb.mostFree) ? Math.min(MOST_FREE_EVER, Math.max(1, Math.floor(sb.mostFree))) : MOST_FREE;
 
 /**
  * R4: moves the free bodies and the pushed systems through one substep of `h` seconds of the universe's time (negative when
@@ -173,11 +174,11 @@ function setMoving(sb: Sandbox, k: number): void {
   if (!sb.moving.includes(k)) sb.moving.push(k);
 }
 
-/** A new free body; past the most, the oldest goes. */
+/** A new free body; past the most, the oldest go (more than one when the cap was lowered since). */
 export function addFree(sb: Sandbox, kind: number, at: Vec, v: Vec, m: number, r: number, tone: number, heat: number): Free {
   const body: Free = { kind, x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, m, r, tone, heat, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
   sb.free.push(body);
-  if (sb.free.length > freeCap(sb)) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
+  for (const cap = freeCap(sb); sb.free.length > cap; ) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
   sb.touched = true;
   return body;
 }

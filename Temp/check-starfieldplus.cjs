@@ -2856,11 +2856,69 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const nan = ST.newStars(W, H);
   nan.sb.mostFree = Number.NaN;
   assert.deepEqual([fill(nan, 300), P.freeCap(nan.sb)], [160, 160], 'R4: a cap that is not a number is the 160');
+  nan.sb.mostFree = Number.POSITIVE_INFINITY;
+  assert.equal(P.freeCap(nan.sb), 2000, 'R4: a cap of Infinity is MOST_FREE_EVER');
+  nan.sb.mostFree = 50;
+  assert.equal(fill(nan, 1), 50, 'R4: a cap lowered while running holds from the next body added');
   const pic = picture(e, values);
   assert.ok(pic.length === W * H, 'R4: 2000 free bodies draw without trouble');
   d.sb.stepper = P.ownStep;
   engine.action(d, 'clear', values, env);
   assert.deepEqual([d.sb.free.length, d.sb.mostFree, d.sb.stepper === P.ownStep], [0, 500, true], 'R4: CLEAR empties the sandbox and keeps the stepper and the cap');
+}
+
+/* ------------------------------------------------------------------ 10e. FEATURES PER STATE (STARFIELDPLUS frozen; 2026-12-06) */
+{
+  // STARFIELDPLUS is frozen (tag starfieldplus-1): every addition reaches CYCLICAL OMEGA through per-state switches it leaves
+  // off. Unset (every pin here) all off; terrain on draws the followed rocky planet close up by TERRAIN, as its module gate does.
+  const T = require(path.join(OUT, 'starfieldplus/terrain/index.js'));
+  const [SW, SH] = [480, 270];
+  const env = { w: SW, h: SH, pointer: null, solids: [], random: Math.random };
+  const still = vals({ moments: 0, afterglow: 0 });
+  assert.equal(T.TERRAIN.on, false, 'features: the terrain module gate is off as shipped');
+  assert.deepEqual(ST.newStars(W, H).features, { terrain: false, skySound: false }, 'features: unset, all off');
+  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true, skySound: true } }).features, { terrain: true, skySound: true }, 'features: given, on');
+  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true } }).features, { terrain: true, skySound: false }, 'features: one given, the other off');
+
+  // Follow the first planet on the tour the terrain makes a world for, wheel in, and draw it still with terrain off and on.
+  const t = engine.init(env, still);
+  for (let n = 0; n < 30; n += 1) engine.step(t, still, env);
+  let found = false;
+  for (let n = 0; n < 250 && !found; n += 1) {
+    engine.action(t, n === 0 ? 'nearest' : 'next', still, env);
+    const k = t.visit.system;
+    const p = t.systems[k].planets.findIndex((planet, i) => i < Math.round(still.planets) && T.terrainWorld(t.terrain, t.systems, k, i) !== null);
+    if (p < 0) continue;
+    for (let m = 0; m < 300; m += 1) engine.step(t, still, env);
+    for (let m = 0; m <= p; m += 1) engine.action(t, 'follow', still, env);
+    for (let m = 0; m < 300; m += 1) engine.step(t, still, env);
+    found = t.visit.planet === p;
+  }
+  assert.ok(found, 'features: a rocky planet followed');
+  for (let n = 0; n < 6; n += 1) engine.action(t, 'zoom-in', still, env);
+  for (let m = 0; m < 200; m += 1) engine.step(t, still, env);
+  const draw = () => {
+    const px = new Uint32Array(SW * SH);
+    ST.renderStars(t, still, px, palette, { ...env, still: true });
+    return px;
+  };
+  const off = draw();
+  t.features.terrain = true;
+  let on = null;
+  for (let n = 0; n < 60; n += 1) on = draw(); // its tiles bake a little each frame
+  t.features.terrain = false;
+  const back = draw();
+  const changed = [];
+  for (let i = 0; i < on.length; i += 1) if (on[i] !== off[i]) changed.push(i);
+  let [mx, my] = [0, 0];
+  for (const i of changed) [mx, my] = [mx + (i % SW), my + Math.floor(i / SW)];
+  [mx, my] = [mx / Math.max(1, changed.length), my / Math.max(1, changed.length)];
+  const far = changed.reduce((most, i) => Math.max(most, Math.hypot((i % SW) - mx, Math.floor(i / SW) - my)), 0);
+  const areaR = Math.sqrt(changed.length / Math.PI);
+  assert.ok(changed.length > 500, `features: terrain on draws the followed planet another way (${changed.length} cells)`);
+  assert.ok(far < areaR * 1.35 + 3, `features: and only its disc (farthest ${far.toFixed(1)} from the middle, its disc's radius ${areaR.toFixed(1)})`);
+  assert.ok(back.every((v, i) => v === off[i]), 'features: switched off again, the picture as it was');
+  assert.equal(T.TERRAIN.on, false, 'features: and the module gate was never touched');
 }
 
 /* ------------------------------------------------------------------ 5k. SKYLINE and ATMOSPHERES (R1201-40 push 3): Temp/check-starfieldplus-skyline.cjs */
@@ -2886,6 +2944,7 @@ console.log('  closeup   : off is step 2 dot for dot, a far view unchanged, the 
 console.log('  r1        : (SPEC-starfield-3 R1) a universe per state: given nothing THE universe, its holes and the browser\'s atlas; given one, its own holes, its own atlas or none, THE store never touched; too many refused');
 console.log('  r3        : (SPEC-starfield-3 R3) an age per state: unset nothing changes; at 1 suns redder, about half DWARF (the same ones, a younger age gives back only its own), holes 2.5x (THE holes untouched); CLEAR keeps the age');
 console.log('  r4        : (SPEC-starfield-3 R4) a stepper hook and a free cap per state: unset STARFIELDPLUS\'s own step and 160; ownStep set = unset; a stepper moves, collisions stay; cap 500 holds, never past 2000; CLEAR keeps both');
+console.log('  features  : (STARFIELDPLUS frozen) per-state switches, all off unset; terrain on draws the followed rocky planet close up by TERRAIN, only its disc, off again as before, the module gate untouched');
 console.log('  discovery : the atlas kept and brought back, written once a find, NEW, UNVISITED goes to the one left, FORGET, the keys, rings on visited suns, FORGET ATLAS is the old sky');
 console.log('  music     : MUSIC 0 (and nothing playing) is step 5 dot for dot, loud music swells the glow and the drift, eases in and rests; PHOTO takes one picture and leaves the sky alone');
 console.log('  holes     : (STARFIELDPLUS-3 step 2) BLACK HOLES 0 is R1130-41 dot for dot (a hole added, near one, far from one too), the knob, twelve clear of every system, six at 50, the disc and the sky bent round it, a sun in front not bent, a ring, two images, no seam, nothing past its reach');
