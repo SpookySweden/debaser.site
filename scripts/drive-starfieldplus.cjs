@@ -577,11 +577,16 @@ async function terrainOnOmega(browser) {
     await shut();
   };
   // The thread's own word, from whichever worker runs the sky.
-  const seen = async () => {
-    for (const worker of page.workers()) {
-      const value = await worker.evaluate(() => globalThis.__debaserDriveSeen ?? null).catch(() => null);
-      if (value !== null && value.steps > 0) return value;
+  // Asked a few times (a worker mid-restart answers nothing); `null` only before the switch has reached a galaxy.
+  const seen = async (needed = true) => {
+    for (let tries = 0; tries < 10; tries += 1) {
+      for (const worker of page.workers()) {
+        const value = await worker.evaluate(() => globalThis.__debaserDriveSeen ?? null).catch(() => null);
+        if (value !== null && value.steps > 0) return value;
+      }
+      await sleep(200);
     }
+    assert.ok(!needed, 'the sky\'s thread answers the drive (__debaserDriveSeen, filled each step once the switch reached a galaxy)');
     return null;
   };
   const frame = async (name) => {
@@ -616,7 +621,7 @@ async function terrainOnOmega(browser) {
   let now = null;
   for (let n = 0; n < 10 && !(now?.can === true); n += 1) {
     await knob('follow', 3500);
-    now = await seen();
+    now = await seen(false);
     if (n === 4 && !(now?.can === true)) await knob('next', 6000);
   }
   assert.ok(now !== null, 'the drive switch reached the galaxy (the thread fills __debaserDriveSeen with features.terrain on)');
