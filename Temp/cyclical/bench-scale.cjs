@@ -58,7 +58,10 @@ function fileFor(url) {
   else if (p.startsWith('/three/')) file = path.join(ROOT, 'node_modules', 'three', p.slice(7));
   if (!file) return null;
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
-  if (!fs.existsSync(file)) return null;
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    console.error(`bench-scale: not served: ${p}`);
+    return null;
+  }
   return { body: fs.readFileSync(file), type: 'text/javascript' };
 }
 
