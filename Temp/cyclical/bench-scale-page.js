@@ -49,7 +49,7 @@ const VARIANTS = [
   [
     'A + B (grid, cardForces)',
     () => {
-      const cf = cardForces();
+      const cf = cardForces({ least: 0 });
       return { stepper: makeLiveStepper({ forces: cf }), cf };
     },
   ],
@@ -118,7 +118,7 @@ async function main() {
     }
   }
   say('--- the free bodies\' pull alone, ms per call (median of 40 samples of 8 calls, after 10 warm-up calls) ---');
-  const cf = cardForces();
+  const cf = cardForces({ least: 0 });
   say(`card path: ${cf.path}${cf.reason ? ` (${cf.reason})` : ''}`);
   for (const n of BODIES) {
     seed = 99 + n;

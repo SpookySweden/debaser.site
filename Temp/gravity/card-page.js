@@ -55,7 +55,7 @@ async function main() {
 
   // 1. Against allPairs at 64, 512 and 1,000 bodies, one cardForces over all three sizes (the kit grows) and back to 64.
   {
-    const cf = cardForces();
+    const cf = cardForces({ least: 0 });
     ok(cf.path === 'card' && cf.reason === '', 'card path', `path ${cf.path}, reason "${cf.reason}"`);
     for (const [n, size] of [[64, 2], [512, 20], [1000, 20], [64, 2]]) {
       const w = cloud(n, size);
@@ -84,7 +84,7 @@ async function main() {
     cf.dispose();
   }
 
-  // 1b. `least`: a crowd under it goes to the CPU (pairsOrOctree's numbers exactly), one over it to the card.
+  // 1b. `least` (400 unless given): a crowd under it goes to the CPU (pairsOrOctree's numbers exactly), one over it to the card.
   {
     const cf = cardForces({ least: 600 });
     const small = cloud(512, 20);
@@ -97,6 +97,22 @@ async function main() {
     cf(big);
     pairsOrOctree()(refBig);
     ok(!same(big, refBig, 700) && worst(big, refBig, 700) <= 1e-4, 'a crowd over least runs on the card', `worst against the CPU ${worst(big, refBig, 700).toExponential(2)}`);
+    cf.dispose();
+  }
+
+  // 1c. The default least is 400: 300 bodies on the CPU (exact numbers), 500 on the card.
+  {
+    const cf = cardForces();
+    const small = cloud(300, 20);
+    const refSmall = copyOf(small);
+    cf(small);
+    pairsOrOctree()(refSmall);
+    ok(same(small, refSmall, 300), 'by default 300 bodies run on the CPU (exact numbers)', same(small, refSmall, 300) ? 'identical' : 'different');
+    const big = cloud(500, 20);
+    const refBig = copyOf(big);
+    cf(big);
+    pairsOrOctree()(refBig);
+    ok(!same(big, refBig, 500), 'by default 500 bodies run on the card', 'float32 numbers, not the CPU's');
     cf.dispose();
   }
 
@@ -115,7 +131,7 @@ async function main() {
   // 3. A lost context falls back on the next call.
   {
     const c = canvas();
-    const cf = cardForces({ canvas: c });
+    const cf = cardForces({ canvas: c, least: 0 });
     const w = cloud(256, 20);
     cf(w);
     ok(cf.path === 'card', 'the card runs before the loss', cf.path);
@@ -139,7 +155,7 @@ async function main() {
   // 4. dispose loses the context.
   {
     const c = canvas();
-    const cf = cardForces({ canvas: c });
+    const cf = cardForces({ canvas: c, least: 0 });
     cf(cloud(100, 20));
     const gl = c.getContext('webgl2');
     ok(!gl.isContextLost(), 'live before dispose', 'context alive');

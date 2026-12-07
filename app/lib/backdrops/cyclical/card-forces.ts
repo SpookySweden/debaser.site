@@ -7,7 +7,7 @@
  * from the origin), every body sums the softened pull of every other as `allPairs` does (nbody.ts: the same softening,
  * the same G), and the accelerations are read back SYNCHRONOUSLY into the world's ax/ay/az in the same call (live-step
  * needs the pull the moment it asks; unlike gpu-gravity.ts there is no frame of lateness). A synchronous read waits for
- * the card, so on a small crowd the CPU may be quicker: `least` hands crowds under it to the CPU.
+ * the card, so on a small crowd the CPU is quicker: `least` (default 400) hands crowds under it to the CPU.
  *
  * Kinds are not sent: gravity does not depend on them (a hole's strength is already in `w.m`).
  *
@@ -24,6 +24,9 @@ import { type Forces, type World } from './nbody';
 import { pairsOrOctree } from './octree';
 import { probe } from './gpu-gravity';
 
+/** Measured on the gaming PC (RTX 3060, Chrome, Temp/cyclical/bench-scale.cjs): one card call is about 0.4 ms whatever the crowd, the CPU's pass is that long at about 350 bodies. */
+export const MOST_CPU = 400;
+
 export type CardForces = Forces & {
   readonly path: 'card' | 'cpu';
   /** Why it runs on the CPU ('' while on the card). */
@@ -36,7 +39,7 @@ export type CardForcesOptions = {
   probe?: () => boolean;
   /** The hidden canvas to compute on (one of its own by default). */
   canvas?: OffscreenCanvas | HTMLCanvasElement;
-  /** Crowds smaller than this go to the CPU (default 0: always the card). */
+  /** Crowds smaller than this go to the CPU (default 400: measured, the card's round trip costs more than the CPU's pass below about that). */
   least?: number;
   /** The CPU path to fall back to (`pairsOrOctree()` by default). */
   cpu?: Forces;
@@ -85,7 +88,7 @@ function makeCanvas(): OffscreenCanvas | HTMLCanvasElement | null {
 /** The pull of the free bodies on each other, on the card in one pass a call, or on the CPU when the card can't. */
 export function cardForces(opts: CardForcesOptions = {}): CardForces {
   const cpu: Forces = opts.cpu ?? pairsOrOctree();
-  const least = opts.least ?? 0;
+  const least = opts.least ?? MOST_CPU;
   let reason = '';
   let renderer: WebGLRenderer | null = null;
   let gl: WebGL2RenderingContext | null = null;
