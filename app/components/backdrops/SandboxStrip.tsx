@@ -8,6 +8,8 @@ import {
   cycleMs,
   gliding,
   momentAt,
+  REWIND_ACTION,
+  REWIND_S,
   sandboxAction,
   sandboxNow,
   scrubTo,
@@ -181,6 +183,9 @@ function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: nu
         <span className="text-ink-bar">TIME</span>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: togglePause(sandboxNow().clock, Date.now()) })} data-sandbox-key="pause" aria-pressed={paused} data-explain={paused ? 'RUNS THE UNIVERSE ON AGAIN ON YOUR OWN CLOCK, FROM THE MOMENT IT STOPPED AT' : 'STOPS THE UNIVERSE WHERE IT IS SO YOU CAN LOOK, ZOOM AND DROP THINGS INTO A STILL MOMENT'}>
           {paused ? '[ > ]' : '[ || ]'}
+        </button>
+        <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', REWIND_ACTION)} data-sandbox-key="rewind" data-explain={`INSIDE A GALAXY, TAKES WHAT YOU ADDED BACK ${REWIND_S} SECONDS, UP TO TWO MINUTES: CRASHES AND MERGES UNDONE`}>
+          [ &lt; ]
         </button>
         {SPEEDS.map((each, i) => (
           <button

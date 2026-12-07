@@ -178,6 +178,9 @@ export const CALM: Sandbox = { on: false, clock: SHARED, tool: 'look' };
 
 /** The action that carries it to the sky's thread (`sandbox {...}`), and back from it. */
 export const SANDBOX_ACTION = 'sandbox';
+/** Push 4 (SPEC-starfield-3): `[ < ]`, inside a galaxy, takes what POWERS added back REWIND_S seconds (up to two minutes). */
+export const REWIND_ACTION = 'rewind';
+export const REWIND_S = 5;
 export function sandboxAction(sandbox: Sandbox): string {
   return `${SANDBOX_ACTION} ${JSON.stringify(sandbox)}`;
 }

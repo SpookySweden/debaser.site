@@ -8,7 +8,8 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
 import { SCALES } from './readout';
-import { readSandboxAction } from './sandbox';
+import { readSandboxAction, REWIND_ACTION, REWIND_S } from './sandbox';
+import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
@@ -82,6 +83,9 @@ export type OmegaState = {
   veilDue?: boolean;
   /** D9 (a), the prefetch's own state and columns (made on the first cosmos step with a pointer). */
   ahead?: Ahead | null;
+  /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
+  rewind?: Rewind | null;
+  liveS?: number;
 };
 
 /** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
@@ -316,6 +320,8 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   state.fade = 0;
   state.veil = null;
   state.veilDue = true;
+  state.rewind = newRewind();
+  state.liveS = 0;
   // Motion off: no steps run between the still frames, so the hand-over is made at once, the galaxy let settle as
   // STARFIELDPLUS lets its own (its `stillSteps`).
   if (env.still === true) {
@@ -392,6 +398,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const gv = galaxyValues(state, values);
     starfieldplusEngine.step(galaxy, gv, env);
     if (state.rung === 'in') holdFar(galaxy, gv);
+    // Push 4: a snapshot of what POWERS added once a second (nothing while the galaxy is as it was made).
+    if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
+      state.liveS = (state.liveS ?? 0) + 1 / 60;
+      if (galaxy.sb.touched) rewindTick(state.rewind, galaxy.sb, state.liveS);
+    }
   }
   if (state.rung === 'in' || state.rung === 'out') {
     state.fade += 1;
@@ -443,6 +454,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
   }
+  // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
+  if (action === REWIND_ACTION && state.rung !== 'galaxy') return;
   if (state.rung === 'cosmos') {
     // The wheel dives into the dot under the pointer. The + key (which zooms at the middle) has nothing to aim with, and at the
     // deepest zoom the dots lie some 40 cells apart: it dives into the dot nearest the middle, anywhere on the screen.
@@ -460,6 +473,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   }
   const galaxy = state.galaxy;
   if (state.rung !== 'galaxy' || galaxy === null) return;
+  // Push 4: `[ < ]` takes what POWERS added back a few seconds (the cosmos rewinds by its own TIME bar).
+  if (action === REWIND_ACTION) {
+    if (state.rewind !== null && state.rewind !== undefined) rewindBack(state.rewind, galaxy.sb, REWIND_S);
+    return;
+  }
   if ((action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)) {
     climb(state, values, env);
     return;
