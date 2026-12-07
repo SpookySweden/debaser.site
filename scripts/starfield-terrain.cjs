@@ -419,6 +419,9 @@ const LOW = [
   { name: 'SKY 1.1', away: 1.1 },
   { name: 'TERRAIN 1.03', away: 1.03 },
   { name: 'TERRAIN 1.01', away: 1.01 },
+  // (T5 RAYCAST) lower, where the ground stands up against the sky: toward the 1.0015 floor.
+  { name: 'TERRAIN 1.005', away: 1.005 },
+  { name: 'TERRAIN 1.002', away: 1.002 },
 ];
 
 /** A facing-frame vector in the planet's frame (as globe.ts turns it: F, then the lean, then the spin). */
@@ -468,10 +471,24 @@ function printLow(L, args) {
       }
       if (best >= 0) g = [net.P[best * 3], net.P[best * 3 + 1], net.P[best * 3 + 2]];
     }
+    // (T5 RAYCAST) TERRAIN_AT=range: beside the world's highest ground (of 20,000 points), so the ranges stand against the sky.
+    if (at === 'range') {
+      const pts = L.T.fibonacci(20000);
+      let best = 0;
+      let top = -Infinity;
+      for (let n = 0; n < 20000; n += 1) {
+        const h = L.T.sample(one.world, pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2], 0.005, false);
+        if (h > top) {
+          top = h;
+          best = n;
+        }
+      }
+      g = [pts[best * 3], pts[best * 3 + 1], pts[best * 3 + 2]];
+    }
     const stageAt = (low) => {
-      // Over a river, stand two heights south of it so it lies ahead (the camera looks north).
+      // Over a river (or before the highest range), stand two heights south of it so it lies ahead (the camera looks north).
       let s = g;
-      if (at === 'river' || at === 'inland') {
+      if (at === 'river' || at === 'inland' || at === 'range') {
         const back = 2 * (low.away - 1);
         const nx = -g[0] * g[1];
         const ny = 1 - g[1] * g[1];

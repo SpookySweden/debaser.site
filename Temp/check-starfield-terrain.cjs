@@ -70,6 +70,10 @@
  *            rivers and none without; valleys carved, never raised; a lake's samples all at its one level; an ice world's
  *            rivers frozen, an airless world's none; coming in by slices (the live way) the settled frame is the same as
  *            with the rivers baked at once, and dry before
+ *   COASTMATCH  a terrain camera at 1.01 and 1.003 over a coast, the ground standing up (raycast.ts): the sea lies flat where
+ *            planet.ts has it, and level ground is met where the smooth sphere's ray meets it (COAST_SHARE each), as from orbit
+ *   LODSEAM     heights.ts (raycast.ts's ground): coming down a 3% footprint step at a time the height never steps more than
+ *            LODSEAM_SHARE of the difference between two neighbouring tile levels (the next level morphs in)
  *   FOG         fogOf is 0 in raised ground, far out, at noon and in the dark, grows with depth, at most FOG_MOST, with no
  *            step over FOG_STEP as the footprint shrinks; drawn, it changes FOG_SHARE of the ground low over the temperate
  *            world at morning, and nothing at noon, at night, over a desert world or from 1.4 radii
@@ -139,6 +143,16 @@ const KIND_GAP = 100;
 const FOG_STEP = 0.03;
 /** RIVERS: the land samples near the greatest river and on lakes that must be water. */
 const RIVER_WATER = 20;
+/** LODSEAM: land points walked down, and the most of a level's difference one 3% step may take. */
+const LODSEAM_POINTS = 24;
+const LODSEAM_SHARE = 0.3;
+/**
+ * COASTMATCH: the share of sea samples that must lie flat, and of level ground met where the sphere meets it (within COAST_FP
+ * footprints). 3, not 2: raycast.ts walks each column in one plane (its stated limit), and at 1.003 the bottom rows of the
+ * screen land 2.0 to 2.5 footprints aside (18 of 604 on the first run), a smooth shift underfoot, never a seam.
+ */
+const COAST_SHARE = 0.98;
+const COAST_FP = 3;
 const FOG_SHARE = 0.05;
 const FOG_SPOTS = [
   [0.3, 0.5, 0.81],
@@ -1726,6 +1740,153 @@ function claims(L) {
     claim('RIVERS', sawDry && settledB && differ === 0, `coming in by slices the frame ${settledB ? 'settled' : 'never settled'} after ${frames} frames with ${differ} cells unlike rivers baked at once (wanted the same, and dry first: ${sawDry})`);
   }
   {
+    // COASTMATCH (T5, SPEC T5: "a coast in TERRAIN matches the same coast seen from orbit"): a terrain camera at 1.01 and
+    // 1.003 over a coast of the temperate world, the ground standing up (raycast.ts through globe.ts). A coast lies at the
+    // sea's level, where the ground has no height: so the sea must lie flat where planet.ts has it (every sample whose
+    // ground point planet.ts calls clearly sea has no height), and ground with no height must be met where the smooth
+    // sphere's ray meets it (within COAST_FP footprints), as from orbit. Hills hiding the sea behind them are counted.
+    const W = 240;
+    const H = 135;
+    const FOV = 0.5;
+    const spin = 0.9;
+    const tilt = 0.2;
+    const pixels = new Uint32Array(W * H);
+    const pts = T.fibonacci(3000);
+    let coast = -1;
+    for (let n = 0; n < 3000 && coast < 0; n += 1) {
+      const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
+      const h = T.sample(temperate, ...p, 0.005, false);
+      // A coast with high ground near: land a little north (ahead of the camera), sea at the camera.
+      if (h >= 0) continue;
+      for (const d of [0.005, 0.01, 0.02, 0.03]) {
+        const q = [p[0], p[1] + d, p[2]];
+        const ql = Math.hypot(...q);
+        if (T.sample(temperate, q[0] / ql, q[1] / ql, q[2] / ql, 0.005, false) > 0.15) coast = n;
+      }
+    }
+    let flat = 0;
+    let sea = 0;
+    let same = 0;
+    let level = 0;
+    let hidden = 0;
+    let raised = 0;
+    let hits = 0;
+    for (const away of [1.01, 1.003]) {
+      const ts = T.makeTerrainState();
+      const cam = T.makeCamera(pts[coast * 3], pts[coast * 3 + 1], pts[coast * 3 + 2], 0, 1, 0, away, 0.00005);
+      for (let f = 0; f < 240; f += 1) T.cameraStep(cam, 1 / 60, FOV);
+      const b = T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin, tilt, airHeight: 0.04, fovHalf: FOV, camera: b, lx: -0.3, ly: -0.6, lz: -0.74 });
+      for (let n = 0; n < 60; n += 1) {
+        pixels.fill(0);
+        const s = T.terrainDraw(ts, temperate, pixels, W, H, { ...v, clock: 100 + n });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      const L = T.rayLast();
+      if (L === null) continue;
+      const { grid, cam: C, k, us, vs } = L;
+      const pitch = Math.abs(us[1] - us[0]);
+      for (let r = 0; r < grid.rows; r += 1) {
+        for (let c = 0; c < grid.cols; c += 1) {
+          const i = r * grid.cols + c;
+          if (grid.hit[i] !== 1) continue;
+          hits += 1;
+          if (grid.lift[i] > 0) raised += 1;
+          const g = toPlanet(spin, tilt, grid.gx[i], grid.gy[i], grid.gz[i]);
+          if (T.sample(temperate, ...g, 0.002, false) < -0.02) {
+            sea += 1;
+            if (grid.lift[i] <= 1e-9) flat += 1;
+          }
+          // The smooth sphere's ray for this sample (camRay's arithmetic).
+          let dx = C[9] + (us[c] * C[3] + vs[r] * C[6]) * k;
+          let dy = C[10] + (us[c] * C[4] + vs[r] * C[7]) * k;
+          let dz = C[11] + (us[c] * C[5] + vs[r] * C[8]) * k;
+          const dn = Math.hypot(dx, dy, dz);
+          dx /= dn;
+          dy /= dn;
+          dz /= dn;
+          const bb = C[0] * dx + C[1] * dy + C[2] * dz;
+          const disc = bb * bb - (C[0] * C[0] + C[1] * C[1] + C[2] * C[2] - 1);
+          const t = disc >= 0 ? -bb - Math.sqrt(disc) : -1;
+          if (t <= 0) continue;
+          const sx = C[0] + t * dx;
+          const sy = C[1] + t * dy;
+          const sz = C[2] + t * dz;
+          const sg = toPlanet(spin, tilt, sx, sy, sz);
+          if (grid.lift[i] <= 1e-9) {
+            level += 1;
+            const apart = Math.acos(Math.min(1, sx * grid.gx[i] + sy * grid.gy[i] + sz * grid.gz[i]));
+            if (apart <= COAST_FP * k * pitch * t) same += 1;
+          } else if (T.sample(temperate, ...sg, 0.002, false) < -0.02) hidden += 1;
+        }
+      }
+    }
+    coastSeen.push({ flat: flat / Math.max(1, sea), sea, same: same / Math.max(1, level), level, hidden, raised: raised / Math.max(1, hits) });
+    if (process.env.TERM_DEBUG) console.log('COASTMATCH', JSON.stringify(coastSeen.at(-1)), 'coast point', coast);
+    claim(
+      'COASTMATCH',
+      coast >= 0 && sea >= 200 && level >= 200 && flat / sea >= COAST_SHARE && same / level >= COAST_SHARE && raised / hits >= 0.05,
+      `coast ${coast}: sea flat ${flat}/${sea}, level ground where the sphere meets it ${same}/${level}, raised ${(raised / Math.max(1, hits) * 100).toFixed(1)}%`,
+    );
+  }
+  {
+    // LODSEAM (T5, heights.ts): coming down, the height raycast.ts stands on slides from one tile level to the next with no
+    // step. Land points, the footprint from 0.01 down to 1e-6 a 3% step at a time, every tile baked: the worst step at each
+    // point against the biggest difference between two neighbouring levels there (what a level would jump by unmorphed).
+    const wt = T.makeWorldTiles(temperate, true);
+    const bake = () => {
+      for (let n = 0; n < 40 && wt.wanted.length > 0; n += 1) T.bakeSome(wt, 0, 1e9, () => 0, 1);
+    };
+    const read = (x, y, z, fp) => {
+      let h = T.heightAt(wt, x, y, z, fp, 1, 1e6);
+      for (let n = 0; n < 20 && wt.wanted.length > 0; n += 1) {
+        bake();
+        h = T.heightAt(wt, x, y, z, fp, 1, 1e6);
+      }
+      return h;
+    };
+    const levelHeight = (x, y, z, level) => {
+      T.faceOf(x, y, z);
+      const face = T.FA[0];
+      const a = T.FA[1];
+      const b = T.FA[2];
+      let t = T.finest(wt, face, a, b, level, 1);
+      for (let n = 0; n <= level && t.level < level; n += 1) {
+        bake();
+        t = T.finest(wt, face, a, b, level, 1);
+      }
+      return Math.max(0, T.readTile(t, t.height, a, b));
+    };
+    let ratio = 0;
+    let worstStep = 0;
+    let tried = 0;
+    for (let n = 0; n < 3000 && tried < LODSEAM_POINTS; n += 11) {
+      const [x, y, z] = P(n);
+      if (T.sample(temperate, x, y, z, 0.01, false) < 0.05) continue;
+      let jump = 0;
+      let prev = levelHeight(x, y, z, 0);
+      for (let l = 1; l <= T.MOST_LEVEL; l += 1) {
+        const h = levelHeight(x, y, z, l);
+        jump = Math.max(jump, Math.abs(h - prev));
+        prev = h;
+      }
+      if (jump < 1e-3) continue;
+      tried += 1;
+      let worst = 0;
+      let last = read(x, y, z, 0.01);
+      for (let fp = 0.01 * 0.97; fp > 1e-6; fp *= 0.97) {
+        const h = read(x, y, z, fp);
+        worst = Math.max(worst, Math.abs(h - last));
+        last = h;
+      }
+      worstStep = Math.max(worstStep, worst);
+      ratio = Math.max(ratio, worst / jump);
+    }
+    lodseamSeen.push({ ratio, worstStep, tried });
+    if (process.env.TERM_DEBUG) console.log('LODSEAM', ratio.toFixed(3), worstStep.toExponential(2), tried);
+    claim('LODSEAM', tried >= LODSEAM_POINTS && ratio <= LODSEAM_SHARE, `coming down the height steps ${(ratio * 100).toFixed(0)}% of a level's difference at once (${tried} points)`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -1773,6 +1934,10 @@ const dunesSeen = [];
 const fogSeen = [];
 /** RIVERS's measures (the first run's). */
 const riversSeen = [];
+/** LODSEAM's measures. */
+const lodseamSeen = [];
+/** COASTMATCH's measures. */
+const coastSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -1867,6 +2032,8 @@ const MUTATIONS = [
   { name: 'rivers never frozen', file: 'tiles.js', from: /FROZEN\.has\(t\.biome\[k\]\) \|\| w\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
   { name: 'no green banks (river nearness ignored)', file: 'tiles.js', from: /if \(depth > 0 && RO\.carve \/ depth > jitter\)\s*t\.biome\[k\] = [^;]*;/, to: '', red: ['RIVERS'] },
   { name: 'green banks outside the valleys (dry ground greened anywhere)', file: 'tiles.js', from: /else if \(RO\.carve > 0 && BANKS\.has\(t\.biome\[k\]\)\) \{([\s\S]*?)RO\.carve \/ depth > jitter/, to: 'else if (BANKS.has(t.biome[k])) {$1 1 > jitter', red: ['RIVERS'] },
+  { name: "the raycast's heights read in the wrong frame (M, not its transpose)", file: 'globe.js', from: /M\[0\] \* x \+ M\[1\] \* y \+ M\[2\] \* z, M\[3\] \* x \+ M\[4\] \* y \+ M\[5\] \* z, M\[6\] \* x \+ M\[7\] \* y \+ M\[8\] \* z/, to: 'M[0] * x + M[3] * y + M[6] * z, M[1] * x + M[4] * y + M[7] * z, M[2] * x + M[5] * y + M[8] * z', red: ['COASTMATCH'] },
+  { name: 'no morph between tile levels (heights.ts)', file: 'heights.js', from: /const m = smooth\(1 - exports\.MORPH, 1, level - l0\);/, to: 'const m = 0;', red: ['LODSEAM'] },
   // T4b: the dunes (no fade; along the wind; sand everywhere; no slip face; the bend left out of the slope).
   { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
   { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
@@ -1894,7 +2061,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR; T5 RIVERS (${riversSeen[0]?.waterOnLand} land samples water, ${riversSeen[0]?.carved} carved, ${riversSeen[0]?.lakeSamples} on lakes all flat, ${riversSeen[0]?.iceFrozen} frozen on ice, ${riversSeen[0]?.greened} banks greened, sliced settled in ${riversSeen[0]?.frames} frames) FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR; T5 RIVERS (${riversSeen[0]?.waterOnLand} land samples water, ${riversSeen[0]?.carved} carved, ${riversSeen[0]?.lakeSamples} on lakes all flat, ${riversSeen[0]?.iceFrozen} frozen on ice, ${riversSeen[0]?.greened} banks greened, sliced settled in ${riversSeen[0]?.frames} frames) COASTMATCH (sea flat ${((coastSeen[0]?.flat ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.sea}, level ground where the sphere meets it ${((coastSeen[0]?.same ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.level}, ${coastSeen[0]?.hidden} sea samples hidden by hills, ${((coastSeen[0]?.raised ?? 0) * 100).toFixed(1)}% raised) LODSEAM (worst step ${((lodseamSeen[0]?.ratio ?? 0) * 100).toFixed(0)}% of a level's difference, ${lodseamSeen[0]?.tried} points) FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
 
 if (MUTANTS) {
   let survived = 0;

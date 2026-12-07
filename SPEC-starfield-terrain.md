@@ -179,7 +179,8 @@ coordinator, push on the coordinator's word, deploy-status, npm run read, docs/S
    not change as the clock runs; a zoom adds dots without moving the old ones).
 7. **T7 OMEGA AND THE LOOK PASS (S):** the per-state API checked from CYCLICAL's wrapper (a galaxy's world lands the same
    as STARFIELDPLUS's), the look pass on the coordinator's notes from the sheets, the budget re-measured on SERVER and
-   the PC, PRESENTABLE's terrain step.
+   the PC, PRESENTABLE's terrain step. It owns T5c's speed gap (As built, "THE SPEED GAP"): every height from 1.03 to
+   1.002 under DESCENT's ceilings on SERVER before `TERRAIN.on` turns on for visitors.
 8. **T8 GAS GIANTS, RINGS, ANOMALIES (M; DESCENT 7b on the new globe):** cloud tops among moving bands, the ring's
    particle disc flown through, anomaly patterns. The coordinator decides whether this is the TERRAIN builder's or the
    STARFIELD lane's (it shares the globe and air: I'd give it to TERRAIN).
@@ -414,4 +415,44 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   first: no thin lines, the lines popping in, the lines seen from orbit, no green banks, banks outside the valleys.
   Found on the way: a line about a sample wide with a half-footprint edge jumped 0.19 between points 3e-6 apart as the
   meander bent it (the rivers check's seam claim): the edge is now a footprint soft close in. Prints:
-  `TERRAIN_AT=river|inland`. Still T5: `raycast.ts`.
+  `TERRAIN_AT=river|inland`.
+- **T5c: THE GROUND STANDS UP (RAYCAST)** (2026-12-07, behind `TERRAIN.on`; on the TERRAIN branch, not pushed: Luke's "API runs only" holds pushes until 2026-12-11). Through a camera under 1.03 radii the hills
+  stand up and hide what is behind them. `terrain/raycast.ts` came from an API run (`omega-api-raycast-head.md`, its
+  report `Temp/cloud/REPORT-terrain-raycast-api.md`, its own check `Temp/check-terrain-raycast.cjs`): Voxel-Space-style
+  columns, one plane per sample column through the camera, walked over the sphere near to far with a y-buffer, the
+  ground met exactly between march points, a step of one footprint (growing with distance). Added here: the march's
+  `step` (globe.ts walks 2 footprints and reads the heights as smooth, so nothing finer than a step flickers) and each
+  column's skyline `top` (the highest view angle the ground reached, finer than the rows, so only the sample rows are
+  filled and a ridge's line is still placed to the cell). `terrain/heights.ts` reads the height from the baked tiles at
+  a footprint: the continuous level whose samples are a footprint apart, the next level fading in over the last half of
+  each octave (no LOD seam coming down), a new tile dissolving in from its parent's height, the sea at 0. globe.ts: from
+  1.03 the heights grow in to all of them at 1.02 (a smoothstep), drawn as tall as the light draws the relief close in;
+  the camera rides that far above the ground under it; hits are drawn from the grid, a miss just over a ridge stands on
+  its top, and at the horizon a cell is ground below the line drawn between the columns' skylines. Claims: COASTMATCH (at
+  1.01 and 1.003 over a temperate coast the sea lies flat, 307 of 307 samples, and level ground is met where the smooth
+  sphere meets it, 638 of 638 within 3 footprints; 87% of hits raised), LODSEAM (coming down from a footprint of 0.01 to
+  1e-6 the worst step is 11% of a level's difference, 24 points), the raycast check's 9 (4b SKYLINE new: the first row met
+  is the first at or below the skyline, which does not move with ten times the rows). Red first: heights read in the
+  wrong frame (sea flat 1 of 337), no morph between levels, the skyline taken where the ground starts, the skyline part of
+  a row low; the raycast check's 17 plants. Limits (the API's, judged in the prints): each column walked in one plane, so
+  at 1.003 the bottom rows land up to 2.5 footprints aside (a smooth shift underfoot, never a seam); vertical streaks on
+  steep faces. Found on the way: the heights first asked for the tiles they read (as the ground does), so under a settled
+  view the bake queue kept going and two draws of the same state differed (STARFIELD's descent check, "no hole bends the
+  view": 795 cells, 216 with the camera lift alone); globe.ts now reads them without asking (`heightAt(..., ask)`), only
+  what the drawn ground asked for, the coarser tile standing in elsewhere (the prints unchanged). Prints:
+  `TERRAIN_AT=range` (before the highest range), LOW rows at 1.005 and 1.002.
+  **THE SPEED GAP (open, T7 owns it; coordinator-1206, 2026-12-07):** the terrain frame is over DESCENT's ceilings (median
+  9.39 ms, 95% under 12 ms). terrainDraw at 1366, the median of 20 settled frames, gaming PC alone, the print's default
+  spot over s3p1 (heavy-step does not carry `TERRAIN_AT` to the PC; both columns there), the five lights:
+
+  | height | before the cuts | after |
+  |---|---|---|
+  | 1.03 (no raycast) | 8.2-11.2 ms | 8.2-11.0 ms |
+  | 1.01 | 25.2-29.2 ms | 14.2-17.4 ms |
+  | 1.005 | 28.1-32.4 ms | 15.7-19.3 ms |
+  | 1.002 | 30.0-35.0 ms | 16.1-19.9 ms |
+
+  (SERVER, the march alone at 1.01: 12 ms first, 4.7 ms after.) `TERRAIN.on` (and OMEGA's `features.terrain`) does not
+  turn on for visitors until every height (1.03, 1.01, 1.005, 1.002) meets DESCENT's ceilings, measured on SERVER. In T7
+  PRESENTABLE's speed step: try columns 2 strides wide (about 3 ms less; the ridge from 152 points across the screen to
+  76) with other cuts, the coarser ridge judged by eye in a picture pair.
