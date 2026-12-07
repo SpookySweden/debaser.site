@@ -9,9 +9,8 @@
  *     That plane cuts the unit planet in a circle. The ground is walked along that circle from the point nearest the camera
  *     outward, on each side of it (the side that looks away from the horizon only matters to a camera looking down).
  *   - Each march point is the circle's point lifted by the ground's height, (1 + h) q, seen from the camera at the angle psi it
- *     makes IN the plane (atan2, unwrapped so it never jumps: a point behind a downward camera is no special case). A sample
- *     row's ray is that same angle, atan(v k / |A|). The y-buffer is the farthest angle reached so far: a row is filled the
- *     first time the walk passes it, so what a nearer hill hides is never met.
+ *     makes IN the plane. A sample row's ray is that same angle, atan(v k / |A|). The y-buffer is the farthest angle reached
+ *     so far: a row is filled the first time the walk passes it, so what a nearer hill hides is never met.
  *   - A row is filled by meeting its ray with the straight piece between the two march points that straddle it (exact for
  *     that piece, so no stair steps and nothing to rotate or round), then taking the ground point, height and distance there.
  *   - The step is one sample's footprint at the point's distance (fp = k * pitch * distance, radians) over the circle's radius:
@@ -20,6 +19,15 @@
  *   - Rows no ground reaches are misses: the nearest point of the unit sphere to the ray and how high the ray passes it,
  *     as globe.ts's camRay gives them.
  * With every height 0 it gives camRay's answers (hit flag, point within a fraction of a footprint, t, gap).
+ *
+ * THE SPEED (TERRAIN-API-RAYSPEED; the answers are the earlier version's, to rounding): no atan2 per row or per step. A
+ * point's view angle is kept as a KEY with the same order as the angle: the tangent b / a when the point lies within a quarter
+ * turn of forward (the only place a row can be), else plus or minus Infinity (beyond the screen on the upper or the lower side;
+ * which side is kept by counting the turns the point makes about the camera, a crossing of the backward axis). A row is met
+ * when its tangent v k / |A| is passed, no angle between. The circle's points come from a rotation recurrence (the step's
+ * cos and sin by a short series, the rotation applied to the last point's pair), re-anchored on the exact cos and sin every
+ * RE_ANCHOR steps, so the error never grows; the horizon's cos and sin are rho / m and its complement, no trig. Which way is
+ * far comes from one cross product, and the first point (the same for both sides) is asked of heightAt once.
  *
  * KNOWN LIMITS: the lifted point leaves its column's plane by h * (the plane's distance from the planet's middle): a few
  * thousandths of a footprint on a high camera, nothing on a low one, and it is ignored. A column whose plane skims the
@@ -37,9 +45,14 @@ const FP_MIN = 1e-7;
 const MAX_STEPS = 4000;
 /** How far (radians of view angle) a side's start may lie past the screen before the side is skipped. */
 const SKIP_MARGIN = 0.3;
-const TWO_PI = Math.PI * 2;
 /** Just inside a quarter turn (the skyline's angle is clamped to it before its tangent). */
 const HALF_PI = Math.PI / 2 - 1e-6;
+/** The tangent of that angle: the skyline's key is clamped to plus or minus it. */
+const TAN_HALF = Math.tan(HALF_PI);
+/** The rotation recurrence takes the exact cos and sin again every this many steps (a power of two minus one, as a mask). */
+const RE_ANCHOR = 15;
+/** The series for cos and sin of a step is used below this angle (radians): its error there is under 1e-12. */
+const SERIES_MAX = 0.25;
 
 /** What the rays met, one entry per sample, row-major (cols x rows grid, the sample (c, r) at r * cols + c). */
 export interface RayGrid {
@@ -98,23 +111,19 @@ function growGrid(g: RayGrid, n: number, cols: number): void {
 /** The ground's height in radii at the unit point (x, y, z), seen with footprint fp (radians). */
 export type HeightAt = (x: number, y: number, z: number, fp: number) => number;
 
-// Scratch: the screen angle of each row, and the column's circle (centre, then radius * i, radius * j) and the point asked.
-let psiR = new Float64Array(0);
-const GEO = new Float64Array(9);
-const Q = new Float64Array(3);
+// Scratch: cos and sin of a small angle (see cosSin).
+const CS = new Float64Array(2);
 
-/** The circle's point at angle theta, into Q. */
-function circlePoint(theta: number): void {
-  const c = Math.cos(theta);
-  const s = Math.sin(theta);
-  Q[0] = GEO[0] + c * GEO[3] + s * GEO[6];
-  Q[1] = GEO[1] + c * GEO[4] + s * GEO[7];
-  Q[2] = GEO[2] + c * GEO[5] + s * GEO[8];
-}
-
-/** An angle brought into (-PI, PI]. */
-function wrap(a: number): number {
-  return a - TWO_PI * Math.round(a / TWO_PI);
+/** cos and sin of d into CS: a short series for a small angle (the walk's steps are footprints), the exact ones otherwise. */
+function cosSin(d: number): void {
+  if (d < SERIES_MAX && d > -SERIES_MAX) {
+    const d2 = d * d;
+    CS[0] = 1 - d2 * (0.5 - d2 * (1 / 24 - d2 * (1 / 720 - d2 / 40320)));
+    CS[1] = d * (1 - d2 * (1 / 6 - d2 * (1 / 120 - d2 * (1 / 5040 - d2 / 362880))));
+  } else {
+    CS[0] = Math.cos(d);
+    CS[1] = Math.sin(d);
+  }
 }
 
 /**
@@ -146,7 +155,6 @@ export function raycastGrid(
   out.calls = 0;
   out.hit.fill(0, 0, n);
   if (n === 0) return;
-  if (psiR.length < rows) psiR = new Float64Array(rows);
   const cx = cam[0];
   const cy = cam[1];
   const cz = cam[2];
@@ -166,6 +174,13 @@ export function raycastGrid(
   const camLen2 = cx * cx + cy * cy + cz * cz;
   const most0 = most > 0 ? most : 0;
   const shell = 1 + most0;
+  const hit = out.hit;
+  const ogx = out.gx;
+  const ogy = out.gy;
+  const ogz = out.gz;
+  const ot = out.t;
+  const ogap = out.gap;
+  const olift = out.lift;
   let calls = 0;
 
   for (let c = 0; c < cols; c++) {
@@ -186,12 +201,13 @@ export function raycastGrid(
     ny *= nl;
     nz *= nl;
     const s = nx * cx + ny * cy + nz * cz;
-    for (let r = 0; r < rows; r++) psiR[r] = Math.atan2(vs[r] * k, alen);
-    // The skyline: the least view angle the ground reached on either side (Infinity until a side walks on screen).
-    let topPsi = Infinity;
+    // The skyline: the least view key the ground reached on either side (unset until a side walks on screen).
+    let topKey = 0;
+    let topSet = false;
 
     if (s * s < 1 - 1e-9) {
       const rho = Math.sqrt(1 - s * s);
+      const invRho = 1 / rho;
       // The camera in the plane about the circle's middle: m away, direction i; j is the plane's other axis.
       const ccx = cx - s * nx;
       const ccy = cy - s * ny;
@@ -203,81 +219,120 @@ export function raycastGrid(
       const jx = ny * iz - nz * iy;
       const jy = nz * ix - nx * iz;
       const jz = nx * iy - ny * ix;
-      GEO[0] = s * nx;
-      GEO[1] = s * ny;
-      GEO[2] = s * nz;
-      GEO[3] = rho * ix;
-      GEO[4] = rho * iy;
-      GEO[5] = rho * iz;
-      GEO[6] = rho * jx;
-      GEO[7] = rho * jy;
-      GEO[8] = rho * jz;
+      const g0 = s * nx;
+      const g1 = s * ny;
+      const g2 = s * nz;
+      const g3 = rho * ix;
+      const g4 = rho * iy;
+      const g5 = rho * iz;
+      const g6 = rho * jx;
+      const g7 = rho * jy;
+      const g8 = rho * jz;
       // The horizon of the sphere, then as far past it as the tallest ground shows over the sight line grazing it.
-      const thT = Math.acos(Math.min(1, rho / m));
+      const cosT = Math.min(1, rho / m);
+      const thT = Math.acos(cosT);
+      const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
       const rhoE = Math.sqrt(Math.max(shell * shell - s * s, rho * rho));
       const tauEnd = Math.min(Math.PI, thT + Math.acos(Math.min(1, rho / rhoE)));
-      const psiMin = psiR[0];
-      const psiMax = psiR[rows - 1];
+      const kAl = k / alen;
+      const psiMin = Math.atan2(vs[0] * k, alen);
+      const psiMax = Math.atan2(vs[rows - 1] * k, alen);
+      // The nearest point of the circle to the camera, and how it is seen (the same for both sides).
+      const q0x = g0 + g3;
+      const q0y = g1 + g4;
+      const q0z = g2 + g5;
+      const r0x = q0x - cx;
+      const r0y = q0y - cy;
+      const r0z = q0z - cz;
+      const a0 = r0x * eax + r0y * eay + r0z * eaz;
+      const b0 = r0x * dx + r0y * dy + r0z * dz;
+      const psiB0 = Math.atan2(b0, a0);
+      let fp0 = kp * Math.sqrt(r0x * r0x + r0y * r0y + r0z * r0z);
+      if (fp0 < FP_MIN) fp0 = FP_MIN;
+      let h0 = 0;
+      let h0Known = false;
 
       for (let side = 0; side < 2; side++) {
         const sg = side === 0 ? 1 : -1;
-        // Which way along the screen is far: the base circle's angle from its nearest point to its horizon.
-        circlePoint(0);
-        let rax = Q[0] - cx;
-        let ray = Q[1] - cy;
-        let raz = Q[2] - cz;
-        const psiB0 = Math.atan2(rax * dx + ray * dy + raz * dz, rax * eax + ray * eay + raz * eaz);
-        circlePoint(sg * thT);
-        rax = Q[0] - cx;
-        ray = Q[1] - cy;
-        raz = Q[2] - cz;
-        const psiBT = Math.atan2(rax * dx + ray * dy + raz * dz, rax * eax + ray * eay + raz * eaz);
-        const far = wrap(psiBT - psiB0) >= 0 ? 1 : -1;
+        const j0 = sg * g6;
+        const j1 = sg * g7;
+        const j2 = sg * g8;
+        // Which way along the screen is far: from the nearest point of the base circle to its horizon (a turn's sign).
+        const tx = g0 + cosT * g3 + sinT * j0 - cx;
+        const ty = g1 + cosT * g4 + sinT * j1 - cy;
+        const tz = g2 + cosT * g5 + sinT * j2 - cz;
+        const aT = tx * eax + ty * eay + tz * eaz;
+        const bT = tx * dx + ty * dy + tz * dz;
+        const far = a0 * bT - b0 * aT >= 0 ? 1 : -1;
         if (far > 0 ? psiMax < psiB0 - SKIP_MARGIN : psiMin > psiB0 + SKIP_MARGIN) continue;
 
         // The first march point: the circle's nearest point to the camera.
         let tau = 0;
-        circlePoint(0);
-        let qx = Q[0];
-        let qy = Q[1];
-        let qz = Q[2];
-        rax = qx - cx;
-        ray = qy - cy;
-        raz = qz - cz;
-        let fp = kp * Math.sqrt(rax * rax + ray * ray + raz * raz);
-        if (fp < FP_MIN) fp = FP_MIN;
-        let h = heightAt(qx, qy, qz, fp) || 0;
-        calls++;
+        let cc = 1;
+        let sc = 0;
+        let qx = q0x;
+        let qy = q0y;
+        let qz = q0z;
+        let fp = fp0;
+        if (!h0Known) {
+          h0 = heightAt(qx, qy, qz, fp) || 0;
+          calls++;
+          h0Known = true;
+        }
+        let h = h0;
         let pr = 1 + h;
         let pa = (pr * qx - cx) * eax + (pr * qy - cy) * eay + (pr * qz - cz) * eaz;
         let pb = (pr * qx - cx) * dx + (pr * qy - cy) * dy + (pr * qz - cz) * dz;
         let prevTau = 0;
+        let prevCc = 1;
+        let prevSc = 0;
         let prevH = h;
         let prevA = pa;
         let prevB = pb;
-        let prevPsi = Math.atan2(pb, pa);
-        let yb = prevPsi;
-        const psiStart = prevPsi;
+        // The turns about the camera (a crossing of the backward axis counts one) and the key of the angle: its tangent
+        // within a quarter turn of forward, else Infinity (beyond the screen, upper side) or -Infinity (lower side).
+        let wind = 0;
+        let key = pa > 0 ? pb / pa : pb >= 0 ? Infinity : -Infinity;
+        let yb = key;
+        const keyStart = key;
         let ri: number;
         if (far > 0) {
           ri = 0;
-          while (ri < rows && psiR[ri] < yb) ri++;
+          while (ri < rows && vs[ri] * kAl < yb) ri++;
         } else {
           ri = rows - 1;
-          while (ri >= 0 && psiR[ri] > yb) ri--;
+          while (ri >= 0 && vs[ri] * kAl > yb) ri--;
         }
         let guard = 0;
         while (tau < tauEnd && ri >= 0 && ri < rows && guard++ < MAX_STEPS) {
-          let nt = tau + fp / rho;
-          if (tau < thT && nt > thT) nt = thT;
-          if (nt > tauEnd) nt = tauEnd;
-          circlePoint(sg * nt);
-          qx = Q[0];
-          qy = Q[1];
-          qz = Q[2];
-          rax = qx - cx;
-          ray = qy - cy;
-          raz = qz - cz;
+          let nt = tau + fp * invRho;
+          let exact = (guard & RE_ANCHOR) === 0;
+          if (tau < thT && nt > thT) {
+            nt = thT;
+            exact = true;
+          }
+          if (nt > tauEnd) {
+            nt = tauEnd;
+            exact = true;
+          }
+          prevCc = cc;
+          prevSc = sc;
+          if (exact) {
+            cc = Math.cos(nt);
+            sc = Math.sin(nt);
+          } else {
+            cosSin(nt - tau);
+            const cd = CS[0];
+            const sd = CS[1];
+            cc = prevCc * cd - prevSc * sd;
+            sc = prevSc * cd + prevCc * sd;
+          }
+          qx = g0 + cc * g3 + sc * j0;
+          qy = g1 + cc * g4 + sc * j1;
+          qz = g2 + cc * g5 + sc * j2;
+          const rax = qx - cx;
+          const ray = qy - cy;
+          const raz = qz - cz;
           fp = kp * Math.sqrt(rax * rax + ray * ray + raz * raz);
           if (fp < FP_MIN) fp = FP_MIN;
           h = heightAt(qx, qy, qz, fp) || 0;
@@ -285,56 +340,65 @@ export function raycastGrid(
           pr = 1 + h;
           pa = (pr * qx - cx) * eax + (pr * qy - cy) * eay + (pr * qz - cz) * eaz;
           pb = (pr * qx - cx) * dx + (pr * qy - cy) * dy + (pr * qz - cz) * dz;
-          const psi = prevPsi + wrap(Math.atan2(pb, pa) - prevPsi);
-          if (far > 0 ? psi > yb : psi < yb) {
+          // A turn about the camera: the step crosses the backward axis (b changes sign where a < 0).
+          if (prevB >= 0) {
+            if (pb < 0 && prevA * pb - prevB * pa > 0) wind++;
+          } else if (pb >= 0 && prevA * pb - prevB * pa < 0) wind--;
+          key = wind > 0 ? Infinity : wind < 0 ? -Infinity : pa > 0 ? pb / pa : pb >= 0 ? Infinity : -Infinity;
+          if (far > 0 ? key > yb : key < yb) {
             const da = pa - prevA;
             const db = pb - prevB;
-            while (ri >= 0 && ri < rows && (far > 0 ? psiR[ri] <= psi : psiR[ri] >= psi)) {
+            const span = nt - prevTau;
+            while (ri >= 0 && ri < rows && (far > 0 ? vs[ri] * kAl <= key : vs[ri] * kAl >= key)) {
               const rb = vs[ri] * k;
               const den = da * rb - db * alen;
               let mu = den !== 0 ? -(prevA * rb - prevB * alen) / den : 0;
               if (!(mu > 0)) mu = 0;
               else if (mu > 1) mu = 1;
-              const tr = prevTau + mu * (nt - prevTau);
               const hr = prevH + mu * (h - prevH);
-              circlePoint(sg * tr);
-              const gxx = Q[0];
-              const gyy = Q[1];
-              const gzz = Q[2];
+              // The circle's point at the row's angle, rotated on from the last march point.
+              cosSin(mu * span);
+              const rc = prevCc * CS[0] - prevSc * CS[1];
+              const rs = prevSc * CS[0] + prevCc * CS[1];
+              const gxx = g0 + rc * g3 + rs * j0;
+              const gyy = g1 + rc * g4 + rs * j1;
+              const gzz = g2 + rc * g5 + rs * j2;
               const px = (1 + hr) * gxx - cx;
               const py = (1 + hr) * gyy - cy;
               const pz = (1 + hr) * gzz - cz;
               const idx = ri * cols + c;
-              out.hit[idx] = 1;
-              out.gx[idx] = gxx;
-              out.gy[idx] = gyy;
-              out.gz[idx] = gzz;
-              out.t[idx] = Math.sqrt(px * px + py * py + pz * pz);
-              out.gap[idx] = 0;
-              out.lift[idx] = hr;
+              hit[idx] = 1;
+              ogx[idx] = gxx;
+              ogy[idx] = gyy;
+              ogz[idx] = gzz;
+              ot[idx] = Math.sqrt(px * px + py * py + pz * pz);
+              ogap[idx] = 0;
+              olift[idx] = hr;
               ri += far;
             }
-            yb = psi;
+            yb = key;
           }
           prevTau = nt;
           prevH = h;
           prevA = pa;
           prevB = pb;
-          prevPsi = psi;
           tau = nt;
         }
         // This side's ground spans from where it started to the farthest angle reached (yb): its top is the lesser.
-        const lo = yb < psiStart ? yb : psiStart;
-        if (lo < topPsi) topPsi = lo;
+        const lo = yb < keyStart ? yb : keyStart;
+        if (!topSet || lo < topKey) {
+          topKey = lo;
+          topSet = true;
+        }
       }
     }
     // Back to the screen's v (a ground point is in front of the camera: its angle lies within a quarter turn).
-    out.top[c] = topPsi === Infinity ? Infinity : (Math.tan(Math.max(-HALF_PI, Math.min(HALF_PI, topPsi))) * alen) / k;
+    out.top[c] = topSet ? (Math.max(-TAN_HALF, Math.min(TAN_HALF, topKey)) * alen) / k : Infinity;
 
     // Rows the ground never met: camRay's miss (the nearest point of the unit sphere to the ray, and how high the ray passes it).
     for (let r = 0; r < rows; r++) {
       const idx = r * cols + c;
-      if (out.hit[idx] !== 0) continue;
+      if (hit[idx] !== 0) continue;
       const v = vs[r] * k;
       let ddx = ax + v * dx;
       let ddy = ay + v * dy;
@@ -349,9 +413,10 @@ export function raycastGrid(
       const my = cy + t * ddy;
       const mz = cz + t * ddz;
       const ml = Math.sqrt(mx * mx + my * my + mz * mz);
-      const gxx = mx / ml;
-      const gyy = my / ml;
-      const gzz = mz / ml;
+      const mi = 1 / ml;
+      const gxx = mx * mi;
+      const gyy = my * mi;
+      const gzz = mz * mi;
       let gap = ml - 1;
       if (most0 > 0 && gap < 2 * most0) {
         // A ray skimming the relief passes lower over the ground than over the smooth sphere: by the ground's height there,
@@ -365,13 +430,13 @@ export function raycastGrid(
         gap = gap - w * hm;
         if (gap < 0) gap = 0;
       }
-      out.hit[idx] = 0;
-      out.gx[idx] = gxx;
-      out.gy[idx] = gyy;
-      out.gz[idx] = gzz;
-      out.t[idx] = t;
-      out.gap[idx] = gap;
-      out.lift[idx] = 0;
+      hit[idx] = 0;
+      ogx[idx] = gxx;
+      ogy[idx] = gyy;
+      ogz[idx] = gzz;
+      ot[idx] = t;
+      ogap[idx] = gap;
+      olift[idx] = 0;
     }
   }
   out.calls = calls;
