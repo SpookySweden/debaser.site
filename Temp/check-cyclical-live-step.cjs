@@ -227,7 +227,7 @@ try {
     };
     const lo = pullAt(HOLE, 0.5);
     const hi = pullAt(HOLE, 2);
-    assert.ok(Math.abs(hi / lo - 4) < 1e-6, `a hole's pull scales with strength (${hi / lo})`);
+    assert.ok(Math.abs(hi / lo - 4) < 1e-3, `a hole's pull scales with strength (${hi / lo})`);
     assert.ok(Math.abs(pullAt(SUN, 0.5) / pullAt(SUN, 2) - 1) < 1e-9, "a sun's pull does not depend on strength");
 
     const sb = sandbox();

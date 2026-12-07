@@ -9,7 +9,7 @@ setTimeout(() => process.exit(3), 10 * 60_000).unref();
 
 const REAL = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'cyclical', 'live-step.ts');
 const CHECK = path.join(__dirname, '..', 'check-cyclical-live-step.cjs');
-const source = fs.readFileSync(REAL, 'utf8');
+const source = fs.readFileSync(REAL, 'utf8').split('\r\n').join('\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'livestep-plant-'));
 const PLANT = path.join(dir, 'live-step.ts');
 
