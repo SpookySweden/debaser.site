@@ -350,7 +350,12 @@ try {
 
 // 6. prefetchAt allocates nothing per call (Float32Array x/y, Uint32Array seeds). Heap growth is summed in 1000-call slices (a
 // drop from a collection is ignored) and compared with a control loop that takes the same samples around an empty body.
+// It runs on a FRESH copy of the module, the way the page uses it (columns only): the calls above feed it objects, columns, plain
+// and typed arrays, and V8 then keeps its loads generic and boxes the numbers they read, which is the checks' doing, not the page's.
 {
+  const mod2 = { exports: {} };
+  new Function('module', 'exports', js)(mod2, mod2.exports);
+  const P = mod2.exports;
   v8.setFlagsFromString('--expose-gc');
   const gc = vm.runInNewContext('gc');
   const N = 400;
