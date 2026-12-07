@@ -1,7 +1,8 @@
 /**
  * CYCLICAL OMEGA's phase layer (app/lib/backdrops/cyclical/phase-layer.ts, SPEC-starfield-3.md "The phase layer"), held:
  *   1. home is neutral in every stage and at POINT B (deep-equal to own, age undefined, stepped true); homeFollows flips that;
- *   2. monotone: holes up, systems and glow down, through unlit -> young -> burning -> fading -> spent; swallowed is the
+ *   2. unlit is the DARK end (systems min, glow 0, holes min, age undefined); young is the brightest (the reader's own);
+ *      from young on, monotone: holes up, systems and glow down, through young -> burning -> fading -> spent; swallowed is the
  *      hole-dominated end (holes at max, systems at min, glow at min);
  *   3. own is never written (frozen) and each value out is inside its knob's range and step (ranges read from def.ts);
  *   4. POINT B: stepped false for every non-home galaxy (true otherwise);
@@ -85,7 +86,19 @@ for (const own0 of OWNS) {
 for (const own0 of OWNS) {
   const rows = ALL.map((stage) => P.phaseLayer(at(stage), own0).values);
   const num = (v, k) => (typeof v[k] === 'number' ? v[k] : NaN);
+  // unlit is the DARK end: systems min, glow 0, holes min, whatever the reader's own (and no brighter than any other stage)
+  const dark = rows[0];
+  assert.equal(dark.holes, R.holes.min, 'unlit: holes at the knob minimum (no grown holes)');
+  assert.equal(dark.systems, R.systems.min, 'unlit: systems at the knob minimum');
+  assert.equal(dark.glow, R.glow.min, 'unlit: glow at 0');
   for (let i = 1; i < rows.length; i += 1) {
+    assert.ok(num(rows[i], 'systems') >= num(dark, 'systems') && num(rows[i], 'glow') >= num(dark, 'glow') && num(rows[i], 'holes') >= num(dark, 'holes'), `unlit is the dark end (${ALL[i]})`);
+  }
+  // young is the brightest: the reader's own values (never fewer suns or less glow, never more holes)
+  const newborn = P.phaseLayer(at('young', { age: 0 }), own0).values;
+  for (const k of ['holes', 'systems', 'glow']) if (k in own0) assert.equal(newborn[k], own0[k], `a newborn young galaxy keeps the reader's own ${k}`);
+  for (const k of ['holes', 'systems', 'glow']) if (k in own0) assert.ok(rows[1].systems <= newborn.systems && rows[1].glow <= newborn.glow && rows[1].holes >= newborn.holes, `young never brighter than newborn (${k})`);
+  for (let i = 2; i < rows.length; i += 1) {
     assert.ok(num(rows[i], 'holes') >= num(rows[i - 1], 'holes'), `holes non-decreasing ${ALL[i - 1]} -> ${ALL[i]} (${JSON.stringify(own0)})`);
     assert.ok(num(rows[i], 'systems') <= num(rows[i - 1], 'systems'), `systems non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
     assert.ok(num(rows[i], 'glow') <= num(rows[i - 1], 'glow'), `glow non-increasing ${ALL[i - 1]} -> ${ALL[i]}`);
@@ -98,9 +111,11 @@ for (const own0 of OWNS) {
 {
   // and moves at all for a mid own: the end is strictly different from the start, and within a stage by age
   const own = { holes: 50, systems: 220, glow: 50 };
-  const a = P.phaseLayer(at('unlit'), own).values;
+  const a = P.phaseLayer(at('young', { age: 0 }), own).values;
   const z = P.phaseLayer(at('swallowed'), own).values;
   assert.ok(z.holes > a.holes && z.systems < a.systems && z.glow < a.glow, 'the cycle moves all three');
+  const u = P.phaseLayer(at('unlit'), own).values;
+  assert.ok(u.systems < a.systems && u.glow < a.glow && u.holes < a.holes, 'unlit is darker than young on every knob for a mid own');
   let last = null;
   for (let age = 0; age <= 1.0001; age += 0.05) {
     const stage = age < 0.25 ? 'young' : age < 0.6 ? 'burning' : age < 1 ? 'fading' : 'spent';
@@ -138,9 +153,10 @@ for (const stage of ALL) {
 
 // 5. age
 for (const [age, want] of [[0, 0], [0.5, 0.5], [1, 1], [1.7, 1], [-3, 0], [Infinity, undefined], [-Infinity, undefined], [NaN, undefined]]) {
-  for (const stage of ['unlit', 'young', 'burning', 'fading', 'spent']) {
+  for (const stage of ['young', 'burning', 'fading', 'spent']) {
     assert.equal(P.phaseLayer({ stage, age, home: false, pointB: false }, {}).age, want, `age ${age} at ${stage}`);
   }
+  assert.equal(P.phaseLayer({ stage: 'unlit', age, home: false, pointB: false }, {}).age, undefined, `unlit has no age (given ${age})`);
   assert.equal(P.phaseLayer({ stage: 'swallowed', age, home: false, pointB: false }, {}).age, 1, 'swallowed is fully aged');
 }
 assert.equal(P.phaseLayer(at('burning', { age: 'x' }), {}).age, undefined, 'a string age is none');
@@ -149,7 +165,8 @@ assert.equal(P.phaseLayer(at('burning', { age: 'x' }), {}).age, undefined, 'a st
 assert.equal(P.AGE_DWARFS, AGE_DWARFS, 'AGE_DWARFS copied right');
 assert.equal(P.AGE_HOLES, AGE_HOLES, 'AGE_HOLES copied right');
 for (const n of [0, 1, 20, 100, 320, 1000]) {
-  for (const stage of ['unlit', 'young', 'burning', 'fading', 'spent']) {
+  assert.deepEqual(P.weights('unlit', 0.7, n), { hot: n, dwarf: 0, holeGrowth: 1 }, `unlit weights: no age, n hot (n=${n})`);
+  for (const stage of ['young', 'burning', 'fading', 'spent']) {
     for (const age of [0, 0.1, 0.4, 0.75, 1]) {
       const w = P.weights(stage, age, n);
       assert.equal(w.hot + w.dwarf, n, `hot + dwarf = n (n=${n}, ${stage}, ${age})`);
