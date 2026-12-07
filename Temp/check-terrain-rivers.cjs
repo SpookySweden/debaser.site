@@ -21,7 +21,7 @@
  *   9  NO POP         coming down from 0.01 to 1e-6 in 1% steps, the river at a point never moves more than POP_STEP
  *   10 ALLOC          riverAt allocates no object or array per call
  *   11 CARVE          valleys: never negative nor over CARVE_MAX, under the big rivers, deeper along bigger ones
- * Speed (printed, nothing asserted): RIVERS_SPEED=1 node Temp/check-terrain-rivers.cjs, through heavy-step --alone.
+ * Speed (printed, nothing asserted): node Temp/check-terrain-rivers.cjs --speed, through heavy-step --alone.
  * RIVERS_SRC names another rivers.ts to test (the mutate script's plants). The modules are transpiled in memory.
  * Run: node Temp/check-terrain-rivers.cjs
  */
@@ -117,7 +117,7 @@ assert.ok(ocean && ice && desert, `ocean, ice and desert worlds exist (${!!ocean
 const dry = ['airless', 'volcanic', 'metal'].map((k) => worldsOf(k, 1)[0]).filter(Boolean);
 assert.ok(dry.length >= 2, 'at least two of airless, volcanic, metal exist');
 
-if (process.env.RIVERS_SPEED) {
+if (process.argv.includes('--speed')) {
   const w = temperate[0];
   const net = R.makeRivers(w);
   const a = process.hrtime.bigint();
