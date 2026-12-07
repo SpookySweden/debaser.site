@@ -12,6 +12,8 @@
  * steps and never kinks at either end.
  */
 
+import type { TimeEase } from '../../shared/time-scale';
+
 /** From here out (the camera's distance from the planet's middle, in radii) time runs at the orbit's rate. */
 export const EASE_FROM = 2.4;
 /** The factor at the floor: a day in about ten minutes when the orbit runs a day a second (1 / 600). */
@@ -33,3 +35,10 @@ export function timeEase(away: number, floor = EASE_FLOOR): number {
   const s = t * t * t * (t * (t * 6 - 15) + 10);
   return Math.exp(Math.log(EASE_BOTTOM) * s);
 }
+
+/**
+ * timeEase in shared/time-scale.ts's TimeEase shape, which takes the height above the ground in radii (0 is the ground),
+ * not the distance from the middle: wire this one where a TimeEase is wanted (coordinator-1206, T3d: called straight as a
+ * TimeEase, timeEase would read the ground as the planet's middle, a radius too low).
+ */
+export const terrainEase: TimeEase = (heightInRadii) => timeEase(1 + heightInRadii);

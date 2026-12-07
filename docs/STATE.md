@@ -326,10 +326,11 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   the airless highlands textured again (crater rims and shadows read in sunlight) and the maria's shores ragged and
   dithered, not a straight cut. T3c, the camera and time as pure modules (nothing drawn through them yet): `terrain/time.ts`
   slows time near the ground (1 from 2.4 radii out, a day in ~10 minutes at the floor; CYCLICAL owns the readout) and
-  `terrain/camera.ts` grabs the ground, springs every move, never locks at a pole. `Temp/check-starfield-terrain.cjs`
-  481 claims, 29 planted faults caught. Gaming PC,
+  `terrain/camera.ts` grabs the ground, springs every move, never locks at a pole. T3d: the globe drawn through that
+  camera from any height, with the horizon and the air above it (`--low` prints 1.4 to 1.01 radii); without a camera
+  every frame unchanged. `Temp/check-starfield-terrain.cjs` 493 claims, 33 planted faults caught. Gaming PC,
   alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
-  (PRESENTABLE's terrain step: T7). Known: desert worlds flat. Next: the rest of T3 (camera, `terrain/time.ts`).
+  (PRESENTABLE's terrain step: T7). Known: desert worlds flat (T4, cloud lane A). Next: OMEGA's `features.terrain` hooks (H2-H4), then T4.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended

@@ -25,6 +25,7 @@ import { makeBodies, type SystemBodies } from '../bodies';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BIOME, BIOMES, isSea, lightsCanBe } from './biome';
+import type { CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { hash32, makeNoise, snoise } from './noise';
 import { GLOWS, TONES, paletteOf } from './palette';
@@ -98,6 +99,13 @@ export type GlobeView = {
   clock: number;
   manmade: boolean;
   weather: Weather | null;
+  /**
+   * T3d: drawn through a camera instead of as a disc seen from straight out: the camera's basis in the planet's frame
+   * (camera.ts cameraBasis: where it is, right, down, ahead) and half the screen's height as an angle. With a camera,
+   * (cx, cy) is the screen's middle and r half its height in cells; `away` is not read (the camera says where it is).
+   */
+  camera?: CameraBasis;
+  fovHalf?: number;
   /** The tile baking's share of this frame (milliseconds; default BAKE_MS) and the clock it is measured with. */
   bakeMs?: number;
   now?: () => number;
@@ -181,6 +189,57 @@ function frameOf(spin: number, tilt: number): void {
   for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) M[r * 3 + c] = ry[r * 3] * rzf[c] + ry[r * 3 + 1] * rzf[3 + c] + ry[r * 3 + 2] * rzf[6 + c];
 }
 
+/** T3d: the camera in the facing frame (where it is, right, down, ahead: 3 each), and a ray's scratch (direction, then hit). */
+const CE = new Float64Array(12);
+const RAY = new Float64Array(8);
+/** A planet-frame vector into the facing frame (M's transpose), written to out[o..o+2]. */
+function toFacing(x: number, y: number, z: number, out: Float64Array, o: number): void {
+  out[o] = M[0] * x + M[3] * y + M[6] * z;
+  out[o + 1] = M[1] * x + M[4] * y + M[7] * z;
+  out[o + 2] = M[2] * x + M[5] * y + M[8] * z;
+}
+/**
+ * The camera's ray through screen point (u, v) (each over the screen's half-height), in the facing frame: RAY[0..2] its
+ * direction, RAY[3..5] the ground it meets (or the nearest point of the sphere to it, brought onto the sphere, when it
+ * misses), RAY[6] how far along it that is, RAY[7] the ray's least height above the ground (0 when it meets it; past the
+ * sphere's side the gap at its nearest, from the camera on when the ray points away). True when it meets the ground.
+ */
+function camRay(u: number, v: number, k: number): boolean {
+  let dx = CE[9] + (u * CE[3] + v * CE[6]) * k;
+  let dy = CE[10] + (u * CE[4] + v * CE[7]) * k;
+  let dz = CE[11] + (u * CE[5] + v * CE[8]) * k;
+  const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+  dx *= n;
+  dy *= n;
+  dz *= n;
+  RAY[0] = dx;
+  RAY[1] = dy;
+  RAY[2] = dz;
+  const b = CE[0] * dx + CE[1] * dy + CE[2] * dz;
+  const c = CE[0] * CE[0] + CE[1] * CE[1] + CE[2] * CE[2] - 1;
+  const disc = b * b - c;
+  if (disc >= 0 && -b - Math.sqrt(disc) > 0) {
+    const t = -b - Math.sqrt(disc);
+    RAY[3] = CE[0] + t * dx;
+    RAY[4] = CE[1] + t * dy;
+    RAY[5] = CE[2] + t * dz;
+    RAY[6] = t;
+    RAY[7] = 0;
+    return true;
+  }
+  const t = b < 0 ? -b : 0;
+  const mx = CE[0] + t * dx;
+  const my = CE[1] + t * dy;
+  const mz = CE[2] + t * dz;
+  const ml = Math.sqrt(mx * mx + my * my + mz * mz);
+  RAY[3] = mx / ml;
+  RAY[4] = my / ml;
+  RAY[5] = mz / ml;
+  RAY[6] = t;
+  RAY[7] = ml - 1;
+  return false;
+}
+
 /**
  * Cells between the globe's samples, each way, at most: the cells between are blended from the four round them (SPEC
  * "Budget"). A small disc is sampled finer (every cell, or every other), since it has few cells to pay for.
@@ -226,6 +285,17 @@ let sQy = new Float32Array(0);
 let sQz = new Float32Array(0);
 let sH = new Float32Array(0);
 let sBiome = new Uint8Array(0);
+/** T3d: 1 where a camera's sample ray meets the ground (0: a sample kept at the sphere's side). */
+let sHit = new Uint8Array(0);
+/** T3d: through a camera, each sample's step toward the sun for its cloud shadow, on the screen, in samples (across, down). */
+let sSx = new Float32Array(0);
+let sSy = new Float32Array(0);
+/**
+ * T3d: the longest cloud-shadow step read through a camera, in samples. Close in, the disc's step (0.035 radii along the
+ * ground) spans much of the screen and would copy far clouds as straight-edged blocks; past this it is left out (T7's
+ * clouds bring shadows of their own).
+ */
+const CAM_SHADOW_MOST = 8;
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
 
@@ -245,6 +315,9 @@ function grow(n: number): void {
   sQz = new Float32Array(cap);
   sH = new Float32Array(cap);
   sBiome = new Uint8Array(cap);
+  sHit = new Uint8Array(cap);
+  sSx = new Float32Array(cap);
+  sSy = new Float32Array(cap);
 }
 
 /** Per biome: a sea, may have lights, glows (tables, so the cell loop asks no Set). */
@@ -288,15 +361,27 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const dusk = air.dusk;
 
   const { cx, cy, r } = v;
-  const persp = Number.isFinite(v.away) && v.away > 1.0001;
-  const D = persp ? v.away : 0;
-  const kp = persp ? 1 / Math.sqrt(D * D - 1) : 0;
-  const focal = persp ? r * Math.sqrt(D * D - 1) : r;
+  frameOf(v.spin, v.tilt);
+  // T3d, THROUGH A CAMERA: its basis brought from the planet's frame into the facing frame (by M's transpose), so every ray
+  // below is the disc's own arithmetic from wherever the camera is. The land turns with the planet for free: the basis is
+  // tied to the ground, M to the planet's turn.
+  const cam = v.camera;
+  const viaCam = cam !== undefined;
+  if (cam !== undefined) {
+    toFacing(cam.px, cam.py, cam.pz, CE, 0);
+    toFacing(cam.rx, cam.ry, cam.rz, CE, 3);
+    toFacing(cam.dx, cam.dy, cam.dz, CE, 6);
+    toFacing(cam.fx, cam.fy, cam.fz, CE, 9);
+  }
+  const camK = Math.tan(v.fovHalf ?? 0.5);
+  const persp = viaCam || (Number.isFinite(v.away) && v.away > 1.0001);
+  const D = viaCam ? Math.hypot(CE[0], CE[1], CE[2]) : persp ? v.away : 0;
+  const kp = persp && !viaCam ? 1 / Math.sqrt(D * D - 1) : 0;
+  const focal = viaCam ? r / camK : persp ? r * Math.sqrt(D * D - 1) : r;
   const ll = Math.hypot(v.lx, v.ly, v.lz) || 1;
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
-  frameOf(v.spin, v.tilt);
   // The sun in the planet's frame.
   const Px = M[0] * Lx + M[1] * Ly + M[2] * Lz;
   const Py = M[3] * Lx + M[4] * Ly + M[5] * Lz;
@@ -314,15 +399,16 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const weather = v.weather;
   const drift = v.clock * 0.004;
 
-  const x0 = Math.max(0, Math.floor(cx - r * reach));
-  const x1 = Math.min(width - 1, Math.ceil(cx + r * reach));
-  const y0 = Math.max(0, Math.floor(cy - r * reach));
-  const y1 = Math.min(height - 1, Math.ceil(cy + r * reach));
+  // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
+  const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
+  const x1 = viaCam ? width - 1 : Math.min(width - 1, Math.ceil(cx + r * reach));
+  const y0 = viaCam ? 0 : Math.max(0, Math.floor(cy - r * reach));
+  const y1 = viaCam ? height - 1 : Math.min(height - 1, Math.ceil(cy + r * reach));
   if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length, deepest: 0 };
   const reach2 = reach * reach;
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
-  const disc = Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
+  const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
   const SN = disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : STRIDE;
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
@@ -342,10 +428,21 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const x = x0 + gi * SN;
       const ux = (x + 0.5 - cx) / r;
       const q = ux * ux + vy * vy;
-      if (q >= lim2) {
+      if (!viaCam && q >= lim2) {
         sBiome[s] = OFF;
         continue;
       }
+      let met = true;
+      if (viaCam) {
+        // Through a camera: a ray that misses is kept as a sample at the sphere's side only when it passes within about a
+        // stride and a half of it (so a cell at the horizon has four to blend), as the disc keeps its limb.
+        met = camRay(ux, vy, camK);
+        if (!met && (RAY[6] <= 0 || (RAY[7] / RAY[6]) * focal > SN * 1.5)) {
+          sBiome[s] = OFF;
+          continue;
+        }
+      }
+      sHit[s] = met ? 1 : 0;
       const bayer = screenBayer(x, y);
       let dx = 0;
       let dy = 0;
@@ -354,7 +451,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       let hy: number;
       let hz: number;
       let dist: number;
-      if (persp) {
+      if (viaCam) {
+        dx = RAY[0];
+        dy = RAY[1];
+        dz = RAY[2];
+        hx = RAY[3];
+        hy = RAY[4];
+        hz = RAY[5];
+        dist = RAY[6];
+      } else if (persp) {
         dx = ux * kp;
         dy = vy * kp;
         const n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
@@ -485,6 +590,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sPart[s] = part;
       sHx[s] = hx;
       sHy[s] = hy;
+      if (viaCam) {
+        // The disc's shadow step (0.035 radii along the ground toward the sun) as this camera's screen shows it here.
+        const tx = Lx - mu * hx;
+        const ty = Ly - mu * hy;
+        const tz = Lz - mu * hz;
+        const per = (0.035 * focal) / ((dist > 1e-6 ? dist : 1e-6) * SN);
+        sSx[s] = (tx * CE[3] + ty * CE[4] + tz * CE[5]) * per;
+        sSy[s] = (tx * CE[6] + ty * CE[7] + tz * CE[8]) * per;
+      }
       sQx[s] = qx;
       sQy[s] = qy;
       sQz[s] = qz;
@@ -503,8 +617,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         if (biome === OFF || SEA_OF[biome] === 1) continue;
         const mu = sMu[s];
         if (mu <= -0.05) continue;
-        const si = Math.round(gi + (Lx - mu * sHx[s]) * step);
-        const sj = Math.round(gj + (Ly - mu * sHy[s]) * step);
+        // (Through a camera: each sample's own step, as the sample loop found it; too long a step is left out.)
+        const oi = viaCam ? sSx[s] : (Lx - mu * sHx[s]) * step;
+        const oj = viaCam ? sSy[s] : (Ly - mu * sHy[s]) * step;
+        if (viaCam && oi * oi + oj * oj > CAM_SHADOW_MOST * CAM_SHADOW_MOST) continue;
+        const si = Math.round(gi + oi);
+        const sj = Math.round(gj + oj);
         if (si < 0 || sj < 0 || si >= GW || sj >= GH) continue;
         const o = sj * GW + si;
         if (sBiome[o] !== OFF && sCloud[o] > 0) sTv[s] -= 1.4;
@@ -521,7 +639,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const i = y * width + x;
     if (pixels[i] !== 0 || thick === 0) return;
     const bayer = screenBayer(x, y);
-    if (persp) {
+    if (viaCam) {
+      // Through a camera: the air the ray passes through at its lowest (from inside the air, all the sky above).
+      camRay(ux, vy, camK);
+      const hgt = RAY[7];
+      if (hgt >= air.height) return;
+      rim(pixels, i, air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt, bayer, black);
+    } else if (persp) {
       let dx = ux * kp;
       let dy = vy * kp;
       const n = 1 / Math.sqrt(dx * dx + dy * dy + 1);
@@ -750,7 +874,23 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const s11 = s01 + 1;
       const b00 = sBiome[s00];
       const off = b00 === OFF || sBiome[s10] === OFF || sBiome[s01] === OFF || sBiome[s11] === OFF;
-      const inside = !off && qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1;
+      const inside = !off && (viaCam ? sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1);
+      if (!inside && viaCam) {
+        // At the horizon or above it, through a camera: each cell's own ray says ground, air or empty.
+        for (let y = ys; y <= ye; y += 1) {
+          const vy = (y + 0.5 - cy) / r;
+          const fv = (y - ys) / SN;
+          for (let x = xs; x <= xe; x += 1) {
+            const ux = (x + 0.5 - cx) / r;
+            if (!camRay(ux, vy, camK)) rimCell(x, y, ux, vy, 0);
+            else if (!off) {
+              cells += 1;
+              general(x, y, s00, (x - xs) / SN, fv);
+            }
+          }
+        }
+        continue;
+      }
       if (!inside) {
         // At the limb or off it: each cell asks whether it is on the disc, in the rim, or empty.
         for (let y = ys; y <= ye; y += 1) {

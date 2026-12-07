@@ -17,7 +17,7 @@ export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, 
 export { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';
 export { BAKE_MS, STRIDE, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
-export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, timeEase } from './time';
+export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {
   CAMERA_FROM,
   CAMERA_SKY,

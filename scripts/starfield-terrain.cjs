@@ -294,8 +294,10 @@ function frame(L, ts, one, weather, size, stage, light, opts = {}) {
   const { w, h } = size;
   const pixels = new Uint32Array(w * h);
   const focal = w * 0.95;
-  const r = focal / Math.sqrt(stage.away * stage.away - 1);
-  const cy = stage.away > 2 ? h / 2 : h * 0.42 + r;
+  // (T3d) A stage with a camera is drawn through it: the screen's middle, half its height a radius of the view.
+  const camMode = stage.camera !== undefined;
+  const r = camMode ? h / 2 : focal / Math.sqrt(stage.away * stage.away - 1);
+  const cy = camMode ? h / 2 : stage.away > 2 ? h / 2 : h * 0.42 + r;
   const ll = Math.hypot(...light.l);
   // Drawn until no tile is still wanted (the look once it has settled), unless `opts.once` (the first frame of an arrival).
   let stats;
@@ -346,6 +348,7 @@ function frame(L, ts, one, weather, size, stage, light, opts = {}) {
     manmade: true,
     weather,
     bakeMs: opts.bakeMs ?? 1e9,
+    ...(camMode ? { camera: stage.camera, fovHalf: stage.fovHalf } : {}),
     });
   }
   const ground = L.E.pixel(10, 9, 16);
@@ -402,6 +405,79 @@ function printStages(L, args) {
   }
 }
 
+/* ------------------------------------------------------------------ T3d: low, through the terrain camera */
+
+/** The heights shown low (distance from the middle in radii): ATMOSPHERE's floor, SKY, TERRAIN, and lower. */
+const LOW = [
+  { name: 'ATMOSPHERE 1.4', away: 1.4 },
+  { name: 'SKY 1.1', away: 1.1 },
+  { name: 'TERRAIN 1.03', away: 1.03 },
+  { name: 'TERRAIN 1.01', away: 1.01 },
+];
+
+/** A facing-frame vector in the planet's frame (as globe.ts turns it: F, then the lean, then the spin). */
+function toPlanet(spin, tilt, hx, hy, hz) {
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  const rx = ct * hx + st * hy;
+  const ry = st * hx - ct * hy;
+  const cs = Math.cos(spin);
+  const ss = Math.sin(spin);
+  return [cs * rx - ss * hz, ry, -ss * rx - cs * hz];
+}
+
+/**
+ * --low: a sheet per world, rows the heights in LOW, columns the lights, each frame drawn through the terrain camera
+ * (camera.ts) standing over the point the orbit view has in its middle, looking north, its tilt settled (cameraStep); and
+ * two hero frames at the real size.
+ */
+function printLow(L, args) {
+  const systems = L.U.makeUniverse();
+  const all = L.B.makeBodies(systems);
+  const dir = path.join(ROOT, 'Temp', 'starfield-terrain');
+  fs.mkdirSync(dir, { recursive: true });
+  const FOV = 0.5;
+  for (let n = 0; n + 1 < args.positional.length; n += 2) {
+    const one = worldOf(L, all, systems, Number(args.positional[n]), Number(args.positional[n + 1]), -1);
+    const c = L.C.conditionsOf(systems, Number(args.positional[n]), Number(args.positional[n + 1]));
+    const grid = c === null ? null : L.C.ruleGrid(c, 100);
+    const weather = grid === null || process.env.TERRAIN_NO_WEATHER === '1' ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt };
+    const spin = 0.9;
+    const tilt = (one.body.axis ?? 0) * 0.5;
+    const g = toPlanet(spin, tilt, 0, 0, -1);
+    const stageAt = (low) => {
+      const cam = L.T.makeCamera(g[0], g[1], g[2], 0, 1, 0, low.away, 0.00005);
+      for (let f = 0; f < 240; f += 1) L.T.cameraStep(cam, 1 / 60, FOV);
+      const b = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 };
+      return { name: low.name, away: low.away, camera: L.T.cameraBasis(cam, b), fovHalf: FOV };
+    };
+    const size = SIZES[0];
+    const SW = size.w * LIGHTS.length;
+    const SH = size.h * LOW.length;
+    const sheet = new Uint32Array(SW * SH);
+    const ts = L.T.makeTerrainState();
+    LOW.forEach((low, row) => {
+      const stage = stageAt(low);
+      LIGHTS.forEach((light, col) => {
+        const { pixels, stats } = frame(L, ts, one, weather, size, stage, light, { time: true, spin });
+        blit(sheet, SW, pixels, size.w, size.h, col * size.w, row * size.h, 1);
+        console.log(`  ${size.name} ${one.name} ${low.name.padEnd(15)} ${light.name.padEnd(6)} cells ${String(stats.cells).padStart(6)} tiles ${stats.tiles} deepest level ${stats.deepest}  draw ${stats.ms.toFixed(2)} ms`);
+      });
+    });
+    const out = path.join(dir, `low-${one.body.id}-${size.name}.png`);
+    fs.writeFileSync(out, png(SW, SH, sheet));
+    console.log(`picture: ${path.relative(ROOT, out)} (rows ${LOW.map((s) => s.name).join(' / ')}; columns ${LIGHTS.map((l) => l.name).join(' / ')})`);
+    for (const [hi, li] of [[1, 0], [2, 2]]) {
+      const { pixels } = frame(L, L.T.makeTerrainState(), one, weather, size, stageAt(LOW[hi]), LIGHTS[li], { spin });
+      const big = new Uint32Array(size.w * 3 * size.h * 3);
+      blit(big, size.w * 3, pixels, size.w, size.h, 0, 0, 3);
+      const hero = path.join(dir, `low-hero-${one.body.id}-${LOW[hi].away}-${LIGHTS[li].name.toLowerCase()}.png`);
+      fs.writeFileSync(hero, png(size.w * 3, size.h * 3, big));
+      console.log(`picture: ${path.relative(ROOT, hero)}`);
+    }
+  }
+}
+
 function census(L) {
   const systems = L.U.makeUniverse();
   const all = L.B.makeBodies(systems);
@@ -428,6 +504,7 @@ function parse(argv) {
     else if (a === '--sheet') args.sheet = true;
     else if (a === '--census') args.census = true;
     else if (a === '--stages') args.stages = true;
+    else if (a === '--low') args.low = true;
     else args.positional.push(a);
   }
   return args;
@@ -439,6 +516,7 @@ if (args.mode) L.T.LAND_COLOURS.mode = args.mode;
 if (args.census) census(L);
 else if (args.sheet) printSheet(L, args);
 else if (args.stages) printStages(L, args);
+else if (args.low) printLow(L, args);
 else if (args.positional.length >= 2) printOne(L, args);
 else {
   console.log('usage: node scripts/starfield-terrain.cjs <system> <planet> [--moon m] | --sheet | --census  [--out file] [--mode world|wild]');

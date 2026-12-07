@@ -314,3 +314,25 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   flung on let-go after a pause (0.9 of a height; now the held speed fades over 0.1 s, HOLD_FADE: 2e-7), and after a hold
   past 8 s the idle drift began the moment the ground was let go (letting go now counts as input). Hooks H2-H4 now go
   to OMEGA's per-state `features.terrain` (STARFIELDPLUS is frozen at tag starfieldplus-1).
+- **T3d: THE GLOBE DRAWN THROUGH THE CAMERA** (2026-12-07, behind `TERRAIN.on`). `GlobeView` takes an optional
+  `camera` (camera.ts `cameraBasis`, in the planet's frame) and `fovHalf`; with one, `terrainDraw` draws from wherever
+  the camera is: ORBIT down through ATMOSPHERE, SKY and TERRAIN with the horizon and the air above it. The basis is turned
+  into the disc's facing frame by M's transpose, so every ray is the disc's own arithmetic and the land turns with the
+  planet for free; without a camera every frame is byte for byte the same as before (the stage prints of an airless, a
+  temperate and a desert world compared). Rays that miss are kept as samples near the planet's side (within a stride and a
+  half) so cells at the horizon blend from four; blocks at or above the horizon take each cell's own ray (ground, air or
+  empty); the air from inside is the rim at the ray's lowest height (a full sky gradient from below is T4). Cloud shadows
+  through a camera take the disc's own step (0.035 radii toward the sun along the ground) as the camera's screen shows it,
+  and are left out where that step is longer than 8 samples (close in it spanned the screen and copied far clouds as
+  straight-edged blocks; T7's clouds bring their own shadows; that cap is proved by the prints, not a claim). CAMVIEW
+  claim, judged against plain ray arithmetic in the check: a camera at the disc's own viewpoint, the planet turned and
+  leaning, draws 99.90% and 100% of the cells as the disc does (bar 99.5%, at 2.4 and 1.6 radii); low at 0.06 radii every
+  cell whose ray meets the ground is drawn (no holes; ground 62% of the screen, bar 30%, the horizon across it); with no air
+  no cell more than 2 cells clear of the planet or looking away from it is drawn (0 of 11,742). Red first: the basis turned
+  by M instead of its transpose, every block taken as wholly on the ground, and ground met behind the camera each turn
+  CAMVIEW red. `node scripts/starfield-terrain.cjs --low <s> <p>` prints 1.4, 1.1, 1.03 and 1.01 radii at four lights
+  (a settled frame 5-11 ms at 1366 on a busy machine; the alone figure goes with the gate). `terrainEase` (time.ts) is
+  `timeEase` in shared/time-scale.ts's `TimeEase` shape (height above the ground, 0 the ground), the one to wire where a
+  TimeEase is wanted (coordinator-1206: called straight, timeEase would read the ground a radius too low); claimed equal to
+  timeEase(1 + h) from the ground out, the bottom at the ground, red first with the radius dropped. Next: OMEGA's
+  `features.terrain` (H2-H4) asked of STARFIELD through the coordinator.

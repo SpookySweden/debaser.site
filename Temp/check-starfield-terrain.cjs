@@ -45,13 +45,18 @@
  *   CAMERA      1,000 seeded random drags, wheels, turns and pans: the point grabbed stays under the pointer, the horizon
  *            on screen below SKY, no frame jump, no pole lock, the land does not slide, the hand-over at 2.4 radii exact;
  *            let go after holding still, the camera neither glides on nor starts its idle drift at once
+ * T3d, THROUGH THE CAMERA (globe.ts drawn from a camera's basis):
+ *   CAMVIEW     a camera placed where the disc's own view looks from draws what the disc draws (CAMVIEW_SAME of the
+ *            cells, two distances, the planet turned and leaning); low below SKY every cell whose ray meets the ground is
+ *            drawn, the ground fills CAMVIEW_GROUND of the screen and the horizon crosses it; with no air nothing is drawn
+ *            more than CAMVIEW_OFF cells clear of the planet, nor where a ray points away from it
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
  * Alone: `node Temp/check-starfield-terrain.cjs [out] [--mutants]`. `--mutants` is the red-first proof in one call: each
  * planted fault (a seed ignored, the biome table flipped, no lapse rate, no rain shadow, no octave fade, no craters, the
  * slope's chain rule broken; for T2 a cube face turned, a stale tile reused past its edges, a tile drawn before it is baked,
- * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease or a bottom ten times too fast) is patched into a copy of the compiled code and must turn its claim red.
+ * no dissolve; for T3 the band, the night dither or the warm haze at its T2 width, or T2's tint, muted hues or grey maria; for the camera springs off, the heading locked to north, co-rotation off or the hold never pinned; for time a stepped ease, a bottom ten times too fast or terrainEase a radius too low); for the camera's view the basis turned the wrong way (M for its transpose), every block taken as wholly on the ground, or ground met behind the camera is patched into a copy of the compiled code and must turn its claim red.
  */
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -92,6 +97,10 @@ const CAM_MOVE = 8;
 const CAM_HEIGHT = 0.12;
 /** CAMERA: the share of drag moves that may be cut short (near the horizon, DRAG_MOST). Measured 2026-12-06: 58 of 659 (8.8%) in the random walk, whose presses often fall near the horizon. */
 const CAM_CUT = 0.15;
+/** CAMVIEW: the share of cells a camera at the disc's own viewpoint must draw as the disc does; the share of a low view that must be ground; how far clear of the planet (cells) a ray may still be drawn with no air. */
+const CAMVIEW_SAME = 0.995;
+const CAMVIEW_GROUND = 0.3;
+const CAMVIEW_OFF = 2;
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -464,6 +473,9 @@ function claims(L) {
     for (const away of [2.4, 2.41, 3, 10, 1e6, Infinity]) claim('TIME', T.timeEase(away) === 1, `away ${away}: the ease is ${T.timeEase(away)}, not 1`);
     claim('TIME', Math.abs(T.timeEase(1 + T.EASE_FLOOR) - 1 / 600) < 1e-12, `at the floor the ease is ${T.timeEase(1 + T.EASE_FLOOR)}, not 1/600`);
     claim('TIME', Math.abs(T.timeEase(1 + T.EASE_FLOOR / 10) - 1 / 600) < 1e-12, 'below the floor the ease moves');
+    // (T3d) terrainEase, the TimeEase shape (height above the ground): the same factor a radius on, so the ground is the floor.
+    for (const h of [0, T.EASE_FLOOR, 0.01, 0.4, 1.4, 1e6]) claim('TIME', T.terrainEase(h) === T.timeEase(1 + h), `terrainEase(${h}) is ${T.terrainEase(h)}, timeEase(${1 + h}) ${T.timeEase(1 + h)}`);
+    claim('TIME', T.terrainEase(0) === T.EASE_BOTTOM && T.terrainEase(1.4) === 1, `terrainEase: ${T.terrainEase(0)} at the ground (wanted the bottom, ${T.EASE_BOTTOM}), ${T.terrainEase(1.4)} at a height of 1.4 radii (wanted 1)`);
     const N = 4000;
     const top = Math.log(T.EASE_FROM - 1 + 0.2);
     const bottom = Math.log(T.EASE_FLOOR / 4);
@@ -982,6 +994,107 @@ function claims(L) {
     claim('RELIEF', least >= RELIEF_LEAST, `sunlit highland relief only ${least.toFixed(2)} (wanted ${RELIEF_LEAST})`);
   }
   {
+    // CAMVIEW (T3d, SPEC "The camera near a planet"): terrainDraw through a camera's basis. Judged against plain ray
+    // arithmetic here, not globe.ts's own:
+    //  - the same view two ways: a camera at the disc's viewpoint (the facing frame turned into the planet's, as toPlanet
+    //    turns it) draws what the disc draws, cell for cell, with the planet turned and leaning;
+    //  - low, below SKY (a pose from makeCamera and cameraStep): every cell whose ray meets the ground is drawn, the ground
+    //    is a fair share of the screen, and the horizon crosses it (sky at the top, ground at the bottom);
+    //  - the same pose with no air: a cell whose ray passes more than CAMVIEW_OFF cells clear of the planet, or points away
+    //    from it, stays empty.
+    const settle = (ts, pixels, w, h, v) => {
+      let s;
+      for (let n = 0; n < 60; n += 1) {
+        pixels.fill(0);
+        s = T.terrainDraw(ts, temperate, pixels, w, h, { ...v, clock: 100 + n });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      return s;
+    };
+    const basis = () => ({ px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+    const light = { lx: -0.5, ly: -0.45, lz: -0.75 };
+    const same = [];
+    for (const [D, fov] of [
+      [2.4, 0.4],
+      [1.6, 0.5],
+    ]) {
+      // A square screen the disc covers to its edges, so both are sampled on the same grid (stride 3 from the corner).
+      const W = 180;
+      const H = 180;
+      const spin = 1.3;
+      const tilt = 0.35;
+      const R = H / 2;
+      const rDisc = R / (Math.tan(fov) * Math.sqrt(D * D - 1));
+      const disc = view({ cx: W / 2, cy: H / 2, r: rDisc, away: D, spin, tilt, airHeight: 0.04, ...light });
+      const [px, py, pz] = toPlanet(spin, tilt, 0, 0, -D);
+      const [rx, ry, rz] = toPlanet(spin, tilt, 1, 0, 0);
+      const [dx, dy, dz] = toPlanet(spin, tilt, 0, 1, 0);
+      const [fx, fy, fz] = toPlanet(spin, tilt, 0, 0, 1);
+      const camView = { ...disc, r: R, away: Infinity, fovHalf: fov, camera: { px, py, pz, rx, ry, rz, dx, dy, dz, fx, fy, fz } };
+      const a = new Uint32Array(W * H);
+      const b = new Uint32Array(W * H);
+      settle(T.makeTerrainState(), a, W, H, disc);
+      settle(T.makeTerrainState(), b, W, H, camView);
+      let eq = 0;
+      for (let i = 0; i < a.length; i += 1) if (a[i] === b[i]) eq += 1;
+      same.push(eq / a.length);
+    }
+    // Low: a camera at 0.06 radii, its tilt settled, a 1366-shaped screen of cells.
+    const W = 240;
+    const H = 135;
+    const FOV = 0.5;
+    const k = Math.tan(FOV);
+    const R = H / 2;
+    const focal = R / k;
+    const low = T.makeCamera(0.3, 0.5, 0.81, 0, 0, 1, 1.06, 0.00005);
+    for (let n = 0; n < 240; n += 1) T.cameraStep(low, 1 / 60, FOV);
+    const cb = T.cameraBasis(low, basis());
+    const v = view({ cx: W / 2, cy: H / 2, r: R, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: cb, ...light });
+    // Each cell's ray, in the planet's frame: 1 meets the ground (clearly), 2 passes more than CAMVIEW_OFF cells clear or
+    // points away, 0 near the line between.
+    const kind = new Uint8Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const u = (x + 0.5 - W / 2) / R;
+        const w = (y + 0.5 - H / 2) / R;
+        let ex = cb.fx + (u * cb.rx + w * cb.dx) * k;
+        let ey = cb.fy + (u * cb.ry + w * cb.dy) * k;
+        let ez = cb.fz + (u * cb.rz + w * cb.dz) * k;
+        const n = Math.hypot(ex, ey, ez);
+        ex /= n;
+        ey /= n;
+        ez /= n;
+        const bb = cb.px * ex + cb.py * ey + cb.pz * ez;
+        const cc = cb.px * cb.px + cb.py * cb.py + cb.pz * cb.pz - 1;
+        const dd = bb * bb - cc;
+        if (dd > 1e-9 && -bb - Math.sqrt(dd) > 0) kind[y * W + x] = 1;
+        else {
+          const tt = Math.max(0, -bb);
+          const gap = Math.hypot(cb.px + tt * ex, cb.py + tt * ey, cb.pz + tt * ez) - 1;
+          if (tt <= 0 || (gap / tt) * focal > CAMVIEW_OFF) kind[y * W + x] = 2;
+        }
+      }
+    }
+    const pix = new Uint32Array(W * H);
+    settle(T.makeTerrainState(), pix, W, H, v);
+    let holes = 0;
+    let ground = 0;
+    for (let i = 0; i < pix.length; i += 1) if (kind[i] === 1) (ground += 1), pix[i] === 0 && (holes += 1);
+    const mid = W >> 1;
+    const horizon = kind[mid] === 2 && kind[(H - 1) * W + mid] === 1;
+    const bare = new Uint32Array(W * H);
+    settle(T.makeTerrainState(), bare, W, H, { ...v, airHeight: 0 });
+    let clear = 0;
+    let drawnClear = 0;
+    for (let i = 0; i < bare.length; i += 1) if (kind[i] === 2) (clear += 1), bare[i] !== 0 && (drawnClear += 1);
+    if (camviewSeen.length === 0) camviewSeen.push({ same, ground: ground / pix.length, holes, clear, drawnClear });
+    if (process.env.TERM_DEBUG) console.log('CAMVIEW same', same.map((s) => s.toFixed(4)), 'ground', (ground / pix.length).toFixed(3), 'holes', holes, 'clear', clear, 'drawn clear', drawnClear, 'horizon', horizon);
+    same.forEach((s, n) => claim('CAMVIEW', s >= CAMVIEW_SAME, `a camera at the disc's viewpoint (view ${n + 1}) drew ${(s * 100).toFixed(2)}% of the cells as the disc does (wanted ${CAMVIEW_SAME * 100}%)`));
+    claim('CAMVIEW', holes === 0, `low, ${holes} of ${ground} cells whose ray meets the ground were left empty (holes)`);
+    claim('CAMVIEW', ground >= pix.length * CAMVIEW_GROUND && horizon, `low, the ground is ${((ground / pix.length) * 100).toFixed(1)}% of the screen (wanted ${CAMVIEW_GROUND * 100}%), the horizon across the middle column: ${horizon}`);
+    claim('CAMVIEW', clear > 1000 && drawnClear === 0, `with no air, ${drawnClear} of ${clear} cells clear of the planet were drawn`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -1020,6 +1133,8 @@ const reliefSeen = [];
 const timeSeen = [];
 /** CAMERA's measures (the first run's). */
 const cameraSeen = [];
+/** CAMVIEW's measures (the first run's). */
+const camviewSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -1081,6 +1196,7 @@ const MUTATIONS = [
   // T3: time's ease (a stepped curve, a bottom ten times too fast).
   { name: 'time eased in eight steps', file: 'time.js', from: /const s = t \* t \* t \* \(t \* \(t \* 6 - 15\) \+ 10\);/, to: 'const s = Math.round(t * 8) / 8;', red: ['TIME'] },
   { name: 'a day in a minute at the floor (1/60)', file: 'time.js', from: /exports\.EASE_BOTTOM = 1 \/ 600;/, to: 'exports.EASE_BOTTOM = 1 / 60;', red: ['TIME'] },
+  { name: 'terrainEase passing the height on as the distance (a radius too low)', file: 'time.js', from: /timeEase\(1 \+ heightInRadii\)/, to: 'timeEase(heightInRadii)', red: ['TIME'] },
   // T3: the camera (the SPEC's red-first list: springs off, the Euler-style lock back, co-rotation off; and the hold let go).
   { name: 'springs off (every aim reached at once)', file: 'camera.js', from: /return aim \+ \(change \+ temp\) \* e;/, to: 'return aim;', red: ['CAMERA'] },
   { name: 'the heading locked to north (the pole lock, B3)', file: 'camera.js', from: /const k = dot\(t, g\);/, to: 't[0] = 0; t[1] = 0; t[2] = 1; const k = dot(t, g);', red: ['CAMERA'] },
@@ -1089,6 +1205,16 @@ const MUTATIONS = [
   // T3c, from the credit review of 1aeb63ce: a still pointer's stale speed flung on let-go; the drift starting at once after a long hold.
   { name: "a held pan's speed never fades (a stale fling after a pause)", file: 'camera.js', from: /const fade = Math\.exp\(-dt \/ exports\.HOLD_FADE\);/, to: 'const fade = 1;', red: ['CAMERA'] },
   { name: 'letting go is not input (the drift may start at once)', file: 'camera.js', from: /c\.idle = 0;(\s*)const speed = /, to: '$1const speed = ', red: ['CAMERA'] },
+  // T3d: the camera's view (the basis turned the wrong way; blocks at the horizon blended whole; ground met behind the camera).
+  {
+    name: "the camera's basis turned by M, not its transpose",
+    file: 'globe.js',
+    from: /out\[o\] = M\[0\] \* x \+ M\[3\] \* y \+ M\[6\] \* z;\s*out\[o \+ 1\] = M\[1\] \* x \+ M\[4\] \* y \+ M\[7\] \* z;\s*out\[o \+ 2\] = M\[2\] \* x \+ M\[5\] \* y \+ M\[8\] \* z;/,
+    to: 'out[o] = M[0] * x + M[1] * y + M[2] * z; out[o + 1] = M[3] * x + M[4] * y + M[5] * z; out[o + 2] = M[6] * x + M[7] * y + M[8] * z;',
+    red: ['CAMVIEW'],
+  },
+  { name: 'every block taken as wholly on the ground (no per-cell rays at the horizon)', file: 'globe.js', from: /sHit\[s00\] \+ sHit\[s10\] \+ sHit\[s01\] \+ sHit\[s11\] === 4/, to: 'true', red: ['CAMVIEW'] },
+  { name: 'ground met behind the camera', file: 'globe.js', from: /if \(disc >= 0 && -b - Math\.sqrt\(disc\) > 0\) \{/, to: 'if (disc >= 0) {', red: ['CAMVIEW'] },
 ];
 
 function copyDir(from, to) {
@@ -1099,7 +1225,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn))`);
 
 if (MUTANTS) {
   let survived = 0;
