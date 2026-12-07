@@ -278,10 +278,19 @@ export function galaxyShare(state: OmegaState): number {
 export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState {
   // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up.
   const features = { skySound: true };
-  if (seed === HOME_SEED) return newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features });
+  if (seed === HOME_SEED) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }));
   const { systems, holes } = enterGalaxy(seed);
   // Push 3: aged as it is made (R3), so its first picture already has the dot's own age.
-  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age });
+  return live(newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
+}
+
+/** Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160; R4's `mostFree`). */
+export const LIVE_MOST = 1000;
+
+/** Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap). */
+function live(galaxy: StarState): StarState {
+  galaxy.sb.mostFree = LIVE_MOST;
+  return galaxy;
 }
 
 /** Into the galaxy under `dot`, at the far end of the PULL-BACK round the dot's sun. */
