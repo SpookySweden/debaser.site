@@ -131,8 +131,11 @@ export function dunesAt(w: World, x: number, y: number, z: number, fp: number, s
   if (sand <= 0) return;
   // A wave of F round the world at latitude lat is TAU cos(lat) / F across; crests a third of that wide.
   const cosLat = Math.sqrt(Math.max(1e-6, x * x + z * z));
-  const kDraa = fadeOf(((DRAA_F * 3) / (TAU * cosLat)) * DUNE_CLEAR, fp) * sand;
-  const kDune = fadeOf(((DUNE_F * 3) / (TAU * cosLat)) * DUNE_CLEAR, fp) * sand;
+  // Toward a pole the waves crowd together (their spacing shrinks with cos(lat)) while their height would not: the sand
+  // seas fade out from 60 to 75 degrees of latitude, before the ridges turn to spikes (credit review of 241a19e).
+  const polar = smooth(0.25, 0.5, cosLat);
+  const kDraa = fadeOf(((DRAA_F * 3) / (TAU * cosLat)) * DUNE_CLEAR, fp) * sand * polar;
+  const kDune = fadeOf(((DUNE_F * 3) / (TAU * cosLat)) * DUNE_CLEAR, fp) * sand * polar;
   if (kDraa > 0) layer(w, x, y, z, DRAA_F, 0, DRAA_TALL, 317.3, kDraa, DUNE);
   if (kDune > 0) layer(w, x, y, z, DUNE_F, 0.3, DUNE_TALL, -911.7, kDune, DUNE);
   // Along the sphere only.

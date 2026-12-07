@@ -361,7 +361,8 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   wander and fork, each wave a long windward slope and a steep slip face (three times steeper), broken into fields and
   bare flats; draa (~27 km apart on an Earth-sized world, up to ~760 m) and dunes a fifth the size on them, their crests
   a little oblique. Each fades in once its crests span four footprints, so nothing pops and from orbit the deserts are as
-  before. Added to the tile's height and slope after the biome (the biome is unchanged). EACH KIND'S AIR
+  before. The sand seas fade out from 60 to 75 degrees of latitude, where the waves would crowd into spikes (credit
+  review). Added to the tile's height and slope after the biome (the biome is unchanged). EACH KIND'S AIR
   (`atmosphere.ts` `KIND_AIR`, coordinator ruling 1): desert air butterscotch by day with a cool, pale dusk round a low
   sun (as Mars's), volcanic sulphur and ash, ice thin and pale, ocean a deeper blue; Earth-like air as before. VALLEY FOG
   (`globe.ts` `fogOf`): mist lying in ground lower than its surroundings (read three tile levels coarser), on wet worlds
@@ -378,5 +379,6 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   the slope; each kind's air ignored, the globe's air made without the kind; the fog read from its own tile (no valleys),
   all day, glowing in the dark, seen from orbit, stepping in. Found on the way: the fog first took the haze's colour
   without its light and glowed red on the night side (fixed: lit as the haze is, and the NIGHT claim guards it); STARFIELD's OMEGA frame at 1.008 radii showed the page
-  (brown) through a faint night sky from below (fixed: inside the air the sky leaves no bare cell, a SKY claim). Still
+  (brown) through a faint night sky from below (fixed: inside the air the sky leaves no bare cell, the black dithered in as the sky fades in so there is no step
+  coming down; SKY claims at 1.01 and 1.07 radii). Still
   T4: the cloud deck crossed and rain veils, with T7's clouds (an API run, `omega-api-clouds-head.md`).

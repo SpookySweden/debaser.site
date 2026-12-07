@@ -744,9 +744,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (pixels[i] !== 0 && kS < SKY_OVER) return;
       const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer)) / SKY_STEPS;
       // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
-      // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii).
+      // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii); dithered in as the sky fades in, so coming
+      // down from SKY_FROM there is no step to a black field (credit review of 241a19e).
       if (f <= 0) {
-        if (pixels[i] === 0) pixels[i] = black;
+        if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
         return;
       }
       let c = mix(skyTop, skyLow, low);

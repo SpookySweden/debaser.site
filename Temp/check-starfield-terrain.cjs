@@ -1229,6 +1229,17 @@ function claims(L) {
     let bare = 0;
     for (let i = 0; i < lowOpen.length; i += 1) if (!Number.isNaN(lowOpen[i]) && barePix[i] === 0) bare += 1;
     claim('SKY', bare === 0, `at night from 1.01 radii ${bare} open-sky cells were left bare (wanted none: the page would show through)`);
+    // ...and higher up, where the sky is still fading in (1.07 radii), the black comes in dithered with it, not all at once.
+    const midPix = new Uint32Array(W * H);
+    T.terrainDraw(ts, temperate, midPix, W, H, { ...at(1.07, night), clock: 402 });
+    let midOpen = 0;
+    let midBare = 0;
+    for (let i = 0; i < lowOpen.length; i += 1) {
+      if (Number.isNaN(lowOpen[i])) continue;
+      midOpen += 1;
+      if (midPix[i] === 0) midBare += 1;
+    }
+    claim('SKY', midOpen > 3000 && midBare >= midOpen * 0.5 && midBare < midOpen, `at night from 1.07 radii ${midBare} of ${midOpen} open-sky cells bare (wanted most but not all: the backdrop's black dithered in as the sky fades in)`);
     let open = 0;
     let covered = 0;
     let kept = 0;
@@ -1328,6 +1339,16 @@ function claims(L) {
     claim('DUNES', land > 1000 && sandy >= land * DUNE_SHARE, `${sandy} of ${land} desert-world land points are sand seas (sand over 0.5; wanted ${DUNE_SHARE * 100}%)`);
     claim('DUNES', sandy > 0 && dry >= sandy * 0.95 && wetSand === 0, `of ${sandy} sand-sea points ${dry} lie in dry biomes (wanted 95%), ${wetSand} in wet ground (wanted 0)`);
     claim('DUNES', elsewhere === 0, `${elsewhere} points had sand where none belongs (airless or volcanic worlds, under the sea, wet ground)`);
+    // Near a pole (past 76 degrees) no dunes, whatever the sand: there the waves crowd into spikes.
+    let polarDunes = 0;
+    for (let n = 0; n < 64; n += 1) {
+      const a = (n / 64) * Math.PI * 2;
+      const y = n % 2 === 0 ? 0.975 : -0.975;
+      const c = Math.sqrt(1 - y * y);
+      T.dunesAt(deserts[0], c * Math.cos(a), y, c * Math.sin(a), 1e-6, 1);
+      if (T.DUNE[0] !== 0) polarDunes += 1;
+    }
+    claim('DUNES', polarDunes === 0, `${polarDunes} of 64 points past 76 degrees of latitude had dunes (wanted none: the crests crowd into spikes there)`);
     // Along each strong point's east (across the crests): the dunes close in, their slope against a finite difference, east
     // against north, and the slip face.
     const un3 = (a, b, c) => {
@@ -1673,10 +1694,12 @@ const MUTATIONS = [
   { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/, to: 'const low = a * a * a;', red: ['SKY'] },
   { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
-  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /if \(pixels\[i\] === 0\)\s*pixels\[i\] = black;\s*return;/, to: 'return;', red: ['SKY'] },
+  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /if \(pixels\[i\] === 0 && bayer < skyS\)\s*pixels\[i\] = black;\s*return;/, to: 'return;', red: ['SKY'] },
   // T4b: the dunes (no fade; along the wind; sand everywhere; no slip face; the bend left out of the slope).
   { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
   { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
+  { name: 'dunes up to the poles (no polar fade)', file: 'dunes.js', from: /const polar = smooth\(0\.25, 0\.5, cosLat\);/, to: 'const polar = 1;', red: ['DUNES'] },
+  { name: 'the night backdrop black all at once (not dithered in with the sky)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/, to: 'pixels[i] === 0 && skyS > 0)', red: ['SKY'] },
   { name: 'sand everywhere', file: 'dunes.js', from: /return dry \* hot \* low \* flat \* shore;/, to: 'return 1;', red: ['DUNES'] },
   { name: 'symmetric dunes (no slip face)', file: 'dunes.js', from: /exports\.DUNE_STOSS = 0\.75;/, to: 'exports.DUNE_STOSS = 0.5;', red: ['TRANSVERSE'] },
   { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
@@ -1704,7 +1727,9 @@ console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY
 if (MUTANTS) {
   let survived = 0;
   // TERM_ONLY="a|b": only the planted faults whose names hold one of these (a re-run of the few just changed).
-  const only = process.env.TERM_ONLY ? process.env.TERM_ONLY.split('|') : null;
+  const onlyArg = argv.find((a) => a.startsWith('--only='));
+  const onlyText = onlyArg ? onlyArg.slice(7) : process.env.TERM_ONLY;
+  const only = onlyText ? onlyText.split('|') : null;
   MUTATIONS.forEach((m, n) => {
     if (only && !only.some((s) => m.name.includes(s))) return;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
