@@ -310,7 +310,12 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   Holding a body shows a dotted line where it flies if let go (`aim-path.ts` over `aim-ahead.ts`), built over frames at
   0.3 ms a frame. `[ < ]` takes the galaxy back 5 s a press (`sandbox-rewind.ts`). The count is coordinator-1206's rule: a
   whole frame (step and drawing, in a visit, holding or not) within median 8 / 95th 12 ms on SERVER. Checks: dive sections 11-12,
-  21 plants. Next: push 5 (EDIT).
+  21 plants. Push 5 (2026-12-07, D6): inside a galaxy a click on a sun, planet, moon, hole or added body opens its card
+  (top right; `edit-model.ts` and `InspectCard.tsx` from the API lane), every row editable in real units; the first change
+  takes that system off its rails into the live sandbox (R4 GONE, every body a free body where it was), so a heavier sun
+  pulls harder at once; the camera stays with it while the card is open; `[ RESET ]` puts it back on its rails
+  (`edit-live.ts`, words `edit-words.ts`, the page's store `lib/backdrops/card.ts`, `OmegaInspect.tsx`). Check: dive
+  section 13, 9 plants. Next: push 6 (SCALE: gravity on the graphics card, a must).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

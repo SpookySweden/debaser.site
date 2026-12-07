@@ -1,0 +1,113 @@
+// CYCLICAL OMEGA's INSPECT and EDIT check, shown red: each plant breaks one promise in a copy of edit-model.ts or InspectCard.tsx
+// (the real files are never touched: the planted source is transpiled into a temporary copy of the compile in Temp/omega-edit-out,
+// kept under Temp/ so react resolves from the repo's node_modules)
+// and Temp/check-cyclical-edit.cjs, pointed at the copy with CYCLICAL_EDIT_OUT, must fail on it. Unplanted it must be green
+// (run first, once on the real compile and once on the transpiled copy, so the two ways of compiling are known to agree).
+// Compile first (the check's header line), then: node Temp/cyclical/mutate-edit.cjs
+// Under a minute is not promised: the check steps bodies a few thousand times and each plant runs it whole. Time limit 25 minutes.
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const ts = require('typescript');
+setTimeout(() => process.exit(3), 25 * 60_000).unref();
+
+const ROOT = path.join(__dirname, '..', '..');
+const BUILD = path.join(ROOT, 'Temp', 'omega-edit-out');
+const CHECK = path.join(ROOT, 'Temp', 'check-cyclical-edit.cjs');
+const FILES = {
+  model: { src: path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'edit-model.ts'), out: path.join('lib', 'backdrops', 'cyclical', 'edit-model.js') },
+  card: { src: path.join(ROOT, 'app', 'components', 'backdrops', 'InspectCard.tsx'), out: path.join('components', 'backdrops', 'InspectCard.js') },
+};
+// The files are CRLF on Windows: plant against LF text.
+const source = Object.fromEntries(Object.entries(FILES).map(([key, f]) => [key, fs.readFileSync(f.src, 'utf8').replace(/\r\n/g, '\n')]));
+
+const RESET_BODIES = 'bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time) };';
+
+const PLANTS = [
+  // The four the cloud lane's prove-omega-edit.cjs had.
+  { file: 'model', name: "wrong units (a planet's size in Earths read as the raw sim number)", from: 'earthsPerRadius: 12.5,', to: 'earthsPerRadius: 1,' },
+  { file: 'model', name: 'an edit not setting the body loose (it stays on its rail)', from: 'function loosen(b: EditBody): void {\n  b.loose = true;\n  b.orbit = null;\n}', to: 'function loosen(b: EditBody): void {\n  void b;\n}' },
+  { file: 'model', name: 'RESET leaving drift (the edited bodies kept, only marked as on rails)', from: RESET_BODIES, to: 'bodies: placeAll(state.bodies.map((b) => ({ ...b, loose: false })), state.time) };' },
+  { file: 'model', name: 'a row let out of its range (the clamp on an edit taken away)', from: 'const clamp = (value: number, row: Row): number => Math.min(row.max, Math.max(row.min, value));', to: 'const clamp = (value: number, row: Row): number => (row.max < 0 ? 0 : value);' },
+  // New: RESET.
+  { file: 'model', name: 'RESET leaving an added body', from: RESET_BODIES, to: "bodies: placeAll([...state.rails.map((b) => ({ ...b })), ...state.bodies.filter((b) => b.role === 'added').map((b) => ({ ...b }))], state.time) };" },
+  { file: 'model', name: 'RESET not bringing a removed moon back', from: RESET_BODIES, to: 'bodies: placeAll(state.rails.filter((r) => state.bodies.some((b) => b.id === r.id)).map((b) => ({ ...b })), state.time) };' },
+  { file: 'model', name: 'RESET keeping the count of added bodies', from: 'rails: state.rails, added: 0, bodies', to: 'rails: state.rails, added: state.added, bodies' },
+  // New: what an edit does.
+  { file: 'model', name: "a sun's mass edit not loosening its planets", from: 'if (isHole(b)) b.r = holeRadiusOf(b.m);\n      loosenChildren(bodies, b.id);', to: 'if (isHole(b)) b.r = holeRadiusOf(b.m);' },
+  { file: 'model', name: 'a choice row accepting a word it has not got', from: "if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;", to: '' },
+  { file: 'model', name: 'a switch row accepting any word', from: "if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;", to: '' },
+  { file: 'model', name: 'a slider row accepting NaN or a word (the body goes to NaN)', from: "if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;", to: '' },
+  { file: 'model', name: 'density not following the size (a planet: radius squared, not cubed)', from: '(5.51 * massShown) / radiusShown ** 3', to: '(5.51 * massShown) / radiusShown ** 2' },
+  { file: 'model', name: 'a sun made a dwarf keeping all its mass', from: 'const DWARF_MASS = 0.6;', to: 'const DWARF_MASS = 1;' },
+  // New: moons and added bodies.
+  { file: 'model', name: 'MOONS taking away the innermost moon, not the outermost', from: 'if (length(sub(m, planet)) > length(sub(outer, planet))) outer = m;', to: 'if (length(sub(m, planet)) < length(sub(outer, planet))) outer = m;' },
+  { file: 'model', name: 'edited() blind to an added or removed body', from: 'state.bodies.length !== state.rails.length || state.bodies.some((b) => b.loose)', to: 'state.bodies.some((b) => b.loose)' },
+  { file: 'model', name: 'an added body always getting the id a1', from: 'const added = state.added + 1;\n  const m = init.m', to: 'const added = 1;\n  const m = init.m' },
+  // New: the stepper.
+  { file: 'model', name: 'a black hole not swallowing by its reach (it is stepped as a planet)', from: 'const kindOf = (b: EditBody): number => (isHole(b) ? HOLE : isSun(b) ? SUN : PLANET);', to: 'const kindOf = (b: EditBody): number => (isSun(b) ? SUN : PLANET);' },
+  { file: 'model', name: 'stepState not additive (each call floors its own seconds into steps)', from: 'const steps = Math.max(0, Math.floor((time + 1e-9) / h) - Math.floor((state.time + 1e-9) / h));', to: 'const steps = Math.max(0, Math.floor(seconds / h));' },
+  { file: 'model', name: 'an input state mutated (the bodies copied shallow)', from: 'const copyBodies = (state: EditState): EditBody[] => state.bodies.map((b) => ({ ...b }));', to: 'const copyBodies = (state: EditState): EditBody[] => state.bodies.map((b) => b);' },
+  { file: 'model', name: 'a frame that costs 2.5 ms (a busy wait in the 1/60 s call from time 0)', from: 'const world = newWorld({', to: 'if (seconds === 1 / 60 && state.time < 15) {\n    const until = performance.now() + 2.5;\n    while (performance.now() < until) {\n      // wasted\n    }\n  }\n  const world = newWorld({' },
+  // New: the card.
+  { file: 'card', name: 'the card drawing an svg', from: '<div data-inspect-line="">{card.line}</div>', to: '<div data-inspect-line="">{card.line}<svg width="4" height="4" /></div>' },
+  { file: 'card', name: '[ RESET ] missing its data-explain', from: "{...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}", to: '' },
+  { file: 'card', name: 'a slider missing its data-explain', from: '{...explain(`SETS ${row.label} BY SLIDING`, row.tip)}', to: '' },
+  { file: 'card', name: "a key's data-explain empty", from: "explain(`LOWERS ${row.label} BY ONE STEP`, row.tip)", to: "explain('', row.tip)" },
+];
+
+/** The copy of the compile with `file` replaced by `text` (transpiled the way the check's tsc line compiles it). */
+const transpile = (file, text) =>
+  ts.transpileModule(text, {
+    fileName: FILES[file].src,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+  }).outputText;
+
+const runCheck = (out) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 5 * 60_000, env: { ...process.env, CYCLICAL_EDIT_OUT: out } });
+const firstLine = (run) => (/^\w*Error[^\n]*/m.exec(run.stderr)?.[0] ?? run.stderr.split('\n').find((l) => l.trim()) ?? run.stdout.split('\n').filter((l) => l.trim()).pop() ?? '').slice(0, 170);
+
+if (!fs.existsSync(path.join(BUILD, FILES.model.out))) {
+  console.log('Temp/omega-edit-out is not compiled: run the compile line in the header of Temp/check-cyclical-edit.cjs first');
+  process.exit(2);
+}
+const dir = fs.mkdtempSync(path.join(ROOT, 'Temp', 'edit-plant-'));
+let bad = 0;
+try {
+  const real = runCheck(BUILD);
+  console.log(`${real.status === 0 ? 'green' : 'RED  '}  unplanted, the real compile: ${real.stdout.split('\n').filter((l) => l.trim()).pop() ?? ''}`);
+  if (real.status !== 0) {
+    bad += 1;
+    console.log(`      ${firstLine(real)}`);
+  }
+  fs.cpSync(BUILD, dir, { recursive: true });
+  for (const key of Object.keys(FILES)) fs.writeFileSync(path.join(dir, FILES[key].out), transpile(key, source[key]));
+  const same = runCheck(dir);
+  console.log(`${same.status === 0 ? 'green' : 'RED  '}  unplanted, transpiled like the plants are`);
+  if (same.status !== 0) {
+    bad += 1;
+    console.log(`      ${firstLine(same)}`);
+  }
+  for (const plant of PLANTS) {
+    const text = source[plant.file];
+    const at = text.indexOf(plant.from);
+    if (at < 0) {
+      console.log(`MISSING ${plant.name}: text not in the ${plant.file} file`);
+      bad += 1;
+      continue;
+    }
+    if (text.indexOf(plant.from, at + 1) >= 0) {
+      console.log(`AMBIGUOUS ${plant.name}: the text is in the ${plant.file} file twice`);
+      bad += 1;
+      continue;
+    }
+    fs.writeFileSync(path.join(dir, FILES[plant.file].out), transpile(plant.file, text.slice(0, at) + plant.to + text.slice(at + plant.from.length)));
+    const run = runCheck(dir);
+    if (run.status === 0) bad += 1;
+    console.log(`${run.status === 0 ? 'STILL GREEN' : 'red'}  ${plant.name}: ${firstLine(run)}`);
+    fs.writeFileSync(path.join(dir, FILES[plant.file].out), transpile(plant.file, text));
+  }
+} finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(bad === 0 ? `mutate-edit: unplanted green, all ${PLANTS.length} plants turned the check red` : `mutate-edit: ${bad} problem(s)`);
+process.exit(bad === 0 ? 0 : 1);

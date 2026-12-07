@@ -5,6 +5,7 @@ import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/b
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette } from '../../lib/backdrops/engine';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
+import { setBackdropCard } from '../../lib/backdrops/card';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
@@ -209,6 +210,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
           return;
         }
         working = false;
+        // CYCLICAL OMEGA's EDIT card, when the step had something new for it.
+        if (reply.card !== undefined) setBackdropCard(reply.card);
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...reply.meters, { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -490,6 +493,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         env.trail = undefined;
       }
       paint();
+      if (state !== null && engine.card !== undefined) {
+        const card = engine.card(state, sized(), env);
+        if (card !== undefined) setBackdropCard(card);
+      }
       stepped += steps;
       if (time - reported >= 500 && state !== null) {
         setBackdropMeters([...(engine.meters?.(state, values, env) ?? []), { id: 'steps', label: 'STEPS A SECOND', value: (stepped * 1000) / (time - reported), most: Math.max(1, engine.rate(values)) }]);
@@ -522,6 +529,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       if (engine.probe !== undefined) setProbe(null);
+      if (engine.card !== undefined) setBackdropCard(null);
     };
   }, [engine, still, stage, onPage, restart]);
 

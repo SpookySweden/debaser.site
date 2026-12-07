@@ -31,6 +31,8 @@
  *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
  *  12. push 4, AIM: a held body's dotted line is its flight if let go now, point for point (no other planets about; they are
  *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
+ *  13. push 5, EDIT: a press on a body opens its card; a row set takes its system off its rails into the live sandbox (the sun as
+ *      heavy as the card says, its planets still going round); a planet made a hole is one; RESET; an added body's own card.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -1198,6 +1200,122 @@ const settled = (state, values, env, most = 200) => {
   sb.grab = null;
   ok(again(gv) === 0, 'nothing held: no line');
   AP.AIM_CLOCK.now = realClock;
+}
+
+// 13. Push 5, EDIT inside a galaxy (D6): a press on a sun opens its card (every row, real units) and sends it once; a row set
+// takes the system off its rails into the live sandbox (GONE without a spark, every body a free body where it was, the sun as
+// heavy as the card says, its planets still going round); a word the row hasn't, or one for another body, changes nothing; a
+// planet made a hole is a hole in the sky; RESET puts the system back on its rails; a body POWERS added has its own card
+// (mass doubled on its free body, RESET puts it back); closed, the page is told once.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'galaxy', 'dived into a galaxy (edit)');
+  const galaxy = state.galaxy;
+  const sb = galaxy.sb;
+  const sys = galaxy.systems;
+  // A visit to the system nearest the middle, so its sun and planets are drawn up close.
+  let k = 0;
+  for (let j = 1; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  ST.goTo(galaxy, k, O.galaxyValues(state, v));
+  for (let n = 0; n < 400; n += 1) engine.step(state, v, env);
+  const px = new Uint32Array(w * h);
+  engine.render(state, v, px, palette, env);
+  // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
+  let sunAt = null;
+  let planetAt = null;
+  for (let y = 0; y < h && (sunAt === null || planetAt === null); y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const hit = ST.bodyUnder(galaxy, x, y);
+      if (hit === null || hit[0] !== k) continue;
+      if (hit[1] < 0) sunAt ??= { x, y };
+      else planetAt ??= { x, y, p: hit[1] };
+    }
+  }
+  ok(sunAt !== null && planetAt !== null, `system ${k}'s sun and a planet are drawn in the visit`);
+  engine.press(state, sunAt.x, sunAt.y, v, env, false);
+  ok(state.edit?.id === `s${k}` && state.edit.k === k, `a press on the sun opens its card (s${k})`);
+  const first = engine.card(state, v, env);
+  ok(first !== undefined && first !== null && first.card.id === `s${k}` && first.follow === true, 'the card goes to the page, with FOLLOW (on its rails)');
+  const massRow = first.card.rows.find((r) => r.key === 'mass');
+  ok(massRow !== undefined && first.card.rows.length >= 6, `its rows (${first.card.rows.length}), MASS among them`);
+  ok(engine.card(state, v, env) === undefined, 'nothing new: the card is not sent again');
+  ok(sb.how[k] === PW.WHOLE, 'opening the card changes nothing in the sky');
+  // A word the row hasn't, and a word for another body: nothing.
+  engine.action(state, EW.editAction(`s${k}`, 'type', 'banana'), v, env);
+  engine.action(state, EW.editAction(`s${k}p0`, 'mass', 3), v, env);
+  ok(sb.how[k] === PW.WHOLE && engine.card(state, v, env) === undefined, 'a word the row has not got, or one for another body: nothing');
+  const freeBefore = sb.free.length;
+  engine.action(state, EW.editAction(`s${k}`, 'mass', massRow.value * 1.5), v, env);
+  const live = state.edit;
+  ok(sb.how[k] === PW.GONE, 'the first edit takes the system off its rails (GONE in the sandbox)');
+  ok(live.taken && live.bound.size === live.es.bodies.length && sb.free.length - freeBefore === live.es.bodies.length, `every body of it a free body (${live.bound.size})`);
+  const sun = live.bound.get(`s${k}`);
+  ok(sun.kind === PW.SUN && Math.abs(sun.m - sys[k].mass * 1.5) < 1e-9 * sys[k].mass, `the sun as heavy as the card says (x1.5: ${sun.m.toFixed(4)})`);
+  const planets = [...live.bound.entries()].filter(([id]) => /p\d+$/.test(id)).map(([, f]) => f);
+  const out0 = planets.map((f) => Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z));
+  ok(planets.every((f) => f.kind === PW.PLANET && f.m < sun.m), `its ${planets.length} planets are planets, lighter than the sun`);
+  // A planet pulls with R4's own weight for its size (what POWERS throws: 0.04 + 0.1 r), its card mass at 4 a unit of radius.
+  const weightOff = Math.max(...[...live.bound.entries()].filter(([id]) => /p\d+$/.test(id)).map(([id, f]) => {
+    const b = live.es.bodies.find((e) => e.id === id);
+    const want = (b.m * (0.04 + 0.1 * b.r)) / (4 * b.r);
+    return Math.abs(f.m - want) / want;
+  }));
+  ok(weightOff < 1e-9, `each planet pulls with R4's weight for its size (worst off ${weightOff.toExponential(1)})`);
+  const after = engine.card(state, v, env);
+  ok(after !== null && after !== undefined && after.follow === false, 'the card is sent again at once, without FOLLOW (loose now)');
+  for (let n = 0; n < 180; n += 1) engine.step(state, v, env);
+  const out1 = planets.map((f) => (f.alive ? Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z) : Infinity));
+  const worst = Math.max(...out1.map((d, i) => d / out0[i]));
+  ok(worst < 3, `three seconds on, its planets still go round the heavier sun (farthest ${worst.toFixed(2)} x where it started)`);
+  const cam = galaxy.camera;
+  const held = Math.hypot(cam.x - sun.x - live.hold.dx, cam.y - sun.y - live.hold.dy, cam.z - sun.z - live.hold.dz);
+  ok(galaxy.visit === null && held < 1e-9, 'the visit is left (the system GONE) but the camera stays with the sun, the system in view');
+  // A planet made a black hole.
+  engine.press(state, NaN, NaN, v, env, false);
+  ok(state.edit === live, 'a press on nothing leaves the card open');
+  const pid = `s${k}p${planetAt.p}`;
+  engine.render(state, v, px, palette, env);
+  const pf = live.bound.get(pid);
+  ok(pf !== undefined && pf.alive && !Number.isNaN(pf.sx), `the planet ${pid} is drawn as a free body`);
+  engine.press(state, pf.sx, pf.sy, v, env, false);
+  ok(state.edit === live && live.id === pid, 'a press on a free body of the system taken: the same card, at that body');
+  engine.action(state, EW.editAction(pid, 'type', 'hole'), v, env);
+  const madeHole = live.bound.get(pid);
+  ok(madeHole !== undefined && madeHole.kind === PW.HOLE, `a planet made a hole is a hole in the sky (${pid})`);
+  // RESET: the free bodies taken away and the system back on its rails.
+  const bound = [...live.bound.values()];
+  engine.action(state, EW.EDIT_RESET, v, env);
+  ok(sb.how[k] === PW.WHOLE && !live.taken && bound.every((f) => !f.alive) && live.bound.size === 0, 'RESET: the system back on its rails, its free bodies gone');
+  const reset = engine.card(state, v, env);
+  ok(reset !== null && reset !== undefined && reset.follow === true && reset.card.loose === false, 'RESET: the card on its rails again, FOLLOW back');
+  engine.step(state, v, env);
+  ok(galaxy.visit !== null && galaxy.visit.system === k && live.hold === null, 'RESET: the system visited again, the camera its own');
+  // A body POWERS added, on its own card.
+  const added = PW.addFree(sb, PW.PLANET, { x: sys[k].x + sb.off[k * 3] + 3, y: sys[k].y + sb.off[k * 3 + 1], z: sys[k].z + sb.off[k * 3 + 2] }, { x: 0.5, y: 0, z: 0 }, 0.2, 0.4, 0.3, 0);
+  sb.touched = true;
+  engine.step(state, v, env);
+  engine.render(state, v, px, palette, env);
+  ok(!Number.isNaN(added.sx), 'the added planet is drawn');
+  engine.press(state, added.sx, added.sy, v, env, false);
+  ok(state.edit !== live && state.edit.k === -1 && state.edit.bound.get(state.edit.id) === added, 'a press on a body POWERS added opens its own card');
+  const lone = engine.card(state, v, env);
+  const loneMass = lone.card.rows.find((r) => r.key === 'mass');
+  const m0 = added.m;
+  engine.action(state, EW.editAction(state.edit.id, 'mass', loneMass.value * 2), v, env);
+  ok(Math.abs(added.m - m0 * 2) < 1e-9, `its mass doubled on its free body (${m0.toFixed(3)} -> ${added.m.toFixed(3)})`);
+  engine.action(state, EW.EDIT_RESET, v, env);
+  ok(added.alive && Math.abs(added.m - m0) < 1e-12, 'RESET puts the added body back as its card found it');
+  engine.action(state, EW.EDIT_CLOSE, v, env);
+  ok(state.edit === null && engine.card(state, v, env) === null && engine.card(state, v, env) === undefined, 'closed: the page is told once');
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

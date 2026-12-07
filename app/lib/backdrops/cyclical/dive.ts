@@ -5,6 +5,8 @@ import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import { cardLive, editLive, holdCamera, letCameraGo, openEdit, resetLive, type EditLive } from './edit-live';
+import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
@@ -90,6 +92,9 @@ export type OmegaState = {
   liveS?: number;
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
+  /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
+  edit?: EditLive | null;
+  editShut?: boolean;
 };
 
 /** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
@@ -411,6 +416,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const gv = galaxyValues(state, values);
     starfieldplusEngine.step(galaxy, gv, env);
     if (state.rung === 'in') holdFar(galaxy, gv);
+    // Push 5: the system being edited stays in view (its card open).
+    if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
@@ -468,6 +475,11 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
 }
 
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
+  if (action.startsWith('edit')) {
+    actEdit(state, action, values);
+    return;
+  }
   // SANDBOX's clock and tools are the cosmos's, whatever is in view.
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
@@ -561,6 +573,54 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   return out;
 }
 
+/** Push 5: the EDIT card's keys. A row set acts only on the body whose card is open (a word for another is stale). */
+function actEdit(state: OmegaState, action: string, values: Values): void {
+  const live = state.edit;
+  const galaxy = state.galaxy;
+  if (action === EDIT_CLOSE) {
+    if (live !== null && live !== undefined && galaxy !== null) letCameraGo(live, galaxy);
+    state.edit = null;
+    state.editShut = true;
+    return;
+  }
+  if (live === null || live === undefined || galaxy === null || state.rung !== 'galaxy') return;
+  if (action === EDIT_RESET) {
+    // A system back on its rails is visited again (taking it off them had left the visit).
+    const wasTaken = live.taken && live.k >= 0;
+    resetLive(live, galaxy);
+    if (wasTaken) goTo(galaxy, live.k, galaxyValues(state, values), -1);
+  }
+  else if (action === EDIT_FOLLOW) {
+    const p = /p(\d+)$/.exec(live.id);
+    if (live.k >= 0 && !live.taken) goTo(galaxy, live.k, galaxyValues(state, values), p === null ? -1 : Number(p[1]));
+  } else {
+    const word = readEditAction(action);
+    if (word !== null && word.id === live.id) editLive(live, galaxy, word.key, word.value);
+  }
+}
+
+/** Push 5: the EDIT card for the page (`Engine.card`): new numbers when there are some, null once it is put away or left. */
+function cardOmega(state: OmegaState): unknown {
+  const live = state.edit;
+  if (live !== null && live !== undefined) {
+    if (state.galaxy === null || (state.rung !== 'galaxy' && state.rung !== 'in')) {
+      state.edit = null;
+      return null;
+    }
+    const card = cardLive(live, state.galaxy);
+    if (card === null) {
+      letCameraGo(live, state.galaxy);
+      state.edit = null;
+    }
+    return card;
+  }
+  if (state.editShut === true) {
+    state.editShut = false;
+    return null;
+  }
+  return undefined;
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   id: 'cyclical',
   cell: (values) => cyclicalEngine.cell(values),
@@ -571,7 +631,11 @@ export const omegaEngine: Engine<OmegaState> = {
   action: actOmega,
   press: (state, x, y, values, env, move) => {
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
-    else if (state.rung === 'galaxy' && state.galaxy !== null) starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
+    else if (state.rung === 'galaxy' && state.galaxy !== null) {
+      // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
+      state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
+      starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
+    }
   },
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
@@ -581,5 +645,6 @@ export const omegaEngine: Engine<OmegaState> = {
     state.galaxy !== null && state.rung === 'galaxy'
       ? [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...galaxyReadings(state, values)]
       : [...(cyclicalEngine.meters?.(state.cosmos, values, env) ?? []), scaleReading(state)],
+  card: cardOmega,
   stillSteps: 2,
 };

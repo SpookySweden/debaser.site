@@ -33,6 +33,7 @@ const DIVE = 'backdrops/cyclical/dive.js';
 const WORKER = 'backdrops/backdrop.worker.js';
 const GALAXIES = 'backdrops/cyclical/galaxies.js';
 const AIM = 'backdrops/cyclical/aim-path.js';
+const EDIT = 'backdrops/cyclical/edit-live.js';
 // The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
@@ -112,13 +113,23 @@ const PLANTS = [
   // The thread.
   { name: 'a hover question before the first picture is left hanging', file: WORKER, from: /if \(message\.type === 'probe'\)\s*say\(\{ type: 'probed', id: message\.id, text: null \}\);/, to: '' },
   { name: 'the thread runs the old engine', file: WORKER, from: /cyclical: [^,\n]*omegaEngine/, to: `cyclical: ${NEED}('./cyclical/sim').cyclicalEngine` },
+  // Push 5, EDIT (section 13).
+  { name: 'EDIT: a press opens no card', file: DIVE, from: 'state.edit = (0, edit_live_1.openEdit)(state.galaxy, x, y, state.edit ?? null);', to: '' },
+  { name: 'EDIT: taken without GONE', file: EDIT, from: 'sb.how[k] = powers_1.GONE;', to: '' },
+  { name: 'EDIT: RESET leaves it GONE', file: EDIT, from: 'sb.how[live.k] = powers_1.WHOLE;', to: '' },
+  { name: 'EDIT: a change not sent to the page', file: EDIT, from: /live\.es = next;\s*live\.version \+= 1;/, to: 'live.es = next;' },
+  { name: 'EDIT: a word for another body taken', file: DIVE, from: 'if (word !== null && word.id === live.id)', to: 'if (word !== null)' },
+  { name: 'EDIT: an edit\'s mass never reaches its free body', file: EDIT, from: 'f.m = pullOfBody(b);', to: '' },
+  { name: 'EDIT: a planet as heavy as its card, not its pull', file: EDIT, from: 'const pullOfBody = (b) => (kindOf(b) === powers_1.PLANET ? planetPull(b) : b.m);', to: 'const pullOfBody = (b) => b.m;' },
+  { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
+  { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },
 ];
 
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));
 const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, to));
 let bad = 0;
 // MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
-const ONLY = process.env.MUTATE_ONLY;
+const ONLY = process.env.MUTATE_ONLY ?? process.argv[2];
 // (several, split by `|`).
 for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o)))) {
   const file = path.join(OUT, plant.file);

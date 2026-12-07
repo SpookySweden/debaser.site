@@ -728,6 +728,42 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   (`mutate-dive`, `mutate-push4.cjs`): 9 for section 11, 12 for AIM, each red. The two brought-in modules changed here keep
   their own checks green (`check-cyclical-live-step`, `check-cyclical-aim`).
 
+### Push 5: EDIT, a body's card inside a galaxy (D6) (2026-12-07, CYCLICAL)
+- **What Luke sees.** Inside a galaxy, a click on a sun, planet, moon or black hole (or on a body POWERS added) opens its card
+  at the top right: every property the simulation uses, in real units, a plain tip per row, each editable (the card from
+  `claude/omega-api-edit`: mass, radius, density, brightness and temperature for suns, spin, speed, heading, orbit distance,
+  stretch, tilt, year, type, atmosphere, rings, moons). Opening it changes nothing. The first change takes that system off
+  its rails into the live sandbox, without a spark: every body of it becomes a loose body exactly where it was, moving as it
+  was, so the change acts at once and keeps acting: a heavier sun pulls its planets into tighter, faster orbits, a planet
+  made faster swings wider, a planet made a black hole is one (it swallows what falls in). Every other system stays on its
+  rails. While the card is open the camera stays with that system (STARFIELDPLUS would leave a visit whose system is gone).
+  `[ RESET ]` takes the loose bodies away and puts the system back on its rails, visited again; for a body POWERS added,
+  as the card found it. `[ FOLLOW ]` (bodies still on rails) flies to the body. Closing the card lets the camera glide back
+  to its own flight. STARFIELDPLUS's own background is unchanged (no card there).
+- **How.** The card and its rules: `cyclical/edit-model.ts` and `components/backdrops/InspectCard.tsx`, from
+  `claude/omega-api-edit` (its own check, `check-cyclical-edit`, 24 plants). Wired here: `cyclical/edit-live.ts` (picking:
+  loose bodies first by where they were drawn, else `bodyUnder`; the takeover, R4's GONE with every body put back as a free
+  body; the pull of a planet by R4's own weight, `0.04 + 0.1 r`, so a planet's card mass and its pull agree with what
+  POWERS throws; moons' speeds scaled to that pull so they stay on their planets; each change applied to the edited body's
+  free body: kind, mass, radius, heat, and for the orbit rows its place and speed against its parent). The edits travel
+  from the page to the sky's thread as action words (`cyclical/edit-words.ts`, `edit|id|key|value`, checked on arrival); the
+  card comes back with the step's reply only when it changed (and every 6 steps while loose, so its numbers follow the
+  bodies), into a small store (`lib/backdrops/card.ts`) that `OmegaInspect.tsx` shows. The engine gained one optional hook,
+  `card`, used by OMEGA only.
+- **Limits, as built.** While the card is open on a loose system the camera looks one way (no look-around, so the system
+  stays framed); close the card to fly on. Moons are put on their planets at the takeover; a moon added later on the card
+  starts on its planet's path, scaled the same. `[ FOLLOW ]` is offered only for bodies still on rails. The loose bodies
+  count toward LIVE_MOST (100): a system takes about ten, so with the sandbox full the oldest added bodies go first.
+- **Budget.** No new per-frame work beyond the loose bodies (already inside push 4's LIVE_MOST measure) and one card built
+  every 6 steps while loose. Not measured separately.
+- **Proof.** `check-cyclical-dive` section 13 (28 claims: a press on a sun opens its card with every row, sent once; nothing
+  changes until a row is set; a word the row has not got, or one for another body, changes nothing; the first change makes
+  the system GONE and every body a free body, the sun exactly as heavy as the card says, each planet pulling with R4's
+  weight for its size, still going round three seconds on; the camera held with the system; a press on a loose planet moves the same card to it; a planet
+  made a hole is a HOLE; RESET puts it back on its rails, visited again; an added body's own card, its mass doubled on its
+  free body and put back by RESET; closed, the page told once). Plants (`mutate-dive`): 9 for section 13, each red.
+  `check-cyclical-edit` green. Not seen in a browser (the card is the API lane's, checked there by its own check).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

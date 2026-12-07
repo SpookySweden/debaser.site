@@ -1,0 +1,956 @@
+import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
+import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
+import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
+import { addBody, newWorld, substep, type World } from './nbody';
+
+/**
+ * PORTABLE: EDIT
+ *
+ * CYCLICAL OMEGA's INSPECT and EDIT (SPEC-starfield-3.md, push 5, widened by Luke's D6 "EDIT EVERYTHING"; the cloud lane,
+ * 2026-12-06): what the card says about any body of the system in view, and what an edit does to it. Pure numbers: no
+ * React, no browser, no drawing, so the checks run the very code the card does.
+ *
+ * - **The state** is one system: its suns, planets and moons exactly as STARFIELDPLUS's `bodies.ts` and its rails
+ *   (`universe.ts`, Kepler) make them, plus anything added. Every body's place and speed are worked out from the time while
+ *   it is ON RAILS; once edited it is LOOSE and keeps its own place and speed.
+ * - **The rows** (`rowsOf`) are every property the simulation uses, each in a real unit (`UNITS`), with a one-line tip and
+ *   its min, max and step: mass, size, density (worked out), temperature and brightness for suns, spin and axis, speed and
+ *   direction, the orbit (distance, stretch, tilt, and the year worked out), composition and type, air and rings, moons.
+ * - **An edit** (`applyEdit`) sets the body loose with the new value, so gravity takes it from there: a heavier sun pulls
+ *   harder (its planets and moons leave their rails too, since their rails were made for the old mass), a faster planet
+ *   takes a wider orbit, a body made a black hole swallows what comes within its reach.
+ * - **`stepState`** moves the loose bodies by real gravity (`nbody.ts`'s leapfrog on a fixed step, merges and all) while
+ *   the bodies still on rails stay exactly on them.
+ * - **`reset`** puts every body back on its rails exactly, as the state was made.
+ *
+ * How bodies pull (the rails' own rule, so a body set loose with nothing changed keeps the very orbit it had): each body
+ * feels what it goes round and everything that goes round nothing (the suns, black holes and added bodies), and every black
+ * hole; a sun is not tugged by its own planets. A planet holds its moons with its size times four as its mass, the mass the
+ * universe makes moon rails with (`universe.ts`, `orbitOf(..., radius * 4, ...)`).
+ */
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Units
+
+/**
+ * The real units the card shows, as factors on the universe's own numbers (`bodies.ts`, `universe.ts`). One table, so every
+ * number on the card is a universe number times one of these. The time scale follows from the distance scale and Kepler: the
+ * rails run a planet's year as `2 pi / (KEPLER sqrt(M / a^3))` seconds, and a real year is `a_AU^1.5 / sqrt(M_suns)`.
+ */
+const AU = 0.25;
+export const UNITS = {
+  /** A universe distance in astronomical units (Earth to the Sun): the nearest planets sit about 1 AU out. */
+  auPerUnit: AU,
+  /** A planet's or moon's size in Earths: the gas line (0.36) is 4.5 Earths, the biggest (0.89) Jupiter's 11. */
+  earthsPerRadius: 12.5,
+  /** A sun's or black hole's size in the Sun's: a sun of mass 1 is 0.97 of the Sun's. */
+  sunRadiiPerRadius: 1,
+  /** A sun's or black hole's mass in Suns: the universe's mass unit is the Sun's. */
+  sunsPerMass: 1,
+  /** A planet's or moon's mass in Earths, on the simulation's own scale (its pull on its moons). */
+  earthsPerMass: 100,
+  /** Years per second of simulation time at TIME 1 (from Kepler with the distance scale): about 11.3 seconds a year. */
+  yearsPerSecond: (AU ** 1.5 * KEPLER) / (2 * Math.PI),
+  /** Kilometres a second per universe distance a second (1 AU a year is 4.74 km/s). */
+  kmsPerSpeed: (AU / ((AU ** 1.5 * KEPLER) / (2 * Math.PI))) * 4.740_47,
+} as const;
+
+/** A sun's surface temperature in kelvin from the sky's heat (0 cool red, 1 hot blue): 3,200 K to 14,080 K. */
+export const kelvinOf = (heat: number): number => Math.round(3200 * 4.4 ** heat * 1e6) / 1e6; // rounded so the hottest is 14080, not a hair over
+export const heatOfKelvin = (kelvin: number): number => Math.log(kelvin / 3200) / Math.log(4.4);
+/** The Sun's surface, for brightness. */
+const SUN_KELVIN = 5772;
+/** Solar radii in one astronomical unit (for a planet's worked-out temperature). */
+const SUN_RADII_PER_AU = 215.03;
+
+/** Star classes by surface temperature (the hottest first). */
+export const STAR_CLASSES = [
+  { value: 'B', from: 10_000, mid: 12_000 },
+  { value: 'A', from: 7_500, mid: 8_500 },
+  { value: 'F', from: 6_000, mid: 6_700 },
+  { value: 'G', from: 5_200, mid: 5_700 },
+  { value: 'K', from: 3_700, mid: 4_400 },
+  { value: 'M', from: 0, mid: 3_400 },
+] as const;
+export const classOfKelvin = (kelvin: number): string => STAR_CLASSES.find((c) => kelvin >= c.from)?.value ?? 'M';
+
+/** A planet holds its moons with this many times its size as its mass (`universe.ts` makes moon rails so). */
+export const MASS_PER_RADIUS = 4;
+/** A black hole's reach when it swallows, times its size (`nbody.ts`'s default). */
+export const HOLE_REACH = 2.2;
+/** A black hole's size from its mass: STARFIELDPLUS's own hole (mass 25, size 1.2), by the cube root. */
+export const holeRadiusOf = (mass: number): number => Math.max(0.2, Math.min(6, 1.2 * Math.cbrt(mass / 25)));
+/** A sun gone white dwarf keeps this share of its mass and this share of its size (`powers.ts`, `massOf`, `sunRadiusOf`). */
+const DWARF_MASS = 0.6;
+const DWARF_SIZE = 0.3;
+/** A dwarf's heat: white. */
+const DWARF_HEAT = 0.85;
+/** A body colder than this (kelvin, worked out) is ice, not rock. */
+const ICE_BELOW = 150;
+/** The fixed step loose bodies are moved by (`nbody.ts`'s default). */
+export const STEP = 1 / 60;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The state
+
+export type Role = 'sun' | 'planet' | 'moon' | 'added';
+export type BodyType = 'star' | 'dwarf' | 'hole' | 'rock' | 'ice' | 'gas' | 'metal' | 'anomaly';
+
+export type EditBody = {
+  /** `bodies.ts`'s id (`s17`, `s17b`, `s17p2`, `s17p2m0`); an added body `a1`, `a2` ...; an added moon `s17p2+1`. */
+  id: string;
+  name: string;
+  role: Role;
+  type: BodyType;
+  /** What it goes round (null: it goes round nothing, a sun, an added sun or black hole). */
+  parent: string | null;
+  /** Mass and size in the universe's own units. */
+  m: number;
+  r: number;
+  /** Suns: the sky's heat (0 cool red, 1 hot blue). Others: 0. */
+  heat: number;
+  /** Radians a second at TIME 1, and the axis's lean in radians (`bodies.ts`). */
+  spin: number;
+  axis: number;
+  /** Air as a share of its size, and rings (`bodies.ts`). */
+  air: number;
+  rings: boolean;
+  /** Its rail (`universe.ts`), or null when loose or going round nothing. */
+  orbit: Orbit | null;
+  /** The mass its rail was made for (its parent's); a rail no longer fits once the parent's mass changes. */
+  held: number;
+  loose: boolean;
+  /** Where it is now and how it moves, in the system's frame (its first sun at the middle). */
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+};
+
+export type EditState = {
+  system: number;
+  name: string;
+  /** Simulation seconds (the rails' `t`). */
+  time: number;
+  bodies: readonly EditBody[];
+  /** Every body as made, on its rails: what `reset` puts back. Never changed. */
+  rails: readonly EditBody[];
+  /** Bodies added so far (for their ids). */
+  added: number;
+};
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const LETTERS = 'ABCDEFGHIJKLMNOP';
+
+const typeOfBody = (b: Body): BodyType => {
+  if (b.kind === 'gas') return 'gas';
+  if (b.kind === 'metal') return 'metal';
+  if (b.kind === 'anomaly') return 'anomaly';
+  return 'rock';
+};
+
+/** The rail of a body as the sky has it: a planet's is the universe's, a drawn moon's the universe's moon, a data-only moon its own. */
+function railOf(sys: StarSystem, b: Body): Orbit | null {
+  const planet = sys.planets[b.planet];
+  if (planet === undefined) return null;
+  if (b.moon < 0) return planet;
+  return b.orbit ?? planet.moons[b.moon] ?? null;
+}
+
+/**
+ * The system `k` as the edit card sees it, at simulation time `time`: `systems` from `makeUniverse`, `all` from `makeBodies`
+ * on the same systems. Every body on its rails.
+ */
+export function makeEditState(systems: readonly StarSystem[], all: readonly SystemBodies[], k: number, time = 0): EditState {
+  const sys = systems[k];
+  const data = all[k];
+  if (sys === undefined || data === undefined) throw new Error(`no system ${k}`);
+  const rails: EditBody[] = [];
+  const blank = { heat: 0, spin: 0, axis: 0, air: 0, rings: false, orbit: null, held: 0, loose: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+  data.suns.forEach((sun: Sun, j: number) => {
+    rails.push({ ...blank, id: sun.id, name: j === 0 ? data.name : `${data.name} B`, role: 'sun', type: 'star', parent: null, m: sun.mass, r: sun.radius, heat: sun.heat, x: j === 0 ? 0 : data.separation });
+  });
+  for (const b of data.bodies) {
+    if (b.madeByLife) continue;
+    const orbit = railOf(sys, b);
+    if (orbit === null) continue;
+    const planet = sys.planets[b.planet];
+    const planetName = `${data.name} ${ROMAN[b.planet] ?? b.planet + 1}`;
+    rails.push({
+      ...blank,
+      id: b.id,
+      name: b.moon < 0 ? planetName : `${planetName}-${LETTERS[b.moon] ?? b.moon + 1}`,
+      role: b.moon < 0 ? 'planet' : 'moon',
+      type: typeOfBody(b),
+      parent: b.parent,
+      m: b.radius * MASS_PER_RADIUS,
+      r: b.radius,
+      spin: b.spin,
+      axis: b.axis,
+      air: b.air,
+      rings: b.rings,
+      orbit,
+      held: b.moon < 0 ? sys.mass : planet.radius * MASS_PER_RADIUS,
+    });
+  }
+  // Rock or ice by how warm it is at its orbit's distance from its suns (`bodies.ts` calls every moon a moon; a cold rocky body
+  // is ice), so the type is the same whatever the moment.
+  const suns = rails.filter((b) => b.role === 'sun');
+  for (const b of rails) {
+    if (b.type !== 'rock') continue;
+    const out = (b.role === 'moon' ? rails.find((p) => p.id === b.parent)?.orbit?.a : b.orbit?.a) ?? 0;
+    if (warmthAt(suns, out) < ICE_BELOW) b.type = 'ice';
+  }
+  const frozen = Object.freeze(rails.map((b) => Object.freeze({ ...b })));
+  return { system: k, name: data.name, time, rails: frozen, added: 0, bodies: placeAll(frozen.map((b) => ({ ...b })), time) };
+}
+
+/** RESET: every body back on its rails exactly as made (added bodies gone, removed ones back), at the same moment. */
+export function reset(state: EditState): EditState {
+  return { system: state.system, name: state.name, time: state.time, rails: state.rails, added: 0, bodies: placeAll(state.rails.map((b) => ({ ...b })), state.time) };
+}
+
+/** Whether anything differs from the rails (an edited, added or removed body). */
+export const edited = (state: EditState): boolean => state.bodies.length !== state.rails.length || state.bodies.some((b) => b.loose);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The rails
+
+/** A rail's place and speed at a time, relative to what it goes round (the place exactly as `placeOnOrbit` has it). */
+function railMotion(orbit: Orbit, time: number, out: { x: number; y: number; z: number; vx: number; vy: number; vz: number }): void {
+  const at: Vec = { x: 0, y: 0, z: 0 };
+  placeOnOrbit(orbit, time, at);
+  const turn = Math.PI * 2;
+  const mean = (((orbit.m0 + orbit.n * time) % turn) + turn * 1.5) % turn - Math.PI;
+  const big = eccentricAnomaly(mean, orbit.e);
+  const cosE = Math.cos(big);
+  const sinE = Math.sin(big);
+  const rate = (orbit.a * orbit.n) / (1 - orbit.e * cosE);
+  const ex = -rate * sinE;
+  const ey = rate * Math.sqrt(1 - orbit.e * orbit.e) * cosE;
+  out.x = at.x;
+  out.y = at.y;
+  out.z = at.z;
+  out.vx = orbit.px * ex + orbit.qx * ey;
+  out.vy = orbit.py * ex + orbit.qy * ey;
+  out.vz = orbit.pz * ex + orbit.qz * ey;
+}
+
+/** Kepler's equation, E - e sin E = M, as `placeOnOrbit` solves it. */
+function eccentricAnomaly(mean: number, e: number): number {
+  if (e === 0) return mean;
+  let big = e > 0.8 ? (mean < 0 ? -Math.PI : Math.PI) * 0.75 + mean * 0.25 : mean;
+  for (let pass = 0; pass < 16; pass += 1) {
+    const change = (big - e * Math.sin(big) - mean) / (1 - e * Math.cos(big));
+    big -= change;
+    if (Math.abs(change) < 1e-12) break;
+  }
+  return big;
+}
+
+const scratch = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
+
+/** Every body on rails put where its rail has it at `time`, round where its parent is now (parents come before children). */
+function placeAll(bodies: EditBody[], time: number): EditBody[] {
+  const byId = new Map<string, EditBody>();
+  for (const b of bodies) {
+    byId.set(b.id, b);
+    if (b.loose || b.orbit === null) continue;
+    const parent = b.parent === null ? undefined : byId.get(b.parent);
+    if (parent === undefined) continue;
+    railMotion(b.orbit, time, scratch);
+    b.x = parent.x + scratch.x;
+    b.y = parent.y + scratch.y;
+    b.z = parent.z + scratch.z;
+    b.vx = parent.vx + scratch.vx;
+    b.vy = parent.vy + scratch.vy;
+    b.vz = parent.vz + scratch.vz;
+  }
+  return bodies;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Orbits worked out (for the card, and for an edit to the orbit)
+
+/** An orbit: its size and stretch, its plane (`p` toward the nearest point, `q` across), where on it now, and the pull it feels. */
+export type Elements = { a: number; e: number; p: Vec; q: Vec; mean: number; mu: number };
+
+const find = (state: EditState, id: string | null): EditBody | undefined => (id === null ? undefined : state.bodies.find((b) => b.id === id));
+const sub = (a: Vec, b: Vec): Vec => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a: Vec, b: Vec): Vec => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const scale = (a: Vec, k: number): Vec => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const add = (a: Vec, b: Vec): Vec => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const length = (a: Vec): number => Math.hypot(a.x, a.y, a.z);
+const unit = (a: Vec): Vec => scale(a, 1 / (length(a) || 1));
+const velocityOf = (b: EditBody): Vec => ({ x: b.vx, y: b.vy, z: b.vz });
+
+/** The plane an orbit's tilt is measured from: a planet's, its system's first planet's rail; a moon's, its planet's rail. */
+function referenceNormal(state: EditState, b: EditBody): Vec {
+  const parentRail = state.rails.find((r) => r.id === b.parent);
+  const ref = b.role === 'moon' && parentRail?.orbit ? parentRail.orbit : state.rails.find((r) => r.role === 'planet')?.orbit;
+  if (!ref) return { x: 0, y: 1, z: 0 };
+  return unit(cross({ x: ref.px, y: ref.py, z: ref.pz }, { x: ref.qx, y: ref.qy, z: ref.qz }));
+}
+
+/** A body's orbit round its parent now: its rail's while on rails, else worked out from its place and speed (two bodies). */
+export function elementsOf(state: EditState, b: EditBody): Elements | null {
+  const parent = find(state, b.parent);
+  if (parent === undefined) return null;
+  const mu = G * parent.m;
+  if (!b.loose && b.orbit !== null) {
+    const o = b.orbit;
+    const turn = Math.PI * 2;
+    const mean = (((o.m0 + o.n * state.time) % turn) + turn * 1.5) % turn - Math.PI;
+    return { a: o.a, e: o.e, p: { x: o.px, y: o.py, z: o.pz }, q: { x: o.qx, y: o.qy, z: o.qz }, mean, mu: (o.n * o.n * o.a ** 3) };
+  }
+  const r = sub(b, parent);
+  const v = sub(velocityOf(b), velocityOf(parent));
+  const dist = length(r);
+  if (dist === 0) return null;
+  const h = cross(r, v);
+  const eVec = sub(scale(cross(v, h), 1 / mu), scale(r, 1 / dist));
+  const e = length(eVec);
+  const energy = dot(v, v) / 2 - mu / dist;
+  const a = energy < 0 ? -mu / (2 * energy) : Infinity;
+  const hn = length(h) === 0 ? referenceNormal(state, b) : unit(h);
+  const p = e > 1e-9 ? scale(eVec, 1 / e) : scale(r, 1 / dist);
+  const q = cross(hn, p);
+  let mean = 0;
+  if (e < 1 && a < Infinity) {
+    const cosNu = dot(p, r) / dist;
+    const sinNu = dot(q, r) / dist;
+    const big = Math.atan2(Math.sqrt(1 - e * e) * sinNu, e + cosNu);
+    mean = big - e * Math.sin(big);
+  }
+  return { a, e, p, q, mean, mu };
+}
+
+/** Place and speed (relative to the parent) on an orbit given by its elements. */
+function motionOfElements(el: Elements): { r: Vec; v: Vec } {
+  const n = Math.sqrt(el.mu / el.a ** 3);
+  const big = eccentricAnomaly(el.mean, el.e);
+  const cosE = Math.cos(big);
+  const sinE = Math.sin(big);
+  const root = Math.sqrt(1 - el.e * el.e);
+  const x = el.a * (cosE - el.e);
+  const y = el.a * root * sinE;
+  const rate = (el.a * n) / (1 - el.e * cosE);
+  return { r: add(scale(el.p, x), scale(el.q, y)), v: add(scale(el.p, -rate * sinE), scale(el.q, rate * root * cosE)) };
+}
+
+/** The year (simulation seconds round its parent; Infinity when it is leaving for good). */
+export function yearOf(state: EditState, b: EditBody): number {
+  const el = elementsOf(state, b);
+  if (el === null || !(el.a < Infinity) || el.e >= 1) return Infinity;
+  return 2 * Math.PI * Math.sqrt(el.a ** 3 / el.mu);
+}
+
+/** The tilt (radians) of a body's orbit from its reference plane. */
+function tiltOf(state: EditState, b: EditBody, el: Elements): number {
+  const n = unit(cross(el.p, el.q));
+  return Math.acos(Math.max(-1, Math.min(1, dot(n, referenceNormal(state, b)))));
+}
+
+/**
+ * How warm a body is, kelvin, `out` universe units from every burning sun in `suns` (each as far as `out`, or as far as it
+ * really is with `at`): the equilibrium temperature with 30% of the light reflected, T_sun sqrt(R / 2d) 0.7^(1/4), the suns'
+ * light added up.
+ */
+function warmthAt(suns: readonly EditBody[], out: number, at?: Vec): number {
+  let sum = 0;
+  for (const s of suns) {
+    if (s.type !== 'star' && s.type !== 'dwarf') continue;
+    const far = at === undefined ? out : length(sub(at, s));
+    const d = Math.max(s.r, far) * UNITS.auPerUnit * SUN_RADII_PER_AU;
+    sum += (kelvinOf(s.heat) * Math.sqrt((s.r * UNITS.sunRadiiPerRadius) / (2 * d)) * 0.7 ** 0.25) ** 4;
+  }
+  return sum ** 0.25;
+}
+
+/** How warm a body is now, kelvin: a sun its own surface, anything else from its suns' light where it is. */
+function warmthOf(state: EditState, b: EditBody): number {
+  if (b.type === 'star' || b.type === 'dwarf') return kelvinOf(b.heat);
+  if (b.type === 'hole') return 0;
+  return warmthAt(state.bodies.filter((s) => s !== b), 0, b);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The rows
+
+export type RowKey =
+  | 'mass'
+  | 'radius'
+  | 'density'
+  | 'kelvin'
+  | 'brightness'
+  | 'class'
+  | 'warmth'
+  | 'spin'
+  | 'axis'
+  | 'speed'
+  | 'heading'
+  | 'climb'
+  | 'distance'
+  | 'stretch'
+  | 'tilt'
+  | 'year'
+  | 'type'
+  | 'air'
+  | 'rings'
+  | 'moons'
+  | 'reach';
+
+/** How a row is set: a slider, one of a few words, on or off, a count with add and remove, or worked out (read only). */
+export type RowKind = 'range' | 'choice' | 'switch' | 'count' | 'worked';
+
+export type Row = {
+  key: RowKey;
+  label: string;
+  tip: string;
+  unit: string;
+  kind: RowKind;
+  /** In the shown unit (a choice: its index in `options`; a switch: 0 or 1). */
+  value: number;
+  /** As the card prints it. */
+  text: string;
+  min: number;
+  max: number;
+  step: number;
+  options?: readonly { value: string; label: string }[];
+};
+
+export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[] };
+
+const isSun = (b: EditBody): boolean => b.type === 'star' || b.type === 'dwarf';
+const isHole = (b: EditBody): boolean => b.type === 'hole';
+/** Whether a body is measured as a sun (Suns, the Sun's size) or as a planet (Earths). */
+const heavy = (b: EditBody): boolean => isSun(b) || isHole(b);
+
+const SUN_TYPES = [
+  { value: 'star', label: 'STAR' },
+  { value: 'dwarf', label: 'DWARF' },
+  { value: 'hole', label: 'HOLE' },
+] as const;
+const WORLD_TYPES = [
+  { value: 'rock', label: 'ROCK' },
+  { value: 'ice', label: 'ICE' },
+  { value: 'gas', label: 'GAS' },
+  { value: 'metal', label: 'METAL' },
+  { value: 'anomaly', label: 'ANOMALY' },
+  { value: 'hole', label: 'HOLE' },
+] as const;
+const CLASS_OPTIONS = STAR_CLASSES.map((c) => ({ value: c.value, label: c.value }));
+const SWITCH = [
+  { value: 'off', label: 'OFF' },
+  { value: 'on', label: 'ON' },
+] as const;
+
+/** Most moons a planet may have on the card. */
+export const MOST_MOONS = 12;
+
+/** A number as the card prints it: about three figures, thousands grouped. */
+export function figure(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const size = Math.abs(value);
+  const places = size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : size >= 0.01 ? 3 : 4;
+  const text = value.toFixed(places);
+  const [whole, part] = text.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return part === undefined ? grouped : `${grouped}.${part}`;
+}
+
+const range = (key: RowKey, label: string, tip: string, unit: string, value: number, min: number, max: number, step: number): Row => ({
+  key,
+  label,
+  tip,
+  unit,
+  kind: 'range',
+  value,
+  text: figure(value),
+  min,
+  max,
+  step,
+});
+const worked = (key: RowKey, label: string, tip: string, unit: string, value: number): Row => ({ key, label, tip, unit, kind: 'worked', value, text: figure(value), min: -Infinity, max: Infinity, step: 0 });
+const choice = (key: RowKey, label: string, tip: string, options: readonly { value: string; label: string }[], at: string): Row => {
+  const index = Math.max(0, options.findIndex((o) => o.value === at));
+  return { key, label, tip, unit: '', kind: 'choice', value: index, text: options[index].label, min: 0, max: options.length - 1, step: 1, options };
+};
+
+/** The local frame for a body's speed: outward from its parent, forward round it, and up from its reference plane. */
+function frameOf(state: EditState, b: EditBody, parent: EditBody): { out: Vec; fwd: Vec; up: Vec } {
+  const out = unit(sub(b, parent));
+  const n = referenceNormal(state, b);
+  let fwd = cross(n, out);
+  if (length(fwd) < 1e-9) fwd = cross({ x: 1, y: 0, z: 0 }, out);
+  fwd = unit(fwd);
+  return { out, fwd, up: cross(out, fwd) };
+}
+
+/** Speed (universe units a second), heading and climb (radians) relative to the parent. */
+function aimOf(state: EditState, b: EditBody): { speed: number; heading: number; climb: number } | null {
+  const parent = find(state, b.parent);
+  if (parent === undefined) return null;
+  const v = sub(velocityOf(b), velocityOf(parent));
+  const speed = length(v);
+  if (speed === 0) return { speed, heading: 0, climb: 0 };
+  const { out, fwd, up } = frameOf(state, b, parent);
+  return { speed, heading: Math.atan2(dot(v, out), dot(v, fwd)), climb: Math.asin(Math.max(-1, Math.min(1, dot(v, up) / speed))) };
+}
+
+const DEG = 180 / Math.PI;
+
+/** Every row the card shows for body `id`, in real units. Empty when there is no such body. */
+export function rowsOf(state: EditState, id: string): Row[] {
+  const b = find(state, id);
+  if (b === undefined) return [];
+  const rows: Row[] = [];
+  const big = heavy(b);
+  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * UNITS.earthsPerMass;
+  const radiusShown = big ? b.r * UNITS.sunRadiiPerRadius : b.r * UNITS.earthsPerRadius;
+  const starLike = big && b.role !== 'planet' && b.role !== 'moon';
+  rows.push(
+    starLike
+      ? choice('type', 'TYPE', 'WHAT IT IS: A BURNING STAR, A DEAD WHITE DWARF, OR A BLACK HOLE THAT SWALLOWS', SUN_TYPES, b.type)
+      : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
+  );
+  if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05));
+  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 1, 100_000, 1));
+  if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05));
+  else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1));
+  // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
+  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (5.51 * massShown) / radiusShown ** 3;
+  if (!isHole(b)) rows.push(worked('density', 'DENSITY', 'WORKED OUT FROM ITS MASS AND SIZE', 'G/CM3', density));
+  if (isHole(b)) rows.push(worked('reach', 'REACH', 'ANYTHING CLOSER THAN THIS IS SWALLOWED', 'AU', b.r * HOLE_REACH * UNITS.auPerUnit));
+  if (isSun(b)) {
+    const kelvin = kelvinOf(b.heat);
+    rows.push(range('kelvin', 'SURFACE', 'HOW HOT IT BURNS: COOL RED TO HOT BLUE', 'K', kelvin, 3200, 14080, 10));
+    rows.push(choice('class', 'CLASS', 'ITS STAR CLASS BY HEAT, HOTTEST B TO COOLEST M', CLASS_OPTIONS, classOfKelvin(kelvin)));
+    rows.push(worked('brightness', 'BRIGHTNESS', 'WORKED OUT FROM ITS SIZE AND HEAT', 'SUNS', radiusShown ** 2 * (kelvin / SUN_KELVIN) ** 4));
+  } else if (!isHole(b)) {
+    rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
+  }
+  if (b.role === 'planet' || b.role === 'moon' || (b.role === 'added' && !big)) {
+    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS, AT TIME 1', 'TURNS/MIN', (b.spin * 60) / (2 * Math.PI), 0, 120, 0.1));
+    rows.push(range('axis', 'AXIS', 'HOW FAR ITS AXIS LEANS', 'DEG', b.axis * DEG, -90, 90, 1));
+  }
+  const aim = aimOf(state, b);
+  if (aim !== null) {
+    rows.push(range('speed', 'SPEED', 'HOW FAST IT GOES ROUND: FASTER SWINGS IT WIDER', 'KM/S', aim.speed * UNITS.kmsPerSpeed, 0, 400, 0.5));
+    rows.push(range('heading', 'HEADING', 'ITS AIM: 0 GOES ROUND, 90 STRAIGHT OUT', 'DEG', aim.heading * DEG, -180, 180, 1));
+    rows.push(range('climb', 'CLIMB', 'ITS AIM UP OR DOWN OUT OF THE PLANE', 'DEG', aim.climb * DEG, -90, 90, 1));
+  }
+  const el = elementsOf(state, b);
+  if (el !== null) {
+    const closed = el.e < 1 && el.a < Infinity;
+    rows.push(range('distance', 'DISTANCE', 'HOW FAR OUT IT GOES ROUND (HALF ITS LONG AXIS)', 'AU', closed ? el.a * UNITS.auPerUnit : length(sub(b, find(state, b.parent) as EditBody)) * UNITS.auPerUnit, 0.05, 40, 0.01));
+    rows.push(range('stretch', 'STRETCH', 'HOW STRETCHED ITS ORBIT IS: 0 A CIRCLE', '', closed ? el.e : 0.95, 0, 0.95, 0.01));
+    rows.push(range('tilt', 'TILT', b.role === 'moon' ? "HOW FAR ITS ORBIT LEANS FROM ITS PLANET'S" : 'HOW FAR ITS ORBIT LEANS FROM ITS SYSTEM', 'DEG', tiltOf(state, b, el) * DEG, 0, 180, 1));
+    rows.push(worked('year', b.role === 'moon' ? 'MONTH' : 'YEAR', 'WORKED OUT: ONCE ROUND; — WHEN IT IS LEAVING', 'YEARS', yearOf(state, b) * UNITS.yearsPerSecond));
+  }
+  const world = b.role === 'planet' || b.role === 'moon';
+  if (world && !isHole(b) && (b.air > 0 || state.rails.find((r) => r.id === b.id)?.air)) rows.push(range('air', 'AIR', 'HOW THICK ITS AIR IS, AS A SHARE OF ITS SIZE', '%', b.air * 100, 0, 20, 0.1));
+  if (b.role === 'planet' && !isHole(b) && (b.rings || b.type === 'gas')) rows.push({ ...choice('rings', 'RINGS', 'A RING ROUND IT', SWITCH, b.rings ? 'on' : 'off'), kind: 'switch' });
+  if (b.role === 'planet') {
+    const moons = state.bodies.filter((m) => m.parent === b.id).length;
+    rows.push({ key: 'moons', label: 'MOONS', tip: 'ADD ONE FURTHER OUT, OR TAKE AWAY THE OUTERMOST', unit: '', kind: 'count', value: moons, text: String(moons), min: 0, max: MOST_MOONS, step: 1 });
+  }
+  return rows;
+}
+
+const TYPE_WORDS: Record<BodyType, string> = { star: 'STAR', dwarf: 'WHITE DWARF', hole: 'BLACK HOLE', rock: 'ROCKY', ice: 'ICE', gas: 'GAS GIANT', metal: 'METAL WORLD', anomaly: 'ANOMALY' };
+
+/** The card for body `id`: its name, one line saying what it is, and its rows. Null when there is no such body. */
+export function cardOf(state: EditState, id: string): Card | null {
+  const b = find(state, id);
+  if (b === undefined) return null;
+  const parts = [isSun(b) ? `${TYPE_WORDS[b.type]} ${classOfKelvin(kelvinOf(b.heat))}` : TYPE_WORDS[b.type]];
+  if (b.role === 'moon') parts.push('MOON');
+  const moons = state.bodies.filter((m) => m.parent === b.id).length;
+  if (b.role === 'planet') parts.push(`${moons} ${moons === 1 ? 'MOON' : 'MOONS'}`);
+  if (b.role === 'added') parts.push('ADDED');
+  parts.push(b.loose ? 'LOOSE' : b.parent === null ? 'STILL' : 'ON RAILS');
+  return { id: b.id, name: b.name, line: parts.join(' · '), loose: b.loose, rows: rowsOf(state, id) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Edits
+
+const clamp = (value: number, row: Row): number => Math.min(row.max, Math.max(row.min, value));
+
+/** A copy of the state's bodies, each its own object (the state handed in is never changed). */
+const copyBodies = (state: EditState): EditBody[] => state.bodies.map((b) => ({ ...b }));
+
+/** Takes a body off its rails where it is now, moving as it was. */
+function loosen(b: EditBody): void {
+  b.loose = true;
+  b.orbit = null;
+}
+
+/** Everything going round `id` leaves its rails (they were made for the mass it had). */
+function loosenChildren(bodies: EditBody[], id: string): void {
+  for (const c of bodies) if (c.parent === id && !c.loose) loosen(c);
+}
+
+/**
+ * Sets row `key` of body `id` to `value` (in the row's shown unit; a choice by its word, a switch true/false, the moons by
+ * their count) and returns the new state with the body loose. The value is held inside the row's range. Unknown body or a
+ * row the body doesn't have: the state comes back as it was.
+ */
+export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
+  const row = rowsOf(state, id).find((r) => r.key === key);
+  if (row === undefined || row.kind === 'worked') return state;
+  // A word the row doesn't have, or a number that isn't one, changes nothing (it would set the body to garbage or NaN).
+  if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;
+  if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;
+  if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;
+  const bodies = copyBodies(state);
+  const next: EditState = { ...state, bodies };
+  const b = bodies.find((one) => one.id === id) as EditBody;
+  const parent = b.parent === null ? undefined : bodies.find((one) => one.id === b.parent);
+  const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
+  const big = heavy(b);
+  if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
+  loosen(b);
+  switch (key) {
+    case 'mass': {
+      b.m = big ? number / UNITS.sunsPerMass : number / UNITS.earthsPerMass;
+      if (isHole(b)) b.r = holeRadiusOf(b.m);
+      loosenChildren(bodies, b.id);
+      break;
+    }
+    case 'radius':
+      b.r = big ? number / UNITS.sunRadiiPerRadius : number / UNITS.earthsPerRadius;
+      break;
+    case 'kelvin':
+      b.heat = Math.min(1, Math.max(0, heatOfKelvin(number)));
+      break;
+    case 'class': {
+      const c = STAR_CLASSES.find((one) => one.value === value);
+      if (c !== undefined) b.heat = Math.min(1, Math.max(0, heatOfKelvin(c.mid)));
+      break;
+    }
+    case 'spin':
+      b.spin = (number * 2 * Math.PI) / 60;
+      break;
+    case 'axis':
+      b.axis = number / DEG;
+      break;
+    case 'air':
+      b.air = number / 100;
+      break;
+    case 'rings':
+      b.rings = value === true || value === 'on' || value === 1;
+      break;
+    case 'type':
+      setType(bodies, b, String(value));
+      break;
+    case 'speed':
+    case 'heading':
+    case 'climb': {
+      if (parent === undefined) break;
+      const aim = aimOf(state, state.bodies.find((one) => one.id === id) as EditBody);
+      if (aim === null) break;
+      const speed = key === 'speed' ? number / UNITS.kmsPerSpeed : aim.speed;
+      const heading = key === 'heading' ? number / DEG : aim.heading;
+      const climb = key === 'climb' ? number / DEG : aim.climb;
+      const { out, fwd, up } = frameOf(state, b, parent);
+      const flat = add(scale(fwd, Math.cos(heading)), scale(out, Math.sin(heading)));
+      const v = scale(add(scale(flat, Math.cos(climb)), scale(up, Math.sin(climb))), speed);
+      b.vx = parent.vx + v.x;
+      b.vy = parent.vy + v.y;
+      b.vz = parent.vz + v.z;
+      break;
+    }
+    case 'distance':
+    case 'stretch':
+    case 'tilt': {
+      if (parent === undefined) break;
+      const was = elementsOf(state, state.bodies.find((one) => one.id === id) as EditBody);
+      if (was === null) break;
+      const el: Elements = { ...was, mu: G * parent.m };
+      if (!(el.a < Infinity) || el.e >= 1) {
+        // Leaving for good: start from a circle where it is now.
+        el.a = length(sub(b, parent));
+        el.e = 0;
+      }
+      if (key === 'distance') el.a = number / UNITS.auPerUnit;
+      if (key === 'stretch') el.e = number;
+      if (key === 'tilt') {
+        const n = referenceNormal(state, b);
+        const normal = unit(cross(el.p, el.q));
+        let axisLine = cross(n, normal);
+        if (length(axisLine) < 1e-9) axisLine = el.p;
+        axisLine = unit(axisLine);
+        const turn = number / DEG - tiltOf(state, b, was);
+        el.p = rotate(el.p, axisLine, turn);
+        el.q = rotate(el.q, axisLine, turn);
+      }
+      const { r, v } = motionOfElements(el);
+      b.x = parent.x + r.x;
+      b.y = parent.y + r.y;
+      b.z = parent.z + r.z;
+      b.vx = parent.vx + v.x;
+      b.vy = parent.vy + v.y;
+      b.vz = parent.vz + v.z;
+      break;
+    }
+    default:
+      break;
+  }
+  return next;
+}
+
+/** `v` turned by `angle` round the unit `axis` (Rodrigues). */
+function rotate(v: Vec, axis: Vec, angle: number): Vec {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return add(add(scale(v, c), scale(cross(axis, v), s)), scale(axis, dot(axis, v) * (1 - c)));
+}
+
+/** A new type: a dwarf keeps a share of a star's mass and size; a hole keeps its mass and swallows; a world is relabelled. */
+function setType(bodies: EditBody[], b: EditBody, to: string): void {
+  if (to === b.type) return;
+  const from = b.type;
+  if (from === 'dwarf' && to !== 'dwarf') {
+    b.m /= DWARF_MASS;
+    b.r /= DWARF_SIZE;
+  }
+  if (to === 'dwarf') {
+    if (from !== 'star' && from !== 'hole') return;
+    b.m *= DWARF_MASS;
+    b.r = (from === 'hole' ? 1 : b.r) * DWARF_SIZE;
+    b.heat = DWARF_HEAT;
+    loosenChildren(bodies, b.id);
+  }
+  if (to === 'hole') b.r = holeRadiusOf(b.m);
+  if (to === 'star' && from === 'hole') b.r = 0.55 + b.m * 0.42;
+  if (from === 'dwarf' && to !== 'dwarf') loosenChildren(bodies, b.id);
+  b.type = to as BodyType;
+}
+
+/** Adds moons further out or takes the outermost away until the planet has `count`. */
+function setMoons(state: EditState, planet: EditBody, count: number): EditState {
+  let bodies = state.bodies as EditBody[];
+  const moonsOf = () => bodies.filter((m) => m.parent === planet.id);
+  let added = state.added;
+  while (moonsOf().length > count) {
+    const moons = moonsOf();
+    let outer = moons[0];
+    for (const m of moons) if (length(sub(m, planet)) > length(sub(outer, planet))) outer = m;
+    bodies = bodies.filter((m) => m !== outer);
+  }
+  while (moonsOf().length < count) {
+    const moons = moonsOf();
+    const far = moons.reduce((most, m) => Math.max(most, length(sub(m, planet))), planet.r * 2.2);
+    const a = far + 0.4;
+    added += 1;
+    // A circle in the planet's own plane (round its spin's plane when it has no orbit to go by).
+    const el: Elements = { a, e: 0, p: { x: 1, y: 0, z: 0 }, q: { x: 0, y: 0, z: 1 }, mean: added * 2.4, mu: G * planet.m };
+    const planetEl = elementsOf({ ...state, bodies }, planet);
+    if (planetEl !== null) {
+      el.p = planetEl.p;
+      el.q = planetEl.q;
+    }
+    const { r, v } = motionOfElements(el);
+    const index = moons.length;
+    bodies = [...bodies];
+    const at = bodies.lastIndexOf(moons[moons.length - 1] ?? planet) + 1;
+    bodies.splice(at, 0, {
+      id: `${planet.id}+${added}`,
+      name: `${planet.name}-${LETTERS[index] ?? index + 1}`,
+      role: 'moon',
+      type: 'rock',
+      parent: planet.id,
+      m: 0.08 * MASS_PER_RADIUS,
+      r: 0.08,
+      heat: 0,
+      spin: Math.sqrt(el.mu / a ** 3),
+      axis: 0,
+      air: 0,
+      rings: false,
+      orbit: null,
+      held: planet.m,
+      loose: true,
+      x: planet.x + r.x,
+      y: planet.y + r.y,
+      z: planet.z + r.z,
+      vx: planet.vx + v.x,
+      vy: planet.vy + v.y,
+      vz: planet.vz + v.z,
+    });
+  }
+  return { ...state, bodies, added };
+}
+
+/** What can be added: a sun, a planet or a black hole, where and how it moves (in the system's frame). */
+export type AddInit = { type: 'star' | 'rock' | 'gas' | 'hole'; x: number; y: number; z: number; vx?: number; vy?: number; vz?: number; m?: number; r?: number; heat?: number };
+
+/** Adds a body (loose, going round nothing: it pulls and is pulled as a sun is). Returns the new state and its id. */
+export function addToState(state: EditState, init: AddInit): { state: EditState; id: string } {
+  const added = state.added + 1;
+  const m = init.m ?? (init.type === 'hole' ? 25 : init.type === 'star' ? 1.6 : 0.3 * MASS_PER_RADIUS);
+  const r = init.r ?? (init.type === 'hole' ? holeRadiusOf(m) : init.type === 'star' ? 0.55 + m * 0.42 : 0.3);
+  const body: EditBody = {
+    id: `a${added}`,
+    name: `ADDED ${init.type === 'hole' ? 'HOLE' : init.type === 'star' ? 'SUN' : 'PLANET'} ${added}`,
+    role: 'added',
+    type: init.type,
+    parent: null,
+    m,
+    r,
+    heat: init.type === 'star' ? (init.heat ?? 0.5) : 0,
+    spin: 0,
+    axis: 0,
+    air: 0,
+    rings: false,
+    orbit: null,
+    held: 0,
+    loose: true,
+    x: init.x,
+    y: init.y,
+    z: init.z,
+    vx: init.vx ?? 0,
+    vy: init.vy ?? 0,
+    vz: init.vz ?? 0,
+  };
+  return { state: { ...state, bodies: [...state.bodies.map((b) => ({ ...b })), body], added }, id: body.id };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Moving it on
+
+/** The kind `nbody.ts` gives a body: a hole swallows, a sun burns, everything else is a planet. */
+const kindOf = (b: EditBody): number => (isHole(b) ? HOLE : isSun(b) ? SUN : PLANET);
+
+/** Whether a body pulls on everything (goes round nothing, or a black hole). */
+const pullsAll = (b: EditBody): boolean => b.parent === null || isHole(b);
+
+/**
+ * Moves the state on by `seconds` of simulation time. Bodies on rails go exactly where their rails say; while anything is
+ * loose (or a black hole is there to swallow), the loose bodies are moved by real gravity, `nbody.ts`'s leapfrog on its fixed
+ * step (`STEP`), and touching bodies merge (mass and momentum kept; a black hole swallows). A body whose parent's mass changed,
+ * or whose parent was swallowed, leaves its rails. Returns a new state (the one handed in is not changed).
+ */
+export function stepState(state: EditState, seconds: number, h = STEP): EditState {
+  const time = state.time + seconds;
+  const bodies = copyBodies(state);
+  const live = bodies.some((b) => b.loose || isHole(b));
+  if (!live || !(seconds > 0)) return { ...state, time, bodies: placeAll(bodies, time) };
+  const index = new Map<string, number>();
+  bodies.forEach((b, i) => index.set(b.id, i));
+  const parentOf = bodies.map((b) => (b.parent === null ? -1 : (index.get(b.parent) ?? -1)));
+  const pullers = bodies.map(pullsAll);
+  const world = newWorld({ cap: bodies.length + 4, limits: { h, most: 1 << 30, budgetMs: 0 } });
+  for (const [i, b] of bodies.entries()) addBody(world, { kind: kindOf(b), x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, m: b.m, r: b.r, tag: i });
+  const at = new Int32Array(bodies.length);
+  // Steps counted on the clock's own grid, so many short calls add up to the same motion as one long one.
+  const steps = Math.max(0, Math.floor((time + 1e-9) / h) - Math.floor((state.time + 1e-9) / h));
+  let clock = state.time;
+  /** Where each body is in the world now (-1: swallowed). */
+  const locate = (w: World): void => {
+    at.fill(-1);
+    for (let j = 0; j < w.n; j += 1) at[w.tag[j]] = j;
+  };
+  /** Bodies still on rails put on them, round where their parent is in the world. */
+  const railsAt = (w: World, t: number): void => {
+    for (let i = 0; i < bodies.length; i += 1) {
+      const b = bodies[i];
+      const j = at[i];
+      if (j < 0 || b.loose || b.orbit === null) continue;
+      const p = parentOf[i] < 0 ? -1 : at[parentOf[i]];
+      if (p < 0) continue;
+      railMotion(b.orbit, t, scratch);
+      w.x[j] = w.x[p] + scratch.x;
+      w.y[j] = w.y[p] + scratch.y;
+      w.z[j] = w.z[p] + scratch.z;
+      w.vx[j] = w.vx[p] + scratch.vx;
+      w.vy[j] = w.vy[p] + scratch.vy;
+      w.vz[j] = w.vz[p] + scratch.vz;
+    }
+  };
+  world.forces = (w: World) => {
+    // Called once before the first step (at the step's start) and once after each drift (at its end).
+    const t = w.accValid ? clock + h : clock;
+    locate(w);
+    railsAt(w, t);
+    const e2 = w.soft * w.soft;
+    for (let j = 0; j < w.n; j += 1) {
+      const i = w.tag[j];
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
+      const pull = (k: number): void => {
+        const dx = w.x[k] - w.x[j];
+        const dy = w.y[k] - w.y[j];
+        const dz = w.z[k] - w.z[j];
+        const r2 = dx * dx + dy * dy + dz * dz + e2;
+        const f = (w.g * w.m[k]) / (r2 * Math.sqrt(r2));
+        ax += dx * f;
+        ay += dy * f;
+        az += dz * f;
+      };
+      // Its parent chain (what it goes round, and what that goes round) ...
+      const chain = new Set<number>();
+      for (let p = parentOf[i]; p >= 0; p = parentOf[p]) {
+        chain.add(p);
+        if (at[p] >= 0) pull(at[p]);
+      }
+      // ... and everything that pulls on all (suns, black holes, added bodies), once each.
+      for (let k = 0; k < w.n; k += 1) {
+        const other = w.tag[k];
+        if (k === j || chain.has(other) || !(pullers[other] || w.kind[k] === HOLE)) continue;
+        pull(k);
+      }
+      w.ax[j] = ax;
+      w.ay[j] = ay;
+      w.az[j] = az;
+    }
+  };
+  locate(world);
+  railsAt(world, clock);
+  for (let s = 0; s < steps; s += 1) {
+    const before = world.n;
+    substep(world, h);
+    clock = state.time + (s + 1) * h;
+    if (world.n !== before || world.events.length > 0) {
+      // A merge: the eater's mass changed (its children's rails no longer fit), the eaten's children lost what they went round.
+      // They go on loose from where they are, moving as they were.
+      locate(world);
+      for (let i = 0; i < bodies.length; i += 1) {
+        const parent = parentOf[i];
+        if (parent < 0 || bodies[i].loose || at[i] < 0) continue;
+        const j = at[parent];
+        if (j < 0 || world.m[j] !== bodies[parent].m) loosen(bodies[i]);
+      }
+      world.events.length = 0;
+      world.accValid = false;
+    }
+  }
+  locate(world);
+  railsAt(world, time);
+  const out: EditBody[] = [];
+  for (let i = 0; i < bodies.length; i += 1) {
+    const j = at[i];
+    if (j < 0) continue;
+    const b = bodies[i];
+    b.x = world.x[j];
+    b.y = world.y[j];
+    b.z = world.z[j];
+    b.vx = world.vx[j];
+    b.vy = world.vy[j];
+    b.vz = world.vz[j];
+    if (world.m[j] !== b.m || world.r[j] !== b.r) {
+      b.m = world.m[j];
+      b.r = world.r[j];
+      if (!b.loose && b.parent !== null) loosen(b);
+    }
+    if (world.kind[j] === HOLE && !isHole(b)) b.type = 'hole';
+    out.push(b);
+  }
+  // Rails placed exactly as `placeAll` has them (the world holds them as they were at the last step, to the same numbers).
+  return { ...state, time, bodies: placeAll(out, time) };
+}

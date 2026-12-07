@@ -9,6 +9,7 @@ import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backd
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import CyclicalLabel from './CyclicalLabel';
+import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 
 /**
@@ -59,6 +60,7 @@ export default function CyclicalReadout() {
     <>
       <SandboxStrip minutes={minutes} />
       <CyclicalLabel />
+      <OmegaInspect />
     </>
   );
   if (!shown || now === null) return extras;

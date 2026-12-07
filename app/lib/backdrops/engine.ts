@@ -70,6 +70,11 @@ export type Engine<State> = {
    * Asked only after the pointer has rested, never while it moves.
    */
   probe?: (state: State, x: number, y: number, values: Values, env: EngineEnv) => string | null;
+  /**
+   * The card of the body picked, for the page (CYCLICAL OMEGA's EDIT, SPEC-starfield-3 push 5): asked after every step, sent
+   * with the step's reply. Undefined: nothing new to send; null: no card. Plain data (it crosses to the page by copy).
+   */
+  card?: (state: State, values: Values, env: EngineEnv) => unknown;
   /** How many steps to run before the one still frame that is shown when motion is off. */
   stillSteps: number;
 };

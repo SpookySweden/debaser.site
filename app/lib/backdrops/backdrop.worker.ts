@@ -46,7 +46,8 @@ export type ToBackdropThread =
  * picture for the page to save (the app's own save lives on the page: `savePicture`).
  */
 export type FromBackdropThread =
-  | { type: 'drawn'; meters: Reading[] | null }
+  /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null };
@@ -135,7 +136,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         env.trail = undefined;
       }
       draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null });
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       try {
