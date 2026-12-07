@@ -400,8 +400,7 @@ const REF_LINES = [
   "}",
   "",
 ];
-const refJs = ts.transpileModule(REF_LINES.join('
-'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const refJs = ts.transpileModule(REF_LINES.join('\n'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
 const refMod = { exports: {} };
 new Function('module', 'exports', refJs)(refMod, refMod.exports);
 const OLD = refMod.exports;
@@ -963,8 +962,6 @@ claim('9 SAMEANSWER', () => {
       lines.push(`${cols}x${rows} at ${alt}: old ${o.ms.toFixed(2)} ms (${o.calls} calls) new ${nw.ms.toFixed(2)} ms (${nw.calls} calls) = ${(o.ms / nw.ms).toFixed(2)}x; with sines alone ${pure.ms.toFixed(2)} -> ${purN.ms.toFixed(2)} ms = ${(pure.ms / purN.ms).toFixed(2)}x`);
     }
   }
-  console.log(`SPEED (step 3, sines + ~0.15 us busy work a call, ${os.cpus()[0].model.trim()}, ${os.hostname()}, node ${process.version}):
-  ${lines.join('
-  ')}`);
+  console.log(`SPEED (step 3, sines + ~0.15 us busy work a call, ${os.cpus()[0].model.trim()}, ${os.hostname()}, node ${process.version}):\n  ${lines.join('\n  ')}`);
 }
 console.log(`terrain raycast: ${results.length} claims held`);
