@@ -76,3 +76,7 @@ certainly clear of the ground) can give more; they change what is asked of heigh
 - `npx tsc --noEmit -p .` exit 0; eslint on raycast.ts exit 0. All heavy steps ran on the gaming PC through heavy-step (`--light`).
 - A copy of this report is in Temp/cloud/REPORT-terrain-rayspeed-api.md (the brief's path).
 - No question for CYCLICAL. No free models used (numerical work needing judgement).
+
+## Launcher (2026-12-07T08:13:54.705Z)
+api-lane: rayspeed ended: success; claude-sonnet-5-5, 976 s, 42 turns, $1.4092 (CLI $1.4092, watchdog $0.7669) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0757-rayspeed.log
