@@ -448,7 +448,13 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       const b = free[j];
       if (!b.alive) continue;
       const reach = a.kind === HOLE || b.kind === HOLE ? Math.max(a.kind === HOLE ? a.r * 2.2 : 0, b.kind === HOLE ? b.r * 2.2 : 0) + Math.min(a.r, b.r) : a.r + b.r;
-      const d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      // R5 (CYCLICAL's ask): farther than the reach along any one axis is farther than it altogether (the distance is never
+      // less than its biggest part), so the pair is passed over before the square root; the same pairs meet as before.
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dz = a.z - b.z;
+      if (dx > reach || dx < -reach || dy > reach || dy < -reach || dz > reach || dz < -reach) continue;
+      const d = Math.hypot(dx, dy, dz);
       if (d > reach) continue;
       if (a.kind === HOLE || b.kind === HOLE) {
         const [hole, food] = a.kind === HOLE && (b.kind !== HOLE || a.m >= b.m) ? [a, b] : [b, a];
