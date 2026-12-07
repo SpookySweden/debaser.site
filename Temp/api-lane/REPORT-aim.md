@@ -92,3 +92,7 @@ MEASURE: NOT OBTAINED. Two --alone runs: the first waited 590 s for the machine 
 
 ## Commits (branch claude/omega-api-aim, none pushed)
 See `git log` on the branch: first cut, heap fix, mutate/check fixes, pushed-system test, --measure flag. Logs under `Temp/api-lane/*.log` were swept into a commit by `git add -f Temp`; they are harmless text.
+
+## Launcher (2026-12-07T05:50:27.487Z)
+api-lane: aim ended: success; claude-sonnet-5-5, 4815 s, 3 turns, $2.5167 (CLI $2.5167, watchdog $1.9930) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0430-aim.log
