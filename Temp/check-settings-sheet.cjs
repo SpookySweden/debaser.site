@@ -46,8 +46,11 @@ const TOP = 73;
  * and its card. Empty since R1201-10 (Luke, 2026-12-01: "Numbers on title line"): the head went onto each window's title line,
  * so AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) fit whole now. A window that goes short again goes here with its
  * card, never quietly. scripts/drive-settings-sheet.cjs reads this list.
+ * CYCLICAL OMEGA (2026-12-07, coordinator-1206's ruling A, SPEC-starfield-3 push 2a): every STARFIELDPLUS knob in its one sheet
+ * (Luke: "retain the planets and stars and the controls"), 653.5 tall, three columns as tight as they share; on 1366 x 768 it
+ * opens at 575 and scrolls inside until R1201-10's shared-head redesign makes room: then take it off this list.
  */
-const SHORT_ON_SMALL = {};
+const SHORT_ON_SMALL = { cyclical: 654 };
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
