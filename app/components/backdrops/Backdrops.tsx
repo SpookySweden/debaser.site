@@ -11,6 +11,7 @@ import { starfieldEngine } from '../../lib/backdrops/starfield/sim';
 import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
+import SkySound from './SkySound';
 
 /**
  * The simulated backgrounds (SPEC-backgrounds.md), each drawn only while it is the one chosen in PREFERENCES > BACKGROUND. One
@@ -51,6 +52,7 @@ export default function Backdrops() {
       <CanvasBackdrop engine={mystifyEngine} />
       <CanvasBackdrop engine={omegaEngine} />
       <CyclicalReadout />
+      <SkySound />
     </>
   );
 }

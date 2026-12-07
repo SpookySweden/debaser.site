@@ -40,6 +40,9 @@
  *   4i. THE 7a SWEEP, B3 (2026-12-06): at 1366x768 and 1920x1080, down at the bottom of a planet's air, a drag up the bare
  *       desk tips the orbit under the planet past pitch +0.6, and the horizon stays on the screen while it is held and after
  *       (--skip sweep);
+ *   4j. SKY SOUND (R1205-18; CYCLICAL OMEGA only since 2026-12-06): STARFIELDPLUS costs nothing for it: given a skysound
+ *       value, down in a planet's air, no readings in its meters, the page part off with no node made and no sound engine
+ *       made by anything, before and after a real press (--skip sound);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -54,7 +57,7 @@ const BASE = args.includes('--base') ? args[args.indexOf('--base') + 1] : 'http:
 const SHOTS = args.includes('--shots') ? join('Temp', 'browse', 'starfieldplus') : null;
 const NOTHREAD = args.includes('--nothread');
 /**
- * `--skip music,galaxy,warp,pan,powers,layers,air,weather,sky,sweep`: parts left out, to save time. R1204-08 (2026-12-05; RUSH's
+ * `--skip music,galaxy,warp,pan,powers,layers,air,weather,sky,sweep,sound`: parts left out, to save time. R1204-08 (2026-12-05; RUSH's
  * counts against the drift are told, not held, see RUSH): a green run with none. The counts that drifted were read on a
  * sky still turning (LOOK AROUND), twinkling or drifting, the warp's press could land on a far star (a flight since R1201-14),
  * the wheel still expected to leave the sun (NEVER LOST keeps it), SUN could be pressed beside a sun (it merges into it), and
@@ -104,8 +107,22 @@ const SHELF = `
   } catch (error) {}
 `;
 
-async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null } = {}) {
+async function open(browser, { width = 1920, height = 1080, backdrop = 'starfieldplus', motion, music = false, scene = null, countAudio = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+  // countAudio (SKY SOUND): every sound engine the page makes is counted in window.__audioContexts.
+  if (countAudio) {
+    await context.addInitScript(() => {
+      window.__audioContexts = 0;
+      const Made = window.AudioContext;
+      if (typeof Made !== 'function') return;
+      window.AudioContext = class extends Made {
+        constructor(...args) {
+          super(...args);
+          window.__audioContexts += 1;
+        }
+      };
+    });
+  }
   // --nothread: no OffscreenCanvas, so STARFIELDPLUS runs on the page (the fallback where a browser cannot hand a canvas over).
   if (NOTHREAD) await context.addInitScript('delete HTMLCanvasElement.prototype.transferControlToOffscreen;');
   await context.addInitScript((kept) => {
@@ -1561,6 +1578,54 @@ async function main() {
         pass(`THE 7a SWEEP at ${width}x${height}: at ${planet}, dragged up ${fromY - toY} px at the bottom, the top tenth like the bottom tenth ${(before * 100).toFixed(0)}% before, ${(held * 100).toFixed(0)}% held, ${(after * 100).toFixed(0)}% after`);
         await context.close();
       }
+    }
+
+    if (SKIP.includes('sound')) console.log('SKY SOUND skipped (--skip sound)');
+    else {
+      // SKY SOUND is CYCLICAL OMEGA's only (2026-12-06: STARFIELDPLUS is frozen as tag starfieldplus-1). Here: STARFIELDPLUS
+      // costs nothing for it. Given a skysound value it has no knob for, down in a planet's air, before and after a real
+      // press: the page part (app/components/backdrops/SkySound.tsx) stays off with no node ever made, and no sound engine
+      // (AudioContext) is made by anything, before or after the press. Playing, the hidden tab and leaving the air are driven on OMEGA
+      // once its galaxy hears (features.skySound) and its def has the knob (CYCLICAL's hookup).
+      console.log('SKY SOUND (R1205-18): STARFIELDPLUS costs nothing');
+      const mark = (pg) =>
+        pg.evaluate(() => {
+          const el = document.querySelector('[data-sky-sound]');
+          return el === null ? null : { state: el.dataset.skySound, level: Number(el.dataset.skySoundLevel), nodes: el.dataset.skySoundNodes, engines: window.__audioContexts ?? null, pressed: navigator.userActivation?.hasBeenActive ?? null };
+        });
+      const scriptKey = (pg, key) => pg.evaluate((k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k })), key);
+      const scriptClick = (pg, selector) => pg.evaluate((sel) => document.querySelector(sel).click(), selector);
+      ({ context, page, errors } = await open(browser, { countAudio: true, scene: { drift: 0, spin: 0, twinkle: 0, moments: 0, afterglow: 0, manmade: true, skysound: 60, _d: 2 } }));
+      // Down into a planet's air with no press: the window opened, NEAREST and FOLLOW clicked, shut, 24 zoom-ins, by script.
+      await scriptClick(page, '[data-backdrop-key]');
+      await page.locator(WINDOW).waitFor({ timeout: 30000 });
+      await scriptClick(page, `${WINDOW} [data-backdrop-knob="nearest"]`);
+      await sleep(5000);
+      await scriptClick(page, `${WINDOW} [data-backdrop-knob="follow"]`);
+      await sleep(4000);
+      const meters = (await page.locator(`${WINDOW} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+      // Shut by its close key clicked by script (a real ESC would be a press).
+      await scriptClick(page, `${WINDOW} [data-window-key="close"]`);
+      await page.locator(WINDOW).waitFor({ state: 'detached', timeout: 10000 });
+      for (let n = 0; n < 24; n += 1) {
+        await scriptKey(page, '=');
+        await sleep(150);
+      }
+      await sleep(6000);
+      const before = await mark(page);
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await page.keyboard.press('=');
+      await sleep(2500);
+      const after = await mark(page);
+      console.log(`      SKY SOUND on STARFIELDPLUS: ${(meters.match(/AT .*?, PLANET \d+/) ?? ['(no planet line)'])[0]}; before a press ${JSON.stringify(before)}; after one ${JSON.stringify(after)}`);
+      assert.ok(!/WIND HERE|STORM HERE|FLASHES/.test(meters), `STARFIELDPLUS's meters carry no SKY SOUND readings (${meters.slice(0, 200)})`);
+      // (Playwright's scripted calls count as gestures to the browser, so 'pressed' can read true before the real key: the claim
+      // that stands is that nothing makes a sound engine at all, before or after the real press.)
+      assert.ok(before !== null && before.state === 'off' && before.nodes === 'none' && before.engines === 0, `before the real press: off, no node, no sound engine made by anything (${JSON.stringify(before)})`);
+      assert.ok(after.pressed === true && after.state === 'off' && after.nodes === 'none' && after.level === 0 && after.engines === 0, `after a real press, down in the air: still off, no node ever made, no sound engine made (${JSON.stringify(after)})`);
+      assert.deepEqual(errors, [], 'no page errors');
+      pass(`SKY SOUND: STARFIELDPLUS costs nothing (off, no node, ${after.engines} sound engines made, before or after a real press)`);
+      await context.close();
     }
 
     // A dialogue that is showing still takes ESC first (the coordinator, 2026-12-06, with the fix that stopped the loading

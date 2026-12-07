@@ -1656,4 +1656,151 @@ let groundLine = '';
   groundLine += `; B11 ${holes} holes, ${straight} straight edges (longest ${longest} rows)`;
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine})`);
+// ================================================================== SKY SOUND (R1205-18, SPEC-starfield-descent.md "SKY SOUND")
+// What the sky hears as it draws (sky.ts skyLights' `heard`, sim.ts StarState.hear), carried to the page by the meters only
+// while the knob is up. The page's sound itself (skysound.ts, SkySound.tsx) is the drive's: no Web Audio here.
+let soundLine = '';
+{
+  const [AW, AH] = [200, 300];
+  const [white, star] = [E.pixel(255, 255, 255), E.pixel(9, 9, 9)];
+  const [cx, cy, r] = [AW / 2, 680, 400];
+  const fill = (v) => new Float32Array(CL.CELLS).fill(v);
+  const groundOf = (fields) => ({ lx: 0.3, ly: -0.2, lz: -0.6, tilt: 0.2, grid: { storm: fill(0), east: fill(0), north: fill(0), cloud: fill(0), sunAt: 0, ...fields } });
+  const newHeard = () => ({ near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 });
+  const sky = ({ d = 1, air = 0.03, day = 1, clock = 100, manmade = false, ground = null } = {}, heard) => {
+    const px = new Uint32Array(AW * AH).fill(star);
+    SK.skyLights(px, AW, AH, cx, cy, r, d, air, day, clock, 7, manmade, ground, white, heard);
+    return px;
+  };
+  const inDisc = (i) => Math.hypot((i % AW) + 0.5 - cx, Math.floor(i / AW) + 0.5 - cy) <= r;
+
+  // Hearing changes nothing drawn: the same sky, dot for dot, heard or not (20 s of a storm by night, MAN-MADE on).
+  const stormy = groundOf({ storm: fill(1), east: fill(0.4) });
+  let drawnDiff = 0;
+  for (let t = 0; t < 20; t += 0.05) drawnDiff += changed(sky({ clock: 50 + t, manmade: true, ground: stormy, day: 0 }), sky({ clock: 50 + t, manmade: true, ground: stormy, day: 0 }, newHeard())).length;
+  ok(drawnDiff === 0, `SKY SOUND: hearing the sky changes nothing drawn (${drawnDiff} cells differ over 20 s of a storm, MAN-MADE on)`);
+
+  // The wind and the storm at your spot: the cell under the middle of the view at the horizon (where the contrails drift by),
+  // the wind's whole speed (east and north) over the reference wind; on a grid that differs from cell to cell.
+  const ramp = (k) => new Float32Array(CL.CELLS).map((_, i) => (((i * k) % CL.CELLS) / CL.CELLS) * 0.5);
+  const g = groundOf({ east: ramp(7), north: ramp(13), storm: ramp(29) });
+  const a0 = Math.atan2(AH / 2 - cy, AW / 2 - cx);
+  const [sx, sy] = [Math.cos(a0) * 0.97, Math.sin(a0) * 0.97];
+  const h1 = newHeard();
+  sky({ ground: g }, h1);
+  const wantWind = Math.min(1, Math.hypot(SK.gridAt(g.grid.east, g, sx, sy), SK.gridAt(g.grid.north, g, sx, sy)) / SK.WIND_REF);
+  const wantStorm = SK.gridAt(g.grid.storm, g, sx, sy);
+  ok(wantWind > 0.05 && wantStorm > 0.02 && Math.abs(h1.wind - wantWind) < 1e-6 && Math.abs(h1.storm - wantStorm) < 1e-6, `SKY SOUND: the wind and storm heard are the grid's at your spot (wind ${h1.wind.toFixed(3)} of ${wantWind.toFixed(3)}, storm ${h1.storm.toFixed(3)} of ${wantStorm.toFixed(3)})`);
+  const h2 = newHeard();
+  sky({ ground: groundOf({ north: fill(0.3) }) }, h2);
+  ok(Math.abs(h2.wind - 0.3 / SK.WIND_REF) < 1e-6, `SKY SOUND: a wind blowing north is heard as well as one blowing east (${h2.wind.toFixed(3)})`);
+  const h3 = newHeard();
+  sky({ d: SK.SKY_FADE / 2, ground: stormy }, h3);
+  const h4 = newHeard();
+  sky({ ground: null }, h4);
+  ok(Math.abs(h3.near - 0.5) < 1e-6 && h4.wind === 0 && h4.storm === 0, `SKY SOUND: heard as much as you are in the air (${h3.near.toFixed(2)} halfway into the lights' fade); no weather, no wind or storm`);
+
+  // The flashes heard are the flashes the sky lights: in each lightning slot (its first, brightest moment) lightning drawn in
+  // the clouds is always heard (one lit just past the screen's edge or the horizon is heard too: thunder from out of view);
+  // none in calm air; and in a middling storm as many heard a slot as the lightning's own odds light (each of its spots
+  // flashes at the storm's strength times its rate), so no spot is heard that didn't flash.
+  let unheard = 0;
+  let heardFlashes = 0;
+  let calmHeard = 0;
+  let middling = 0;
+  const STORM = 0.4;
+  const mid = groundOf({ storm: fill(STORM) });
+  for (let slot = 400; slot < 640; slot += 1) {
+    const clock = slot * SK.FLASH_SLOT + 0.005;
+    const h = newHeard();
+    const px = sky({ clock, ground: stormy }, h);
+    let drawnHere = false;
+    for (let i = 0; i < px.length && !drawnHere; i += 1) if (px[i] !== star && inDisc(i)) drawnHere = true;
+    if (drawnHere && h.lit === 0) unheard += 1;
+    heardFlashes += h.lit;
+    const hc = newHeard();
+    sky({ clock, ground: groundOf({}) }, hc);
+    calmHeard += hc.lit;
+    const hm = newHeard();
+    sky({ clock, ground: mid }, hm);
+    middling += hm.lit;
+  }
+  const odds = SK.SPOTS * ((STORM - SK.STORM_FROM) / (1 - SK.STORM_FROM)) * SK.FLASH_RATE;
+  const perSlot = middling / 240;
+  ok(unheard === 0 && heardFlashes > 40 && calmHeard === 0, `SKY SOUND: every flash drawn is heard (${unheard} of 240 slots drew lightning none heard; ${heardFlashes} heard in a storm, ${calmHeard} in calm air)`);
+  ok(Math.abs(perSlot - odds) < odds * 0.3, `SKY SOUND: in a storm of ${STORM}, ${perSlot.toFixed(2)} flashes heard a slot, as the lightning's own odds light (${odds.toFixed(2)})`);
+
+  // OMEGA only (2026-12-06: STARFIELDPLUS is frozen as tag starfieldplus-1; STARFIELDPLUS-2 is CYCLICAL OMEGA): STARFIELDPLUS
+  // has no knob, and a state reads SKY SOUND into its meters only with `features.skySound` (OMEGA's galaxy) and its knob up.
+  ok(!DEF.knobs.some((one) => one.key === 'skysound') && DEF.defaults.skysound === undefined, 'SKY SOUND: STARFIELDPLUS (frozen) has no knob of its own');
+  // OMEGA hands its galaxy OMEGA's values, which carry the knob from cyclical/def.ts (STARFIELDPLUS's own parse would drop it).
+  const loud = { ...valuesOf(), skysound: 50 };
+  const ids =(s, values) => engine.meters(s, values, env).map((meter) => meter.id);
+  {
+    const s = engine.init(env, still);
+    for (let n = 0; n < 30; n += 1) engine.step(s, still, env);
+    const sky4 = ['sky-wind', 'sky-storm', 'sky-flashes', 'sky-close'];
+    ok(!ids(s, loud).some((id) => id.startsWith('sky-')), 'SKY SOUND: without features.skySound, no readings even with a knob up');
+    s.features.skySound = true;
+    ok(!ids(s, still).some((id) => id.startsWith('sky-')) && sky4.every((id) => ids(s, loud).includes(id)), 'SKY SOUND: with features.skySound, no readings with the knob at 0; the four with it up');
+  }
+
+  // On the screen: down in the air of a big planet with air, the wind and storm are heard (as much as you are in the air);
+  // with weather off, or back up past SKYLINE, nothing; the pictures the same with the knob up as at 0.
+  const visit = follow((_, k, i, planet) => planet.radius > 0.55 && C.airOf(planet.radius, planet.tone) > 0);
+  ok(visit !== null, 'SKY SOUND: a big planet with air followed');
+  const { s } = visit;
+  for (let n = 0; n < 90; n += 1) {
+    engine.action(s, 'zoom-in', still, env);
+    for (let m = 0; m < 12; m += 1) engine.step(s, still, env);
+  }
+  // STARFIELDPLUS as frozen (features off) hears nothing down in the air, and draws the same as OMEGA's hearing galaxy.
+  let deafHeard = 0;
+  for (let n = 0; n < 10; n += 1) {
+    engine.step(s, still, env);
+    draw(s, loud);
+    deafHeard += s.hear.wind + s.hear.storm + s.hear.flashes;
+  }
+  ok(deafHeard === 0, `SKY SOUND: without features.skySound nothing is heard down in the air (${deafHeard})`);
+  draw(s, loud);
+  const deafPic = draw(s, loud);
+  s.features.skySound = true;
+  const hearPic = draw(s, loud);
+  ok(changed(deafPic, hearPic).length === 0, `SKY SOUND: switching it on draws the same frame (${changed(deafPic, hearPic).length} cells differ)`);
+  let heardFrames = 0;
+  let unlike = 0;
+  let pictureDiff = 0;
+  for (let n = 0; n < 120; n += 1) {
+    engine.step(s, still, env);
+    if (n % 20 === 0) {
+      draw(s, still);
+      const a = draw(s, still);
+      pictureDiff += changed(a, draw(s, loud)).length;
+    } else draw(s, loud);
+    if (s.hear.wind > 0 || s.hear.storm > 0) heardFrames += 1;
+    if (Math.abs(s.hear.wind - s.heard.near * s.heard.wind) > 1e-9) unlike += 1;
+  }
+  const flashesSeen = s.hear.flashes;
+  ok(heardFrames > 100 && unlike === 0, `SKY SOUND: down in the air, the wind or storm heard in ${heardFrames} of 120 frames (${flashesSeen} flashes counted)`);
+  ok(pictureDiff === 0, `SKY SOUND: the knob up draws the same sky as at 0 (${pictureDiff} cells differ over 6 frames)`);
+  CL.WEATHER.on = false;
+  let noWeather;
+  try {
+    draw(s, loud);
+    noWeather = s.hear.wind + s.hear.storm;
+  } finally {
+    CL.WEATHER.on = true;
+  }
+  draw(s, loud);
+  const backOn = s.hear.wind + s.hear.storm;
+  for (let n = 0; n < 40; n += 1) {
+    engine.action(s, 'zoom-out', still, env);
+    for (let m = 0; m < 12; m += 1) engine.step(s, still, env);
+  }
+  draw(s, loud);
+  const above = s.hear.wind + s.hear.storm;
+  ok(noWeather === 0 && backOn > 0 && above === 0, `SKY SOUND: weather off, nothing heard (${noWeather}); back on, heard (${backOn.toFixed(3)}); back up past SKYLINE, nothing (${above})`);
+  soundLine = `heard in ${heardFrames}/120 frames down in the air (${flashesSeen} flashes), 0 above SKYLINE and with weather off; ${heardFlashes} flashes heard = drawn over 240 slots; pictures ${pictureDiff} cells apart with the knob up`;
+}
+
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine})`);

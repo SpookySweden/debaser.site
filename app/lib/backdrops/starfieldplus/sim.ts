@@ -1,4 +1,4 @@
-import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, DYES } from '../engine';
+import { dye, mix, pixel, wheel, type Box, type Engine, type EngineEnv, type Palette, type Reading, DYES } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
@@ -10,7 +10,7 @@ import { drawGalaxy } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
-import { skyLights, SKY } from './sky';
+import { skyLights, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import { makeTerrainState, terrainDraw, terrainWorld, TERRAIN, type TerrainState } from './terrain';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -109,6 +109,14 @@ export type StarState = {
   simRate?: number;
   /** The sim's own time when `simRate` is set (R7); unused while it is unset. */
   simT: number;
+  /**
+   * SKY SOUND (R1205-18): what the sky drawn last sounds like, written by `renderStars` each frame (0 to 1, zero out of a
+   * planet's air): the `wind` and `storm` at your spot, the lightning `flashes` lit so far (counted once per slot), and how
+   * close the last one was (`close`, 1 nearest). The meters carry it to the page while the knob is up. `heard` is the sky's
+   * scratch for it. Nothing drawn reads either.
+   */
+  hear: { wind: number; storm: number; flashes: number; close: number; slot: number };
+  heard: Heard;
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;
@@ -270,7 +278,7 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  */
 /**
  * The additions a state may switch on (all off: STARFIELDPLUS as frozen). `terrain`: the planet followed, rocky with no bands,
- * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings (R1205-18; read once it lands).
+ * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean };
 
@@ -300,6 +308,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     camera: newCamera(),
     t: 0,
     simT: 0,
+    hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1 },
+    heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     along: 0.6,
     gaze: 0,
     hyper: 0,
@@ -2038,6 +2048,9 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
 export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   const { w, h, camera } = state;
   pixels.fill(0);
+  // SKY SOUND hears nothing until the sky over the followed planet's horizon is drawn below (out of the air: silence).
+  state.hear.wind = 0;
+  state.hear.storm = 0;
   const black = pixel(0, 0, 0);
   const chosen = values.colours as string;
   const set = chosen === 'rainbow' || chosen === 'sky' ? null : (SETS[chosen] ?? SETS.white).map((name) => dye(palette, name));
@@ -2689,7 +2702,21 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           const planet = (s.which[n] - 1) % 16;
           const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
           const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
-          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white);
+          skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
+          // SKY SOUND (R1205-18; this state's `features.skySound` only, CYCLICAL OMEGA's): the wind and storm where you are, as
+          // much as you are in the air; each slot's flashes counted on the first frame that draws it.
+          const { hear, heard } = state;
+          if (state.features.skySound) {
+            hear.wind = heard.near * heard.wind;
+            hear.storm = heard.near * heard.storm;
+          }
+          if (state.features.skySound && heard.slot !== hear.slot) {
+            hear.slot = heard.slot;
+            if (heard.lit > 0) {
+              hear.flashes += heard.lit;
+              hear.close = 1 - heard.far;
+            }
+          }
         }
       }
     }
@@ -3167,6 +3194,21 @@ function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette
   }
 }
 
+/**
+ * SKY SOUND's readings (R1205-18), in the meters the page already gets every half second: the wind and the storm where you
+ * are (0 to 100, 0 out of the air), the lightning flashes lit so far (a count: the page rolls thunder for each new one) and
+ * how close the last one was (100 nearest). Their ids are what `SkySound.tsx` reads.
+ */
+export function skySoundMeters(state: StarState): Reading[] {
+  const { hear } = state;
+  return [
+    { id: 'sky-wind', label: 'WIND HERE', value: Math.round(hear.wind * 100), most: 100 },
+    { id: 'sky-storm', label: 'STORM HERE', value: Math.round(hear.storm * 100), most: 100 },
+    { id: 'sky-flashes', label: 'FLASHES', value: hear.flashes, most: Math.max(10, hear.flashes) },
+    { id: 'sky-close', label: 'LAST FLASH NEAR', value: Math.round(hear.close * 100), most: 100 },
+  ];
+}
+
 export const starfieldplusEngine: Engine<StarState> = {
   id: 'starfieldplus',
   cell: (values) => num(values, 'cell'),
@@ -3176,7 +3218,10 @@ export const starfieldplusEngine: Engine<StarState> = {
   render: renderStars,
   press: pressSky,
   action: actOn,
-  meters: (state) => [
+  meters: (state, values) => [
+    // SKY SOUND (R1205-18): only for a state with `features.skySound` (CYCLICAL OMEGA's; STARFIELDPLUS is frozen and has no
+    // knob) and while its knob is up, what the page's sound plays from (`app/components/backdrops/SkySound.tsx`).
+    ...(state.features.skySound && Number(values.skysound) > 0 ? skySoundMeters(state) : []),
     { id: 'systems', label: 'SYSTEMS IN VIEW', value: state.systemsInView, most: MOST_SYSTEMS },
     { id: 'bodies', label: 'PLANETS IN VIEW', value: state.bodiesInView, most: 400 },
     {

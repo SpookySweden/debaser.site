@@ -117,6 +117,45 @@ Earlier, same day: drawing rule "Lights and trails only (Recommended)"; start "S
 - No new package without Luke's quoted OK (the scout found none needed: hand-rolled in the pixel engine).
 - Desktop first; at 390 wide only don't break it.
 
+## SKY SOUND (R1205-18, its own push after 7a; CYCLICAL OMEGA only)
+OMEGA ONLY (Luke, 2026-12-06, through coordinator-1206: STARFIELDPLUS is frozen as tag `starfieldplus-1`; "the new version of
+starfieldplus 2 will actually just be the new cyclical omega combination"). STARFIELDPLUS has no SKY SOUND knob and its
+galaxies hear nothing; an OMEGA galaxy made with `features: { skySound: true }` hears, and OMEGA's def (`cyclical/def.ts`,
+CYCLICAL's) carries the knob.
+LUKE, 2026-12-05: "Build it, off by default (Recommended)". Card: "wind and storm sound from the climate, off by default,
+own knob". Scout: `I:\DEBASER\sessions\scouts\R1205-18.md` (accepted by coordinator-1206, 2026-12-06). Four questions went
+to Luke on 2026-12-06 through the coordinator; until he answers, the build takes the recommended answers (coordinator's
+word), and his words go here when they come. Where each answer lives (one line each, except 3B):
+1. The knob: a 0-100 volume, 0 = off, starting at 0 (Recommended). His answer: (not yet). Lives in: OMEGA's knob line in
+   `cyclical/def.ts` (B, an on/off switch, is that line as a switch).
+2. The sounds: wind, storm rumble and thunder after each flash (Recommended). His answer: (not yet). Lives in: `HEARD` in
+   `starfieldplus/skysound.ts` ('all'; B 'no-thunder', C 'wind').
+3. Where: only down in the air, fading in from SKYLINE (Recommended). His answer: (not yet). Lives in: how the sky hears
+   (`sky.ts`, `near`). B, "faintly from orbit too", is not one line: the followed planet's weather would have to be read
+   from orbit, where the sky over its horizon isn't drawn (a small addition when he chooses it).
+4. With music playing: the sky sound dips under it (Recommended). His answer: (not yet). Lives in: `UNDER_MUSIC` in
+   `app/components/backdrops/SkySound.tsx` (0.35; B 1).
+
+What is heard: down in a planet's air only, a soft wind that follows the wind at your spot on that planet's own weather
+grid (the same spot the contrails drift by); in a storm a low rumble under it; a thunder roll a moment after each lightning
+flash the sky draws (the same flashes, counted as they light). Silent in space, on an airless world, with weather off, and
+in calm air. Nothing starts before a press of something on the page (the site's rule: the shared sound engine, woken by a
+press; no sound engine and no node is made before a press and a fresh reading, so every other background costs nothing),
+and every sound node is stopped at 0, out of the air, with the tab hidden, or with no fresh reading for 1.5 s.
+- How it travels: the sky's thread writes a per-state reading as it draws the sky (`StarState.hear`), and the engine's
+  meters carry it to the page every half second, only for a galaxy with `features.skySound` and while the knob is up (WIND
+  HERE, STORM HERE, FLASHES, LAST FLASH NEAR; OMEGA's dive passes its galaxy's meters through), as CYCLICAL's
+  readout reads its meters. No new message between the page and the thread: `engine.ts`, the worker and `CanvasBackdrop`
+  are untouched. The page side is `app/lib/backdrops/starfieldplus/skysound.ts` (plain Web Audio: one looping noise,
+  three filters, gains that ramp) on `app/lib/audio/shared-audio.ts`, mounted by `app/components/backdrops/SkySound.tsx`.
+- Proof: `check-starfieldplus-descent` (without `features.skySound` nothing is heard and no readings even with a knob up;
+  the reading is zero above SKYLINE, with weather off and with the knob at 0 adds no meters; wind follows the grid; the
+  flashes counted are the flashes drawn), each proved red first; STARFIELDPLUS's pins dot for dot. The drive
+  (`drive-starfieldplus` 4j): STARFIELDPLUS costs nothing (no readings, the page part off with no node, no sound engine before
+  a press). On OMEGA once CYCLICAL's hookup lands, a local drive reads the synth's own output level: silent at 0, silent
+  before a press, sound in a storm, silent within 1 s of leaving the air, nodes stopped when the tab is hidden. No check can
+  judge how it sounds: Luke's ears.
+
 ## Later, not in this SPEC
 - **The system editor**: its own interview and SPEC once push 1 is live ("Its own SPEC later").
 - **The simulator game** (R1204-03, backlog): Luke's separate emergent simulator on SERVER, "dont worry about it for now".

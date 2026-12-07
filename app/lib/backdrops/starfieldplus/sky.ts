@@ -22,6 +22,13 @@ export const SKY = { on: true };
 /** What the sky reads of the ground under it: how the planet is turned to its light (as the disc is drawn) and its climate. */
 export type Ground = { lx: number; ly: number; lz: number; tilt: number; grid: Climate };
 
+/**
+ * What SKY SOUND hears of the sky drawn (R1205-18), all 0 to 1: `near` how much of the air you are in (the lights' fade-in
+ * times the air's thickness), `wind` and `storm` at your spot, and this slot's lightning: `lit` flashes, the `loud`est one's
+ * storm and how `far` the nearest one is.
+ */
+export type Heard = { near: number; wind: number; storm: number; slot: number; lit: number; loud: number; far: number };
+
 /** Lightning: a spot's storm must be over this (the grid's 0 to 1) to flash at all. */
 export const STORM_FROM = 0.2;
 /** Lightning: each candidate spot is tried this often (seconds); of `SPOTS` spots. */
@@ -146,12 +153,22 @@ function streak(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
  * `descentOf`; `air` its thickness, as `airOf`; `day` as `dayOf`; `clock` the sky's steady clock in seconds; `seed` the
  * planet's own number). `ground` is its climate and turn, or null (weather off, or none for it): then no lightning and no wind.
  * Lights are placed along the horizon: `s` across it (0 to 1, the screen's width and a little more) and `e` cells over it.
+ * `heard`, when given, is filled with what SKY SOUND hears of this sky (R1205-18): it changes nothing drawn.
  */
-export function skyLights(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number): void {
+export function skyLights(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number, heard?: Heard): void {
   if (d <= 0 || air <= 0 || r <= 0) return;
   const thick = clamp01(air / 0.017);
   // No cut: the lights fade in over the first stretch of the way down, as the sky bands do.
   veil = clamp01(d / SKY_FADE);
+  if (heard !== undefined) {
+    heard.near = veil * thick;
+    heard.wind = 0;
+    heard.storm = 0;
+    heard.slot = Math.floor(clock / FLASH_SLOT);
+    heard.lit = 0;
+    heard.loud = 0;
+    heard.far = 1;
+  }
   // The horizon's frame: the angle round the planet's middle that points at the middle of the screen, and how much of the
   // horizon the screen holds.
   const a0 = Math.atan2(h / 2 - cy, w / 2 - cx);
@@ -169,6 +186,12 @@ export function skyLights(pixels: Uint32Array, w: number, h: number, cx: number,
   // The wind at your spot (the ground under the middle of the view, at the horizon): drifts trails across it.
   const drift = ground === null ? 0 : Math.max(-1, Math.min(1, gridAt(ground.grid.east, ground, Math.cos(a0) * 0.97, Math.sin(a0) * 0.97) / WIND_REF)) * WIND_CELLS * h;
   const driftS = drift / (r * span);
+  // SKY SOUND hears the wind and the storm at that same spot (the wind's full speed, east and north).
+  if (heard !== undefined && ground !== null) {
+    const [sx, sy] = [Math.cos(a0) * 0.97, Math.sin(a0) * 0.97];
+    heard.wind = clamp01(Math.hypot(gridAt(ground.grid.east, ground, sx, sy), gridAt(ground.grid.north, ground, sx, sy)) / WIND_REF);
+    heard.storm = clamp01(gridAt(ground.grid.storm, ground, sx, sy));
+  }
 
   // ---------------------------------------------------------------- lightning, where the climate has a storm
   if (ground !== null) {
@@ -188,6 +211,12 @@ export function skyLights(pixels: Uint32Array, w: number, h: number, cx: number,
       const { x, y } = place(s, e);
       // Nearer the viewer (farther under the horizon), bigger.
       const near = Math.min(3, 1 + Math.max(0, -e) / (h * 0.06));
+      if (heard !== undefined) {
+        // Each flash lit in this slot: SKY SOUND's thunder (loud as its storm, far as it is small: 1 at the horizon, 0 nearest).
+        heard.lit += 1;
+        heard.loud = Math.max(heard.loud, strength);
+        heard.far = Math.min(heard.far, (3 - near) / 2);
+      }
       const radius = (2 + 4 * hash(seed, slot, j * 8 + 5)) * near * (h / 360);
       const glow = flicker * (0.45 + 0.55 * strength);
       const lit = mix(white, bolt, 0.5);
