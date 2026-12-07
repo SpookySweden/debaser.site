@@ -56,6 +56,7 @@ function fileFor(url) {
   if (p === '/page.js') file = path.join(__dirname, 'bench-scale-page.js');
   else if (p.startsWith('/out/')) file = path.join(OUT, 'backdrops', p.slice(5));
   else if (p.startsWith('/three/')) file = path.join(ROOT, 'node_modules', 'three', p.slice(7));
+  else file = path.join(OUT, p); // modules that import from outside backdrops/ (../shell/bridge, ../ui/themes)
   if (!file) return null;
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
   else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
@@ -79,7 +80,12 @@ function fileFor(url) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e && e.stack ? e.stack : e)));
     await page.route('http://scale.test/**', (route) => {
-      const f = fileFor(route.request().url());
+      let f = null;
+      try {
+        f = fileFor(route.request().url());
+      } catch (error) {
+        return route.fulfill({ status: 500, body: String(error) });
+      }
       if (!f) return route.fulfill({ status: 404, body: 'not here' });
       return route.fulfill({ status: 200, contentType: f.type, body: f.body });
     });
