@@ -58,7 +58,7 @@ function fileFor(url) {
   else if (p.startsWith('/three/')) file = path.join(ROOT, 'node_modules', 'three', p.slice(7));
   if (!file) return null;
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
-  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.js');
+  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) return { redirect: `${p}/index.js` }; // so its own relative imports resolve inside it
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     console.error(`bench-scale: not served: ${p}`);
     return null;
@@ -77,6 +77,7 @@ function fileFor(url) {
     await page.route('http://scale.test/**', (route) => {
       const f = fileFor(route.request().url());
       if (!f) return route.fulfill({ status: 404, body: 'not here' });
+      if (f.redirect) return route.fulfill({ status: 302, headers: { location: `http://scale.test${f.redirect}` }, body: '' });
       return route.fulfill({ status: 200, contentType: f.type, body: f.body });
     });
     const query = [arg('--counts') && `counts=${arg('--counts')}`, arg('--bodies') && `bodies=${arg('--bodies')}`].filter(Boolean).join('&');
