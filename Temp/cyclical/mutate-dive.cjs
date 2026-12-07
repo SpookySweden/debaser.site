@@ -81,6 +81,16 @@ const PLANTS = [
   { name: 'the HOME galaxy made ahead', file: GALAXIES, from: /if \(seed === [\w.]+HOME_SEED \|\| /, to: 'if (' },
   { name: 'made again on every step (the keep not asked)', file: GALAXIES, from: /\|\| \(0, \w+\.has\)\(GALAXIES, seed\)/, to: '' },
   { name: 'the first dots in the list weighed, not the nearest', file: 'backdrops/cyclical/sim.js', from: /if \(!\(d < far\)\)\s*continue;/, to: 'continue;' },
+  // Push 4, LIVE GRAVITY (section 11).
+  { name: "an OMEGA galaxy keeps STARFIELDPLUS's cap", file: DIVE, from: 'galaxy.sb.mostFree = exports.LIVE_MOST;', to: '' },
+  { name: "an OMEGA galaxy keeps STARFIELDPLUS's own step", file: DIVE, from: /galaxy\.sb\.stepper = [^;]*;/, to: '' },
+  { name: 'planets pull nothing (the live stepper with massless planets)', file: 'backdrops/cyclical/live-step.js', from: /const pairs = [^;]*;/, to: 'const pairs = (w) => { w.ax.fill(0, 0, w.n); w.ay.fill(0, 0, w.n); w.az.fill(0, 0, w.n); };' },
+  { name: 'the rewind ring never ticked', file: DIVE, from: /\(0, \w+\.rewindTick\)\(state\.rewind, galaxy\.sb, state\.liveS\);/, to: '' },
+  { name: 'the ring ticks only once touched', file: DIVE, from: /\(0, (\w+)\.rewindTick\)\(state\.rewind, galaxy\.sb, state\.liveS\);/, to: 'if (galaxy.sb.touched) (0, $1.rewindTick)(state.rewind, galaxy.sb, state.liveS);' },
+  { name: '[ < ] ignored', file: DIVE, from: /\(0, \w+\.rewindBack\)\(state\.rewind, galaxy\.sb, \w+\.REWIND_S\);/, to: '' },
+  { name: '[ < ] goes back one second, not REWIND_S', file: DIVE, from: /(\(0, \w+\.rewindBack\)\(state\.rewind, galaxy\.sb, )\w+\.REWIND_S\);/, to: '$11);' },
+  { name: 'the ring kept from the last dive', file: DIVE, from: /state\.rewind = \(0, (\w+)\.newRewind\)\(\);/, to: 'state.rewind = state.rewind ?? (0, $1.newRewind)();' },
+  { name: 'the LIVE reading counts nothing', file: DIVE, from: /value: galaxy\.sb\.free\.length/, to: 'value: 0' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
   { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, gv\);/, to: '' },
@@ -95,7 +105,8 @@ const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, 
 let bad = 0;
 // MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
 const ONLY = process.env.MUTATE_ONLY;
-for (const plant of PLANTS.filter((p) => ONLY === undefined || p.name.includes(ONLY))) {
+// (several, split by `|`).
+for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o)))) {
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');
   if (!has(original, plant.from)) {

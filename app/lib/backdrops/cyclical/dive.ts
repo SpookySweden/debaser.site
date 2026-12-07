@@ -4,6 +4,8 @@ import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, typ
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
+import { makeLiveStepper } from './live-step';
+import { pairsOrOctree } from './octree';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
@@ -290,10 +292,16 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
 
 /** Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160; R4's `mostFree`). */
 export const LIVE_MOST = 1000;
+/** Push 4: up to this many live bodies every pair is worked out exactly; past it Barnes-Hut (all pairs at 1000 is ~3 frames' budget). */
+export const LIVE_PAIRS_MOST = 400;
 
-/** Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap). */
+/**
+ * Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap): every
+ * free body pulls every other, planets too (`live-step.ts`), up to LIVE_MOST at once.
+ */
 function live(galaxy: StarState): StarState {
   galaxy.sb.mostFree = LIVE_MOST;
+  galaxy.sb.stepper = makeLiveStepper({ forces: pairsOrOctree(0.5, LIVE_PAIRS_MOST) });
   return galaxy;
 }
 
@@ -398,10 +406,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const gv = galaxyValues(state, values);
     starfieldplusEngine.step(galaxy, gv, env);
     if (state.rung === 'in') holdFar(galaxy, gv);
-    // Push 4: a snapshot of what POWERS added once a second (nothing while the galaxy is as it was made).
+    // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
+    // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
       state.liveS = (state.liveS ?? 0) + 1 / 60;
-      if (galaxy.sb.touched) rewindTick(state.rewind, galaxy.sb, state.liveS);
+      rewindTick(state.rewind, galaxy.sb, state.liveS);
     }
   }
   if (state.rung === 'in' || state.rung === 'out') {

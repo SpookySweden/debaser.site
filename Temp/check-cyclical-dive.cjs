@@ -26,7 +26,9 @@
  *      dot (unlit's web; swallowed's hole in the middle, lensed), whole at the PULL-BACK's far end, fading as you roll in,
  *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
- *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead.
+ *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
+ *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to 1000 live bodies (STARFIELDPLUS's own skies MOST_FREE), LIVE counts
+ *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -999,6 +1001,88 @@ const settled = (state, values, env, most = 200) => {
   ahead = G.MADE.ahead;
   steps(env, 30);
   ok(S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) === home && G.MADE.ahead === ahead, `the HOME dot's galaxy is never made ahead (${G.MADE.ahead - ahead})`);
+}
+
+// 11. Push 4, LIVE GRAVITY inside a galaxy: an OMEGA galaxy holds up to 1000 live bodies (STARFIELDPLUS's own skies keep
+// MOST_FREE); the corner's LIVE reading counts them; the rewind ring is new at each dive and ticks once a second inside the
+// galaxy, the untouched galaxy too; [ < ] puts a crash back (two bodies whole again) and, pressed on, the galaxy as it was
+// made; in the cosmos it does nothing.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const { REWIND_S } = require(path.join(OUT, 'cyclical/sandbox.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  const camBefore = JSON.stringify(state.cosmos.root.camTo);
+  engine.action(state, 'rewind', v, env);
+  ok(state.rung === 'cosmos' && JSON.stringify(state.cosmos.root.camTo) === camBefore, 'in the cosmos [ < ] does nothing');
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'galaxy', 'dived into a galaxy');
+  const sb = () => state.galaxy.sb;
+  ok(O.LIVE_MOST === 1000 && sb().mostFree === 1000 && PW.freeCap(sb()) === 1000, `an OMEGA galaxy holds up to 1000 live bodies (${sb().mostFree})`);
+  const own = ST.newStars(w, h);
+  ok(own.sb.mostFree === PW.MOST_FREE && own.sb.stepper === null, `STARFIELDPLUS's own sky keeps MOST_FREE (${own.sb.mostFree}) and its own stepper`);
+  ok(typeof sb().stepper === 'function', 'an OMEGA galaxy has the live stepper');
+  const steps = (n) => {
+    for (let k = 0; k < n; k += 1) engine.step(state, v, env);
+  };
+  steps(130);
+  const ring = () => state.rewind.snaps.length;
+  ok(sb().touched === false && ring() >= 2, `the ring ticks once a second inside the galaxy, untouched too (${ring()} kept over 130 steps)`);
+  const live = () => engine.meters(state, v, env).find((r) => r.id === 'galaxy-live');
+  ok(live() !== undefined && live().value === 0 && live().most === 1000 && live().quiet === true, 'the LIVE reading: 0 of 1000, quiet');
+  // Two planets far out of the systems' way, heading slowly into each other (a crash well over one press of [ < ] away).
+  const at = (x) => ({ x, y: 1200, z: 1200 });
+  PW.addFree(sb(), PW.PLANET, at(1175), { x: 1, y: 0, z: 0 }, 1, 1, 0.3, 0);
+  PW.addFree(sb(), PW.PLANET, at(1225), { x: -1, y: 0, z: 0 }, 1, 1, 0.6, 0);
+  ok(live().value === 2, `the LIVE reading counts them (${live().value})`);
+  let frames = 0;
+  while (frames < 3600 && sb().free.filter((b) => b.alive).length === 2) {
+    steps(1);
+    frames += 1;
+  }
+  const crashS = frames / 60;
+  ok(sb().free.length === 1 && live().value === 1, `they crash (${crashS.toFixed(1)} s after, ${sb().free.length} left)`);
+  ok(crashS > REWIND_S + 1.5, `more than one press of [ < ] after they were added (${crashS.toFixed(1)} s)`);
+  engine.action(state, 'rewind', v, env);
+  ok(sb().free.length === 2 && sb().free.every((b) => b.alive && b.m === 1 && b.r === 1), `one press of [ < ] (${REWIND_S} s) puts the crash back: both whole again (${sb().free.length})`);
+  // Closing at 2 a second or faster (they fall together too), and touching at a gap of 2: REWIND_S back, the gap was wide.
+  const gap = sb().free[1].x - sb().free[0].x;
+  ok(gap < 50 && gap > 2 + 2 * (REWIND_S - 1.5), `where they were ${REWIND_S} s before, part of the way in (gap ${gap.toFixed(2)})`);
+  let presses = 1;
+  while (presses < 60 && (sb().touched || sb().free.length > 0)) {
+    engine.action(state, 'rewind', v, env);
+    presses += 1;
+  }
+  ok(sb().touched === false && sb().free.length === 0, `pressed on, the galaxy as it was made (${presses} presses in all)`);
+  // Live gravity: two planets left at rest fall toward each other (STARFIELDPLUS's own: planets pull nothing).
+  {
+    const p = PW.addFree(sb(), PW.PLANET, { x: -1200, y: -1200, z: -1200 }, { x: 0, y: 0, z: 0 }, 1, 0.5, 0.3, 0);
+    const q = PW.addFree(sb(), PW.PLANET, { x: -1190, y: -1200, z: -1200 }, { x: 0, y: 0, z: 0 }, 1, 0.5, 0.6, 0);
+    steps(30);
+    ok(p.alive && q.alive && p.vx > 0 && q.vx < 0 && q.x - p.x < 10, `two planets pull each other in an OMEGA galaxy (gap ${(q.x - p.x).toFixed(4)}, speeds ${p.vx.toExponential(2)} / ${q.vx.toExponential(2)})`);
+    while (presses < 90 && (sb().touched || sb().free.length > 0)) {
+      engine.action(state, 'rewind', v, env);
+      presses += 1;
+    }
+    ok(sb().free.length === 0, 'and rewound away');
+  }
+  // 1000 at once: the 1001st takes the oldest's place.
+  for (let k = 0; k < 1100; k += 1) PW.addFree(sb(), PW.PLANET, { x: -1000 + (k % 20) * 10, y: -1000 + Math.floor(k / 20) * 10, z: 1300 }, { x: 0, y: 0, z: 0 }, 0.1, 0.5, 0.5, 0);
+  ok(sb().free.length === 1000 && live().value === 1000, `1100 added, 1000 held (${sb().free.length})`);
+  // A new dive starts a new ring.
+  // ESC: a visit is left first, then the open sky climbs.
+  for (let k = 0; k < 3 && state.rung === 'galaxy'; k += 1) engine.action(state, 'wide', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'cosmos', 'back out');
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  ok(state.rung === 'in' && ring() === 0, `a new dive starts a new ring (${ring()} kept)`);
+  settled(state, v, env);
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');
