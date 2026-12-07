@@ -18,14 +18,24 @@ import { addBody, SUN, type BodyInit, type World } from './nbody';
 export type Vec3 = readonly [number, number, number];
 
 /** The share of a disc's mass in its core. */
-export const CORE_SHARE = 0.6;
+export const CORE_SHARE = 0.85;
+/** A star's random radial speed, up to this share of its circular speed (a cold disc under its own pull clumps and flings stars out). */
+export const DISPERSION = 0.08;
 /** The disc's half-thickness, in radii. */
 export const THICKNESS = 0.02;
 /** The radius of each star (the core is bigger), in the disc's radii. */
 export const STAR_R = 0.0006;
-export const CORE_R = 0.01;
+export const CORE_R = 0.005;
 /** The inner edge: no star starts nearer the core than this many radii. */
-export const INNER = 0.12;
+export const INNER = 0.2;
+
+/**
+ * The softening to give the world a galaxy of this radius flies in (and to hand `discOf` so its circular speeds match):
+ * with a fixed step, stars passing nearer each other than a step's travel get violent kicks, so a galaxy wants its own
+ * softening, a fixed share of its size. The default 0.05 is for solar-system sizes and heats a disc of radius 20 until it flies apart (measured: at 0.02 about a tenth of a 150-star disc has left after 20 turns, at 0.04 about 6%, and a smaller step does not help: it is two-body scattering).
+ */
+export const SOFT_PER_RADIUS = 0.04;
+export const softFor = (radius: number): number => SOFT_PER_RADIUS * radius;
 
 /** A seeded hash sequence (mulberry32) in [0, 1). */
 function seeded(seed: number): () => number {
@@ -50,10 +60,13 @@ export function discOf(seed: number, count: number, mass: number, radius: number
   const rand = seeded(seed);
   const coreM = n === 1 ? mass : mass * CORE_SHARE;
   const starM = n === 1 ? 0 : (mass - coreM) / (n - 1);
-  const polar: { rho: number; phi: number; z: number }[] = [];
+  const polar: { rho: number; phi: number; z: number; eps: number }[] = [];
+  // Stars come in opposite pairs (the second across the core from the first), so the disc starts with its centre of mass
+  // on the core and no net momentum, and the core is not shaken about by a lopsided first moment.
   for (let k = 1; k < n; k += 1) {
-    const rho = radius * (INNER + (1 - INNER) * Math.sqrt(rand()));
-    polar.push({ rho, phi: 2 * Math.PI * rand(), z: (rand() * 2 - 1) * THICKNESS * radius });
+    const mate = k % 2 === 0 ? polar[k - 2] : undefined;
+    if (mate) polar.push({ rho: mate.rho, phi: mate.phi + Math.PI, z: -mate.z, eps: mate.eps });
+    else polar.push({ rho: radius * (INNER + (1 - INNER) * Math.sqrt(rand())), phi: 2 * Math.PI * rand(), z: (rand() * 2 - 1) * THICKNESS * radius, eps: (rand() * 2 - 1) * DISPERSION });
   }
   // Mass inside each radius: the core, plus one star's worth for each star nearer in (a rank in a sort).
   const order = polar.map((_, i) => i).sort((p, q) => polar[p].rho - polar[q].rho || p - q);
@@ -65,7 +78,7 @@ export function discOf(seed: number, count: number, mass: number, radius: number
   polar.forEach((p, i) => {
     const d2 = p.rho * p.rho + p.z * p.z;
     const v = Math.sqrt((g * inside[i] * p.rho * p.rho) / Math.pow(d2 + soft * soft, 1.5));
-    out.push({ kind: SUN, x: p.rho * Math.cos(p.phi), y: p.rho * Math.sin(p.phi), z: p.z, vx: -v * Math.sin(p.phi), vy: v * Math.cos(p.phi), vz: 0, m: starM, r: STAR_R * radius, tag: 1 });
+    out.push({ kind: SUN, x: p.rho * Math.cos(p.phi), y: p.rho * Math.sin(p.phi), z: p.z, vx: v * (-Math.sin(p.phi) + p.eps * Math.cos(p.phi)), vy: v * (Math.cos(p.phi) + p.eps * Math.sin(p.phi)), vz: 0, m: starM, r: STAR_R * radius, tag: 1 });
   });
   return out;
 }
