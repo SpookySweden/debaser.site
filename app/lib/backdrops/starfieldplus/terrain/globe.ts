@@ -52,6 +52,10 @@ export type TerrainState = {
   bodies: SystemBodies[] | null;
   worlds: Map<string, World | null>;
   frame: number;
+  /** T5: bake a world's rivers in one go on arrival (the checks and the print script); off, they come in slices. */
+  riversAtOnce?: boolean;
+  /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
+  riversOff?: boolean;
 };
 
 export function makeTerrainState(): TerrainState {
@@ -163,7 +167,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
-    seen = { tiles: makeWorldTiles(w), pal, nightPal, air, made, detail: detailOf(w) };
+    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, air, made, detail: detailOf(w) };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
@@ -477,7 +481,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const x1 = viaCam ? width - 1 : Math.min(width - 1, Math.ceil(cx + r * reach));
   const y0 = viaCam ? 0 : Math.max(0, Math.floor(cy - r * reach));
   const y1 = viaCam ? height - 1 : Math.min(height - 1, Math.ceil(cy + r * reach));
-  if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length, deepest: 0 };
+  if (x1 < x0 || y1 < y0) return { cells: 0, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest: 0 };
   const reach2 = reach * reach;
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
@@ -1102,7 +1106,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       } else generalBlock(xs, xe, ys, ye, s00);
     }
   }
-  return { cells, baked, tiles: wt.count, wanted: wt.wanted.length, deepest };
+  return { cells, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
 }
 
 /** The air's colour over a sun height, from its table. */

@@ -382,3 +382,22 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   (brown) through a faint night sky from below (fixed: inside the air the sky leaves no bare cell, the black dithered in as the sky fades in so there is no step
   coming down; SKY claims at 1.01 and 1.07 radii). Still
   T4: the cloud deck crossed and rain veils, with T7's clouds (an API run, `omega-api-clouds-head.md`).
+- **T5 (first part): RIVERS AND LAKES** (2026-12-07, behind `TERRAIN.on`). `terrain/rivers.ts` came from an API run
+  (`omega-api-rivers-head.md`, Sonnet; its report `Temp/cloud/REPORT-terrain-rivers-api.md`, its own check
+  `Temp/check-terrain-rivers.cjs` and 23 plants): pure functions over a 6 x 96 x 96 cube-sphere grid of the world's own
+  heights, flooded from the sea (priority flood), the pits left as lakes with one level each, rain by wetness flowing
+  downhill, channels drawn between cells and meandering by octaves that fade in by footprint, valleys carved under the big
+  rivers (at most 0.03). On Earth-like, ocean, ice and desert worlds only. Wired here through `tiles.ts`: a land sample
+  that a river or a lake covers is water (the shallow sea's biome, or sea ice where the ground is frozen or on an ice
+  world), a lake's samples lie flat at its level, the carve is taken from the height; the edge dithered as the coasts are.
+  The rivers' width halved from the API run's (`RIVER_WIDTH` 2.5e-4: the greatest about 35 km across on an Earth-sized
+  world; at 5e-4 they read as seas close in). Baked in slices the live way: the rivers take half of the tile budget until
+  done (about 0.2 s of work for a temperate world, spread over frames), then every tile baked before them is baked again,
+  coarsest first, after the wanted tiles, keeping its fade-in time. The checks and prints bake them at once
+  (`riversAtOnce`); GLOBE and FIRST, whose bars are planet.ts's own sea and land, turn them off (`riversOff`). Claims:
+  RIVERS (near the greatest river and on lakes 2,139 land samples water with the rivers, none without; 49 carved, none
+  raised; 1,899 lake samples all at their lake's level; an ice world's rivers frozen (65 samples), an airless world's none;
+  coming in by slices the settled frame is the same as at once, and dry first). Red first: the tiles never baked again
+  once the rivers are done, the carve ignored, a lake not at its level, rivers never frozen. The rivers check's NO POP
+  claim now descends on 400 river points (was 60): with thinner rivers 60 left the meander pop-in plant green. Still T5:
+  biome river nearness (the river's flow read into the biomes), `raycast.ts`.

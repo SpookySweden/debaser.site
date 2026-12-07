@@ -41,8 +41,8 @@ import { FA, faceOf, facePoint } from './tiles';
 export const RIVER_N = 96;
 /** The flow (in cells of full rain) where a channel begins: it fades in from half of this. */
 export const RIVER_SHOW = 6;
-/** A river's width, radians, is RIVER_WIDTH * sqrt(flow): the great rivers (a few hundred cells of rain) are about 0.01 across, wide enough to show from orbit. */
-export const RIVER_WIDTH = 5e-4;
+/** A river's width, radians, is RIVER_WIDTH * sqrt(flow): the great rivers (a few hundred cells of rain) are about 0.005 across (~35 km on an Earth-sized world: wide, so they read from the air; the API run's 5e-4 made them ~70 km, a sea close in; TERRAIN T5). */
+export const RIVER_WIDTH = 2.5e-4;
 /** A lake is land under its filled level by more than this (height units; 1 is about 7.6 km on an Earth-sized world). */
 export const LAKE_DEPTH = 0.01;
 /** The deepest a valley is carved (height units), and how fast it deepens with sqrt(flow). */

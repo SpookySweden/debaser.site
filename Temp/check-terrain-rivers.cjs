@@ -508,10 +508,10 @@ const nets = [tA, bake(temperate[1]), bake(ocean), bake(ice), bake(desert)];
   assert.ok(mid.n > 30, `rivers show at 0.0005 (${mid.n})`);
   assert.ok(far.n < mid.n * 0.4, `at 0.01 ${far.n} points show, at 0.0005 ${mid.n}`);
   assert.ok(far.lowest >= needs * 0.9, `at 0.01 a river with flow ${far.lowest} shows (it needs ${needs.toFixed(0)})`);
-  // No pop, at 60 river points.
+  // No pop, at 400 river points (rivers are thin, so many points are needed for some to sit at a channel's edge, where a pop shows).
   let worst = 0;
   let tested = 0;
-  for (let c = 0; c < net.cells && tested < 60; c += 3) {
+  for (let c = 0; c < net.cells && tested < 400; c += 1) {
     if (net.height[c] < 0 || net.flow[c] < 15) continue;
     tested += 1;
     let last = -1;

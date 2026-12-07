@@ -385,7 +385,7 @@ function printStages(L, args) {
       const SW = size.w * STAGE_LIGHTS.length;
       const SH = size.h * STAGES.length;
       const sheet = new Uint32Array(SW * SH);
-      const ts = L.T.makeTerrainState();
+      const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true });
       const t0 = Date.now();
       STAGES.forEach((stage, row) =>
         STAGE_LIGHTS.forEach((light, col) => {
@@ -399,7 +399,7 @@ function printStages(L, args) {
       console.log(`picture: ${path.relative(ROOT, out)} (${Date.now() - t0} ms, rows ${STAGES.map((s) => s.name).join(' / ')}; columns ${STAGE_LIGHTS.map((l) => l.name).join(' / ')})`);
     }
     // The hero frames at the real size (three pixels a cell, 1366 x 768).
-    const ts = L.T.makeTerrainState();
+    const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true });
     for (const [si, li] of [[2, 0], [0, 1], [3, 1], [1, 2]]) {
       const { pixels } = frame(L, ts, one, weather, SIZES[0], STAGES[si], LIGHTS[li]);
       const big = new Uint32Array(SIZES[0].w * 3 * SIZES[0].h * 3);
@@ -451,9 +451,35 @@ function printLow(L, args) {
     // (T4b) TERRAIN_SPIN turns another stretch of the world under the camera.
     const spin = process.env.TERRAIN_SPIN === undefined ? 0.9 : Number(process.env.TERRAIN_SPIN);
     const tilt = (one.body.axis ?? 0) * 0.5;
-    const g = toPlanet(spin, tilt, 0, 0, -1);
+    // (T5) TERRAIN_AT=river stands the camera over the world's greatest drawn river instead (the land cell of most flow
+    // where riverAt shows one: the greatest often ends at the coast).
+    let g = toPlanet(spin, tilt, 0, 0, -1);
+    if (process.env.TERRAIN_AT === 'river') {
+      const net = L.T.makeRivers(one.world);
+      L.T.bakeRiversSome(net, Infinity);
+      const o = L.T.makeRiverOut();
+      let best = -1;
+      for (let c = 0; c < net.cells; c += 1) {
+        if (net.height[c] < 0 || (best >= 0 && net.flow[c] <= net.flow[best])) continue;
+        L.T.riverAt(net, net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2], 2e-4, o);
+        if (o.river > 0.5) best = c;
+      }
+      if (best >= 0) g = [net.P[best * 3], net.P[best * 3 + 1], net.P[best * 3 + 2]];
+    }
     const stageAt = (low) => {
-      const cam = L.T.makeCamera(g[0], g[1], g[2], 0, 1, 0, low.away, 0.00005);
+      // Over a river, stand two heights south of it so it lies ahead (the camera looks north).
+      let s = g;
+      if (process.env.TERRAIN_AT === 'river') {
+        const back = 2 * (low.away - 1);
+        const nx = -g[0] * g[1];
+        const ny = 1 - g[1] * g[1];
+        const nz = -g[2] * g[1];
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        const q = [g[0] - (nx / nl) * back, g[1] - (ny / nl) * back, g[2] - (nz / nl) * back];
+        const ql = Math.hypot(...q);
+        s = q.map((c) => c / ql);
+      }
+      const cam = L.T.makeCamera(s[0], s[1], s[2], 0, 1, 0, low.away, 0.00005);
       for (let f = 0; f < 240; f += 1) L.T.cameraStep(cam, 1 / 60, FOV);
       const b = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 };
       return { name: low.name, away: low.away, camera: L.T.cameraBasis(cam, b), fovHalf: FOV };
@@ -462,7 +488,7 @@ function printLow(L, args) {
     const SW = size.w * LIGHTS.length;
     const SH = size.h * LOW.length;
     const sheet = new Uint32Array(SW * SH);
-    const ts = L.T.makeTerrainState();
+    const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true });
     LOW.forEach((low, row) => {
       const stage = stageAt(low);
       LIGHTS.forEach((light, col) => {
@@ -475,7 +501,7 @@ function printLow(L, args) {
     fs.writeFileSync(out, png(SW, SH, sheet));
     console.log(`picture: ${path.relative(ROOT, out)} (rows ${LOW.map((s) => s.name).join(' / ')}; columns ${LIGHTS.map((l) => l.name).join(' / ')})`);
     for (const [hi, li] of [[1, 0], [2, 2], [3, 4]]) {
-      const { pixels } = frame(L, L.T.makeTerrainState(), one, weather, size, stageAt(LOW[hi]), LIGHTS[li], { spin });
+      const { pixels } = frame(L, Object.assign(L.T.makeTerrainState(), { riversAtOnce: true }), one, weather, size, stageAt(LOW[hi]), LIGHTS[li], { spin });
       const big = new Uint32Array(size.w * 3 * size.h * 3);
       blit(big, size.w * 3, pixels, size.w, size.h, 0, 0, 3);
       const hero = path.join(dir, `low-hero-${one.body.id}${process.env.TERRAIN_SPIN === undefined ? '' : `-spin${process.env.TERRAIN_SPIN}`}-${LOW[hi].away}-${LIGHTS[li].name.toLowerCase()}.png`);

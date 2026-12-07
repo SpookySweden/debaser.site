@@ -14,6 +14,7 @@ export { BIOME, BIOMES, BIOME_NAMES, CLIMATE, LAPSE, MEAN_LAT, MEAN_LON, biomeAt
 export { GLOWS, LAND_COLOURS, TONES, paletteOf, type Inks } from './palette';
 export { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 export { DRAA_F, DRAA_TALL, DUNE, DUNE_CLEAR, DUNE_F, DUNE_STOSS, DUNE_TALL, dunesAt, sandOf } from './dunes';
+export { CARVE_MAX, LAKE_DEPTH, RIVER_N, RIVER_SHOW, RIVER_WIDTH, bakeRiversSome, makeRiverOut, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
 export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, finest, footprintAt, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
 export { AIR_BINS, AIR_LOW, KIND_AIR, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';

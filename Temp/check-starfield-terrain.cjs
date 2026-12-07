@@ -65,6 +65,11 @@
  *            winds) and the slip face is DUNE_SLIP times steeper than the windward slope
  *   KINDAIR     the desert's day air is warm and the temperate world's blue, each kind KIND_GAP apart, ice lighter; drawn
  *            from 1.01 radii the desert's sky is warm and the temperate world's not
+ * T5, RIVERS AND LAKES (rivers.ts, the API run's, drawn through tiles.ts):
+ *   RIVERS      near a temperate world's greatest river and on its lakes RIVER_WATER land samples are water with the
+ *            rivers and none without; valleys carved, never raised; a lake's samples all at its one level; an ice world's
+ *            rivers frozen, an airless world's none; coming in by slices (the live way) the settled frame is the same as
+ *            with the rivers baked at once, and dry before
  *   FOG         fogOf is 0 in raised ground, far out, at noon and in the dark, grows with depth, at most FOG_MOST, with no
  *            step over FOG_STEP as the footprint shrinks; drawn, it changes FOG_SHARE of the ground low over the temperate
  *            world at morning, and nothing at noon, at night, over a desert world or from 1.4 radii
@@ -132,6 +137,8 @@ const DUNE_SLIP = 2;
 const KIND_GAP = 100;
 /** FOG: fogOf's largest change a 1% step of the footprint; the share of the ground it must change at morning; where the camera stands (ups, planet frame). */
 const FOG_STEP = 0.03;
+/** RIVERS: the land samples near the greatest river and on lakes that must be water. */
+const RIVER_WATER = 20;
 const FOG_SHARE = 0.05;
 const FOG_SPOTS = [
   [0.3, 0.5, 0.81],
@@ -143,7 +150,12 @@ const FOG_SPOTS = [
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
   return {
-    T: require(path.join(dir, 'terrain', 'index.js')),
+    // T5: every terrain state here bakes a world's rivers in one go on arrival, so no frame depends on the machine's speed
+    // (RIVERS tests the sliced way on its own state).
+    T: (() => {
+      const T = require(path.join(dir, 'terrain', 'index.js'));
+      return { ...T, makeTerrainState: () => Object.assign(T.makeTerrainState(), { riversAtOnce: true }), slicedState: T.makeTerrainState };
+    })(),
     B: require(path.join(dir, 'bodies.js')),
     U: require(path.join(dir, 'universe.js')),
     E: require(path.join(root, 'backdrops', 'engine.js')),
@@ -833,7 +845,7 @@ function claims(L) {
   };
   {
     // GLOBE: the drawn globe's sea and land are planet.ts's (1000 cells, the tiles settled).
-    const ts = T.makeTerrainState();
+    const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
     let f;
     for (let n = 0; n < 40; n += 1) {
       f = drawGlobe(temperate, ts, { clock: 100 + n });
@@ -843,7 +855,7 @@ function claims(L) {
     claim('GLOBE', a.total >= 900 && a.share >= GLOBE_SHARE && a.inland <= GLOBE_INLAND, `sea and land drawn agree with planet.ts at ${(a.share * 100).toFixed(1)}% of ${a.total} cells, ${a.inland} wrong away from a coast`);
     if (globeSeen.length < 2) globeSeen.push(a);
     // And from another side, turned and leaning the other way.
-    const ts2 = T.makeTerrainState();
+    const ts2 = Object.assign(T.makeTerrainState(), { riversOff: true });
     let g;
     for (let n = 0; n < 40; n += 1) {
       g = drawGlobe(temperate, ts2, { clock: 100 + n, spin: 2.9, tilt: -0.5 });
@@ -855,7 +867,7 @@ function claims(L) {
   }
   {
     // FIRST: the very first frame, nothing baked but the six roots, is never blank, and is already the world (coarse).
-    const ts = T.makeTerrainState();
+    const ts = Object.assign(T.makeTerrainState(), { riversOff: true });
     const f = drawGlobe(temperate, ts, { bakeMs: 0 });
     const a = agree(f, temperate, 1000);
     claim('FIRST', a.blank === 0, `${a.blank} blank cells on the first frame`);
@@ -1563,6 +1575,139 @@ function claims(L) {
     claim('FOG', dry2 === 0 && orbit === 0, `the fog changed ${dry2} cells over a desert world (wanted none: wet worlds only) and ${orbit} from 1.4 radii (wanted none: close in only)`);
   }
   {
+    // RIVERS (T5, SPEC "Rivers": rivers.ts drawn through the tiles): a temperate world's tiles near its greatest river,
+    // baked with its rivers and without (riversOff): water (shallow sea's biome) comes onto land only with them, lakes
+    // lie flat at their one level, valleys are carved (never raised), the rivers freeze on an ice world, an airless world
+    // has none; and coming in by slices (the live way) ends with every tile the same as rivers baked at once.
+    const tileAt = (ts, w, x, y, z, level) => {
+      const v = view({ cx: 40, cy: 40, r: 30, spin: 0, tilt: 0, lx: 0, ly: 0, lz: 1 });
+      const pix = new Uint32Array(80 * 80);
+      T.terrainDraw(ts, w, pix, 80, 80, v); // makes the world's tiles in this state
+      const wt = ts.seen.get(w.key).tiles;
+      T.faceOf(x, y, z);
+      const face = T.FA[0];
+      const a = T.FA[1];
+      const b = T.FA[2];
+      let t = null;
+      for (let n = 0; n < 200; n += 1) {
+        t = T.finest(wt, face, a, b, level, 1);
+        if (t.level >= level) break;
+        T.bakeSome(wt, 0, 1e9, () => 0, 1);
+      }
+      return t;
+    };
+    const w = temperate;
+    const net = T.makeRivers(w);
+    T.bakeRiversSome(net, Infinity);
+    // The land cell with the most flow, and the land cells on lakes.
+    let best = -1;
+    for (let c = 0; c < net.cells; c += 1) if (net.height[c] >= 0 && (best < 0 || net.flow[c] > net.flow[best])) best = c;
+    const spots = [[net.P[best * 3], net.P[best * 3 + 1], net.P[best * 3 + 2]]];
+    for (let c = 0; c < net.cells && spots.length < 9; c += 37) if (net.lake[c] === 1) spots.push([net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2]]);
+    const LEVEL = 9;
+    const wetTs = T.makeTerrainState();
+    const dryTs = Object.assign(T.makeTerrainState(), { riversOff: true });
+    let waterOnLand = 0;
+    let waterDry = 0;
+    let raised = 0;
+    let carved = 0;
+    let lakeSamples = 0;
+    let lakeOff = 0;
+    for (const [x, y, z] of spots) {
+      const wet = tileAt(wetTs, w, x, y, z, LEVEL);
+      const dry = tileAt(dryTs, w, x, y, z, LEVEL);
+      for (let k = 0; k < wet.height.length; k += 1) {
+        const land = !T.isSea(dry.biome[k]);
+        if (land && T.isSea(wet.biome[k])) waterOnLand += 1;
+        if (land && T.isSea(dry.biome[k])) waterDry += 1;
+        if (land && !T.isSea(wet.biome[k])) {
+          if (wet.height[k] > dry.height[k] + 1e-6) raised += 1;
+          if (wet.height[k] < dry.height[k] - 1e-6) carved += 1;
+        }
+      }
+      // A lake's samples: all at one level (the flood's), the same as riverAt says.
+      const o = T.makeRiverOut();
+      for (let sj = 0; sj < T.TILE; sj += 1) {
+        for (let si = 0; si < T.TILE; si += 1) {
+          const k = sj * T.TILE + si;
+          if (!T.isSea(wet.biome[k]) || T.isSea(dry.biome[k])) continue;
+          const P = new Float64Array(3);
+          const pa0 = wet.a0 + (si / (T.TILE - 1)) * wet.side;
+          const pb0 = wet.b0 + (sj / (T.TILE - 1)) * wet.side;
+          T.facePoint(wet.face, pa0, pb0, P);
+          T.riverAt(wetTs.seen.get(w.key).tiles.rivers, P[0], P[1], P[2], T.footprintAt(LEVEL, pa0, pb0), o);
+          if (o.lake > 0.5 && dry.height[k] - o.carve < o.level) {
+            lakeSamples += 1;
+            if (Math.abs(wet.height[k] - o.level) > 1e-6) lakeOff += 1;
+          }
+        }
+      }
+    }
+    // Frozen on an ice world; none on an airless one.
+    const iceW = worldsOf(['ice'], 1)[0];
+    const airW = worldsOf(['airless'], 1)[0];
+    let iceOpen = 0;
+    let iceFrozen = 0;
+    let airWater = 0;
+    for (const [ww, out] of [[iceW, 'ice'], [airW, 'air']]) {
+      const n2 = T.makeRivers(ww);
+      T.bakeRiversSome(n2, Infinity);
+      // The land cell with the most flow where a river is drawn (the greatest often ends at the coast, already sea); an
+      // airless world has no rivers, so its greatest-flow land cell.
+      let c2 = -1;
+      let c3 = -1;
+      const o2 = T.makeRiverOut();
+      for (let c = 0; c < n2.cells; c += 1) {
+        if (n2.height[c] < 0) continue;
+        if (c3 < 0 || n2.flow[c] > n2.flow[c3]) c3 = c;
+        if (c2 >= 0 && n2.flow[c] <= n2.flow[c2]) continue;
+        T.riverAt(n2, n2.P[c * 3], n2.P[c * 3 + 1], n2.P[c * 3 + 2], T.footprintAt(LEVEL, 0, 0), o2);
+        if (o2.river > 0.5) c2 = c;
+      }
+      if (c2 < 0) c2 = c3;
+      if (c2 < 0) continue;
+      const ts2 = T.makeTerrainState();
+      const ts3 = Object.assign(T.makeTerrainState(), { riversOff: true });
+      const t2 = tileAt(ts2, ww, n2.P[c2 * 3], n2.P[c2 * 3 + 1], n2.P[c2 * 3 + 2], LEVEL);
+      const t3 = tileAt(ts3, ww, n2.P[c2 * 3], n2.P[c2 * 3 + 1], n2.P[c2 * 3 + 2], LEVEL);
+      for (let k = 0; k < t2.biome.length; k += 1) {
+        if (T.isSea(t3.biome[k]) || !T.isSea(t2.biome[k])) continue;
+        if (out === 'air') airWater += 1;
+        else if (t2.biome[k] === T.BIOME.SEA_ICE) iceFrozen += 1;
+        else iceOpen += 1;
+      }
+    }
+    // Sliced (the live way: the rivers in slices of the frame's budget, then every tile baked dry baked again) against at once.
+    const sv = view({ cx: 48, cy: 27, r: 40, spin: 0.7, tilt: 0.2, lx: 0.5, ly: -0.3, lz: 0.8 });
+    const atOnceTs = T.makeTerrainState();
+    const slicedTs = T.slicedState();
+    const pa = new Uint32Array(96 * 54);
+    const pb = new Uint32Array(96 * 54);
+    let frames = 0;
+    let settledA = false;
+    let settledB = false;
+    let sawDry = false;
+    for (let n = 0; n < 3000 && !(settledA && settledB); n += 1) {
+      pa.fill(0);
+      pb.fill(0);
+      const sa = T.terrainDraw(atOnceTs, w, pa, 96, 54, { ...sv, clock: 50, bakeMs: 1.5 });
+      const sb = T.terrainDraw(slicedTs, w, pb, 96, 54, { ...sv, clock: 50, bakeMs: 1.5 });
+      if (!slicedTs.seen.get(w.key).tiles.rivers.baked) sawDry = true;
+      settledA = sa.wanted === 0 && sa.baked === 0;
+      settledB = sb.wanted === 0 && sb.baked === 0;
+      frames = n;
+    }
+    let differ = 0;
+    for (let i = 0; i < pa.length; i += 1) if (pa[i] !== pb[i]) differ += 1;
+    if (riversSeen.length === 0) riversSeen.push({ waterOnLand, carved, lakeSamples, iceFrozen, frames, maxFlow: net.maxFlow });
+    if (process.env.TERM_DEBUG) console.log('RIVERS', riversSeen[0], { waterDry, raised, lakeOff, iceOpen, airWater, differ, sawDry, settledB });
+    claim('RIVERS', waterOnLand >= RIVER_WATER && waterDry === 0, `near the greatest river and on lakes ${waterOnLand} land samples are water with the rivers, ${waterDry} without (wanted at least ${RIVER_WATER}, and 0)`);
+    claim('RIVERS', carved > 0 && raised === 0, `the valleys: ${carved} land samples carved, ${raised} raised (wanted some, and none)`);
+    claim('RIVERS', lakeSamples > 0 && lakeOff === 0, `${lakeOff} of ${lakeSamples} lake samples off the lake's one level (wanted none: a lake lies flat)`);
+    claim('RIVERS', iceFrozen > 0 && iceOpen === 0 && airWater === 0, `an ice world's rivers ${iceFrozen} frozen, ${iceOpen} open; an airless world's ${airWater} (wanted all frozen, none)`);
+    claim('RIVERS', sawDry && settledB && differ === 0, `coming in by slices the frame ${settledB ? 'settled' : 'never settled'} after ${frames} frames with ${differ} cells unlike rivers baked at once (wanted the same, and dry first: ${sawDry})`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -1608,6 +1753,8 @@ const skySeen = [];
 /** DUNES's and FOG's measures (the first run's). */
 const dunesSeen = [];
 const fogSeen = [];
+/** RIVERS's measures (the first run's). */
+const riversSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -1695,6 +1842,11 @@ const MUTATIONS = [
   { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
   { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /if \(pixels\[i\] === 0 && bayer < skyS\)\s*pixels\[i\] = black;\s*return;/, to: 'return;', red: ['SKY'] },
+  // T5: rivers and lakes (never baked in again after the rivers; no valleys; lakes not flat; never frozen).
+  { name: 'the tiles never baked again once the rivers are done (they stay dry)', file: 'tiles.js', from: /wt\.stale = all;/, to: '', red: ['RIVERS'] },
+  { name: 'no valleys (the carve ignored)', file: 'tiles.js', from: /if \(RO\.carve > 0\)\s*t\.height\[k\] -= RO\.carve;/, to: '', red: ['RIVERS'] },
+  { name: "a lake not lying at its level", file: 'tiles.js', from: /if \(RO\.lake > 0\.5 && ground < RO\.level\)\s*t\.height\[k\] = RO\.level;/, to: '', red: ['RIVERS'] },
+  { name: 'rivers never frozen', file: 'tiles.js', from: /FROZEN\.has\(t\.biome\[k\]\) \|\| w\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE : biome_1\.BIOME\.SHELF/, to: 'biome_1.BIOME.SHELF', red: ['RIVERS'] },
   // T4b: the dunes (no fade; along the wind; sand everywhere; no slip face; the bend left out of the slope).
   { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
   { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
@@ -1722,7 +1874,7 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR; T5 RIVERS (${riversSeen[0]?.waterOnLand} land samples water, ${riversSeen[0]?.carved} carved, ${riversSeen[0]?.lakeSamples} on lakes all flat, ${riversSeen[0]?.iceFrozen} frozen on ice, sliced settled in ${riversSeen[0]?.frames} frames) FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
 
 if (MUTANTS) {
   let survived = 0;

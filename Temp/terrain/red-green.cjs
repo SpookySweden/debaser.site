@@ -10,4 +10,4 @@ const run = (args) => execFileSync(process.execPath, args, { cwd: root, stdio: '
 run([path.join(root, 'node_modules', 'typescript', 'bin', 'tsc'),
   'app/lib/backdrops/starfieldplus/terrain/index.ts', 'app/lib/backdrops/starfieldplus/bodies.ts', 'app/lib/backdrops/starfieldplus/universe.ts', 'app/lib/ui/themes.ts',
   '--outDir', 'Temp/starfield-terrain-out', '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop']);
-run([path.join(root, 'Temp', 'check-starfield-terrain.cjs'), '--mutants']);
+run([path.join(root, 'Temp', 'check-starfield-terrain.cjs'), '--mutants', ...process.argv.slice(2)]);

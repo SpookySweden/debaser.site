@@ -12,10 +12,11 @@
  * is drawn, and a finer one dissolves in from its middle when it arrives (`born`). Least-used tiles are let go past
  * MOST_TILES.
  */
-import { BIOME, BIOME_FOOTPRINT, biomeAt } from './biome';
+import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
+import { bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
 export const TILE = 17;
@@ -66,7 +67,20 @@ export type WorldTiles = {
   /** Tiles asked for, waiting to be baked (each with the need it was last asked with). */
   wanted: Tile[];
   count: number;
+  /**
+   * T5: the world's rivers and lakes (rivers.ts), baked in slices of the tile budget from arrival; until then the tiles
+   * are baked dry, and when the rivers are done every tile baked so far waits in `stale` to be baked again (coarsest
+   * first, after the wanted ones), so the water comes in within a second or so of arriving, while the camera is far out
+   * and the rivers barely show.
+   */
+  rivers: RiverNet;
+  stale: Tile[];
 };
+
+/** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
+const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
+/** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
+const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 
 /** A point of a face (a, b in -1..1) on the unit sphere, into P. */
 export function facePoint(face: number, a: number, b: number, P: Float64Array): void {
@@ -202,8 +216,9 @@ function shoreAt(w: World, fp: number, jitter: number): number {
   return there < 0.02 * (jitter - 0.5) ? BIOME.MARE : BIOME.REGOLITH;
 }
 
-/** Bake one tile: every sample's height, slope and biome. */
-export function bakeTile(w: World, t: Tile, clock: number): void {
+/** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
+export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
+  const wet = net !== null && net.baked && net.active;
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
     for (let si = 0; si < TILE; si += 1) {
@@ -236,21 +251,45 @@ export function bakeTile(w: World, t: Tile, clock: number): void {
         t.slope[k * 3 + 2] += DUNE[3];
       }
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
+      // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
+      // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
+      if (wet && !isSea(t.biome[k])) {
+        riverAt(net, P[0], P[1], P[2], fp, RO);
+        if (RO.carve > 0) t.height[k] -= RO.carve;
+        const ground = t.height[k];
+        const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
+        if (water > jitter) {
+          t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+          if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
+          t.slope[k * 3] = 0;
+          t.slope[k * 3 + 1] = 0;
+          t.slope[k * 3 + 2] = 0;
+        }
+      }
     }
   }
   t.born = clock;
   t.asked = false;
 }
 
-/** A world's tiles, its six roots baked at once (so it is never drawn blank). */
-export function makeWorldTiles(w: World): WorldTiles {
+/**
+ * A world's tiles, its six roots baked at once (so it is never drawn blank). `riversAtOnce` bakes its rivers first, in one
+ * go (the checks and the print script, so a frame does not depend on the machine's speed); `riversOff` draws none (the
+ * checks that hold the ground's sea and land to planet.ts's).
+ */
+export function makeWorldTiles(w: World, riversAtOnce = false, riversOff = false): WorldTiles {
+  const rivers = makeRivers(w);
+  if (riversOff) {
+    rivers.active = false;
+    rivers.baked = true;
+  } else if (riversAtOnce) bakeRiversSome(rivers, Infinity);
   const roots: Tile[] = [];
   for (let face = 0; face < 6; face += 1) {
     const t = makeTile(face, 0, 0, 0, null);
-    bakeTile(w, t, -Infinity);
+    bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
   }
-  return { world: w, roots, wanted: [], count: 6 };
+  return { world: w, roots, wanted: [], count: 6, rivers, stale: [] };
 }
 
 /**
@@ -289,7 +328,21 @@ const STALE_FRAMES = 30;
  * `frame` is the frame being drawn (for dropping stale wishes).
  */
 export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => number, frame: number): number {
-  if (wt.wanted.length === 0) return 0;
+  // T5: the rivers take half this budget until done (the tiles the rest); then every tile baked dry waits to be baked again.
+  if (!wt.rivers.baked && ms > 0) {
+    ms /= 2;
+    if (bakeRiversSome(wt.rivers, ms)) {
+      const all: Tile[] = [];
+      const walk = (t: Tile) => {
+        if (!t.asked) all.push(t);
+        for (const c of t.children) if (c !== null) walk(c);
+      };
+      for (const r of wt.roots) walk(r);
+      all.sort((p, q) => p.level - q.level);
+      wt.stale = all;
+    }
+  }
+  if (wt.wanted.length === 0 && wt.stale.length === 0) return 0;
   // Coarsest first (a coarse tile covers more of the screen), then the most recently used.
   wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
   const start = now();
@@ -302,9 +355,16 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
       wt.count -= 1;
       continue;
     }
-    bakeTile(wt.world, t, clock);
+    bakeTile(wt.world, t, clock, wt.rivers);
     baked += 1;
     if (now() - start >= ms) break;
+  }
+  // T5: then the tiles baked before the rivers were, again (keeping when they were born: the water just appears).
+  while (wt.stale.length > 0 && (baked === 0 || now() - start < ms)) {
+    const t = wt.stale.shift() as Tile;
+    if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
+    bakeTile(wt.world, t, t.born, wt.rivers);
+    baked += 1;
   }
   if (wt.count > MOST_TILES) letGo(wt);
   return baked;
