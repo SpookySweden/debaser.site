@@ -293,7 +293,7 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   started, so the same on every machine and at every DETAIL; R1's `{ systems, holes }`, STARFIELDPLUS's own makers); the dot
   the universe's middle starts in holds the HOME galaxy (THE universe, seed 1998); visited galaxies kept loaded (`keep.ts`,
   about 30), each galaxy's atlas under its own key; DETAIL AUTO is now the governor (`governor.ts`): steps down a 5 s window
-  at a time, back up after a quiet minute, never in the dead band; the + key at the deepest zoom dives into the dot nearest the middle. Governor and keep built by the API lane (PORTABLE). Checks: dive
+  at a time, back up after a quiet minute, never in the dead band; the + key at the deepest zoom dives into the dot nearest the middle; SKY SOUND (STARFIELD's, R1205-18) has its LOOK knob in OMEGA, off as it comes, and every galaxy carries its readings. Governor and keep built by the API lane (PORTABLE). Checks: dive
   section 7, sandbox section 6. Next: push 3, phase on galaxies (R3 `ageStars`).
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").

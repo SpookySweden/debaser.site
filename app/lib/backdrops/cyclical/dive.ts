@@ -63,9 +63,11 @@ export function galaxyShare(state: OmegaState): number {
 
 /** The sky of galaxy `seed`: the HOME galaxy as STARFIELDPLUS makes its own, any other from the keep (or made now). */
 export function galaxyOf(seed: number, env: EngineEnv): StarState {
-  if (seed === HOME_SEED) return newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home') });
+  // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up.
+  const features = { skySound: true };
+  if (seed === HOME_SEED) return newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features });
   const { systems, holes } = enterGalaxy(seed);
-  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`) });
+  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features });
 }
 
 /** Into the galaxy under `dot`, at the far end of the PULL-BACK round the dot's sun. */

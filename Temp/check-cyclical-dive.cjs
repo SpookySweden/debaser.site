@@ -118,6 +118,17 @@ function inGalaxy(env, values) {
   for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   ok(v.cell === 3 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they did (GRID 3)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
+  // SKY SOUND (R1205-18): OMEGA's own knob (STARFIELDPLUS is frozen without it), silent as it comes and under PARTY; every
+  // galaxy's state has the feature, so the meters carry its readings only while the knob is up.
+  const sound = CYCLICAL_DEF.knobs.find((k) => k.key === 'skysound');
+  ok(sound !== undefined && sound.tab === 'look' && sound.max === 100 && sound.party[0] === 0 && sound.party[1] === 0, 'SKY SOUND is in LOOK, PARTY never turns it up');
+  ok(v.skysound === 0, 'and it comes silent');
+  const env0 = { w: 200, h: 120, pointer: null, solids: [], random: Math.random, ground: 0 };
+  const home = O.galaxyOf(G.HOME_SEED, env0);
+  const other = O.galaxyOf(G.patchSeed(5, 99, 1, 1), env0);
+  ok(home.features.skySound === true && other.features.skySound === true, 'every galaxy OMEGA dives into has SKY SOUND, home and not');
+  ok(ST.newStars(200, 120).features.skySound === false, "and STARFIELDPLUS's own sky has not");
+  G.leaveGalaxy(G.patchSeed(5, 99, 1, 1));
 }
 
 /* ------------------------------------------------------------------ 1a. STARFIELDPLUS's pinned pictures, through the wrapper */

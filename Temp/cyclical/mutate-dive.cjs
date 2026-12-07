@@ -39,7 +39,7 @@ const PLANTS = [
   // Luke's rules for 2a (the coordinator, R1206-08: "red first: gates toggled globally, atlas written to STARFIELDPLUS's store,
   // a hand-over that cuts").
   { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: `${NEED}('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;` },
-  { name: "the HOME galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.of\('home'\) \}/, to: '{}' },
+  { name: "the HOME galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.of\('home'\), features \}/, to: '{ features }' },
   { name: 'a galaxy made with no atlas at all', file: DIVE, from: /atlas: \w+\.OMEGA_ATLAS\.of\(`g\$\{seed\}`\)/, to: 'atlas: null' },
   // Push 2b: a galaxy of its own per dot (the SPEC's "red first: wrong seed").
   { name: 'wrong seed: the dot\'s index, not where it started', file: GALAXIES, from: /const \[c, r\] = patchOf\(matter\.qx\[i\], matter\.qy\[i\]\);\s*return patchSeed\(u, n, c, r\);/, to: 'return patchSeed(u, n, i % 94, 0);' },
@@ -56,6 +56,8 @@ const PLANTS = [
   { name: 'the wheel dives at any zoom', file: DIVE, from: / && state\.cosmos\.root\.camTo\.z >= \w+\.ZOOM\.most \* 0\.999/, to: '' },
   { name: 'the + key aims as narrowly as the wheel', file: DIVE, from: 'Math.min(env.w, env.h) / 2', to: 'exports.DIVE.reach' },
   { name: 'the wheel reaches as far as the + key', file: DIVE, from: /aimed !== null \? exports\.DIVE\.reach :/, to: 'aimed !== null ? 1e9 :' },
+  { name: 'the galaxies without SKY SOUND', file: DIVE, from: 'const features = { skySound: true };', to: 'const features = { skySound: false };' },
+  { name: 'PARTY turns SKY SOUND up', file: 'backdrops/cyclical/def.js', from: "unit: '%', party: [0, 0] }", to: "unit: '%', party: [0, 60] }" },
   { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
   { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
   // Inside it is STARFIELDPLUS.
