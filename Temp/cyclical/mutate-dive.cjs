@@ -75,6 +75,12 @@ const PLANTS = [
   { name: 'the veil for the wrong stage (every galaxy read as unlit)', file: DIVE, from: /veilOf\)\(phase\.place\.stage\) > 0/, to: "veilOf)('unlit') > 0" },
   { name: 'the HOME galaxy veiled', file: DIVE, from: /\|\| state\.seed === \w+\.HOME_SEED\)\s*return null;/, to: ') return null;' },
   { name: 'the veil left on at SYSTEM scale', file: 'backdrops/cyclical/veil.js', from: /if \(!\(zoom > systemTo\) \|\| !\(far > systemTo\)\)\s*return 0;/, to: 'if (!(far > systemTo)) return 0;' },
+  // D9 (a), the prefetch.
+  { name: 'nothing made ahead (the prefetch never asked)', file: DIVE, from: /if \(state\.rung === 'cosmos'\)\s*lookAhead\(state, env\);/, to: '' },
+  { name: 'made ahead far out (no zoom gate)', file: DIVE, from: /newPrefetch\)\(\{ reach: ([\w.]+) \}\)/, to: 'newPrefetch)({ reach: $1, zoomShare: 0 })' },
+  { name: 'the HOME galaxy made ahead', file: GALAXIES, from: /if \(seed === [\w.]+HOME_SEED \|\| /, to: 'if (' },
+  { name: 'made again on every step (the keep not asked)', file: GALAXIES, from: /\|\| \(0, \w+\.has\)\(GALAXIES, seed\)/, to: '' },
+  { name: 'the first dots in the list weighed, not the nearest', file: 'backdrops/cyclical/sim.js', from: /if \(!\(d < far\)\)\s*continue;/, to: 'continue;' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
   { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, gv\);/, to: '' },

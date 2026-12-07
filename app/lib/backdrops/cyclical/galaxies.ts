@@ -1,5 +1,5 @@
 import { makeHoles, makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
-import { get, newKeep, pin, put, unpin, type Keep } from './keep';
+import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Species } from './rails';
 
 /**
@@ -72,7 +72,17 @@ export const KEPT_BYTES = 24 << 20;
 const GALAXIES: Keep<Galaxy> = newKeep<Galaxy>({ budgetBytes: KEPT_BYTES, size: () => GALAXY_BYTES });
 
 /** How many galaxies have been made (the checks: a dive back into a kept galaxy makes none). */
-export const MADE = { count: 0 };
+export const MADE = { count: 0, ahead: 0 };
+
+/** Galaxy `seed` made and kept (not pinned). */
+function make(seed: number): Galaxy {
+  const systems = makeUniverse(seed);
+  // Its black holes from a seed of its own, as STARFIELDPLUS's are from THE universe's (UNIVERSE_SEED + 7): with the default
+  // every galaxy would try the same spots for its holes.
+  const made: Galaxy = { seed, systems, holes: makeHoles(systems, seed + 7) };
+  put(GALAXIES, seed, made);
+  return made;
+}
 
 /**
  * Galaxy `seed`'s systems and holes, from the keep or made now, and pinned as the one in view (the last one pinned is let go).
@@ -82,13 +92,19 @@ export function enterGalaxy(seed: number): Galaxy {
   pin(GALAXIES, seed);
   const kept = get(GALAXIES, seed);
   if (kept !== undefined) return kept;
-  const systems = makeUniverse(seed);
-  // Its black holes from a seed of its own, as STARFIELDPLUS's are from THE universe's (UNIVERSE_SEED + 7): with the default
-  // every galaxy would try the same spots for its holes.
-  const made: Galaxy = { seed, systems, holes: makeHoles(systems, seed + 7) };
   MADE.count += 1;
-  put(GALAXIES, seed, made);
-  return made;
+  return make(seed);
+}
+
+/**
+ * D9 (a): galaxy `seed` made AHEAD, while the pointer rests near its dot, and kept (not pinned: the one in view stays pinned),
+ * so the dive into it finds it made. Nothing for the HOME galaxy or one already kept. Says whether it made one.
+ */
+export function makeAhead(seed: number): boolean {
+  if (seed === HOME_SEED || has(GALAXIES, seed)) return false;
+  MADE.ahead += 1;
+  make(seed);
+  return true;
 }
 
 /** The galaxy in view is no longer pinned (it stays kept until the keep needs the room). */

@@ -667,6 +667,28 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   veiled stage with none. The hand-over check now compares against OMEGA's own galaxy picture (the laid knobs, the veil).
   Plants: veil off, wrong stage, home veiled, veil at SYSTEM scale (`mutate-dive`).
 
+### D9 (a): the galaxy under the pointer made ahead (2026-12-07, CYCLICAL)
+- **What Luke sees.** Nothing new to look at: the dive no longer stalls on its first frame on a slow machine. Making a galaxy
+  takes about 27 ms (87 at worst on a busy SERVER); it used to fall on the dive's first frame, a dropped frame or three at
+  the moment the zoom should feel smoothest. Now it is made while the pointer rests over the dot, before the wheel turns.
+- **How.** `cyclical/prefetch.ts` (PORTABLE: PREFETCH, from the API lane's `claude/omega-api-prefetch`, f0b61948: its own
+  check and 23 plants come with it) picks, on every cosmos step, the dot the visitor is most likely to dive into: the nearest
+  to the pointer, or one ahead of it as it moves, held against flapping (a rival must lead by a margin for 0.4 s). Only near
+  the deepest zoom (from 0.6 of it), only within 40 cells of the pointer, the nearest 32 dots weighed (`sim.ts` `dotsNear`,
+  by `dotUnder`'s rules, nothing allocated per step). Its galaxy is made and kept, not pinned (`galaxies.ts` `makeAhead`:
+  the keep's LRU lets the oldest go, never the one in view); never the HOME galaxy (THE universe, made once for the page),
+  never one already kept, so it is made once however long the pointer rests. The prefetch's clock is the steps counted
+  (sixtieths of a second), no clock read.
+- **The rest of D9 (a), as it stands.** Resident: the cosmos and ONE galaxy state (the one in view), the last thirty or so
+  galaxies' systems and holes kept (D9 (c)); a galaxy's own close-ups load through STARFIELDPLUS's LOD path (push 2a). A
+  galaxy's frame governor (D9 (b) inside a galaxy) is still to come.
+- **Proof.** `check-cyclical-dive` section 10: far out, nothing made ahead; with no pointer, nothing; the pointer resting on a
+  dot at the deepest zoom makes its galaxy ahead while the view is still the cosmos, once over a second of resting; the wheel
+  then dives into that galaxy and makes nothing (the very systems made ahead); the HOME dot never. Plants (`mutate-dive`):
+  the prefetch never asked, no zoom gate, the HOME galaxy made ahead, made again every step, the first dots in the list
+  weighed instead of the nearest (the last caught the first cut: at the deepest zoom many dots lie within 40 cells, and the
+  32 slots filled in list order before the dot under the pointer).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

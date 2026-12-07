@@ -24,7 +24,9 @@
  *   8. push 3: the dot's own stage decides the galaxy's knobs and age; the readout names the scale; home is neutral;
  *   9. push 3b, the stage veil: an unlit or swallowed galaxy (not home) is laid over with the cosmos's own render round its
  *      dot (unlit's web; swallowed's hole in the middle, lensed), whole at the PULL-BACK's far end, fading as you roll in,
- *      zero at SYSTEM scale and below and at a planet; the lit stages have none.
+ *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
+ *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
+ *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -928,6 +930,75 @@ const settled = (state, values, env, most = 200) => {
     settled(state, v, env);
   }
   S.CYCLICAL_CLOCK.now = () => REAL;
+}
+
+// 10. D9 (a), PREFETCH: the pointer resting on a dot at the deepest zoom makes its galaxy ahead while the view is still the
+// cosmos, once however long it rests, and the dive into it then makes nothing; far out, or with no pointer, nothing is made
+// ahead; the HOME dot's galaxy never (THE universe is made once for the page).
+{
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const bare = envOf({ pointer: null });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const cosmos = state.cosmos;
+  const matter = cosmos.cycle.matter;
+  const steps = (e, n) => {
+    for (let k = 0; k < n; k += 1) engine.step(state, v, e);
+  };
+  let ahead = G.MADE.ahead;
+  steps(env, 30);
+  ok(state.rung === 'cosmos' && G.MADE.ahead === ahead, `at the home view, nothing is made ahead (${G.MADE.ahead - ahead})`);
+  // A dot whose galaxy no earlier section made: from the end of the list, not home, not swallowed.
+  let dot = -1;
+  let seed = -1;
+  const seen = new Set([G.HOME_SEED, PINNED_SEED]);
+  for (let i = matter.n - 1; i >= 0 && dot < 0; i -= 3) {
+    if (cosmos.rails.matterIn[i] === 1) continue;
+    const s = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
+    if (seen.has(s)) continue;
+    S.centreOnDot(cosmos, i, S.ZOOM.most);
+    if (S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) !== i) continue;
+    // Far out (half the deepest zoom, on this very dot, which the deepest zoom then makes ahead): nothing.
+    S.centreOnDot(cosmos, i, S.ZOOM.most * 0.5);
+    ahead = G.MADE.ahead;
+    steps(env, 10);
+    ok(G.MADE.ahead === ahead, `at half the deepest zoom, nothing made ahead (${G.MADE.ahead - ahead})`);
+    S.centreOnDot(cosmos, i, S.ZOOM.most);
+    // With no pointer, nothing is made ahead, even at the deepest zoom.
+    ahead = G.MADE.ahead;
+    steps(bare, 10);
+    ok(G.MADE.ahead === ahead, `no pointer, nothing made ahead (${G.MADE.ahead - ahead})`);
+    ahead = G.MADE.ahead;
+    steps(env, 1);
+    if (G.MADE.ahead - ahead !== 1) {
+      seen.add(s);
+      continue;
+    }
+    dot = i;
+    seed = s;
+  }
+  ok(dot >= 0, `the pointer resting on a dot at the deepest zoom makes its galaxy ahead (dot ${dot}, seed ${seed})`);
+  ok(state.rung === 'cosmos' && state.galaxy === null, 'made ahead while the view is still the cosmos');
+  ahead = G.MADE.ahead;
+  steps(env, 60);
+  ok(G.MADE.ahead === ahead, `once, however long the pointer rests (${G.MADE.ahead - ahead} more over a second)`);
+  const made = G.MADE.count;
+  engine.action(state, 'wheel-in', v, env);
+  ok(state.rung === 'in' && state.seed === seed, `the wheel dives into that dot's galaxy (${state.seed})`);
+  ok(G.MADE.count === made, `and the dive made nothing: it found the galaxy made (${G.MADE.count - made} made)`);
+  ok(state.galaxy.systems === G.enterGalaxy(seed).systems, 'the very systems made ahead');
+  settled(state, v, env);
+  engine.action(state, 'wheel-out', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'cosmos', 'and back out');
+  // The HOME dot: never made ahead.
+  const home = homeDot(cosmos);
+  ok(home >= 0, 'a HOME dot');
+  S.centreOnDot(cosmos, home, S.ZOOM.most);
+  ahead = G.MADE.ahead;
+  steps(env, 30);
+  ok(S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) === home && G.MADE.ahead === ahead, `the HOME dot's galaxy is never made ahead (${G.MADE.ahead - ahead})`);
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

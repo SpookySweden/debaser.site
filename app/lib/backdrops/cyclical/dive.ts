@@ -3,12 +3,13 @@ import type { Values } from '../knobs';
 import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
-import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, sunOf } from './galaxies';
+import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
+import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
 import { SCALES } from './readout';
 import { readSandboxAction } from './sandbox';
-import { cyclicalEngine, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
+import { cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
@@ -79,7 +80,73 @@ export type OmegaState = {
   veil?: Uint32Array | null;
   /** The veil is to be painted again by the next frame (in that frame's inks). */
   veilDue?: boolean;
+  /** D9 (a), the prefetch's own state and columns (made on the first cosmos step with a pointer). */
+  ahead?: Ahead | null;
 };
+
+/** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
+export const AHEAD_DOTS = 32;
+/** D9 (a): how near the pointer (in cells) a dot must be to be made ahead: about one dot's spacing at the deepest zoom. */
+export const AHEAD_REACH = 40;
+
+type Ahead = {
+  pf: Prefetch;
+  idx: Int32Array;
+  cols: { n: number; seed: Float64Array; x: Float32Array; y: Float32Array };
+  view: PrefetchView;
+  heading: [number, number];
+  /** The prefetch's clock: STARFIELDPLUS's sixtieths of a second, counted (no clock read; the same on every machine). */
+  ms: number;
+  px: number;
+  py: number;
+};
+
+/**
+ * D9 (a), PREFETCH (`prefetch.ts`, PORTABLE: PREFETCH, from the API lane, wired here): on each cosmos step, the galaxy of the
+ * dot the visitor is most likely to dive into next (the one under the pointer, or ahead of it as it moves, held against
+ * flapping) is made ahead and kept (`makeAhead`), so the dive's first frame does not pay the ~27 ms of making it. Only near the
+ * deepest zoom (the prefetch's `zoomShare` of it) and only within AHEAD_REACH of the pointer; nothing for the HOME galaxy (THE
+ * universe, made once for the page) or one already kept.
+ */
+function lookAhead(state: OmegaState, env: EngineEnv): void {
+  let a = state.ahead;
+  if (a === null || a === undefined) {
+    const x = new Float32Array(AHEAD_DOTS);
+    const heading: [number, number] = [0, 0];
+    a = {
+      pf: newPrefetch({ reach: AHEAD_REACH }),
+      idx: new Int32Array(AHEAD_DOTS),
+      cols: { n: 0, seed: new Float64Array(AHEAD_DOTS), x, y: new Float32Array(AHEAD_DOTS) },
+      view: { px: 0, py: 0, heading, zoom: 0, zoomMost: ZOOM.most },
+      heading,
+      ms: 0,
+      px: Number.NaN,
+      py: Number.NaN,
+    };
+    state.ahead = a;
+  }
+  a.ms += 1000 / 60;
+  const p = env.pointer;
+  if (p === null) {
+    resetPrefetch(a.pf);
+    a.px = Number.NaN;
+    return;
+  }
+  const cosmos = state.cosmos;
+  const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
+  for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
+  a.cols.n = n;
+  // The way the pointer moved since the last step (the first step after it came: NaN, which the prefetch reads as still).
+  a.heading[0] = p.x - a.px;
+  a.heading[1] = p.y - a.py;
+  a.px = p.x;
+  a.py = p.y;
+  a.view.px = p.x;
+  a.view.py = p.y;
+  a.view.zoom = cosmos.root.camTo.z;
+  const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
+  if (seed !== null) makeAhead(seed);
+}
 
 const FATE_BUF = newFate();
 
@@ -301,6 +368,7 @@ function settle(state: OmegaState): void {
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
   state.odd = !state.odd;
   if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, env);
+  if (state.rung === 'cosmos') lookAhead(state, env);
   const galaxy = state.galaxy;
   if (galaxy !== null) {
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).

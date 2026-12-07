@@ -1479,6 +1479,44 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
   return best;
 }
 
+/**
+ * D9 (a), the prefetch: the dots within `reach` cells of (x, y), by the same rules as `dotUnder`, written into the caller's
+ * columns (their index and where they lie on the screen, in cells): the nearest `idx.length` of them, when more lie within
+ * reach. Returns how many.
+ */
+export function dotsNear(state: CyclicalState, x: number, y: number, env: EngineEnv, reach: number, idx: Int32Array, sx: Float32Array, sy: Float32Array): number {
+  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return 0;
+  const rails = state.rails;
+  const view = viewAt(env.w, env.h, state.root.cam);
+  const at = cellToUniverse(view, x, y);
+  const most = Math.min(idx.length, sx.length, sy.length);
+  let n = 0;
+  for (let i = 0; i < state.cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1) continue;
+    const dx = nearOn(rails.matterX[i] - at.x, W) * view.s;
+    const dy = nearOn(rails.matterY[i] - at.y, H) * view.s;
+    const d = dx * dx + dy * dy;
+    if (d > reach * reach) continue;
+    let k = n;
+    if (n === most) {
+      // Full: this dot takes the place of the farthest kept, if it is nearer.
+      let far = -1;
+      for (let j = 0; j < most; j += 1) {
+        const fd = (sx[j] - x) * (sx[j] - x) + (sy[j] - y) * (sy[j] - y);
+        if (fd > far) {
+          far = fd;
+          k = j;
+        }
+      }
+      if (!(d < far)) continue;
+    } else n += 1;
+    idx[k] = i;
+    sx[k] = x + dx;
+    sy[k] = y + dy;
+  }
+  return n;
+}
+
 /** The camera put round dot `i` at zoom `z` at once, no glide (push 2a: the climb back out of a galaxy lands on its dot). */
 export function centreOnDot(state: CyclicalState, i: number, z: number): void {
   const cam = { x: state.rails.matterX[i], y: state.rails.matterY[i], z: Math.min(ZOOM.most, z) };
