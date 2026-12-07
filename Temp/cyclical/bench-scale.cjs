@@ -58,6 +58,7 @@ function fileFor(url) {
   else if (p.startsWith('/three/')) file = path.join(ROOT, 'node_modules', 'three', p.slice(7));
   if (!file) return null;
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
+  else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.js');
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     console.error(`bench-scale: not served: ${p}`);
     return null;
@@ -80,7 +81,21 @@ function fileFor(url) {
     });
     const query = [arg('--counts') && `counts=${arg('--counts')}`, arg('--bodies') && `bodies=${arg('--bodies')}`].filter(Boolean).join('&');
     await page.goto(`http://scale.test/${query ? `?${query}` : ''}`, { waitUntil: 'commit' });
-    await page.waitForFunction(() => window.__bench && window.__bench.done, null, { timeout: 11 * 60_000, polling: 1000 });
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await Promise.race([
+      page.waitForFunction(() => window.__bench && window.__bench.done, null, { timeout: 11 * 60_000, polling: 1000 }),
+      new Promise((_, reject) => {
+        const t = setInterval(() => {
+          if (errors.length) {
+            clearInterval(t);
+            reject(new Error(`the page failed: ${errors.join(' | ').slice(0, 600)}`));
+          }
+        }, 1000);
+        t.unref();
+      }),
+    ]);
     const result = await page.evaluate(() => window.__bench);
     for (const line of result.lines) console.log(line);
     if (errors.length) console.error(`page errors:\n${errors.join('\n')}`);
