@@ -12,7 +12,8 @@
  * toward +y), or with none, zonal bands by latitude (easterly trades in the tropics, westerlies in the middle latitudes, easterlies
  * at the poles). A grid unit is `WIND_RATE` radians of arc per second. Clouds are carried by two copies of the noise, each moved
  * along the wind for `DRIFT_PERIOD` seconds and then put back, cross-faded so that one is always at full strength as the other
- * resets (the flow-map method): shear never stretches a cloud out, and a cloud drifts with the wind forever without growing old.
+ * resets (the flow-map method). The period is long (ten minutes): for ten minutes a cloud travels with the wind exactly (the jets
+ * shear it into streaks), then the sky dissolves slowly into the other copy, so shear never stretches it out for good.
  *
  * Frame: the planet's own (x, y, z a unit vector). The grid's columns run round from `sunAt` as globe.ts's `cloudAt` reads
  * them; `sunLon` (optional, default 0) is where the sun is over the planet's frame, as globe.ts's `sunLon`.
@@ -41,7 +42,7 @@ export type CloudOut = { cover: number; storm: number; base: number; top: number
 /** Radians of arc per second for one unit of the grid's wind. */
 export const WIND_RATE = 0.002;
 /** Seconds one copy of the noise is carried before it is put back. */
-export const DRIFT_PERIOD = 40;
+export const DRIFT_PERIOD = 600;
 /** The strength of the zonal winds when the grid has none (grid units). */
 export const ZONAL = 0.25;
 /** The usual height of a cloud's base above the ground (radii), and how thick a layer is. */
