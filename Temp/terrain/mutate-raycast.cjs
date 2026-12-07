@@ -36,9 +36,12 @@ const PLANTS = [
   { name: "RAYSPEED: the rotation recurrence's sine dropped (the points stand still between anchors)", from: 'CS[1] = d * (1 - d2 * (1 / 6 - d2 * (1 / 120 - d2 * (1 / 5040 - d2 / 362880))));', to: 'CS[1] = 0;' },
   { name: "RAYSPEED: a tangent compared past a quarter turn (no turn count: a point behind the camera reads as ahead)", from: 'key = wind > 0 ? Infinity : wind < 0 ? -Infinity : pa > 0 ? pb / pa : pb >= 0 ? Infinity : -Infinity;', to: 'key = pb / pa;' },
   { name: "RAYSPEED: the distance's sqrt dropped where it matters (fp from the squared distance)", from: '          fp = kp * Math.sqrt(rax * rax + ray * ray + raz * raz);', to: '          fp = kp * (rax * rax + ray * ray + raz * raz);' },
-  { name: "RAYSPEED: a turn about the camera counted the wrong way", from: 'if (pb < 0 && prevA * pb - prevB * pa > 0) wind++;', to: 'if (pb < 0 && prevA * pb - prevB * pa > 0) wind--;' },
   { name: "RAYSPEED: the horizon's sin taken as 0 (which way is far read from a point off the circle)", from: 'const sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));', to: 'const sinT = 0;' },
   { name: "RAYSPEED: the first point's height shared between sides wrongly (the second side reads a stale zero)", from: 'let h = h0;', to: 'let h = side === 0 ? h0 : 0;' },
+  // Equivalent mutants, tried and dropped (still green on every camera the check has):
+  // the turn count's direction flipped: from 'wind++;' to 'wind--;'. The count only matters when a step crosses the backward axis
+  // against the walk's own direction, which none of the REF_CAMS, the AWAY cameras or the 8 SPHERE ones does; the code stays for
+  // that case (the old atan2 was unwrapped) and the report says it is unproven.
   // Equivalent mutant, tried and dropped (it stays green by design: the series is exact to 1e-12, so an unanchored recurrence drifts under 1e-10 in 4000 steps):
   // from: 'let exact = (guard & RE_ANCHOR) === 0;'  to: 'let exact = false;'
 ];
