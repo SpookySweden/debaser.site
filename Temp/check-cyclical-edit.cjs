@@ -15,17 +15,24 @@
  *   5. EVERY ROW STAYS IN RANGE: every row of every body of all 320 systems on its rails, and every range row of the ten
  *      bodies pushed past both ends;
  *   6. THE CARD RENDERED (server render to a string): the name, the line, every row's label and value, a slider per range
- *      row, the choice keys with the one on pressed, the moon keys, `[ RESET ]`; type and keys only (no svg, img, canvas).
+ *      row, the choice keys with the one on pressed, the moon keys, `[ RESET ]`; type and keys only (no svg, img, canvas);
+ *      every key AND every slider carries a non-empty `data-explain` (EXPLAIN, rule (d));
+ *   7. FRAME COST: stepState for the busiest system with one body loose, 1/60 s a call, median and 95th percentile of 600
+ *      calls (printed); only a generous bound is asserted (95th under 2 ms).
+ *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
+ *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
+ *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
+ *   MOONS takes away the outermost; `edited` sees an added or removed body; added bodies get their own ids.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/edit-model.ts app/components/backdrops/InspectCard.tsx --rootDir app --outDir Temp/omega-edit-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *
- * OMEGA_EDIT_OUT: only for showing the check red on a planted bug (Temp/cloud/prove-omega-edit.cjs); `npm run checks` never sets it.
+ * CYCLICAL_EDIT_OUT: only for showing the check red on a planted bug (Temp/cyclical/mutate-edit.cjs); `npm run checks` never sets it.
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const OUT = process.env.OMEGA_EDIT_OUT || path.join(__dirname, 'omega-edit-out');
+const OUT = process.env.CYCLICAL_EDIT_OUT || path.join(__dirname, 'omega-edit-out');
 const E = require(path.join(OUT, 'lib/backdrops/cyclical/edit-model.js'));
 const U = require(path.join(OUT, 'lib/backdrops/starfieldplus/universe.js'));
 const B = require(path.join(OUT, 'lib/backdrops/starfieldplus/bodies.js'));
@@ -291,6 +298,179 @@ const measureYear = (state, id, guess) => {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// 3f-3j and 4b-4c: what the sections above don't reach.
+const sameNumbers = (a, b, what) => {
+  assert.equal(a.length, b.length, `${what}: the same number of bodies`);
+  for (const [i, p] of a.entries()) {
+    for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'r']) close(p[key], b[i][key], 1e-6, `${what}: ${p.id} ${key}`);
+    assert.equal(p.id, b[i].id, `${what}: the same bodies in the same order`);
+  }
+};
+{
+  // 3f. A word the row hasn't, or a number that isn't one, changes nothing (the state comes back as it was).
+  const s = stateOf(0);
+  const same = (after, what) => assert.equal(after, s, `3f. ${what}: nothing changed`);
+  same(E.applyEdit(s, 's0p3', 'type', 'banana'), 'a planet made a "banana"');
+  same(E.applyEdit(s, 's0p3', 'type', 'star'), 'a planet made a star (not one of its words)');
+  same(E.applyEdit(s, 's0p3', 'type', 3), 'a planet made type 3');
+  same(E.applyEdit(s, 's0', 'type', 'rock'), 'a sun made rock (not one of its words)');
+  same(E.applyEdit(s, 's0', 'class', 'Z'), 'a sun made class Z');
+  same(E.applyEdit(s, 's0p3', 'rings', 'banana'), 'rings set to "banana"');
+  same(E.applyEdit(s, 's0p3', 'mass', Number.NaN), 'mass NaN');
+  same(E.applyEdit(s, 's0p3', 'mass', 'heavy'), 'mass "heavy"');
+  same(E.applyEdit(s, 's0p3', 'moons', Number.NaN), 'moons NaN');
+  same(E.applyEdit(s, 's0p3', 'year', 5), 'a worked-out row');
+  same(E.applyEdit(s, 'nobody', 'mass', 5), 'a body that is not there');
+  assert.equal(body(E.applyEdit(s, 's0p3', 'type', 'ice'), 's0p3').type, 'ice', '3f. but a word the row has works');
+  assert.equal(body(E.applyEdit(s, 's0p3', 'rings', 'off'), 's0p3').rings, false, '3f. and so does "off"');
+  assert.equal(body(E.applyEdit(s, 's0', 'class', 'B'), 's0').loose, true, '3f. and a real class');
+  console.log('3f. an edit with a word the row hasn\'t, or a number that isn\'t one, changes nothing; the real ones still work');
+}
+{
+  // 3g. Density follows mass and size (planet: x2 mass doubles it, x2 size divides it by 8; a sun likewise).
+  const s = stateOf(7);
+  for (const id of ['s7p1', 's7']) {
+    const d0 = row(s, id, 'density').value;
+    const m0 = row(s, id, 'mass').value;
+    const r0 = row(s, id, 'radius').value;
+    close(row(E.applyEdit(s, id, 'mass', m0 * 2), id, 'density').value, d0 * 2, 1e-9, `3g. ${id}: twice the mass, twice the density`);
+    close(row(E.applyEdit(s, id, 'radius', r0 * 2), id, 'density').value, d0 / 8, 1e-9, `3g. ${id}: twice the size, an eighth of the density`);
+  }
+  console.log('3g. density follows mass and size (x2 mass: x2; x2 size: /8) for a planet and a sun');
+}
+{
+  // 3h. A sun made a dwarf keeps 0.6 of its mass and 0.3 of its size, white; its planets are let go; and back again.
+  const s = stateOf(0);
+  const m0 = body(s, 's0').m;
+  const r0 = body(s, 's0').r;
+  const dwarf = E.applyEdit(s, 's0', 'type', 'dwarf');
+  close(body(dwarf, 's0').m, m0 * 0.6, 1e-12, '3h. a dwarf keeps 0.6 of the mass');
+  close(body(dwarf, 's0').r, r0 * 0.3, 1e-12, '3h. and 0.3 of the size');
+  close(body(dwarf, 's0').heat, 0.85, 1e-12, '3h. and is white');
+  assert.ok(dwarf.bodies.filter((b) => b.parent === 's0').every((b) => b.loose), '3h. its planets leave their rails');
+  assert.equal(E.cardOf(dwarf, 's0').line.split(' · ')[0], 'WHITE DWARF B', '3h. its card says so');
+  const star = E.applyEdit(dwarf, 's0', 'type', 'star');
+  close(body(star, 's0').m, m0, 1e-9, '3h. made a star again it has its mass back');
+  close(body(star, 's0').r, r0, 1e-9, '3h. and its size');
+  console.log('3h. star -> dwarf keeps 0.6 of the mass and 0.3 of the size and lets its planets go; and back');
+}
+{
+  // 3i. stepState is additive: a hundred calls of 0.01 s end where one call of 1 s does.
+  const s0 = stateOf(0);
+  const loose = E.applyEdit(s0, 's0p0', 'speed', row(s0, 's0p0', 'speed').value * 1.1);
+  const one = E.stepState(loose, 1);
+  let many = loose;
+  for (let i = 0; i < 100; i += 1) many = E.stepState(many, 0.01);
+  sameNumbers(one.bodies, many.bodies, '3i. a hundred small steps against one');
+  close(many.time, one.time, 1e-9, '3i. and the same time');
+  assert.ok(len(sub(body(one, 's0p0'), body(loose, 's0p0'))) > 0.1, '3i. (and the body did move in that second)');
+  let tiny = loose;
+  for (let i = 0; i < 600; i += 1) tiny = E.stepState(tiny, 1 / 600);
+  sameNumbers(one.bodies, tiny.bodies, '3i. six hundred steps of 1/600 s against one');
+  console.log('3i. stepState is additive: 100 calls of 0.01 s and 600 of 1/600 s end where one call of 1 s does');
+}
+{
+  // 3j. Nothing handed in is ever changed: frozen states go through every function, and a snapshot is compared after each.
+  const deepFreeze = (o) => {
+    if (o !== null && typeof o === 'object' && !Object.isFrozen(o)) {
+      Object.freeze(o);
+      for (const key of Object.keys(o)) deepFreeze(o[key]);
+    }
+    return o;
+  };
+  const sys2 = U.makeUniverse();
+  const all2 = B.makeBodies(sys2);
+  const frozen = deepFreeze(E.makeEditState(sys2, all2, 3, T));
+  const snap = JSON.stringify(frozen);
+  const unchanged = (what) => assert.equal(JSON.stringify(frozen), snap, `3j. ${what} left the state handed in alone`);
+  let calls = 0;
+  for (const b of frozen.bodies) {
+    for (const r of E.rowsOf(frozen, b.id)) {
+      if (r.kind === 'worked') continue;
+      const value = r.kind === 'choice' ? r.options[(r.value + 1) % r.options.length].value : r.kind === 'switch' ? r.value === 0 : r.kind === 'count' ? Math.min(r.max, r.value + 1) : Math.min(r.max, r.value + r.step * 3);
+      const after = deepFreeze(E.applyEdit(frozen, b.id, r.key, value));
+      const asBefore = JSON.stringify(after);
+      E.stepState(after, 0.25);
+      E.reset(after);
+      calls += 3;
+      assert.equal(JSON.stringify(after), asBefore, `3j. stepping and RESET left the edited state (${b.id} ${r.key}) alone`);
+      unchanged(`an edit of ${b.id} ${r.key}`);
+    }
+  }
+  E.stepState(frozen, 1);
+  unchanged('stepState');
+  E.addToState(frozen, { type: 'hole', x: 10, y: 0, z: 0 });
+  unchanged('addToState');
+  E.reset(frozen);
+  unchanged('reset');
+  E.cardOf(frozen, 's3p2');
+  E.edited(frozen);
+  unchanged('cardOf');
+  const looseFrozen = deepFreeze(E.applyEdit(frozen, 's3p0', 'speed', 40));
+  const looseSnap = JSON.stringify(looseFrozen);
+  deepFreeze(E.stepState(E.addToState(looseFrozen, { type: 'star', x: 20, y: 0, z: 0 }).state, 2));
+  E.reset(looseFrozen);
+  assert.equal(JSON.stringify(looseFrozen), looseSnap, '3j. a loose state stepped, added to and reset is left alone');
+  console.log(`3j. frozen states: ${calls} edit, step and RESET calls (and add, card, edited) never changed what was handed in`);
+}
+{
+  // 3k. A hole swallows by its reach (2.2 times its size), not only by touching: a body inside the reach but not touching is
+  // eaten in 3 steps, one just outside it is not, and the hole weighs what it ate.
+  const s0 = stateOf(0);
+  const hole = E.addToState(s0, { type: 'hole', x: 500, y: 0, z: 0 });
+  const inside = E.addToState(hole.state, { type: 'rock', x: 502, y: 0, z: 0 });
+  const outside = E.addToState(inside.state, { type: 'rock', x: 496, y: 0, z: 0 });
+  const reachOf = row(outside.state, hole.id, 'reach').value / AU_PER_UNIT;
+  assert.ok(reachOf > 2 && reachOf < 4, `3k. the hole's reach is between the two bodies (${reachOf})`);
+  const eaten = E.stepState(outside.state, 3 / 60);
+  assert.ok(!eaten.bodies.some((b) => b.id === inside.id), '3k. the body inside the reach (not touching) is swallowed');
+  assert.ok(eaten.bodies.some((b) => b.id === outside.id), '3k. the body outside the reach is not');
+  close(body(eaten, hole.id).m, body(outside.state, hole.id).m + body(outside.state, inside.id).m, 1e-9, '3k. and the hole weighs what it ate');
+  console.log(`3k. a hole of 25 SUNS (reach ${reachOf.toFixed(2)}) swallows a body 2 away in 3 steps and leaves one 4 away`);
+}
+{
+  // 4b. MOONS and RESET: the outermost goes, `edited` sees it though nothing is loose, RESET brings it back; added moons.
+  const s0 = stateOf(0);
+  const planet = 's0p3';
+  const moons = s0.bodies.filter((b) => b.parent === planet);
+  assert.ok(moons.length >= 3 && moons.length <= 10, `4b. the ringed giant has moons to take and add (${moons.length})`);
+  const reach = (s, b) => len(sub(b, body(s, planet)));
+  const outer = moons.reduce((a, b) => (reach(s0, b) > reach(s0, a) ? b : a));
+  const taken = E.applyEdit(s0, planet, 'moons', moons.length - 1);
+  assert.equal(taken.bodies.filter((b) => b.parent === planet).length, moons.length - 1, '4b. one moon fewer');
+  assert.ok(!taken.bodies.some((b) => b.id === outer.id), `4b. the OUTERMOST (${outer.id}) is the one taken`);
+  assert.ok(moons.filter((m) => m.id !== outer.id).every((m) => taken.bodies.some((b) => b.id === m.id)), '4b. and no other');
+  assert.equal(E.edited(taken), true, '4b. a moon taken counts as edited though nothing is loose');
+  assert.equal(E.edited(s0), false, '4b. the rails as made are not edited');
+  assert.equal(E.cardOf(taken, planet).line.split(' · ')[1], `${moons.length - 1} MOONS`, '4b. the card counts them');
+  const back = E.reset(taken);
+  assert.deepEqual(back, E.makeEditState(systems, all, 0, T), '4b. RESET brings the moon back: the state as made');
+  assert.ok(back.bodies.some((b) => b.id === outer.id), '4b. the removed moon is back');
+  assert.equal(E.edited(back), false, '4b. and nothing is edited');
+  const one = E.applyEdit(s0, planet, 'moons', moons.length + 1);
+  const two = E.applyEdit(one, planet, 'moons', moons.length + 2);
+  const newer = two.bodies.filter((b) => b.parent === planet && !moons.some((m) => m.id === b.id));
+  assert.equal(newer.length, 2, '4b. two moons added');
+  assert.equal(new Set(newer.map((b) => b.id)).size, 2, `4b. with their own ids (${newer.map((b) => b.id).join(', ')})`);
+  assert.ok(newer.every((b) => b.loose && reach(two, b) > reach(s0, outer)), '4b. loose, and further out than the rest');
+  assert.deepEqual(E.reset(two), E.makeEditState(systems, all, 0, T), '4b. RESET takes the added moons away');
+  console.log(`4b. MOONS: the outermost (${outer.id}) goes, edited() sees it, RESET brings it back; two added get ids ${newer.map((b) => b.id).join(' and ')} and go on RESET`);
+
+  // 4c. Added bodies: their own ids, counted, the defaults; RESET takes them.
+  const first = E.addToState(s0, { type: 'hole', x: 30, y: 0, z: 0 });
+  const second = E.addToState(first.state, { type: 'star', x: -30, y: 0, z: 0 });
+  assert.notEqual(first.id, second.id, '4c. every added body has its own id');
+  assert.equal(second.state.added, 2, '4c. two added');
+  assert.equal(second.state.bodies.length, s0.bodies.length + 2, '4c. two more bodies');
+  assert.equal(s0.bodies.length, E.makeEditState(systems, all, 0, T).bodies.length, '4c. the state handed in is as it was');
+  close(body(second.state, first.id).m, 25, 1e-12, '4c. an added hole weighs 25 SUNS');
+  close(body(second.state, first.id).r, 1.2, 1e-12, '4c. and is 1.2 across');
+  assert.equal(E.edited(second.state), true, '4c. an added body counts as edited');
+  assert.deepEqual(E.reset(second.state), E.makeEditState(systems, all, 0, T), '4c. RESET takes them away and the counter back to 0');
+  console.log(`4c. added bodies: ${first.id} and ${second.id}, a hole of 25 SUNS and 1.2; RESET takes them away`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // 5. Every row stays in range.
 {
   let rows = 0;
@@ -335,6 +515,7 @@ const measureYear = (state, id, guess) => {
   assert.equal(renderToStaticMarkup(React.createElement(InspectCard, { card: null, onEdit: noop, onReset: noop })), '', '6. no body chosen: nothing drawn');
   const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#x27;').replace(/"/g, '&quot;');
   let shown = 0;
+  let explained = 0;
   for (const [k, id] of [[0, 's0p3'], [29, 's29'], [3, 's3p2m0']]) {
     const card = E.cardOf(stateOf(k), id);
     const html = renderToStaticMarkup(React.createElement(InspectCard, { card, onEdit: noop, onReset: noop, onFollow: noop }));
@@ -361,9 +542,48 @@ const measureYear = (state, id, guess) => {
     assert.ok(html.includes('class="inspect-card frame'), `6. ${id}: a framed window in the site's look`);
     const buttons = (html.match(/<button\b[^>]*>/g) || []);
     assert.ok(buttons.every((b) => b.includes('data-explain=')), `6. ${id}: every key carries its EXPLAIN words`);
+    // Every key and every slider: a non-empty one-line `data-explain` and its why (the row's tip), no newlines.
+    const inputs = html.match(/<input\b[^>]*>/g) || [];
+    assert.equal(inputs.length, ranges, `6. ${id}: the sliders are the inputs (${ranges})`);
+    for (const el of [...buttons, ...inputs]) {
+      assert.ok(/data-explain="[^"\n]{3,}"/.test(el), `6. ${id}: a non-empty data-explain on ${el.slice(0, 90)}`);
+      assert.ok(/data-explain-why="[^"\n]{3,}"/.test(el), `6. ${id}: and its why on ${el.slice(0, 90)}`);
+    }
+    for (const r of card.rows) assert.ok(r.tip.trim().length > 0 && !r.tip.includes('\n'), `6. ${id}: ${r.key} has a one-line tip`);
+    explained += buttons.length + inputs.length;
     shown += card.rows.length;
   }
-  console.log(`6. the card rendered for a ringed giant, a twin sun and a partner moon: ${shown} rows, every label, value, tip, slider and key, [ RESET ] and [ FOLLOW ]; no svg, img or canvas`);
+  console.log(`6. the card rendered for a ringed giant, a twin sun and a partner moon: ${shown} rows, every label, value, tip, slider and key, [ RESET ] and [ FOLLOW ]; no svg, img or canvas; ${explained} keys and sliders, each with its data-explain and why`);
 }
 
-console.log('check-omega-edit: all held');
+// ---------------------------------------------------------------------------------------------------------------------
+// 7. Frame cost: stepState for the busiest system with one body loose, 1/60 s a call.
+{
+  let busiest = 0;
+  let most = 0;
+  for (let k = 0; k < systems.length; k += 1) {
+    const n = E.makeEditState(systems, all, k, 0).bodies.length;
+    if (n > most) {
+      most = n;
+      busiest = k;
+    }
+  }
+  let s = E.makeEditState(systems, all, busiest, 0);
+  const planet = s.bodies.find((b) => b.role === 'planet');
+  s = E.applyEdit(s, planet.id, 'speed', row(s, planet.id, 'speed').value);
+  assert.equal(body(s, planet.id).loose, true, '7. one body is loose');
+  for (let i = 0; i < 120; i += 1) s = E.stepState(s, 1 / 60); // warm up
+  const times = [];
+  for (let i = 0; i < 600; i += 1) {
+    const t0 = process.hrtime.bigint();
+    s = E.stepState(s, 1 / 60);
+    times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  times.sort((a, b) => a - b);
+  const median = (times[299] + times[300]) / 2;
+  const p95 = times[569];
+  console.log(`7. frame cost, system ${busiest} (${most} bodies, ${planet.id} loose): stepState 1/60 s over 600 calls: median ${median.toFixed(3)} ms, 95th percentile ${p95.toFixed(3)} ms, worst ${times[599].toFixed(3)} ms (bound: 95th under 2 ms)`);
+  assert.ok(p95 < 2, `7. the 95th percentile of stepState is ${p95.toFixed(3)} ms, over the 2 ms bound`);
+}
+
+console.log('check-cyclical-edit: all held');

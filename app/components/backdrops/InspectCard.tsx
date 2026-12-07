@@ -74,6 +74,7 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
         value={row.value}
         aria-label={row.label}
         aria-valuetext={`${row.text} ${row.unit}`.trim()}
+        {...explain(`SETS ${row.label} BY SLIDING`, row.tip)}
         onChange={(event) => onEdit(row.key, Number(event.target.value))}
         className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble"
       />

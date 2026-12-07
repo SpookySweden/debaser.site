@@ -4,6 +4,8 @@ import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../
 import { addBody, newWorld, substep, type World } from './nbody';
 
 /**
+ * PORTABLE: EDIT
+ *
  * CYCLICAL OMEGA's INSPECT and EDIT (SPEC-starfield-3.md, push 5, widened by Luke's D6 "EDIT EVERYTHING"; the cloud lane,
  * 2026-12-06): what the card says about any body of the system in view, and what an edit does to it. Pure numbers: no
  * React, no browser, no drawing, so the checks run the very code the card does.
@@ -601,6 +603,10 @@ function loosenChildren(bodies: EditBody[], id: string): void {
 export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
   const row = rowsOf(state, id).find((r) => r.key === key);
   if (row === undefined || row.kind === 'worked') return state;
+  // A word the row doesn't have, or a number that isn't one, changes nothing (it would set the body to garbage or NaN).
+  if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;
+  if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;
+  if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;
   const bodies = copyBodies(state);
   const next: EditState = { ...state, bodies };
   const b = bodies.find((one) => one.id === id) as EditBody;
