@@ -318,6 +318,15 @@ function run(cap, state, ms, costOf, rand) {
     const r = weird(v);
     assert.ok(Number.isFinite(r) && r >= 100 && r <= 2000, `frame time ${String(v)} is harmless (${r})`);
   }
+  // ...and a stray bad frame leaves it able to climb afterwards (a NaN in the running sums would block every climb).
+  {
+    const bad = CAP.makeLiveCap();
+    bad(1);
+    for (const v of [Number.NaN, Number.NaN, undefined, Number.POSITIVE_INFINITY, -3]) bad(v);
+    let r = 100;
+    for (let i = 0; i < 4000; i += 1) r = bad(3);
+    assert.ok(r > 100, `after stray bad frame times it still climbs (${r})`);
+  }
 }
 
 // 7. The quiet, and the back-off.
