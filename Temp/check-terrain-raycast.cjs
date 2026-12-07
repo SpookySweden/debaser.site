@@ -935,6 +935,14 @@ claim('9 SAMEANSWER', () => {
 /* ------------------------------------------------------------------ speed (printed) */
 {
   const lines = [];
+  // Fresh copies of both modules, so the claims above (plain arrays, frozen inputs) have not made their call sites slow.
+  const fresh = (code) => {
+    const m = { exports: {} };
+    new Function('module', 'exports', code)(m, m.exports);
+    return m.exports;
+  };
+  const NEWF = fresh(js);
+  const OLDF = fresh(refJs);
   const busy = (peak) => {
     const h = sines(peak);
     return (x, y, z, fp) => {
@@ -965,11 +973,11 @@ claim('9 SAMEANSWER', () => {
     for (const [alt, tilt, peak] of [[1.01, 86, 0.006], [1.005, 84, 0.004], [1.002, 80, 0.0016]]) {
       const cam = camera(alt, -50, 250, 90, tilt);
       const h = busy(peak);
-      const o = median(OLD, cam, g, h, peak);
-      const nw = median(R, cam, g, h, peak);
+      const o = median(OLDF, cam, g, h, peak);
+      const nw = median(NEWF, cam, g, h, peak);
       const cheap = (x, y) => peak * (0.5 + 0.5 * x * y);
-      const pure = median(OLD, cam, g, cheap, peak);
-      const purN = median(R, cam, g, cheap, peak);
+      const pure = median(OLDF, cam, g, cheap, peak);
+      const purN = median(NEWF, cam, g, cheap, peak);
       lines.push(`${cols}x${rows} at ${alt}: old ${o.ms.toFixed(2)} ms (${o.calls} calls) new ${nw.ms.toFixed(2)} ms (${nw.calls} calls) = ${(o.ms / nw.ms).toFixed(2)}x; the march alone (a cheap heightAt) ${pure.ms.toFixed(2)} -> ${purN.ms.toFixed(2)} ms = ${(pure.ms / purN.ms).toFixed(2)}x`);
     }
   }
