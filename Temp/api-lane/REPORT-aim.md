@@ -73,7 +73,7 @@ Plants that read "the same" in the log (`path goes on`, `wrong index`, `gone cou
 ## Measures (asserting nothing)
 See the bottom line (filled when the speed run came back). Command: `node Temp/check-cyclical-aim.cjs --measure` through `heavy-step --alone`.
 
-MEASURE: pending (see below)
+MEASURE: NOT OBTAINED. Two --alone runs: the first waited 590 s for the machine and timed out; the second ran on SERVER, overran heavy-step's 15-minute speed limit (the whole check runs before the measure) and its log has no measure line. Suggest a later run with --max-min 30, or a measure-only flag.
 
 ## What wasn't proved
 - Only `ownStep` and a toy second stepper were run; the sibling's mutual-gravity stepper was not (not available here).
