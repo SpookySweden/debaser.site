@@ -9,7 +9,7 @@
  *   5. seconds 0 gives 0 points; a NaN v gives 0 points; junk never throws;
  *   6. no Math.random and no clock read in the source.
  * The modules are transpiled in memory (no files written). AIM_SRC names another source (the mutate script's plants).
- * AIM_MEASURE=1 also prints ms per call at 1000 bodies (asserts nothing).
+ * AIM_MEASURE=1 or --measure also prints ms per call at 1000 bodies (asserts nothing).
  * Run: node Temp/check-cyclical-aim.cjs
  */
 const assert = require('node:assert/strict');
@@ -390,7 +390,7 @@ const pullHome = (sb, systems, count, h, strength) => {
   assert.ok(used <= control + slack, `3: aimAhead grew the heap by ${used} bytes over 40000 calls (control ${control})`);
 }
 
-if (process.env.AIM_MEASURE) {
+if (process.env.AIM_MEASURE || process.argv.includes('--measure')) {
   const w = world(21, { planetsOnly: true });
   while (w.sb.free.length < 1000) P.addFree(w.sb, P.PLANET, { x: (Math.random() - 0.5) * 300, y: 0, z: (Math.random() - 0.5) * 300 }, { x: 0, y: 0, z: 0 }, 0.01, 0.2, 0, 0);
   const systems = [];

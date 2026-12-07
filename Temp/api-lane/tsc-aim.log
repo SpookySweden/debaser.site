@@ -1,0 +1,8 @@
+heavy-step: remote lane: running on the GAMING PC (the GAMING PC can take it: 1 of 3 running, 5.4 GB memory available)
+remote lane: sent ef286c7 (as a bundle) + 0 changed/new file(s), 0 deleted, to the GAMING PC
+worker: started beside 0 other job(s) on the gaming PC (0 of 3 running, 7.9 GB memory available)
+worker (the gaming PC, lane copy aim) at ef286c7: aim: pushed-system test, plant fixes
+Generating route types...
+✓ Types generated successfully
+worker: running on THE GAMING PC: npx tsc --noEmit -p .
+heavy-step: ran on the GAMING PC in 37s (exit 0); your uncommitted work was sent over
