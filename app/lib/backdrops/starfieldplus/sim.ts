@@ -1772,8 +1772,8 @@ function holdStep(state: StarState, values: Values, env: EngineEnv): void {
   } else sb.well = { x, y, z };
 }
 
-/** A throw is the hand's speed, a little more. */
-const THROW = 1.4;
+/** A throw is the hand's speed, a little more. Read by CYCLICAL OMEGA's aim path (where a held body flies if let go now). */
+export const THROW = 1.4;
 
 function letGo(state: StarState, values: Values): void {
   const sb = state.sb;
