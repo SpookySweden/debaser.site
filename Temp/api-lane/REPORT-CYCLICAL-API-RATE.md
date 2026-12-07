@@ -28,7 +28,7 @@ fallback 0; rate 0 accepted; linear blend; smoothstep ease; out same direction a
 Dropped as equivalent: "fade not held to 0..1" (and an unused shared-state plant): with t compared <=0 / >=1 first, an unclamped fade gives identical answers, so the clamp is belt and braces.
 
 ## Commits / branch
-Branch `claude/omega-api-rate` (commit below; not pushed: pushing the branch needs the coordinator's word here, no one to ask).
+Branch `claude/omega-api-rate`, commit 4caaa2ad, pushed to origin (that branch only).
 
 ## Not proved
 - `dive.ts` is not in this worktree (not on this branch), so I could not read how rungs and fade run today; I took the brief's shape. Question for CYCLICAL: does 'in'/'out' fade run linearly in time? The step bound assumes fade moves 1/60 per frame of a 1 s hand-over; a shorter hand-over scales the factor as (ratio)^(dt/duration).
