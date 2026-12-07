@@ -1,0 +1,41 @@
+heavy-step: a light step: it may run in SERVER's light lane beside the turn
+heavy-step: remote lane: running on the GAMING PC (the GAMING PC can take it: 2 of 3 running, 6.5 GB memory available)
+remote lane: sent 393321e + 3 changed/new file(s), 0 deleted, to the GAMING PC
+worker: started beside 2 other job(s) on the gaming PC (2 of 3 running, 6.2 GB memory available)
+worker (the gaming PC, lane copy scenes) at 393321e: R1206-09 TERRAIN T3c: the camera and time as pure modules (terrain/time.ts timeEase: 1 from 2.4 radii, a day in ~10 min at the floor; terrain/camera.ts: grab the ground, damped springs, no pole lock, co-rotation, the hand-over exact); nothing drawn through them yet; behind TERRAIN.on
+package-lock.json changed since this copy was installed (or it is new): npm ci
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm warn deprecated core-js@2.6.12: core-js@<3.23.3 is no longer maintained and not recommended for usage due to the number of issues. Because of the V8 engine whims, feature detection in old core-js versions could cause a slowdown up to 100x even if nothing is polyfilled. Some versions have web compatibility issues. Please, upgrade your dependencies to the actual version of core-js.
+
+added 547 packages in 21s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   core-js@2.6.12 (postinstall: node -e "try{require('./postinstall')}catch(e){}")
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+worker: running on THE GAMING PC: node -e "eval(Buffer.from('Y29uc3QgcD1KU09OLnBhcnNlKEJ1ZmZlci5mcm9tKCdleUpoY21kMklqcGJJbFJsYlhBdlkzbGpiR2xqWVd3dmJYVjBZWFJsTFhOalpXNWxjeTVqYW5NaVhTd2ljMlYwSWpwN0lrNUZXRlJmVUZWQ1RFbERYMU5WVUVGQ1FWTkZYMVZTVENJNklpSXNJazVGV0ZSZlVGVkNURWxEWDFOVlVFRkNRVk5GWDBGT1QwNWZTMFZaSWpvaUlpd2lUa1ZZVkY5UVZVSk1TVU5mUVZWVVNGOUNRVU5MUlU1RUlqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMFpQVWxWTlgwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDFCU1QwWkpURVZmUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZRMDlOVFZOZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mU0VsVFZFOVNXVjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOU5WVk5KUTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlOUlVSSlFWOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5WFFWUkRTRjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOU1UMUpGWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMDVQVkVsR1NVTkJWRWxQVGxOZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUjBGTlJWTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlFWRlZRVkpKVlUxZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUWtWQlZFSlBXRjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOUNUMDlMVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlEUVZKRVFrOVVYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgxQlNUMFpKVEVWZlEwaEJVa0ZEVkVWU1gwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDBOUFRVbERYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwUlBRMU5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZURVZCUjFWRlFrOVVYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgweEZWRlJGVWxOZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mVWtWRFQwMU5SVTVFUVZSSlQwNVRYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgxTkZSVWxPUjE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlYUlVKZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mVjBsT1JFOVhVMTlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpZlgwPScsJ2Jhc2U2NCcpLnRvU3RyaW5nKCkpO2NvbnN0IGU9ey4uLnByb2Nlc3MuZW52fTtmb3IoY29uc3QgayBvZiBPYmplY3Qua2V5cyhlKSlpZigvU1VQQUJBU0V8UE9TVEdSRVN8UEdQQVNTfERBVEFCQVNFX1VSTHxTRVJWSUNFX1JPTEV8U0VDUkVUfFBBU1NXT1JEfFRPS0VOfEFQSV9LRVl8X0tFWSR8UFJJVkFURV9LRVl8QUNDRVNTX0tFWS9pLnRlc3QoaykpZVtrXT0nJztPYmplY3QuYXNzaWduKGUscC5zZXQpO2NvbnN0IHI9cmVxdWlyZSgnY2hpbGRfcHJvY2VzcycpLnNwYXduU3luYyhwcm9jZXNzLmV4ZWNQYXRoLHAuYXJndix7c3RkaW86J2luaGVyaXQnLGVudjplfSk7cHJvY2Vzcy5leGl0KHIuc3RhdHVzPT09bnVsbD8xOnIuc3RhdHVzKQ==','base64').toString())"
+green  unplanted: check-cyclical-scenes: OK
+red  negative zero is written as plain 0: 1: negative zero survives: 0 vs 0
+red  names are not upper-cased: Expected values to be strictly equal:
+red  names may be 32 long: Expected values to be strictly equal:
+red  a wrong version is accepted: 2: junk "{\"k\":\"cyclical-scene\",\"v\":2,\"name\":\"MY SETUP\",\"savedAt\":1765000000123,\"knobs\":{\"gravity\":0.30000000000000004,\"mode\":\"sandb
+red  a text from another background is accepted: 2: another background
+red  the body cap is off by one: 2: exactly the body cap is fine
+red  a __proto__ knob reaches the prototype: Expected "actual" to be reference-equal to "expected":
+red  the default database is STARFIELDPLUS's: 4: not starfieldplus
+red  the default database is the atlas's (debaser-cyclical): 4: not the atlas database (omega-atlas.ts opens it at version 1 with its own table)
+red  the row room is 3401: 5: scenes.ts uses the same room
+red  fitsRow is strict (exactly the room does not fit): 5: exactly the room fits
+red  replacing a scene in a full store is refused: 3: replacing when full
+red  save keeps the name as typed (no replace by cleaned name): 3: name shown upper case
+red  cleaning a scene writes into the input: 1: decodes
+red  encode uses Math.random: Error: the module read Math.random
+red  save reads the clock: Expected values to be strictly equal:
+red  text over the IndexedDB cap is accepted by decode: 2: text over MAX_TEXT refused
+red  a scene with a non-number galaxy is accepted: 2: no galaxy
+red  the list is oldest first: 3: newest first
+red  removing nothing reports success: 3: removing nothing
+red  list shows a text kept under another name: 3: list skips corrupt entries
+red  non-finite numbers are let through as knobs: 2: knob NaN
+red  the store may hold unlimited scenes: 3: the stated scene cap
+mutate-scenes: unplanted green, all 23 plants turned the check red
+heavy-step: ran on the GAMING PC in 10s (npm ci 21s, exit 0); your uncommitted work was sent over
