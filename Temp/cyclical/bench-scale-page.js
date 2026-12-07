@@ -117,7 +117,7 @@ async function main() {
       await new Promise((r) => setTimeout(r, 0));
     }
   }
-  say('--- the free bodies\' pull alone, ms per call (median of 60 after 10 warm-up calls) ---');
+  say('--- the free bodies\' pull alone, ms per call (median of 40 samples of 8 calls, after 10 warm-up calls) ---');
   const cf = cardForces();
   say(`card path: ${cf.path}${cf.reason ? ` (${cf.reason})` : ''}`);
   for (const n of BODIES) {
@@ -127,10 +127,11 @@ async function main() {
     const time = (fn) => {
       for (let k = 0; k < 10; k += 1) fn(w);
       const t = [];
-      for (let k = 0; k < 60; k += 1) {
+      // 8 calls to a sample (the browser's clock ticks in 0.1 ms), 40 samples.
+      for (let k = 0; k < 40; k += 1) {
         const t0 = performance.now();
-        fn(w);
-        t.push(performance.now() - t0);
+        for (let j = 0; j < 8; j += 1) fn(w);
+        t.push((performance.now() - t0) / 8);
       }
       return median(t);
     };
