@@ -76,7 +76,7 @@ function circular(w: World, i: number, at: Vec3, m: number): [number, number, nu
   const speed = Math.sqrt((w.g * (w.m[i] + m) * d2) / Math.pow(d2 + e2, 1.5));
   // The orbit's turning axis: z, unless the body is straight above or below.
   let ax = 0;
-  let ay = 0;
+  const ay = 0;
   let az = 1;
   if (Math.abs(dz) > 0.999 * d) {
     ax = 1;
