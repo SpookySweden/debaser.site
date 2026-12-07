@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { CYCLE_MINUTES } from '../../lib/backdrops/cyclical/cycle';
-import { readoutAt } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, readoutAt } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -65,14 +65,17 @@ export default function CyclicalReadout() {
   const asked = Number(values.parallel);
   const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
+  // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
+  const inside = galaxyLines(meters);
   return (
     <>
       {extras}
       <div className="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
-        <div>{lines.title}</div>
+        <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         <div data-cyclical-clock="">{lines.status}</div>
+        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         <div className="time-scale" data-time-scale="">
-          {scaleWords(easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
+          {scaleWords(inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
         </div>
       </div>
       {lines.panes.slice(1).map((line, j) => (

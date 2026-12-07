@@ -11,7 +11,8 @@ import type { Values } from './knobs';
  */
 
 /** A number a running background reports about itself, for the settings window's live strips. */
-export type Reading = { id: string; label: string; value: number; most: number };
+/** `quiet`: for the page's own use (CYCLICAL OMEGA's readout, push 3), never drawn among the settings window's meters. */
+export type Reading = { id: string; label: string; value: number; most: number; quiet?: true };
 
 /** The site's dyes by name (`--dye-<name>` in the token files), each as one pixel: 0xAABBGGRR, the order a canvas keeps them in. */
 export type Palette = Readonly<Record<string, number>>;

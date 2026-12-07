@@ -368,7 +368,7 @@ export function detailOf(values: Values): Detail {
   return LADDER[Math.min(LADDER.length - 1, Math.max(0, AUTO.level))];
 }
 
-function minutesOf(values: Values): number {
+export function minutesOf(values: Values): number {
   return Math.min(CYCLE_MINUTES.most, Math.max(CYCLE_MINUTES.least, num(values, 'minutes', CYCLE_MINUTES.default)));
 }
 
@@ -378,7 +378,7 @@ function layoutOf(values: Values): string {
 }
 
 /** The moment the universe is at: the shared one, or SANDBOX's own (`./sandbox.ts`). */
-function momentOf(state: CyclicalState | null): number {
+export function momentOf(state: CyclicalState | null): number {
   return simNow(state?.root.sandbox.clock ?? CALM.clock, CYCLICAL_CLOCK.now());
 }
 

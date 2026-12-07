@@ -79,7 +79,7 @@ assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the win
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
-assert.equal(html, `${LABEL}<div>${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
+assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
 assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
 // The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
@@ -150,7 +150,7 @@ for (const k of [2, 3, 4]) {
     const many = shown(NOW);
     const words = O.readoutAt(NOW, 60, null, k, spread === 'step');
     assert.equal(words.panes.length, k, `PARALLEL ${k}: ${k} pane lines`);
-    assert.ok(many.startsWith(`${LABEL}<div>${esc(words.title)}</div>`) && (many.match(/CYCLICAL OMEGA/g) ?? []).length === 1, `PARALLEL ${k}: the label once, naming the main timeline (${words.title})`);
+    assert.ok(many.startsWith(`${LABEL}<div data-cyclical-title="">${esc(words.title)}</div>`) && (many.match(/CYCLICAL OMEGA/g) ?? []).length === 1, `PARALLEL ${k}: the label once, naming the main timeline (${words.title})`);
     assert.ok(words.title.endsWith(` · ${words.panes[0]}`), `PARALLEL ${k}: the label's title is the first pane's moment (${words.panes[0]})`);
     assert.ok(!many.includes('data-cyclical-pane="0"'), `PARALLEL ${k}: no separate line for the first pane (the label names it)`);
     for (let i = 1; i < k; i += 1) {

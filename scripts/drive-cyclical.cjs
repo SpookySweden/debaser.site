@@ -30,7 +30,8 @@
  *      step 1; `--sandbox-only` stops there, `--plant esc` shows it red.
  *  10. (SPEC-starfield-3 push 2a) THE DIVE: = to the deepest zoom and once more dives into the dot in the middle (a galaxy,
  *      round a sun); FIND, FOLLOW, DESCENT into the air by STARFIELDPLUS's own keys in OMEGA's window; ESC up, out of the
- *      visit, out onto the web; in again (frames through the hand-over) and out with -. Runs before step 9; `--dive-only`
+ *      visit, out onto the web; in again (frames through the hand-over) and out with -. Push 3: the corner label's title
+ *      names the scale (GALAXY, PLANET, COSMOS) and a galaxy not home its own stage. Runs before step 9; `--dive-only`
  *      stops after it.
  * The drive needs the hookup (the registry, the list row, the component, the thread and the readout's mount), which
  * STARFIELDPLUS-4 lands at push 3. Without it the drive says so and stops.
@@ -282,6 +283,15 @@ async function browserDrive(base) {
         return text;
       };
       const inside = (text) => /SYSTEMS IN VIEW/.test(text);
+      // Push 3: the corner label's title names the scale in view after the phase (COSMOS, GALAXY, SYSTEM, PLANET), and inside a
+      // galaxy that is not home a line says the dot's own stage (`THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`).
+      const label = () =>
+        page.evaluate(() => ({
+          title: document.querySelector('[data-cyclical-title]')?.textContent ?? null,
+          galaxy: document.querySelector('[data-cyclical-galaxy]')?.textContent ?? null,
+        }));
+      const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
+      const galaxyLines = [];
       // The pictures (--shots): every window put away by the site's own rule for SANDBOX (html[data-sandbox]: the windows, the
       // dock's row and the corner label), so the sky fills the frame; then back as it was. A visit glides to the middle of the
       // whole screen when the windows go (STARFIELDPLUS's spot), so the picture waits for it.
@@ -313,6 +323,10 @@ async function browserDrive(base) {
       // The visit's meter: `AT TOVUM-29 (NEW)` and its planets; `, PLANET 2` while one is followed.
       const sun = (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1];
       assert.ok(sun !== null && !/, PLANET \d/.test(at),`it lands round a sun, no planet followed (${at.slice(0, 100)})`);
+      let named = await label();
+      assert.ok(named.title !== null && named.title.endsWith(' · GALAXY'), `the label's title names the scale: GALAXY at the far end of the PULL-BACK (${named.title})`);
+      assert.ok(named.galaxy === null || STAGE_LINE.test(named.galaxy), `the galaxy's own stage in words, when it is not home (${named.galaxy})`);
+      galaxyLines.push(named.galaxy);
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
       await sheet();
       await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
@@ -323,6 +337,8 @@ async function browserDrive(base) {
       at = await meter();
       const planet = (at.match(/AT .*?, PLANET \d+/) ?? [null])[0];
       assert.ok(planet !== null, `FIND (NEAREST) then FOLLOW: a planet followed (${at.slice(0, 100)})`);
+      named = await label();
+      assert.ok(named.title !== null && named.title.endsWith(' · PLANET'), `the title says PLANET while one is followed (${named.title})`);
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-planet.png') });
       const skyline = await whole(page, 'cyclical-dive-skyline');
       for (let n = 0; n < 24; n += 1) {
@@ -344,6 +360,8 @@ async function browserDrive(base) {
       await sleep(2500);
       at = await meter();
       assert.ok(!inside(at) && /ENTROPY/.test(at), `ESC in the open sky climbs out of the galaxy onto the web (${at.slice(0, 100)})`);
+      named = await label();
+      assert.ok(named.title !== null && named.title.endsWith(' · COSMOS') && named.galaxy === null, `back on the web: COSMOS, no galaxy line (${named.title}; ${named.galaxy})`);
       // In again over the same dot, the hand-over's frames counted as it goes.
       await sky('=');
       const handover = await cost(page, 1.2);
@@ -375,6 +393,11 @@ async function browserDrive(base) {
         }
       }
       assert.ok(other !== null && other !== sun, `another dot dives into another galaxy (round ${other}, the first round ${sun})`);
+      named = await label();
+      assert.ok(named.galaxy === null || STAGE_LINE.test(named.galaxy), `its own stage in words (${named.galaxy})`);
+      galaxyLines.push(named.galaxy);
+      // One of the two may be the HOME galaxy (no stage: always alive), not both: home is one patch of 4418.
+      assert.ok(galaxyLines.some((line) => line !== null), `a galaxy that is not home names its own stage (${galaxyLines.join(' | ')})`);
       assert.deepEqual(errors, [], 'no page errors (the dive)');
       // The pictures with every window put away (--shots), last, after every promise above: hiding the windows mid-visit
       // re-centres the visit on the whole screen, and the ESCs from a planet's air are proved on the page as people have it.
@@ -396,7 +419,7 @@ async function browserDrive(base) {
         await bare('cyclical-dive-air-bare');
       }
       await context.close();
-      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other})`);
+      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other}); the label names the scale (GALAXY, PLANET, COSMOS) and the galaxy's own stage (${galaxyLines.filter((line) => line !== null).join(' | ')})`);
       if (process.argv.includes('--dive-only')) return;
     }
     {

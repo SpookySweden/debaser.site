@@ -1,10 +1,14 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
-import { bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { cycleAt } from './cycle';
+import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, sunOf } from './galaxies';
 import { OMEGA_ATLAS } from './omega-atlas';
+import { phaseLayer } from './phase-layer';
+import { SCALES } from './readout';
 import { readSandboxAction } from './sandbox';
-import { cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
+import { cyclicalEngine, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 
 /**
  * CYCLICAL OMEGA's dive (SPEC-starfield-3, push 2a; Luke, 2026-12-06: "cyclical omega is supposed to be a new itteration of
@@ -29,9 +33,26 @@ import { cyclicalEngine, dotUnder, ZOOM, type CyclicalState } from './sim';
  * - The atlas: STARFIELDPLUS's own store is never written. Each galaxy is made with OMEGA's own store under its own key
  *   (STARFIELD's R1, `newStars(w, h, { atlas })`: its finds kept in `debaser-cyclical`).
  * - SANDBOX's time keys drive the cosmos; a galaxy runs on its own time, never frozen (D7).
+ * - Push 3 (the phase decides what is there): the dot's OWN stage of life, read from its rails fate at this moment of the
+ *   cycle (`fate.ts`, PORTABLE: FATE), not the shared phase, is laid over the galaxy's knobs (`phase-layer.ts`, PORTABLE:
+ *   PHASE: an unlit dot's galaxy dark, a young one the reader's own look, then black holes up, suns and glow down to the
+ *   swallowed end) and given to STARFIELD's R3 as its age (redder suns, a share of them dwarfs, holes grown). Read again about
+ *   once a second as the cycle moves on. The HOME galaxy is always alive (neutral). D7 overrides the layer's `stepped`: inside
+ *   a galaxy nothing is ever frozen, POINT B included; only the cosmos's web stands still there.
  */
 
 export const DIVE = { steps: 72, reach: 6 };
+
+/** How often (steps) the dot's stage is read again while inside its galaxy: about once a second. */
+export const PHASE_EVERY = 60;
+/** How far the age must move before R3 ages the galaxy again (each call walks the suns). */
+export const AGE_STEP = 0.02;
+
+/** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
+export const GALAXY_DAY_S = 86_400;
+
+/** The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change). */
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy' | 'out';
 
@@ -48,7 +69,71 @@ export type OmegaState = {
   odd: boolean;
   /** The cosmos's picture during a hand-over. */
   under: Uint32Array | null;
+  /** The galaxy's phase (push 3); null before a dive, and for a galaxy put in by hand (the checks): then the knobs as they are. */
+  phase?: GalaxyPhase | null;
 };
+
+const FATE_BUF = newFate();
+
+/**
+ * Dot `dot`'s stage of life now (`fate.ts`): its rails fate read at the cosmos's moment. A cycle that has rolled on since the
+ * dive is past its end for this dot (its fate is its cycle's).
+ */
+export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
+  const { n, f } = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset);
+  const at = n === cosmos.n ? f : n > cosmos.n ? Infinity : 0;
+  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), at);
+}
+
+/** The phase layer for this place and galaxy, over the reader's own `values`. */
+function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
+  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false }, values);
+  return { laid: out.values as Values, age: out.age };
+}
+
+/** The knob values the galaxy runs on: the reader's own with its phase laid over (as they are with no phase). */
+export function galaxyValues(state: OmegaState, values: Values): Values {
+  const phase = state.phase;
+  if (phase === null || phase === undefined) return values;
+  if (phase.own !== values) {
+    phase.laid = layFor(phase.place, state.seed, values).laid;
+    phase.own = values;
+  }
+  return phase.laid;
+}
+
+/** The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. */
+function rephase(state: OmegaState, values: Values): void {
+  const phase = state.phase;
+  const galaxy = state.galaxy;
+  if (phase === null || phase === undefined || galaxy === null || state.dot < 0) return;
+  const before = phase.place.stage;
+  dotPlace(state.cosmos, state.dot, values, phase.place);
+  const { laid, age } = layFor(phase.place, state.seed, values);
+  phase.laid = laid;
+  phase.own = values;
+  const moved = age === undefined || phase.age === undefined ? age !== phase.age : Math.abs(age - phase.age) >= AGE_STEP;
+  if (moved || phase.place.stage !== before) {
+    phase.age = age;
+    ageStars(galaxy, age);
+  }
+}
+
+/**
+ * How far out (STARFIELDPLUS's visit zoom: 1 is the system framed, about 73 the PULL-BACK's whole cloud) the readout still says
+ * SYSTEM; beyond it the galaxy is what is in view.
+ */
+export const SYSTEM_TO = 8;
+
+/** Which scale is in view (the `scale` reading): the web, a galaxy (its open sky or pulled back), a system, a planet. */
+export function scaleOf(state: OmegaState): number {
+  const galaxy = state.galaxy;
+  if (state.rung === 'cosmos' || state.rung === 'out' || galaxy === null) return 0;
+  const visit = galaxy.visit;
+  if (visit === null) return 1;
+  if (visit.planet >= 0) return 3;
+  return visit.zoom < SYSTEM_TO ? 2 : 1;
+}
 
 /** The 4x4 ordered dither's thresholds (0 to 15), for the hand-over's mix. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -62,12 +147,13 @@ export function galaxyShare(state: OmegaState): number {
 }
 
 /** The sky of galaxy `seed`: the HOME galaxy as STARFIELDPLUS makes its own, any other from the keep (or made now). */
-export function galaxyOf(seed: number, env: EngineEnv): StarState {
+export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState {
   // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up.
   const features = { skySound: true };
   if (seed === HOME_SEED) return newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features });
   const { systems, holes } = enterGalaxy(seed);
-  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features });
+  // Push 3: aged as it is made (R3), so its first picture already has the dot's own age.
+  return newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age });
 }
 
 /** Into the galaxy under `dot`, at the far end of the PULL-BACK round the dot's sun. */
@@ -75,13 +161,17 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   const cosmos = state.cosmos;
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
-  const galaxy = galaxyOf(seed, env);
-  // The suns SYSTEMS shows (STARFIELDPLUS draws the first that many).
-  const asked = typeof values.systems === 'number' ? values.systems : galaxy.systems.length;
+  // Push 3: the dot's own stage now, laid over the knobs, and its age given to the galaxy as it is made.
+  const place = dotPlace(cosmos, dot, values);
+  const { laid, age } = layFor(place, seed, values);
+  const galaxy = galaxyOf(seed, env, age);
+  state.phase = { place, age, own: values, laid, tick: 0 };
+  // The suns SYSTEMS shows (STARFIELDPLUS draws the first that many: the phase's count).
+  const asked = typeof laid.systems === 'number' ? laid.systems : galaxy.systems.length;
   const shown = Math.max(1, Math.min(galaxy.systems.length, Math.round(asked)));
-  goTo(galaxy, sunOf(cosmos.cycle.matter, dot, seed, shown), values);
+  goTo(galaxy, sunOf(cosmos.cycle.matter, dot, seed, shown), laid);
   if (galaxy.visit !== null) galaxy.visit.arrive = 1;
-  holdFar(galaxy, values);
+  holdFar(galaxy, laid);
   state.galaxy = galaxy;
   state.dot = dot;
   state.seed = seed;
@@ -91,8 +181,8 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   // STARFIELDPLUS lets its own (its `stillSteps`).
   if (env.still === true) {
     for (let n = 0; n < starfieldplusEngine.stillSteps; n += 1) {
-      starfieldplusEngine.step(galaxy, values, env);
-      holdFar(galaxy, values);
+      starfieldplusEngine.step(galaxy, laid, env);
+      holdFar(galaxy, laid);
     }
     settle(state);
   }
@@ -130,7 +220,7 @@ export function atFarEnd(state: OmegaState, values: Values): boolean {
   const galaxy = state.galaxy;
   const visit = galaxy?.visit ?? null;
   if (galaxy === null || visit === null || visit.planet >= 0) return false;
-  return visit.zoom >= zoomMost(galaxy, visit, values) * 0.999;
+  return visit.zoom >= zoomMost(galaxy, visit, galaxyValues(state, values)) * 0.999;
 }
 
 function settle(state: OmegaState): void {
@@ -138,6 +228,7 @@ function settle(state: OmegaState): void {
   else if (state.rung === 'out') {
     state.rung = 'cosmos';
     state.galaxy = null;
+    state.phase = null;
     // Kept, no longer pinned: the keep may let it go when it needs the room.
     leaveGalaxy(state.seed);
   }
@@ -149,8 +240,18 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, env);
   const galaxy = state.galaxy;
   if (galaxy !== null) {
-    starfieldplusEngine.step(galaxy, values, env);
-    if (state.rung === 'in') holdFar(galaxy, values);
+    // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
+    const phase = state.phase;
+    if (phase !== null && phase !== undefined && state.rung === 'galaxy') {
+      phase.tick += 1;
+      if (phase.tick >= PHASE_EVERY) {
+        phase.tick = 0;
+        rephase(state, values);
+      }
+    }
+    const gv = galaxyValues(state, values);
+    starfieldplusEngine.step(galaxy, gv, env);
+    if (state.rung === 'in') holdFar(galaxy, gv);
   }
   if (state.rung === 'in' || state.rung === 'out') {
     state.fade += 1;
@@ -165,14 +266,14 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     return;
   }
   if (state.rung === 'galaxy') {
-    starfieldplusEngine.render(galaxy, values, pixels, palette, env);
+    starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
     return;
   }
   if (state.under === null || state.under.length !== pixels.length) state.under = new Uint32Array(pixels.length);
   const under = state.under;
   under.fill(0);
   cyclicalEngine.render(state.cosmos, values, under, palette, env);
-  starfieldplusEngine.render(galaxy, values, pixels, palette, env);
+  starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
   // Row by row, the dither's four columns worked out once a row (no division per cell: this runs on every cell of a frame).
   const share = galaxyShare(state) * 16;
   const w = env.w;
@@ -221,7 +322,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     climb(state, values, env);
     return;
   }
-  starfieldplusEngine.action?.(galaxy, action, values, env);
+  starfieldplusEngine.action?.(galaxy, action, galaxyValues(state, values), env);
 }
 
 /** Roman numerals for a planet's place round its sun, as the site names them (`TOVUM-29 III`). */
@@ -251,6 +352,29 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number): string | n
   return `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
 }
 
+/** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */
+function scaleReading(state: OmegaState): Reading {
+  return { id: 'scale', label: 'SCALE', value: scaleOf(state), most: SCALES.length - 1, quiet: true };
+}
+
+/**
+ * Inside a galaxy (push 3): the scale, the dot's own stage (an index of fate.ts's STAGES) and the years since it lit, and the
+ * galaxy's time rate (sim seconds a real second: TIME's speed on GALAXY_DAY_S, negative running BACKWARDS), for the readout's
+ * words (`fate.ts` wordsOf, `time-scale.ts` scaleWords).
+ */
+function galaxyReadings(state: OmegaState, values: Values): Reading[] {
+  const out: Reading[] = [scaleReading(state)];
+  const phase = state.phase;
+  if (phase !== null && phase !== undefined && state.seed !== HOME_SEED) {
+    out.push({ id: 'galaxy-stage', label: 'STAGE', value: STAGES.indexOf(phase.place.stage), most: STAGES.length - 1, quiet: true });
+    out.push({ id: 'galaxy-age', label: 'AGE', value: phase.place.age, most: 1, quiet: true });
+    out.push({ id: 'galaxy-years', label: 'YEARS', value: phase.place.years, most: Math.max(1, phase.place.years), quiet: true });
+  }
+  const speed = typeof values.time === 'number' ? values.time : 1;
+  out.push({ id: 'galaxy-rate', label: 'RATE', value: (values.backwards === true ? -1 : 1) * speed * GALAXY_DAY_S, most: 3 * GALAXY_DAY_S, quiet: true });
+  return out;
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   id: 'cyclical',
   cell: (values) => cyclicalEngine.cell(values),
@@ -261,7 +385,7 @@ export const omegaEngine: Engine<OmegaState> = {
   action: actOmega,
   press: (state, x, y, values, env, move) => {
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
-    else if (state.rung === 'galaxy' && state.galaxy !== null) starfieldplusEngine.press?.(state.galaxy, x, y, values, env, move);
+    else if (state.rung === 'galaxy' && state.galaxy !== null) starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
   },
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
@@ -269,7 +393,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] =>
     state.galaxy !== null && state.rung === 'galaxy'
-      ? (starfieldplusEngine.meters?.(state.galaxy, values, env) ?? [])
-      : (cyclicalEngine.meters?.(state.cosmos, values, env) ?? []),
+      ? [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...galaxyReadings(state, values)]
+      : [...(cyclicalEngine.meters?.(state.cosmos, values, env) ?? []), scaleReading(state)],
   stillSteps: 2,
 };

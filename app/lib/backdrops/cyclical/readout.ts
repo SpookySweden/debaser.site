@@ -1,4 +1,5 @@
 import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt, phaseAt } from './cycle';
+import { STAGES, wordsOf } from './fate';
 
 /**
  * CYCLICAL OMEGA's corner readout, in words (SPEC-starfield-2.md, "The phase readout", Luke's "CYCLICAL OMEGA + phase
@@ -84,5 +85,26 @@ export function readoutAt(
             return `CYCLE ${pane.n} · ${phaseAt(pane.f).word}`;
           })
         : [],
+  };
+}
+
+/** The scales the readout names after the phase (push 3), as OMEGA's quiet `scale` reading's value (dive.ts `scaleOf`). */
+export const SCALES = ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'] as const;
+
+/**
+ * What OMEGA's quiet readings (dive.ts, push 3) add to the readout: the scale in view, named after the phase in the title; inside
+ * a galaxy that is not home, the dot's own stage in words (`THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`: why it looks as it
+ * does, which is not the shared phase); and the galaxy's time rate for the time scale's line (null: the cosmos's).
+ */
+export function galaxyLines(meters: readonly { id: string; value: number }[]): { scale: string | null; galaxy: string | null; rate: number | null } {
+  const of = (id: string) => meters.find((meter) => meter.id === id)?.value;
+  const scale = of('scale');
+  const stage = of('galaxy-stage');
+  const rate = of('galaxy-rate');
+  const named = stage === undefined ? undefined : STAGES[stage];
+  return {
+    scale: scale === undefined ? null : (SCALES[scale] ?? null),
+    galaxy: named === undefined ? null : `THIS GALAXY · ${wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years: of('galaxy-years') ?? 0 })}`,
+    rate: rate === undefined ? null : rate,
   };
 }

@@ -487,7 +487,9 @@ function KnobList({ tab, panel }: { tab: string; panel: Panel }) {
 const TITLE_READINGS = 24;
 
 function Meters({ inTitle, numbers }: { inTitle: boolean; numbers: boolean }) {
-  const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
+  const all = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
+  // A quiet reading is for the page's own use (CYCLICAL OMEGA's readout), not a meter of the window's.
+  const meters = all.filter((meter) => meter.quiet !== true);
   if (meters.length === 0) return null;
   return (
     <span className={`flex items-end gap-x-4 text-label text-ink${inTitle ? '' : ' ml-auto w-full flex-wrap justify-end gap-y-1'}`} data-backdrop-meters="">

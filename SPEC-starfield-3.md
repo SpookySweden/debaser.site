@@ -591,6 +591,48 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   place, so system 12 of two galaxies shares its surface rolls while its sun, orbits and planets differ (STARFIELDPLUS's to
   change, if wanted).
 
+### Push 3: the phase decides what is there; the label names the scale (2026-12-07, CYCLICAL)
+- **What Luke sees.** A dot's galaxy now looks its age, by the dot's own stage on its rails (not the universe's shared
+  phase: two dots side by side at one moment can be a young galaxy and a dying one). Diving into a dot that is still dark
+  (UNLIT, before its spark) finds a nearly empty, dim galaxy; a YOUNG dot's galaxy is the brightest, full of hot suns; as a
+  dot burns and fades its galaxy has fewer and dimmer suns, more white dwarfs and bigger, more numerous black holes eating
+  systems; a SPENT or SWALLOWED dot's galaxy is mostly holes and dwarfs. It keeps ageing while you are in it, read again about
+  once a second. The HOME galaxy is always alive: your own look, whatever its dot's stage. The corner label's title names
+  the scale in view after the phase (`... · COSMOS` on the web, `· GALAXY` at the far end of the PULL-BACK, `· SYSTEM`
+  closer than zoom 8 round a sun, `· PLANET` while a planet is followed), and inside a galaxy that is not home a line says
+  why it looks as it does: `THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`. The time scale's line inside a galaxy reads the
+  galaxy's own rate (TIME's speed at one day a second), not the cosmos's.
+- **How** (`cyclical/dive.ts`): at the dive, and then every `PHASE_EVERY` (60) steps, `dotPlace` reads the dot's own fate
+  at the cosmos's moment (`fate.ts` `fateAt` on its rails, PORTABLE: FATE), and `phaseLayer` (`phase-layer.ts`, PORTABLE:
+  PHASE) lays its stage over the reader's holes, systems and glow; STARFIELDPLUS steps, draws and answers presses with those
+  laid values (`galaxyValues`; the reader's own are never written). The age goes to STARFIELDPLUS's R3 (`newStars(..., { age })`
+  when the galaxy is made, `ageStars` when the age moves by 0.02 or the stage changes): dwarfs, holes grown by copy from
+  `holesBorn`. An unlit galaxy is dark (holes none, systems at their least, no glow, no age). Home: `phaseLayer`'s home is
+  neutral, no age.
+- **D7 over the SPEC's "POINT B still":** Luke's word is that the simulation keeps running when zoomed in, so a galaxy always
+  steps (the phase layer's `stepped` is ignored by OMEGA); the dive check holds a spent dot's sim time moving (the plant
+  "POINT B frozen inside" is red). The SPEC's "POINT B frames identical" proof is dropped by D7.
+- **The readings are quiet** (`engine.ts` `Reading.quiet`): OMEGA hands the label `scale`, `galaxy-stage`, `galaxy-age`,
+  `galaxy-years` and `galaxy-rate` as readings marked quiet, which the settings window's meters skip (they are the label's).
+  `SCALES` and `galaxyLines` live in `readout.ts`, the page's, so the label never pulls the engine into the page.
+- **The time convention** (`GALAXY_DAY_S`, 86,400 sim seconds a real second at TIME 1x): STARFIELDPLUS's orbits read as a
+  day a second, TERRAIN's own reading. A choice, stated, as `CYCLE_YEARS` is the cosmos's. Easing the rate by height near a
+  planet's ground (`terrainEase`, `starfieldplus/terrain/time.ts`) needs TERRAIN's camera height, so it comes with
+  `features.terrain` in push 7.
+- **Proof.** `Temp/check-cyclical-dive.cjs` section 8: dots of at least five stages across seven moments, each dive's stage
+  the dot's own, its laid values `phaseLayer`'s, its galaxy's age the layer's, unlit dark, young the brightest; two dots of two
+  stages at one moment two looks (not the shared phase); one dot's life from young to 0.86 inside its galaxy in 0.02 steps: at
+  least three stages, holes never fewer and never smaller, systems and glow never more, dwarfs never fewer and rising; a spent
+  dot's sim time moving (D7); the scale 1, 2, 3 (GALAXY, SYSTEM, PLANET) and COSMOS on the web; the label's words and the rate
+  (86,400; -172,800 at TIME 2 BACKWARDS); home neutral with no stage named (taken at the latest moment its patch still has a dot
+  of the web: by 0.7 all of them can be swallowed). The cherry-picked `check-cyclical-fate` and `check-cyclical-phase` green.
+  Plants: `mutate-dive` 34 of 34 red (9 new: the phase ignored, the galaxy made without its age, the stage never read again,
+  every dot read as dot 0, holes shrinking, POINT B frozen inside, no PLANET, the readings drawn among the meters, the label
+  keeping the cosmos's time line). Drive step 10: the title's scale at the landing (GALAXY), a followed planet (PLANET) and
+  back on the web (COSMOS), and a galaxy that is not home naming its own stage.
+- **Not yet:** the realm's pulse in a galaxy's holes (the SPEC's "too"; with push 4's gravity, where holes become bodies);
+  THEME's colours inside a galaxy.
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.
@@ -608,6 +650,7 @@ Later STARFIELDPLUS additions that sit behind its switches (terrain, sky sound) 
 | A galaxy of its own per dot | yes: seeded by where the dot started, the HOME patch THE universe, kept loaded | push 2b (R1's `{ systems, holes }`) |
 | SKY SOUND (R1205-18, OMEGA only: STARFIELDPLUS frozen without it) | yes: OMEGA's own LOOK knob SKY SOUND (0 to 100 %, 0 as it comes, PARTY never turns it up); every galaxy state made with `features: { skySound: true }`, so STARFIELDPLUS's meters carry its readings while the knob is up; `check-cyclical-dive` section 5 and two plants (`mutate-dive` 25 of 25) | push 2b; STARFIELD's drive of the sound on OMEGA after |
 | The frame governor (D9 (b)) | the cosmos only, climbing back after a quiet minute; inside a galaxy, none yet | push 2b; a galaxy's rungs D9 (a), later |
-| Sim time and speed (`simRate`, `simTime`, R7) | STARFIELDPLUS's own time inside, never frozen; SANDBOX's clock is the cosmos's | push 3: `simRate` fed by `easedRate`, on the time scale |
+| Sim time and speed (`simRate`, `simTime`, R7) | yes: STARFIELDPLUS's own time inside, never frozen (D7: a spent dot's galaxy still steps); the time scale's line reads the galaxy's rate (TIME at one day a second, `GALAXY_DAY_S`); SANDBOX's clock is the cosmos's | push 3; eased near the ground (`terrainEase`) with `features.terrain`, push 7 |
+| A galaxy's age (R3 `ageStars`, `newStars`'s `age`) | yes: the dot's own stage laid over the look, the age through R3 (dwarfs, holes grown), read again each second; home always alive | push 3 |
 | THEME's STARFIELDPLUS colours inside a galaxy | OMEGA's colours | later |
 | Thrown bodies (SANDBOX_MOST_STEP) | not yet | push 3 (MOVE) |
