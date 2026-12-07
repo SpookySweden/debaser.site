@@ -5,7 +5,6 @@ import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
 import { makeLiveStepper } from './live-step';
-import { pairsOrOctree } from './octree';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
@@ -290,10 +289,11 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
   return live(newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
 }
 
-/** Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160; R4's `mostFree`). */
-export const LIVE_MOST = 1000;
-/** Push 4: up to this many live bodies every pair is worked out exactly; past it Barnes-Hut (all pairs at 1000 is ~3 frames' budget). */
-export const LIVE_PAIRS_MOST = 400;
+/**
+ * Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160; R4's `mostFree`). 500 on the
+ * CPU's all pairs (coordinator-1206: about what a frame's budget holds); more comes with the card path (gpu-gravity.ts).
+ */
+export const LIVE_MOST = 500;
 
 /**
  * Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap): every
@@ -301,7 +301,7 @@ export const LIVE_PAIRS_MOST = 400;
  */
 function live(galaxy: StarState): StarState {
   galaxy.sb.mostFree = LIVE_MOST;
-  galaxy.sb.stepper = makeLiveStepper({ forces: pairsOrOctree(0.5, LIVE_PAIRS_MOST) });
+  galaxy.sb.stepper = makeLiveStepper();
   return galaxy;
 }
 

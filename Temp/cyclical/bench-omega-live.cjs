@@ -16,7 +16,7 @@ const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0 });
 const env = { w: 228, h: 128, pointer: { x: 114, y: 64, down: false }, solids: [], random: Math.random, ground: 0 };
 let seed = 7;
 const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-const ONLY = process.argv[2] ? [Number(process.argv[2])] : [0, 200, 400, 600, 1000];
+const ONLY = process.argv[2] ? [Number(process.argv[2])] : [0, 200, 400, 500];
 for (const n of ONLY) {
   const engine = O.omegaEngine;
   const state = engine.init(env, v);

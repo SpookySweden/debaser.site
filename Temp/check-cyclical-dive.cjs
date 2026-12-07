@@ -27,7 +27,7 @@
  *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
  *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
- *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to 1000 live bodies (STARFIELDPLUS's own skies MOST_FREE), LIVE counts
+ *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to LIVE_MOST (500) live bodies (STARFIELDPLUS's own MOST_FREE), LIVE counts
  *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
  *
  * Compiled fresh on every run:
@@ -1003,7 +1003,7 @@ const settled = (state, values, env, most = 200) => {
   ok(S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) === home && G.MADE.ahead === ahead, `the HOME dot's galaxy is never made ahead (${G.MADE.ahead - ahead})`);
 }
 
-// 11. Push 4, LIVE GRAVITY inside a galaxy: an OMEGA galaxy holds up to 1000 live bodies (STARFIELDPLUS's own skies keep
+// 11. Push 4, LIVE GRAVITY inside a galaxy: an OMEGA galaxy holds up to LIVE_MOST (500) live bodies (STARFIELDPLUS's own skies keep
 // MOST_FREE); the corner's LIVE reading counts them; the rewind ring is new at each dive and ticks once a second inside the
 // galaxy, the untouched galaxy too; [ < ] puts a crash back (two bodies whole again) and, pressed on, the galaxy as it was
 // made; in the cosmos it does nothing.
@@ -1023,7 +1023,7 @@ const settled = (state, values, env, most = 200) => {
   settled(state, v, env);
   ok(state.rung === 'galaxy', 'dived into a galaxy');
   const sb = () => state.galaxy.sb;
-  ok(O.LIVE_MOST === 1000 && sb().mostFree === 1000 && PW.freeCap(sb()) === 1000, `an OMEGA galaxy holds up to 1000 live bodies (${sb().mostFree})`);
+  ok(O.LIVE_MOST === 500 && sb().mostFree === O.LIVE_MOST && PW.freeCap(sb()) === O.LIVE_MOST, `an OMEGA galaxy holds up to 500 live bodies (${sb().mostFree})`);
   const own = ST.newStars(w, h);
   ok(own.sb.mostFree === PW.MOST_FREE && own.sb.stepper === null, `STARFIELDPLUS's own sky keeps MOST_FREE (${own.sb.mostFree}) and its own stepper`);
   ok(typeof sb().stepper === 'function', 'an OMEGA galaxy has the live stepper');
@@ -1034,7 +1034,7 @@ const settled = (state, values, env, most = 200) => {
   const ring = () => state.rewind.snaps.length;
   ok(sb().touched === false && ring() >= 2, `the ring ticks once a second inside the galaxy, untouched too (${ring()} kept over 130 steps)`);
   const live = () => engine.meters(state, v, env).find((r) => r.id === 'galaxy-live');
-  ok(live() !== undefined && live().value === 0 && live().most === 1000 && live().quiet === true, 'the LIVE reading: 0 of 1000, quiet');
+  ok(live() !== undefined && live().value === 0 && live().most === O.LIVE_MOST && live().quiet === true, 'the LIVE reading: 0 of 500, quiet');
   // Two planets far out of the systems' way, heading slowly into each other (a crash well over one press of [ < ] away).
   const at = (x) => ({ x, y: 1200, z: 1200 });
   PW.addFree(sb(), PW.PLANET, at(1175), { x: 1, y: 0, z: 0 }, 1, 1, 0.3, 0);
@@ -1071,9 +1071,9 @@ const settled = (state, values, env, most = 200) => {
     }
     ok(sb().free.length === 0, 'and rewound away');
   }
-  // 1000 at once: the 1001st takes the oldest's place.
-  for (let k = 0; k < 1100; k += 1) PW.addFree(sb(), PW.PLANET, { x: -1000 + (k % 20) * 10, y: -1000 + Math.floor(k / 20) * 10, z: 1300 }, { x: 0, y: 0, z: 0 }, 0.1, 0.5, 0.5, 0);
-  ok(sb().free.length === 1000 && live().value === 1000, `1100 added, 1000 held (${sb().free.length})`);
+  // LIVE_MOST at once: one more takes the oldest's place.
+  for (let k = 0; k < O.LIVE_MOST + 100; k += 1) PW.addFree(sb(), PW.PLANET, { x: -1000 + (k % 20) * 10, y: -1000 + Math.floor(k / 20) * 10, z: 1300 }, { x: 0, y: 0, z: 0 }, 0.1, 0.5, 0.5, 0);
+  ok(sb().free.length === O.LIVE_MOST && live().value === O.LIVE_MOST, `${O.LIVE_MOST + 100} added, ${O.LIVE_MOST} held (${sb().free.length})`);
   // A new dive starts a new ring.
   // ESC: a visit is left first, then the open sky climbs.
   for (let k = 0; k < 3 && state.rung === 'galaxy'; k += 1) engine.action(state, 'wide', v, env);
