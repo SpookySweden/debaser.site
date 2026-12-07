@@ -60,7 +60,7 @@ function fileFor(url) {
   if (!path.extname(file) && fs.existsSync(`${file}.js`)) file = `${file}.js`;
   else if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
     // A folder's index, served at the folder's own address: its relative imports are made absolute so they resolve inside it.
-    const text = fs.readFileSync(path.join(file, 'index.js'), 'utf8').replace(/(froms+['"])(.{1,2}/[^'"]*)(['"])/g, (_, a, spec, b) => `${a}${path.posix.normalize(`${p}/${spec}`)}${b}`);
+    const text = fs.readFileSync(path.join(file, 'index.js'), 'utf8').replace(/(from\s+['"])(\.{1,2}\/[^'"]*)(['"])/g, (_, a, spec, b) => `${a}${path.posix.normalize(`${p}/${spec}`)}${b}`);
     return { body: text, type: 'text/javascript' };
   }
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
@@ -89,10 +89,10 @@ function fileFor(url) {
       if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text());
     });
     page.on('requestfailed', (r) => {
-      if (//(out|three)//.test(r.url())) errors.push(`request failed: ${r.url()} ${r.failure() && r.failure().errorText}`);
+      if (/\/(out|three)\//.test(r.url())) errors.push(`request failed: ${r.url()} ${r.failure() && r.failure().errorText}`);
     });
     page.on('response', (r) => {
-      if (r.status() >= 400 && //(out|three)//.test(r.url())) errors.push(`${r.status()} ${r.url()}`);
+      if (r.status() >= 400 && /\/(out|three)\//.test(r.url())) errors.push(`${r.status()} ${r.url()}`);
     });
     await Promise.race([
       page.waitForFunction(() => window.__bench && window.__bench.done, null, { timeout: 11 * 60_000, polling: 1000 }),
