@@ -39,14 +39,14 @@ const REAL = path.join(TERRAIN, 'subrivers.ts');
 const SRC = process.env.SUBRIVERS_SRC || REAL;
 
 /** The biggest change of `river` (and of carve) between points 1e-6 apart at footprint 2e-5. */
-const SEAM_RIVER = 0.3;
+const SEAM_RIVER = 0.2;
 const SEAM_CARVE = 0.004;
 /** The share of channel pixels on a cell edge (within 0.03 of a cell), at most (chance alone is about 0.12). */
 const GRID_SHARE = 0.4;
 /** How much longer than straight a branch is in real space, at least (median). */
 const WIND_MIN = 1.1;
 /** The biggest change in `river` at a point between footprints 1% apart. */
-const FADE_STEP = 0.12;
+const FADE_STEP = 0.06;
 /** Of the points really under the sea, the share that may show a stream at most (the coarse grid's coast is 110 km a cell). */
 const SEA_SHARE = 0.02;
 /** UNDERFOOT: the share of a patch the streams cover, and the share of their pixels joined to a net channel, at least. */
@@ -321,83 +321,21 @@ const quietCells = cellsA.filter((s) => {
   return tA.height[s] >= 0.02 && tA.rain[s] >= 0.5;
 });
 assert.ok(quietCells.length >= 8, `quiet land cells for patches (${quietCells.length})`);
-const patches = [];
-for (const s of spread(quietCells, 80)) {
-  if (patches.length >= 6) break;
-  const pt = patchOf(tA, s);
-  if (pt) patches.push(pt);
-}
-assert.equal(patches.length, 6, 'six patches whose channel can be found in real space');
+let patchesMade = null;
+/** Six 0.01 rad patches of land, built on first use (they take a minute). */
+const getPatches = () => {
+  if (patchesMade) return patchesMade;
+  const patches = [];
 
-/* ------------------------------------------------------------------ SAME */
-{
-  const text = fs.readFileSync(SRC, 'utf8');
-  assert.ok(!/Math\.random/.test(text), 'subrivers.ts uses Math.random');
-  // Points on land with streams in A: a patch of three cells' trees.
-  const pts = [];
-  for (const pt of patches) {
-    for (let k = 0; k < NPX * NPX; k += 97) pts.push([pt.pts[k * 3], pt.pts[k * 3 + 1], pt.pts[k * 3 + 2]]); // mostly bare ground
-    let got = 0;
-    for (let k = 0; k < NPX * NPX && got < 1200; k += 1) if (pt.sub[k] > 0.05 && k % 3 === 0 && ++got) pts.push([pt.pts[k * 3], pt.pts[k * 3 + 1], pt.pts[k * 3 + 2]]);
+  for (const s of spread(quietCells, 80)) {
+    if (patches.length >= 6) break;
+    const pt = patchOf(tA, s);
+    if (pt) patches.push(pt);
   }
-  const outA = S.makeSubOut();
-  const run = (net, order) => {
-    const res = new Array(pts.length);
-    for (const i of order) {
-      outA.river = 9;
-      S.subriverAt(net, pts[i][0], pts[i][1], pts[i][2], 2e-5, outA);
-      res[i] = [outA.river, outA.flow, outA.width, outA.carve];
-    }
-    return res;
-  };
-  const fwd = pts.map((_, i) => i);
-  const rev = [...fwd].reverse();
-  const a1 = run(tA, fwd);
-  const b1 = run(tB, fwd); // other world, same points, between the runs of A (the cache holds B's trees meanwhile)
-  const a2 = run(tA, rev);
-  assert.deepEqual(a2, a1, 'the same points give different numbers on a second run (the cache or an order matters)');
-  let on = 0;
-  let differ = 0;
-  for (let i = 0; i < pts.length; i += 1) {
-    if (a1[i][0] > 0.05 || b1[i][0] > 0.05) on += 1;
-    if (Math.abs(a1[i][0] - b1[i][0]) > 0.05) differ += 1;
-  }
-  assert.ok(on > 100, `points with streams in one of two worlds (${on})`);
-  assert.ok(differ / on > 0.5, `two worlds' streams differ (${differ} of ${on} points)`);
-  // A tree twice, and in two worlds.
-  const s = cellsA[100];
-  const t1 = treeOf(tA, s);
-  const t2 = treeOf(tA, s);
-  assert.deepEqual(Array.from(t1.buf.subarray(0, t1.count * S.SUB_STRIDE)), Array.from(t2.buf.subarray(0, t2.count * S.SUB_STRIDE)), 'a tree grown twice differs');
-  // The same cell index with the other world's seed grows another tree (the heads move).
-  const fake = Object.assign(Object.create(Object.getPrototypeOf(tA)), tA, { world: Object.assign({}, tA.world, { seed: tA.world.seed + 1 }) });
-  const t3 = treeOf(fake, s);
-  assert.notDeepEqual(Array.from(t1.buf.subarray(0, 24)), Array.from(t3.buf.subarray(0, 24)), 'another seed grows the same tree');
-  lines.push(`SAME ok: ${pts.length} points twice (and between, in the other world): equal; ${on} points with streams in either world, ${differ} differ; a tree twice equal, another seed another tree; no Math.random`);
-}
-
-/* ------------------------------------------------------------------ FROZEN */
-{
-  const sums = (net) => ['P', 'area', 'fp', 'nbr', 'height', 'filled', 'rain', 'down', 'flow', 'lake', 'tEnd'].map((k) => net[k].reduce((a, v) => (a * 31 + v * 1000003 + 7) % 1e15, 7));
-  const snap = (net) => JSON.stringify([sums(net), net.baked, net.active, net.n, net.cells, net.maxFlow, net.world.seed]);
-  const frozen = Object.freeze(Object.assign({}, tA, { world: Object.freeze(Object.assign({}, tA.world)) }));
-  const before = snap(frozen);
-  const out = S.makeSubOut();
-  const pa = P.fibonacci(4000);
-  for (let rep = 0; rep < 50; rep += 1) {
-    for (let i = 0; i < 4000; i += 1) {
-      for (const fp of [4e-5, 2e-6]) S.subriverAt(frozen, pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2], fp, out);
-    }
-  }
-  // Calls in the worst place for it: on and near streams.
-  for (const s of spread(cellsA, 40)) {
-    const m = mainOf(tA, s);
-    for (let k = 0; k < 100; k += 1) S.subriverAt(frozen, m.a[0] + k * 1e-5, m.a[1] - k * 7e-6, m.a[2] + k * 3e-6, 1e-5, out);
-    treeOf(frozen, s);
-  }
-  assert.equal(snap(frozen), before, 'a call changed the net');
-  lines.push('FROZEN ok: 400,000 calls on a frozen net (and world): every array of the net has the same sum');
-}
+  assert.equal(patches.length, 6, 'six patches whose channel can be found in real space');
+  patchesMade = patches;
+  return patches;
+};
 
 /* ------------------------------------------------------------------ JOINED */
 {
@@ -524,8 +462,32 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
   lines.push(`HANDED ok: ${joins} joins over ${trees.length} trees: the most any carries ${most.toFixed(3)} (LINE_HALF ${R.LINE_HALF}); worst join ${(worstJoin * 100).toFixed(0)}% of its parent's flow there; children together at most ${(worstShare * 100).toFixed(0)}% of the head flow; ${good}/${tested} points on branches report their place's flow, ${rising}/${runs} branches rise downstream`);
 }
 
+/* ------------------------------------------------------------------ FROZEN */
+{
+  const sums = (net) => ['P', 'area', 'fp', 'nbr', 'height', 'filled', 'rain', 'down', 'flow', 'lake', 'tEnd'].map((k) => net[k].reduce((a, v) => (a * 31 + v * 1000003 + 7) % 1e15, 7));
+  const snap = (net) => JSON.stringify([sums(net), net.baked, net.active, net.n, net.cells, net.maxFlow, net.world.seed]);
+  const frozen = Object.freeze(Object.assign({}, tA, { world: Object.freeze(Object.assign({}, tA.world)) }));
+  const before = snap(frozen);
+  const out = S.makeSubOut();
+  const pa = P.fibonacci(4000);
+  for (let rep = 0; rep < 50; rep += 1) {
+    for (let i = 0; i < 4000; i += 1) {
+      for (const fp of [4e-5, 2e-6]) S.subriverAt(frozen, pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2], fp, out);
+    }
+  }
+  // Calls in the worst place for it: on and near streams.
+  for (const s of spread(cellsA, 40)) {
+    const m = mainOf(tA, s);
+    for (let k = 0; k < 100; k += 1) S.subriverAt(frozen, m.a[0] + k * 1e-5, m.a[1] - k * 7e-6, m.a[2] + k * 3e-6, 1e-5, out);
+    treeOf(frozen, s);
+  }
+  assert.equal(snap(frozen), before, 'a call changed the net');
+  lines.push('FROZEN ok: 400,000 calls on a frozen net (and world): every array of the net has the same sum');
+}
+
 /* ------------------------------------------------------------------ SEAMLESS */
 {
+  const patches = getPatches();
   const out1 = S.makeSubOut();
   const out2 = S.makeSubOut();
   const fp = 2e-5;
@@ -608,8 +570,57 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
   lines.push(`SEAMLESS ok: ${onFaceEdge} stream points over cube edges, ${onCellEdge} over cell edges, ${anywhere} on land (1e-6 apart): worst river step ${worstRiver.toFixed(3)} (bound ${SEAM_RIVER}), worst carve step ${worstCarve.toFixed(5)} (bound ${SEAM_CARVE})`);
 }
 
+/* ------------------------------------------------------------------ SAME */
+{
+  const patches = getPatches();
+  const text = fs.readFileSync(SRC, 'utf8');
+  assert.ok(!/Math\.random/.test(text), 'subrivers.ts uses Math.random');
+  // Points on land with streams in A: a patch of three cells' trees.
+  const pts = [];
+  for (const pt of patches) {
+    for (let k = 0; k < NPX * NPX; k += 97) pts.push([pt.pts[k * 3], pt.pts[k * 3 + 1], pt.pts[k * 3 + 2]]); // mostly bare ground
+    let got = 0;
+    for (let k = 0; k < NPX * NPX && got < 1200; k += 1) if (pt.sub[k] > 0.05 && k % 3 === 0 && ++got) pts.push([pt.pts[k * 3], pt.pts[k * 3 + 1], pt.pts[k * 3 + 2]]);
+  }
+  const outA = S.makeSubOut();
+  const run = (net, order) => {
+    const res = new Array(pts.length);
+    for (const i of order) {
+      outA.river = 9;
+      S.subriverAt(net, pts[i][0], pts[i][1], pts[i][2], 2e-5, outA);
+      res[i] = [outA.river, outA.flow, outA.width, outA.carve];
+    }
+    return res;
+  };
+  const fwd = pts.map((_, i) => i);
+  const rev = [...fwd].reverse();
+  const a1 = run(tA, fwd);
+  const b1 = run(tB, fwd); // other world, same points, between the runs of A (the cache holds B's trees meanwhile)
+  const a2 = run(tA, rev);
+  assert.deepEqual(a2, a1, 'the same points give different numbers on a second run (the cache or an order matters)');
+  let on = 0;
+  let differ = 0;
+  for (let i = 0; i < pts.length; i += 1) {
+    if (a1[i][0] > 0.05 || b1[i][0] > 0.05) on += 1;
+    if (Math.abs(a1[i][0] - b1[i][0]) > 0.05) differ += 1;
+  }
+  assert.ok(on > 100, `points with streams in one of two worlds (${on})`);
+  assert.ok(differ / on > 0.5, `two worlds' streams differ (${differ} of ${on} points)`);
+  // A tree twice, and in two worlds.
+  const s = cellsA[100];
+  const t1 = treeOf(tA, s);
+  const t2 = treeOf(tA, s);
+  assert.deepEqual(Array.from(t1.buf.subarray(0, t1.count * S.SUB_STRIDE)), Array.from(t2.buf.subarray(0, t2.count * S.SUB_STRIDE)), 'a tree grown twice differs');
+  // The same cell index with the other world's seed grows another tree (the heads move).
+  const fake = Object.assign(Object.create(Object.getPrototypeOf(tA)), tA, { world: Object.assign({}, tA.world, { seed: tA.world.seed + 1 }) });
+  const t3 = treeOf(fake, s);
+  assert.notDeepEqual(Array.from(t1.buf.subarray(0, 24)), Array.from(t3.buf.subarray(0, 24)), 'another seed grows the same tree');
+  lines.push(`SAME ok: ${pts.length} points twice (and between, in the other world): equal; ${on} points with streams in either world, ${differ} differ; a tree twice equal, another seed another tree; no Math.random`);
+}
+
 /* ------------------------------------------------------------------ UNDERFOOT */
 {
+  const patches = getPatches();
   const reportCover = [];
   let pixelsAll = 0;
   let joinedAll = 0;
@@ -690,11 +701,12 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
   const enough = reportCover.filter((v) => v >= COVER_MIN).length;
   assert.ok(typical >= COVER_MIN && typical <= COVER_MAX, `the patches' streams cover ${(typical * 100).toFixed(2)}% on average (wanted ${COVER_MIN * 100}% to ${COVER_MAX * 100}%): ${reportCover.map((v) => (v * 100).toFixed(2)).join(', ')}`);
   assert.ok(joinedAll / pixelsAll >= NET_SHARE, `only ${(100 * joinedAll / pixelsAll).toFixed(0)}% of stream pixels are in pieces that reach a net channel (wanted ${NET_SHARE * 100}%)`);
-  lines.push(`UNDERFOOT ok: ${patches.length} patches of 0.01 rad at fp ${FPU}, ${NPX}x${NPX}: streams cover ${reportCover.map((v) => (v * 100).toFixed(1) + '%').join(', ')} (mean ${(typical * 100).toFixed(1)}%, ${enough} of ${reportCover.length} patches over ${COVER_MIN * 100}%, none over ${COVER_MAX * 100}%; wanted ${COVER_MIN * 100}%-${COVER_MAX * 100}%); ${(100 * joinedAll / pixelsAll).toFixed(0)}% of stream pixels in pieces reaching a net channel (${(100 * joinedByNet / pixelsAll).toFixed(0)}% by riverAt's own drawn pixels alone, its lines break where the chord sags below the surface)`);
+  lines.push(`UNDERFOOT ok: ${patches.length} patches of 0.01 rad at fp ${FPU}, ${NPX}x${NPX}: streams cover ${reportCover.map((v) => (v * 100).toFixed(1) + '%').join(', ')} (mean ${(typical * 100).toFixed(1)}%, ${enough} of ${reportCover.length} patches over ${COVER_MIN * 100}%, none over ${COVER_MAX * 100}%; wanted ${COVER_MIN * 100}%-${COVER_MAX * 100}%); ${(100 * joinedAll / pixelsAll).toFixed(0)}% of stream pixels in pieces reaching a net channel (${(100 * joinedByNet / pixelsAll).toFixed(0)}% by riverAt's own drawn pixels alone)`);
 }
 
 /* ------------------------------------------------------------------ WINDING */
 {
+  const patches = getPatches();
   let onGrid = 0;
   let pixels = 0;
   const step = 2 / tA.n;
@@ -725,14 +737,36 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
   const unwarpFail = 0;
   assert.ok(ratios.length >= 5000, `branches measured (${ratios.length})`);
   void unwarpFail;
+  // The meander of the space they are drawn in moves a point, and more as the footprint shrinks (octaves come in).
+  const pa = P.fibonacci(30000);
+  const moves = [];
+  let finer = 0;
+  let tested = 0;
+  for (let i = 0; i < 30000 && moves.length < 3000; i += 1) {
+    const x = pa[i * 3];
+    const y = pa[i * 3 + 1];
+    const z = pa[i * 3 + 2];
+    if (tA.height[cellOfPoint(tA, x, y, z)] < 0) continue;
+    S.displace(tA, x, y, z, FPU);
+    const d1 = [S.MOVED[0], S.MOVED[1], S.MOVED[2]];
+    moves.push(Math.hypot(d1[0] - x, d1[1] - y, d1[2] - z));
+    S.displace(tA, x, y, z, 3e-3);
+    tested += 1;
+    if (Math.hypot(d1[0] - S.MOVED[0], d1[1] - S.MOVED[1], d1[2] - S.MOVED[2]) > 1e-5) finer += 1;
+  }
+  moves.sort((x, y) => x - y);
+  const moved = moves[Math.floor(moves.length / 2)];
+  assert.ok(moved >= 1e-3, `the meander moves a point only ${moved.toExponential(1)} (median; at least 1e-3)`);
+  assert.ok(finer / tested >= 0.9, `closer in the meander is finer at only ${finer} of ${tested} points`);
   ratios.sort((x, y) => x - y);
   const median = ratios[Math.floor(ratios.length / 2)];
   assert.ok(median >= WIND_MIN, `a branch is ${median.toFixed(3)} times its straight length (median of ${ratios.length}; at least ${WIND_MIN})`);
-  lines.push(`WINDING ok: ${(100 * onGrid / pixels).toFixed(0)}% of ${pixels} stream pixels on a cell edge (bound ${GRID_SHARE * 100}%, chance about 12%); ${ratios.length} branches: median length over straight ${median.toFixed(3)} (lowest tenth ${ratios[Math.floor(ratios.length / 10)].toFixed(3)}, bound ${WIND_MIN})`);
+  lines.push(`WINDING ok: ${(100 * onGrid / pixels).toFixed(0)}% of ${pixels} stream pixels on a cell edge (bound ${GRID_SHARE * 100}%, chance about 12%); ${ratios.length} branches: median length over straight ${median.toFixed(3)} (lowest tenth ${ratios[Math.floor(ratios.length / 10)].toFixed(3)}, bound ${WIND_MIN}); the meander of the drawn space moves a point ${moved.toExponential(1)} (median), and ${finer}/${tested} points move differently at fp 2e-5 than at 3e-3`);
 }
 
 /* ------------------------------------------------------------------ FADE */
 {
+  const patches = getPatches();
   const out = S.makeSubOut();
   const pts = [];
   for (const pt of patches) {
@@ -774,6 +808,27 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
     }
   }
   lines.push(`FADE ok: ${pts.length} stream points descending 4e-3 to 1e-6 in 1% steps: worst step ${worst.toFixed(3)} (bound ${FADE_STEP}); ${appeared} show closer in; exactly 0 at LINE_FP and above for 100,000 more points`);
+}
+
+/* ------------------------------------------------------------------ CARVE */
+{
+  const patches = getPatches();
+  const out = S.makeSubOut();
+  let most = 0;
+  let deep = 0;
+  let n = 0;
+  for (const pt of patches) {
+    for (let k = 0; k < NPX * NPX; k += 5) {
+      if (pt.sub[k] < 0.05) continue;
+      S.subriverAt(tA, pt.pts[k * 3], pt.pts[k * 3 + 1], pt.pts[k * 3 + 2], FPU, out);
+      assert.ok(out.carve >= 0 && out.carve <= S.SUB_CARVE * R.CARVE_MAX + 1e-12, `carve ${out.carve} outside 0 to a quarter of CARVE_MAX (${(S.SUB_CARVE * R.CARVE_MAX).toFixed(4)})`);
+      most = Math.max(most, out.carve);
+      if (out.carve > 0.0002) deep += 1;
+      n += 1;
+    }
+  }
+  assert.ok(n > 300 && deep > 100, `stream points are carved (${deep} of ${n})`);
+  lines.push(`CARVE ok: ${deep} of ${n} stream points carved, deepest ${most.toFixed(5)} (cap ${(S.SUB_CARVE * R.CARVE_MAX).toFixed(4)}, a quarter of CARVE_MAX ${R.CARVE_MAX})`);
 }
 
 /* ------------------------------------------------------------------ DRY */
@@ -898,6 +953,7 @@ assert.equal(patches.length, 6, 'six patches whose channel can be found in real 
   }
   lines.push(`ALLOC ok: heap grew ${(mine / 1e6).toFixed(1)} MB over 400,000 calls against ${(base / 1e6).toFixed(1)} MB for the meander alone`);
 }
+
 
 for (const l of lines) console.log(l);
 console.log(`check-terrain-subrivers: all claims held (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
