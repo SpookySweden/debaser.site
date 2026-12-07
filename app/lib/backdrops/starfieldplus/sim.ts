@@ -115,7 +115,7 @@ export type StarState = {
    * close the last one was (`close`, 1 nearest). The meters carry it to the page while the knob is up. `heard` is the sky's
    * scratch for it. Nothing drawn reads either.
    */
-  hear: { wind: number; storm: number; flashes: number; close: number; slot: number };
+  hear: { wind: number; storm: number; flashes: number; close: number; slot: number; slotLit: number };
   heard: Heard;
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
@@ -308,7 +308,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     camera: newCamera(),
     t: 0,
     simT: 0,
-    hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1 },
+    hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0 },
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     along: 0.6,
     gaze: 0,
@@ -2704,16 +2704,18 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
           skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
           // SKY SOUND (R1205-18; this state's `features.skySound` only, CYCLICAL OMEGA's): the wind and storm where you are, as
-          // much as you are in the air; each slot's flashes counted on the first frame that draws it.
+          // much as you are in the air; each slot's flashes counted once, also those first lit on a later frame of the slot.
           const { hear, heard } = state;
           if (state.features.skySound) {
             hear.wind = heard.near * heard.wind;
             hear.storm = heard.near * heard.storm;
           }
-          if (state.features.skySound && heard.slot !== hear.slot) {
-            hear.slot = heard.slot;
-            if (heard.lit > 0) {
-              hear.flashes += heard.lit;
+          if (state.features.skySound) {
+            // A slot's flashes counted once each, also those that first light on a later frame of the same slot.
+            if (heard.slot !== hear.slot) [hear.slot, hear.slotLit] = [heard.slot, 0];
+            if (heard.lit > hear.slotLit) {
+              hear.flashes += heard.lit - hear.slotLit;
+              hear.slotLit = heard.lit;
               hear.close = 1 - heard.far;
             }
           }

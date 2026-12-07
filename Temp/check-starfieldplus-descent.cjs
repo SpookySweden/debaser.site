@@ -1699,6 +1699,15 @@ let soundLine = '';
   const h4 = newHeard();
   sky({ ground: null }, h4);
   ok(Math.abs(h3.near - 0.5) < 1e-6 && h4.wind === 0 && h4.storm === 0, `SKY SOUND: heard as much as you are in the air (${h3.near.toFixed(2)} halfway into the lights' fade); no weather, no wind or storm`);
+  // A frame with no sky (back up out of the air, or no air) hears nothing: never the last frame's wind (the push review).
+  const stale = [{ d: 0 }, { air: 0 }].map((leave) => {
+    const h = newHeard();
+    sky({ ground: stormy, manmade: true, day: 0 }, h);
+    const was = h.near * (h.wind + h.storm);
+    sky({ ground: stormy, ...leave }, h);
+    return [was, h.near + h.wind + h.storm + h.lit];
+  });
+  ok(stale.every(([was, now]) => was > 0 && now === 0), `SKY SOUND: a frame with no sky hears nothing, not the frame before (${JSON.stringify(stale)})`);
 
   // The flashes heard are the flashes the sky lights: in each lightning slot (its first, brightest moment) lightning drawn in
   // the clouds is always heard (one lit just past the screen's edge or the horizon is heard too: thunder from out of view);

@@ -156,6 +156,13 @@ function streak(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
  * `heard`, when given, is filled with what SKY SOUND hears of this sky (R1205-18): it changes nothing drawn.
  */
 export function skyLights(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number, heard?: Heard): void {
+  if (heard !== undefined) {
+    // Heard nothing unless this sky is drawn (no air, not down in it: silence, never the last frame's wind).
+    heard.near = 0;
+    heard.wind = 0;
+    heard.storm = 0;
+    heard.lit = 0;
+  }
   if (d <= 0 || air <= 0 || r <= 0) return;
   const thick = clamp01(air / 0.017);
   // No cut: the lights fade in over the first stretch of the way down, as the sky bands do.

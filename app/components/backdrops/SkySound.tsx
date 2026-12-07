@@ -26,8 +26,8 @@ const QUIET_STOP = 600;
  * front has a SKY SOUND knob above 0. Only CYCLICAL OMEGA does (2026-12-06: STARFIELDPLUS is frozen; its galaxies have
  * `features.skySound` and its def the knob); every other background costs nothing here. No sound engine is made, nor any
  * node, until there is a fresh reading AND the page has been pressed (the site's rule); the tab hidden or the readings stale
- * stops every node; nothing heard (out of the air) hushes everything at once and stops the nodes 0.6 s on. No picture: a
- * hidden mark says what it is doing, for the drive (`data-sky-sound`: off, hidden, quiet, waiting, playing;
+ * stops every node; nothing heard (out of the air) hushes everything at once and stops the nodes 0.6 s on. No picture: with
+ * its knob up, a hidden mark says what it is doing, for the drive (`data-sky-sound`: off, hidden, quiet, waiting, playing;
  * `data-sky-sound-level`, the output's loudness; `data-sky-sound-nodes`: none (never made), running or stopped).
  */
 export default function SkySound() {
@@ -136,5 +136,6 @@ export default function SkySound() {
     };
   }, [knob]);
 
-  return <span ref={mark} hidden data-sky-sound="off" data-sky-sound-level="0.000" data-sky-sound-nodes="none" />;
+  // Knob at 0 (every background but OMEGA, and the server): nothing at all, not even the mark.
+  return knob > 0 ? <span ref={mark} hidden data-sky-sound="off" data-sky-sound-level="0.000" data-sky-sound-nodes="none" /> : null;
 }

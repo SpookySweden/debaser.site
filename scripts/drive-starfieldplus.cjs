@@ -41,8 +41,8 @@
  *       desk tips the orbit under the planet past pitch +0.6, and the horizon stays on the screen while it is held and after
  *       (--skip sweep);
  *   4j. SKY SOUND (R1205-18; CYCLICAL OMEGA only since 2026-12-06): STARFIELDPLUS costs nothing for it: given a skysound
- *       value, down in a planet's air, no readings in its meters, the page part off with no node made and no sound engine
- *       made by anything, before and after a real press (--skip sound);
+ *       value, down in a planet's air, no readings in its meters, the page part draws nothing and no sound engine is made
+ *       by anything, before and after a real press (--skip sound);
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
  */
 const assert = require('node:assert/strict');
@@ -1584,14 +1584,14 @@ async function main() {
     else {
       // SKY SOUND is CYCLICAL OMEGA's only (2026-12-06: STARFIELDPLUS is frozen as tag starfieldplus-1). Here: STARFIELDPLUS
       // costs nothing for it. Given a skysound value it has no knob for, down in a planet's air, before and after a real
-      // press: the page part (app/components/backdrops/SkySound.tsx) stays off with no node ever made, and no sound engine
+      // press: the page part (app/components/backdrops/SkySound.tsx) draws nothing (not even its mark), and no sound engine
       // (AudioContext) is made by anything, before or after the press. Playing, the hidden tab and leaving the air are driven on OMEGA
       // once its galaxy hears (features.skySound) and its def has the knob (CYCLICAL's hookup).
       console.log('SKY SOUND (R1205-18): STARFIELDPLUS costs nothing');
       const mark = (pg) =>
         pg.evaluate(() => {
           const el = document.querySelector('[data-sky-sound]');
-          return el === null ? null : { state: el.dataset.skySound, level: Number(el.dataset.skySoundLevel), nodes: el.dataset.skySoundNodes, engines: window.__audioContexts ?? null, pressed: navigator.userActivation?.hasBeenActive ?? null };
+          return { mark: el === null ? null : { state: el.dataset.skySound, level: Number(el.dataset.skySoundLevel), nodes: el.dataset.skySoundNodes }, engines: window.__audioContexts ?? null, pressed: navigator.userActivation?.hasBeenActive ?? null };
         });
       const scriptKey = (pg, key) => pg.evaluate((k) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k })), key);
       const scriptClick = (pg, selector) => pg.evaluate((sel) => document.querySelector(sel).click(), selector);
@@ -1621,10 +1621,10 @@ async function main() {
       assert.ok(!/WIND HERE|STORM HERE|FLASHES/.test(meters), `STARFIELDPLUS's meters carry no SKY SOUND readings (${meters.slice(0, 200)})`);
       // (Playwright's scripted calls count as gestures to the browser, so 'pressed' can read true before the real key: the claim
       // that stands is that nothing makes a sound engine at all, before or after the real press.)
-      assert.ok(before !== null && before.state === 'off' && before.nodes === 'none' && before.engines === 0, `before the real press: off, no node, no sound engine made by anything (${JSON.stringify(before)})`);
-      assert.ok(after.pressed === true && after.state === 'off' && after.nodes === 'none' && after.level === 0 && after.engines === 0, `after a real press, down in the air: still off, no node ever made, no sound engine made (${JSON.stringify(after)})`);
+      assert.ok(before.mark === null && before.engines === 0, `before the real press: nothing drawn, no sound engine made by anything (${JSON.stringify(before)})`);
+      assert.ok(after.pressed === true && after.mark === null && after.engines === 0, `after a real press, down in the air: still nothing drawn, no sound engine made (${JSON.stringify(after)})`);
       assert.deepEqual(errors, [], 'no page errors');
-      pass(`SKY SOUND: STARFIELDPLUS costs nothing (off, no node, ${after.engines} sound engines made, before or after a real press)`);
+      pass(`SKY SOUND: STARFIELDPLUS costs nothing (nothing drawn, ${after.engines} sound engines made, before or after a real press)`);
       await context.close();
     }
 
