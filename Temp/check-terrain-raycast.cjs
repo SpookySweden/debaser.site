@@ -942,13 +942,14 @@ claim('9 SAMEANSWER', () => {
     const us = typed(g.us);
     const vs = typed(g.vs);
     const times = [];
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 40; i++) impl.raycastGrid(cs, K, us, vs, h, out, peak + 1e-4, 3); // warm the JIT first
+    for (let i = 0; i < 41; i++) {
       const t0 = process.hrtime.bigint();
       impl.raycastGrid(cs, K, us, vs, h, out, peak + 1e-4, 3);
       times.push(Number(process.hrtime.bigint() - t0) / 1e6);
     }
     times.sort((x, y) => x - y);
-    return { ms: times[7], calls: out.calls };
+    return { ms: times[20], calls: out.calls };
   };
   for (const [cols, rows] of [[152, 86], [154, 87]]) {
     const g = grid(cols, rows);
@@ -957,9 +958,10 @@ claim('9 SAMEANSWER', () => {
       const h = busy(peak);
       const o = median(OLD, cam, g, h, peak);
       const nw = median(R, cam, g, h, peak);
-      const pure = median(OLD, cam, g, sines(peak), peak);
-      const purN = median(R, cam, g, sines(peak), peak);
-      lines.push(`${cols}x${rows} at ${alt}: old ${o.ms.toFixed(2)} ms (${o.calls} calls) new ${nw.ms.toFixed(2)} ms (${nw.calls} calls) = ${(o.ms / nw.ms).toFixed(2)}x; with sines alone ${pure.ms.toFixed(2)} -> ${purN.ms.toFixed(2)} ms = ${(pure.ms / purN.ms).toFixed(2)}x`);
+      const cheap = (x, y) => peak * (0.5 + 0.5 * x * y);
+      const pure = median(OLD, cam, g, cheap, peak);
+      const purN = median(R, cam, g, cheap, peak);
+      lines.push(`${cols}x${rows} at ${alt}: old ${o.ms.toFixed(2)} ms (${o.calls} calls) new ${nw.ms.toFixed(2)} ms (${nw.calls} calls) = ${(o.ms / nw.ms).toFixed(2)}x; the march alone (a cheap heightAt) ${pure.ms.toFixed(2)} -> ${purN.ms.toFixed(2)} ms = ${(pure.ms / purN.ms).toFixed(2)}x`);
     }
   }
   console.log(`SPEED (step 3, sines + ~0.15 us busy work a call, ${os.cpus()[0].model.trim()}, ${os.hostname()}, node ${process.version}):\n  ${lines.join('\n  ')}`);
