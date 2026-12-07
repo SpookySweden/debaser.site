@@ -83,3 +83,7 @@ So a coherent view (a patch, as a screen close to the ground is) is about 3x riv
 ## Questions for CYCLICAL / TERRAIN (nobody to ask; safe default taken)
 1. Should the caller cache per frame for scattered sampling (see SPEED)? Default: no change; documented.
 2. Should valleys from sub-streams add to riverAt's carve or take the max? Default in the snippet: max.
+
+## Launcher (2026-12-07T08:10:23.623Z)
+api-lane: subrivers ended: success; claude-sonnet-5-5, 6984 s, 120 turns, $4.9651 (CLI $4.9651, watchdog $3.1227) of the $25.00 cap; key source ANTHROPIC_API_KEY; ledger line written (caller API-LANE)
+Log: I:\DEBASER\sessions\api-lane\2026-12-07T0613-subrivers.log
