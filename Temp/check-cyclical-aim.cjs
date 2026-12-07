@@ -24,19 +24,20 @@ const DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical');
 const SRC = process.env.AIM_SRC || path.join(DIR, 'aim-ahead.ts');
 
 const deps = new Map();
-function load(file, fresh) {
-  if (!fresh && deps.has(file)) return deps.get(file);
+/** Loads a module with its imports; `cache` holds the copies (a new Map gives a fresh copy of the whole lot). */
+function load(file, cache = deps) {
+  if (cache.has(file)) return cache.get(file);
   const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   const mod = { exports: {} };
   // A relative import resolves from the real cyclical folder when the source is a plant copy in the temp folder.
   const base = file === SRC ? DIR : path.dirname(file);
-  const req = (spec) => load(path.resolve(base, spec) + '.ts', false);
+  const req = (spec) => load(path.resolve(base, spec) + '.ts', cache);
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
-  if (!fresh) deps.set(file, mod.exports);
+  cache.set(file, mod.exports);
   return mod.exports;
 }
-const A = load(SRC, false);
-const P = load(path.join(DIR, '..', 'starfieldplus', 'powers.ts'), false);
+const A = load(SRC);
+const P = load(path.join(DIR, '..', 'starfieldplus', 'powers.ts'));
 const src = fs.readFileSync(SRC, 'utf8');
 
 function rng(seed) {
@@ -55,7 +56,8 @@ function system(x, y, z, mass) {
 }
 
 /** A busy world: pushed systems, gone and dwarf ones, grown suns, free suns, a hole, planets, a well; one planet held. */
-function world(seed, opts = {}) {
+const P0 = P;
+function world(seed, opts = {}, P = P0) {
   const r = rng(seed);
   const systems = [];
   for (let k = 0; k < 50; k += 1) systems.push(system((r() - 0.5) * 200, (r() - 0.5) * 40, (r() - 0.5) * 200, 1.5 + r() * 3.5));
@@ -319,15 +321,21 @@ const pullHome = (sb, systems, count, h, strength) => {
 
 // 3. No allocation per call (a FRESH copy of the module, world of planets only: ownStep itself allocates a puller per sun or hole).
 {
-  const Af = load(SRC, true);
+  const fresh = new Map();
+  const Af = load(SRC, fresh);
+  const Pf = load(path.join(DIR, '..', 'starfieldplus', 'powers.ts'), fresh);
   v8.setFlagsFromString('--expose-gc');
   const gc = vm.runInNewContext('gc');
-  const w = world(11, { planetsOnly: true });
-  holdIt(w);
+  const w = world(11, { planetsOnly: true }, Pf);
+  const B = process.env.AIM_BISECT || '';
+  if (!B.includes('g')) holdIt(w);
+  if (B.includes('m')) w.sb.moving.length = 0;
+  if (B.includes('h')) w.sb.how.fill(0);
+  if (B.includes('o')) { w.sb.off.fill(0); w.sb.vel.fill(0); }
   const aim = Af.newAim(600);
   const out = new Float32Array(1800);
   const v = [8, 0, 3];
-  const strength = P.pullOf(50);
+  const strength = Pf.pullOf(50);
   const grow = (body) => {
     gc();
     let prev = process.memoryUsage().heapUsed;
@@ -347,11 +355,12 @@ const pullHome = (sb, systems, count, h, strength) => {
     grow((i) => {
       v[0] = 8 + Math.sin(i / 50) * 3;
       v[2] = 3 + Math.cos(i / 70) * 3;
-      if (call) sink += Af.aimAhead(aim, w.sb, w.systems, w.count, strength, P.ownStep, w.body, v, 1, 1 / 60, out, 6).points;
+      if (call) sink += Af.aimAhead(aim, w.sb, w.systems, w.count, strength, Pf.ownStep, w.body, v, 1, 1 / 60, out, 6).points;
     });
   run(true); // warm up (the pool grows here)
   const control = run(false);
   const used = run(true);
+  if (process.env.AIM_BISECT !== undefined) console.log('BISECT', JSON.stringify(process.env.AIM_BISECT), 'used', used, 'control', control);
   assert.ok(sink > 0);
   const slack = 1_000_000;
   assert.ok(used <= control + slack, `3: aimAhead grew the heap by ${used} bytes over 40000 calls (control ${control})`);
