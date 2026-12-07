@@ -162,7 +162,16 @@ export function skyHear(pixels: Uint32Array, w: number, h: number, cx: number, c
   } finally {
     quiet = false;
   }
+  // Down here the thinnest air still has a voice (coordinator-1206, 2026-12-07): the air's thickness is heard from a floor
+  // up, so thin air sounds thinner but never near silent; full air is heard as the air sky hears it.
+  if (heard.near > 0) heard.near = veil * (HEARD_FLOOR + (1 - HEARD_FLOOR) * clamp01(air / 0.017));
 }
+
+/**
+ * The floor under the terrain camera: the thinnest air is heard at this much of full air. The wind's loudness goes as its
+ * level to the 1.2 (`skysound.ts`), so 0.66 keeps even the thinnest at over 0.6 of a full-air world's loudest.
+ */
+const HEARD_FLOOR = 0.66;
 
 /**
  * What moves in the sky over a planet seen from inside its air (middle cx, cy, radius r, in cells; `d` how far down, as

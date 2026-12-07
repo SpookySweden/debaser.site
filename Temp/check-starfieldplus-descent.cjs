@@ -2015,10 +2015,33 @@ const awayD = (s, k, p) => {
   const terraPlanet = omega.systems[b.k].planets[b.p];
   const terraThick = Math.min(1, C.airOf(terraPlanet.radius, terraPlanet.tone) / 0.017);
   omega.features.skySound = false;
-  // At the floor you are all the way in the air: heard as much as its thickness gives.
-  ok(terraDeaf === 0 && terraHeard > 50 && terraUnlike === 0 && Math.abs(terraNear - terraThick) < 0.02, `SKY SOUND under TERRAIN's camera: heard in ${terraHeard} of 60 frames at ${ST.terrainAway(omega)?.toFixed(4)} radii (in the air ${terraNear.toFixed(2)} of its thickness ${terraThick.toFixed(2)}), nothing without features.skySound (${terraDeaf})`);
+  // At the floor you are all the way in the air: heard with the terrain camera's floor (coordinator-1206, 2026-12-07: at
+  // least 0.6 of a full-air world's loudest; thin still below full). The wind's loudness goes as its level to the 1.2
+  // (skysound.ts), the storm's as its level: the wind is the stricter.
+  ok(terraDeaf === 0 && terraHeard > 50 && terraUnlike === 0 && terraNear ** 1.2 >= 0.6 && (terraThick >= 1 || terraNear < 1 - 1e-6), `SKY SOUND under TERRAIN's camera: heard in ${terraHeard} of 60 frames at ${ST.terrainAway(omega)?.toFixed(4)} radii (in the air ${terraNear.toFixed(2)}, loudness ${(terraNear ** 1.2).toFixed(2)} of a full-air world's, its thickness ${terraThick.toFixed(2)}), nothing without features.skySound (${terraDeaf})`);
+  // The floor for every air there is: all at least 0.6 of full air's loudness, thinner always quieter, full air as the air
+  // sky hears it.
+  const ladderAirs = [0.0005, 0.002, 0.004, 0.008, 0.012, 0.017];
+  const ladder = ladderAirs.map((air) => {
+    const heardHere = {};
+    SK.skyHear(new Uint32Array(64 * 36), 64, 36, 32, 200, 170, 1, air, 1, 0, 1, false, null, 0xffffffff, heardHere);
+    return heardHere.near;
+  });
+  const fullAir = {};
+  SK.skyLights(new Uint32Array(64 * 36), 64, 36, 32, 200, 170, 1, 0.017, 1, 0, 1, false, null, 0xffffffff, fullAir);
+  const ladderUp = ladder.every((near, n) => n === 0 || near > ladder[n - 1]);
+  ok(ladder.every((near) => near ** 1.2 >= 0.6) && ladderUp && Math.abs(ladder[ladder.length - 1] - fullAir.near) < 1e-9, `SKY SOUND under TERRAIN's camera, the floor: airs ${ladderAirs.join(', ')} heard ${ladder.map((near) => near.toFixed(3)).join(', ')} (loudness ${ladder.map((near) => (near ** 1.2).toFixed(2)).join(', ')}; full air in the orbit's sky ${fullAir.near.toFixed(3)})`);
   ok(changed(terraDeafPic, terraHearPic).length === 0, `SKY SOUND under TERRAIN's camera: hearing draws nothing (${changed(terraDeafPic, terraHearPic).length} cells differ)`);
-  terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged`;
+  // No hole bends the terrain view (coordinator-1206's "pale stepped rectangle" in 4-terrain: a far hole's bend box laid
+  // over the ground after TERRAIN had drawn it): the frame the same with every bend off (a ring of 0 bends nothing).
+  const LZ = require(path.join(OUT, 'starfieldplus/lensing.js'));
+  const ringWas = LZ.LENS.ring;
+  const bentPic = draw(omega, loud);
+  LZ.LENS.ring = 0;
+  const flatPic = draw(omega, loud);
+  LZ.LENS.ring = ringWas;
+  ok(changed(bentPic, flatPic).length === 0, `under TERRAIN's camera no hole bends the view: ${changed(bentPic, flatPic).length} cells differ with every bend off`);
+  terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged, floor ${ladder.map((near) => (near ** 1.2).toFixed(2)).join('<')}`;
 
   // H3, input while it holds the view.
   const c = () => omega.visit.terrain.c;

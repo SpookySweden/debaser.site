@@ -2916,7 +2916,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     while (lensNext < lensOrder.length && lensDepth[lensOrder[lensNext]] >= s.depth[n]) {
       const k = lensOrder[lensNext++];
       dotsTo(lensDepth[k]);
-      bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+      // Under the terrain camera no hole bends the view: its box was laid over the ground TERRAIN draws (4-terrain's pale
+      // stepped rectangle), and the sky behind is the orbit's, not the terrain camera's, to bend.
+      if (terrainNow === null) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
     }
     // RIPPLE (R1201-40 push 4): suns and planets of a system are drawn at their rung (`rungOf`, with slack, from where the
     // zoom is going for the body followed), and a change of rung spreads across the disc (`rippleDraw`).
@@ -3057,7 +3059,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   for (; lensNext < lensOrder.length; lensNext += 1) {
     const k = lensOrder[lensNext];
     dotsTo(lensDepth[k]);
-    bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+    if (terrainNow === null) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
   }
   dotsTo(-Infinity);
   glintsTo(-Infinity);
