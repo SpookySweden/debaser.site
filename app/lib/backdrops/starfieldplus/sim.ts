@@ -10,7 +10,7 @@ import { drawGalaxy } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendSky, BIGGEST_DISC, LENS, lensReach } from './lensing';
-import { skyLights, SKY, type Heard } from './sky';
+import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
   CAMERA_FROM,
@@ -778,6 +778,23 @@ function terrainCanFollow(state: StarState, visit: Visit): boolean {
 }
 
 /** How far the terrain camera is from the planet's middle (radii), for CYCLICAL's time ease; null while it holds no view. */
+/**
+ * SKY SOUND (R1205-18; a state's `features.skySound` only, CYCLICAL OMEGA's): what this frame's sky was heard as, into
+ * `state.hear`: the wind and storm where you are, as much as you are in the air; each slot's flashes counted once, also
+ * those first lit on a later frame of the slot.
+ */
+function takeHeard(state: StarState): void {
+  const { hear, heard } = state;
+  hear.wind = heard.near * heard.wind;
+  hear.storm = heard.near * heard.storm;
+  if (heard.slot !== hear.slot) [hear.slot, hear.slotLit] = [heard.slot, 0];
+  if (heard.lit > hear.slotLit) {
+    hear.flashes += heard.lit - hear.slotLit;
+    hear.slotLit = heard.lit;
+    hear.close = 1 - heard.far;
+  }
+}
+
 export function terrainAway(state: StarState): number | null {
   const terrain = state.visit?.terrain;
   return terrain === undefined || terrain === null ? null : awayOf(terrain.c);
@@ -2971,24 +2988,20 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
           const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
           skyLights(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.features.skySound ? state.heard : undefined);
-          // SKY SOUND (R1205-18; this state's `features.skySound` only, CYCLICAL OMEGA's): the wind and storm where you are, as
-          // much as you are in the air; each slot's flashes counted once, also those first lit on a later frame of the slot.
-          const { hear, heard } = state;
-          if (state.features.skySound) {
-            hear.wind = heard.near * heard.wind;
-            hear.storm = heard.near * heard.storm;
-          }
-          if (state.features.skySound) {
-            // A slot's flashes counted once each, also those that first light on a later frame of the same slot.
-            if (heard.slot !== hear.slot) [hear.slot, hear.slotLit] = [heard.slot, 0];
-            if (heard.lit > hear.slotLit) {
-              hear.flashes += heard.lit - hear.slotLit;
-              hear.slotLit = heard.lit;
-              hear.close = 1 - heard.far;
-            }
-          }
+          if (state.features.skySound) takeHeard(state);
         }
       }
+    }
+    // SKY SOUND under TERRAIN's camera (OMEGA's `features.skySound` only): down in the air the terrain view is the sky, so
+    // nothing of the air sky is drawn over it, but its wind, storm and lightning are heard as they would be, as far down as
+    // the terrain camera is.
+    if (terraHere && state.features.skySound && AIR.on && SKY.on && s.air[n] > 0) {
+      const d = descentOf(terrainAway(state) ?? followedAway);
+      const planet = (s.which[n] - 1) % 16;
+      const climate = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], planet) : null;
+      const ground = climate === null ? null : { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], tilt: s.bands[n] > 0 ? s.tilt[n] : 0, grid: climate };
+      skyHear(pixels, w, h, s.sx[n], s.sy[n], r, d, s.air[n], dayOf(s.lz[n]), state.clock, Math.max(0, s.system[n]) * 16 + planet + 1, values.manmade === true, ground, white, state.heard);
+      takeHeard(state);
     }
   }
   // Holes with nothing in front of them: bent over everything drawn (not the sparks, flashes and dust close by).

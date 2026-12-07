@@ -59,6 +59,8 @@ export const WIND_CELLS = 0.012;
 export const SKY_FADE = 0.2;
 /** The share of its light every light gets this frame (the fade-in), set by `skyLights`. */
 let veil = 1;
+/** While true, `light` writes nothing (`skyHear`: the sky heard, not drawn). */
+let quiet = false;
 
 /** A number from 0 to 1 for three whole numbers, the same every time (a stand-in for random that the clock can repeat). */
 export function hash(a: number, b: number, c: number): number {
@@ -126,6 +128,7 @@ export function gridAt(field: Float32Array, ground: Ground, nx: number, ny: numb
 
 /** A light on a cell: each channel the brighter of what is there and the light (so lights only ever add). */
 function light(pixels: Uint32Array, w: number, h: number, x: number, y: number, colour: number, part: number): void {
+  if (quiet) return;
   const gx = Math.floor(x);
   const gy = Math.floor(y);
   part *= veil;
@@ -145,6 +148,19 @@ function streak(pixels: Uint32Array, w: number, h: number, x0: number, y0: numbe
   for (let k = 0; k <= n; k += 1) {
     const t = k / n;
     light(pixels, w, h, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, colour, p0 + (p1 - p0) * t);
+  }
+}
+
+/**
+ * `skyLights` heard and not drawn (TERRAIN's camera, down in the air, where the terrain view is the sky): `heard` filled
+ * exactly as it would be, `pixels` untouched.
+ */
+export function skyHear(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, d: number, air: number, day: number, clock: number, seed: number, manmade: boolean, ground: Ground | null, white: number, heard: Heard): void {
+  quiet = true;
+  try {
+    skyLights(pixels, w, h, cx, cy, r, d, air, day, clock, seed, manmade, ground, white, heard);
+  } finally {
+    quiet = false;
   }
 }
 

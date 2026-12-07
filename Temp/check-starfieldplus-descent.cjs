@@ -1817,6 +1817,7 @@ let soundLine = '';
 // (SKY, TERRAIN), the input while it holds the view (grab, SHIFT-turn, wheel, arrows, ESC), the climb back out; and the ESC
 // climb remembered. STARFIELDPLUS (frozen, features off) never hands over and keeps its ESC as it was.
 let terrainLine = '';
+let terraSoundLine = '';
 const awayD = (s, k, p) => {
   const planet = s.systems[k].planets[p];
   const sys = s.systems[k];
@@ -1940,6 +1941,35 @@ const awayD = (s, k, p) => {
   ok(seenStages.has('SKY') && seenStages.has('TERRAIN') && lowest !== null && lowest - 1 >= ST.TERRAIN_FLOOR * 0.99 && lowest - 1 < ST.TERRAIN_FLOOR * 1.5, `TERRAIN H4: the wheel goes down through SKY to TERRAIN and stops at the floor (${lowest?.toFixed(5)} radii; floor ${ST.TERRAIN_FLOOR})`);
   // Up in ATMOSPHERE the planet is still a ball in the middle (its bottom quarter half covered); from SKY down the ground fills it.
   ok(lowerDrawn.every(([stage, , share]) => Number(share) > (stage === 'ATMOSPHERE' ? 0.3 : 0.95)), `TERRAIN H2: the planet drawn at every stage, the ground filling the bottom quarter from SKY down (${JSON.stringify(lowerDrawn)})`);
+  // SKY SOUND under the terrain camera (coordinator-1206: "Down in the air is the whole point of it"): with features.skySound
+  // the wind and storm are heard down here, the frame drawn the same; without it, nothing.
+  const loud = { ...valuesOf(), skysound: 50 };
+  omega.features.skySound = false;
+  let terraDeaf = 0;
+  for (let n = 0; n < 6; n += 1) {
+    engine.step(omega, still, env);
+    draw(omega, loud);
+    terraDeaf += omega.hear.wind + omega.hear.storm + omega.hear.flashes;
+  }
+  const terraDeafPic = draw(omega, loud);
+  omega.features.skySound = true;
+  const terraHearPic = draw(omega, loud);
+  let terraHeard = 0;
+  let terraUnlike = 0;
+  for (let n = 0; n < 60; n += 1) {
+    engine.step(omega, still, env);
+    draw(omega, loud);
+    if (omega.hear.wind > 0 || omega.hear.storm > 0) terraHeard += 1;
+    if (Math.abs(omega.hear.wind - omega.heard.near * omega.heard.wind) > 1e-9) terraUnlike += 1;
+  }
+  const terraNear = omega.heard.near;
+  const terraPlanet = omega.systems[b.k].planets[b.p];
+  const terraThick = Math.min(1, C.airOf(terraPlanet.radius, terraPlanet.tone) / 0.017);
+  omega.features.skySound = false;
+  // At the floor you are all the way in the air: heard as much as its thickness gives.
+  ok(terraDeaf === 0 && terraHeard > 50 && terraUnlike === 0 && Math.abs(terraNear - terraThick) < 0.02, `SKY SOUND under TERRAIN's camera: heard in ${terraHeard} of 60 frames at ${ST.terrainAway(omega)?.toFixed(4)} radii (in the air ${terraNear.toFixed(2)} of its thickness ${terraThick.toFixed(2)}), nothing without features.skySound (${terraDeaf})`);
+  ok(changed(terraDeafPic, terraHearPic).length === 0, `SKY SOUND under TERRAIN's camera: hearing draws nothing (${changed(terraDeafPic, terraHearPic).length} cells differ)`);
+  terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged`;
 
   // H3, input while it holds the view.
   const c = () => omega.visit.terrain.c;
@@ -2016,4 +2046,4 @@ let escLine = '';
   escLine = JSON.stringify(results);
 }
 
-console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine}. TERRAIN H2-H4: ${terrainLine}. ESC: ${escLine})`);
+console.log(`ok: ${passed} assertions (DESCENT push 1: ${planets} planets and ${moons} moons in 320 systems; the five odd systems ${odds.map((o) => `${o.kind} ${o.system}`).join(', ')}; print ${digest}. Push 3: ${builders} worlds with air, ${satellites} satellites, ${stations} stations; rails ${railDigest}. Push 4: ${airLine}. Push 5: ${weatherLine}. Push 6: ${skyLine}. Push 7a: ${groundLine}. SKY SOUND: ${soundLine}; ${terraSoundLine}. TERRAIN H2-H4: ${terrainLine}. ESC: ${escLine})`);
