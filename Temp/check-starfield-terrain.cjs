@@ -56,6 +56,18 @@
  *            the horizon than overhead by SKY_HAZE; at night the stars stay (SKY_COVER of them) and the sky is dark; at
  *            1.2 radii (above SKY) no star is covered; coming down from 1.12 to the ground the sky fades in with no step
  *            larger than SKY_STEP of its whole rise
+ * T4b, DUNES, EACH KIND'S AIR, VALLEY FOG (dunes.ts, atmosphere.ts's KIND_AIR, globe.ts's fogOf):
+ *   DUNES       DUNE_SHARE of a desert world's land is sand sea, in dry biomes and never wet ground; no sand on airless or
+ *            volcanic worlds, under the sea or in wet ground; close in the dunes rise half of DRAA_TALL, from orbit not at
+ *            all, and coming down no step is over DUNE_STEP of their height
+ *   SLOPE       (again) the dunes' slope is their height's finite difference
+ *   TRANSVERSE  the dunes' slope runs east DUNE_ACROSS times more than north (crests north to south, across the zonal
+ *            winds) and the slip face is DUNE_SLIP times steeper than the windward slope
+ *   KINDAIR     the desert's day air is warm and the temperate world's blue, each kind KIND_GAP apart, ice lighter; drawn
+ *            from 1.01 radii the desert's sky is warm and the temperate world's not
+ *   FOG         fogOf is 0 in raised ground, far out, at noon and in the dark, grows with depth, at most FOG_MOST, with no
+ *            step over FOG_STEP as the footprint shrinks; drawn, it changes FOG_SHARE of the ground low over the temperate
+ *            world at morning, and nothing at noon, at night, over a desert world or from 1.4 radii
  *
  *   npx tsc app/lib/backdrops/starfieldplus/terrain/index.ts app/lib/backdrops/starfieldplus/bodies.ts app/lib/ui/themes.ts --outDir Temp/starfield-terrain-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  *
@@ -111,6 +123,22 @@ const CAMVIEW_OFF = 2;
 const SKY_COVER = 0.95;
 const SKY_HAZE = 1.15;
 const SKY_STEP = 0.12;
+/** DUNES: the share of a desert world's land that is sand sea; the largest step coming down, a share of the dunes' height. TRANSVERSE: east over north; the slip face over the windward slope. */
+const DUNE_SHARE = 0.1;
+const DUNE_STEP = 0.15;
+const DUNE_ACROSS = 1.4;
+const DUNE_SLIP = 2;
+/** KINDAIR: how far apart two kinds' day airs must be (the sum of the three channels' gaps). */
+const KIND_GAP = 100;
+/** FOG: fogOf's largest change a 1% step of the footprint; the share of the ground it must change at morning; where the camera stands (ups, planet frame). */
+const FOG_STEP = 0.03;
+const FOG_SHARE = 0.05;
+const FOG_SPOTS = [
+  [0.3, 0.5, 0.81],
+  [-0.6, 0.2, 0.77],
+  [0.8, -0.1, 0.6],
+  [0.1, 0.1, -1],
+];
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
@@ -1194,6 +1222,13 @@ function claims(L) {
     const lowOpen = openOf(1.01);
     const dayPix = starred(ts, 1.01, day);
     const nightPix = starred(ts, 1.01, night);
+    // T4b: with nothing drawn beneath (no stars), at night from 1.01 radii every open-sky cell is drawn: none left bare
+    // for the page to show through (STARFIELD's OMEGA frame at 1.008 radii had brown corners).
+    const barePix = new Uint32Array(W * H);
+    T.terrainDraw(ts, temperate, barePix, W, H, { ...at(1.01, night), clock: 401 });
+    let bare = 0;
+    for (let i = 0; i < lowOpen.length; i += 1) if (!Number.isNaN(lowOpen[i]) && barePix[i] === 0) bare += 1;
+    claim('SKY', bare === 0, `at night from 1.01 radii ${bare} open-sky cells were left bare (wanted none: the page would show through)`);
     let open = 0;
     let covered = 0;
     let kept = 0;
@@ -1242,6 +1277,271 @@ function claims(L) {
     claim('SKY', whole > 40 && worst <= whole * SKY_STEP, `coming down the sky rose by ${whole.toFixed(1)} with a worst step of ${worst.toFixed(1)} (wanted at most ${SKY_STEP * 100}% of the rise)`);
   }
   {
+    // T4b DUNES (SPEC T4; coordinator-1206: "Dunes: build them yourself"): sand seas where the climate is dry and hot, as
+    // transverse ridges (the crests north to south, a gentle windward slope and a steep slip face) that fade in with the
+    // footprint, their slope the exact derivative of their height. Read straight from dunes.ts's functions, at the same
+    // points and in the same order as a tile bakes them (sample at BIOME_FOOTPRINT for the biome's slope, then the height,
+    // then biomeAt, then sandOf).
+    const DRY = new Set([T.BIOME.HOT_DESERT, T.BIOME.COLD_DESERT, T.BIOME.DUNES, T.BIOME.SALT, T.BIOME.SAND, T.BIOME.SAVANNA]);
+    const sandAt = (w, x, y, z) => {
+      T.sample(w, x, y, z, T.BIOME_FOOTPRINT, true);
+      const bs = T.slopeOfOut();
+      const h = T.sample(w, x, y, z, 0.01, true);
+      const biome = T.biomeAt(w, x, y, z, h, bs, 0.5);
+      return { h, biome, wet: T.CLIMATE[1], sand: T.sandOf(w, h, bs) };
+    };
+    const deserts = worldsOf(['desert'], 3);
+    let land = 0;
+    let sandy = 0;
+    let dry = 0;
+    let wetSand = 0;
+    const strong = [];
+    for (const w of deserts) {
+      for (let n = 0; n < 3000; n += 2) {
+        const [x, y, z] = P(n);
+        const s = sandAt(w, x, y, z);
+        if (w.hasSea && s.h < 0) continue;
+        land += 1;
+        if (s.sand > 0.5) {
+          sandy += 1;
+          if (DRY.has(s.biome)) dry += 1;
+          if (s.wet > 0.42) wetSand += 1;
+          if (s.sand > 0.8 && strong.length < 36 && Math.abs(y) < 0.85) strong.push({ w, x, y, z, sand: s.sand });
+        }
+      }
+    }
+    // No sand on worlds of dust-less kinds, nor under the sea, nor in wet ground anywhere.
+    let elsewhere = 0;
+    for (const w of [...worldsOf(['airless'], 2), ...worldsOf(['volcanic'], 2)]) {
+      for (let n = 0; n < 3000; n += 6) {
+        const [x, y, z] = P(n);
+        if (sandAt(w, x, y, z).sand > 0) elsewhere += 1;
+      }
+    }
+    for (const w of worldsOf(['temperate', 'ocean'], 3)) {
+      for (let n = 0; n < 3000; n += 3) {
+        const [x, y, z] = P(n);
+        const s = sandAt(w, x, y, z);
+        if ((w.hasSea && s.h < 0 && s.sand > 0) || (s.wet > 0.2 && s.sand > 0)) elsewhere += 1;
+      }
+    }
+    claim('DUNES', land > 1000 && sandy >= land * DUNE_SHARE, `${sandy} of ${land} desert-world land points are sand seas (sand over 0.5; wanted ${DUNE_SHARE * 100}%)`);
+    claim('DUNES', sandy > 0 && dry >= sandy * 0.95 && wetSand === 0, `of ${sandy} sand-sea points ${dry} lie in dry biomes (wanted 95%), ${wetSand} in wet ground (wanted 0)`);
+    claim('DUNES', elsewhere === 0, `${elsewhere} points had sand where none belongs (airless or volcanic worlds, under the sea, wet ground)`);
+    // Along each strong point's east (across the crests): the dunes close in, their slope against a finite difference, east
+    // against north, and the slip face.
+    const un3 = (a, b, c) => {
+      const n = Math.hypot(a, b, c);
+      return [a / n, b / n, c / n];
+    };
+    let tallest = 0;
+    let orbitMost = 0;
+    let fdTried = 0;
+    let fdGood = 0;
+    let along = 0;
+    let across = 0;
+    const slip = [];
+    let worstStep = 0;
+    for (const p of strong) {
+      const cosLat = Math.hypot(p.x, p.z);
+      const e = [-p.z / cosLat, 0, p.x / cosLat];
+      const nn = un3(...[p.y * -p.x, cosLat * cosLat, p.y * -p.z]);
+      // Close in (every layer shown): a transect four draa waves long.
+      const span = (4 * 2 * Math.PI * cosLat) / T.DRAA_F;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i <= 200; i += 1) {
+        const ang = (i / 200 - 0.5) * span;
+        const q = un3(p.x + e[0] * ang, p.y + e[1] * ang, p.z + e[2] * ang);
+        T.dunesAt(p.w, q[0], q[1], q[2], 1e-6, p.sand);
+        lo = Math.min(lo, T.DUNE[0]);
+        hi = Math.max(hi, T.DUNE[0]);
+        // East against north from the heights themselves (a step a 200th of a draa wave), not the reported slope.
+        const dh = (dir) => {
+          const st = span / 800;
+          const b1 = un3(q[0] + dir[0] * st, q[1] + dir[1] * st, q[2] + dir[2] * st);
+          const b0 = un3(q[0] - dir[0] * st, q[1] - dir[1] * st, q[2] - dir[2] * st);
+          T.dunesAt(p.w, b1[0], b1[1], b1[2], 1e-6, p.sand);
+          const h1 = T.DUNE[0];
+          T.dunesAt(p.w, b0[0], b0[1], b0[2], 1e-6, p.sand);
+          return Math.abs(h1 - T.DUNE[0]);
+        };
+        along += dh(e);
+        across += dh(nn);
+        T.dunesAt(p.w, q[0], q[1], q[2], 1e-6, p.sand);
+        if (i % 10 === 0) {
+          // The slope against the height's own finite difference, east and north, the sand held.
+          const g = [T.DUNE[1], T.DUNE[2], T.DUNE[3]];
+          const mag = Math.hypot(...g);
+          for (const dir of [e, nn]) {
+            const eps = 2e-8;
+            const a1 = un3(q[0] + dir[0] * eps, q[1] + dir[1] * eps, q[2] + dir[2] * eps);
+            const a0 = un3(q[0] - dir[0] * eps, q[1] - dir[1] * eps, q[2] - dir[2] * eps);
+            T.dunesAt(p.w, a1[0], a1[1], a1[2], 1e-6, p.sand);
+            const h1 = T.DUNE[0];
+            T.dunesAt(p.w, a0[0], a0[1], a0[2], 1e-6, p.sand);
+            const fd = (h1 - T.DUNE[0]) / (2 * eps);
+            const an = g[0] * dir[0] + g[1] * dir[1] + g[2] * dir[2];
+            fdTried += 1;
+            if (Math.abs(fd - an) <= 0.03 * mag + 1e-3) fdGood += 1;
+          }
+        }
+      }
+      tallest = Math.max(tallest, hi - lo);
+      // The draa alone (the dunes on them not yet shown): the steepest slope each way along the transect.
+      let up = 0;
+      let down = 0;
+      for (let i = 0; i <= 400; i += 1) {
+        const ang = (i / 400 - 0.5) * span;
+        const q = un3(p.x + e[0] * ang, p.y + e[1] * ang, p.z + e[2] * ang);
+        T.dunesAt(p.w, q[0], q[1], q[2], 2e-4 * cosLat, p.sand);
+        const ge = T.DUNE[1] * e[0] + T.DUNE[2] * e[1] + T.DUNE[3] * e[2];
+        up = Math.max(up, ge);
+        down = Math.max(down, -ge);
+      }
+      if (Math.min(up, down) > 0) slip.push(Math.max(up, down) / Math.min(up, down));
+      // From orbit nothing; coming down, no step.
+      T.dunesAt(p.w, p.x, p.y, p.z, 0.01, p.sand);
+      orbitMost = Math.max(orbitMost, Math.abs(T.DUNE[0]));
+      let last = 0;
+      for (let fp = 2e-3; fp > 1e-6; fp *= 0.95) {
+        T.dunesAt(p.w, p.x, p.y, p.z, fp, p.sand);
+        worstStep = Math.max(worstStep, Math.abs(T.DUNE[0] - last));
+        last = T.DUNE[0];
+      }
+    }
+    slip.sort((a, b) => a - b);
+    const slipMid = slip.length > 0 ? slip[Math.floor(slip.length / 2)] : 0;
+    if (dunesSeen.length === 0) dunesSeen.push({ share: sandy / Math.max(1, land), tallest, ratio: along / Math.max(1e-9, across), slip: slipMid, step: worstStep, fd: fdGood / Math.max(1, fdTried) });
+    if (process.env.TERM_DEBUG) console.log('DUNES', dunesSeen[0], 'strong', strong.length, 'orbit', orbitMost, 'elsewhere', elsewhere);
+    claim('DUNES', strong.length >= 12 && tallest >= T.DRAA_TALL * 0.5 && orbitMost === 0, `close in the dunes rose ${tallest.toFixed(3)} (wanted half of DRAA_TALL ${T.DRAA_TALL}) over ${strong.length} strong sand points (wanted 12); from orbit ${orbitMost.toFixed(4)} (wanted 0)`);
+    claim('DUNES', worstStep <= (T.DRAA_TALL + T.DUNE_TALL) * DUNE_STEP, `coming down from a footprint of 0.002 to 0.000001 the dunes' worst step was ${worstStep.toFixed(4)} (wanted at most ${DUNE_STEP * 100}% of their height)`);
+    claim('SLOPE', fdTried > 100 && fdGood >= fdTried * 0.97, `the dunes' slope matched its finite difference at ${fdGood} of ${fdTried} points (wanted 97%)`);
+    claim('TRANSVERSE', along >= across * DUNE_ACROSS, `the dunes' slope east ${along.toFixed(0)} against north ${across.toFixed(0)} (wanted east ${DUNE_ACROSS} times north: crests north to south, across the zonal winds)`);
+    claim('TRANSVERSE', slip.length >= 12 && slipMid >= DUNE_SLIP, `the slip face is ${slipMid.toFixed(2)} times the windward slope (median of ${slip.length} transects; wanted ${DUNE_SLIP})`);
+  }
+  {
+    // T4b KINDAIR (coordinator-1206: "Different worlds must read different from below"): each kind's air its own, in the air
+    // table and in what terrainDraw draws (globe.ts passing the world's kind on).
+    const AIR_TOP = T.AIR_BINS - 1;
+    const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+    const dayOf = (kind) => rgb(T.makeAir(palette, inks.world, inks.sun, 0.8, 0.04, kind).sky[AIR_TOP]);
+    const gap = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+    const lightOf = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    const tem = dayOf('temperate');
+    const des = dayOf('desert');
+    const vol = dayOf('volcanic');
+    const ice = dayOf('ice');
+    claim('KINDAIR', des[0] > des[2] + 20 && tem[2] > tem[0] + 20, `the desert's day air is (${des}) (wanted warm: red over blue), the temperate world's (${tem}) (wanted blue)`);
+    claim('KINDAIR', gap(des, tem) >= KIND_GAP && gap(vol, tem) >= KIND_GAP && gap(vol, des) >= KIND_GAP && lightOf(ice) > lightOf(tem), `the day airs apart: desert ${gap(des, tem)}, volcanic ${gap(vol, tem)} from the temperate, volcanic ${gap(vol, des)} from the desert (wanted ${KIND_GAP} each); ice ${lightOf(ice).toFixed(0)} light against the temperate's ${lightOf(tem).toFixed(0)}`);
+    // Drawn: the sky from 1.01 radii by day over a desert world and over the temperate one.
+    const W = 160;
+    const H = 90;
+    const FOV = 0.5;
+    const un = (x, y, z) => {
+      const n = Math.hypot(x, y, z);
+      return [x / n, y / n, z / n];
+    };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const spin = 0.9;
+    const tilt = 0.2;
+    const ex = toPlanet(spin, tilt, 1, 0, 0);
+    const ey = toPlanet(spin, tilt, 0, 1, 0);
+    const ez = toPlanet(spin, tilt, 0, 0, 1);
+    const facing = (p) => ({ lx: p[0] * ex[0] + p[1] * ex[1] + p[2] * ex[2], ly: p[0] * ey[0] + p[1] * ey[1] + p[2] * ey[2], lz: p[0] * ez[0] + p[1] * ez[1] + p[2] * ez[2] });
+    /** A level camera at D radii over `up`, the sun `sunUp` up from level toward the camera's right. */
+    const levelView = (up, D, sunUp, over = {}) => {
+      const f = un(...cross(up, [0, 0, 1]));
+      const d = [-up[0], -up[1], -up[2]];
+      const r = cross(d, f);
+      const s = un(up[0] * sunUp + r[0], up[1] * sunUp + r[1], up[2] * sunUp + r[2]);
+      return view({ cx: W / 2, cy: H / 2, r: H / 2, spin, tilt, airHeight: 0.04, fovHalf: FOV, camera: { px: up[0] * D, py: up[1] * D, pz: up[2] * D, rx: r[0], ry: r[1], rz: r[2], dx: d[0], dy: d[1], dz: d[2], fx: f[0], fy: f[1], fz: f[2] }, ...facing(s), ...over });
+    };
+    const drawn = (w, v, ts = T.makeTerrainState()) => {
+      const pix = new Uint32Array(W * H);
+      for (let n = 0; n < 60; n += 1) {
+        pix.fill(0);
+        const s = T.terrainDraw(ts, w, pix, W, H, { ...v, clock: 100 + n });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      pix.fill(0);
+      T.terrainDraw(ts, w, pix, W, H, { ...v, clock: 400 });
+      return pix;
+    };
+    const desert = worldsOf(['desert'], 1)[0];
+    const skyUp = un(0.3, 0.5, 0.81);
+    const warmShare = (w) => {
+      const pix = drawn(w, levelView(skyUp, 1.01, 3));
+      let n = 0;
+      let warm = 0;
+      // The top third of the frame: sky.
+      for (let i = 0; i < W * Math.floor(H / 3); i += 1) {
+        if (pix[i] === 0) continue;
+        n += 1;
+        const c = rgb(pix[i]);
+        if (c[0] > c[2]) warm += 1;
+      }
+      return { n, share: warm / Math.max(1, n) };
+    };
+    const dSky = warmShare(desert);
+    const tSky = warmShare(temperate);
+    claim('KINDAIR', dSky.n > W * 20 && dSky.share >= 0.9 && tSky.n > W * 20 && tSky.share <= 0.1, `from 1.01 radii by day ${(dSky.share * 100).toFixed(1)}% of the desert's ${dSky.n} sky cells are warm (wanted 90%), ${(tSky.share * 100).toFixed(1)}% of the temperate world's ${tSky.n} (wanted 10% at most)`);
+
+    // T4b FOG (SPEC T4 "valley fog"): fogOf's shape, then frames drawn with and without it (the view's fog switch).
+    let fogBad = 0;
+    let fogStep = 0;
+    let fogMost = 0;
+    for (const mu of [-0.2, 0, 0.1, 0.3, 0.49]) {
+      for (const light of [0, 0.1, 0.5]) {
+        if (T.fogOf(-0.001, 1e-5, mu, light) !== 0 || T.fogOf(0.05, 2 * T.FOG_FP, mu, light) !== 0) fogBad += 1;
+        let prev = -1;
+        for (let deep = 0; deep <= 0.05; deep += 0.001) {
+          const f = T.fogOf(deep, 1e-5, mu, light);
+          if (f < prev - 1e-12) fogBad += 1;
+          prev = f;
+          fogMost = Math.max(fogMost, f);
+        }
+        let last = T.fogOf(0.03, 3 * T.FOG_FP, mu, light);
+        for (let fp = 3 * T.FOG_FP; fp > T.FOG_FP / 4; fp *= 0.99) {
+          const f = T.fogOf(0.03, fp, mu, light);
+          fogStep = Math.max(fogStep, Math.abs(f - last));
+          last = f;
+        }
+      }
+    }
+    if (T.fogOf(0.05, 1e-5, T.FOG_NOON, 1) !== 0 || T.fogOf(0.05, 1e-5, 0.6, 1) !== 0 || T.fogOf(0.05, 1e-5, 0.1, 0) !== 0 || !(T.fogOf(0.05, 1e-5, 0.1, 0.5) > 0)) fogBad += 1;
+    claim('FOG', fogBad === 0 && fogMost <= T.FOG_MOST + 1e-9 && fogMost > 0, `fogOf: ${fogBad} cases wrong (none in raised ground, none from far out, none at noon or in the dark, more in deeper ground), its most ${fogMost.toFixed(3)} (wanted at most FOG_MOST ${T.FOG_MOST})`);
+    claim('FOG', fogStep <= FOG_STEP, `fogOf coming down through the footprints changed by at most ${fogStep.toFixed(4)} a step of 1% (wanted ${FOG_STEP}: no pop)`);
+    // Frames: low over the temperate world at morning (the sun ~11 degrees up), at noon and at night, over a desert world, and
+    // from 1.4 radii (a disc, no camera); each with the fog on and off.
+    const differ = (a, b) => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+      return n;
+    };
+    let morning = 0;
+    let ground = 0;
+    let noon = 0;
+    let night = 0;
+    let dry2 = 0;
+    for (const up of FOG_SPOTS.map((u) => un(...u))) {
+      const on = drawn(temperate, levelView(up, 1.01, 0.2));
+      const off = drawn(temperate, levelView(up, 1.01, 0.2, { fog: false }));
+      morning += differ(on, off);
+      for (let i = Math.floor(H / 2) * W; i < on.length; i += 1) if (off[i] !== 0) ground += 1;
+      noon += differ(drawn(temperate, levelView(up, 1.01, 40)), drawn(temperate, levelView(up, 1.01, 40, { fog: false })));
+      night += differ(drawn(temperate, levelView(up, 1.01, -3)), drawn(temperate, levelView(up, 1.01, -3, { fog: false })));
+      dry2 += differ(drawn(desert, levelView(up, 1.01, 0.2)), drawn(desert, levelView(up, 1.01, 0.2, { fog: false })));
+    }
+    const discAt = (over) => view({ cx: W / 2, cy: H / 2 + H * 0.3, r: W * 0.6, away: 1.4, airHeight: 0.04, lx: 0.88, ly: -0.38, lz: -0.27, ...over });
+    const orbit = differ(drawn(temperate, discAt({})), drawn(temperate, discAt({ fog: false })));
+    if (fogSeen.length === 0) fogSeen.push({ morning, ground, noon, night, dry: dry2, orbit });
+    if (process.env.TERM_DEBUG) console.log('FOG', fogSeen[0], 'KINDAIR', { des, tem, vol, ice, dSky, tSky });
+    claim('FOG', ground > 0 && morning >= ground * FOG_SHARE, `at morning low over the temperate world the fog changed ${morning} of ${ground} ground cells (wanted ${FOG_SHARE * 100}%)`);
+    claim('FOG', noon === 0 && night === 0, `the fog changed ${noon} cells at noon and ${night} at night (wanted none: gone by midday, unseen in the dark)`);
+    claim('FOG', dry2 === 0 && orbit === 0, `the fog changed ${dry2} cells over a desert world (wanted none: wet worlds only) and ${orbit} from 1.4 radii (wanted none: close in only)`);
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -1284,6 +1584,9 @@ const cameraSeen = [];
 const camviewSeen = [];
 /** SKY's measures (the first run's). */
 const skySeen = [];
+/** DUNES's and FOG's measures (the first run's). */
+const dunesSeen = [];
+const fogSeen = [];
 
 /* ------------------------------------------------------------------ the planted faults (red first) */
 const MUTATIONS = [
@@ -1370,6 +1673,22 @@ const MUTATIONS = [
   { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/, to: 'const low = a * a * a;', red: ['SKY'] },
   { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
+  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /if \(pixels\[i\] === 0\)\s*pixels\[i\] = black;\s*return;/, to: 'return;', red: ['SKY'] },
+  // T4b: the dunes (no fade; along the wind; sand everywhere; no slip face; the bend left out of the slope).
+  { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
+  { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
+  { name: 'sand everywhere', file: 'dunes.js', from: /return dry \* hot \* low \* flat \* shore;/, to: 'return 1;', red: ['DUNES'] },
+  { name: 'symmetric dunes (no slip face)', file: 'dunes.js', from: /exports\.DUNE_STOSS = 0\.75;/, to: 'exports.DUNE_STOSS = 0.5;', red: ['TRANSVERSE'] },
+  { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
+  // T4b: each kind's air (the table ignored; globe.ts not passing the kind on).
+  { name: "each kind's air ignored (all Earth-like)", file: 'atmosphere.js', from: /const own = kind === undefined \? undefined : exports\.KIND_AIR\[kind\];/, to: 'const own = undefined;', red: ['KINDAIR'] },
+  { name: "the globe's air made without the world's kind", file: 'globe.js', from: /v\.airHeight, w\.kind\);/, to: 'v.airHeight);', red: ['KINDAIR'] },
+  // T4b: valley fog (no surroundings; all day; glowing in the dark; from orbit; a step).
+  { name: 'the fog read from its own tile (no surroundings: no valleys)', file: 'globe.js', from: /for \(let n = 0; n < exports\.FOG_UP && c\.parent !== null; n \+= 1\)\s*c = c\.parent;/, to: '', red: ['FOG'] },
+  { name: 'fog all day (FOG_NOON past the zenith)', file: 'globe.js', from: /exports\.FOG_NOON = 0\.5;/, to: 'exports.FOG_NOON = 2;', red: ['FOG'] },
+  { name: 'the fog unlit (glowing in the dark)', file: 'globe.js', from: /const lit = exports\.FOG_LIT \* light;/, to: 'const lit = 1;', red: ['FOG'] },
+  { name: 'fog seen from orbit (FOG_FP a radian)', file: 'globe.js', from: /exports\.FOG_FP = 0\.0012;/, to: 'exports.FOG_FP = 1;', red: ['FOG'] },
+  { name: 'the fog steps in (no fade with the footprint)', file: 'globe.js', from: /const near = fp <= exports\.FOG_FP \? 1 : 2 - fp \/ exports\.FOG_FP;/, to: 'const near = fp <= exports.FOG_FP ? 1 : 0;', red: ['FOG'] },
 ];
 
 function copyDir(from, to) {
@@ -1380,11 +1699,14 @@ function copyDir(from, to) {
 const green = claims(load(ROOT_OUT));
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
-console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise))`);
+console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
 
 if (MUTANTS) {
   let survived = 0;
+  // TERM_ONLY="a|b": only the planted faults whose names hold one of these (a re-run of the few just changed).
+  const only = process.env.TERM_ONLY ? process.env.TERM_ONLY.split('|') : null;
   MUTATIONS.forEach((m, n) => {
+    if (only && !only.some((s) => m.name.includes(s))) return;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
     copyDir(ROOT_OUT, copy);
     const file = path.join(copy, 'backdrops', 'starfieldplus', 'terrain', m.file);

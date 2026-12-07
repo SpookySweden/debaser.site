@@ -30,7 +30,7 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { hash32, makeNoise, snoise } from './noise';
 import { GLOWS, TONES, paletteOf } from './palette';
 import { RELIEF, makeWorld, type World } from './planet';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -99,6 +99,8 @@ export type GlobeView = {
   clock: number;
   manmade: boolean;
   weather: Weather | null;
+  /** T4b: false draws no valley fog (a switch for a settings sheet; the checks compare frames with and without). */
+  fog?: boolean;
   /**
    * T3d: drawn through a camera instead of as a disc seen from straight out: the camera's basis in the planet's frame
    * (camera.ts cameraBasis: where it is, right, down, ahead) and half the screen's height as an angle. With a camera,
@@ -159,7 +161,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES);
   for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight);
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
     seen = { tiles: makeWorldTiles(w), pal, nightPal, air, made, detail: detailOf(w) };
     ts.seen.set(w.key, seen);
@@ -209,6 +211,39 @@ export const SKY_FULL = 0.01;
 const SKY_OVER = 0.3;
 /** The sky's steps of strength, dithered between (a gradient in a few flat shades, the screen's own Bayer). */
 const SKY_STEPS = 5;
+
+/**
+ * T4b VALLEY FOG (SPEC T4): mist lying in the low ground of a wet world (Earth-like, ocean, ice; never dust, ash or no
+ * air) while the sun is low, gone by the middle of the day, lit as the haze is (so unseen in the dark). How low: the ground's height below the same place
+ * read FOG_UP tile levels coarser (its surroundings), full at FOG_DEEP (planet.ts's height units, ~150 m). Close in only:
+ * from a footprint of 2 FOG_FP (radians) to all of it at FOG_FP, so from orbit nothing changes. It thickens the haze
+ * share of the cell, so the fog takes the air's own colour at that sun height (tinted at dawn and dusk, pale by day) and
+ * every drawing path carries it as it carries the haze. FOG_MOST: the most of the ground it hides.
+ */
+export const FOG_FP = 0.0012;
+export const FOG_UP = 3;
+export const FOG_DEEP = 0.02;
+export const FOG_MOST = 0.7;
+/** The sun's height (sine) from which there is no fog, and below which it is all there. */
+export const FOG_NOON = 0.5;
+export const FOG_DAWN = 0.08;
+/** The fog's light from the air's (atmosphere.ts's light, 0 in the dark): full from 1 / FOG_LIT of it. */
+export const FOG_LIT = 2.5;
+const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice']);
+
+/**
+ * The fog's share of a cell (0 to FOG_MOST): ground `deep` below its surroundings (height units), seen with footprint `fp`,
+ * the sun's height `mu` (sine) and the air's light there (atmosphere.ts's `light`). Smooth in each: no step anywhere.
+ */
+export function fogOf(deep: number, fp: number, mu: number, light: number): number {
+  if (deep <= 0 || fp >= 2 * FOG_FP || mu >= FOG_NOON) return 0;
+  const dd = deep >= FOG_DEEP ? 1 : deep / FOG_DEEP;
+  const near = fp <= FOG_FP ? 1 : 2 - fp / FOG_FP;
+  const low = mu <= FOG_DAWN ? 1 : (FOG_NOON - mu) / (FOG_NOON - FOG_DAWN);
+  // Lit as the haze is: unseen in the dark, where no haze glows.
+  const lit = FOG_LIT * light;
+  return dd * dd * (3 - 2 * dd) * near * low * (lit < 1 ? lit : 1) * FOG_MOST;
+}
 
 /** T3d: the camera in the facing frame (where it is, right, down, ahead: 3 each), and a ray's scratch (direction, then hit). */
 const CE = new Float64Array(12);
@@ -414,6 +449,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const thick = air.thick;
   const reach = thick > 0 && air.height * r >= 0.75 ? 1 + air.height : 1;
   const hazeK = 0.05 + 0.1 * thick;
+  const fogOn = thick > 0 && v.fog !== false && FOG_KINDS.has(w.kind);
   // The warm band's share of cells: full from orbit, a third of it close in, where the same band covers a wide stretch of
   // the ground (T3: ATMOSPHERE LOW's sunset read as a heavy orange sweep).
   const duskK = 0.6 * thick * (1 - 0.65 * near);
@@ -619,6 +655,19 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         part = (z / (1 + z)) * air.light[bin];
         if (part > 0.6) part = 0.6;
       }
+      // T4b: valley fog, in the haze share.
+      // (Only close in, over land, on a tile with FOG_UP levels above it to read the surroundings from.)
+      if (fogOn && fp < 2 * FOG_FP && SEA_OF[biome] === 0 && t.level >= FOG_UP) {
+        let c = t;
+        for (let n = 0; n < FOG_UP && c.parent !== null; n += 1) c = c.parent;
+        const deep = readTile(c, c.height, a, b) - (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11);
+        const kb = ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1);
+        const fog = fogOf(deep, fp, mu, air.light[kb <= 0 ? 0 : kb >= AIR_BINS - 1 ? AIR_BINS - 1 : kb | 0]);
+        if (fog > 0) {
+          part += fog * (1 - part);
+          if (part > FOG_MOST) part = FOG_MOST;
+        }
+      }
       sMu[s] = mu;
       sTv[s] = tv;
       sCloud[s] = cover;
@@ -694,7 +743,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
       if (pixels[i] !== 0 && kS < SKY_OVER) return;
       const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer)) / SKY_STEPS;
-      if (f <= 0) return;
+      // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
+      // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii).
+      if (f <= 0) {
+        if (pixels[i] === 0) pixels[i] = black;
+        return;
+      }
       let c = mix(skyTop, skyLow, low);
       const warm = twilight * toSun * 1.6;
       if (warm > 0.02) c = mix(c, dusk, warm);

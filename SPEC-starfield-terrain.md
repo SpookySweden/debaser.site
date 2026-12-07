@@ -352,5 +352,31 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   of its whole rise (bar 12%). Red first: the sky begun a radius up, never drawn over the stars, the gradient flipped,
   lit as by day whatever the sun's height, and switched on in one step each turn SKY red. The first run of the claim
   caught a real fault: low down, the rim's glow (a limb seen from outside) beat the sky and left half the day sky's stars
-  showing; hence the rim's fade. Still T4: the deserts' dunes (cloud lane A), the cloud deck crossed and rain veils (with
-  T7's clouds), valley fog.
+  showing; hence the rim's fade.
+- **T4 (second part): DUNES, EACH KIND'S AIR, VALLEY FOG** (2026-12-07, behind `TERRAIN.on`; the cloud lanes written off,
+  coordinator-1206). DUNES (`terrain/dunes.ts`): sand seas on a world's dry, hot, low and gentle ground (a desert world's
+  sand reaches wetter and cooler ground than an Earth-like one's; none on airless or volcanic worlds, under the sea or in
+  wet ground), read from the climate biomeAt leaves and the biome's fixed slope, so a place has the same sand at every
+  level. Transverse dunes: a whole number of waves round the planet's axis (no seam), bent by slow noise so the crests
+  wander and fork, each wave a long windward slope and a steep slip face (three times steeper), broken into fields and
+  bare flats; draa (~27 km apart on an Earth-sized world, up to ~760 m) and dunes a fifth the size on them, their crests
+  a little oblique. Each fades in once its crests span four footprints, so nothing pops and from orbit the deserts are as
+  before. Added to the tile's height and slope after the biome (the biome is unchanged). EACH KIND'S AIR
+  (`atmosphere.ts` `KIND_AIR`, coordinator ruling 1): desert air butterscotch by day with a cool, pale dusk round a low
+  sun (as Mars's), volcanic sulphur and ash, ice thin and pale, ocean a deeper blue; Earth-like air as before. VALLEY FOG
+  (`globe.ts` `fogOf`): mist lying in ground lower than its surroundings (read three tile levels coarser), on wet worlds
+  (Earth-like, ocean, ice), while the sun is low, gone by midday, lit as the haze is (so unseen in the dark), close in
+  only (from a footprint of 0.0024 radians); it thickens the cell's haze share, so it takes the air's own colour and every
+  drawing path carries it unchanged. A view's `fog: false` turns it off (a settings switch; the checks compare with it).
+  Claims: DUNES (59% of desert-world land is sand sea, all in dry biomes, none where it does not belong, 0.119 tall close
+  in and 0 from orbit, worst step coming down 0.0098 against a bar of 0.018), SLOPE (the dunes' slope exact at every one
+  of the points tried), TRANSVERSE (the slope east 1.7 times north, the slip face 3.06 times the windward slope),
+  KINDAIR (the desert's day air warm, the temperate world's blue, the kinds 213 to 237 apart, ice lighter; drawn from
+  1.01 radii 100% of the desert's sky warm, none of the temperate world's), FOG (fogOf's shape; at morning low over the
+  temperate world it changes 6,266 of 28,800 ground cells, and nothing at noon, at night, over a desert world or from 1.4
+  radii). Red first: the dunes stepping in, the crests along the wind, sand everywhere, no slip face, the bend left out of
+  the slope; each kind's air ignored, the globe's air made without the kind; the fog read from its own tile (no valleys),
+  all day, glowing in the dark, seen from orbit, stepping in. Found on the way: the fog first took the haze's colour
+  without its light and glowed red on the night side (fixed: lit as the haze is, and the NIGHT claim guards it); STARFIELD's OMEGA frame at 1.008 radii showed the page
+  (brown) through a faint night sky from below (fixed: inside the air the sky leaves no bare cell, a SKY claim). Still
+  T4: the cloud deck crossed and rain veils, with T7's clouds (an API run, `omega-api-clouds-head.md`).

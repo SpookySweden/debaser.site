@@ -12,6 +12,7 @@
  * dyes, a little of the sun's colour); how much light there is fades it toward the night.
  */
 import { mix, type Palette } from '../../engine';
+import type { WorldKind } from './planet';
 
 /** Bins over the sun's height (the cosine of its angle from overhead), from AIR_LOW to 1. */
 export const AIR_BINS = 96;
@@ -43,13 +44,29 @@ export const airBin = (mu: number): number => {
 };
 
 /**
- * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
- * world's own colour and its sun's.
+ * T4b (coordinator-1206: "different worlds must read different from below"): each kind's day air and its low sun's air,
+ * as two dyes and a share each. What the kind's air is made of picks its colour: Earth-like air scatters blue; a desert's
+ * is full of fine dust, butterscotch by day with a cool, pale dusk round a low sun (as Mars's); an ice world's is thin and
+ * pale; a volcanic world's is sulphur and ash. A kind not listed keeps the Earth-like air.
  */
-export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number): Air {
+export const KIND_AIR: Partial<Record<WorldKind, { day: [string, string, number]; low?: [string, string, number] }>> = {
+  ocean: { day: ['royal-blue', 'light-blue', 0.4] },
+  desert: { day: ['tangerine', 'sepia-paper', 0.5], low: ['light-blue', 'salmon', 0.45] },
+  ice: { day: ['light-blue', 'white', 0.45] },
+  volcanic: { day: ['flavine', 'ash', 0.5], low: ['tangerine', 'deep-red', 0.45] },
+};
+
+/**
+ * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
+ * world's own colour and its sun's, and (T4b) the kind of world it is.
+ */
+export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, kind?: WorldKind): Air {
   const dye = (name: string) => palette[name] ?? 0;
-  const blue = mix(mix(dye('royal-blue'), dye('light-blue'), 0.55), world, 0.2);
-  const warm = mix(mix(dye('flavine'), dye('rose'), 0.45), sun, 0.2);
+  const own = kind === undefined ? undefined : KIND_AIR[kind];
+  const day = own?.day ?? ['royal-blue', 'light-blue', 0.55];
+  const low = own?.low ?? ['flavine', 'rose', 0.45];
+  const blue = mix(mix(dye(day[0]), dye(day[1]), day[2]), world, 0.2);
+  const warm = mix(mix(dye(low[0]), dye(low[1]), low[2]), sun, 0.2);
   const red = mix(dye('rose'), dye('deep-red'), 0.4);
   const night = mix(dye('nigrosine'), dye('royal-blue'), 0.25);
   const colour = new Uint32Array(AIR_BINS);

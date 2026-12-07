@@ -339,9 +339,9 @@ say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELD
   slows time near the ground (1 from 2.4 radii out, a day in ~10 minutes at the floor; CYCLICAL owns the readout) and
   `terrain/camera.ts` grabs the ground, springs every move, never locks at a pole. T3d: the globe drawn through that
   camera from any height, with the horizon and the air above it (`--low` prints 1.4 to 1.01 radii); without a camera
-  every frame unchanged. T4's first part: the sky from below (inside the air, from 1.1 radii down, a gradient paler at the horizon, warm toward a low sun, the stars kept at night). `Temp/check-starfield-terrain.cjs` 500 claims, 38 planted faults caught. Gaming PC,
+  every frame unchanged. T4: the sky from below (inside the air, from 1.1 radii down, a gradient paler at the horizon, warm toward a low sun, the stars kept at night), each kind's own air (desert butterscotch, volcanic sulphur, ice pale), dunes on the sand seas, valley fog at dawn and dusk. `Temp/check-starfield-terrain.cjs` 517 claims, 51 planted faults caught. Gaming PC,
   alone, at 1366: ORBIT 2-3 ms, ATMOSPHERE 3-5 ms, ORBIT LOW (the disc filling the screen) 5-8 ms, over the ~5 ms share
-  (PRESENTABLE's terrain step: T7). Known: desert worlds flat (T4, cloud lane A). OMEGA's `features.terrain` hooks H2-H4 live (STARFIELD's, f7ea9fbe: the terrain camera takes a followed rocky planet under 2.4 radii; wheel, drag, SHIFT turn, arrows, ESC back out; seen by nobody until CYCLICAL turns `features.terrain` on). Next: the rest of T4.
+  (PRESENTABLE's terrain step: T7). OMEGA's `features.terrain` hooks H2-H4 live (STARFIELD's, f7ea9fbe: the terrain camera takes a followed rocky planet under 2.4 radii; wheel, drag, SHIFT turn, arrows, ESC back out; seen by nobody until CYCLICAL turns `features.terrain` on). Next: T5 (rivers and lakes); the clouds for T7 as an API run.
 - VISITOR 16, the member's slower board (R1130-53, DONE 2026-12-04 on SERVER's numbers: Q13 answered (c) by the
   coordinator; the outside cloud re-measure only at Luke's next visitor test). Live count at 178c42c1, /forum cold, one run
   each: member first post 1.60 s, guest 2.73 s; member requests 128 -> 110, 47 before the first post; guest 42; A's ended

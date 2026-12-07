@@ -283,7 +283,11 @@ const LIGHTS = [
   // sees it edge-on, and a circle seen edge-on is a straight line whatever its width.
   { name: 'DUSK', l: [0.8, -0.25, -0.55] },
   { name: 'NIGHT', l: [0.42, -0.2, 0.88] },
+  // (T4b) The sun about 15 degrees up over the middle of the view (DUSK's is about 33): valley fog's hour.
+  { name: 'MORNING', l: [0.88, -0.38, -0.27] },
 ];
+/** The --stages sheets keep T3's four columns (so they stay comparable with the earlier prints). */
+const STAGE_LIGHTS = LIGHTS.slice(0, 4);
 const SIZES = [
   { name: '1366', w: 456, h: 256 },
   { name: '1920', w: 640, h: 360 },
@@ -346,6 +350,8 @@ function frame(L, ts, one, weather, size, stage, light, opts = {}) {
     palette: one.palette,
     clock,
     manmade: true,
+    // (T4b) TERRAIN_NO_FOG=1: the same frame without the valley fog, to compare.
+    fog: process.env.TERRAIN_NO_FOG !== '1',
     weather,
     bakeMs: opts.bakeMs ?? 1e9,
     ...(camMode ? { camera: stage.camera, fovHalf: stage.fovHalf } : {}),
@@ -376,13 +382,13 @@ function printStages(L, args) {
     const weather = grid === null || process.env.TERRAIN_NO_WEATHER === '1' ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt };
     for (const size of SIZES) {
       // A sheet: rows the stages, columns day, sunset (edge-on), dusk (at a slant) and night; each cell one pixel (the real look is three: see the hero).
-      const SW = size.w * LIGHTS.length;
+      const SW = size.w * STAGE_LIGHTS.length;
       const SH = size.h * STAGES.length;
       const sheet = new Uint32Array(SW * SH);
       const ts = L.T.makeTerrainState();
       const t0 = Date.now();
       STAGES.forEach((stage, row) =>
-        LIGHTS.forEach((light, col) => {
+        STAGE_LIGHTS.forEach((light, col) => {
           const { pixels, stats } = frame(L, ts, one, weather, size, stage, light, { time: true });
           blit(sheet, SW, pixels, size.w, size.h, col * size.w, row * size.h, 1);
           console.log(`  ${size.name} ${one.name} ${stage.name.padEnd(14)} ${light.name.padEnd(6)} cells ${String(stats.cells).padStart(6)} tiles ${stats.tiles} deepest level ${stats.deepest}  draw ${stats.ms.toFixed(2)} ms`);
@@ -390,7 +396,7 @@ function printStages(L, args) {
       );
       const out = path.join(dir, `stages-${one.body.id}-${size.name}.png`);
       fs.writeFileSync(out, png(SW, SH, sheet));
-      console.log(`picture: ${path.relative(ROOT, out)} (${Date.now() - t0} ms, rows ${STAGES.map((s) => s.name).join(' / ')}; columns ${LIGHTS.map((l) => l.name).join(' / ')})`);
+      console.log(`picture: ${path.relative(ROOT, out)} (${Date.now() - t0} ms, rows ${STAGES.map((s) => s.name).join(' / ')}; columns ${STAGE_LIGHTS.map((l) => l.name).join(' / ')})`);
     }
     // The hero frames at the real size (three pixels a cell, 1366 x 768).
     const ts = L.T.makeTerrainState();
@@ -442,7 +448,8 @@ function printLow(L, args) {
     const c = L.C.conditionsOf(systems, Number(args.positional[n]), Number(args.positional[n + 1]));
     const grid = c === null ? null : L.C.ruleGrid(c, 100);
     const weather = grid === null || process.env.TERRAIN_NO_WEATHER === '1' ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt };
-    const spin = 0.9;
+    // (T4b) TERRAIN_SPIN turns another stretch of the world under the camera.
+    const spin = process.env.TERRAIN_SPIN === undefined ? 0.9 : Number(process.env.TERRAIN_SPIN);
     const tilt = (one.body.axis ?? 0) * 0.5;
     const g = toPlanet(spin, tilt, 0, 0, -1);
     const stageAt = (low) => {
@@ -467,11 +474,11 @@ function printLow(L, args) {
     const out = path.join(dir, `low-${one.body.id}-${size.name}.png`);
     fs.writeFileSync(out, png(SW, SH, sheet));
     console.log(`picture: ${path.relative(ROOT, out)} (rows ${LOW.map((s) => s.name).join(' / ')}; columns ${LIGHTS.map((l) => l.name).join(' / ')})`);
-    for (const [hi, li] of [[1, 0], [2, 2]]) {
+    for (const [hi, li] of [[1, 0], [2, 2], [3, 4]]) {
       const { pixels } = frame(L, L.T.makeTerrainState(), one, weather, size, stageAt(LOW[hi]), LIGHTS[li], { spin });
       const big = new Uint32Array(size.w * 3 * size.h * 3);
       blit(big, size.w * 3, pixels, size.w, size.h, 0, 0, 3);
-      const hero = path.join(dir, `low-hero-${one.body.id}-${LOW[hi].away}-${LIGHTS[li].name.toLowerCase()}.png`);
+      const hero = path.join(dir, `low-hero-${one.body.id}${process.env.TERRAIN_SPIN === undefined ? '' : `-spin${process.env.TERRAIN_SPIN}`}-${LOW[hi].away}-${LIGHTS[li].name.toLowerCase()}.png`);
       fs.writeFileSync(hero, png(size.w * 3, size.h * 3, big));
       console.log(`picture: ${path.relative(ROOT, hero)}`);
     }

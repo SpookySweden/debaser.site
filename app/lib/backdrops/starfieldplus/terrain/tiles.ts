@@ -13,6 +13,7 @@
  * MOST_TILES.
  */
 import { BIOME, BIOME_FOOTPRINT, biomeAt } from './biome';
+import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
 
@@ -225,7 +226,16 @@ export function bakeTile(w: World, t: Tile, clock: number): void {
       const gj = t.j * STEPS + sj;
       const jitter = BAYER4[(gi & 3) + ((gj & 3) << 2)];
       const biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
-      t.biome[k] = w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
+      // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
+      const sand = sandOf(w, h, bs);
+      if (sand > 0) {
+        dunesAt(w, P[0], P[1], P[2], fp, sand);
+        t.height[k] = h + DUNE[0];
+        t.slope[k * 3] += DUNE[1];
+        t.slope[k * 3 + 1] += DUNE[2];
+        t.slope[k * 3 + 2] += DUNE[3];
+      }
+      t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
     }
   }
   t.born = clock;
