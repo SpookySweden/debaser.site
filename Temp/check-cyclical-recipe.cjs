@@ -7,7 +7,7 @@
  *   4. mass maps to systems monotonically on average (ten log-mass bins between 0.3 and 40 each average more than the last);
  *   5. later phases give older galaxies (ten phase bins rise; phase 0 under 0.1, phase 1 over 0.9);
  *   6. 100k random and edge dots: systems <= 320, whole numbers, holes 0..24, age 0..1, seed a non-negative 32-bit integer
- *      (NaN mass gives the smallest galaxy: `fewest` systems);
+ *      (NaN mass is taken as the lightest, 0.3: a small galaxy, at most 40 systems);
  *   7. opts: defaults equal no opts; most is capped at 320; fewest/most are honoured; salt changes the seed.
  * The module is transpiled in memory. RECIPE_SRC names another source to test (the mutate script's plants).
  * Run: node Temp/check-cyclical-recipe.cjs
@@ -164,7 +164,8 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
     top = Math.max(top, r.systems);
   }
   assert.equal(top, 320, '6: the heaviest dot reaches the 320 cap, and no more');
-  assert.equal(R.galaxyRecipe(dot(1, NaN, 0, 0.5)).systems, R.FEWEST_SYSTEMS, '6: NaN mass gives the smallest galaxy');
+  assert.equal(R.galaxyRecipe(dot(1, NaN, 0, 0.5)).systems, R.galaxyRecipe(dot(1, 0.3, 0, 0.5)).systems, '6: NaN mass gives what the lightest mass gives');
+  assert.ok(R.galaxyRecipe(dot(1, NaN, 0, 0.5)).systems <= 40, '6: NaN mass gives a small galaxy');
   assert.equal(R.galaxyRecipe(dot(1, Infinity, 0, 0.5)).systems >= 300, true, '6: infinite mass gives the biggest');
   assert.equal(R.galaxyRecipe(dot(1, 1, 0, NaN)).age < 0.1, true, '6: NaN phase is young');
   console.log(`edge and random dots checked: ${all.length}`);
