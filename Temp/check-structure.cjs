@@ -110,7 +110,10 @@ for (const file of AWAITING_LUKE) {
 // outside this list imports it (then it is wired: take it off), or once it is gone, so the list cannot outlive its reason.
 // GRAVITY 2026-12-06: bake-client.ts (THE SERVER HELPS, push 4 of the lane) not wired yet; remove when CYCLICAL's seed
 // fields fetch through it (its route and bake-cache.ts are already wired by app/api/omega/bake).
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/nbody.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts']);
+// CYCLICAL 2026-12-07: the gravity2 pieces brought in with push 4 (e6646920, from cb8506a3) wait for later OMEGA pushes:
+// sandbox-tools.ts for push 5 (EDIT), throw.ts and debris.ts for push 6 (throwGalaxy, scale). Same rule: off once wired.
+// nbody.ts came off: live-step.ts (push 4) imports it.
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/debris.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
