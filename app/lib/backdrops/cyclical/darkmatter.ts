@@ -41,8 +41,15 @@ export const WIDE = { more: 4, arc: 3, tone: 0.75, shift: 0.6, bare: 0.12 };
 /** How thick the goo must be against about it to start to bend what is behind it, and to bend it all it can. */
 export const BENDS = { from: -0.15, full: 0.75 };
 /** Where, as you come in, the far light thins out and is gone (the same as the grey's, `sim.ts` hazeAt), and the vaults: at the web's deepest zoom a galaxy's own sky takes over, and has neither. */
-const THINS = { from: 12, to: 46 };
-const SHUTS = { from: 30, to: 46 };
+const THINS = { from: 12, to: 36 };
+const SHUTS = { from: 14, to: 30 };
+/**
+ * Under this much light the far light thins by count as well, a speck at a time, to none at all where it is no longer drawn
+ * (`LEAST`), rather than all at once: deep in, where the galaxies are few, it must not be most of what is lit (each speck is one
+ * cell, so the least move changes all of them, and the dive's meter takes that for a cut).
+ */
+const FADES = 0.6;
+const LEAST = 0.02;
 const thinned = (z: number, over: { from: number; to: number }): number => (z <= over.from ? 1 : 1 - ease(Math.log(z / over.from) / Math.log(over.to / over.from)));
 
 /** The far sheets: how fast each slides against the web at home (and how little of the zoom each takes). */
@@ -60,9 +67,10 @@ const FH = 128;
 /**
  * `ridge`: how much thicker the goo is here than about (its logarithm against its own wide average): over 0 on the threads and
  * knots, under it in the voids. `gx`, `gy`: its slope. `c2`, `s2`: the way ACROSS the thread, as twice its angle, as long as
- * the thread is sure (0: no way, 1: a straight thread).
+ * the thread is sure (0: no way, 1: a straight thread). `was`: the field before it, while it is still whole (its `bucket` under
+ * this one's), and `since`: the moment this one took its place (-1: at once).
  */
-type Field = { bucket: number; ridge: Float32Array; gx: Float32Array; gy: Float32Array; c2: Float32Array; s2: Float32Array; outside: number };
+type Field = { bucket: number; ridge: Float32Array; gx: Float32Array; gy: Float32Array; c2: Float32Array; s2: Float32Array; outside: number; was: Field | null; since: number };
 /** A cycle's field, the next one being made (a stage a frame), the moment it was last moved on (one moment drawn twice is the same twice), and what it is made in. */
 type Fields = { at: number; shown: Field; next: Field; making: Generator<void, void> | null; work: Float32Array[] };
 const FIELDS = new WeakMap<object, Fields>();
@@ -85,7 +93,7 @@ function soften(a: Float32Array, tmp: Float32Array, passes: number, far = 1): vo
 
 const newField = (): Field => {
   const make = (): Float32Array => new Float32Array(SIZE);
-  return { bucket: -1, ridge: make(), gx: make(), gy: make(), c2: make(), s2: make(), outside: 0 };
+  return { bucket: -1, ridge: make(), gx: make(), gy: make(), c2: make(), s2: make(), outside: 0, was: null, since: -1 };
 };
 
 /** The goo's field, worked out once each four-hundredth of the cycle: at once the first time, then a stage a frame. */
@@ -104,6 +112,7 @@ export function fieldOf(cycle: Cycle, rails: RailState): Field {
       kept.shown = kept.next;
       kept.next = was;
       kept.making = null;
+      Object.assign(kept.shown, { was, since: now ? -1 : rails.f });
     }
     if (!now) break;
   }
@@ -310,8 +319,8 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 
 /* ---------------------------------------------------------------- the picture */
 
-/** The view, as `sim.ts`'s `View` has it. */
-export type DarkView = { readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number };
+/** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
+export type DarkView = { readonly seen?: number; readonly tick?: number; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -321,8 +330,25 @@ export const DREW = { specks: 0, sparks: 0, vaults: 0 };
 /** The vaults in view this frame: the screen place of each, its ring, its number. */
 const seen: { x: number; y: number; e: number; v: Vault; line: number }[] = [];
 /** What is kept for a universe between frames: its far light's cells and inks, while nothing that moves them has moved, and its sparks. */
-type Far = { key: string; palette: Palette | null; n: number; cells: Int32Array; ink: Uint32Array };
-const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[] }>();
+type Lot = { n: number; cells: Int32Array; ink: Uint32Array };
+/** `key`: what it is seen through and made from. */
+type Far = { key: string; palette: Palette | null; now: Lot };
+const newLot = (): Lot => ({ n: 0, cells: new Int32Array(4096), ink: new Uint32Array(4096) });
+/**
+ * The web moves on a notch at a time (`Field`'s `bucket`), and the far light and the threads' light with it: not all in one
+ * frame, which would be a tick, but a speck at a time over this much of the cycle (by the cycle's own moment, so paused it
+ * stands). How many of 256 have gone over.
+ */
+const TURN = 1 / 500;
+const turned = (from: number, f: number): number => (f < from ? 256 : Math.min(256, Math.floor(((f - from) / TURN) * 256)));
+/** `light`, `ringed`, `near`: as last drawn (`light` -1: not yet). */
+const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; was: [number, number, number] }>();
+/**
+ * A roll comes in steps, and where the far light thins (`THINS`) one step can change much of it in a frame while the galaxies
+ * hardly change: so its light follows the step over a few frames. A new view (more than this far in or out at once) is at once.
+ */
+const SETTLES = { by: 0.25, jump: 0.5 };
+const settle = (was: number, aim: number): number => (Math.abs(aim - was) < 0.002 ? aim : was + (aim - was) * SETTLES.by);
 /** How lined up a vault's glimpse is, 0 to 1. */
 function linedUp(off: number): number {
   return 1 - ease((Math.abs(off) - GLIMPSE.held) / GLIMPSE.pale);
@@ -345,16 +371,26 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   // The holes take the dust with the matter, so its effects go with it: none is left at POINT B.
   const there = Math.sqrt(field.outside);
   const come = ease((rails.f - OPENING.dust) / 0.014);
-  const light = there * come * thinned(view.z, THINS);
-  const ringed = there * thinned(view.z, SHUTS);
-  if (Math.max(light, ringed) <= 0.02) return;
+  const near = view.seen ?? view.z;
+  let own = OWNS.get(cycle);
+  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
+  // (A step a frame: the same moment drawn again, at the same depth, is the same picture.)
+  const at = `${view.tick ?? clock} ${near} ${view.cx} ${view.cy}`;
+  if (at !== own.at) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
+  const [wasLight, wasRinged, wasNear] = own.was;
+  const follow = !still && wasLight >= 0 && Math.abs(Math.log(near / wasNear)) < SETTLES.jump;
+  const light = follow ? settle(wasLight, there * come * thinned(near, THINS)) : there * come * thinned(near, THINS);
+  const ringed = follow ? settle(wasRinged, there * thinned(near, SHUTS)) : there * thinned(near, SHUTS);
+  Object.assign(own, { light, ringed });
+  if (Math.max(light, ringed) <= LEAST) return;
   const inks = inksOf(palette, ground, HOW.light);
   if (mark.length !== w * h) mark = new Uint8Array(w * h);
   else mark.fill(0);
 
-  clearOf = view.z < 2.5 ? 1 : 2;
+  clearOf = near < 2.5 ? 1 : 2;
   seen.length = 0;
-  const e = vaultRing(view.z) * Math.min(1, ringed * 4);
+  // (Its pull is whole while its ring shuts: what it bends does not move as it goes.)
+  const e = vaultRing(view.z);
   for (const v of vaultsOf(cycle)) {
     if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
     const at = vaultAt(v, cycle, rails);
@@ -363,10 +399,8 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
     if (x > -80 && x < w + 80 && y > -80 && y < h + 80) seen.push({ x, y, e, v, line: view.z >= GLIMPSE.from ? linedUp(offLine(v, x, y, w, h)) : 0 });
   }
   DREW.vaults = seen.length;
-  let own = OWNS.get(cycle);
-  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, n: 0, cells: new Int32Array(4096), ink: new Uint32Array(4096) }, threads: newThreads(), sparks: [] }));
-  if (light > 0.02) {
-    drawFar(own.far, pixels, w, h, view, field, inks, light);
+  if (light > LEAST) {
+    drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
   }
   if (still || rails.f >= OPENING.sealed) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
@@ -472,7 +506,7 @@ const ARC_Y = new Int32Array(64);
 /** How much longer arcs and shifts are at this zoom. */
 const grownBy = (z: number): number => Math.min(3, Math.max(1.5, z ** 0.35));
 
-function keep(far: Far, cell: number, ink: number): void {
+function keep(far: Lot, cell: number, ink: number): void {
   if (far.n === far.cells.length) {
     const [cells, inks] = [far.cells, far.ink];
     far.cells = new Int32Array(far.n * 2);
@@ -484,19 +518,21 @@ function keep(far: Far, cell: number, ink: number): void {
   far.ink[far.n] = ink;
   far.n += 1;
 }
-function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, inks: Inks, light: number): void {
-  let key = `${view.cx} ${view.cy} ${view.s} ${w} ${h} ${field.bucket} ${inks.ground} ${light.toFixed(2)}`;
+function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
+  // The specks gone over to the web's newest notch (`TURN`), the rest still by the one before.
+  const over = field.was !== null && field.was.bucket < field.bucket ? turned(field.since, f) : 256;
+  let key = `${view.cx} ${view.cy} ${view.s} ${w} ${h} ${inks.ground} ${field.bucket} ${over >> 3} ${light.toFixed(2)}`;
   for (const one of seen) key += ` ${Math.round(one.x)},${Math.round(one.y)}`;
   if (key !== far.key || inks.palette !== far.palette) {
-    far.key = key;
-    far.palette = inks.palette;
-    far.n = 0;
-    farLight(far, w, h, view, field, inks, light);
+    Object.assign(far, { key, palette: inks.palette });
+    far.now.n = 0;
+    farLight(far.now, w, h, view, field, over, inks, light);
   }
   // The galaxies move under it, so which of it they hide is asked each frame.
+  const { now } = far;
   const last = w * (h - 1) - 1;
-  for (let k = 0; k < far.n; k += 1) {
-    const i = far.cells[k];
+  for (let k = 0; k < now.n; k += 1) {
+    const i = now.cells[k];
     if (clearOf === 1 && i >= w && i < last) {
       // (The same, quicker. A cell at the screen's side asks one at its other side too: no harm.)
       if (mark[i] === 0 && (pixels[i] !== 0 || (pixels[i - 1] !== 0 && mark[i - 1] === 0) || (pixels[i + 1] !== 0 && mark[i + 1] === 0) || (pixels[i - w] !== 0 && mark[i - w] === 0) || (pixels[i + w] !== 0 && mark[i + w] === 0))) continue;
@@ -504,12 +540,13 @@ function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: Dark
       const x = i % w;
       if (crowded(pixels, w, h, x, (i - x) / w)) continue;
     }
-    lightCell(pixels, w, i, far.ink[k]);
+    lightCell(pixels, w, i, now.ink[k]);
     DREW.specks += 1;
   }
 }
 
-function farLight(far: Far, w: number, h: number, view: DarkView, field: Field, inks: Inks, light: number): void {
+/** `over`: how many of 256 of the specks go by `field`, the rest by the one before it (see `TURN`). */
+function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, over: number, inks: Inks, light: number): void {
   const home = view.s / view.z;
   const longer = grownBy(view.z);
   const most = HOW.most * longer;
@@ -543,6 +580,8 @@ function farLight(far: Far, w: number, h: number, view: DarkView, field: Field, 
           if (share * 1.1 - luck <= 0) continue;
           const x = ((c + (seed & 1023) / 1024) * px - left) * s;
           const y = ((r + ((seed >>> 10) & 1023) / 1024) * py - top) * s;
+          if (light < FADES && (dealt(seed, lot, 13) & 255) / 256 >= (light - LEAST) / (FADES - LEAST)) continue;
+          const field = over < 256 && now.was !== null && (dealt(seed, lot, 11) & 255) >= over ? now.was : now;
           bend(x, y, w, h, view, field, most);
           const cx = Math.floor(bentX);
           const cy = Math.floor(bentY);
@@ -626,22 +665,24 @@ function farLight(far: Far, w: number, h: number, view: DarkView, field: Field, 
  * At the widest view the galaxies, a cell each, hide most of the far light, so there the threads have more of their own: the
  * light bent right along them, close and drawn out. It lies on the thread that bends it, so it goes with the web: it is made
  * once each of the field's moments (a twelfth of it a frame), over the whole universe at its widest size, and drawn by looking up.
- * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell.
+ * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
-type Laid = { bucket: number; n: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array };
-type Threads = { at: number; wide: number; tall: number; shown: Laid; next: Laid; making: Generator<void, void> | null };
+type Laid = { bucket: number; n: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array; seenAs: string; cell: Int32Array };
+/** `next`: the one being made, or the one before, which `shown` takes the place of from the moment `from`. */
+type Threads = { at: number; from: number; wide: number; tall: number; shown: Laid; next: Laid; making: Generator<void, void> | null };
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
-const newLaid = (): Laid => ({ bucket: -1, n: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, wide: 0, tall: 0, shown: newLaid(), next: newLaid(), making: null });
+const newLaid = (): Laid => ({ bucket: -1, n: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0), seenAs: '', cell: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, wide: 0, tall: 0, shown: newLaid(), next: newLaid(), making: null });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
 function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
   const most = wide * tall;
-  if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most) });
+  if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
   out.on.fill(0);
   out.n = 0;
+  out.seenAs = '';
   out.bucket = field.bucket;
   const { on } = out;
   const longer = grownBy(1);
@@ -719,33 +760,46 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   const wide = Math.round((W * view.s) / view.z);
   const tall = Math.round((H * view.s) / view.z);
   const fresh = own.wide !== wide || own.tall !== tall;
-  if (fresh) Object.assign(own, { wide, tall, making: null, shown: newLaid(), next: newLaid() });
+  if (fresh) Object.assign(own, { wide, tall, from: -1, making: null, shown: newLaid(), next: newLaid() });
   if (own.at !== f || fresh) {
     own.at = f;
-    if (own.making === null && own.shown.bucket !== field.bucket) own.making = layThreads(own.next, field, wide, tall);
+    if (own.making === null && own.shown.bucket !== field.bucket && turned(own.from, f) === 256) own.making = layThreads(own.next, field, wide, tall);
     // At once the first time; then a twelfth a frame.
     while (own.making !== null) {
-      if (own.making.next().done === true) [own.shown, own.next, own.making] = [own.next, own.shown, null];
+      if (own.making.next().done === true) [own.shown, own.next, own.making, own.from] = [own.next, own.shown, null, own.shown.bucket < 0 ? -1 : f];
       if (own.shown.bucket >= 0) break;
     }
   }
-  const { n, x, y, ink, luck } = own.shown;
-  const by = view.s / view.z === wide ? view.z : view.ws / wide;
-  const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
-  const ox = Math.floor(fold(view.ox, view.ws));
-  const oy = Math.floor(fold(view.oy, view.hs));
+  const part = turned(own.from, f);
+  if (own.making === null && part < 256) drawLaid(own.next, part, share, wide, pixels, w, h, view, inks, light);
+  drawLaid(own.shown, 0, Math.min(share, part), wide, pixels, w, h, view, inks, light);
+}
+
+function drawLaid(laid: Laid, least: number, share: number, wide: number, pixels: Uint32Array, w: number, h: number, view: DarkView, inks: Inks, light: number): void {
+  const { n, x, y, ink, luck, cell } = laid;
+  const as = `${view.ox} ${view.oy} ${view.s} ${w} ${h}`;
+  if (as !== laid.seenAs) {
+    laid.seenAs = as;
+    const by = view.s / view.z === wide ? view.z : view.ws / wide;
+    const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
+    const ox = Math.floor(fold(view.ox, view.ws));
+    const oy = Math.floor(fold(view.oy, view.hs));
+    for (let k = 0; k < n; k += 1) {
+      let cx = Math.floor((x[k] + 0.5) * by) - ox;
+      if (cx < 0) cx += ws;
+      let cy = Math.floor((y[k] + 0.5) * by) - oy;
+      if (cy < 0) cy += hs;
+      cell[k] = cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1 ? -1 : cy * w + cx;
+    }
+  }
+  const kept = light < FADES ? Math.floor(((light - LEAST) / (FADES - LEAST)) * 256) : 256;
   for (let k = 0; k < n; k += 1) {
-    if (luck[k] >= share) continue;
-    let cx = Math.floor((x[k] + 0.5) * by) - ox;
-    if (cx < 0) cx += ws;
-    let cy = Math.floor((y[k] + 0.5) * by) - oy;
-    if (cy < 0) cy += hs;
-    if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1) continue;
-    const i = cy * w + cx;
+    const i = cell[k];
     // (On a speck of the rest, that one stays.)
-    if (pixels[i] !== 0) continue;
+    if (i < 0 || luck[k] < least || luck[k] >= share || pixels[i] !== 0) continue;
+    if (kept < 256 && Math.imul(k + 1, 0x85ebca6b) >>> 24 >= kept) continue;
     if ((pixels[i - 1] !== 0 && mark[i - 1] === 0) || (pixels[i + 1] !== 0 && mark[i + 1] === 0) || (pixels[i - w] !== 0 && mark[i - w] === 0) || (pixels[i + w] !== 0 && mark[i + w] === 0)) continue;
-    if (clearOf > 1 && crowded(pixels, w, h, cx, cy)) continue;
+    if (clearOf > 1 && crowded(pixels, w, h, i % w, Math.floor(i / w))) continue;
     const tone = ink[k] % TONES;
     pixels[i] = inks.far[ink[k] - tone + Math.floor(tone * light)];
     mark[i] = 1;
@@ -767,7 +821,8 @@ function blackDisc(pixels: Uint32Array, w: number, h: number, x: number, y: numb
 
 /** One vault: the black disc, its hair-thin ring (two brighter arcs that go round as the view slides past), and its glimpse. */
 function vault(pixels: Uint32Array, w: number, h: number, one: { x: number; y: number; e: number; v: Vault; line: number }, view: DarkView, inks: Inks, light: number, ring: number, ground: number): void {
-  const { x, y, e, v } = one;
+  const { x, y, v } = one;
+  const e = one.e * Math.min(1, ring * 4);
   // Inside its ring there is nothing at all.
   const inner = e - 0.6;
   for (let cy = Math.max(0, Math.floor(y - e)); cy <= Math.min(h - 1, Math.ceil(y + e)); cy += 1) {
@@ -792,6 +847,8 @@ function vault(pixels: Uint32Array, w: number, h: number, one: { x: number; y: n
     const i = cy * w + cx;
     if (i === last || (pixels[i] !== 0 && mark[i] === 0)) continue;
     last = i;
+    // Shutting, it thins a cell at a time (a ring one cell thick moves all of it at the least step in or out).
+    if (ring < 0.7 && Math.imul(k + 1, 0x9e3779b1 ^ v.seed) >>> 24 >= (ring / 0.7) * 256) continue;
     const near = Math.cos(a - way);
     const tone = 0.75 + 0.25 * near * near;
     lightCell(pixels, w, i, inks.ring[dyeAt + Math.min(TONES - 1, Math.floor(tone * ring * TONES))]);
@@ -801,7 +858,7 @@ function vault(pixels: Uint32Array, w: number, h: number, one: { x: number; y: n
   const off = offLine(v, x, y, w, h);
   const slipped = Math.max(0, Math.abs(off) - GLIMPSE.held) * GLIMPSE.slip * (off < 0 ? -1 : 1);
   if (Math.abs(off) > GLIMPSE.reach) return;
-  const size = e * GLIMPSE.size;
+  const size = one.e * GLIMPSE.size;
   const figure = figureOf(v.seed);
   const fade = 1 - ease(Math.abs(off) / GLIMPSE.reach);
   const there = 0.3 + 0.7 * one.line;
@@ -814,6 +871,7 @@ function vault(pixels: Uint32Array, w: number, h: number, one: { x: number; y: n
     const dx = cx + 0.5 - x;
     const dy = cy + 0.5 - y;
     if (dx * dx + dy * dy < (e + 1.5) * (e + 1.5) || crowded(pixels, w, h, cx, cy)) continue;
+    if (ring < 0.7 && Math.imul(i + 1, 0x85ebca6b ^ v.seed) >>> 24 >= (ring / 0.7) * 256) continue;
     const at = (i < figure.x.length * 0.3 ? 1 : i % 4 === 0 ? 3 : 0) * TONES;
     lightCell(pixels, w, cy * w + cx, inks.far[at + Math.min(TONES - 1, Math.floor(((figure.tone[i] + 2) / 6) * there * fade * light * TONES))]);
   }
