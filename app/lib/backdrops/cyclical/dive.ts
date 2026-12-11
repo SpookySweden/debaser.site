@@ -1,4 +1,4 @@
-import { mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
+import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { GONE, MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
@@ -109,6 +109,8 @@ export type OmegaState = {
   phase?: GalaxyPhase | null;
   /** Rolled in past the web's deepest zoom: into a galaxy as soon as the picture is there (`aimed`: at the pointer). */
   due?: { aimed: boolean } | null;
+  /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
+  hint?: { dot: number; x: number; y: number; at: number } | null;
   /** The system last visited, for the way out of open flight. */
   at?: number;
   /** D9 (a), the prefetch's own state and columns (made on the first cosmos step with a pointer). */
@@ -602,6 +604,33 @@ function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
 /** The cell a roll (`aimed`) or the + key goes in at. */
 const aimCell = (aimed: boolean, env: EngineEnv): { x: number; y: number } => (aimed ? env.pointer : null) ?? { x: env.w / 2, y: env.h / 2 };
 
+/** How long the way to the nearest galaxy shows (ms), and how long its line of dots is (cells). */
+export const HINT = { ms: 1000, cells: 12 };
+
+/** No galaxy within reach of a roll in at the deepest zoom: a dotted line from there toward the nearest. The view stays. */
+function pointOn(state: OmegaState, aimed: boolean, env: EngineEnv): void {
+  const at = aimCell(aimed, env);
+  const dot = dotUnder(state.cosmos, at.x, at.y, env, Infinity);
+  state.hint = dot >= 0 ? { dot, x: at.x, y: at.y, at: CYCLICAL_CLOCK.now() } : null;
+}
+
+function drawHint(state: OmegaState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  const hint = state.hint ?? null;
+  if (hint === null) return;
+  if (CYCLICAL_CLOCK.now() - hint.at > HINT.ms || state.cosmos.rails.matterIn[hint.dot] === 1) {
+    state.hint = null;
+    return;
+  }
+  const to = dotAt(state.cosmos, hint.dot, env);
+  const off = Math.hypot(to.x - hint.x, to.y - hint.y);
+  const white = dye(palette, 'white');
+  for (let n = 2; n <= Math.min(HINT.cells, off - 2); n += 2) {
+    const x = Math.floor(hint.x + ((to.x - hint.x) * n) / off);
+    const y = Math.floor(hint.y + ((to.y - hint.y) * n) / off);
+    if (x >= 0 && x < env.w && y >= 0 && y < env.h) pixels[y * env.w + x] = white;
+  }
+}
+
 /** Rolled in past the web's deepest zoom: into the galaxy there once the picture is, or back to that zoom when there is none. */
 function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
   if (state.rung !== 'cosmos') return;
@@ -616,6 +645,7 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
       if (aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) dive(state, dot, values, env);
       return;
     }
+    pointOn(state, due.aimed, env);
   }
   // (As far in as it is: one galaxy may be nearer than the web goes.)
   if (root.camTo.z > Math.max(ZOOM.most, root.cam.z)) root.camTo = { ...root.cam, z: Math.max(ZOOM.most, root.cam.z) };
@@ -701,6 +731,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
+    drawHint(state, pixels, palette, env);
     return;
   }
   // While it is made, the web alone, so no frame has two of a dive's first costs: the galaxy is made in the first and takes
@@ -888,6 +919,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       if (near ? env.still !== true : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
       if (near) dive(state, dot, values, env);
       else if (dot < 0 && past) state.due = { aimed };
+      else if (dot < 0) pointOn(state, aimed, env);
       return;
     }
     if (INWARD.has(action) || OUTWARD.has(action) || LOOKING.has(action)) state.due = null;

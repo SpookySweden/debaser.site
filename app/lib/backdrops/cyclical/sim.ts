@@ -2139,15 +2139,11 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   const t = root.camTo;
   const { x: ux, y: uy } = cellToUniverse(viewAt(env.w, env.h, t), px, py);
   let best = -1;
-  if (isDeep(t)) {
+  const hole = holeAt(state, env, px, py);
+  if (hole) focusOn(root, LIFT.floor);
+  else if (isDeep(t)) {
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, t), 0);
     best = pickDot(placed, px, py, AIM.reach);
-    if (best >= 0) focusDot(state, best);
-    else {
-      // None there: the zoom is read from the web's own height round that place (not when that is all but gone by).
-      const lift = webLiftAt(state.cycle, rails, ux, uy);
-      if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
-    }
   } else {
     let bestD = AIM.reach;
     for (let i = 0; i < state.cycle.matter.n; i += 1) {
@@ -2158,11 +2154,28 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
         bestD = d;
       }
     }
-    // (Over the flat map its height changes nothing yet.)
-    if (best >= 0) focusDot(state, best);
+  }
+  // (Over the flat map a height changes nothing yet.)
+  if (best >= 0) focusDot(state, best);
+  else if (!hole) {
+    // None there: the zoom is read from the web's own height round that place (not when that is all but gone by).
+    const lift = webLiftAt(state.cycle, rails, ux, uy);
+    if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
   }
   root.aim = { dot: best, px, py, at: now, dx: 0, dy: 0 };
   return aimedAt(state, env);
+}
+
+/** Whether a cell is on one of the cosmos's black holes. */
+function holeAt(state: CyclicalState, env: EngineEnv, px: number, py: number): boolean {
+  const { rails } = state;
+  const low = lowView(env.w, env.h, viewAt(env.w, env.h, state.root.camTo));
+  const at = cellToUniverse(low, px, py);
+  for (let k = 0; k < state.cycle.holes.length; k += 1) {
+    if (!(rails.holeMass[k] > 0)) continue;
+    if (Math.hypot(nearOn(rails.holeX[k] - at.x, W), nearOn(rails.holeY[k] - at.y, H)) * low.s <= discOf(rails.holeMass[k], low.s, env.h)) return true;
+  }
+  return false;
 }
 
 /** The place that the pointer's cell stands for while the aim holds: what keeps the dot aimed at where it is wanted; null: none. */
@@ -2350,8 +2363,12 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
   if (view.z >= ZOOM.smudgeFrom) {
-    const dot = dotUnder(state, x, y, env, Math.max(2, smudgeRadius(view.z, 1)));
+    const deep = isDeep(state.root.cam);
+    const dot = dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);
     if (dot >= 0) return galaxyLine(state, dot);
+    // As far in as the web goes with nothing there: the nearest, where a roll shows the way to (`dive.ts`).
+    const next = view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;
+    if (next >= 0) return `NEAREST · ${galaxyLine(state, next)}`;
   }
   // A knot: enough matter round the pointer, against the even spread, to be one; numbered by the hole most of it will fall into.
   const reach = (KNOT.reach / view.s) * Math.sqrt(view.z);

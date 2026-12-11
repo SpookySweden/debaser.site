@@ -258,6 +258,18 @@ const rolledOut = (state, values, env, most = 80) => {
     const nearest = S.dotUnder(between.cosmos, centre.x, centre.y, keyEnv, Math.min(w, h) / 2);
     engine.action(between, 'wheel-in', v, keyEnv);
     ok(between.rung === 'cosmos', 'between dots the wheel does not dive');
+    ok(between.hint?.dot === nearest, 'it shows the way to the nearest galaxy instead');
+    const [plainPx, hintPx] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+    const hint = between.hint;
+    engine.render(between, v, hintPx, palette, keyEnv);
+    between.hint = null;
+    engine.render(between, v, plainPx, palette, keyEnv);
+    let dots = 0;
+    for (let n = 0; n < hintPx.length; n += 1) if (hintPx[n] !== plainPx[n]) dots += 1;
+    ok(dots >= 3 && dots <= O.HINT.cells / 2 + 1, `in a line of ${dots} dots`);
+    between.hint = { ...hint, at: hint.at - O.HINT.ms - 1 };
+    engine.render(between, v, hintPx, palette, keyEnv);
+    ok(between.hint === null, 'for a second');
     engine.action(between, 'zoom-in', v, keyEnv);
     ok(between.rung === 'in' && between.dot === nearest, `between dots the + key dives into the dot nearest the middle (${between.dot}, ${nearest})`);
   }
