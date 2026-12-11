@@ -475,3 +475,14 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   flat patches; clouds overhead are the CLOUDS step's); at night, from 1.16 radii down, starlight on the slopes turned to one
   side of the sky, on water and on cloud (`starPal`). It costs 0.2-0.3 ms a frame. Claims CLIFF (bare rock low over the
   range) and STARLIT (the night ground's dither), red first with three new plants (64 in all); SAME repinned (the craters).
+- **T7 CLOUDS OVERHEAD (2026-12-11).** Under the cloud deck (`DECK`, 0.022 radii up; growing in over the last `DECK_FADE`
+  as the camera comes down through it) the planet's own clouds hang in the sky: each sky sample's ray to the deck's shell,
+  read there as the clouds are from above with two finer turns of the detail map, every other sample asked and the ones
+  between blended; white by day, dark under their thick parts, warm at sunset, faint at night, paler toward the horizon.
+  Only on the sky: the ground is the same to the cell. About 0.7 ms a frame. Alone on SERVER, raised priority, skips stubbed,
+  median / 95% ms: 1.03 6.9/9.0, 1.015 8.5/10.1, 1.01 9.4/10.9, 1.005 8.5/9.9, 1.002 8.2/9.7, all inside 9.39 / 12; 1.018 was
+  OVER at 10.2/11.8 (9.0/10.7 without the clouds), where the sun is in view and costs about 2 ms more outside the terrain's
+  code. Trimmed a little since (the same picture, not timed alone again). The API run's clouds (29cdb2e8) are not used:
+  1.7 us a read was too dear for every sample. With it: lake shores and river banks ragged at every scale (a lake close up
+  was a straight-sided slab), and a lit rock ledge no longer takes the sun's gold, nor a lit snow facet goes one flat white. Claim DECK (none above the deck, some
+  coming through it, a fifth of the sky at least under it, no ground changed); 3 plants (67 in all).

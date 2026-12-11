@@ -379,6 +379,8 @@ let sHit = new Uint8Array(0);
 /** T3d: through a camera, each sample's step toward the sun for its cloud shadow, on the screen, in samples (across, down). */
 let sSx = new Float32Array(0);
 let sSy = new Float32Array(0);
+/** The cloud deck overhead along each sample's ray (as sCloud); NO_DECK where the ray meets ground. */
+let sDeck = new Float32Array(0);
 /**
  * T3d: the longest cloud-shadow step read through a camera, in samples. Close in, the disc's step (0.035 radii along the
  * ground) spans much of the screen and would copy far clouds as straight-edged blocks; past this it is left out (T7's
@@ -434,6 +436,26 @@ export function rayLast(): { grid: RayGrid; cam: Float64Array; k: number; us: Fl
  * ground (at a skyline) is worked out itself.
  */
 const CLOUD_COARSE = 0.12;
+/**
+ * T7 CLOUDS: the cloud deck's height over the sea (radii); under it, it is drawn overhead (from below), all of it by
+ * DECK_FADE lower. Its finer shapes, as the world's detail map read that many times finer, and how strong each is.
+ */
+const DECK = 0.022;
+const DECK_FADE = 0.005;
+const DECK_FINE = 7;
+const DECK_FINER = 31;
+const NO_DECK = -9;
+/** ...and where a sample takes it from the ones beside it (every other one across and down asks for itself). */
+const DECK_BETWEEN = -8;
+/** The deck's colours: so many of thickness (its lit edge to its dark middle) by so many of haze toward the horizon. */
+const DECK_TONES = 4;
+const DECK_HAZES = 4;
+const DECK_PER = 9;
+/** Under this not even the dither's greatest step shows any cloud. */
+const DECK_LEAST = (1 - 15.5 / 16) / DECK_PER;
+/** From this far into the deck every cell is cloud (its dither's least step on). */
+const DECK_SOLID = 1.001 / DECK_PER;
+const DECK_INK = new Uint32Array(DECK_TONES * DECK_HAZES);
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
 
@@ -456,6 +478,7 @@ function grow(n: number): void {
   sHit = new Uint8Array(cap);
   sSx = new Float32Array(cap);
   sSy = new Float32Array(cap);
+  sDeck = new Float32Array(cap);
 }
 
 /**
@@ -660,6 +683,22 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
   const weather = closeIn >= 1 ? null : v.weather;
   const drift = v.clock * 0.004;
+  // T7 CLOUDS: the deck overhead: how much of it is in (0 above it), and its colours: white by day, dark under its thick
+  // of it, warm toward sunset, faint by night, paler toward the horizon with the sky.
+  const over = viaCam && v.weather !== null && skyIn > 0 ? (DECK - (D - 1)) / DECK_FADE : 0;
+  const deckIn = over <= 0 ? 0 : over >= 1 ? 1 : over * over * (3 - 2 * over);
+  const deck = deckIn > 0 ? v.weather : null;
+  if (deck !== null) {
+    const dayK = muCam <= -0.05 ? 0 : muCam >= 0.12 ? 1 : (muCam + 0.05) / 0.17;
+    const duskness = Math.max(0, 1 - Math.abs(muCam) / 0.2);
+    for (let n = 0; n < DECK_TONES; n += 1) {
+      const thickK = n / (DECK_TONES - 1);
+      let c = mix(mix(cloudLit, white, 0.4), mix(skyTop, cloudShade, 0.55), thickK);
+      c = mix(mix(cloudNight, black, thickK * 0.45), c, dayK);
+      c = mix(c, cloudDusk, duskness * (0.75 - 0.35 * thickK));
+      for (let k = 0; k < DECK_HAZES; k += 1) DECK_INK[n * DECK_HAZES + k] = mix(c, mix(black, skyLow, skyLit), (k / DECK_HAZES) * 0.75);
+    }
+  }
   const cloudCoarse = viaCam && D - 1 < CLOUD_COARSE;
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
@@ -798,9 +837,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
-  const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, detail, sunLon, drift, thick, hazeK, fogOn };
+  const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn };
   const sampleRow = (gj: number): void => {
-    const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
+    const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -826,11 +865,23 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           sMu[s] = ((dx * upX + dy * upY + dz * upZ) * n - dip) / (1 - dip);
           sTv[s] = (dx * Lx + dy * Ly + dz * Lz) * n;
           sHit[s] = 1;
+          if (deck !== null) sDeck[s] = ((gi | gj) & 1) === 1 ? DECK_BETWEEN : deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift) - (1 - deckIn) * 0.5;
           continue;
         }
         // Through a camera: a ray that misses is kept as a sample at the sphere's side only when it passes within about a
         // stride and a half of it (so a cell at the horizon has four to blend), as the disc keeps its limb.
         met = rayOn ? gridRay(gi, gj, ux, vy) : camRay(ux, vy, camK);
+        if (deck !== null) {
+          if (met) sDeck[s] = NO_DECK;
+          else if (((gi | gj) & 1) === 1) sDeck[s] = DECK_BETWEEN;
+          else {
+            const dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
+            const dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
+            const dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
+            const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+            sDeck[s] = deckAt(deck, detail, dx * n, dy * n, dz * n, D, sunLon, drift) - (1 - deckIn) * 0.5;
+          }
+        }
         if (!met && (RAY[6] <= 0 || (RAY[7] / RAY[6]) * focal > SN * 1.5)) {
           sBiome[s] = OFF;
           if (skyIn > 0) {
@@ -1002,10 +1053,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             steep -= bands * 0.5;
             if (steep > 0.45) {
               biome = cliff;
+              // (Never its sunlit end, which is the sun's gold: a lit ledge read as a yellow stripe.)
               tv += (bands * 1.3 + 0.5) * closeIn;
+              if (tv > 2.6) tv += (2.6 - tv) * closeIn;
             } else {
-              if (tv > 3.6) tv += (3.6 - tv) * closeIn;
-              tv += (bands - 0.25) * 1.3 * closeIn;
+              // (With the soft grain as well: one lit facet on a dark hillside was a smooth white oval.)
+              if (tv > 2.9) tv += (2.9 - tv) * closeIn;
+              tv += ((bands - 0.25) * 1.6 + (grainAt(a * g0 * 0.6, b * g0 * 0.6) * (1 - gf) + grainAt(a * g0 * 1.2, b * g0 * 1.2) * gf) * 0.9) * closeIn;
             }
           } else {
             const u0 = a * g0 * 0.6;
@@ -1060,7 +1114,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sPart[s] = part;
       sHx[s] = hx;
       sHy[s] = hy;
-      if (viaCam) {
+      if (viaCam && weather !== null) {
         // The disc's shadow step (0.035 radii along the ground toward the sun) as this camera's screen shows it here.
         const tx = Lx - mu * hx;
         const ty = Ly - mu * hy;
@@ -1077,6 +1131,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
   };
   for (let gj = 0; gj < GH; gj += 1) sampleRow(gj);
+  if (deck !== null) deckBetween(GW, GH);
   // (The clouds of the samples between: along the rows first, then the rows between.)
   if (cloudCoarse && weather !== null) {
     for (let gj = 0; gj < GH; gj += 1) {
@@ -1198,6 +1253,53 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         else if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
       }
     }
+  };
+  /** T7 CLOUDS: the deck's own cells over a block of sky already drawn (`s00` its first sample, `up` its height up). */
+  const deckBlock = (xs: number, xe: number, ys: number, ye: number, s00: number, up: number): void => {
+    const c00 = sDeck[s00];
+    const c10 = sDeck[s00 + 1];
+    const c01 = sDeck[s00 + GW];
+    const c11 = sDeck[s00 + GW + 1];
+    if (c00 < DECK_LEAST && c10 < DECK_LEAST && c01 < DECK_LEAST && c11 < DECK_LEAST) return;
+    const a = up < 0 ? 0 : up > 1 ? 1 : up;
+    const far = (1 - a) * (1 - a) * (1 - a) * (DECK_HAZES - 1);
+    const dither = BAYER4;
+    const ink = DECK_INK;
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) / SN;
+      let c = c00 + (c01 - c00) * fv;
+      const dc = (c10 + (c11 - c10) * fv - c) / SN;
+      const by = (y & 3) << 2;
+      let i = y * width + xs;
+      for (let x = xs; x <= xe; x += 1, c += dc, i += 1) {
+        const bayer = dither[(x & 3) + by];
+        const n = c * DECK_PER + bayer;
+        if (n < 1) continue;
+        const tone = n >= DECK_TONES ? DECK_TONES - 1 : (n | 0) - 1;
+        pixels[i] = ink[tone * DECK_HAZES + ((far + bayer) | 0)];
+      }
+    }
+  };
+  /** ...and one cell of it, in a block the ground's line crosses (from the samples that are sky). */
+  const deckCell = (x: number, y: number, s00: number, fu: number, fv: number): void => {
+    if (sDeck[s00] < DECK_LEAST && sDeck[s00 + 1] < DECK_LEAST && sDeck[s00 + GW] < DECK_LEAST && sDeck[s00 + GW + 1] < DECK_LEAST) return;
+    let c = 0;
+    let tw = 0;
+    for (let n = 0; n < 4; n += 1) {
+      const s = s00 + (n & 1) + (n >> 1) * GW;
+      if (sDeck[s] === NO_DECK) continue;
+      const wn = ((n & 1) === 1 ? fu : 1 - fu) * (n > 1 ? fv : 1 - fv) + 1e-4;
+      c += sDeck[s] * wn;
+      tw += wn;
+    }
+    if (tw === 0) return;
+    const bayer = screenBayer(x, y);
+    const n = (c / tw) * DECK_PER + bayer;
+    if (n < 1) return;
+    const a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
+    const l = a < 0 ? 1 : a > 1 ? 0 : 1 - a;
+    const tone = n >= DECK_TONES ? DECK_TONES - 1 : (n | 0) - 1;
+    pixels[y * width + x] = DECK_INK[tone * DECK_HAZES + ((l * l * l * (DECK_HAZES - 1) + bayer) | 0)];
   };
   /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). */
   const rimCell = (x: number, y: number, ux: number, vy: number, q: number): void => {
@@ -1496,9 +1598,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const line = a === Infinity ? b : b === Infinity ? a : a + (b - a) * fx;
     return yy >= line;
   };
-  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
   const blockRow = (bj: number): void => {
-    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -1514,7 +1616,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const inside = !off && (viaCam ? sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1);
       if (off && viaCam && b00 === OFF && sBiome[s10] === OFF && sBiome[s01] === OFF && sBiome[s11] === OFF && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4) {
         // T7 SPEED: all space, or all sky: the sky's own block, from the middle of its four samples' rays.
-        if (skyIn > 0) skyBlock(xs, xe, ys, ye, (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25, (sTv[s00] + sTv[s10] + sTv[s01] + sTv[s11]) * 0.25);
+        if (skyIn > 0) {
+          const up = (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25;
+          // (All cloud: the sky behind it is not drawn.)
+          if (deckIn <= 0 || sDeck[s00] < DECK_SOLID || sDeck[s10] < DECK_SOLID || sDeck[s01] < DECK_SOLID || sDeck[s11] < DECK_SOLID) skyBlock(xs, xe, ys, ye, up, (sTv[s00] + sTv[s10] + sTv[s01] + sTv[s11]) * 0.25);
+          if (deckIn > 0) deckBlock(xs, xe, ys, ye, s00, up);
+        }
         continue;
       }
       if (!inside && viaCam) {
@@ -1525,7 +1632,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           for (let x = xs; x <= xe; x += 1) {
             const ux = (x + 0.5 - cx) / r;
             // (Under a steep ridge's line with no sample of it: the sky behind, never a bare cell.)
-            if (!(rayOn ? !off && rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) rimCell(x, y, ux, vy, 0);
+            if (!(rayOn ? !off && rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) {
+              rimCell(x, y, ux, vy, 0);
+              if (deckIn > 0) deckCell(x, y, s00, (x - xs) / SN, fv);
+            }
             else if (!off) {
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
@@ -1771,7 +1881,7 @@ function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, 
 }
 
 /** The storm strength the last `cloudAt` found. */
-const STORM = new Float64Array(1);
+const STORM = new Float64Array(3);
 
 /**
  * How far into a cloud a point of the planet (its frame) is: above 0 cloud, below clear. The climate grid (rows north to south, columns round, turned so
@@ -1784,6 +1894,8 @@ function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: numb
   // and columns never show as straight edges close up.
   const u = ((lon + Math.PI) / (Math.PI * 2) + drift) * DETAIL_W;
   const vv = ((Math.PI / 2 - lat) / Math.PI) * DETAIL_H;
+  STORM[1] = u;
+  STORM[2] = vv;
   const coarse = detailRead(detail, u, vv);
   const bend = detailRead(detail, u + DETAIL_W / 2, DETAIL_H - 1 - vv);
   let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + (coarse - 0.5) * 4;
@@ -1806,6 +1918,48 @@ function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: numb
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
   const d = coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3;
   return d - (0.72 - 0.42 * cover * 0.85);
+}
+
+/**
+ * T7 CLOUDS: how far into the deck overhead (as cloudAt) the unit ray (dx, dy, dz) from the camera (CE, `D` from the
+ * planet's middle) goes: where it leaves the deck's shell, the planet's own clouds with finer shapes, less of them far off.
+ */
+function deckAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: number, D: number, sunLon: number, drift: number): number {
+  const b = CE[0] * dx + CE[1] * dy + CE[2] * dz;
+  const t = Math.sqrt(b * b - D * D + (1 + DECK) * (1 + DECK)) - b;
+  const k = 1 / (1 + DECK);
+  const x = (CE[0] + dx * t) * k;
+  const y = (CE[1] + dy * t) * k;
+  const z = (CE[2] + dz * t) * k;
+  const qx = M[0] * x + M[1] * y + M[2] * z;
+  const qy = M[3] * x + M[4] * y + M[5] * z;
+  const qz = M[6] * x + M[7] * y + M[8] * z;
+  const c = cloudAt(g, detail, qx, qy, qz, sunLon, drift);
+  // (Too far from any cloud for the fine detail to make one.)
+  if (c <= -0.24) return c;
+  const u = STORM[1];
+  const vv = STORM[2];
+  const fine = detailRead(detail, u * DECK_FINE + 57, mirror(vv * DECK_FINE)) - 0.5;
+  const finer = t < 0.06 ? detailRead(detail, u * DECK_FINER + 211, mirror(vv * DECK_FINER)) - 0.5 : 0;
+  return c + fine * 0.32 + finer * 0.16 * (1 - t / 0.06);
+}
+
+/** T7 CLOUDS: the samples that took no deck of their own (DECK_BETWEEN): the middle of the two beside them (or above and below). */
+function deckBetween(GW: number, GH: number): void {
+  for (let odd = 0; odd < 2; odd += 1) {
+    const step = odd === 0 ? 1 : GW;
+    for (let gj = odd; gj < GH; gj += 2) {
+      for (let gi = odd === 0 ? 1 : 0; gi < GW; gi += 2 - odd) {
+        const s = gj * GW + gi;
+        if (sDeck[s] !== DECK_BETWEEN) continue;
+        const a = sDeck[s - step];
+        const b = (odd === 0 ? gi + 1 < GW : gj + 1 < GH) ? sDeck[s + step] : NO_DECK;
+        const hasA = a > DECK_BETWEEN;
+        const hasB = b > DECK_BETWEEN;
+        sDeck[s] = hasA ? (hasB ? (a + b) * 0.5 : a) : hasB ? b : -1;
+      }
+    }
+  }
 }
 
 /** A value folded back and forth over the detail map's rows (so a finer read of it has no seam at the poles). */

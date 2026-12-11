@@ -126,6 +126,8 @@ const CAM_HEIGHT = 0.12;
 const CAM_CUT = 0.15;
 /** CAMVIEW: the share of cells a camera at the disc's own viewpoint must draw as the disc does; the share of a low view that must be ground; how far clear of the planet (cells) a ray may still be drawn with no air. */
 const CAMVIEW_SAME = 0.995;
+/** DECK: the least of the sky the overhead clouds cover under a cloudy weather, close in. */
+const DECK_LEAST = 0.2;
 /** CLIFF: the least of the view under the highest range that is bare rock; STARLIT: the least of its night ground that stands out. */
 const CLIFF_LEAST = 0.01;
 const STARLIT_LEAST = 0.1;
@@ -1850,9 +1852,10 @@ function claims(L) {
       }
     }
     const g = [pts[at * 3], pts[at * 3 + 1], pts[at * 3 + 2]];
-    const drawn = (away, sun) => {
+    const drawn = (away, sun, cloud = null) => {
       const back = 2 * (away - 1);
       const n = [-g[0] * g[1], 1 - g[1] * g[1], -g[2] * g[1]];
+      const weather = cloud === null ? null : { cloud: new Float32Array(16 * 32).fill(cloud), storm: new Float32Array(16 * 32), rows: 16, cols: 32, sunAt: 0 };
       const nl = Math.hypot(...n);
       const q = g.map((v, i) => v - (n[i] / nl) * back);
       const ql = Math.hypot(...q);
@@ -1862,7 +1865,7 @@ function claims(L) {
       // The sun straight over the camera (1) or straight under its feet (-1): a planet-frame direction in the facing frame.
       const M = T.globeFrame(0.9, 0.2);
       const l = [0, 1, 2].map((c) => (M[c] * q[0] + M[3 + c] * q[1] + M[6 + c] * q[2]) * (sun / ql));
-      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: b, lx: l[0], ly: l[1], lz: l[2], manmade: false });
+      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: b, lx: l[0], ly: l[1], lz: l[2], manmade: false, weather });
       const ts = T.makeTerrainState();
       const pixels = new Uint32Array(W * H);
       for (let k = 0; k < 60; k += 1) {
@@ -1889,6 +1892,20 @@ function claims(L) {
     cliffSeen.push({ rock, near });
     if (process.env.TERM_DEBUG) console.log('CLIFF', JSON.stringify(cliffSeen.at(-1)));
     claim('CLIFF', rock >= CLIFF_LEAST, `${(rock * 100).toFixed(1)}% of the view at 1.005 is bare rock (wanted ${CLIFF_LEAST * 100}%)`);
+    // DECK (T7 CLOUDS): under the cloud deck a cloudy weather covers part of the sky overhead, and only the sky: the ground
+    // is the same to the cell as under a clear one. Above the deck no cloud hangs in the sky, and coming down it grows in.
+    const overhead = (away) => {
+      const clear = drawn(away, 1, 0);
+      const under = drawn(away, 1, 0.75);
+      let sky = 0;
+      let land = 0;
+      for (let i = 0; i < W * 30; i += 1) if (clear[i] !== under[i]) sky += 1;
+      for (let i = W * (H - 40); i < W * H; i += 1) if (clear[i] !== under[i]) land += 1;
+      return { sky: sky / (W * 30), land };
+    };
+    const decks = [1.024, 1.0185, 1.016].map(overhead);
+    if (process.env.TERM_DEBUG) console.log('DECK', JSON.stringify(decks));
+    claim('DECK', decks[0].sky === 0 && decks[1].sky > 0 && decks[1].sky < decks[2].sky * 0.8 && decks[2].sky >= DECK_LEAST && decks[2].land === 0, `of the sky 1.024 ${(decks[0].sky * 100).toFixed(1)}%, 1.0185 ${(decks[1].sky * 100).toFixed(1)}%, 1.016 ${(decks[2].sky * 100).toFixed(1)}% is cloud (wanted none, some, ${DECK_LEAST * 100}%); ${decks[2].land} cells of ground changed`);
     claim('STARLIT', near >= STARLIT_LEAST, `${(near * 100).toFixed(1)}% of the night ground at 1.005 stands out by starlight (wanted ${STARLIT_LEAST * 100}%)`);
   }
   {
@@ -2118,6 +2135,10 @@ const MUTATIONS = [
   // T7 LOOK: the ground close in.
   { name: 'steep faces left as they are from above (no bare rock)', file: 'globe.js', from: /biome = cliff;/, to: '', red: ['CLIFF'] },
   { name: 'no starlight on the slopes (the night one flat tone)', file: 'globe.js', from: /= n === 0 \|\| palette_1\.GLOWS/, to: '= n >= 0 || palette_1.GLOWS', red: ['STARLIT'] },
+  // T7 CLOUDS: the deck overhead.
+  { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
+  { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
+  { name: 'the clouds overhead all at once', file: 'globe.js', from: /const DECK_FADE = 0.005;/, to: 'const DECK_FADE = 1e-6;', red: ['DECK'] },
   { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
 ];
 

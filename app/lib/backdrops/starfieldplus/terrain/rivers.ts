@@ -45,6 +45,8 @@ export const RIVER_SHOW = 6;
 export const RIVER_WIDTH = 2.5e-4;
 /** A lake is land under its filled level by more than this (height units; 1 is about 7.6 km on an Earth-sized world). */
 export const LAKE_DEPTH = 0.01;
+/** How far a lake's shore wanders at each scale (its mask's change there, times the scale). */
+const SHORE = 5;
 /**
  * Close in, the small rivers as thin lines (TERRAIN T5, coordinator-1206: "the tributaries should read as thin winding lines
  * over land, reaching inland"): under LINE_FP (fading in over a factor of two, so nothing pops) a channel is drawn at least
@@ -64,7 +66,10 @@ export const VALLEY = 5;
 export const MEANDER_CELLS = 6;
 export const MEANDER_STEP = 2.1;
 export const MEANDER_BEND = 0.12;
-export const MEANDER_OCTAVES = 9;
+export const MEANDER_OCTAVES = 11;
+/** ...and from this octave on (a river's own width across and finer) bendier: its banks' coves and bars, close up (T7). */
+export const MEANDER_FINE = 4;
+export const MEANDER_FRAY = 0.18;
 
 const KINDS_WITH_RIVERS = ['temperate', 'ocean', 'ice', 'desert'];
 
@@ -375,7 +380,7 @@ function meander(net: RiverNet, x: number, y: number, z: number, fp: number): vo
   for (let k = 0; k < MEANDER_OCTAVES && lambda > fp; k += 1) {
     const fade = Math.min(1, Math.max(0, 2 * (1 - fp / lambda)));
     const f = 1 / lambda;
-    const amp = MEANDER_BEND * lambda * fade;
+    const amp = (k < MEANDER_FINE ? MEANDER_BEND : MEANDER_FRAY) * lambda * fade;
     const o = k * 7.37;
     dx += amp * snoise(net.noise, x * f + MX[0] + o, y * f + MX[1], z * f + MX[2]);
     dy += amp * snoise(net.noise, x * f + MY[0], y * f + MY[1] + o, z * f + MY[2]);
@@ -443,7 +448,9 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
   const l11 = dirXY >= 0 ? net.lake[dirXY] : l00;
   const mask = l00 * w00 + l10 * w10 + l01 * w01 + l11 * w11;
   if (mask > 0) {
-    const wobble = 0.12 * snoise(net.noise, x * 9 + 3.3, y * 9 - 1.9, z * 9 + 6.1);
+    let wobble = 0.12 * snoise(net.noise, x * 9 + 3.3, y * 9 - 1.9, z * 9 + 6.1);
+    // T7: the shore's bays and inlets, finer and finer as it is seen closer (a lake close up was a straight-sided slab).
+    if (mask < 1) for (let f = 27; f * fp < 0.35 && f < 60000; f *= 2.7) wobble += (SHORE / f) * snoise(net.noise, x * f + 3.3, y * f - 1.9, z * f + 6.1);
     out.lake = smooth(0.35, 0.65, mask + wobble);
     if (out.lake > 0) {
       // The level of the lake corner with the most weight: one lake, one surface.
