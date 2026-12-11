@@ -255,6 +255,8 @@ export type StarState = {
   weather: Weather;
   /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
   wheelOut: number;
+  /** OMEGA: rolls out in a row at a far zoom, each a notch apart (not a flick's burst): the second steps out from there. */
+  wheelSteady?: number;
   /** MOMENTS (STARFIELDPLUS-2 step 2, `./moments.ts`): shooting stars, showers, comets, far stars flaring. */
   moments: Moments;
   /** DISCOVERY (STARFIELDPLUS-2 step 4, `./atlas.ts`): 1 for every system ever visited (kept in this browser), how many, and the one found just now (-1: none). */
@@ -2401,6 +2403,10 @@ function comeBack(state: StarState, values: Values): void {
   Object.assign(state.visit as Visit, { zoom: 1, shown: 1, swing: 0 });
 }
 
+/** OMEGA: rolls further apart than this (seconds) are a hand's steady notches, not a flick; this many at a far zoom step out. */
+export const STEADY_GAP = 0.08;
+export const STEADY_ROLLS = 2;
+
 /**
  * The wheel (R1130-41: "zooming on planets"): toward what the pointer is over. In a visit, rolled in over another of its
  * planets (or its sun) it follows that one, anywhere else it comes nearer; rolled out it goes farther, and when it is as far
@@ -2432,8 +2438,14 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
   // a sun on into the PULL-BACK, needs a fresh roll after a pause, so one hard flick never throws you out of what you follow.
   // Once in the PULL-BACK it backs away roll by roll to its end and stays there (NEVER LOST: it no longer leaves by itself).
-  const fresh = state.clock - state.wheelOut > 0.4;
+  const gap = state.clock - state.wheelOut;
   state.wheelOut = state.clock;
+  // OMEGA: a steady roll (a notch at a time, as a hand turns a mouse's wheel) steps out too, one notch's beat at the stop: rolled out
+  // steadily from a planet it never left (Luke, 2026-12-11: zooming out is "really buggy"; CYCLICAL's steady drive). A flick's
+  // burst comes faster than STEADY_GAP and still stops there.
+  const atStop = visit.zoom >= ZOOM_SYSTEM && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
+  state.wheelSteady = state.features.omega && atStop && gap > STEADY_GAP ? (state.wheelSteady ?? 0) + 1 : 0;
+  const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
   if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (visit.heart !== undefined && visit.zoom < 1 && grandly(state) ? 1.22 ** HEART_WHEEL : outBy));
   else if (visit.planet >= 0) {
     if (fresh) goTo(state, visit.system, values, -1, true);

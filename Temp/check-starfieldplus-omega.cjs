@@ -1051,6 +1051,47 @@ const size = 0.5 + 0.5 * V.size;
   }
 }
 
+/* ---- 11. A STEADY ROLL OUT STEPS OUT (planet, sun, out into the galaxy); a flick's burst still stops at the far zoom */
+{
+  const still = envAt(W / 2, H / 2);
+  /** Rolled out `rolls` times, `apart` frames apart, from a planet: what it went through, and the rolls that moved nothing. */
+  const out = (make, apart, rolls) => {
+    const state = make();
+    const k = state.systems.findIndex((s, i) => i < V.systems && s.planets.length > 1);
+    ST.goTo(state, k, V, 0);
+    arrive(state, still);
+    const went = [];
+    let stuck = 0;
+    for (let n = 0; n < rolls; n += 1) {
+      const [was, zoom] = [state.visit, state.visit?.zoom];
+      engine.action(state, 'wheel-out', V, still);
+      // (Until out: at the galaxy's far end a roll moves nothing, as it should.)
+      if (state.visit === was && state.visit?.zoom === zoom && went[went.length - 1] !== 'out') stuck += 1;
+      run(state, still, apart);
+      const v = state.visit;
+      const at = v === null ? 'none' : v.system !== k ? 'elsewhere' : v.planet >= 0 ? 'planet' : v.zoom > ST.ZOOM_SYSTEM ? 'out' : 'sun';
+      if (went[went.length - 1] !== at) went.push(at);
+    }
+    return { state, went: went.join(' > '), stuck };
+  };
+  // A notch every 0.12 s, as a hand turns a mouse's wheel (CYCLICAL's steady drive): the planet, its sun, out into the galaxy,
+  // one notch's beat at each stop and no more.
+  const steady = out(omega, 7, 80);
+  ok(steady.went === 'planet > sun > out', `OMEGA: rolled out steadily, the planet, then its sun, then out (${steady.went})`);
+  ok(steady.stuck === 2, `one roll's beat at each stop, the planet's and the sun's, no longer (${steady.stuck} rolls moved nothing)`);
+  // A flick's burst (a roll every frame) and a fast spin (every 0.05 s) stop at the planet's far zoom, as they always did.
+  for (const [apart, what] of [[1, 'a flick (a roll every frame)'], [3, 'a fast spin (a roll every 0.05 s)']]) {
+    const fast = out(omega, apart, 50);
+    ok(fast.went === 'planet' && fast.state.visit.zoom >= ST.ZOOM_SYSTEM * 0.999, `OMEGA: ${what} stops at the planet's far zoom (${fast.went}, zoom ${fast.state.visit.zoom.toFixed(1)})`);
+  }
+  // With a pause between rolls, as before.
+  const paused = out(omega, 30, 80);
+  ok(paused.went === 'planet > sun > out', `OMEGA: rolled out with pauses, the same (${paused.went})`);
+  // STARFIELDPLUS, frozen, as it was: steady rolls wait at the planet for a pause.
+  const kept = out(frozen, 7, 80);
+  ok(kept.went === 'planet', `STARFIELDPLUS, frozen: steady rolls stay at the planet (${kept.went})`);
+}
+
 if (bad.length > 0) {
   console.error(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);
   process.exit(1);
