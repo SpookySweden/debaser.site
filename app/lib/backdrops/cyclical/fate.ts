@@ -135,9 +135,14 @@ export function yearsOf(years: number): string {
   return `${(Math.round(y / 1000) * 1000).toLocaleString('en-US')} YEARS`;
 }
 
+/** The word for a stage, everywhere it is said: the label under the pointer (`sim.ts`) and the corner's (`wordsOf`). */
+export function stageWord(stage: Stage): string {
+  return stage.toUpperCase();
+}
+
 /** The readout's label for a place: the stage word first, then how far in (`BURNING · 2.1 BILLION YEARS IN`). */
 export function wordsOf(place: Place): string {
-  const stage = place.stage.toUpperCase();
+  const stage = stageWord(place.stage);
   if (place.stage === 'unlit' || place.stage === 'swallowed') return stage;
   return `${stage} · ${yearsOf(place.years)} IN`;
 }

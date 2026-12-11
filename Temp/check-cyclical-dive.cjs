@@ -838,13 +838,42 @@ const settled = (state, values, env, most = 200) => {
       if (!found.has(stage)) found.set(stage, { dot: i, f });
     }
   }
+  // The label under the pointer and the corner's say one word for a galaxy's stage (STARFIELD flew into a BURNING one that was
+  // YOUNG inside, and galaxies not lit yet were called SPENT): every galaxy on the web, through the cycle; and HOME, which is
+  // always alive, has no stage on either.
+  {
+    const { STAGES } = require(path.join(OUT, 'cyclical/fate.js'));
+    const pointed = (i) => S.galaxyLine(cosmos, i).split(' · ').find((word) => STAGES.includes(word.toLowerCase()) || /LIT|SPENT|BURNING/.test(word)) ?? null;
+    const words = new Set();
+    const wrong = [];
+    let homes = 0;
+    for (const f of [0.2, 0.26, 0.3, 0.4, 0.55, 0.7]) {
+      at(f);
+      S.cyclicalEngine.step(cosmos, v, env);
+      for (let i = 0; i < matter.n; i += 1) {
+        if (cosmos.rails.matterIn[i] === 1) continue;
+        const stage = own(i) ? STAGES.indexOf(O.dotPlace(cosmos, i, v).stage) : -1;
+        if (stage < 0) homes += 1;
+        const corner = stage < 0 ? null : RD.galaxyLines([{ id: 'galaxy-stage', value: stage }]).galaxy.split(' · ')[1];
+        const pointer = pointed(i);
+        words.add(pointer);
+        if (pointer !== corner) wrong.push(`dot ${i} at ${f}: the pointer says ${pointer}, the corner ${corner}`);
+      }
+    }
+    ok(wrong.length === 0, `the pointer's word for a galaxy is the corner's, all through the cycle (${wrong.length} wrong${wrong.length > 0 ? `: ${wrong[0]}` : ''})`);
+    ok(homes > 0 && ['UNLIT', 'YOUNG', 'BURNING', 'FADING', 'SPENT'].every((word) => words.has(word)), `and every stage was seen, and HOME (${[...words].join(', ')}; ${homes})`);
+  }
   ok(found.size >= 5, `dots of ${found.size} stages through the cycle (${[...found.keys()].join(', ')})`);
   const lay = (stage, age) => P.phaseLayer({ stage, age, home: false, pointB: false }, v);
   const looks = new Map();
   for (const [stage, { dot, f }] of found) {
     at(f);
+    S.cyclicalEngine.step(cosmos, v, env);
+    const pointer = S.galaxyLine(cosmos, dot);
     O.dive(state, dot, v, env);
     settled(state, v, env);
+    const inside = RD.galaxyLines(engine.meters(state, v, env)).galaxy.split(' · ')[1];
+    if (cosmos.rails.matterIn[dot] !== 1) ok(pointer.split(' · ').includes(inside), `dived into: the corner says ${inside}, as the pointer did (${pointer})`);
     const place = O.dotPlace(cosmos, dot, v);
     const want = lay(place.stage, place.age);
     const got = O.galaxyValues(state, v);

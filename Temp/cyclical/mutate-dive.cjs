@@ -123,6 +123,11 @@ const PLANTS = [
   { name: 'made ahead far out (no zoom gate)', file: DIVE, from: /newPrefetch\)\(\{ reach: ([\w.]+) \}\)/, to: 'newPrefetch)({ reach: $1, zoomShare: 0 })' },
   { name: 'the HOME galaxy made ahead', file: GALAXIES, from: /if \(seed === [\w.]+HOME_SEED \|\| /, to: 'if (' },
   { name: 'made again on every step (the keep not asked)', file: GALAXIES, from: /\|\| \(0, \w+\.has\)\(GALAXIES, seed\)/, to: '' },
+  // The pointer's word for a galaxy and the corner's, one word (fate.ts's).
+  { name: 'WORDS: the pointer goes by the burn again', file: 'backdrops/cyclical/sim.js', from: /const stage = home \? '' : [^\n]*/, to: "const stage = home ? '' : ` · ${state.rails.friction[dot] >= exports.KNOT.burning ? 'BURNING' : 'SPENT'}`;" },
+  { name: 'WORDS: the corner says a word of its own', file: 'backdrops/cyclical/fate.js', from: 'const stage = stageWord(place.stage);', to: "const stage = place.stage === 'unlit' ? 'NOT LIT YET' : stageWord(place.stage);" },
+  { name: 'WORDS: the pointer gives HOME a stage', file: 'backdrops/cyclical/sim.js', from: /const stage = home \? '' :/, to: 'const stage =' },
+  { name: 'WORDS: the pointer reads another galaxy', file: 'backdrops/cyclical/sim.js', from: /fateAt\)\(cycle, dot,/, to: 'fateAt)(cycle, 0,' },
   { name: 'the first dots in the list weighed, not the nearest', file: 'backdrops/cyclical/sim.js', from: /if \(!\(d < far\)\)\s*continue;/, to: 'continue;' },
   // Push 4, LIVE GRAVITY (section 11).
   { name: "an OMEGA galaxy keeps STARFIELDPLUS's cap", file: DIVE, from: 'galaxy.sb.mostFree = exports.LIVE_MOST;', to: '' },

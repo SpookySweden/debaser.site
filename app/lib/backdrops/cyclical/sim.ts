@@ -3,7 +3,8 @@ import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
-import { patchSeed } from './galaxies';
+import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
+import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, scaleAt, STILL_FROM } from './cycle';
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { CALM, gliding, readSandboxAction, simNow, type Sandbox } from './sandbox';
@@ -2014,7 +2015,10 @@ export function heartSunsOf(state: CyclicalState, dot: number): number {
   return heartOf(kind, patchSeed(cycle.u, cycle.n, c, r))?.suns ?? 0;
 }
 
-/** The hover label of a galaxy: \`GALAXY · SPIRAL · ON A THREAD · BURNING · HEART 4.0 MILLION SUNS\` (a dwarf: \`NO HEART\`). */
+/**
+ * The hover label of a galaxy: \`GALAXY · SPIRAL · ON A THREAD · BURNING · HEART 4.0 MILLION SUNS\` (a dwarf: \`NO HEART\`). Its
+ * stage is the one the corner's label says inside it (`fate.ts`); HOME is always alive and has none, as there.
+ */
 export function galaxyLine(state: CyclicalState, dot: number): string {
   const cycle = state.cycle;
   const places = placesOf(cycle);
@@ -2022,10 +2026,10 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
   const kind = KIND_IDS[places.kind[patch]].toUpperCase();
   const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
-  const rails = state.rails;
-  const burn = rails.friction[dot] >= KNOT.burning ? 'BURNING' : rails.t < IGNITE.from ? 'NOT LIT YET' : 'SPENT';
+  const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
+  const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
   const heart = heartSunsOf(state, dot);
-  return `GALAXY · ${kind} · ${place} · ${burn} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+  return `GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
