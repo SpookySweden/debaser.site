@@ -12,6 +12,7 @@ import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers'
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendRim, bendSky, BIGGEST_DISC, LENS, lensReach, rimReach } from './lensing';
 import { drawHeart, HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
+import { drawJets } from './jets';
 import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
@@ -3013,6 +3014,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       suns: bodySuns,
       tones: gasBody ? GAS_TONES : undefined,
     });
+    const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
+    if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : state.clock, ground: farGround, white, gold: chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: 1 - 0.55 * settled(state.outer.p) });
   }
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
