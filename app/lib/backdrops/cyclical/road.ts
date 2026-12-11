@@ -294,6 +294,14 @@ export function fromWeb(galaxy: StarState): void {
   visit.turned = 0;
 }
 
+/** The galaxy's middle followed from just where the camera is (nothing on the screen moves). False: there is no road to follow it on. */
+export function toMiddle(galaxy: StarState, values: Values): boolean {
+  const visit = galaxy.visit;
+  if (visit === null || visit.planet >= 0 || visit.arrive < 1 || !hasRoad(galaxy) || !follow(galaxy, visit, visit.system, { x: 0, y: 0, z: 0 }, values)) return false;
+  visit.trail = [];
+  return true;
+}
+
 /** How deep in the web's own zoom the galaxy's picture is, the web's deepest `zoom`: past it inside, less past the far end. */
 export function webZoom(galaxy: StarState, values: Values, zoom: number): number {
   const { visit, portrait, camera } = galaxy;

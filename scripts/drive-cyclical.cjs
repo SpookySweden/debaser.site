@@ -330,7 +330,7 @@ async function browserDrive(base) {
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
       await sheet();
       await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-      await sleep(5000);
+      await sleep(10_000);
       await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
       await sleep(4000);
       await shut();
@@ -407,7 +407,7 @@ async function browserDrive(base) {
         await bare('cyclical-dive-galaxy-2');
         await sheet();
         await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
-        await sleep(5000);
+        await sleep(10_000);
         await page.locator(`${SETTINGS} [data-backdrop-knob="follow"]`).click();
         await sleep(4000);
         await shut();
