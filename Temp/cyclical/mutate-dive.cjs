@@ -46,7 +46,7 @@ const PLANTS = [
   { name: "the HOME galaxy's atlas goes to STARFIELDPLUS's store (made without OMEGA's)", file: DIVE, from: /\{ atlas: \w+\.OMEGA_ATLAS\.of\('home'\), features \}/, to: '{ features }' },
   { name: 'a galaxy made with no atlas at all', file: DIVE, from: /atlas: \w+\.OMEGA_ATLAS\.of\(`g\$\{seed\}`\)/, to: 'atlas: null' },
   // Push 2b: a galaxy of its own per dot (the SPEC's "red first: wrong seed").
-  { name: 'wrong seed: the dot\'s index, not where it started', file: GALAXIES, from: /const \[c, r\] = patchOf\(matter\.qx\[i\], matter\.qy\[i\]\);\s*return patchSeed\(u, n, c, r\);/, to: 'return patchSeed(u, n, i % 94, 0);' },
+  { name: 'wrong seed: the dot\'s index, not where it started', file: GALAXIES, from: /const \[c, r\] = \(0, exports\.patchOf\)\(matter\.qx\[i\], matter\.qy\[i\]\);\s*return patchSeed\(u, n, c, r\);/, to: 'return patchSeed(u, n, i % 94, 0);' },
   { name: 'wrong seed: the cycle left out', file: GALAXIES, from: 'CYCLICAL_SEED, 12, u, n, c, r)', to: 'CYCLICAL_SEED, 12, u, 0, c, r)' },
   { name: 'wrong seed: another hash', file: GALAXIES, from: 'CYCLICAL_SEED, 12, u, n, c, r)', to: 'CYCLICAL_SEED, 14, u, n, c, r)' },
   { name: 'home is not STARFIELDPLUS\'s own universe', file: DIVE, from: /if \(seed === \w+\.HOME_SEED\)/, to: 'if (false)' },
@@ -97,7 +97,7 @@ const PLANTS = [
   // Push 3b, the stage veil (coordinator-1206: "plants (veil off, wrong stage, home veiled, veil at SYSTEM scale)").
   { name: 'the veil off (never mixed in)', file: 'backdrops/cyclical/veil.js', from: 'if (!(share > 0) || veil.length !== pixels.length)', to: 'if (true)' },
   { name: 'the veil for the wrong stage (every galaxy read as unlit)', file: DIVE, from: /veilOf\)\(phase\.place\.stage\) > 0/, to: "veilOf)('unlit') > 0" },
-  { name: 'the HOME galaxy veiled', file: DIVE, from: /\|\| state\.seed === \w+\.HOME_SEED\)\s*return null;/, to: ') return null;' },
+  { name: 'the HOME galaxy veiled', file: DIVE, from: /\|\| state\.seed === \w+\.HOME_SEED( \|\| state\.dot < 0\))/, to: '$1' },
   { name: 'the veil left on at SYSTEM scale', file: 'backdrops/cyclical/veil.js', from: /if \(!\(zoom > systemTo\) \|\| !\(far > systemTo\)\)\s*return 0;/, to: 'if (!(far > systemTo)) return 0;' },
   // D9 (a), the prefetch.
   { name: 'nothing made ahead (the prefetch never asked)', file: DIVE, from: /if \(state\.rung === 'cosmos'\)\s*lookAhead\(state, env\);/, to: '' },

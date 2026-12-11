@@ -1701,7 +1701,7 @@ const settled = (state, values, env, most = 200) => {
   for (let n = 0; n < 300; n += 1) engine.step(spiral, v, env);
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
-  ok(au > 0.05 && au < 200, `at a planet: ${au} AU from its sun`);
+  { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }
   ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
 
   // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
