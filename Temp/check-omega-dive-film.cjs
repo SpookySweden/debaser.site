@@ -51,7 +51,8 @@ for (const [plant, rule] of Object.entries(PLANTS)) {
 }
 // The switch between the web and a galaxy: its colours held, and the fault caught.
 const switched = run(['--nostrip', '--colours'], true);
-ok((switched.out.match(/^colours /gm) ?? []).length >= 2, `rolled all the way in and out, the meter looked at both switches\n${switched.out}`);
+// (One at least: rolled in as far as a planet, the steady drive out never pauses, and STARFIELDPLUS steps off a planet only after one.)
+ok((switched.out.match(/^colours /gm) ?? []).length >= 1, `rolled all the way in, the meter looked at the switch\n${switched.out}`);
 ok(!/FAIL COLOUR:/.test(switched.out), `and the colours are held through them\n${switched.out}`);
 const oval = run(['--nostrip', '--plant', 'oval'], true);
 ok(oval.code === 1 && /FAIL COLOUR:/.test(oval.out), `plant oval: caught by COLOUR\n${oval.out}`);

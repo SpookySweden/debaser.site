@@ -590,7 +590,8 @@ function judge(run, fails, warns) {
   let lastHue = null;
   const pictures = [];
   run.frames.forEach((r, k) => {
-    if (r.changedCells > 0 && !r.first && !r.skipJump) pictures.push(k);
+    // (The galaxy drawn from its own sky on the web twinkles between the web's own pictures: not one of them.)
+    if (r.changedCells > 0 && !(r.stand > 0 && r.changed < 0.01) && !r.first && !r.skipJump) pictures.push(k);
   });
   for (const rec of run.frames) {
     // CLOCK: a hand-over run by steps
