@@ -363,11 +363,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   than the screen, the whole sky bent round it, matter wheeling in a disc over, under and behind it, no light or rim of its own; at the
   last stop the burning edge still curves across. The eye adjusts smoothly, full again in 0.4 s (`zoomfx.ts`). STARFIELDPLUS has none.
   It is surrounded (`starfieldplus/around.ts`): stars and gas right up round it, streams winding in, suns pulled apart, and close
-  in the sky's stars packed into arcs at the dark's edge. Where a picture takes over 13 ms it sheds its own detail, a little at a time.
-  Check: `check-starfieldplus-grand`. On the gaming PC a frame there is 17 ms in the middle, 23 at the 95th.
+  in the sky's stars packed into arcs at the dark's edge. Where pictures take over 10 ms it sheds its own detail, a little at a time.
+  Check: `check-starfieldplus-grand`. On the gaming PC a frame at the heart is 17 ms in the middle, 27 at the 95th (db017243); part
+  way out 17 / 19 with every lane's work in. OMEGA's afterglow is kept in a third of the memory (the same to a step).
   GRAND part 6, a planet's ground under it (TERRAIN, d17b9273, live 2026-12-11): from orbit a lit line of air along the edge, brightest
   toward the sun; a cold world's far land fades into its own air colour; at night near a heart, slopes facing it catch its light and
   their backs go dark; moons close up have a face. Check: `check-starfield-ground` (34 claims). Ground frames 17 ms on the gaming PC.
+  FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
+  any roll of the wheel or drag ends a flight where it is, still following what it flew to. The wheel's own moves are as they were.
+  Check: `check-starfieldplus-omega` (section 10).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
