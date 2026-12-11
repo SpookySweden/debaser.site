@@ -302,7 +302,7 @@ async function journey(browser, what) {
     await sleep(ms);
     await cdp.send('Page.stopScreencast').catch(() => {});
     await cdp.detach().catch(() => {});
-    const most = 15;
+    const most = 20;
     const kept = reel.length <= most ? reel : Array.from({ length: most }, (_, k) => reel[Math.round((k * (reel.length - 1)) / (most - 1))]);
     films.push({ name, reel: reel.length });
     const cards = kept.map((shot, k) => {
@@ -352,6 +352,7 @@ async function journey(browser, what) {
     await stop(what === 'dwarf' ? '4 TO THE HEART in a dwarf (does nothing)' : '4 at the heart', null, 2500);
     // Out, the wheel rolled back a little way, then on to another system by NEXT.
     await page.mouse.move(middle.x * CELL, middle.y * CELL);
+    if (what !== 'dwarf') {
     await through('5 rolling out from there', 800, async () => {
       for (let n = 0; n < 12; n += 1) {
         await roll(false);
@@ -359,6 +360,7 @@ async function journey(browser, what) {
       }
     });
     await stop('5 part way out', null);
+    }
     await through('6 on to another system', 6000, () => key('next'));
     await stop('6 a system', null, 1500);
     await through('6 rolling in to it', 1500, async () => {
@@ -369,6 +371,12 @@ async function journey(browser, what) {
     });
     await stop('6 the system, close', 'SYSTEM', 1500);
     await through('7 to a planet', 5000, () => key('follow'));
+    if ((await scale()) !== 'PLANET') {
+      // A sun with no planets: on to one with a full family.
+      await key('big');
+      await sleep(6000);
+      await through('7 to a planet of a bigger system', 5000, () => key('follow'));
+    }
     await stop('7 a planet', 'PLANET', 1500);
     const body = async (n, dir) => {
       for (let k = 0; k < n; k += 1) {
