@@ -2498,6 +2498,15 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
 /** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
 export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
 
+/** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
+export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+
+/** How many cells from its middle the web draws dot `i`'s oval at `zoom` (its long half). */
+export const webHalfOf = (state: CyclicalState, i: number, zoom: number): number => {
+  const z = Math.min(zoom, ZOOM.most);
+  return smudgeRadius(z, traitsOf(state.cycle)[i]) * longOf(z) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+};
+
 /** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */
 export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
   const trait = traitsOf(state.cycle)[i];

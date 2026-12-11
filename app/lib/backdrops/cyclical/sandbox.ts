@@ -1,5 +1,6 @@
 import { YEAR_S } from '../shared/time-scale';
 import { CYCLE_EPOCH, CYCLE_MINUTES, ease, SPREAD_TO } from './cycle';
+import { YEARS_PER_CYCLE } from './fate';
 
 /**
  * CYCLICAL OMEGA's SANDBOX time (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"):
@@ -154,7 +155,7 @@ const fold = (v: number, span: number): number => v - span * Math.floor(v / span
  * How many years one cycle stands for: the footing of the time-scale line (`../shared/time-scale.ts`). A choice, not a
  * measurement (the coordinator's to change): a cycle long enough for suns to burn out and holes to swallow the rest.
  */
-export const CYCLE_YEARS = 100e9;
+export const CYCLE_YEARS = YEARS_PER_CYCLE;
 
 /** The cosmos's rate at real time `real`, in sim seconds a real second: the cycle's years over its real length, times the speed. */
 export function cosmosRate(clock: SimClock, real: number, minutes: number): number {
