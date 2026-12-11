@@ -20,6 +20,8 @@ const DEFAULTS: Values = {
   crowd: 60,
   // NEBULAE (OMEGA GRAND part 3; Luke, 2026-12-11: "the nebulae needs to feel fuller"): each galaxy's own clouds.
   nebulae: 60,
+  // SKY (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): SPARSE 0 to RICH 100, 50 as designed.
+  sky: 50,
   readout: 'on',
   parallel: 'off',
   spread: 'spread',
@@ -124,6 +126,8 @@ const OWN: BackdropDef = {
     },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN', min: 2, max: 6, step: 1, unit: 'px' },
     { kind: 'range', key: 'crowd', tab: 'look', label: 'CROWD', tip: 'HOW FULL EACH SYSTEM IS OF SMALL BODIES AS YOU COME IN: BELTS, CLUMPS, RINGS AND COMETS, WHICH WHAT YOU THROW THROUGH THEM SCATTERS. 0: NONE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
+    // THE SKY DIAL (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): how much sky there is, never where: the far stars' depth, the wisps, the clouds and the suns each deal their things once with a rank and this moves only the line on it (`starfieldplus/skydial.ts`). PARTY holds it at the middle.
+    { kind: 'range', key: 'sky', tab: 'look', label: 'SKY', tip: 'HOW MUCH SKY THERE IS, FROM SPARSE (LEFT) TO RICH (RIGHT): FAR STARS, WISPS OF GAS, CLOUDS AND SUNS TOGETHER. IT NEVER MOVES ANYTHING, ONLY HOW MUCH SHOWS', min: 0, max: 100, step: 5, unit: '%', party: [50, 50] },
     // SKY SOUND (R1205-18, STARFIELD's, OMEGA only: STARFIELDPLUS is frozen): wind, storm and thunder down in a planet's air, from
     // its own weather (the galaxy states' `features.skySound`, dive.ts). 0 is silent; PARTY never turns it up.
     { kind: 'range', key: 'skysound', tab: 'look', label: 'SKY SOUND', tip: 'DOWN IN A PLANET’S AIR, ITS WIND, ITS STORMS AND THUNDER AFTER EACH FLASH, FROM ITS OWN WEATHER, AS LOUD AS THIS. SILENT IN SPACE AND IN CALM AIR. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },

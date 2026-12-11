@@ -49,6 +49,7 @@ import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
+import { easeDial, newGovernor, shedOf, starDepth, stepGovernor, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -196,6 +197,9 @@ export type StarState = {
   starTone: Float32Array;
   /** LIVING SKY part 3 (`./starsky.ts`): which far stars are lit where the camera is, in a galaxy that has a field (null: the FAR STARS knob counts them). */
   sky: Sky | null;
+  /** LIVING SKY part 9 (`./skydial.ts`): the SKY dial as eased on the screen (-1: not yet), and the governor that sheds when a picture runs long. */
+  dial: number;
+  gov: Governor;
   /** Each sun's place on the screen last step (NaN when it was not on it), for the streaks of a warp jump. */
   lastX: Float32Array;
   lastY: Float32Array;
@@ -450,6 +454,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stars,
     starTone,
     sky: world.portrait?.skyField !== undefined ? makeSky(7, stars, FARSKY.stars) : null,
+    dial: -1,
+    gov: newGovernor(),
     lastX: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     lastY: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     systemsInView: 0,
@@ -3150,7 +3156,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
   const { sky } = state;
   const skyField = portrait?.skyField;
-  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: num(values, 'stars') / SKY_KNOB_ONE, outside: wave, snap: still });
+  // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
+  const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
+  state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
+  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial), ceil: shedOf(state.gov.level).starRank, outside: wave, snap: still });
   const skyOn = sky !== null && skyField !== undefined;
   let skyDrawn = 0;
   const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -4033,6 +4042,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed && !still) careAfter(state.care, CARE.now() - from);
+  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60);
 }
 
 /**

@@ -40,6 +40,7 @@ export const CLASSIC: Values = {
   manmade: false,
   colours: 'rainbow',
   nebulae: 0,
+  sky: 50,
   stars: 360,
   galaxy: 60,
   glow: 100,

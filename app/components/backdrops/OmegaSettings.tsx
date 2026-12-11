@@ -80,7 +80,7 @@ function RangeRow({ row, knob, panel, watch }: { row: Extract<Row, { type: 'rang
   const marks = panel.sway[knob.key];
   const byTheme = knob.key in panel.themed;
   const value = (byTheme ? panel.themed[knob.key] : panel.live[knob.key]) as number;
-  const shown = shownValue(knob, value);
+  const shown = row.ends !== undefined && value <= knob.min ? row.ends[0] : row.ends !== undefined && value >= knob.max ? row.ends[1] : shownValue(knob, value);
   const drawn = panel.drawn[knob.key];
   const nudged = !byTheme && typeof drawn === 'number' && drawn !== value ? shownValue(knob, drawn) : null;
   const watched: Watched = { label: row.label, help: row.help, knobs: [knob] };

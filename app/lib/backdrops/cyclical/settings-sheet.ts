@@ -16,7 +16,8 @@ import type { Values } from '../knobs';
  */
 
 export type Row =
-  | { type: 'range'; key: string; label: string; help: string; when?: (values: Values) => boolean }
+  /** `ends`: the words the value reads at the knob's lowest and highest (SKY: SPARSE and RICH); between them it is the number. */
+  | { type: 'range'; key: string; label: string; help: string; ends?: readonly [string, string]; when?: (values: Values) => boolean }
   | { type: 'choice'; key: string; label: string; help: string; names?: Readonly<Record<string, string>>; stack?: true; when?: (values: Values) => boolean }
   | { type: 'switch'; key: string; label: string; help: string; when?: (values: Values) => boolean }
   | { type: 'actions'; items: readonly { id: string; label: string; help: string }[] };
@@ -95,6 +96,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             // (the last is in STARS AND PLANETS above). It is one row here; the three stay, their keys unchanged, until it lands.
             label: 'THE SKY BEHIND',
             rows: [
+              { type: 'range', key: 'sky', label: 'SKY', ends: ['SPARSE', 'RICH'], help: 'How much sky there is, from sparse (left) to rich (right): far stars, gas, clouds and suns. It moves nothing.' },
               { type: 'range', key: 'nebulae', label: 'NEBULAE', help: 'Great faint clouds of colour among the stars. Higher is thicker, 0 is none.' },
               { type: 'range', key: 'stars', label: 'FAR STARS', help: 'How many faint stars fill the sky behind.' },
               { type: 'range', key: 'galaxy', label: 'MILKY WAY', help: 'The band of stars round the sky, far galaxies and stars in their colours. 0 hides it.' },

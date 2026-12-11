@@ -80,6 +80,8 @@ export type Sky = {
   cursor: number;
   /** The share and the outside fade the lights were last worked with, and how many stars are lit now. */
   share: number;
+  /** The rank ceiling the lights were last worked with (the governor's). */
+  ceil: number;
   fade: number;
   lit: number;
   /** True while any light or tint is still on its way to its aim. */
@@ -169,6 +171,7 @@ export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): S
     anchor: null,
     cursor: TABLE,
     share: -1,
+    ceil: -1,
     fade: -1,
     lit: 0,
     moving: false,
@@ -214,6 +217,8 @@ export type SkyStep = {
   field: SkyField;
   /** The phase layer's `stars` share (1 young; ash 0.3): multiplies the depth. */
   share: number;
+  /** The governor's last step: stars of a rank over this are out (1: none; 0.7). Omit for 1. */
+  ceil?: number;
   /** The pull-back (the sim's `wave`, 0 inside, 1 outside): the light falls to nothing from `outFrom` to `outTo`. */
   outside: number;
   /** True for the first picture, a jump or a still frame: everything is made and shown at once. */
@@ -227,6 +232,7 @@ export type SkyStep = {
  */
 export function stepSky(sky: Sky, input: SkyStep): boolean {
   const { x, y, z, radius, field, share, outside } = input;
+  const ceil = input.ceil ?? 1;
   const snap = sky.anchor === null || input.snap === true;
   let made = false;
   const changed = sky.field !== field;
@@ -264,8 +270,9 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
     }
   }
   const fade = 1 - smooth(FARSKY.outFrom, FARSKY.outTo, outside);
-  if (!made && !easing && !sky.moving && share === sky.share && fade === sky.fade) return false;
+  if (!made && !easing && !sky.moving && share === sky.share && ceil === sky.ceil && fade === sky.fade) return false;
   sky.share = share;
+  sky.ceil = ceil;
   sky.fade = fade;
   let lit = 0;
   let moving = easing;
@@ -278,7 +285,7 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
       depth += w * sky.shownDepth[c];
       young += w * sky.shownYoung[c];
     }
-    const aim = fade * smooth(0, 1, (depth * FARSKY.gain * share - sky.rank[n]) / FARSKY.soft);
+    const aim = sky.rank[n] > ceil ? 0 : fade * smooth(0, 1, (depth * FARSKY.gain * share - sky.rank[n]) / FARSKY.soft);
     const tint = FARSKY.tint * (0.5 - clamp01(young / FARSKY.young));
     if (snap) {
       sky.light[n] = aim;
