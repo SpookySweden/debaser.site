@@ -73,9 +73,9 @@ export type CloudLook = {
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
 export const GRID = 4;
-const COARSE_FROM = 220;
+const COARSE_FROM = 150;
 /** The most samples one picture works out: the smallest clouds go without past it. */
-export const MOST_SAMPLES = 20_000;
+export const MOST_SAMPLES = 14_000;
 /** How much gas shows at the most when you are inside its cloud, so it does not smother the system you are at. */
 const WITHIN = 0.75;
 /** The air round you there is clear for so much of the cloud's size: what you see is its far walls. */
