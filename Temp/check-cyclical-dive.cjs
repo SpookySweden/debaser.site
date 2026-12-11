@@ -152,6 +152,8 @@ function inGalaxy(env, values) {
   const other = O.galaxyOf(G.patchSeed(5, 99, 1, 1), env0);
   ok(home.features.skySound === true && other.features.skySound === true, 'every galaxy OMEGA dives into has SKY SOUND, home and not');
   ok(ST.newStars(200, 120).features.skySound === false, "and STARFIELDPLUS's own sky has not");
+  ok(home.features.terrain === true && other.features.terrain === true, "every galaxy OMEGA dives into has TERRAIN's grounds, home and not");
+  ok(ST.newStars(200, 120).features.terrain === false, "and STARFIELDPLUS's own sky has not");
   G.leaveGalaxy(G.patchSeed(5, 99, 1, 1));
 }
 

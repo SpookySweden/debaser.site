@@ -345,21 +345,12 @@ export type StarFeatures = { terrain?: boolean; skySound?: boolean; omega?: bool
 export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
 
 /**
- * THE DRIVE'S SWITCH (coordinator-1206, R1206-09 H2-H4: "a drive or env override that nothing shipped reads"). The local
- * mock-data drive (`scripts/drive-starfieldplus.cjs`, TERRAIN ON OMEGA) sets `globalThis.__debaserDriveTerrain` in the sky's
- * thread, and the next OMEGA galaxy made (one given an atlas: only CYCLICAL's dive gives one) takes `features.terrain`, once;
- * the switch is spent with it. It also leaves `__debaserDriveSeen`, an object this module fills each step for a state with
- * `features.terrain` (how far the terrain camera is, the planet, whether it could take the planet), the drive's only window
- * into the thread. Nothing shipped sets either, so on the served site both are absent and nothing changes.
+ * THE DRIVE'S WINDOW (R1206-09 H2-H4). The local mock-data drive (`scripts/drive-starfieldplus.cjs`, TERRAIN ON OMEGA) leaves
+ * `globalThis.__debaserDriveSeen` in the sky's thread, an object this module fills each step for a state with
+ * `features.terrain` (how far the terrain camera is, the planet, whether it could take the planet): its only window into the
+ * thread. Nothing shipped sets it, so on the served site it is absent and nothing changes.
  */
-const DRIVE_TERRAIN = '__debaserDriveTerrain';
 const DRIVE_SEEN = '__debaserDriveSeen';
-function driveTerrain(world: StarWorld): boolean {
-  const g = globalThis as Record<string, unknown>;
-  if (world.atlas === undefined || g[DRIVE_TERRAIN] !== true) return false;
-  g[DRIVE_TERRAIN] = false;
-  return true;
-}
 const dayAt: Vec = { x: 0, y: 0, z: 0 };
 const dayOrbit: Vec = { x: 0, y: 0, z: 0 };
 function dayFrom(state: StarState, visit: Visit): number {
@@ -466,7 +457,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     age: undefined,
     holesBorn: holes,
     agedDwarf: new Uint8Array(MOST_SYSTEMS),
-    features: { terrain: world.features?.terrain === true || driveTerrain(world), skySound: world.features?.skySound === true, omega: world.features?.omega ?? world.atlas !== undefined },
+    features: { terrain: world.features?.terrain === true, skySound: world.features?.skySound === true, omega: world.features?.omega ?? world.atlas !== undefined },
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',

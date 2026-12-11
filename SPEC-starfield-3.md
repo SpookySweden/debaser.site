@@ -794,8 +794,8 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   (`Engine.scene`, with the step's reply; `scene-road.ts`). A galaxy whose dot this cycle hasn't got keeps the stage of life
   it was saved in. An edited system's camera stays on its sun until you touch it. Sparks, flashes and the rewind's own
   seconds are not kept.
-- **Left out.** `features.terrain` (TERRAIN's grounds in OMEGA) and, with it in one commit, the drive's
-  `__debaserDriveTerrain` switch (STARFIELD): when TERRAIN's speed gate passes. The settings window at 1366 x 768 stays on
+- **Left out then.** `features.terrain` (TERRAIN's grounds in OMEGA), on since 2026-12-11, its speed gate passed (the
+  drive's own switch gone in the same push). The settings window at 1366 x 768 stays on
   R1201-10's known-short list (coordinator-1206's ruling A): `drive-settings-sheet` now opens it too.
 - **Proof.** `check-cyclical-scenes` (26 plants), `check-cyclical-dive` section 15 (a scene through its text onto a sky made
   afresh: every body and system bit for bit, and the same two seconds on; 13 plants), `scripts/drive-cyclical-edit.cjs` (the

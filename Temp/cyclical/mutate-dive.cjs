@@ -160,6 +160,7 @@ const PLANTS = [
   { name: 'SCENES: the camera not held on the edited sun', file: DIVE, from: 'state.held = { on, hold: saved.hold };', to: '' },
   { name: 'SCENES: the held camera never let go', file: DIVE, from: /\(0, [\w$]+\.glideBack\)\(state\.galaxy\)/, to: 'void 0' },
   { name: 'SCENES: the web scene stays in the galaxy', file: DIVE, from: "state.rung = 'cosmos';\n    state.fade = 0;\n    const seed", to: 'state.fade = 0;\n    const seed' },
+  { name: 'TERRAIN: the galaxies without their grounds', file: DIVE, from: 'skySound: true, terrain: true', to: 'skySound: true' },
   // GALAXY-VIEW.md's V6: the climb lands on its dot.
   { name: 'V6: the climb not centred', file: DIVE, from: 'onItsDot(state);\n    state.rung = ', to: 'state.rung = ' },
   { name: 'V6: the dot never in the middle', file: DIVE, from: 'function onItsDot(state) {', to: 'function onItsDot(state) {\n    return;' },

@@ -43,14 +43,13 @@
  *   4j. SKY SOUND (R1205-18; CYCLICAL OMEGA only since 2026-12-06): STARFIELDPLUS costs nothing for it: given a skysound
  *       value, down in a planet's air, no readings in its meters, the page part draws nothing and no sound engine is made
  *       by anything, before and after a real press (--skip sound);
- *   4k. TERRAIN ON OMEGA (R1206-09 H2-H4, 2026-12-07; CYCLICAL OMEGA's galaxies only): the drive alone turns
- *       `features.terrain` on for one OMEGA galaxy (`__debaserDriveTerrain` set in the sky's thread, read only by sim.ts's
- *       driveTerrain; nothing shipped sets it). Dived into a galaxy, a rocky planet followed: the wheel (=) hands the view to
- *       the terrain camera under 2.4 radii, goes on through SKY to TERRAIN; a drag, a SHIFT drag and an arrow move it there;
+ *   4k. TERRAIN ON OMEGA (R1206-09 H2-H4, 2026-12-07; CYCLICAL OMEGA's galaxies only, where `features.terrain` is on).
+ *       Dived into a galaxy, a rocky planet followed: the wheel (=) hands the view to the
+ *       terrain camera under 2.4 radii, goes on through SKY to TERRAIN; a drag, a SHIFT drag and an arrow move it there;
  *       ESC climbs back out to the orbit and the next ESC leaves. Then, in a planet's air, every window hidden and shown again
  *       (html[data-sandbox], SANDBOX's own rule): two ESCs still leave the air (coordinator-1206's fix of CYCLICAL's ESC quirk). Frames of each
  *       stage, the sky alone, in Temp/browse/starfieldplus-terrain/ for TERRAIN to judge (--skip terrain).
- *   4l. SKY SOUND ON OMEGA (2026-12-07): OMEGA's knob at 60, the same drive switch, all by script down to the terrain
+ *   4l. SKY SOUND ON OMEGA (2026-12-07): OMEGA's knob at 60, all by script down to the terrain
  *       camera's floor: the wind is in the meters and the sound waits, silent; one real press and it plays; the tab hidden,
  *       every node stopped, shown, it plays; ESC out of the air, silent within a second of nothing heard (--skip omegasound).
  *   5. reduced motion: a still frame that a press does not move; 390 wide: no sideways scroll; no page errors.
@@ -594,7 +593,7 @@ async function terrainOnOmega(browser) {
     await shut();
   };
   // The thread's own word, from whichever worker runs the sky.
-  // Asked a few times (a worker mid-restart answers nothing); `null` only before the switch has reached a galaxy.
+  // Asked a few times (a worker mid-restart answers nothing); `null` only before a galaxy has been dived into.
   const seen = async (needed = true) => {
     for (let tries = 0; tries < 10; tries += 1) {
       for (const worker of page.workers()) {
@@ -603,7 +602,7 @@ async function terrainOnOmega(browser) {
       }
       await sleep(200);
     }
-    assert.ok(!needed, 'the sky\'s thread answers the drive (__debaserDriveSeen, filled each step once the switch reached a galaxy)');
+    assert.ok(!needed, 'the sky\'s thread answers the drive (__debaserDriveSeen, filled each step inside a galaxy)');
     return null;
   };
   const frame = async (name) => {
@@ -612,10 +611,9 @@ async function terrainOnOmega(browser) {
     await unpeek(page);
   };
   const inside = (text) => /SYSTEMS IN VIEW/.test(text);
-  // The switch, set in every worker before the dive (spent by the first OMEGA galaxy made).
+  // The window into the thread, opened in every worker before the dive.
   for (const worker of page.workers()) {
     await worker.evaluate(() => {
-      globalThis.__debaserDriveTerrain = true;
       globalThis.__debaserDriveSeen = {};
     }).catch(() => {});
   }
@@ -641,7 +639,7 @@ async function terrainOnOmega(browser) {
     now = await seen(false);
     if (n === 4 && !(now?.can === true)) await knob('next', 6000);
   }
-  assert.ok(now !== null, 'the drive switch reached the galaxy (the thread fills __debaserDriveSeen with features.terrain on)');
+  assert.ok(now !== null, 'the galaxy has features.terrain on (the thread fills __debaserDriveSeen)');
   assert.ok(now.can === true, `a planet the terrain can take is followed (${JSON.stringify(now)})`);
   const planet = (await meter()).match(/AT .*?, PLANET \d+/)?.[0] ?? '(no planet line)';
   // Round to the day side first (TERRAIN, 2026-12-07: the night ground is drawn dark by design; the scenes are by day or at
@@ -831,7 +829,6 @@ async function skySoundOnOmega(browser) {
   const pressedOpen = await page.evaluate(() => navigator.userActivation?.hasBeenActive ?? null);
   for (const worker of page.workers()) {
     await worker.evaluate(() => {
-      globalThis.__debaserDriveTerrain = true;
       globalThis.__debaserDriveSeen = {};
     }).catch(() => {});
   }

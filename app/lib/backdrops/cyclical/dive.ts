@@ -315,8 +315,9 @@ export function galaxyShare(state: OmegaState): number {
 
 /** The sky of galaxy `seed`: the HOME galaxy as STARFIELDPLUS makes its own, any other from the keep (or made now). */
 export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState {
-  // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up.
-  const features = { skySound: true };
+  // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up. And
+  // TERRAIN's grounds (R1206-09), every galaxy's: down a rocky planet under 2.4 radii, its camera takes over.
+  const features = { skySound: true, terrain: true };
   // OMEGA-STRUCTURE part 8: HOME gets the islands and its heart (`HOME_ISLANDS`; off, STARFIELDPLUS's own packed layout).
   if (seed === HOME_SEED) {
     const home = homeBuilt(HOME_HEART);

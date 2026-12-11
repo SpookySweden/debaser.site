@@ -1,8 +1,9 @@
 // Measures (asserts nothing): push 6 SCALE. Where the room for live bodies (dive.ts `roomWatch`) settles on this machine: an
 // OMEGA galaxy visited, kept full (a body laid round the visited system whenever there is room), for N seconds of frames.
-//   node Temp/cyclical/bench-omega-cap.cjs [seconds] [untouched | <how many bodies>]   (CROWD: the crowd's room beside it; compiles its own copy, Temp/cyclical/cap-out)
+//   node Temp/cyclical/bench-omega-cap.cjs [seconds] [untouched | <how many bodies>]   (CROWD: the crowd's room beside it; `untouched` then runs itself again at 100 and bench-heart-ab.cjs; compiles its own copy, Temp/cyclical/cap-out)
 const path = require('node:path');
 const os = require('node:os');
+os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL);
 const CAP_OUT = path.join(__dirname, 'cap-out');
 const made = require('node:child_process').spawnSync(process.execPath, [path.join(__dirname, 'compile-dive.cjs')], { stdio: 'inherit', env: { ...process.env, CYCLICAL_DIVE_OUT: CAP_OUT } });
 if (made.status !== 0) process.exit(2);
@@ -72,3 +73,4 @@ while (performance.now() - t0 < SECONDS * 1000) {
     at = performance.now();
   }
 }
+if (process.argv[3] === 'untouched') for (const args of [[__filename, String(SECONDS), '100'], [path.join(__dirname, 'bench-heart-ab.cjs')]]) require('node:child_process').spawnSync(process.execPath, args, { stdio: 'inherit' });
