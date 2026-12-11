@@ -329,6 +329,12 @@ const EDGE = 3;
 const EDGE_LEAST = 12;
 /** The ground's haze down each column of samples this frame (the horizon's colour there). */
 let HAZE_INK = new Uint32Array(256);
+/** How far the horizon's colour has the air's place for want of sun, at each of the air's heights of sun this frame. */
+const HAZE_DARK = new Float64Array(AIR_BINS);
+/** The colours of the sky by its sun this frame: what each was, its step and what it is. */
+const SUN_FROM = new Uint32Array(256);
+const SUN_KEY = new Uint8Array(256);
+const SUN_INK = new Uint32Array(256);
 /** The sky's steps of strength, dithered between (a gradient in a few flat shades, the screen's own Bayer). */
 const SKY_STEPS = 5;
 /**
@@ -1518,9 +1524,19 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const sunPale = mix(v.sun, white, 0.75);
   // (A ringed sun has a dark gap inside its ring: space, so the air's light fills it like the rest of the sky.)
   const sunDark = 0.28 * Math.max(v.sun & 255, (v.sun >>> 8) & 255, (v.sun >>> 16) & 255);
-  let sunWas = 0;
-  let sunStep = -1;
-  let sunIs = 0;
+  // (Each colour of the sky lightened once a step: the dither alternates them a cell at a time.)
+  if (sunR > 0) SUN_KEY.fill(0);
+  /** `c` lightened `step` of 6 of the way to the glow's colour, or (`disc`) the disc's. */
+  const sunMix = (c: number, step: number, disc: boolean): number => {
+    const key = (disc ? step : step + 16) + 1;
+    const n = (Math.imul(c, 0x9e3779b1) >>> 24) ^ (key * 11 & 255);
+    if (SUN_FROM[n] !== c || SUN_KEY[n] !== key) {
+      SUN_FROM[n] = c;
+      SUN_KEY[n] = key;
+      SUN_INK[n] = mix(c, disc ? sunPale : sunInk, step / 6);
+    }
+    return SUN_INK[n];
+  };
   const nearSun = (x: number, y: number): boolean => sunR > 0 && (x - sunX) ** 2 + (y - sunY) ** 2 < (sunOut + SN) ** 2;
   /** Cell (x, y) of the sky, by its sun: the air's glow over it, or the disc itself, brighter the stronger the air's light. */
   const sunCell = (x: number, y: number, bayer: number, up: number, sd: number): void => {
@@ -1542,14 +1558,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     const step = (k * 6 + bayer) | 0;
     if (step <= 0) return;
-    const c = pixels[i];
-    const key = disc ? step : step + 16;
-    if (c !== sunWas || key !== sunStep) {
-      sunWas = c;
-      sunStep = key;
-      sunIs = mix(c, disc ? sunPale : sunInk, step / 6);
-    }
-    pixels[i] = sunIs;
+    pixels[i] = sunMix(pixels[i], step, disc);
   };
   /** T4 SKY: how strong the sky is this near the horizon (`low`) and toward the sun. */
   const skyK = (low: number, toSun: number): number => skyIn * (skyLit * (0.55 + 0.45 * low) + skyPale * low + twilight * toSun * 1.2);
@@ -1594,6 +1603,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // this world's own air's hue: the land's mist keeps its teal.
   if (farHaze > 0) {
     if (HAZE_INK.length < GW) HAZE_INK = new Uint32Array(GW);
+    // (Where no sun lights the air there is only the horizon's.)
+    for (let n = 0; n < AIR_BINS; n += 1) HAZE_DARK[n] = 1 - 4 * air.light[n];
     // (By a high sun brighter than that sky is; a low one leaves the land to darken with it.)
     const hueLent = muCam <= 0 ? 0 : 0.6 * Math.min(1, muCam * muCam * 18);
     for (let gi = 0; gi < GW; gi += 1) {
@@ -1615,10 +1626,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
   /** The colour of the haze over a block of ground: the air's at its sun's height, the horizon's the farther off it is (`part`, its haze). */
   const hazeAt = (s00: number, mu: number, part: number): number => {
-    const c = air.sky[airBin(mu)];
-    if (farHaze <= 0) return c;
-    // (Where no sun lights the air there is only the horizon's.)
-    const far = Math.max((part - 0.15) / 0.25, 1 - 4 * lightAt(air, mu));
+    const bin = airBin(mu);
+    const c = air.sky[bin];
+    if (farHaze <= 0 || part < 0.04) return c;
+    let far = (part - 0.15) * 4;
+    if (far < HAZE_DARK[bin]) far = HAZE_DARK[bin];
     return far <= 0 ? c : blend(c, HAZE_INK[s00 % GW], far >= 1 ? skyS : far * skyS);
   };
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
@@ -1641,12 +1653,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const step = (k + BAYER4[(x & 3) + row]) | 0;
           const c = pixels[i];
           if (step <= 0 || c === 0) continue;
-          if (c !== sunWas || step + 16 !== sunStep) {
-            sunWas = c;
-            sunStep = step + 16;
-            sunIs = mix(c, sunInk, step / 6);
-          }
-          pixels[i] = sunIs;
+          pixels[i] = sunMix(c, step, false);
         }
       }
       return;
@@ -2132,16 +2139,20 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     return yy >= line;
   };
   // CRISP: a clear day's block of rock or snow, a cell at a time (see CRISP_FROM).
-  const crispNumbers = { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
+  const crispNumbers = { GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
   loosen('crisp', crispNumbers);
   const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
-    const { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
+    const { GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const sky = hazeAt(s00, (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25, part);
     const hazed = part >= 0.04;
+    let ink0 = 0;
+    let out0 = 0;
+    let ink1 = 0;
+    let out1 = 0;
     const cliffRow = cliff * TONES;
     const dith = (1 - crisp) * 0.9;
     const grit = crisp * 0.42;
@@ -2206,15 +2217,25 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             tv = 1;
           }
         }
-        const c = pal[row + (tv < least ? least : tv >= most ? most : tv | 0)];
-        pixels[i + x] = hazed ? blend(c, sky, part) : c;
+        let c = pal[row + (tv < least ? least : tv >= most ? most : tv | 0)];
+        if (hazed) {
+          if (c === ink0) c = out0;
+          else if (c === ink1) c = out1;
+          else {
+            ink1 = ink0;
+            out1 = out0;
+            ink0 = c;
+            out0 = c = blend(c, sky, part);
+          }
+        }
+        pixels[i + x] = c;
       }
     }
   };
-  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
   loosen('block', blockNumbers);
   const blockRow = (bj: number): void => {
-    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -2327,6 +2348,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const t01 = sTv[s01];
         const t11 = sTv[s11];
         const one = k00 === k10 && k00 === k01 && k00 === k11;
+        let ink0 = 0;
+        let out0 = 0;
+        let ink1 = 0;
+        let out1 = 0;
         for (let y = ys; y <= ye; y += 1) {
           const fv = (y - ys) * perSN;
           const gv = 1 - fv;
@@ -2354,8 +2379,18 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const most = 4 - sea;
             let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
-            const c = pal[biome * TONES + tone];
-            pixels[i + x] = hazed ? blend(c, sky, part) : c;
+            let c = pal[biome * TONES + tone];
+            if (hazed) {
+              if (c === ink0) c = out0;
+              else if (c === ink1) c = out1;
+              else {
+                ink1 = ink0;
+                out1 = out0;
+                ink0 = c;
+                out0 = c = blend(c, sky, part);
+              }
+            }
+            pixels[i + x] = c;
           }
         }
       } else if ((plain || fair) && day) {
@@ -2374,8 +2409,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         // T7 SPEED: the haze of its middle (cells apart the haze is the same to a shade), so each tone is hazed once.
         const part = (p00 + p10 + p01 + p11) * 0.25;
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
-        for (let n = glow ? 2 : 0; n <= most; n += 1) TONE_INK[n] = part < 0.04 ? pal[row + n] : blend(pal[row + n], sky, part);
-        if (glow) TONE_INK[0] = TONE_INK[1] = TONE_INK[2];
+        const tLow = Math.min(t00, t10, t01, t11) + BAYER_LOW - 1e-6;
+        const tHigh = Math.max(t00, t10, t01, t11) + BAYER_HIGH + 1e-6;
+        const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
+        const toneHigh = tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0;
+        for (let n = toneLow; n <= toneHigh; n += 1) {
+          const ink = pal[row + (glow && n < 2 ? 2 : n)];
+          TONE_INK[n] = part < 0.04 ? ink : blend(ink, sky, part);
+        }
         if (fair) {
           const over = part < 0.04 ? cloudLit : blend(cloudLit, sky, part);
           const c10 = sCloud[s10];
@@ -2413,10 +2454,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           }
           continue;
         }
-        const tLow = Math.min(t00, t10, t01, t11) + BAYER_LOW;
-        const tHigh = Math.max(t00, t10, t01, t11) + BAYER_HIGH;
-        const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
-        if (toneLow === (tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0)) {
+        if (toneLow === toneHigh) {
           // One tone whatever the dither.
           const c = TONE_INK[toneLow];
           for (let y = ys; y <= ye; y += 1) {
