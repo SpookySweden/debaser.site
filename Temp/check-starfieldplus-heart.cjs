@@ -6,6 +6,8 @@
  * they should; the caller's light brightens its rim and nothing else; and a sky with no giant in it knows nothing of it
  * (STARFIELDPLUS itself is held by the older checks' pinned pictures).
  *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/starfieldplus/powers.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-heart-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ * Since OMEGA GRAND (2026-12-11) a heart seen from inside its own galaxy is drawn by grand.ts, held by
+ * check-starfieldplus-grand.cjs; this holds heart.ts's drawing, as a heart is still seen from any other sky: GRAND.on off.
  * Alone (`node Temp/check-starfieldplus-heart.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder.
  */
 const assert = require('node:assert/strict');
@@ -22,6 +24,7 @@ const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const LENS = require(path.join(OUT, 'starfieldplus/lensing.js'));
 const G = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+require(path.join(OUT, 'starfieldplus/grand.js')).GRAND.on = false;
 
 let count = 0;
 const bad = [];

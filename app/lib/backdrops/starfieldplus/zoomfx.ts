@@ -208,8 +208,8 @@ export const LEVEL_LEAST = 0.2;
  * The exposure: the light the eye is used to and the light of the drawing before (NaN: not yet), its level, how long each step
  * back up takes, when it last changed, when last drawn.
  */
-export type Eye = { usedTo: number; seen: number; level: number; step: number; changed: number; drawn: number };
-export const newEye = (): Eye => ({ usedTo: Number.NaN, seen: Number.NaN, level: 0, step: LEVEL_LEAST, changed: -Infinity, drawn: Number.NaN });
+export type Eye = { usedTo: number; seen: number; level: number; step: number; changed: number; drawn: number; dip: number };
+export const newEye = (): Eye => ({ usedTo: Number.NaN, seen: Number.NaN, level: 0, step: LEVEL_LEAST, changed: -Infinity, drawn: Number.NaN, dip: 0 });
 
 /** How bright a drawing is: the mean of the brightest colour of every eighth cell of every eighth row (0 to 1). */
 export function lightOfScreen(pixels: Uint32Array, w: number, h: number): number {
@@ -284,4 +284,59 @@ export function expose(pixels: Uint32Array, level: number): void {
     pixels[i] = ((p & 0xff000000) | (ramp[(p >>> 16) & 255] << 16) | (ramp[(p >>> 8) & 255] << 8) | ramp[p & 255]) >>> 0;
   }
 }
+
+/**
+ * EYE ADJUSTING in OMEGA (Luke, 2026-12-11: "make it smoother and faster"): no steps. A truly sudden change (twice as bright or
+ * as dark as what the eye is used to, or more) dips the picture to at most `DIP_MOST` dimmer and all the way back in
+ * `DIP_WHOLE` seconds, one smooth swell; the bigger the change the deeper. The eye is used to a change in a fifth of a
+ * second, so rolling in, however far, is not one. Never two within `DIP_REST` (never near three flashes a second).
+ * Returns the exposure, 1 as drawn.
+ */
+export const DIP_MOST = 0.26;
+export const DIP_WHOLE = 0.4;
+export const DIP_REST = 0.6;
+const DIP_IN = 0.1;
+const DIP_FROM = Math.log(2);
+const DIP_FULL = Math.log(5);
+const DIP_LEAST = 0.04;
+const DIP_USED_TO = 0.2;
+const swell = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+export function eyeEase(eye: Eye, light: number, clock: number, still: boolean, gap: number, watching = true): number {
+  const since = clock - eye.drawn;
+  eye.drawn = clock;
+  const now = Math.max(1 / 255, light);
+  if (still || Number.isNaN(eye.usedTo) || !(since >= 0) || since > gap) {
+    eye.usedTo = eye.seen = now;
+    [eye.dip, eye.changed] = [0, -Infinity];
+    return 1;
+  }
+  // (Of this drawing and the one before, the nearer to what it is used to: one bright frame is not a glare.)
+  const seen = Math.abs(Math.log(now / eye.usedTo)) < Math.abs(Math.log(eye.seen / eye.usedTo)) ? now : eye.seen;
+  eye.seen = now;
+  const times = Math.abs(Math.log(seen / eye.usedTo));
+  if (!watching) eye.usedTo = now;
+  else if (times >= DIP_FROM && Math.abs(seen - eye.usedTo) >= DIP_LEAST && clock - eye.changed >= DIP_REST) {
+    eye.dip = DIP_MOST * (0.5 + 0.5 * Math.min(1, (times - DIP_FROM) / (DIP_FULL - DIP_FROM)));
+    eye.changed = clock;
+    eye.usedTo = seen;
+  } else eye.usedTo *= Math.exp(Math.log(now / eye.usedTo) * Math.min(1, since / DIP_USED_TO));
+  const t = clock - eye.changed;
+  if (eye.dip <= 0 || t >= DIP_WHOLE) {
+    eye.dip = 0;
+    return 1;
+  }
+  return 1 - eye.dip * (t < DIP_IN ? swell(t / DIP_IN) : 1 - swell((t - DIP_IN) / (DIP_WHOLE - DIP_IN)));
+}
+/** The drawing at an exposure (1 as drawn). */
+export function exposeBy(pixels: Uint32Array, by: number): void {
+  if (by >= 0.998) return;
+  for (let v = 0; v < 256; v += 1) rampNow[v] = Math.round(v * by);
+  for (let i = 0; i < pixels.length; i += 1) {
+    const p = pixels[i];
+    if (p === 0) continue;
+    pixels[i] = ((p & 0xff000000) | (rampNow[(p >>> 16) & 255] << 16) | (rampNow[(p >>> 8) & 255] << 8) | rampNow[p & 255]) >>> 0;
+  }
+}
+const rampNow = new Uint8Array(256);
+
 const RAMPS = LEVELS.map((by) => Uint8Array.from({ length: 256 }, (_, v) => Math.round(v * by)));
