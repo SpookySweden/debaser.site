@@ -156,7 +156,7 @@ function nextSunLy(systems: readonly StarSystem[], k: number, shown: number): nu
  * The quiet readings the corner label's distance line reads (`readout.ts` `whereLine`): the galaxy's kind, width and heart; with
  * a system visited, light-years from the heart (a dwarf's: from the middle) and to the next sun; at a planet, its AU.
  */
-export function structureReadings(s: Structure, systems: readonly StarSystem[], visit: { system: number; planet: number } | null, shown: number): Reading[] {
+export function structureReadings(s: Structure, systems: readonly StarSystem[], visit: { system: number; planet: number; heart?: unknown } | null, shown: number): Reading[] {
   const quiet = true as const;
   const out: Reading[] = [
     { id: 'kind', label: 'KIND', value: KIND_CODES.indexOf(s.kind), most: 2, quiet },
@@ -165,6 +165,8 @@ export function structureReadings(s: Structure, systems: readonly StarSystem[], 
   ];
   const sun = visit === null ? undefined : systems[visit.system];
   if (visit === null || sun === undefined) return out;
+  // TO THE HEART looks at the hole itself, whatever system it counts as a visit to.
+  if (visit.heart !== undefined) return [...out, { id: 'heart-ly', label: 'FROM HEART', value: 0, most: Math.max(1, s.acrossLy), quiet }];
   const fromHeart = Math.hypot(sun.x, sun.y, sun.z) * LY_PER_UNIT;
   out.push({ id: 'heart-ly', label: 'FROM HEART', value: fromHeart, most: Math.max(1, s.acrossLy), quiet });
   const next = nextSunLy(systems, visit.system, shown);

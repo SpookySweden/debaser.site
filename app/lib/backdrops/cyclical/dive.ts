@@ -302,7 +302,7 @@ function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase
   return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
 }
 
-/** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S). */
+/** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
 function galaxyRate(values: Values): number {
   return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
 }
@@ -400,7 +400,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   const moved = sim - life.sim;
   const passed = real - life.real;
   const yours = Math.abs(moved - passed) > Math.max(50, passed * 0.5);
-  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * passed) / 1000 / (YEARS_PER_CYCLE * YEAR_S);
+  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * galaxy.ease * passed) / 1000 / (YEARS_PER_CYCLE * YEAR_S);
   life.sim = sim;
   life.real = real;
   stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
@@ -957,7 +957,7 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (light !== undefined) out.push({ id: 'galaxy-grains', label: 'GRAINS', value: light.count, most: Math.max(1, light.room), quiet: true });
   // SANDBOX's time sped up: the cosmos's own rate is the one on the screen, and the one the galaxy ages at (`rephase`).
   const sped = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1;
-  if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values), most: 3 * GALAXY_DAY_S, quiet: true });
+  if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }
 

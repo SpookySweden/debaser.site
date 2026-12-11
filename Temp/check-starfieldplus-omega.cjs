@@ -32,10 +32,10 @@ const V = K.parseValues(D.STARFIELD_PLUS_DEF, { ...D.STARFIELD_PLUS_OLD_DEFAULTS
 const engine = ST.starfieldplusEngine;
 const pixels = new Uint32Array(W * H);
 const envAt = (x, y) => ({ w: W, h: H, pointer: x === null ? null : { x, y, down: false }, solids: [], random: () => 0.5 });
-const run = (state, env, n) => {
+const run = (state, env, n, values = V) => {
   for (let i = 0; i < n; i += 1) {
-    engine.step(state, V, env, 1 / 60);
-    if (i === n - 1) engine.render(state, V, pixels, palette, env);
+    engine.step(state, values, env, 1 / 60);
+    if (i === n - 1) engine.render(state, values, pixels, palette, env);
   }
 };
 /** A galaxy of OMEGA's (an atlas of its own, kept nowhere), or STARFIELDPLUS's own sky. */
@@ -194,7 +194,7 @@ const size = 0.5 + 0.5 * V.size;
   const s = visits(frozen);
   ok(s.worst < 20, `STARFIELDPLUS, frozen, still arrives from wherever it was (${s.worst.toFixed(0)} degrees)`);
 
-  // It keeps to the day side, gently; turned by hand it is let be; wheeled well in, too.
+  // It keeps to the day side, gently; turned by hand it is let be; wheeled in, it goes on.
   // Planets that go round fast: the view cannot keep up, and does not try to.
   const state = omega();
   const fast = state.systems.map((system, i) => i).filter((i) => i < V.systems && state.systems[i].planets.length > 1 && state.systems[i].planets[0].n > 0.6).slice(0, 8);
@@ -266,8 +266,8 @@ const size = 0.5 + 0.5 * V.size;
   ST.goTo(slow, far, V, 3);
   run(slow, envAt(null), 200);
   for (let n = 0; n < 12; n += 1) engine.action(slow, 'zoom-in', V, envAt(null));
-  run(slow, envAt(null), 120);
-  ok(slow.visit.aside === undefined, 'wheeled well in, it is let be');
+  run(slow, envAt(null), 60 * 25);
+  ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow, far, 3).yaw, slow.visit.yaw) - slow.visit.aside) < 0.1, 'wheeled well in, it goes on being day');
 }
 
 /* ---- 3. TO THE HEART */
@@ -478,6 +478,221 @@ const size = 0.5 + 0.5 * V.size;
   ST.goTo(state, k, V, 0);
   engine.action(state, 'follow', V, envAt(null));
   ok(state.visit.planet === 2, `FOLLOW passes over a planet inside its sun (${state.visit.planet})`);
+}
+
+/* ---- 6. TIME RUNS SLOW NEAR A PLANET'S GROUND, AND YOU LAND BY DAY */
+{
+  const still = envAt(null);
+  const mid = envAt(W / 2, H / 2);
+  const landing = (k, system) => system.planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.a * (1 - q.e) > system.radius * 4);
+  const there = (make, k, p, values = V) => {
+    const state = make();
+    ST.goTo(state, k, values, p);
+    run(state, mid, 220, values);
+    return state;
+  };
+  const living = () => ST.newStars(W, H, { atlas: null, features: { terrain: true } });
+  const onGround = (state) => (ST.terrainAway(state) ?? 9) < 1.0035;
+  /** Rolled down to the ground (or back up), a notch every few frames; `look` at each frame. */
+  const roll = (state, way, every, done, look) => {
+    for (let n = 0; n < 1500 && !done(state); n += 1) {
+      if (n % every === 0) engine.action(state, way, V, mid);
+      run(state, mid, 1);
+      look?.(state);
+    }
+    return done(state);
+  };
+  /** Where the sun is from the planet, and the camera from it, in the sky; how high the sun stands over the spot under the camera. */
+  const o = { x: 0, y: 0, z: 0 };
+  const day = (state, k, p) => {
+    U.placeOnOrbit(state.systems[k].planets[p], ST.simTime(state), o);
+    const sun = sunAt(state, k);
+    const c = state.camera;
+    const v = [c.x - sun[0] - o.x, c.y - sun[1] - o.y, c.z - sun[2] - o.z];
+    return -(v[0] * o.x + v[1] * o.y + v[2] * o.z) / Math.hypot(...v) / Math.hypot(o.x, o.y, o.z);
+  };
+  /** How far the sky has turned round the ground (radians) over some frames with nothing touched: the planet's own turning. */
+  const spun = (state, frames) => {
+    run(state, still, 1);
+    const { fx, fy, fz } = state.visit.terrain.sky;
+    run(state, still, frames);
+    const now = state.visit.terrain.sky;
+    return Math.hypot(now.fx - fx, now.fy - fy, now.fz - fz);
+  };
+
+  /** Minutes the sun takes round the sky from the ground (ten minutes of it, averaged), and the stars. */
+  const skyRound = (state, k, p) => {
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const unit = (a) => a.map((one) => one / Math.hypot(...a));
+    const local = (b, v) => [b.rx * v[0] + b.ry * v[1] + b.rz * v[2], b.dx * v[0] + b.dy * v[1] + b.dz * v[2], b.fx * v[0] + b.fy * v[1] + b.fz * v[2]];
+    const sky = () => state.visit.terrain.sky;
+    const was = { ...sky() };
+    run(state, still, 1200);
+    const sum = [0, 1, 2].map((i) => [0, 1, 2].map((j) => (i === j ? 1 : 0))).reduce((all, v) => cross(local(was, v), local(sky(), v)).map((one, i) => one + all[i]), [0, 0, 0]);
+    const starry = (Math.PI * 2) / (Math.asin(Math.min(1, Math.hypot(...sum) / 2)) / 20) / 60;
+    const axis = unit(sum);
+    const east = unit(cross(axis, Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const north = cross(axis, east);
+    const way = () => {
+      U.placeOnOrbit(state.systems[k].planets[p], ST.simTime(state), o);
+      const sun = local(sky(), [-o.x, -o.y, -o.z]);
+      return Math.atan2(dot(sun, north), dot(sun, east));
+    };
+    let at = way();
+    let round = 0;
+    for (let s = 0; s < 600; s += 1) {
+      for (let n = 0; n < 60; n += 1) engine.step(state, V, still, 1 / 60);
+      const now = way();
+      round += Math.atan2(Math.sin(now - at), Math.cos(now - at));
+      at = now;
+    }
+    return [(10 * Math.PI * 2) / Math.abs(round), starry];
+  };
+
+  let seen = 0;
+  for (let k = 0; k < V.systems && seen < 6; k += 6) {
+    const p = landing(k, omega().systems[k]);
+    if (p < 0) continue;
+    const state = there(living, k, p);
+    ok(state.ease === 1 || ST.terrainAway(state) < 2.4, `${k}: till its ground takes over, time runs as ever (${state.ease})`);
+    seen += 1;
+    const slow = seen % 2 === 0;
+    let was = state.ease;
+    let jump = 0;
+    let back = 0;
+    const down = roll(state, 'wheel-in', slow ? 25 : 8, onGround, () => {
+      jump = Math.max(jump, Math.abs(state.ease - was));
+      if (state.ease > was + 1e-6) back += 1;
+      was = state.ease;
+    });
+    ok(down, `${k}: rolled down to its ground (${ST.terrainAway(state)})`);
+    if (!down) continue;
+    ok(jump < 0.08, `${k}: on the way down time slows with no step (${jump.toFixed(3)} of it in a frame at the most)`);
+    ok(back === 0, `${k}: ... and only slows (${back})`);
+    ok(day(state, k, p) > 0.1, `${k}: you land by day (the sun ${Math.round((Math.asin(day(state, k, p)) * 180) / Math.PI)} degrees up)`);
+    // On the ground: a second of the sky's.
+    const [sim, real, clock] = [ST.simTime(state), state.t + state.heldT, state.clock];
+    const turned = spun(state, 119);
+    const went = (ST.simTime(state) - sim) / 2;
+    ok(went >= 1 / 74 && went <= 1 / 7.4, `${k}: on the ground a second of the planets' is ${(1 / went).toFixed(0)} of yours`);
+    ok(turned > 0 && turned < 0.025, `${k}: ... and the ground turns as slowly (${turned.toFixed(4)} of a radian in two seconds)`);
+    ok(Math.abs(state.t + state.heldT - real - 2) < 1e-6 && Math.abs(state.clock - clock - 2) < 1e-6, `${k}: ... but what twinkles does not slow`);
+    run(state, still, 60 * 10);
+    ok(day(state, k, p) > 0.05, `${k}: ... so ten seconds on it is day still`);
+    const [minutes, starry] = skyRound(state, k, p);
+    ok(minutes > 7.5 && minutes < 13 && starry > 9.5, `${k}: ... and sunrise to sunrise is about ten minutes (${minutes.toFixed(1)}; the stars go round in ${starry.toFixed(0)})`);
+    // Back up: as fast as ever, by day, and kept so.
+    ok(roll(state, 'wheel-out', 8, (one) => ST.terrainAway(one) === null), `${k}: and back up`);
+    run(state, still, 2);
+    ok(state.ease === 1, `${k}: ... where time runs as ever again (${state.ease})`);
+    run(state, still, 120);
+    ok(state.visit.aside !== undefined && state.visit.heading === state.visit.yaw, `${k}: ... and the day side is kept again`);
+  }
+  ok(seen === 6, `enough landed on (${seen})`);
+
+  // Near the ground the camera stays over its spot: only high up does it go round with the sun. A hand on it ends that.
+  {
+    const k = Array.from({ length: 160 }, (_, i) => i).find((i) => landing(i, omega().systems[i]) >= 0);
+    const p = landing(k, omega().systems[k]);
+    const state = there(living, k, p);
+    const spot = () => [...state.visit.terrain.c.g];
+    const gone = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    ok(roll(state, 'wheel-in', 8, (one) => (ST.terrainAway(one) ?? 9) < 1.035), 'down to near the ground');
+    run(state, still, 60);
+    const low = spot();
+    run(state, still, 60);
+    ok(ST.terrainAway(state) < 1.04 && gone(low, spot()) < 1e-3, `near the ground the spot under you stays there (${gone(low, spot())})`);
+    roll(state, 'wheel-out', 8, (one) => ST.terrainAway(one) > 1.6);
+    run(state, still, 60);
+    const high = spot();
+    run(state, still, 60);
+    ok(gone(high, spot()) > 0.02, `high up the camera goes round with the sun (${gone(high, spot()).toFixed(3)})`);
+    ST.pressSky(state, W / 2, H / 2, V, mid);
+    for (let n = 0; n < 12; n += 1) engine.step(state, V, { ...envAt(W / 2 + n, H / 2), pointer: { x: W / 2 + n, y: H / 2, down: true } }, 1 / 60);
+    run(state, still, 90);
+    const after = spot();
+    run(state, still, 60);
+    ok(gone(after, spot()) < 1e-3, `dragged by hand, it is let be (${gone(after, spot())})`);
+    roll(state, 'wheel-out', 8, (one) => ST.terrainAway(one) === null);
+    run(state, still, 2);
+    ok(state.visit.heading !== state.visit.yaw, '... in orbit again, too');
+    const keyed = there(living, k, p);
+    run(keyed, mid, 30);
+    engine.action(keyed, 'left', V, mid);
+    run(keyed, still, 90);
+    const left = [...keyed.visit.terrain.c.g];
+    run(keyed, still, 60);
+    ok(gone(left, keyed.visit.terrain.c.g) < 1e-3, 'panned with the arrows, too');
+  }
+
+  // STARFIELDPLUS, frozen, with the ground on: time never slows.
+  {
+    const open = () => ST.newStars(W, H, { features: { terrain: true } });
+    const one = open();
+    ok(one.features.omega === false && one.features.terrain === true, 'STARFIELDPLUS with the ground on');
+    const k = Array.from({ length: 160 }, (_, i) => i).find((i) => landing(i, one.systems[i]) >= 0);
+    const p = landing(k, one.systems[k]);
+    const state = there(open, k, p);
+    if (ST.terrainAway(state) === null) roll(state, 'wheel-in', 8, (it) => ST.terrainAway(it) !== null);
+    ok(roll(state, 'wheel-in', 8, onGround), 'STARFIELDPLUS, rolled down to the ground');
+    const sim = ST.simTime(state);
+    const turned = spun(state, 59);
+    ok(state.ease === 1 && state.heldT === 0 && state.heldClock === 0 && Math.abs(ST.simTime(state) - sim - 1) < 1e-6, 'STARFIELDPLUS, frozen: time never slows');
+    ok(turned > 0.015, `... nor the ground's turning (${turned.toFixed(3)})`);
+  }
+}
+
+/* ---- 7. NOTHING BEHIND A BLACK HOLE IS NAMED */
+{
+  const lone = omega().systems[0];
+  const DISC = 12;
+  const values = { ...V, systems: 1, holes: 100 };
+  // A hole 12 cells across its radius in the middle of the screen, and a sun behind it (or in front) so many cells aside.
+  const look = (make, giant, aside, nearer) => {
+    const state = make();
+    run(state, envAt(null), 2);
+    const c = state.camera;
+    const ahead = (d, right) => ({ x: c.x + c.fx * d + (c.rx * right * d) / c.focal, y: c.y + c.fy * d + (c.ry * right * d) / c.focal, z: c.z + c.fz * d + (c.rz * right * d) / c.focal });
+    const d = nearer ? 45 : 15;
+    state.systems = [{ ...lone, ...ahead(30, aside), planets: [] }];
+    state.holes = [{ ...ahead(d, 0), r: (DISC * d) / c.focal / (giant ? 1 : size), mass: 1, giant }];
+    engine.render(state, values, pixels, palette, envAt(null));
+    const spots = [];
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (ST.bodyUnder(state, x + 0.5, y + 0.5) !== null) spots.push(Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2));
+    return spots;
+  };
+  for (const giant of [false, true]) {
+    const what = giant ? 'the heart' : 'a black hole';
+    for (const aside of [0, 5, 10]) ok(look(omega, giant, aside, false).length === 0, `OMEGA: a sun behind ${what} (${aside} cells from its middle) is not named`);
+    const edge = look(omega, giant, 15, false);
+    ok(edge.length > 0 && Math.min(...edge) >= DISC - 0.01, `... one half showing is, and not through the disc (${edge.length})`);
+    ok(look(omega, giant, 40, false).length > 0, '... and a sun beside it');
+    ok(look(omega, giant, 0, true).length > 0, '... and one in front of it');
+    ok(look(frozen, giant, 0, false).length > 0, 'STARFIELDPLUS, frozen, names what it named');
+    // ... and a far star's system, its star behind the disc (a star too far off to be a body, read by where it was drawn).
+    const far = (make) => {
+      const state = make();
+      const sky = { ...V, systems: 320, holes: 100 };
+      // Followed, and rolled out till the far ones show as stars.
+      ST.goTo(state, 0, sky, -1);
+      run(state, envAt(null), 200, sky);
+      for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-out', sky, envAt(null));
+      run(state, envAt(null), 300, sky);
+      state.holes = [];
+      engine.render(state, sky, pixels, palette, envAt(null));
+      const star = ST.farStarsDrawn().find(([k, x, y]) => x > 30 && x < W - 30 && y > 30 && y < H - 30 && ST.bodyUnder(state, x, y)?.[0] === k);
+      const c = state.camera;
+      const [right, down, d] = [(star[1] - W / 2) / c.focal, (star[2] - H / 2) / c.focal, 15];
+      state.holes = [{ x: c.x + d * (c.fx + c.rx * right - c.ux * down), y: c.y + d * (c.fy + c.ry * right - c.uy * down), z: c.z + d * (c.fz + c.rz * right - c.uz * down), r: (DISC * d) / c.focal / (giant ? 1 : size), mass: 1, giant }];
+      engine.render(state, sky, pixels, palette, envAt(null));
+      const left = ST.farStarsDrawn().some(([k]) => k === star[0]);
+      return [left, ST.bodyUnder(state, star[1], star[2])];
+    };
+    const [there, named] = far(omega);
+    ok(there && named === null, `... nor a far star behind it (${there}, ${named})`);
+    ok(far(frozen)[1] !== null, '... which STARFIELDPLUS, frozen, does name');
+  }
 }
 
 if (bad.length > 0) {

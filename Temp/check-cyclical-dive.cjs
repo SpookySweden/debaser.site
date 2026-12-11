@@ -919,6 +919,17 @@ const settled = (state, values, env, most = 200) => {
     at(from + 0.3);
     for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
     ok(bar('entropy').value !== was.entropy, `and goes on (${was.entropy} to ${bar('entropy').value})`);
+    // Near a planet's ground, where its time runs slow, it ages as slowly.
+    const aged = (slow, until) => {
+      Object.defineProperty(g, 'ease', { configurable: true, enumerable: true, get: () => slow, set() {} });
+      const was = state.phase.life.f;
+      at(from + until);
+      for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
+      return state.phase.life.f - was;
+    };
+    const [whole, quarter] = [aged(1, 0.35), aged(0.25, 0.4)];
+    Object.defineProperty(g, 'ease', { configurable: true, enumerable: true, writable: true, value: 1 });
+    ok(whole > 0 && Math.abs(quarter / whole - 0.25) < 0.01, `near a planet's ground its suns age as slowly (${quarter / whole})`);
     // Unless you send time on yourself (SANDBOX): as far as you send it, and then the clock shown is the cosmos's.
     ok(engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "the clock shown is the galaxy's own");
     at(from);
@@ -991,6 +1002,9 @@ const settled = (state, values, env, most = 200) => {
     const words = RD.galaxyLines(readings());
     ok(words.scale === 'PLANET' && words.galaxy.startsWith(`THIS GALAXY · ${state.phase.place.stage.toUpperCase()}`), `the readout: "${words.scale}", "${words.galaxy}"`);
     ok(words.rate === 86400 && RD.galaxyLines(engine.meters(state, omegaValues({ time: 2, backwards: true }), env)).rate === -172800, 'and its time line: a day a second at TIME 1x, two back at 2x BACKWARDS');
+    state.galaxy.ease = 0.25;
+    ok(RD.galaxyLines(readings()).rate === 21600, 'near the ground it says how slow time runs there');
+    state.galaxy.ease = 1;
     state.galaxy.visit.planet = -1;
     state.galaxy.visit.zoom = z0;
     engine.action(state, 'wheel-out', v, env);
@@ -1911,12 +1925,9 @@ const settled = (state, values, env, most = 200) => {
   ok(visit !== null && visit.system === st.court[0], `TO THE HEART: the first court sun is visited (${visit && visit.system})`);
   for (let n = 0; n < 400; n += 1) engine.step(spiral, v, env);
   const fromHeart = meterOf(spiral, 'heart-ly');
-  const sun = spiral.galaxy.systems[st.court[0]];
-  ok(Math.abs(fromHeart - Math.hypot(sun.x, sun.y, sun.z) * 23) < 1e-6 && fromHeart > 0 && fromHeart < st.acrossLy / 4, `at the court: ${Math.round(fromHeart)} LY from the heart, read from the visit`);
-  const next = meterOf(spiral, 'next-ly');
-  ok(next > 0 && next < st.acrossLy, `and ${Math.round(next)} LY to the next sun`);
+  ok(fromHeart === 0 && meterOf(spiral, 'next-ly') === undefined, `at the heart: no way from it (${fromHeart}), and no next sun`);
   const line1 = RO.whereLine(engine.meters(spiral, v, env));
-  ok(/HEART/i.test(line1 ?? ''), `the label's line at the court: "${line1}"`);
+  ok(line1 === 'AT THE HEART', `the label's line there: "${line1}"`);
   // The heart is in view: its way from the camera is inside the view cone (the court yaw turns a little aside from the heart).
   {
     const cam = spiral.galaxy.camera;
@@ -1929,6 +1940,11 @@ const settled = (state, values, env, most = 200) => {
   const withPlanets = spiral.galaxy.systems.findIndex((s, i) => i >= 6 && s.planets.length > 0);
   ST.goTo(spiral.galaxy, withPlanets, O.galaxyValues(spiral, v));
   for (let n = 0; n < 300; n += 1) engine.step(spiral, v, env);
+  {
+    const sun = spiral.galaxy.systems[withPlanets];
+    const [from, next] = [meterOf(spiral, 'heart-ly'), meterOf(spiral, 'next-ly')];
+    ok(Math.abs(from - Math.hypot(sun.x, sun.y, sun.z) * 23) < 1e-6 && from > 0 && next > 0 && next < st.acrossLy, `on to a sun: ${Math.round(from)} LY from the heart, ${Math.round(next)} to the next`);
+  }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
   { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }

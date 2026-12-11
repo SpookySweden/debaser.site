@@ -127,7 +127,7 @@ export function galaxyLines(meters: readonly { id: string; value: number }[]): {
  *   home-ly      COSMOS: how far home is, in light-years; `home-in-view` above 0 while it is in the view
  *   kind         inside a galaxy: 0 DWARF, 1 SPIRAL, 2 GIANT
  *   galaxy-ly    GALAXY: the galaxy's width in light-years; `heart-suns` its heart's mass in suns (0: none)
- *   heart-ly     SYSTEM and PLANET: light-years from the heart (a dwarf's: from the middle); `next-ly` to the next sun
+ *   heart-ly     SYSTEM and PLANET: light-years from the heart (0: at it; a dwarf's: from the middle); `next-ly` to the next sun
  *   sun-au       PLANET: AU from its sun
  */
 export const KINDS = ['DWARF', 'SPIRAL', 'GIANT'] as const;
@@ -198,7 +198,7 @@ export function whereLine(meters: readonly { id: string; value: number }[]): str
   }
   if (scale === 2 || scale === 3) {
     const heart = of('heart-ly');
-    const from = heart === null || kind === null ? null : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
+    const from = heart === null || kind === null ? null : heart === 0 ? 'AT THE HEART' : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
     if (scale === 3) {
       const au = of('sun-au');
       if (au === null || !(au >= 0)) return null;

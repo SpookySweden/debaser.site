@@ -29,6 +29,7 @@ import {
   cameraWheel,
   makeTerrainState,
   terrainDraw,
+  timeEase,
   terrainWorld,
   worldBasis,
   TERRAIN,
@@ -55,6 +56,7 @@ import {
   type Camera,
   type Hole,
   type Orbit,
+  type Planet,
   type Projected,
   type StarSystem,
   type Vec,
@@ -231,6 +233,14 @@ export type StarState = {
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
   sb: Sandbox;
   clock: number;
+  /**
+   * OMEGA: how slow time runs near the ground (TERRAIN's `timeEase`; 1 everywhere else), and what it has held back so far:
+   * of `t` (which the twinkle and the sway go on by, so they never slow) and of `clock` (which turns the planets, their weather
+   * with them). All three stay as they begin in STARFIELDPLUS.
+   */
+  ease: number;
+  heldT: number;
+  heldClock: number;
   /** CLIMATE AND WEATHER (DESCENT push 5, `./climate.ts`): the visited system's climate grids. */
   weather: Weather;
   /** The clock at the last roll of the wheel outward (R1130-41: a flick stops at the far zoom). */
@@ -450,6 +460,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
+    ease: 1,
+    heldT: 0,
+    heldClock: 0,
     weather: makeWeather(),
     wheelOut: -1,
     moments: newMoments(),
@@ -511,8 +524,8 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
   if (leaning) wanted *= flySlow;
   // The build-up and the slow-down: about a second and a half to reach what is asked.
   state.velocity += (wanted - state.velocity) * Math.min(1, dt * 1.4);
-  let turn = (num(values, 'spin') / 100) * 0.3 + Math.sin(state.t * 0.05) * 0.04;
-  let lift = Math.sin(state.t * 0.037 + 1) * 0.02 - camera.pitch * 0.15;
+  let turn = (num(values, 'spin') / 100) * 0.3 + Math.sin((state.t + state.heldT) * 0.05) * 0.04;
+  let lift = Math.sin((state.t + state.heldT) * 0.037 + 1) * 0.02 - camera.pitch * 0.15;
   if (values.steer === true && env.pointer !== null) {
     turn += ((env.pointer.x - state.w / 2) / (state.w / 2)) * 0.7;
     lift -= ((env.pointer.y - state.h / 2) / (state.h / 2)) * 0.5;
@@ -669,6 +682,34 @@ function breathe(state: StarState, values: Values): void {
 /** R7: thrown bodies step at most TIME's own top (3x a sixtieth) whatever the sim's rate. */
 const SANDBOX_MOST_STEP = 3 / 60;
 
+/** The clock the planets turn and have their weather by: `clock`, less what the ground's slow time has held back. */
+const worldClock = (state: StarState): number => state.clock - state.heldClock;
+
+/** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
+function easeNow(state: StarState): number {
+  const away = terrainAway(state);
+  return away === null ? 1 : Math.pow(timeEase(away), state.visit?.terrain?.slowing ?? 1);
+}
+
+/** How fast a planet turns (radians a second of the world's clock). */
+const PLANET_SPIN = 0.08;
+/** As low as the camera goes, sunrise to sunrise takes this long (seconds; coordinator-1211: "in about ten minutes ... on every planet"). */
+const GROUND_DAY = 600;
+/**
+ * The power TERRAIN's ease is raised to over one planet, so that at the bottom its day takes GROUND_DAY: its day at full
+ * speed is the sun's round of its sky (its own turning with its year's taken off or added), or the stars' if that is
+ * quicker. Never slower than TERRAIN's own ease.
+ */
+function slowing(face: TerrainView['face'], planet: Planet): number {
+  const tilt = tiltOfPlanet(planet.tone);
+  const [x0, ax, , y0, ay, , z0, az] = planetTurn(face, 0, tilt);
+  const [x1, , , y1, , , z1] = planetTurn(face, 0.01, tilt);
+  const turning = Math.sign(ax * (y0 * z1 - z0 * y1) + ay * (z0 * x1 - x0 * z1) + az * (x0 * y1 - y0 * x1)) * PLANET_SPIN;
+  const year = Math.sign(ax * (planet.py * planet.qz - planet.pz * planet.qy) + ay * (planet.pz * planet.qx - planet.px * planet.qz) + az * (planet.px * planet.qy - planet.py * planet.qx)) * planet.n;
+  const day = (Math.PI * 2) / Math.max(PLANET_SPIN, Math.abs(turning - year));
+  return Math.min(1, Math.max(0, Math.log(day / GROUND_DAY) / Math.log(timeEase(1 + TERRAIN_FLOOR))));
+}
+
 /** R7: where the orbits are in time: `t` (as before) unless the state runs a sim rate of its own, then `simT`. */
 export const simTime = (state: StarState): number => (state.simRate === undefined ? state.t : state.simT);
 
@@ -681,18 +722,24 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.w = env.w;
   state.h = env.h;
   const real = (1 / 60) * num(values, 'time');
-  const dt = values.backwards === true ? -real : real;
+  // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
+  const slow = state.features.omega ? easeNow(state) : 1;
+  state.ease = slow;
+  const asked = values.backwards === true ? -real : real;
+  const dt = asked * slow;
   state.t += dt;
+  state.heldT += asked - dt;
   // R7: with a sim rate of its own the sim's time goes at that rate (BACKWARDS still turns it round); thrown bodies take at
   // most TIME's own top step (3x), so a rate of a million moves the orbits, solved exactly, without blowing them apart.
   const rate = state.simRate;
-  const simStep = rate === undefined ? dt : (values.backwards === true ? -1 : 1) * (Math.max(0, rate) / 60);
+  const simStep = rate === undefined ? dt : (values.backwards === true ? -1 : 1) * (Math.max(0, rate) / 60) * slow;
   // Unset, it keeps up with `t` (unread), so a rate set later goes on from where the orbits are, not from 0.
   state.simT = rate === undefined ? state.t : state.simT + simStep;
   const sandboxStep = rate === undefined ? dt : Math.max(-SANDBOX_MOST_STEP, Math.min(SANDBOX_MOST_STEP, simStep));
   state.clock += 1 / 60;
+  state.heldClock += (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
-  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, state.clock);
+  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state));
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
@@ -798,6 +845,10 @@ type TerrainView = {
   turning: boolean;
   lastX: number;
   lastY: number;
+  /** OMEGA, kept to the day side while it is high (`keepOver`): the sun as the planet had it last step; null once let go by hand. */
+  sun: [number, number, number] | null;
+  /** OMEGA: how much time slows over this planet (`slowing`). */
+  slowing: number;
 };
 
 /** H4: the lowest the wheel takes the terrain camera, in radii over the ground (TERRAIN's floor until T6's SURFACE). */
@@ -1295,14 +1346,11 @@ const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a)
 /**
  * The orbit's heading and pitch kept on the day side: at once while flying there (the planet goes on round its sun meanwhile), then
  * no faster than `DAY_TURN`, so the sky does not whirl round an inner planet. LOOK AROUND lets it be meanwhile.
- * Over once it has been turned by hand, or the wheel is well in.
+ * Over once it has been turned by hand. Wheeled in, it goes on (and `keepOver` after it, down to the ground).
  */
 function keepDay(state: StarState, visit: Visit): void {
   const planet = state.systems[visit.system].planets[visit.planet];
-  if (planet === undefined || (visit.arrive >= 1 && visit.zoom < (visit.first ?? 1) * 0.6)) {
-    visit.aside = undefined;
-    return;
-  }
+  if (planet === undefined) return;
   placeOnOrbit(planet, simTime(state), sunward);
   const turn = turnBetween(visit.yaw, Math.atan2(sunward.x, sunward.z) + (visit.aside ?? 0));
   visit.yaw += visit.arrive < 1 ? turn : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, turn));
@@ -1382,6 +1430,7 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     if (action === 'wide') return void cameraClimb(c, CAMERA_FROM);
     if (action === 'wheel-in' || action === 'wheel-out') return void cameraWheel(c, action === 'wheel-in' ? TERRAIN_NOTCH : -TERRAIN_NOTCH, u, v);
     if (action === 'zoom-in' || action === 'zoom-out') return void cameraWheel(c, action === 'zoom-in' ? TERRAIN_KEY_NOTCHES : -TERRAIN_KEY_NOTCHES, 0, 0);
+    if (action === 'left' || action === 'right' || action === 'up' || action === 'down') terrain.sun = null;
     if (action === 'left' || action === 'right') return void cameraPan(c, action === 'left' ? -TERRAIN_PAN : TERRAIN_PAN, 0);
     if (action === 'up' || action === 'down') return void cameraPan(c, 0, action === 'up' ? TERRAIN_PAN : -TERRAIN_PAN);
   }
@@ -1691,14 +1740,15 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   facingFrame(camera, target.x, target.y, target.z);
   const held = { ...face };
   const planet = state.systems[visit.system].planets[visit.planet];
-  const m = planetTurn(held, state.clock * 0.08, tiltOfPlanet(planet.tone));
+  const m = planetTurn(held, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone));
   const out = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
   const length = Math.hypot(out[0], out[1], out[2]) || 1;
   const dir = toPlanet(m, out[0] / length, out[1] / length, out[2] / length);
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
-  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0 };
+  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, slowing: slowing(held, planet) };
+  if (visit.aside !== undefined) visit.terrain.sun = sunOver(state, visit.terrain);
   // The orbit looks a little above the middle as it nears SKYLINE (its tip): that much more of the user's own tilt, so the
   // first frame looks just where the orbit's last did (TERRAIN's camera starts looking at the middle).
   const [f0x, f0y, f0z] = [camera.fx, camera.fy, camera.fz];
@@ -1707,6 +1757,43 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   c.user += tip;
   c.userAim = c.user;
   placeFromTerrain(state, visit, visit.terrain, target, radius);
+}
+
+/** Which way the sun is from the planet the terrain camera is over, in the planet's own frame. */
+function sunOver(state: StarState, terrain: TerrainView): [number, number, number] {
+  const planet = state.systems[terrain.system].planets[terrain.planet];
+  placeOnOrbit(planet, simTime(state), sunward);
+  const out = -Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
+  return toPlanet(planetTurn(terrain.face, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone)), sunward.x / out, sunward.y / out, sunward.z / out);
+}
+
+/** The heights (in radii over the ground) the day side is kept above: wholly from the first, not at all under the second. */
+const KEEP_DAY = { from: 0.5, gone: 0.04 };
+
+/**
+ * OMEGA, a planet arrived at on its day side (`keepDay`): coming down to it, the terrain camera goes on round with the sun
+ * while it is high, less and less as it nears the ground, where time is slow: so you land by day. Let go by a hand on it.
+ */
+function keepOver(state: StarState, terrain: TerrainView): void {
+  if (terrain.sun === null) return;
+  const c = terrain.c;
+  if (c.held !== null || terrain.turning) {
+    terrain.sun = null;
+    return;
+  }
+  const was = terrain.sun;
+  const sun = (terrain.sun = sunOver(state, terrain));
+  const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(KEEP_DAY.gone)) / Math.log(KEEP_DAY.from / KEEP_DAY.gone)));
+  const [x, y, z] = [was[1] * sun[2] - was[2] * sun[1], was[2] * sun[0] - was[0] * sun[2], was[0] * sun[1] - was[1] * sun[0]];
+  const across = Math.hypot(x, y, z);
+  const angle = Math.atan2(across, was[0] * sun[0] + was[1] * sun[1] + was[2] * sun[2]) * ease(high);
+  if (across < 1e-12 || angle === 0) return;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  for (const v of [c.g, c.t, c.gAim, c.tAim]) {
+    const k = ((x * v[0] + y * v[1] + z * v[2]) / across) * (1 - cos);
+    const [a, b, d] = [v[0] * cos + ((y * v[2] - z * v[1]) / across) * sin + (x / across) * k, v[1] * cos + ((z * v[0] - x * v[2]) / across) * sin + (y / across) * k, v[2] * cos + ((x * v[1] - y * v[0]) / across) * sin + (z / across) * k];
+    [v[0], v[1], v[2]] = [a, b, d];
+  }
 }
 
 /**
@@ -1739,7 +1826,7 @@ function placeFromTerrain(state: StarState, visit: Visit, terrain: TerrainView, 
   const planet = state.systems[visit.system].planets[visit.planet];
   cameraBasis(terrain.c, terrain.basis);
   turnAside(terrain.basis, lookAside(state));
-  const sky = worldBasis(terrain.basis, planetTurn(terrain.face, state.clock * 0.08, tiltOfPlanet(planet.tone)), terrain.sky);
+  const sky = worldBasis(terrain.basis, planetTurn(terrain.face, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone)), terrain.sky);
   camera.x = target.x + sky.px * radius;
   camera.y = target.y + sky.py * radius;
   camera.z = target.z + sky.pz * radius;
@@ -1785,6 +1872,7 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
     if (c.held !== null) cameraLetGo(c);
     terrain.turning = false;
   }
+  keepOver(state, terrain);
   cameraStep(c, dt, fovHalf);
   const target = visitTarget(state, visit, visitAt);
   const radius = radiusOf(state, visit, values);
@@ -1800,6 +1888,8 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
     visit.zoom = zoom;
     visit.shown = zoom;
     visit.swing = 0;
+    // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
+    if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
     visit.terrain = null;
     return false;
   }
@@ -2130,14 +2220,24 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
+    // OMEGA: what is behind a black hole's disc is not there to point at, through it or beside it.
+    if (gap < reach && state.features.omega && (behindHole(x, y, s.depth[n]) || behindHole(s.sx[n], s.sy[n], s.depth[n]))) continue;
     if (gap < reach && (gap < bestGap || (gap === bestGap && best >= 0 && s.depth[n] < s.depth[best]))) [best, bestGap] = [n, gap];
   }
   if (best < 0) {
+    if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
     const far = farStarUnder(x, y);
     return far < 0 ? null : [far, -1];
   }
   return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
+}
+
+/** Whether a spot is on the disc of a black hole the last picture drew, one nearer than a depth. */
+function behindHole(x: number, y: number, depth: number): boolean {
+  const s = scratch;
+  for (let n = 0; n < drawnLast; n += 1) if (s.kind[n] >= 3 && s.depth[n] < depth && Math.hypot(s.sx[n] - x, s.sy[n] - y) < s.rad[n]) return true;
+  return false;
 }
 
 /** The system whose far star the last picture drew nearest a spot, within FAR_PICK cells; -1: none. */
@@ -2218,10 +2318,10 @@ const ruled: { grid: Climate | undefined } = { grid: undefined };
  */
 function weatherOf(state: StarState, system: number, planet: number): Climate | null {
   const grid = state.weather.system === system ? state.weather.grids.get(system * 16 + planet) : undefined;
-  if (ready(grid, state.clock, planet)) return grid;
+  if (ready(grid, worldClock(state), planet)) return grid;
   const conditions = conditionsOf(state.systems, system, planet);
   if (conditions === null) return null;
-  ruled.grid = ruleGrid(conditions, state.clock, ruled.grid);
+  ruled.grid = ruleGrid(conditions, worldClock(state), ruled.grid);
   return ruled.grid;
 }
 
@@ -2702,7 +2802,7 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
           project(camera, camera.x + x, camera.y + y, camera.z + z, w, h, rushAt);
           if (rushAt.sx < 0 || rushAt.sx >= w || rushAt.sy < 0 || rushAt.sy >= h) continue;
           // Each repeat twinkles in its own time.
-          const shine = farFade(depth) * Math.min(1, (depth - fromNear) / fromNear) * Math.min(1, (RUSH_FAR - depth) / RUSH_EDGE) * twinkleOf(state.t, k + i * 7 + l * 13 + j * 31, twinkle, depth, still);
+          const shine = farFade(depth) * Math.min(1, (depth - fromNear) / fromNear) * Math.min(1, (RUSH_FAR - depth) / RUSH_EDGE) * twinkleOf(state.t + state.heldT, k + i * 7 + l * 13 + j * 31, twinkle, depth, still);
           if (shine < ARM_FLOOR) continue;
           if (colour < 0) colour = colourOf(k);
           farCell(farCells, pixels, w, h, Math.round(rushAt.sx - 0.5), Math.round(rushAt.sy - 0.5), mix(ground, colour, shine));
@@ -2779,7 +2879,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
       if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
       const tone = state.starTone[n];
-      const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin(state.t * (3 + tone * 7) + tone * 40));
+      const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40));
       const bright = (tone * 13) % 1;
       const base = chosen === 'sky' ? heatDyes[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]] : fromSet(tone);
       const px = Math.floor(sx);
@@ -2805,7 +2905,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     const tone = state.starTone[n];
-    const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin(state.t * (3 + tone * 7) + tone * 40));
+    const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40));
     const base = chosen === 'sky' ? (tone < 0.8 ? white : dye(palette, SUN_HEAT[Math.floor(tone * 37) % SUN_HEAT.length])) : fromSet(tone);
     pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
@@ -3017,7 +3117,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        const shine = Math.max(lit * least, fade * twinkleOf(state.t, k, twinkle, depth / reach, still));
+        const shine = Math.max(lit * least, fade * twinkleOf(state.t + state.heldT, k, twinkle, depth / reach, still));
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
           farPick.k[farPick.n] = k;
@@ -3384,7 +3484,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     if (s.kind[n] === 3) {
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
-      holeDisc(pixels, w, h, s.sx[n], s.sy[n], holesShown > 0 ? Math.min(s.rad[n], BIGGEST_DISC) : s.rad[n], state.clock * 1.4, s.colour[n]);
+      if (holesShown > 0) s.rad[n] = Math.min(s.rad[n], BIGGEST_DISC);
+      holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
       continue;
     }
     const ring = s.ring[n];
@@ -3428,7 +3529,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           lx: s.lx[n],
           ly: s.ly[n],
           lz: s.lz[n],
-          spin: state.clock * 0.08,
+          spin: worldClock(state) * PLANET_SPIN,
           tilt: s.tilt[n],
           colour: s.colour[n],
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
@@ -3439,15 +3540,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
       } else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white, s.air[n], s.cap[n]);
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], worldClock(state) * PLANET_SPIN, s.which[n], white, s.air[n], s.cap[n]);
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
           // THE 7a SWEEP, B5: the ground first, so it still finds bandedDisc's night cells (texture first, they were recoloured
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
-          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: state.clock * 0.08, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], state.clock * 0.08, s.which[n], white);
+          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: worldClock(state) * PLANET_SPIN, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], worldClock(state) * PLANET_SPIN, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
