@@ -45,6 +45,27 @@ export const sunCount = (kind: keyof typeof RICH_SUNS, today: number, dial: numb
 };
 
 /**
+ * The suns on show (LIVING SKY part 9, SKY). A galaxy's `systems` come in rank order (the layout's own seeded shuffle, then the
+ * extra suns only RICH shows, dealt last), so the suns shown are simply the first N: the dial moves a line along that order and
+ * never a place. `core` is how many the galaxy has of its own (HOME: all 320), `pool` how many it was dealt (core and the extras),
+ * `laid` what the phase's layer already asks (its youth and ash thin it), `pin` the highest index that must not be hidden: HOME's
+ * five, the system you are in or following, one pushed, dwarfed or gone (-1: none). At 50 this is `laid` itself (as it was);
+ * the phase's thinning scales all three stops alike. Whole, at least 1, at most `pool`.
+ */
+export const sunsShown = (kind: keyof typeof RICH_SUNS, core: number, pool: number, laid: number, dial: number | undefined, pin: number): number => {
+  const c = Math.max(1, core);
+  const f = Math.max(0, Math.min(c, laid)) / c;
+  return Math.min(Math.max(1, pool), Math.max(1, Math.round(f * sunCount(kind, c, dial)), pin + 1));
+};
+
+/** How many of a galaxy's `systems` are its own (the first ones; the rest are RICH's extras): set when it is built, keyed by the array. */
+const CORES = new WeakMap<object, number>();
+export const setCore = (systems: object, core: number): void => {
+  CORES.set(systems, core);
+};
+export const coreOf = (systems: ReadonlyArray<unknown>): number => CORES.get(systems) ?? systems.length;
+
+/**
  * The line on a rank: a thing of rank `rank` (0 to 1: lower is richer, shown first) is shown while its rank is under the line.
  * `have` of `total` things shown: the line is `have / total`. A rank is dealt once and never again when the dial moves.
  */

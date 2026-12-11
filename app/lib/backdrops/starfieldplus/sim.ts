@@ -49,7 +49,7 @@ import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
-import { easeDial, newGovernor, shedOf, starDepth, stepGovernor, type Governor } from './skydial';
+import { coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -3059,7 +3059,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const reach = portrait === null || wave <= 0 ? span : reachRatio(portrait, wave, focal, span);
   const least = systemLeast(wave);
   // (One with no sun lit yet: its gas, with no bright heart.)
-  const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+  const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY: the lit share is of the galaxy's own suns
   if (portrait !== null) state.heartKnot = gas ? 0 : knotOf(portrait, camera, wave);
   const farSys = rush || !staged ? far : STAGE_FAR * reach;
   const still = env?.still === true;
@@ -3126,12 +3126,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-    const gasBody = gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+    const gasBody = gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(sunColour(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), sunColour(n / 256, farHue(n / 256)), wave);
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
     const close = closeShare(followedRadii(state, size));
-    const shown = gasBody ? 1 : litShare(suns, state.systems.length);
+    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * close),
       stands: 1 / close,
