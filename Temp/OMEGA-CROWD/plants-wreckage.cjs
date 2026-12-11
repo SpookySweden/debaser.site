@@ -1,0 +1,20 @@
+module.exports = {
+  check: 'check-cyclical-crowd-wreckage.cjs',
+  env: 'WRECK_SRC',
+  plants: [
+    { name: "a grain's share counted twice (lump keeps the whole)", from: 'const keep = f.m * (1 - share);', to: 'const keep = f.m;' },
+    { name: "a grain's share counted twice (grains get the whole)", from: 'const gm = (f.m * share) / per;', to: 'const gm = f.m / per;' },
+    { name: 'a share lost (lumps keep only a quarter)', from: 'const keep = f.m * (1 - share);', to: 'const keep = f.m * (1 - share) * 0.5;' },
+    { name: 'a random number used (tone)', from: 'g.tone[i] = (i + 0.5) / total;', to: 'g.tone[i] = Math.random();' },
+    { name: 'a random number used (place)', from: 'g.x[i] = rem.x + pos[j][0] + cp[0];', to: 'g.x[i] = rem.x + pos[j][0] + cp[0] + (Math.random() - 0.5) * 1e-3;' },
+    { name: 'grains not mean-free (centre of mass shifts)', from: 'const cp: V = [off[0] - mp[0] / per, off[1] - mp[1] / per, off[2] - mp[2] / per];', to: 'const cp: V = [0, 0, 0];' },
+    { name: 'grains not mean-free in velocity (momentum shifts)', from: 'const cv: V = [w[0] - mv[0] / per, w[1] - mv[1] / per, w[2] - mv[2] / per];', to: 'const cv: V = [0, 0, 0];' },
+    { name: '9 grains a lump', from: 'export const GRAINS_PER_LUMP = 10;', to: 'export const GRAINS_PER_LUMP = 9;' },
+    { name: 'no outward part (none fly away)', from: 'const beta = nf > 1 ?', to: 'const beta = true ? 0 : nf > 1 ?' },
+    { name: 'everything flies (outward part doubled)', from: 'vc * (tt[0] + beta * dd[0])', to: 'vc * (tt[0] + 5 * beta * dd[0] + 5 * dd[0])' },
+    { name: 'a fast crash gives no wreckage', from: 'if (!s.fast || frags.length === 0)', to: 'if (true)' },
+    { name: 'grains spread over four slots (off the ring)', from: 'const delta = frac * slot;', to: 'const delta = frac * slot * 4;' },
+    { name: 'input shed written to', from: 'const rem = s.remnant;', to: 'const rem = s.remnant;\n  s.remnant.m += 1e-9;' },
+    { name: 'a crash costs 3 ms', from: 'const frags = s.fragments;', to: 'for (let q = 0, t = Date.now(); Date.now() - t < 3; q += 1);\n  const frags = s.fragments;' },
+  ],
+};

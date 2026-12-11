@@ -1,0 +1,21 @@
+module.exports = {
+  check: 'check-cyclical-crowd-wave.cjs',
+  env: 'WAVE_SRC',
+  plants: [
+    { name: 'rate limit removed (a pop)', from: 'const d = target - level;\n  if (!(dt > 0)) return level;', to: 'return target;\n  const d = target - level;\n  if (!(dt > 0)) return level;' },
+    { name: 'rise as fast as 3 a second', from: 'export const RISE = 1.2;', to: 'export const RISE = 3;' },
+    { name: 'fall as fast as 5 a second', from: 'export const FALL = 2;', to: 'export const FALL = 5;' },
+    { name: 'room ignored', from: 'if (totalShown(systems, 1) <= most) return 1;', to: 'return 1;' },
+    { name: 'room off by a tenth', from: 'const most = Math.max(0, room);', to: 'const most = Math.max(0, room) * 1.1;' },
+    { name: 'thresholds drawn afresh (Math.random)', from: 'return RANDOM_SHARE * clamp01(random) +', to: 'return RANDOM_SHARE * clamp01(Math.random()) +' },
+    { name: 'threshold random share 0.5', from: 'export const RANDOM_SHARE = 0.8;', to: 'export const RANDOM_SHARE = 0.5;' },
+    { name: 'no fade (pops in)', from: 'export const FADE = 0.1;', to: 'export const FADE = 1e-6;' },
+    { name: 'fade over half', from: 'export const FADE = 0.1;', to: 'export const FADE = 0.5;' },
+    { name: 'shown at the threshold itself (<=)', from: 'if (sorted[mid] < level) lo = mid + 1;', to: 'if (sorted[mid] <= level) lo = mid + 1;' },
+    { name: 'edge moved to 4 cells', from: 'export const CELLS_FROM = 8;', to: 'export const CELLS_FROM = 4;' },
+    { name: 'factor climbs at once', from: 'wave.scale = Math.min(fit, Math.min(1, wave.scale + RISE * Math.max(0, dt)));', to: 'wave.scale = fit;' },
+    { name: 'factor never falls to the room', from: 'wave.scale = Math.min(fit, Math.min(1, wave.scale + RISE * Math.max(0, dt)));', to: 'wave.scale = Math.min(1, wave.scale + RISE * Math.max(0, dt));' },
+    { name: 'levels scaled unevenly', from: 's.shownLevel = s.level * wave.scale;', to: 's.shownLevel = s.level * wave.scale * (shown % 2 === 0 ? 1 : 0.999);' },
+    { name: 'a frame costs 5 ms', from: 'for (const s of systems) s.level = stepLevel', to: 'for (let w = 0, t = Date.now(); Date.now() - t < 5; w += 1);\n  for (const s of systems) s.level = stepLevel' },
+  ],
+};
