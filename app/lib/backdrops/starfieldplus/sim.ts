@@ -43,7 +43,8 @@ import {
   type TerrainState,
 } from './terrain';
 import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, roadPitch, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
-import { drawClouds } from './nebulae';
+import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } from './nebulae';
+import { makeWisps, nearGas, stepWisps, type Wisps } from './wisps';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
@@ -2551,6 +2552,21 @@ function dot(pixels: Uint32Array, w: number, h: number, x: number, y: number, si
 }
 
 
+/** LIVING SKY: a galaxy with no clouds; a share of its gas its knob values carry (`gasShare`, `youngShare`: CYCLICAL's), 1 with none. */
+const NO_CLOUDS: readonly Cloud[] = [];
+const shareOf = (values: Values, key: string): number => {
+  const v = values[key];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+};
+/** The near wisps of the galaxy drawn (one galaxy's at a time: a new portrait starts them again), and the clock they were stepped at. */
+const wispsHeld = { portrait: null as Portrait | null, wisps: null as Wisps | null };
+const wispClock = { at: 0 };
+const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+function wispsFor(portrait: Portrait, seed: number): Wisps {
+  if (wispsHeld.portrait !== portrait || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, wisps: makeWisps(seed) });
+  return wispsHeld.wisps as Wisps;
+}
+
 /**
  * Whether a sun's glow falls on what is behind it too (OMEGA, where a galaxy has nebulae of its own: a sun in one lights the gas
  * round it, or in the thick of it no sun would have a glow).
@@ -3097,7 +3113,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
       grand.on &&= Math.round(num(values, 'holes')) > 0;
-      if (grand.on && (galaxy > 0 || num(values, 'nebulae') > 0)) skyFrom(camera, w, h);
+      if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
   const from = CARE.now();
@@ -3381,10 +3397,35 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
-  glowOver = (portrait?.clouds?.length ?? 0) > 0 && !rush && num(values, 'nebulae') > 0;
+  // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
+  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'));
+  glowOver = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || k >= count || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
-    drawClouds(pixels, w, h, camera, portrait.clouds, { thick: num(values, 'nebulae') / 100, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null });
+    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null });
+    // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
+    // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
+    if (portrait.field !== undefined) {
+      const field = portrait.field;
+      const gasNow = shareOf(values, 'gasShare');
+      const clock = state.t + state.heldT;
+      const wisps = wispsFor(portrait, field.seed);
+      const heart = state.visit?.heart;
+      const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
+      const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
+      stepWisps(wisps, {
+        camera,
+        dt: wisps.last === null ? 0 : clock - wispClock.at,
+        width: w,
+        height: h,
+        motion: !still,
+        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
+        ...(nearHeart ? { most: 24 } : {}),
+      });
+      wispClock.at = clock;
+      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock });
+    }
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
@@ -4342,7 +4383,8 @@ const SHADES = 64;
 const shades = new Uint32Array(SHADES);
 
 function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, rush: boolean): void {
-  const thick = num(values, 'nebulae') / 100;
+  // (OMEGA's galaxies, in RUSH: as thick as the gas the place has left, the knob's old 60 at the most: no knob there, LIVING SKY.)
+  const thick = state.portrait?.clouds !== undefined ? 0.6 * shareOf(values, 'gasShare') : num(values, 'nebulae') / 100;
   if (thick <= 0) return;
   const { w, h, camera } = state;
   const black = pixel(0, 0, 0);

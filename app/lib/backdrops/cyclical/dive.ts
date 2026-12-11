@@ -19,6 +19,7 @@ import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
+import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
@@ -314,6 +315,8 @@ function galaxyRate(values: Values): number {
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
   const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false }, values);
+  // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME, always alive, keeps it all), for its clouds.
+  if (seed !== HOME_SEED) Object.assign(out.values, gasValues(place.stage, place.age));
   return { laid: out.values as Values, age: out.age };
 }
 

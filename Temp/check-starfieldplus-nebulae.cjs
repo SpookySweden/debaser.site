@@ -3,7 +3,7 @@
  * app/lib/backdrops/starfieldplus/nebulae.ts draws them).
  *
  *   1. one galaxy's clouds are the same every time, two galaxies' differ; each kind has as many as designed, as big, in lobes as designed.
- *   2. a spiral's lie within 0.15 radians of an arm's line, 9 in 10, and near its plane.
+ *   2. a spiral's lie in its disc, near its plane (where on its arms the field puts them: check-omega-clouds, LIVING SKY part 2).
  *   3. a cloud is not a disc: one round ball of gas has a ragged outline and dark runs through it; every lit cloud is in two
  *      inks at least and four tones at least.
  *   4. a dark cloud over a field of grains leaves none where it is thick, and all of them where it is not; in a galaxy seen
@@ -12,7 +12,7 @@
  *   6. inside one its far walls are seen, dark gaps between, and all but a few of the stars and the body's haze as if it were not there; the suns in it glow on it
  *      as they do on the empty sky; round its sun is a clear hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
  *   7. the samples worked out never pass the budget.
- *   8. NEBULAE at 0, or a galaxy with none: dot for dot without them; a portrait with no clouds has the old nine; motion off: still.
+ *   8. the old NEBULAE at 0 and at 100 the same, dot for dot (the place says, LIVING SKY part 2); a galaxy with none: without them; a portrait with no clouds has the old nine; motion off: still.
  *   9. a lit cloud's heart takes the colour of the brightest sun within 0.8 of its size, its edge keeps its own, one farther off does nothing.
  *  10. behind a hole that bends the sky it is seen where the sky's light comes from, none in the dark; before the hole, as ever.
  *  11. worked out again when the view has moved, not when it has not, and shared out over four pictures: none has more than 0.35 of
@@ -66,7 +66,7 @@ function blocks(pixels, w = W, h = H) {
   assert.deepStrictEqual(C.makeClouds('spiral', 1998, SPIRAL_R), a, "a galaxy's clouds are the same every time");
   const seen = new Set(SEEDS.map((s) => C.makeClouds('spiral', s, SPIRAL_R).map((c) => `${Math.round(c.x)},${Math.round(c.z)},${c.kind}`).join(' ')));
   assert.equal(seen.size, SEEDS.length, "no two galaxies' clouds are alike");
-  for (const [kind, [least, most]] of [['dwarf', [4, 7]], ['spiral', [14, 22]], ['giant', [2, 5]]]) {
+  for (const [kind, [least, most]] of Object.entries(C.CLOUD_COUNT)) {
     const counts = SEEDS.map((s) => C.makeClouds(kind, s, L.RADIUS[kind]).length);
     assert.ok(Math.min(...counts) >= least && Math.max(...counts) <= most, `a ${kind} has ${least} to ${most} clouds: ${counts}`);
     assert.ok(new Set(counts).size > 1, `${kind}s do not all have as many`);
@@ -81,28 +81,18 @@ function blocks(pixels, w = W, h = H) {
       assert.ok(Math.hypot(x, y, z) <= cloud.r * 0.601, `a lobe within 0.6 of it: ${Math.hypot(x, y, z) / cloud.r}`);
     }
   }
+  // (LIVING SKY part 2: how many of each the field keeps: `check-omega-clouds`. Here: a spiral has all three.)
   const of = (kind) => share(SPIRALS.filter((c) => c.kind === kind).length, SPIRALS.length);
-  for (const [kind, want] of [['lit', 0.55], ['blue', 0.25], ['dark', 0.2]]) assert.ok(Math.abs(of(kind) - want) < 0.05, `${want} of a spiral's are ${kind}: ${of(kind).toFixed(2)}`);
+  for (const kind of ['lit', 'blue', 'dark']) assert.ok(of(kind) > 0.04, `a spiral's are lit, blue and dark: ${kind} ${of(kind).toFixed(2)}`);
 }
 
-/* ---- 2. along the arms */
+/* ---- 2. in its disc (where on its arms: `check-omega-clouds`) */
 {
-  let on = 0;
-  for (const s of SEEDS) {
-    const arms = L.armsOf('spiral', s);
-    for (const c of C.makeClouds('spiral', s, SPIRAL_R)) {
-      const r = Math.hypot(c.x, c.z);
-      assert.ok(r >= SPIRAL_R * 0.299 && r <= SPIRAL_R * 0.951, `0.3 to 0.95 of the way out: ${(r / SPIRAL_R).toFixed(2)}`);
-      assert.ok(Math.abs(c.y) <= 60.01, `within 60 of the plane: ${c.y}`);
-      let off = Infinity;
-      for (let k = 0; k < arms.arms; k += 1) {
-        const d = Math.atan2(c.z, c.x) - L.armAngle(arms, k, r, 1);
-        off = Math.min(off, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
-      }
-      if (off <= 0.15) on += 1;
-    }
+  for (const c of SPIRALS) {
+    const r = Math.hypot(c.x, c.z);
+    assert.ok(r >= SPIRAL_R * 0.1 && r <= SPIRAL_R * 1.15, `0.1 to 1.15 of the way out: ${(r / SPIRAL_R).toFixed(2)}`);
+    assert.ok(Math.abs(c.y) <= 60.01, `within 60 of the plane: ${c.y}`);
   }
-  assert.ok(share(on, SPIRALS.length) >= 0.9, `9 in 10 of a spiral's clouds on its arms: ${on} of ${SPIRALS.length}`);
 }
 
 /* ---- 3. not a disc */
@@ -381,7 +371,8 @@ function blocks(pixels, w = W, h = H) {
   const none = { ...world, portrait: { ...world.portrait, clouds: [] } };
   const old = { ...world, portrait: { ...world.portrait, clouds: undefined } };
   const seen = (of, nebulae, { p = 0, clock = null, still = false } = {}) => {
-    const values = kit.VALUES({ nebulae });
+    // (The knob's value laid straight on: OMEGA's window has no NEBULAE now, LIVING SKY part 2, so a reader's is never read in.)
+    const values = { ...kit.VALUES({}), nebulae };
     const { state, e } = kit.stateAt(of, W, H, values, 40, p, { still });
     if (clock !== null) state.heldT = clock;
     // (Each worked out afresh: not the last one's, kept.)
@@ -389,8 +380,9 @@ function blocks(pixels, w = W, h = H) {
     N.drawClouds(new Uint32Array(64), 8, 8, cam(), [], look());
     return kit.picture(state, values, W, H, e);
   };
-  for (const p of [0, 0.5]) same(seen(world, 0, { p }), seen(none, 60, { p }), `NEBULAE 0: dot for dot as with no clouds (p ${p})`);
-  notSame(seen(world, 60), seen(none, 60), 'NEBULAE 60: they are there');
+  // LIVING SKY part 2: the place says how thick they are, not the old knob.
+  for (const p of [0, 0.5]) same(seen(world, 0, { p }), seen(world, 100, { p }), `the old NEBULAE at 0 and at 100: dot for dot the same (p ${p})`);
+  notSame(seen(world, 0), seen(none, 0), 'they are there, whatever the old knob says');
   // (The empty sky outside OMEGA's galaxies has the old nine still.)
   N.drawClouds(new Uint32Array(4), 2, 2, cam(), [], look());
   const nine = seen(old, 60);

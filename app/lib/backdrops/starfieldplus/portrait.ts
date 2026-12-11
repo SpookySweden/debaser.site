@@ -36,6 +36,11 @@ export type Portrait = {
   readonly grains: PortraitGrains;
   /** Its nebulae (`./nebulae.ts`), in place of STARFIELDPLUS's nine. */
   readonly clouds?: readonly import('./nebulae').Cloud[];
+  /**
+   * LIVING SKY: the galaxy's field (CYCLICAL's `field.ts`, as it is young: the sim takes the share of its gas left from the
+   * values), which the near wisps read; with none there are no wisps.
+   */
+  readonly field?: { readonly seed: number; readonly at: (x: number, y: number, z: number, out?: { stars: number; gas: number; dust: number; young: number; arm: number }) => { gas: number } };
 };
 
 /** Where the wave of grains starts and ends; where the camera starts to rise, is up, and has settled (at 1). */

@@ -15,6 +15,7 @@
  */
 import { dye, mix, wheel, type DYES, type Palette } from '../engine';
 import { seeded, type Camera } from './universe';
+import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
 
 type DyeName = (typeof DYES)[number];
 
@@ -42,6 +43,10 @@ export type Cloud = {
   /** Where in the noise it is, so no two are alike, and how fine its noise is. */
   readonly at: { readonly x: number; readonly y: number; readonly z: number };
   readonly fine: number;
+  /** LIVING SKY part 2: how rich the place it lies in is, 0.35 to 1, so how thick and bright it is (none given: 1). */
+  readonly strength?: number;
+  /** How much of its young gas the galaxy must still have for it to be there (`cloudsAt`; none given: always). */
+  readonly rank?: number;
 };
 
 export type CloudLook = {
@@ -439,7 +444,7 @@ function goOn(room: number): boolean {
   allowed = room;
   while (making.cloud < making.placed.length) {
     const p = making.placed[making.cloud];
-    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain, held, far, making.row);
+    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain * (p.cloud.strength ?? 1), held, far, making.row);
     if (making.row < 0) making.cloud += 1;
     if (making.row >= 0 || (looked >= allowed && making.cloud < making.placed.length)) {
       making.spent += looked;
@@ -474,6 +479,39 @@ function spanOf(side: number, ahead: number, reach: number, focal: number, size:
   if (turn - half > edge || turn + half < -edge) return null;
   const at = (a: number) => size / 2 + focal * Math.tan(Math.max(-edge, Math.min(edge, a)));
   return [at(turn - half), at(turn + half)];
+}
+
+/** A cloud goes when its galaxy's gas is `GOES` under its rank (as a share of the rank), fading over the `FADE` of gas before that; the least strength a cloud is drawn at; the share of its dust a galaxy always keeps. */
+const GOES = 0.15;
+const FADE = 0.2;
+const WEAKEST = 0.35;
+const DUST_KEEPS = 0.5;
+const shownNow = { from: null as readonly Cloud[] | null, gas: -1, young: -1, list: [] as readonly Cloud[] };
+/**
+ * LIVING SKY part 2: of a galaxy's clouds, those the gas it has left still holds, as strong as it leaves them. `gas` and `young`
+ * are the shares of its young gas and young blue gas left, 0 to 1 (`cyclical/field.ts`'s `gasValues`): a lit cloud is there while
+ * `gas` is at its rank, a blue one while `young` is, a dark one always (the dust outlasts the gas: never under half). Each is as
+ * strong as its place is now (its strength times the share, never under `WEAKEST`) and fades over the `FADE` of gas before it goes,
+ * so none pops. The same list while the shares are the same to a 64th, so the gas already worked out is kept.
+ */
+export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number): readonly Cloud[] {
+  const g = Math.round(Math.max(0, Math.min(1, gas)) * 64) / 64;
+  const y = Math.round(Math.max(0, Math.min(1, young)) * 64) / 64;
+  if (shownNow.from === clouds && shownNow.gas === g && shownNow.young === y) return shownNow.list;
+  if (g >= 1 && y >= 1) return clouds;
+  const list: Cloud[] = [];
+  for (const cloud of clouds) {
+    const rank = cloud.rank ?? 0;
+    const have = cloud.kind === 'blue' ? y : cloud.kind === 'dark' ? (g > 0 ? Math.max(DUST_KEEPS, g) : 0) : g;
+    const end = rank * (1 - GOES);
+    const fade = have <= 0 ? 0 : cloud.kind === 'dark' || rank <= 0 ? 1 : Math.min(1, (have - end) / (Math.min(1, end + FADE) - end));
+    if (fade <= 0) continue;
+    const strength = cloud.strength ?? 1;
+    const now = Math.max(Math.min(strength, WEAKEST), strength * have) * fade;
+    list.push(now === strength ? cloud : { ...cloud, strength: now });
+  }
+  Object.assign(shownNow, { from: clouds, gas: g, young: y, list });
+  return list;
 }
 
 /**
@@ -1078,7 +1116,7 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
   const { cloud } = p;
   const white = look.colours === 'rainbow' || look.colours === 'sky' ? dye(look.palette, 'white') : dye(look.palette, 'vellum');
   const ink = look.colours === 'rainbow' ? wheel(cloud.hues[2]) : dye(look.palette, cloud.inks[2]);
-  const light = held * Math.max(0.4, 1 - p.away / (2.4 * look.radius)) * Math.min(1, look.thick * 2);
+  const light = held * Math.max(0.4, 1 - p.away / (2.4 * look.radius)) * Math.min(1, look.thick * 2) * (cloud.strength ?? 1);
   for (let n = 0; n < cloud.stars.length; n += 4) {
     const right = p.right + cloud.stars[n] * camera.rx + cloud.stars[n + 1] * camera.ry + cloud.stars[n + 2] * camera.rz;
     const up = p.up + cloud.stars[n] * camera.ux + cloud.stars[n + 1] * camera.uy + cloud.stars[n + 2] * camera.uz;
@@ -1091,4 +1129,191 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
     const flicker = 0.85 + 0.15 * Math.sin(look.clock * (0.8 + tone * 2) + tone * 40);
     pixels[y * w + x] = mix(look.ground, mix(ink, white, 0.35 + 0.65 * tone), (0.5 + 0.5 * tone) * flicker * light);
   }
+}
+
+/* ------------------------------------------------------------------ the near wisps (LIVING SKY part 4) */
+
+/**
+ * LIVING SKY part 2, for part 4's near wisps (`./wisps.ts`): how far a point is inside a lit or blue cloud, by that cloud's light
+ * (its strength), 0 to 1: 1 deep in a lobe of a cloud at full strength, nothing outside every lobe. The wisps hold more gas there
+ * (the field's gas, plus half of this), so they gather inside a great cloud. Dark ones hold no light.
+ */
+export function cloudLightAt(clouds: readonly Cloud[], x: number, y: number, z: number): number {
+  let most = 0;
+  for (const cloud of clouds) {
+    if (cloud.kind === 'dark') continue;
+    const dx = x - cloud.x;
+    const dy = y - cloud.y;
+    const dz = z - cloud.z;
+    const reach = cloud.reach;
+    if (dx > reach || dx < -reach || dz > reach || dz < -reach || dy > reach || dy < -reach) continue;
+    const strength = cloud.strength ?? 1;
+    if (strength <= most) continue;
+    for (let n = 0; n < cloud.lobes.length; n += 4) {
+      const r = cloud.lobes[n + 3];
+      const ex = dx - cloud.lobes[n];
+      const ey = dy - cloud.lobes[n + 1];
+      const ez = dz - cloud.lobes[n + 2];
+      const d2 = ex * ex + ey * ey + ez * ez;
+      if (d2 >= r * r) continue;
+      const deep = strength * (1 - smooth(0.55, 1, Math.sqrt(d2) / r));
+      if (deep > most) most = deep;
+    }
+  }
+  return most;
+}
+
+/** How far from a sun its light colours the wisps round it (units). */
+const WISP_SUN = 420;
+/**
+ * A wisp's ink at a point: the edge ink of the nearest lit or blue cloud (by how many of its sizes away, within three), else the
+ * colour of the nearest sun shown within `WISP_SUN`, else the galaxy's own cast (its dyes, as COLOURS has them). 0: none.
+ */
+export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: number, look: Pick<CloudLook, 'palette' | 'colours' | 'suns' | 'sunColour'>): number {
+  let best: Cloud | null = null;
+  let nearest = 3;
+  for (const cloud of clouds) {
+    if (cloud.kind === 'dark') continue;
+    const away = Math.hypot(x - cloud.x, y - cloud.y, z - cloud.z) / cloud.r;
+    if (away < nearest) [best, nearest] = [cloud, away];
+  }
+  if (best !== null) {
+    if (look.colours === 'rainbow') return mix(wheel(best.hues[0]), dye(look.palette, best.inks[0]), 0.5);
+    if (look.colours === 'warm') return dye(look.palette, 'tangerine');
+    if (look.colours === 'white') return dye(look.palette, 'ash');
+    return dye(look.palette, best.inks[0]);
+  }
+  if (look.suns !== undefined && look.sunColour !== undefined) {
+    let k = -1;
+    let near2 = WISP_SUN * WISP_SUN;
+    for (let n = 0; n < look.suns.length; n += 1) {
+      const sun = look.suns[n];
+      const dx = sun.x - x;
+      const dz = sun.z - z;
+      if (dx > WISP_SUN || dx < -WISP_SUN || dz > WISP_SUN || dz < -WISP_SUN) continue;
+      const d2 = dx * dx + (sun.y - y) * (sun.y - y) + dz * dz;
+      if (d2 < near2 && look.sunColour(n) !== 0) [k, near2] = [n, d2];
+    }
+    if (k >= 0) return look.sunColour(k);
+  }
+  return look.colours === 'white' ? dye(look.palette, 'ash') : look.colours === 'warm' ? dye(look.palette, 'coral') : dye(look.palette, 'orchid');
+}
+
+/** What the near wisps drew last: how many, and the samples worked out (never over `NEAR.mostSamples`: the wisps' own cap). */
+export const WISPS_DREW = { wisps: 0, samples: 0, cells: 0 };
+const wispLobes = new Float32Array(NEAR.lobes * 4);
+const seenWisp = new Float64Array(NEAR.lobes * 4);
+
+/**
+ * The near wisps (`./wisps.ts` moves them and says how bright each is, `light`, and its ink): each a few small lobes, how much gas
+ * a line of sight goes through them worked out exactly (their chord) and eaten by this file's own noise, a sample every
+ * `NEAR.step` cells, put down in the site's dots on the empty sky (or over fainter gas) and nowhere nearer than the gas's own.
+ * Behind the systems, over the great clouds: they are the gas nearest you.
+ */
+export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: Pick<CloudLook, 'ground' | 'clock'>): void {
+  const table = cloudNoise();
+  const { focal, rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
+  let [drawn, worked, cells] = [0, 0, 0];
+  const stir = look.clock * 0.01;
+  for (let i = 0; i < wisps.count; i += 1) {
+    const wisp = wisps.list[i];
+    if (wisp.light <= 0.0005 || wisp.ink === 0) continue;
+    if (worked >= NEAR.mostSamples) break;
+    const cx = wisp.x - camera.x;
+    const cy = wisp.y - camera.y;
+    const cz = wisp.z - camera.z;
+    const lobes = lobesOf(wisps, i, wispLobes);
+    // Its lobes as the camera sees them, and the box on the screen they cover.
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let n = 0; n < lobes; n += 1) {
+      const lx = cx + wispLobes[n * 4];
+      const ly = cy + wispLobes[n * 4 + 1];
+      const lz = cz + wispLobes[n * 4 + 2];
+      const r = wispLobes[n * 4 + 3];
+      const right = lx * rx + ly * ry + lz * rz;
+      const up = lx * ux + ly * uy + lz * uz;
+      const ahead = lx * fx + ly * fy + lz * fz;
+      seenWisp[n * 4] = right;
+      seenWisp[n * 4 + 1] = up;
+      seenWisp[n * 4 + 2] = ahead;
+      seenWisp[n * 4 + 3] = r;
+      if (ahead < r * 1.2) continue;
+      const sx = w / 2 + (right / ahead) * focal;
+      const sy = h / 2 - (up / ahead) * focal;
+      const sr = (r * focal) / Math.sqrt(Math.max(1, ahead * ahead - r * r));
+      x0 = Math.min(x0, sx - sr);
+      x1 = Math.max(x1, sx + sr);
+      y0 = Math.min(y0, sy - sr);
+      y1 = Math.max(y1, sy + sr);
+    }
+    // Every `step` cells; a wisp so near its box would overrun what is left of the samples is read coarser (it is soft), up to 4.
+    let step = NEAR.step;
+    const box = (s: number): number => (Math.min(Math.ceil(w / s) - 1, Math.floor(x1 / s)) - Math.max(0, Math.floor(x0 / s)) + 1) * (Math.min(Math.ceil(h / s) - 1, Math.floor(y1 / s)) - Math.max(0, Math.floor(y0 / s)) + 1);
+    while (step < 4 && worked + box(step) > NEAR.mostSamples) step *= 2;
+    const i0 = Math.max(0, Math.floor(x0 / step));
+    const i1 = Math.min(Math.ceil(w / step) - 1, Math.floor(x1 / step));
+    const j0 = Math.max(0, Math.floor(y0 / step));
+    const j1 = Math.min(Math.ceil(h / step) - 1, Math.floor(y1 / step));
+    if (i1 < i0 || j1 < j0) continue;
+    if (worked + (i1 - i0 + 1) * (j1 - j0 + 1) > NEAR.mostSamples) continue;
+    drawn += 1;
+    const ink = mix(look.ground, wisp.ink, 0.3 + wisp.light);
+    // Its own place in the noise, so no two are alike; the noise stands still on it.
+    const ox = (i * 0.137) % 1;
+    const oy = (i * 0.291) % 1;
+    const oz = (i * 0.413) % 1;
+    const scale = 1.6 / wisp.size;
+    const midR = cx * rx + cy * ry + cz * rz;
+    const midU = cx * ux + cy * uy + cz * uz;
+    const midA = cx * fx + cy * fy + cz * fz;
+    for (let j = j0; j <= j1; j += 1) {
+      const b = (h / 2 - (j + 0.5) * step) / focal;
+      for (let k = i0; k <= i1; k += 1) {
+        worked += 1;
+        const a = ((k + 0.5) * step - w / 2) / focal;
+        const length = Math.sqrt(a * a + b * b + 1);
+        // The chord through each lobe (as a share of the lobe's width), and where along the line it is thickest.
+        let dense = 0;
+        let [px, py, pz] = [0, 0, 0];
+        for (let n = 0; n < lobes; n += 1) {
+          const right = seenWisp[n * 4];
+          const up = seenWisp[n * 4 + 1];
+          const ahead = seenWisp[n * 4 + 2];
+          const r = seenWisp[n * 4 + 3];
+          const t = (right * a + up * b + ahead) / length;
+          if (t <= 0) continue;
+          const off2 = right * right + up * up + ahead * ahead - t * t;
+          if (off2 >= r * r) continue;
+          const chord = Math.sqrt(r * r - off2) / r;
+          if (chord > dense) {
+            dense = chord;
+            [px, py, pz] = [(a * t) / length - midR, (b * t) / length - midU, t / length - midA];
+          }
+        }
+        if (dense <= 0.05) continue;
+        // (The noise is read where the line is thickest, from the wisp's middle, in the galaxy's own axes: it stays on the wisp as you turn.)
+        const gx = px * rx + py * ux + pz * fx;
+        const gy = px * ry + py * uy + pz * fy;
+        const gz = px * rz + py * uz + pz * fz;
+        listen(table, gx * scale + ox + stir, gy * scale + oy, gz * scale + oz);
+        const gas = dense * (0.35 + 1.3 * heardA) - 0.55 + 0.4 * heardB;
+        if (gas <= 0) continue;
+        // Its dots: at most half the cells, the thinner the fewer (and fewer still the fainter it is).
+        const cover = Math.min(0.5, gas * 1.4) * (wisp.light / NEAR.light) * 255;
+        for (let y = j * step, ye = Math.min(h, y + step); y < ye; y += 1) {
+          for (let x = k * step, xe = Math.min(w, x + step); x < xe; x += 1) {
+            if (cover <= DITHER[(x & 7) | ((y & 7) << 3)]) continue;
+            const at = y * w + x;
+            const was = pixels[at];
+            if (was !== 0 && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) >= (ink & 255) + ((ink >>> 8) & 255) + ((ink >>> 16) & 255)) continue;
+            pixels[at] = ink;
+            cells += 1;
+          }
+        }
+      }
+    }
+  }
+  WISPS_DREW.wisps = drawn;
+  WISPS_DREW.samples = worked;
+  WISPS_DREW.cells = cells;
 }
