@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { attachKeys } from '../../lib/animate/actions';
-import { animateServerFor } from '../../lib/animate/animate-source';
+import { animateServerFor, serverDoorKind } from '../../lib/animate/animate-source';
 import { serverKeeper } from '../../lib/animate/server-keeper';
 import { useAuth } from '../AuthProvider';
 import { getEngine } from '../../lib/animate/engine';
@@ -38,7 +38,8 @@ export default function AnimateStudio() {
   // Push 5: signed in, the project is kept on the server as well as here (the mock accounts: a server copy in this browser).
   useEffect(() => {
     if (status === 'loading') return;
-    serverKeeper.start(userId === null ? null : animateServerFor(userId, usingMockAuth), userId !== null);
+    // With no server keeping for anyone signing in here, a visitor isn't told SIGN IN TO KEEP IT ON THE SERVER: it would not be true.
+    serverKeeper.start(userId === null ? null : animateServerFor(userId, usingMockAuth), userId !== null || serverDoorKind(usingMockAuth) === null);
     return () => serverKeeper.stop();
   }, [userId, status, usingMockAuth]);
 

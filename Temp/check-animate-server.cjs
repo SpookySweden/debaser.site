@@ -5,7 +5,7 @@
  * PALETTES following you (stage C: the merge on signing in, then only what changed), and SHARE LINK (stage D: a link reads only its own
  * version, TURN OFF closes it at once, NEW LINK, one on per drawing, 60 opens a minute).
  * No database: the mock door in memory. The Supabase door is proved live after Luke's OK to the migration.
- *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts app/lib/animate/share-link.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts app/lib/animate/share-link.ts app/lib/animate/animate-source.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const C = require('./animate-server-out/animate/server-copy.js');
@@ -245,6 +245,14 @@ function readersFor(planes, assets) {
   PS.paletteKeeper.stop();
   console.log('  ok    two browsers, one account: a palette kept in one comes to the other, and its rename and delete go back up');
 
+  {
+    // With the switch unset (the live site until the Supabase door lands) a real account gets no door, so nothing claims to be on the server.
+    const source = require('./animate-server-out/animate/animate-source.js');
+    assert.equal(source.serverDoorKind(false), null, 'switch unset: no server keeping for a real account');
+    assert.equal(source.shareVisitorFor(false), null, 'switch unset: no share links for a real account');
+    assert.equal(source.serverDoorKind(true), 'mock', 'the mock accounts get the mock door');
+    console.log('  ok    with the switch unset a real account gets no server keeping and no share links');
+  }
   {
   /* --- SHARE LINK (stage D) ------------------------------------------------------------------------------------------------- */
   const SL = require('./animate-server-out/animate/share-link.js');

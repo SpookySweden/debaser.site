@@ -2398,6 +2398,47 @@ phases.server5 = async (page, shot) => {
   await page.evaluate(() => window.localStorage.removeItem('debaser.auth.mock.v1'));
 };
 
+phases.palettes5 = async (page, shot) => {
+  console.log('Phase palettes5: MY PALETTES on the server (push 5 stage C, the mock door)');
+  await page.evaluate(() => {
+    const user = { id: 'drive-painter', email: 'drive-painter@debaser.site', displayName: 'PAINTER', createdAt: new Date(Date.now() - 60000).toISOString(), salt: '', secretHash: '', hidden: true };
+    window.localStorage.setItem('debaser.auth.mock.v1', JSON.stringify({ users: [user], sessionUserId: user.id, bannedIds: [] }));
+    window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [user.id]: { userId: user.id, displayName: user.displayName, bio: '', tags: [], comments: [], updatedAt: user.createdAt, privacySeen: true } } }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 180000 });
+  await page.waitForFunction(() => window.__animate !== undefined && window.__animate.stage !== null, null, { timeout: 60000 });
+  await page.evaluate(() => window.__animate.newPixelProject('PALETTES', 16, 16, null));
+  await page.waitForFunction(() => window.__animate.isPixel && window.__animate.project.name === 'PALETTES', null, { timeout: 10000 });
+  await openTools(page);
+  await page.locator('[data-animate-popup] [data-animate-tile="COLOURS"]').click();
+  await page.locator('[data-animate-palettes]').waitFor();
+  check('signed in, MY PALETTES says they follow you', (await page.locator('[data-animate-palettes-server]').count()) === 1);
+  await page.locator('[data-animate-starter="pico-8"]').click();
+  await page.getByLabel('Name for the strip').fill('mine');
+  await page.locator('[data-animate-keep-strip]').click();
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const open = indexedDB.open('debaser-animate-server-mock', 1);
+          open.onupgradeneeded = () => open.result.createObjectStore('kv');
+          open.onsuccess = () => {
+            const keys = open.result.transaction('kv').objectStore('kv').getAllKeys();
+            keys.onsuccess = () => {
+              open.result.close();
+              resolve(keys.result.map(String).filter((key) => key.startsWith('pal/')).length);
+            };
+          };
+        }),
+    );
+  let onServer = 0;
+  for (let i = 0; i < 40 && (onServer = await kept()) === 0; i += 1) await page.waitForTimeout(500);
+  check('a palette kept in MY PALETTES reaches the server copy', onServer === 1, String(onServer));
+  await page.locator('[data-animate-palettes-server]').scrollIntoViewIfNeeded();
+  await shot('palettes-server');
+  await page.evaluate(() => window.localStorage.removeItem('debaser.auth.mock.v1'));
+};
+
 phases.share5 = async (page, shot) => {
   console.log('Phase share5: SHARE LINK (push 5 stage D, the mock door)');
   await page.evaluate(() => {
