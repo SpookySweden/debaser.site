@@ -2657,7 +2657,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // Near the ground the orbits' dots and the glow go (1 everywhere else, so everything is as it was).
   const airy = nearGround(state);
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
-  const bracket = pulledBack(state.visit, true);
+  // It goes as a galaxy's far stars come: from outside it would be as big as the galaxy.
+  const bracket = pulledBack(state.visit, true) * (1 - wave);
   // RIPPLE: the body followed is picked a rung by where the zoom is going (its size there: `ahead` times its size now), and
   // the planet followed by how many radii off it is (`followedAway`; Infinity: none).
   const ahead = state.visit === null ? 1 : state.visit.shown / state.visit.zoom;
@@ -3097,7 +3098,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     if (s.kind[n] === 4) {
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera, clock: state.clock, colour: s.colour[n], white, black, light: state.heartLight, knot: state.heartKnot }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera, clock: state.clock, colour: s.colour[n], white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
       continue;
     }
     if (s.kind[n] === 3) {

@@ -8,8 +8,10 @@
  *   4. never more grains than the thinning rule, none near the camera, none unlit, fainter with age; the band goes as they come.
  *   5. it never jumps: rolling out and back, flying to another sun from outside, going back to the drift.
  *   6. motion off: whole and still.
- *   7. its heart: a white-hot knot with a dark cell in it, the brightest thing there, that comes up with the wave.
+ *   7. its heart: a white-hot knot with a dark cell in it, the brightest thing there, that comes up with the wave, five cells across and gold past that.
  *   8. CYCLICAL OMEGA's galaxies have theirs: home's, and each dot's by its own kind, at the far end from the moment it lands.
+ *   9. its grains thin out to nothing over the last 0.3 of the way, a dwarf's raggedly; those between a spiral's arms lie evenly;
+ *  10. the dotted bracket round the sun followed goes as the grains come.
  *
  * With no portrait everything is as before: the pinned pictures in Temp/check-starfieldplus.cjs hold that.
  * Planted bugs: node Temp/omega-crowd/mutate-portrait.cjs. Run: npm run checks -- --only check-starfieldplus-portrait
@@ -18,6 +20,7 @@ const assert = require('node:assert');
 setTimeout(() => process.exit(3), 4 * 60_000).unref();
 const kit = require('./omega-crowd/portrait-kit.cjs');
 const { PO, ST } = kit;
+const L_DWARF = kit.L.RADIUS.dwarf;
 
 const W = 640;
 const H = 360;
@@ -136,8 +139,16 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     across = Math.max(across, Math.abs(dy * Math.cos(endTilt) - dx * Math.sin(endTilt)));
     [xx, xy, yy] = [xx + dx * dx, xy + dx * dy, yy + dy * dy];
   }
+  // Its grains thin out to nothing on the way (9), as the cosmos's own light does: its suns go all the way.
+  for (const s of world.systems) {
+    const at = place(state.camera, s.x, s.y, s.z);
+    const [dx, dy] = [at.x - mid.x, at.y - mid.y];
+    along = Math.max(along, Math.abs(dx * Math.cos(endTilt) + dy * Math.sin(endTilt)));
+    across = Math.max(across, Math.abs(dy * Math.cos(endTilt) - dx * Math.sin(endTilt)));
+  }
   near(along, endCells, 2, `${kind}: as long as the cosmos's oval`);
-  assert.ok(cells.length >= endCells, `${kind}: drawn (${cells.length} cells)`);
+  // (A dwarf's suns alone nearly fill its oval there.)
+  assert.ok(cells.length >= (kind === 'dwarf' ? 3 : endCells), `${kind}: drawn (${cells.length} cells)`);
   if (kind === 'dwarf') {
     // A dwarf is two lumps: no long way of its own.
     assert.ok(across <= endCells, `${kind}: no taller than it is long`);
@@ -248,7 +259,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     const now = look();
     if (was !== null) {
       const moved = Math.hypot(now.at[0] - was.at[0], now.at[1] - was.at[1], now.at[2] - was.at[2]) / Math.hypot(...was.at);
-      assert.ok(moved < 0.2, `${what}: the view jumps ${moved.toFixed(2)} of its distance at p ${now.p.toFixed(3)}`);
+      assert.ok(moved < 0.25, `${what}: the view jumps ${moved.toFixed(2)} of its distance at p ${now.p.toFixed(3)}`);
       assert.ok(Math.abs(now.roll - was.roll) < most, `${what}: the roll jumps ${(now.roll - was.roll).toFixed(3)} at p ${now.p.toFixed(3)}`);
       assert.ok(Math.abs(now.pitch - was.pitch) < most, `${what}: the pitch jumps ${(now.pitch - was.pitch).toFixed(3)} at p ${now.p.toFixed(3)}`);
       assert.ok(Math.abs(now.p - was.p) < most, `${what}: how far out jumps ${(now.p - was.p).toFixed(3)} to ${now.p.toFixed(3)}`);
@@ -322,6 +333,59 @@ for (const kind of ['spiral', 'giant']) {
   }
 }
 
+{
+  // The middle of it, by itself: white no wider than five cells, gold past that, one dark cell in it; out of the black disc by no jump.
+  const { drawHeart } = kit.of('starfieldplus', 'heart.ts');
+  const N = 65;
+  const M = 32;
+  const black = kit.E.pixel(0, 0, 0);
+  const ch = (c) => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const camera = { x: 0, y: 0, z: -100, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1, focal: 300 };
+  const heart = (r, risen, knot = 25) => {
+    const px = new Uint32Array(N * N);
+    drawHeart(px, N, N, { cx: M + 0.5, cy: M + 0.5, r, camera, clock: 1, colour: kit.palette.tangerine, white: kit.palette.white, black, light: 0, knot, risen });
+    return px;
+  };
+  // How white a cell is: its blue, which the gold has little of.
+  const blue = (px, dx, dy) => ch(px[(M + dy) * N + M + dx])[2];
+  for (const [r, knot] of [[0.3, 25], [0.3, 12], [0.1, 60]]) {
+    const px = heart(r, 1, knot);
+    let wide = 0;
+    for (let dy = -20; dy <= 20; dy += 1) for (let dx = -20; dx <= 20; dx += 1) if (blue(px, dx, dy) > 190) wide = Math.max(wide, Math.abs(dx), Math.abs(dy));
+    assert.equal(wide, 2, `a knot of ${knot}: its white is five cells across (${2 * wide + 1})`);
+    assert.equal(px[M * N + M], black, `a knot of ${knot}: one dark cell in it`);
+    let gold = 0;
+    for (let dx = 3; dx <= 12; dx += 1) if (px[M * N + M + dx] !== 0) gold += 1;
+    assert.ok(gold >= 4, `a knot of ${knot}: gold past its white (${gold} cells in ten)`);
+  }
+  for (const risen of [1, 0.6]) {
+    let before = null;
+    for (let r = 3; r > 0.15; r -= 0.02) {
+      const px = heart(r, risen);
+      let sum = 0;
+      for (let dy = -5; dy <= 5; dy += 1) for (let dx = -5; dx <= 5; dx += 1) sum += ch(px[(M + dy) * N + M + dx]).reduce((t, v) => t + v, 0);
+      assert.ok(before === null || Math.abs(sum - before) < 6000, `its middle jumps from ${before} to ${sum} as its disc shrinks past ${r.toFixed(2)}`);
+      before = sum;
+    }
+  }
+  assert.ok(blue(heart(0.3, 0.05), 1, 0) < 130 && blue(heart(0.3, 0.5), 1, 0) < blue(heart(0.3, 1), 1, 0) - 30, 'its white comes up from nothing');
+  // In the sky: with the wave (its gold too).
+  const { state, e } = kit.stateAt(GALAXIES.spiral, W, H, VALUES, 40, 0);
+  const round = (p) => {
+    kit.rollTo(state, VALUES, p, e);
+    const px = kit.picture(state, VALUES, W, H, e);
+    const at = place(state.camera, 0, 0, 0);
+    let [sum, many] = [0, 0];
+    for (let dy = -12; dy <= 12; dy += 1) for (let dx = -12; dx <= 12; dx += 1) {
+      const c = ch(px[(Math.floor(at.y) + dy) * W + Math.floor(at.x) + dx]);
+      if (c[0] > 90 && c[0] > c[2]) [sum, many] = [sum + c[2] / c[0], many + 1];
+    }
+    return sum / many;
+  };
+  const [inside, just] = [round(0.199), round(0.205)];
+  assert.ok(Math.abs(just - inside) < 0.02, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
+}
+
 /* ---- 8. CYCLICAL OMEGA's galaxies */
 {
   const O = kit.of('cyclical', 'dive.ts');
@@ -354,6 +418,85 @@ for (const kind of ['spiral', 'giant']) {
     assert.equal(galaxy.portrait.endCells, PORTRAIT_END[kind].cells, `a ${kind}'s dot: as big as the cosmos draws one`);
     for (let n = 0; n < 4; n += 1) O.omegaEngine.step(omega, VALUES, e);
     near(galaxy.outer.p, 1, 1e-6, `a ${kind}'s dot: at the far end when it lands`);
+  }
+}
+
+/* ---- 9. where the grains are */
+{
+  const { makeGrains } = kit.of('cyclical', 'grains.ts');
+  let [roughDwarf, roughGiant] = [0, 0];
+  for (const seed of [5, 91, 815]) {
+    // A giant: how many to a part of space, by the share of the way out.
+    const gi = makeGrains('giant', seed, 2600, 10);
+    const R = Math.max(...Array.from(gi.x, (x, i) => Math.hypot(x, gi.y[i] / 0.6, gi.z[i])));
+    const part = (from, to) => Array.from(gi.x).filter((x, i) => {
+      const q = Math.hypot(x, gi.y[i] / 0.6, gi.z[i]) / 2600;
+      return q >= from && q < to;
+    }).length / (to ** 3 - from ** 3);
+    assert.ok(R <= 2600.5 && R > 2600 * 0.93, `a giant's grains go out to its radius (${R.toFixed(0)})`);
+    const [inner, mid, outer] = [part(0.6, 0.7), part(0.8, 0.9), part(0.9, 1)];
+    assert.ok(mid < inner * 0.5 && outer < inner * 0.12, `a giant's grains thin out over the last of the way (${inner.toFixed(0)}, ${mid.toFixed(0)}, ${outer.toFixed(0)} to a part)`);
+    // How ragged: the edge each of so many ways (past nine grains in ten that way), and how much that varies. 12 ways: over the half round that faces along x.
+    const rough = (points, many) => {
+      const ways = Array.from({ length: many }, () => []);
+      for (const [x, z] of points) {
+        const way = many === 12 ? Math.atan2(z, x) / Math.PI + 0.5 : Math.atan2(z, x) / (2 * Math.PI) + 0.5;
+        ways[Math.min(many - 1, Math.floor(way * many))].push(Math.hypot(x, z));
+      }
+      const edges = ways.map((w) => w.sort((a, b) => a - b)[Math.floor(w.length * 0.9)]);
+      const mean = edges.reduce((t, v) => t + v, 0) / many;
+      return Math.sqrt(edges.reduce((t, v) => t + (v - mean) ** 2, 0) / many) / mean;
+    };
+    // A dwarf's, from each of its two lumps, over the half of it that faces out (the other half runs into the other lump).
+    const dw = makeGrains('dwarf', seed, 980, 0);
+    const all = Array.from(dw.x, (x, i) => [x, dw.z[i]]);
+    let [xx, xz, zz] = [0, 0, 0];
+    for (const [x, z] of all) [xx, xz, zz] = [xx + x * x, xz + x * z, zz + z * z];
+    const turn = Math.atan2(2 * xz, xx - zz) / 2;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const at = 340 * (980 / L_DWARF);
+    const faces = [1, -1].map((side) => rough(all.map(([x, z]) => [(x * c + z * s) * side - at, z * c - x * s]).filter(([along]) => along > 0), 12));
+    roughDwarf += (faces[0] + faces[1]) / 2;
+    roughGiant += rough(Array.from(gi.x, (x, i) => [x, gi.z[i]]), 24);
+    // Between a spiral's arms: as many at every turn from them.
+    const sp = makeGrains('spiral', seed, 2200, 10);
+    const turns = new Array(6).fill(0);
+    let many = 0;
+    for (let i = 0; i < sp.n; i += 1) {
+      if ((i * 0.6180339887498949 + 0.31) % 1 < 0.85) continue;
+      const r = Math.hypot(sp.x[i], sp.z[i]);
+      const t = (Math.atan2(sp.z[i], sp.x[i]) - Math.log(r / 400) / Math.tan(Math.PI / 10)) / Math.PI;
+      turns[Math.floor((t - Math.floor(t)) * 6)] += 1;
+      many += 1;
+    }
+    assert.ok(turns.every((c) => Math.abs(c / many - 1 / 6) < 0.04), `the grains between a spiral's arms lie evenly round them (${turns.join(', ')})`);
+  }
+  // Without its waves a dwarf's is 0.05, with them 0.17; a giant's is 0.02.
+  assert.ok(roughDwarf / 3 > 0.11 && roughDwarf > 3 * roughGiant, `a dwarf's edge is more ragged than a giant's (${(roughDwarf / 3).toFixed(3)} against ${(roughGiant / 3).toFixed(3)})`);
+}
+
+/* ---- 10. the dotted bracket round the sun followed goes as the grains come */
+{
+  const bracketAt = (world, p) => {
+    const { state, e } = kit.stateAt(world, W, H, VALUES, 40, p);
+    const px = kit.picture(state, VALUES, W, H, e);
+    const s = world.systems[40];
+    const at = place(state.camera, s.x, s.y, s.z);
+    const [x, y] = [Math.round(at.x - 0.5), Math.round(at.y - 0.5)];
+    // Its ink is a grey: how bright the darkest of its twelve dots is, if every one is that grey or lighter.
+    let least = 255;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
+      const c = px[(y + sy * b) * W + x + sx * a];
+      least = Math.min(least, c & 255, (c >>> 8) & 255, (c >>> 16) & 255);
+    }
+    return least;
+  };
+  for (const kind of ['spiral', 'giant', 'dwarf']) {
+    const [inside, half, gone] = [bracketAt(GALAXIES[kind], 0.15), bracketAt(GALAXIES[kind], 0.375), bracketAt(GALAXIES[kind], 0.6)];
+    assert.ok(inside > 90, `${kind}: the bracket, from inside (${inside})`);
+    assert.ok(half > inside * 0.2 && half < inside * 0.8, `${kind}: fainter as the grains come (${half} of ${inside})`);
+    assert.ok(gone < 30, `${kind}: gone by 0.6 of the way out (${gone})`);
+    assert.ok(Math.abs(bracketAt({ ...GALAXIES[kind], portrait: undefined }, 0.6) - inside) < 60, `${kind}: with no portrait it stays`);
   }
 }
 

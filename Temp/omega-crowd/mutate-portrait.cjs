@@ -1,4 +1,4 @@
-// R12 PORTRAIT's check, shown red: each plant breaks one promise in a copy of portrait.ts, sim.ts, galaxy.ts or dive.ts (the real files
+// R12 PORTRAIT's check, shown red: each plant breaks one promise in a copy of portrait.ts, sim.ts, galaxy.ts, heart.ts, dive.ts or grains.ts (the real files
 // are never touched) and Temp/check-starfieldplus-portrait.cjs, pointed at the copy, must fail on it. Unplanted it must be green
 // (run first). Run: node Temp/omega-crowd/mutate-portrait.cjs [a word of the plants wanted]
 const fs = require('node:fs');
@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 setTimeout(() => process.exit(3), 25 * 60_000).unref();
 
 const ROOT = path.join(__dirname, '..', '..');
-const OWN = (what) => path.join(ROOT, 'app', 'lib', 'backdrops', what === 'dive' ? 'cyclical' : 'starfieldplus', `${what}.ts`);
+const OWN = (what) => path.join(ROOT, 'app', 'lib', 'backdrops', what === 'dive' || what === 'grains' ? 'cyclical' : 'starfieldplus', `${what}.ts`);
 const CHECK = path.join(ROOT, 'Temp', 'check-starfieldplus-portrait.cjs');
 
 /** File, name, then pairs of text, each changed at its first place. */
@@ -40,6 +40,18 @@ const PLANTS = [
   ['dive', "a dot's galaxy has no portrait", ['holes, span, portrait, atlas:', 'holes, span, atlas:']],
   ['dive', 'home has no portrait', ['portrait: home.portrait, ', '']],
   ['dive', 'a galaxy made before what it is is said', ['  rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));\n  if (state.seed', '  if (state.seed']],
+  ['heart', 'its white wide', ["Math.min(KNOT_WHITE, Math.max(1, knot * 0.4))", '3.3'], ['ox = -2; ox <= 2', 'ox = -3; ox <= 3']],
+  ['heart', 'its white comes at once', ['const whole = risen * clamp01((KNOT_FROM - r) / (KNOT_FROM - KNOT_WHOLE));', 'const whole = 1;']],
+  ['heart', 'its white does not wait for the wave', ['const whole = risen * clamp01(', 'const whole = clamp01(']],
+  ['heart', 'no dark cell', ['knot >= KNOT_DARK ? black', 'knot >= 999 ? black']],
+  ['heart', 'no gold past it', ['r + 2 + 8 * beacon, knot)', 'r + 2)']],
+  ['sim', 'its gold comes at once', ['risen: portrait === null ? 1 : wave', 'risen: 1']],
+  ['grains', 'they do not thin out', ['const t = (1 - out) / THIN;', 'const t = 1;']],
+  ['grains', 'they stop short', ['const way = t ** 0.55;', 'const way = 0.8 * t ** 0.55;']],
+  ['grains', 'a dwarf is round', ['const RAGGED = 0.45;', 'const RAGGED = 0;']],
+  ['grains', 'those between lie on two lines', ['between ? random() * Math.PI * 2 :', 'between ? arm * Math.PI + Math.log(r / (400 * g)) / TAN + Math.PI / 2 + (random() - 0.5) * 0.9 :']],
+  ['sim', 'the bracket stays', ['pulledBack(state.visit, true) * (1 - wave);', 'pulledBack(state.visit, true);']],
+  ['sim', 'the bracket goes at once', ['pulledBack(state.visit, true) * (1 - wave);', 'pulledBack(state.visit, true) * (wave > 0 ? 0 : 1);']],
   ['sim', "the heart's glow has no floor", ['state.heartKnot = knotOf(portrait, camera, wave);', 'state.heartKnot = 0;']],
   ['portrait', 'the glow there from the first', ['wave > 0 ? Math.max(KNOT_LEAST, (wave * KNOT_SHARE', 'wave >= 0 ? Math.max(KNOT_LEAST, (wave * KNOT_SHARE']],
   ['portrait', 'the glow all at once', ['(wave * KNOT_SHARE * portrait', '(KNOT_SHARE * portrait']],

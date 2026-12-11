@@ -51,10 +51,17 @@ export type HeartLook = {
   light: number;
   /** Seen from outside its galaxy: the least its glow reaches from its middle, in cells, so its galaxy has a bright heart (none when absent or 0). */
   knot?: number;
+  /** With a knot: how far it has come up, 0 to 1 (1 when absent): its gold and its white come up from nothing with it. */
+  risen?: number;
 };
 
 /** How far a knot (`HeartLook.knot`) reaches before the one dark cell shows in its middle. */
 export const KNOT_DARK = 5;
+/** How far a knot's white reaches from its middle, in cells: five cells across, and what is past it dithered gold. */
+export const KNOT_WHITE = 2.3;
+/** A disc this many cells in radius and smaller gives way to a knot's white, whole at the second (the disc's rim was there). */
+const KNOT_FROM = 1.2;
+const KNOT_WHOLE = 0.6;
 
 /** A number from 0 to 1 for a dot, the same every frame. */
 const SPECKS = Float32Array.from({ length: 1024 }, (_, n) => {
@@ -81,7 +88,8 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
   };
   // Seen from outside its galaxy: white-hot gold, its middle over whatever is there, one dark cell in it.
   const knot = look.knot ?? 0;
-  const gold = knot > 0 ? mix(colour, white, 0.5) : colour;
+  const risen = clamp01(look.risen ?? 1);
+  const gold = knot > 0 ? mix(colour, white, 0.25 * risen) : colour;
   // The glow: over about its own radius (a couple of cells at the least), on empty sky alone.
   const hot = mix(colour, white, 0.3);
   // Far off it is spread wider and brighter for its size: the galaxy's lighthouse, found from anywhere.
@@ -126,10 +134,13 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
     put(x, y - 1, arm);
     put(x, y + 1, arm);
     if (knot > 0) {
-      const solid = Math.max(1, knot * 0.25);
-      const core = Math.ceil(solid);
-      for (let oy = -core; oy <= core; oy += 1) for (let ox = -core; ox <= core; ox += 1) {
-        if (ox * ox + oy * oy <= solid * solid) put(x + ox, y + oy, mix(gold, white, 0.6));
+      // Its white, as far as `KNOT_WHITE`: out of the rim of the disc that was there, whitening as that shrinks away.
+      const solid = Math.min(KNOT_WHITE, Math.max(1, knot * 0.4));
+      const whole = risen * clamp01((KNOT_FROM - r) / (KNOT_FROM - KNOT_WHOLE));
+      const hottest = mix(gold, white, 0.8 * whole);
+      for (let oy = -2; oy <= 2; oy += 1) for (let ox = -2; ox <= 2; ox += 1) {
+        const far = Math.hypot(ox, oy);
+        if (far <= solid) put(x + ox, y + oy, mix(black, hottest, 0.82 + 0.18 * whole));
       }
     }
     put(x, y, knot >= KNOT_DARK ? black : mix(hot, white, 0.6 + 0.4 * clamp01(look.light)));

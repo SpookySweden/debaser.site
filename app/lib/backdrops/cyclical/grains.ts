@@ -19,6 +19,10 @@ export const GRAIN_LIGHT: readonly number[] = [0.28, 0.5, 0.85];
 /** Nothing nearer the heart than this many of its radii (the dark round a heart stays dark). */
 export const HEART_CLEAR = 3;
 
+/** The grains thin out to nothing over this last part of the way out; a dwarf's edge comes and goes by `RAGGED` of its size as you go round it. */
+export const THIN = 0.3;
+const RAGGED = 0.45;
+
 /** A galaxy's grains, as parallel arrays (15 bytes a grain). `x`, `y`, `z`: the galaxy's units, the heart at the origin. */
 export type Grains = {
   readonly n: number;
@@ -65,6 +69,11 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
     const r = Math.sqrt(1 - z * z);
     return [r * Math.cos(turn), z, r * Math.sin(turn)];
   };
+  /** Whether a grain this share of the way out (0 to 1) is kept: all of them, until the last `THIN` (an arm's a little longer, or it would look cut short). */
+  const kept = (out: number, arm = false): boolean => {
+    const t = (1 - out) / THIN;
+    return t >= 1 || (t > 0 && random() < (arm ? t : t * Math.sqrt(t)));
+  };
   const g = radius / RADIUS[kind];
   const clear = HEART_CLEAR * heartR;
   // A dwarf's clumps are `layout.ts`'s own: its first draws, from the layout's seed.
@@ -78,6 +87,9 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
       [-Math.cos(turn) * 340, -Math.sin(turn) * 340],
     ];
   })();
+  // Where a dwarf's lump ends, by the way out from its middle: in and out in a few seeded waves.
+  const waves = kind !== 'dwarf' ? [] : clumps.map(() => [2, 3, 5].map((times) => ({ times, at: random() * Math.PI * 2 })));
+  const edge = (clump: number, turn: number): number => 1 + (RAGGED * waves[clump].reduce((t, { times, at }) => t + Math.sin(turn * times + at), 0)) / 3;
   const out: Grains = {
     n,
     x: new Float32Array(n),
@@ -106,27 +118,31 @@ export function makeGrains(kind: Kind, seed: number, radius: number, heartR: num
       const h = random();
       if (kind === 'giant') {
         const [dx, dy, dz] = ball();
-        const r = RADIUS.giant * g * t ** 0.55;
-        if (put(i, dx * r, dy * r * 0.6, dz * r, 0.05 + 0.4 * h)) break;
+        const way = t ** 0.55;
+        const r = RADIUS.giant * g * way;
+        if (kept(way) && put(i, dx * r, dy * r * 0.6, dz * r, 0.05 + 0.4 * h)) break;
       } else if (kind === 'dwarf') {
-        const c = clumps[Math.floor(t * clumps.length) % clumps.length];
+        const lump = Math.floor(t * clumps.length) % clumps.length;
+        const c = clumps[lump];
         const [dx, dy, dz] = ball();
-        const r = (clumps.length === 1 ? 880 : 640) * g * Math.cbrt(h);
-        if (put(i, c[0] * g + dx * r, dy * r * 0.7, c[1] * g + dz * r, 0.5 + 0.5 * random())) break;
+        const way = Math.sqrt(h) * 1.3;
+        const r = (clumps.length === 1 ? 880 : 640) * g * way;
+        if (kept(way / edge(lump, Math.atan2(dz, dx))) && put(i, c[0] * g + dx * r, dy * r * 0.7, c[1] * g + dz * r, 0.5 + 0.5 * random())) break;
       } else if (u < 0.25) {
         // The bulge: round, squashed, red to gold.
         const [dx, dy, dz] = ball();
         const r = 800 * g * t ** 0.45;
         if (put(i, dx * r, dy * r * 0.55, dz * r, 0.05 + 0.35 * h)) break;
       } else {
-        // The arms (60%) on `layout.ts`'s own winding, 0.10 of a turn off the line; between them (15%) a quarter turn round.
+        // The arms (60%) on `layout.ts`'s own winding, 0.10 of a turn off the line; the rest (15%) anywhere in the disc, evenly.
         const arm = random() < 0.5 ? 0 : 1;
-        const r = (500 + (RADIUS.spiral - 500) * t ** 1.15) * g;
         const between = u >= 0.85;
-        const turn = arm * Math.PI + Math.log(r / (400 * g)) / TAN + (between ? Math.PI / 2 + (random() - 0.5) * 0.9 : normal() * 0.1);
+        const way = between ? Math.sqrt(t) : (500 + (RADIUS.spiral - 500) * t ** 1.15) / RADIUS.spiral;
+        const r = RADIUS.spiral * g * way;
+        const turn = between ? random() * Math.PI * 2 : arm * Math.PI + Math.log(r / (400 * g)) / TAN + normal() * 0.1;
         const y = Math.max(-220, Math.min(220, normal() * 110)) * g;
         const heat = between ? 0.3 + 0.3 * h : 0.55 + 0.45 * h;
-        if (put(i, r * Math.cos(turn), y, r * Math.sin(turn), heat)) break;
+        if (kept(way, !between) && put(i, r * Math.cos(turn), y, r * Math.sin(turn), heat)) break;
       }
     }
   }
