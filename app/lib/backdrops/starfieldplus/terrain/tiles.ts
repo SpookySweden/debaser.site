@@ -16,7 +16,8 @@ import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
-import { CARVE_K, CARVE_MAX, bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
+import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
+import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
 export const TILE = 17;
@@ -167,6 +168,12 @@ export function readTile(t: Tile, field: Float32Array, a: number, b: number): nu
   return top * (1 - fv) + bottom * fv;
 }
 
+/** The small streams are looked for from this level (a coarser one's samples are wider apart than the widest of them). */
+const STREAM_LEVEL = 10;
+/** A tile's samples as the meander moves them, how much of a stream each may show (0: none), and how deep the river's own valley is there. */
+const MOVES = new Float64Array(TILE * TILE * 5);
+const SO: SubOut = { river: 0, flow: 0, width: 0, carve: 0, bank: 0 };
+
 const P = new Float64Array(3);
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -223,6 +230,7 @@ function shoreAt(w: World, fp: number, jitter: number): number {
 /** Bake one tile: every sample's height, slope and biome (with its rivers and lakes once `net` is baked). */
 export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null = null): void {
   const wet = net !== null && net.baked && net.active;
+  const fine = wet && t.level >= STREAM_LEVEL;
   for (let sj = 0; sj < TILE; sj += 1) {
     const b = t.b0 + (sj / STEPS) * t.side;
     for (let si = 0; si < TILE; si += 1) {
@@ -231,6 +239,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       const fp = footprintAt(t.level, a, b);
       const h = sample(w, P[0], P[1], P[2], fp, true);
       const k = sj * TILE + si;
+      if (fine) MOVES[k * 5 + 3] = 0;
       t.height[k] = h;
       t.slope[k * 3] = OUT[1];
       t.slope[k * 3 + 1] = OUT[2];
@@ -259,6 +268,15 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
       if (wet && !isSea(t.biome[k])) {
         riverAt(net, P[0], P[1], P[2], fp, RO);
+        if (fine) {
+          // Kept for the small streams' pass (`streams`, below).
+          const o = k * 5;
+          MOVES[o] = P[0] + DISP[0];
+          MOVES[o + 1] = P[1] + DISP[1];
+          MOVES[o + 2] = P[2] + DISP[2];
+          MOVES[o + 3] = RO.lake > 0.5 ? 0 : streamGround(net, P[0], P[1], P[2], fp);
+          MOVES[o + 4] = RO.carve;
+        }
         if (RO.carve > 0) t.height[k] -= RO.carve;
         const ground = t.height[k];
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
@@ -278,8 +296,69 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       }
     }
   }
+  if (fine) streams(t, net);
   t.born = clock;
   t.asked = false;
+}
+
+/**
+ * The small streams (subrivers.ts) over a baked tile: those near the whole tile gathered once, then each sample of dry land
+ * read against that handful. A bed a little deeper than the river's own valley where it is, water in it, green banks in dry
+ * country; none on a face too steep to hold one.
+ */
+function streams(t: Tile, net: RiverNet): void {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  let n = 0;
+  for (let o = 0; o < MOVES.length; o += 5) {
+    if (MOVES[o + 3] <= 0) continue;
+    x += MOVES[o];
+    y += MOVES[o + 1];
+    z += MOVES[o + 2];
+    n += 1;
+  }
+  if (n === 0) return;
+  x /= n;
+  y /= n;
+  z /= n;
+  let far = 0;
+  for (let o = 0; o < MOVES.length; o += 5) {
+    if (MOVES[o + 3] <= 0) continue;
+    const dx = MOVES[o] - x;
+    const dy = MOVES[o + 1] - y;
+    const dz = MOVES[o + 2] - z;
+    const d = dx * dx + dy * dy + dz * dz;
+    if (d > far) far = d;
+  }
+  const mid = t.side / 2;
+  const fpMost = Math.max(footprintAt(t.level, t.a0, t.b0), footprintAt(t.level, t.a0 + mid, t.b0 + mid), footprintAt(t.level, t.a0 + t.side, t.b0 + t.side), footprintAt(t.level, t.a0 + t.side, t.b0), footprintAt(t.level, t.a0, t.b0 + t.side));
+  if (streamsNear(net, x, y, z, Math.sqrt(far), fpMost * 0.9, fpMost) === 0) return;
+  for (let k = 0; k < TILE * TILE; k += 1) {
+    const o = k * 5;
+    if (MOVES[o + 3] <= 0) continue;
+    const sx = t.slope[k * 3];
+    const sy = t.slope[k * 3 + 1];
+    const sz = t.slope[k * 3 + 2];
+    if (sx * sx + sy * sy + sz * sz > FROZEN_STEEP * FROZEN_STEEP) continue;
+    const si = k % TILE;
+    const sj = (k - si) / TILE;
+    const a = t.a0 + (si / STEPS) * t.side;
+    const b = t.b0 + (sj / STEPS) * t.side;
+    streamAt(MOVES[o], MOVES[o + 1], MOVES[o + 2], footprintAt(t.level, a, b), MOVES[o + 3], SO);
+    if (SO.river <= 0 && SO.carve <= 0) continue;
+    const jitter = BAYER4[((t.i * STEPS + si) & 3) + (((t.j * STEPS + sj) & 3) << 2)];
+    const biome = t.biome[k];
+    if (isSea(biome)) continue;
+    // (The deeper of the two valleys, not both.)
+    if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
+    if (SO.river > jitter) {
+      t.biome[k] = FROZEN.has(biome) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
+      t.slope[k * 3] = 0;
+      t.slope[k * 3 + 1] = 0;
+      t.slope[k * 3 + 2] = 0;
+    } else if (SO.bank > jitter && BANKS.has(biome)) t.biome[k] = biome === BIOME.SAVANNA ? BIOME.FOREST : BIOME.GRASS;
+  }
 }
 
 /**

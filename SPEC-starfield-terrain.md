@@ -486,3 +486,11 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   1.7 us a read was too dear for every sample. With it: lake shores and river banks ragged at every scale (a lake close up
   was a straight-sided slab), and a lit rock ledge no longer takes the sun's gold, nor a lit snow facet goes one flat white. Claim DECK (none above the deck, some
   coming through it, a fifth of the sky at least under it, no ground changed); 3 plants (67 in all).
+- **T7 SMALL STREAMS (2026-12-11, `terrain/subrivers.ts`, the API run's, read our own way).** From tile level 10 (about 1.005
+  radii down on wet land) branching streams run through the country between the rivers and into them: water in the bed, ice
+  in the cold, a shallow valley (the deeper of it and the river's, never both), green banks in dry country, none on a face
+  too steep to hold one. A tile gathers the streams near it ONCE (`streamsNear`) and each of its samples reads that handful
+  (`streamAt`): about 0.1 to 0.25 ms more a tile at levels 10 to 12, nothing beyond, and nothing a frame once baked (the API run's way, every sample
+  searching for itself, was 0.4 to 72 ms a tile). Streams cover 2 to 5% of wet land. Lake shores are ragged further out
+  (SHORE 12). Claims STREAMS (six: water where a stream is and nowhere else, the valley, steep faces, ice, tile edges) with
+  6 plants (73 in all), and the API run's own check, `Temp/check-terrain-subrivers.cjs`.

@@ -7,7 +7,7 @@ const sharp = require('sharp');
 const args = process.argv.slice(2);
 const opt = (name, d) => { const i = args.indexOf('--' + name); return i < 0 ? d : args[i + 1]; };
 const has = (name) => args.includes('--' + name);
-const plain = args.filter((a, i) => !a.startsWith('--') && !['--kind', '--nth', '--lights', '--far'].includes(args[i - 1]));
+const plain = args.filter((a, i) => !a.startsWith('--') && !['--kind', '--nth', '--lights', '--far', '--wet'].includes(args[i - 1]));
 const [dirA, out] = plain;
 const heights = plain.slice(2).map(Number);
 const W = 456, H = 256, FOV = 0.5;
@@ -36,6 +36,16 @@ const pts = T.fibonacci(20000);
 let best = 0, top = -1;
 for (let n = 0; n < 20000; n += 1) { const h = T.sample(w, pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2], 0.005, false); if (h > top) { top = h; best = n; } }
 const g = [pts[best * 3], pts[best * 3 + 1], pts[best * 3 + 2]];
+// --wet <n>: over the n-th quiet wet cell of land instead (where the small streams are).
+if (has('wet')) {
+  const net = T.makeRivers(w);
+  T.bakeRiversSome(net, Infinity);
+  let left = Number(opt('wet', 0));
+  for (let c = 0; c < net.cells; c += 1) {
+    if (net.height[c] < 0.01 || net.height[c] > 0.12 || net.lake[c] || net.rain[c] < 0.6 || net.flow[c] < 0.5 || net.flow[c] > 4 || Math.abs(net.P[c * 3 + 1]) > 0.7) continue;
+    if (left-- === 0) for (let k = 0; k < 3; k += 1) g[k] = net.P[c * 3 + k];
+  }
+}
 const ts = Object.assign(T.makeTerrainState(), { riversAtOnce: !has('no-rivers'), riversOff: has('no-rivers') });
 // --cloudy: a weather of its own (bands of cloud), as pair.cjs has.
 const clouds = has('cloudy') ? { rows: 16, cols: 32, sunAt: 0, storm: new Float32Array(512), cloud: Float32Array.from({ length: 512 }, (_, i) => 0.45 + 0.35 * Math.sin((i >> 5) * 1.7 + (i & 31) * 0.9)) } : null;

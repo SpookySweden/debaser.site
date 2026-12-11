@@ -46,7 +46,7 @@ export const RIVER_WIDTH = 2.5e-4;
 /** A lake is land under its filled level by more than this (height units; 1 is about 7.6 km on an Earth-sized world). */
 export const LAKE_DEPTH = 0.01;
 /** How far a lake's shore wanders at each scale (its mask's change there, times the scale). */
-const SHORE = 5;
+const SHORE = 12;
 /**
  * Close in, the small rivers as thin lines (TERRAIN T5, coordinator-1206: "the tributaries should read as thin winding lines
  * over land, reaching inland"): under LINE_FP (fading in over a factor of two, so nothing pops) a channel is drawn at least
@@ -365,13 +365,14 @@ function seed(net: RiverNet): void {
 const MX = [0.0, 31.7, -17.3];
 const MY = [13.1, -5.9, 47.3];
 const MZ = [-29.9, 8.3, 21.1];
-const DISP = new Float64Array(3);
+/** The last `meander` (riverAt leaves its own here: tiles.ts reads the small streams at the same moved point). */
+export const DISP = new Float64Array(3);
 
 /**
  * The meander: a displacement of the point (tangent to the sphere) from octaves each shown while it spans two footprints.
  * Into DISP.
  */
-function meander(net: RiverNet, x: number, y: number, z: number, fp: number): void {
+export function meander(net: RiverNet, x: number, y: number, z: number, fp: number): void {
   const cell = 2 / net.n;
   let lambda = MEANDER_CELLS * cell;
   let dx = 0;

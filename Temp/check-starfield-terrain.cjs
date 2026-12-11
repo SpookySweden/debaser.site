@@ -70,6 +70,9 @@
  *            rivers and none without; valleys carved, never raised; a lake's samples all at its one level; an ice world's
  *            rivers frozen, an airless world's none; coming in by slices (the live way) the settled frame is the same as
  *            with the rivers baked at once, and dry before
+ *   STREAMS     close in, on a temperate and an ice world: every sample of a tile that a small stream (subrivers.ts) covers is
+ *            water (ice on the ice world), and none off one; the ground is lowered by the deeper of the stream's valley and
+ *            the river's, never both; none on too steep a face; two tiles agree along the edge they share
  *   COASTMATCH  a terrain camera at 1.01 and 1.003 over a coast, the ground standing up (raycast.ts): the sea lies flat where
  *            planet.ts has it, and level ground is met where the smooth sphere's ray meets it (COAST_SHARE each), as from orbit
  *   LODSEAM     heights.ts (raycast.ts's ground): coming down a 3% footprint step at a time the height never steps more than
@@ -148,6 +151,9 @@ const KIND_GAP = 100;
 const FOG_STEP = 0.03;
 /** RIVERS: the land samples near the greatest river and on lakes that must be water. */
 const RIVER_WATER = 20;
+/** STREAMS: the tiles looked at on each world, and the samples in a stream that must turn up. */
+const STREAM_TILES = 40;
+const STREAM_WATER = 60;
 /** LODSEAM: land points walked down, and the most of a level's difference one 3% step may take. */
 const LODSEAM_POINTS = 24;
 const LODSEAM_SHARE = 0.3;
@@ -1745,6 +1751,89 @@ function claims(L) {
     claim('RIVERS', sawDry && settledB && differ === 0, `coming in by slices the frame ${settledB ? 'settled' : 'never settled'} after ${frames} frames with ${differ} cells unlike rivers baked at once (wanted the same, and dry first: ${sawDry})`);
   }
   {
+    // STREAMS (T7, subrivers.ts drawn through tiles.ts): close in, a temperate world's small streams. A tile gathers its
+    // streams once; every sample of it must come out as the stream's own reading at that one point says: water where it is in
+    // one (frozen in the cold), the ground lowered by the deeper of its valley and the river's (never both, never raised),
+    // and nothing on a face too steep to hold one. And tiles that share an edge agree along it.
+    const LEVEL = 12;
+    const wetTs = T.makeTerrainState();
+    const dryTs = Object.assign(T.makeTerrainState(), { riversOff: true });
+    const tileAt = (ts, w, x, y, z) => {
+      T.terrainDraw(ts, w, new Uint32Array(80 * 80), 80, 80, view({ cx: 40, cy: 40, r: 30, spin: 0, tilt: 0, lx: 0, ly: 0, lz: 1 }));
+      const wt = ts.seen.get(w.key).tiles;
+      T.faceOf(x, y, z);
+      const [face, a, b] = T.FA;
+      let t = null;
+      for (let n = 0; n < 200; n += 1) {
+        t = T.finest(wt, face, a, b, LEVEL, 1);
+        if (t.level >= LEVEL) break;
+        T.bakeSome(wt, 0, 1e9, () => 0, 1);
+      }
+      return t;
+    };
+    const pts = T.fibonacci(40000);
+    const so = T.makeSubOut();
+    const ro = T.makeRiverOut();
+    const P = new Float64Array(3);
+    const got = { water: 0, missing: 0, stray: 0, lowered: 0, off: 0, both: 0, steep: 0, steepWet: 0, open: 0, frozen: 0, edges: 0, edgeOff: 0 };
+    for (const w of [temperate, worldsOf(['ice'], 1)[0]]) {
+      const net = T.makeRivers(w);
+      T.bakeRiversSome(net, Infinity);
+      let spots = 0;
+      for (let n = 0; n < 40000 && spots < STREAM_TILES; n += 1) {
+        const [x, y, z] = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
+        T.subriverAt(net, x, y, z, 3e-5, so);
+        if (so.river < 0.9) continue;
+        spots += 1;
+        const wet = tileAt(wetTs, w, x, y, z);
+        const dry = tileAt(dryTs, w, x, y, z);
+        for (let k = 0; k < T.TILE * T.TILE; k += 1) {
+          if (T.isSea(dry.biome[k])) continue;
+          const a = wet.a0 + ((k % T.TILE) / (T.TILE - 1)) * wet.side;
+          const b = wet.b0 + (Math.floor(k / T.TILE) / (T.TILE - 1)) * wet.side;
+          T.facePoint(wet.face, a, b, P);
+          const fp = T.footprintAt(LEVEL, a, b);
+          T.riverAt(net, P[0], P[1], P[2], fp, ro);
+          if (ro.river > 0 || ro.lake > 0) continue;
+          T.subriverAt(net, P[0], P[1], P[2], fp, so);
+          const slope = Math.hypot(dry.slope[k * 3], dry.slope[k * 3 + 1], dry.slope[k * 3 + 2]);
+          const water = T.isSea(wet.biome[k]);
+          if (slope > 80) {
+            if (so.river > 0.97) got.steep += 1;
+            if (water) got.steepWet += 1;
+            continue;
+          }
+          if (so.river > 0.97) {
+            got.water += 1;
+            if (!water) got.missing += 1;
+            else if (w !== temperate && wet.biome[k] === T.BIOME.SEA_ICE) got.frozen += 1;
+            else if (w !== temperate) got.open += 1;
+          } else if (so.river === 0 && water) got.stray += 1;
+          const deep = Math.max(so.carve, ro.carve);
+          if (so.carve > ro.carve + 1e-6) got.lowered += 1;
+          if (so.carve > 1e-5 && ro.carve > 1e-5) got.both += 1;
+          if (Math.abs(dry.height[k] - deep - wet.height[k]) > 2e-6) got.off += 1;
+        }
+        // Its neighbour to the right, along the edge the two share.
+        T.facePoint(wet.face, wet.a0 + wet.side * 1.5, wet.b0 + wet.side / 2, P);
+        const next = tileAt(wetTs, w, P[0], P[1], P[2]);
+        if (next.face !== wet.face || next.level !== wet.level) continue;
+        for (let sj = 0; sj < T.TILE; sj += 1) {
+          got.edges += 1;
+          if (wet.height[sj * T.TILE + T.TILE - 1] !== next.height[sj * T.TILE] || wet.biome[sj * T.TILE + T.TILE - 1] !== next.biome[sj * T.TILE]) got.edgeOff += 1;
+        }
+      }
+    }
+    if (streamsSeen.length === 0) streamsSeen.push(got);
+    if (process.env.TERM_DEBUG) console.log('STREAMS', got);
+    claim('STREAMS', got.water >= STREAM_WATER && got.missing === 0, `${got.missing} of ${got.water} samples in a small stream are dry (wanted at least ${STREAM_WATER}, and none dry)`);
+    claim('STREAMS', got.stray === 0, `${got.stray} samples off every stream are water`);
+    claim('STREAMS', got.lowered > 0 && got.both > 0 && got.off === 0, `${got.lowered} samples lowered by a stream's valley, ${got.both} in a river's too, ${got.off} not by the deeper of the two (wanted some, some and none)`);
+    claim('STREAMS', got.steep > 0 && got.steepWet === 0, `${got.steepWet} samples on too steep a face are water, of ${got.steep} a stream crosses (wanted none, of some)`);
+    claim('STREAMS', got.frozen > 0 && got.open === 0, `an ice world's streams: ${got.frozen} frozen, ${got.open} open (wanted all frozen)`);
+    claim('STREAMS', got.edges > 0 && got.edgeOff === 0, `${got.edgeOff} of ${got.edges} samples two tiles share differ`);
+  }
+  {
     // COASTMATCH (T5, SPEC T5: "a coast in TERRAIN matches the same coast seen from orbit"): a terrain camera at 1.01 and
     // 1.003 over a coast of the temperate world, the ground standing up (raycast.ts through globe.ts). A coast lies at the
     // sea's level, where the ground has no height: so the sea must lie flat where planet.ts has it (every sample whose
@@ -2013,6 +2102,8 @@ const dunesSeen = [];
 const fogSeen = [];
 /** RIVERS's measures (the first run's). */
 const riversSeen = [];
+/** STREAMS's measures (the first run's). */
+const streamsSeen = [];
 /** LODSEAM's measures. */
 const lodseamSeen = [];
 /** CLIFF's and STARLIT's measures. */
@@ -2139,6 +2230,13 @@ const MUTATIONS = [
   { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
   { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
   { name: 'the clouds overhead all at once', file: 'globe.js', from: /const DECK_FADE = 0.005;/, to: 'const DECK_FADE = 1e-6;', red: ['DECK'] },
+  // T7 STREAMS: the small rivers close in.
+  { name: 'no small streams', file: 'tiles.js', from: /if \(fine\)\s*streams\(t, net\);/, to: '', red: ['STREAMS'] },
+  { name: "a stream's valley cut as well as the river's", file: 'tiles.js', from: /SO\.carve - MOVES\[o \+ 4\]/, to: 'SO.carve', red: ['STREAMS'] },
+  { name: 'a tile gathering its streams from too near', file: 'tiles.js', from: /Math\.sqrt\(far\)/, to: 'Math.sqrt(far) * 0.3', red: ['STREAMS'] },
+  { name: 'streams down faces too steep to hold one', file: 'tiles.js', from: /if \(sx \* sx \+ sy \* sy \+ sz \* sz > FROZEN_STEEP \* FROZEN_STEEP\)\s*continue;/, to: '', red: ['STREAMS'] },
+  { name: 'streams never frozen', file: 'tiles.js', from: /FROZEN\.has\(biome\) \|\| net\.world\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
+  { name: "only a cell's own streams looked for (a seam where its tree reaches past it)", file: 'subrivers.js', from: /for \(let d = 0; d < 8; d \+= 1\) \{\s*const to = /, to: 'for (let d = 0; d < 0; d += 1) { const to = ', red: ['STREAMS'] },
   { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
 ];
 
