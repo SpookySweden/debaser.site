@@ -16,6 +16,8 @@ const DEFAULTS: Values = {
   cell: 3,
   // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
   crowd: 60,
+  // NEBULAE (OMEGA GRAND part 3; Luke, 2026-12-11: "the nebulae needs to feel fuller"): each galaxy's own clouds.
+  nebulae: 60,
   readout: 'on',
   parallel: 'off',
   spread: 'spread',

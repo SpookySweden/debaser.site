@@ -19,6 +19,8 @@ const SWAP = {
   [path.join(APP, 'cyclical', 'veil.ts')]: process.env.VEIL_SRC,
   [path.join(APP, 'starfieldplus', 'body.ts')]: process.env.BODY_SRC,
   [path.join(APP, 'starfieldplus', 'jets.ts')]: process.env.JETS_SRC,
+  [path.join(APP, 'starfieldplus', 'nebulae.ts')]: process.env.NEBULAE_SRC,
+  [path.join(APP, 'cyclical', 'clouds.ts')]: process.env.CLOUDS_SRC,
 };
 // As Temp/cyclical/ts-load.cjs, with the swaps followed wherever a file is imported from.
 const cache = new Map();
