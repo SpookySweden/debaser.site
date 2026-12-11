@@ -1634,8 +1634,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     return far <= 0 ? c : blend(c, HAZE_INK[s00 % GW], far >= 1 ? skyS : far * skyS);
   };
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
+  // (Kept small, so the block loop that calls it keeps the ground's own drawing inline: the sun's blocks are their own.)
   const skyBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
-    if (nearSun(xs, ys)) {
+    if (sunR > 0 && nearSun(xs, ys)) sunBlock(xs, xe, ys, ye, up, sd);
+    else skyPlain(xs, xe, ys, ye, up, sd);
+  };
+  /** A block of sky near its sun: the disc cell by cell, or the plain sky and its glow over it. */
+  const sunBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
+    {
       const d = Math.hypot((xs + xe + 1) / 2 - sunX, (ys + ye + 1) / 2 - sunY);
       if (d < sunR + SN) {
         for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) sunCell(x, y, BAYER4[(x & 3) + ((y & 3) << 2)], up, sd);
@@ -1656,9 +1662,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           pixels[i] = sunMix(c, step, false);
         }
       }
-      return;
     }
-    skyPlain(xs, xe, ys, ye, up, sd);
   };
   const skyPlain = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
     const a = up < 0 ? 0 : up > 1 ? 1 : up;
