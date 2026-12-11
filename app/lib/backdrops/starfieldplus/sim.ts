@@ -115,6 +115,22 @@ const MOST_DRAWN = 3200 + MOST_FREE_EVER;
 /** The most planets a visit can pick from (PLANETS goes to 7). */
 const MOST_PICKED = 12;
 
+/**
+ * C6 (OMEGA-STRUCTURE CROWD.md, R10; for CYCLICAL OMEGA's crowd): dots handed to a galaxy, drawn in among its bodies by
+ * depth, one cell each (at most MOST_DOTS). The caller keeps the arrays and moves the dots; the first `count` are drawn.
+ */
+export type StarDots = {
+  count: number;
+  /** Where, in the galaxy's own places (a system's sun is at its x, y, z). */
+  x: ArrayLike<number>;
+  y: ArrayLike<number>;
+  z: ArrayLike<number>;
+  /** Which colour, 0 to 1, as a planet's `tone`. */
+  tone: ArrayLike<number>;
+  /** How bright, from 0 (not drawn) to 1. */
+  light: ArrayLike<number>;
+};
+
 export type StarState = {
   w: number;
   h: number;
@@ -145,6 +161,8 @@ export type StarState = {
   span: number;
   /** HEART (R1207-02, for CYCLICAL OMEGA): the realm's pulse on this galaxy's giant hole, 0 to 1, set by the caller: its rim brightens with it. */
   heartLight: number;
+  /** C6: dots handed to this galaxy by the caller, drawn in among its bodies (none: null). */
+  dots: StarDots | null;
   /** HEART seen from outside its galaxy (OMEGA-STRUCTURE V5): the least its glow reaches, in cells, set by whatever draws the galaxy from there; 0, as it comes, is none. */
   heartKnot: number;
   /** R12 PORTRAIT (`./portrait.ts`): how this galaxy looks from outside (null: STARFIELDPLUS's own sky, which has no outside). */
@@ -400,6 +418,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     span,
     heartLight: 0,
+    dots: null,
     heartKnot: 0,
     portrait: world.portrait ?? null,
     outer: { p: 0, from: 0, visit: null, side: -1, sun: { x: 0, y: 0, z: 0 } },
@@ -2297,6 +2316,15 @@ const glintCol: number[] = [];
 const glintDepth: number[] = [];
 const glintOver: number[] = [];
 const glintOrder: number[] = [];
+/** C6, the dots handed over: where, their colours, how far, and each one's depth and number in one number, to sort by. */
+export const MOST_DOTS = 8192;
+const dotAt = new Int32Array(MOST_DOTS);
+const dotCol = new Uint32Array(MOST_DOTS);
+const dotDepth = new Float64Array(MOST_DOTS);
+const dotKey = new Float64Array(MOST_DOTS);
+const DOT_TONES = 64;
+const dotTones = new Uint32Array(DOT_TONES);
+const dotSeen: Vec = { x: 0, y: 0, z: 0 };
 /** The far half of each ring: put down last, on the cells still empty, so it covers nothing (a body, its air, an orbit). */
 const backAt: number[] = [];
 const backCol: number[] = [];
@@ -2399,6 +2427,35 @@ function hiddenByFollowed(camera: Camera, x: number, y: number, z: number): bool
   // Where the line first meets the sphere: before the point, so the point is behind it.
   return along - Math.sqrt(r2 - off2) < length;
 }
+/**
+ * C6: the handed dots that can be seen, farthest last, into `dotAt` and the rest; returns how many. (Sorted as plain
+ * numbers, the depth in 256ths above the dot's own number: several times quicker than sorting with a function.)
+ */
+function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number): number {
+  const { camera } = state;
+  for (let k = 0; k < DOT_TONES; k += 1) dotTones[k] = colourOf((k + 0.5) / DOT_TONES);
+  const { x, y, z, tone, light } = dots;
+  const most = Math.min(dots.count, x.length);
+  let n = 0;
+  for (let k = 0; k < most && n < MOST_DOTS; k += 1) {
+    const lit = light[k];
+    if (!(lit > 0)) continue;
+    seenAt(state, x[k], y[k], z[k], dotSeen);
+    project(camera, dotSeen.x, dotSeen.y, dotSeen.z, w, h, layerWhere);
+    const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
+    if (!(layerWhere.depth >= NEAR_PLANE && gx >= 0 && gx < w && gy >= 0 && gy < h)) continue;
+    if (hiddenByFollowed(camera, dotSeen.x, dotSeen.y, dotSeen.z)) continue;
+    const colour = dotTones[Math.max(0, Math.min(DOT_TONES - 1, Math.floor(tone[k] * DOT_TONES)))];
+    dotAt[n] = gy * w + gx;
+    dotCol[n] = lit < 1 ? mix(black, colour, lit) : colour;
+    dotDepth[n] = layerWhere.depth;
+    dotKey[n] = Math.floor(layerWhere.depth * 256) * MOST_DOTS + n;
+    n += 1;
+  }
+  dotKey.subarray(0, n).sort();
+  return n;
+}
+
 /** A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it. */
 const depthBehind = (camera: Camera, x: number, y: number, z: number, depth: number): number => (hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth);
 
@@ -3060,6 +3117,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       pixels[i] = glintOver[g] < 0 || pixels[i] === 0 ? glintCol[g] : mix(pixels[i], white, glintOver[g]);
     }
   };
+  // The handed dots (C6), as far as this depth: each covers what is behind it, as a satellite's light does.
+  let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black) : 0;
+  const handedTo = (depth: number) => {
+    for (; handed > 0; handed -= 1) {
+      const d = dotKey[handed - 1] % MOST_DOTS;
+      if (dotDepth[d] < depth) break;
+      pixels[dotAt[d]] = dotCol[d];
+    }
+  };
   const bendAt = (k: number) => {
     if (lensDisc[k] <= 0) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
     else if (holesShown > 0) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
@@ -3067,6 +3133,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let lensNext = 0;
   for (const n of order) {
     glintsTo(s.depth[n]);
+    handedTo(s.depth[n]);
     const mine = s.system[n] >= 0 && s.system[n] === visiting && (s.kind[n] === 0 ? followedPlanet < 0 : s.which[n] === visiting * 16 + followedPlanet + 1);
     // TERRAIN H2: the planet followed seen through the terrain camera: drawn whole by the terrain, through that camera, with
     // no ring, no ripple and no air sky of the disc's (the terrain draws its own air).
@@ -3221,6 +3288,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   dotsTo(-Infinity);
   glintsTo(-Infinity);
+  handedTo(-Infinity);
   for (let k = 0; k < backAt.length; k += 1) if (pixels[backAt[k]] === 0) pixels[backAt[k]] = backCol[k];
   if (sb.touched) {
     drawSparks(state, pixels, (tone) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.floor(tone * SUN_HEAT.length) % SUN_HEAT.length]) : fromSet(tone)));
