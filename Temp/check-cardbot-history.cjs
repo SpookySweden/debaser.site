@@ -220,11 +220,12 @@ function fakeClient({ error = null, anonymous = false, rows = [] } = {}) {
   return { client, calls };
 }
 
-test('database: off as shipped, it asks no database; on, the insert sends no owner; 23505 is "already"; a guest keeps nothing', async () => {
-  assert.equal(SUPABASE_MATCHES_ON, false, 'ships off until Luke\'s OK');
+test('database: on as shipped; off, it asks no database; on, the insert sends no owner; 23505 is "already"; a guest keeps nothing', async () => {
+  assert.equal(SUPABASE_MATCHES_ON, true, 'on since 2026-12-11');
+  assert.equal(createSupabaseCardbotRepository(fakeClient().client).matchesOn, true);
   const asked = [];
   const nobody = new Proxy({}, { get: (_t, prop) => { asked.push(prop); throw new Error('a database was asked'); } });
-  const off = createSupabaseCardbotRepository(nobody);
+  const off = createSupabaseCardbotRepository(nobody, true, false);
   assert.equal(off.matchesOn, false);
   assert.deepEqual(await off.saveMatch('u', { ...R176, deckId: null }), { ok: false, why: 'MATCH HISTORY IS SWITCHED ON SOON.' });
   assert.deepEqual((await off.listMatches('u')).value, []);

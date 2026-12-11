@@ -22,10 +22,10 @@ import {
 export const SUPABASE_SAVING_ON = true;
 
 /**
- * Finished matches into `card_matches` (push 4). OFF until Luke's OK to use the table for real (the push 4 plan, part d):
- * off, the live site keeps no match and HISTORY says so in words. Turning it on is this one line.
+ * Finished matches into `card_matches` (push 4). On since 2026-12-11: Luke's OK for the push 4 plan (2026-12-06, "A: OK
+ * all of it"), after the live checks passed. Off, the live site keeps no match and HISTORY says so in words.
  */
-export const SUPABASE_MATCHES_ON = false;
+export const SUPABASE_MATCHES_ON = true;
 
 const MATCH_COLUMNS = 'id, match_key, started_at, length_seconds, my_class, opponent_class, play_order, result, game_type, format_type, turns, deck_id, card_decks(name)';
 
