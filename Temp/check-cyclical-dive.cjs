@@ -275,6 +275,50 @@ const settled = (state, values, env, most = 200) => {
     ok(S.dotUnder(fast.cosmos, still.pointer.x, still.pointer.y, still, O.DIVE.reach) === dived, 'the dot dived into still under the pointer');
   }
 
+  // V6 (GALAXY-VIEW.md): a dive taken off the middle of the screen comes back with its dot in the middle, all through the
+  // hand-over and at its end; a dot that is another galaxy's by then leaves the web where the dive left it aimed.
+  {
+    const fromMiddle = (cosmos, i) => {
+      const [idx, sx, sy] = [new Int32Array(64), new Float32Array(64), new Float32Array(64)];
+      const n = S.dotsNear(cosmos, w / 2, h / 2, env, 60, idx, sx, sy);
+      for (let k = 0; k < n; k += 1) if (idx[k] === i) return Math.hypot(sx[k] - w / 2, sy[k] - h / 2);
+      return Infinity;
+    };
+    const off = { ...env, pointer: { x: centre.x + 31, y: centre.y - 17 } };
+    const aside = engine.init(off, v);
+    engine.step(aside, v, off);
+    S.centreOnDot(aside.cosmos, dot, S.ZOOM.most);
+    const per = S.viewAt(w, h, aside.cosmos.root.cam).s;
+    for (const cam of [aside.cosmos.root.cam, aside.cosmos.root.camTo]) {
+      cam.x -= 31 / per;
+      cam.y += 17 / per;
+    }
+    const own = S.dotUnder(aside.cosmos, off.pointer.x, off.pointer.y, off, O.DIVE.reach);
+    ok(own >= 0 && fromMiddle(aside.cosmos, own) > 25, `a dot off the middle, under the pointer (${fromMiddle(aside.cosmos, own).toFixed(1)} cells)`);
+    engine.action(aside, 'wheel-in', v, off);
+    ok(aside.rung === 'in' && aside.dot === own, 'dived into');
+    settled(aside, v, off);
+    for (let n = 0; n < 120; n += 1) engine.step(aside, v, off);
+    engine.action(aside, 'wheel-out', v, off);
+    let worst = 0;
+    while (aside.rung === 'out') {
+      worst = Math.max(worst, fromMiddle(aside.cosmos, own));
+      engine.step(aside, v, off);
+    }
+    worst = Math.max(worst, fromMiddle(aside.cosmos, own));
+    ok(aside.rung === 'cosmos' && worst <= 1, `it climbs back with its dot in the middle of the screen, within a cell all the way (${worst.toFixed(3)} cells)`);
+    ok(aside.cosmos.root.cam.z === S.ZOOM.most, 'at the deepest zoom');
+    // Another galaxy's by now.
+    engine.action(aside, 'zoom-in', v, env);
+    settled(aside, v, env);
+    ok(aside.rung === 'galaxy', 'in again');
+    const aim = { ...aside.cosmos.root.camTo, x: aside.cosmos.root.camTo.x + 5 / per };
+    aside.cosmos.root.camTo = { ...aim };
+    aside.seed += 1;
+    engine.action(aside, 'wheel-out', v, env);
+    ok(aside.rung === 'out' && Math.abs(aside.cosmos.root.cam.x - aim.x) < 1e-9, "a dot that is another galaxy's by now: the web where the dive left it aimed");
+  }
+
   // ESC from the open sky climbs too; ESC inside a visit is STARFIELDPLUS's own (it leaves the visit first).
   engine.action(state, 'wheel-in', v, env);
   settled(state, v, env);

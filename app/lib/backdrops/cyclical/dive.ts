@@ -22,7 +22,7 @@ import { readSandboxAction, REWIND_ACTION, REWIND_S } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
-import { CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
+import { centreOnDot, CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
@@ -446,16 +446,26 @@ function holdFar(galaxy: StarState, values: Values): void {
 
 /**
  * Back out to the web: the cosmos brought to the moment now (it was not stepped while out of sight, and the web moves on the
- * real clock), its camera at rest where the dive left it aimed (the deepest zoom, the dot dived into under the pointer as it
- * was: a dive taken mid-zoom, or with motion off, would otherwise come back still easing), and the galaxy faded into it.
+ * real clock), its camera at rest on the galaxy's own dot (GALAXY-VIEW.md's V6: the galaxy shrinks into the dot it is, in the
+ * middle of the screen) at the zoom the dive left it aimed at, and the galaxy faded into it. A dot that is this galaxy no
+ * longer (swallowed since, or the cycle turned over): where the dive left it aimed.
  */
 export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
   cyclicalEngine.step(state.cosmos, values, env);
   const root = state.cosmos.root;
   root.cam = { ...root.camTo };
+  onItsDot(state);
   state.rung = 'out';
   state.fade = 0;
   if (env.still === true) settle(state);
+}
+
+/** The web's camera put on the dot whose galaxy this is, while there is one. */
+function onItsDot(state: OmegaState): void {
+  const { cosmos, dot } = state;
+  const { matter } = cosmos.cycle;
+  if (dot < 0 || dot >= matter.n || cosmos.rails.matterIn[dot] === 1 || galaxySeed(cosmos.u, cosmos.n, matter, dot) !== state.seed) return;
+  centreOnDot(cosmos, dot, cosmos.root.camTo.z);
 }
 
 /** Whether the galaxy's camera is as far out as the PULL-BACK goes (rolling out further climbs back to the web). */

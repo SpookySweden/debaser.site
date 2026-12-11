@@ -160,6 +160,10 @@ const PLANTS = [
   { name: 'SCENES: the camera not held on the edited sun', file: DIVE, from: 'state.held = { on, hold: saved.hold };', to: '' },
   { name: 'SCENES: the held camera never let go', file: DIVE, from: /\(0, [\w$]+\.glideBack\)\(state\.galaxy\)/, to: 'void 0' },
   { name: 'SCENES: the web scene stays in the galaxy', file: DIVE, from: "state.rung = 'cosmos';\n    state.fade = 0;\n    const seed", to: 'state.fade = 0;\n    const seed' },
+  // GALAXY-VIEW.md's V6: the climb lands on its dot.
+  { name: 'V6: the climb not centred', file: DIVE, from: 'onItsDot(state);\n    state.rung = ', to: 'state.rung = ' },
+  { name: 'V6: the dot never in the middle', file: DIVE, from: 'function onItsDot(state) {', to: 'function onItsDot(state) {\n    return;' },
+  { name: 'V6: any dot taken as its own', file: DIVE, from: /matterIn\[dot\] === 1 \|\| [^;]*!== state\.seed\)/, to: 'matterIn[dot] === 1)' },
   { name: 'SCALE: an empty galaxy raises the room', file: DIVE, from: '{ bodies, dots:', to: '{ bodies: cap.room, dots:' },
   { name: 'SCALE: the room never grows', file: DIVE, from: 'cap.room = rooms.bodies;', to: '' },
   { name: 'SCALE: the wait between frames counted as work', file: DIVE, from: /const from = state\.workFrom \?\? -1;\s*state\.workFrom = -1;/, to: 'const from = state.workFrom ?? -1; state.workFrom = sim_2.CYCLICAL_CLOCK.perf();' },
