@@ -320,7 +320,12 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       inFront = put.past <= 0;
       const [x0, y0] = [put.x, put.y];
       if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) continue;
-      const light = g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
+      // From near the hole, a stream far out from it is seen far round the sky (a grain `r` radii out is `r / far` of the way round
+      // to it), and the whole view is hatched: out past the camera's own distance from the hole it fades, and is gone by one and six
+      // tenths of it (so, from 28 radii or farther, nothing changes).
+      const passing = Math.min(1, Math.max(0, (1.6 * far - r) / (0.6 * far)));
+      if (passing <= 0) continue;
+      const light = passing * g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
       const ahead = x + 0.011 * g.long;
       along(source, Math.min(1, ahead), g.aside, g.over);
       const table = r < 7.5 ? hot : streamInk[k];
