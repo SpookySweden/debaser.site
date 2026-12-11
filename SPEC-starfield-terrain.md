@@ -504,6 +504,7 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   stepped tones with no dither, a hard ragged snow line, loose stones as single cells, thickest under the faces. The grain
   and the stones are read off the ground (two scales, blended), so they stay put as the camera moves; the smooth grain those
   grounds had is no longer worked out there. Not on the speckled frost of an ice world's plains (COLD_DESERT), which in hard
-  cells was a checkered cloth. Beside other work on SERVER it costs about 0.1 to 0.4 ms a frame against the build before.
+  cells was a checkered cloth. Beside other work on SERVER it costs about 0.1 to 0.4 ms a frame against the build before;
+  alone there the whole frame is 7.67 ms at 1.01 (95%: 9.26), 9.07 at 1.005 (10.49), 7.84 at 1.002 (8.81): inside the gate.
   With it: far off the clouds overhead are worn into wisps and gaps (`DECK_WORN`), where their underside was one smooth
   line that read as hills floating over the horizon. Claims CRISP (two) and WISPS with 5 plants (81 in all).

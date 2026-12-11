@@ -7,7 +7,7 @@ const sharp = require('sharp');
 const args = process.argv.slice(2);
 const opt = (name, d) => { const i = args.indexOf('--' + name); return i < 0 ? d : args[i + 1]; };
 const has = (name) => args.includes('--' + name);
-const plain = args.filter((a, i) => !a.startsWith('--') && !['--kind', '--nth', '--lights', '--far', '--wet'].includes(args[i - 1]));
+const plain = args.filter((a, i) => !a.startsWith('--') && !['--kind', '--nth', '--lights', '--far', '--wet', '--lake'].includes(args[i - 1]));
 const [dirA, out] = plain;
 const heights = plain.slice(2).map(Number);
 const W = 456, H = 256, FOV = 0.5;
@@ -46,9 +46,31 @@ if (has('wet')) {
     if (left-- === 0) for (let k = 0; k < 3; k += 1) g[k] = net.P[c * 3 + k];
   }
 }
+// --lake <n>: over the n-th biggest lake instead.
+if (has('lake')) {
+  const net = T.makeRivers(w);
+  T.bakeRiversSome(net, Infinity);
+  const seen = new Uint8Array(net.cells);
+  const lakes = [];
+  for (let c = 0; c < net.cells; c += 1) {
+    if (!net.lake[c] || seen[c]) continue;
+    const all = [c];
+    seen[c] = 1;
+    for (let k = 0; k < all.length; k += 1) for (let d = 0; d < 8; d += 1) { const m = net.nbr[all[k] * 8 + d]; if (m >= 0 && net.lake[m] && !seen[m]) { seen[m] = 1; all.push(m); } }
+    const p = [0, 0, 0];
+    for (const m of all) for (let k = 0; k < 3; k += 1) p[k] += net.P[m * 3 + k];
+    const l = Math.hypot(...p);
+    if (Math.abs(p[1] / l) < 0.75) lakes.push([all.length, p.map((v) => v / l)]);
+  }
+  lakes.sort((a, b) => b[0] - a[0]);
+  console.log(lakes.length, 'lakes, cells:', lakes.slice(0, 12).map((l) => l[0]).join(' '));
+  const at = lakes[Number(opt('lake', 0))][1];
+  for (let k = 0; k < 3; k += 1) g[k] = at[k];
+}
 const ts = Object.assign(T.makeTerrainState(), { riversAtOnce: !has('no-rivers'), riversOff: has('no-rivers') });
 // --cloudy: a weather of its own (bands of cloud), as pair.cjs has.
-const clouds = has('cloudy') ? { rows: 16, cols: 32, sunAt: 0, storm: new Float32Array(512), cloud: Float32Array.from({ length: 512 }, (_, i) => 0.45 + 0.35 * Math.sin((i >> 5) * 1.7 + (i & 31) * 0.9)) } : null;
+// --sparse: a few cells of cloud in a clear sky (a living world's).
+const clouds = has('sparse') ? { rows: 16, cols: 32, sunAt: 0, storm: new Float32Array(512), cloud: Float32Array.from({ length: 512 }, (_, i) => (((i >> 5) * 7 + (i & 31) * 3) % 5 === 0 ? 0.55 : 0)) } : has('cloudy') ? { rows: 16, cols: 32, sunAt: 0, storm: new Float32Array(512), cloud: Float32Array.from({ length: 512 }, (_, i) => 0.45 + 0.35 * Math.sin((i >> 5) * 1.7 + (i & 31) * 0.9)) } : null;
 // --far: the view set back that many times the height (2: under the range).
 const SW = W * heights.length, SH = H * lights.length;
 const raw = Buffer.alloc(SW * SH * 3);
