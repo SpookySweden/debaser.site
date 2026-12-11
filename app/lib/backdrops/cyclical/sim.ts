@@ -1,7 +1,7 @@
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
-import { bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { patchSeed } from './galaxies';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, scaleAt, STILL_FROM } from './cycle';
@@ -45,7 +45,7 @@ export const ZOOM = { most: 48, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0
  * inside its core. At most `cells` cells of shaped smudge a frame in all: past that, the ones farthest from the middle of the
  * screen are drawn at the plain size.
  */
-export const SMUDGE = { size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55 };
+export const SMUDGE = { size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
 
 /**
  * The seam for `bendRim` (OMEGA-STRUCTURE part 2, `starfieldplus/lensing.ts`, STARFIELD's lane): how a hole whose disc is
@@ -53,7 +53,7 @@ export const SMUDGE = { size: [0.6, 1, 1.5] as readonly number[], most: 28, shap
  * what `bendSky` could reach); when it lands, one line wires it: `RIM.bend = bendRim` (it returns the cells it moved).
  * `budget`: the most cells those bends may move in a frame, in screens (biggest hole first).
  */
-export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number) => number) | null; budget: number } = { bend: null, budget: 3 };
+export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
 
 /**
  * POINTER's pokes (SPEC-starfield-2's push 5, folded into SPEC-3's push 1): FRICTION, stirring, makes the matter under it burn
@@ -184,6 +184,11 @@ export const RING = 3;
 /** The faint light round a hole: out to so many times its disc, and never less than so many cells. */
 const GLOW_SPAN = 0.9;
 const GLOW_LEAST = 2.5;
+/** The one width of the warm ring round every disc, from a disc of the width GLOW_SPAN makes it to the greatest (nothing jumps between sizes). */
+const RING_WIDTH = GLOW_SPAN * BIGGEST_DISC;
+const RIM_WARM = 4;
+const RIM_DYE = 'tangerine';
+const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
 const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
@@ -608,9 +613,20 @@ export function viewOf(w: number, h: number): { s: number; ox: number; oy: numbe
   return { s, ox: (W * s - w) / 2, oy: (H * s - h) / 2 };
 }
 
-/** A black hole's disc, in cells, from its mass, at this view (the same size on any screen). */
-export function discOf(mass: number, s: number): number {
-  return (0.8 + 1.1 * Math.sqrt(mass)) * (s / 512);
+/** The most a disc may take of the screen's height (DEPTH: a black screen is a dead end), reached slowly from `DISC.from`. */
+export const DISC = { from: 0.25, most: 0.36, soft: 0.2 };
+
+/**
+ * A black hole's disc, in cells, from its mass, at this view (the same size on any screen). With the screen's height `h`, past
+ * a quarter of it the disc keeps growing but eases toward 0.36 of it and never passes: it is the drawn disc, and what is
+ * pointed at and what the dive reaches for follow it.
+ */
+export function discOf(mass: number, s: number, h = 0): number {
+  const raw = (0.8 + 1.1 * Math.sqrt(mass)) * (s / 512);
+  if (!(h > 0)) return raw;
+  const top = DISC.from * h;
+  if (raw <= top) return raw;
+  return top + (DISC.most - DISC.from) * h * (1 - Math.exp(-(raw - top) / (DISC.soft * h)));
 }
 
 /**
@@ -677,6 +693,54 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
   const tones = GOO_TONES.length;
   const layer = state.gooLayer;
   const lut = state.gooLut;
+  // DEPTH: from about zoom 6 the tone follows the window's own field (its ranks, so every tone takes about a fifth of it) and
+  // seeded finer wisps ride on it, eased in with the zoom (`e`) so nothing jumps. The fixed scale clipped a thick web at its top tone.
+  const e = smooth((view.z - SLAB.from) / (SLAB.full - SLAB.from));
+  let lo = 0;
+  let span = 0;
+  if (e > 0) {
+    // The window's own field, sampled every 4th cell each way as the picture will read it (between the squares).
+    const at = (x: number, y: number): number => {
+      const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
+      const gx = Math.min(cw - 1, Math.max(0, (x + 0.5) / g - 0.5));
+      const y0 = Math.floor(gy);
+      const x0 = Math.floor(gx);
+      const y1 = Math.min(ch - 1, y0 + 1);
+      const x1 = Math.min(cw - 1, x0 + 1);
+      const top = coarse[y0 * cw + x0] + (coarse[y0 * cw + x1] - coarse[y0 * cw + x0]) * (gx - x0);
+      const bottom = coarse[y1 * cw + x0] + (coarse[y1 * cw + x1] - coarse[y1 * cw + x0]) * (gx - x0);
+      return top + (bottom - top) * (gy - y0);
+    };
+    lo = Infinity;
+    let hi = -Infinity;
+    for (let y = 0; y < h; y += 4) {
+      for (let x = 0; x < w; x += 4) {
+        const v = at(x, y);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    span = hi - lo;
+    CDF.fill(0);
+    let n = 0;
+    for (let y = 0; y < h; y += 4) {
+      for (let x = 0; x < w; x += 4) {
+        CDF[span > 0 ? Math.min(CDF_BINS - 1, Math.floor(((at(x, y) - lo) / span) * CDF_BINS)) : 0] += 1;
+        n += 1;
+      }
+    }
+    let run = 0;
+    for (let j = 0; j < CDF_BINS; j += 1) {
+      const here = CDF[j];
+      CDF[j] = (run + here / 2) / n;
+      run += here;
+    }
+  }
+  const spacing = Math.max(2, s * SLAB.wisp);
+  const inv1 = 1 / spacing;
+  const inv2 = inv1 * SLAB.finer;
+  const wx = view.ox;
+  const wy = view.oy;
   for (let y = 0; y < h; y += 1) {
     const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
     const y0 = Math.floor(gy);
@@ -694,10 +758,47 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
       const top = coarse[r0 + x0] + (coarse[r0 + x1] - coarse[r0 + x0]) * tx;
       const bottom = coarse[r1 + x0] + (coarse[r1 + x1] - coarse[r1 + x0]) * tx;
       const sum = top + (bottom - top) * ty;
-      const level = sum <= 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
+      let level: number;
+      if (e === 0) level = sum <= 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
+      else {
+        const old = sum <= 0 ? 0 : Math.min(1, sum * full) * tones;
+        const rank = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
+        // Strands: the ridges of two octaves of value noise fixed to the universe, strongest where the web is thick.
+        const px = x + wx;
+        const py = y + wy;
+        const wisp = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+        const next = rank * 5 - 0.5 + SLAB.wisps * wisp * (0.35 + rank);
+        level = Math.max(0, Math.min(tones, Math.floor(old + (next - old) * e + BAYER[b + (x & 3)])));
+      }
       layer[row + x] = level > 0 ? lut[level - 1] : 0;
     }
   }
+}
+
+const SLAB = { from: 6, full: 16, wisp: 0.0009, finer: 2.3, wisps: 1.5 };
+const CDF_BINS = 128;
+const CDF = new Float32Array(CDF_BINS);
+const WISP_TABLE = (() => {
+  const t = new Uint8Array(64 * 64);
+  for (let i = 0; i < t.length; i += 1) t[i] = Math.floor(rank(i * 7919 + 101) * 256);
+  return t;
+})();
+/** A ridge of value noise at (u, v) lattice units: 1 along the curves where the noise is mid-way, 0 away from them. */
+function ridge(u: number, v: number): number {
+  const iu = Math.floor(u);
+  const iv = Math.floor(v);
+  const fu = u - iu;
+  const fv = v - iv;
+  const su = fu * fu * (3 - 2 * fu);
+  const sv = fv * fv * (3 - 2 * fv);
+  const a = iu & 63;
+  const b = (iu + 1) & 63;
+  const c = (iv & 63) << 6;
+  const d = ((iv + 1) & 63) << 6;
+  const top = WISP_TABLE[c + a] + (WISP_TABLE[c + b] - WISP_TABLE[c + a]) * su;
+  const bottom = WISP_TABLE[d + a] + (WISP_TABLE[d + b] - WISP_TABLE[d + a]) * su;
+  const n = (top + (bottom - top) * sv) / 255;
+  return 1 - Math.abs(2 * n - 1);
 }
 
 /**
@@ -1043,7 +1144,8 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  */
 function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number): void {
   const tones = GOO_TONES.length;
-  const span = Math.max(GLOW_LEAST, r * GLOW_SPAN);
+  const span = ringOf(r);
+  const warm = r > BIGGEST_DISC && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
   const out = r + span;
   const x0 = Math.max(0, Math.floor(cx - out));
   const x1 = Math.min(w - 1, Math.ceil(cx + out));
@@ -1064,6 +1166,11 @@ function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: numbe
           if (level > 0) pixels[y * w + x] = state.gooLut[level - 1];
         }
         if (lit > 0) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], bright, lit * fade);
+        if (warm !== 0) {
+          // A great disc's rim: a thin warm dithered ring at its edge, four cells deep.
+          const near = 1 - (Math.sqrt(d2) - r) / RIM_WARM;
+          if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, 0.6 * near);
+        }
       }
     }
   }
@@ -1111,9 +1218,9 @@ export function traitsOf(cycle: Cycle): Uint8Array {
 }
 
 /** The smudges of one frame at the oval rung, gathered so the cap can pick which are shaped (`SMUDGE.cells`). */
-export type Crowd = { n: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint8Array; away: Float32Array };
+export type Crowd = { n: number; shaped: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint8Array; away: Float32Array };
 export function newCrowd(): Crowd {
-  return { n: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint8Array(0), away: new Float32Array(0) };
+  return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint8Array(0), away: new Float32Array(0) };
 }
 function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number): void {
   if (c.n === c.x.length) {
@@ -1140,55 +1247,92 @@ function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, tra
   c.n = n + 1;
 }
 
-/** The cells a shaped smudge of radius `r` and this trait covers: its oval's area. */
-function shapeCells(r: number, trait: number): number {
-  return Math.PI * r * r * ((trait & 3) === 1 ? SMUDGE.flat : 1) + 1;
+/** 0 to 1 eased: 0 up to the start, 1 from the end. */
+const smooth = (v: number): number => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * A galaxy's smudge radius at this zoom, in cells: the kind's size, the plain one's growth with the zoom, and (DEPTH) a boost
+ * that makes them 1.7 times bigger at zoom 16 (they are specks there) and brings them back to the old size at 48.
+ */
+export function smudgeRadius(zoom: number, trait: number): number {
+  const boost = 1 + SMUDGE.boost * (zoom <= 16 ? smooth((zoom - ZOOM.smudgeFrom) / (16 - ZOOM.smudgeFrom)) : 1 - smooth((zoom - 16) / 32));
+  return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * boost);
+}
+
+/** How much longer a spiral is than its old length at this zoom: 1 at 16, 1.5 at 48. */
+export function longOf(zoom: number): number {
+  return 1 + SMUDGE.longer * smooth((zoom - 16) / 32);
+}
+
+/** The cells a shaped smudge of radius `r` and this trait covers, with the halo round it: its oval's area. */
+function shapeCells(r: number, trait: number, long: number): number {
+  const kind = trait & 3;
+  return Math.PI * r * r * (kind === 1 ? SMUDGE.flat * long : 1) * (kind === 0 ? 1 : SMUDGE.halo * SMUDGE.halo) + 1;
 }
 
 /**
  * The crowd drawn, in the order it was gathered. Past `SMUDGE.cells` of shaped cells in all, the ones nearest the middle of the
- * screen are shaped and the rest drawn plain, at the size a smudge always had (\`plain\`).
+ * screen are shaped and the rest drawn plain, at the size a smudge always had (`plain`). `crowd.shaped` is the cells shaped.
  */
 function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, plain: number, zoom: number): void {
+  const long = longOf(zoom);
   let total = 0;
-  for (let j = 0; j < c.n; j += 1) total += shapeCells(c.r[j], c.trait[j]);
+  for (let j = 0; j < c.n; j += 1) total += shapeCells(c.r[j], c.trait[j], long);
   let limit = Infinity;
   if (total > SMUDGE.cells) {
     const order = Array.from({ length: c.n }, (_, j) => j).sort((a, b) => c.away[a] - c.away[b]);
     let used = 0;
     for (const j of order) {
-      used += shapeCells(c.r[j], c.trait[j]);
+      used += shapeCells(c.r[j], c.trait[j], long);
       if (used > SMUDGE.cells) {
         limit = c.away[j];
         break;
       }
     }
   }
+  let drawn = 0;
   for (let j = 0; j < c.n; j += 1) {
     if (c.away[j] >= limit) smudgeAt(pixels, w, h, c.x[j], c.y[j], plain, c.colour[j]);
-    else shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom);
+    else {
+      shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, long);
+      drawn += shapeCells(c.r[j], c.trait[j], long);
+    }
   }
+  c.shaped = drawn;
 }
 
 const CORE = pixel(255, 255, 255);
+/** A pixel's brightness, 0 to 255. */
+const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+/** One tone of the goo, in brightness: what "two tones above" is counted in. */
+export const TONE_STEP = 22;
 
 /**
- * A galaxy at the oval rung: a dithered oval of its light (a spiral tilted by its trait and flat, a giant round, a dwarf faint),
- * a brighter core cell in the spirals and giants, and from SMUDGE.heartFrom one dark cell in the core of one with a heart.
+ * A galaxy at the oval rung (DEPTH): the web round it a tone darker (its halo), then a dithered oval of three tones (a faint
+ * edge, a middle, and a bright core of two or three cells in the spirals and giants, always at least two tones above what is
+ * behind it), a spiral tilted by its trait and flat and, deep in, longer; a giant round; a dwarf faint with no core. From
+ * SMUDGE.heartFrom one dark cell in the core of one with a heart.
  */
-function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, trait: number, zoom: number): void {
+export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, trait: number, zoom: number, long = 1): void {
   const kind = trait & 3;
-  const a = r;
+  const a = kind === 1 ? r * long : r;
   const b = kind === 1 ? r * SMUDGE.flat : r;
   const angle = ((trait >> 3) * Math.PI) / 32;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const reach = Math.ceil(a);
+  const halo = kind === 0 ? 1 : SMUDGE.halo;
+  const reach = Math.ceil(a * halo) + 1;
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
   const y1 = Math.min(h - 1, Math.ceil(cy + reach));
   const strength = kind === 0 ? SMUDGE.faint : 1;
+  const edge = colour;
+  const middle = mix(colour, CORE, SMUDGE.middle);
+  const h2 = halo * halo;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const row = (y & 3) << 2;
@@ -1197,21 +1341,32 @@ function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
       const u = (dx * cos + dy * sin) / a;
       const v = (dy * cos - dx * sin) / b;
       const q = u * u + v * v;
-      if (q >= 1) continue;
+      if (q >= h2) continue;
+      if (q >= 1) {
+        // The web a tone darker just round the galaxy.
+        const p = pixels[y * w + x];
+        if (p !== 0) pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * ((h2 - q) / (h2 - 1)));
+        continue;
+      }
       const fade = 1 - q;
-      if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = colour;
+      if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = q < SMUDGE.middleTo ? middle : edge;
     }
   }
   if (kind === 0 || a < 2) return;
-  // The core: a brighter cell, three across when the galaxy is big enough; the dark cell of the heart in the middle of it.
-  const ix = Math.floor(cx);
-  const iy = Math.floor(cy);
-  const core = mix(colour, CORE, 0.55);
-  const span = a >= 6 ? 1 : 0;
-  for (let y = iy - span; y <= iy + span; y += 1) {
-    for (let x = ix - span; x <= ix + span; x += 1) if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = core;
+  // The core: two or three cells across, bright, and always two tones above what is behind it.
+  const across = a >= 7 ? 3 : a >= 3.5 ? 2 : 1;
+  const ix = Math.floor(cx) - ((across - 1) >> 1);
+  const iy = Math.floor(cy) - ((across - 1) >> 1);
+  const core = mix(colour, CORE, SMUDGE.core);
+  for (let y = iy; y < iy + across; y += 1) {
+    for (let x = ix; x < ix + across; x += 1) {
+      if (x < 0 || x >= w || y < 0 || y >= h) continue;
+      pixels[y * w + x] = luma(core) >= luma(pixels[y * w + x]) + 2 * TONE_STEP ? core : CORE;
+    }
   }
-  if ((trait & 4) !== 0 && zoom >= SMUDGE.heartFrom && ix >= 0 && ix < w && iy >= 0 && iy < h) pixels[iy * w + ix] = HOLE;
+  const hx = Math.floor(cx);
+  const hy = Math.floor(cy);
+  if ((trait & 4) !== 0 && zoom >= SMUDGE.heartFrom && hx >= 0 && hx < w && hy >= 0 && hy < h) pixels[hy * w + hx] = HOLE;
 }
 
 /** The stirring's heat at a place in the universe, 0 to 1. */
@@ -1280,7 +1435,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const smudge = view.z >= ZOOM.smudgeFrom ? ZOOM.smudge * view.z : 0;
   // A galaxy's kind sets its smudge's size (and, from SMUDGE.shapeFrom, its shape): one trait byte a dot (`traitsOf`).
   const traits = smudge > 0 ? traitsOf(cycle) : NO_TRAITS;
-  const biggest = Math.min(SMUDGE.most, smudge * Math.max(...SMUDGE.size));
+  const biggest = smudge > 0 ? smudgeRadius(view.z, 2) * (1 + SMUDGE.longer) * SMUDGE.halo + 1 : 0;
   const shaped = view.z >= SMUDGE.shapeFrom;
   const crowd = state.crowd;
   crowd.n = 0;
@@ -1305,9 +1460,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     if (smudge === 0) pixels[y * w + x] = colour;
     else {
       const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
-      const r = Math.min(SMUDGE.most, smudge * SMUDGE.size[trait & 3]);
-      for (const sx of copiesOf(fx, ws, w, r, true)) {
-        for (const sy of copiesOf(fy, hs, h, r, true)) {
+      const r = smudgeRadius(view.z, trait);
+      const reachR = shaped ? r * longOf(view.z) * SMUDGE.halo + 1 : r;
+      for (const sx of copiesOf(fx, ws, w, reachR, true)) {
+        for (const sy of copiesOf(fy, hs, h, reachR, true)) {
           if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, (sx - w / 2) * (sx - w / 2) + (sy - h / 2) * (sy - h / 2));
           else smudgeAt(pixels, w, h, sx, sy, r, colour);
         }
@@ -1329,7 +1485,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
-    const r = discOf(rails.holeMass[k], s);
+    const r = discOf(rails.holeMass[k], s, h);
     const great = r > BIGGEST_DISC;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
@@ -1346,8 +1502,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const bright = dye(palette, PULSE_DYE);
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   for (const k of born) {
-    const r = discOf(rails.holeMass[k], s);
-    const reach = r + Math.max(GLOW_LEAST, r * GLOW_SPAN);
+    const r = discOf(rails.holeMass[k], s, h);
+    const reach = r + ringOf(r);
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
   }
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
@@ -1357,8 +1513,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       if (poke.kind !== 'hole') continue;
       const mass = pokeMass(real - poke.at);
       if (!(mass > 0)) continue;
-      const r = discOf(mass, s);
-      const reach = r + Math.max(GLOW_LEAST, r * GLOW_SPAN);
+      const r = discOf(mass, s, h);
+      const reach = r + ringOf(r);
       for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
     }
   }
@@ -1689,14 +1845,14 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const age = real - poke.at;
     const mass = pokeMass(age);
     if (!(mass > 0)) continue;
-    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, view.s), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
+    if (cells(poke.x, poke.y) <= Math.max(discOf(mass, view.s, env.h), 1) + 1.5) return `BLACK HOLE · YOURS · ${sunsOf(mass)} · ${pokeFade(age) < 0.5 ? 'FADING' : 'GROWING'}`;
   }
   let best = -1;
   let bestD = Infinity;
   for (let k = 0; k < cycle.holes.length; k += 1) {
     if (!(rails.holeMass[k] > 0)) continue;
     const d = cells(rails.holeX[k], rails.holeY[k]);
-    if (d <= Math.max(discOf(rails.holeMass[k], view.s), 1) + 1.5 && d < bestD) {
+    if (d <= Math.max(discOf(rails.holeMass[k], view.s, env.h), 1) + 1.5 && d < bestD) {
       best = k;
       bestD = d;
     }
@@ -1716,7 +1872,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
   if (view.z >= ZOOM.smudgeFrom) {
-    const dot = dotUnder(state, x, y, env, Math.max(2, Math.min(SMUDGE.most, ZOOM.smudge * view.z * SMUDGE.size[1])));
+    const dot = dotUnder(state, x, y, env, Math.max(2, smudgeRadius(view.z, 1)));
     if (dot >= 0) return galaxyLine(state, dot);
   }
   // A knot: enough matter round the pointer, against the even spread, to be one; numbered by the hole most of it will fall into.

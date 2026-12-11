@@ -14,7 +14,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const OUT = path.join(__dirname, 'cyclical-depth-out');
+const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
 const P = require(path.join(OUT, 'cyclical', 'places.js'));
@@ -29,7 +29,6 @@ function ok(cond, message) {
 
 const plant = process.env.CHECK_DEPTH_PLANT || '';
 if (plant === 'kind-ignored') S.SMUDGE.size[0] = S.SMUDGE.size[2] = S.SMUDGE.size[1];
-if (plant === 'cap-off') S.SMUDGE.cells = Infinity;
 if (plant === 'dive-16') S.ZOOM.most = 16;
 
 const [w, h] = [456, 256];
@@ -110,5 +109,122 @@ for (let i = 0; i < m.n && line === null; i += 7) {
   line = S.galaxyLine(state, i);
 }
 ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BURNING|NOT LIT YET|SPENT) · (HEART .+|NO HEART)$/.test(line), `hover words: ${line}`);
+
+// 7. the cap on behaviour: a tight cap, a view crowded enough, and no more shaped cells than the cap lets
+{
+  const keep = S.SMUDGE.cells;
+  S.SMUDGE.cells = 2500;
+  look(0.5, 0.25, 16);
+  const c = state.crowd;
+  ok(c.n > 40, `a cap test view with ${c.n} galaxies gathered`);
+  ok(c.shaped <= 2500, `the shaped cells (${Math.round(c.shaped)}) stay within the cap of 2500`);
+  S.SMUDGE.cells = 1e9;
+  look(0.5, 0.25, 16);
+  ok(state.crowd.shaped > 2500, `and without the cap there would be more (${Math.round(state.crowd.shaped)})`);
+  S.SMUDGE.cells = keep;
+}
+
+// 8. the web keeps its structure: no single tone over a quarter of the cells at 16 or 48 (several views each)
+{
+  const views = [[0.5, 0.25], [0.3, 0.2], [0.7, 0.3], [0.52, 0.27]];
+  let worst = 0;
+  for (const z of [16, 48]) {
+    for (const [x, y] of views) {
+      look(x, y, z);
+      const count = new Map();
+      for (const p of pixels) count.set(p, (count.get(p) || 0) + 1);
+      // The web's own tones (not the galaxies' many colours): the zero cell and the four goo tones.
+      const tones = [0, ...state.gooLut.slice(0, 4)];
+      let top = 0;
+      for (const t of tones) top = Math.max(top, (count.get(t) || 0) / pixels.length);
+      worst = Math.max(worst, top);
+      ok(top <= 0.25, `zoom ${z} at ${x},${y}: the biggest tone of the web is ${(top * 100).toFixed(1)}% of the cells (at most 25%)`);
+    }
+  }
+}
+
+// 9. galaxies that shine: 1.7 times bigger at zoom 16, today's size at 48; spirals 1.5 times longer at 48
+{
+  const old = (z, trait) => Math.min(S.SMUDGE.most, S.ZOOM.smudge * z * S.SMUDGE.size[trait & 3]);
+  const r = (S.smudgeRadius(16, 1) / old(16, 1)).toFixed(2);
+  ok(Math.abs(S.smudgeRadius(16, 1) / old(16, 1) - 1.7) < 0.05, `a galaxy at zoom 16 is ${r} times the old size`);
+  ok(Math.abs(S.smudgeRadius(48, 1) / old(48, 1) - 1) < 0.01, 'and the old size at 48');
+  ok(Math.abs(S.longOf(48) - 1.5) < 0.01 && S.longOf(16) === 1, 'a spiral is 1.5 times longer at 48 (and as before at 16)');
+  // Three tones, the core two tones above what is behind it, on the brightest web there is.
+  const [bw, bh] = [40, 40];
+  const buf = new Uint32Array(bw * bh);
+  const top = state.gooLut[3];
+  const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+  for (const [kind, name] of [[1, 'spiral'], [2, 'giant']]) {
+    for (const colour of [E.pixel(70, 70, 76), E.pixel(150, 40, 40), E.pixel(200, 190, 90)]) {
+      buf.fill(top);
+      S.shapeAt(buf, bw, bh, 20, 20, 9, colour, kind | 4 | (7 << 3), 48, 1);
+      const seen = new Set();
+      for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) seen.add(buf[y * bw + x]);
+      const centre = buf[20 * bw + 20];
+      const ring = buf[20 * bw + 33 > 0 ? 3 * bw + 3 : 0];
+      ok(seen.size >= 4, `a ${name} draws at least three tones over the web (${seen.size} colours)`);
+      ok(luma(buf[19 * bw + 19]) >= luma(ring) + 2 * S.TONE_STEP, `a ${name}'s core is two tones above the web round it`);
+      ok(luma(ring) === luma(top), 'the web far from it is untouched');
+      if (kind === 2) ok(luma(buf[20 * bw + 30]) < luma(top) - 5, `the web just round a giant is a tone darker (${luma(buf[20 * bw + 30]).toFixed(0)} against ${luma(top).toFixed(0)})`);
+      void centre;
+    }
+  }
+}
+
+// 10. a disc never passes 0.36 of the screen's height, grows a little to it, and is the drawn disc
+{
+  const s = 456 / 1;
+  let last = 0;
+  let passed10 = true;
+  let grows = true;
+  for (const mass of [1, 4, 16, 64, 256, 1024, 1e5, 1e8]) {
+    const d = S.discOf(mass, s * 40, h);
+    if (d > S.DISC.most * h + 1e-9) passed10 = false;
+    if (d < last - 1e-9) grows = false;
+    last = d;
+  }
+  ok(passed10, `a disc never passes ${S.DISC.most} of the screen's height (${(S.DISC.most * h).toFixed(1)} cells)`);
+  ok(grows, 'and keeps growing with its mass');
+  ok(Math.abs(S.discOf(2, 100, h) - S.discOf(2, 100)) < 1e-9, 'a small disc is as it was');
+  ok(S.discOf(1e5, s * 40, h) > S.DISC.from * h, 'a great disc is past a quarter of the height');
+  look(bx, by, 48);
+  let x0 = w >> 1;
+  let x1 = x0;
+  while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
+  while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
+  ok(x1 - x0 + 1 <= 2 * S.DISC.most * h + 2 && x1 - x0 + 1 > h * 0.4, `at 48 on the biggest hole the drawn disc is ${x1 - x0 + 1} cells across (at most ${2 * S.DISC.most * h})`);
+  let black = 0;
+  for (const p of pixels) if (p === 0xff000000) black += 1;
+  ok(black / pixels.length < 0.3, `and the screen is not black (${((black / pixels.length) * 100).toFixed(0)}% of it is the disc)`);
+}
+
+// 11. the rim: the great disc bends the sky through RIM.bend within its budget, with a thin warm ring
+{
+  let calls = 0;
+  let cells = 0;
+  const real = S.RIM.bend;
+  S.RIM.bend = (...a) => {
+    calls += 1;
+    const n = real(...a);
+    cells += n;
+    return n;
+  };
+  look(bx, by, 8);
+  S.RIM.bend = real;
+  ok(calls > 0 && cells > 0, `the great hole bends the sky through RIM.bend (${calls} calls, ${cells} cells)`);
+  ok(cells <= S.RIM.budget * w * h, `within the budget (${cells} of ${S.RIM.budget * w * h} cells)`);
+  // The warm ring: orange-leaning cells hugging the disc's edge.
+  let near = 0;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 1; x < w - 1; x += 1) {
+      if (pixels[y * w + x] === 0xff000000) continue;
+      const touching = pixels[y * w + x - 1] === 0xff000000 || pixels[y * w + x + 1] === 0xff000000;
+      const p = pixels[y * w + x];
+      if (touching && (p & 255) > ((p >>> 16) & 255) + 25) near += 1;
+    }
+  }
+  ok(near > 12, `a warm ring hugs the great disc's edge (${near} warm cells at the edge)`);
+}
 
 console.log(`${passed} held`);
