@@ -40,6 +40,11 @@ const run = (state, env, n, values = V) => {
     if (i === n - 1) engine.render(state, values, pixels, palette, env);
   }
 };
+/** The flight to what is followed, flown to its end, and a moment more. */
+const arrive = (state, env, values = V) => {
+  for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) engine.step(state, values, env, 1 / 60);
+  run(state, env, 20, values);
+};
 /** A galaxy of OMEGA's (an atlas of its own, kept nowhere), or STARFIELDPLUS's own sky. */
 const omega = () => ST.newStars(W, H, { atlas: null });
 const frozen = () => ST.newStars(W, H);
@@ -58,7 +63,8 @@ ok(omega().features.omega === true && frozen().features.omega === false, 'OMEGA\
       const env = envAt(W / 2, H / 2);
       ST.goTo(state, system, V, planet);
       // Every third is rolled on at from the first moment of the flight.
-      run(state, env, k % 3 === 2 ? 4 : 240);
+      if (k % 3 === 2) run(state, env, 4);
+      else arrive(state, env);
       for (let n = 0; n < 40; n += 1) {
         engine.action(state, 'wheel-in', V, env);
         run(state, env, 5);
@@ -85,7 +91,7 @@ ok(omega().features.omega === true && frozen().features.omega === false, 'OMEGA\
   for (let k = 0; k < V.systems && (seen < 3 || suns < 3 || near < 1); k += 1) {
     if (state.systems[k].planets.length < 3) continue;
     ST.goTo(state, k, V, 0);
-    run(state, envAt(null), 240);
+    arrive(state, envAt(null));
     const kept0 = state.visit.first;
     const own = (x, y) => Math.hypot(x - state.pickX[0], y - state.pickY[0]) < state.pickR[0] + 4;
     const at = [state.pickX[1], state.pickY[1]];
@@ -157,7 +163,7 @@ const size = 0.5 + 0.5 * V.size;
         run(state, envAt(null), 10);
         // From wherever the last turn left the view: this side of the sun or that.
         state.visit.yaw += n * 1.3;
-        run(state, envAt(null), 150);
+        arrive(state, envAt(null));
         const faced = state.visit.yaw;
         ST.goTo(state, k, V, p);
         if (make === omega && Math.abs(turn(faced, state.visit.yaw)) > Math.abs(turn(faced, state.visit.yaw - 2 * state.visit.aside)) + 1e-6) long += 1;
@@ -204,7 +210,8 @@ const size = 0.5 + 0.5 * V.size;
   let most = 0;
   for (const k of fast) {
     ST.goTo(state, k, V, 0);
-    run(state, envAt(null), 300);
+    arrive(state, envAt(null));
+    run(state, envAt(null), 60);
     const before = state.visit.yaw;
     run(state, envAt(null), 60);
     most = Math.max(most, Math.abs(turn(before, state.visit.yaw)));
@@ -221,7 +228,7 @@ const size = 0.5 + 0.5 * V.size;
     for (let i = 0; i < 120; i += 4) {
       const system = there.systems[i];
       ST.goTo(there, i, big, -1);
-      step(there, 200);
+      arrive(there, envAt(null), big);
       engine.action(there, 'follow', big, envAt(null));
       const least = (p) => (p.a * (1 - p.e)) / (system.radius * 3);
       const roomy = system.planets.slice(0, Math.round(big.planets)).some((p) => least(p) >= 1.6);
@@ -232,6 +239,7 @@ const size = 0.5 + 0.5 * V.size;
       if (roomy && p >= 0 && least(system.planets[p]) < 1.6) skim += 1;
       if (!roomy || p < 0) continue;
       seen += 1;
+      arrive(there, envAt(null), big);
       for (let n = 0; n < 6; n += 1) {
         step(there, 200);
         // How far round from the lit side the camera sees it: the way it looks against the way the light goes.
@@ -264,9 +272,9 @@ const size = 0.5 + 0.5 * V.size;
   run(slow, envAt(null), 60);
   ok(Math.abs(turn(held, slow.visit.yaw) - (0.05 + (V.spin / 100) * 0.3)) < 0.002, `turned by hand, it is let be: the old slow turn (${turn(held, slow.visit.yaw).toFixed(3)})`);
   ST.goTo(slow, far, V, -1);
-  run(slow, envAt(null), 200);
+  arrive(slow, envAt(null));
   ST.goTo(slow, far, V, 3);
-  run(slow, envAt(null), 200);
+  arrive(slow, envAt(null));
   for (let n = 0; n < 12; n += 1) engine.action(slow, 'zoom-in', V, envAt(null));
   run(slow, envAt(null), 60 * 25);
   ok(slow.visit.zoom < (slow.visit.first ?? 1) * 0.5 && Math.abs(turn(bearing(slow, far, 3).yaw, slow.visit.yaw) - slow.visit.aside) < 0.1, 'wheeled well in, it goes on being day');
@@ -411,7 +419,7 @@ const size = 0.5 + 0.5 * V.size;
   for (const make of [omega, frozen]) {
     const state = make();
     ST.goTo(state, 2, { ...V, glow: 60 }, -1);
-    run(state, envAt(null), 240);
+    arrive(state, envAt(null));
     for (let n = 0; n < 20; n += 1) engine.action(state, 'zoom-in', V, envAt(null));
     run(state, envAt(null), 120);
     if (make === omega) ok(calls.burn > 0 && calls.close === 0, `OMEGA's close suns are its own (${calls.burn})`);
@@ -470,7 +478,7 @@ const size = 0.5 + 0.5 * V.size;
   const there = (make, k, p, values = V) => {
     const state = make();
     ST.goTo(state, k, values, p);
-    run(state, mid, 220, values);
+    arrive(state, mid, values);
     return state;
   };
   const living = () => ST.newStars(W, H, { atlas: null, features: { terrain: true } });
@@ -584,7 +592,7 @@ const size = 0.5 + 0.5 * V.size;
       const state = living();
       ST.goTo(state, k, V, p); // Straight from roaming, nothing followed before it.
       if (Math.abs(state.visit.aside) < 0.7) continue;
-      run(state, mid, 260);
+      arrive(state, mid);
       met += 1;
       ok((ST.terrainAway(state) ?? 9) > 2.4, `${k}: flown straight to, a planet close by its sun is met from orbit, not in its air`);
       run(state, mid, 560);
@@ -687,7 +695,7 @@ const size = 0.5 + 0.5 * V.size;
       const sky = { ...V, systems: 320, holes: 100 };
       // Followed, and rolled out till the far ones show as stars.
       ST.goTo(state, 0, sky, -1);
-      run(state, envAt(null), 200, sky);
+      arrive(state, envAt(null), sky);
       for (let n = 0; n < 40; n += 1) engine.action(state, 'zoom-out', sky, envAt(null));
       run(state, envAt(null), 300, sky);
       state.holes = [];
@@ -744,7 +752,7 @@ const size = 0.5 + 0.5 * V.size;
     state.systems = state.systems.slice();
     state.systems[k] = { ...state.systems[k], planets: state.systems[k].planets.map((q) => ({ ...q, moons: [] })) };
     ST.goTo(state, k, clear, p);
-    run(state, mid, 220, clear);
+    arrive(state, mid, clear);
     const planet = state.systems[k].planets[p];
     for (const to of [1.4, 1.01]) {
       low(state, to);
@@ -796,7 +804,7 @@ const size = 0.5 + 0.5 * V.size;
     state.systems = state.systems.slice();
     state.systems[k] = { ...state.systems[k], planets: state.systems[k].planets.map((q) => ({ ...q, moons: [] })) };
     ST.goTo(state, k, clear, p);
-    run(state, mid, 220, clear);
+    arrive(state, mid, clear);
     for (let n = 0; n < 200 && !((ST.terrainAway(state) ?? 9) > 2.4); n += 1) {
       engine.action(state, 'wheel-out', clear, mid);
       run(state, still, 8, clear);
@@ -873,7 +881,7 @@ const size = 0.5 + 0.5 * V.size;
   for (const [k, p] of worlds) {
     const state = living();
     ST.goTo(state, k, clear, p);
-    run(state, still, 220, clear);
+    arrive(state, still, clear);
     for (let n = 0; n < 200 && ST.terrainAway(state) !== null; n += 1) {
       engine.action(state, 'wheel-out', clear, mid);
       run(state, still, 8, clear);
@@ -903,6 +911,185 @@ const size = 0.5 + 0.5 * V.size;
   }
   ok(same > 60 && differ === 0, `a sun behind the planet followed: not drawing what the planet covers changes no dot (${differ} of ${same + differ} pictures)`);
   ok(saved > 15, `... through the terrain camera, too (${saved})`);
+}
+
+/* ---- 9. FAR IS FAR: HOW LONG A FLIGHT TAKES (GRAND part 7) */
+{
+  // Flown from `far` off a body, in frames, till it is there.
+  const flight = (make, k, p, far, stay = false) => {
+    const state = make();
+    const system = state.systems[k];
+    if (stay) {
+      ST.goTo(state, k, V, -1);
+      run(state, envAt(null), 600);
+    }
+    const body = p < 0 ? { x: 0, y: 0, z: 0 } : U.placeOnOrbit(system.planets[p], ST.simTime(state), { x: 0, y: 0, z: 0 });
+    Object.assign(state.camera, { x: system.x + body.x + far * 0.6, y: system.y + body.y, z: system.z + body.z - far * 0.8 });
+    ST.goTo(state, k, V, p);
+    let frames = 0;
+    let [last, jump] = [null, 0];
+    while (state.visit.arrive < 1 && frames < 2000) {
+      engine.step(state, V, envAt(null), 1 / 60);
+      const c = state.camera;
+      if (last !== null) jump = Math.max(jump, Math.hypot(c.x - last[0], c.y - last[1], c.z - last[2]));
+      last = [c.x, c.y, c.z];
+      frames += 1;
+    }
+    return { took: frames / 60, jump };
+  };
+  const k = omega().systems.findIndex((s, i) => i < V.systems && s.planets.length > 1);
+  for (const [far, want] of [[60, 4], [300, 4.395], [1200, 7.393], [4000, 9], [20000, 9]]) {
+    const { took, jump } = flight(omega, k, -1, far);
+    ok(Math.abs(took - want) < 0.03, `OMEGA: to a sun ${far} off in ${want} s (${took.toFixed(2)})`);
+    ok(jump < far * 0.012, `... gliding there (${((jump / far) * 100).toFixed(2)} in a hundred of it in a frame at most)`);
+    const p = flight(omega, k, 1, far).took;
+    ok(Math.abs(p - want) < 0.03, `... to a planet of another system as long (${p.toFixed(2)})`);
+  }
+  // Within a system, quicker.
+  for (const [far, want] of [[10, 2.56], [125, 3.25], [250, 4]]) {
+    const { took } = flight(omega, k, 1, far, true);
+    ok(Math.abs(took - want) < 0.03, `OMEGA: from its sun to a planet ${far} off in ${want} s (${took.toFixed(2)})`);
+  }
+  ok(Math.abs(flight(omega, k, -1, 20, true).took - 1.3) < 0.03, 'what is already followed, looked at afresh, at once');
+  ok(Math.abs(flight(omega, k, -1, 1200, true).took - 7.393) < 0.03, '... but from far off it is a flight');
+  for (const [far, want] of [[60, 1.83], [300, 2.754], [1200, 3.8], [4000, 3.8]]) ok(Math.abs(flight(frozen, k, -1, far).took - want) < 0.03, `STARFIELDPLUS, frozen: ${far} off in ${want} s still`);
+  ok(Math.abs(flight(frozen, k, 1, 20, true).took - 1.3) < 0.03, '... and within a system 1.3');
+}
+
+/* ---- 10. A ROLL OR A DRAG ENDS A FLIGHT WHERE IT IS (a click makes one; the wheel's own ways go as they went) */
+{
+  const k = omega().systems.findIndex((s, i) => i < V.systems && s.planets.length > 1);
+  const still = envAt(null);
+  /** On the way to a body `far` off, `at` frames in. */
+  const going = (make, p, far, at) => {
+    const state = make();
+    const system = state.systems[k];
+    Object.assign(state.camera, { x: system.x + far * 0.6, y: system.y + far * 0.1, z: system.z - far * 0.8, yaw: 0.4, pitch: 0.1 });
+    ST.goTo(state, k, V, p);
+    run(state, still, at);
+    return state;
+  };
+  const place = (state) => ({ ...state.camera });
+  const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const turn = (a, b) => (Math.acos(Math.min(1, a.fx * b.fx + a.fy * b.fy + a.fz * b.fz)) * 180) / Math.PI;
+  const roll = (what) => (state) => engine.action(state, what, V, envAt(4, 4));
+  /** Pressed, and the hand moved `by` dots a step for some steps, then let go. */
+  const drag = (by, steps = 6) => (state) => {
+    engine.press(state, 100, 90, V, still);
+    for (let n = 1; n <= steps; n += 1) engine.step(state, V, { ...still, pointer: { x: 100 + by * n, y: 90, down: true } }, 1 / 60);
+    engine.step(state, V, { ...still, pointer: { x: 100 + by * steps, y: 90, down: false } }, 1 / 60);
+  };
+  let seen = 0;
+  for (const p of [-1, 1]) {
+    for (const [far, at] of [[60, 20], [60, 130], [800, 40], [800, 200]]) {
+      for (const [what, hand] of [['rolled in', roll('wheel-in')], ['rolled out', roll('wheel-out')], ['dragged', drag(3)]]) {
+        const state = going(omega, p, far, at);
+        const on = going(omega, p, far, at);
+        const was = place(state);
+        hand(state);
+        const name = `${what} ${at} frames into ${far} off to ${p < 0 ? 'a sun' : 'a planet'}`;
+        // (Rolled out from a planet farther off than the wheel goes from one, it steps out to its sun, as the wheel always did.)
+        const up = what === 'rolled out' && p >= 0 && state.visit !== null && state.visit.planet === -1;
+        if (up) seen += 1;
+        let [jump, spun, last] = [0, 0, place(state)];
+        for (let n = 0; n < 120; n += 1) {
+          run(state, still, 1);
+          [jump, spun] = [Math.max(jump, apart(place(state), last)), Math.max(spun, turn(place(state), last))];
+          last = place(state);
+        }
+        run(on, still, 240);
+        ok(state.visit !== null && state.visit.system === k && state.visit.planet === (up ? -1 : p), `${name}: what it was going to stays what is followed`);
+        ok(state.visit.arrive >= 1, `${name}: it is over`);
+        const left = apart(was, { x: state.systems[k].x, y: state.systems[k].y, z: state.systems[k].z });
+        const went = apart(was, place(state));
+        // (A roll is a fifth nearer or a quarter farther; the drag turns it round what it looks at.)
+        ok(up || went < left * 0.36 + 2, `${name}: it stays where it is (${went.toFixed(0)} on, of ${left.toFixed(0)})`);
+        ok(jump < left * 0.02 + 0.3 && spun < 4, `${name}: and never jumps (${jump.toFixed(2)}, ${spun.toFixed(1)} degrees)`);
+        if (far === 800) ok(apart(was, place(on)) > left * 0.45, `(left alone it goes on: ${apart(was, place(on)).toFixed(0)})`);
+      }
+    }
+  }
+  ok(seen > 0 && seen < 4, `rolled out from a planet far off: up to its sun (${seen} of 4)`);
+  // A press that does not move is a click, and a move of the pointer nothing.
+  for (const [what, hand] of [['a press', drag(0.2)], ['the pointer over it', (state) => engine.step(state, V, envAt(20, 20), 1 / 60)]]) {
+    const state = going(omega, -1, 800, 60);
+    hand(state);
+    ok(state.visit.clicked === true && state.visit.arrive > 0.1, `${what} does not end it`);
+  }
+  // On OMEGA's road a sun's is the road's to end; a planet's never.
+  for (const p of [-1, 1]) {
+    const state = going(omega, p, 800, 60);
+    let asked = 0;
+    state.halt = (_, visit) => {
+      asked += 1;
+      visit.arrive = 1;
+    };
+    roll('wheel-in')(state);
+    ok(asked === (p < 0 ? 1 : 0), `the road ends a flight to ${p < 0 ? 'a sun' : 'a planet'} ${asked} times`);
+  }
+  // The wheel's own ways (out from a planet to its sun; in on one out in the open) take what they took, and go on.
+  {
+    const state = omega();
+    ST.goTo(state, k, V, 1);
+    arrive(state, still);
+    state.visit.zoom = state.visit.shown = ST.ZOOM_SYSTEM;
+    run(state, still, 60);
+    engine.action(state, 'wheel-out', V, still);
+    ok(state.visit.planet === -1 && Math.abs(state.visit.seconds - 1.3) < 1e-9, `rolled out from a planet to its sun, as quick as it was (${state.visit.seconds})`);
+    run(state, still, 10);
+    const { arrive: was, seconds } = state.visit;
+    engine.action(state, 'wheel-out', V, still);
+    run(state, still, 1);
+    ok(state.visit.arrive > was && state.visit.seconds === seconds, '... and rolled on, it goes on');
+  }
+  // STARFIELDPLUS, frozen: a flight goes on whatever the hand does.
+  for (const [what, hand] of [['rolled', roll('wheel-in')], ['dragged', drag(3)]]) {
+    const state = going(frozen, 1, 800, 60);
+    const { seconds } = state.visit;
+    hand(state);
+    ok(state.visit.seconds === seconds && state.visit.arrive > 0.2 && state.visit.clicked === undefined, `STARFIELDPLUS, frozen: ${what}, it flies on`);
+  }
+}
+
+/* ---- 11. A STEADY ROLL OUT STEPS OUT (planet, sun, out into the galaxy); a flick's burst still stops at the far zoom */
+{
+  const still = envAt(W / 2, H / 2);
+  /** Rolled out `rolls` times, `apart` frames apart, from a planet: what it went through, and the rolls that moved nothing. */
+  const out = (make, apart, rolls) => {
+    const state = make();
+    const k = state.systems.findIndex((s, i) => i < V.systems && s.planets.length > 1);
+    ST.goTo(state, k, V, 0);
+    arrive(state, still);
+    const went = [];
+    let stuck = 0;
+    for (let n = 0; n < rolls; n += 1) {
+      const [was, zoom] = [state.visit, state.visit?.zoom];
+      engine.action(state, 'wheel-out', V, still);
+      // (Until out: at the galaxy's far end a roll moves nothing, as it should.)
+      if (state.visit === was && state.visit?.zoom === zoom && went[went.length - 1] !== 'out') stuck += 1;
+      run(state, still, apart);
+      const v = state.visit;
+      const at = v === null ? 'none' : v.system !== k ? 'elsewhere' : v.planet >= 0 ? 'planet' : v.zoom > ST.ZOOM_SYSTEM ? 'out' : 'sun';
+      if (went[went.length - 1] !== at) went.push(at);
+    }
+    return { state, went: went.join(' > '), stuck };
+  };
+  // A notch every 0.12 s, as a hand turns a mouse's wheel (CYCLICAL's steady drive): the planet, its sun, out into the galaxy,
+  // one notch's beat at each stop and no more.
+  const steady = out(omega, 7, 80);
+  ok(steady.went === 'planet > sun > out', `OMEGA: rolled out steadily, the planet, then its sun, then out (${steady.went})`);
+  ok(steady.stuck === 2, `one roll's beat at each stop, the planet's and the sun's, no longer (${steady.stuck} rolls moved nothing)`);
+  // A flick's burst (a roll every frame) and a fast spin (every 0.05 s) stop at the planet's far zoom, as they always did.
+  for (const [apart, what] of [[1, 'a flick (a roll every frame)'], [3, 'a fast spin (a roll every 0.05 s)']]) {
+    const fast = out(omega, apart, 50);
+    ok(fast.went === 'planet' && fast.state.visit.zoom >= ST.ZOOM_SYSTEM * 0.999, `OMEGA: ${what} stops at the planet's far zoom (${fast.went}, zoom ${fast.state.visit.zoom.toFixed(1)})`);
+  }
+  // With a pause between rolls, as before.
+  const paused = out(omega, 30, 80);
+  ok(paused.went === 'planet > sun > out', `OMEGA: rolled out with pauses, the same (${paused.went})`);
+  // STARFIELDPLUS, frozen, as it was: steady rolls wait at the planet for a pause.
+  const kept = out(frozen, 7, 80);
+  ok(kept.went === 'planet', `STARFIELDPLUS, frozen: steady rolls stay at the planet (${kept.went})`);
 }
 
 if (bad.length > 0) {
