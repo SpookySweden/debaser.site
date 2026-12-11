@@ -169,8 +169,6 @@ const BASE: BackdropDef = {
         { value: 'dyes', label: 'DYES', tip: "THE SITE'S OWN" },
         { value: 'warm', label: 'WARM', tip: 'YELLOWS AND ORANGES' },
         { value: 'rainbow', label: 'RAINBOW', tip: 'EVERY COLOUR' },
-        // OMEGA's own default (Luke, 2026-12-11: "also yes make colours mix the default"); STARFIELDPLUS comes as it came.
-        { value: 'mix', label: 'MIX', tip: 'SUNS AND PLANETS AS SKY HAS THEM; EVERYTHING ELSE IN EVERY COLOUR' },
       ],
     },
   ],
@@ -203,6 +201,16 @@ const BASE: BackdropDef = {
 
 // The looks stay as they were before the starting look moved (R1201-34): built on the old defaults, not on POP.
 const look = (changes: Values): Values => parseValues(BASE, { ...STARFIELD_PLUS_OLD_DEFAULTS, ...changes });
+
+/**
+ * COLOURS MIX, OMEGA's own (Luke, 2026-12-11: "also yes make colours mix the default"): its suns and planets as SKY has them,
+ * everything else as RAINBOW. A galaxy's def given it (CYCLICAL OMEGA's, `cyclical/def.ts`); frozen STARFIELDPLUS's menu and PARTY
+ * never have it.
+ */
+export function withMix(def: BackdropDef): BackdropDef {
+  const mix = { value: 'mix', label: 'MIX', tip: 'SUNS AND PLANETS AS SKY HAS THEM; EVERYTHING ELSE IN EVERY COLOUR' };
+  return { ...def, knobs: def.knobs.map((knob) => (knob.kind === 'choice' && knob.key === 'colours' ? { ...knob, options: [...knob.options, mix] } : knob)) };
+}
 
 export const STARFIELD_PLUS_DEF: BackdropDef = {
   ...BASE,
