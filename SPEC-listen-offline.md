@@ -243,3 +243,25 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   down to the narrowest card (about 176 px, the window at 580). `scripts/drive-card-keys.cjs`: the window 760 to 520, no
   key over a picture's middle or its bottom row (red on push 1's look); at 390 the keys are tap-sized (the phone rule,
   44 px) and reach about half way, clear of the bottom row, nothing sideways. media-window's drive step 17: 62 passed.
+
+## As built, push 3 (2026-12-11, DOWNLOADS): KEEP ON THIS PC
+- One line under KEPT OFFLINE in DOWNLOADS (`OnThisPc` in `KeptOffline.tsx`): `[ KEEP ON THIS PC ]`; then ON THIS PC: THE
+  FOLDER "My Music" · 4 FILES · 770 KB `[ STOP ]`; `[ OPEN IT AGAIN ]` when the browser asks again on a later visit;
+  `[ PICK IT AGAIN ]` when the folder has gone; in Firefox and Safari, that it needs Chrome, Edge or Opera, with the zip.
+- The code: `keep-folder.ts` (pure: the writer and reader, any folder handle), `keep-fetch.ts` (`pickPc`, `openPc`,
+  `stopPc`, `syncPc`: one tab at a time by a Web Lock), the picked folder in the keep's IndexedDB (`<account>|pc`).
+- In the folder: each kept thing under its own title (`pcBase`: any alphabet, 90 letters, nothing a disk refuses; titles
+  carry "Artist - Title" where the source gives it), each kept playlist's `.m3u8` in the playlist's order, and
+  `debaser-kept.json`, the list the read-back goes by. A whole folder is read back for the signed-in account only.
+- **Nothing in the folder is ever deleted or written over**: `[ × ]`, FREE SPACE and STOP leave the files; a name already
+  the person's own becomes "Old Tune (2).wav". What was let go is not read back.
+- FREE SPACE, and a thing that makes room, stay kept while they are in the folder: the row says ON THIS PC, they take none
+  of the 2 GB, and they play from the folder while the browser allows it. A thing too big for the 2 GB goes straight there.
+- Two things differ from the SPEC: a page can't read a disk's free space (the browser tells only its own), so the line says
+  the files and their size, and YOUR DISK IS FULL when a write fails; and a browser that clears everything forgets the
+  folder too, so the person picks the same folder once more, and then all of it is read back, the playlists with it.
+- Proof: `check-listen-offline` 94 (16 planted bugs red, the SPEC's two among them). `drive-listen-offline` 16/16: n, what
+  is kept and a playlist are in the folder, the person's own file untouched, the one that made room plays from the folder;
+  o, the browser cleared, the same folder read back; p, the browser asking again, FREE SPACE, STOP, a browser that can't
+  (red with playing from the folder off, the read-back off, and the permission not asked for).
+- Not yet checked: the real folder picker in a real browser window (the drive hands the page a folder of its own).
