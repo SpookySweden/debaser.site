@@ -6,7 +6,7 @@ import { galaxyLines, readoutAt, whereLine } from '../../lib/backdrops/cyclical/
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
-import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
+import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
 import CyclicalLabel from './CyclicalLabel';
 import OmegaInspect from './OmegaInspect';
@@ -19,7 +19,8 @@ import SandboxStrip from './SandboxStrip';
  * corner, over every docked window (`z-sky-label`) on the player's own black screen field, under the menus, the floating video
  * and dialogues (the same layer number, earlier in the page), letting every click through to the window under it. At POINT B
  * the clock reads `TIME —` and the strips hold still with the sky. Shown only while CYCLICAL OMEGA is the background and its
- * READOUT knob is on, and not under 640 wide (the phone's layout comes in its own pass). Type only: nothing drawn. With
+ * READOUT knob is on; while OMEGA's own settings window is open it drops under the docked windows (`z-menu`), so it never
+ * lies over a knob (R1205-12). Not under 640 wide (the phone's layout comes in its own pass). Type only: nothing drawn. With
  * PARALLEL on (push 4) the label names the main timeline (the first pane) and panes 2 to 4 each have a line at their own
  * corner, which stays in the sky behind the windows, beside the dividers (`--pane`: how far across the screen it starts).
  *
@@ -35,6 +36,7 @@ export default function CyclicalReadout() {
   const values = useSyncExternalStore(subscribeToBackdropScenes, () => (id === 'cyclical' ? backdropValues('cyclical') : null), () => null);
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
+  const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
   const ours = id === 'cyclical' && values !== null;
   const shown = ours && values.readout !== 'off';
   // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
@@ -74,7 +76,7 @@ export default function CyclicalReadout() {
   return (
     <>
       {extras}
-      <div className="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
+      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         <div data-cyclical-clock="">{lines.status}</div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}

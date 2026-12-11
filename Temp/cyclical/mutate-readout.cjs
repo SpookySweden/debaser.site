@@ -16,7 +16,8 @@ const MUTATIONS = [
   { name: 'PARALLEL ignored: no pane lines', from: 'asked === 2 || asked === 3 || asked === 4 ? asked : 1;', to: '1;' },
   { name: 'every pane line at the first pane corner', from: "'--pane': (j + 1) / panes", to: "'--pane': 0" },
   // Push 4b: the label above the windows, the pane lines in the sky, both hidden under 640 wide.
-  { name: 'the label left under the windows', from: 'cyclical-readout cyclical-readout-label z-sky-label', to: 'cyclical-readout cyclical-readout-label z-backdrop' },
+  { name: 'the label left under the windows', from: ": 'z-sky-label'", to: ": 'z-backdrop'" },
+  { name: 'the label over its settings window', from: "'z-menu' : 'z-sky-label'", to: "'z-sky-label' : 'z-sky-label'" },
   { name: 'the pane lines lifted over the windows too', from: 'cyclical-readout cyclical-readout-pane z-backdrop', to: 'cyclical-readout cyclical-readout-pane z-sky-label' },
   { name: 'the label shown at phone width', from: 'bg-hardware text-label max-sm:hidden', to: 'bg-hardware text-label' },
   // SPEC-starfield-3 push 1: the time scale.

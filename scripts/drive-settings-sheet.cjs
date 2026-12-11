@@ -25,6 +25,8 @@
  *   `--only resets` runs just 3, `--only windows` just 1 and 2 (for a second theme: `--theme marmalade-nectarine`, the longest
  *   name on the title line). 1 measures each window after its meters have filled (their strips widen over the first
  *   half-minute, so the title line is fullest then), three windows at a time; `--settle 600` measures at once.
+ *   `--of cyclical` runs one background's window at each size (and not PREFERENCES). CYCLICAL OMEGA's corner label must be
+ *   under its settings window wherever the two meet; `--plant label` lifts it back over, to show that red.
  * A picture of each in --out, for reading.
  */
 const assert = require('node:assert/strict');
@@ -210,6 +212,26 @@ async function settings(browser, screen, id) {
   assert.ok(m.win.left >= 0 && m.win.right <= screen.w && m.win.top >= 0, `${where}: the window is on the screen ${JSON.stringify(m.win)}`);
   assert.ok(m.win.bottom <= m.musicTop, `${where}: its foot (${m.win.bottom}) clear of the music bar (${m.musicTop})`);
   assert.ok(m.sections.length >= 3, `${where}: its sections are on one sheet (${m.sections.length})`);
+  if (id === 'cyclical') {
+    if (opt('--plant', '') === 'label') await page.addStyleTag({ content: '[data-cyclical-readout] { z-index: 99 !important; }' });
+    // What shows at the middle of the part of OMEGA's corner label the window reaches (the label takes no click: made to, for
+    // this one reading).
+    const label = await page.evaluate((sel) => {
+      const el = document.querySelector('[data-cyclical-readout]');
+      if (el === null) return 'no label';
+      const a = el.getBoundingClientRect();
+      const win = document.querySelector(sel);
+      const b = win.getBoundingClientRect();
+      const [l, t, r, f] = [Math.max(a.left, b.left), Math.max(a.top, b.top), Math.min(a.right, b.right), Math.min(a.bottom, b.bottom)];
+      if (r <= l || f <= t) return 'clear of it';
+      el.style.pointerEvents = 'auto';
+      const top = document.elementFromPoint((l + r) / 2, (t + f) / 2);
+      el.style.pointerEvents = '';
+      return el.contains(top) ? 'over it' : win.contains(top) ? 'under it' : `neither shows (${top?.tagName})`;
+    }, selector);
+    console.log(`  ..  ${where}: the corner label is ${label}`);
+    assert.ok(label === (screen.w === 1366 ? 'under it' : label === 'under it' ? label : 'clear of it'), `${where}: the corner label never lies over the window (${label})`);
+  }
   // The head on the title line (R1201-10): one line, inside the window, the window's name whole; nothing over the sheet.
   const t = m.title;
   assert.ok(t.head, `${where}: the head is on the title line`);
@@ -396,15 +418,17 @@ async function resets(browser, id) {
       console.log(`  FAIL ${what}: ${error.message.split('\n')[0]}`);
     }
   };
-  const only = opt('--only', '');
+  const of = opt('--of', '');
+  const ids = of === '' ? BACKGROUNDS : BACKGROUNDS.filter((id) => id === of);
+  const only = of === '' ? opt('--only', '') : 'windows';
   console.log(`numbers only on the title line, as the defs say: ${JSON.stringify([...NUMBERS])}`);
   if (only !== 'resets') {
     for (const screen of SCREENS) {
       console.log(`${screen.w} x ${screen.h}, ${THEME}`);
-      for (let n = 0; n < BACKGROUNDS.length; n += AT_ONCE) {
-        await Promise.all(BACKGROUNDS.slice(n, n + AT_ONCE).map((id) => run(`${id} ${screen.w}`, () => settings(browser, screen, id))));
+      for (let n = 0; n < ids.length; n += AT_ONCE) {
+        await Promise.all(ids.slice(n, n + AT_ONCE).map((id) => run(`${id} ${screen.w}`, () => settings(browser, screen, id))));
       }
-      if (!SIGNED_IN) await run(`preferences ${screen.w}`, () => preferences(browser, screen));
+      if (!SIGNED_IN && of === '') await run(`preferences ${screen.w}`, () => preferences(browser, screen));
     }
   }
   if (only !== 'windows' && !SIGNED_IN) {

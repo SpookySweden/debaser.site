@@ -28,10 +28,10 @@ function stub(file, exports) {
   require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
 }
 
-const world = { id: 'cyclical', values: { readout: 'on', minutes: 60 }, meters: [] };
+const world = { id: 'cyclical', values: { readout: 'on', minutes: 60 }, meters: [], settings: false };
 const noop = () => () => {};
 stub('lib/ui/backdrop-slot.js', { backdropState: () => ({ id: world.id }), subscribeToBackdrop: noop });
-stub('lib/backdrops/store.js', { backdropValues: (id) => (id === 'cyclical' ? world.values : {}), subscribeToBackdropScenes: noop });
+stub('lib/backdrops/store.js', { backdropValues: (id) => (id === 'cyclical' ? world.values : {}), subscribeToBackdropScenes: noop, backdropWindowState: () => ({ open: world.settings }), subscribeToBackdropWindow: noop });
 stub('lib/backdrops/runtime.js', { backdropMeters: () => world.meters, serverMeters: () => [], subscribeToMeters: noop });
 
 // The real readout.ts and cycle.ts, from the same compile: what the component must say.
@@ -82,6 +82,10 @@ const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</d
 assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
 assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
+// R1205-12: while OMEGA's own settings window is open the label drops under the docked windows, and nothing else changes.
+world.settings = true;
+assert.equal(shown(NOW), html.replace('z-sky-label', 'z-menu'), 'the settings window open: the same label, under the docked windows');
+world.settings = false;
 // The layer and the click-through, from the stylesheet and the tokens (the drive proves them in a browser).
 const fs = require('node:fs');
 const css = fs.readFileSync(path.join(__dirname, '..', 'app', 'globals.css'), 'utf8');
@@ -89,6 +93,7 @@ const tokens = fs.readFileSync(path.join(__dirname, '..', 'app', 'theme', 'token
 assert.match(/\.cyclical-readout \{[^}]*\}/.exec(css)?.[0] ?? '', /pointer-events: none;/, 'the readout lets every click through');
 const layer = (name) => Number(new RegExp(`--z-index-${name}: (\\d+);`).exec(tokens)?.[1]);
 assert.ok(layer('sky-label') === 99 && layer('float') === 99 && layer('panel-menu') === 99, 'the label shares the floating video\'s and the panel menu\'s layer (99, over the docked windows\' 98): mounted before them, they stay over it');
+assert.ok(layer('menu') < layer('dock'), 'with the settings window open the label is under every docked window (70, they start at 90)');
 
 // The CYCLE knob sets the clock's length; with none, the SPEC's default.
 world.values = { readout: 'on', minutes: 120 };
