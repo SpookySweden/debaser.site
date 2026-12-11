@@ -59,9 +59,12 @@ const FAN_EVENTS = 'fan-alerts.jsonl';
  * is latched stopped and reads 0%, a card at HOT_REPEAT_AT °C or over raises 'fan-stopped-hot', again every HOT_REPEAT_MS
  * while it stays at HOT_REPEAT_END °C or over; under that, or the fan back, ends the run. A stop that is already that hot
  * counts as the run's first alert. Alerts only: it changes nothing on the card (no Afterburner restarts, agreed).
+ * 2026-12-11, coordinator-1211: ONCE PER HOT SPELL (the fan reads 0% for days and the card may run to 90 °C now; Luke's
+ * phone must not hear of it every 10 minutes): one alert at HOT_REPEAT_AT °C, then none until the card has read under
+ * HOT_REPEAT_END °C, which ends the spell. HOT_REPEAT_MS is no longer used.
  */
 const HOT_REPEAT_AT = 85;
-const HOT_REPEAT_END = 80;
+const HOT_REPEAT_END = 75;
 const HOT_REPEAT_MS = 600_000;
 const CARD_SHUTDOWN = 98; // the RTX 3060's shutdown temperature (nvidia-smi -q), for the message only
 
@@ -83,7 +86,7 @@ function fanWatch(latch, gpu, now) {
   if (was.state !== 'stopped' || !read || gpu.fan !== 0) return step;
   const hot = gpu.temp >= (was.hot ? HOT_REPEAT_END : HOT_REPEAT_AT);
   if (!hot) return { latch: { ...was, hot: false }, event: null };
-  if (was.hotAt && now - was.hotAt < HOT_REPEAT_MS) return { latch: { ...was, hot: true }, event: null };
+  if (was.hot) return { latch: { ...was, hot: true }, event: null };
   return { latch: { ...was, hot: true, hotAt: now }, event: { kind: 'fan-stopped-hot', at: now, temp: gpu.temp, fan: gpu.fan, since: was.since } };
 }
 
@@ -345,7 +348,7 @@ function watchFan(gpu) {
       kind === 'fan-stopped'
         ? `FAN STOPPED: the graphics card's fan reads 0% at ${temp} °C (${FAN_HOLD} readings in a row)`
         : kind === 'fan-stopped-hot'
-          ? `FAN STOPPED, CARD HOT: ${temp} °C with the fan at 0% (stopped since ${new Date(since ?? 0).toISOString()}); said again every ${HOT_REPEAT_MS / 60_000} min while at ${HOT_REPEAT_END} °C or over`
+          ? `FAN STOPPED, CARD HOT: ${temp} °C with the fan at 0% (stopped since ${new Date(since ?? 0).toISOString()}); said again only after it has cooled under ${HOT_REPEAT_END} °C or over`
           : `FAN BACK: the fan reads ${fan}% at ${temp} °C (stopped since ${new Date(since ?? 0).toISOString()})`,
     );
     fanPending.push(step.event);

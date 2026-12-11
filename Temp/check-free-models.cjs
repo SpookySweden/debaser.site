@@ -253,30 +253,30 @@ const put = (path, content) => {
   const restarted = feed({ state: fanKept.state, since: fanKept.since }, [...times(20, dead), ...times(10, turning)], ten.t + 60_000);
   ok('fan: after a restart that kept the stop, no second stop; the fan coming back still says so', restarted.events.length === 1 && restarted.events[0].kind === 'fan-back' && restarted.events[0].since === ten.events[0].at, JSON.stringify(restarted.events));
   // The stopped fan getting hot (2026-12-05: one alert at 59 °C, then nothing for an hour at 96-99 °C until the card shut
-  // down). Today's guard is red here: one stop, then no event over 60 minutes at 97 °C.
+  // down). 2026-12-11, coordinator-1211: once per hot spell, not every 10 minutes (the fan reads 0% for days): one alert at
+  // 85 °C, the next only after the card has read under 75 °C.
   const hotKinds = (run) => run.events.filter((e) => e.kind === 'fan-stopped-hot');
-  const spaced = (list) => list.every((e, k) => k === 0 || e.at - list[k - 1].at >= 600_000);
   const hour = feed(ten.latch, times(1200, { temp: 97, fan: 0 }), ten.t); // 60 minutes, a reading every 3 s
-  ok('fan hot: a stopped fan at 97 °C for 60 minutes is said again every 10 minutes (6 alerts: at once, then 10, 20, 30, 40, 50 min), never closer', hotKinds(hour).length === 6 && hour.events.length === 6 && spaced(hotKinds(hour)) && hotKinds(hour)[0].since === ten.events[0].at && hotKinds(hour)[0].temp === 97, JSON.stringify(hour.events.map((e) => [e.kind, e.at - ten.t])));
-  const cooled = feed(hour.latch, [...times(400, { temp: 79, fan: 0 }), ...times(400, { temp: 84, fan: 0 })], hour.t);
-  ok('fan hot: under 80 °C the repeat stops, and 84 °C does not start it again (it starts at 85)', hotKinds(cooled).length === 0, JSON.stringify(cooled.events));
-  const hovering = feed(hour.latch, times(400, { temp: 82, fan: 0 }), hour.t);
-  ok('fan hot: once going, 80-84 °C keeps it going (82 °C for 20 minutes: 2 more alerts)', hotKinds(hovering).length === 2 && spaced([hotKinds(hour).at(-1), ...hotKinds(hovering)]), JSON.stringify(hovering.events.map((e) => [e.kind, e.at - hour.t])));
+  ok('fan hot: a stopped fan at 97 °C for 60 minutes is said once, at once', hotKinds(hour).length === 1 && hour.events.length === 1 && hotKinds(hour)[0].since === ten.events[0].at && hotKinds(hour)[0].temp === 97 && hotKinds(hour)[0].at === ten.t + 3000, JSON.stringify(hour.events));
+  const hovering = feed(hour.latch, [...times(400, { temp: 80, fan: 0 }), ...times(400, { temp: 88, fan: 0 }), ...times(400, { temp: 75, fan: 0 }), ...times(10, { temp: 90, fan: 0 })], hour.t);
+  ok('fan hot: down to 75 °C and back over 85 is the same spell: no second alert', hotKinds(hovering).length === 0 && hovering.latch.hot === true, JSON.stringify(hovering.events));
+  const spellAgain = feed(hour.latch, [{ temp: 74, fan: 0 }, ...times(5, { temp: 84, fan: 0 }), { temp: 85, fan: 0 }, ...times(400, { temp: 88, fan: 0 })], hour.t);
+  ok('fan hot: under 75 (74 °C) the spell ends; then 84 °C says nothing, 85 °C says it once more', hotKinds(spellAgain).length === 1 && hotKinds(spellAgain)[0].temp === 85, JSON.stringify(spellAgain.events));
   const fanBack = feed(hour.latch, [...times(10, { temp: 90, fan: 45 }), ...times(400, { temp: 97, fan: 45 })], hour.t);
   ok('fan hot: the fan back ends it (one fan-back, then no hot alert at 97 °C with the fan turning)', fanBack.events.length === 1 && fanBack.events[0].kind === 'fan-back', JSON.stringify(fanBack.events));
   const coolStop = feed(null, [...times(10, dead), ...times(5, { temp: 50, fan: 0 })]);
   ok('fan hot: a stopped fan on a card under 85 °C raises no hot alert (65 °C, then 50 °C)', hotKinds(coolStop).length === 0 && coolStop.events.length === 1);
   const hotStop = feed(null, times(10 + 199, { temp: 92, fan: 0 }));
-  ok('fan hot: a stop that is already over 85 °C is the first alert; the next hot one is 10 minutes after it, not 3 s', hotStop.events.length === 1 && hotStop.events[0].kind === 'fan-stopped' && hotKinds(feed(hotStop.latch, times(2, { temp: 92, fan: 0 }), hotStop.t)).length === 1, JSON.stringify(hotStop.events));
+  ok('fan hot: a stop that is already over 85 °C is the spell\'s one alert; nothing more while it stays hot', hotStop.events.length === 1 && hotStop.events[0].kind === 'fan-stopped' && hotKinds(feed(hotStop.latch, times(400, { temp: 92, fan: 0 }), hotStop.t)).length === 0, JSON.stringify(hotStop.events));
   const unread = feed(hour.latch, times(300, null), hour.t);
   ok('fan hot: a card that cannot be read raises nothing', unread.events.length === 0);
   const keptHot = JSON.parse(JSON.stringify({ state: 'stopped', since: hour.latch.since, count: 0, last: 0, hot: hour.latch.hot, hotAt: hour.latch.hotAt }));
-  ok('fan hot: after a restart that kept hotAt, the next alert still waits out the 10 minutes', hotKinds(feed(keptHot, times(10, { temp: 97, fan: 0 }), hour.latch.hotAt)).length === 0 && hotKinds(feed(keptHot, times(10, { temp: 97, fan: 0 }), hour.latch.hotAt + 600_000)).length === 1);
+  ok('fan hot: after a restart that kept the spell, nothing while hot (an hour later); one after it reads under 75', hotKinds(feed(keptHot, times(10, { temp: 97, fan: 0 }), hour.latch.hotAt + 3_600_000)).length === 0 && hotKinds(feed(keptHot, [{ temp: 70, fan: 0 }, { temp: 90, fan: 0 }], hour.latch.hotAt)).length === 1);
   // Review points (20261205T050715Z): a flicker, the exact edges, a sleep gap, an old fan-alert.json, a channel's backlog.
   const flicker = feed(hour.latch, [{ temp: 82, fan: 30 }, ...times(400, { temp: 82, fan: 0 })], hour.t);
-  ok('fan hot: one turning reading in a hot run neither alerts nor ends it (82 °C after the flicker still repeats)', hotKinds(flicker).length === 2 && flicker.events.length === 2, JSON.stringify(flicker.events.map((e) => [e.kind, e.at - hour.t])));
-  ok('fan hot: the edges: 85 °C starts it, 80 °C keeps it going, 79 °C ends it', hotKinds(feed(ten.latch, [{ temp: 85, fan: 0 }], ten.t)).length === 1 && hotKinds(feed(hour.latch, times(200, { temp: 80, fan: 0 }), hour.t)).length === 1 && hotKinds(feed(hour.latch, [{ temp: 79, fan: 0 }, ...times(201, { temp: 84, fan: 0 })], hour.t)).length === 0);
-  ok('fan hot: a sleep gap while stopped and hot keeps the 10 minutes (no alert straight after waking)', hotKinds(feed(hour.latch, [{ temp: 97, fan: 0, gapMs: 120_000 }], hour.latch.hotAt)).length === 0);
+  ok('fan hot: one turning reading in a hot spell neither alerts nor ends it', flicker.events.length === 0 && flicker.latch.hot === true, JSON.stringify(flicker.events.map((e) => [e.kind, e.at - hour.t])));
+  ok('fan hot: the edges: 85 °C starts it, 75 °C keeps it, 74 °C ends it', hotKinds(feed(ten.latch, [{ temp: 85, fan: 0 }], ten.t)).length === 1 && hotKinds(feed(ten.latch, [{ temp: 84, fan: 0 }], ten.t)).length === 0 && hotKinds(feed(hour.latch, [...times(200, { temp: 75, fan: 0 }), { temp: 85, fan: 0 }], hour.t)).length === 0 && hotKinds(feed(hour.latch, [{ temp: 74, fan: 0 }, { temp: 85, fan: 0 }], hour.t)).length === 1);
+  ok('fan hot: a sleep gap while stopped and hot raises nothing (no alert straight after waking)', hotKinds(feed(hour.latch, [{ temp: 97, fan: 0, gapMs: 120_000 }], hour.latch.hotAt)).length === 0);
   ok('fan hot: a fan-alert.json from before this change (no hot fields) at 97 °C alerts at once', hotKinds(feed({ state: 'stopped', since: 5000 }, [{ temp: 97, fan: 0 }], 10_000)).length === 1);
   const hotA = { kind: 'fan-stopped-hot', at: 6000, temp: 95, fan: 0, since: 5000 };
   const hotB = { kind: 'fan-stopped-hot', at: 8000, temp: 97, fan: 0, since: 5000 };
