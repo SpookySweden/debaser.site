@@ -335,6 +335,8 @@ function frame(run, extra = {}) {
     roll: run.rollCount,
     sinceRoll: run.frame - run.lastRoll,
     rung: state.rung,
+    // (Whether the web was stepped this frame: OMEGA steps it every second frame, outside a galaxy. Undefined on older trees.)
+    webStep: typeof state.odd === 'boolean' ? state.rung !== 'galaxy' && state.odd : undefined,
     fade: state.fade,
     web: seen.web,
     galaxy: seen.galaxy,
@@ -600,8 +602,11 @@ function judge(run, fails, warns) {
   let lastHue = null;
   const pictures = [];
   run.frames.forEach((r, k) => {
-    // (The galaxy drawn from its own sky on the web twinkles between the web's own pictures: not one of them.)
-    if (r.changedCells > 0 && !(r.stand > 0 && r.changed < 0.01) && !r.first && !r.skipJump) pictures.push(k);
+    // (The galaxy drawn from its own sky on the web twinkles between the web's own pictures: not one of them. On the web, its
+    // pictures are the frames it was stepped on: with the grey gone a galaxy's twinkle changes a tenth of the few lit cells
+    // between them, and those frames would make a roll's first picture look like a cut against the still ones.)
+    const between = r.rung !== 'galaxy' && r.webStep === false;
+    if (r.changedCells > 0 && !between && !(r.stand > 0 && r.changed < 0.01) && !r.first && !r.skipJump) pictures.push(k);
   });
   for (const rec of run.frames) {
     // CLOCK: a hand-over run by steps
