@@ -666,7 +666,7 @@ const settled = (state, values, env, most = 200) => {
   ok(replies.length === 1 && replies[0].type === 'probed' && replies[0].id === 7 && replies[0].text === null, 'a hover question before the first picture is answered "nothing", not left hanging');
   replies.length = 0;
   const v = omegaValues({});
-  const script = [['step', 2], ...Array.from({ length: 16 }, () => ['action', 'wheel-in']), ['step', 30], ['action', 'wheel-in'], ['step', 90]];
+  const script = [['step', 2], ...Array.from({ length: 16 + Math.ceil(Math.log(S.ZOOM.most / 16) / Math.log(1.25)) }, () => ['action', 'wheel-in']), ['step', 30], ['action', 'wheel-in'], ['step', 90]];
   // On the page.
   Math.random = seeded(5);
   S.CYCLICAL_CLOCK.now = () => REAL;
