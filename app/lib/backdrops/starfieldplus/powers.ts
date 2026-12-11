@@ -108,7 +108,17 @@ export type Sandbox = {
   mostFree: number;
   /** How far out (each way from the middle) a free body is lost: EDGE, times the galaxy's `span` (R1207-02); none is EDGE. CLEAR keeps it. */
   edge?: number;
+  /** C7 (OMEGA-STRUCTURE, for CYCLICAL OMEGA): who decides what a crash leaves; none, this file's own rule. CLEAR keeps it. */
+  crash?: Crash | null;
 };
+
+/**
+ * C7 (OMEGA-STRUCTURE CROWD.md, R11): asked when two free bodies meet (neither a black hole: a hole swallows), `big` the
+ * heavier, `fast` whether this file's own rule would shatter the smaller (else they merge). True: the caller has done it
+ * all (what dies, the mass, the momentum, the light); false: this file's own rule, as with no hook. What it adds meets
+ * nothing until the next substep.
+ */
+export type Crash = (sb: Sandbox, big: Free, small: Free, fast: boolean) => boolean;
 
 /** How far out a free body is lost, in a galaxy of THE universe's size. */
 export const EDGE = 1500;
@@ -448,12 +458,17 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
   }
   // Free bodies against each other.
   const free = sb.free;
-  for (let i = 0; i < free.length; i += 1) {
+  // Only the bodies here as it starts (C7: a hook may add some, and at the cap that lets the oldest go).
+  const met = free.length;
+  for (let i = 0; i < met && i < free.length; i += 1) {
     const a = free[i];
     if (!a.alive) continue;
-    for (let j = i + 1; j < free.length; j += 1) {
+    let handled = false;
+    for (let j = i + 1; j < met && j < free.length; j += 1) {
       const b = free[j];
       if (!b.alive) continue;
+      // One whose crash the hook took, and that died of it, meets nothing more (its mass has gone into what it left).
+      if (handled && !a.alive) break;
       const reach = a.kind === HOLE || b.kind === HOLE ? Math.max(a.kind === HOLE ? a.r * 2.2 : 0, b.kind === HOLE ? b.r * 2.2 : 0) + Math.min(a.r, b.r) : a.r + b.r;
       // R5 (CYCLICAL's ask): farther than the reach along any one axis is farther than it altogether (the distance is never
       // less than its biggest part), so the pair is passed over before the square root; the same pairs meet as before.
@@ -472,6 +487,10 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       }
       const fast = Math.hypot(a.vx - b.vx, a.vy - b.vy, a.vz - b.vz) > SHATTER;
       const [big, small] = a.m >= b.m ? [a, b] : [b, a];
+      if (sb.crash && a.alive && sb.crash(sb, big, small, fast)) {
+        handled = true;
+        continue;
+      }
       if (fast) {
         // The smaller shatters; the bigger goes on.
         burst(sb, small, { x: small.vx, y: small.vy, z: small.vz }, small.kind === SUN ? 220 : 70, 14, small.tone, random);

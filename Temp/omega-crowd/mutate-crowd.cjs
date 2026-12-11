@@ -1,6 +1,6 @@
 // CROWD's checks, shown red: each plant breaks one promise in a copy of paths.ts or light.ts (the real file is never
 // touched) and its check, pointed at the copy, must fail on it. Unplanted each must be green (run first).
-// Run: node Temp/omega-crowd/mutate-crowd.cjs [paths|light]
+// And R11 CRASH's (powers.ts, Temp/check-starfieldplus-crash.cjs). Run: node Temp/omega-crowd/mutate-crowd.cjs [paths|light|crash]
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -8,7 +8,9 @@ const { spawnSync } = require('node:child_process');
 setTimeout(() => process.exit(3), 10 * 60_000).unref();
 
 const ROOT = path.join(__dirname, '..', '..');
-const OWN = (what) => path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'crowd', `${what}.ts`);
+const OWN = (what) => path.join(ROOT, 'app', 'lib', 'backdrops', ...(what === 'crash' ? ['starfieldplus', 'powers.ts'] : ['cyclical', 'crowd', `${what}.ts`]));
+const CHECK = (what) => path.join(ROOT, 'Temp', what === 'crash' ? 'check-starfieldplus-crash.cjs' : `check-cyclical-crowd-${what}.cjs`);
+const ENV = (what) => (what === 'crash' ? 'POWERS_SRC' : `${what.toUpperCase()}_SRC`);
 
 /** `swaps`: pairs of text, each changed at its first place. */
 const PLANTS = {
@@ -57,6 +59,24 @@ const PLANTS = {
     { name: 'every disturbed system kept for ever', swaps: [['export const KEEP_HOMES = 64;', 'export const KEEP_HOMES = 6400;']] },
     { name: 'a random number', swaps: [['  light.frame += 1;', '  light.frame += 1 + 0 * Math.random();']] },
   ],
+  crash: [
+    { name: "asked about a hole's swallow", swaps: [['const [hole, food] = a.kind === HOLE', 'if (sb.crash) sb.crash(sb, a.m >= b.m ? a : b, a.m >= b.m ? b : a, true);\n        const [hole, food] = a.kind === HOLE']] },
+    { name: 'never asked', swaps: [['if (sb.crash && a.alive', 'if (sb.edge === -1 && sb.crash && a.alive']] },
+    { name: 'its yes ignored (sparks as well)', swaps: [['handled = true;\n        continue;', 'handled = true;']] },
+    { name: 'its no taken for yes', swaps: [['        handled = true;\n        continue;\n      }', '        handled = true;\n        continue;\n      }\n      if (sb.crash) continue;']] },
+    { name: 'the lighter named first', swaps: [['sb.crash(sb, big, small, fast)', 'sb.crash(sb, small, big, fast)']] },
+    { name: 'told slow for fast', swaps: [['sb.crash(sb, big, small, fast)', 'sb.crash(sb, big, small, !fast)']] },
+    { name: 'only fast crashes asked about', swaps: [['if (sb.crash && a.alive', 'if (fast && sb.crash && a.alive']] },
+    { name: 'only slow crashes asked about', swaps: [['if (sb.crash && a.alive', 'if (!fast && sb.crash && a.alive']] },
+    { name: 'what it adds meets at once', swaps: [['const met = free.length;', 'const met = 1e9;']] },
+    { name: 'a body it killed meets on, as one to ask about', swaps: [['if (handled && !a.alive) break;', ''], ['if (sb.crash && a.alive', 'if (sb.crash']] },
+    { name: 'a body it killed meets on, by the old rule', swaps: [['if (handled && !a.alive) break;', '']] },
+    { name: 'past the end of the list at the cap', swaps: [['i < met && i < free.length', 'i < met'], ['j < met && j < free.length', 'j < met']] },
+    { name: 'CLEAR takes the hook', swaps: [['  sb.touched = false;\n}', '  sb.touched = false;\n  sb.crash = null;\n}']] },
+    { name: 'with no hook, the guard against one already gone (a crash is not what it was)', swaps: [['if (handled && !a.alive) break;', 'if (!a.alive) break;']] },
+    { name: 'with no hook, one roll more', swaps: [['if (sb.crash && a.alive', 'if (!sb.crash) random();\n      if (sb.crash && a.alive']] },
+    { name: 'a slow speed shatters (a crash is not what it was)', swaps: [['const SHATTER = 22;', 'const SHATTER = 3;']] },
+  ],
 };
 
 const only = process.argv[2];
@@ -68,8 +88,8 @@ try {
     if (only && only !== what) continue;
     const source = fs.readFileSync(OWN(what), 'utf8').replace(/\r\n/g, '\n');
     const plant = path.join(dir, `${what}.ts`);
-    const check = path.join(ROOT, 'Temp', `check-cyclical-crowd-${what}.cjs`);
-    const run = (src) => spawnSync(process.execPath, [check], { encoding: 'utf8', env: { ...process.env, [`${what.toUpperCase()}_SRC`]: src } });
+    const check = CHECK(what);
+    const run = (src) => spawnSync(process.execPath, [check], { encoding: 'utf8', env: { ...process.env, [ENV(what)]: src } });
     const base = run(OWN(what));
     console.log(`${base.status === 0 ? 'green' : 'RED  '}  ${what}, unplanted: ${(base.stdout + base.stderr).split('\n').find((l) => l.trim()) ?? ''}`);
     if (base.status !== 0) {
