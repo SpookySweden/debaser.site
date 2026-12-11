@@ -2,6 +2,8 @@ import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
+import type { Cloud } from '../starfieldplus/nebulae';
+import { makeClouds } from './clouds';
 import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
@@ -28,7 +30,7 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
  * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[] };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -62,7 +64,7 @@ export function tiltOf(patch: number): number {
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
 export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains };
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius) };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
