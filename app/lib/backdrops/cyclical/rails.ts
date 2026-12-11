@@ -497,6 +497,32 @@ function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<
   return s;
 }
 
+/** The pushes of cycles whose folds were asked for (`foldsAt`), by the cycle's ripples: made once, on the first question. */
+const PUSHES = new WeakMap<Float64Array, ReturnType<typeof makePush>>();
+
+/**
+ * At what growth the web first folds at a place, the way `makeSpecies` works it out for a dot: `d1` once it reaches a sheet,
+ * `d2` once it folds the other way too (a thread or a knot); Infinity: never. OMEGA's PLACES read it at a galaxy's patch,
+ * not at a dot, so a patch's place is the same on every machine at every DETAIL (the ripples do not depend on it).
+ */
+export function foldsAt(cycle: Cycle, x: number, y: number): { d1: number; d2: number } {
+  let push = PUSHES.get(cycle.ripples);
+  if (!push) {
+    push = makePush(cycle.ripples);
+    PUSHES.set(cycle.ripples, push);
+  }
+  const amp = AMP.base * cycle.constants.gravity;
+  prepare(x, y);
+  const a = amp * read(push.txx);
+  const b = amp * read(push.txy);
+  const d = amp * read(push.tyy);
+  const mean = (a + d) / 2;
+  const spread = Math.sqrt(((a - d) / 2) * ((a - d) / 2) + b * b);
+  const l1 = mean - spread;
+  const l2 = mean + spread;
+  return { d1: l1 < 0 ? -1 / l1 : Infinity, d2: l2 < 0 ? -1 / l2 : Infinity };
+}
+
 /** Where `webAt` and `fallInto` put their answer (module scratch, so the per-frame loops allocate nothing). */
 let atX = 0;
 let atY = 0;
