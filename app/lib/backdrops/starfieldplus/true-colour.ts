@@ -1,0 +1,88 @@
+/**
+ * TRUE COLOUR (Luke, 2026-12-11: "some planets and stars are changing colour entirely at a distance, its okay sometimes for
+ * that to happen tho, like yellow to white"): a planet keeps one colour at every distance.
+ *
+ * A rocky planet you follow is drawn close up by TERRAIN, in natural land colours (Luke's "Natural, tinted"), so the dot it
+ * was from afar, in an ink of its own off the colour wheel, was often another colour altogether: a pink dot, a green world.
+ * So from afar it wears the hue of what it shows most of instead (its sea, its sand, its ice, its rock), as vivid as the ink
+ * it would have had (coordinator-1211: "Keep it as vivid as today's dots, so a system seen from afar is still a colourful
+ * one"). TERRAIN tints its land with that same ink, so worlds of one kind still come out apart, and a green world's sea and
+ * forests together give it a teal of its own. Never the mean of everything: blue sea and tan sand make a grey of neither.
+ */
+import { mix, pixel, type Palette } from '../engine';
+import { makeBodies } from './bodies';
+import type { TerrainState } from './terrain';
+import { BIOME } from './terrain/biome';
+import { hash32, stream } from './terrain/noise';
+import { paletteOf, TONES } from './terrain/palette';
+import { kindOf, lightOf, type World, type WorldKind } from './terrain/planet';
+import { UNIVERSE_SEED, type StarSystem } from './universe';
+
+type Face = readonly (readonly [number, number])[];
+/** What each kind of world shows most of: its biomes, by share. Where there are two faces, the world's own ink picks. */
+const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
+  ocean: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]]],
+  temperate: [[[BIOME.SEA, 0.5], [BIOME.DEEP, 0.5]], [[BIOME.SEA, 0.41], [BIOME.DEEP, 0.41], [BIOME.FOREST, 0.18]]],
+  desert: [[[BIOME.DUNES, 1]]],
+  ice: [[[BIOME.SEA_ICE, 0.7], [BIOME.ICE, 0.3]]],
+  volcanic: [[[BIOME.BASALT, 1]]],
+  metal: [[[BIOME.METAL, 0.6], [BIOME.MIRROR, 0.4]]],
+  airless: [[[BIOME.REGOLITH, 1]]],
+};
+/** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
+const GREY_LAND = 0.06;
+
+const red = (c: number): number => c & 255;
+const green = (c: number): number => (c >>> 8) & 255;
+const blue = (c: number): number => (c >>> 16) & 255;
+
+/** What kind of world planet `p` of system `k` is (`terrain/planet.ts`'s own roll, without making the world). */
+export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number): WorldKind {
+  ts.bodies ??= makeBodies(systems);
+  const sys = ts.bodies[k];
+  const body = sys?.bodies.find((b) => b.planet === p && b.moon === -1);
+  if (body === undefined) return 'gas';
+  let idHash = 0;
+  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
+  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))());
+}
+
+/** The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`. */
+export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number): number {
+  const faces = FACES[kind];
+  if (faces === undefined) return own;
+  const land = paletteOf({ seed: 0 } as World, palette, { world: own, sun });
+  // (A green ink's world shows its forests with its sea; any other, its sea.)
+  const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const [biome, share] of face) {
+    // (By day: half its own tone, half its lit one.)
+    const c = mix(land[biome * TONES + 2], land[biome * TONES + 3], 0.5);
+    r += red(c) * share;
+    g += green(c) * share;
+    b += blue(c) * share;
+  }
+  const most = Math.max(r, g, b);
+  const least = Math.min(r, g, b);
+  if (most - least < GREY_LAND * most) return own;
+  // Its hue, as bright and as far from grey as its own ink.
+  const top = Math.max(red(own), green(own), blue(own));
+  const low = Math.min(red(own), green(own), blue(own));
+  const at = (v: number): number => Math.round(low + ((v - least) / (most - least)) * (top - low));
+  return pixel(at(r), at(g), at(b));
+}
+
+type Kept = { kind: WorldKind; palette: Palette | null; own: number; sun: number; ink: number };
+const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();
+
+/** The colour planet `p` of system `k` is drawn in from afar: worked out once, and again only when the inks change. */
+export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette, own: number, sun: number): number {
+  let kept = KEPT.get(ts);
+  if (kept === undefined) KEPT.set(ts, (kept = new Map()));
+  let known = kept.get(k * 16 + p);
+  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), palette: null, own: 0, sun: 0, ink: 0 }));
+  if (known.palette !== palette || known.own !== own || known.sun !== sun) Object.assign(known, { palette, own, sun, ink: faceInk(known.kind, palette, own, sun) });
+  return known.ink;
+}
