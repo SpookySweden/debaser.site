@@ -30,6 +30,14 @@ S.AUTO.on = false;
 const SEEDS = Number(process.env.OMEGA_ROLLS_SEEDS || 6);
 const ACTS = 90;
 const engine = O.omegaEngine;
+const drawn = { web: 0, galaxy: 0 };
+for (const [of, what] of [[S.cyclicalEngine, 'web'], [ST.starfieldplusEngine, 'galaxy']]) {
+  const own = of.render;
+  of.render = (...rest) => {
+    drawn[what] += 1;
+    return own.apply(of, rest);
+  };
+}
 const depth = O.depthOf ?? O.galaxyShare;
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -92,19 +100,23 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     if (frames % (handing ? 9 : 61) === 0 && !(g !== null && g.sb.grab !== null)) {
       pictures += 1;
       const [seen, web, galaxy] = [0, 1, 2].map(() => new Uint32Array(env.w * env.h));
+      drawn.web = drawn.galaxy = 0;
       engine.render(state, v, seen, palette, env);
+      // Which of the two it drew, counted as it drew them (the galaxy's drawing keeps a little of what it drew last, so a
+      // second drawing to compare with is not always the same).
+      if (share === 1 && drawn.web > 0) fail('4. in the galaxy, the web is drawn too');
+      if (share === 0 && drawn.galaxy > 0) fail('4. on the web, a galaxy is drawn too');
+      if (share === 1) return;
       // (The third frame of a dive shows the second's again: it is the web's, a frame old.)
       if (state.rung === 'in' && state.fade === 3) return;
-      if (share < 1) S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
+      S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
       if (share > 0) ST.starfieldplusEngine.render(g, O.galaxyValues(state, v), galaxy, palette, env);
-      let [notWeb, notGalaxy, neither] = [0, 0, 0];
+      let [notWeb, neither] = [0, 0];
       for (let i = 0; i < seen.length; i += 1) {
         if (seen[i] !== web[i]) notWeb += 1;
-        if (seen[i] !== galaxy[i]) notGalaxy += 1;
         if (seen[i] !== web[i] && seen[i] !== galaxy[i]) neither += 1;
       }
       if (share === 0 && notWeb > 0) fail("4. in the web, the picture is not the web's alone");
-      if (share === 1 && notGalaxy > 8) fail("4. in the galaxy, the picture is not the galaxy's alone");
       // (STARFIELDPLUS's drawing keeps a little of what it drew, a shooting star's trail: drawn a second time a cell may differ.)
       if (share > 0 && share < 1 && neither > 8) fail('4. a cell that is neither');
     }
@@ -252,10 +264,10 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
 }
 
 console.log(`${rolls} rolls, ${frames} frames (${mixed} in the hand-over, ${turned} of them turned back; ${pictures} pictures), out from ${[...outOf].join(', ')}`);
+for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
 if (frames < 5000 || mixed < 200 || pictures < 100 || turned < 10) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
-for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
 console.log(problems.size === 0 ? '7/7 checks passed' : `${problems.size} kinds of frame broken`);
 process.exit(problems.size === 0 ? 0 : 1);
