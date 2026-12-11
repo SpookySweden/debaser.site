@@ -21,8 +21,18 @@ export const GRAIN_COUNT: Record<Kind, number> = { dwarf: 8000, spiral: 28000, g
 /** How much of its ink a grain shows, and the share of the grains that show each. */
 export const GRAIN_LIGHT: readonly number[] = [0.22, 0.36, 0.55, 0.85];
 export const GRAIN_SHARE: readonly number[] = [0.7, 0.22, 0.07, 0.01];
-/** Nothing nearer the heart than this many of its radii (the dark round a heart stays dark). */
-export const HEART_CLEAR = 3;
+/**
+ * Nothing nearer the heart than this many of its radii, out along the disc (just inside the edge of the hot matter round it,
+ * `starfieldplus/grand.ts`); over and under it, this much nearer. From there out it is the thickest crowd in the galaxy: a hole
+ * shows by all that is round it (Luke, 2026-12-11: a black hole "shouldnt be visible on its own glowing in a void, its supposed
+ * to be visible as a result of bending everything around it").
+ */
+export const HEART_CLEAR = 11;
+const HEART_FLAT = 1.5;
+/** Of a spiral's bulge, and of all a giant's grains: how many crowd round the heart; and out to how many times the edge of its clear. */
+const CROWD_BULGE = 0.55;
+const CROWD_GIANT = 0.16;
+const CROWD_OUT = 4.5;
 /** The dark lane inside a spiral's arm: no grain this far (radians) inside its line, from this share of the radius out. */
 export const LANE: { from: number; to: number; out: number } = { from: 0.05, to: 0.11, out: 0.25 };
 
@@ -57,8 +67,8 @@ const PLASTIC = 0.7548776662466927;
 const frac = (v: number): number => v - Math.floor(v);
 
 /** Of a spiral's grains: the bulge's share, then the arms' (the rest lie between them); of the arms', a dwarf's and a giant's, how many are in clusters, of how many. */
-const BULGE = 0.2;
-const ARMS = 0.7;
+const BULGE = 0.26;
+const ARMS = 0.79;
 const CLUSTERED: Record<Kind, number> = { spiral: 0.45, dwarf: 0.55, giant: 0.14 };
 const CLUSTERS: Record<Kind, number> = { spiral: 110, dwarf: 26, giant: 60 };
 /** Of a giant's: how many are in what it made of the galaxies it took in, in shells round it and in two streams. */
@@ -166,6 +176,12 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     const turn = armAngle(arms, Math.floor(random() * arms.arms), r, g) + normal() * off;
     return [r * Math.cos(turn), normal() * high * g, r * Math.sin(turn), way];
   };
+  /** A place in the crowd round the heart, thickest nearest it. */
+  const inCrowd = (): [number, number, number] => {
+    const [dx, dy, dz] = ball();
+    const r = clear * (0.68 + CROWD_OUT * random() ** 2.6);
+    return [dx * r, dy * r * 0.6, dz * r];
+  };
   /** A place in one of a dwarf's heaps: where, or null (past its ragged edge). */
   const inHeap = (t: number, h: number): [number, number, number] | null => {
     const lump = Math.floor(t * clumps.length) % clumps.length;
@@ -229,7 +245,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   };
   const put = (i: number, x: number, y: number, z: number, heat: number): boolean => {
     const d = Math.sqrt(x * x + y * y + z * z);
-    if (d < clear || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
+    if (x * x + z * z + y * y * HEART_FLAT * HEART_FLAT < clear * clear || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
     out.x[i] = x;
     out.y[i] = y;
     out.z[i] = z;
@@ -257,6 +273,11 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
           continue;
         }
         const part = frac(u * 53 + i * 1e-4);
+        if (clear > 0 && part >= 1 - CROWD_GIANT) {
+          const [x, y, z] = inCrowd();
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
+          continue;
+        }
         if (part < SHELLED) {
           const shell = shells[Math.floor((part / SHELLED) * SHELLS) % SHELLS];
           const at = ball();
@@ -277,7 +298,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
           continue;
         }
         const [dx, dy, dz] = ball();
-        const way = t ** 0.6 * (h < 0.3 ? 0.4 : 1);
+        const way = t ** (h < 0.3 ? 0.6 : 0.42) * (h < 0.3 ? 0.4 : 1);
         const r = RADIUS.giant * g * way;
         // Hotter toward the heart (white gold), cooler out (red).
         if (kept(way, true) && put(i, dx * r, dy * r * 0.6, dz * r, 0.05 + 0.4 * (0.6 * h + 0.4 * (1 - way)))) break;
@@ -289,9 +310,14 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         const at = inHeap(t, h);
         if (at !== null && put(i, at[0], at[1], at[2], 0.5 + 0.5 * random())) break;
       } else if (u < BULGE) {
-        // The bulge: round, squashed, red to gold; two in five of it crowded close round the heart.
+        // The bulge: round, squashed, red to gold; half of it crowded close round the heart.
+        if (clear > 0 && frac(u * 37) < CROWD_BULGE) {
+          const [x, y, z] = inCrowd();
+          if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
+          continue;
+        }
         const [dx, dy, dz] = ball();
-        const r = 800 * g * (frac(u * 37) < 0.4 ? 0.03 + 0.62 * t ** 1.25 : t ** 0.45);
+        const r = 800 * g * t ** 0.45;
         // (A bar: the bulge drawn out along it.)
         const [long, wide] = arms.bar > 0 ? [dx * r * 1.6, dz * r * 0.72] : [dx * r, dz * r];
         const [bc, bs] = arms.bar > 0 ? [Math.cos(barTurn), Math.sin(barTurn)] : [1, 0];
@@ -306,7 +332,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         if (kept(way, true) && put(i, x, y, z, 0.55 + 0.45 * random())) break;
       } else {
         // Between them: anywhere in the disc, evenly.
-        const way = t ** 0.45;
+        const way = t ** 0.5;
         const r = RADIUS.spiral * g * way;
         const turn = random() * Math.PI * 2;
         const y = normal() * (h < 0.75 ? 30 : 80) * g;
@@ -343,7 +369,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
 }
 
 /** PART 9, COLOUR CARRIED OUTWARD: how far a sun's colour reaches the grains round it, in the galaxy's units. */
-export const LIT_REACH = 420;
+export const LIT_REACH = 300;
 export const NO_SUN = 0xffff;
 
 /** The grains, each knowing the system nearest it and how near (`Grains.sun`, `glow`): once a galaxy. */
