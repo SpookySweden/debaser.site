@@ -63,6 +63,11 @@ const EXCEPTIONS = [
     value,
     why: "the asleep page (R1205-27) is shown with the site switched off, so it can't load the site's face: the phone's own monospace",
   })),
+  ...['ui-monospace', 'monospace'].map((value) => ({
+    file: 'app/offline/route.ts',
+    value,
+    why: "the OFFLINE page (R1205-23) is shown with no connection: the site's face is kept beside it, and the computer's own monospace stands in without it",
+  })),
 ];
 
 /* ------------------------------------------------------------------------------------------------ */

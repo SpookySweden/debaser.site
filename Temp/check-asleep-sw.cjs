@@ -47,6 +47,9 @@ function worker(net) {
     async keys() {
       return [...stores.keys()];
     },
+    async has(name) {
+      return stores.has(name);
+    },
     async delete(name) {
       return stores.delete(name);
     },
@@ -194,6 +197,26 @@ const upFor = (pages) => (request) => (new URL(request.url).pathname === '/aslee
     const bare2 = worker(() => site(530, 'tunnel'));
     const answer2 = await bare2.page('/m/forum');
     ok(answer2 && answer2.status === 530, '10 nothing kept and a 530: the 530 as sent');
+  }
+
+  // 10b. A browser that keeps music offline (SPEC-listen-offline.md push 4): no answer shows its OFFLINE page; SERVER off
+  // still shows the asleep page; the site up is the site's own page, always; without it, the asleep page as before.
+  {
+    let answers = () => site(200, 'the site');
+    const music = worker(upFor((request) => answers(request)));
+    await music.run('install');
+    music.stores.set('debaser-offline-v1', new Map([['/offline', site(200, 'OFFLINE PAGE')]]));
+    await music.run('activate');
+    ok(music.stores.has('debaser-offline-v1'), '10b activate leaves the OFFLINE page kept');
+    for (const address of ['/media', '/offline', '/']) ok((await (await music.page(address)).clone().text()) === 'the site', `10b site up: ${address} is the site's own, never the kept page`);
+    answers = offline;
+    ok((await (await music.page('/media')).clone().text()) === 'OFFLINE PAGE', '10b no answer: the OFFLINE page');
+    answers = () => site(530, 'tunnel');
+    ok((await (await music.page('/media')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b SERVER off: still the asleep page');
+    ok(music.stores.get('debaser-offline-v1').size === 1, '10b ...and no page was ever added to it');
+    music.stores.set('debaser-offline-v1', new Map());
+    answers = offline;
+    ok((await (await music.page('/media')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b its store empty: the asleep page');
   }
 
   // 11. The page: self-contained (nothing to fetch), the words, the key, the retry, the theme boot.

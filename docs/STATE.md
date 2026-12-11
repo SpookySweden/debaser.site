@@ -609,7 +609,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the picture (R1206-18); `drive-listen-offline` 13/13 (your room's queue offline too), `drive-card-keys` 3/3 (each red
   planted). Push 3 (KEEP ON THIS PC): in DOWNLOADS the person picks a folder of their own (Chrome, Edge, Opera); every kept
   thing is a plain file there with each playlist's .m3u8, read back if the browser loses its copies; nothing in it is ever
-  deleted or written over; `drive-listen-offline` 17/17, `check-listen-offline` 94. No database change. Proof of push 1:
+  deleted or written over. Push 4 (OPENS WITH NO CONNECTION): once something is kept, any address opened with no connection
+  shows the OFFLINE page (`app/offline/`), which lists what is kept and plays it; `drive-listen-offline` 18/18,
+  `check-listen-offline` 94. No database change. Proof of push 1:
   `check-listen-offline` 43 (18 planted bugs red), `drive-listen-offline` 6/6 on mock
   (red with made-room files left behind). Not covered: a real yt-dlp job, a real Archive host's answer to a page reading it.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with
@@ -778,8 +780,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   theme, with IT LAST ANSWERED and TRY AGAIN, when the site can't be reached; a phone with no signal is told THIS PHONE
   IS OFFLINE instead. Never inside the Android app. The worker covers the whole site, so desktop pages in that browser
   pass through it too (harmless: it acts only when the site is down). Cloudflare's own asleep page (cloudflare/asleep)
-  still answers everyone else. `keptPageFor` in public/sw.js is where DOWNLOADS' OFFLINE page (SPEC-listen-offline push
-  4) adds its branch. No database. Waiting on Luke: one look with SERVER really off (docs/phone.md).
+  still answers everyone else. In a browser that keeps music offline, no connection shows the OFFLINE page instead
+  (`keptPageFor` in public/sw.js; SPEC-listen-offline push 4). No database. Waiting on Luke: one look with SERVER really off (docs/phone.md).
 - A PHONE ROOM'S HOST CAN'T WALK AWAY UNASKED (R1202-03), live 3abc7a3b (read 2026-12-06): a phone hosting a live stream
   that leaves any way but LEAVE (a thumb-bar or top-line key, a link, ◀, the edge swipe, Android's back, the COMMS
   banner) gets NOBODY ELSE IS HERE. END THE STREAM? (or who hosts next) first; STAY stays, END STREAM goes where they were

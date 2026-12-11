@@ -272,3 +272,20 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
 - The real picker by hand (2026-12-11, a headed Edge on SERVER, which has no Chrome; the same engine): the folder picked,
   3 songs and the `.m3u8` written into it; the next visit asked again and [ OPEN IT AGAIN ] opened it; the browser cleared
   and the same folder picked again, all 3 were read back.
+
+## As built, push 4 (2026-12-11, DOWNLOADS): OPENS WITH NO CONNECTION
+- With no connection, any address opens the OFFLINE page in the reader's own theme: what the signed-in account keeps in
+  this browser, by playlist as DOWNLOADS groups it, PLAY on each thing, PLAY ALL on each group, a player along the foot
+  (BACK, PLAY, NEXT, where it is, VOL; FULL SCREEN for a video), the computer's media keys. A thing that is only in the
+  person's own folder plays if the browser still allows the folder; else [ OPEN YOUR FOLDER ].
+- Back to the site: [ TRY AGAIN ], and it asks `/api/version` every 30 s and when the computer says it is online. Nothing
+  played there: the address asked for opens by itself. Something played: "THE CONNECTION IS BACK" and [ OPEN THE SITE ],
+  so a song is never cut off.
+- The code: `app/offline/route.ts` (the page, built once, nothing to fetch) with its script `app/offline/offline-page.js`;
+  `app/lib/offline/offline-page.ts` saves it into `debaser-offline-v1` once a visit when something is kept, with whose keep
+  it may show (taken out at sign-out) and the site's lettering; `keptPageFor('no-connection')` in ANDROID's `public/sw.js`
+  hands it over, else `/asleep`. SERVER off stays `/asleep`. A desktop browser gets that worker the first time it keeps
+  something. Never in the Android app. Hand-written: Serwist would have been a dependency for one page.
+- Proof: `drive-listen-offline` 18/18, step r (red with a kept page served with a connection, the account not forgotten at
+  sign-out, the page not saved, the song cut off when the connection is back); `check-asleep-sw` 39. Not checked: a real
+  unplugged computer on the live site.

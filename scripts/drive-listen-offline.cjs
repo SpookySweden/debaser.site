@@ -38,6 +38,11 @@
  *      YouTube entry not kept and plays the SONG ONLY one in the bar, from the keep, no frame (your room's `takeNext`).
  *   m. a playlist row (R1206-14): its name reads in full beside its keys at 1366 and 390; at 390 an open row with KEPT and
  *      MATCH fits, nothing sideways.
+ * Push 4, OPENS WITH NO CONNECTION (after m):
+ *   r. with no connection, any address opens the saved OFFLINE page: what is kept, grouped as DOWNLOADS groups it, plays from
+ *      it (a song, then the next, then the video), nothing asked of anyone; the connection back while something plays: it
+ *      goes on until [ OPEN THE SITE ]; back with nothing played: the site opens by itself; with a connection, every page
+ *      is the site's own; signed out, it shows nothing of anyone's; at 390 nothing sideways.
  *   f. [ FREE SPACE ] asks first, then empties the folder (read back: no file left) and the window says nothing is kept.
  * Push 3, KEEP ON THIS PC (after f). No drive can press the browser's own picker, so it hands over a folder made in the
  * browser's own storage (a real folder handle), with a file of the person's own in it; the real picker is tried by hand.
@@ -549,6 +554,137 @@ async function playlistRow(page) {
   pass(`m. a playlist's name reads in full beside its keys at 1366 (${wide.map((one) => one.width).join(', ')} px) and 390 (${narrow.map((one) => one.width).join(', ')} px); at 390 an open row, KEPT and MATCH, page 390 wide: ${JSON.stringify(look)}`);
 }
 
+/** Asks the page until it answers with something (an asynchronous ask: waitForFunction takes its promise for a yes). */
+async function until(page, ask, ms, what) {
+  let last;
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) {
+    last = await page.evaluate(ask).catch((failure) => ({ no: failure.message }));
+    if (last.yes !== undefined) return last.yes;
+  }
+  throw new Error(`${what} (${JSON.stringify(last)})`);
+}
+
+/** r. The OFFLINE page (push 4). Real navigations, through the site's own worker. */
+async function opensOffline(page, context) {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await profile(page);
+  // Saved when the first thing was kept (step a): the page, the account, the site's lettering.
+  const saved = await until(
+    page,
+    async () => {
+      const ready = await navigator.serviceWorker.getRegistration('/');
+      if (!(await caches.has('debaser-offline-v1'))) return { no: 'no store', worker: ready?.active?.state };
+      const store = await caches.open('debaser-offline-v1');
+      const whose = await store.match('/offline/whose');
+      const names = (await store.keys()).map((one) => new URL(one.url).pathname).sort();
+      return ready?.active && whose && names.length === 3 ? { yes: [await whose.text(), names] } : { no: names, worker: ready?.active?.state };
+    },
+    60000,
+    'r. the OFFLINE page saved',
+  );
+  assert.deepEqual(saved, [OWNER.id, ['/offline', '/offline/face', '/offline/whose']], 'r. only the page, whose keep it shows and the lettering are saved');
+  // With a connection: the site's own page, through the same worker.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await page.evaluate(() => navigator.serviceWorker.controller !== null), true, 'r. the worker is in charge of the page');
+  for (const path of ['/media', '/offline-not-a-page']) {
+    const answer = await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
+    assert.equal(await page.locator('[data-offline-page]').count(), 0, `r. with a connection, ${path} is the site's own (${answer.status()})`);
+  }
+
+  await context.setOffline(true);
+  const cut = async (path) => {
+    await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.locator('html[data-offline-ready] [data-offline-page]').waitFor({ timeout: 15000 });
+    await sleep(600);
+  };
+  await cut('/media?q=anything');
+  assert.equal((await page.locator('#title').textContent()) ?? '', 'NO CONNECTION', 'r. it says so');
+  const shown = await page.evaluate(() => [...document.querySelectorAll('#kept section')].map((one) => [one.querySelector('h2').textContent, [...one.querySelectorAll('.row .name')].map((name) => name.textContent)]));
+  assert.deepEqual(shown, [['KEEP THREE', ['Old Tune', 'Tide Song']], ['KEEP ONE', ['One More']], ['KEPT ON THEIR OWN', shown[2]?.[1]]], `r. what is kept, by playlist (${JSON.stringify(shown)})`);
+  assert.equal(shown[2][1].length, 3, 'r. and the three kept on their own');
+  const dressed = await page.evaluate(() => ({ back: getComputedStyle(document.body).backgroundColor, desk: getComputedStyle(document.documentElement).getPropertyValue('--color-desktop').trim(), face: document.fonts.check("13px 'Site Face'") && [...document.fonts].some((one) => one.family.includes('Site Face') && one.status === 'loaded') }));
+  assert.ok(dressed.desk !== '' && dressed.back !== 'rgba(0, 0, 0, 0)' && dressed.face, `r. in the reader's colours and the site's lettering (${JSON.stringify(dressed)})`);
+  await page.screenshot({ path: join(SHOTS, 'offline-page-1366.png') });
+
+  // Plays, from this browser alone.
+  const asked = [];
+  const note = (request) => {
+    if (!/^(blob|data):/.test(request.url()) && !request.url().endsWith('/api/version')) asked.push(request.url());
+  };
+  page.on('request', note);
+  const playing = () => page.waitForFunction(() => { const m = document.getElementById('media'); return !m.paused && m.currentTime > 0.5 && m.currentSrc.startsWith('blob:'); }, null, { timeout: 15000 });
+  await page.locator('.row', { hasText: 'Old Tune' }).locator('button').click();
+  await playing();
+  assert.equal(await page.locator('#name').textContent(), 'Old Tune', 'r. PLAY plays the one pressed');
+  assert.equal(await page.locator('.row.on .name').textContent(), 'Old Tune', 'r. and its row is lit');
+  await page.screenshot({ path: join(SHOTS, 'offline-playing-1366.png') });
+  await page.locator('#media').evaluate((media) => { media.currentTime = media.duration - 0.3; });
+  await page.waitForFunction(() => document.getElementById('name').textContent === 'Tide Song', null, { timeout: 15000 });
+  await playing();
+  await page.locator('#play').click();
+  assert.equal(await page.locator('#media').evaluate((media) => media.paused), true, 'r. PAUSE pauses it');
+  const played = await page.evaluate(
+    (account) =>
+      new Promise((resolve) => {
+        const open = indexedDB.open('debaser.keep.v1');
+        open.onsuccess = () => {
+          const ask = open.result.transaction('index').objectStore('index').get(account);
+          ask.onsuccess = () => resolve(ask.result.filter((one) => Date.now() - Date.parse(one.playedAt) < 60000).map((one) => one.title).sort());
+        };
+      }),
+    OWNER.id,
+  );
+  assert.ok(played.includes('Old Tune') && played.includes('Tide Song'), `r. both are marked played (${played})`);
+  const video = page.locator('.row', { hasText: 'VIDEO' });
+  await video.locator('button').click();
+  await playing();
+  assert.equal(await page.locator('#media').isVisible(), true, 'r. a kept video shows its picture');
+  assert.equal(await page.locator('#full').isVisible(), true, 'r. with [ FULL SCREEN ]');
+  page.off('request', note);
+  assert.deepEqual(asked, [], 'r. and nothing is asked of anyone');
+
+  // The connection back while it plays: never cut off.
+  await context.setOffline(false);
+  await page.waitForFunction(() => document.getElementById('again').textContent === '[ OPEN THE SITE ]', null, { timeout: 45000 });
+  assert.equal(await page.locator('#title').textContent(), 'THE CONNECTION IS BACK', 'r. it says the connection is back');
+  assert.equal(await page.locator('#media').evaluate((media) => !media.paused || media.ended), true, 'r. and what plays goes on');
+  await page.screenshot({ path: join(SHOTS, 'offline-back-1366.png') });
+  await page.locator('#again').click();
+  await page.locator('[data-offline-page]').waitFor({ state: 'detached', timeout: 60000 });
+  assert.equal(new URL(page.url()).pathname, '/media', 'r. [ OPEN THE SITE ] opens the address that was asked for');
+
+  // Nothing played: the site opens by itself.
+  await context.setOffline(true);
+  await cut('/forum');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(400);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, 'r. at 390 nothing is sideways');
+  await page.screenshot({ path: join(SHOTS, 'offline-page-390.png') });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await context.setOffline(false);
+  await page.locator('[data-offline-page]').waitFor({ state: 'detached', timeout: 60000 });
+
+  // Signed out: nothing of anyone's.
+  const sessionIs = (id) => page.evaluate((owner) => {
+    const key = 'debaser.auth.mock.v1';
+    window.localStorage.setItem(key, JSON.stringify({ ...JSON.parse(window.localStorage.getItem(key)), sessionUserId: owner }));
+  }, id);
+  await sessionIs(null);
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await until(page, async () => ((await (await caches.open('debaser-offline-v1')).match('/offline/whose')) ? { no: 'still noted' } : { yes: true }), 30000, 'r. signed out: whose keep it was is forgotten');
+  await context.setOffline(true);
+  await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-offline-page]').waitFor({ timeout: 15000 });
+  await sleep(1000);
+  assert.equal(await page.locator('.row').count(), 0, 'r. signed out: nothing listed');
+  assert.match((await page.locator('#none').textContent()) ?? '', /NOBODY IS SIGNED IN/, 'r. and it says why');
+  await page.screenshot({ path: join(SHOTS, 'offline-signed-out-1366.png') });
+  await sessionIs(OWNER.id);
+  await context.setOffline(false);
+  await page.locator('[data-offline-page]').waitFor({ state: 'detached', timeout: 60000 });
+  pass('r. with no connection any address opens the OFFLINE page: what is kept, by playlist, plays (song, next, video) with nothing asked of anyone; the connection back never cuts off what plays; every page is the site\'s own otherwise; signed out it shows nothing');
+}
+
 async function run(browser) {
   const { context: browserContext, page } = await open(browser);
   await profile(page);
@@ -622,7 +758,7 @@ async function run(browser) {
   pass('e. the shrunk room: One More kept, Harbour Song let go ("1 SONG MADE ROOM: HARBOUR SONG", key and window); Private One NOT KEPT with yt-dlp\'s words');
 
   // Each on its own: one that fails is said, and the rest still run.
-  for (const [name, step] of [['g-k', playsEverywhere], ['l', queueWindow], ['m', playlistRow]]) {
+  for (const [name, step] of [['g-k', playsEverywhere], ['l', queueWindow], ['m', playlistRow], ['r', opensOffline]]) {
     try {
       await step(page, browserContext);
     } catch (failure) {

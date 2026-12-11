@@ -5,8 +5,10 @@
  *
  * It does three things and nothing else: shows a ping; opens the phone address a ping names when it is tapped; and when a
  * page cannot be loaded because the site is off (SERVER switched off: no answer at all, or the tunnel's "server down"
- * answer), shows the one page it keeps, /asleep. Every page is asked of the site first and handed back as the site sent it;
- * nothing else is cached, and nothing but page loads (no data, pictures, scripts or sockets) ever passes through here.
+ * answer), shows the one page it keeps, /asleep. With no answer at all, a browser that keeps music offline is shown its
+ * OFFLINE page instead, which the site's pages saved there (app/lib/offline/offline-page.ts; SPEC-listen-offline.md push 4).
+ * Every page is asked of the site first and handed back as the site sent it; nothing else is cached, and nothing but page
+ * loads (no data, pictures, scripts or sockets) ever passes through here.
  */
 
 const SITE = self.location.origin;
@@ -15,6 +17,9 @@ const STORE = 'debaser-asleep-v1';
 const ASLEEP = '/asleep';
 /** When the site last answered a page, for the asleep page's "IT LAST ANSWERED" line. */
 const LAST = '/asleep/last';
+/** Where a browser that keeps music offline saved its OFFLINE page (the site's pages write it; this only reads it). */
+const OFFLINE_STORE = 'debaser-offline-v1';
+const OFFLINE = '/offline';
 /** What Cloudflare's tunnel answers when the computer behind it is off or not answering (502-504, 520-527, 530). */
 const DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
@@ -51,16 +56,21 @@ async function asleepPage() {
   return (await store.match(ASLEEP)) || null;
 }
 
+async function offlinePage() {
+  if (!(await caches.has(OFFLINE_STORE))) return null;
+  return (await (await caches.open(OFFLINE_STORE)).match(OFFLINE)) || null;
+}
+
 /**
  * Which kept page a page load gets when the site can't give it one. The one place that chooses: a later page adds a
- * branch here, never a second fetch handler. Next to use it: SPEC-listen-offline.md push 4 (DOWNLOADS' OFFLINE page,
- * Luke's B1, 2026-12-06), which may send the no-connection case to OFFLINE; SERVER off stays /asleep.
- *   why 'no-connection': no answer at all (this phone offline, or the site gone without a word): today /asleep.
+ * branch here, never a second fetch handler.
+ *   why 'no-connection': no answer at all (this device offline, or the site gone without a word): OFFLINE where music is
+ *     kept in this browser (Luke's B1, 2026-12-06), else /asleep.
  *   why 'server-down': the tunnel's down answer (DOWN): /asleep.
  * Returns null when nothing is kept, so the caller hands back what it would have without the worker.
  */
 async function keptPageFor(why) {
-  if (why === 'no-connection') return asleepPage().catch(() => null);
+  if (why === 'no-connection') return (await offlinePage().catch(() => null)) || asleepPage().catch(() => null);
   if (why === 'server-down') return asleepPage().catch(() => null);
   return null;
 }

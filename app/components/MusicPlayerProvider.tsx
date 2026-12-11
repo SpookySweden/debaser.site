@@ -21,6 +21,7 @@ import { autoplayEndNote, createListenCounter, keptSrc, remembersPlay, stopsAtEn
 import { isInShell, onShellChange, onShellKey, tellPlaying } from '../lib/shell/bridge';
 import { emptyKeepStatus, keepStatus, showKeepOf, subscribeKeep } from '../lib/offline/keep-fetch';
 import { offlineWords } from '../lib/offline/keep-index';
+import { offlineSignedOut, startOfflinePage } from '../lib/offline/offline-page';
 import { isKeptNow, keptAddress, onKeepLetGo, onlineNow, playedFromKeep, startKeepPlay, subscribeOnline, thingOfAddress, wasLetGo } from '../lib/offline/keep-play';
 
 /**
@@ -634,12 +635,17 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * Played to its end untouched, HISTORY's line is written here too (a guest's included); a touched one reaches HISTORY through
    * your room, like any song.
    */
-  const listenerId = useAuth().user?.id ?? null;
+  const { user: listener, status: listenerStatus } = useAuth();
+  const listenerId = listener?.id ?? null;
   // The signed-in account's keep is read for the bar itself: no KEEP key needs to be on the page.
   useEffect(() => {
     startKeepPlay();
     showKeepOf(listenerId);
+    startOfflinePage();
   }, [listenerId]);
+  useEffect(() => {
+    if (listenerStatus === 'anonymous') offlineSignedOut();
+  }, [listenerStatus]);
   // A kept copy let go (signed out, another account, or its thing went): the bar stops it, so the next account never hears
   // this one's keep. The song stays on the bar, loaded afresh from its own address when PLAY is pressed.
   useEffect(
