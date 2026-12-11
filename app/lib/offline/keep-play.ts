@@ -9,9 +9,8 @@
 import { closeFloating, floatingState, setFloatingSwap, type FloatingAsk } from '../ui/floating-player';
 import { youtubeId } from '../watch/links';
 import { parseWebAudioSrc } from '../web/web-audio';
-import { keptFor, type KeepForm, type PlayAsk } from './keep-index';
-import { keepStatus, notePlayed, subscribeKeep } from './keep-fetch';
-import { readKeptFile } from './keep-store';
+import { keptFor, type KeepForm, type KeptThing, type PlayAsk } from './keep-index';
+import { keepStatus, keptCopy, notePlayed, subscribeKeep } from './keep-fetch';
 
 type Ready = { account: string; file: string; address: string };
 const ready = new Map<string, Ready>();
@@ -48,23 +47,34 @@ function stopLetGo(): void {
   for (const listener of goneListeners) listener();
 }
 
+/** Which copy plays: the browser's file, or the one in the person's folder when it is only there. */
+const copyName = (one: KeptThing): string => (one.pcOnly === true ? `pc/${one.pc}` : one.file);
+
+/** An address held for a copy that still reads (one from the folder does after it is copied into the browser too). */
+const sameCopy = (file: string, one: KeptThing): boolean => file === copyName(one) || (one.pc !== undefined && file === `pc/${one.pc}`);
+
 /** Keeps the table in step with the keep shown now. */
 function follow(): void {
   const status = keepStatus();
   const account = status.account;
-  const wanted = new Map(status.kept.map((one) => [one.key, one.file]));
+  const pcReady = status.pc.state === 'on';
+  const wanted = new Map(status.kept.filter((one) => one.pcOnly !== true || pcReady).map((one) => [one.key, one]));
   const before = gone.size;
-  for (const [key, one] of [...ready.entries()]) if (one.account !== account || wanted.get(key) !== one.file) letGo(key);
+  for (const [key, one] of [...ready.entries()]) {
+    const now = wanted.get(key);
+    if (one.account !== account || now === undefined || !sameCopy(one.file, now)) letGo(key);
+  }
   if (gone.size !== before) stopLetGo();
   if (account === null) return;
-  for (const [key, file] of wanted) {
+  for (const [key, thing] of wanted) {
     if (ready.has(key) || reading.has(key)) continue;
     reading.add(key);
-    void readKeptFile(account, file)
+    const file = copyName(thing);
+    void keptCopy(account, thing)
       .then((blob) => {
         // Still this account's, still this file: the keep may have moved on while it was read.
         const still = keepStatus();
-        if (blob === null || still.account !== account || !still.kept.some((one) => one.key === key && one.file === file)) return;
+        if (blob === null || still.account !== account || !still.kept.some((one) => one.key === key && copyName(one) === file)) return;
         letGo(key);
         ready.set(key, { account, file, address: URL.createObjectURL(blob) });
       })
@@ -112,16 +122,16 @@ export function keptVideoOf(next: Pick<FloatingAsk, 'id' | 'player' | 'room'>): 
 export function keptAddress(ask: PlayAsk, want: KeepForm): { address: string; key: string } | null {
   const status = keepStatus();
   if (status.account === null) return null;
-  const one = keptFor(status.kept, ask, want);
+  const one = keptFor(status.kept, ask, want, status.pc.state === 'on');
   if (one === undefined) return null;
   const got = ready.get(one.key);
-  return got !== undefined && got.file === one.file && got.account === status.account ? { address: got.address, key: one.key } : null;
+  return got !== undefined && sameCopy(got.file, one) && got.account === status.account ? { address: got.address, key: one.key } : null;
 }
 
 /** True when this is kept for the shown account (the KEPT mark; the file need not be read yet). */
 export function isKeptNow(ask: PlayAsk, want: KeepForm): boolean {
   const status = keepStatus();
-  return status.account !== null && keptFor(status.kept, ask, want) !== undefined;
+  return status.account !== null && keptFor(status.kept, ask, want, status.pc.state === 'on') !== undefined;
 }
 
 /** A play from the keep: marked played (once a minute at most for one thing, so a replayed song writes once). */

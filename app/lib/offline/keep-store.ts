@@ -92,6 +92,50 @@ export async function writeSeen(accountId: string, seen: Record<string, string[]
   await set(`${accountId}|seen`, seen, db);
 }
 
+// KEEP ON THIS PC (push 3): the folder the person picked, by account, and what they let go since the folder was last written.
+
+/** A picked folder, as the browser hands it over: kept in IndexedDB (the pattern of seeing/extension-store.ts). */
+export type PickedFolder = FileSystemDirectoryHandle & {
+  queryPermission?: (how: { mode: 'readwrite' }) => Promise<PermissionState>;
+  requestPermission?: (how: { mode: 'readwrite' }) => Promise<PermissionState>;
+};
+
+export async function readPcFolder(accountId: string): Promise<PickedFolder | null> {
+  const db = indexDb();
+  if (db === null || accountId === '') return null;
+  try {
+    const raw: unknown = await get(`${accountId}|pc`, db);
+    return raw !== null && typeof raw === 'object' && typeof (raw as PickedFolder).getFileHandle === 'function' ? (raw as PickedFolder) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writePcFolder(accountId: string, picked: PickedFolder | null): Promise<void> {
+  const db = indexDb();
+  if (db === null || accountId === '') return;
+  if (picked === null) await del(`${accountId}|pc`, db);
+  else await set(`${accountId}|pc`, picked, db);
+}
+
+/** The keys let go since the folder was last written (its browser may not have allowed it then): never read back from it. */
+export async function readPcLetGo(accountId: string): Promise<string[]> {
+  const db = indexDb();
+  if (db === null || accountId === '') return [];
+  try {
+    const raw: unknown = await get(`${accountId}|pc-let-go`, db);
+    return Array.isArray(raw) ? raw.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function writePcLetGo(accountId: string, keysGone: readonly string[]): Promise<void> {
+  const db = indexDb();
+  if (db === null || accountId === '') return;
+  await set(`${accountId}|pc-let-go`, [...new Set(keysGone)], db);
+}
+
 type Writable ={ write: (chunk: unknown) => Promise<void>; close: () => Promise<void> } & WritableStream<Uint8Array>;
 type FileHandle = FileSystemFileHandle & { createWritable?: () => Promise<Writable> };
 

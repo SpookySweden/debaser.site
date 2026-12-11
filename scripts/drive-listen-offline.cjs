@@ -39,6 +39,15 @@
  *   m. a playlist row (R1206-14): its name reads in full beside its keys at 1366 and 390; at 390 an open row with KEPT and
  *      MATCH fits, nothing sideways.
  *   f. [ FREE SPACE ] asks first, then empties the folder (read back: no file left) and the window says nothing is kept.
+ * Push 3, KEEP ON THIS PC (after f). No drive can press the browser's own picker, so it hands over a folder made in the
+ * browser's own storage (a real folder handle), with a file of the person's own in it; the real picker is tried by hand.
+ *   n. [ KEEP ON THIS PC ]: what is kept, and then a playlist as it is kept, are plain files in the folder by their names,
+ *      the .m3u8 beside them; the person's own file of the same name is untouched; a song that makes room in the browser
+ *      stays, ON THIS PC, and plays from the folder;
+ *   o. the browser's space cleared (index, files and folder handle all gone): pressing it again on the same folder reads
+ *      everything back, the list too, and copies back into the browser what its room holds;
+ *   p. the browser asking again: [ OPEN IT AGAIN ]; until pressed, what is only there is not marked KEPT; FREE SPACE keeps
+ *      what is in the folder; [ STOP ] forgets it, every file staying; a browser that can't (Firefox) says so.
  * Pictures at 1366 in the shots folder.
  */
 const assert = require('node:assert/strict');
@@ -183,6 +192,20 @@ async function open(browser) {
       return play.apply(this, rest);
     };
   });
+  // KEEP ON THIS PC: the picker answered with a folder in the browser's own storage; the permission as the drive says.
+  await context.addInitScript(() => {
+    if (sessionStorage.getItem('drive.noPicker') !== null) {
+      delete window.showDirectoryPicker;
+      delete Window.prototype.showDirectoryPicker;
+      return;
+    }
+    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('My Music', { create: true });
+    FileSystemHandle.prototype.queryPermission = async () => (sessionStorage.getItem('drive.asks') === null ? 'granted' : 'prompt');
+    FileSystemHandle.prototype.requestPermission = async () => {
+      sessionStorage.removeItem('drive.asks');
+      return 'granted';
+    };
+  });
   const page = await context.newPage();
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.setDefaultNavigationTimeout(180000);
@@ -268,7 +291,7 @@ async function putInKeep(page, { thingId, form, title, url, bytes, file }) {
       text(0, 'RIFF'); view.setUint32(4, bytes - 8, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
       view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
       text(36, 'data'); view.setUint32(40, bytes - 44, true);
-      const folder = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('keep')).getDirectoryHandle(owner);
+      const folder = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('keep', { create: true })).getDirectoryHandle(owner, { create: true });
       const writer = await (await folder.getFileHandle(file, { create: true })).createWritable();
       await writer.write(body);
       await writer.close();
@@ -431,22 +454,33 @@ async function playsEverywhere(page, context) {
   pass('k. signing out lets the keep go: the bar and the floating player stop, the recording\'s and the video\'s blob addresses no longer read');
 }
 
+const fillQueue = (page, rows) =>
+  page.evaluate(({ owner, rows }) => {
+    const all = JSON.parse(window.localStorage.getItem('debaser.watch.v1'));
+    const room = all.rooms.find((one) => one.origin === 'music' && one.originalHostId === owner);
+    const at = new Date().toISOString();
+    all.queue = all.queue.filter((entry) => entry.roomId !== room.id);
+    all.rooms = all.rooms.map((one) => (one.id === room.id ? { ...one, currentEntryId: null, isPlaying: false } : one));
+    rows.forEach((link, position) => all.queue.push({ id: crypto.randomUUID(), roomId: room.id, position, inQueue: true, mediaItemId: null, link, series: null, addedBy: owner, addedAt: at, playedAt: null, playIndex: null }));
+    window.localStorage.setItem('debaser.watch.v1', JSON.stringify(all));
+  }, { owner: OWNER.id, rows });
+
+/** The site's song plays in the bar (PLAY repeats it, a second press ends the repeat): what comes next is the queue. */
+async function shelfSongPlays(page) {
+  await page.waitForFunction(() => document.querySelector('button[aria-label="Next track"]')?.disabled === false, null, { timeout: 15000 });
+  const key = page.locator('button[aria-label="Next track"]').locator('xpath=preceding-sibling::span[1]//button');
+  await key.click();
+  await page.waitForFunction(() => [...document.querySelectorAll('audio'), ...(window.__driveMedia ?? [])].some((one) => /shelf/.test(one.currentSrc) && !one.paused && one.currentTime > 1), null, { timeout: 15000 });
+  await key.click();
+  assert.equal(((await key.textContent()) ?? '').replace(/[^A-Za-z]/g, ''), 'Playing', 'the bar plays, not repeating');
+}
+
 /** l. The QUEUE window's KEPT marks, and your room's queue playing the keep with no connection (takeNext). */
 async function queueWindow(page, context) {
   await profile(page);
   await putInKeep(page, { thingId: `youtube:${YT_SONG}`, form: 'audio', title: 'Song Only', url: `https://www.youtube.com/watch?v=${YT_SONG}`, bytes: SONG_BYTES, file: 'drive-kept-song-only.wav' });
   await page.waitForFunction((owner) => (JSON.parse(window.localStorage.getItem('debaser.watch.v1') ?? '{}').rooms ?? []).some((room) => room.origin === 'music' && room.originalHostId === owner), OWNER.id, { timeout: 30000 });
-  const fill = (rows) =>
-    page.evaluate(({ owner, rows }) => {
-      const all = JSON.parse(window.localStorage.getItem('debaser.watch.v1'));
-      const room = all.rooms.find((one) => one.origin === 'music' && one.originalHostId === owner);
-      const at = new Date().toISOString();
-      all.queue = all.queue.filter((entry) => entry.roomId !== room.id);
-      all.rooms = all.rooms.map((one) => (one.id === room.id ? { ...one, currentEntryId: null, isPlaying: false } : one));
-      rows.forEach((link, position) => all.queue.push({ id: crypto.randomUUID(), roomId: room.id, position, inQueue: true, mediaItemId: null, link, series: null, addedBy: owner, addedAt: at, playedAt: null, playIndex: null }));
-      window.localStorage.setItem('debaser.watch.v1', JSON.stringify(all));
-    }, { owner: OWNER.id, rows });
-  await fill([
+  await fillQueue(page, [
     { url: 'https://www.youtube.com/watch?v=notKeptVid1', kind: 'youtube', title: 'A Video Not Kept' },
     { url: `https://www.youtube.com/watch?v=${YT_SONG}`, kind: 'youtube', title: 'Song Only' },
     { url: `/api/web/audio/internet_archive/${IA_KEPT}/0`, kind: 'audio', title: 'A Kept Recording' },
@@ -465,14 +499,7 @@ async function queueWindow(page, context) {
   assert.deepEqual(marks, [false, true, true, false, true], `l. KEPT on the SONG ONLY video, the kept recording and the kept video only (${JSON.stringify(marks)})`);
   const cut = await rows.evaluateAll((all) => all.map((row) => [...row.children].every((one) => one.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1)));
   assert.ok(cut.every(Boolean), 'and no row runs out of the window');
-  await page.waitForFunction(() => document.querySelector('button[aria-label="Next track"]')?.disabled === false, null, { timeout: 15000 });
-  // The site's song plays (the bar's key: PLAY repeats it, a second press ends the repeat), then the connection drops: the
-  // bar goes on to your room's queue.
-  const key = page.locator('button[aria-label="Next track"]').locator('xpath=preceding-sibling::span[1]//button');
-  await key.click();
-  await page.waitForFunction(() => [...document.querySelectorAll('audio'), ...(window.__driveMedia ?? [])].some((one) => /shelf/.test(one.currentSrc) && !one.paused && one.currentTime > 1), null, { timeout: 15000 });
-  await key.click();
-  assert.equal(((await key.textContent()) ?? '').replace(/[^A-Za-z]/g, ''), 'Playing', 'the bar plays, not repeating');
+  await shelfSongPlays(page);
   await context.setOffline(true);
   const song = await playingFromKeep(page, 'audio', 'l. the queue, offline');
   assert.ok(Math.abs(song.length - secondsOf(SONG_BYTES)) < 0.5, `the SONG ONLY video plays in the bar (${song.length} s)`);
@@ -485,7 +512,7 @@ async function queueWindow(page, context) {
   assert.equal(on, 'Song Only', 'and it is what your room has on: the video not kept was passed over');
   await context.setOffline(false);
   await sleep(1000);
-  await fill([]);
+  await fillQueue(page, []);
   pass('l. the QUEUE window: KEPT on the kept song, the kept video and the SONG ONLY one, on nothing else; the connection dropped under a song, the bar passes over the video not kept and plays the SONG ONLY one from the keep, no frame');
 }
 
@@ -621,6 +648,142 @@ async function run(browser) {
   assert.deepEqual(await folder(page), [], 'the folder is empty, read back');
   assert.equal(((await kept.locator('[data-kept-room]').textContent()) ?? '').trim(), '0 KB OF 700 KB', 'the room is empty');
   pass('f. [ FREE SPACE ] asks first, then every kept file goes (the folder read back empty) and the window says nothing is kept');
+
+  await onThisPc(page, browserContext).catch(async (failure) => {
+    await page.screenshot({ path: join(SHOTS, 'failed-pc-1366.png') }).catch(() => undefined);
+    throw failure;
+  });
+}
+
+/** The person's folder as it is: each file's name, its size, and its words for the small ones. */
+const pcFiles = (page) =>
+  page.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('My Music', { create: true });
+    const out = {};
+    for await (const [name, handle] of dir.entries()) {
+      const file = await handle.getFile();
+      out[name] = file.size < 4096 ? await file.text() : file.size;
+    }
+    return out;
+  });
+const sounds = (files) => Object.keys(files).filter((name) => name !== 'debaser-kept.json' && !name.endsWith('.m3u8')).sort();
+
+async function openDownloads(page) {
+  const kept = page.locator('[data-kept-offline]');
+  if ((await kept.count()) === 0) await page.keyboard.press('Control+j');
+  await kept.waitFor({ timeout: 15000 });
+  await kept.locator('[data-kept-pc]').waitFor({ timeout: 15000 });
+  return kept;
+}
+const pcWords = (page, wanted) => page.waitForFunction((words) => (document.querySelector('[data-kept-pc-words]')?.textContent ?? '').includes(words), wanted, { timeout: 30000 });
+const rowsKept = (page) => page.locator('[data-kept-thing]').evaluateAll((rows) => rows.map((row) => [row.getAttribute('title'), row.querySelector('[data-kept-pc-only]') !== null]).sort());
+
+async function onThisPc(page, context) {
+  const own = "the person's own old tune";
+  await page.evaluate(async (text) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('My Music', { create: true });
+    const writer = await (await dir.getFileHandle('Old Tune.wav', { create: true })).createWritable();
+    await writer.write(text);
+    await writer.close();
+  }, own);
+  await putInKeep(page, { thingId: `internet_archive:${IA_KEPT}`, form: 'audio', title: 'A Mock Recording', url: `https://archive.org/details/${IA_KEPT}`, bytes: AUDIO_BYTES, file: 'drive-kept-sound.wav' });
+
+  // n. Picked: what is kept goes there; a playlist kept after goes there as it is kept.
+  await profile(page);
+  let kept = await openDownloads(page);
+  assert.equal(((await kept.locator('[data-kept-pc-pick]').textContent()) ?? '').trim(), '[ KEEP ON THIS PC ]', 'the key');
+  await page.screenshot({ path: join(SHOTS, 'pc-key-1366.png') });
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, 'THE FOLDER "My Music" · 1 FILE · 120 KB');
+  assert.deepEqual(sounds(await pcFiles(page)), ['A Mock Recording.wav', 'Old Tune.wav'], 'what was kept already is in the folder');
+  await page.keyboard.press('Control+j');
+  const three = page.locator('[data-playlist="Keep Three"]');
+  await three.locator('[data-playlist-keep]').click();
+  await page.waitForFunction(() => document.querySelector('[data-playlist="Keep Three"] [data-playlist-keep]')?.getAttribute('data-playlist-keep') === 'all', null, { timeout: 30000 });
+  kept = await openDownloads(page);
+  await pcWords(page, '4 FILES');
+  let files = await pcFiles(page);
+  assert.deepEqual(sounds(files), ['A Mock Recording.wav', 'Harbour Song.m4a', 'Old Tune (2).wav', 'Old Tune.wav', 'Tide Song.wav'], 'each kept song is a file by its name');
+  assert.equal(files['Old Tune.wav'], own, "the person's own file of the same name is untouched");
+  assert.deepEqual([files['Harbour Song.m4a'], files['Old Tune (2).wav'], files['Tide Song.wav']], [300 * KB, 200 * KB, 150 * KB], 'each its size');
+  assert.equal(files['Keep Three.m3u8'], '#EXTM3U\n#PLAYLIST:Keep Three\n#EXTINF:-1,Harbour Song\nHarbour Song.m4a\n#EXTINF:-1,Old Tune\nOld Tune (2).wav\n#EXTINF:-1,Tide Song\nTide Song.wav\n', 'the playlist beside them, naming them in order');
+  // The room (700 KB): the recording made room, and is still kept, from the folder.
+  assert.deepEqual(await rowsKept(page), [['A Mock Recording', true], ['Harbour Song', false], ['Old Tune', false], ['Tide Song', false]], 'the one that made room stays in the list, ON THIS PC');
+  assert.equal(((await kept.locator('[data-kept-room]').textContent()) ?? '').trim(), '650 KB OF 700 KB', 'and takes none of the room');
+  await page.screenshot({ path: join(SHOTS, 'pc-on-1366.png') });
+  // With no connection, your room's queue plays it from the folder.
+  await fillQueue(page, [{ url: `/api/web/audio/internet_archive/${IA_KEPT}/0`, kind: 'audio', title: 'A Kept Recording' }]);
+  await page.goto(`${BASE}/forum?queues=1`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-dock-window="queue"] [data-watch-queue] [data-kept-mark]').waitFor({ timeout: 60000 });
+  await shelfSongPlays(page);
+  await context.setOffline(true);
+  const one = await playingFromKeep(page, 'audio', 'n. the recording only in the folder');
+  assert.ok(Math.abs(one.length - secondsOf(AUDIO_BYTES)) < 0.5, `its file in the folder is the one playing (${one.length} s)`);
+  await context.setOffline(false);
+  await sleep(1000);
+  await fillQueue(page, []);
+  pass('n. [ KEEP ON THIS PC ]: what is kept, and a playlist as it is kept, are files in the folder by their names with Keep Three.m3u8 beside them; the person\'s own Old Tune.wav untouched; the one that made room stays, ON THIS PC, and plays from the folder');
+
+  // o. The browser's space cleared: index, files and the folder's handle.
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('keep', { recursive: true });
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('debaser.keep.v1');
+      open.onsuccess = () => {
+        const cleared = open.result.transaction('index', 'readwrite').objectStore('index').clear();
+        cleared.onsuccess = resolve;
+        cleared.onerror = reject;
+      };
+      open.onerror = reject;
+    });
+  });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await sleep(2000);
+  kept = await openDownloads(page);
+  await kept.locator('[data-kept-empty]').waitFor({ timeout: 15000 });
+  await kept.locator('[data-kept-pc-pick]').click();
+  await kept.locator('[data-kept-pc-said]').waitFor({ timeout: 30000 });
+  assert.equal(((await kept.locator('[data-kept-pc-said]').textContent()) ?? '').trim(), '4 READ BACK FROM YOUR FOLDER.', 'it says what came back');
+  assert.deepEqual((await rowsKept(page)).map(([title]) => title), ['A Mock Recording', 'Harbour Song', 'Old Tune', 'Tide Song'], 'all four are kept again');
+  assert.equal(((await kept.locator(`[data-kept-group="${OWNER.id}:KEEP-THREE"] h4`).textContent()) ?? '').trim(), 'KEEP THREE', 'the playlist by its name');
+  const held = (await sizesOf(page)).reduce((sum, bytes) => sum + bytes, 0);
+  const onlyThere = (await rowsKept(page)).filter(([, only]) => only).length;
+  assert.ok(held > 400 * KB && held <= 700 * KB, `copied back into the browser as far as its room goes (${held / KB} KB)`);
+  assert.equal(onlyThere, 1, 'the one that did not fit plays from the folder');
+  assert.deepEqual(sounds(await pcFiles(page)), sounds(files), 'nothing was put there twice');
+  await page.screenshot({ path: join(SHOTS, 'pc-read-back-1366.png') });
+  pass(`o. the browser's space cleared: [ KEEP ON THIS PC ] on the same folder reads back all four and the playlist, ${Math.round(held / KB)} KB of it into the browser again, the rest from the folder`);
+
+  // p. The browser asks again on a later visit; then FREE SPACE and STOP; then a browser that can't.
+  await page.evaluate(() => sessionStorage.setItem('drive.asks', '1'));
+  await profile(page);
+  kept = await openDownloads(page);
+  await pcWords(page, 'THE BROWSER ASKS YOU ONCE MORE');
+  await page.screenshot({ path: join(SHOTS, 'pc-asks-1366.png') });
+  await kept.locator('[data-kept-pc-open]').click();
+  await pcWords(page, '4 FILES');
+  const before = sounds(await pcFiles(page));
+  await kept.locator('[data-kept-free]').click();
+  await kept.locator('[data-kept-free]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-kept-pc-only]').length === 4, null, { timeout: 15000 });
+  assert.equal(((await kept.locator('[data-kept-room]').textContent()) ?? '').trim(), '0 KB OF 700 KB', 'FREE SPACE empties the browser');
+  assert.deepEqual(await folder(page), [], 'its folder of the keep is empty');
+  assert.equal(await kept.locator('[data-kept-free]').count(), 0, 'nothing left to free');
+  await page.screenshot({ path: join(SHOTS, 'pc-only-1366.png') });
+  await kept.locator('[data-kept-pc-stop]').click();
+  await kept.locator('[data-kept-pc-stop]').click();
+  await kept.locator('[data-kept-empty]').waitFor({ timeout: 15000 });
+  assert.equal(await kept.locator('[data-kept-pc-pick]').count(), 1, 'STOP: the key is back');
+  assert.deepEqual(sounds(await pcFiles(page)), before, 'and every file in the folder stays');
+  await page.evaluate(() => sessionStorage.setItem('drive.noPicker', '1'));
+  await profile(page);
+  kept = await openDownloads(page);
+  assert.equal(await kept.locator('[data-kept-pc]').getAttribute('data-kept-pc'), 'unable', 'a browser without the picker');
+  assert.match((await kept.locator('[data-kept-pc]').textContent()) ?? '', /NEEDS CHROME, EDGE OR OPERA.*\[ DOWNLOAD \].*ZIP/, 'says so, and the way that works there');
+  await page.screenshot({ path: join(SHOTS, 'pc-unable-1366.png') });
+  pass('p. [ OPEN IT AGAIN ] when the browser asks again; FREE SPACE leaves the four ON THIS PC; [ STOP ] leaves every file there; a browser that can\'t write to a folder says so, with the zip');
 }
 
 (async () => {

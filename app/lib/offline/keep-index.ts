@@ -37,6 +37,10 @@ export type KeptThing = {
   own: boolean;
   /** Its file's name in this account's folder of the keep. */
   file: string;
+  /** KEEP ON THIS PC (push 3): its file's name in the folder the person picked, when it is there too. */
+  pc?: string;
+  /** Only in that folder: no copy in the browser (it made room, FREE SPACE, or bigger than the room). Never without `pc`. */
+  pcOnly?: true;
 };
 
 /** The words when the browser would not promise to keep the space (navigator.storage.persist() said no). */
@@ -47,11 +51,16 @@ export function keepKey(accountId: string, thingId: string, form: KeepForm): str
 }
 
 const isText = (value: unknown, most = 2000): value is string => typeof value === 'string' && value !== '' && value.length <= most;
+/** A file's name in the person's folder that the site itself would have written: one name, no path, nothing hidden. */
+const isPcName = (value: unknown): value is string => isText(value, 200) && !/[\\/:*?"<>|\u0000-\u001f]/.test(value) && !value.startsWith('.');
+/** No thing is bigger than this, in the browser or a folder (DOWNLOAD's own limit is 4 GB). */
+const MOST_BYTES = 1024 ** 4;
 const isTime = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
 /**
  * This account's entries from whatever the store held: anything malformed, another account's, a repeat, a size that
- * is not a whole number of bytes or is bigger than the room, or a file name that could leave the folder, is dropped.
+ * is not a whole number of bytes or is bigger than the room (one only in the person's own folder may be), or a file
+ * name that could leave the folder, is dropped.
  */
 export function readKeepIndex(raw: unknown, accountId: string): KeptThing[] {
   if (!Array.isArray(raw) || accountId === '') return [];
@@ -62,13 +71,16 @@ export function readKeepIndex(raw: unknown, accountId: string): KeptThing[] {
     const e = entry as Record<string, unknown>;
     if (e.accountId !== accountId) continue;
     if (!isText(e.thingId) || (e.form !== 'audio' && e.form !== 'video') || !isText(e.url) || !isTime(e.keptAt) || !isTime(e.playedAt)) continue;
-    if (typeof e.bytes !== 'number' || !Number.isInteger(e.bytes) || e.bytes < 0 || e.bytes > KEEP_ROOM_BYTES) continue;
+    const pc = isPcName(e.pc) ? e.pc : undefined;
+    const pcOnly = e.pcOnly === true;
+    if (pcOnly && pc === undefined) continue;
+    if (typeof e.bytes !== 'number' || !Number.isInteger(e.bytes) || e.bytes < 0 || e.bytes > (pcOnly ? MOST_BYTES : KEEP_ROOM_BYTES)) continue;
     if (!isText(e.file, 200) || !/^[A-Za-z0-9._-]+$/.test(e.file) || e.file.startsWith('.')) continue;
     const key = keepKey(accountId, e.thingId, e.form);
     if (e.key !== key || seen.has(key)) continue;
     seen.add(key);
     const lists = Array.isArray(e.lists) ? [...new Set(e.lists.filter((id): id is string => isText(id, 300)))] : [];
-    out.push({ key, accountId, thingId: e.thingId, form: e.form, title: typeof e.title === 'string' ? e.title.slice(0, 300) : '', url: e.url, bytes: e.bytes, keptAt: e.keptAt, playedAt: e.playedAt, lists, own: e.own === true || lists.length === 0, file: e.file });
+    out.push({ key, accountId, thingId: e.thingId, form: e.form, title: typeof e.title === 'string' ? e.title.slice(0, 300) : '', url: e.url, bytes: e.bytes, keptAt: e.keptAt, playedAt: e.playedAt, lists, own: e.own === true || lists.length === 0, file: e.file, ...(pc === undefined ? {} : { pc }), ...(pcOnly ? { pcOnly: true as const } : {}) });
   }
   return out;
 }
@@ -77,14 +89,28 @@ export function keptBytes(kept: readonly KeptThing[]): number {
   return kept.reduce((sum, one) => sum + one.bytes, 0);
 }
 
+/** What the kept things take in the browser's own room: one only in the person's folder takes none of it. */
+export function browserBytes(kept: readonly KeptThing[]): number {
+  return keptBytes(kept.filter((one) => one.pcOnly !== true));
+}
+
+/** Taken out of the browser to make room: one that is in the person's folder too stays kept, from there; the rest go. */
+export function outOfBrowser(kept: readonly KeptThing[], going: readonly KeptThing[]): { kept: KeptThing[]; gone: KeptThing[] } {
+  const keys = new Set(going.map((one) => one.key));
+  return {
+    kept: kept.flatMap((one) => (!keys.has(one.key) ? [one] : one.pc === undefined ? [] : [{ ...one, pcOnly: true as const }])),
+    gone: going.filter((one) => one.pc === undefined),
+  };
+}
+
 /**
  * Making room for `incoming` bytes: the things played longest ago go first (kept longest ago breaks a tie), never one
  * in `protect` (what this same keep is adding). `fits` is false when even letting every other thing go would not do.
  */
 export function makeRoom(kept: readonly KeptThing[], incoming: number, protect: ReadonlySet<string> = new Set(), room: number = KEEP_ROOM_BYTES): { fits: boolean; letGo: KeptThing[] } {
-  let used = keptBytes(kept);
+  let used = browserBytes(kept);
   if (used + incoming <= room) return { fits: true, letGo: [] };
-  const order = kept.filter((one) => !protect.has(one.key)).sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || Date.parse(a.keptAt) - Date.parse(b.keptAt));
+  const order = kept.filter((one) => one.pcOnly !== true && !protect.has(one.key)).sort((a, b) => Date.parse(a.playedAt) - Date.parse(b.playedAt) || Date.parse(a.keptAt) - Date.parse(b.keptAt));
   const letGo: KeptThing[] = [];
   for (const one of order) {
     if (used + incoming <= room) break;
@@ -181,9 +207,11 @@ export type PlayAsk = { url?: string | null; thingId?: string | null };
 /**
  * The kept copy a player plays instead, or undefined. Found by the thing's id first (a YouTube video is one id wherever
  * it was kept), else by the address it plays from. The music bar (`audio`) takes SONG ONLY first, then a kept VIDEO (its
- * sound plays the same); the floating player (`video`) takes only a kept VIDEO: SONG ONLY has no picture.
+ * sound plays the same); the floating player (`video`) takes only a kept VIDEO: SONG ONLY has no picture. A thing only
+ * in the person's folder counts when the site may read that folder now (`pcReady`).
  */
-export function keptFor(kept: readonly KeptThing[], ask: PlayAsk, want: KeepForm): KeptThing | undefined {
+export function keptFor(all: readonly KeptThing[], ask: PlayAsk, want: KeepForm, pcReady = false): KeptThing | undefined {
+  const kept = pcReady ? all : all.filter((one) => one.pcOnly !== true);
   const forms: KeepForm[] = want === 'audio' ? ['audio', 'video'] : ['video'];
   const id = ask.thingId ?? null;
   const url = ask.url ?? null;

@@ -1,7 +1,7 @@
 /*
  * LISTEN OFFLINE push 1, KEEP OFFLINE (SPEC-listen-offline.md, card R1205-23; Luke, 2026-12-06: "1a, but it can also be
  * kept on their pc in their file system if they want to prevent wiping"; "A1: share the 2 GB"). The keep's index, pure.
- *   npx tsc app/lib/offline/keep-index.ts --outDir Temp/out-listen-offline --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
+ *   npx tsc app/lib/offline/keep-index.ts app/lib/offline/keep-folder.ts --strict --outDir Temp/out-listen-offline --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *   npx tsc app/lib/ui/floating-player.ts app/lib/web/hover-preview.ts --outDir Temp/out-listen-offline --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *
  * - the index is per account: another account's entries, junk, repeats, a size over the room, a file name that could
@@ -14,6 +14,9 @@
  *   another playlist still holds them
  * - push 2: a kept video swapped into the floating player is still "a video plays" for the MEDIA window's no-preview rule
  *   (media-window's `videoPlaying`, read through the floating player's entry and clock), and pausing its <video> pauses it
+ * - push 3, KEEP ON THIS PC: a made-up folder written and read: names any disk takes, a file of the person's own never
+ *   written over and none ever deleted, each playlist's .m3u8 naming the files beside it in the list's order, the folder
+ *   read back after the browser lost everything (this account's only, never what was let go), a full disk, a folder gone
  */
 const path = require('node:path');
 
@@ -185,4 +188,141 @@ floating.closeFloating();
 ok(!aVideoPlays(), 'closed: nothing plays');
 floating.setFloatingSwap(null);
 
-console.log(`check-listen-offline: ${passed} passed`);
+// Push 3, KEEP ON THIS PC: the folder's writer and reader, on a made-up folder.
+const pc = require(path.join(OUT, 'lib', 'offline', 'keep-folder.js'));
+
+/** A folder as the browser hands one over, in memory: names compared as Windows does, every write and removal noted. */
+function madeUpFolder(files = {}) {
+  const held = new Map(Object.entries(files).map(([name, text]) => [name.toLowerCase(), { name, bytes: Buffer.from(text) }]));
+  const dir = { wrote: [], removed: [], room: Infinity, broken: null, held };
+  const trouble = (name) => Object.assign(new Error(name), { name });
+  dir.keys = async function* keys() {
+    if (dir.broken || dir.unlisted) throw trouble(dir.broken ?? dir.unlisted);
+    for (const one of held.values()) yield one.name;
+  };
+  dir.removeEntry = async (name) => {
+    dir.removed.push(name);
+    held.delete(name.toLowerCase());
+  };
+  dir.getFileHandle = async (name, how = {}) => {
+    if (dir.broken) throw trouble(dir.broken);
+    if (/[\\/:*?"<>|]/.test(name) || /^\./.test(name) || /[. ]$/.test(name)) throw trouble('TypeError');
+    const key = name.toLowerCase();
+    if (!held.has(key)) {
+      if (!how.create) throw trouble('NotFoundError');
+      held.set(key, { name, bytes: Buffer.alloc(0) });
+    }
+    return {
+      getFile: async () => new Blob([held.get(key).bytes]),
+      createWritable: async () => {
+        dir.wrote.push(name);
+        const parts = [];
+        return new WritableStream({
+          write(chunk) {
+            if (parts.reduce((sum, one) => sum + one.length, 0) + chunk.length > dir.room) throw trouble('QuotaExceededError');
+            parts.push(Buffer.from(chunk));
+          },
+          close() {
+            held.get(key).bytes = Buffer.concat(parts);
+          },
+        });
+      },
+    };
+  };
+  dir.text = (name) => held.get(name.toLowerCase())?.bytes.toString() ?? null;
+  dir.songs = () => [...held.values()].map((one) => one.name).filter((name) => name !== pc.MANIFEST).sort();
+  return dir;
+}
+const copies = (one) => Promise.resolve(new Blob([`sound of ${one.thingId}`]));
+const bring = (dir, over = {}) => pc.syncFolder({ accountId: A, dir, kept: [], listNames: {}, seen: {}, letGo: [], copyOf: copies, ...over });
+/** What the keep holds after the folder was written: each thing with its file's name there. */
+const written = (kept, done) => kept.map((one) => ({ ...one, pc: done.pc[one.key] }));
+const rejected = async (promise) => promise.then(() => null, (failure) => failure.name);
+
+async function onThisPc() {
+  // Names: any alphabet, nothing a disk refuses, nothing hidden, no path, never a program.
+  same(
+    ['Harbour Song', 'AC/DC - Back: In? "Black" <1980>|*', '../../escape', '.hidden', 'trailing. . ', 'CON', 'nul.song', '#1 Crush', '東京 - 夜', '   ', 'x'.repeat(400), 'a' + String.fromCodePoint(0x202e) + 'b' + String.fromCodePoint(0x200b, 0)].map((title) => pc.pcBase(title)),
+    ['Harbour Song', 'AC DC - Back In Black 1980', 'escape', 'hidden', 'trailing', '_CON', '_nul.song', '1 Crush', '東京 - 夜', 'Untitled', 'x'.repeat(90), 'ab'],
+    "a title as a file's name",
+  );
+  same([pc.pcExtension('ab.mp3', 'audio'), pc.pcExtension('ab.exe', 'audio'), pc.pcExtension('ab', 'video'), pc.pcExtension('ab.WEBM', 'video')], ['mp3', 'm4a', 'mp4', 'webm'], 'its own extension if it is a sound or a picture, never anything else');
+
+  // Written: each kept thing a plain file, a name already the person's never written over, the playlist beside them.
+  const kept = [thing(A, 's1', { title: 'Harbour: Song', lists: ['L'], file: 'u1.m4a' }), thing(A, 's2', { title: 'Old Tune', lists: ['L'], file: 'u2.mp3' }), thing(A, 's3', { title: 'old tune', file: 'u3.mp3' }), thing(A, 'v1', { title: 'A Video', form: 'video', file: 'u4.mp4' })];
+  const dir = madeUpFolder({ 'Old Tune.mp3': "the person's own song", 'notes.txt': 'theirs' });
+  const told = { listNames: { L: 'Night / Drive' }, seen: { L: ['s2', 's1'] } };
+  const done = await bring(dir, { kept, ...told });
+  same(dir.songs(), ['A Video.mp4', 'Harbour Song.m4a', 'Night Drive.m3u8', 'Old Tune (2).mp3', 'Old Tune.mp3', 'notes.txt', 'old tune (3).mp3'].sort(), 'every kept thing is a file, under a name of its own');
+  same(dir.text('Old Tune.mp3'), "the person's own song", "a file of the person's own is never written over");
+  same(dir.text('Harbour Song.m4a'), 'sound of s1', 'the file holds the song');
+  same(dir.text('Night Drive.m3u8'), '#EXTM3U\n#PLAYLIST:Night / Drive\n#EXTINF:-1,Old Tune\nOld Tune (2).mp3\n#EXTINF:-1,Harbour: Song\nHarbour Song.m4a\n', "the .m3u8 names the files beside it, in the playlist's order");
+  same([done.wrote, done.failed, done.add, done.drop], [4, 0, [], []], 'four written, nothing read back');
+  const now = written(kept, done);
+
+  // Again: nothing is written twice.
+  dir.wrote.length = 0;
+  const again = await bring(dir, { kept: now, ...told });
+  same([dir.wrote, again.wrote], [[], 0], 'a second visit writes nothing');
+
+  // A tab closed before the folder's list was written: the same song is not put there twice.
+  dir.held.delete(pc.MANIFEST);
+  const adopted = await bring(dir, { kept, ...told });
+  same([adopted.wrote, dir.songs().length], [0, 7], 'a file already there by name and size is known again');
+
+  // The browser lost everything: read back, with its playlist.
+  const back = await bring(dir);
+  same(back.add.map((one) => [one.key, one.title, one.pc, one.pcOnly, one.lists, one.bytes]), now.map((one) => [one.key, one.title, one.pc, true, one.lists, one.bytes]), 'the folder read back: every kept thing known again, as it was');
+  same(back.lists, { L: { name: 'Night / Drive', songs: ['s2', 's1'] } }, 'and its playlist, named, in order');
+  same(keep.readKeepIndex(back.add, A).length, 4, 'and all of it is good in the index');
+  same((await pc.syncFolder({ accountId: B, dir, kept: [], listNames: {}, seen: {}, letGo: [], copyOf: copies })).add, [], "another account reads back none of it");
+
+  // Let go: never read back, its file stays; kept again, it is the same file.
+  const left = now.filter((one) => one.thingId !== 's1');
+  const let1 = await bring(dir, { kept: left, letGo: [now[0].key], ...told });
+  same([let1.add, dir.text('Harbour Song.m4a')], [[], 'sound of s1'], 'let go: not read back, and its file stays');
+  same((await bring(dir, { kept: left, ...told })).add, [], 'nor on a later visit');
+  same(dir.text('Night Drive.m3u8').includes('Harbour'), false, 'the .m3u8 no longer names it');
+  const re = await bring(dir, { kept: [...left, kept[0]], ...told, copyOf: () => Promise.resolve(new Blob(['fetched again, a little longer'])) });
+  same([re.pc[kept[0].key], re.wrote], ['Harbour Song.m4a', 0], 'kept again: the file it had');
+  same(dir.removed, [], 'nothing in the folder was ever deleted');
+
+  // The person took a file away: written again from the browser; one kept only there leaves the list.
+  dir.held.delete('a video.mp4');
+  dir.held.delete('harbour song.m4a');
+  const gone = await bring(dir, { kept: now.map((one) => (one.thingId === 's1' ? { ...one, pcOnly: true } : one)), ...told });
+  same([gone.drop, gone.wrote, dir.text('A Video.mp4')], [[now[0].key], 1, 'sound of v1'], 'taken away by the person: written again, or out of the list when it was only there');
+
+  // A full disk, a folder gone, the browser saying no.
+  const small = madeUpFolder();
+  small.room = 10;
+  const full = await bring(small, { kept });
+  same([full.full, small.songs()], [true, []], 'a full disk: said, and nothing half-written is left');
+  for (const name of ['NotFoundError', 'NotAllowedError']) {
+    const moved = madeUpFolder();
+    moved.broken = name;
+    same(await rejected(bring(moved, { kept })), name, `${name}: the folder can't be used, said as it is (never "everything is gone")`);
+    same(await rejected(bring(moved, { kept: now.map((one) => ({ ...one, pcOnly: true })) })), name, `${name}: nor is what is only there dropped`);
+  }
+  const unlisted = madeUpFolder();
+  unlisted.unlisted = 'NotFoundError';
+  same(await rejected(bring(unlisted, { kept: now.map((one) => ({ ...one, pcOnly: true })) })), 'NotFoundError', 'a folder that cannot be listed is not an empty one');
+  const junk = madeUpFolder({ [pc.MANIFEST]: '{"accounts":{"acct-a":{"things":[{"key":"x"},7],"lists":4}}}' });
+  same((await bring(junk)).add, [], 'a list in the folder that is not one of ours: nothing read back');
+  const sly = madeUpFolder({ [pc.MANIFEST]: JSON.stringify({ accounts: { [A]: { things: [thing(A, 'sly', { pc: '../escape.m4a' })] } } }) });
+  same((await bring(sly)).add, [], 'nor a name leading out of the folder');
+
+  same(keep.readKeepIndex([thing(A, 'sly', { pc: '../escape.m4a' }), thing(A, 'hid', { pc: '.x.m4a' }), thing(A, 'fine', { pc: 'Fine.m4a' })], A).map((one) => one.pc ?? null), [null, null, 'Fine.m4a'], "the index too takes only a plain name for a file in the folder");
+
+  // The index and the room, with a folder: what is only there takes none of the browser's 2 GB and may be bigger.
+  const onlyThere = thing(A, 'film', { form: 'video', bytes: 3 * GB, pc: 'Film.mp4', pcOnly: true });
+  same(keep.readKeepIndex([onlyThere, thing(A, 'no-file', { pcOnly: true }), thing(A, 'too-big', { bytes: 3 * GB, pc: 'x.mp4' })], A).map((one) => one.thingId), ['film'], 'bigger than the room only when it is only in the folder, and only with its file there');
+  same([keep.browserBytes([onlyThere, thing(A, 'one')]), keep.makeRoom([onlyThere], GB).fits], [10 * MB, true], "it takes none of the browser's room");
+  const out = keep.outOfBrowser([...now, thing(A, 'plain')], [now[0], thing(A, 'plain')]);
+  same([out.kept.find((one) => one.key === now[0].key)?.pcOnly, out.gone.map((one) => one.thingId), out.kept.length], [true, ['plain'], 4], 'made room for: one in the folder stays kept from there, one that is not goes');
+  same([keep.keptFor([onlyThere], { thingId: 'film' }, 'video'), keep.keptFor([onlyThere], { thingId: 'film' }, 'video', true)?.thingId], [null, 'film'].map((one) => one ?? undefined), 'it plays only while the site may read the folder');
+}
+
+onThisPc()
+  .then(() => console.log(`check-listen-offline: ${passed} passed`))
+  .catch((failure) => fail(String(failure.stack ?? failure)));

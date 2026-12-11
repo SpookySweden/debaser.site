@@ -21,8 +21,29 @@ import type { Playlist } from '../audio/library';
 import { FILE_ITEM } from '../watch/music-rooms';
 import { songTitle, sourceOf } from '../playlists/export';
 import type { WatchLink } from '../watch/types';
-import { KEEP_ROOM_BYTES, followPlaylist, keepKey, madeRoomWords, makeRoom, markPlayed, type KeepForm, type KeptThing } from './keep-index';
-import { TOO_BIG_FOR_ROOM, askToKeepSpace, readIndex, readListNames, readSeen, removeAllKept, removeKeptFile, spaceKept, writeIndex, writeListNames, writeSeen, writeStream } from './keep-store';
+import { endsIt, pcExtension, syncFolder, writeBody, type FolderDone, type PcDir } from './keep-folder';
+import { KEEP_ROOM_BYTES, browserBytes, followPlaylist, keepKey, madeRoomWords, makeRoom, markPlayed, outOfBrowser, type KeepForm, type KeptThing } from './keep-index';
+import {
+  TOO_BIG_FOR_ROOM,
+  askToKeepSpace,
+  listKeptFiles,
+  readIndex,
+  readKeptFile,
+  readListNames,
+  readPcFolder,
+  readPcLetGo,
+  readSeen,
+  removeAllKept,
+  removeKeptFile,
+  spaceKept,
+  writeIndex,
+  writeListNames,
+  writePcFolder,
+  writePcLetGo,
+  writeSeen,
+  writeStream,
+  type PickedFolder,
+} from './keep-store';
 
 export type KeepSource =
   | { kind: 'download'; again: DownloadAgain }
@@ -46,7 +67,14 @@ export type KeepStatus = {
   listNames: Record<string, string>;
   /** The kept playlists' songs when each was last kept or followed, by id. */
   seen: Record<string, string[]>;
+  pc: PcStatus;
 };
+
+/**
+ * KEEP ON THIS PC (push 3): the person's own folder. `unable`: this browser can't write into one; `none`: not picked;
+ * `ask`: picked, and the browser asks the person again before the site may use it; `on`: in use; `lost`: moved or gone.
+ */
+export type PcStatus = { state: 'unable' | 'none' | 'ask' | 'on' | 'lost'; name: string; said: string };
 
 /** A playlist a keep belongs to; `songs`: all its songs' ids (what it is seen as having), when only some are kept now. */
 export type KeepList = { id: string; name: string; songs?: readonly string[] };
@@ -64,7 +92,7 @@ export function keepRoom(): number {
   return Number.isInteger(asked) && asked > 0 && asked < KEEP_ROOM_BYTES ? asked : KEEP_ROOM_BYTES;
 }
 
-const EMPTY: KeepStatus = { account: null, loaded: false, kept: [], working: null, notKept: [], madeRoom: '', persisted: null, listNames: {}, seen: {} };
+const EMPTY: KeepStatus = { account: null, loaded: false, kept: [], working: null, notKept: [], madeRoom: '', persisted: null, listNames: {}, seen: {}, pc: { state: 'none', name: '', said: '' } };
 let status: KeepStatus = EMPTY;
 const listeners = new Set<() => void>();
 /** Bumped by FREE SPACE and a change of account: a keep still waiting from before is dropped. */
@@ -121,8 +149,9 @@ export function showKeepOf(account: string | null): void {
   update({ ...EMPTY, account, loaded: account === null });
   if (account === null) return;
   void inTurn(async () => {
-    const [persisted] = await Promise.all([spaceKept(), reread(account)]);
+    const [persisted] = await Promise.all([spaceKept(), loadPc(account).then(() => reread(account))]);
     updateFor(account, { persisted });
+    await syncPc(account);
   });
 }
 
@@ -237,16 +266,27 @@ async function keepOne(ask: KeepAsk, account: string, listId: string | null, pro
     if ('words' in fetched) return stopped() ? DROPPED : fetched.words;
     const room = keepRoom();
     const length = Number(fetched.response.headers.get('Content-Length'));
-    if (Number.isFinite(length) && length > room) {
+    const tooBig = Number.isFinite(length) && length > room;
+    const pcDir = pcFolder(account);
+    if (tooBig && pcDir === null) {
       await fetched.response.body?.cancel().catch(() => undefined);
       return TOO_BIG_FOR_ROOM;
     }
     const file = keptFileName(fetched.name, fetched.response.headers.get('Content-Type'), ask.form);
     let bytes: number;
+    let onPc: Pick<KeptThing, 'pc' | 'pcOnly'> = {};
     try {
-      bytes = await writeStream(account, file, fetched.response.body as ReadableStream<Uint8Array>, room, (now) => {
-        if (Number.isFinite(length) && length > 0) updateFor(account, { working: { title: ask.title, words: 'KEEPING', percent: Math.min(100, Math.round((now / length) * 100)), waiting } });
-      });
+      if (tooBig && pcDir !== null) {
+        // Bigger than the browser's room: into the person's folder only (Luke's A1: there only their disk limits it).
+        updateFor(account, { working: { title: ask.title, words: TO_FOLDER, percent: null, waiting } });
+        const written = await writeBody(pcDir, ask.title, pcExtension(file, ask.form), fetched.response.body as ReadableStream<Uint8Array>, control.signal);
+        bytes = written.bytes;
+        onPc = { pc: written.pc, pcOnly: true };
+      } else {
+        bytes = await writeStream(account, file, fetched.response.body as ReadableStream<Uint8Array>, room, (now) => {
+          if (Number.isFinite(length) && length > 0) updateFor(account, { working: { title: ask.title, words: 'KEEPING', percent: Math.min(100, Math.round((now / length) * 100)), waiting } });
+        });
+      }
     } catch (failure) {
       if (stopped()) return DROPPED;
       return failure instanceof Error && failure.message === TOO_BIG_FOR_ROOM ? TOO_BIG_FOR_ROOM : failure instanceof Error && /^[^a-z]+$/.test(failure.message) ? failure.message : COULD_NOT_KEEP;
@@ -256,15 +296,15 @@ async function keepOne(ask: KeepAsk, account: string, listId: string | null, pro
       await removeKeptFile(account, file);
       return DROPPED;
     }
-    const plan = makeRoom(status.kept, bytes, protect, room);
+    const plan = makeRoom(status.kept, onPc.pcOnly ? 0 : bytes, protect, room);
     if (!plan.fits) {
       await removeKeptFile(account, file);
       return TOO_BIG_FOR_ROOM;
     }
     const at = new Date().toISOString();
-    const thing: KeptThing = { key, accountId: account, thingId: ask.thingId, form: ask.form, title: ask.title.slice(0, 300), url: ask.url, bytes, keptAt: at, playedAt: at, lists: listId === null ? [] : [listId], own: listId === null, file };
-    const gone = new Set(plan.letGo.map((one) => one.key));
-    const kept = [...status.kept.filter((one) => !gone.has(one.key)), thing];
+    const thing: KeptThing = { key, accountId: account, thingId: ask.thingId, form: ask.form, title: ask.title.slice(0, 300), url: ask.url, bytes, keptAt: at, playedAt: at, lists: listId === null ? [] : [listId], own: listId === null, file, ...onPc };
+    const out = outOfBrowser(status.kept, plan.letGo);
+    const kept = [...out.kept, thing];
     // The index first: if it can't be written, the new file goes and the songs that would have made room stay.
     try {
       await writeIndex(account, kept);
@@ -274,7 +314,7 @@ async function keepOne(ask: KeepAsk, account: string, listId: string | null, pro
     }
     for (const one of plan.letGo) await removeKeptFile(account, one.file);
     protect.add(key);
-    letGoAll.push(...plan.letGo);
+    letGoAll.push(...out.gone);
     updateFor(account, { kept });
     return null;
   } finally {
@@ -309,8 +349,10 @@ export function keepThings(account: string, asks: readonly KeepAsk[], list: Keep
       if (asOf !== generation || status.account !== account) break;
       const words = await keepOne(ask, account, listId, protect, asks.length - at - 1, letGo, asOf).catch(() => COULD_NOT_KEEP);
       if (words === DROPPED) break;
-      if (words === null) kept += 1;
-      else notKept.push({ title: ask.title, words });
+      if (words === null) {
+        kept += 1;
+        await syncPc(account);
+      } else notKept.push({ title: ask.title, words });
       updateFor(account, { notKept: [...notKept], madeRoom: madeRoomWords(letGo) });
     }
     updateFor(account, { working: null });
@@ -328,6 +370,7 @@ export function letGoKept(account: string, key: string): Promise<void> {
     await writeIndex(account, kept);
     await removeKeptFile(account, one.file);
     updateFor(account, { kept });
+    await letGoOnPc(account, [one]);
   });
 }
 
@@ -351,6 +394,7 @@ export function letGoList(account: string, listId: string): Promise<void> {
     await writeListNames(account, listNames);
     await writeSeen(account, seen);
     updateFor(account, { kept, listNames, seen });
+    await letGoOnPc(account, going);
   });
 }
 
@@ -364,14 +408,28 @@ export function notePlayed(account: string, key: string): Promise<void> {
   });
 }
 
-/** FREE SPACE (after the window asked): every kept file of this account and its index, gone; the fetch now stopped. */
+/**
+ * FREE SPACE (after the window asked): every kept file of this account in the browser and its index, gone; the fetch now
+ * stopped. What is in the person's own folder too stays kept, from there: their folder is never emptied.
+ */
 export function freeAllSpace(account: string): Promise<void> {
   generation += 1;
   stopNow?.abort();
   if (status.working !== null) updateFor(account, { working: { ...status.working, words: 'FREEING SPACE', percent: null } });
   return inTurn(async () => {
+    const [before, names, songs] = await Promise.all([readIndex(account), readListNames(account), readSeen(account)]);
+    const { kept } = outOfBrowser(before, before);
+    const lists = new Set(kept.flatMap((one) => one.lists));
+    const stay = <T>(from: Record<string, T>) => Object.fromEntries(Object.entries(from).filter(([id]) => lists.has(id)));
+    const listNames = stay(names);
+    const seen = stay(songs);
     await removeAllKept(account);
-    updateFor(account, { kept: [], notKept: [], madeRoom: '', working: null, listNames: {}, seen: {} });
+    if (kept.length > 0) {
+      await writeIndex(account, kept);
+      await writeListNames(account, listNames);
+      await writeSeen(account, seen);
+    }
+    updateFor(account, { kept, notKept: [], madeRoom: '', working: null, listNames, seen });
   });
 }
 
@@ -399,6 +457,7 @@ export async function followKeptList(account: string, list: KeepList, asks: read
       await writeIndex(account, kept);
       for (const one of plan.letGo) await removeKeptFile(account, one.file);
       updateFor(account, { kept });
+      await letGoOnPc(account, plan.letGo);
     }
     if (plan.add.length === 0) {
       const seen = { ...status.seen, [listId]: songs };
@@ -411,4 +470,195 @@ export async function followKeptList(account: string, list: KeepList, asks: read
   if (plan.ask && !(await confirm(plan.add.length))) return;
   const adding = new Set(plan.add);
   await keepThings(account, asks.filter((ask) => adding.has(ask.thingId)), { ...list, songs });
+}
+
+// KEEP ON THIS PC (push 3): the person's own folder beside the browser's keep (`keep-folder.ts` writes and reads it).
+
+const TO_FOLDER = 'INTO YOUR FOLDER';
+const NO_FOLDER: PcStatus = { state: 'none', name: '', said: '' };
+/** The shown account's folder, as the browser handed it over. */
+let picked: { account: string; folder: PickedFolder } | null = null;
+
+export const pcCanBePicked = (): boolean => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+
+/** The folder when the site may read and write it now, for this account; else null. */
+function pcFolder(account: string): PcDir | null {
+  return picked !== null && picked.account === account && status.account === account && status.pc.state === 'on' ? (picked.folder as unknown as PcDir) : null;
+}
+
+/** Whether the site may use the folder now. `press`: from a press, so the browser may ask the person. */
+async function mayUse(folder: PickedFolder, press: boolean): Promise<boolean> {
+  let permission = await folder.queryPermission?.({ mode: 'readwrite' }).catch(() => null);
+  if (permission === undefined) return true;
+  if (permission !== 'granted' && press) permission = await folder.requestPermission?.({ mode: 'readwrite' }).catch(() => null);
+  return permission === 'granted';
+}
+
+async function loadPc(account: string): Promise<void> {
+  if (!pcCanBePicked()) {
+    updateFor(account, { pc: { ...NO_FOLDER, state: 'unable' } });
+    return;
+  }
+  const folder = await readPcFolder(account);
+  picked = folder === null ? null : { account, folder };
+  const pc: PcStatus = folder === null ? NO_FOLDER : { state: (await mayUse(folder, false)) ? 'on' : 'ask', name: folder.name, said: '' };
+  updateFor(account, { pc });
+}
+
+/** Songs let go: their names are noted first (the folder may not be allowed now), then the folder's list follows. */
+async function letGoOnPc(account: string, going: readonly KeptThing[]): Promise<void> {
+  const keys = going.filter((one) => one.pc !== undefined).map((one) => one.key);
+  if (keys.length > 0) await writePcLetGo(account, [...(await readPcLetGo(account)), ...keys]);
+  await syncPc(account);
+}
+
+/** Brings the folder and the keep together (inside the keep's turn). Another tab already doing it: left to that tab. */
+async function syncPc(account: string): Promise<void> {
+  if (pcFolder(account) === null) return;
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (locks === undefined) return syncPcNow(account);
+  await locks.request('debaser.keep.folder', { ifAvailable: true }, async (lock) => {
+    if (lock !== null) await syncPcNow(account);
+  });
+}
+
+async function syncPcNow(account: string): Promise<void> {
+  const dir = pcFolder(account);
+  if (dir === null || !(await reread(account))) return;
+  const asOf = generation;
+  const stopped = () => asOf !== generation || status.account !== account;
+  const say = (next: Partial<PcStatus>) => {
+    if (status.account === account) update({ pc: { ...status.pc, ...next } });
+  };
+  // A file the browser has cleared while its index stayed: in the folder it is only there now, until copied back.
+  const inBrowser = new Set(await listKeptFiles(account));
+  const cleared = new Set(status.kept.filter((one) => one.pc !== undefined && one.pcOnly !== true && !inBrowser.has(one.file)).map((one) => one.key));
+  const letGo = await readPcLetGo(account);
+  const control = new AbortController();
+  stopNow = control;
+  let done: FolderDone;
+  const outer = status.working;
+  try {
+    done = await syncFolder({
+      accountId: account,
+      dir,
+      kept: status.kept.map((one) => (cleared.has(one.key) ? { ...one, pcOnly: true as const } : one)),
+      listNames: status.listNames,
+      seen: status.seen,
+      letGo,
+      copyOf: (one) => readKeptFile(account, one.file),
+      signal: control.signal,
+      onFile: (one, left) => updateFor(account, { working: { title: one.title, words: TO_FOLDER, percent: null, waiting: Math.max(left, outer?.waiting ?? 0) } }),
+    });
+  } catch (failure) {
+    const name = failure instanceof Error || failure instanceof DOMException ? failure.name : '';
+    if (name === 'NotFoundError') say({ state: 'lost', said: '' });
+    else if (name === 'NotAllowedError' || name === 'SecurityError') say({ state: 'ask', said: '' });
+    else if (!endsIt(failure)) say({ said: "THE FOLDER COULDN'T BE WRITTEN JUST NOW." });
+    return;
+  } finally {
+    if (stopNow === control) stopNow = null;
+    updateFor(account, { working: outer });
+  }
+
+  // The index, as it is now: each file's name in the folder, and what came back from it.
+  const drop = new Set(done.drop);
+  const patch = (now: readonly KeptThing[]): KeptThing[] => {
+    const keys = new Set(now.map((one) => one.key));
+    return [
+      ...now
+        .filter((one) => !(drop.has(one.key) && one.pcOnly === true))
+        .map((one) => (done.pc[one.key] === undefined ? one : { ...one, pc: done.pc[one.key], ...(cleared.has(one.key) ? { pcOnly: true as const } : {}) })),
+      ...done.add.filter((one) => !keys.has(one.key)),
+    ];
+  };
+  const kept = patch(await readIndex(account));
+  await writeIndex(account, kept);
+  if (Object.keys(done.lists).length > 0) {
+    await writeListNames(account, { ...Object.fromEntries(Object.entries(done.lists).map(([id, list]) => [id, list.name])), ...(await readListNames(account)) });
+    await writeSeen(account, { ...Object.fromEntries(Object.entries(done.lists).map(([id, list]) => [id, list.songs])), ...(await readSeen(account)) });
+  }
+  if (letGo.length > 0) await writePcLetGo(account, (await readPcLetGo(account)).filter((key) => !letGo.includes(key)));
+  if (!(await reread(account))) return;
+
+  // Copied back into the browser, what was played last first, as far as its room goes.
+  const back = new Set([...done.add.map((one) => one.key), ...cleared]);
+  let copied = 0;
+  for (const one of status.kept.filter((each) => back.has(each.key)).sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt))) {
+    if (stopped()) return;
+    if (browserBytes(status.kept) + one.bytes > keepRoom()) continue;
+    updateFor(account, { working: { title: one.title, words: 'READING IT BACK FROM YOUR FOLDER', percent: null, waiting: back.size - copied - 1 } });
+    const blob = await pcCopy(dir, one);
+    const bytes = blob === null ? null : await writeStream(account, one.file, blob.stream() as ReadableStream<Uint8Array>, keepRoom()).catch(() => null);
+    if (bytes === null) continue;
+    copied += 1;
+    const next = (await readIndex(account)).map((each): KeptThing => (each.key === one.key ? { ...each, pcOnly: undefined, bytes } : each));
+    await writeIndex(account, next);
+    updateFor(account, { kept: next });
+  }
+  updateFor(account, { working: outer });
+  const said = [
+    done.add.length > 0 ? `${done.add.length} READ BACK FROM YOUR FOLDER.` : '',
+    done.full ? "YOUR DISK IS FULL: NOT EVERYTHING COULD BE PUT IN YOUR FOLDER." : done.failed > 0 ? `${done.failed} COULDN'T BE PUT IN YOUR FOLDER.` : '',
+  ].filter((words) => words !== '').join(' ');
+  if (said !== '' || done.wrote > 0) say({ said });
+}
+
+async function pcCopy(dir: PcDir, one: KeptThing): Promise<Blob | null> {
+  try {
+    return one.pc === undefined ? null : await (await dir.getFileHandle(one.pc)).getFile();
+  } catch {
+    return null;
+  }
+}
+
+/** A kept thing's file, from the browser, or from the person's folder when it is only there (the players' reading). */
+export async function keptCopy(account: string, one: KeptThing): Promise<Blob | null> {
+  const here = one.pcOnly === true ? null : await readKeptFile(account, one.file);
+  if (here !== null) return here;
+  const dir = pcFolder(account);
+  return dir === null ? null : pcCopy(dir, one);
+}
+
+/** [ KEEP ON THIS PC ]: the browser's own picker (a press only); what is kept is written there, what is there read back. */
+export async function pickPc(account: string): Promise<void> {
+  const pick = (window as typeof window & { showDirectoryPicker?: (how: { id: string; mode: 'readwrite'; startIn: 'music' }) => Promise<PickedFolder> }).showDirectoryPicker;
+  if (pick === undefined) return;
+  let folder: PickedFolder;
+  try {
+    folder = await pick.call(window, { id: 'debaser-keep', mode: 'readwrite', startIn: 'music' });
+  } catch {
+    // Closed without picking, or a folder the browser keeps sites out of (it said so itself).
+    return;
+  }
+  await inTurn(async () => {
+    if (status.account !== account) return;
+    await writePcFolder(account, folder);
+    picked = { account, folder };
+    updateFor(account, { pc: { state: 'on', name: folder.name, said: '' } });
+    await syncPc(account);
+  });
+}
+
+/** [ OPEN IT AGAIN ]: the browser asks the person once more (a press only), then the folder is in use. */
+export async function openPc(account: string): Promise<void> {
+  const held = picked;
+  if (held === null || held.account !== account || !(await mayUse(held.folder, true))) return;
+  await inTurn(async () => {
+    if (status.account !== account) return;
+    updateFor(account, { pc: { state: 'on', name: held.folder.name, said: '' } });
+    await syncPc(account);
+  });
+}
+
+/** [ STOP ]: the folder is forgotten; every file in it stays. What was only there leaves the list. */
+export function stopPc(account: string): Promise<void> {
+  return inTurn(async () => {
+    const kept = (await readIndex(account)).filter((one) => one.pcOnly !== true).map((one): KeptThing => ({ ...one, pc: undefined }));
+    await writePcFolder(account, null);
+    await writePcLetGo(account, []);
+    await writeIndex(account, kept);
+    if (picked?.account === account) picked = null;
+    updateFor(account, { kept, pc: NO_FOLDER });
+  });
 }

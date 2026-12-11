@@ -40,7 +40,7 @@ export function useKeep(account: string | null): KeepStatus {
  */
 export function KeptMark({ ask, want = 'audio', className = '' }: { ask: PlayAsk; want?: KeepForm; className?: string }) {
   const status = useSyncExternalStore(subscribeKeep, keepStatus, emptyKeepStatus);
-  if (status.account === null || keptFor(status.kept, ask, want) === undefined) return null;
+  if (status.account === null || keptFor(status.kept, ask, want, status.pc.state === 'on') === undefined) return null;
   return (
     <span className={`shrink-0 font-bold text-ink ${className}`} data-kept-mark {...explain('KEPT: it is kept in this browser, and plays from here, with or without a connection.', 'DOWNLOADS (Ctrl+J), KEPT OFFLINE, lists what is kept.')}>
       KEPT

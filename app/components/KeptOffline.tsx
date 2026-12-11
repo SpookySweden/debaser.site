@@ -1,9 +1,9 @@
 'use client';
 
-import { freeAllSpace, keepRoom, letGoKept, letGoList } from '../lib/offline/keep-fetch';
-import { keptBytes, keptGroups, persistWords, roomWords, sizeWords, type KeptThing } from '../lib/offline/keep-index';
+import { freeAllSpace, keepRoom, letGoKept, letGoList, openPc, pickPc, stopPc, type PcStatus } from '../lib/offline/keep-fetch';
+import { browserBytes, keptBytes, keptGroups, persistWords, roomWords, sizeWords, type KeptThing } from '../lib/offline/keep-index';
 import { PLATE } from '../lib/ui/controls';
-import { NOTE } from '../lib/ui/explain';
+import { NOTE, explain } from '../lib/ui/explain';
 import ConfirmKey from './ConfirmKey';
 import { useKeep } from './KeepOfflineKey';
 
@@ -11,13 +11,16 @@ import { useKeep } from './KeepOfflineKey';
  * KEPT OFFLINE, the DOWNLOADS window's second part (SPEC-listen-offline.md push 1, card R1205-23): what this account
  * keeps in this browser, by playlist and then the things kept on their own, each with its size and a [ × ]; the room
  * used ("1.2 GB OF 2 GB"); [ FREE SPACE ], which asks first; the MADE ROOM and NOT KEPT words of the last keep; and the
- * browser's refusal to keep the space, when it refused.
+ * browser's refusal to keep the space, when it refused. [ KEEP ON THIS PC ] (push 3): the same songs as plain files in a
+ * folder of the person's own.
  */
 export default function KeptOffline({ userId }: { userId: string }) {
   const status = useKeep(userId);
   const kept = status.kept;
   const groups = keptGroups(kept);
-  const warning = kept.length > 0 ? persistWords(status.persisted) : '';
+  const pcOn = status.pc.state === 'on';
+  const warning = kept.length > 0 && !pcOn ? persistWords(status.persisted) : '';
+  const held = browserBytes(kept);
   const working = status.working;
 
   return (
@@ -27,22 +30,23 @@ export default function KeptOffline({ userId }: { userId: string }) {
           KEPT OFFLINE
         </h3>
         <p className="text-label text-ink" data-kept-room>
-          {roomWords(keptBytes(kept), keepRoom())}
+          {roomWords(held, keepRoom())}
         </p>
-        {kept.length > 0 ? (
+        {held > 0 ? (
           <ConfirmKey
             label="[ FREE SPACE ]"
             question="[ YES, LET EVERYTHING GO ]"
             onConfirm={() => void freeAllSpace(userId)}
             what="Asks first, then lets go of everything kept offline in this browser."
-            askingWhat="Lets go of every kept song and video now, to free the space."
-            why="They stay online: play or keep them again any time."
+            askingWhat="Lets go of every kept song and video in this browser now, to free the space."
+            why={pcOn ? 'The files in your own folder stay, and play from there.' : 'They stay online: play or keep them again any time.'}
             note={NOTE.undo}
             className={`${PLATE} ml-auto`}
             data-kept-free
           />
         ) : null}
       </div>
+      {status.loaded ? <OnThisPc pc={status.pc} kept={kept} userId={userId} /> : null}
       {warning === '' ? null : (
         <p className="text-label font-bold text-ink" data-kept-persist>
           {warning}
@@ -101,10 +105,79 @@ export default function KeptOffline({ userId }: { userId: string }) {
   );
 }
 
+/**
+ * KEEP ON THIS PC (SPEC-listen-offline.md push 3): the folder of the person's own that every kept thing also goes into as
+ * a plain file, with each kept playlist's .m3u8 beside them. One line: the key, or the folder and what is in it.
+ */
+function OnThisPc({ pc, kept, userId }: { pc: PcStatus; kept: readonly KeptThing[]; userId: string }) {
+  const there = kept.filter((one) => one.pc !== undefined);
+  const lost = pc.state === 'lost';
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-kept-pc={pc.state}>
+      {pc.state === 'unable' ? (
+        <p className="text-label text-ink">KEEP ON THIS PC NEEDS CHROME, EDGE OR OPERA. IN THIS BROWSER, A PLAYLIST&apos;S [ DOWNLOAD ] SAVES ITS SONGS AS A ZIP.</p>
+      ) : pc.state === 'none' ? (
+        <button
+          type="button"
+          className={PLATE}
+          onClick={() => void pickPc(userId)}
+          data-kept-pc-pick
+          {...explain('Pick a folder on this computer: everything kept is also put there as plain files, with a playlist file for each playlist.', 'Any player opens them, even without the site. If the browser ever clears its own space, pick the same folder and it is all read back.')}
+        >
+          [ KEEP ON THIS PC ]
+        </button>
+      ) : (
+        <>
+          <p className="min-w-0 text-label text-ink" data-kept-pc-words>
+            <span className="font-bold">ON THIS PC: </span>
+            {lost
+              ? `THE FOLDER "${pc.name}" IS NOT WHERE IT WAS.`
+              : pc.state === 'ask'
+                ? `THE FOLDER "${pc.name}". THE BROWSER ASKS YOU ONCE MORE BEFORE IT IS USED.`
+                : `THE FOLDER "${pc.name}" · ${there.length} ${there.length === 1 ? 'FILE' : 'FILES'} · ${sizeWords(keptBytes(there))}`}
+          </p>
+          {pc.state === 'on' ? null : (
+            <button
+              type="button"
+              className={PLATE}
+              onClick={() => void (lost ? pickPc(userId) : openPc(userId))}
+              data-kept-pc-open
+              {...explain(lost ? 'Pick the folder again, where it is now.' : 'The browser asks if this site may use the folder: press Allow.', lost ? undefined : 'Press "Allow on every visit" there, and it does not ask again.')}
+            >
+              {lost ? '[ PICK IT AGAIN ]' : '[ OPEN IT AGAIN ]'}
+            </button>
+          )}
+          <ConfirmKey
+            label="[ STOP ]"
+            question="[ YES, STOP ]"
+            name="Stop keeping things in the folder"
+            askingName="Press again to stop keeping things in the folder"
+            onConfirm={() => void stopPc(userId)}
+            what="Asks first, then stops putting things in this folder."
+            askingWhat="Stops now. Every file in the folder stays."
+            className={PLATE}
+            data-kept-pc-stop
+          />
+        </>
+      )}
+      {pc.said === '' ? null : (
+        <p className="basis-full text-label font-bold text-ink" role="status" data-kept-pc-said>
+          {pc.said}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function KeptRow({ one, userId }: { one: KeptThing; userId: string }) {
   return (
     <li className="flex items-center gap-2 text-label text-ink" data-kept-thing={one.thingId} title={one.title}>
       <span className="min-w-0 flex-1 truncate">{one.title || 'UNTITLED'}</span>
+      {one.pcOnly === true ? (
+        <span className="shrink-0 font-bold" data-kept-pc-only {...explain('Only in your own folder now: it takes no room in the browser.')}>
+          ON THIS PC
+        </span>
+      ) : null}
       <span className="shrink-0">{one.form === 'video' ? 'VIDEO' : 'SONG'}</span>
       <span className="w-16 shrink-0 text-right tabular-nums" data-kept-size>
         {sizeWords(one.bytes)}
@@ -116,7 +189,7 @@ function KeptRow({ one, userId }: { one: KeptThing; userId: string }) {
         askingName={`Press again to let ${one.title} go`}
         onConfirm={() => void letGoKept(userId, one.key)}
         what="Asks first, then lets this one go from the browser."
-        askingWhat="Lets it go now: it stays online."
+        askingWhat={one.pc === undefined ? 'Lets it go now: it stays online.' : 'Lets it go now: it stays online, and its file stays in your folder.'}
         className={PLATE}
         data-kept-forget
       />
