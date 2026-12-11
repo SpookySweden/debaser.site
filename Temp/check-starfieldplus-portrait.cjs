@@ -243,7 +243,11 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     });
     return count[0] - count[1];
   };
+  // (Counted by what is lit: without the suns' glow, which lies over the same sky: bloom.ts.)
+  const { BLOOM } = kit.of('starfieldplus', 'bloom.ts');
+  BLOOM.on = false;
   const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
+  BLOOM.on = true;
   assert.ok(inside > 3000, `the band, from inside (${inside} cells)`);
   assert.ok(going < inside * 0.75 && going > outside, `fainter as the grains come (${going})`);
   assert.ok(outside < inside * 0.05, `gone at 0.5 (${outside})`);
