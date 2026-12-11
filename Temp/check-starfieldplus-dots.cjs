@@ -127,6 +127,15 @@ const INK = inkOf(0.3);
   ok(two[cellOf(empty(), 0.2, 0.2, 30)] === INK && inkOf(0.8) !== INK, 'TWO on a cell: the nearer shows');
   const other = draw(empty(), list([0.4, 0.4, 60, 0.8], [0.2, 0.2, 30, 0.3]));
   ok(other[cellOf(empty(), 0.2, 0.2, 30)] === INK, 'TWO on a cell: whichever is listed first');
+  // Far out (a galaxy many times wider than THE universe): depths in the tens and hundreds of thousands, where the sort's
+  // higher bytes decide. Each pair is on one cell, the nearer listed second and then first.
+  for (const [near, far] of [[300, 600], [3000, 6000], [70000, 140000], [300000, 600000]]) {
+    const at = (depth) => [0.2 * (depth / 30), 0.2 * (depth / 30), depth];
+    const cell = cellOf(empty(), ...at(near));
+    const mine = inkOf(0.3);
+    ok(draw(empty(), list([...at(far), 0.8], [...at(near), 0.3]))[cell] === mine, `TWO on a cell, ${near} and ${far} out: the nearer shows (listed second)`);
+    ok(draw(empty(), list([...at(near), 0.3], [...at(far), 0.8]))[cell] === mine, `TWO on a cell, ${near} and ${far} out: the nearer shows (listed first)`);
+  }
 }
 
 /* ------------------------------------------------------------------ off the screen: nothing written, nothing thrown */

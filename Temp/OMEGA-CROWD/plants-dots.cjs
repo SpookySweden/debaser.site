@@ -38,13 +38,16 @@ const P = [
   ['off the left wraps', 'gx >= 0 && gx < w', 'gx < w'],
   ['off the right wraps', 'gx >= 0 && gx < w', 'gx >= 0'],
   ['the followed ball hides nothing', 'if (hiddenByFollowed(camera, dotSeen.x, dotSeen.y, dotSeen.z))', 'if (false)'],
-  ['nearest first', 'Math.floor(layerWhere.depth * 256) * exports.MOST_DOTS + n', '-Math.floor(layerWhere.depth * 256) * exports.MOST_DOTS + n + 1e6 * exports.MOST_DOTS'],
-  ['not sorted', 'dotKey.subarray(0, n).sort();', ''],
+  ['nearest first', 'Math.min(0xffffffff, Math.floor(layerWhere.depth * 64))', '0xffffffff - Math.min(0xffffffff, Math.floor(layerWhere.depth * 64))'],
+  ['the last pass left out', 'shift < 32', 'shift < 24'],
+  ['the last two passes left out', 'shift < 32', 'shift < 16'],
+  // (A pass too many, shift < 40, was planted and is not here: a fifth pass lands in the spare array and is never read: an equal bug.)
+  ['not sorted', '    sortDots(n);\n    return n;', '    return n;'],
   // ("no most" was planted and is not here: the arrays are only MOST_DOTS long and a write past their end is dropped, so taking the limit out changes nothing seen: the same picture, an equal bug.)
   ['two cells each', 'pixels[dotAt[d]] = dotCol[d];', 'pixels[dotAt[d]] = dotCol[d]; pixels[dotAt[d] + 1] = dotCol[d];'],
   ['on empty sky only', 'pixels[dotAt[d]] = dotCol[d];', 'if (pixels[dotAt[d]] === 0) pixels[dotAt[d]] = dotCol[d];'],
   ['in white', 'dotTones[k] = colourOf((k + 0.5) / DOT_TONES)', 'dotTones[k] = 0xffffffff'],
-  ['sorted with a function', 'dotKey.subarray(0, n).sort();', 'const q=[...dotKey.subarray(0,n)].map(String).sort((a,b)=>Number(a)-Number(b)); q.forEach((v,i)=>{dotKey[i]=Number(v)});'],
+  ['sorted with a function', '    sortDots(n);\n    return n;', '    const q = Array.from(dotOrder.subarray(0, n).fill(0).map((_, i) => i)).sort((a, b) => dotKey[a] - dotKey[b]);\n    q.forEach((v, i) => { dotOrder[i] = v; });\n    return n;'],
 ];
 let missed = 0;
 for (const [name, a, b] of P) {

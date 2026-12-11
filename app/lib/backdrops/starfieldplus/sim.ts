@@ -2321,7 +2321,11 @@ export const MOST_DOTS = 8192;
 const dotAt = new Int32Array(MOST_DOTS);
 const dotCol = new Uint32Array(MOST_DOTS);
 const dotDepth = new Float64Array(MOST_DOTS);
-const dotKey = new Float64Array(MOST_DOTS);
+/** Each one's depth in 64ths (one whole number), and the order they sort into: nearest first (see `sortDots`). */
+const dotKey = new Uint32Array(MOST_DOTS);
+const dotOrder = new Uint16Array(MOST_DOTS);
+const dotSpare = new Uint16Array(MOST_DOTS);
+const dotCount = new Uint32Array(256);
 const DOT_TONES = 64;
 const dotTones = new Uint32Array(DOT_TONES);
 const dotSeen: Vec = { x: 0, y: 0, z: 0 };
@@ -2429,8 +2433,27 @@ function hiddenByFollowed(camera: Camera, x: number, y: number, z: number): bool
 }
 /**
  * C6: the handed dots that can be seen, farthest last, into `dotAt` and the rest; returns how many. (Sorted as plain
- * numbers, the depth in 256ths above the dot's own number: several times quicker than sorting with a function.)
+ * numbers, a radix sort of their depths in 64ths: several times quicker than sorting with a function.)
  */
+/** `dotOrder` = the first n dots, nearest first (a stable radix sort of `dotKey`: four passes of eight bits). */
+function sortDots(n: number): void {
+  for (let k = 0; k < n; k += 1) dotOrder[k] = k;
+  let from = dotOrder, to = dotSpare;
+  for (let shift = 0; shift < 32; shift += 8) {
+    dotCount.fill(0);
+    for (let k = 0; k < n; k += 1) dotCount[(dotKey[from[k]] >>> shift) & 255] += 1;
+    let at = 0;
+    for (let b = 0; b < 256; b += 1) {
+      const c = dotCount[b];
+      dotCount[b] = at;
+      at += c;
+    }
+    for (let k = 0; k < n; k += 1) to[dotCount[(dotKey[from[k]] >>> shift) & 255]++] = from[k];
+    [from, to] = [to, from];
+  }
+  // (An even number of passes: the sorted order is back in dotOrder.)
+}
+
 function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number): number {
   const { camera } = state;
   for (let k = 0; k < DOT_TONES; k += 1) dotTones[k] = colourOf((k + 0.5) / DOT_TONES);
@@ -2449,10 +2472,10 @@ function listDots(state: StarState, dots: StarDots, w: number, h: number, colour
     dotAt[n] = gy * w + gx;
     dotCol[n] = lit < 1 ? mix(black, colour, lit) : colour;
     dotDepth[n] = layerWhere.depth;
-    dotKey[n] = Math.floor(layerWhere.depth * 256) * MOST_DOTS + n;
+    dotKey[n] = Math.min(0xffffffff, Math.floor(layerWhere.depth * 64));
     n += 1;
   }
-  dotKey.subarray(0, n).sort();
+  sortDots(n);
   return n;
 }
 
@@ -3121,7 +3144,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black) : 0;
   const handedTo = (depth: number) => {
     for (; handed > 0; handed -= 1) {
-      const d = dotKey[handed - 1] % MOST_DOTS;
+      const d = dotOrder[handed - 1];
       if (dotDepth[d] < depth) break;
       pixels[dotAt[d]] = dotCol[d];
     }
