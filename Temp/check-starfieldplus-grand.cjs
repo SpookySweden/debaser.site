@@ -444,7 +444,7 @@ const ahead = (far) => {
     times.push(Math.min(middle(), middle(), middle()));
   }
   console.log(`  a frame, rolling in: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
-  ok(process.env.SFP_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
+  ok(process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
 }
 
 if (bad.length > 0) assert.fail(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);

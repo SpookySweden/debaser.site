@@ -311,7 +311,12 @@ const size = 0.5 + 0.5 * V.size;
     // (One this near is already looked at a little above its middle, so that its top edge stays on the screen: `sunk`.)
     const low = GR.sunk(GR.grandRadius(r), Math.hypot(state.camera.x, state.camera.y, state.camera.z), state.camera.focal, H);
     const tipped = (Math.atan(low / state.camera.focal) * 180) / Math.PI;
-    ok(Math.abs(angleTo(state, [0, 0, 0]) - tipped) < 3 && low < H * 0.25, `r ${r}: in the middle of the screen, or as far under it as it is meant to be (${angleTo(state, [0, 0, 0]).toFixed(1)} for ${tipped.toFixed(1)} degrees)`);
+    ok(Math.abs(angleTo(state, [0, 0, 0]) - tipped) < 3, `r ${r}: in the middle of the screen, or as far under it as it is meant to be (${angleTo(state, [0, 0, 0]).toFixed(1)} for ${tipped.toFixed(1)} degrees)`);
+    // However near it is come to, its top edge is on the screen, over the middle.
+    const far = Math.hypot(state.camera.x, state.camera.y, state.camera.z) / (GR.grandRadius(r) / (Math.sqrt(27) / 2));
+    const edge = Math.asin(Math.min(1, (Math.sqrt(27) / 2 / far) * Math.sqrt(1 - 1 / far)));
+    const top = Math.tan(edge - (tipped * Math.PI) / 180) * state.camera.focal;
+    ok(top > 0 && top < H * 0.4, `r ${r}: the top of the dark is on the screen, over the middle (${top.toFixed(0)} cells up of ${(H / 2).toFixed(0)}, from ${far.toFixed(1)} radii)`);
     // The wheel over a sun in the picture is still the heart's.
     const beside = [...state.systems.keys()].find((k) => state.lastX[k] > 5 && state.lastX[k] < W - 5 && state.lastY[k] > 5 && state.lastY[k] < H - 5 && Math.hypot(state.lastX[k] - W / 2, state.lastY[k] - H / 2) > 60);
     ok(beside !== undefined, `r ${r}: a sun beside it to point at`);
