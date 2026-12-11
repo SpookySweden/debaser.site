@@ -4,8 +4,9 @@ import { goTo, simTime, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project } from '../starfieldplus/universe';
 import { CROWD_OF } from './crowd/hookup';
 import { type Fate } from './fate';
-import { fatedOf } from './fated';
-import { fallen, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedPress, fatedStep, heldRail, newFatedLive, type FatedLive, type FatedSky } from './fated-live';
+import { systemKey, type Candidate } from './crash-log';
+import { fatedOf, targetWords, whatWords } from './fated';
+import { fallen, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedPress, fatedStep, fatedWeight, heldRail, newFatedLive, redOn, type FatedLive, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { STRUCTURE_OF } from './structure';
 
@@ -62,6 +63,40 @@ export function fatedPressAt(galaxy: StarState, x: number, y: number): boolean {
 
 /** Whether a sinking body is in the hand (the galaxy's own step then gets no pointer). */
 export const fatedHolding = (galaxy: StarState): boolean => fatedHeld(FATED_OF.get(galaxy));
+
+// ---- F2: the marks, everywhere ----
+
+/** The clock last seen by the marks (share, real ms), and until when the red ones are off (the clock fast or dragged). */
+const CLOCK_OF = new WeakMap<StarState, MarksClock>();
+/** The words of the FATED marks last made, by their key (`fatedOut`). */
+const WORDS = new Map<string, FatedWords>();
+
+/** What a FATED mark says besides its place: what it is, real seconds until it (past: negative), and how this reader stopped it (-1: not). */
+export type FatedWords = { what: string; left: number; stopped: number };
+
+/**
+ * The galaxy's FATED marks as CRASH MARKS' candidates (X7's rule then picks which show), at the real clock `real` (ms); `now`
+ * the galaxy's time and `rate` its seconds a real second, so a mark's time sits where the rule ages it.
+ */
+export function fatedCandidates(galaxy: StarState, now: number, rate: number, real: number): Candidate[] {
+  WORDS.clear();
+  const live = FATED_OF.get(galaxy);
+  if (live === undefined || Number.isNaN(live.s) || !Number.isFinite(live.s)) return [];
+  let clock = CLOCK_OF.get(galaxy);
+  if (clock === undefined) CLOCK_OF.set(galaxy, (clock = { s: live.s, real, off: 0 }));
+  const sky = fatedSky(galaxy);
+  const out: Candidate[] = [];
+  for (const m of fatedMarks(live, sky, live.s, live.minutes, redOn(clock, live.s, live.minutes, real))) {
+    const e = m.event;
+    const key = `fated:${e.id}`;
+    WORDS.set(key, { what: whatWords(e, sky.systems, m.left <= 0), left: m.left, stopped: m.stopped });
+    out.push({ key, soon: m.left > 0, weight: fatedWeight(e), x: m.x, y: m.y, z: m.z, system: e.system, who: [key, systemKey(e.system)], made: [], t: now + m.left * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
+  }
+  return out;
+}
+
+/** A shown mark's FATED words (undefined: not a FATED mark). */
+export const fatedOut = (key: string): FatedWords | undefined => WORDS.get(key);
 
 /** The orbit a held body started from, dotted. */
 export function drawFated(galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {

@@ -1,7 +1,7 @@
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { addFree, burst, centreOf, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
-import { fatedState, sinkShare, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import { cappedOf, fatedState, sinkShare, type BodyFate, type FatedEvent, type FatedState } from './fated';
 
 /**
  * FATED CRASHES, F3 and F4 (OMEGA-STRUCTURE FATED-CRASHES.md), live in a galaxy: the comets play, and the lasting ones (a moon
@@ -56,7 +56,10 @@ type After = { from: number; size: number } | { settle: number };
 export type FatedLive = {
   seed: number;
   n: number;
+  /** The list as it plays at the CYCLE last stepped at (`cappedOf`), the whole list, and that CYCLE's minutes. */
   events: FatedEvent[];
+  all: FatedEvent[];
+  cappedFor: number;
   /** Each stopped event's id, and how (`STOPPED`). */
   stopped: Map<string, number>;
   store: AtlasStore | null;
@@ -69,8 +72,9 @@ export type FatedLive = {
   after: Map<string, After>;
   hold: Hold | null;
   guided: Guided | null;
-  /** The comets already played (or passed) this session. */
+  /** The comets already played (or passed) this session, and those that struck here (the galaxy's own crash record has them). */
   flown: Set<string>;
+  struck: Set<string>;
   /** The rails as made, for the bodies fate touches. */
   rail: Map<Planet | Moon, number>;
   moons: Map<Planet, Moon[]>;
@@ -82,7 +86,7 @@ const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
 /** A galaxy's live fate, with the reader's store of what they stopped (loaded now; `null`: none kept). */
 export function newFatedLive(seed: number, n: number, events: FatedEvent[], systems: readonly StarSystem[], store: AtlasStore | null): FatedLive {
-  const live: FatedLive = { seed, n, events, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() } };
+  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() } };
   for (const e of events) {
     const planet = systems[e.system]?.planets[e.planet];
     if (e.kind === 'comet' || planet === undefined) continue;
@@ -128,11 +132,12 @@ const centre: Vec = { x: 0, y: 0, z: 0 };
 export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, opts: StepOpts): void {
   const last = live.s;
   live.minutes = minutes;
+  if (minutes !== live.cappedFor) [live.events, live.cappedFor] = [cappedOf(live.all, minutes), minutes];
   live.s = s;
   const { sb, systems } = sky;
   // Dragged back: what had not happened yet is to come again (what was stopped stays stopped).
   if (s < last) {
-    for (const e of live.events) if (e.at > s) [live.met, live.flown].forEach((set) => set.delete(e.id));
+    for (const e of live.events) if (e.at > s) [live.met, live.flown, live.struck].forEach((set) => set.delete(e.id));
     live.after.clear();
   }
   // The lasting ones: whose they are when their sinking begins, and their moment met.
@@ -379,7 +384,10 @@ function cometStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, o
   if (g !== null) {
     if (!g.ended && !g.struck && touched(sky, g)) g.ended = true;
     if (s >= g.event.at) {
-      if (!g.ended && !g.struck) strike(sky, g, opts.random);
+      if (!g.ended && !g.struck) {
+        strike(sky, g, opts.random);
+        live.struck.add(g.event.id);
+      }
       else if (g.ended) stop(live, g.event, STOPPED.stopped);
       live.guided = null;
     }
@@ -445,4 +453,48 @@ function strike(sky: FatedSky, g: Guided, random: () => number): void {
     body.alive = false;
   }
   sb.onCrash?.({ t: sky.time(), x: body.x, y: body.y, z: body.z, a: who, b: comet, fast: e.fast, outcome: e.fast ? 'shattered' : 'merged', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
+}
+
+// ---- F2: the marks ----
+
+/** A FATED mark: its event, where it is now (on its target as it moves; a world gone, its sun), real seconds until it (past: negative), and how this reader stopped it (-1: not). */
+export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; left: number; stopped: number };
+
+/** How much of a crash each is (X7's weight; a lasting change counts 0.3 more): a comet 0.3 (0.45 fast), a ring 0.6, a fall 0.8. */
+export const fatedWeight = (e: FatedEvent): number => (e.kind === 'comet' ? 0.3 + (e.fast ? 0.15 : 0) : e.kind === 'ring' ? 0.6 : 0.8);
+
+/** Past marks kept (the latest), and how far ahead a red one shows (minutes of the clock). */
+export const MARKS_PAST = 8;
+export const MARKS_AHEAD = 10;
+
+/** Over this many seconds of the clock a real second (SANDBOX's x10 and up, or the strip dragged): no red marks, until a second after. */
+export const RED_FASTEST = 10;
+export type MarksClock = { s: number; real: number; off: number };
+
+/** Whether red marks show now, the clock at share `s` and the real clock at `real` (ms); `clock` is kept between calls. */
+export function redOn(clock: MarksClock, s: number, minutes: number, real: number): boolean {
+  const seconds = (real - clock.real) / 1000;
+  if (s < clock.s || (seconds > 0 && ((s - clock.s) * minutes * 60) / seconds > RED_FASTEST)) clock.off = real + 1000;
+  [clock.s, clock.real] = [s, real];
+  return real >= clock.off;
+}
+
+/**
+ * The galaxy's FATED marks at share `s`: purple for the latest 8 behind it (a comet that struck here this session is left to
+ * the galaxy's own crash record, which has its lumps), red for those within 10 minutes of the clock that this reader has not
+ * stopped (none when `red` is false: the clock going fast or dragged). Pure: dragging the clock back takes a past one away.
+ */
+export function fatedMarks(live: FatedLive, sky: FatedSky, s: number, minutes: number, red: boolean): FatedMark[] {
+  const out: FatedMark[] = [];
+  const ahead = MARKS_AHEAD / Math.max(1, minutes);
+  const behind = live.events.filter((e) => e.at <= s);
+  const chosen = behind.slice(Math.max(0, behind.length - MARKS_PAST)).filter((e) => !live.struck.has(e.id));
+  if (red) for (const e of live.events) if (e.at > s && e.at - s <= ahead && !live.stopped.has(e.id)) chosen.push(e);
+  for (const e of chosen) {
+    const system = sky.systems[e.system];
+    if (system === undefined) continue;
+    if (targetOf(sky, e, target) < 0) centreOf(sky.sb, system, e.system, target);
+    out.push({ event: e, x: target.x, y: target.y, z: target.z, left: (e.at - s) * minutes * 60, stopped: live.stopped.get(e.id) ?? -1 });
+  }
+  return out;
 }

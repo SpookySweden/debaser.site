@@ -23,7 +23,19 @@ export type MarkOut = {
   made: number;
   /** A crash foreseen from a partial flight: its time and place are about, not exact. */
   about?: boolean;
+  /** FATED CRASHES (F2): the universe's own crash, on the cycle's clock (real seconds until it; past, negative), what it is, and how this reader stopped it (0 stopped, 1 spared, -1 not). */
+  fated?: { what: string; left: number; stopped: number };
 };
+
+/** A FATED mark's words, `since` real seconds after it came: `FATED · IN 4:12 (252 DAYS)` (the readout's 1 S = 1 DAY), then what it is. */
+export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): string[] {
+  const left = f.left - since;
+  const s = Math.max(0, Math.floor(Math.abs(left)));
+  const clock = s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const when = left > 0 ? `IN ${clock} (${s} DAYS)` : `${clock} AGO (${s} DAYS)`;
+  const how = f.stopped === 0 ? ['YOU STOPPED IT'] : f.stopped === 1 ? ['SPARED, IT WAS ALREADY YOURS'] : [];
+  return [`FATED · ${when}`, f.what, ...how];
+}
 
 export type Marks = {
   mode: 'smart' | 'all' | 'off';

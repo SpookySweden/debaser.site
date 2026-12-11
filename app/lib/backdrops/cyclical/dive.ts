@@ -8,7 +8,7 @@ import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusE
 import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
-import { drawFated, fatedAfter, fatedBefore, fatedHolding, fatedOmega, fatedPressAt } from './fated-hookup';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedHolding, fatedOmega, fatedOut, fatedPressAt } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
@@ -1368,6 +1368,7 @@ function marksOmega(state: OmegaState): unknown {
   if (state.foresee !== undefined) cands.push(...comingOf(state.foresee, now));
   const aimed = aimMark(state, galaxy, now);
   if (aimed !== null) cands.push(aimed);
+  cands.push(...fatedCandidates(galaxy, now, galaxy.simRate === undefined ? 1 : galaxy.simRate * 60, real)); // FATED (F2): the galaxy's own crashes
   const shown = showOf(cands, {
     mode,
     now,
@@ -1385,7 +1386,7 @@ function marksOmega(state: OmegaState): unknown {
   for (const m of shown) {
     project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedOut(m.key) });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;

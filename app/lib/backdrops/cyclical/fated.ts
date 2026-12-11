@@ -253,6 +253,17 @@ export function fatedState(events: readonly FatedEvent[], s: number, minutes: nu
 }
 
 /** The events already behind share `s` (the latest `most`, newest last) and those within `within` minutes ahead (soonest first). */
+/** Never nearer than this many minutes of the clock apart (the design's cap: at CYCLE 10, 16 a cycle would be one every 40 s). */
+export const CAP_MINUTES = 2;
+
+/** The list as it plays in a cycle of `minutes`: walking it in time, one nearer than CAP_MINUTES to the last kept is left out. Pure, so every reader at the same CYCLE plays the same. */
+export function cappedOf(events: readonly FatedEvent[], minutes: number): FatedEvent[] {
+  const gap = CAP_MINUTES / Math.max(1e-9, minutes);
+  const out: FatedEvent[] = [];
+  for (const e of events) if (out.length === 0 || e.at - out[out.length - 1].at >= gap) out.push(e);
+  return out;
+}
+
 export function pastOf(events: readonly FatedEvent[], s: number, most = 8): FatedEvent[] {
   const behind = events.filter((e) => e.at <= s);
   return behind.slice(Math.max(0, behind.length - most));
