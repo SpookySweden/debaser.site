@@ -184,22 +184,29 @@ function spread(from: (typeof grids)[number], into: (typeof grids)[number]): voi
   }
 }
 
-/** The cells of each row a planet, moon or hole is drawn over (up to a few to a row): its night is left as dark as it was. */
-const KEPT = 6;
-let keptFrom = new Int32Array(0);
-let keptTo = new Int32Array(0);
-let keptN = new Uint8Array(0);
+/**
+ * The cells a planet, moon or hole is drawn over, one mark a cell (`kept`, the screen's size): its night is left as dark as it was.
+ * (One look a cell, however many dots share a row: a list of spans to a row was walked for every faint cell.) `keptSpans` holds
+ * each span marked, so the next drawing clears only those.
+ */
+let kept = new Uint8Array(0);
+let keptW = 0;
+const keptSpans: number[] = [];
 
 /** Before the glow is drawn: no discs to be left alone yet, then each one (`bloomKeep`). */
 export function bloomKeepNone(h: number): void {
-  if (keptN.length !== h) {
-    keptFrom = new Int32Array(h * KEPT);
-    keptTo = new Int32Array(h * KEPT);
-    keptN = new Uint8Array(h);
-  } else keptN.fill(0);
+  // (A drawing of another height: none of the last one's marks.)
+  if (kept.length !== keptW * h) kept = new Uint8Array(0);
+  else for (let n = 0; n < keptSpans.length; n += 2) kept.fill(0, keptSpans[n], keptSpans[n + 1]);
+  keptSpans.length = 0;
 }
 
 export function bloomKeep(w: number, h: number, cx: number, cy: number, r: number): void {
+  if (kept.length !== w * h) {
+    kept = new Uint8Array(w * h);
+    keptSpans.length = 0;
+  }
+  keptW = w;
   const top = Math.max(0, Math.floor(cy - r));
   const end = Math.min(h - 1, Math.ceil(cy + r));
   for (let y = top; y <= end; y += 1) {
@@ -208,24 +215,12 @@ export function bloomKeep(w: number, h: number, cx: number, cy: number, r: numbe
     const from = Math.max(0, Math.floor(cx - half));
     const to = Math.min(w - 1, Math.ceil(cx + half));
     if (from > to) continue;
-    let n = keptN[y];
-    // A row with too many: the last one's made wide enough for both.
-    if (n === KEPT) {
-      n -= 1;
-      keptFrom[y * KEPT + n] = Math.min(keptFrom[y * KEPT + n], from);
-      keptTo[y * KEPT + n] = Math.max(keptTo[y * KEPT + n], to);
-      continue;
-    }
-    keptFrom[y * KEPT + n] = from;
-    keptTo[y * KEPT + n] = to;
-    keptN[y] = n + 1;
+    kept.fill(1, y * w + from, y * w + to + 1);
+    keptSpans.push(y * w + from, y * w + to + 1);
   }
 }
 
-const isKept = (x: number, y: number): boolean => {
-  for (let n = y * KEPT, to = n + keptN[y]; n < to; n += 1) if (x >= keptFrom[n] && x <= keptTo[n]) return true;
-  return false;
-};
+const isKept = (x: number, y: number): boolean => kept.length !== 0 && kept[y * keptW + x] === 1;
 
 /* ------------------------------------------------------------------ the halo round a sun close up */
 /** How bright a halo is from a sun's edge out (`LONG` places), its rays' own light, and each way round it (`WAYS`). */
@@ -451,8 +446,15 @@ export function bloomDraw(pixels: Uint32Array, w: number, h: number, ground: num
   }
   // (On a theme whose sky is pale, light added would be ink rubbed out.)
   const lifts = lift && gr < 96 && gg < 96 && gb < 96;
+  // (A row of tiles at a time, its own function: called ninety times a drawing, it is made fast once and stays so; the whole drawing
+  // as one loop was made fast part way through each time and thrown away at its end.)
+  for (let ty = 0; ty < down; ty += 1) bloomRow(pixels, w, h, ty, across, sum, wide, gr, gg, gb, share, lifts);
+}
+
+/** One row of the glow's tiles (`bloomDraw`). */
+function bloomRow(pixels: Uint32Array, w: number, h: number, ty: number, across: number, sum: Float32Array, wide: number, gr: number, gg: number, gb: number, share: number, lifts: boolean): void {
   const black = 0xff000000;
-  for (let ty = 0; ty < down; ty += 1) {
+  {
     const yEnd = Math.min(h, ty * 4 + 4);
     for (let tx = 0, at = ty * across * 3; tx < wide; tx += 1, at += 3) {
       const r = sum[at];

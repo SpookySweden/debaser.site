@@ -2509,6 +2509,19 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
 /** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
 export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
 
+/** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
+export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+
+/** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
+export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
+  const z = Math.min(zoom, ZOOM.most);
+  const trait = traitsOf(state.cycle)[i];
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+  // Only a spiral is long and flat; a giant and a dwarf are round.
+  const long = (trait & 3) === 1 ? longOf(z) : 1;
+  return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
+};
+
 /** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */
 export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
   const trait = traitsOf(state.cycle)[i];

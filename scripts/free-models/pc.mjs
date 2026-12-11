@@ -55,13 +55,13 @@ export const jobsHold = (probe) => (!probe ? '' : (probe.jobs ?? 0) >= 2 ? `the 
 
 /**
  * Why the PC's graphics card is too hot for the local model, or '' (2026-12-04; the same numbers as the PC's guard and the
- * heavy-step lane: over 80 °C, or over 60 °C with the fan reading 0%). A card that could not be read: ''.
+ * heavy-step lane). 2026-12-11, Luke via coordinator-1211: "we can now use the gpu up to 90c": 90 °C or over, whatever the
+ * fan reads (the guard's own pause then holds it until under 75). A card that could not be read: ''.
  */
 export const cardTooHot = (probe) => {
   const temp = probe?.gpuTemp;
   if (typeof temp !== 'number') return '';
-  if (temp > 80) return `the graphics card on the PC is at ${temp} °C (fan ${probe.gpuFan ?? '?'}%)`;
-  if (probe.gpuFan === 0 && temp > 60) return `the graphics card on the PC is at ${temp} °C with its fan reading 0%`;
+  if (temp >= 90) return `the graphics card on the PC is at ${temp} °C (fan ${probe.gpuFan ?? '?'}%)`;
   return '';
 };
 

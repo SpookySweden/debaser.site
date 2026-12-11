@@ -336,6 +336,21 @@ function around(px, cx, cy, from, to) {
   for (let i = 0; i < px.length; i += 1) if (was[i] !== 0 && i !== dot && px[i] !== was[i]) touched += 1;
   ok(touched === 0, `BLOOM: a star, a planet's night and a hole are left as they were (${touched} cells)`);
   ok(most(px[dot]) > 30 && most(px[dot]) >= most(px[dot + 1]), 'BLOOM: a faint dot is lit by it, never a dark speck on it');
+  // Ten planets' dots along one row of the screen (a crowded heart): each keeps its own colour, and the faint dots between them are
+  // lit like any other (a list of six spans to a row once ran its last ones together, leaving the sky between them unlit).
+  {
+    const row = new Uint32Array(W * H);
+    const y = 150;
+    const dots = Array.from({ length: 10 }, (_, k) => 40 + 12 * k);
+    for (const x of dots) {
+      row[y * W + x] = dim;
+      row[y * W + x + 6] = dim;
+    }
+    glow([[0, 0, 30, 15, red]], { px: row, keep: dots.map((x) => [x + 0.5, y + 0.5, 0.8]) });
+    const kept = dots.filter((x) => row[y * W + x] === dim).length;
+    const lit = dots.filter((x) => most(row[y * W + x + 6]) > 30).length;
+    ok(kept === 10 && lit === 10, `BLOOM: ten planet dots on a row keep their colour (${kept}) and the faint dots between them are lit (${lit})`);
+  }
   const over = new Uint32Array(W * H).fill(dim);
   ok(glow([[0, 0, 30, 15, red]], { px: over, lift: false }).every((v) => v === dim), 'BLOOM: over the ground, nothing');
   ok(glow([[0, 0, 30, 15, red]], { share: 0 }).every((v) => v === 0), 'BLOOM: on the ground, none of it');
@@ -456,6 +471,7 @@ const FAULTS = [
   { name: 'a patch of sky only, even inside a system', file: 'bloom.js', from: /const far = out > a \* 4;/, to: 'const far = true;', red: 'BLOOM' },
   { name: 'no halo from a neighbouring star', file: 'bloom.js', from: /if \(bright <= least\)/, to: 'if (bright <= least || out > 150)', red: 'BLOOM' },
   { name: "a planet's night lit by it", file: 'bloom.js', from: /if \(!lifts \|\| whole === 0 \|\| \(was & 0x808080\) !== 0 \|\| isKept\(x, y\)\)/, to: 'if (!lifts || whole === 0 || (was & 0x808080) !== 0)', red: 'BLOOM' },
+  { name: 'a planet dot keeping the rest of its row dark', file: 'bloom.js', from: /kept\.fill\(1, y \* w \+ from, y \* w \+ to \+ 1\);/, to: 'kept.fill(1, y * w + from, y * w + w);', red: 'BLOOM' },
   { name: 'stars washed out by it', file: 'bloom.js', from: /if \(!lifts \|\| whole === 0 \|\| \(was & 0x808080\) !== 0 \|\| isKept\(x, y\)\)\s*continue;/, to: '', red: 'BLOOM' },
   { name: 'STARFIELDPLUS glowing too', file: 'sim.js', from: /const blooming = bloom_1\.BLOOM\.on && state\.features\.omega === true/, to: 'const blooming = bloom_1.BLOOM.on', red: 'SKY' },
   { name: 'GLOW at nothing, and still a glow', file: 'sim.js', from: /=== true && glow > 0 && airy > 0/, to: '=== true && airy > 0', red: 'SKY', also: [[/Math\.min\(1, glow \* 1\.8\)/, '1']] },
