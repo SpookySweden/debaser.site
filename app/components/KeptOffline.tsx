@@ -19,7 +19,7 @@ export default function KeptOffline({ userId }: { userId: string }) {
   const kept = status.kept;
   const groups = keptGroups(kept);
   const pcOn = status.pc.state === 'on';
-  const warning = kept.length > 0 && !pcOn ? persistWords(status.persisted) : '';
+  const warning = kept.length > 0 && !pcOn && status.pc.state !== 'ask' ? persistWords(status.persisted, status.pc.state !== 'unable') : '';
   const held = browserBytes(kept);
   const working = status.working;
 
@@ -71,7 +71,7 @@ export default function KeptOffline({ userId }: { userId: string }) {
         <p className="p-2 text-label font-bold text-ink">READING WHAT IS KEPT...</p>
       ) : kept.length === 0 ? (
         <p className="p-2 text-label text-ink" data-kept-empty>
-          NOTHING KEPT OFFLINE IN THIS BROWSER YET: [ KEEP OFFLINE ] IS BESIDE [ DOWNLOAD ].
+          NOTHING KEPT OFFLINE IN THIS BROWSER YET: <span className="whitespace-nowrap">[ KEEP OFFLINE ]</span> IS BESIDE <span className="whitespace-nowrap">[ DOWNLOAD ].</span>
         </p>
       ) : (
         groups.map((group) => (
@@ -115,7 +115,7 @@ function OnThisPc({ pc, kept, userId }: { pc: PcStatus; kept: readonly KeptThing
   return (
     <div className="flex flex-wrap items-center gap-2" data-kept-pc={pc.state}>
       {pc.state === 'unable' ? (
-        <p className="text-label text-ink">KEEP ON THIS PC NEEDS CHROME, EDGE OR OPERA. IN THIS BROWSER, A PLAYLIST&apos;S [ DOWNLOAD ] SAVES ITS SONGS AS A ZIP.</p>
+        <p className="text-label text-ink">KEEP ON THIS PC NEEDS CHROME, EDGE OR OPERA. IN THIS BROWSER, A PLAYLIST&apos;S <span className="whitespace-nowrap">[ DOWNLOAD ]</span> SAVES ITS SONGS AS A ZIP.</p>
       ) : pc.state === 'none' ? (
         <button
           type="button"
@@ -175,7 +175,7 @@ function KeptRow({ one, userId }: { one: KeptThing; userId: string }) {
       <span className="min-w-0 flex-1 truncate">{one.title || 'UNTITLED'}</span>
       {one.pcOnly === true ? (
         <span className="shrink-0 font-bold" data-kept-pc-only {...explain('Only in your own folder now: it takes no room in the browser.')}>
-          ON THIS PC
+          ON THIS PC ·
         </span>
       ) : null}
       <span className="shrink-0">{one.form === 'video' ? 'VIDEO' : 'SONG'}</span>

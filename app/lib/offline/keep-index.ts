@@ -157,9 +157,11 @@ export function estimateWords(seconds: number | null | undefined, form: KeepForm
   return bytes === null ? 'SIZE NOT KNOWN YET' : `ABOUT ${sizeWords(bytes)}`;
 }
 
-/** What to show for the browser's answer to keeping the space: nothing when it promised, the warning when it refused. */
-export function persistWords(granted: boolean | null): string {
-  return granted === false ? PERSIST_REFUSED : '';
+/** What to show for the browser's answer to keeping the space: nothing when it promised, the warning when it refused
+ *  (without KEEP ON THIS PC where the browser has none). */
+export function persistWords(granted: boolean | null, folders = true): string {
+  if (granted !== false) return '';
+  return folders ? PERSIST_REFUSED : PERSIST_REFUSED.split(':')[0];
 }
 
 /**

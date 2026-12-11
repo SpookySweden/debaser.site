@@ -119,6 +119,7 @@ same(keep.estimateWords(undefined, 'audio'), 'SIZE NOT KNOWN YET', 'and the key 
 
 // The browser's answer.
 same(keep.persistWords(false), 'THE BROWSER MAY CLEAR THESE WHEN THE DISK IS FULL: KEEP ON THIS PC TO BE SURE', 'refused: said, with the way to be sure');
+same(keep.persistWords(false, false), 'THE BROWSER MAY CLEAR THESE WHEN THE DISK IS FULL', 'refused, in a browser that cannot write to a folder: no word of a key it does not have');
 same([keep.persistWords(true), keep.persistWords(null)], ['', ''], 'promised, or not asked yet: nothing said');
 
 // A kept playlist follows its playlist.
