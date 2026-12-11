@@ -308,7 +308,10 @@ const size = 0.5 + 0.5 * V.size;
     // As far off as it is come to: fourteen of its own radii, or on in from where it was if that was nearer.
     const share = ((Math.sqrt(27) / 2) * state.camera.focal) / Math.min(14, came * 0.8) / (W / 2);
     ok(Math.abs(disc() - share) < 0.006, `r ${r}: its black disc is ${share.toFixed(3)} of the width (${disc().toFixed(3)})`);
-    ok(angleTo(state, [0, 0, 0]) < 3, `r ${r}: in the middle of the screen`);
+    // (One this near is already looked at a little above its middle, so that its top edge stays on the screen: `sunk`.)
+    const low = GR.sunk(GR.grandRadius(r), Math.hypot(state.camera.x, state.camera.y, state.camera.z), state.camera.focal, H);
+    const tipped = (Math.atan(low / state.camera.focal) * 180) / Math.PI;
+    ok(Math.abs(angleTo(state, [0, 0, 0]) - tipped) < 3 && low < H * 0.25, `r ${r}: in the middle of the screen, or as far under it as it is meant to be (${angleTo(state, [0, 0, 0]).toFixed(1)} for ${tipped.toFixed(1)} degrees)`);
     // The wheel over a sun in the picture is still the heart's.
     const beside = [...state.systems.keys()].find((k) => state.lastX[k] > 5 && state.lastX[k] < W - 5 && state.lastY[k] > 5 && state.lastY[k] < H - 5 && Math.hypot(state.lastX[k] - W / 2, state.lastY[k] - H / 2) > 60);
     ok(beside !== undefined, `r ${r}: a sun beside it to point at`);
