@@ -225,7 +225,19 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
   const true_ = (30 / 4200) * camera.focal;
   const bent = at(30, 3000);
   assert.ok(HOLE.bendPoint(camera, 30, 0, 3000, N, N), 'the hole bends that place');
-  assert.ok(bent.some(([x]) => x === Math.floor(HOLE.spot.x)), `a grain behind the hole is seen where the hole bends it to (${bent.map((c) => c[0]).join(' ')}, not ${Math.floor(HOLE.spot.x)})`);
+  const wholly = HOLE.spot.x;
+  assert.ok(bent.some(([x]) => x > 180 + 0.5 * (wholly - 180) && x <= Math.floor(wholly) + 1), `a grain behind the hole is seen out where the hole bends it to, or a little short (${bent.map((c) => c[0]).join(' ')}, not ${Math.floor(wholly)})`);
+  // A crowd straight behind it makes no thin circle round it (a bubble with an edge): a soft band, and nothing past the ring.
+  const many = 1500;
+  const behind = some(Array.from({ length: many }, (_, n) => [Math.cos(n * 2.4) * 22 * Math.sqrt(n / many), Math.sin(n * 2.4) * 22 * Math.sqrt(n / many), 3000]), { light: new Uint8Array(many).fill(1) });
+  const rings = new Array(80).fill(0);
+  for (const [x, y] of cellsOf(draw(behind, camera).pixels)) rings[Math.min(79, Math.round(Math.hypot(x + 0.5 - 180, y + 0.5 - 180)))] += 1;
+  const all = rings.reduce((t, v) => t + v, 0);
+  const full = rings.map((v, r) => v / Math.max(1, r * Math.PI * 2));
+  const peak = full.indexOf(Math.max(...full));
+  assert.ok(Math.max(...rings) < 0.2 * all, `no more than a fifth of them on one circle (${Math.max(...rings)} of ${all})`);
+  const last = full.findLastIndex((v) => v > 0.01);
+  assert.ok(last - peak >= 3, `and it thins out to nothing past its thickest, not all at once (thickest at ${peak}, gone by ${last}: ${full.slice(peak, last + 1).map((v) => v.toFixed(2))})`);
   assert.ok(off(bent) > true_ + 5, `well out from where it is (${off(bent)})`);
   assert.ok(off(at(30, -300)) <= 12, 'a grain in front of it is where it is');
   assert.ok(off(at(30, 3000, { bend: 0 })) <= true_ + 1, 'with no bend it is where it is');
@@ -352,7 +364,24 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
   const alone = draw(body, camera, { haze: 0, small: 0, outside: 1 });
   assert.ok(cellsOf(out.pixels).length < 0.8 * cellsOf(inside.pixels).length, 'no haze from outside');
   assert.deepEqual(cellsOf(out.pixels), cellsOf(alone.pixels), 'only the grains themselves');
-  const light = (px) => cellsOf(px).reduce((t, [, , c]) => t + ch(c)[1], 0);
-  assert.ok(light(alone.pixels) > 1.1 * light(draw(body, camera, { haze: 0 }).pixels), 'and each of them brighter');
+  const bright = (outside) => sumOf(cellsOf(draw(some([[0, 0, 2000]]), cameraAt(0, 0, 0, [0, 0, 1]), { outside }).pixels)[0][2]) - sumOf(GROUND);
+  assert.ok(bright(1) > 1.2 * bright(0), `and each of them brighter (${bright(0)}, ${bright(1)})`);
+  // The galaxy as it was first drawn (Luke, 2026-12-11: "i do also like the left galaxy a lot"): its own few thousand stars, even
+  // along the arms, dark between; no sun's colour on them; the rest come as the view comes in.
+  const few = body.far.reduce((t, f) => t + (f > 0 ? 1 : 0), 0);
+  assert.ok(few > 8000 && few < 12500, `so many of them seen from outside (${few})`);
+  assert.ok(out.drawn <= few && out.drawn > 0.5 * few, `those and no others (${out.drawn})`);
+  const half = draw(body, camera, { outside: 0.5 }).drawn;
+  assert.ok(half > out.drawn * 1.3 && half < inside.drawn * 0.85, `the others go one by one (${inside.drawn}, ${half}, ${out.drawn})`);
+  const bands = [0, 0];
+  for (let n = 0; n < body.n; n += 1) if (body.far[n] > 1) bands[body.far[n] - 2] += 1;
+  assert.ok(bands[1] > 5 * bands[0], `the arms against what is between them (${bands[1]} to ${bands[0]})`);
+  const systems = [{ x: 0, y: 0, z: 2000 }];
+  const tinted = (outside) => ch(cellsOf(draw(G.lightGrains({ ...some([[30, 0, 2000]]), far: Uint8Array.of(1) }, systems), cameraAt(0, 0, 0, [0, 0, 1]), { suns: [0xff0000ff], inks: new Uint32Array(256).fill(0xffff0000), outside }).pixels)[0][2])[0];
+  assert.ok(tinted(0) > 60, `within, a sun lights the stars by it (${tinted(0)})`);
+  assert.equal(tinted(1), 0, 'from outside none');
+  assert.ok(tinted(0.7) < 0.2 * tinted(0), 'and not until the view is well inside');
+  assert.equal(B.bodyCount({ grains: body }, 900, 1, 0), 900, 'from within, as many as asked');
+  assert.ok(Math.abs((B.bodyCount({ grains: body }, 900, 1, 1) * few) / body.n - 900) < 5, 'from outside, enough of them that as many show');
 }
 console.log("ok: a galaxy's body from within");

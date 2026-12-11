@@ -33,6 +33,16 @@ const HEART_FLAT = 1.5;
 const CROWD_BULGE = 0.55;
 const CROWD_GIANT = 0.16;
 const CROWD_OUT = 4.5;
+/**
+ * From far outside the galaxy shows so many of them, no clusters and no crowd: crisp single stars, even along the arms, dark
+ * between (Luke, 2026-12-11, of the galaxy as it was first drawn: "i do also like the left galaxy a lot").
+ */
+export const FAR_COUNT: Record<Kind, number> = { dwarf: 3000, spiral: 9000, giant: 12000 };
+/** Of those, a spiral's bulge, its arms, and between them; and of the crowd round the heart, a few. */
+const FAR_BULGE = 0.25;
+const FAR_ARMS = 0.84;
+const FAR_BETWEEN = 0.13;
+const FAR_CROWD = 0.1;
 /** The dark lane inside a spiral's arm: no grain this far (radians) inside its line, from this share of the radius out. */
 export const LANE: { from: number; to: number; out: number } = { from: 0.05, to: 0.11, out: 0.25 };
 
@@ -60,6 +70,8 @@ export type Grains = {
   /** `lightGrains`: which of the galaxy's systems is nearest (NO_SUN: none within LIT_REACH), and how near, 0 (not lit) to 4 (beside it). */
   readonly sun?: Uint16Array;
   readonly glow?: Uint8Array;
+  /** The grains the galaxy shows from far outside (`FAR_COUNT`): 1, or 2 for one between a spiral's arms, 3 for one on them; 0: seen only from within. */
+  readonly far?: Uint8Array;
 };
 
 const PHI = 0.6180339887498949;
@@ -242,7 +254,15 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     heat: new Uint8Array(n),
     rank: new Uint8Array(n),
     light: new Uint8Array(n),
+    far: new Uint8Array(n),
   };
+  /** Whether one of these grains is seen from far outside: so many (`share` of `FAR_COUNT`) of the `of` of them there are. */
+  const farOf = (i: number, share: number, of: number): number => ((Math.imul(i + 11, 0xc2b2ae35) >>> 8) / 0x1000000 < (share * FAR_COUNT[kind]) / Math.max(1, of * n) ? 1 : 0);
+  const inFar = { crowd: 0, bulge: 0, arms: 0, between: 0 };
+  inFar.bulge = BULGE * (clear > 0 ? 1 - CROWD_BULGE : 1);
+  inFar.arms = (ARMS - BULGE) * (1 - CLUSTERED.spiral);
+  inFar.between = 1 - ARMS;
+  inFar.crowd = kind === 'giant' ? CROWD_GIANT : BULGE * CROWD_BULGE;
   const put = (i: number, x: number, y: number, z: number, heat: number): boolean => {
     const d = Math.sqrt(x * x + y * y + z * z);
     if (x * x + z * z + y * y * HEART_FLAT * HEART_FLAT < clear * clear || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
@@ -275,6 +295,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         const part = frac(u * 53 + i * 1e-4);
         if (clear > 0 && part >= 1 - CROWD_GIANT) {
           const [x, y, z] = inCrowd();
+          out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
           continue;
         }
@@ -301,6 +322,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         const way = t ** (h < 0.3 ? 0.6 : 0.42) * (h < 0.3 ? 0.4 : 1);
         const r = RADIUS.giant * g * way;
         // Hotter toward the heart (white gold), cooler out (red).
+        out.far[i] = farOf(i, 1, (1 - CLUSTERED.giant) * (1 - SHELLED - STREAMED - CROWD_GIANT));
         if (kept(way, true) && put(i, dx * r, dy * r * 0.6, dz * r, 0.05 + 0.4 * (0.6 * h + 0.4 * (1 - way)))) break;
       } else if (kind === 'dwarf') {
         if (clustered && tries < 4) {
@@ -308,14 +330,17 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
           continue;
         }
         const at = inHeap(t, h);
+        out.far[i] = farOf(i, 1, 1 - CLUSTERED.dwarf);
         if (at !== null && put(i, at[0], at[1], at[2], 0.5 + 0.5 * random())) break;
       } else if (u < BULGE) {
         // The bulge: round, squashed, red to gold; half of it crowded close round the heart.
         if (clear > 0 && frac(u * 37) < CROWD_BULGE) {
           const [x, y, z] = inCrowd();
+          out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
           if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
           continue;
         }
+        out.far[i] = farOf(i, FAR_BULGE, inFar.bulge);
         const [dx, dy, dz] = ball();
         const r = 800 * g * t ** 0.45;
         // (A bar: the bulge drawn out along it.)
@@ -328,10 +353,12 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
           if (inCluster(i, 0.55, 1)) break;
           continue;
         }
+        out.far[i] = 3 * farOf(i, FAR_ARMS, inFar.arms);
         const [x, y, z, way] = onArm(t, 0.1, h < 0.7 ? 34 : 95);
         if (kept(way, true) && put(i, x, y, z, 0.55 + 0.45 * random())) break;
       } else {
         // Between them: anywhere in the disc, evenly.
+        out.far[i] = 2 * farOf(i, FAR_BETWEEN, inFar.between);
         const way = t ** 0.5;
         const r = RADIUS.spiral * g * way;
         const turn = random() * Math.PI * 2;

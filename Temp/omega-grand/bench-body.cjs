@@ -3,6 +3,7 @@
 const kit = require('../omega-crowd/portrait-kit.cjs');
 const B = kit.of('starfieldplus', 'body.ts');
 const G = kit.of('cyclical', 'grains.ts');
+const HOLE = kit.of('starfieldplus', 'grand.ts');
 const PO = kit.of('starfieldplus', 'portrait.ts');
 const U = kit.of('starfieldplus', 'universe.ts');
 const [W, H] = [640, 360];
@@ -34,16 +35,26 @@ for (const [kind, seed, away] of [['dwarf', 77, 420], ['spiral', 4711, 1500], ['
         const d = Math.hypot(camera.x, camera.y, camera.z);
         Object.assign(camera, { fx: -camera.x / d, fy: -camera.y / d, fz: -camera.z / d, rx: 1, ry: 0, rz: 0, ux: 0, uy: 0.64, uz: 0.77 });
       }
+      HOLE.grand.on = false;
+      if (at.bent) {
+        // At the giant hole, its bend and its crowd and all.
+        const d = Math.hypot(camera.x, camera.y, camera.z);
+        const [a, b, c] = [-camera.x / d, -camera.y / d, -camera.z / d];
+        const flat = Math.hypot(a, c);
+        Object.assign(camera, { fx: a, fy: b, fz: c, rx: c / flat, ry: 0, rz: -a / flat, ux: (-a * b) / flat, uy: flat, uz: (-c * b) / flat });
+        HOLE.setGrand(camera, 0, 0, 0, HOLE.grandRadius(heart), W, H);
+      }
       pixels.fill(0);
       const from = performance.now();
-      B.drawBody(pixels, W, H, camera, portrait, { count, stands: 1, sun, light: 1, small: 0, ground: kit.ground, white: 0xffffffff, inks, suns });
+      B.drawBody(pixels, W, H, camera, portrait, { count, stands: 1, sun, light: 1, small: 0, ground: kit.ground, white: 0xffffffff, inks, suns, heart, clock: n / 60, outside: at.out ? 1 : 0 });
       if (n > 40) spent.push(performance.now() - from);
     }
-    return `${middle(spent).toFixed(2)} (worst ${Math.max(...spent).toFixed(2)})`;
+    return `${middle(spent).toFixed(2)} (best ${Math.min(...spent).toFixed(2)}, worst ${Math.max(...spent).toFixed(2)})`;
   };
   const inside = time({ x: sun.x, y: sun.y + 5, z: sun.z - 10 }, p.grains.n);
   const close = time({ x: sun.x, y: sun.y + 5, z: sun.z - 10 }, Math.round(p.grains.n * B.BODY_CLOSE));
   const outside = time({ x: 0, y: p.radius * 1.5, z: -p.radius * 1.3, out: true }, p.grains.n);
-  console.log(`${kind}: inside ${inside} ms, close up ${close}, outside ${outside}; made once ${made.toFixed(1)} ms, lit once ${lit.toFixed(1)}`);
+  const bent = heart === 0 ? 'none' : [60, 25].map((far) => time({ x: 0, y: far * heart * 0.3, z: -far * heart, bent: true }, p.grains.n)).join(' and ');
+  console.log(`${kind}: at its hole ${bent}; inside ${inside} ms, close up ${close}, outside ${outside}; made once ${made.toFixed(1)} ms, lit once ${lit.toFixed(1)}`);
 }
 void PO;
