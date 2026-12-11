@@ -712,8 +712,8 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
   if (e > 0) {
     lo = Infinity;
     let hi = -Infinity;
-    for (let y = 0; y < h; y += 4) {
-      for (let x = 0; x < w; x += 4) {
+    for (let y = 0; y < h; y += 8) {
+      for (let x = 0; x < w; x += 8) {
         const v = at(x, y);
         if (v < lo) lo = v;
         if (v > hi) hi = v;
@@ -722,8 +722,8 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
     span = hi - lo;
     CDF.fill(0);
     let n = 0;
-    for (let y = 0; y < h; y += 4) {
-      for (let x = 0; x < w; x += 4) {
+    for (let y = 0; y < h; y += 8) {
+      for (let x = 0; x < w; x += 8) {
         CDF[span > 0 ? Math.min(CDF_BINS - 1, Math.floor(((at(x, y) - lo) / span) * CDF_BINS)) : 0] += 1;
         n += 1;
       }
@@ -776,50 +776,50 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
         }
       }
       for (let x = 0; x < w; x += 1) {
-        const level = Math.floor(WISPS[x >> 1] + BAYER[b + (x & 3)]);
+        const level = ((WISPS[x >> 1] + BAYER[b + (x & 3)] + 8) | 0) - 8;
         layer[row + x] = level > 0 ? lut[(level > tones ? tones : level) - 1] : 0;
       }
     }
     return;
   }
+  // The fixed scale: each column's squares and share worked out once (not for every cell of every row).
+  if (COLS.length < w) {
+    COLS = new Int32Array(w);
+    COLT = new Float32Array(w);
+  }
+  for (let x = 0; x < w; x += 1) {
+    const gx = Math.min(cw - 1, Math.max(0, (x + 0.5) / g - 0.5));
+    const x0 = Math.floor(gx);
+    COLS[x] = x0;
+    COLT[x] = gx - x0;
+  }
+  const scale = full * tones;
   for (let y = 0; y < h; y += 1) {
     const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
     const y0 = Math.floor(gy);
-    const y1 = Math.min(ch - 1, y0 + 1);
     const ty = gy - y0;
     const r0 = y0 * cw;
-    const r1 = y1 * cw;
+    const r1 = Math.min(ch - 1, y0 + 1) * cw;
     const b = (y & 3) << 2;
     const row = y * w;
     for (let x = 0; x < w; x += 1) {
-      const gx = Math.min(cw - 1, Math.max(0, (x + 0.5) / g - 0.5));
-      const x0 = Math.floor(gx);
-      const x1 = Math.min(cw - 1, x0 + 1);
-      const tx = gx - x0;
-      const top = coarse[r0 + x0] + (coarse[r0 + x1] - coarse[r0 + x0]) * tx;
-      const bottom = coarse[r1 + x0] + (coarse[r1 + x1] - coarse[r1 + x0]) * tx;
+      const x0 = COLS[x];
+      const x1 = x0 + 1 < cw ? x0 + 1 : x0;
+      const tx = COLT[x];
+      const a = coarse[r0 + x0];
+      const c = coarse[r1 + x0];
+      const top = a + (coarse[r0 + x1] - a) * tx;
+      const bottom = c + (coarse[r1 + x1] - c) * tx;
       const sum = top + (bottom - top) * ty;
-      let level: number;
-      if (e === 0) level = sum <= 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
-      else {
-        const old = sum <= 0 ? 0 : Math.min(1, sum * full) * tones;
-        const rank = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
-        // Strands: the ridges of two octaves of value noise fixed to the universe, strongest where the web is thick.
-        // One value for each 2 by 2 cells (the wisps are wider than that; the dither still tells the four apart).
-        if ((x & 1) === 0 && (y & 1) === 0) {
-          const px = x + 1 + wx;
-          const py = y + 1 + wy;
-          WISPS[x >> 1] = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
-        }
-        const wisp = WISPS[x >> 1];
-        const next = rank * 5 - 0.5 + SLAB.wisps * wisp * (0.35 + rank);
-        level = Math.max(0, Math.min(tones, Math.floor(old + (next - old) * e + BAYER[b + (x & 3)])));
-      }
+      let level = sum <= 0 ? 0 : (sum * scale + BAYER[b + (x & 3)]) | 0;
+      if (level > tones) level = tones;
       layer[row + x] = level > 0 ? lut[level - 1] : 0;
     }
   }
 }
 
+let COLS = new Int32Array(0);
+let COLT = new Float32Array(0);
 const SLAB = { from: 6, full: 16, wisp: 0.0009, finer: 2.3, wisps: 1.5 };
 let WISPS = new Float32Array(0);
 let SUMS = new Float32Array(0);
