@@ -364,8 +364,12 @@ for (const kind of ['spiral', 'giant']) {
     }
     return sum / many;
   };
+  // (Of this heart; the giant hole, GRAND, that is there until it comes is check-starfieldplus-grand's.)
+  const { GRAND } = kit.of('starfieldplus', 'grand.ts');
+  GRAND.on = false;
   const [inside, just] = [round(0.199), round(0.205)];
-  assert.ok(Math.abs(just - inside) < 0.04, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
+  GRAND.on = true;
+  assert.ok(Math.abs(just - inside) < 0.02, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
 }
 
 /* ---- 8. CYCLICAL OMEGA's galaxies */
