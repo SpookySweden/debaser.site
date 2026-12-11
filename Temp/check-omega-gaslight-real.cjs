@@ -128,15 +128,21 @@ const { speed, thick } = G.GASLIGHT;
   picture({ keep: true });
   const quiet = N.CLOUDS_DREW.kept;
   const shell = nova(3);
+  // (The whole of it worked out, as a picture with nothing kept does: not kept, and not a part shared over pictures either.)
+  picture({ novas: shell });
+  const whole = N.CLOUDS_DREW.samples;
   picture({ novas: shell, keep: true });
-  let reused = false;
+  let [reused, least] = [false, Infinity];
   for (let n = 0; n < 4; n += 1) {
     G.stepNovas(shell, 1 / 30);
     picture({ novas: shell, keep: true });
     if (N.CLOUDS_DREW.kept) reused = true;
+    least = Math.min(least, N.CLOUDS_DREW.samples);
   }
   assert.ok(quiet, 'with no shell, the gas is drawn again as it was while the view stands');
   assert.ok(!reused, 'with a shell in the cloud, it is worked afresh each picture');
+  assert.ok(least >= whole * 0.9, `and all of it each picture, not shared out: ${least} samples at the least of ${whole}`);
+  facts.push(`a shell passing: each picture works ${least} samples at the least, of ${whole} for the whole`);
 }
 
 /* ---- 1. two suns */
@@ -168,17 +174,20 @@ const { speed, thick } = G.GASLIGHT;
       const [cr, cg, cb] = rgb(c);
       [r, g, b, n] = [r + cr, g + cg, b + cb, n + 1];
     }
-    return { hue: hueOf(r / n, g / n, b / n), n };
+    const [ar, ag, ab] = [r / n, g / n, b / n];
+    return { hue: hueOf(ar, ag, ab), n, sat: (Math.max(ar, ag, ab) - Math.min(ar, ag, ab)) / Math.max(1, ar, ag, ab) };
   };
   const [gold, blue] = inks.map((c) => hueOf(...rgb(c)));
   const nearGold = hueNear(suns[0].x, suns[0].y, suns[0].z, 160, 40);
   const nearBlue = hueNear(suns[1].x, suns[1].y, suns[1].z, 160, 40);
   const mid = hueNear(cloud.x, cloud.y, cloud.z, 50);
-  facts.push(`two suns: by the gold ${nearGold.hue.toFixed(0)} (its ${gold.toFixed(0)}, ${nearGold.n} cells), by the blue ${nearBlue.hue.toFixed(0)} (its ${blue.toFixed(0)}, ${nearBlue.n} cells), midway ${mid.hue.toFixed(0)}`);
+  facts.push(`two suns: by the gold ${nearGold.hue.toFixed(0)} (its ${gold.toFixed(0)}, ${nearGold.n} cells, ${nearGold.sat.toFixed(2)} of full colour), by the blue ${nearBlue.hue.toFixed(0)} (its ${blue.toFixed(0)}, ${nearBlue.n} cells, ${nearBlue.sat.toFixed(2)}), midway ${mid.hue.toFixed(0)} (${mid.sat.toFixed(2)})`);
   assert.ok(nearGold.n > 20 && nearBlue.n > 20 && mid.n > 5, 'gas round both suns and midway');
   assert.ok(apart(nearGold.hue, gold) <= 30, `by the gold sun, its hue: ${nearGold.hue.toFixed(0)} against ${gold.toFixed(0)}`);
   assert.ok(apart(nearBlue.hue, blue) <= 30, `by the blue sun, its hue: ${nearBlue.hue.toFixed(0)} against ${blue.toFixed(0)}`);
   assert.ok(!(apart(mid.hue, gold) <= 10) && !(apart(mid.hue, blue) <= 10), `midway neither's: ${mid.hue.toFixed(0)}`);
+  // And more of each sun's colour by it than midway, where neither is near (the light's amount is by place, not only its hue).
+  assert.ok(nearGold.sat > mid.sat && nearBlue.sat > mid.sat, `more colour by each sun than midway: ${nearGold.sat.toFixed(2)}, ${nearBlue.sat.toFixed(2)} against ${mid.sat.toFixed(2)}`);
 }
 
 /* ---- 6. no novas, no suns: as before part 6 */

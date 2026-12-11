@@ -29,9 +29,9 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * grains. `radius`: the shape's radius as built, in the galaxy's units. The three `end` numbers are the oval the cosmos draws for
  * this galaxy at zoom 48 (the far end's size, flatness and tilt: so the two pictures agree): `endCells` the oval's long half in
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
- * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
+ * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[] };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {

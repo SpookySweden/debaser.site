@@ -18,7 +18,7 @@ const RUNS = [
   ['Temp/check-omega-gaslight.cjs'],
   ['Temp/check-omega-gasflow.cjs'],
   ['Temp/check-starfieldplus-nebulae.cjs'],
-  ['Temp/check-cyclical-dive.cjs'],
+  ['scripts/run-checks.cjs', '--only', 'check-cyclical-dive'],
   ['Temp/check-omega-wisps.cjs'],
   ['Temp/check-omega-field.cjs'],
   ['Temp/check-cyclical-phase.cjs'],
@@ -29,8 +29,8 @@ const RUNS = [
 ];
 let red = 0;
 for (const [first, ...rest] of RUNS) {
-  const name = first === 'tsc' ? 'tsc --noEmit' : first;
-  const args = first === 'tsc' ? rest.map((a, n) => (n === 0 ? path.join(ROOT, a) : a)) : [path.join(ROOT, first)];
+  const name = first === 'tsc' ? 'tsc --noEmit' : [first, ...rest].join(' ');
+  const args = first === 'tsc' ? rest.map((a, n) => (n === 0 ? path.join(ROOT, a) : a)) : [path.join(ROOT, first), ...rest];
   const at = Date.now();
   const out = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', timeout: 45 * 60_000, maxBuffer: 64 << 20 });
   const text = (out.stdout || '') + (out.stderr || '');

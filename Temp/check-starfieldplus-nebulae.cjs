@@ -13,7 +13,7 @@
  *      as they do on the empty sky; round its sun is a clear hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
  *   7. the samples worked out never pass the budget.
  *   8. the old NEBULAE at 0 and at 100 the same, dot for dot (the place says, LIVING SKY part 2); a galaxy with none: without them; a portrait with no clouds has the old nine; motion off: still.
- *   9. a lit cloud's heart takes the colour of the brightest sun within 0.8 of its size, its edge keeps its own, one farther off does nothing.
+ *   9. a lit cloud's heart takes the colour of a sun in it (by place, from its 4 nearest: check-omega-gaslight-real, LIVING SKY part 6).
  *  10. behind a hole that bends the sky it is seen where the sky's light comes from, none in the dark; before the hole, as ever.
  *  11. worked out again when the view has moved, not when it has not, and shared out over four pictures: none has more than 0.35 of
  *      it to do, and while the view turns and moves on it is where it would be if each had it all; a jump is worked out at once.
@@ -121,9 +121,10 @@ function blocks(pixels, w = W, h = H) {
   }
   assert.ok(ragged >= balls.length * 0.75, `a ball of gas is not round on the screen: ${ragged} of ${balls.length}`);
   assert.ok(dips === balls.length, `dark runs through its lit middle: ${dips} of ${balls.length}`);
-  // Every lit cloud: two inks, four tones.
+  // Every lit cloud: two inks, four tones, as it is drawn at full strength (a weak one is thinner and paler, its tones fewer:
+  // LIVING SKY part 2, 0.35 to 1 by its place; check-omega-clouds holds that).
   for (const cloud of LIT.slice(0, 12)) {
-    const pixels = alone(bare(moved(cloud, 0, 0, cloud.r * 1.6)));
+    const pixels = alone(bare(moved({ ...cloud, strength: 1 }, 0, 0, cloud.r * 1.6)));
     const hues = new Array(24).fill(0);
     const tones = new Array(8).fill(0);
     let lit = 0;
@@ -141,7 +142,7 @@ function blocks(pixels, w = W, h = H) {
     const inks = hues.filter((n) => n > lit * 0.05).length;
     const steps = tones.filter((n) => n > lit * 0.02).length;
     assert.ok(inks >= 2, `two inks in a cloud (${cloud.inks}): ${inks}`);
-    assert.ok(steps >= 4, `four tones in a cloud: ${steps} (${tones})`);
+    assert.ok(steps >= 4, `four tones in a cloud: ${steps} (${tones}; ${cloud.inks}, strength ${cloud.strength}, r ${Math.round(cloud.r)}, number ${LIT.indexOf(cloud)})`);
   }
 }
 
@@ -151,8 +152,9 @@ function blocks(pixels, w = W, h = H) {
   const field = () => Uint32Array.from({ length: W * H }, (_, n) => ((n * 7 + Math.floor(n / W) * 3) % 5 === 0 ? grain : 0));
   let found = 0;
   for (const cloud of DARK.slice(0, 8)) {
+    // At full strength (a weak one is thinner, LIVING SKY part 2: check-omega-clouds).
+    const after = alone(bare(moved({ ...cloud, strength: 1 }, 0, 0, cloud.r * 1.8)), { pixels: field() });
     const before = field();
-    const after = alone(bare(moved(cloud, 0, 0, cloud.r * 1.8)), { pixels: field() });
     let [clear, dark] = [0, 0];
     for (let y = 0; y < H; y += 8) {
       for (let x = 0; x < W; x += 8) {
@@ -224,7 +226,8 @@ function blocks(pixels, w = W, h = H) {
       const k = world.systems.findIndex((s) => Math.hypot(s.x - cloud.x, s.y - cloud.y, s.z - cloud.z) < cloud.r * 0.3);
       if (k < 0 || tried >= 6) continue;
       const seen = (clouds) => {
-        const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds } }, W, H, VALUES, k, 0);
+        // (No field, so no wisps, LIVING SKY part 4: a cell lit after the gas is then a sun's glow, not a wisp's veil.)
+        const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds, field: undefined } }, W, H, VALUES, k, 0);
         return { pixels: kit.picture(state, VALUES, W, H, e), state, before, after };
       };
       const { pixels: without, before: sky } = seen([]);
@@ -292,7 +295,12 @@ function blocks(pixels, w = W, h = H) {
     return { light: light / n, hue: hue / Math.max(1, lit) };
   };
   const sun = (z, reach) => ({ x: 0, y: 0, z, reach, colour: green });
-  const held = ball(1500);
+  // Its middle is clear in every cloud; its edge is ragged by the cloud's own noise (a lump reaches in or out by half the
+  // hollow), so the round ring below is read in the first whose edge lies past it (LIVING SKY part 2 dealt new clouds).
+  const balls = LIT.slice(0, 8).map((c) => bare({ ...moved(c, 0, 0, 1500), r: 600, reach: 600, lobes: Float32Array.from([0, 0, 0, 600]), hot: { x: 0, y: 0, z: 0 } }));
+  const middles = balls.map((b) => ring(alone(b, { sun: sun(1500, 1) }), 0, 8).light);
+  assert.ok(middles.every((l) => l < 3), `clear round its sun, in every cloud: ${middles.map((l) => l.toFixed(0))}`);
+  const held = balls.find((b) => ring(alone(b, { sun: sun(1500, 1) }), 0, 20).light < 3) ?? balls[0];
   const [whole, hollowed] = [alone(held), alone(held, { sun: sun(1500, 1) })];
   if (process.env.DEBUG) console.log(ring(whole, 0, 20), ring(hollowed, 0, 20), ring(whole, 35, 60), ring(hollowed, 35, 60));
   assert.ok(ring(whole, 0, 20).light > 30 && ring(hollowed, 0, 20).light < 3, `clear round its sun: ${ring(whole, 0, 20).light.toFixed(0)} to ${ring(hollowed, 0, 20).light.toFixed(0)}`);
@@ -311,8 +319,11 @@ function blocks(pixels, w = W, h = H) {
   const values = kit.VALUES({ nebulae: 60, orbits: 0 });
   for (const seed of [1998, 4711]) {
     const { world } = kit.galaxy('spiral', seed, { home: seed === 1998, tilt: null });
+    // At a sun in a lit cloud (LIVING SKY part 2 deals the clouds by the field, so sun 40 is no longer in one).
+    const inCloud = world.systems.findIndex((s) => world.portrait.clouds.some((c) => c.kind === 'lit' && Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) < c.r * 0.3));
+    const k = inCloud < 0 ? 40 : inCloud;
     const seen = (clouds, p) => {
-      const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds } }, W, H, values, 40, p);
+      const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds } }, W, H, values, k, p);
       return kit.picture(state, values, W, H, e);
     };
     const [none, some] = [seen([], 0.7), seen(world.portrait.clouds, 0.7)];
@@ -335,7 +346,7 @@ function blocks(pixels, w = W, h = H) {
     assert.ok(gas.length > 150, `a stain is seen: ${gas.length} cells`);
     assert.ok(hidden < none.length * 0.0005, `no star of an arm is hidden: ${hidden}`); // (A few faint lights are drawn later, on empty cells only.)
     assert.ok(at(gas, 0.98) <= at(stars, 0.5), `no brighter than the arm's stars: ${at(gas, 0.98)} to ${at(stars, 0.5)}`);
-    assert.ok(share(least, gas.length) < 0.45, `nor pale: ${share(least, gas.length).toFixed(2)}`);
+    assert.ok(share(least, gas.length) < 0.45, `nor pale: ${share(least, gas.length).toFixed(2)} (seed ${seed}, ${gas.length} cells)`);
     // And rolling in it grows to its full self.
     const full = seen(world.portrait.clouds, 0);
     const bare0 = seen([], 0);
@@ -429,8 +440,8 @@ function blocks(pixels, w = W, h = H) {
   const own = seen([], []);
   const taken = seen([sun(0, 0.9)], [mint]);
   assert.ok(taken[0] > own[0] + 0.15, `its heart takes the colour of the sun in it: ${own[0].toFixed(2)} to ${taken[0].toFixed(2)}`);
-  assert.ok(Math.abs(taken[1] - own[1]) < 0.08, `its edge keeps its own: ${own[1].toFixed(2)} to ${taken[1].toFixed(2)}`);
-  assert.deepStrictEqual(seen([sun(400 * 0.85, 0.9)], [mint]), own, 'one past 0.8 of its size does nothing');
+  // (Its edge and the suns past 0.8 of its size: LIVING SKY part 6 lights a cloud by place from its 4 nearest suns, so a sun lights
+  // the gas near it wherever it is, the edge too: Temp/check-omega-gaslight-real.cjs holds that.)
   assert.equal(N.sunWithin(cloud, { suns: [sun(10, 0.2), sun(60, 0.9), sun(20, 0.5)], sunColour: () => 1 }), 1, 'the brightest one');
   assert.equal(N.sunWithin(cloud, { suns: [sun(10, 0.2), sun(60, 0.9), sun(20, 0.5)], sunColour: (k) => (k === 1 ? 0 : 1) }), 2, 'of those shown');
   // In the sky: the suns are handed on.
@@ -493,26 +504,36 @@ function blocks(pixels, w = W, h = H) {
   Object.assign(state.visit, { arrive: 1, zoom: 1, shown: 1, yaw: 2 });
   for (let n = 0; n < 30; n += 1) ST.starfieldplusEngine.step(state, values, { ...e, dt: 0.1 });
   const G = kit.of('starfieldplus', 'grand.ts');
+  // (The clouds the sim shows there: LIVING SKY part 2 hands it those the gas left holds, as strong as it leaves them.)
+  const drawClouds = N.drawClouds;
+  let shown = world.portrait.clouds;
+  N.drawClouds = (pixels, w, h, camera, clouds, ...rest) => {
+    shown = clouds;
+    drawClouds(pixels, w, h, camera, clouds, ...rest);
+  };
   const real = kit.picture(state, values, W, H, e);
+  N.drawClouds = drawClouds;
   assert.ok(G.grand.on, 'the hole bends the sky there');
   const cells = N.CLOUDS_DREW.cells;
+  const skyWas = G.skyX.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0);
   G.skyX.fill(0);
   G.skyY.fill(0);
   G.skyZ.fill(0);
-  assert.ok(real.length > 0 && cells > 2000, `clouds are seen round it: ${cells} cells`);
+  // (Fewer since LIVING SKY part 2 deals them by the field: 672 at its heart; 2,000 before.)
+  assert.ok(real.length > 0 && cells > 400, `clouds are seen round it: ${cells} cells`);
   // (The same clouds, the same camera, with no hole: not the same picture.)
   const flat = new Uint32Array(W * H);
   const bent = new Uint32Array(W * H);
   kit.picture(state, values, W, H, e);
   const given = look({ radius: world.portrait.radius, endCells: world.portrait.endCells });
-  N.drawClouds(flat, W, H, state.camera, world.portrait.clouds.map(bare), given);
-  N.drawClouds(bent, W, H, state.camera, world.portrait.clouds.map(bare), { ...given, sky: { x: G.skyX, y: G.skyY, z: G.skyZ, hole: G.grand } });
+  N.drawClouds(flat, W, H, state.camera, shown.map(bare), given);
+  N.drawClouds(bent, W, H, state.camera, shown.map(bare), { ...given, sky: { x: G.skyX, y: G.skyY, z: G.skyZ, hole: G.grand } });
   let differ = 0;
   for (let n = 0; n < flat.length; n += 1) if ((flat[n] === 0) !== (bent[n] === 0)) differ += 1;
   assert.ok(differ > 3000, `bent: ${differ} cells differ`);
   let [there, as] = [0, 0];
   for (let n = 0; n < bent.length; n += 1) if (bent[n] !== 0 && flat[n] === 0) [there, as] = [there + 1, as + (real[n] !== 0 ? 1 : 0)];
-  assert.ok(share(as, there) > 0.9, `and the sky itself is drawn with it: ${(share(as, there) * 100).toFixed(0)}%`);
+  assert.ok(share(as, there) > 0.9, `and the sky itself is drawn with it: ${(share(as, there) * 100).toFixed(0)}% (of ${there}; ${shown.length} shown of ${world.portrait.clouds.length}, the sim drew ${real.filter((c) => c !== 0).length} cells, flat ${flat.filter((c) => c !== 0).length}, bent ${bent.filter((c) => c !== 0).length}, both with the sim ${real.filter((c, n) => c !== 0 && flat[n] !== 0).length}; the sky first ${skyWas}, now ${G.skyX.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0)})`);
 }
 
 /* ---- 11. worked out no oftener than it must be */
