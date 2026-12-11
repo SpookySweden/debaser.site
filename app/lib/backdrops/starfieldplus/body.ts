@@ -118,7 +118,7 @@ const DUST_NEAR = 420;
 export const grainHue = (heat: number): number => (heat < 0.5 ? 0.03 + heat * 0.28 : 0.48 + (heat - 0.5) * 0.24);
 export const grainWhite = (heat: number): number => Math.max(0, heat - 0.5) * 0.8;
 /** And from far outside: a whole run of the wheel, gold in the middle, green and few between the arms, blue on them. */
-export const farHue = (heat: number): number => heat * 0.7;
+export const farHue = (heat: number): number => heat * 0.66;
 /** How much hotter those between the arms look from out there, in `HEATS`. */
 const FAR_HEAT = 7;
 /** And how much higher over the disc the ones on the arms stand, so an arm is as full from the side of it as it was drawn first. */
@@ -262,6 +262,25 @@ const ARC_MOST = 9;
 const ARC_LIGHT = 0.8;
 /** How much nearer the hole its second pictures may be, the same. */
 const TWIN_SOFT = 0.3;
+/** The hole's bend (`imageOf`'s), kept for the frame: by the sine of half a thing's angle from the hole, the cosine and the sine of where it is seen. */
+const BENDS = 1024;
+const bentC = new Float32Array(BENDS + 2);
+const bentS = new Float32Array(BENDS + 2);
+function keepBend(): void {
+  const { ex, ey, ez } = grand;
+  // (Any way across it.)
+  let [px, py, pz] = Math.abs(ey) < 0.9 ? [ez, 0, -ex] : [0, -ez, ey];
+  const l = 1 / Math.sqrt(px * px + py * py + pz * pz);
+  [px, py, pz] = [px * l, py * l, pz * l];
+  for (let k = 0; k <= BENDS + 1; k += 1) {
+    const t = Math.min(1 - 1e-6, Math.max(1e-4, k / BENDS));
+    const c = 1 - 2 * t * t;
+    const s = 2 * t * Math.sqrt(1 - t * t);
+    imageOf(c * ex + s * px, c * ey + s * py, c * ez + s * pz);
+    bentC[k] = spot.x * ex + spot.y * ey + spot.z * ez;
+    bentS[k] = spot.x * px + spot.y * py + spot.z * pz;
+  }
+}
 /** A grain's own place between, 0 to 1, oftenest in the middle. */
 const between = (n: number): number => (own(n) + (Math.imul(n + 5, 0x27d4eb2f) >>> 24)) / 510;
 /** Near the hole, where the sky is full and each grain costs the most, this share of them is drawn (each for more), by how far off it is in its own radii. */
@@ -428,6 +447,7 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   const hotter = Math.round(outside * FAR_HEAT);
   // (Not once it settles to the oval the cosmos draws; gas settles to a quarter of the way.)
   const higher = outside * FAR_HIGH * Math.max(0, 1 - 4 * view.small);
+  if (bend > 0) keepBend();
   // (With the hole in the picture a grain the bend moves goes straight out from it, so one out of the picture stays out.)
   const outward = bend > 0 && grand.front && grand.hx >= 0 && grand.hx < w && grand.hy >= 0 && grand.hy < h;
   let drawn = 0;
@@ -460,11 +480,23 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
         // (Its twin, for the brighter ones.)
         if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], view.ground, shows[light[n]] / 256, tw, TWIN_SOFT * between(n));
         if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
-        imageOf(dx * inv, dy * inv, dz * inv, share * (1 - SOFT * between(n)));
-        dx = spot.x * length;
-        dy = spot.y * length;
-        dz = spot.z * length;
-        drawnTo = spot.spread;
+        // (`imageOf`, written out: there are tens of thousands of them.)
+        const c = toward * inv;
+        const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
+        const at = t * BENDS;
+        const b = at | 0;
+        const part = at - b;
+        const s = Math.max(1e-5, 2 * t * Math.sqrt(1 - t * t));
+        const much = share * (1 - SOFT * between(n));
+        let cos = bentC[b] + (bentC[b + 1] - bentC[b]) * part;
+        let sin = bentS[b] + (bentS[b + 1] - bentS[b]) * part;
+        cos = c + (cos - c) * much;
+        sin = s + (sin - s) * much;
+        drawnTo = sin / (s * Math.sqrt(cos * cos + sin * sin));
+        const hole = (cos * drawnTo * s) / sin * length - drawnTo * toward;
+        dx = hole * ex + drawnTo * dx;
+        dy = hole * ey + drawnTo * dy;
+        dz = hole * ez + drawnTo * dz;
       }
     }
     const depth = dx * fx + dy * fy + dz * fz;

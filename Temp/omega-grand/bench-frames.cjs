@@ -3,7 +3,7 @@
 // other sources; run it alone: it measures the machine as much as the code)
 const kit = require('../omega-crowd/portrait-kit.cjs');
 
-const [W, H] = [640, 360];
+const [W, H] = (process.env.GRID ?? "640x360").split("x").map(Number);
 const G = kit.of('cyclical', 'grains.ts');
 const spent = {};
 const FINE = /^(imageOf|twinOf|arc|bendPoint|drawnOut|farCell|waveOf|settled|radiiOff|haloWeight|sparkWeight|farFade|armReach|orbitFade|.*Of)$/;
@@ -27,11 +27,12 @@ for (const [kind, seed, home] of [['spiral', 1998, true], ['giant', 815, false]]
   const far = (s) => Math.hypot(s.x, s.y, s.z);
   const court = world.systems.reduce((best, s, k) => (far(s) < far(world.systems[best]) ? k : best), 0);
   const values = kit.VALUES({ colours: 'rainbow' });
-  const s = world.systems[court];
-  for (const [what, turn, p] of [['to the heart', 0, 0], ['away', Math.PI, 0], ['part way out', 0, 0.3], ['outside', 0, 0.7]]) {
-    const { state, e } = kit.stateAt(world, W, H, values, court, p);
+
+  const other = 40 % world.systems.length;
+  for (const [what, turn, p, at = court] of [['to the heart', 0, 0], ['a system, to the heart', 0, 0, other], ['a system, away', Math.PI, 0, other], ['away', Math.PI, 0], ['part way out', 0, 0.3], ['outside', 0, 0.7]]) {
+    const { state, e } = kit.stateAt(world, W, H, values, at, p);
     for (let n = 0; n < 2; n += 1) {
-      Object.assign(state.visit, { yaw: Math.atan2(-s.x, -s.z) + turn, pitch: 0.1 });
+      Object.assign(state.visit, { yaw: Math.atan2(-world.systems[at].x, -world.systems[at].z) + turn, pitch: 0.1 });
       kit.rollTo(state, values, p, e);
     }
     const frames = [];

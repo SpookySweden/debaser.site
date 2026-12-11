@@ -37,7 +37,7 @@ const CROWD_OUT = 4.5;
  * From far outside the galaxy shows so many of them, no clusters and no crowd: crisp single stars, even along the arms, dark
  * between (Luke, 2026-12-11, of the galaxy as it was first drawn: "i do also like the left galaxy a lot").
  */
-export const FAR_COUNT: Record<Kind, number> = { dwarf: 3000, spiral: 9000, giant: 12000 };
+export const FAR_COUNT: Record<Kind, number> = { dwarf: 3000, spiral: 10400, giant: 12000 };
 /** Of those, a spiral's bulge, its arms, and between them; and of the crowd round the heart, a few. */
 const FAR_BULGE = 0.25;
 const FAR_ARMS = 0.84;
