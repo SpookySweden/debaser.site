@@ -1,7 +1,8 @@
 /**
  * LIVING SKY part 1: the field (`cyclical/field.ts`). Held (the design's proofs, with what each says in numbers):
  *   1. on an arm's line, at its richest point between 0.45R and 0.8R (past the bar's own stars), `gas` is at least 4 times `gas` midway to the next arm, and `stars`
- *      at most 1.6 times; the gas is NARROW (at 0.08R off the line under 0.35 of the line's) and the stars WIDE (over 0.75 of it);
+ *      between 1.3 and 2.1 times (the arm shows faintly in the stars: a gentle lift, about a quarter of the gas's); the gas is NARROW (at 0.08R off the line under 0.35
+ *      of the line's) and the stars WIDE (over 0.6 of it);
  *   2. `gas` under 0.05 within 0.1R of the middle and past 1.15R (there none at all: cut off whole);
  *   3. at 200 above the plane `gas` is under 0.15 of its plane value and `stars` between 0.4 and 0.6 of theirs;
  *   4. a giant's `gas` never over 0.15;
@@ -98,7 +99,8 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       minStars = Math.min(minStars, o.stars);
     }
     assert.ok(on.gas >= 4 * mid.gas, `seed ${seed} arm ${k}: gas on the line ${on.gas.toFixed(3)} at least 4 times the gap ${mid.gas.toFixed(3)}`);
-    assert.ok(on.stars <= 1.6 * minStars + 1e-9, `seed ${seed} arm ${k}: stars on the line at most 1.6 times the gap (${on.stars.toFixed(3)} vs ${minStars.toFixed(3)})`);
+    assert.ok(on.stars <= 2.1 * minStars + 1e-9, `seed ${seed} arm ${k}: stars on the line at most 2.1 times the gap (${on.stars.toFixed(3)} vs ${minStars.toFixed(3)})`);
+    assert.ok(on.stars >= 1.3 * minStars, `seed ${seed} arm ${k}: the arm shows in the stars, at least 1.3 times the gap (${on.stars.toFixed(3)} vs ${minStars.toFixed(3)})`);
     // narrow gas, wide stars: 0.08R off the line sideways
     const a = L.armAngle(arms, k, r, 1);
     const sinP = Math.sin((arms.each[k].pitch * Math.PI) / 180);
@@ -107,7 +109,7 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     const sides = [side, -side].map((t) => read(f, Math.cos(a + t) * r, 0, Math.sin(a + t) * r));
     const off = sides[0].gas <= sides[1].gas ? sides[0] : sides[1];
     assert.ok(off.gas < 0.35 * on.gas, `seed ${seed} arm ${k}: the gas is narrow (${off.gas.toFixed(3)} of ${on.gas.toFixed(3)} at 0.08R off)`);
-    assert.ok(off.stars > 0.75 * on.stars, `seed ${seed} arm ${k}: the stars are wide (${off.stars.toFixed(3)} of ${on.stars.toFixed(3)} at 0.08R off)`);
+    assert.ok(off.stars > 0.6 * on.stars, `seed ${seed} arm ${k}: the stars are wide (${off.stars.toFixed(3)} of ${on.stars.toFixed(3)} at 0.08R off)`);
     // 3: 200 above the plane
     const up = read(f, x, 200, z);
     assert.ok(up.gas < 0.15 * on.gas, `seed ${seed}: gas at 200 up ${up.gas.toFixed(4)} under 0.15 of ${on.gas.toFixed(4)}`);
@@ -189,6 +191,22 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   }
 }
 
+// 2b: the stars end: none past 1.6R in a spiral or a giant (the sheet's frame is not what cuts them), a dwarf's smear has ends
+for (let seed = 1; seed <= SEEDS; seed += 1) {
+  for (const kind of ['spiral', 'giant']) {
+    const f = make(kind, seed);
+    const rr = L.RADIUS[kind];
+    for (let i = 0; i < 200; i += 1) {
+      const t = (i * 2.399) % TAU;
+      const out = read(f, Math.cos(t) * 1.7 * rr, (i % 5) * 20, Math.sin(t) * 1.7 * rr);
+      assert.equal(out.stars, 0, `${kind} ${seed}: no stars past 1.6R (${out.stars})`);
+      const rim = read(f, Math.cos(t) * 1.05 * rr, 0, Math.sin(t) * 1.05 * rr).stars;
+      const mid = read(f, Math.cos(t) * 0.5 * rr, 0, Math.sin(t) * 0.5 * rr).stars;
+      assert.ok(rim < mid * 0.5, `${kind} ${seed}: thin at the rim (${rim.toFixed(3)} vs ${mid.toFixed(3)})`);
+    }
+  }
+}
+
 // 4: a giant's gas never over 0.15; a giant's stars all round, no arm bump
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const f = make('giant', seed);
@@ -244,8 +262,16 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     cells += 1; if (o.stars > 0.05) lit += 1;
   }
   assert.ok(peakStars > 0.05 && peakStars <= 0.4, `10: a dwarf's stars are few (${peakStars.toFixed(3)})`);
+  // one body: the stars the wider of the two (the area above a tenth of its own peak)
+  {
+    let starsArea = 0, gasArea = 0, sPeak = 0, gPeak = 0;
+    const grid = [];
+    for (let j = -60; j <= 60; j += 1) for (let i = -60; i <= 60; i += 1) { const o = read(f, (i / 60) * 1.2 * rr, 0, (j / 60) * 1.2 * rr); grid.push([o.stars, o.gas]); sPeak = Math.max(sPeak, o.stars); gPeak = Math.max(gPeak, o.gas); }
+    for (const [sv, gv] of grid) { if (sv > 0.1 * sPeak) starsArea += 1; if (gv > 0.1 * gPeak) gasArea += 1; }
+    assert.ok(starsArea >= 1.15 * gasArea, `10: a dwarf's stars are the wider body (${starsArea} cells vs the gas's ${gasArea})`);
+  }
   assert.ok(peakGas > 0.2, `10: a dwarf has gas somewhere (${peakGas.toFixed(3)})`);
-  assert.ok(lit / cells < 0.35, `10: a dwarf's stars are a smear, not a disc (${(lit / cells).toFixed(2)} of the square)`);
+  assert.ok(lit / cells < 0.45, `10: a dwarf's stars are a smear, not a disc (${(lit / cells).toFixed(2)} of the square)`);
 }
 
 // 12: starsAt and fieldFor (CRASH MARKS reads a sun's crowding through them)

@@ -41,6 +41,11 @@ export const FIELD = {
   /** The old stars' arm bump, and the gas's: stars lie in a wide band, gas in a narrow one (so gas is several times denser in an arm, stars a third). */
   armWide: 0.09,
   armNarrow: 0.05,
+  /** How much of the disc's stars is the arm's: stars are wide and gentle, a gap holds half of an arm's (the gas's gap holds an eighth). */
+  starsLift: 0.5,
+  /** Where the stars end: whole to this share of the radius, none at the next (a galaxy has an edge; a giant's is round). */
+  starsEdge: 1.05,
+  starsOut: 1.6,
   /** The gas left between the arms (the rest, up to 1, is the arm's). */
   flat: 0.12,
   /** Dust sits on the arm's INNER edge and the young gas on its OUTER: how far sideways from the gas's line, as shares of the radius (the design's 0.06 and 0.04 radians of the arm's angle, which `clouds.ts` turns its dark ones by, is 20 or so units: too little to tell apart from the gas). */
@@ -63,8 +68,8 @@ export const FIELD = {
   /** The giant's stars fall as `exp(-d / this R)` in every direction. */
   giantScale: 0.35,
   /** A dwarf's: how thick its smear of stars, and of gas, is across (units at scale 1), how many of the stars a dwarf has against a spiral's. */
-  dwarfStars: 180,
-  dwarfGas: 260,
+  dwarfStars: 330,
+  dwarfGas: 230,
   dwarfShare: 0.35,
 } as const;
 
@@ -248,7 +253,7 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
       lump = wLump / wSum;
       armBump = wide;
       const disc = Math.exp(-r / (FIELD.starsScale * R));
-      stars = bulge + disc * (0.55 + 0.3 * wide);
+      stars = bulge + disc * (1 - FIELD.starsLift + FIELD.starsLift * wide);
       sky = Math.exp(-ay / FIELD.starsHeight);
     } else if (kind === 'giant') {
       stars = Math.exp(-Math.hypot(x, y, z) / (FIELD.giantScale * R));
@@ -274,7 +279,8 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
     const body = sheet * centre * lump;
     const flat = kind === 'dwarf' ? 0 : FIELD.flat;
     const arm = (n: number): number => (kind === 'dwarf' ? n : flat + (1 - flat) * n);
-    o.stars = clamp01(stars * sky);
+    const edge = 1 - smooth(FIELD.starsEdge * R, FIELD.starsOut * R, kind === 'giant' ? Math.hypot(x, y, z) : r);
+    o.stars = clamp01(stars * sky * edge);
     o.gas = clamp01(body * arm(nGas) * stageGas);
     o.dust = clamp01(body * arm(nDust) * Math.max(stageGas, DUST_KEEPS));
     o.young = clamp01(body * arm(nYoung) * stageYoung);
