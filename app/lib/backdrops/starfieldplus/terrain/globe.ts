@@ -24,16 +24,16 @@ import { mix, pixel, type Palette } from '../../engine';
 import { makeBodies, type SystemBodies } from '../bodies';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
-import { BIOME, BIOMES, isSea, lightsCanBe } from './biome';
+import { BIOME, BIOMES, isSea, lightsCanBe, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, paletteOf } from './palette';
-import { RELIEF, makeWorld, type World } from './planet';
+import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { restStep, type Rest } from './rest';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -63,6 +63,14 @@ export type TerrainState = {
   riversAtOnce?: boolean;
   /** T7 SPEED: the view at rest, its samples taken a share a frame (rest.ts). */
   rest?: Rest;
+  /**
+   * T7 SPEED: make a world met for the first time a slice a frame (`terrainWorld` says null till it is made). Unset: in a
+   * browser, where a sky is being watched; the checks and the print script get theirs at once.
+   */
+  sliced?: boolean;
+  /** ...the one being made, and those made whose tiles no frame has drawn yet. */
+  making?: { key: string; steps: Generator<undefined, World | null>; at: number };
+  made?: Map<string, WorldTiles>;
   /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
   riversOff?: boolean;
 };
@@ -79,11 +87,54 @@ export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], s
   const key = `${system}:${planet}:${moon}`;
   const known = ts.worlds.get(key);
   if (known !== undefined) return known;
+  if ((ts.sliced ?? IN_BROWSER) && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
   if (ts.bodies === null) ts.bodies = makeBodies(systems);
   const sys = ts.bodies[system];
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
   const world = body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : makeWorld(body, sys.suns[0]);
   ts.worlds.set(key, world);
+  return world;
+}
+
+/** T7 SPEED: a frame's share of making a new world (milliseconds), and how soon it may be asked for another. */
+const MAKE_MS = 4;
+const MAKE_GAP = 10;
+const IN_BROWSER = 'WorkerGlobalScope' in globalThis || 'document' in globalThis;
+
+/**
+ * T7 SPEED: the world for `key` made a slice a frame, null until it is whole. All of it in the frame it was first drawn
+ * was one frame of 90 to 120 ms on the gaming PC: meanwhile (a fifth of a second) the planet keeps the look it had.
+ */
+function madeSome(ts: TerrainState, key: string, systems: readonly StarSystem[], system: number, planet: number, moon: number): World | null {
+  const from = now0();
+  if (ts.making?.key !== key) ts.making = { key, steps: newWorld(ts, systems, system, planet, moon), at: -Infinity };
+  // (Asked more than once a frame: one share of it each frame.)
+  if (from - ts.making.at < MAKE_GAP) return null;
+  do {
+    const step = ts.making.steps.next();
+    if (step.done === true) {
+      ts.worlds.set(key, step.value);
+      ts.making = undefined;
+      return step.value;
+    }
+  } while (now0() - from < MAKE_MS);
+  ts.making.at = now0();
+  return null;
+}
+
+function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, moon: number): Generator<undefined, World | null> {
+  if (ts.bodies === null) {
+    ts.bodies = makeBodies(systems);
+    yield;
+  }
+  const sys = ts.bodies[system];
+  const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
+  const world = yield* worldSteps(body, sys.suns[0]);
+  yield* meansSteps(world);
+  const tiles = yield* tilesSteps(world);
+  (ts.made ??= new Map()).set(world.key, tiles);
+  yield;
   return world;
 }
 
@@ -194,7 +245,9 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
-    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
+    const ready = ts.made?.get(w.key);
+    ts.made?.delete(w.key);
+    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;

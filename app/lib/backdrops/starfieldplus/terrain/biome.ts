@@ -116,6 +116,11 @@ export function meansOf(w: World): Means {
   return m;
 }
 
+/** T7 SPEED: `meansOf` made in small steps (a few rows of the grid each), for a world made a slice a frame. */
+export function* meansSteps(w: World): Generator<undefined, void> {
+  if (!mean.has(w)) mean.set(w, yield* bakeSteps(w));
+}
+
 /** The year's mean sunshine at latitude sine `s`, about 1 on average (the second Legendre term; its size from the axis). */
 function sunshine(s: number, axis: number): number {
   const sa = Math.sin(axis);
@@ -128,6 +133,14 @@ function sunshine(s: number, axis: number): number {
 const MEANS_FOOTPRINT = 0.05;
 
 export function bakeMeans(w: World): Means {
+  const steps = bakeSteps(w);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+function* bakeSteps(w: World): Generator<undefined, Means> {
   const cells = MEAN_LAT * MEAN_LON;
   const heat = new Float32Array(cells);
   const wet = new Float32Array(cells);
@@ -145,6 +158,7 @@ export function bakeMeans(w: World): Means {
   const sea = new Uint8Array(cells);
 
   for (let j = 0; j < MEAN_LAT; j += 1) {
+    if ((j & 3) === 3) yield;
     const lat = -90 + ((j + 0.5) * 180) / MEAN_LAT;
     const s = Math.sin((lat * Math.PI) / 180);
     const c = Math.cos((lat * Math.PI) / 180);

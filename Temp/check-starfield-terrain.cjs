@@ -2383,6 +2383,53 @@ function claims(L) {
     }
   }
   {
+    // MEET (T7 SPEED): in a browser a world met for the first time is made a slice a frame, not all in the frame it is first
+    // drawn: null till it is whole, then the very world and tiles the checks get at once. (A made-up clock: each reading of
+    // it a millisecond later, so nothing here hangs on the machine's speed.)
+    const real = performance.now;
+    let ticks = 0;
+    performance.now = () => (ticks += 1);
+    try {
+      const at = all.findIndex((e) => e.bodies.some((b) => b.moon < 0 && b.kind !== 'gas' && b.kind !== 'anomaly'));
+      const rock = all[at].bodies.find((b) => b.moon < 0 && b.kind !== 'gas' && b.kind !== 'anomaly');
+      const meet = (asks) => {
+        const ts = Object.assign(T.slicedState(), { sliced: true });
+        let frames = 0;
+        let w = null;
+        for (; frames < 500 && w === null; frames += 1) {
+          ticks += 16;
+          for (let n = 0; n < asks && w === null; n += 1) w = T.terrainWorld(ts, systems, at, rock.planet);
+        }
+        return { ts, w, frames };
+      };
+      const one = meet(1);
+      claim('MEET', one.w !== null && one.frames > 8, 'a new world is made whole in ' + one.frames + ' frames');
+      claim('MEET', meet(2).frames === one.frames, 'a new world asked for twice a frame is made twice as fast (' + meet(2).frames + ' frames for ' + one.frames + ')');
+      const whole = T.makeWorld(rock, all[at].suns[0]);
+      const levels = (w) => [w.key, w.seaPre, w.sea, w.landScale, w.seaScale].join();
+      claim('MEET', one.w !== null && levels(one.w) === levels(whole), 'a world made a slice a frame is another world: ' + (one.w && levels(one.w)) + ' for ' + levels(whole));
+      const tiles = one.w === null ? undefined : one.ts.made?.get(one.w.key);
+      const same = (a, b) => a.length === b.length && a.every((v, n) => v === b[n]);
+      const roots = T.makeWorldTiles(whole).roots;
+      claim('MEET', tiles !== undefined && tiles.roots.length === 6 && tiles.roots.every((r, n) => same(r.height, roots[n].height) && same(r.biome, roots[n].biome)), "a world made a slice a frame has not its six tiles ready, or they are another's");
+      if (one.w !== null) {
+        const pix = new Uint32Array(80 * 80);
+        T.terrainDraw(one.ts, one.w, pix, 80, 80, view({ cx: 40, cy: 40, r: 30, away: 4, bakeMs: 0 }));
+        claim('MEET', one.ts.seen.get(one.w.key)?.tiles === tiles && one.ts.made.size === 0, "a new world's first frame makes its tiles over again");
+      }
+      const gasAt = all.findIndex((e) => e.bodies.some((b) => b.moon < 0 && b.kind === 'gas'));
+      const ts = Object.assign(T.slicedState(), { sliced: true });
+      for (let n = 0; n < 4; n += 1) {
+        ticks += 16;
+        T.terrainWorld(ts, systems, gasAt, all[gasAt].bodies.find((b) => b.moon < 0 && b.kind === 'gas').planet);
+      }
+      claim('MEET', ts.making === undefined && ts.worlds.size === 1, 'a gas giant is waited for as if a world were coming');
+      claim('MEET', T.terrainWorld(T.slicedState(), systems, at, rock.planet) !== null, 'a check is not given its world at once');
+    } finally {
+      performance.now = real;
+    }
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -2562,6 +2609,10 @@ const MUTATIONS = [
   { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
   { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
   { name: 'the clouds overhead all at once', file: 'globe.js', from: /const DECK_FADE = 0.005;/, to: 'const DECK_FADE = 1e-6;', red: ['DECK'] },
+  // T7 SPEED: a world met for the first time.
+  { name: 'a new world made all in one frame', file: 'globe.js', from: /while [(]now0[(][)] - from < MAKE_MS[)];/, to: 'while (true);', red: ['MEET'] },
+  { name: 'a new world made a slice every time it is asked for', file: 'globe.js', from: /const MAKE_GAP = 10;/, to: 'const MAKE_GAP = 0;', red: ['MEET'] },
+  { name: "a new world's tiles made again in its first frame", file: 'globe.js', from: /tiles: ready [?][?] /, to: 'tiles: ', red: ['MEET'] },
   // T7 SPEED: a view at rest.
   { name: 'a moving view drawn as if at rest', file: 'rest.js', from: /return disc [+] [(]gone [+] turned[)] [*] focal;/, to: 'return 0;', red: ['REST'] },
   { name: 'a still view drawn from samples half taken', file: 'globe.js', from: /if \(!ends\)\s*takeBank\(front\);/, to: '', red: ['REST'] },

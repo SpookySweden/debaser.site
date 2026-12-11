@@ -138,6 +138,20 @@ export function makeWorld(
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): World {
+  const steps = worldSteps(body, sun, galaxySeed, age);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
+export function* worldSteps(
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
+): Generator<undefined, World> {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
   const seed = hash32(galaxySeed, idHash, 0x7e44a1);
@@ -207,7 +221,8 @@ export function makeWorld(
     landScale: 1,
     seaScale: 1,
   };
-  bakeLevels(world);
+  yield;
+  yield* bakeLevels(world);
   return world;
 }
 
@@ -231,12 +246,15 @@ const quantile = (values: Float64Array, share: number): number => {
 };
 
 /** Sea level from the world's water: measured twice (without the hills, which use it to know land; then with them). */
-function bakeLevels(w: World): void {
+function* bakeLevels(w: World): Generator<undefined, void> {
   const points = fibonacci(BAKE_POINTS);
   const raw = new Float64Array(BAKE_POINTS);
   const share = w.hasSea ? w.water : BASINS;
   for (let pass = 0; pass < 2; pass += 1) {
-    for (let n = 0; n < BAKE_POINTS; n += 1) raw[n] = rawHeight(w, points[n * 3], points[n * 3 + 1], points[n * 3 + 2], BAKE_FOOTPRINT, false, pass === 0);
+    for (let n = 0; n < BAKE_POINTS; n += 1) {
+      raw[n] = rawHeight(w, points[n * 3], points[n * 3 + 1], points[n * 3 + 2], BAKE_FOOTPRINT, false, pass === 0);
+      if ((n & 255) === 255) yield;
+    }
     if (pass === 0) w.seaPre = quantile(raw, share);
   }
   w.sea = quantile(raw, share);

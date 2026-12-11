@@ -145,6 +145,15 @@ export const WET_ICE = 2;
 const cellOf = (n: number, face: number, i: number, j: number): number => (face * n + j) * n + i;
 
 export function makeRivers(w: World): RiverNet {
+  const steps = riverSteps(w);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** T7 SPEED: `makeRivers` a face a step, for a world made a slice a frame. */
+export function* riverSteps(w: World): Generator<undefined, RiverNet> {
   const n = RIVER_N;
   const cells = 6 * n * n;
   const P = new Float64Array(cells * 3);
@@ -168,6 +177,7 @@ export function makeRivers(w: World): RiverNet {
         total += area[c];
       }
     }
+    yield;
   }
   const mean = total / cells;
   for (let c = 0; c < cells; c += 1) area[c] /= mean;

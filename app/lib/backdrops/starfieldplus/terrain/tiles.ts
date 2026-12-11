@@ -16,7 +16,7 @@ import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
 import { OUT, RELIEF, sample, type World } from './planet';
-import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
+import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
 
 /** Samples along a tile's side (16 steps; edges shared with the neighbours). */
@@ -367,7 +367,16 @@ function streams(t: Tile, net: RiverNet): void {
  * checks that hold the ground's sea and land to planet.ts's).
  */
 export function makeWorldTiles(w: World, riversAtOnce = false, riversOff = false): WorldTiles {
-  const rivers = makeRivers(w);
+  const steps = tilesSteps(w, riversAtOnce, riversOff);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** T7 SPEED: `makeWorldTiles` in steps (its river net by faces, then a root tile each), for a world made a slice a frame. */
+export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): Generator<undefined, WorldTiles> {
+  const rivers = yield* riverSteps(w);
   if (riversOff) {
     rivers.active = false;
     rivers.baked = true;
@@ -375,6 +384,7 @@ export function makeWorldTiles(w: World, riversAtOnce = false, riversOff = false
   const roots: Tile[] = [];
   for (let face = 0; face < 6; face += 1) {
     const t = makeTile(face, 0, 0, 0, null);
+    yield;
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
   }
