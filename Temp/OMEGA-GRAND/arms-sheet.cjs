@@ -82,12 +82,23 @@ jobs.forEach(([kind, seed, opts], n) => {
       const u = rnd();
       if (u < 0.25) { const r = 800 * rnd() ** 0.45; const t = rnd() * 6.2832; grain(r * Math.cos(t), r * Math.sin(t) * 0.9, 0.1 * rnd(), 0.55); }
       else if (u < 0.85) {
-        const k = Math.floor(rnd() * a.arms);
+        let w = rnd() * a.each.reduce((s, e) => s + e.bright * e.reach, 0), k = 0;
+        for (; k < a.arms - 1; k += 1) { w -= a.each[k].bright * a.each[k].reach; if (w <= 0) break; }
         const lo = a.bar > 0 ? a.bar * 2200 : 500;
-        const r = lo + (2200 - lo) * rnd() ** 1.2;
-        const tt = (r - lo) / (2200 - lo);
-        const ang = L.armAngle(a, k, r, 1) + (norm() * 0.17 * (1 - 0.45 * tt));
-        grain(r * Math.cos(ang), r * Math.sin(ang), 0.6 + 0.4 * rnd(), 0.5);
+        const hi = 2200 * a.each[k].reach;
+        const r = lo + (hi - lo) * rnd() ** 1.2;
+        const tt = (r - lo) / (hi - lo);
+        const z = rnd() < 0.55 ? rnd() * 2 - 1 : Math.max(-1, Math.min(1, norm() / 1.8));
+        const swell = 0.35 + 1.1 * (0.5 + 0.5 * Math.sin(r / 330 + k));
+        const ang = L.armAngle(a, k, r, 1) + (z * 330 * 0.8 * (1 - 0.45 * tt) * swell) / r;
+        grain(r * Math.cos(ang), r * Math.sin(ang), 0.6 + 0.4 * rnd(), 0.5 * (0.6 + 0.4 * a.each[k].bright));
+        if (rnd() < 0.12 && a.spurs.length > 0) {
+          const s = a.spurs[Math.floor(rnd() * a.spurs.length)];
+          const u = rnd() ** 1.3;
+          const rr = s.from + s.length * u;
+          const an = L.spurAngle(a, s, rr, 1) + (norm() * 70 * (1 - 0.6 * u)) / rr;
+          grain(rr * Math.cos(an), rr * Math.sin(an), 0.7, 0.45 * (1 - 0.5 * u));
+        }
       } else { const r = 2200 * Math.sqrt(rnd()); const t = rnd() * 6.2832; grain(r * Math.cos(t), r * Math.sin(t), 0.45, 0.22); }
     } else {
       const s = lay.systems[Math.floor(rnd() * lay.systems.length)];
