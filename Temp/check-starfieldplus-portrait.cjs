@@ -224,8 +224,12 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     });
     return count[0] - count[1];
   };
+  // (Counted by what is lit: without the suns' glow, which lies over the same sky: bloom.ts.)
+  const { BLOOM } = kit.of('starfieldplus', 'bloom.ts');
+  BLOOM.on = false;
   const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
   assert.ok([inside, going, outside].every((cells) => cells > 0 && cells < 400), `no band, and the far galaxies (${inside}, ${going}, ${outside} cells)`);
+  BLOOM.on = true;
 }
 
 /* ---- 5. no jump */

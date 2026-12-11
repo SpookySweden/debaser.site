@@ -18,6 +18,9 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const P = require(path.join(OUT, 'starfieldplus/powers.js'));
 const D = require(path.join(OUT, 'starfieldplus/def.js'));
+// (OMEGA's suns light the space round them, sized to the view and not to the galaxy: this check is of the galaxy's distances.)
+const BL = path.join(OUT, 'starfieldplus/bloom.js');
+if (fs.existsSync(BL)) require(BL).BLOOM.on = false;
 const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 

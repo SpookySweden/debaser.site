@@ -293,9 +293,9 @@ const ahead = (far) => {
     ok(lit < round * 0.5, `PICTURE: no rim drawn round it (${lit} of ${round} places along its edge lit)`);
   }
   // The disc: over the top of the dark, and under it.
-  const sum = (x0, x1, y0, y1) => {
+  const sum = (x0, x1, y0, y1, of = on) => {
     let all = 0;
-    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(on[y * W + x]);
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(of[y * W + x]);
     return all;
   };
   const e = g.edge;
@@ -304,8 +304,13 @@ const ahead = (far) => {
   ok(over > past * 3 && over > 10000, `DISC: its far half is lifted over the top (${over} of light there, ${past} in the sky past it)`);
   const under = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6);
   ok(under > over * 0.5, `DISC: and it goes by in front and under (${under})`);
-  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e);
-  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e);
+  // (Its own light, without what the suns near it give the sky round them: bloom.ts.)
+  const { BLOOM } = require(path.join(OUT, 'starfieldplus/bloom.js'));
+  BLOOM.on = false;
+  const own = picture(state);
+  BLOOM.on = true;
+  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e, own);
+  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e, own);
   ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
