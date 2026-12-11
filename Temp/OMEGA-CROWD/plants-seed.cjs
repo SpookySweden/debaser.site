@@ -1,0 +1,22 @@
+module.exports = {
+  check: 'check-cyclical-crowd-seed.cjs',
+  env: 'SEED_SRC',
+  plants: [
+    { name: 'Math.random in the maker', from: 'const random = seeded(((seed >>> 0) ^ Math.imul(index + 1, 0x9e3779b1) ^ 0x1c0de) >>> 0);', to: 'const random = Math.random;' },
+    { name: 'seed ignored', from: '(seed >>> 0) ^ Math.imul', to: '0 ^ Math.imul' },
+    { name: 'system number ignored', from: 'Math.imul(index + 1, 0x9e3779b1)', to: 'Math.imul(1, 0x9e3779b1)' },
+    { name: 'belt laid over a planet (clear -3)', from: 'export const CLEAR = 2;', to: 'export const CLEAR = -3;' },
+    { name: 'belt laid over a planet (clear 0.2)', from: 'export const CLEAR = 2;', to: 'export const CLEAR = 0.2;' },
+    { name: 'no-gap limit is 1.25 reach (neighbour limit ignored)', from: 'return reach;\n  return Math.max', to: 'return REACH_MORE * reach;\n  return Math.max' },
+    { name: 'gap share ignored', from: 'Math.min(REACH_MORE * reach, GAP_SHARE * gap)', to: 'REACH_MORE * reach * 1.6' },
+    { name: 'comet perihelion not held off the sun', from: 'if (q < minQ) e =', to: 'if (false) e =' },
+    { name: 'thresholds not seeded (flat)', from: 'c.threshold.push(thresholdOf(r, outness));', to: 'c.threshold.push(0.5);' },
+    { name: 'belt too big', from: 'export const BELT_MAX = 450;', to: 'export const BELT_MAX = 900;' },
+    { name: 'ring beyond 2.4 radii', from: 'export const RING_OUT = 2.4;', to: 'export const RING_OUT = 3.4;' },
+    { name: 'clump at 90 degrees', from: 'side * (Math.PI / 3)', to: 'side * (Math.PI / 2)' },
+    { name: 'n wrong (no KEPLER)', from: 'const n = KEPLER * Math.sqrt(sunM / (a * a * a));', to: 'const n = Math.sqrt(sunM / (a * a * a));' },
+    { name: 'clump past the limit', from: ', limit / (1 + e));', to: ', 1e9);' },
+    { name: 'ringless planets get rings', from: 'if (!pl.ring) continue;', to: '' },
+    { name: 'a crowd costs 5 ms', from: 'random();\n  random();', to: 'for (let w = 0, t = Date.now(); Date.now() - t < 5; w += 1);\n  random();\n  random();' },
+  ],
+};
