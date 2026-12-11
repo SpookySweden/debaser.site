@@ -2,6 +2,7 @@ import { STAGES, type Place, type Stage } from './fate';
 import type { SavedBody } from './scenes';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/sim';
+import { MOST_SYSTEMS } from '../starfieldplus/universe';
 
 /**
  * CYCLICAL OMEGA's saved scenes, the sky's half (SPEC-starfield-3 push 7, "Saving"; `scenes.ts` keeps them in the browser):
@@ -44,7 +45,7 @@ export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: Save
   let at = -1;
   for (const f of sb.free) {
     if (!f.alive) continue;
-    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat };
+    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat, ...(f.of === undefined ? {} : { tag: f.of }) };
     if (!Object.values(body).every(isNum)) continue;
     if (f === find) at = bodies.length;
     bodies.push(body);
@@ -116,7 +117,7 @@ function readBody(raw: unknown): Free | null {
   if (!isPlain(raw)) return null;
   const b = numbers(raw, ['kind', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'r']);
   if (b === null || !whole(b.kind, 0, HOLE + 1) || b.m <= 0 || b.r <= 0) return null;
-  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, ...(whole(raw.tag, 0, MOST_SYSTEMS * 16) ? { of: raw.tag } : {}), lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
 }
 
 /**

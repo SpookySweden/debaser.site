@@ -40,6 +40,7 @@ import {
 import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
+import { trueInk } from './true-colour';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -2912,6 +2913,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const cool = 1 - AGE_COOL * (state.age ?? 0);
   const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
   const planetColour = (tone: number) => (chosen === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  // TRUE COLOUR (`./true-colour.ts`): a planet whose land TERRAIN draws close up is its land's hue from afar too.
+  const landed = chosen !== 'white' && (state.features.terrain || TERRAIN.on);
+  const planetInk = (k: number, p: number): number => {
+    const planet = state.systems[k].planets[p];
+    const own = planetColour(planet.tone);
+    if (!landed || planet.radius > 0.36) return own;
+    const heat = state.systems[k].heat;
+    return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1));
+  };
   const white = dye(palette, 'white');
   // What a pale sun cools to: the most like fire of the colours this sky has.
   const warm = chosen === 'white' ? white : warmest(palette);
@@ -3197,7 +3207,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
     const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
     let signature = sunCol;
-    if (spark > 0 && how !== DWARF) {
+    // (OMEGA: TRUE COLOUR, a sun is its own colour from afar.)
+    if (spark > 0 && how !== DWARF && !state.features.omega) {
       let biggest = -1;
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
       signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
@@ -3244,7 +3255,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const gap = Math.hypot(dx, dy);
         if (gap < 1e-6) continue;
         if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
-        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(planet.tone), HALO_LIGHT * fade * halo));
+        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetInk(k, p), HALO_LIGHT * fade * halo));
       }
     }
     if (near && sunInFront && drawn < MOST_DRAWN) {
@@ -3323,7 +3334,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // Toward its sun, in the camera's frame.
       const tx = -at.x, ty = -at.y, tz = -at.z;
       const length = Math.hypot(tx, ty, tz) || 1;
-      const col = planetColour(planet.tone);
+      const col = planetInk(k, p);
       s.kind[drawn] = 1;
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
@@ -3422,7 +3433,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const sunCol = sb.how[k] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     let biggest = -1;
     for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
-    return sb.how[k] === DWARF ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
+    return sb.how[k] === DWARF || state.features.omega ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
   });
 
   // What was added (POWERS): suns, planets and black holes, in among the rest.
@@ -3449,7 +3460,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.colour[drawn] = sunColour(b.heat, b.tone);
       s.night[drawn] = mix(s.colour[drawn], white, 0.6);
     } else if (b.kind === PLANET) {
-      const col = planetColour(b.tone);
+      const from = b.of === undefined ? undefined : state.systems[b.of >> 4]?.planets[b.of & 15];
+      const col = from === undefined || b.of === undefined ? planetColour(b.tone) : planetInk(b.of >> 4, b.of & 15);
       s.kind[drawn] = 1;
       s.colour[drawn] = col;
       s.night[drawn] = mix(black, col, 0.22);
@@ -3628,7 +3640,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           lz: s.lz[n],
           spin: worldClock(state) * PLANET_SPIN,
           tilt: s.tilt[n],
-          colour: s.colour[n],
+          colour: planetColour(system.planets[(s.which[n] - 1) % 16].tone),
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
           airHeight: s.air[n],
           palette,
