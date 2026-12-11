@@ -123,6 +123,17 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   fuller for now. I think I will focus on the fully fleshed out private universe first and the shared one will be a final
   iteration at some point"). Cards R1211-02 (CROWD) and R1211-03 (shared: backlog, not to be started or asked again).
 
+- **OMEGA's suns, dark matter and the opening** (Luke, 2026-12-11, typed and by the box to coordinator-1211): the suns are
+  the old Nimbatus kind ("i like the solid kind of marble look of the old one and the smoother light coming out of it",
+  "lets get a lot of variation going"; the 24 shown: "Yes, put them live (Recommended)"): no flames; the whole galaxy from
+  outside stays as it is live. Dark matter is never drawn: the grey goes and it shows only by the far light it bends,
+  "Stronger (Recommended)"; the vaults sealed and black. The reset: every vault opens at once in its own colours, about a
+  minute, then seals: "Yes, build it (Recommended)". The black holes are seen only by what bends round them and falls in,
+  never glowing alone in a void.
+- **OMEGA's ENTANGLED lab** (Luke, 2026-12-11, a fantasy layer, "Yes, design it"): diving into the vaults and the dark
+  matter: "Look, don't touch (Recommended)", "One per trip (Recommended)", "Only a trace (Recommended)". Comes after OMEGA
+  GRAND and the dive; he writes its log lines.
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.
