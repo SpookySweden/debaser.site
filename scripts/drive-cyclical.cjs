@@ -357,7 +357,8 @@ async function browserDrive(base) {
       at = await meter();
       assert.ok(inside(at) && /FREE FLIGHT/.test(at), `ESC climbs to SKYLINE, the next ESC leaves the visit: STARFIELDPLUS's open sky (${at.slice(0, 100)})`);
       await sky('Escape');
-      await sleep(2500);
+      // (It flies out to the galaxy's far end first.)
+      await sleep(6500);
       at = await meter();
       assert.ok(!inside(at) && /ENTROPY/.test(at), `ESC in the open sky climbs out of the galaxy onto the web (${at.slice(0, 100)})`);
       named = await label();

@@ -666,6 +666,9 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   SYSTEM scale and below (the picture byte for byte the galaxy's alone) and at a planet; lit stages and a HOME dot of a
   veiled stage with none. The hand-over check now compares against OMEGA's own galaxy picture (the laid knobs, the veil).
   Plants: veil off, wrong stage, home veiled, veil at SYSTEM scale (`mutate-dive`).
+- **Taken out, 2026-12-11.** Luke: "the universe overlay glitches and appears at times it should not and sometimes both are
+  visible at once". `dive.ts` paints no veil any more; `check-cyclical-dive` section 9 holds that the web is never laid over a
+  galaxy, whatever its stage.
 
 ### D9 (a): the galaxy under the pointer made ahead (2026-12-07, CYCLICAL)
 - **What Luke sees.** Nothing new to look at: the dive no longer stalls on its first frame on a slow machine. Making a galaxy

@@ -104,6 +104,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         canvas = message.canvas;
         context = canvas.getContext('2d');
       }
+      const was = engine;
       engine = ENGINES[message.engine] ?? null;
       if (engine === null || canvas === null || context === null) throw new Error(`no background "${message.engine}" here`);
       canvas.width = message.w;
@@ -112,7 +113,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       palette = message.palette;
       ground = message.ground;
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
-      state = engine.init(env, values);
+      if (state === null || engine !== was || engine.keeps !== true) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       return;

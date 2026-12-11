@@ -2253,6 +2253,22 @@ export function centreOnDot(state: CyclicalState, i: number, z: number): void {
   state.root.camTo = { ...cam };
 }
 
+/** The dive's: the camera put, at once, where dot `i` is drawn at the cell (x, y), at zoom `z`. */
+export function putDotAt(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): void {
+  const most = Math.min(ZOOM.most, z);
+  const s = Math.max(env.w / W, env.h / H) * most;
+  const cam = { x: fold(state.rails.matterX[i] - (x - env.w / 2) / s, W), y: fold(state.rails.matterY[i] - (y - env.h / 2) / s, H), z: most };
+  state.root.cam = { ...cam };
+  state.root.camTo = { ...cam };
+}
+
+/** The cell dot `i` is drawn at now, through the camera as drawn. */
+export function dotAt(state: CyclicalState, i: number, env: EngineEnv): { x: number; y: number } {
+  const { cam } = state.root;
+  const s = Math.max(env.w / W, env.h / H) * cam.z;
+  return { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
+}
+
 export const cyclicalEngine: Engine<CyclicalState> = {
   id: 'cyclical',
   cell: (values) => num(values, 'cell', 3),

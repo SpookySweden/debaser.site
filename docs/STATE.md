@@ -313,9 +313,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   `THIS GALAXY · <stage> · <years> IN`, and reads the galaxy's time rate (TIME at a day a second) inside one; OMEGA's label
   readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants.
   Push 3b (2026-12-07): the stages are plain where a dive lands. Young is brighter than your own settings, spent is ash in the
-  sky's heat colours, and swallowed and unlit carry the STAGE VEIL (`veil.ts`): the cosmos's own picture round the dot, the
-  lensed hole that took it, or the dark-matter web. It is mixed in through the dither and gone by the SYSTEM scale. Check: dive
-  section 9, phase check widened. D9 (a) (2026-12-07): the galaxy of the dot under the pointer is made ahead while it rests
+  sky's heat colours, and swallowed and unlit carried the STAGE VEIL (`veil.ts`, the web laid over the galaxy) until
+  2026-12-11, when it was taken out: Luke saw it as a glitch. Check: phase check widened. D9 (a) (2026-12-07): the galaxy of the dot under the pointer is made ahead while it rests
   there at the deepest zoom, so the dive's first frame no longer pays the ~27 ms (`prefetch.ts`, `makeAhead`; dive section
   10); since 2026-12-11 made 4 ms a frame (`workAhead`), HOME too, and the galaxies' drawing warmed up meanwhile. Push 4 (2026-12-07): live gravity inside a galaxy. What POWERS adds pulls on everything else added (every pair, on
   the CPU, `live-step.ts`): 100 live bodies on the CPU path, more with the card path (not wired). `[ LIVE ]` counts them.
@@ -336,8 +335,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   rings, comets: up to 3,000 on the screen as the machine allows, LOOK's CROWD knob, 60 as it comes, 0 none), on set paths until something heavy passes;
   then those near it wake and fall by gravity, and what it eats is gone. A fast crash of two bodies you added leaves lumps
   and dust. A galaxy's heart pulls what you add, whatever BLACK HOLES says. `[ LIVE ]` counts bodies and grains.
-  (`crowd/hookup.ts`, `hearts.ts`; drawn in among the bodies by C6; check `check-cyclical-crowd-hookup`, 40 plants.) Rolling out of a galaxy lands with its
-  dot in the middle of the screen. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  (`crowd/hookup.ts`, `hearts.ts`; drawn in among the bodies by C6; check `check-cyclical-crowd-hookup`, 40 plants.) THE DIVE FIXED (2026-12-11): one number says
+  how far in you are (`depthOf` in `dive.ts`), and it alone decides which is drawn, the web or the galaxy; rolling the other way turns it
+  round at once; a resized window keeps your place; a trackpad's pushes add up to notches (`wheel.ts`). Check: `check-omega-rolls`
+  (thousands of rolls at random, every frame looked at). `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36

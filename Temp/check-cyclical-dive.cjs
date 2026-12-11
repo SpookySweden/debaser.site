@@ -10,9 +10,9 @@
  *      plain STARFIELDPLUS's own through a script of FIND, FOLLOW, the wheel (into the air: DESCENT), the keys, a press and ESC;
  *   2. the dive: only at the cosmos's deepest zoom, only over a dot of the web; it lands at the far end of the PULL-BACK round
  *      one of the HOME galaxy's suns; rolling out from there, or ESC from the open sky, climbs back out onto the same dot;
- *   3. the hand-over: 1.2 s of the site's own dots, never a cut (each frame moves the mix by a step of the dither, both pictures
- *      in the middle), and each of its frames, both skies drawn and mixed, inside 12 ms at 1366 x 768 (the time is the
- *      machine's as much as the code's: it is run alone);
+ *   3. the hand-over: 1.2 s, never a cut: the web glides under you, then the galaxy opens out of its dot (each cell one sky
+ *      or the other), and each of its frames inside 12 ms at 1366 x 768 (the time is the machine's as much as the code's: it
+ *      is run alone);
  *   4. STARFIELDPLUS is left as it is: none of its switches (AIR, WEATHER, GROUND, LAYERS, SKY, STAGES, TERRAIN, CLOSE, LENS,
  *      SPRING) is touched, and its atlas is never read or written: the galaxy is made with OMEGA's own store (STARFIELD's R1),
  *      even when the store answers later (the browser's storage does) and STARFIELDPLUS writes from inside that answer;
@@ -22,9 +22,8 @@
  *      machine; a pinned seed), new each cycle, two dots of two patches two galaxies; the dot the universe's middle starts in
  *      holds the HOME galaxy, STARFIELDPLUS's own universe; a galaxy dived into again comes from the keep, not made again;
  *   8. push 3: the dot's own stage decides the galaxy's knobs and age; the readout names the scale; home is neutral;
- *   9. push 3b, the stage veil: an unlit or swallowed galaxy (not home) is laid over with the cosmos's own render round its
- *      dot (unlit's web; swallowed's hole in the middle, lensed), whole at the PULL-BACK's far end, fading as you roll in,
- *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
+ *   9. the web is never laid over the inside of a galaxy, whatever its dot's stage (push 3b's stage veil did that: Luke,
+ *      2026-12-11, "the universe overlay glitches and appears at times it should not");
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
  *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
  *      And over frames: a galaxy is made a small piece at a time, the same one as made in one go, HOME too; no frame of a dive
@@ -197,8 +196,8 @@ function homeDot(cosmos) {
     if (cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i) === G.HOME_SEED) return i;
   return -1;
 }
-const settled = (state, values, env, most = 200) => {
-  for (let n = 0; n < most && (state.rung === 'in' || state.rung === 'out'); n += 1) engine.step(state, values, env);
+const settled = (state, values, env, most = 600) => {
+  for (let n = 0; n < most && (state.rung === 'in' || state.rung === 'out' || (state.due ?? null) !== null); n += 1) engine.step(state, values, env);
 };
 {
   const v = omegaValues({});
@@ -286,7 +285,7 @@ const settled = (state, values, env, most = 200) => {
       notches += 1;
     }
     ok(fast.rung === 'galaxy' && fast.dot === aimed, `rolled in ${notches} notches off the galaxy's cell: it dived into that very galaxy (${fast.dot}, aimed at ${aimed})`);
-    ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z < S.ZOOM.most * 0.9, `rolled in fast, motion off: inside at once, the web's zoom left mid-ease (at ${fast.cosmos.root.cam.z.toFixed(2)})`);
+    ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z === S.ZOOM.most, `rolled in fast, motion off: inside at once, the web all the way in (at ${fast.cosmos.root.cam.z.toFixed(2)})`);
     const dived = fast.dot;
     ok(O.atFarEnd(fast, v), 'and at the far end');
     engine.action(fast, 'wheel-out', v, still);
@@ -319,8 +318,8 @@ const settled = (state, values, env, most = 200) => {
     ok(roll.rung !== 'cosmos' && roll.dot === aimed, `rolled in ${notches} notches from zoom 1 with the pointer off the galaxy by (${dx}, ${dy}): it dived into that galaxy (${roll.dot}, aimed at ${aimed})`);
   }
 
-  // V6 (GALAXY-VIEW.md): a dive taken off the middle of the screen comes back with its dot in the middle, all through the
-  // hand-over and at its end; a dot that is another galaxy's by then leaves the web where the dive left it aimed.
+  // V6 (GALAXY-VIEW.md): a dive taken off the middle of the screen comes back with its dot in the middle of the galaxy, then
+  // where it was rolled into; a dot that is another galaxy's by then leaves the web where the dive left it aimed.
   {
     const fromMiddle = (cosmos, i) => {
       const [idx, sx, sy] = [new Int32Array(64), new Float32Array(64), new Float32Array(64)];
@@ -343,14 +342,16 @@ const settled = (state, values, env, most = 200) => {
     ok(aside.rung === 'in' && aside.dot === own, 'dived into');
     settled(aside, v, off);
     for (let n = 0; n < 120; n += 1) engine.step(aside, v, off);
+    const at = { x: off.pointer.x, y: off.pointer.y };
     engine.action(aside, 'wheel-out', v, off);
     let worst = 0;
     while (aside.rung === 'out') {
-      worst = Math.max(worst, fromMiddle(aside.cosmos, own));
+      if (O.galaxyShare(aside) > 0) worst = Math.max(worst, Math.hypot(S.dotAt(aside.cosmos, own, off).x - aside.galaxy.aim.x, S.dotAt(aside.cosmos, own, off).y - aside.galaxy.aim.y));
       engine.step(aside, v, off);
     }
-    worst = Math.max(worst, fromMiddle(aside.cosmos, own));
-    ok(aside.rung === 'cosmos' && worst <= 1, `it climbs back with its dot in the middle of the screen, within a cell all the way (${worst.toFixed(3)} cells)`);
+    ok(aside.rung === 'cosmos' && worst <= 1, `it climbs back with its dot in the middle of the galaxy, within a cell, while any of the galaxy shows (${worst.toFixed(3)} cells)`);
+    const back = S.dotAt(aside.cosmos, own, off);
+    ok(Math.hypot(back.x - at.x, back.y - at.y) <= O.DIVE.reach + 1, `and then back under the pointer it was rolled in from (${back.x.toFixed(1)}, ${back.y.toFixed(1)})`);
     ok(aside.cosmos.root.cam.z === S.ZOOM.most, 'at the deepest zoom');
     // Another galaxy's by now.
     engine.action(aside, 'zoom-in', v, env);
@@ -368,8 +369,11 @@ const settled = (state, values, env, most = 200) => {
   settled(state, v, env);
   engine.action(state, 'wide', v, env);
   ok(state.rung === 'galaxy' && state.galaxy.visit === null, "ESC at a sun is STARFIELDPLUS's: back out to its open sky");
+  // (Out to the far end first, never the web over the open sky.)
   engine.action(state, 'wide', v, env);
-  ok(state.rung === 'out', 'ESC in the open sky climbs back out to the web');
+  let flown = 0;
+  for (; flown < 600 && state.rung === 'galaxy'; flown += 1) engine.step(state, v, env);
+  ok(state.rung === 'out' && O.atFarEnd(state, v), `ESC in the open sky flies out to the far end and climbs back out to the web (${(flown / 60).toFixed(1)} s)`);
   settled(state, v, env);
 
   // Motion off: the hand-over is made at once, both ways.
@@ -666,17 +670,20 @@ const settled = (state, values, env, most = 200) => {
     luck();
     S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
     // The galaxy's picture as OMEGA draws it: on the knobs laid for its stage (push 3b moves the far stars, band and colours
-    // too), with its stage veil if its dot's stage has one.
+    // too).
     SFP.render(state.galaxy, O.galaxyValues(state, v), galaxyPx, palette, env);
-    if (state.veil) require(path.join(OUT, 'cyclical/veil.js')).mixVeil(galaxyPx, state.veil, O.veilShare(state, v), W);
     env.random = realRandom;
     Math.random = realRandom;
-    // The first three frames: the cosmos alone, a dive's costs one to a frame (made, its first step, its weather and its veil
-    // under the picture of the frame before).
-    if (state.fade <= 3) {
+    // The glide: the cosmos alone, a dive's costs one to a frame in its first three (made, its first step, its weather under
+    // the picture of the frame before).
+    if (state.fade <= O.DIVE.glide) {
       const painted = state.fade === 3;
       ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the cosmos alone${painted ? ', as it was the frame before' : ''}`);
-      ok(state.fade === 3 || (state.veil ?? null) === null, 'and no veil painted before the third');
+      ok(O.galaxyShare(state) === 0, 'and none of the galaxy');
+      if (state.fade > 3) {
+        galaxyCells.push(0);
+        continue;
+      }
       ok((state.galaxy.clock === clock) === (state.fade === 1), `and the galaxy ${state.fade === 1 ? 'not stepped yet' : 'stepped'}`);
       before = px.slice();
       galaxyCells.push(0);
@@ -697,11 +704,11 @@ const settled = (state, values, env, most = 200) => {
     galaxyCells.push(differ === 0 ? 0 : galaxy / differ);
   }
   ok(times.length >= O.DIVE.steps - 1, `the hand-over runs ${times.length} frames (${(times.length / 60).toFixed(2)} s at 60), not a cut`);
-  const mid = galaxyCells[Math.floor(galaxyCells.length / 2)];
-  ok(mid > 0.3 && mid < 0.7, `half way, about half of each (${(mid * 100).toFixed(0)}% the galaxy)`);
+  const opening = galaxyCells.slice(O.DIVE.glide);
+  ok(opening.filter((s) => s > 0.1 && s < 0.9).length > opening.length / 4, 'the galaxy opens out of its dot over many frames, some of each in them');
   let jump = 0;
   for (let n = 1; n < galaxyCells.length; n += 1) jump = Math.max(jump, galaxyCells[n] - galaxyCells[n - 1]);
-  ok(jump <= 0.12, `no frame moves the mix by more than a step of the dither (${(jump * 100).toFixed(1)}% at most)`);
+  ok(jump <= 0.12, `no frame opens more than an eighth of it (${(jump * 100).toFixed(1)}% at most)`);
   // Both skies move under the dither, so the share wobbles by a cell or two between its steps: never back by half a percent.
   ok(galaxyCells.every((s, n) => n === 0 || s >= galaxyCells[n - 1] - 0.005), 'the galaxy only ever grows in');
   const sorted = [...times].sort((a, b) => a - b);
@@ -809,6 +816,16 @@ const settled = (state, values, env, most = 200) => {
   // The thread paints the theme's ground into empty cells; ground 0 leaves them: the picture is the page's, byte for byte.
   const threadHashes = there.map((n) => hash(pictures[n - 1]));
   ok(threadHashes.at(-1) === page.at(-1), 'and dives there as on the page, picture for picture');
+  // The window resized: the same galaxy, not the universe from the start (the thread is given its new size by another init).
+  const meters = () => {
+    replies.length = 0;
+    thread({ type: 'step', steps: 1, pointer: centre, meters: true, loud: null });
+    return replies.find((r) => r.type === 'drawn').meters.find((m) => m.id === 'scale').value;
+  };
+  const inside = meters();
+  thread({ type: 'init', engine: 'cyclical', w: w + 60, h: h - 20, values: v, solids: [], palette, ground: 0 });
+  ok(inside > 0 && meters() === inside && !replies.some((r) => r.type === 'failed'), `a resized window keeps you where you were (${inside})`);
+  ok(pictures.at(-1).length === (w + 60) * (h - 20) * 4, 'at its new size');
 }
 
 /* ------------------------------------------------------------------ 8. push 3: the dot's own stage decides what is there */
@@ -1066,21 +1083,19 @@ const settled = (state, values, env, most = 200) => {
     ok(got.holes === v.holes && got.systems === v.systems && got.glow === v.glow && state.galaxy.age === undefined, `the HOME galaxy: the reader's own look and no age, whatever its dot's stage (${state.phase.place.stage}; holes ${got.holes}/${v.holes}, age ${state.galaxy.age})`);
     ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-stage'), 'and the readout names no stage for it');
     engine.render(state, v, new Uint32Array(env.w * env.h), palette, env);
-    ok(O.veilShare(state, v) === 0 && (state.veil ?? null) === null, `and no stage veil over it, whatever its dot's stage (${state.phase.place.stage}: push 3b)`);
     engine.action(state, 'wheel-out', v, env);
     settled(state, v, env);
   }
   S.CYCLICAL_CLOCK.now = () => REAL;
 }
 
-/* ------------------------------------------------------------- 9. push 3b: the stage veil (unlit's web, swallowed's hole) */
+/* ------------------------------------------------------------- 9. never the web inside a galaxy */
 {
-  const V = require(path.join(OUT, 'cyclical/veil.js'));
   const at = (f) => {
     S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * LENGTH + Math.round(f * LENGTH);
   };
   const v = omegaValues({});
-  const env = envOf({ pointer: centre });
+  const env = envOf({ pointer: centre, random: () => 0.5 });
   at(0.3);
   const state = engine.init(env, v);
   engine.step(state, v, env);
@@ -1096,128 +1111,22 @@ const settled = (state, values, env, most = 200) => {
     }
   }
   ok(found.has('unlit') && found.has('swallowed') && found.has('burning'), `an unlit, a swallowed and a burning dot to dive into (${[...found.keys()].join(', ')})`);
-  const light = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
-  const frame = () => {
-    const px = new Uint32Array(env.w * env.h);
-    engine.render(state, v, px, palette, env);
-    return px;
-  };
-  // The cosmos as the veil should hold it: its own render, its camera on the dot at the stage's zoom (and the hole that took
-  // a swallowed dot lensed), the camera given back after.
-  const cosmosAt = (dot, z, lensAlso) => {
-    const was = cosmos.root.cam;
-    cosmos.root.cam = { x: cosmos.rails.matterX[dot], y: cosmos.rails.matterY[dot], z };
-    cosmos.lensAlso = lensAlso;
-    const px = new Uint32Array(env.w * env.h);
-    S.cyclicalEngine.render(cosmos, v, px, palette, env);
-    cosmos.root.cam = was;
-    cosmos.lensAlso = -1;
-    return px;
-  };
-  for (const stage of ['unlit', 'swallowed', 'burning', 'fading', 'spent', 'young'].filter((s) => found.has(s))) {
-    const { dot, f } = found.get(stage);
+  for (const [stage, { dot, f }] of found) {
     at(f);
     O.dive(state, dot, v, env);
-    if (V.veilOf(stage) > 0) {
-      // Its first three frames, drawn: the third paints the veil and shows the second's picture again.
-      const shot = [1, 2, 3].map(() => {
-        engine.step(state, v, env);
-        return [frame(), (state.veil ?? null) !== null];
-      });
-      ok(!shot[0][1] && !shot[1][1] && shot[2][1], `a ${stage} galaxy's veil is painted in the dive's third frame`);
-      ok(hash(shot[2][0]) === hash(shot[1][0]), 'over the picture of the frame before');
-    }
     settled(state, v, env);
-    const shown = frame();
-    const want = V.veilOf(stage);
-    const share = O.veilShare(state, v);
-    // (An unlit galaxy's far end is its own gas: little of the web left over it.)
-    const tail = stage === 'unlit' ? V.UNLIT_TAIL : V.VEIL_TAIL;
-    if (want === 0) {
-      ok(share === 0 && (state.veil ?? null) === null, `a ${stage} galaxy: no veil (its look is its own suns, laid and aged)`);
-    } else {
-      ok(Math.abs(share - want * tail) < 1e-9 && (stage !== 'unlit' || share < 0.11), `a ${stage} galaxy landed at the PULL-BACK's far end: the veil's tail, ${tail} of its share (${share.toFixed(2)} of ${want})`);
-      const veil = state.veil;
-      const z = V.VEIL_ZOOM[stage];
-      const truth = cosmosAt(dot, z, stage === 'swallowed' ? cosmos.cycle.owner[dot] : -1);
-      ok(veil !== null && hash(veil) === hash(truth), `and its picture is the cosmos's own render round the dot at zoom ${z}, nothing drawn of its own`);
-      let lit = 0;
-      for (const p of veil) lit += light(p) > 90 ? 1 : 0;
-      ok(lit > env.w * env.h * 0.02, `with light in it (${lit} cells)`);
-      // Without the veil the same galaxy is another picture: the veil is what changed it.
-      const bare = new Uint32Array(env.w * env.h);
-      state.veil = null;
+    ok(state.rung === 'galaxy' && O.galaxyShare(state) === 1, `inside a ${stage} galaxy`);
+    const far = state.galaxy.visit.zoom;
+    for (const zoom of [far, far * 0.6, O.SYSTEM_TO, 1]) {
+      state.galaxy.visit.zoom = zoom;
+      state.galaxy.visit.shown = zoom;
+      const [shown, bare] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+      engine.render(state, v, shown, palette, env);
       SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
-      state.veil = veil;
-      let changed = 0;
-      for (let n = 0; n < bare.length; n += 1) changed += bare[n] !== shown[n] ? 1 : 0;
-      ok(changed > env.w * env.h * 0.05 * tail, `and it shows: ${changed} cells differ from the galaxy bare`);
-      if (stage === 'swallowed') {
-        const mid = Math.floor(env.h / 2) * env.w + Math.floor(env.w / 2);
-        ok(light(veil[mid]) === 0, 'the hole that took the dot is in the middle (its disc)');
-        ok(hash(cosmosAt(dot, z, -1)) !== hash(veil), 'and the light bent round it (lensed, the way the cosmos lenses its biggest)');
-      }
-      // It fades as you roll in and is gone at SYSTEM scale and below (the stage is the real suns and holes there).
-      const visit = state.galaxy.visit;
-      const far = visit.zoom;
-      const shares = [];
-      for (const k of [1, 0.75, 0.5, 0.25, 0]) {
-        visit.zoom = O.SYSTEM_TO + (far - O.SYSTEM_TO) * k;
-        shares.push(O.veilShare(state, v));
-      }
-      ok(Math.abs(shares[0] - want * tail) < 1e-9 && shares[1] > shares[0] && shares[1] >= shares[2] && shares[2] >= shares[3] && shares[3] >= shares[4] && shares[4] === 0 && shares[2] > 0 && shares[2] < want, `its tail at the far end, then the share rising to 0.7 of the way and fading as you roll in (${shares.map((s) => s.toFixed(2)).join(', ')})`);
-      // GALAXY-VIEW V3: from 0.7 of the way out to the far end the share never rises, and it ends at the tail; up to 0.7 it is the old curve.
-      {
-        const rise = (x) => x * x * (3 - 2 * x);
-        let last = Infinity;
-        let same = true;
-        let never = true;
-        for (let k = 0; k <= 100; k += 1) {
-          const x = k / 100;
-          const got = V.veilFade(O.SYSTEM_TO + (far - O.SYSTEM_TO) * x, far, O.SYSTEM_TO);
-          if (x <= 0.7 && Math.abs(got - rise(x)) > 1e-12) same = false;
-          if (x >= 0.7 && got > last + 1e-12) never = false;
-          if (x >= 0.7) last = got;
-        }
-        ok(same && never && Math.abs(V.veilFade(far, far, O.SYSTEM_TO) - V.VEIL_TAIL) < 1e-12, 'the veil tail (V3): the old curve up to 0.7, never up again after, ' + V.VEIL_TAIL + ' at the far end');
-      }
-      for (const zoom of [O.SYSTEM_TO, O.SYSTEM_TO * 0.5, 1, 0.2]) {
-        visit.zoom = zoom;
-        visit.shown = zoom;
-        const inside = frame();
-        state.veil = null;
-        const none = frame();
-        state.veil = veil;
-        ok(O.veilShare(state, v) === 0 && hash(inside) === hash(none), `zero at SYSTEM scale and below (zoom ${zoom.toFixed(2)}): the picture is the galaxy's alone`);
-      }
-      visit.planet = 0;
-      ok(O.veilShare(state, v) === 0, 'and none at a planet');
-      visit.planet = -1;
-      visit.zoom = far;
-      visit.shown = far;
+      ok(hash(shown) === hash(bare), `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)})`);
     }
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
-  }
-  ok(cosmos.lensAlso === -1 || cosmos.lensAlso === undefined, 'the cosmos lenses only its own biggest once the veil is painted');
-  // Home is neutral: a HOME dot of a veiled stage (unlit or swallowed) still has none.
-  {
-    let home = null;
-    for (const f of [0.3, 0.45, 0.55, 0.62, 0.7, 0.78] ) {
-      at(f);
-      engine.step(state, v, env);
-      for (let i = 0; i < matter.n && home === null; i += 1) {
-        if (G.galaxySeed(cosmos.u, cosmos.n, matter, i) !== G.HOME_SEED) continue;
-        const stage = O.dotPlace(cosmos, i, v).stage;
-        if (stage === 'unlit' || stage === 'swallowed') home = { dot: i, f, stage };
-      }
-      if (home !== null) break;
-    }
-    ok(home !== null, `a HOME dot of a veiled stage (${home?.stage} at ${home?.f})`);
-    O.dive(state, home.dot, v, env);
-    settled(state, v, env);
-    frame();
-    ok(state.seed === G.HOME_SEED && O.veilShare(state, v) === 0 && (state.veil ?? null) === null, `and the HOME galaxy has no veil though its dot is ${state.phase.place.stage}`);
+    state.galaxy.visit.zoom = far;
+    state.galaxy.visit.shown = far;
     engine.action(state, 'wheel-out', v, env);
     settled(state, v, env);
   }
@@ -1322,21 +1231,7 @@ const settled = (state, values, env, most = 200) => {
   }
   // The HOME dot: never asked for ahead (it is made whenever there is nothing else to make).
   {
-    // The veil's own warming: a few small pictures out of sight, only in the cosmos seen whole, the view left where it was.
     ok(O.WARM.drawn === O.WARM.most, 'the galaxies warmed up');
-    const px = new Uint32Array(env.w * env.h);
-    const draws = (zoom) => {
-      S.centreOnDot(cosmos, dot, zoom);
-      O.WARM.veils = 0;
-      for (let k = 0; k < 2 * O.WARM.veilsMost + 4; k += 1) {
-        engine.step(state, v, env);
-        engine.render(state, v, px, palette, env);
-      }
-      return O.WARM.veils;
-    };
-    ok(draws(S.ZOOM.most) === 0, "zoomed in, no veil warmed (it would blink the goo's wisps)");
-    ok(draws(1) === O.WARM.veilsMost && cosmos.lensAlso === -1, `in the cosmos seen whole, the veils warmed (${O.WARM.veils} small pictures)`);
-    ok(cosmos.root.cam.z === 1, 'the view left where it was');
   }
   const home = homeDot(cosmos);
   ok(home >= 0, 'a HOME dot');
@@ -2154,12 +2049,12 @@ const settled = (state, values, env, most = 200) => {
   env.pointer = { ...centre };
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in', 'a dive');
-  const aim = { ...root.camTo };
   for (let k = 1; k <= 12; k += 1) {
     env.pointer = { x: centre.x + 5 * k, y: centre.y, down: true };
     engine.step(state, v, env);
   }
-  ok(root.camTo.x === aim.x && root.camTo.y === aim.y && root.drag === null && root.glide === null, 'a press held through a dive drags nothing, and a glide ends with it');
+  const spot = S.dotAt(state.cosmos, state.dot, env);
+  ok(Math.hypot(spot.x - w / 2, spot.y - h / 2) < 2 && root.drag === null && root.glide === null, 'a press held through a dive drags nothing, and a glide ends with it');
   // Held over a galaxy that would be made ahead of a dive.
   const rest = engine.init(env, v);
   engine.step(rest, v, env);

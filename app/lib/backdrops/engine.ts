@@ -55,6 +55,8 @@ export type Engine<State> = {
   rate: (values: Values) => number;
   /** A new world of this size. */
   init: (env: EngineEnv, values: Values) => State;
+  /** Its world has no size of its own: a resized window (or a new GRID) shows the same one, where you were in it (CYCLICAL OMEGA). */
+  keeps?: true;
   /** One step. */
   step: (state: State, values: Values, env: EngineEnv) => void;
   /** The world as colours: one entry of `pixels` a cell, row by row. A cell left at 0 shows the black behind it. */
