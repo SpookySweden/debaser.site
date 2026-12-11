@@ -28,11 +28,14 @@ const URL = 'http://127.0.0.1:11434';
  * COOL °C or under AND after MIN_PAUSE_MS paused (no flapping round 80). A card that cannot be read has no heat rule.
  * 2026-12-04 10:20-10:27Z, coordinator-1204: at 75 °C and no minimum it paused 13 times in 7 minutes (the card falls from
  * 80 to 75 in seconds and is back over 80 within 20 s of the model reloading), so 70 °C and 2 minutes.
+ * 2026-12-11, Luke via coordinator-1211: "we can now use the gpu up to 90c" (the auxiliary fans keep it cool; its own fan
+ * reads 0% for days). So it serves under 90 °C whatever the fan reads, pauses at 90, serves again under 75 (and after 2
+ * minutes paused), and stops every Ollama at 92, the stop everywhere. FAN_DEAD_MAX is now the fan watch's alone.
  */
-const HOT_MAX = 80;
+const HOT_MAX = 89;
 const FAN_DEAD_MAX = 60;
-const STOP = 88;
-const COOL = 70;
+const STOP = 92;
+const COOL = 74;
 const MIN_PAUSE_MS = 120_000;
 
 /*
@@ -204,7 +207,7 @@ function readEvents() {
 function heatOf(gpu, wasHot, pausedMs = Infinity) {
   if (!gpu || typeof gpu.temp !== 'number') return '';
   if (gpu.temp >= STOP) return 'stop';
-  if (gpu.temp > HOT_MAX || (gpu.fan === 0 && gpu.temp > FAN_DEAD_MAX) || (wasHot && (gpu.temp > COOL || pausedMs < MIN_PAUSE_MS))) return 'hot';
+  if (gpu.temp > HOT_MAX || (wasHot && (gpu.temp > COOL || pausedMs < MIN_PAUSE_MS))) return 'hot';
   return '';
 }
 
@@ -215,7 +218,7 @@ function decide({ steam, league, off, lent, gpu = null, wasHot = false, pausedMs
   const hotWhy = heat ? `the graphics card is at ${gpu.temp} °C, fan ${gpu.fan ?? '?'}%` : '';
   if (heat === 'stop') return { state: 'paused-for-heat', why: `${hotWhy} (every Ollama stops at ${STOP} °C)`, serve: false, stop: 'all' };
   if (off) return { state: 'off', why: 'free-models.off', serve: false, stop: 'own' };
-  if (heat === 'hot') return { state: 'paused-for-heat', why: `${hotWhy} (serves again at ${COOL} °C or under after ${MIN_PAUSE_MS / 60_000} min paused${gpu.fan === 0 ? ', with the fan turning' : ''})`, serve: false, stop: 'own' };
+  if (heat === 'hot') return { state: 'paused-for-heat', why: `${hotWhy} (serves again at ${COOL} °C or under after ${MIN_PAUSE_MS / 60_000} min paused)`, serve: false, stop: 'own' };
   if (lent) return { state: 'lent', why: 'another job runs its own model', serve: false, stop: 'own' };
   return { state: 'free', why: '', serve: true, stop: null };
 }

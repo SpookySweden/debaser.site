@@ -210,12 +210,13 @@ const put = (path, content) => {
   ok('otherwise it serves', plan({}).serve && plan({}).stop === null);
   // The card's heat (2026-12-04: the PC hung nine times, the RTX 3060 at 94 °C with its fan reading 0%). Faked readings.
   ok('heat: 94 °C with the fan at 0% stops every model, a lent one too', plan({ gpu: { temp: 94, fan: 0 }, lent: true }).state === 'paused-for-heat' && plan({ gpu: { temp: 94, fan: 0 } }).stop === 'all' && !plan({ gpu: { temp: 94, fan: 0 } }).serve);
-  ok('heat: 83 °C (fan 40%) serves nothing and stops its own model', plan({ gpu: { temp: 83, fan: 40 } }).state === 'paused-for-heat' && plan({ gpu: { temp: 83, fan: 40 } }).stop === 'own' && !plan({ gpu: { temp: 83, fan: 40 } }).serve);
-  ok('heat: 65 °C with the fan reading 0% serves nothing; 65 °C with the fan turning serves', !plan({ gpu: { temp: 65, fan: 0 } }).serve && plan({ gpu: { temp: 65, fan: 30 } }).serve);
+  ok('heat: 90 °C (fan 40%) serves nothing and stops its own model; 92 °C stops every model', plan({ gpu: { temp: 90, fan: 40 } }).state === 'paused-for-heat' && plan({ gpu: { temp: 90, fan: 40 } }).stop === 'own' && !plan({ gpu: { temp: 90, fan: 40 } }).serve && plan({ gpu: { temp: 92, fan: 40 } }).stop === 'all' && plan({ gpu: { temp: 91, fan: 40 } }).stop === 'own');
+  // 2026-12-11, Luke via coordinator-1211: "we can now use the gpu up to 90c": the fan's reading no longer counts.
+  ok('heat: up to 89 °C it serves, the fan reading 0% or turning', plan({ gpu: { temp: 89, fan: 0 } }).serve && plan({ gpu: { temp: 65, fan: 0 } }).serve && plan({ gpu: { temp: 89, fan: 30 } }).serve);
   // 2026-12-04, coordinator-1204 (it paused 13 times in 7 minutes at 75): it serves again only at 70 °C or under AND after
   // at least 2 minutes paused.
-  ok('heat: once paused it serves again only at 70 °C or under, after 2 minutes paused (74 waits, 69 after 1 min waits, 69 after 2 min serves)', !plan({ gpu: { temp: 74, fan: 50 }, wasHot: true, pausedMs: 300_000 }).serve && !plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 60_000 }).serve && plan({ gpu: { temp: 69, fan: 50 }, wasHot: true, pausedMs: 120_000 }).serve && plan({ gpu: { temp: 78, fan: 50 } }).serve);
-  ok('heat: the pause says when it serves again', /70 °C or under/.test(plan({ gpu: { temp: 83, fan: 40 } }).why) && /2 min/.test(plan({ gpu: { temp: 83, fan: 40 } }).why));
+  ok('heat: once paused it serves again only under 75 °C, after 2 minutes paused (75 waits, 74 after 1 min waits, 74 after 2 min serves)', !plan({ gpu: { temp: 75, fan: 50 }, wasHot: true, pausedMs: 300_000 }).serve && !plan({ gpu: { temp: 74, fan: 50 }, wasHot: true, pausedMs: 60_000 }).serve && plan({ gpu: { temp: 74, fan: 50 }, wasHot: true, pausedMs: 120_000 }).serve && plan({ gpu: { temp: 85, fan: 50 } }).serve);
+  ok('heat: the pause says when it serves again', /74 °C or under/.test(plan({ gpu: { temp: 90, fan: 40 } }).why) && /2 min/.test(plan({ gpu: { temp: 90, fan: 40 } }).why));
   ok('heat: a card that cannot be read changes nothing; a game still wins', plan({ gpu: null }).serve && plan({ gpu: { temp: 95, fan: 0 }, league: true }).state === 'paused-for-game');
   // The fan stopping (R1204-22, Luke 2026-12-04: "give me a more noticiable notif when the fan stops working"): one event
   // when the fan reads 0% over 60 °C for 10 readings in a row, one when it reads over 0% for 10 in a row; a restart or a
@@ -322,7 +323,7 @@ const put = (path, content) => {
   ok('fan alert (SERVER): a fan that is fine is only noted; a stop shows once; the fan back shows once', firstOk.event === null && firstOk.marker.state === 'ok' && firstStop.event?.kind === 'fan-stopped' && firstStop.event.temp === 66 && againStep.event === null && againStep.marker === firstStop.marker && backStep.event?.kind === 'fan-back' && backStep.event.fan === 55 && fanPopupStep(backStep.marker, probeFan('ok', 8000)).event === null, JSON.stringify({ firstOk, firstStop, againStep, backStep }));
   ok('fan alert (SERVER): a stale guard, no guard or an old guard with no fan watch changes nothing', fanPopupStep(firstOk.marker, probeFan('stopped', 7000, 300)).event === null && fanPopupStep(firstOk.marker, null).event === null && fanPopupStep(firstOk.marker, { guard: { state: 'idle', age: 2 } }).event === null && fanPopupStep(firstOk.marker, { guard: { state: 'idle', age: 2 } }).marker === firstOk.marker);
   const { cardTooHot } = await load('pc.mjs');
-  ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /0%/.test(cardTooHot({ gpuTemp: 65, gpuFan: 0 })) && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
+  ok('heat: cardTooHot reads the probe the same way', /94 °C/.test(cardTooHot({ gpuTemp: 94, gpuFan: 0 })) && /90 °C/.test(cardTooHot({ gpuTemp: 90, gpuFan: 0 })) && cardTooHot({ gpuTemp: 89, gpuFan: 0 }) === '' && cardTooHot({ gpuTemp: 65, gpuFan: 30 }) === '' && cardTooHot({ gpuTemp: 70, gpuFan: null }) === '' && cardTooHot({}) === '' && cardTooHot(null) === '');
 
   for (const [state, expect] of [['paused-for-game', /game/], ['off', /free-models\.off/], ['lent', /another job/]]) {
     pcDid.length = 0;
@@ -337,7 +338,7 @@ const put = (path, content) => {
   ok('heat: a local answer carries the card\'s temperature and fan, for its ledger line', warm.gpu && warm.gpu.temp === 70 && warm.gpu.fan === 41, JSON.stringify(warm.gpu));
   ok('the filler only takes a card a fresh guard calls free', cardFree({ guard: { state: 'idle', age: 1 } }) && !cardFree({ guard: { state: 'idle', age: 90 } }) && !cardFree({ guard: null }) && !cardFree({ guard: { state: 'paused-for-game', age: 1 } }) && !cardFree(null));
   ok('heat: the filler leaves a hot card alone, the guard idle or not', !cardFree({ guard: { state: 'idle', age: 1 }, gpuTemp: 94, gpuFan: 0 }) && !cardFree({ guard: { state: 'paused-for-heat', age: 1 } }) && cardFree({ guard: { state: 'idle', age: 1 }, gpuTemp: 55, gpuFan: 0 }));
-  for (const over of [{ ollama: true, vram: 9000, guard: { state: 'paused-for-heat', age: 1 } }, { ollama: true, vram: 9000, gpuTemp: 94, gpuFan: 0, guard: { state: 'idle', age: 1 } }, { ollama: false, vram: 300, gpuTemp: 85, gpuFan: 30, guard: null }]) {
+  for (const over of [{ ollama: true, vram: 9000, guard: { state: 'paused-for-heat', age: 1 } }, { ollama: true, vram: 9000, gpuTemp: 94, gpuFan: 0, guard: { state: 'idle', age: 1 } }, { ollama: false, vram: 300, gpuTemp: 90, gpuFan: 30, guard: null }]) {
     pcDid.length = 0;
     const why = await skipWhy(localProvider({ pc: pcWith(over), stateDir }));
     ok(`heat: the local model is not asked (${over.guard ? `guard ${over.guard.state}` : 'no guard'}${over.gpuTemp ? `, ${over.gpuTemp} °C` : ''}), and nothing is started`, /hot|°C/.test(why) && !pcDid.includes('start'), `${why} ${pcDid}`);
