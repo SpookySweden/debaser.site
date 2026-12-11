@@ -68,7 +68,7 @@ function page(): string {
     '<main>',
     '<div class="window">',
     '<h1 id="title">NO CONNECTION</h1>',
-    `<div class="say"><p id="why">DEBASER CAN'T BE REACHED FROM HERE RIGHT NOW. WHAT YOU KEPT PLAYS WITHOUT IT.</p><button id="again" class="key" type="button">[ TRY AGAIN ]</button></div>`,
+    `<div class="say"><p id="why">DEBASER CAN'T BE REACHED FROM HERE RIGHT NOW.<span id="plays"> WHAT YOU KEPT PLAYS WITHOUT IT.</span></p><button id="again" class="key" type="button">[ TRY AGAIN ]</button></div>`,
     '<video id="media" playsinline hidden></video>',
     '<div class="kept">',
     '<div class="say"><p id="total" hidden></p><button id="folder" class="key" type="button" hidden>[ OPEN YOUR FOLDER ]</button></div>',

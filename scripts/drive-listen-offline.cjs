@@ -599,6 +599,7 @@ async function opensOffline(page, context) {
   };
   await cut('/media?q=anything');
   assert.equal((await page.locator('#title').textContent()) ?? '', 'NO CONNECTION', 'r. it says so');
+  assert.match(await page.locator('#why').innerText(), /WHAT YOU KEPT PLAYS WITHOUT IT/, 'r. and that what is kept plays');
   const shown = await page.evaluate(() => [...document.querySelectorAll('#kept section')].map((one) => [one.querySelector('h2').textContent, [...one.querySelectorAll('.row .name')].map((name) => name.textContent)]));
   assert.deepEqual(shown, [['KEEP THREE', ['Old Tune', 'Tide Song']], ['KEEP ONE', ['One More']], ['KEPT ON THEIR OWN', shown[2]?.[1]]], `r. what is kept, by playlist (${JSON.stringify(shown)})`);
   assert.equal(shown[2][1].length, 3, 'r. and the three kept on their own');
@@ -678,6 +679,7 @@ async function opensOffline(page, context) {
   await sleep(1000);
   assert.equal(await page.locator('.row').count(), 0, 'r. signed out: nothing listed');
   assert.match((await page.locator('#none').textContent()) ?? '', /NOBODY IS SIGNED IN/, 'r. and it says why');
+  assert.equal((await page.locator('#why').innerText()).trim(), "DEBASER CAN'T BE REACHED FROM HERE RIGHT NOW.", 'r. with no word of what plays');
   await page.screenshot({ path: join(SHOTS, 'offline-signed-out-1366.png') });
   await sessionIs(OWNER.id);
   await context.setOffline(false);

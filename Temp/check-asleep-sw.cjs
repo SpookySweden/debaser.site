@@ -116,6 +116,16 @@ const upFor = (pages) => (request) => (new URL(request.url).pathname === '/aslee
     ok(store && store.has('/asleep') && store.size === 1, '1 install keeps /asleep and nothing else');
     ok(w.calls.skipWaiting === 1, '1 ...and takes over at once');
   }
+  // 1b. The browser is told that only page loads come here; one that refuses to be told installs all the same.
+  {
+    const told = [];
+    const w = worker(upFor(() => site()));
+    await w.run('install', { addRoutes: async (rule) => void told.push(JSON.parse(JSON.stringify(rule))) });
+    ok(told.length === 1 && told[0].source === 'network' && told[0].condition.or.map((one) => one.requestMode).sort().join() === 'cors,no-cors,same-origin', '1b scripts, pictures and data are told past the worker, page loads never');
+    const refused = worker(upFor(() => site()));
+    await refused.run('install', { addRoutes: () => { throw new TypeError('no'); } });
+    ok(refused.calls.skipWaiting === 1 && refused.stores.get('debaser-asleep-v1').has('/asleep'), '1b ...and a browser that refuses installs it all the same');
+  }
   // 2. Installing while offline still installs (the pings must not depend on it); the page is fetched later.
   {
     let up = false;

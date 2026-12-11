@@ -287,5 +287,7 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   hands it over, else `/asleep`. SERVER off stays `/asleep`. A desktop browser gets that worker the first time it keeps
   something. Never in the Android app. Hand-written: Serwist would have been a dependency for one page.
 - Proof: `drive-listen-offline` 18/18, step r (red with a kept page served with a connection, the account not forgotten at
-  sign-out, the page not saved, the song cut off when the connection is back); `check-asleep-sw` 39. Not checked: a real
-  unplugged computer on the live site.
+  sign-out, the page not saved, the song cut off when the connection is back); `check-asleep-sw` 41.
+- Pages open as fast with the worker as without (the built site on SERVER, 40 rounds by turns, /media and /forum): painted
+  120-136 ms with it, 128-136 without, the same spread as two browsers without it. The worker's first version cost 8-12 ms:
+  every script and picture passed through it. Now the browser is told only page loads do (`pagesOnly`, `addRoutes`).

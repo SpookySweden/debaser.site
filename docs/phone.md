@@ -596,7 +596,8 @@ router) and tests what it draws, including that every key carries its words for 
   `debaser-asleep-v1` store, and notes when a page last loaded (`/asleep/last`). For page loads only, it asks the site
   first (with navigation preload, so no slower) and hands back what the site sent; on no answer at all, or on the
   tunnel's "server down" answers (502-504, 520-527, 530), it shows `/asleep`. Data requests, scripts, pictures, sockets,
-  form sends, other sites and `/asleep` itself never pass through it, and no other page is ever cached. No database.
+  form sends, other sites and `/asleep` itself never pass through it (browsers that can are told so at install, `pagesOnly`,
+  so nothing else waits for it), and no other page is ever cached. No database.
 - **Desktop pages too**: the worker is registered for the whole site (scope `/`), so once a phone page has registered it,
   desktop page loads in that same browser pass through it as well. That is harmless: it hands back the site's answer
   untouched and acts only when the site is down (then a desktop page also gets `/asleep`).

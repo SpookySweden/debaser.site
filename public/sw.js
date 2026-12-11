@@ -35,7 +35,13 @@ async function keepAsleepPage() {
   await store.add(new Request(ASLEEP, { cache: 'reload' }));
 }
 
+/** Pages only: the browser is told that nothing else comes here, so scripts, pictures and data never wait for the worker. */
+async function pagesOnly(event) {
+  if (event.addRoutes) await event.addRoutes({ condition: { or: ['cors', 'no-cors', 'same-origin'].map((requestMode) => ({ requestMode })) }, source: 'network' });
+}
+
 self.addEventListener('install', (event) => {
+  event.waitUntil(pagesOnly(event).catch(() => undefined));
   event.waitUntil(keepAsleepPage().catch(() => undefined).then(() => self.skipWaiting()));
 });
 

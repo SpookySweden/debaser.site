@@ -252,6 +252,9 @@
     const held = $('kept');
     held.replaceChildren();
     $('none').hidden = kept.length > 0;
+    // Told only where there is something to play (the words are gone once the connection is back).
+    const plays = $('plays');
+    if (plays) plays.hidden = kept.length === 0;
     $('total').hidden = kept.length === 0;
     $('total').textContent = `KEPT OFFLINE · ${kept.length} ${kept.length === 1 ? 'THING' : 'THINGS'} · ${sizeWords(kept.reduce((sum, one) => sum + one.bytes, 0))}`;
     $('folder').hidden = folder === null || folderOpen || !kept.some((one) => one.pcOnly === true);
