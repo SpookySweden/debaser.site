@@ -25,6 +25,21 @@ const MAP_W = 128;
 const MAP_H = 64;
 /** Smoother and bigger, for a planet's patches. */
 const patches = new Float32Array(MAP_W * MAP_H);
+/** TURNS: the patch map's columns to a turn of longitude; and how much a belt's own pace differs from its world's, either way. */
+const PER_TURN = MAP_W / (Math.PI * 2);
+const BELT_PACE = 0.15;
+/** atan2 within a thousandth of a radian, for every cell of a disc (TURNS). */
+function atanOf(y: number, x: number): number {
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  if (ax + ay === 0) return 0;
+  const a = Math.min(ax, ay) / Math.max(ax, ay);
+  const s = a * a;
+  let r = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * a + a;
+  if (ay > ax) r = Math.PI / 2 - r;
+  if (x < 0) r = Math.PI - r;
+  return y < 0 ? -r : r;
+}
 
 function noiseMap(into: Float32Array, cells: number, seed: number): void {
   const random = seeded(seed);
@@ -289,7 +304,7 @@ function makeCap(cap: number): void {
  * With `cap` (the angle from the middle of what is seen to its edge, under a right angle when closer than a few radii): lit as
  * that much of the ball, so close up the ground under the camera is lit when it is day there.
  */
-export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2): void {
+export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2, frame?: ArrayLike<number>): void {
   const black = pixel(0, 0, 0);
   const dark = mix(black, colour, 0.74);
   const darker = mix(black, colour, 0.55);
@@ -356,7 +371,28 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         }
       }
       let body = colour;
-      if (bands > 0) {
+      if (frame !== undefined) {
+        // TURNS (T1): the ground under this cell in the world's own frame (turns.ts): its latitude round its true axis and its
+        // longitude as far as it has turned. (Under a cap, the true ground there, as it is lit.)
+        const out = capped ? capSin[bin] : 1;
+        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
+        const north = frame[3] * gx + frame[4] * gy + frame[5] * gz;
+        const lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz);
+        const along = Math.min(MAP_H - 1, Math.floor(((asinOf(-north) + Math.PI / 2) / Math.PI) * MAP_H)) * MAP_W;
+        const at = (round: number) => (((Math.floor(round * PER_TURN + shift) % MAP_W) + MAP_W) % MAP_W) | 0;
+        if (bands > 0) {
+          // Stripes round its axis, each belt going round at a pace of its own (`spin`: how far the world has turned).
+          const v0 = (1 - north) * 0.5 * bands;
+          const pace = spin * BELT_PACE * (hash(which * 31 + Math.floor(v0)) * 2 - 1);
+          const v = v0 + (patches[along + at(lon + pace)] - 0.5) * 0.7;
+          const f = v - Math.floor(v);
+          const edge = bayer < 0.5 ? (f < 0.14 ? -1 : f > 0.86 ? 1 : 0) : 0;
+          body = tones[(((Math.floor(v) + edge) % 4) + 4) % 4];
+        } else {
+          const p = patches[along + at(lon + Math.PI / 2)] + (bayer - 0.5) * 0.12;
+          body = p < 0.36 ? darker : p < 0.46 ? dark : colour;
+        }
+      } else if (bands > 0) {
         // Stripes across the planet's tipped axis, their edges wobbling a little and dithered.
         const v = (ny * ct - nx * st + 1) * 0.5 * bands + (patches[row + ((Math.floor((nx / across + 1) * 20 + shift) % MAP_W) + MAP_W) % MAP_W] - 0.5) * 0.7;
         const f = v - Math.floor(v);
@@ -393,7 +429,7 @@ const BLOCK = 2;
  * covered or not by a dither on how cloudy it is there (ragged at the edges by the patch map), in the planet's colour paled
  * toward white by day, faint on the night side; a storm darker, its core solid. Only over the disc (the air's rim stays).
  */
-export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number): void {
+export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, white: number, tilt: number, cap: number, cloud: Float32Array, storm: Float32Array, rows: number, cols: number, sunAt: number, frame?: ArrayLike<number>): void {
   const black = pixel(0, 0, 0);
   const lit = mix(colour, white, 0.72);
   const shade = mix(colour, white, 0.42);
@@ -404,7 +440,8 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
   const stormDark = mix(black, night, 0.75);
   const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
   // Where the sun is over this disc, round the tipped axis: the grid's `sunAt` goes there.
-  const turn = sunAt - Math.atan2(lx * ct + ly * st, -lz);
+  // (TURNS: with the world's own frame, round its true axis: the sun's longitude in it.)
+  const turn = sunAt - (frame === undefined ? Math.atan2(lx * ct + ly * st, -lz) : Math.atan2(frame[0] * lx + frame[1] * ly + frame[2] * lz, frame[6] * lx + frame[7] * ly + frame[8] * lz));
   const perLon = cols / (Math.PI * 2);
   const perLat = rows / Math.PI;
   const capped = cap < Math.PI / 2 - 1e-9;
@@ -430,11 +467,23 @@ export function cloudDisc(pixels: Uint32Array, w: number, h: number, cx: number,
       const nx = ((bx + xEnd + 1) / 2 - cx) / r;
       // Latitude and longitude on the grid at the block's middle, round the tipped axis, turned so the grid's sun is over
       // the lit side. (A block on the rim may have its middle just off the disc: asinOf and `across` hold it.)
-      const ty = ny * ct - nx * st;
-      const tx = nx * ct + ny * st;
-      const lat = asinOf(ty);
-      const across = Math.sqrt(Math.max(0.0001, 1 - ty * ty));
-      const lon = asinOf(tx / across) + turn;
+      let lat: number;
+      let lon: number;
+      if (frame === undefined) {
+        const ty = ny * ct - nx * st;
+        const tx = nx * ct + ny * st;
+        lat = asinOf(ty);
+        const across = Math.sqrt(Math.max(0.0001, 1 - ty * ty));
+        lon = asinOf(tx / across) + turn;
+      } else {
+        // (The ground at the block's middle, as bandedDisc finds it.)
+        const d2 = Math.min(1, nx * nx + ny * ny);
+        const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
+        const out = capped ? capSin[bin] : 1;
+        const [gx, gy, gz] = [nx * out, ny * out, capped ? -capCos[bin] : -Math.sqrt(1 - d2)];
+        lat = asinOf(-(frame[3] * gx + frame[4] * gy + frame[5] * gz));
+        lon = atanOf(frame[0] * gx + frame[1] * gy + frame[2] * gz, frame[6] * gx + frame[7] * gy + frame[8] * gz) + turn;
+      }
       let row = (lat + Math.PI / 2) * perLat - 0.5;
       row = row < 0 ? 0 : row > rows - 1 ? rows - 1 : row;
       let col = lon * perLon - 0.5;
