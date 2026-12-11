@@ -494,3 +494,8 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   searching for itself, was 0.4 to 72 ms a tile). Streams cover 2 to 5% of wet land. Lake shores are ragged further out
   (SHORE 12). Claims STREAMS (six: water where a stream is and nowhere else, the valley, steep faces, ice, tile edges) with
   6 plants (73 in all), and the API run's own check, `Temp/check-terrain-subrivers.cjs`.
+- **T6 NIGHT LIGHTS (2026-12-11, `townLight` in globe.ts).** With MAN-MADE on, a town close in was one yellow slab as big as
+  its 1/900 radian square. Now its ground is halved again and again as the camera comes down (never under about a cell and a
+  half, eight times at most): a lit square keeps its light in one quarter, new ones come on in the dark between, thick in the
+  town's middle, so it opens into a small cluster of points. From far it is as it was to the cell. At night with MAN-MADE on
+  it costs about 0.2 to 1 ms a frame (busy SERVER, the draw alone), by day nothing. Claim TOWNS (four) with 3 plants (76 in all).

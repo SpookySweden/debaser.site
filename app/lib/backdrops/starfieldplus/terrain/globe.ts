@@ -555,6 +555,52 @@ const TONE_INK = new Uint32Array(TONES);
 /** The dither's ends (dither.ts BAYER4's least and most). */
 const BAYER_LOW = 0.5 / 16;
 const BAYER_HIGH = 15.5 / 16;
+/** MAN-MADE's lights: a town's worth of ground (1 / LIGHT_GRID radians), and the share of it that is a town (and a bright one). */
+const LIGHT_GRID = 900;
+const TOWN = 0.07;
+const TOWN_BRIGHT = 0.025;
+/** Close in: the share of a town's smaller ground lit anew at each halving (in its middle; none at its edge), and the most halvings. */
+const LIGHT_NEW = 0.28;
+const LIGHT_HALVINGS = 8;
+/**
+ * Whether the ground at the unit point (x, y, z), seen with footprint `fp`, is a light: 0 none, 1 dim, 2 bright. From far a
+ * town is one square of lights, as it always was; closer in, its ground is halved again and again (never under about a cell
+ * and a half), a lit square keeping its light in one quarter of itself and new ones coming on in the dark between, so a town
+ * opens into streets of small lights, thick in its middle, each holding its place as the camera comes down.
+ */
+export function townLight(x: number, y: number, z: number, fp: number): number {
+  const gx = x * LIGHT_GRID;
+  const gy = y * LIGHT_GRID;
+  const gz = z * LIGHT_GRID;
+  const bx = Math.floor(gx);
+  const by = Math.floor(gy);
+  const bz = Math.floor(gz);
+  const here = hash32(bx | 0, by | 0, bz | 0) / 4294967296;
+  if (here >= TOWN) return 0;
+  let lit = here < TOWN_BRIGHT ? 2 : 1;
+  const halvings = Math.min(LIGHT_HALVINGS, Math.floor(Math.log2(1 / (LIGHT_GRID * 1.5 * fp))));
+  if (!(halvings > 0)) return lit;
+  faceOf(x, y, z);
+  const face = FA[0] * 64;
+  const n = LIGHT_GRID * (1 << halvings);
+  const u = Math.floor((FA[1] + 1) * n);
+  const v = Math.floor((FA[2] + 1) * n);
+  const dx = gx - bx - 0.5;
+  const dy = gy - by - 0.5;
+  const dz = gz - bz - 0.5;
+  const share = LIGHT_NEW * (1.1 - 2.2 * (dx * dx + dy * dy + dz * dz));
+  for (let k = 1; k <= halvings; k += 1) {
+    const cu = u >> (halvings - k);
+    const cv = v >> (halvings - k);
+    if (lit > 0 && (hash32(cu >> 1, cv >> 1, face + 32 + k) & 3) !== ((cu & 1) | ((cv & 1) << 1))) lit = 0;
+    if (lit === 0) {
+      const own = hash32(cu, cv, face + k) / 4294967296;
+      if (own < share) lit = own < share * 0.35 ? 2 : 1;
+    }
+  }
+  return lit;
+}
+
 /** Per biome: a sea, may have lights, glows (tables, so the cell loop asks no Set). */
 const SEA_OF = new Uint8Array(256);
 const LIGHTS_OF = new Uint8Array(256);
@@ -1390,8 +1436,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
         const qy = sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11;
         const qz = sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11;
-        const cell = hash32(Math.floor(qx * 900) | 0, Math.floor(qy * 900) | 0, Math.floor(qz * 900) | 0) / 4294967296;
-        if (cell < 0.07) c = cell < 0.025 ? lightOn : lightDim;
+        const lit = townLight(qx, qy, qz, lightFp(s00, GW));
+        if (lit > 0) c = lit === 2 ? lightOn : lightDim;
       }
     } else {
       // Its tone from the samples of its own kind (sea with sea, land with land), so coasts stay crisp.
@@ -1438,6 +1484,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const manmade = v.manmade;
   const skyOf = air.sky;
   const binOf = airBin;
+  /** The ground a cell of the block at sample `s` covers, in radians (its two sides' mean: toward the horizon one is far the longer). */
+  const lightFp = (s: number, GW: number): number => {
+    const across = Math.hypot(sQx[s + 1] - sQx[s], sQy[s + 1] - sQy[s], sQz[s + 1] - sQz[s]);
+    const down = Math.hypot(sQx[s + GW] - sQx[s], sQy[s + GW] - sQy[s], sQz[s + GW] - sQz[s]);
+    return Math.sqrt(across * down) / SN;
+  };
   const generalNumbers = { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim };
   const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
     const { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim } = generalNumbers;
@@ -1466,6 +1518,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const muHigh = Math.max(mu00, mu10, mu01, mu11);
     const dusky = thick > 0 && muLow < DUSK_HALF && muHigh > -DUSK_HALF;
     const stormy = st00 > 0.05 || st10 > 0.05 || st01 > 0.05 || st11 > 0.05;
+    let lfp = -1;
     let ink0 = 0;
     let out0 = 0;
     let ink1 = 0;
@@ -1525,8 +1578,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
             const qy = sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11;
             const qz = sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11;
-            const cell = hash32(Math.floor(qx * 900) | 0, Math.floor(qy * 900) | 0, Math.floor(qz * 900) | 0) / 4294967296;
-            if (cell < 0.07) c = cell < 0.025 ? lightOn : lightDim;
+            if (lfp < 0) lfp = lightFp(s00, GW);
+            const lit = townLight(qx, qy, qz, lfp);
+            if (lit > 0) c = lit === 2 ? lightOn : lightDim;
           }
         } else {
           let tv = 0;
@@ -1598,9 +1652,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const line = a === Infinity ? b : b === Infinity ? a : a + (b - a) * fx;
     return yy >= line;
   };
-  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
   const blockRow = (bj: number): void => {
-    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);

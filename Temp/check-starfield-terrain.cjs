@@ -73,6 +73,10 @@
  *   STREAMS     close in, on a temperate and an ice world: every sample of a tile that a small stream (subrivers.ts) covers is
  *            water (ice on the ice world), and none off one; the ground is lowered by the deeper of the stream's valley and
  *            the river's, never both; none on too steep a face; two tiles agree along the edge they share
+ * T6, THE LIGHTS OF LIFE (globe.ts townLight):
+ *   TOWNS       from far a town is one square of ground, 5 to 9% of them; close in small lights over 3 to 30% of it, and a lit
+ *            square always keeps a light at the next size down; drawn by night at 1.006, TOWN_CELLS of light and no slab
+ *            three rows tall over TOWN_RUN cells wide
  *   COASTMATCH  a terrain camera at 1.01 and 1.003 over a coast, the ground standing up (raycast.ts): the sea lies flat where
  *            planet.ts has it, and level ground is met where the smooth sphere's ray meets it (COAST_SHARE each), as from orbit
  *   LODSEAM     heights.ts (raycast.ts's ground): coming down a 3% footprint step at a time the height never steps more than
@@ -134,6 +138,9 @@ const DECK_LEAST = 0.2;
 /** CLIFF: the least of the view under the highest range that is bare rock; STARLIT: the least of its night ground that stands out. */
 const CLIFF_LEAST = 0.01;
 const STARLIT_LEAST = 0.1;
+/** TOWNS: the cells of light six night views at 1.006 must show, and the widest a light three rows tall may be. */
+const TOWN_CELLS = 100;
+const TOWN_RUN = 8;
 const CAMVIEW_GROUND = 0.3;
 const CAMVIEW_OFF = 2;
 /** SKY: the share of open-sky cells covered by day (and of stars kept at night); how much lighter the sky is at the horizon than overhead; the largest step in its strength between two heights 0.0025 radii apart, as a share of the whole. */
@@ -1941,7 +1948,8 @@ function claims(L) {
       }
     }
     const g = [pts[at * 3], pts[at * 3 + 1], pts[at * 3 + 2]];
-    const drawn = (away, sun, cloud = null) => {
+    const drawn = (away, sun, cloud = null, over = g, manmade = false) => {
+      const g = over;
       const back = 2 * (away - 1);
       const n = [-g[0] * g[1], 1 - g[1] * g[1], -g[2] * g[1]];
       const weather = cloud === null ? null : { cloud: new Float32Array(16 * 32).fill(cloud), storm: new Float32Array(16 * 32), rows: 16, cols: 32, sunAt: 0 };
@@ -1954,7 +1962,7 @@ function claims(L) {
       // The sun straight over the camera (1) or straight under its feet (-1): a planet-frame direction in the facing frame.
       const M = T.globeFrame(0.9, 0.2);
       const l = [0, 1, 2].map((c) => (M[c] * q[0] + M[3 + c] * q[1] + M[6 + c] * q[2]) * (sun / ql));
-      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: b, lx: l[0], ly: l[1], lz: l[2], manmade: false, weather });
+      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: b, lx: l[0], ly: l[1], lz: l[2], manmade, weather });
       const ts = T.makeTerrainState();
       const pixels = new Uint32Array(W * H);
       for (let k = 0; k < 60; k += 1) {
@@ -1995,6 +2003,70 @@ function claims(L) {
     const decks = [1.024, 1.0185, 1.016].map(overhead);
     if (process.env.TERM_DEBUG) console.log('DECK', JSON.stringify(decks));
     claim('DECK', decks[0].sky === 0 && decks[1].sky > 0 && decks[1].sky < decks[2].sky * 0.8 && decks[2].sky >= DECK_LEAST && decks[2].land === 0, `of the sky 1.024 ${(decks[0].sky * 100).toFixed(1)}%, 1.0185 ${(decks[1].sky * 100).toFixed(1)}%, 1.016 ${(decks[2].sky * 100).toFixed(1)}% is cloud (wanted none, some, ${DECK_LEAST * 100}%); ${decks[2].land} cells of ground changed`);
+    // TOWNS (T6): MAN-MADE's lights. From far a town is one square of ground, TOWN of the squares; close in it opens into
+    // small lights, and a square that is lit keeps a light in it at the next size down (a light never goes out coming down).
+    const town = { far: 0, towns: 0, squares: 0, lost: 0, lit: 0, asked: 0, cells: 0, run: 0 };
+    for (let n = 0; n < 20000; n += 1) {
+      const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
+      if (T.townLight(...p, 1e-3) === 0) continue;
+      town.far += 1;
+      if (town.towns >= 24 || Math.abs(p[1]) > 0.9) continue;
+      town.towns += 1;
+      const el = Math.hypot(p[0], p[1]);
+      const t1 = [-p[1] / el, p[0] / el, 0];
+      const t2 = [p[1] * t1[2] - p[2] * t1[1], p[2] * t1[0] - p[0] * t1[2], p[0] * t1[1] - p[1] * t1[0]];
+      for (let k = 1; k <= 4; k += 1) {
+        const size = 1 / (900 * (1 << k));
+        const squares = new Map();
+        for (let y = -48; y < 48; y += 1) {
+          for (let x = -48; x < 48; x += 1) {
+            const q = p.map((v, c) => v + ((t1[c] * x + t2[c] * y) * size) / 16);
+            const ql = Math.hypot(...q);
+            const z = q.map((v) => v / ql);
+            const now = T.townLight(...z, (size * 0.99) / 1.5);
+            const next = T.townLight(...z, (size * 0.99) / 3);
+            T.faceOf(...z);
+            const key = `${T.FA[0]}:${Math.floor(((T.FA[1] + 1) * 900) * (1 << k))}:${Math.floor(((T.FA[2] + 1) * 900) * (1 << k))}`;
+            const s = squares.get(key) ?? { n: 0, now: 0, next: 0 };
+            s.n += 1;
+            s.now += now > 0 ? 1 : 0;
+            s.next += next > 0 ? 1 : 0;
+            squares.set(key, s);
+            town.asked += 1;
+            town.lit += next > 0 ? 1 : 0;
+          }
+        }
+        for (const s of squares.values()) {
+          if (s.n < 150 || s.now < s.n) continue;
+          town.squares += 1;
+          if (s.next === 0) town.lost += 1;
+        }
+      }
+    }
+    // And drawn, by night over low land near the sea, with MAN-MADE on and off: lights, and none a wide slab.
+    for (let n = 0, seen = 0; n < 20000 && seen < 6; n += 97) {
+      const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
+      const h = T.sample(temperate, ...p, 0.005, false);
+      if (h < 0.01 || h > 0.04 || Math.abs(p[1]) > 0.5) continue;
+      seen += 1;
+      const dark = drawn(1.006, -1, null, p);
+      const lit = drawn(1.006, -1, null, p, true);
+      for (let y = 0; y + 3 < H; y += 1) {
+        let run = 0;
+        for (let x = 0; x < W; x += 1) {
+          let tall = 0;
+          while (tall < 3 && dark[(y + tall) * W + x] !== lit[(y + tall) * W + x]) tall += 1;
+          if (tall > 0) town.cells += 1;
+          run = tall === 3 ? run + 1 : 0;
+          town.run = Math.max(town.run, run);
+        }
+      }
+    }
+    if (process.env.TERM_DEBUG) console.log('TOWNS', JSON.stringify(town));
+    claim('TOWNS', town.far > 20000 * 0.05 && town.far < 20000 * 0.09, `${((town.far / 20000) * 100).toFixed(1)}% of the ground is a town from far (wanted 5 to 9%)`);
+    claim('TOWNS', town.squares >= 100 && town.lost === 0, `${town.lost} of ${town.squares} lit squares go dark at the next size down`);
+    claim('TOWNS', town.lit > town.asked * 0.03 && town.lit < town.asked * 0.3, `${((town.lit / town.asked) * 100).toFixed(1)}% of a town's ground is lit close in (wanted 3 to 30%)`);
+    claim('TOWNS', town.cells >= TOWN_CELLS && town.run <= TOWN_RUN, `${town.cells} cells of light by night at 1.006 (wanted ${TOWN_CELLS}), the widest slab three rows tall ${town.run} cells (at most ${TOWN_RUN})`);
     claim('STARLIT', near >= STARLIT_LEAST, `${(near * 100).toFixed(1)}% of the night ground at 1.005 stands out by starlight (wanted ${STARLIT_LEAST * 100}%)`);
   }
   {
@@ -2230,6 +2302,10 @@ const MUTATIONS = [
   { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
   { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
   { name: 'the clouds overhead all at once', file: 'globe.js', from: /const DECK_FADE = 0.005;/, to: 'const DECK_FADE = 1e-6;', red: ['DECK'] },
+  // T6 TOWNS: the lights of life close in.
+  { name: 'a town close in still one great slab of light', file: 'globe.js', from: /if \(!\(halvings > 0\)\)/, to: 'if (true)', red: ['TOWNS'] },
+  { name: 'a town close in thinned out to one light', file: 'globe.js', from: /if \(lit === 0\) \{\s*const own/, to: 'if (lit === 0 && false) { const own', red: ['TOWNS'] },
+  { name: "a town's lights jumping about as the camera comes down", file: 'globe.js', from: /& 3\) !== \(\(cu & 1\)/, to: '& 7) !== ((cu & 1)', red: ['TOWNS'] },
   // T7 STREAMS: the small rivers close in.
   { name: 'no small streams', file: 'tiles.js', from: /if \(fine\)\s*streams\(t, net\);/, to: '', red: ['STREAMS'] },
   { name: "a stream's valley cut as well as the river's", file: 'tiles.js', from: /SO\.carve - MOVES\[o \+ 4\]/, to: 'SO.carve', red: ['STREAMS'] },

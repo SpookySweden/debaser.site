@@ -22,7 +22,7 @@ export { AIR_BINS, AIR_LOW, KIND_AIR, airBin, makeAir, type Air } from './atmosp
 export { BAYER4, groundBayer, screenBayer } from './dither';
 export { RAYCAST_FROM, RAYCAST_FULL, rayLast } from './globe';
 export { RAY_MOST, RAY_STEP, makeRayGrid, raycastGrid, type HeightAt, type RayGrid } from './raycast';
-export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, fogOf, globeFrame, makeTerrainState, terrainDraw, terrainWorld, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
+export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, fogOf, globeFrame, makeTerrainState, terrainDraw, terrainWorld, townLight, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
 export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {
   CAMERA_FROM,
