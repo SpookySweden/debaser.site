@@ -22,6 +22,13 @@ function hookFirst(text) {
 
 /** File, name, then pairs of text, each changed at its first place (or a function of the whole). */
 const PLANTS = [
+  ['nebulae', 'never worked out again', ['turned + moved < KEEP.cells && rolled < KEEP.cells * 2', 'true']],
+  ['nebulae', 'a turn of the view unnoticed', ['turned + moved < KEEP.cells', 'moved < KEEP.cells']],
+  ['nebulae', 'a move of the view unnoticed', ['turned + moved < KEEP.cells', 'turned < KEEP.cells']],
+  ['nebulae', 'a roll of the view unnoticed', [' && rolled < KEEP.cells * 2', '']],
+  ['nebulae', "another galaxy's clouds drawn", ['k.clouds === clouds && ', '']],
+  ['nebulae', 'kept for ever', ['times: 3, cells', 'times: 1e9, cells']],
+  ['nebulae', 'never kept', ['look.keep === true && same', 'look.keep === true && false && same']],
   ['nebulae', 'the noise off', ['const table = cloudNoise();', 'const table = new Uint8Array(SIDE ** 3 * 2).fill(128);']],
   ['clouds', 'one seed for all', ['seeded((seed ^ 0x4e6b1d73) >>> 0)', 'seeded(0x4e6b1d73)']],
   ['clouds', 'another galaxy every time', ['seeded((seed ^ 0x4e6b1d73) >>> 0)', 'seeded(Math.floor(Math.random() * 1e9))']],

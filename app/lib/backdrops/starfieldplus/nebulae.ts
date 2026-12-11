@@ -54,6 +54,8 @@ export type CloudLook = {
   ground: number;
   /** Seconds, for the slow stirring and the stars' twinkle; 0 (reduced motion): both still. */
   clock: number;
+  /** Pictures that run on from one another: the gas may be drawn again as it was while what is seen has hardly moved (the site's). */
+  keep?: boolean;
   /** The galaxy's radius, and how big the oval it ends as is, in cells: they fade out on the way there. */
   radius: number;
   endCells: number;
@@ -214,8 +216,8 @@ type Samples = { step: number; gw: number; gh: number; red: Float32Array; green:
 const newSamples = (step: number): Samples => ({ step, gw: 0, gh: 0, red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0), pass: new Float32Array(0), blot: new Float32Array(0) });
 const fineGas = newSamples(GRID);
 const broadGas = newSamples(GRID * 2);
-let under = new Uint32Array(0);
-let over = new Uint32Array(0);
+/** Each sample's two tones, side by side: the lower, and the one above it. */
+let tones = new Int32Array(0);
 let part = new Uint8Array(0);
 let hides = new Uint8Array(0);
 /** The row of one cloud's gas above the one being worked out. */
@@ -225,8 +227,8 @@ const PER_LOBE = 7;
 const seenLobes = new Float64Array(16 * PER_LOBE);
 const rowLobes = new Float64Array(16 * 5);
 const NO_SKY = new Float32Array(0);
-/** What each picture did, for the checks. */
-export const CLOUDS_DREW = { samples: 0, clouds: 0, cells: 0, blotted: 0 };
+/** What each picture did, for the checks (`cells`: those with gas in reach, lit or not). */
+export const CLOUDS_DREW = { samples: 0, clouds: 0, cells: 0, blotted: 0, kept: false };
 
 function sized(samples: Samples, w: number, h: number): void {
   const gw = Math.ceil(w / samples.step) + 3;
@@ -311,6 +313,35 @@ export function sunWithin(cloud: Cloud, look: Pick<CloudLook, 'suns' | 'sunColou
   return best;
 }
 
+/** The gas as last worked out, and from where: while what is seen has hardly moved it is drawn again as it is (`CloudLook.keep`). */
+const last = { clouds: null as readonly Cloud[] | null, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, rz: 0, focal: 0, w: 0, h: 0, thick: 0, ground: 0, held: 0, colours: '', palette: null as unknown, sky: 0, sun: 0, times: 0 };
+/** How many pictures running may be drawn of one working out, and how many cells it may be out by. */
+const KEEP = { times: 3, cells: 0.6 };
+/** Whether the gas last worked out will do for this picture. */
+function stillGood(camera: Camera, w: number, h: number, clouds: readonly Cloud[], look: CloudLook, held: number): boolean {
+  const k = last;
+  const sky = look.sky === undefined || look.sky === null ? 0 : 1;
+  const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
+  const same = k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1;
+  if (look.keep === true && same && k.times < KEEP.times && Math.abs(k.held - held) < 0.02) {
+    // How far the sky has turned, and how far the nearest cloud has moved by: in cells.
+    const turned = Math.hypot(camera.fx - k.fx, camera.fy - k.fy, camera.fz - k.fz) * camera.focal;
+    const rolled = Math.hypot(camera.rx - k.rx, camera.ry - k.ry, camera.rz - k.rz) * w * 0.5;
+    let near = Infinity;
+    for (const cloud of clouds) {
+      const away = Math.hypot(cloud.x - camera.x, cloud.y - camera.y, cloud.z - camera.z);
+      near = Math.min(near, Math.max(cloud.r * 0.4, away - cloud.r * 0.5));
+    }
+    const moved = (Math.hypot(camera.x - k.x, camera.y - k.y, camera.z - k.z) / near) * camera.focal;
+    if (turned + moved < KEEP.cells && rolled < KEEP.cells * 2) {
+      k.times += 1;
+      return true;
+    }
+  }
+  Object.assign(k, { clouds, x: camera.x, y: camera.y, z: camera.z, fx: camera.fx, fy: camera.fy, fz: camera.fz, rx: camera.rx, ry: camera.ry, rz: camera.rz, focal: camera.focal, w, h, thick: look.thick, ground: look.ground, held, colours: look.colours, palette: look.palette, sky, sun, times: 0 });
+  return false;
+}
+
 type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number };
 const placed: Placed[] = [];
 
@@ -332,6 +363,7 @@ function spanOf(side: number, ahead: number, reach: number, focal: number, size:
  */
 export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, clouds: readonly Cloud[], look: CloudLook): void {
   CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = 0;
+  CLOUDS_DREW.kept = false;
   const { focal } = camera;
   const out = Math.hypot(camera.x, camera.y, camera.z);
   // On the way to the far end the cosmos's own picture of it takes over: they go as it comes to twice the oval.
@@ -392,6 +424,12 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   placed.length = kept;
   if (kept === 0) return;
   placed.sort((a, b) => b.away - a.away);
+  if (stillGood(camera, w, h, clouds, look, held)) {
+    CLOUDS_DREW.kept = true;
+    blit(pixels, w, h, look.ground, false);
+    for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held);
+    return;
+  }
   sized(fineGas, w, h);
   if (above.length < fineGas.gw) above = new Float32Array(fineGas.gw);
   const broad = placed.findIndex((p) => p.step !== GRID);
@@ -405,7 +443,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   });
   if (broad >= 0) layBroad();
   if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
-  blit(pixels, w, h, look.ground);
+  blit(pixels, w, h, look.ground, true);
   for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held);
 }
 
@@ -712,28 +750,30 @@ function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLo
 }
 
 /** The gas, from its coarse grid to the picture's cells, in dots. */
-const four = { under: new Uint32Array(4), over: new Uint32Array(4), part: new Uint8Array(4), hides: new Uint8Array(4) };
-function blit(pixels: Uint32Array, w: number, h: number, ground: number): void {
+const STEP_TO = new Int32Array(64);
+let stepsFor = 0;
+function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh: boolean): void {
+  // (Read and written as whole numbers with a sign: a colour is then an ordinary small number to the machine, half the time.)
+  const pixels = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
   const { gw, red, green, blue, blot } = fineGas;
   const room = red.length;
-  if (under.length !== room) {
-    under = new Uint32Array(room);
-    over = new Uint32Array(room);
+  if (part.length !== room) {
+    tones = new Int32Array(room * 2);
     part = new Uint8Array(room);
     hides = new Uint8Array(room);
   }
   const gr = ground & 255;
   const gg = (ground >>> 8) & 255;
   const gb = (ground >>> 16) & 255;
-  for (let n = 0; n < room; n += 1) {
+  for (let n = 0; n < room && fresh; n += 1) {
     hides[n] = blot[n] * 255;
     const r = red[n];
     const g = green[n];
     const b = blue[n];
     const most = r > g ? (r > b ? r : b) : g > b ? g : b;
     if (most < 0.02) {
-      under[n] = 0;
-      over[n] = 0;
+      tones[n * 2] = 0;
+      tones[n * 2 + 1] = 0;
       part[n] = 0;
       continue;
     }
@@ -747,67 +787,50 @@ function blit(pixels: Uint32Array, w: number, h: number, ground: number): void {
     const dr = (r * lift - gr) / TONES;
     const dg = (g * lift - gg) / TONES;
     const db = (b * lift - gb) / TONES;
-    under[n] = low === 0 ? 0 : (0xff000000 | (((gb + db * low) | 0) << 16) | (((gg + dg * low) | 0) << 8) | ((gr + dr * low) | 0)) >>> 0;
+    tones[n * 2] = low === 0 ? 0 : (0xff000000 | (((gb + db * low) | 0) << 16) | (((gg + dg * low) | 0) << 8) | ((gr + dr * low) | 0)) | 0;
     const high = low === 0 ? SPARSE : low + 1;
-    over[n] = (0xff000000 | (((gb + db * high) | 0) << 16) | (((gg + dg * high) | 0) << 8) | ((gr + dr * high) | 0)) >>> 0;
+    tones[n * 2 + 1] = (0xff000000 | (((gb + db * high) | 0) << 16) | (((gg + dg * high) | 0) << 8) | ((gr + dr * high) | 0)) | 0;
   }
   // Dark gas is darker than a tinted ground; on a black one it is the ground.
-  const deep = gr + gg + gb > 60 ? mix(0xff000000, ground, 0.5) >>> 0 : 0;
-  const blocksAcross = Math.ceil(w / GRID);
-  const blocksDown = Math.ceil(h / GRID);
-  const under4 = four.under;
-  const over4 = four.over;
-  const part4 = four.part;
-  const hides4 = four.hides;
+  const deep = gr + gg + gb > 60 ? mix(0xff000000, ground, 0.5) | 0 : 0;
+  // Which sample each cell of the tile takes its light from, as a step in the grid.
+  if (stepsFor !== gw) {
+    stepsFor = gw;
+    for (let n = 0; n < 64; n += 1) STEP_TO[n] = (CORNER[n] & 1) + (CORNER[n] >> 1) * gw;
+  }
+  const across = Math.ceil(w / GRID);
+  const down = Math.ceil(h / GRID);
   let cells = 0;
   let blotted = 0;
-  for (let j = 0; j < blocksDown; j += 1) {
-    for (let i = 0; i < blocksAcross; i += 1) {
+  for (let j = 0; j < down; j += 1) {
+    const rows = Math.min(GRID, h - j * GRID);
+    for (let i = 0; i < across; i += 1) {
       const n = j * gw + i;
-      const m = n + gw;
-      const lit = (over[n] | over[n + 1] | over[m] | over[m + 1]) !== 0;
-      const hid = (hides[n] | hides[n + 1] | hides[m] | hides[m + 1]) > 3;
+      const lit = (tones[n * 2 + 1] | tones[n * 2 + 3] | tones[(n + gw) * 2 + 1] | tones[(n + gw) * 2 + 3]) !== 0;
+      const hid = (hides[n] | hides[n + 1] | hides[n + gw] | hides[n + gw + 1]) > 3;
       if (!lit && !hid) continue;
-      under4[0] = under[n];
-      under4[1] = under[n + 1];
-      under4[2] = under[m];
-      under4[3] = under[m + 1];
-      over4[0] = over[n];
-      over4[1] = over[n + 1];
-      over4[2] = over[m];
-      over4[3] = over[m + 1];
-      part4[0] = part[n];
-      part4[1] = part[n + 1];
-      part4[2] = part[m];
-      part4[3] = part[m + 1];
-      hides4[0] = hides[n];
-      hides4[1] = hides[n + 1];
-      hides4[2] = hides[m];
-      hides4[3] = hides[m + 1];
-      const bx = i * GRID;
-      const by = j * GRID;
-      const half = ((i & 1) << 2) | ((j & 1) << 5);
-      const xs = w - bx < GRID ? w - bx : GRID;
-      const ys = h - by < GRID ? h - by : GRID;
-      for (let y = 0; y < ys; y += 1) {
-        let at = (by + y) * w + bx;
-        for (let place = half | (y << 3), end = place + xs; place < end; place += 1, at += 1) {
-          const corner = CORNER[place];
+      const left = i * GRID;
+      const columns = w - left < GRID ? w - left : GRID;
+      for (let y = 0; y < rows; y += 1) {
+        let at = (j * GRID + y) * w + left;
+        for (let place = ((j & 1) << 5) | (y << 3) | ((i & 1) << 2), end = place + columns; place < end; place += 1, at += 1) {
+          const s = n + STEP_TO[place];
           const dot = DITHER[place];
+          // (The higher tone where the dither's dot is under its part: worked out, not asked, which is twice as fast.)
+          const c = tones[(s << 1) + ((dot - part[s]) >>> 31)];
           const was = pixels[at];
-          const c = part4[corner] > dot ? over4[corner] : under4[corner];
-          if (was !== 0) {
-            // A star stays but for where the gas hides it, or is brighter than it.
-            if (hides4[corner] > dot) pixels[at] = 0;
-            else if (c === 0 || (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) >= (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) continue;
-            blotted += 1;
+          if (was === 0) {
+            pixels[at] = c === 0 && hid && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
+            continue;
           }
-          if (c !== 0) {
-            pixels[at] = c;
-            cells += 1;
-          } else if (deep !== 0 && hides4[corner] * 1.6 - 153 > dot) pixels[at] = deep;
+          // A star stays but for where the gas hides it, or is brighter than it.
+          if (hides[s] > dot) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
+          else if (c !== 0 && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
+          else continue;
+          blotted += 1;
         }
       }
+      if (lit) cells += rows * columns;
     }
   }
   CLOUDS_DREW.cells = cells;

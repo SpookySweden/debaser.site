@@ -14,6 +14,7 @@
  *   8. NEBULAE at 0, or a galaxy with none: dot for dot without them; a portrait with no clouds has the old nine; motion off: still.
  *   9. a lit cloud's heart takes the colour of the brightest sun within 0.8 of its size, its edge keeps its own, one farther off does nothing.
  *  10. behind a hole that bends the sky it is seen where the sky's light comes from, none in the dark; before the hole, as ever.
+ *  11. worked out again when the view has moved, not when it has not: at rest one picture in four, and never over half a cell out.
  *
  * Planted bugs: node Temp/omega-crowd/mutate-nebulae.cjs. Run: npm run checks -- --only check-starfieldplus-nebulae
  */
@@ -427,6 +428,53 @@ function blocks(pixels, w = W, h = H) {
   let [there, as] = [0, 0];
   for (let n = 0; n < bent.length; n += 1) if (bent[n] !== 0 && flat[n] === 0) [there, as] = [there + 1, as + (real[n] !== 0 ? 1 : 0)];
   assert.ok(share(as, there) > 0.9, `and the sky itself is drawn with it: ${(share(as, there) * 100).toFixed(0)}%`);
+}
+
+/* ---- 11. worked out no oftener than it must be */
+{
+  const clouds = [bare(moved(LIT[0], 0, 0, 1500))];
+  const at = (camera, more = {}) => {
+    const pixels = new Uint32Array(W * H);
+    N.drawClouds(pixels, W, H, camera, clouds, look({ keep: true, ...more }));
+    return { pixels, kept: N.CLOUDS_DREW.kept };
+  };
+  const turned = (cells) => {
+    const a = cells / 352;
+    return { ...cam(), fx: Math.sin(a), fz: Math.cos(a), rx: Math.cos(a), rz: -Math.sin(a) };
+  };
+  const first = at(cam());
+  const run = Array.from({ length: 8 }, () => at(cam()));
+  assert.deepEqual([first, ...run].map((r) => r.kept), [false, true, true, true, false, true, true, true, false], 'at rest one picture in four is worked out');
+  for (const r of run) same(r.pixels, first.pixels, 'and they are all alike');
+  for (const [what, camera, more] of [
+    ['the view turned a cell', turned(1.2)],
+    ['the view moved on', cam(0, 0, 60)],
+    ['the view moved aside', cam(8, 0, 0)],
+    ['the galaxy rolled', { ...cam(), rx: Math.cos(0.01), ry: Math.sin(0.01), ux: -Math.sin(0.01), uy: Math.cos(0.01) }],
+    ['the knob', cam(), { thick: 0.3 }],
+    ['the colours', cam(), { colours: 'rainbow' }],
+    ['the ground', cam(), { ground: E.pixel(40, 10, 20) }],
+  ]) {
+    at(cam());
+    at(cam());
+    const second = at(camera, more);
+    assert.equal(second.kept, false, `${what}: worked out again`);
+    N.drawClouds(second.pixels.fill(0), W, H, camera, clouds, look(more));
+    notSame(second.pixels, first.pixels, `${what}: another picture`);
+  }
+  at(cam());
+  assert.equal(at(cam(), { keep: false }).kept, false, 'a picture alone is always worked out');
+  const other = [bare(moved(LIT[1], 0, 0, 1500))];
+  at(cam());
+  N.drawClouds(new Uint32Array(W * H), W, H, cam(), other, look({ keep: true }));
+  assert.equal(N.CLOUDS_DREW.kept, false, "another galaxy's are worked out");
+  // Turning slowly all the while, it is never half a cell and a bit out of where it should be.
+  let last = null;
+  for (let n = 0; n < 60; n += 1) {
+    const now = at(turned(n * 0.17));
+    if (!now.kept) last = n;
+    assert.ok((n - last) * 0.17 < 0.6, `never far behind: ${(n - last) * 0.17} cells`);
+  }
 }
 
 console.log('check-starfieldplus-nebulae: ok');
