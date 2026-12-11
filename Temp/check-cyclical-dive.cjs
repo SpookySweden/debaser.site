@@ -1756,7 +1756,8 @@ const rolledOut = (state, values, env, most = 80) => {
   let k = 0;
   for (let j = 1; j < Math.min(g.systems.length, 150); j += 1) if (g.systems[j].planets.length > g.systems[k].planets.length) k = j;
   ST.goTo(g, k, O.galaxyValues(one, v), 1);
-  for (let n = 0; n < 300; n += 1) engine.step(one, v, env);
+  // (As long as it was, and on till the flight is in: a far one takes up to 9 s, GRAND 7.)
+  for (let n = 0; n < 900 && (n < 300 || g.visit.arrive < 1); n += 1) engine.step(one, v, env);
   const c = g.systems[k];
   for (let n = 0; n < 24; n += 1) PW.addFree(sb, n % 3, { x: c.x + 9 + n * 3, y: c.y + n, z: c.z - n * 2 }, { x: 0.3, y: 0.1 * n, z: -0.2 }, 0.1 + n * 0.02, 0.3, n / 24, 0.2);
   // One system flung, one gone, one dead, one grown.
@@ -1805,7 +1806,7 @@ const rolledOut = (state, values, env, most = 80) => {
   // An edited system: the camera stays on its sun, until a touch.
   const ed = into(dot);
   ST.goTo(ed.galaxy, k, O.galaxyValues(ed, v));
-  for (let n = 0; n < 400; n += 1) engine.step(ed, v, env);
+  for (let n = 0; n < 900 && (n < 400 || ed.galaxy.visit.arrive < 1); n += 1) engine.step(ed, v, env);
   engine.render(ed, v, px1, palette, env);
   let sunAt = null;
   for (let y = 0; y < h && sunAt === null; y += 1) for (let x = 0; x < w && sunAt === null; x += 1) {
@@ -1927,7 +1928,7 @@ const rolledOut = (state, values, env, most = 80) => {
   // At a planet: AU.
   const withPlanets = spiral.galaxy.systems.findIndex((s, i) => i >= 6 && s.planets.length > 0);
   ST.goTo(spiral.galaxy, withPlanets, O.galaxyValues(spiral, v));
-  for (let n = 0; n < 300; n += 1) engine.step(spiral, v, env);
+  for (let n = 0; n < 900 && (n < 300 || spiral.galaxy.visit.arrive < 1); n += 1) engine.step(spiral, v, env);
   {
     const sun = spiral.galaxy.systems[withPlanets];
     const [from, next] = [meterOf(spiral, 'heart-ly'), meterOf(spiral, 'next-ly')];
