@@ -938,7 +938,7 @@ const settled = (state, values, env, most = 200) => {
     if (want === 0) {
       ok(share === 0 && (state.veil ?? null) === null, `a ${stage} galaxy: no veil (its look is its own suns, laid and aged)`);
     } else {
-      ok(Math.abs(share - want) < 1e-9, `a ${stage} galaxy landed at the PULL-BACK's far end: the veil whole (${share.toFixed(2)} of ${want})`);
+      ok(Math.abs(share - want * V.VEIL_TAIL) < 1e-9, `a ${stage} galaxy landed at the PULL-BACK's far end: the veil's tail, ${V.VEIL_TAIL} of its share (${share.toFixed(2)} of ${want})`);
       const veil = state.veil;
       const z = V.VEIL_ZOOM[stage];
       const truth = cosmosAt(dot, z, stage === 'swallowed' ? cosmos.cycle.owner[dot] : -1);
@@ -967,7 +967,22 @@ const settled = (state, values, env, most = 200) => {
         visit.zoom = O.SYSTEM_TO + (far - O.SYSTEM_TO) * k;
         shares.push(O.veilShare(state, v));
       }
-      ok(shares.every((s, n) => n === 0 || s <= shares[n - 1]) && shares[2] > 0 && shares[2] < want, `fading as you roll in (${shares.map((s) => s.toFixed(2)).join(' > ')})`);
+      ok(Math.abs(shares[0] - want * V.VEIL_TAIL) < 1e-9 && shares[1] > shares[0] && shares[1] >= shares[2] && shares[2] >= shares[3] && shares[3] >= shares[4] && shares[4] === 0 && shares[2] > 0 && shares[2] < want, `its tail at the far end, then the share rising to 0.7 of the way and fading as you roll in (${shares.map((s) => s.toFixed(2)).join(', ')})`);
+      // GALAXY-VIEW V3: from 0.7 of the way out to the far end the share never rises, and it ends at the tail; up to 0.7 it is the old curve.
+      {
+        const rise = (x) => x * x * (3 - 2 * x);
+        let last = Infinity;
+        let same = true;
+        let never = true;
+        for (let k = 0; k <= 100; k += 1) {
+          const x = k / 100;
+          const got = V.veilFade(O.SYSTEM_TO + (far - O.SYSTEM_TO) * x, far, O.SYSTEM_TO);
+          if (x <= 0.7 && Math.abs(got - rise(x)) > 1e-12) same = false;
+          if (x >= 0.7 && got > last + 1e-12) never = false;
+          if (x >= 0.7) last = got;
+        }
+        ok(same && never && Math.abs(V.veilFade(far, far, O.SYSTEM_TO) - V.VEIL_TAIL) < 1e-12, 'the veil tail (V3): the old curve up to 0.7, never up again after, ' + V.VEIL_TAIL + ' at the far end');
+      }
       for (const zoom of [O.SYSTEM_TO, O.SYSTEM_TO * 0.5, 1, 0.2]) {
         visit.zoom = zoom;
         visit.shown = zoom;
@@ -1771,6 +1786,96 @@ const settled = (state, values, env, most = 200) => {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     if (process.env.CYCLICAL_SPEED !== 'off') ok(t.median < 8 && t.p95 < 12, `a galaxy frame at ${what} inside 8 / 12 ms`);
   }
+}
+
+// 17. OMEGA-STRUCTURE GALAXY-VIEW V1 GRAINS and V2 PORTRAIT: the galaxy's other suns for the far view (seeded, an even first part,
+// arms on layout.ts's winding, the dark round the heart kept), and what a galaxy carries for the far view's camera.
+{
+  const GR = require(path.join(OUT, 'cyclical/grains.js'));
+  const TAN = Math.tan((18 * Math.PI) / 180);
+  const heartOf = (kind, seed) => (kind === 'dwarf' ? null : { r: LAY.heartRadius(kind, seed), suns: 1e6 });
+  const built = (kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
+  const digest = (g) => crypto.createHash('sha1').update(Buffer.from(g.x.buffer)).update(Buffer.from(g.y.buffer)).update(Buffer.from(g.z.buffer)).update(g.heat).update(g.rank).update(g.light).digest('hex');
+  // The same seed, the same grains, to the bit; another seed, others.
+  ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
+  ok(digest(built('spiral', 77).portrait.grains) !== digest(built('spiral', 78).portrait.grains), 'and another seed other grains');
+  for (const [kind, count] of [['dwarf', 3000], ['spiral', 9000], ['giant', 12000]]) {
+    const gr = built(kind, 91).portrait.grains;
+    ok(gr.n === count && gr.x.length === count && gr.rank.length === count, `a ${kind} has ${count} grains`);
+  }
+  // A spiral's grains: on the arms, clear of the heart, inside the radius.
+  for (const seed of [5, 91, 12345]) {
+    const b = built('spiral', seed);
+    const gr = b.portrait.grains;
+    const radius = b.portrait.radius;
+    const g = radius / 2200;
+    const clear = GR.HEART_CLEAR * b.structure.heart.r;
+    let onArm = 0;
+    let nearHeart = 0;
+    let past = 0;
+    const armLine = (i) => {
+      const r = Math.hypot(gr.x[i], gr.z[i]);
+      const d = Math.atan2(gr.z[i], gr.x[i]) - Math.log(r / (400 * g)) / TAN;
+      const m = (((d % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2;
+      return Math.abs(m);
+    };
+    for (let i = 0; i < gr.n; i += 1) {
+      if (armLine(i) < 0.2) onArm += 1;
+      const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
+      if (d < clear) nearHeart += 1;
+      if (d > radius + 1e-2) past += 1;
+    }
+    ok(onArm / gr.n >= 0.55, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
+    ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
+    // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
+    const tenth = gr.n / 10;
+    let armTen = 0;
+    const lights = [0, 0, 0];
+    const lightsTen = [0, 0, 0];
+    for (let i = 0; i < gr.n; i += 1) {
+      lights[gr.light[i]] += 1;
+      if (i < tenth) {
+        lightsTen[gr.light[i]] += 1;
+        if (armLine(i) < 0.2) armTen += 1;
+      }
+    }
+    ok(Math.abs(armTen / tenth - onArm / gr.n) < 0.03 && lights.every((c, k) => Math.abs(lightsTen[k] / tenth - c / gr.n) < 0.03), "and the first tenth holds the whole's shares within 3 points");
+    ok(Math.abs(lights[0] / gr.n - 0.6) < 0.02 && Math.abs(lights[1] / gr.n - 0.3) < 0.02 && Math.abs(lights[2] / gr.n - 0.1) < 0.02, 'light: 60% at the first, 30% the second, 10% the third');
+  }
+  // A giant is a swarm red to gold; a dwarf's grains are blue and inside its radius.
+  {
+    const gi = built('giant', 9).portrait.grains;
+    const dwb = built('dwarf', 9);
+    const dw = dwb.portrait.grains;
+    ok(gi.heat.every((h) => h >= 12 && h <= 116) && dw.heat.every((h) => h >= 126), "a giant's heats are 0.05 to 0.45, a dwarf's 0.5 to 1");
+    let farthest = 0;
+    for (let i = 0; i < dw.n; i += 1) farthest = Math.max(farthest, Math.hypot(dw.x[i], dw.z[i]));
+    ok(farthest <= dwb.portrait.radius, "and a dwarf's grains are inside its radius");
+  }
+  // The wave.
+  ok(GR.waveOut(0.2) === 0 && GR.waveOut(0.55) === 1 && GR.waveOut(0.1) === 0 && GR.waveOut(0.9) === 1, 'the wave: out rises 0 to 1 between 0.2 and 0.55');
+  ok(GR.waveShows(0, 0.5) === 0 && Math.abs(GR.waveShows(1, 1) - 1) < 1e-9 && GR.waveShows(0.85 * 0.5, 0.5) === 0 && Math.abs(GR.waveShows(0.85 * 0.5 + 0.15, 0.5) - 1) < 1e-9 && GR.waveShows(0.5, 0.2) > GR.waveShows(0.5, 0.6), 'a grain shows once the wave passes 0.85 of its rank, fading in over the next 0.15, the middle first');
+
+  // V2: a galaxy carries a portrait (the radius as built, the oval's end numbers, the grains); HOME's too; STARFIELDPLUS's own has none.
+  let same = true;
+  let tilts = 0;
+  const input = ST.newStars(10, 10).systems;
+  for (let seed = 1; seed <= 50; seed += 1) {
+    for (const kind of ['dwarf', 'spiral', 'giant']) {
+      const b = built(kind, seed);
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
+      const end = ST_STRUCT.PORTRAIT_END[kind];
+      const p = b.portrait;
+      if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;
+      if (kind === 'spiral') tilts += p.endTilt > 0 ? 1 : 0;
+    }
+  }
+  ok(same && tilts === 50, "V2: for 50 seeds of each kind the portrait is the radius as built and the oval's numbers (spiral and giant 20 cells, a dwarf 8; a spiral a third as tall as long), the tilt from the seed");
+  ST_STRUCT.HOME_ISLANDS.on = true;
+  const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
+  ST_STRUCT.HOME_ISLANDS.on = false;
+  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === 20, "HOME has a portrait (a spiral's grains)");
+  ok(ST.newStars(200, 120).portrait === undefined, "and STARFIELDPLUS's own sky has none");
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

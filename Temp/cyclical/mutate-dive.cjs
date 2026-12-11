@@ -166,6 +166,14 @@ const PLANTS = [
   { name: 'SCALE: the room not given to the galaxy', file: DIVE, from: 'sb.mostFree = Math.max(cap.room, bodies);', to: '' },
   { name: 'SCALE: the room coming down takes bodies', file: DIVE, from: 'sb.mostFree = Math.max(cap.room, bodies);', to: 'sb.mostFree = cap.room;' },
   { name: 'SCALE: the room starts again at each dive', file: DIVE, from: 'state.liveS = 0;', to: 'state.liveS = 0; state.cap = null;' },
+  // GALAXY-VIEW V1 to V3 (grains, portrait, veil tail).
+  { name: 'GALAXY-VIEW: the grains from Math.random', file: 'backdrops/cyclical/grains.js', from: 'const random = (0, universe_1.seeded)((seed ^ 0x6b43a9b5) >>> 0);', to: 'const random = Math.random;' },
+  { name: 'GALAXY-VIEW: the arms scattered wide (arm scatter 1.0)', file: 'backdrops/cyclical/grains.js', from: ': normal() * 0.1)', to: ': normal() * 1.0)' },
+  { name: 'GALAXY-VIEW: the grains dealt in blocks, not evenly (the shuffle removed)', file: 'backdrops/cyclical/grains.js', from: 'const u = frac(i * PHI + 0.31);', to: 'const u = i / n;' },
+  { name: 'GALAXY-VIEW: the portrait without its tilt', file: STRUCT, from: 'endTilt: (0, universe_1.seeded)((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI', to: 'endTilt: 0' },
+  { name: 'GALAXY-VIEW: the portrait\'s end cells doubled', file: STRUCT, from: 'endCells: end.cells', to: 'endCells: end.cells * 2' },
+  { name: 'GALAXY-VIEW: the veil tail removed', file: 'backdrops/cyclical/veil.js', from: 'if (t <= exports.VEIL_TAIL_FROM)', to: 'if (true)' },
+  { name: 'GALAXY-VIEW: the grains near the heart kept', file: 'backdrops/cyclical/grains.js', from: 'if (d < clear || d > radius)', to: 'if (d > radius)' },
 ];
 
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));

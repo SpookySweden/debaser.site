@@ -2,7 +2,7 @@ import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/univ
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
-import { buildGalaxy, type GalaxySpec, type Structure } from './structure';
+import { buildGalaxy, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -71,7 +71,7 @@ export function sunOf(matter: Species, i: number, seed: number, shown: number): 
   return hash(seed, 13, fx, fy) % Math.max(1, shown);
 }
 
-export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure };
+export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
 
 /**
  * What a galaxy is, by seed (OMEGA-STRUCTURE part 8): its kind and heart come from where its dot sits in the web
@@ -116,7 +116,7 @@ export const MADE = { count: 0, ahead: 0 };
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
   const built = buildGalaxy(seed, specOf(seed));
-  const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure };
+  const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
   put(GALAXIES, seed, made);
   return made;
 }

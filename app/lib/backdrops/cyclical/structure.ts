@@ -1,7 +1,7 @@
-import { makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
+import { makeUniverse, seeded, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
 import type { Heart } from './places';
-import type { Grains } from './grains';
+import { makeGrains, type Grains } from './grains';
 
 /**
  * CYCLICAL OMEGA's structure hook-up (OMEGA-STRUCTURE design, part 8): what a galaxy hands STARFIELDPLUS's `newStars` (systems,
@@ -37,19 +37,39 @@ export type Structure = {
   gulf: number;
   court: number[];
   span: number;
+  portrait: Portrait;
 };
 
-export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure };
+/**
+ * The oval the cosmos draws for a galaxy at zoom 48, by kind, until DEPTH is on main (then `portraitOf` reads the cosmos's own
+ * `smudgeRadius(48, trait)`, `longOf(48)`, `SMUDGE.flat` and the trait's angle): the long half in cells (spiral and giant 20,
+ * dwarf 8) and short over long (a spiral's oval is a third as tall as it is long; a giant's and a dwarf's are rounder).
+ */
+export const PORTRAIT_END: Record<Kind, { cells: number; flat: number }> = {
+  dwarf: { cells: 8, flat: 0.6 },
+  spiral: { cells: 20, flat: 1 / 3 },
+  giant: { cells: 20, flat: 0.7 },
+};
+
+/** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (its tilt from the seed), the grains. */
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number): Portrait {
+  const end = PORTRAIT_END[kind];
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, grains: makeGrains(kind, seed, radius, heartR) };
+}
+
+export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
 
 /** Galaxy `seed` as `newStars` takes it. */
 export function buildGalaxy(seed: number, spec: GalaxySpec): Built {
   const input = makeUniverse(spec.home === true ? UNIVERSE_SEED : seed);
   const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
   return {
     systems: lay.systems,
     holes: lay.holes,
     span: lay.span,
-    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span },
+    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait },
+    portrait,
   };
 }
 

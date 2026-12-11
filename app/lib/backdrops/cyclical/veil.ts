@@ -10,8 +10,9 @@
  * where the cosmos's cell is the brighter (a sun of the galaxy's is never covered). Fading, spent and the young stages need no
  * veil: their look is the galaxy's own suns, laid by the phase layer and aged by R3.
  *
- * It fades as you roll in: whole at the PULL-BACK's far end (and in the open sky), nothing from SYSTEM scale in (the stage is
- * then the real suns and holes alone). Pure: no engine, no clock.
+ * It fades as you roll in: whole in the open sky and rising to 0.7 of the way out, nothing from SYSTEM scale in (the stage is
+ * then the real suns and holes alone). GALAXY-VIEW V3: over the last 0.3 of the pull-back it eases down to 0.4 of its share, so
+ * the far end is not a zoom-2 web laid over a view about to dissolve into the cosmos's oval. Pure: no engine, no clock.
  */
 
 /** The 4x4 ordered dither's thresholds (0 to 15), the hand-over's and the veil's. */
@@ -34,14 +35,21 @@ export function veilOf(stage: string): number {
 
 /**
  * How much of the veil is left at this zoom (STARFIELDPLUS's visit zoom: `far` the PULL-BACK's far end, `systemTo` where the
- * SYSTEM scale starts): 1 at the far end and in the open sky (`zoom` null), falling smoothly to 0 at `systemTo`, 0 inside it.
+ * SYSTEM scale starts): 1 in the open sky (`zoom` null), falling smoothly to 0 at `systemTo`, 0 inside it; rising with the zoom to 0.7 of the way out, then easing down to `VEIL_TAIL` (0.4) at the far end (never up again).
  */
 export function veilFade(zoom: number | null, far: number, systemTo: number): number {
   if (zoom === null) return 1;
   if (!(zoom > systemTo) || !(far > systemTo)) return 0;
   const t = Math.min(1, (zoom - systemTo) / (far - systemTo));
-  return t * t * (3 - 2 * t);
+  if (t <= VEIL_TAIL_FROM) return rise(t);
+  const s = (t - VEIL_TAIL_FROM) / (1 - VEIL_TAIL_FROM);
+  return rise(VEIL_TAIL_FROM) + (VEIL_TAIL - rise(VEIL_TAIL_FROM)) * rise(s);
 }
+
+/** How far out the tail begins (0 to 1 of the way from SYSTEM scale to the far end), and the share left at the far end (GALAXY-VIEW V3: at the far end the view is about to dissolve into the cosmos's own oval, and a zoom-2 web laid over it would be a jump). */
+export const VEIL_TAIL_FROM = 0.7;
+export const VEIL_TAIL = 0.4;
+const rise = (x: number): number => x * x * (3 - 2 * x);
 
 /** A pixel's brightness (the three channels summed: pixels are 0xAABBGGRR). */
 const lightOf = (p: number): number => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);

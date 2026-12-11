@@ -254,7 +254,7 @@ function paintVeil(state: OmegaState, values: Values, palette: Palette, env: Eng
 }
 
 /**
- * How much of the veil is in the picture now (0 to 1): the stage's share, faded by the zoom (whole at the PULL-BACK's far end
+ * How much of the veil is in the picture now (0 to 1): the stage's share, faded by the zoom (whole in the open sky, 0.4 of it at the PULL-BACK's far end
  * and in the open sky, none from SYSTEM scale in: `veilFade`), none at home, on a planet, or for a stage with no veil.
  */
 export function veilShare(state: OmegaState, values: Values): number {
