@@ -581,7 +581,7 @@ const rolledOut = (state, values, env, most = 80) => {
   const plain = inside().galaxy;
   // The script both play: [what, ...] - steps then a picture, actions, presses, the pointer.
   const script = [
-    ['step', 30], ['action', 'nearest'], ['step', 400], ['pressBody'], ['step', 200], ['action', 'follow'], ['step', 300],
+    ['step', 30], ['action', 'nearest'], ['step', 600], ['pressBody'], ['step', 200], ['action', 'follow'], ['step', 300],
     ['pointer', { x: 60, y: 40, down: false }], ['step', 40], ['probe', 60, 40],
     ['action', 'wheel-in'], ['action', 'wheel-in'], ['action', 'wheel-in'], ['step', 200],
     ['action', 'left'], ['action', 'zoom-in'], ['step', 60], ['press', 100, 70, false], ['step', 30],
