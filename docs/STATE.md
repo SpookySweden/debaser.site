@@ -364,6 +364,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   It is surrounded (`starfieldplus/around.ts`): stars and gas right up round it, streams winding in, suns pulled apart, and close
   in the sky's stars packed into arcs at the dark's edge. Where a picture takes over 13 ms it sheds its own detail, a little at a time.
   Check: `check-starfieldplus-grand`. On the gaming PC a frame there is 17 ms in the middle, 23 at the 95th.
+  SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
+  (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
+  STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,
