@@ -2551,7 +2551,13 @@ function dot(pixels: Uint32Array, w: number, h: number, x: number, y: number, si
 }
 
 
-/** A sun: a solid disc, and round it a glow that thins out in an ordered dither. Glow only lands on empty cells. */
+/**
+ * Whether a sun's glow falls on what is behind it too (OMEGA, where a galaxy has nebulae of its own: a sun in one lights the gas
+ * round it, or in the thick of it no sun would have a glow).
+ */
+let glowOver = false;
+
+/** A sun: a solid disc, and round it a glow that thins out in an ordered dither. Glow only lands on empty cells (but for `glowOver`). */
 function sunDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, glow: number, colour: number, core: number): void {
   const outer = Math.min(220, r * (1.6 + glow * 2.4) + glow * 3);
   const x0 = Math.max(0, Math.floor(cx - outer));
@@ -2571,11 +2577,13 @@ function sunDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
         pixels[i] = d2 <= inner ? core : colour;
         continue;
       }
-      if (glow <= 0 || pixels[i] !== 0) continue;
+      const under = pixels[i];
+      // (Never on a hole's dark.)
+      if (glow <= 0 || (under !== 0 && (!glowOver || under === black))) continue;
       const d = Math.sqrt(d2);
       if (d >= outer) continue;
       const k = (1 - (d - r) / (outer - r)) ** 2;
-      if (k > BAYER[(x & 3) + ((y & 3) << 2)] * 1.15) pixels[i] = mix(black, colour, 0.18 + k * 0.5);
+      if (k > BAYER[(x & 3) + ((y & 3) << 2)] * 1.15) pixels[i] = mix(under === 0 ? black : under, colour, 0.18 + k * 0.5);
     }
   }
 }
@@ -3374,6 +3382,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
+  glowOver = (portrait?.clouds?.length ?? 0) > 0 && !rush && num(values, 'nebulae') > 0;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || k >= count || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
     drawClouds(pixels, w, h, camera, portrait.clouds, { thick: num(values, 'nebulae') / 100, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null });

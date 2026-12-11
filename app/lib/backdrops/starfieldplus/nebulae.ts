@@ -215,10 +215,10 @@ function listen(table: Uint8Array, x: number, y: number, z: number): void {
 
 /**
  * A grid of samples: their light in three colours, how much of what is behind it comes through the gas (`pass`), and how
- * much of the stars it hides (`blot`). `fine`: every GRID cells; `broad`: every other one of those, for the great ones.
+ * much of the stars it hides (`blot`); `near`: one over how far off the gas is, by as much as each cloud there shows. `fine`: every GRID cells; `broad`: every other one of those, for the great ones.
  */
-type Samples = { step: number; gw: number; gh: number; red: Float32Array; green: Float32Array; blue: Float32Array; pass: Float32Array; blot: Float32Array };
-const newSamples = (step: number): Samples => ({ step, gw: 0, gh: 0, red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0), pass: new Float32Array(0), blot: new Float32Array(0) });
+type Samples = { step: number; gw: number; gh: number; red: Float32Array; green: Float32Array; blue: Float32Array; pass: Float32Array; blot: Float32Array; near: Float32Array };
+const newSamples = (step: number): Samples => ({ step, gw: 0, gh: 0, red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0), pass: new Float32Array(0), blot: new Float32Array(0), near: new Float32Array(0) });
 const fineGas = newSamples(GRID);
 const broadGas = newSamples(GRID * 2);
 /** Each sample's two tones, side by side: the lower, and the one above it. */
@@ -240,8 +240,8 @@ function sized(samples: Samples, w: number, h: number): void {
   const gh = Math.ceil(h / samples.step) + 3;
   if (samples.gw !== gw || samples.gh !== gh) {
     Object.assign(samples, { gw, gh });
-    for (const key of ['red', 'green', 'blue', 'pass', 'blot'] as const) samples[key] = new Float32Array(gw * gh);
-  } else for (const key of ['red', 'green', 'blue', 'blot'] as const) samples[key].fill(0);
+    for (const key of ['red', 'green', 'blue', 'pass', 'blot', 'near'] as const) samples[key] = new Float32Array(gw * gh);
+  } else for (const key of ['red', 'green', 'blue', 'blot', 'near'] as const) samples[key].fill(0);
   samples.pass.fill(1);
 }
 
@@ -268,6 +268,16 @@ const DITHER = (() => {
     m = next;
   }
   return Uint8Array.from(m, (v) => Math.round(((v + 0.5) / 64) * 255));
+})();
+/** Which cells the gas hides first, where it hides what is behind it: another order, or thin gas would hide the body's haze (its dots are in DITHER's lowest places) and no star. */
+const HIDE = (() => {
+  const inHaze = (n: number): boolean => ((n >> 3) & 1) === 0 && (n & 1) === ((n >> 4) & 1);
+  const places = Array.from({ length: 64 }, (_, n) => n).sort((a, b) => DITHER[a] - DITHER[b]);
+  const hazy = places.filter(inHaze);
+  const other = places.filter((n) => !inHaze(n));
+  const out = new Uint8Array(64);
+  for (let k = 0; k < 64; k += 1) out[k % 4 === 2 ? hazy[k >> 2] : other[k - ((k + 2) >> 2)]] = Math.round(((k + 0.5) / 64) * 255);
+  return out;
 })();
 /**
  * Which of the four samples round it a cell takes its light from (0 to 3), by its place in an 8 by 8 tile: the nearer one the
@@ -319,32 +329,136 @@ export function sunWithin(cloud: Cloud, look: Pick<CloudLook, 'suns' | 'sunColou
 }
 
 /** The gas as last worked out, and from where: while what is seen has hardly moved it is drawn again as it is (`CloudLook.keep`). */
-const last = { clouds: null as readonly Cloud[] | null, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, rz: 0, focal: 0, w: 0, h: 0, thick: 0, ground: 0, held: 0, colours: '', palette: null as unknown, sky: 0, sun: 0, times: 0 };
+const last = { clouds: null as readonly Cloud[] | null, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, rz: 0, ux: 0, uy: 0, uz: 0, focal: 0, w: 0, h: 0, thick: 0, ground: 0, held: 0, colours: '', palette: null as unknown, sky: 0, sun: 0, times: 0 };
 /** How many pictures running may be drawn of one working out, and how many cells it may be out by. */
 const KEEP = { times: 3, cells: 0.6 };
-/** Whether the gas last worked out will do for this picture. */
-function stillGood(camera: Camera, w: number, h: number, clouds: readonly Cloud[], look: CloudLook, held: number): boolean {
+/**
+ * SHARED OUT (the site's pictures, which run on from one another): when the gas must be worked out again, it is over so many
+ * pictures, a part of it in each, so none of them waits for all of it. Till the new is done the old is drawn, each little
+ * square of it moved to where that gas is seen from now (`movedBy`): by so many cells at the most, and while the camera has
+ * gone no more than that share of the way to the nearest gas; past that, all of it is worked out at once.
+ */
+export const SHARE = { on: true, pictures: 4, cells: 96, way: 0.35 };
+
+/** Whether the gas last worked out is of the same clouds, in the same colours. */
+function alike(camera: Camera, w: number, h: number, clouds: readonly Cloud[], look: CloudLook, held: number): boolean {
   const k = last;
   const sky = look.sky === undefined || look.sky === null ? 0 : 1;
   const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
-  const same = k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1;
-  if (look.keep === true && same && k.times < KEEP.times && Math.abs(k.held - held) < 0.02) {
-    // How far the sky has turned, and how far the nearest cloud has moved by: in cells.
-    const turned = Math.hypot(camera.fx - k.fx, camera.fy - k.fy, camera.fz - k.fz) * camera.focal;
-    const rolled = Math.hypot(camera.rx - k.rx, camera.ry - k.ry, camera.rz - k.rz) * w * 0.5;
-    let near = Infinity;
-    for (const cloud of clouds) {
-      const away = Math.hypot(cloud.x - camera.x, cloud.y - camera.y, cloud.z - camera.z);
-      near = Math.min(near, Math.max(cloud.r * 0.4, away - cloud.r * 0.5));
-    }
-    const moved = (Math.hypot(camera.x - k.x, camera.y - k.y, camera.z - k.z) / near) * camera.focal;
-    if (turned + moved < KEEP.cells && rolled < KEEP.cells * 2) {
-      k.times += 1;
-      return true;
+  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02;
+}
+
+/** How far each little square of the gas last worked out is from where it is seen now, in cells (`movedBy`); and, for each of its samples, one over how far off its gas is. */
+let shiftX = new Int8Array(0);
+let shiftY = new Int8Array(0);
+let nearness = new Float32Array(0);
+let nearest = 0;
+/** How the view has moved since the gas was last worked out: hardly, or so far that it is drawn moved, or too far. */
+function movedBy(camera: Camera, w: number, h: number, clouds: readonly Cloud[]): 'hardly' | 'moved' | 'too far' {
+  const k = last;
+  const { focal } = camera;
+  // How far the sky has turned, and how far the nearest cloud has moved by: in cells.
+  const turned = Math.hypot(camera.fx - k.fx, camera.fy - k.fy, camera.fz - k.fz) * focal;
+  const rolled = Math.hypot(camera.rx - k.rx, camera.ry - k.ry, camera.rz - k.rz) * w * 0.5;
+  let near = Infinity;
+  for (const cloud of clouds) {
+    const away = Math.hypot(cloud.x - camera.x, cloud.y - camera.y, cloud.z - camera.z);
+    near = Math.min(near, Math.max(cloud.r * 0.4, away - cloud.r * 0.5));
+  }
+  const way = Math.hypot(camera.x - k.x, camera.y - k.y, camera.z - k.z);
+  const moved = (way / near) * focal;
+  if (turned + moved < KEEP.cells && rolled < KEEP.cells * 2) return 'hardly';
+  if (!SHARE.on || way * nearest > SHARE.way) return 'too far';
+  // Each square's middle, as the old camera saw the gas that is there.
+  const turn = (ax: number, ay: number, az: number): [number, number, number, number] => [
+    ax * camera.rx + ay * camera.ry + az * camera.rz,
+    ax * camera.ux + ay * camera.uy + az * camera.uz,
+    ax * camera.fx + ay * camera.fy + az * camera.fz,
+    ax * (camera.x - k.x) + ay * (camera.y - k.y) + az * (camera.z - k.z),
+  ];
+  const [xa, xb, xc, xd] = turn(k.rx, k.ry, k.rz);
+  const [ya, yb, yc, yd] = turn(k.ux, k.uy, k.uz);
+  const [za, zb, zc, zd] = turn(k.fx, k.fy, k.fz);
+  const across = Math.ceil(w / GRID);
+  const down = Math.ceil(h / GRID);
+  const { gw } = fineGas;
+  if (shiftX.length !== across * down) {
+    shiftX = new Int8Array(across * down);
+    shiftY = new Int8Array(across * down);
+  }
+  for (let j = 0, n = 0; j < down; j += 1) {
+    const b = (h / 2 - (j + 0.5) * GRID) / focal;
+    for (let i = 0; i < across; i += 1, n += 1) {
+      const a = ((i + 0.5) * GRID - w / 2) / focal;
+      const q = nearness[j * gw + i];
+      const ahead = za * a + zb * b + zc + zd * q;
+      if (ahead < 0.2) return 'too far';
+      const x = (focal * (xa * a + xb * b + xc + xd * q)) / ahead + w / 2 - (i + 0.5) * GRID;
+      const y = h / 2 - (focal * (ya * a + yb * b + yc + yd * q)) / ahead - (j + 0.5) * GRID;
+      if (x > SHARE.cells || x < -SHARE.cells || y > SHARE.cells || y < -SHARE.cells) return 'too far';
+      shiftX[n] = Math.round(x);
+      shiftY[n] = Math.round(y);
     }
   }
-  Object.assign(k, { clouds, x: camera.x, y: camera.y, z: camera.z, fx: camera.fx, fy: camera.fy, fz: camera.fz, rx: camera.rx, ry: camera.ry, rz: camera.rz, focal: camera.focal, w, h, thick: look.thick, ground: look.ground, held, colours: look.colours, palette: look.palette, sky, sun, times: 0 });
-  return false;
+  return 'moved';
+}
+
+/** The gas being worked out: from where, and how far on it is (`cloud`, and the `row` of it to go on from; -1: not begun). */
+const making = { on: false, camera: {} as Camera, w: 0, h: 0, look: {} as CloudLook, clouds: null as readonly Cloud[] | null, placed: [] as Placed[], cloud: 0, row: -1, part: 0, spent: 0, held: 0, far: 0, shows: 0, broad: false };
+/** How many samples have been worked out for this picture (a row begun counting as a few), of how many it may; and in the whole of the last working out. */
+let looked = 0;
+let allowed = Infinity;
+let lastSpent = 0;
+
+/** The gas begun on, as it is seen from here. */
+function begin(camera: Camera, w: number, h: number, clouds: readonly Cloud[], look: CloudLook, held: number, far: number): void {
+  sized(fineGas, w, h);
+  if (above.length < fineGas.gw) above = new Float32Array(fineGas.gw);
+  const broad = placed.findIndex((p) => p.step !== GRID);
+  if (broad >= 0) sized(broadGas, w, h);
+  let shows = far;
+  let all = 0;
+  placed.forEach((p, n) => {
+    shows = Math.max(shows, 1 - smooth(0.6, 1.4, p.away / p.cloud.r));
+    // A middling one in front of a great one goes on the great one's grid, to be laid over it.
+    if (broad >= 0 && n > broad && p.wide > COARSE_FROM / 4) p.step = GRID * 2;
+    all += ((Math.min(w, p.x1) - Math.max(0, p.x0)) * (Math.min(h, p.y1) - Math.max(0, p.y0))) / (p.step * p.step);
+  });
+  // As much as the last working out had (the first: as much as their boxes on the screen), shared out; the last of its pictures
+  // has the gas to make into colours too.
+  const part = Math.ceil((lastSpent > 0 ? lastSpent : all) / Math.max(0.5, SHARE.pictures - 0.5));
+  Object.assign(making, { on: true, camera: { ...camera }, w, h, look, clouds, placed: placed.slice(), cloud: 0, row: -1, part, spent: 0, held, far, shows, broad: broad >= 0 });
+}
+
+/** As much more of it as `room` samples make; true when that is all, and it is what is drawn from now on. */
+function goOn(room: number): boolean {
+  const { camera, w, h, look, held, far } = making;
+  const table = cloudNoise();
+  const gain = 0.4 + look.thick;
+  looked = 0;
+  allowed = room;
+  while (making.cloud < making.placed.length) {
+    const p = making.placed[making.cloud];
+    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain, held, far, making.row);
+    if (making.row < 0) making.cloud += 1;
+    if (making.row >= 0 || (looked >= allowed && making.cloud < making.placed.length)) {
+      making.spent += looked;
+      return false;
+    }
+  }
+  making.on = false;
+  lastSpent = making.spent + looked;
+  if (making.broad) layBroad();
+  if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
+  // From outside they sink to a stain in the arms, whose stars always show over them; and from within one the stars show through.
+  starsShow = making.shows;
+  stain = far;
+  toneUp(look.ground);
+  const sky = look.sky === undefined || look.sky === null ? 0 : 1;
+  const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
+  const { x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  Object.assign(last, { clouds: making.clouds, x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, w, h, thick: look.thick, ground: look.ground, held, colours: look.colours, palette: look.palette, sky, sun, times: 0 });
+  return true;
 }
 
 type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number };
@@ -375,7 +489,6 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const size = (look.radius * focal) / Math.max(1, out);
   const held = out <= look.radius ? 1 : smooth(1.5, 4, size / Math.max(1, look.endCells));
   if (look.thick <= 0 || held <= 0 || clouds.length === 0) return;
-  const table = cloudNoise();
 
   // Where each is on the screen; the biggest there kept, as many as there is time for.
   placed.length = 0;
@@ -429,39 +542,34 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   placed.length = kept;
   if (kept === 0) return;
   placed.sort((a, b) => b.away - a.away);
-  if (stillGood(camera, w, h, clouds, look, held)) {
-    CLOUDS_DREW.kept = true;
-    blit(pixels, w, h, look.ground, false);
-    for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain));
-    return;
-  }
-  sized(fineGas, w, h);
-  if (above.length < fineGas.gw) above = new Float32Array(fineGas.gw);
-  const broad = placed.findIndex((p) => p.step !== GRID);
-  if (broad >= 0) sized(broadGas, w, h);
-
-  // From outside they sink to a stain in the arms, whose stars always show over them; and from within one the stars show through.
   const far = out <= look.radius ? 0 : 1 - smooth(0.45, 1, look.radius / out);
-  starsShow = far;
-  for (const p of placed) starsShow = Math.max(starsShow, 1 - smooth(0.6, 1.4, p.away / p.cloud.r));
-  stain = far;
-  const gain = 0.4 + look.thick;
-  placed.forEach((p, n) => {
-    // A middling one in front of a great one goes on the great one's grid, to be laid over it.
-    if (broad >= 0 && n > broad && p.wide > COARSE_FROM / 4) p.step = GRID * 2;
-    layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, focal, camera, look, gain, held, far);
-  });
-  if (broad >= 0) layBroad();
-  if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
-  blit(pixels, w, h, look.ground, true);
+  // (Clouds a hole bends round it are moved about as the rest: as the view turns, their light comes from where it did.)
+  let moved = look.keep === true && alike(camera, w, h, clouds, look, held) ? movedBy(camera, w, h, clouds) : 'too far';
+  if (moved === 'too far' || (!SHARE.on && last.times >= KEEP.times)) {
+    begin(camera, w, h, clouds, look, held, far);
+    goOn(Infinity);
+    moved = 'hardly';
+  } else if (moved === 'hardly' && !making.on && last.times < KEEP.times) {
+    last.times += 1;
+    CLOUDS_DREW.kept = true;
+  } else {
+    if (!making.on) begin(camera, w, h, clouds, look, held, far);
+    if (goOn(making.part)) moved = movedBy(camera, w, h, clouds);
+    // (Begun long ago, and no use from here.)
+    if (moved === 'too far') {
+      begin(camera, w, h, clouds, look, held, far);
+      goOn(Infinity);
+    }
+  }
+  blit(pixels, w, h, look.ground, moved === 'moved');
   for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain));
 }
 
-/** One cloud's gas laid over what is there so far. */
-function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: number, focal: number, camera: Camera, look: CloudLook, gain: number, held: number, far: number): void {
+/** One cloud's gas laid over what is there so far, from its row `start` on (-1: its first); -1: all of it; else the row to go on from, there being no more room in this picture. */
+function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: number, focal: number, camera: Camera, look: CloudLook, gain: number, held: number, far: number, start: number): number {
   const { cloud } = p;
-  const { step, gw, gh, red, green, blue, pass, blot } = samples;
-  CLOUDS_DREW.clouds += 1;
+  const { step, gw, gh, red, green, blue, pass, blot, near: nears } = samples;
+  if (start < 0) CLOUDS_DREW.clouds += 1;
   const i0 = Math.max(0, Math.floor(p.x0 / step));
   const i1 = Math.min(gw - 1, Math.ceil(p.x1 / step));
   const j0 = Math.max(0, Math.floor(p.y0 / step));
@@ -559,8 +667,14 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
   const across = (w + 1) >> 1;
   const down = (h + 1) >> 1;
   let worked = 0;
-  above.fill(-1);
-  for (let j = j0; j <= j1; j += 1) {
+  if (start < 0) above.fill(-1);
+  for (let j = start < 0 ? j0 : start; j <= j1; j += 1) {
+    if (looked + worked >= allowed) {
+      CLOUDS_DREW.samples += worked;
+      looked += worked;
+      return j;
+    }
+    looked += 4;
     const b = (h / 2 - j * step) / focal;
     let here = 0;
     for (let n = 0; n < lobes; n += 1) {
@@ -670,8 +784,10 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       if (hollow > 0 && dense > 0) {
         const hx2 = (i - sunX) * (i - sunX) + (j - sunY) * (j - sunY);
         if (hx2 < hollowTo * hollowTo) {
-          const q = Math.sqrt(hx2) / hollow + (lump - 0.5) * 1.1;
-          dense *= smooth(0.75, 1.15, q);
+          // (In a cloud you are in or beside, its lumps are so big on the screen that they would cut it along a long straight line:
+          // there it is rounder and fades over further.)
+          const q = Math.sqrt(hx2) / hollow + (lump - 0.5) * 1.1 * (1 - 0.7 * about);
+          dense *= smooth(0.75 - 0.35 * about, 1.15 + 0.25 * about, q);
           edge = q < 1 ? smooth(0.7, 1, q) : 1 - smooth(1, 1.75, q);
         }
       }
@@ -694,6 +810,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         green[at] = green[at] * keep + g0 * rim;
         blue[at] = blue[at] * keep + b0 * rim;
         pass[at] *= keep;
+        nears[at] = nears[at] * keep + shade / deep;
         blot[at] = 1 - (1 - blot[at]) * keep;
         continue;
       }
@@ -718,15 +835,18 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       green[at] = green[at] * keep + g * bright;
       blue[at] = blue[at] * keep + bl * bright;
       pass[at] *= keep;
+      nears[at] = nears[at] * keep + (1 - keep) / deep;
       blot[at] = 1 - (1 - blot[at]) * (1 - 0.4 * (1 - keep) * (1 - inside) * (1 - far));
     }
   }
   CLOUDS_DREW.samples += worked;
+  looked += worked;
+  return -1;
 }
 
 /** The great clouds' grid laid over the fine one. */
 function layBroad(): void {
-  const { gw, gh, red, green, blue, pass, blot } = fineGas;
+  const { gw, gh, red, green, blue, pass, blot, near } = fineGas;
   const wide = broadGas.gw;
   for (let j = 0; j < gh; j += 1) {
     const bj = j >> 1;
@@ -746,6 +866,7 @@ function layBroad(): void {
       green[at] = green[at] * clear + (broadGas.green[n0] + broadGas.green[n1] + broadGas.green[n2] + broadGas.green[n3]) / 4;
       blue[at] = blue[at] * clear + (broadGas.blue[n0] + broadGas.blue[n1] + broadGas.blue[n2] + broadGas.blue[n3]) / 4;
       pass[at] *= clear;
+      near[at] = near[at] * clear + (broadGas.near[n0] + broadGas.near[n1] + broadGas.near[n2] + broadGas.near[n3]) / 4;
       blot[at] = 1 - (1 - blot[at]) * (1 - (broadGas.blot[n0] + broadGas.blot[n1] + broadGas.blot[n2] + broadGas.blot[n3]) / 4);
     }
   }
@@ -796,27 +917,38 @@ function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLo
 /** How far the stars drawn already show over the gas, however bright it is, and how far the gas is but a stain, 0 to 1. */
 let starsShow = 0;
 let stain = 0;
-/** The gas, from its coarse grid to the picture's cells, in dots. */
-const STEP_TO = new Int32Array(64);
-let stepsFor = 0;
-function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh: boolean): void {
-  // (Read and written as whole numbers with a sign: a colour is then an ordinary small number to the machine, half the time.)
-  const pixels = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
-  const { gw, red, green, blue, blot } = fineGas;
+/** The gas worked out made into each sample's two tones, and how far off it is (what has none: as far as the rest). */
+function toneUp(ground: number): void {
+  const { red, green, blue, blot, pass, near } = fineGas;
   const room = red.length;
   if (part.length !== room) {
     tones = new Int32Array(room * 2);
     part = new Uint8Array(room);
     hides = new Uint8Array(room);
+    nearness = new Float32Array(room);
   }
+  let [sum, all] = [0, 0];
+  nearest = 0;
+  for (let n = 0; n < room; n += 1) {
+    const there = 1 - pass[n];
+    if (there < 0.01) {
+      nearness[n] = -1;
+      continue;
+    }
+    nearness[n] = near[n] / there;
+    if (nearness[n] > nearest) nearest = nearness[n];
+    sum += near[n];
+    all += there;
+  }
+  const middling = all > 0 ? sum / all : 0;
+  for (let n = 0; n < room; n += 1) if (nearness[n] < 0) nearness[n] = middling;
   const dim = 1 - (1 - STAIN.light) * stain;
   const brightest = BRIGHTEST - (BRIGHTEST - STAIN.most) * stain;
-  const over = starsShow * 256;
   const range = TONES + 2.2 * stain;
   const gr = ground & 255;
   const gg = (ground >>> 8) & 255;
   const gb = (ground >>> 16) & 255;
-  for (let n = 0; n < room && fresh; n += 1) {
+  for (let n = 0; n < room; n += 1) {
     hides[n] = blot[n] * 255;
     const r = red[n];
     const g = green[n];
@@ -842,8 +974,18 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
     const high = low === 0 ? SPARSE : low + 1;
     tones[n * 2 + 1] = (0xff000000 | (((gb + db * high) | 0) << 16) | (((gg + dg * high) | 0) << 8) | ((gr + dr * high) | 0)) | 0;
   }
+}
+
+/** The gas, from its coarse grid to the picture's cells, in dots; `moved`: each little square of it from where it was (`shiftX`). */
+const STEP_TO = new Int32Array(64);
+let stepsFor = 0;
+function blit(picture: Uint32Array, w: number, h: number, ground: number, moved: boolean): void {
+  // (Read and written as whole numbers with a sign: a colour is then an ordinary small number to the machine, half the time.)
+  const pixels = new Int32Array(picture.buffer, picture.byteOffset, picture.length);
+  const { gw } = fineGas;
+  const over = starsShow * 256;
   // Dark gas is darker than a tinted ground; on a black one it is the ground.
-  const deep = gr + gg + gb > 60 ? mix(0xff000000, ground, 0.5) | 0 : 0;
+  const deep = (ground & 255) + ((ground >>> 8) & 255) + ((ground >>> 16) & 255) > 60 ? mix(0xff000000, ground, 0.5) | 0 : 0;
   // Which sample each cell of the tile takes its light from, as a step in the grid.
   if (stepsFor !== gw) {
     stepsFor = gw;
@@ -856,12 +998,54 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
   for (let j = 0; j < down; j += 1) {
     const rows = Math.min(GRID, h - j * GRID);
     for (let i = 0; i < across; i += 1) {
+      const left = i * GRID;
+      const columns = w - left < GRID ? w - left : GRID;
+      // (Out by a cell at the most: drawn where it is, its dots in their own places.)
+      const dx = moved ? shiftX[j * across + i] : 0;
+      const dy = moved ? shiftY[j * across + i] : 0;
+      if (dx > 1 || dx < -1 || dy > 1 || dy < -1) {
+        // Drawn from where this gas was, the dots themselves in their places (off the picture's edge: its edge's own).
+        let some = 0;
+        for (let sy = Math.max(0, j + (dy >> 2)), y1 = Math.min(down, sy + 2); sy <= y1; sy += 1) {
+          for (let sx = Math.max(0, i + (dx >> 2)), x1 = Math.min(across, sx + 2); sx <= x1; sx += 1) some |= tones[(sy * gw + sx) * 2 + 1] | hides[sy * gw + sx];
+        }
+        // (An edge's own may be all there is to draw.)
+        const edge = left + dx < 0 || left + dx + GRID >= w || j * GRID + dy < 0 || j * GRID + dy + GRID >= h;
+        if (some === 0 && !edge) continue;
+        for (let y = 0; y < rows; y += 1) {
+          let at = (j * GRID + y) * w + left;
+          let from = j * GRID + y + dy;
+          from = from < 0 ? 0 : from >= h ? h - 1 : from;
+          const row = (from >> 2) * gw;
+          const inRow = (from & 3) << 3;
+          for (let x = 0, place = ((j & 1) << 5) | (y << 3) | ((i & 1) << 2); x < columns; x += 1, place += 1, at += 1) {
+            let fromX = left + x + dx;
+            fromX = fromX < 0 ? 0 : fromX >= w ? w - 1 : fromX;
+            const s = row + (fromX >> 2) + STEP_TO[inRow | (fromX & 3)];
+            const hide = hides[s];
+            const dot = DITHER[place];
+            const c = tones[(s << 1) + ((dot - part[s]) >>> 31)];
+            if (c === 0 && hide === 0) continue;
+            // (As where it has not moved, below.)
+            const was = pixels[at];
+            const black = c === 0 && deep !== 0 && hide * 1.6 - 153 > dot;
+            if (was === 0) {
+              if (c !== 0 || black) pixels[at] = black ? deep : c;
+              continue;
+            }
+            if (hide > HIDE[place]) pixels[at] = black ? deep : c;
+            else if (c !== 0 && dot >= over && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
+            else continue;
+            blotted += 1;
+          }
+        }
+        cells += rows * columns;
+        continue;
+      }
       const n = j * gw + i;
       const lit = (tones[n * 2 + 1] | tones[n * 2 + 3] | tones[(n + gw) * 2 + 1] | tones[(n + gw) * 2 + 3]) !== 0;
       const hid = (hides[n] | hides[n + 1] | hides[n + gw] | hides[n + gw + 1]) > 3;
       if (!lit && !hid) continue;
-      const left = i * GRID;
-      const columns = w - left < GRID ? w - left : GRID;
       for (let y = 0; y < rows; y += 1) {
         let at = (j * GRID + y) * w + left;
         for (let place = ((j & 1) << 5) | (y << 3) | ((i & 1) << 2), end = place + columns; place < end; place += 1, at += 1) {
@@ -875,7 +1059,7 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
             continue;
           }
           // A star stays but for where the gas hides it, or is brighter than it.
-          if (hides[s] > dot) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
+          if (hides[s] > HIDE[place]) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
           else if (c !== 0 && dot >= over && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
           else continue;
           blotted += 1;
