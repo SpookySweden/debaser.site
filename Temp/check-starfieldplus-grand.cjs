@@ -7,7 +7,7 @@
  * what is behind its dark does not show and what is in front does; the quick ways it is worked out agree with the slow ones;
  * STARFIELDPLUS, RUSH and a galaxy with no heart know nothing of it; and a frame of it is drawn inside 17 ms.
  * (`check-starfieldplus-heart.cjs` holds the heart as it was and as it is still seen from outside its galaxy.)
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/grand.ts app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/places.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-grand-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/grand.ts app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/places.ts app/lib/backdrops/cyclical/road.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-grand-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  * Alone (`node Temp/check-starfieldplus-grand.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder.
  */
 const assert = require('node:assert/strict');
@@ -808,6 +808,64 @@ const ahead = (far) => {
   console.log(`  a frame, rolling in: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
   G.CARE.on = false;
   ok(process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
+}
+
+/* ---- 8. THE WHEEL AT THE HEART (Luke, 2026-12-11, of a seat's giant: "when zooming near black holes, in a single zoom it
+   goes from one to the other, it seems like a gap in the lods or something ... the zoom in here is important for scale"). A
+   giant of 6 billion suns rolled out a notch at a time as OMEGA's wheel goes (CYCLICAL's road first, as `cyclical/dive.ts`
+   sends it; a roll every 7 frames, a hand's steady pace), from the nearest to 300 of its radii, then back in: each notch a
+   like share of the way, out as in, none covering more than 1.5 times the one before; back in, it comes to where it began;
+   and between two notches, out to 100 radii, neither the picture's light nor the hole's own (its streams, AROUND on less off)
+   jumps (past that the hole hands over to the galaxy's heart, `portrait.ts`: its own follow-up). */
+{
+  const LOOK_JUMP = 1.5;
+  const RD = at('cyclical/road.js');
+  const built = SC.buildGalaxy(4242, { kind: 'giant', heart: { r: 47, suns: 6e9 } });
+  const giant = ST.newStars(W, H, { systems: built.systems, holes: built.holes, span: built.span, portrait: built.portrait, atlas: null });
+  const g = heartOf(giant);
+  const radii = () => away(giant) / G.radiiOff(G.grandRadius(g.r), 1);
+  const roll = (inward) => {
+    if (!(inward ? RD.roadIn(giant, V, null, 0) : RD.roadOut(giant, V))) engine.action(giant, inward ? 'wheel-in' : 'wheel-out', V, env);
+    step(giant, 7);
+  };
+  const lightOf = (pixels) => pixels.reduce((sum, p) => sum + light(p), 0);
+  ST.goToHeart(giant, built.structure.court[0], V);
+  for (let n = 0; n < 900 && giant.visit.arrive < 1; n += 1) step(giant, 1);
+  for (let n = 0; n < 40; n += 1) roll(true);
+  step(giant, 120);
+  const start = giant.visit.zoom;
+  const nearest = radii();
+  const zooms = [start];
+  const looks = [];
+  while (radii() < 300 && zooms.length < 80) {
+    roll(false);
+    zooms.push(giant.visit.zoom);
+    if (radii() < 100) {
+      const all = lightOf(picture(giant));
+      looks.push({ at: radii(), all, streams: all - lightOf(picture(giant, V, false)) });
+    }
+  }
+  const out = zooms.length - 1;
+  for (let n = 0; n < out; n += 1) roll(true);
+  const back = giant.visit.zoom;
+  // Each notch's share of the way, and each notch's way against the one before.
+  const shares = zooms.slice(1).map((z, n) => z / zooms[n]);
+  const ways = zooms.slice(1).map((z, n) => z - zooms[n]);
+  const most = Math.max(...ways.slice(1).map((d, n) => Math.max(d / ways[n], ways[n] / d)));
+  ok(nearest < 3.2 && radii() > 0 && out >= 25 && out <= 40, `THE WHEEL: from ${nearest.toFixed(1)} radii out to 300 in ${out} notches (25 to 40)`);
+  ok(Math.min(...shares) > 1.08 && Math.max(...shares) < 1.26, `THE WHEEL: each notch out a like share of the way (${Math.min(...shares).toFixed(3)} to ${Math.max(...shares).toFixed(3)})`);
+  ok(most <= 1.5, `THE WHEEL: no notch covers more than 1.5 times the way of the one before (${most.toFixed(2)})`);
+  ok(Math.abs(back / start - 1) < 0.03, `THE WHEEL: as many notches back in come back where it began (${start.toFixed(3)} -> ${back.toFixed(3)})`);
+  // The look: the picture's light and the hole's own, notch to notch (a floor for the hole's light when it is all but gone).
+  const floor = 0.02 * Math.max(...looks.map((look) => look.streams));
+  let jump = { by: 1, at: 0 };
+  for (let n = 1; n < looks.length; n += 1) {
+    const [a, b] = [looks[n - 1], looks[n]];
+    const by = Math.max(a.all / b.all, b.all / a.all, (a.streams + floor) / (b.streams + floor), (b.streams + floor) / (a.streams + floor));
+    if (by > jump.by) jump = { by, at: b.at };
+  }
+  console.log(`  the heart's wheel: ${out} notches, the biggest change between two ${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii`);
+  ok(looks.length >= 20 && jump.by <= LOOK_JUMP, `THE LOOK: no notch from ${nearest.toFixed(1)} to 100 radii changes the light or the hole's own by more than ${LOOK_JUMP}x (${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii; ${looks.length} notches)`);
 }
 
 if (bad.length > 0) assert.fail(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);

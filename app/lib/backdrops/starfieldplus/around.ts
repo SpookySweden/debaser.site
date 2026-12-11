@@ -155,6 +155,18 @@ const skyInk = Array.from({ length: SKY_INKS }, tableOf);
 let inkFor = '';
 
 const put = { x: 0, y: 0, depth: 0, spread: 1, past: 0, vx: 0, vy: 0, vz: 0 };
+/**
+ * How much of the close-in look there is `far` radii off (twice the matter, the disc's streaks, the smear): all of it inside
+ * NEAR.all, none from NEAR.none (ARRIVE_AT) out, smoothly between in the distance's log, which a wheel's notches step
+ * evenly: so it comes and goes over several notches, never in one (Luke, 2026-12-11: "in a single zoom it goes from one to
+ * the other").
+ */
+const NEAR = { all: 6, none: 14 };
+function nearOf(far: number): number {
+  const k = Math.min(1, Math.max(0, Math.log(NEAR.none / far) / Math.log(NEAR.none / NEAR.all)));
+  return k * k * (3 - 2 * k);
+}
+
 /** Where the place so far along P, Q and N (the hole's radii) is seen, into `put`; false: not ahead. */
 function place(camera: Camera, w: number, h: number, p: number, q: number, n: number): boolean {
   const [x, y, z] = [p * PX + q * QX + n * NX, q * QY + n * NY, p * PZ + q * QZ + n * NZ];
@@ -301,8 +313,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   // Seen from far off it is all a few cells: fewer of them do.
   const detail = look.share ?? 1;
   const share = part * Math.min(1, 26 / far) * detail;
-  // Close in: twice as much.
-  const near = Math.min(1, Math.max(0, (12 - far) / 4));
+  // Close in: twice as much, and the disc's streaks (`nearOf`).
+  const near = nearOf(far);
   const dark = Math.cos(Math.min(3, grand.edge * 0.985));
   smeared(pixels, w, h, camera, near * part * Math.min(1, detail * 1.2));
 

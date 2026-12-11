@@ -13,7 +13,7 @@ import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers'
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendRim, bendSky, BIGGEST_DISC, LENS, lensReach, rimReach } from './lensing';
 import { drawHeart, HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
-import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
+import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_STEP_TO, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
@@ -1018,6 +1018,18 @@ export const HEART_NEAREST = 0.44;
 
 /** Whether this state's giant hole is drawn GRAND (OMEGA's; never in RUSH, whose cosmos repeats). */
 const grandly = (state: StarState): boolean => GRAND.on && state.features.omega && !state.rushing;
+
+/**
+ * The wheel's notch out at OMEGA's giant hole, as a factor of the distance (a notch in goes the same way back): HEART_WHEEL's
+ * share of a notch from ARRIVE_AT in (as it always was), growing smoothly to OMEGA's whole notch at HEART_STEP_TO times as
+ * far; null where it is not the heart's. CYCLICAL's road takes it too (`../cyclical/road.ts`), so a roll out goes back the
+ * way a roll in came.
+ */
+export function heartStep(state: StarState, visit: Visit): number | null {
+  if (visit.heart === undefined || !grandly(state)) return null;
+  const k = Math.min(1, Math.max(0, Math.log(Math.max(1, visit.zoom)) / Math.log(HEART_STEP_TO)));
+  return Math.pow(1.22, HEART_WHEEL * (1 - k)) * Math.pow(1.25, k);
+}
 
 /** How far out the camera sits: the whole system in view for a sun, the planet and its moons for a planet; times the zoom. */
 function visitDistance(state: StarState, visit: Visit, values: Values, room: number, zoom = visit.zoom): number {
@@ -2438,7 +2450,7 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
     if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1], true);
-    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom * (visit.heart !== undefined && grandly(state) ? 0.82 ** HEART_WHEEL : inBy));
+    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? 1 / inBy));
     return;
   }
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
@@ -2452,7 +2464,7 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   const atStop = visit.zoom >= ZOOM_SYSTEM && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
   state.wheelSteady = state.features.omega && atStop && gap > STEADY_GAP ? (state.wheelSteady ?? 0) + 1 : 0;
   const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
-  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (visit.heart !== undefined && visit.zoom < 1 && grandly(state) ? 1.22 ** HEART_WHEEL : outBy));
+  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (heartStep(state, visit) ?? outBy));
   else if (visit.planet >= 0) {
     if (fresh) stepOut(state, visit, values);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);

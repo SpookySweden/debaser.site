@@ -1,7 +1,7 @@
 import type { Values } from '../knobs';
 import { GONE } from '../starfieldplus/powers';
 import { endPitchOf, farEnd, outwards, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { heartStep, keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -273,7 +273,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
     visit.pick = { x: at.x, y: at.y, at: now };
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
-  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / ROAD.step);
+  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? ROAD.step));
   return true;
 }
 
@@ -282,7 +282,8 @@ export function roadOut(galaxy: StarState, values: Values, flying = false): bool
   const visit = galaxy.visit;
   if (visit === null || visit.planet >= 0 || galaxy.rushing || Number.isNaN(galaxy.aim.x)) return false;
   if (!flying) stopFlight(galaxy, visit, values);
-  visit.zoom = Math.min(visit.zoom * ROAD.step, zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
+  // (At the giant hole, the heart's own notch: `heartStep`.)
+  visit.zoom = Math.min(visit.zoom * (heartStep(galaxy, visit) ?? ROAD.step), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
   return true;
 }
 
