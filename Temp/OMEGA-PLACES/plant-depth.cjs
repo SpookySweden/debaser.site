@@ -22,6 +22,12 @@ const PLANTS = [
   ['no warm ring on a great disc', SIM, 'const warm = r > BIGGEST_DISC && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;', 'const warm = 0;'],
   ['zoom stops at 16', SIM, 'ZOOM = { most: 48,', 'ZOOM = { most: 16,'],
   ['kind ignored in size', SIM, 'size: [0.6, 1, 1.5]', 'size: [1, 1, 1]'],
+  ['tones ranked in the window only (voids grey)', SIM, 'view: 0.25, black: 0.5', 'view: 1, black: 0.5'],
+  ['no background below a rank (voids lit)', SIM, 'black: 0.5, rise: 7, floor: 0.2', 'black: -0.5, rise: 7, floor: 0.2'],
+  ['the top tone a flat slab', SIM, 'rise: 7,', 'rise: 30,'],
+  ['a giant a filled lamp', SIM, 'SMUDGE.swarm.density * fade * fade * Math.sqrt(fade)', '1.5'],
+  ['a giant with its old dark ring', SIM, 'SMUDGE.swarm.dim * k * k', 'k'],
+  ['every galaxy one size', SIM, 'sizes: [0.65, 1.35]', 'sizes: [1, 1]'],
 ];
 
 function copyDir(from, to) {

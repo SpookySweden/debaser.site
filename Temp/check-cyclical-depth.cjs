@@ -124,7 +124,7 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BUR
   S.SMUDGE.cells = keep;
 }
 
-// 8. the web keeps its structure: no single tone over a quarter of the cells at 16 or 48 (several views each)
+// 8. the web keeps its structure: the top tone never a slab (a quarter of the cells at most) and no tone over two fifths, at 16 and 48 (several views each)
 {
   const views = [[0.5, 0.25], [0.3, 0.2], [0.7, 0.3], [0.52, 0.27]];
   let worst = 0;
@@ -133,12 +133,14 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BUR
       look(x, y, z);
       const count = new Map();
       for (const p of pixels) count.set(p, (count.get(p) || 0) + 1);
-      // The web's own tones (not the galaxies' many colours): the zero cell and the four goo tones.
-      const tones = [0, ...state.gooLut.slice(0, 4)];
-      let top = 0;
-      for (const t of tones) top = Math.max(top, (count.get(t) || 0) / pixels.length);
-      worst = Math.max(worst, top);
-      ok(top <= 0.25, `zoom ${z} at ${x},${y}: the biggest tone of the web is ${(top * 100).toFixed(1)}% of the cells (at most 25%)`);
+      // The web's own four tones (not the background, not the galaxies' many colours).
+      const tones = state.gooLut.slice(0, 4);
+      let biggest = 0;
+      for (const t of tones) biggest = Math.max(biggest, (count.get(t) || 0) / pixels.length);
+      const top = (count.get(tones[3]) || 0) / pixels.length;
+      worst = Math.max(worst, biggest);
+      ok(top <= 0.25, `zoom ${z} at ${x},${y}: the top tone of the web is ${(top * 100).toFixed(1)}% of the cells (at most 25%)`);
+      ok(biggest <= 0.4, `zoom ${z} at ${x},${y}: no tone of the web is over two fifths of the cells (the biggest is ${(biggest * 100).toFixed(1)}%)`);
     }
   }
 }
@@ -166,7 +168,8 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BUR
       ok(seen.size >= 4, `a ${name} draws at least three tones over the web (${seen.size} colours)`);
       ok(luma(buf[19 * bw + 19]) >= luma(ring) + 2 * S.TONE_STEP, `a ${name}'s core is two tones above the web round it`);
       ok(luma(ring) === luma(top), 'the web far from it is untouched');
-      if (kind === 2) ok(luma(buf[20 * bw + 30]) < luma(top) - 5, `the web just round a giant is a tone darker (${luma(buf[20 * bw + 30]).toFixed(0)} against ${luma(top).toFixed(0)})`);
+      // 7b: a giant is a swarm, its dark surround half as strong and soft: a little darker just outside it, never a ring.
+      if (kind === 2) ok(luma(buf[20 * bw + 30]) < luma(top) - 1 && luma(buf[20 * bw + 30]) > luma(top) * 0.8, `the web just round a giant is a little darker (${luma(buf[20 * bw + 30]).toFixed(0)} against ${luma(top).toFixed(0)})`);
       void centre;
     }
   }
@@ -225,6 +228,91 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BUR
     }
   }
   ok(near > 12, `a warm ring hugs the great disc's edge (${near} warm cells at the edge)`);
+}
+
+// 12. voids are the background (7b): a void is mostly black with a few thin wisps, a knot is lit all over, a thread has both
+{
+  const lutSet = new Set(state.gooLut.slice(0, 4));
+  const pick = (placeCode) => {
+    let best = -1;
+    let score = -1;
+    for (let i = 0; i < m.n; i += 5) {
+      if (state.rails.matterIn[i] === 1 || places.place[P.patchIndexOf(m.qx[i], m.qy[i])] !== placeCode) continue;
+      let near = 0;
+      for (let j = 0; j < m.n; j += 13) if (Math.hypot(state.rails.matterX[j] - state.rails.matterX[i], (state.rails.matterY[j] - state.rails.matterY[i]) * 2) < 0.02) near += 1;
+      const s = placeCode === 0 ? -near : near;
+      if (best < 0 || s > score) {
+        best = i;
+        score = s;
+      }
+    }
+    return best;
+  };
+  const dots = { void: pick(0), thread: pick(1), knot: pick(2) };
+  const share = () => {
+    let dark = 0;
+    let web = 0;
+    for (const p of pixels) {
+      if (p === 0) dark += 1;
+      else if (lutSet.has(p)) web += 1;
+    }
+    return { dark: dark / pixels.length, web: web / pixels.length };
+  };
+  for (const z of [16, 48]) {
+    const at = (name) => {
+      S.centreOnDot(state, dots[name], z);
+      draw();
+      return share();
+    };
+    const v = at('void');
+    ok(v.dark >= 0.7, `a void at zoom ${z} is ${(v.dark * 100).toFixed(0)}% background (at least 70%)`);
+    ok(v.web > 0.01, `and it keeps a few thin wisps (${(v.web * 100).toFixed(1)}% of the cells)`);
+    const k = at('knot');
+    ok(k.dark <= (z === 16 ? 0.35 : 0.2), `a knot at zoom ${z} is lit all over (${(k.dark * 100).toFixed(0)}% background)`);
+    if (z === 16) {
+      const th = at('thread');
+      ok(th.dark >= 0.05 && th.dark <= 0.6 && th.web >= 0.2, `a thread at zoom 16 has web and black (${(th.dark * 100).toFixed(0)}% background, ${(th.web * 100).toFixed(0)}% web)`);
+    }
+  }
+}
+
+// 13. a giant is a swarm and every galaxy has its own size (7b)
+{
+  const sizes = new Set();
+  for (let i = 0; i < m.n; i += 1) sizes.add(S.sizeOf(traits[i]).toFixed(3));
+  const lo = Math.min(...[...sizes].map(Number));
+  const hi = Math.max(...[...sizes].map(Number));
+  ok(sizes.size >= 6 && lo >= 0.649 && hi <= 1.351 && hi - lo > 0.6, `galaxies come in ${sizes.size} sizes from ${lo.toFixed(2)} to ${hi.toFixed(2)}`);
+  ok(S.smudgeRadius(48, 2 | (7 << 8)) > S.smudgeRadius(48, 2 | (1 << 8)) * 1.9, 'a big giant is twice a small one');
+  ok(Math.abs(S.smudgeRadius(48, 2) / (S.ZOOM.smudge * 48 * S.SMUDGE.size[2]) - 1) < 0.01, 'a trait with no size is the kind\'s own size (what the island reads)');
+  // On a flat ground a giant has grains thinning to nothing: sparse at its rim, not a filled disc, and no ring of dark.
+  const [bw, bh] = [90, 90];
+  const buf = new Uint32Array(bw * bh);
+  const ground = state.gooLut[2];
+  buf.fill(ground);
+  S.shapeAt(buf, bw, bh, 45, 45, 25, E.pixel(200, 200, 200), 2, 48, 1);
+  const ring = (lo2, hi2) => {
+    let on = 0;
+    let all = 0;
+    for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
+      const d = Math.hypot(x + 0.5 - 45, y + 0.5 - 45) / 25;
+      if (d < lo2 || d >= hi2) continue;
+      all += 1;
+      if (buf[y * bw + x] !== ground) on += 1;
+    }
+    return on / all;
+  };
+  const centre = ring(0.15, 0.4);
+  const rim = ring(0.8, 1);
+  ok(centre > 0.35 && centre < 0.95, `a giant's middle is grains, not a filled disc (${(centre * 100).toFixed(0)}% of cells changed)`);
+  ok(rim < 0.12, `and thins to almost nothing at its rim (${(rim * 100).toFixed(0)}% of cells changed)`);
+  let dark = 0;
+  for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
+    const d = Math.hypot(x + 0.5 - 45, y + 0.5 - 45) / 25;
+    if (d > 1.0 && d < 1.3) dark = Math.max(dark, (0.3 * (ground & 255) + 0.59 * ((ground >>> 8) & 255) + 0.11 * ((ground >>> 16) & 255)) - (0.3 * (buf[y * bw + x] & 255) + 0.59 * ((buf[y * bw + x] >>> 8) & 255) + 0.11 * ((buf[y * bw + x] >>> 16) & 255)));
+  }
+  const groundLuma = 0.3 * (ground & 255) + 0.59 * ((ground >>> 8) & 255) + 0.11 * ((ground >>> 16) & 255);
+  ok(dark / groundLuma <= 0.19, `the dark surround is at most half the old one (${((dark / groundLuma) * 100).toFixed(0)}% darker at most; the old was 35%)`);
 }
 
 console.log(`${passed} held`);

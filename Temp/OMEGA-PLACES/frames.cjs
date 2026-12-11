@@ -194,15 +194,28 @@ if (dir) {
   let tickAt = 0;
   const big = biggestHole(state);
   const jobs = [];
-  for (const z of [1, 16, 48]) {
+  for (const z of [1, 4, 16, 48]) {
     for (const [name, dot] of Object.entries(kinds)) jobs.push([`${name}-zoom${z}`, () => S.centreOnDot(state, dot, z)]);
-    jobs.push([`biggest-hole-zoom${z}`, () => setCam(state, state.rails.holeX[big], state.rails.holeY[big], z)]);
+    if (z !== 4) jobs.push([`biggest-hole-zoom${z}`, () => setCam(state, state.rails.holeX[big], state.rails.holeY[big], z)]);
   }
   jobs.push(['web-zoom1-home', () => setCam(state, 0.5, 0.25, 1)]);
   for (const [name, put] of jobs) {
     put();
     for (let k = 0; k < 7; k += 1) frame(state, start, 6 + (tickAt += 1));
     savePng(path.join(dir, `${name}.png`));
+    {
+      // The share of the picture that is background and the share of the lit cells in each of the four web tones.
+      const lut = [...state.gooLut];
+      const tones = [0, 0, 0, 0];
+      let dark = 0;
+      for (const p of pixels) {
+        const k = lut.indexOf(p);
+        if (k >= 0) tones[k] += 1;
+        else if (p === 0) dark += 1;
+      }
+      const lit = tones.reduce((x, y) => x + y, 0);
+      console.log(`  ${name.padEnd(22)} background ${(100 * dark / pixels.length).toFixed(0)}%, web tones ${tones.map((n) => (lit ? (100 * n / lit).toFixed(0) : 0) + '%').join(' ')} (of ${lit} lit)`);
+    }
     shots.push(name);
   }
   console.log(`pictures: ${shots.join(', ')} -> ${dir}`);

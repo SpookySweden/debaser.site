@@ -45,7 +45,7 @@ export const ZOOM = { most: 48, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0
  * inside its core. At most `cells` cells of shaped smudge a frame in all: past that, the ones farthest from the middle of the
  * screen are drawn at the plain size.
  */
-export const SMUDGE = { size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
+export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { density: 0.9, power: 2.5, dim: 0.5, core: 0.12 }, size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
 
 /**
  * The seam for `bendRim` (OMEGA-STRUCTURE part 2, `starfieldplus/lensing.ts`, STARFIELD's lane): how a hole whose disc is
@@ -696,6 +696,8 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
   // DEPTH: from about zoom 6 the tone follows the window's own field (its ranks, so every tone takes about a fifth of it) and
   // seeded finer wisps ride on it, eased in with the zoom (`e`) so nothing jumps. The fixed scale clipped a thick web at its top tone.
   const e = smooth((view.z - SLAB.from) / (SLAB.full - SLAB.from));
+  const ranks = e > 0 ? ranksOf(state) : RANKS_NONE;
+  const invEven = even > 0 ? 1 / even : 0;
   let lo = 0;
   let span = 0;
   const at = (x: number, y: number): number => {
@@ -784,14 +786,19 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
           if ((xb & 1) === 0 && (y & 3) === 0) SUMS[xb >> 1] = at(x + 2, y + 2);
           const sum = SUMS[xb >> 1];
           const old = sum <= 0 ? 0 : Math.min(1, sum * full) * tones;
-          const rk = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
+          // The rank among the whole cosmos's (once an age), with at most a quarter of the lift from this window's own.
+          const rv = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
+          const r = sum * invEven;
+          const rg = ranks[Math.min(RANK_BINS - 1, ((r / (r + 2)) * RANK_BINS) | 0)];
+          const rk = rg + SLAB.view * (rv - rg);
           const wisp = wisps[(y >> 1) * bw + xb];
-          const next = rk * 5 - 0.5 + SLAB.wisps * wisp * (0.35 + rk);
+          const next = (rk - SLAB.black) * SLAB.rise + SLAB.wisps * wisp * (0.2 + rk);
           WISPS[xb] = old + (next - old) * e;
         }
       }
       for (let x = 0; x < w; x += 1) {
-        const level = ((WISPS[x >> 1] + BAYER[b + (x & 3)] + 8) | 0) - 8;
+        const v = WISPS[x >> 1];
+        const level = v < SLAB.floor ? 0 : (v + BAYER[b + (x & 3)]) | 0;
         layer[row + x] = level > 0 ? lut[(level > tones ? tones : level) - 1] : 0;
       }
     }
@@ -835,7 +842,59 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
 
 let COLS = new Int32Array(0);
 let COLT = new Float32Array(0);
-const SLAB = { from: 6, full: 16, wisp: 0.0009, finer: 2.3, wisps: 1.5 };
+// `view`: the most of the window's own ranks a tone takes (a quarter), the rest from the whole cosmos's. Below rank `black` the
+// cell is the background; above it the rank climbs `rise` tones to the top. `floor`: under it the cell stays the background.
+const SLAB = { from: 1.2, full: 5, wisp: 0.0009, finer: 2.3, wisps: 1.5, view: 0.25, black: 0.5, rise: 7, floor: 0.2 };
+
+// The whole cosmos's own ranks (7b): the goo counted on a fixed grid over the universe, smoothed as the picture's counts are, and
+// the density (against an even spread) ranked, once for each age (a fiftieth of the cycle), not once for each view. A void then
+// ranks low whichever window it is looked at through, so it stays the background.
+const RANK = { w: 256, h: 128, every: 0.02 };
+const RANK_BINS = 256;
+const RANKS_NONE = new Float32Array(RANK_BINS);
+const RANKS = new WeakMap<object, { bucket: number; ranks: Float32Array }>();
+let RANK_COUNT = new Float32Array(RANK.w * RANK.h);
+let RANK_ACROSS = new Float32Array(RANK.w * RANK.h);
+function ranksOf(state: CyclicalState): Float32Array {
+  const cycle = state.cycle;
+  const bucket = Math.floor(state.rails.f / RANK.every);
+  const had = RANKS.get(cycle);
+  if (had !== undefined && had.bucket === bucket) return had.ranks;
+  const { w, h } = RANK;
+  const rails = state.rails;
+  const n = cycle.goo.n;
+  RANK_COUNT.fill(0);
+  for (let i = 0; i < n; i += 1) {
+    if (rails.gooIn[i] === 1) continue;
+    const x = Math.floor((((rails.gooX[i] % W) + W) % W) * (w / W)) % w;
+    const y = Math.floor((((rails.gooY[i] % H) + H) % H) * (h / H)) % h;
+    RANK_COUNT[y * w + x] += 1;
+  }
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      RANK_ACROSS[y * w + x] = RANK_COUNT[y * w + ((x + w - 1) % w)] + 2 * RANK_COUNT[y * w + x] + RANK_COUNT[y * w + ((x + 1) % w)];
+    }
+  }
+  const even = n > 0 ? (16 * n) / (w * h) : 0;
+  const hist = new Float32Array(RANK_BINS);
+  for (let y = 0; y < h; y += 1) {
+    const up = ((y + h - 1) % h) * w;
+    const down = ((y + 1) % h) * w;
+    for (let x = 0; x < w; x += 1) {
+      const sum = RANK_ACROSS[up + x] + 2 * RANK_ACROSS[y * w + x] + RANK_ACROSS[down + x];
+      const r = even > 0 ? sum / even : 0;
+      hist[Math.min(RANK_BINS - 1, ((r / (r + 2)) * RANK_BINS) | 0)] += 1;
+    }
+  }
+  const ranks = had?.ranks ?? new Float32Array(RANK_BINS);
+  let run = 0;
+  for (let j = 0; j < RANK_BINS; j += 1) {
+    ranks[j] = (run + hist[j] / 2) / (w * h);
+    run += hist[j];
+  }
+  RANKS.set(cycle, { bucket, ranks });
+  return ranks;
+}
 let WISPS = new Float32Array(0);
 let SUMS = new Float32Array(0);
 let WISP_FIELD = new Float32Array(0);
@@ -1262,36 +1321,36 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
   }
 }
 
-/** A dot's trait byte: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn). */
+/** A dot's trait: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn), bits 8-10: its size (7b: 0.65 to 1.35 times the kind's, in eight steps). */
 export const TRAIT_PLAIN = 1;
-const NO_TRAITS = new Uint8Array(0);
-const TRAITS = new WeakMap<object, Uint8Array>();
+const NO_TRAITS = new Uint16Array(0);
+const TRAITS = new WeakMap<object, Uint16Array>();
 
 /** Each matter dot's trait byte, from the place its patch holds (made once with the cycle: about 2 ms over 18,000 dots at HIGH). */
-export function traitsOf(cycle: Cycle): Uint8Array {
+export function traitsOf(cycle: Cycle): Uint16Array {
   const kept = TRAITS.get(cycle);
   if (kept) return kept;
   const places = placesOf(cycle);
   const m = cycle.matter;
-  const out = new Uint8Array(m.n);
+  const out = new Uint16Array(m.n);
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
     const kind = places.kind[patch];
-    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3);
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
   }
   TRAITS.set(cycle, out);
   return out;
 }
 
 /** The smudges of one frame at the oval rung, gathered so the cap can pick which are shaped (`SMUDGE.cells`). */
-export type Crowd = { n: number; shaped: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint8Array; away: Float32Array };
+export type Crowd = { n: number; shaped: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint16Array; away: Float32Array };
 export function newCrowd(): Crowd {
-  return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint8Array(0), away: new Float32Array(0) };
+  return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint16Array(0), away: new Float32Array(0) };
 }
 function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number): void {
   if (c.n === c.x.length) {
     const size = Math.max(1024, c.n * 2);
-    const grow = <T extends Float32Array | Uint32Array | Uint8Array>(a: T): T => {
+    const grow = <T extends Float32Array | Uint32Array | Uint16Array>(a: T): T => {
       const b = new (a.constructor as new (n: number) => T)(size);
       b.set(a);
       return b;
@@ -1325,8 +1384,15 @@ const smooth = (v: number): number => {
  */
 export function smudgeRadius(zoom: number, trait: number): number {
   const boost = 1 + SMUDGE.boost * (zoom <= 16 ? smooth((zoom - ZOOM.smudgeFrom) / (16 - ZOOM.smudgeFrom)) : 1 - smooth((zoom - 16) / 32));
-  return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * boost);
+  return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * sizeOf(trait) * boost);
 }
+
+/** A galaxy's own size against its kind's: 0.65 to 1.35 (seeded, in its trait). */
+export const sizeOf = (trait: number): number => {
+  const step = (trait >> 8) & 7;
+  // Step 0 is the kind's own size (a trait made without one, TRAIT_PLAIN); 1 to 7 run 0.65 to 1.35.
+  return step === 0 ? 1 : SMUDGE.sizes[0] + ((SMUDGE.sizes[1] - SMUDGE.sizes[0]) * (step - 1)) / 6;
+};
 
 /** How much longer a spiral is than its old length at this zoom: 1 at 16, 1.5 at 48. */
 export function longOf(zoom: number): number {
@@ -1371,6 +1437,12 @@ function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, plain: n
 }
 
 const CORE = pixel(255, 255, 255);
+/** A grain's luck, 0 to 1, from its cell's place against its galaxy's centre and its trait (so it stays put while the galaxy does). */
+function grainOf(ix: number, iy: number, trait: number): number {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(trait + 1, 1274126177);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
 /** A pixel's brightness, 0 to 255. */
 const luma = (p: number): number => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 /** One tone of the goo, in brightness: what "two tones above" is counted in. */
@@ -1386,7 +1458,7 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const kind = trait & 3;
   const a = kind === 1 ? r * long : r;
   const b = kind === 1 ? r * SMUDGE.flat : r;
-  const angle = ((trait >> 3) * Math.PI) / 32;
+  const angle = (((trait >> 3) & 31) * Math.PI) / 32;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const halo = kind === 0 ? 1 : SMUDGE.halo;
@@ -1411,10 +1483,17 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       if (q >= 1) {
         // The web a tone darker just round the galaxy.
         const p = pixels[y * w + x];
-        if (p !== 0) pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * ((h2 - q) / (h2 - 1)));
+        const k = (h2 - q) / (h2 - 1);
+        // A giant's surround is half as dark and soft (a swarm has no edge to ring); the others' as before.
+        if (p !== 0) pixels[y * w + x] = kind === 2 ? shade(p, 1 - (1 - SMUDGE.dim) * SMUDGE.swarm.dim * k * k) : shade(p, 1 - (1 - SMUDGE.dim) * k);
         continue;
       }
       const fade = 1 - q;
+      if (kind === 2) {
+        // A giant is a swarm: single grains thinning outward to nothing (the chance falls as fade to the 2.5), no edge.
+        if (grainOf(Math.floor(x - cx), Math.floor(y - cy), trait) < SMUDGE.swarm.density * fade * fade * Math.sqrt(fade)) pixels[y * w + x] = q < SMUDGE.swarm.core ? middle : edge;
+        continue;
+      }
       if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = q < SMUDGE.middleTo ? middle : edge;
     }
   }
