@@ -2912,6 +2912,8 @@ function depthBehind(camera: Camera, x: number, y: number, z: number, depth: num
 
 /** THE BLOOM: how much of its sun's colour a planet's or a moon's lit side takes (its lit edge takes more: `sunEdge`). */
 const SUN_TINT = 0.03;
+/** The cells (x, y pairs) of this frame's planet dots out beside their suns: the glow is kept off them, as it is off a planet's disc. */
+const BLOOM_DOTS: number[] = [];
 /** The planet followed hides the cells well inside its edge, once it is this many cells across its radius. */
 const COVER_FROM = 24;
 const COVER_IN = 0.97;
@@ -3377,6 +3379,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
+  BLOOM_DOTS.length = 0;
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     const how = sb.how[k];
@@ -3482,7 +3485,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const gap = Math.hypot(dx, dy);
         if (gap < 1e-6) continue;
         if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
-        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetInk(k, p), HALO_LIGHT * fade * halo));
+        const [hx, hy] = [Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy)];
+        farCell(farCells, pixels, w, h, hx, hy, mix(farGround, planetInk(k, p), HALO_LIGHT * fade * halo));
+        if (blooming) BLOOM_DOTS.push(hx, hy);
       }
     }
     if (near && sunInFront && drawn < MOST_DRAWN) {
@@ -4001,7 +4006,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // never keeps it.
   if (blooming) {
     bloomKeepNone(h);
-    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && s.rad[n] >= 1.5) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : s.rad[n]);
+    // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
+    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
+    for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null);
   }
   state.systemsInView = systemsInView;

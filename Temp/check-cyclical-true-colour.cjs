@@ -26,12 +26,16 @@ const path = require('node:path');
 // TRUE_COLOUR_OUT: only for the before-and-after sheet and the plants, never set by `npm run checks`.
 const ROOT = process.env.TRUE_COLOUR_OUT || path.join(__dirname, 'cyclical-true-colour-out');
 const at = (file) => require(path.join(ROOT, 'backdrops', file));
+// A planet's own colour is read with the suns' glow off (bloom.ts). The glow is drawn on the empty sky and the faint stars and is kept
+// off every planet and moon (sim.ts, `BLOOM_DOTS`, 2026-12-11: it once tinted a one-cell planet's own dot from blue to purple, and the
+// mend is held by Temp/OMEGA-GRAND/true-colour-suns.cjs, which reads the planet's own cell); but a one-cell dot is read together with
+// the cells beside it, and those carry the sky's glow (orange beside a blue planet), which is not the planet's colour. Portrait and
+// grand read it the same way.
+at('starfieldplus/bloom.js').BLOOM.on = false;
 const O = at('cyclical/dive.js');
 const G = at('cyclical/galaxies.js');
 const PL = at('cyclical/places.js');
 const ST = at('starfieldplus/sim.js');
-// Its own colours, without the suns' glow over the same sky (bloom.ts): the glow's own look is the BLOOM checks'; portrait and grand read it the same way.
-at('starfieldplus/bloom.js').BLOOM.on = false;
 const U = at('starfieldplus/universe.js');
 const P = at('starfieldplus/powers.js');
 const K = at('knobs.js');
