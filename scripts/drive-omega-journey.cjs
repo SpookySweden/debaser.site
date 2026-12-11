@@ -116,8 +116,9 @@ function copyOfCosmos() {
       if (what !== 'home' && (place.kind !== kindWanted || place.seat >= 0)) continue;
       const life = D.dotPlace(state, i, VALUES);
       const lit = life.stage === 'burning' ? 2 : life.stage === 'young' || life.stage === 'fading' ? 1 : 0;
+      // UNLIT: one that stays so the whole way in.
       // The loneliest, among the ones alight (a spiral all by itself on its thread; for the others it only makes them easy to aim at).
-      const alone = what === 'home' ? -Math.hypot(p.x - env.w / 2, p.y - env.h / 2) : (what === 'unlit' ? Number(life.stage === 'unlit') : lit) * 1e6;
+      const alone = what === 'home' ? -Math.hypot(p.x - env.w / 2, p.y - env.h / 2) : (what === 'unlit' ? Number(Math.min(state.cycle.ignite[i], state.cycle.swallow[i]) > SHARE + 0.1) : lit) * 1e6;
       if (best === null || alone > best.alone) best = { alone, i, life: { ...life }, list: [i] };
       else if (alone === best.alone) best.list.push(i);
     }
