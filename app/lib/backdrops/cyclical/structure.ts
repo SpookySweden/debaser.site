@@ -1,4 +1,4 @@
-import { makeUniverse, seeded, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
+import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
 import type { Heart } from './places';
 import { makeGrains, type Grains } from './grains';
@@ -61,8 +61,25 @@ export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; struct
 
 /** Galaxy `seed` as `newStars` takes it. */
 export function buildGalaxy(seed: number, spec: GalaxySpec): Built {
-  const input = makeUniverse(spec.home === true ? UNIVERSE_SEED : seed);
+  return finishBuild(buildSteps(seed, spec));
+}
+
+/** A galaxy being made, a small piece at a time: the last piece hands it over. */
+export type Building = Generator<void, Built, void>;
+
+/** The rest of a galaxy being made, all at once. */
+export function finishBuild(steps: Building): Built {
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** Galaxy `seed` made a system at a time, then its layout, then its portrait (`galaxies.ts` makes one ahead over frames). */
+export function* buildSteps(seed: number, spec: GalaxySpec): Building {
+  const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
+  yield;
   const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
   return {
     systems: lay.systems,
@@ -78,8 +95,22 @@ let HOME_BUILT: Built | null = null;
 /** HOME with its islands and heart, made once for the page; null when `HOME_ISLANDS` is off. */
 export function homeBuilt(heart: Heart): Built | null {
   if (!HOME_ISLANDS.on) return null;
-  HOME_BUILT ??= buildGalaxy(UNIVERSE_SEED, { kind: 'spiral', heart, home: true });
+  HOME_BUILT ??= finishBuild((homeSteps ??= buildSteps(UNIVERSE_SEED, { kind: 'spiral', heart, home: true })));
+  homeSteps = null;
   return HOME_BUILT;
+}
+
+/** HOME being made ahead, until it is made. */
+let homeSteps: Building | null = null;
+
+/** HOME made a piece further, to be there when it is dived into: true once it is all made (or `HOME_ISLANDS` is off). */
+export function homeAhead(heart: Heart): boolean {
+  if (!HOME_ISLANDS.on || HOME_BUILT !== null) return true;
+  const step = (homeSteps ??= buildSteps(UNIVERSE_SEED, { kind: 'spiral', heart, home: true })).next();
+  if (step.done !== true) return false;
+  HOME_BUILT = step.value;
+  homeSteps = null;
+  return true;
 }
 
 /** The structure of the galaxy a sky state was made for (the state is STARFIELDPLUS's; what it is, is ours). */

@@ -2,7 +2,7 @@ import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/univ
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
-import { buildGalaxy, type GalaxySpec, type Portrait, type Structure } from './structure';
+import { buildSteps, finishBuild, homeAhead, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -112,10 +112,18 @@ const GALAXIES: Keep<Galaxy> = newKeep<Galaxy>({ budgetBytes: KEPT_BYTES, size: 
 /** How many galaxies have been made (the checks: a dive back into a kept galaxy makes none). */
 export const MADE = { count: 0, ahead: 0 };
 
-/** Galaxy `seed` made and kept (not pinned). */
+/** The galaxy being made ahead (`makeAhead`), a piece at a time; one at a time, the last asked for. */
+let ahead: { seed: number; steps: Building } | null = null;
+
+/** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const built = buildGalaxy(seed, specOf(seed));
+  const steps = ahead?.seed === seed ? ahead.steps : buildSteps(seed, specOf(seed));
+  return kept(seed, finishBuild(steps));
+}
+
+function kept(seed: number, built: Built): Galaxy {
+  if (ahead?.seed === seed) ahead = null;
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
   put(GALAXIES, seed, made);
   return made;
@@ -127,21 +135,37 @@ function make(seed: number): Galaxy {
  */
 export function enterGalaxy(seed: number): Galaxy {
   pin(GALAXIES, seed);
-  const kept = get(GALAXIES, seed);
-  if (kept !== undefined) return kept;
+  const have = get(GALAXIES, seed);
+  if (have !== undefined) return have;
   MADE.count += 1;
   return make(seed);
 }
 
 /**
- * D9 (a): galaxy `seed` made AHEAD, while the pointer rests near its dot, and kept (not pinned: the one in view stays pinned),
- * so the dive into it finds it made. Nothing for the HOME galaxy or one already kept. Says whether it made one.
+ * D9 (a): galaxy `seed` to be made AHEAD, while the pointer rests near its dot, so the dive into it finds it made. Made by
+ * `workAhead`, over frames, and kept (not pinned: the one in view stays pinned). Nothing for the HOME galaxy (`workAhead` makes
+ * it whenever it has nothing else to do) or one already kept. Says whether it started one.
  */
 export function makeAhead(seed: number): boolean {
-  if (seed === HOME_SEED || has(GALAXIES, seed)) return false;
+  if (seed === HOME_SEED || seed === ahead?.seed || has(GALAXIES, seed)) return false;
   MADE.ahead += 1;
-  make(seed);
+  ahead = { seed, steps: buildSteps(seed, specOf(seed)) };
   return true;
+}
+
+/**
+ * The galaxy asked for ahead, then HOME, made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * there is nothing left to make.
+ */
+export function workAhead(ms: number, now: () => number): boolean {
+  const until = now() + ms;
+  do {
+    if (ahead !== null) {
+      const step = ahead.steps.next();
+      if (step.done === true) kept(ahead.seed, step.value);
+    } else if (homeAhead(HOME_HEART)) return true;
+  } while (now() < until);
+  return false;
 }
 
 /** The galaxy in view is no longer pinned (it stays kept until the keep needs the room). */

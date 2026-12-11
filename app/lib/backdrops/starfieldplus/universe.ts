@@ -132,6 +132,15 @@ export function orbitOf(a: number, e: number, normal: Vec, mass: number, random:
 
 /** The one universe: every system there can be, in order, from the seed. */
 export function makeUniverse(seed = UNIVERSE_SEED): StarSystem[] {
+  const steps = universeSteps(seed);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** The same, a system at a time, for CYCLICAL OMEGA to make a galaxy over several frames (`cyclical/galaxies.ts`). */
+export function* universeSteps(seed = UNIVERSE_SEED): Generator<void, StarSystem[], void> {
   const random = seeded(seed);
   const systems: StarSystem[] = [];
   for (let s = 0; s < MOST_SYSTEMS; s += 1) {
@@ -179,6 +188,7 @@ export function makeUniverse(seed = UNIVERSE_SEED): StarSystem[] {
       reach = reachOf();
     }
     systems.push({ name: nameOf(random), x, y, z, mass, radius: 0.55 + mass * 0.42, heat, planets, reach });
+    yield;
   }
   return systems;
 }

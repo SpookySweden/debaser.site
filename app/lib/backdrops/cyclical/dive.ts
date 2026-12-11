@@ -3,8 +3,8 @@ import type { Values } from '../knobs';
 import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
 import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
-import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
-import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf } from './galaxies';
+import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
@@ -17,11 +17,12 @@ import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
-import { SCALES } from './readout';
-import { readSandboxAction, REWIND_ACTION, REWIND_S } from './sandbox';
+import { SCALES, STRIPS } from './readout';
+import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
+import { YEAR_S } from '../shared/time-scale';
 import { centreOnDot, CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
@@ -69,8 +70,12 @@ export const AGE_STEP = 0.02;
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
 export const GALAXY_DAY_S = 86_400;
 
-/** The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change). */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number };
+/**
+ * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
+ * `life`: the dot's fate as the dive found it, the share of the cycle the galaxy is at, and the cosmos's and the real moment
+ * that share was last brought on (`rephase`); null for a galaxy whose dot is gone.
+ */
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; life: { fate: FateBuf; f: number; sim: number; real: number } | null };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy' | 'out';
 
@@ -109,6 +114,8 @@ export type OmegaState = {
   /** Push 7, saved scenes: the page has asked for what the sky holds; and the added body the camera is held on in a loaded one. */
   sceneDue?: boolean;
   held?: Held | null;
+  /** The system the flight has arrived at (-1: none), for the scale's word. */
+  arrived?: number;
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -134,10 +141,12 @@ type Ahead = {
  * D9 (a), PREFETCH (`prefetch.ts`, PORTABLE: PREFETCH, from the API lane, wired here): on each cosmos step, the galaxy of the
  * dot the visitor is most likely to dive into next (the one under the pointer, or ahead of it as it moves, held against
  * flapping) is made ahead and kept (`makeAhead`), so the dive's first frame does not pay the ~27 ms of making it. Only near the
- * deepest zoom (the prefetch's `zoomShare` of it) and only within AHEAD_REACH of the pointer; nothing for the HOME galaxy (THE
- * universe, made once for the page) or one already kept.
+ * deepest zoom (the prefetch's `zoomShare` of it) and only within AHEAD_REACH of the pointer; nothing for one already kept.
+ * It is made over frames, AHEAD_MS at a time (every second step, the one the cosmos rests on), and with nothing to make for
+ * the pointer, HOME is made, then the galaxies' own drawing is warmed up (`warmUp`): so a dive's first frames cost no more
+ * than the next ones. Nothing is made while the pointer is off the web.
  */
-function lookAhead(state: OmegaState, env: EngineEnv): void {
+function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   let a = state.ahead;
   if (a === null || a === undefined) {
     const x = new Float32Array(AHEAD_DOTS);
@@ -161,6 +170,7 @@ function lookAhead(state: OmegaState, env: EngineEnv): void {
     a.px = Number.NaN;
     return;
   }
+  if (!state.odd && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env);
   const cosmos = state.cosmos;
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
   for (let k = 0; k < n; k += 1) a.cols.seed[k] = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, a.idx[k]);
@@ -186,6 +196,42 @@ function lookAhead(state: OmegaState, env: EngineEnv): void {
   }
 }
 
+/** How long (ms) the galaxies are made ahead for in one frame. */
+export const AHEAD_MS = 4;
+
+/** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
+export const WARM = { most: 8, drawn: 0 };
+let warmSky: StarState | null = null;
+
+/**
+ * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
+ * of a dive. So a few small pictures of HOME (a throwaway sky, as a dive lands in it: no finds, nothing kept) are drawn where nobody
+ * sees them, one a turn, while the pointer is on the web.
+ */
+function warmUp(values: Values, env: EngineEnv): void {
+  if (WARM.drawn >= WARM.most) return;
+  const small: EngineEnv = { ...env, w: Math.max(1, env.w >> 2), h: Math.max(1, env.h >> 2), pointer: null, solids: [], random: () => 0.5 };
+  const home = homeBuilt(HOME_HEART);
+  if (warmSky === null) {
+    const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
+    warmSky = newStars(small.w, small.h, { ...world, atlas: null });
+    goTo(warmSky, 0, values);
+    if (warmSky.visit !== null) warmSky.visit.arrive = 1;
+    return;
+  }
+  starfieldplusEngine.step(warmSky, values, small);
+  holdFar(warmSky, values);
+  starfieldplusEngine.render(warmSky, values, new Uint32Array(small.w * small.h), {}, small);
+  WARM.drawn += 1;
+  if (WARM.drawn >= WARM.most) warmSky = null;
+}
+
+/** The moment of the cosmos's cycle, as a share of it: past its end once the cycle has turned over, at its start before it. */
+function shareNow(cosmos: CyclicalState, values: Values): number {
+  const { n, f } = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset);
+  return n === cosmos.n ? f : n > cosmos.n ? Infinity : 0;
+}
+
 const FATE_BUF = newFate();
 
 /**
@@ -193,9 +239,17 @@ const FATE_BUF = newFate();
  * dive is past its end for this dot (its fate is its cycle's).
  */
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
-  const { n, f } = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset);
-  const at = n === cosmos.n ? f : n > cosmos.n ? Infinity : 0;
-  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), at);
+  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), shareNow(cosmos, values));
+}
+
+/** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
+function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase['life'] {
+  return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
+}
+
+/** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S). */
+function galaxyRate(values: Values): number {
+  return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
 }
 
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
@@ -222,6 +276,9 @@ function veiled(state: OmegaState): string | null {
   if (phase === null || phase === undefined || state.seed === HOME_SEED || state.dot < 0) return null;
   return veilOf(phase.place.stage) > 0 ? phase.place.stage : null;
 }
+
+/** The step of the hand-over the veil is first painted at. */
+const VEIL_FROM = 4;
 
 /**
  * The veil's picture painted: the cosmos drawn as it stands, its camera put on the dot at the stage's own zoom (`VEIL_ZOOM`)
@@ -269,23 +326,42 @@ export function veilShare(state: OmegaState, values: Values): number {
   return veilOf(stage) * fade;
 }
 
-/** The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. */
+/**
+ * The dot's stage read again; the galaxy aged again (R3) when its age has moved far enough or its stage changed. Inside a galaxy
+ * its age goes at the clock on the screen (a day a second: nothing you could see), not the cosmos's, so suns do not age as you
+ * watch; unless you speed time up in SANDBOX (or drag its strip): then it goes on as far as you sent the cosmos.
+ */
 function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   const phase = state.phase;
   const galaxy = state.galaxy;
-  if (phase === null || phase === undefined || galaxy === null || state.dot < 0) return;
+  const { cosmos } = state;
+  // The cosmos is out of sight and not stepped: brought to now for the label's bars, unless its cycle has turned over (a new
+  // one takes 80 ms to make, and nothing here shows it).
+  const still = { ...env, pointer: null };
+  const same = cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset).n === cosmos.n;
+  if (same) cyclicalEngine.step(cosmos, values, still);
+  const life = phase?.life;
+  if (phase === null || phase === undefined || life === null || life === undefined || galaxy === null || state.dot < 0) return;
   const before = phase.place.stage;
-  dotPlace(state.cosmos, state.dot, values, phase.place);
+  const sim = momentOf(cosmos);
+  const real = CYCLICAL_CLOCK.now();
+  const moved = sim - life.sim;
+  const passed = real - life.real;
+  const yours = Math.abs(moved - passed) > Math.max(50, passed * 0.5);
+  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * passed) / 1000 / (YEARS_PER_CYCLE * YEAR_S);
+  life.sim = sim;
+  life.real = real;
+  stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
   const { laid, age } = layFor(phase.place, state.seed, values);
   phase.laid = laid;
   phase.own = values;
-  const moved = age === undefined || phase.age === undefined ? age !== phase.age : Math.abs(age - phase.age) >= AGE_STEP;
-  if (moved || phase.place.stage !== before) {
+  const older = age === undefined || phase.age === undefined ? age !== phase.age : Math.abs(age - phase.age) >= AGE_STEP;
+  if (older || phase.place.stage !== before) {
     phase.age = age;
     ageStars(galaxy, age);
   }
-  // The veil's cosmos brought to now (it is not stepped while out of sight) and painted again by the next frame.
-  if (veiled(state) !== null) cyclicalEngine.step(state.cosmos, values, env);
+  // The veil painted again by the next frame, of the cosmos as it is now.
+  if (!same && veiled(state) !== null) cyclicalEngine.step(cosmos, values, still);
   state.veilDue = true;
 }
 
@@ -295,14 +371,19 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
  */
 export const SYSTEM_TO = 8;
 
-/** Which scale is in view (the `scale` reading): the web, a galaxy (its open sky or pulled back), a system, a planet. */
+/**
+ * Which scale is in view (the `scale` reading): the web, a galaxy (its open sky or pulled back), a system, a planet. The word
+ * changes as you arrive, not as you set off: on the way to another system it says GALAXY, on the way to one of this system's
+ * planets SYSTEM, and diving in COSMOS until the galaxy is whole.
+ */
 export function scaleOf(state: OmegaState): number {
   const galaxy = state.galaxy;
-  if (state.rung === 'cosmos' || state.rung === 'out' || galaxy === null) return 0;
+  if (state.rung !== 'galaxy' || galaxy === null) return 0;
   const visit = galaxy.visit;
   if (visit === null) return 1;
+  if (visit.arrive < 1) return visit.planet >= 0 && state.arrived === visit.system ? 2 : 1;
   if (visit.planet >= 0) return 3;
-  return visit.zoom < SYSTEM_TO ? 2 : 1;
+  return Math.max(visit.zoom, visit.shown) < SYSTEM_TO ? 2 : 1;
 }
 
 /** How far into the galaxy the picture is: 0 the cosmos, 1 the galaxy. */
@@ -405,7 +486,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   const place = dotPlace(cosmos, dot, values);
   const { laid, age } = layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
-  state.phase = { place, age, own: values, laid, tick: 0 };
+  state.phase = { place, age, own: values, laid, tick: 0, life: lifeOf(cosmos, dot, values) };
   // The suns SYSTEMS shows (STARFIELDPLUS draws the first that many: the phase's count).
   const asked = typeof laid.systems === 'number' ? laid.systems : galaxy.systems.length;
   const shown = Math.max(1, Math.min(galaxy.systems.length, Math.round(asked)));
@@ -495,7 +576,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
   if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, env);
-  if (state.rung === 'cosmos') lookAhead(state, env);
+  if (state.rung === 'cosmos') lookAhead(state, values, env);
   const galaxy = state.galaxy;
   if (galaxy !== null) {
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
@@ -517,6 +598,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     starfieldplusEngine.step(galaxy, gv, env);
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (state.rung === 'in') holdFar(galaxy, gv);
+    if (galaxy.visit === null) state.arrived = -1;
+    else if (galaxy.visit.arrive >= 1) state.arrived = galaxy.visit.system;
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
     if (state.held) keepHeld(state, galaxy);
@@ -543,7 +626,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
     return;
   }
-  if (state.veilDue === true) {
+  // (Not in a dive's first frames, which have the galaxy's own making to do: a dot in sixteen of it is in the picture then.)
+  if (state.veilDue === true && (state.rung !== 'in' || state.fade >= VEIL_FROM)) {
     state.veilDue = false;
     paintVeil(state, values, palette, env);
   }
@@ -643,7 +727,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   state.galaxy = galaxy;
   state.seed = seed;
   state.dot = dot;
-  state.phase = place === null ? null : { place, age, own: values, laid, tick: 0 };
+  state.phase = place === null ? null : { place, age, own: values, laid, tick: 0, life: dot >= 0 ? lifeOf(cosmos, dot, values) : null };
   state.rung = 'galaxy';
   state.veilDue = true;
   state.rewind = newRewind();
@@ -801,8 +885,9 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   // CROWD: the grains flying under real gravity now.
   const light = galaxy === null ? undefined : CROWD_OF.get(galaxy)?.light;
   if (light !== undefined) out.push({ id: 'galaxy-grains', label: 'GRAINS', value: light.count, most: Math.max(1, light.room), quiet: true });
-  const speed = typeof values.time === 'number' ? values.time : 1;
-  out.push({ id: 'galaxy-rate', label: 'RATE', value: (values.backwards === true ? -1 : 1) * speed * GALAXY_DAY_S, most: 3 * GALAXY_DAY_S, quiet: true });
+  // SANDBOX's time sped up: the cosmos's own rate is the one on the screen, and the one the galaxy ages at (`rephase`).
+  const sped = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1;
+  if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }
 
@@ -875,10 +960,13 @@ export const omegaEngine: Engine<OmegaState> = {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
     return state.rung === 'galaxy' && state.galaxy !== null ? probeGalaxy(state.galaxy, x, y) : null;
   },
-  meters: (state, values, env): Reading[] =>
-    state.galaxy !== null && state.rung === 'galaxy'
-      ? [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...galaxyReadings(state, values)]
-      : [...(cyclicalEngine.meters?.(state.cosmos, values, env) ?? []), scaleReading(state)],
+  meters: (state, values, env): Reading[] => {
+    const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state)];
+    // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
+    const bars = cosmos.filter((each) => STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values)];
+  },
   card: cardOmega,
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;

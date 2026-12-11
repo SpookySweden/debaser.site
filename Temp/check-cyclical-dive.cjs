@@ -27,6 +27,8 @@
  *      zero at SYSTEM scale and below and at a planet; the lit stages have none;
  *  10. D9 (a), the prefetch: the pointer resting on a dot at the deepest zoom makes its galaxy ahead (once), the dive then
  *      makes nothing; far out, with no pointer, or for the HOME dot, nothing is made ahead;
+ *      And over frames: a galaxy is made a small piece at a time, the same one as made in one go, HOME too; no frame of a dive
+ *      is left to make one;
  *  11. push 4, LIVE GRAVITY: an OMEGA galaxy holds up to LIVE_MOST (100) live bodies (STARFIELDPLUS's own MOST_FREE), LIVE counts
  *      them; the rewind ring is new at each dive and ticks inside the galaxy; [ < ] puts a crash back, then the galaxy as made.
  *  12. push 4, AIM: a held body's dotted line is its flight if let go now, point for point (no other planets about; they are
@@ -889,21 +891,42 @@ const settled = (state, values, env, most = 200) => {
       return n;
     };
     const holeSize = () => g.holes.reduce((sum, hole) => sum + hole.r, 0);
+    // The clock on the screen is a day a second: hours of looking make it no older, whatever the cosmos does out there.
+    const young = { stage: state.phase.place.stage, age: g.age };
+    for (const hours of [0.1, 0.2]) {
+      at(from + hours);
+      for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
+    }
+    ok(state.phase.place.stage === young.stage && g.age === young.age, `watched for a fifth of the cycle, its suns are as old as they were (${young.stage}, ${g.age})`);
+    // And the label's three bars are the cosmos's, which runs on.
+    const bar = (id) => engine.meters(state, v, env).find((r) => r.id === id);
+    const was = { entropy: bar('entropy')?.value };
+    for (const id of ['entropy', 'potential', 'friction']) ok(bar(id)?.quiet === true && bar(id).value === S.cyclicalEngine.meters(cosmos, v, env).find((r) => r.id === id).value, `inside a galaxy, ${id.toUpperCase()} is the cosmos's (${bar(id)?.value})`);
+    at(from + 0.3);
+    for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
+    ok(bar('entropy').value !== was.entropy, `and goes on (${was.entropy} to ${bar('entropy').value})`);
+    // Unless you send time on yourself (SANDBOX): as far as you send it, and then the clock shown is the cosmos's.
+    ok(engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "the clock shown is the galaxy's own");
+    at(from);
+    cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: true, anchorReal: S.CYCLICAL_CLOCK.now(), anchorSim: S.CYCLICAL_CLOCK.now(), speed: 60, paused: false, watch: null, glide: null };
+    state.phase.life.sim = state.phase.life.real = S.CYCLICAL_CLOCK.now();
+    ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-rate'), "sped up in SANDBOX: the clock shown is the cosmos's");
     const life = [];
     for (let f = from; f <= 0.86; f += 0.02) {
-      at(f);
+      at(from + (f - from) / 60);
       for (let n = 0; n < O.PHASE_EVERY; n += 1) engine.step(state, v, env);
       const laid = O.galaxyValues(state, v);
       life.push({ f, stage: state.phase.place.stage, age: g.age ?? 0, holes: laid.holes, systems: laid.systems, glow: laid.glow, dwarfs: dwarfs(), size: holeSize() });
     }
     const stages = [...new Set(life.map((l) => l.stage))];
-    ok(stages.length >= 3, `its galaxy lives ${stages.join(' > ')} as the cycle moves on, read again inside it`);
+    ok(stages.length >= 3, `its galaxy lives ${stages.join(' > ')} as you speed time up, read again inside it`);
     const never = (key, way) => life.every((l, n) => n === 0 || (way > 0 ? l[key] >= life[n - 1][key] : l[key] <= life[n - 1][key]));
     ok(never('holes', 1), 'BLACK HOLES never fewer as it ages');
     ok(never('size', 1), 'and its holes never smaller (R3 grows them)');
     ok(never('systems', -1) && never('glow', -1), 'suns and glow never more');
     ok(never('dwarfs', 1) && life.at(-1).dwarfs > life[0].dwarfs, `dwarfs never fewer (${life[0].dwarfs} to ${life.at(-1).dwarfs})`);
     ok(life.at(-1).holes > life[0].holes && life.at(-1).systems < life[0].systems, 'and at the end more holes, fewer suns than when it was young');
+    cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: false };
     engine.action(state, 'wheel-out', v, env);
     settled(state, v, env);
   }
@@ -927,8 +950,19 @@ const settled = (state, values, env, most = 200) => {
     const z0 = state.galaxy.visit.zoom;
     ok(scale() === 1, 'pulled back round its sun: the readout says GALAXY');
     state.galaxy.visit.zoom = 1;
+    ok(scale() === 1, 'rolling in to its system, not there yet: GALAXY still');
+    state.galaxy.visit.shown = 1;
     ok(scale() === 2, 'the system framed: SYSTEM');
+    engine.step(state, v, env);
+    state.galaxy.visit.zoom = 1;
+    state.galaxy.visit.shown = 1;
     state.galaxy.visit.planet = 0;
+    state.galaxy.visit.arrive = 0.5;
+    ok(scale() === 2, 'on the way to one of its planets: SYSTEM');
+    state.galaxy.visit.system += 1;
+    ok(scale() === 1, "on the way to another system's planet: GALAXY");
+    state.galaxy.visit.system -= 1;
+    state.galaxy.visit.arrive = 1;
     ok(scale() === 3, 'at a planet: PLANET');
     const ours = readings().filter((r) => ['scale', 'galaxy-stage', 'galaxy-age', 'galaxy-years', 'galaxy-rate'].includes(r.id));
     ok(ours.length === 5 && ours.every((r) => r.quiet === true), "OMEGA's own readings are quiet: never drawn among the settings window's meters");
@@ -1171,6 +1205,7 @@ const settled = (state, values, env, most = 200) => {
   const made = G.MADE.count;
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.seed === seed, `the wheel dives into that dot's galaxy (${state.seed})`);
+  ok(engine.meters(state, v, env).find((r) => r.id === 'scale').value === 0, 'the dive under way: COSMOS still, until the galaxy is whole');
   ok(G.MADE.count === made, `and the dive made nothing: it found the galaxy made (${G.MADE.count - made} made)`);
   ok(state.galaxy.systems === G.enterGalaxy(seed).systems, 'the very systems made ahead');
   {
@@ -1182,7 +1217,33 @@ const settled = (state, values, env, most = 200) => {
   engine.action(state, 'wheel-out', v, env);
   settled(state, v, env);
   ok(state.rung === 'cosmos', 'and back out');
-  // The HOME dot: never made ahead.
+  // Made over frames, a small piece at a time: with a clock on which each look is a millisecond, a frame's 4 ms are 4 pieces.
+  {
+    const other = seed + 1;
+    const spec = { kind: 'spiral', heart: PL.HOME_HEART };
+    G.rememberGalaxy(other, spec);
+    let clock = 0;
+    const tick = () => (clock += 1);
+    ok(G.makeAhead(other) && !G.makeAhead(other), 'a galaxy asked for ahead, and not twice');
+    let frames = 0;
+    while (!G.workAhead(O.AHEAD_MS, tick) && frames < 9999) frames += 1;
+    ok(frames > 40 && frames < 9999, `it is made over ${frames} such frames (and HOME with it, if it was not)`);
+    const done = G.MADE.count;
+    const ahead = G.enterGalaxy(other);
+    G.leaveGalaxy(other);
+    const once = ST_STRUCT.buildGalaxy(other, spec);
+    ok(G.MADE.count === done && JSON.stringify(ahead.systems) === JSON.stringify(once.systems) && JSON.stringify(ahead.holes) === JSON.stringify(once.holes), 'the very galaxy made in one go, and found made');
+    // Half made, then dived into: the rest at once, the same one.
+    const third = seed + 2;
+    G.rememberGalaxy(third, spec);
+    G.makeAhead(third);
+    for (let n = 0; n < 10; n += 1) G.workAhead(O.AHEAD_MS, tick);
+    const half = G.enterGalaxy(third);
+    G.leaveGalaxy(third);
+    ok(JSON.stringify(half.systems) === JSON.stringify(ST_STRUCT.buildGalaxy(third, spec).systems), 'dived into half made, it is whole');
+    ok(O.WARM.drawn === O.WARM.most, `and the galaxies' drawing was warmed up meanwhile (${O.WARM.drawn} small pictures)`);
+  }
+  // The HOME dot: never asked for ahead (it is made whenever there is nothing else to make).
   const home = homeDot(cosmos);
   ok(home >= 0, 'a HOME dot');
   S.centreOnDot(cosmos, home, S.ZOOM.most);

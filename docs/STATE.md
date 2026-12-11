@@ -307,8 +307,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   at a time, back up after a quiet minute, never in the dead band; the + key at the deepest zoom dives into the dot nearest the middle; SKY SOUND (STARFIELD's, R1205-18) has its LOOK knob in OMEGA, off as it comes, and every galaxy carries its readings. Governor and keep built by the API lane (PORTABLE). Checks: dive
   section 7, sandbox section 6.
   Push 3 (2026-12-07): a dot's galaxy looks its own stage on its rails (`fate.ts`, `phase-layer.ts`, PORTABLE, from the API
-  lane): unlit dark, young brightest, then fewer and dimmer suns, more dwarfs, bigger holes (R3 `ageStars`), read again each
-  second, never frozen (D7); home always alive. The corner label names the scale (COSMOS, GALAXY, SYSTEM, PLANET), says
+  lane): unlit dark, young brightest, then fewer and dimmer suns, more dwarfs, bigger holes (R3 `ageStars`), never
+  frozen (D7); home always alive. Inside one its age goes at the clock shown (a day a second), or as far as you speed time up in
+  SANDBOX (2026-12-11). The corner label names the scale as you arrive at it (COSMOS, GALAXY, SYSTEM, PLANET; E P F stay the cosmos's), says
   `THIS GALAXY · <stage> · <years> IN`, and reads the galaxy's time rate (TIME at a day a second) inside one; OMEGA's label
   readings are `quiet` (the settings window's meters skip them). Check: dive section 8, 34 plants.
   Push 3b (2026-12-07): the stages are plain where a dive lands. Young is brighter than your own settings, spent is ash in the
@@ -316,7 +317,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   lensed hole that took it, or the dark-matter web. It is mixed in through the dither and gone by the SYSTEM scale. Check: dive
   section 9, phase check widened. D9 (a) (2026-12-07): the galaxy of the dot under the pointer is made ahead while it rests
   there at the deepest zoom, so the dive's first frame no longer pays the ~27 ms (`prefetch.ts`, `makeAhead`; dive section
-  10). Push 4 (2026-12-07): live gravity inside a galaxy. What POWERS adds pulls on everything else added (every pair, on
+  10); since 2026-12-11 made 4 ms a frame (`workAhead`), HOME too, and the galaxies' drawing warmed up meanwhile. Push 4 (2026-12-07): live gravity inside a galaxy. What POWERS adds pulls on everything else added (every pair, on
   the CPU, `live-step.ts`): 100 live bodies on the CPU path, more with the card path (not wired). `[ LIVE ]` counts them.
   Holding a body shows a dotted line where it flies if let go (`aim-path.ts` over `aim-ahead.ts`), built over frames at
   0.3 ms a frame. `[ < ]` takes the galaxy back 5 s a press (`sandbox-rewind.ts`). The count is coordinator-1206's rule: a
