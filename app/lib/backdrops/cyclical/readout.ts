@@ -111,3 +111,98 @@ export function galaxyLines(meters: readonly { id: string; value: number }[]): {
     live: live === undefined || !(live > 0) ? null : `[ LIVE ] ${Math.round(live)} ${Math.round(live) === 1 ? 'BODY' : 'BODIES'}`,
   };
 }
+
+/**
+ * The distance line (OMEGA-STRUCTURE part 5, Luke's "3a": a distance readout so you know where you are): one line that says
+ * where you are and how far, in light-years and AU, from quiet readings by id. It knows no engine: whoever publishes the
+ * readings (the cosmos's sim and each galaxy's dive wrapper) fills these ids, and a line missing a reading it needs is not
+ * drawn (`null`), never guessed:
+ *   scale        0 to 3, COSMOS GALAXY SYSTEM PLANET (`SCALES`)
+ *   view-ly      COSMOS: the width of the view, in light-years
+ *   place        COSMOS: the place of the view's middle, 0 VOID, 1 THREAD, 2 KNOT; `knot` its number (the hover label's)
+ *   home-ly      COSMOS: how far home is, in light-years; `home-in-view` above 0 while it is in the view
+ *   kind         inside a galaxy: 0 DWARF, 1 SPIRAL, 2 GIANT
+ *   galaxy-ly    GALAXY: the galaxy's width in light-years; `heart-suns` its heart's mass in suns (0: none)
+ *   heart-ly     SYSTEM and PLANET: light-years from the heart (a dwarf's: from the middle); `next-ly` to the next sun
+ *   sun-au       PLANET: AU from its sun
+ */
+export const KINDS = ['DWARF', 'SPIRAL', 'GIANT'] as const;
+export const PLACES = ['VOID', 'THREAD', 'KNOT'] as const;
+
+/** `n` in a unit: one decimal under 10 (`4.0`, `1.9`), whole numbers from 10 (`93`, `12`). */
+function figure(n: number): string {
+  return n < 9.95 ? n.toFixed(1) : String(Math.round(n));
+}
+
+/** Two significant figures with commas, from 1,000 (`26,000`, `6,900`); whole numbers under that (`300`). */
+function grouped(n: number): string {
+  if (n < 1000) return String(Math.round(n));
+  const step = 10 ** (Math.floor(Math.log10(n)) - 1);
+  return (Math.round(n / step) * step).toLocaleString('en-US');
+}
+
+/** A distance in light-years: `300 LY`, `26,000 LY`, `4.0 MILLION LY`, `93 BILLION LY`. */
+export function lyWords(ly: number): string {
+  if (ly >= 1e9) return `${figure(ly / 1e9)} BILLION LY`;
+  if (ly >= 999_500) return `${figure(ly / 1e6)} MILLION LY`;
+  return `${grouped(ly)} LY`;
+}
+
+/** A mass in suns: `900 SUNS`, `400 THOUSAND SUNS`, `4.0 MILLION SUNS`, `1.0 BILLION SUNS`. */
+export function sunsWords(suns: number): string {
+  if (suns >= 1e9) return `${figure(suns / 1e9)} BILLION SUNS`;
+  if (suns >= 1e6) return `${figure(suns / 1e6)} MILLION SUNS`;
+  if (suns >= 1e3) return `${figure(suns / 1e3)} THOUSAND SUNS`;
+  return `${Math.round(suns)} SUNS`;
+}
+
+/** A distance in AU: `0.45 AU`, `1.3 AU`, `26 AU`. */
+export function auWords(au: number): string {
+  return `${au < 1 ? au.toFixed(2) : figure(au)} AU`;
+}
+
+/** The line for the scale in view, or null when a reading it needs has not come. */
+export function whereLine(meters: readonly { id: string; value: number }[]): string | null {
+  const of = (id: string): number | null => {
+    const value = meters.find((meter) => meter.id === id)?.value;
+    return value === undefined || !Number.isFinite(value) ? null : value;
+  };
+  const scale = of('scale');
+  if (scale === null) return null;
+  const kindOf = of('kind');
+  const kind = kindOf === null ? null : (KINDS[kindOf] ?? null);
+  if (scale === 0) {
+    const view = of('view-ly');
+    if (view === null || !(view > 0)) return null;
+    const parts = [`VIEW ${lyWords(view)} ACROSS`];
+    const placeOf = of('place');
+    const place = placeOf === null ? null : (PLACES[placeOf] ?? null);
+    if (place !== null) {
+      const knot = of('knot');
+      parts.push(place === 'VOID' ? 'IN A VOID' : place === 'THREAD' ? 'ON A THREAD' : knot === null ? 'IN A KNOT' : `IN KNOT ${Math.round(knot)}`);
+    }
+    const home = of('home-ly');
+    if ((of('home-in-view') ?? 0) > 0) parts.push('HOME IN VIEW');
+    else if (home !== null) parts.push(`HOME ${lyWords(home)}`);
+    return parts.join(' · ');
+  }
+  if (scale === 1) {
+    const across = of('galaxy-ly');
+    const heart = of('heart-suns');
+    if (kind === null || across === null || heart === null) return null;
+    return `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
+  }
+  if (scale === 2 || scale === 3) {
+    const heart = of('heart-ly');
+    const from = heart === null || kind === null ? null : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
+    if (scale === 3) {
+      const au = of('sun-au');
+      if (au === null || !(au >= 0)) return null;
+      return from === null ? `${auWords(au)} FROM ITS SUN` : `${auWords(au)} FROM ITS SUN · ${from}`;
+    }
+    if (from === null) return null;
+    const next = of('next-ly');
+    return next === null ? from : `${from} · NEXT SUN ${lyWords(next)}`;
+  }
+  return null;
+}

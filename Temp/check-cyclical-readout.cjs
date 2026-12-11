@@ -166,4 +166,56 @@ const spreadLines = O.readoutAt(at15, 60, null, 4, false).panes;
 assert.ok(shown(at15).includes(esc(spreadLines[3])), 'the component shows the fourth');
 assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, `SPREAD: the four panes at four phases (${spreadLines.join(' / ')})`);
 
-console.log('check-cyclical-readout: OK (first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');
+// OMEGA-STRUCTURE part 5: the distance line (readout.ts `whereLine`), from fixed readings by id.
+{
+  const m = (pairs) => Object.entries(pairs).map(([id, value]) => ({ id, value }));
+  // The unit steps: LY, THOUSAND, MILLION, BILLION; AU.
+  const ly = [[300, '300 LY'], [6_912, '6,900 LY'], [26_347, '26,000 LY'], [100_000, '100,000 LY'], [999_999, '1.0 MILLION LY'], [4.04e6, '4.0 MILLION LY'], [17.2e6, '17 MILLION LY'], [1.9e9, '1.9 BILLION LY'], [93e9, '93 BILLION LY'], [12.4e9, '12 BILLION LY']];
+  for (const [n, want] of ly) assert.equal(O.lyWords(n), want, `${n} light-years in words`);
+  const suns = [[900, '900 SUNS'], [4e5, '400 THOUSAND SUNS'], [4e6, '4.0 MILLION SUNS'], [1.7e7, '17 MILLION SUNS'], [1e9, '1.0 BILLION SUNS']];
+  for (const [n, want] of suns) assert.equal(O.sunsWords(n), want, `${n} suns in words`);
+  for (const [n, want] of [[0.45, '0.45 AU'], [1.3, '1.3 AU'], [26.4, '26 AU']]) assert.equal(O.auWords(n), want, `${n} AU in words`);
+  // Each line of the design's table.
+  const lines = [
+    [{ scale: 0, 'view-ly': 93e9, place: 1, 'home-ly': 12e9 }, 'VIEW 93 BILLION LY ACROSS · ON A THREAD · HOME 12 BILLION LY'],
+    [{ scale: 0, 'view-ly': 1.9e9, place: 0, 'home-ly': 12e9 }, 'VIEW 1.9 BILLION LY ACROSS · IN A VOID · HOME 12 BILLION LY'],
+    [{ scale: 0, 'view-ly': 1.9e9, place: 2, knot: 7, 'home-ly': 12e9 }, 'VIEW 1.9 BILLION LY ACROSS · IN KNOT 7 · HOME 12 BILLION LY'],
+    [{ scale: 0, 'view-ly': 1.9e9, place: 2, knot: 7, 'home-ly': 0, 'home-in-view': 1 }, 'VIEW 1.9 BILLION LY ACROSS · IN KNOT 7 · HOME IN VIEW'],
+    [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6 }, 'SPIRAL · 100,000 LY ACROSS · HEART 4.0 MILLION SUNS'],
+    [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
+    [{ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8 }, 'GIANT · 140,000 LY ACROSS · HEART 600 MILLION SUNS'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEXT SUN 6,900 LY'],
+    [{ scale: 2, kind: 0, 'heart-ly': 9_000, 'next-ly': 6_900 }, '9,000 LY FROM THE MIDDLE · NEXT SUN 6,900 LY'],
+    [{ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }, '1.3 AU FROM ITS SUN · 26,000 LY FROM THE HEART'],
+    [{ scale: 3, kind: 0, 'sun-au': 1.3, 'heart-ly': 9_000 }, '1.3 AU FROM ITS SUN · 9,000 LY FROM THE MIDDLE'],
+  ];
+  for (const [readings, want] of lines) assert.equal(O.whereLine(m(readings)), want, `the line for ${JSON.stringify(readings)}`);
+  assert.ok(!/HOME 0/.test(O.whereLine(m(lines[3][0]))), 'home in view: no home distance shown');
+  // No line without its readings.
+  assert.equal(O.whereLine([]), null, 'no readings: no line');
+  assert.equal(O.whereLine(m({ scale: 0 })), null, 'cosmos without a view width: no line');
+  assert.equal(O.whereLine(m({ scale: 0, 'view-ly': 0 })), null, 'a zero view: no line');
+  assert.equal(O.whereLine(m({ scale: 1, kind: 1, 'galaxy-ly': 1e5 })), null, 'galaxy without its heart reading: no line');
+  assert.equal(O.whereLine(m({ scale: 1, 'galaxy-ly': 1e5, 'heart-suns': 4e6 })), null, 'galaxy without its kind: no line');
+  assert.equal(O.whereLine(m({ scale: 2, kind: 1 })), null, 'system without its distance: no line');
+  assert.equal(O.whereLine(m({ scale: 2, 'heart-ly': 5000 })), null, 'system without its kind: no line');
+  assert.equal(O.whereLine(m({ scale: 3, kind: 1, 'heart-ly': 5000 })), null, 'planet without its AU: no line');
+  assert.equal(O.whereLine(m({ scale: 0, 'view-ly': 93e9, 'home-ly': Number.NaN })), 'VIEW 93 BILLION LY ACROSS', 'a junk reading is left out');
+  // The component: its own line under the title, the clock and the galaxy line, above the time scale, never among the meters.
+  world.values = { readout: 'on', minutes: 60 };
+  world.meters = [{ id: 'entropy', value: 37, history: [] }, { id: 'potential', value: 100, history: [] }, { id: 'friction', value: 4, history: [] }, ...m({ scale: 0, 'view-ly': 93e9, place: 1, 'home-ly': 12e9 }).map((x) => ({ ...x, history: [] }))];
+  const text = O.whereLine(world.meters);
+  const withLine = shown(NOW);
+  const tag = `<div data-cyclical-where="">${esc(text)}</div>`;
+  assert.equal((withLine.match(/data-cyclical-where/g) ?? []).length, 1, 'the line once');
+  const clockEnd = withLine.indexOf('</div>', withLine.indexOf('data-cyclical-clock'));
+  assert.ok(withLine.includes(tag) && withLine.indexOf(tag) === clockEnd + '</div>'.length, 'its own div straight under the clock line, not among the meters');
+  assert.ok(withLine.indexOf(tag) < withLine.indexOf('data-time-scale'), 'above the time scale');
+  assert.ok(!/<div data-cyclical-clock="">[^<]*VIEW/.test(withLine), 'the clock and meters line does not carry it');
+  assert.ok(withLine.startsWith(LABEL) && withLine.includes('max-sm:hidden'), 'inside the label, which is hidden under 640 wide');
+  // It follows the scale: COSMOS with no view reading draws none.
+  world.meters = world.meters.filter((x) => x.id !== 'view-ly');
+  assert.ok(!shown(NOW).includes('data-cyclical-where'), 'no readings for the scale: no line drawn');
+}
+
+console.log('check-cyclical-readout: OK (distance line: every line of the table from fixed readings, the unit steps, none without its readings, under the clock inside the label; first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');

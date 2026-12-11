@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 setTimeout(() => process.exit(3), 5 * 60_000).unref();
 const FILE = path.join(__dirname, '..', 'cyclical-readout', 'components', 'backdrops', 'CyclicalReadout.js');
 const SCALE_FILE = path.join(__dirname, '..', 'cyclical-readout', 'lib', 'backdrops', 'shared', 'time-scale.js');
+const READOUT_FILE = path.join(__dirname, '..', 'cyclical-readout', 'lib', 'backdrops', 'cyclical', 'readout.js');
 const MUTATIONS = [
   { name: 'READOUT OFF ignored', from: "values.readout !== 'off'", to: 'true' },
   { name: 'shown on any background', from: "id === 'cyclical' ? (0, store_1.backdropValues)('cyclical') : null", to: "(0, store_1.backdropValues)('cyclical')", also: ["const ours = id === 'cyclical' && ", 'const ours = '] },
@@ -22,10 +23,22 @@ const MUTATIONS = [
   { name: 'the time scale shows the bare number', from: '(0, time_scale_1.scaleWords)(', to: 'String(' },
   { name: 'the time scale ignores the CYCLE length', from: '(sandbox.clock, real, minutes)', to: '(sandbox.clock, real, 60)' },
   { name: 'the time scale not dimmed', from: 'className: "time-scale"', to: 'className: "time-scale-off"' },
+  // OMEGA-STRUCTURE part 5: the distance line.
+  { file: READOUT_FILE, name: 'wrong unit: billions read as millions', from: '} BILLION LY`', to: '} MILLION LY`' },
+  { file: READOUT_FILE, name: 'wrong unit: thousand suns read as millions', from: '} THOUSAND SUNS`', to: '} MILLION SUNS`' },
+  { file: READOUT_FILE, name: 'AU read as LY', from: "} AU`;", to: "} LY`;" },
+  { file: READOUT_FILE, name: 'home distance shown while home is in view', from: "(of('home-in-view') ?? 0) > 0", to: 'false' },
+  { file: READOUT_FILE, name: 'a cosmos line without its view width', from: 'if (view === null || !(view > 0))\n            return null;', to: '' },
+  { file: READOUT_FILE, name: 'a galaxy line without its heart reading', from: 'if (kind === null || across === null || heart === null)', to: 'if (false)' },
+  { file: READOUT_FILE, name: 'a dwarf is shown a heart', from: "kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'", to: "'THE HEART'" },
+  { file: READOUT_FILE, name: 'the court line drops the next sun', from: 'return next === null ? from :', to: 'return true ? from :' },
+  { name: 'the line drawn among the meters', from: 'children: lines.status', to: "children: lines.status + ' · ' + (where ?? '')" },
+  { name: 'the line drawn under the time scale', from: 'inside.galaxy === null ? null', to: 'where === null ? null : (0, jsx_runtime_1.jsx)("div", { "data-time-scale-after": "", children: where })' },
+  { name: 'the line not drawn at all', from: 'where === null ? null : (0, jsx_runtime_1.jsx)("div", { "data-cyclical-where": "", children: where })', to: 'null' },
   { file: SCALE_FILE, name: 'the scale drops its one decimal', from: 'n.toFixed(1)', to: 'n.toFixed(0)' },
   { file: SCALE_FILE, name: 'an ease over 1 speeds time up', from: 'Math.min(1, Math.max(0, ease))', to: 'Math.max(0, ease)' },
 ];
-const originals = new Map([FILE, SCALE_FILE].map((file) => [file, fs.readFileSync(file, 'utf8')]));
+const originals = new Map([FILE, SCALE_FILE, READOUT_FILE].map((file) => [file, fs.readFileSync(file, 'utf8')]));
 let bad = 0;
 try {
   for (const m of MUTATIONS) {

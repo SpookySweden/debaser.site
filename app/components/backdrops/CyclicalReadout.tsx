@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { CYCLE_MINUTES } from '../../lib/backdrops/cyclical/cycle';
-import { galaxyLines, readoutAt } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, readoutAt, whereLine } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -69,6 +69,8 @@ export default function CyclicalReadout() {
   const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
   // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
   const inside = galaxyLines(meters);
+  // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
+  const where = whereLine(meters);
   return (
     <>
       {extras}
@@ -76,6 +78,7 @@ export default function CyclicalReadout() {
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         <div data-cyclical-clock="">{lines.status}</div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
+        {where === null ? null : <div data-cyclical-where="">{where}</div>}
         {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
         <div className="time-scale" data-time-scale="">
           {scaleWords(inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
