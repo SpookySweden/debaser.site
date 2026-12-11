@@ -3360,7 +3360,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (!moons || rad < 0.6) continue;
       for (const moon of planet.moons) {
         if (drawn >= MOST_DRAWN) break;
-        placeOnOrbit(moon, simTime(state), moonAt);
+        // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
+        placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;

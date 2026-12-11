@@ -778,6 +778,43 @@ const size = 0.5 + 0.5 * V.size;
       }
     }
   }
+  // FARTHER OUT, SLOWER: a moon's pace is its rail's own times (how many times as far out it is drawn) to the power of -1.5.
+  {
+    const [k, p] = moony[0];
+    const state = living();
+    state.systems = state.systems.slice();
+    state.systems[k] = { ...state.systems[k], planets: state.systems[k].planets.map((q) => ({ ...q, moons: [] })) };
+    ST.goTo(state, k, clear, p);
+    run(state, mid, 220, clear);
+    for (let n = 0; n < 200 && !((ST.terrainAway(state) ?? 9) > 2.4); n += 1) {
+      engine.action(state, 'wheel-out', clear, mid);
+      run(state, still, 8, clear);
+    }
+    const planet = state.systems[k].planets[p];
+    const a = planet.radius * 2.2 + 0.35;
+    const slower = ((planet.radius * (0.5 + 0.5 * clear.size) * 2.6) / a) ** -1.5;
+    const none = shot(state);
+    const at = (m0, n) => {
+      planet.moons.push({ a, e: 0, px: 1, py: 0, pz: 0, qx: 0, qy: 0.5, qz: Math.sqrt(0.75), m0, n, radius: 0.12, tone: 0.3 });
+      const picture = shot(state);
+      planet.moons.length = 0;
+      return picture;
+    };
+    const unlike = (x, y) => x.reduce((sum, v, i) => sum + (v === y[i] ? 0 : 1), 0);
+    const t = ST.simTime(state);
+    let seen = 0;
+    let wrong = 0;
+    let fast = 0;
+    for (let n = 0; n < 12; n += 1) {
+      const m0 = (n / 12) * Math.PI * 2;
+      const here = at(m0 - 0.5 * t * slower, 0.5);
+      if (unlike(here, none) < 30) continue;
+      seen += 1;
+      if (unlike(here, at(m0, 0)) > 4) wrong += 1;
+      if (unlike(here, at(m0 + 0.5 * t * (1 - slower), 0)) > 20) fast += 1;
+    }
+    ok(slower < 0.6 && t > 1 && seen > 2 && wrong === 0 && fast > 0, `a moon drawn farther out goes round as slowly as one there would (${wrong} of ${seen} places wrong; ${slower.toFixed(2)} of its rail's pace)`);
+  }
   ok(hidden + over >= 500 && over === 0, `through the terrain camera a moon behind the planet is never drawn over its ground (${over} of ${hidden + over} places)`);
   ok(shown > 0, `... and one in the sky is in it (${shown})`);
   ok(most < (W * H) / 10, `... a moon, and not a wall: it goes round outside the ground it was half in (${((100 * most) / (W * H)).toFixed(1)}% of the screen at the most)`);
