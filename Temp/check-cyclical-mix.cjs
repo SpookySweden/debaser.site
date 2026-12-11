@@ -5,7 +5,8 @@
  * What the sky draws, not what the code says. Each system of four galaxies, alone (its sun, planets and moons), close up and
  * from afar: drawn in MIX it is SKY's picture or RAINBOW's, cell for cell, never a blend of the two (a rainbow sun with SKY
  * planets), and the same one close and far. About one in 50 is RAINBOW's; in a galaxy marked as inside a sealed vault
- * (`inVault`) about one in four.
+ * (`inVault`) about one in four. And on the web: the galaxies inside dark matter's sealed vaults, found here from its own
+ * vaults, are the ones `dotInVault` names, and a dive into one lands in a galaxy with one system in four RAINBOW.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/mix.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts app/lib/ui/themes.ts --outDir Temp/cyclical-mix-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -118,4 +119,56 @@ const vault = census(GALAXIES[0], true);
 const vaultShare = vault.wild / vault.told;
 assert.ok(vaultShare > 0.15 && vaultShare < 0.38, `inside a vault about one in four (${vault.wild} of ${vault.told})`);
 console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault.told / Math.max(1, vault.wild)).toFixed(1)})`);
+
+/* ------------------------------------------------------------------ the vaults on the web, by the dive */
+// Which galaxies are in a vault is worked out here from dark matter's own vaults (`vaultsOf`, `vaultAt`, `vaultRing`), then
+// dived into the way a click does (`dive`): the galaxy it lands in keeps one system in four RAINBOW, one outside one in 50.
+{
+  const S = at('cyclical/sim.js');
+  const C = at('cyclical/cycle.js');
+  const D = at('cyclical/darkmatter.js');
+  const R = at('cyclical/rails.js');
+  S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + (158 + 0.3) * 3_600_000;
+  const wide = { ...env, w: 640, h: 360 };
+  const ov = K.parseValues(CYCLICAL_DEF, {});
+  const omega = O.omegaEngine.init(wide, ov);
+  S.cyclicalEngine.step(omega.cosmos, ov, wide);
+  const { cycle, rails } = omega.cosmos;
+  assert.ok(rails.f >= D.OPENING.sealed, `the vaults are sealed at this moment (${rails.f})`);
+  const reach = D.vaultRing(1) / Math.max(640 / R.W, 360 / R.H);
+  const short = (d, span) => d - span * Math.round(d / span);
+  const sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && rails.holeMass[v.wakes] > 0)).map((v) => D.vaultAt(v, cycle, rails));
+  const gap = (dot) => Math.min(...sealed.map((a) => Math.hypot(short(rails.matterX[dot] - a.x, R.W), short(rails.matterY[dot] - a.y, R.H))));
+  const inside = [];
+  const outside = [];
+  for (let dot = 0; dot < cycle.matter.n; dot += 1) {
+    if (rails.matterIn[dot] === 1) continue;
+    const g = gap(dot);
+    if (g < reach * 0.8) inside.push(dot);
+    else if (g > reach * 3) outside.push(dot);
+  }
+  assert.ok(sealed.length > 5 && inside.length >= 4, `galaxies lie inside the sealed vaults (${inside.length} in ${sealed.length} vaults)`);
+  for (const dot of inside) assert.ok(O.dotInVault(omega.cosmos, dot), `dot ${dot}, inside a vault's ring, is in a vault`);
+  for (let n = 0; n < outside.length; n += 97) assert.ok(!O.dotInVault(omega.cosmos, outside[n]), `dot ${outside[n]}, far from every vault, is not in one`);
+  const dived = (dots) => {
+    let [wild, told] = [0, 0];
+    for (const dot of dots) {
+      O.dive(omega, dot, ov, wide);
+      const sky = omega.galaxy;
+      assert.ok(sky !== null, `dived into dot ${dot}`);
+      for (const system of sky.systems) {
+        told += 1;
+        if (M.wildAt(sky, system)) wild += 1;
+      }
+    }
+    return { wild, told };
+  };
+  const pick = (dots, count) => Array.from({ length: count }, (_, n) => dots[Math.floor(((n + 0.5) / count) * dots.length)]);
+  const inVaults = dived(pick(inside, 3));
+  const outVaults = dived(pick(outside, 3));
+  const [a, b] = [inVaults.wild / inVaults.told, outVaults.wild / outVaults.told];
+  assert.ok(a > 0.15 && a < 0.38, `dived into a vault: about one system in four RAINBOW (${inVaults.wild} of ${inVaults.told})`);
+  assert.ok(b > 1 / 120 && b < 1 / 22, `dived outside the vaults: about one in 50 (${outVaults.wild} of ${outVaults.told})`);
+  console.log(`The web: ${inside.length} galaxies in ${sealed.length} sealed vaults; dived into three, ${inVaults.wild} of ${inVaults.told} systems RAINBOW (one in ${(inVaults.told / Math.max(1, inVaults.wild)).toFixed(1)}); into three outside, ${outVaults.wild} of ${outVaults.told}`);
+}
 console.log('check-cyclical-mix: ok');

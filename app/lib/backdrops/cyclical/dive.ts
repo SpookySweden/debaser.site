@@ -29,6 +29,9 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, dragCyclical, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
+import { DARK, OPENING, vaultAt, vaultRing, vaultsOf } from './darkmatter';
+import { H, W } from './rails';
+import { inVault } from '../starfieldplus/mix';
 
 /**
  * CYCLICAL OMEGA's dive (SPEC-starfield-3, push 2a; Luke, 2026-12-06: "cyclical omega is supposed to be a new itteration of
@@ -313,6 +316,29 @@ function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase
   return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
 }
 
+/** The screen, in cells, a vault's ring is measured on: the widest view of the usual one (dark matter's `HOW.area`). */
+const VAULT_SCREEN = { w: 640, h: 360 };
+/**
+ * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lies inside one of
+ * dark matter's sealed vaults now, within its ring as the widest view draws it. Its systems are then RAINBOW one in four, not
+ * one in 50 (`../starfieldplus/mix.ts`). None while the vaults are not drawn (the old grey look, before they seal) nor where
+ * a vault's hole has woken.
+ */
+export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
+  const { cycle, rails } = cosmos;
+  if (DARK.look !== 'unseen' || rails.f < OPENING.sealed || dot < 0 || dot >= cycle.matter.n) return false;
+  const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
+  const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
+  for (const v of vaultsOf(cycle)) {
+    if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
+    const at = vaultAt(v, cycle, rails);
+    const dx = x - at.x - W * Math.round((x - at.x) / W);
+    const dy = y - at.y - H * Math.round((y - at.y) / H);
+    if (dx * dx + dy * dy < reach * reach) return true;
+  }
+  return false;
+}
+
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */
 function galaxyRate(values: Values): number {
   return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
@@ -557,6 +583,7 @@ function standOf({ cosmos }: OmegaState, dot: number, seed: number, values: Valu
   const place = dotPlace(cosmos, dot, values);
   const { laid, age } = layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
+  inVault(galaxy, dotInVault(cosmos, dot));
   // The suns SYSTEMS shows (STARFIELDPLUS draws the first that many: the phase's count).
   const asked = typeof laid.systems === 'number' ? laid.systems : galaxy.systems.length;
   const k = sunOf(cosmos.cycle.matter, dot, seed, Math.max(1, Math.min(galaxy.systems.length, Math.round(asked))));
@@ -1013,6 +1040,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   const place = dot >= 0 ? dotPlace(cosmos, dot, values) : saved.place;
   const { laid, age } = place === null ? { laid: values, age: undefined } : layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
+  inVault(galaxy, dotInVault(cosmos, dot));
   const on = putBack(galaxy, saved, part.bodies);
   const visit = saved.visit;
   const to = visit === null ? undefined : galaxy.systems[visit.system];
