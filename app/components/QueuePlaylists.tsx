@@ -260,8 +260,9 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
                       const songTitle = item.from?.title ?? titleOf(item);
                       return (
                       <li key={item.trackId} className="flex flex-col" data-playlist-item>
-                        <div className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate" title={titleOf(item)}>
+                        {/* The name keeps room to be read: where the keys leave it too little, they go on the next line. */}
+                        <div className="flex flex-wrap items-center gap-x-2">
+                        <span className="min-w-32 flex-1 truncate" title={titleOf(item)} data-playlist-item-name>
                           {titleOf(item)}
                         </span>
                         <KeptMark ask={{ thingId: (item.link === undefined ? null : youtubeThingOf(item.link.url)) ?? item.trackId, url: item.link?.url ?? null }} />

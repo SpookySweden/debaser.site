@@ -33,6 +33,11 @@
  *      room (which takes a row's video online, and can't be reached offline), no frame; pausing it there pauses it (the
  *      MEDIA window's no-preview rule reads that player).
  *   k. [ SIGN OUT ] in the ACCOUNT window stops the bar and the floating player, and the keep's blob addresses no longer read.
+ *   l. the QUEUE window (R1206-22), your room's queue seeded into the mock's own store: KEPT on the kept song, the kept video
+ *      and the YouTube entry kept as SONG ONLY, not on the two not kept; with no connection, the bar's NEXT passes over the
+ *      YouTube entry not kept and plays the SONG ONLY one in the bar, from the keep, no frame (your room's `takeNext`).
+ *   m. a playlist row (R1206-14): its name reads in full beside its keys at 1366 and 390; at 390 an open row with KEPT and
+ *      MATCH fits, nothing sideways.
  *   f. [ FREE SPACE ] asks first, then empties the folder (read back: no file left) and the window says nothing is kept.
  * Pictures at 1366 in the shots folder.
  */
@@ -64,13 +69,16 @@ const KB = 1024;
 const YT = 'harbourSng1';
 const YT_BAD = 'privateVid1';
 /** Each file's bytes, by the address or job it is fetched from. */
-const SIZES = { [YT]: 300 * KB, ia: 200 * KB, walk: 100 * KB, tide: 150 * KB, more: 250 * KB };
+const SIZES = { [YT]: 300 * KB, ia: 200 * KB, walk: 100 * KB, tide: 150 * KB, more: 250 * KB, shelf: 300 * KB };
 /** Push 2's MEDIA rows (app/lib/web/mock-web-repository.ts): an Archive recording kept, one not, a YouTube video kept. */
 const IA_KEPT = 'principlesofscientificmanagement_2610_librivox';
 const IA_NOT = 'burningofrome_2610_librivox';
 const YT_KEPT = 'H5TGt-susIY';
 const AUDIO_BYTES = 120 * KB;
 const VIDEO_BYTES = 50 * KB;
+/** A YouTube video kept as SONG ONLY (step l), its own length so it is known by it. */
+const YT_SONG = 'songOnly_01';
+const SONG_BYTES = 80 * KB;
 /** WAV at 8000 bytes a second (8-bit mono): a file of `size` bytes really plays, for (size - 44) / 8000 seconds. */
 function wav(size) {
   const bytes = Buffer.alloc(size, 128);
@@ -123,11 +131,14 @@ function seed({ owner, yt, ytBad }) {
 const asks = [];
 const jobPolls = {};
 let offSite = 0;
+/** What was asked of other computers (all cut): its kind and address, so a step can say which. */
+const offAsks = [];
 
 async function open(browser) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   await context.route((url) => !['localhost', '127.0.0.1'].includes(url.hostname), (route) => {
     offSite += 1;
+    offAsks.push({ kind: route.request().resourceType(), url: route.request().url() });
     return route.abort();
   });
   // The songs' own addresses (the Archive track's play address, the site's songs): answered here with bytes of a known size.
@@ -304,7 +315,7 @@ async function playsEverywhere(page, context) {
     const all = JSON.parse(window.localStorage.getItem('debaser.audio.library.v1'));
     all[owner].playlists.push({ id: `${owner}:KEEP-MIXED`, ownerId: owner, name: 'Keep Mixed', createdAt: at, items: [
       { trackId: 'song:long-walk', addedAt: at, link: { url: `${origin}/drive-audio/walk.wav`, kind: 'audio', title: 'Long Walk' } },
-      { trackId: 'song:tide', addedAt: at, link: { url: `${origin}/drive-audio/tide.wav`, kind: 'audio', title: 'Tide Song' } },
+      { trackId: 'song:tide', addedAt: at, link: { url: `${origin}/drive-audio/tide.wav`, kind: 'audio', title: 'Tide Song' }, from: { title: 'Tide Song', artist: 'The Shore' }, fit: { score: 88, reasons: ['THE SAME LENGTH'] }, alts: [{ id: 'altVideo_01', title: 'Tide Song (live)', channel: 'The Shore', source: 'youtube', score: 71, reasons: ['LIVE'] }] },
       { trackId: 'web:internet_archive:oldtunes:2', addedAt: at, link: { url: '/api/web/audio/internet_archive/oldtunes/2', kind: 'audio', title: 'Old Tune' } },
     ] });
     window.localStorage.setItem('debaser.audio.library.v1', JSON.stringify(all));
@@ -328,14 +339,16 @@ async function playsEverywhere(page, context) {
   await page.waitForFunction(() => document.querySelectorAll('[data-kept-mark]').length >= 2, null, { timeout: 15000 });
   assert.deepEqual([await kept.locator('[data-kept-mark]').count(), await notKept.locator('[data-kept-mark]').count(), await video.locator('[data-kept-mark]').count()], [1, 0, 1], 'KEPT on the kept recording and the kept video, not on the other');
   const fileOf = (id) => `GET /api/web/audio/internet_archive/${id}/0`;
-  const offBefore = offSite;
+  const offBefore = offAsks.length;
   const startedAt = Date.now();
   await kept.scrollIntoViewIfNeeded();
   await playRow(kept);
   const one = await playingFromKeep(page, 'audio', 'g. the kept recording');
   assert.ok(Math.abs(one.length - secondsOf(AUDIO_BYTES)) < 0.5, `the kept file is the one playing (${one.length} s)`);
   assert.ok(!asks.includes(fileOf(IA_KEPT)), `its file was not asked for (${JSON.stringify(asks.slice(-4))})`);
-  assert.equal(offSite, offBefore, 'and nothing off this computer');
+  // MEDIA's other rows may still be loading their pictures: anything else asked of another computer is the play's.
+  const offNow = offAsks.slice(offBefore).filter((one) => one.kind !== 'image');
+  assert.deepEqual(offNow, [], 'and nothing off this computer but pictures of other rows');
   let played = null;
   for (let tries = 0; tries < 20 && !(played !== null && Date.parse(played) >= startedAt - 1000); tries += 1) {
     played = (await rawIndex(page)).find((entry) => entry.thingId === `internet_archive:${IA_KEPT}`)?.playedAt ?? null;
@@ -343,7 +356,7 @@ async function playsEverywhere(page, context) {
   }
   assert.ok(played !== null && Date.parse(played) >= startedAt - 1000, `its playedAt is now (${played})`);
   await page.screenshot({ path: join(SHOTS, 'plays-from-keep-1366.png') });
-  pass('g. KEPT marks on a playlist\'s kept songs and MEDIA\'s kept rows only; PLAY on the kept recording: it plays from the browser (a blob address, its time moving), its file not asked for, nothing off this computer, its playedAt now');
+  pass('g. KEPT marks on a playlist\'s kept songs and MEDIA\'s kept rows only; PLAY on the kept recording: it plays from the browser (a blob address, its time moving), its file not asked for, nothing off this computer but pictures, its playedAt now');
 
   // h. The connection drops mid-listen.
   await notKept.scrollIntoViewIfNeeded();
@@ -418,6 +431,95 @@ async function playsEverywhere(page, context) {
   pass('k. signing out lets the keep go: the bar and the floating player stop, the recording\'s and the video\'s blob addresses no longer read');
 }
 
+/** l. The QUEUE window's KEPT marks, and your room's queue playing the keep with no connection (takeNext). */
+async function queueWindow(page, context) {
+  await profile(page);
+  await putInKeep(page, { thingId: `youtube:${YT_SONG}`, form: 'audio', title: 'Song Only', url: `https://www.youtube.com/watch?v=${YT_SONG}`, bytes: SONG_BYTES, file: 'drive-kept-song-only.wav' });
+  await page.waitForFunction((owner) => (JSON.parse(window.localStorage.getItem('debaser.watch.v1') ?? '{}').rooms ?? []).some((room) => room.origin === 'music' && room.originalHostId === owner), OWNER.id, { timeout: 30000 });
+  const fill = (rows) =>
+    page.evaluate(({ owner, rows }) => {
+      const all = JSON.parse(window.localStorage.getItem('debaser.watch.v1'));
+      const room = all.rooms.find((one) => one.origin === 'music' && one.originalHostId === owner);
+      const at = new Date().toISOString();
+      all.queue = all.queue.filter((entry) => entry.roomId !== room.id);
+      all.rooms = all.rooms.map((one) => (one.id === room.id ? { ...one, currentEntryId: null, isPlaying: false } : one));
+      rows.forEach((link, position) => all.queue.push({ id: crypto.randomUUID(), roomId: room.id, position, inQueue: true, mediaItemId: null, link, series: null, addedBy: owner, addedAt: at, playedAt: null, playIndex: null }));
+      window.localStorage.setItem('debaser.watch.v1', JSON.stringify(all));
+    }, { owner: OWNER.id, rows });
+  await fill([
+    { url: 'https://www.youtube.com/watch?v=notKeptVid1', kind: 'youtube', title: 'A Video Not Kept' },
+    { url: `https://www.youtube.com/watch?v=${YT_SONG}`, kind: 'youtube', title: 'Song Only' },
+    { url: `/api/web/audio/internet_archive/${IA_KEPT}/0`, kind: 'audio', title: 'A Kept Recording' },
+    { url: `/api/web/audio/internet_archive/${IA_NOT}/0`, kind: 'audio', title: 'A Recording Not Kept' },
+    { url: `https://www.youtube.com/watch?v=${YT_KEPT}`, kind: 'youtube', title: 'A Kept Video' },
+  ]);
+  // The bar's keys rest while the site's shelf is empty (the mock's is): one song on it, as the site has.
+  await page.evaluate(() => window.localStorage.setItem('debaser.audio.mock.v1', JSON.stringify({ version: 1, tracks: [{ id: 'shelf-song', title: 'SHELF SONG', credit: 'THE DRIVE', kind: 'TEST', src: `${window.location.origin}/drive-audio/shelf.wav`, length: '0:10', tags: [], folderPath: null, shelf: 'bucket' }] })));
+  await page.goto(`${BASE}/forum?queues=1`, { waitUntil: 'domcontentloaded' });
+  const rows = page.locator('[data-dock-window="queue"] [data-watch-queue] [data-queue-state]');
+  await rows.nth(4).waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector('[data-dock-window="queue"] [data-kept-mark]') !== null, null, { timeout: 15000 }).catch(() => undefined);
+  await sleep(800);
+  await page.screenshot({ path: join(SHOTS, 'queue-kept-marks-1366.png') });
+  const marks = await rows.evaluateAll((all) => all.map((row) => row.querySelector('[data-kept-mark]') !== null));
+  assert.deepEqual(marks, [false, true, true, false, true], `l. KEPT on the SONG ONLY video, the kept recording and the kept video only (${JSON.stringify(marks)})`);
+  const cut = await rows.evaluateAll((all) => all.map((row) => [...row.children].every((one) => one.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1)));
+  assert.ok(cut.every(Boolean), 'and no row runs out of the window');
+  await page.waitForFunction(() => document.querySelector('button[aria-label="Next track"]')?.disabled === false, null, { timeout: 15000 });
+  // The site's song plays (the bar's key: PLAY repeats it, a second press ends the repeat), then the connection drops: the
+  // bar goes on to your room's queue.
+  const key = page.locator('button[aria-label="Next track"]').locator('xpath=preceding-sibling::span[1]//button');
+  await key.click();
+  await page.waitForFunction(() => [...document.querySelectorAll('audio'), ...(window.__driveMedia ?? [])].some((one) => /shelf/.test(one.currentSrc) && !one.paused && one.currentTime > 1), null, { timeout: 15000 });
+  await key.click();
+  assert.equal(((await key.textContent()) ?? '').replace(/[^A-Za-z]/g, ''), 'Playing', 'the bar plays, not repeating');
+  await context.setOffline(true);
+  const song = await playingFromKeep(page, 'audio', 'l. the queue, offline');
+  assert.ok(Math.abs(song.length - secondsOf(SONG_BYTES)) < 0.5, `the SONG ONLY video plays in the bar (${song.length} s)`);
+  assert.equal(await page.locator('iframe[src*="youtube"]').count(), 0, 'no YouTube frame');
+  const on = await page.evaluate((owner) => {
+    const all = JSON.parse(window.localStorage.getItem('debaser.watch.v1'));
+    const room = all.rooms.find((one) => one.origin === 'music' && one.originalHostId === owner);
+    return all.queue.find((entry) => entry.id === room.currentEntryId)?.link?.title ?? null;
+  }, OWNER.id);
+  assert.equal(on, 'Song Only', 'and it is what your room has on: the video not kept was passed over');
+  await context.setOffline(false);
+  await sleep(1000);
+  await fill([]);
+  pass('l. the QUEUE window: KEPT on the kept song, the kept video and the SONG ONLY one, on nothing else; the connection dropped under a song, the bar passes over the video not kept and plays the SONG ONLY one from the keep, no frame');
+}
+
+/** m. A playlist row (R1206-14): its name reads in full beside its keys; at 390 an open one with KEPT and MATCH fits. */
+async function playlistRow(page) {
+  await profile(page);
+  const uncut = () =>
+    page.evaluate(() => [...document.querySelectorAll('[data-playlist] [data-playlist-open]')].map((one) => ({ name: one.textContent.trim(), cut: one.scrollWidth > one.clientWidth + 1, width: Math.round(one.getBoundingClientRect().width) })));
+  const wide = await uncut();
+  assert.ok(wide.length >= 3 && wide.every((one) => !one.cut), `m. every playlist's name in full at 1366 (${JSON.stringify(wide)})`);
+  await page.screenshot({ path: join(SHOTS, 'playlist-names-1366.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await profile(page);
+  const mixed = page.locator('[data-playlist="Keep Mixed"]');
+  await mixed.locator('[data-playlist-open]').click();
+  const tide = mixed.locator('[data-playlist-item]').nth(1);
+  await tide.locator('[data-kept-mark]').waitFor({ timeout: 15000 });
+  await tide.locator('[data-playlist-match]').waitFor({ timeout: 15000 });
+  await mixed.scrollIntoViewIfNeeded();
+  await sleep(500);
+  const narrow = await uncut();
+  const look = await page.evaluate(() => {
+    const row = document.querySelectorAll('[data-playlist="Keep Mixed"] [data-playlist-item]')[1];
+    const name = row.querySelector('[data-playlist-item-name]') ?? row.querySelector('span');
+    return { page: document.documentElement.scrollWidth, row: Math.round(row.getBoundingClientRect().right), name: Math.round(name.getBoundingClientRect().width), nameCut: name.scrollWidth > name.clientWidth + 1, words: row.innerText.replace(/\s+/g, ' ') };
+  });
+  await page.screenshot({ path: join(SHOTS, 'playlist-row-390.png') });
+  assert.ok(look.name >= 120 && !look.nameCut, `m. at 390 the song's name is there to read (${JSON.stringify(look)})`);
+  assert.equal(look.page, 390, `m. at 390 nothing scrolls sideways (${JSON.stringify(look)})`);
+  assert.ok(narrow.every((one) => !one.cut), `m. every playlist's name in full at 390 (${JSON.stringify(narrow)})`);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  pass(`m. a playlist's name reads in full beside its keys at 1366 (${wide.map((one) => one.width).join(', ')} px) and 390 (${narrow.map((one) => one.width).join(', ')} px); at 390 an open row, KEPT and MATCH, page 390 wide: ${JSON.stringify(look)}`);
+}
+
 async function run(browser) {
   const { context: browserContext, page } = await open(browser);
   await profile(page);
@@ -490,11 +592,21 @@ async function run(browser) {
   await page.screenshot({ path: join(SHOTS, 'made-room-1366.png') });
   pass('e. the shrunk room: One More kept, Harbour Song let go ("1 SONG MADE ROOM: HARBOUR SONG", key and window); Private One NOT KEPT with yt-dlp\'s words');
 
-  try {
-    await playsEverywhere(page, browserContext);
-  } catch (failure) {
-    await page.screenshot({ path: join(SHOTS, 'failed-1366.png') }).catch(() => undefined);
-    throw failure;
+  // Each on its own: one that fails is said, and the rest still run.
+  for (const [name, step] of [['g-k', playsEverywhere], ['l', queueWindow], ['m', playlistRow]]) {
+    try {
+      await step(page, browserContext);
+    } catch (failure) {
+      await page.screenshot({ path: join(SHOTS, `failed-${name}-1366.png`) }).catch(() => undefined);
+      failed.push(`${name}: ${String(failure.message ?? failure).split('\n').slice(0, 12).join(' ')}`);
+      console.log(`  STOPPED ${name}: ${String(failure.stack ?? failure).slice(0, 1600)}`);
+      await browserContext.setOffline(false).catch(() => undefined);
+      await page.setViewportSize({ width: 1366, height: 900 }).catch(() => undefined);
+      await page.evaluate((owner) => {
+        const key = 'debaser.auth.mock.v1';
+        window.localStorage.setItem(key, JSON.stringify({ ...JSON.parse(window.localStorage.getItem(key)), sessionUserId: owner }));
+      }, OWNER.id).catch(() => undefined);
+    }
   }
   await profile(page);
   await page.keyboard.press('Control+j');
@@ -503,7 +615,7 @@ async function run(browser) {
   // f. FREE SPACE asks first, then empties the folder.
   await kept.locator('[data-kept-free]').click();
   assert.equal(await kept.locator('[data-kept-free]').getAttribute('data-asking'), '', 'the first press asks');
-  assert.equal((await folder(page)).length, 5, 'and lets nothing go yet (the 3 songs, the recording and the video)');
+  assert.equal((await folder(page)).length, 6, 'and lets nothing go yet (the 3 songs, the recording, the video and the SONG ONLY one)');
   await kept.locator('[data-kept-free]').click();
   await kept.locator('[data-kept-empty]').waitFor({ timeout: 15000 });
   assert.deepEqual(await folder(page), [], 'the folder is empty, read back');

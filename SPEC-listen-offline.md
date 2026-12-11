@@ -204,9 +204,9 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   there as before, and with no connection `MusicRoomKeeper.tsx` lets the kept copy play in the floating player (the room
   can't be reached offline). In your room's queue (`takeNext`), a YouTube entry kept only as SONG ONLY plays in the bar.
 - KEPT (one word, the row's ink, `KeptMark` in `KeepOfflineKey.tsx`): on a playlist's song rows and on MEDIA rows (on the
-  KIND · DATE line, which is always whole: a card cuts its title at two lines). Not
-  on the QUEUE window's rows (the shared room window: a follow-up), and not on the shelf window in `MusicPlayer.tsx`,
-  which nothing opens.
+  KIND · DATE line, which is always whole: a card cuts its title at two lines), and since R1206-22 on the QUEUE window's
+  rows and episodes (songs always; videos only in your own room's queue, as a live room's screen plays the platform's own
+  player). Not on the shelf window in `MusicPlayer.tsx`, which nothing opens.
 - No connection: a song not kept is passed over as it loads (the bar's own end of a song walks on, so a list goes to its
   next kept song; 200 in a row stops the bar). A single press stops after its pass-over, as a single press stops at its
   end. When the connection drops mid-listen, a stream not kept is let go whole (no resuming from the browser's buffer, and
@@ -214,6 +214,7 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   The bar's line says "OFFLINE: PLAYING WHAT IS KEPT (12 OF 30)", counted over what plays now and what comes next, or
   "OFFLINE: NOTHING IN THIS QUEUE IS KEPT". A live room keeps its own player (settled: rooms are left out).
 - "Keep …" names cut short on the shelf: a playlist's name keeps at least 10 rem and its keys wrap below it (one class).
+  A song's row in an open playlist does the same (R1206-14): its name keeps 8 rem, and MATCH, VERSIONS and [ × ] wrap.
 - Proof: `check-listen-offline` 54 (23 planted bugs red). `drive-listen-offline` 10/10 on mock: g, KEPT marks (a
   playlist's kept songs only; MEDIA's two kept rows, not the other); PLAY on a kept Archive row plays a blob, its file not
   asked for, nothing off this computer, `playedAt` now; h, the connection cut while a row not kept streams: let go, the
@@ -221,9 +222,11 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   PLAYING WHAT IS KEPT (1 OF 1)"; j, offline, the kept YouTube row plays the kept video in the floating `<video>`, no
   YouTube frame. Planted (the bar ignores the keep): red at g. Free prereview: one point fixed (a passed-over song's end
   lands only if it is still that song).
-- Not proved here: the room's queue path (`takeNext`: SONG ONLY to the bar, offline passing over in the room), because on
-  mock a playlist's PLAY reaches your room empty; it is typechecked and reviewed only. With no connection, a page can't
-  fetch site code it never loaded (your room's player, for one): push 4's OFFLINE page is for that.
+- The room's queue path (`takeNext`), `drive-listen-offline` 13/13, step l (R1206-22): your room's queue seeded on mock,
+  the connection dropped under a song: the video not kept is passed over, the SONG ONLY one plays in the bar from the keep,
+  no YouTube frame (red with the SONG ONLY branch off; the KEPT marks red with them off). Step m: names at 1366 and 390
+  (red with the song row not wrapping). With no connection, a page can't fetch site code it never loaded (your room's
+  player, for one): push 4's OFFLINE page is for that.
 - Signing out or switching account lets the keep go (coordinator-1206): `keep-play.ts` revokes every address that isn't
   the shown account's, and whatever still holds one stops: the floating player closes, the bar stops (`onKeepLetGo`), so
   another account in the same browser never plays this one's keep. A sign-out in another tab leaves this tab's account as

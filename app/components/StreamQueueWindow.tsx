@@ -60,7 +60,8 @@ import ServerPickers from './ServerPickers';
 import { heldEpisodes, type MediaInfo } from '../lib/web/media-titles';
 import { searchOrder } from '../lib/web/web-sort';
 import type { AudioTrack } from '../lib/audio/tracks';
-import { songLink, songMatches, trackForSong } from '../lib/watch/songs';
+import { isSongLink, songLink, songMatches, trackForSong } from '../lib/watch/songs';
+import { thingOfAddress } from '../lib/offline/keep-play';
 import { listThings, playedSinceCleared, storedListItems, storedListName } from '../lib/watch/music-rooms';
 import { replayInRoom } from '../lib/watch/room-transport';
 import { NO_ROOM_YET } from '../lib/watch/my-queue';
@@ -73,6 +74,7 @@ import ArtMark from './ArtMark';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import InfoFold from './InfoFold';
+import { KeptMark } from './KeepOfflineKey';
 import { EntryLanguageFlags, EpisodeLanguageFlag, SeriesLanguageFlags, WithSeriesAudio } from './QueueLanguageFlags';
 import PopoutWindow from './PopoutWindow';
 import ProfileAvatarLink from './ProfileAvatarLink';
@@ -232,6 +234,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
       : entry.mediaItemId
         ? (itemsById.get(entry.mediaItemId)?.title ?? 'A FILE NOT HELD')
         : 'A FILE NO LONGER HELD';
+  // KEPT on what this browser keeps (R1206-22), in the QUEUE window only: the bar plays a kept song from the keep; a kept
+  // video plays from it in your own room's queue, where a live room's screen plays the platform's own player.
+  const keptMark = (entry: WatchQueueEntry) =>
+    bare && entry.link !== null && entry.link.kind !== 'picture' && (isSongLink(entry.link) || !nowLive) ? <KeptMark ask={{ thingId: thingOfAddress(entry.link.url), url: entry.link.url }} className="text-label" /> : null;
   // The site's own songs, as the music shelf holds them, for the search.
   const player = useMusicPlayer();
   const shelf = player.queue.slice(0, player.shelfSize);
@@ -1037,6 +1043,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                         {name}
                       </span>
                       )}
+                      {keptMark(first)}
                       {keys}
                       {line(block.key)}
                     </li>
@@ -1086,6 +1093,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                                 {titleOf(entry)}
                               </span>
                               )}
+                              {keptMark(entry)}
                               {rights.arrange && episodeState === 'queued' ? (
                                 <button type="button" className={PLATE} aria-label={`Take ${titleOf(entry)} out`} {...explain('Takes this episode out of the queue before it plays.', 'Everyone in the room sees the queue change.')} onClick={() => takeOut(entry, 'THE EPISODE COULD NOT BE TAKEN OUT.')}>
                                   [ × ]
