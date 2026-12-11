@@ -31,6 +31,24 @@ export const ARRIVE_AT = 14;
 export const NEAREST_AT = 2.9;
 /** How slow the wheel is there: the share of a notch's nearer (as a power) that the distance takes. */
 export const HEART_WHEEL = 0.5;
+/**
+ * Come near, the view tips up off its middle: once its dark is this much of the screen's height in radius its top edge stays
+ * on the screen, sinking from there to `TOP_LAST` above the middle at the nearest. So the last of it is never all black: the
+ * edge curves across, its matter burning along it and the bent sky over it (Luke, 2026-12-11: "its supposed to be visible as
+ * a result of bending everything around it").
+ */
+const TOP_FROM = 0.38;
+const TOP_LAST = 0.03;
+/** How far below the screen's middle its own middle is to be, from `far` off it, in cells. */
+export function sunk(size: number, distance: number, focal: number, h: number): number {
+  const angleAt = (far: number) => Math.asin(Math.min(1, (DARK / far) * Math.sqrt(1 - 1 / far)));
+  const edge = angleAt(Math.max(1.6, distance / (size / DARK)));
+  const from = Math.atan((h * TOP_FROM) / focal);
+  if (edge <= from) return 0;
+  const k = Math.min(1, (edge - from) / (angleAt(NEAREST_AT) - from));
+  return focal * Math.tan(edge - Math.atan((h * (TOP_FROM + (TOP_LAST - TOP_FROM) * k)) / focal));
+}
+
 /** The bend fades out from this far off to that, in the hole's own radii (by there the ring is a few cells). */
 const FADE_FROM = 500;
 const FADE_TO = 1100;
@@ -225,7 +243,8 @@ export function bendPoint(camera: Camera, x: number, y: number, z: number, w: nu
   const past = dx * grand.ex + dy * grand.ey + dz * grand.ez - grand.distance;
   if (past <= 0) return false;
   const length = Math.hypot(dx, dy, dz);
-  imageOf(dx / length, dy / length, dz / length, past / (past + grand.distance));
+  // (A thing not far behind it is bent less: as the root of how far behind, as rings round a lens go.)
+  imageOf(dx / length, dy / length, dz / length, Math.sqrt(past / (past + grand.distance)));
   const depth = spot.x * camera.fx + spot.y * camera.fy + spot.z * camera.fz;
   if (depth < 0.02) return false;
   const sx = w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / depth) * camera.focal;
@@ -433,8 +452,8 @@ function turnOf(y: number, x: number): number {
 
 export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number };
 
-/** One line of sight worked out (`lineAt`): its path, whether it ends in the dark, its angle past the dark's edge; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
-const ray = { path: 0, dark: false, past: 0, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
+/** One line of sight worked out (`lineAt`): its path, whether it ends in the dark; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
+const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
 /** What `lineAt` needs of the frame: the hole, the plane and the camera, in the camera's own ways. */
 const view = { focal: 1, Ef: 0, Er: 0, Eu: 0, Nf: 0, Nr: 0, Nu: 0, Pf: 0, Pr: 0, Pu: 0, Qf: 0, Qr: 0, Qu: 0, Pe: 0, Qe: 0, tip: 1, side: 1 };
 
@@ -451,7 +470,6 @@ function lineAt(dx: number, dy: number): void {
   const pf = path - pk;
   ray.path = path;
   ray.dark = skyLook[look] === 0;
-  ray.past = 2 * Math.asin(t > 1 ? 1 : t) - grand.edge;
   const s = 2 * t * Math.sqrt(1 - t * t) + 1e-9;
   const nd = (view.Nf * focal + view.Nr * dx - view.Nu * dy) * inv;
   const pd = (view.Pf * focal + view.Pr * dx - view.Pu * dy) * inv;
@@ -477,7 +495,8 @@ function lineAt(dx: number, dy: number): void {
     ray.turn[hit] = turnOf(q, p);
     const b = ray.u[hit] >= UIN ? 0 : (BANDS * (1 / Math.max(UOUT, ray.u[hit]) - DISC_IN)) / (DISC_OUT - DISC_IN);
     const g = 1 + speed[Math.min(BANDS - 1, b | 0)] * (q * Pe - p * Qe);
-    ray.glow[hit] = g * g * g * 1.25;
+    // (Its second picture, thin along the dark: faint, so it is never taken for a rim.)
+    ray.glow[hit] = g * g * g * (hit === 0 ? 1.25 : 0.5);
   }
 }
 
@@ -506,13 +525,14 @@ const BLOCK = 8;
 const NODE = 10;
 let nodes = new Float32Array(0);
 
-/** Draws the hole `setGrand` took, over `pixels`: the dark, the thin ring of light round it, and its hot disc. `ink` gets every colour it put down. */
+/** Draws the hole `setGrand` took, over `pixels`: the dark, and the matter round it (nothing else: it is seen by what it bends). `ink` gets every colour it put down. */
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
   const { camera, colour, white, black } = look;
   const { focal } = camera;
   const noise = matterOf();
   for (let n = 0; n <= SHADES; n += 1) {
-    const k = n / SHADES;
+    // (The realm's pulse warms its matter.)
+    const k = Math.min(1, (n / SHADES) * (1 + 0.35 * clamp01(look.light)));
     shades[n] = k < 0.45 ? mix(black, colour, 0.3 + (k / 0.45) * 0.7) : mix(colour, white, ((k - 0.45) / 0.55) * 0.92);
     ink?.add(shades[n]);
   }
@@ -521,8 +541,6 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const r = DISC_IN + (DISC_OUT - DISC_IN) * ((b + 0.5) / BANDS);
     turned[b] = (((look.clock * 1.1 * (DISC_IN / r) ** 1.5) / 6.28319) % 1) * ROUND;
   }
-  const rim = mix(mix(colour, white, 0.65), white, clamp01(look.light));
-  ink?.add(rim);
   const { ex, ey, ez } = grand;
   // Which side of the disc's plane the hole is seen from.
   let tip = NX * ex + NY * ey + NZ * ez;
@@ -551,7 +569,6 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const y0 = whole ? 0 : Math.max(0, Math.floor(grand.hy - reach));
   const y1 = whole ? h - 1 : Math.min(h - 1, Math.ceil(grand.hy + reach));
   if (x1 < x0 || y1 < y0) return;
-  const thick = 1.15 / focal;
   const cols = Math.ceil((x1 - x0 + 1) / BLOCK);
   const rows = Math.ceil((y1 - y0 + 1) / BLOCK);
   const stride = (cols + 1) * NODE;
@@ -591,8 +608,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         return;
       }
     }
-    if (ray.past >= 0 && ray.past < thick) pixels[y * w + x] = rim;
-    else if (ray.dark) pixels[y * w + x] = black;
+    if (ray.dark) pixels[y * w + x] = black;
   };
   /** One block of cells, `size` across, from its four corners. */
   const block = (bx: number, by: number, size: number, a: number, b: number, d: number, e: number): void => {
