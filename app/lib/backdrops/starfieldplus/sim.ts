@@ -6,7 +6,7 @@ import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose, type Cover } from './closeup';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
-import { bodyColours, closeShare, drawBody, GAS_TONES, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
+import { bodyColours, bodyCount, closeShare, drawBody, farHue, GAS_TONES, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
@@ -2993,11 +2993,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
     const gasBody = gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
-    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(sunColour(n / 256, grainHue(n / 256)), white, grainWhite(n / 256));
+    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(sunColour(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), sunColour(n / 256, farHue(n / 256)), wave);
     for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
     const close = closeShare(followedRadii(state, size));
+    const shown = gasBody ? 1 : litShare(suns, state.systems.length);
     drawBody(pixels, w, h, camera, portrait, {
-      count: Math.round(grainCount(portrait, camera, gasBody ? 1 : litShare(suns, state.systems.length)) * close),
+      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * close),
       stands: 1 / close,
       sun: state.outer.sun,
       light: gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0),
@@ -3287,10 +3288,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * quiet[k]);
+    const lit = (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * (1 - wave) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
-    const loud = quiet === null ? 1 : 1 - quiet[k];
+    const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];
     const halo = how === DWARF || !sunInFront || !staged ? 0 : loud * haloWeight(stageR, k);
     const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;
     let signature = sunCol;
