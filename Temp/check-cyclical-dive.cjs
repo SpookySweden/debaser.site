@@ -104,6 +104,16 @@ const realRandom = Math.random;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const engine = O.omegaEngine;
 const SFP = ST.starfieldplusEngine;
+const GX = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+// The galaxy's own picture with its sky as OMEGA draws it (DIVE part 4: the web's galaxies; check-cyclical-websky holds them).
+const withSky = (state, draw) => {
+  GX.farSky.list = O.skyShown(state);
+  try {
+    draw();
+  } finally {
+    GX.farSky.list = null;
+  }
+};
 S.AUTO.on = false;
 
 // The cosmos at one moment of its cycle, the web well formed (a little after the middle of DARK MATTER's stretch).
@@ -578,6 +588,9 @@ const rolledOut = (state, values, env, most = 80) => {
   };
   const state = inside();
   ok(state.rung === 'galaxy', 'inside');
+  ok(Array.isArray(state.sky) && state.sky.length > 0, '(DIVE part 4: the web is its sky)');
+  // (Its sky is the web's galaxies, not STARFIELDPLUS's painted nine: compared without it. check-cyclical-websky holds the sky.)
+  state.sky = null;
   const plain = inside().galaxy;
   // The script both play: [what, ...] - steps then a picture, actions, presses, the pointer.
   const script = [
@@ -721,7 +734,7 @@ const rolledOut = (state, values, env, most = 80) => {
       if (state.fade > O.DIVE.unseen) {
         // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
         const own = new Uint32Array(W * H);
-        SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env);
+        withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
         let [strange, its] = [0, 0];
         for (let i = 0; i < px.length; i += 1) {
           if (px[i] === cosmosPx[i]) continue;
@@ -753,7 +766,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const cell = R_ROAD.middleCell(state.galaxy);
     ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
     const alone = new Uint32Array(W * H);
-    SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
+    withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
     ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
@@ -1182,7 +1195,7 @@ const rolledOut = (state, values, env, most = 80) => {
       const out = state.galaxy.outer.p;
       if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
-      SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
+      withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
       // (Seen from just outside, the galaxies round it show too, where it is empty.)
       let over = 0;
