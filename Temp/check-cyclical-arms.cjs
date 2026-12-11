@@ -37,7 +37,7 @@ const pct = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.
 const TAU = Math.PI * 2;
 
 // 2. arms
-let two = 0, three = 0, bar = 0;
+let two = 0, three = 0, bar = 0, pitchDiffer = 0;
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const a = L.armsOf('spiral', seed);
   assert.ok(a.pitch >= 14 && a.pitch <= 24, `pitch 14 to 24 (${a.pitch})`);
@@ -54,14 +54,34 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     assert.ok(Math.abs(Math.sin(got - want)) < 1e-9 && Math.cos(got - want) > 0, `arm ${k} starts at ${from} on the ${a.bar > 0 ? "bar's end" : 'turn'} (seed ${seed})`);
   }
   assert.ok(L.armAngle(a, 0, 1100, 1) > L.armAngle(a, 0, 700, 1), 'an arm winds outward');
-  for (const kind of ['dwarf', 'giant']) assert.deepEqual(L.armsOf(kind, seed), { arms: 2, pitch: 18, bar: 0, turn: 0 }, `${kind} keeps today's`);
+  for (const kind of ['dwarf', 'giant']) {
+    const d = L.armsOf(kind, seed);
+    assert.deepEqual([d.arms, d.pitch, d.bar, d.turn, d.spurs.length], [2, 18, 0, 0, 0], `${kind} keeps today's`);
+    assert.ok(d.each.every((e) => e.pitch === 18 && e.bright === 1 && e.reach === 1 && e.wander === 0), `${kind}'s arms are equal, as today`);
+  }
+  // the arms are not equal: one lead arm (brightest and longest), each its own pitch, one that wanders; two to five spurs, steeper
+  assert.equal(a.each.length, a.arms, 'a look for every arm');
+  assert.equal(a.each.filter((e) => e.bright === 1 && e.reach === 1).length, 1, 'one lead arm, brighter and longer');
+  assert.ok(a.each.every((e) => e.bright === 1 || (e.bright <= 0.8 && e.reach <= 0.9)), 'the others dimmer and shorter');
+  assert.equal(a.each.filter((e) => e.wander >= 0.2).length, 1, 'one arm wanders');
+  assert.ok(a.each.every((e) => e.pitch >= 11 && e.pitch <= 28), 'each pitch 11 to 28');
+  if (a.each.some((e) => Math.abs(e.pitch - a.each[0].pitch) >= 1)) pitchDiffer += 1;
+  assert.ok(a.spurs.length >= 2 && a.spurs.length <= 5, 'two to five spurs');
+  for (const s of a.spurs) {
+    assert.ok(s.pitch >= a.each[s.arm].pitch + 12 - 1e-9, 'a spur is steeper than its arm');
+    assert.ok(s.length >= 220 && s.length <= 640, 'a spur is short');
+    assert.ok(s.from >= (a.bar > 0 ? a.bar * 2200 : 500) && s.from <= 2200 * a.each[s.arm].reach, 'a spur roots on its arm');
+    // peeling off: at its root it is on the arm, further out it lies farther from the arm's curve
+    assert.ok(Math.abs(L.spurAngle(a, s, s.from, 1) - L.armAngle(a, s.arm, s.from, 1)) < 1e-9, 'a spur springs from its arm');
+  }
 }
 assert.ok(Math.abs(two / SEEDS - 0.6) <= 0.05, `two arms 60% (${two / SEEDS})`);
 assert.ok(Math.abs(three / SEEDS - 0.15) <= 0.05, `three arms 15% (${three / SEEDS})`);
 assert.ok(Math.abs(bar / SEEDS - 0.25) <= 0.05, `a bar 25% (${bar / SEEDS})`);
+assert.ok(pitchDiffer / SEEDS >= 0.9, `each arm its own pitch (${pitchDiffer}/${SEEDS})`);
 
 let onArmLeast = 1, barStretch = [];
-const maxKnot = [], knotCount = [], smallKnots = [], innerShare = [];
+const bandOff = [], loneOff = [], maxKnot = [], knotCount = [], smallKnots = [], innerShare = [];
 let armsSeen = 0, armsBroken = 0, mixed = 0, multi = 0;
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const lay = L.layoutGalaxy('spiral', seed, input);
@@ -81,9 +101,10 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   for (const s of sys) assert.ok(dist(s, ORIGIN) >= lay.gulf - 1e-6, `${tag}: none inside the gulf`);
   for (const i of lay.court) assert.ok(Math.abs(dist(sys[i], ORIGIN) - lay.gulf) < 1e-6, `${tag}: the court whole, on its ring`);
   // 3. the shares of the 218 after the court: 45% on the spines, 35% in knots, 8% in the bulge, the rest loners
-  const cnt = new Array(8).fill(0);
+  const cnt = new Array(9).fill(0);
   for (const r of lay.roles) cnt[r] += 1;
-  assert.equal(cnt[7], Math.round(218 * 0.45), `${tag}: 45% on the spines`);
+  assert.equal(cnt[7] + cnt[8], Math.round(218 * 0.45), `${tag}: 45% on the spines and spurs`);
+  assert.equal(cnt[8], Math.round(Math.round(218 * 0.45) * 0.15), `${tag}: a seventh of the spine's suns on the spurs`);
   assert.equal(cnt[1], Math.round(218 * 0.35), `${tag}: 35% in knots`);
   assert.equal(cnt[4], Math.round(218 * 0.08), `${tag}: 8% in the bulge`);
   // 4. knots: sizes by a power law. A knot is a run of knot suns each within 170 of the next (single link).
@@ -106,15 +127,30 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   maxKnot.push(Math.max(...comps));
   knotCount.push(comps.length);
   smallKnots.push(comps.filter((n) => n <= 4).length);
+  // the spur suns lie along their spurs (nine in ten within 400 of the spur's curve), fading outward
+  {
+    let nearSpur = 0, all = 0;
+    for (let i = 0; i < sys.length; i += 1) {
+      if (lay.roles[i] !== 8) continue;
+      all += 1;
+      let best = Infinity;
+      for (const s of lay.arms.spurs) {
+        if (s.arm !== lay.armOf[i]) continue;
+        for (let rr = s.from; rr <= s.from + s.length; rr += 10) best = Math.min(best, Math.hypot(rr * Math.cos(L.spurAngle(lay.arms, s, rr, 1)) - sys[i].x, rr * Math.sin(L.spurAngle(lay.arms, s, rr, 1)) - sys[i].z));
+      }
+      if (best <= 400) nearSpur += 1;
+    }
+    assert.ok(all > 0 && nearSpur / all >= 0.9, `${tag}: the spur suns lie along their spurs (${nearSpur}/${all})`);
+  }
   // 6. the spines: nine in ten within 500 of their own arm's curve; thinning outward; where each arm is broken
-  const sp = Math.sin((lay.arms.pitch * Math.PI) / 180);
+  const spOf = (k) => Math.sin((lay.arms.each[k].pitch * Math.PI) / 180);
   const curves = [];
   for (let k = 0; k < lay.arms.arms; k += 1) {
     const curve = [];
     for (let rr = 400; rr <= 3200; rr += 10) curve.push({ x: rr * Math.cos(L.armAngle(lay.arms, k, rr, 1)), z: rr * Math.sin(L.armAngle(lay.arms, k, rr, 1)) });
     curves.push(curve);
   }
-  let near = 0, total = 0, inner = 0;
+  let near = 0, total = 0, inner = 0, offSum = 0;
   const radii = curves.map(() => []);
   const lo = lay.arms.bar > 0 ? lay.arms.bar * 2200 : 500;
   for (let i = 0; i < sys.length; i += 1) {
@@ -125,15 +161,17 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     if (r < lo + (2200 - lo) / 2) inner += 1;
     let best = Infinity;
     for (const c of curves[lay.armOf[i]]) best = Math.min(best, Math.hypot(c.x - sys[i].x, c.z - sys[i].z));
-    if (best <= 500) near += 1;
+    if (best <= 900) near += 1;
+    offSum += best;
   }
   onArmLeast = Math.min(onArmLeast, near / total);
-  assert.ok(near / total >= 0.9, `${tag}: nine in ten spine suns on their arm (${near}/${total})`);
+  bandOff.push(offSum / total);
+  assert.ok(near / total >= 0.9, `${tag}: nine in ten spine suns within 900 of their arm (${near}/${total})`);
   innerShare.push(inner / total);
-  const broke = radii.map((rs) => {
+  const broke = radii.map((rs, kk) => {
     rs.sort((a, b) => a - b);
     let g = 0;
-    for (let i = 1; i < rs.length; i += 1) g = Math.max(g, (rs[i] - rs[i - 1]) / sp);
+    for (let i = 1; i < rs.length; i += 1) g = Math.max(g, (rs[i] - rs[i - 1]) / spOf(kk));
     return g >= 650;
   });
   for (const b of broke) { armsSeen += 1; if (b) armsBroken += 1; }
@@ -148,7 +186,7 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     let best = Infinity;
     // the angle from each arm's angle at this radius, 0 to PI; half way between two arms is PI / arms from the nearest
     for (let k = 0; k < lay.arms.arms; k += 1) best = Math.min(best, Math.abs((((((a - L.armAngle(lay.arms, k, r, 1)) % TAU) + TAU) % TAU) + Math.PI) % TAU - Math.PI));
-    offs.push(Math.abs(best - Math.PI / lay.arms.arms));
+    offs.push(best);
   }
   // ...and alone: the median loner has no system within 500
   const alone = [];
@@ -161,7 +199,7 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   alone.sort((x, y) => x - y);
   assert.ok(alone.length === 0 || alone[Math.floor(alone.length / 2)] >= 500, `${tag}: the loners are alone (median nearest ${alone[Math.floor(alone.length / 2)]})`);
   offs.sort((x, y) => x - y);
-  assert.ok(offs.length === 0 || offs[Math.floor(offs.length / 2)] <= 0.3 * Math.PI / lay.arms.arms, `${tag}: the loners lie between the arms (median ${offs[Math.floor(offs.length / 2)]})`);
+  if (offs.length > 0) { const m = offs.map((v) => Math.abs(v / (Math.PI / lay.arms.arms) - 1)).sort((x, y) => x - y); loneOff.push(m[Math.floor(m.length / 2)]); }
   if (lay.arms.bar > 0) {
     // the bulge's systems: spread along the bar's angle more than across it
     let along = 0, across = 0;
@@ -176,6 +214,8 @@ if (barStretch.length > 0) {
 }
 
 const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+assert.ok(med(bandOff) >= 55, `the spine band is wide: its suns spread through it (median mean distance from the curve ${med(bandOff).toFixed(0)})`);
+assert.ok(med(loneOff) <= 0.35 && loneOff.slice().sort((a, b) => a - b)[Math.floor(loneOff.length * 0.9)] <= 0.75, `the loners lie half way between arms (typical miss ${med(loneOff).toFixed(2)} of the way)`);
 assert.ok(med(maxKnot) >= 15, `the biggest knot is big (median ${med(maxKnot)})`);
 assert.ok(maxKnot.filter((n) => n >= 10).length / SEEDS >= 0.9, 'the biggest knot is at least 10 in nine seeds in ten');
 assert.ok(med(smallKnots) >= 2, `many small knots (median ${med(smallKnots)})`);

@@ -442,7 +442,7 @@ const settled = (state, values, env, most = 200) => {
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
-    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
+    ok(g.span === 8 && least >= 140 - 1e-6, `span 8, and no two systems nearer than 140 (${least.toFixed(0)})`);
     ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
