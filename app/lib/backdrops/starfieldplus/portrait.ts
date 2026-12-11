@@ -123,15 +123,28 @@ export function thickOf({ grains }: Portrait): number {
   return known;
 }
 
+/** The far end's pitch, on `side` of the disc: it looks as flat from there as the oval. */
+export function endPitchOf(portrait: Portrait, side: number, most: number): number {
+  // The disc is a little thick, so it looks as flat as the oval from a little lower than a thin one would.
+  const t2 = thickOf(portrait) ** 2;
+  return side * Math.min(most, Math.asin(Math.sqrt(clamp01((portrait.endFlat ** 2 - t2) / (1 - t2)))));
+}
+
+/**
+ * The pitch on OMEGA's road (DIVE.md): its own all the way, settling to the far end's over the last stretch out. `turned`:
+ * how far settled it already was when what is followed last changed (that change never moves the camera).
+ */
+export function roadPitch(portrait: Portrait, p: number, own: number, side: number, most: number, turned: number): number {
+  const s = turned >= 0.999 ? 0 : Math.max(0, (settled(p) - turned) / (1 - turned));
+  return s <= 0 ? own : own + (endPitchOf(portrait, side, most) - own) * s;
+}
+
 /** The camera's pitch: its own, then up over the disc on `side` of it (-1: from above), then the oval's, held to `most`. */
 export function pitchOf(portrait: Portrait, p: number, own: number, side: number, most: number): number {
   if (p <= RISE_FROM) return own;
   const up = own + (side * RISE_PITCH - own) * aimOf(p);
   if (p <= RISE_TO) return up;
-  // The disc is a little thick, so it looks as flat as the oval from a little lower than a thin one would.
-  const t2 = thickOf(portrait) ** 2;
-  const end = side * Math.min(most, Math.asin(Math.sqrt(clamp01((portrait.endFlat ** 2 - t2) / (1 - t2)))));
-  return up + (end - up) * settled(p);
+  return up + (endPitchOf(portrait, side, most) - up) * settled(p);
 }
 
 /** The camera's roll: none until it is up, then the oval's tilt, the short way round (an oval turned half round is itself). */

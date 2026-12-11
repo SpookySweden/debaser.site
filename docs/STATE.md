@@ -295,7 +295,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   2b it climbs back); a dimmed time-scale line in the corner label (`1 S = 28 MILLION YEARS`; PORTABLE `shared/time-scale.ts`).
   `Temp/check-cyclical-sandbox.cjs` (red under 25 plants); drive step 9; SPEC-3 ends with the OMEGA parity list.
   Push 2a (2026-12-07; Luke 23:20Z: OMEGA IS STARFIELDPLUS-2, STARFIELDPLUS frozen at tag `starfieldplus-1`): at the deepest
-  zoom, rolling once more over a dot dissolves the web dot by dot (a 4x4 dither, 1.2 s) into the HOME galaxy, which IS
+  zoom, rolling once more over a dot goes into the HOME galaxy (since 2026-12-11 with no fade: THE ROAD, below), which IS
   STARFIELDPLUS (`cyclical/dive.ts` `omegaEngine` wraps the cosmos and one `starfieldplusEngine` state, imported): FIND,
   FOLLOW, close-ups, DESCENT, POWERS, PHOTO, the hover names, every STARFIELDPLUS knob in OMEGA's window (`withGalaxy`);
   rolling out past the PULL-BACK climbs back onto the same dot. Visits kept in OMEGA's own store (`omega-atlas.ts`, R1's
@@ -338,7 +338,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`crowd/hookup.ts`, `hearts.ts`; drawn in among the bodies by C6; check `check-cyclical-crowd-hookup`, 40 plants.) THE DIVE FIXED (2026-12-11): one number says
   how far in you are (`depthOf` in `dive.ts`), and it alone decides which is drawn, the web or the galaxy; rolling the other way turns it
   round at once; a resized window keeps your place; a trackpad's pushes add up to notches (`wheel.ts`). Check: `check-omega-rolls`
-  (thousands of rolls at random, every frame looked at). `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  (thousands of rolls at random, every frame looked at). THE ROAD (DIVE.md part 1, 2026-12-11): no fade and no flight between the web and a
+  galaxy; the switch is one frame in which both are drawn at the same cell, size and lean, with what you point at staying under the pointer
+  both ways (`road.ts` turns the camera; `Visit.off`), one roll 1.25 times at every scale in OMEGA, the dark matter's haze gone by then, and
+  the galaxies round yours still there just outside it. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
