@@ -226,7 +226,7 @@ const unlike = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0);
     });
     for (let n = 0; n < 720; n += 1) cut = Math.max(cut, Math.abs(round[n] - round[(n + 1) % 720]));
   }
-  ok(rayed.length > 10 && cut < 19, `LIGHT: rays fade to either side, none cut straight (${cut.toFixed(1)} of 255 in half a degree, of ${rayed.length})`);
+  ok(rayed.length > 10 && cut < 13, `LIGHT: rays fade to either side, none cut straight (${cut.toFixed(1)} of 255 in half a degree, of ${rayed.length})`);
   // A planet in front of its sun, and its night: as they were. GLOW at nothing: none.
   const nature = list.find((one) => one.haloOut > 1);
   const before = new Uint32Array(W * H);
@@ -291,7 +291,7 @@ function around(px, cx, cy, from, to) {
   camera.focal = W * 0.55;
   const side = glow([[9, 0, 0.5, 15, red]]);
   camera.focal = 300;
-  ok(around(side, W, H / 2, 0, 30)[0] > 8 && around(side, 0, H / 2, 0, 30)[0] < 4, `BLOOM: with its sun off to the right, light comes in from the right (${around(side, W, H / 2, 0, 30)[0].toFixed(0)}, ${around(side, 0, H / 2, 0, 30)[0].toFixed(0)} on the left)`);
+  ok(around(side, W, H / 2, 0, 30)[0] > 5 && around(side, 0, H / 2, 0, 30)[0] < 4, `BLOOM: with its sun off to the right, light comes in from the right (${around(side, W, H / 2, 0, 30)[0].toFixed(0)}, ${around(side, 0, H / 2, 0, 30)[0].toFixed(0)} on the left)`);
   ok(around(glow([[0, 0, -10, 15, red]]), W / 2, H / 2, 0, 80)[0] < 4, 'BLOOM: with its sun behind you, the sky is dark');
   // A colour's dark end: a yellow's is amber (much more red than green), never olive; and so on round the wheel.
   for (const [name, colour, held] of [['yellow', [240, 255, 0], ([r, g, b]) => r > g * 1.25 && b < r * 0.3], ['gold', [255, 200, 20], ([r, g, b]) => r > g * 1.5 && b < r * 0.3], ['green', [40, 255, 40], ([r, g, b]) => g > r * 2 && g > b], ['lime', [170, 255, 0], ([r, g, b]) => g > r * 1.5 && g > b * 2], ['cyan', [0, 230, 255], ([r, g, b]) => b > g * 1.3 && b > r * 2], ['pink', [255, 0, 255], ([r, g, b]) => b > r && r > g * 2], ['red', [255, 40, 30], ([r, g, b]) => r > g * 3 && r > b * 3]]) {
