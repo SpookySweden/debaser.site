@@ -702,10 +702,10 @@ const size = 0.5 + 0.5 * V.size;
   };
   for (const giant of [false, true]) {
     const what = giant ? 'the heart' : 'a black hole';
-    // (Behind the heart, GRAND, one is seen round its edge, where its light is bent to: never in the dark.)
+    // (Behind the heart, GRAND, and behind any hole, one is seen round its edge, where its light is bent to: never in the dark.)
     for (const aside of [0, 5, 10]) {
       const named = look(omega, giant, aside, false);
-      const dark = giant ? Math.max(W, H) * 0.55 * Math.tan(GR.grand.edge) - 6 : Infinity;
+      const dark = giant ? Math.max(W, H) * 0.55 * Math.tan(GR.grand.edge) - 6 : DISC + 6;
       ok(named.every((spot) => spot > dark), `OMEGA: a sun behind ${what} (${aside} cells from its middle) is not named in the dark (${Math.min(...named).toFixed(0)} from its middle)`);
     }
     const edge = look(omega, giant, 15, false);
