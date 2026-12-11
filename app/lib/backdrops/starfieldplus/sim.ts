@@ -3009,9 +3009,17 @@ function neighbourStar(pixels: Uint32Array, w: number, h: number, x: number, y: 
 
 /** GRAND part 6: what lights the night ground of a system's worlds: its galaxy's heart's own gold, for one in its court. */
 const COURT = 420;
-function nightLightOf(state: StarState, system: StarSystem, palette: Palette): number | undefined {
-  for (const hole of state.holes) if (hole.giant === true && Math.hypot(system.x - hole.x, system.y - hole.y, system.z - hole.z) < COURT * Math.max(1, state.span / 8)) return mix(pixel(0, 0, 0), dye(palette, 'tangerine'), 0.75);
-  return undefined;
+function nightLightOf(state: StarState, system: StarSystem, palette: Palette, face: Pick<Camera, 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'fx' | 'fy' | 'fz'>): { nightLight?: number; nightFrom?: { x: number; y: number; z: number } } {
+  for (const hole of state.holes) {
+    const [x, y, z] = [hole.x - system.x, hole.y - system.y, hole.z - system.z];
+    if (hole.giant !== true || Math.hypot(x, y, z) >= COURT * Math.max(1, state.span / 8)) continue;
+    // (The way to it as a planet's sun is given: in the frame facing the planet.)
+    return {
+      nightLight: mix(pixel(0, 0, 0), dye(palette, 'tangerine'), 0.75),
+      nightFrom: { x: x * face.rx + y * face.ry + z * face.rz, y: -(x * face.ux + y * face.uy + z * face.uz), z: x * face.fx + y * face.fy + z * face.fz },
+    };
+  }
+  return {};
 }
 
 /** The universe as colours: far stars, then dotted orbits, then suns, planets and moons from the farthest to the nearest. */
@@ -3634,7 +3642,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
         s.ring[drawn] = -1;
         s.bands[drawn] = 0;
-        s.which[drawn] = 0;
+        // (OMEGA draws its face close up: a number of its own, below any planet's, and no air.)
+        s.which[drawn] = state.features.omega ? -1 - Math.floor(moon.tone * 65536) : 0;
+        s.tilt[drawn] = 0;
+        s.air[drawn] = 0;
+        s.cap[drawn] = Math.PI / 2;
         s.system[drawn] = k;
         drawn += 1;
       }
@@ -3839,7 +3851,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
             if (over(fresh ? null : was >= 3, SKY_FROM / away, 1)) rung = 3;
             return rung;
           });
-    const level = entry === null ? (s.kind[n] === 1 && r > CLOSE.planet ? 1 : 0) : entry.rung;
+    // (OMEGA: a moon big on the screen has its patches, as a planet has: it was one flat colour.)
+    const level = entry === null ? ((s.kind[n] === 1 || (s.kind[n] === 2 && state.features.omega && s.system[n] >= 0)) && r > CLOSE.planet ? 1 : 0) : entry.rung;
     // LOW ACROSS THE GROUND (DESCENT push 7a, `./ground.ts`): at the bottom of the descent onto a rocky or metal world, its
     // ground seen across, a rung of its own (picked by where the zoom is going), so it ripples in from the planet's middle out.
     const groundRung =
@@ -3868,7 +3881,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           spin: worldClock(state) * PLANET_SPIN,
           tilt: s.tilt[n],
           colour: s.colour[n],
-          nightLight: nightLightOf(state, system, palette),
+          ...(terraHere && terrainNow !== null ? nightLightOf(state, system, palette, terrainNow.face) : {}),
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
           airHeight: s.air[n],
           palette,

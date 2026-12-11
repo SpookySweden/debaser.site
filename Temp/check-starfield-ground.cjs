@@ -251,7 +251,10 @@ function claims(root) {
     const night = ring(air, 0.75, 1.75, -1);
     ok(day.share > 0.45, `from orbit a line of lit air stands outside the day's edge (${(day.share * 100).toFixed(0)}% of its first cell)`);
     ok(day.bright > 70, `and it is bright (${day.bright.toFixed(0)})`);
-    ok(ring(air, 3.2, 6, 1).share < 0.02, 'and thin: nothing three cells out');
+    ok(day.bright > 190, `toward the sun its first cell is nearly white (${day.bright.toFixed(0)})`);
+    const side = ring(air, 1.75, 2.75, 1).share;
+    ok(side > 0.5, `and it is more than a cell deep there (${(side * 100).toFixed(0)}% of its second)`);
+    ok(ring(air, 4.2, 7, 1).share < 0.02, 'and thin: nothing four cells out');
     ok(night.share < day.share && night.bright < day.bright, `fainter by night (${(night.share * 100).toFixed(0)}%, ${night.bright.toFixed(0)})`);
     ok(ring(none, 1.2, 6, 1).share === 0 && ring(none, 1.2, 6, -1).share === 0, 'and an airless world has none');
   }
@@ -267,8 +270,23 @@ function claims(root) {
     const lit = mean(drawn(worlds.temperate, { ...v, nightLight: gold }), cells);
     ok(Math.max(...blue) > NIGHT_SEEN, `the night ground close in can be seen (${blue.map(Math.round)})`);
     ok(lit[0] - lit[2] > blue[0] - blue[2] + 10, `in its galaxy's heart's court it is lit gold (${lit.map(Math.round)})`);
+    // Lit from where it hangs: the same ground by the same light from the left and from the right. A slope facing one has its
+    // back to the other, so many cells are brighter by the one, and many by the other.
+    const from = (p) => drawn(worlds.temperate, { ...v, nightLight: gold, nightFrom: { x: p.lx, y: p.ly, z: p.lz } });
+    const lightOf = (p) => Math.max(...rgb(p));
+    const [one, other] = [-1, 1].map((s) => from(facing(up.map((c, n) => c * 0.35 + right[n] * 0.94 * s))));
+    let [more, less] = [0, 0];
+    for (const i of cells) {
+      const d = lightOf(one[i]) - lightOf(other[i]);
+      if (d > 20) more += 1;
+      else if (d < -20) less += 1;
+    }
+    ok(Math.min(more, less) > cells.length * 0.04, `its slopes are lit from its side: from the left and from the right, ${more} cells brighter and ${less} darker of ${cells.length}`);
+    const tones = cells.map((i) => lightOf(one[i])).sort((p, q) => p - q);
+    const [back, crest] = [tones[Math.floor(tones.length * 0.05)], tones[Math.floor(tones.length * 0.95)]];
+    ok(crest > back + 60, `crests bright, their backs dark (${crest} and ${back})`);
     const a = drawn(worlds.temperate, low(D0, 40));
-    const b = drawn(worlds.temperate, low(D0, 40, { nightLight: gold }));
+    const b = drawn(worlds.temperate, low(D0, 40, { nightLight: gold, nightFrom: { x: 0.9, y: -0.4, z: 0 } }));
     ok(a.every((p, i) => p === b[i]), 'and by day it is the colour it always is');
   }
   return { failed, count };
@@ -302,13 +320,15 @@ function claims(root) {
 const FAULTS = [
   ['haze on an airless world', /const farHaze = [^;]*;/, () => 'const farHaze = 0.7;'],
   ['no haze at all', /const farHaze = /, () => 'const farHaze = 0 * '],
-  ['haze from underfoot', /HAZE_FROM = 0.2;/, () => 'HAZE_FROM = -2;'],
+  ['haze from underfoot', /HAZE_FROM = 0\.35;/, () => 'HAZE_FROM = -2;'],
   ['the sky never covers what is behind it by day', /SKY_OVER = 0\.3;/, () => 'SKY_OVER = 9;'],
   ['the sky covers what is behind it by night too', /SKY_UNDER = 0\.2;/, () => 'SKY_UNDER = -9;'],
   ['the sun cut off by the air', /const nearSun = \(x, y\) => sunR > 0/, () => 'const nearSun = (x, y) => sunR > 1e9'],
   ['a ringed sun with a black band', 'const sunDark = 0.28', 'const sunDark = -1'],
   ['no lit edge', /EDGE_LEAST = 12;/, () => 'EDGE_LEAST = 1e9;'],
   ['the night ground black', /0\.32 \+ 0\.21 \* n/, () => '0.02'],
+  ['the heart lights nothing from its side', 'HEART_RELIEF = 24;', () => 'HEART_RELIEF = 0;'],
+  ['the edge no brighter toward the sun', 'const sunward = ', () => 'const sunward = 0 * '],
   ['no light from its heart', 'v.nightLight ?? (0, engine_1.mix)', '(0, engine_1.mix)'],
 ];
 
