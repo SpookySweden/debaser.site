@@ -36,6 +36,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
+import { aimOf, drawGrains, farEnd, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -146,6 +147,10 @@ export type StarState = {
   heartLight: number;
   /** HEART seen from outside its galaxy (OMEGA-STRUCTURE V5): the least its glow reaches, in cells, set by whatever draws the galaxy from there; 0, as it comes, is none. */
   heartKnot: number;
+  /** R12 PORTRAIT (`./portrait.ts`): how this galaxy looks from outside (null: STARFIELDPLUS's own sky, which has no outside). */
+  portrait: Portrait | null;
+  /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
+  outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;
@@ -317,7 +322,7 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean };
 
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
 
 /**
  * THE DRIVE'S SWITCH (coordinator-1206, R1206-09 H2-H4: "a drive or env override that nothing shipped reads"). The local
@@ -396,6 +401,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     span,
     heartLight: 0,
     heartKnot: 0,
+    portrait: world.portrait ?? null,
+    outer: { p: 0, from: 0, visit: null, side: -1, sun: { x: 0, y: 0, z: 0 } },
     along: 0.6,
     gaze: 0,
     hyper: 0,
@@ -706,8 +713,10 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);
+    outerStep(state, values);
     flyBack(state);
   }
+  if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, state.outer.p));
   holdStep(state, values, env);
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, state.camera, state.w, state.h, env.solids, state.stars, starCount);
@@ -930,7 +939,24 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   if (visit.planet >= 0) return ZOOM_SYSTEM;
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const unit = visitDistance(state, visit, values, room) / visit.zoom;
-  return Math.max(ZOOM_SYSTEM, (state.rushing ? PULL_FAR_RUSH : PULL_FAR * state.span) / Math.max(1e-6, unit));
+  // R12: a galaxy with a portrait ends where it is as big as the cosmos's oval of it.
+  const farthest = state.portrait !== null ? farEnd(state.portrait, state.camera.focal) : PULL_FAR * state.span;
+  return Math.max(ZOOM_SYSTEM, (state.rushing ? PULL_FAR_RUSH : farthest) / Math.max(1e-6, unit));
+}
+
+/** R12: how far out the view is now: by the zoom drawn, and eased across from the last visit's through a flight (or back to the drift's loop). */
+function outerStep(state: StarState, values: Values): number {
+  const { outer, visit, portrait } = state;
+  if (portrait === null) return 0;
+  if (outer.visit !== visit) [outer.visit, outer.from] = [visit, outer.p];
+  if (state.rushing) outer.p = 0;
+  else if (visit === null) outer.p = outer.from * ease(Math.max(0, state.back / BACK_SECONDS));
+  else {
+    const p = visit.planet >= 0 ? 0 : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));
+    outer.p = outer.from + (p - outer.from) * ease(visit.arrive);
+  }
+  if (outer.p <= RISE_FROM) outer.side = visit !== null && visit.pitch > 0 ? 1 : -1;
+  return outer.p;
 }
 
 /**
@@ -1414,6 +1440,13 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     bare.y += (spotNow.y - bare.y) * 0.06;
     bare.r += (spotNow.r - bare.r) * 0.06;
   }
+  // R12: from outside the view rises over the disc and turns from the sun followed to the galaxy's middle (0, 0, 0).
+  const outside = outerStep(state, values);
+  if (state.portrait !== null) {
+    Object.assign(state.outer.sun, target);
+    const left = 1 - aimOf(outside);
+    [target.x, target.y, target.z] = [target.x * left, target.y * left, target.z * left];
+  }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
   const radius = visit.planet >= 0 ? radiusOf(state, visit, values) : 0;
   const plain = visitDistance(state, visit, values, bare.r, visit.shown);
@@ -1434,9 +1467,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
-  const cos = Math.cos(visit.pitch);
+  const pitch = state.portrait === null ? visit.pitch : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
-  const fy = Math.sin(visit.pitch);
+  const fy = Math.sin(pitch);
   const fz = Math.cos(visit.yaw) * cos;
   const k = ease(visit.arrive);
   const from = visit.from;
@@ -1454,7 +1488,11 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
-  const [wantX, wantY] = [state.w / 2 + (bare.x - state.w / 2) * facing, state.h / 2 + (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing];
+  let [asideX, asideY] = [(bare.x - state.w / 2) * facing, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing];
+  // R12: the roll at the far end turns the screen about its middle, so it is put where the roll takes it to that patch.
+  const roll = state.portrait === null ? 0 : rollOf(state.portrait, outside);
+  if (roll !== 0) [asideX, asideY] = [asideX * Math.cos(roll) + asideY * Math.sin(roll), asideY * Math.cos(roll) - asideX * Math.sin(roll)];
+  const [wantX, wantY] = [state.w / 2 + asideX, state.h / 2 + asideY];
   for (let n = 0; n < 2 && facing > 0; n += 1) {
     projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
     if (aimAt.depth <= NEAR_LEAST) break;
@@ -2170,7 +2208,9 @@ function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
 let drawnBy: StarState | null = null;
 /** The far stages' cells this frame (`./stages.ts`): at most a sun, four arms and seven planets for each system. */
 // Room for RUSH's repeats as distant stars too (R1201-11 push (b): a few thousand in view at most).
-const farCells = newFarCells(MOST_SYSTEMS * 24);
+// (And for a galaxy's grains, R12.)
+const farCells = newFarCells(MOST_SYSTEMS * 24 + MOST_GRAINS);
+const grainInks = new Uint32Array(256);
 let drawnLast = 0;
 /**
  * A STAR TO CLICK (R1201-14 step 2): where each system drawn past the old reach (a far stage's cell, its sun's place) was
@@ -2439,7 +2479,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // THE FAR STAGES (R1201-11, `./stages.ts`): out of RUSH a system is drawn on past `far`, as a halo, a spark, a distant star,
   // out to STAGE_FAR. Everything else (black holes, what POWERS added) stops at `far` as before.
   const staged = STAGES.on;
-  const farSys = rush || !staged ? far : STAGE_FAR * span;
+  // R12: from outside, the far edge moves out past the far end, and no system is drawn fainter than `least` of its colour.
+  const { portrait } = state;
+  const wave = portrait === null || rush ? 0 : waveOf(state.outer.p);
+  const reach = portrait === null || wave <= 0 ? span : reachRatio(portrait, wave, focal, span);
+  const least = systemLeast(wave);
+  if (portrait !== null) state.heartKnot = knotOf(portrait, camera, wave);
+  const farSys = rush || !staged ? far : STAGE_FAR * reach;
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
@@ -2452,7 +2498,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // THE GALAXY behind everything (`./galaxy.ts`): its band, its glow, the far galaxies. GALAXY 0 draws none of it and leaves
   // the far stars as they were.
   const galaxy = num(values, 'galaxy') / 100;
-  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet });
+  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, 1 - wave);
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -2642,6 +2688,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // moons' rails (the SIZE knob swells the planets, not the orbits), so a ball that size would hide them all: the old order.
     if (Math.hypot(hider.x - camera.x, hider.y - camera.y, hider.z - camera.z) >= hider.r * LIMB_FROM) hider.r = 0;
   }
+  if (portrait !== null && wave > 0) {
+    for (let n = 0; n < 256; n += 1) grainInks[n] = sunColour(n / 256, GRAIN_HUES * (n / 256));
+    const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
+    drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), farGround, grainInks);
+  }
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     const how = sb.how[k];
@@ -2680,7 +2731,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const fade = near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / span);
+    const fade = Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
     const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
@@ -2695,7 +2746,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        const shine = fade * twinkleOf(state.t, k, twinkle, depth / span, still);
+        const shine = Math.max(least, fade * twinkleOf(state.t, k, twinkle, depth / reach, still));
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
           farPick.k[farPick.n] = k;

@@ -163,7 +163,7 @@ export type GalaxyColours = {
  * Draws the band's glow, its stars and the far galaxies into an empty picture (before the far stars and everything nearer,
  * which are drawn over it). `amount` is GALAXY, 0 to 1.
  */
-export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32Array, amount: number, palette: Palette, colours: GalaxyColours): void {
+export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32Array, amount: number, palette: Palette, colours: GalaxyColours, light = 1): void {
   if (amount <= 0) return;
   const black = pixel(0, 0, 0);
   const focal = camera.focal;
@@ -187,7 +187,7 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
   const strength = 0.35 + 0.65 * amount;
   // Beyond this height nothing of the glow is drawn (the fall-off is under 0.02 at the band's thickest).
   const far = 0.36;
-  for (let y = 0; y < h; y += 2) {
+  for (let y = light > 0 ? 0 : h; y < h; y += 2) {
     const dy = y - h / 2;
     const nRow = nF * focal - nU * dy;
     const aRow = aF * focal - aU * dy;
@@ -227,7 +227,7 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
         const off = height - LANE_AT;
         const l = (off < 0 ? -off : off) * (lane0 + dlane * part) * 32;
         const lane = l >= 96 ? 1 : 1 - 0.8 * FALL[l | 0];
-        const k = FALL[t | 0] * lane * (0.5 + 0.9 * heart) * strength;
+        const k = FALL[t | 0] * lane * (0.5 + 0.9 * heart) * strength * light;
         const threshold = BAYER[((x >> 1) & 3) + bayerRow];
         if (k * 1.5 <= threshold) continue;
         const i = row + x;
@@ -247,7 +247,7 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
   for (let b = 0; b < BUCKETS; b += 1) {
     if (stars.middle[b * 3] * camera.fx + stars.middle[b * 3 + 1] * camera.fy + stars.middle[b * 3 + 2] * camera.fz < reach) continue;
     const first = stars.start[b];
-    const last = first + Math.round(amount * (stars.start[b + 1] - first));
+    const last = first + Math.round(amount * light * (stars.start[b + 1] - first));
     drawBandStars(stars, first, last, camera, w, h, pixels, colours, warm, cool, dye(palette, 'white'), black);
   }
 

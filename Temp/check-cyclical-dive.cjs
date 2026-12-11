@@ -1875,7 +1875,7 @@ const settled = (state, values, env, most = 200) => {
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
   ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === 20, "HOME has a portrait (a spiral's grains)");
-  ok(ST.newStars(200, 120).portrait === undefined, "and STARFIELDPLUS's own sky has none");
+  ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

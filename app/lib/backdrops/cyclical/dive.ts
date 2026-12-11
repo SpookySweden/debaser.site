@@ -319,13 +319,13 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
   if (seed === HOME_SEED) {
     const home = homeBuilt(HOME_HEART);
     if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }));
-    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, atlas: OMEGA_ATLAS.of('home'), features }));
+    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: OMEGA_ATLAS.of('home'), features }));
     STRUCTURE_OF.set(sky, home.structure);
     return sky;
   }
-  const { systems, holes, span, structure } = enterGalaxy(seed);
+  const { systems, holes, span, structure, portrait } = enterGalaxy(seed);
   // Push 3: aged as it is made (R3), so its first picture already has the dot's own age.
-  const sky = live(newStars(env.w, env.h, { systems, holes, span, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
+  const sky = live(newStars(env.w, env.h, { systems, holes, span, portrait, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
   STRUCTURE_OF.set(sky, structure);
   return sky;
 }
