@@ -370,8 +370,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   toward the sun; a cold world's far land fades into its own air colour; at night near a heart, slopes facing it catch its light and
   their backs go dark; moons close up have a face. Check: `check-starfield-ground` (34 claims). Ground frames 17 ms on the gaming PC.
   FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
-  any roll of the wheel or drag ends a flight where it is, still following what it flew to. The wheel's own moves are as they were.
-  Check: `check-starfieldplus-omega` (section 10).
+  any roll of the wheel or drag ends a flight where it is, still following what it flew to (fab76175, live 2026-12-11). A steady
+  roll out (notches more than 0.08 s apart) steps out planet, sun, galaxy, a notch's pause at each; a flick still stops at the far
+  zoom; stepping out from a planet keeps its sun where it is drawn and slides it back under the pointer as the roll goes out
+  (DIVE.md rule 2; CYCLICAL's meter). Check: `check-starfieldplus-omega` (sections 10, 11).
+  COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
+  SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
+  STARFIELDPLUS's menu and PARTY never offer it.
+  A COLOURS someone chose stays theirs (one who had picked RAINBOW, the old default, saved nothing and moves to MIX); THEME ON with
+  a theme's inks still sets DYES. Check: `check-starfieldplus-omega` (section 12).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
