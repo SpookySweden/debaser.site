@@ -527,3 +527,8 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   middle frame before and after: home close 32 to 17, over the cold ground 32 to 17, down to it 32 to 17, down through the
   living sky 31 to 17; the worst on the way down 82 to 42. Left at 31: a planet in front of a sun that fills the screen
   (the sun's own flames, `sunBurn`, STARFIELD's), where the terrain's share is under half.
+  A PLANET MET FOR THE FIRST TIME (2026-12-11) was made whole in the frame it was first drawn, one frame of about 80 ms.
+  In a browser `terrainWorld` now makes it 4 ms a frame and says null till it is whole (about 15 frames: the planet, 5 to
+  40 cells across by then, keeps the look it had); node's checks still get theirs at once (`TerrainState.sliced`). Check:
+  MEET, 3 plants. Rolling out from home 58 to 40. What is left over 50 on arriving anywhere is the settings window's
+  layout (`sheetLayout`, sheet.ts: 19,683 ways tried at every render while it is open), not the sky.
