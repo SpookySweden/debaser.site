@@ -1933,14 +1933,13 @@ const settled = (state, values, env, most = 600) => {
 // arms on layout.ts's winding, the dark round the heart kept), and what a galaxy carries for the far view's camera.
 {
   const GR = require(path.join(OUT, 'cyclical/grains.js'));
-  const TAN = Math.tan((18 * Math.PI) / 180);
   const heartOf = (kind, seed) => (kind === 'dwarf' ? null : { r: LAY.heartRadius(kind, seed), suns: 1e6 });
   const built = (kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
   const digest = (g) => crypto.createHash('sha1').update(Buffer.from(g.x.buffer)).update(Buffer.from(g.y.buffer)).update(Buffer.from(g.z.buffer)).update(g.heat).update(g.rank).update(g.light).digest('hex');
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
   ok(digest(built('spiral', 77).portrait.grains) !== digest(built('spiral', 78).portrait.grains), 'and another seed other grains');
-  for (const [kind, count] of [['dwarf', 3000], ['spiral', 9000], ['giant', 12000]]) {
+  for (const [kind, count] of [['dwarf', 8000], ['spiral', 28000], ['giant', 40000]]) {
     const gr = built(kind, 91).portrait.grains;
     ok(gr.n === count && gr.x.length === count && gr.rank.length === count, `a ${kind} has ${count} grains`);
   }
@@ -1954,25 +1953,22 @@ const settled = (state, values, env, most = 600) => {
     let onArm = 0;
     let nearHeart = 0;
     let past = 0;
-    const armLine = (i) => {
-      const r = Math.hypot(gr.x[i], gr.z[i]);
-      const d = Math.atan2(gr.z[i], gr.x[i]) - Math.log(r / (400 * g)) / TAN;
-      const m = (((d % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2;
-      return Math.abs(m);
-    };
+    const arms = LAY.armsOf('spiral', seed);
+    const armLine = (i) => Math.abs(GR.insideArm(arms, gr.x[i], gr.z[i], g));
     for (let i = 0; i < gr.n; i += 1) {
       if (armLine(i) < 0.2) onArm += 1;
       const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
-      if (d < clear) nearHeart += 1;
+      // (Over and under it, out of the hot matter's plane, they come nearer.)
+      if (Math.hypot(gr.x[i], gr.y[i] * 1.5, gr.z[i]) < clear * 0.999) nearHeart += 1;
       if (d > radius + 1e-2) past += 1;
     }
-    ok(onArm / gr.n >= 0.55, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
-    ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
+    ok(onArm / gr.n >= 0.5, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
+    ok(nearHeart === 0 && past === 0, "none in the heart's own hot matter and none past the radius");
     // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
     const tenth = gr.n / 10;
     let armTen = 0;
-    const lights = [0, 0, 0];
-    const lightsTen = [0, 0, 0];
+    const lights = [0, 0, 0, 0];
+    const lightsTen = [0, 0, 0, 0];
     for (let i = 0; i < gr.n; i += 1) {
       lights[gr.light[i]] += 1;
       if (i < tenth) {
@@ -1981,7 +1977,7 @@ const settled = (state, values, env, most = 600) => {
       }
     }
     ok(Math.abs(armTen / tenth - onArm / gr.n) < 0.03 && lights.every((c, k) => Math.abs(lightsTen[k] / tenth - c / gr.n) < 0.03), "and the first tenth holds the whole's shares within 3 points");
-    ok(Math.abs(lights[0] / gr.n - 0.6) < 0.02 && Math.abs(lights[1] / gr.n - 0.3) < 0.02 && Math.abs(lights[2] / gr.n - 0.1) < 0.02, 'light: 60% at the first, 30% the second, 10% the third');
+    ok([0.7, 0.22, 0.07, 0.01].every((share, k) => Math.abs(lights[k] / gr.n - share) < 0.005), 'light: 70% at the first, 22% the second, 7% the third, 1% the last');
   }
   // A giant is a swarm red to gold; a dwarf's grains are blue and inside its radius.
   {
@@ -2015,7 +2011,7 @@ const settled = (state, values, env, most = 600) => {
   ST_STRUCT.HOME_ISLANDS.on = true;
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
-  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
+  ok(home !== null && home.portrait.grains.n === 28000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 

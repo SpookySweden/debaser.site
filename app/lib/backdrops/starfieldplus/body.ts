@@ -1,0 +1,652 @@
+/**
+ * THE GALAXY'S BODY FROM WITHIN (OMEGA GRAND part 2; for CYCLICAL OMEGA): a galaxy's other suns (its grains, `portrait.ts`)
+ * drawn as the sky you are inside, in place of the painted band: single cells that pile up into knots where an arm is seen
+ * end on and into a bulge round the heart; a haze where they crowd too close to tell apart; dark rifts where the galaxy's dust
+ * lies in front of them. The same picture is the galaxy from outside. With no portrait (STARFIELDPLUS's own sky) `sim.ts` never
+ * calls it.
+ *
+ * COLOUR, CARRIED OUTWARD (part 9): each grain takes on the colour of the sun nearest it (`lightGrains`, `cyclical/grains.ts`),
+ * and the haze is the mean colour of the grains in it.
+ *
+ * A pure function on a buffer of cells: no clock, no state, nothing the sky knows.
+ */
+import { mix, pixel } from '../engine';
+import { arc, drawnOut, grand, imageOf, spot, twinOf } from './grand';
+import type { Portrait, PortraitGrains } from './portrait';
+import type { Camera, Vec } from './universe';
+
+/** Grains with what CYCLICAL's own may hold too (`cyclical/grains.ts`): dust that hides what is behind it, and the sun nearest each grain. */
+export type BodyGrains = PortraitGrains & {
+  readonly dust?: { readonly n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly size: Float32Array };
+  readonly sun?: Uint16Array;
+  readonly glow?: Uint8Array;
+  readonly far?: Uint8Array;
+};
+
+export type BodyView = {
+  /** How many of the grains to draw (any first part of them is an even sample). */
+  count: number;
+  /** How many of the galaxy's grains each one drawn stands for (1, or more at a planet close up), so the haze keeps. */
+  stands: number;
+  /** The sun followed: no grain nearer than `GRAIN_NEAR` of the way to it is drawn. */
+  sun: Vec;
+  /** How much of their light they show: 1, less for an old galaxy. */
+  light: number;
+  /** How far the view has settled to the far end (`settled`). */
+  small: number;
+  /** The empty sky's colour, and white. */
+  ground: number;
+  white: number;
+  /** A grain's own colour by its heat, 256 of them. */
+  inks: Uint32Array;
+  /** Each of the galaxy's systems' sun's colour as drawn now; 0: not lit. None: no grain takes a sun's colour. */
+  suns?: ArrayLike<number> | null;
+  /** How much of its ink a grain shows, by its light (`GRAIN_TONES`). */
+  tones?: readonly number[];
+  /** How much of the giant hole's bend there is (`grand.ts`; 1, less as the galaxy is seen from outside). */
+  bend?: number;
+  /** The heart: its hole's `r` (0 or none: a galaxy with no heart); the crowd round it wheels by `clock` (seconds). */
+  heart?: number;
+  clock?: number;
+  /** How far the galaxy is seen from outside (`waveOf`): there only its `far` grains show, sharp and single, in their own colours, with no haze at all. */
+  outside?: number;
+  /** How much of the haze there is (1). */
+  haze?: number;
+};
+
+/** None nearer the camera than this, or than this share of its distance to the sun followed; whole from here. */
+export const BODY_NEAR = 250;
+export const BODY_SHARE = 0.4;
+export const BODY_WHOLE = 560;
+/** Close to the heart, as near as this share of the way to it. */
+const HEART_SHARE = 0.25;
+/** The crowd round a heart wheels about it: so fast (radians a second) at so many of the hole's `r`, slower farther out, not at all by `WHEEL_OUT` times that far. */
+const WHEEL = 0.11;
+const WHEEL_AT = 13;
+const WHEEL_OUT = 6;
+/** How much of its ink a grain shows, by its light (70, 22, 7 and 1 in a hundred), then two shades more for a cell struck often. */
+export const GRAIN_TONES: readonly number[] = [0.22, 0.36, 0.55, 0.85];
+const PILED: readonly number[] = [1, 1];
+/** And in a galaxy with no sun lit yet: its gas, quiet, as `GRAIN_TONES` goes. */
+export const GAS_TONES: readonly number[] = [0.31, 0.4, 0.5, 0.58];
+/** And from outside (Luke, 2026-12-11: "crisp fine stars, clean blue arms, gold middle" kept, with the suns' colours among them). */
+const OUT_TONES: readonly number[] = [0.34, 0.6, 0.88, 0.95];
+/** Nearer than this a grain is brighter, up to so much again. */
+const CLOSE2 = 1500 ** 2;
+const CLOSER = 1.6;
+/** A cell struck this often shows one shade up, two, three. */
+const PILE = [2, 4, 8] as const;
+/** How white the brightest are: a cell piled up past the lights there are, and the rest on the way to the far end. */
+const PILE_WHITE = 0.4;
+const GATHER = 0.4;
+const GATHER_WHITE = 0.45;
+
+/** How much of a sun's colour a grain takes, by how near it is: nearly all of it beside it, and soon its own again. */
+export const STAIN: readonly number[] = [0.06, 0.26, 0.6, 0.9];
+/** A grain's own colour goes by its heat in this many steps; one a sun lights, in fewer. */
+const HEATS = 32;
+const LIT_HEATS = 8;
+const GLOWS = STAIN.length;
+const PER_SUN = GLOWS * LIT_HEATS;
+const MOST_SUNS = 400;
+
+/**
+ * The haze: the grains are counted in tiles of this many cells, the counts spread a little, and every other cell of every
+ * other row (the band's own pattern, so the heart bends it as it bends the band) is lit where nothing else is.
+ */
+export const TILE = 6;
+/** The haze's shade is `HAZE_GAIN` x the root of how thick the grains lie (to a tile), less this; what it shows of its colour at each shade. */
+const HAZE_GAIN = 3.4;
+const HAZE_LESS = 0.45;
+/** A tile with no more than this (one grain by itself) makes none. */
+const HAZE_FROM = 0.05;
+/** How many grains to a tile over the whole view is a full sky, and the most more the haze of a thinner one shows. */
+const EYE_FULL = 0.9;
+const EYE = 3;
+const HAZE_TONES: readonly number[] = [0.1, 0.19, 0.29, 0.42, 0.56, 0.72];
+const SHADES = HAZE_TONES.length;
+/** The haze's colours: the mean of its grains', made stronger, each of its three lights to one of this many steps. */
+const STEPS = 5;
+const KEEP_GREY = 0.8;
+
+/** How much a cloud of dust stops, at its middle. */
+const DUST = 0.85;
+/** None nearer than this, or whole nearer than twice it: the dust close by would put out half the sky. */
+const DUST_NEAR = 420;
+
+/** Where on the colour wheel a grain is by its heat (0 to 1), in a COLOURS of the wheel's: ember to gold for the old, teal to blue for the young; and how white the hottest are. The suns it is near give it the rest. */
+export const grainHue = (heat: number): number => (heat < 0.5 ? 0.03 + heat * 0.28 : 0.48 + (heat - 0.5) * 0.24);
+export const grainWhite = (heat: number): number => Math.max(0, heat - 0.5) * 0.8;
+/** And from far outside: a whole run of the wheel, gold in the middle, green and few between the arms, blue on them. */
+export const farHue = (heat: number): number => heat * 0.66;
+/** How much hotter those between the arms look from out there, in `HEATS`. */
+const FAR_HEAT = 7;
+/** And how much higher over the disc the ones on the arms stand, so an arm is as full from the side of it as it was drawn first. */
+const FAR_HIGH = 1.2;
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** By a cell's place in the band's pattern (four wide, four high): how far from it the haze is read, across and down in cells, and what rounds it up. */
+const JITTER_X = new Float32Array(16);
+const JITTER_Y = new Float32Array(16);
+const ROUND = new Float32Array(16);
+for (let k = 0; k < 16; k += 1) {
+  ROUND[k] = (BAYER[k] + 0.5) / 16;
+  JITTER_X[k] = ((BAYER[(k + 5) & 15] + 0.5) / 16 - 0.5) * TILE * 1.6;
+  JITTER_Y[k] = ((BAYER[(k * 4 + (k >> 2) + 9) & 15] + 0.5) / 16 - 0.5) * TILE * 1.6;
+}
+/** A grain's own number, 0 to 255, as if at random. */
+const own = (n: number): number => Math.imul(n + 1, 0x9e3779b1) >>> 24;
+
+const wheelC = new Float32Array(256);
+const wheelS = new Float32Array(256);
+/** How far round the heart each `rank` has wheeled (its cosine and sine); says how many of them wheel at all. */
+function wheelOf(radius: number, heart: number, clock: number): number {
+  if (heart <= 0 || clock === 0) return 0;
+  const edge = WHEEL_AT * heart;
+  let k = 0;
+  for (; k < 256; k += 1) {
+    const r = Math.max(edge * 0.6, (k / 255) * radius);
+    const pace = WHEEL * ((edge / r) ** 1.5 - WHEEL_OUT ** -1.5);
+    if (pace <= 0) break;
+    const turn = (clock * pace) % (Math.PI * 2);
+    wheelC[k] = Math.cos(turn);
+    wheelS[k] = Math.sin(turn);
+  }
+  return k;
+}
+
+/** Each grain's place in the table of colours, for the grains last drawn. */
+let inked: { grains: BodyGrains; at: Uint16Array } | null = null;
+
+function inkedOf(grains: BodyGrains): Uint16Array {
+  if (inked?.grains === grains) return inked.at;
+  const at = new Uint16Array(grains.n);
+  for (let n = 0; n < grains.n; n += 1) {
+    const near = grains.sun !== undefined && grains.glow !== undefined && grains.sun[n] < MOST_SUNS ? grains.glow[n] : 0;
+    at[n] = near === 0 ? grains.heat[n] >> 3 : HEATS + grains.sun![n] * PER_SUN + (near - 1) * LIT_HEATS + (grains.heat[n] >> 5);
+  }
+  inked = { grains, at };
+  return at;
+}
+
+const table = new Uint32Array(HEATS + MOST_SUNS * PER_SUN);
+/** What the table was last made from: the inks, the suns; and how much of the suns' colours there was. */
+let madeStain = -1;
+const madeFrom = new Float64Array(256 + MOST_SUNS).fill(-1);
+
+/** The table of colours, made again only when a colour it is made from has changed. */
+function fillTable(inks: Uint32Array, suns: ArrayLike<number> | null | undefined, stain: number): void {
+  let same = madeStain === stain;
+  madeStain = stain;
+  for (let n = 0; n < 256; n += 1) {
+    if (madeFrom[n] === inks[n]) continue;
+    madeFrom[n] = inks[n];
+    same = false;
+  }
+  const of = suns === undefined || suns === null ? 0 : Math.min(MOST_SUNS, suns.length);
+  for (let n = 0; !same && n < HEATS; n += 1) table[n] = inks[n * 8 + 4];
+  for (let k = 0; k < MOST_SUNS; k += 1) {
+    const sun = k < of ? suns![k] : 0;
+    if (same && madeFrom[256 + k] === sun) continue;
+    madeFrom[256 + k] = sun;
+    const at = HEATS + k * PER_SUN;
+    for (let g = 0; g < GLOWS; g += 1) {
+      for (let n = 0; n < LIT_HEATS; n += 1) {
+        const ink = inks[n * 32 + 16];
+        table[at + g * LIT_HEATS + n] = sun === 0 ? ink : mix(ink, sun, STAIN[g] * stain);
+      }
+    }
+  }
+}
+let struck = new Uint8Array(0);
+let best = new Uint8Array(0);
+let tiles = 0;
+let many = new Float32Array(0);
+let red = new Float32Array(0);
+let green = new Float32Array(0);
+let blue = new Float32Array(0);
+let spread = new Float32Array(0);
+let close = new Float32Array(0);
+let shut = new Float32Array(0);
+let shutAt = new Float32Array(0);
+let hazeAt = new Uint16Array(0);
+
+/** The haze's inks this picture: SHADES for each colour used; and where each colour's are (0xffff: not used). */
+const hazeInks: number[] = [];
+const hazePlace = new Uint16Array(STEPS ** 3);
+
+/** Adds the colours the haze was last drawn in to `into` (`bendRim` keeps its dither even, as the band's: `glowColours`). */
+export function bodyColours(into: number[]): void {
+  for (const c of hazeInks) into.push(c);
+}
+
+/** One 1-2-1 blur of a tile map, across and down, of tiles `by` apart. */
+function soften(map: Float32Array, tw: number, th: number, by: number): void {
+  for (let y = 0; y < th; y += 1) {
+    const row = y * tw;
+    for (let x = 0; x < tw; x += 1) spread[row + x] = (map[row + (x >= by ? x - by : 0)] + 2 * map[row + x] + map[row + (x < tw - by ? x + by : tw - 1)]) * 0.25;
+  }
+  for (let y = 0; y < th; y += 1) {
+    const row = y * tw;
+    const up = (y >= by ? y - by : 0) * tw;
+    const down = (y < th - by ? y + by : th - 1) * tw;
+    for (let x = 0; x < tw; x += 1) map[row + x] = (spread[up + x] + 2 * spread[row + x] + spread[down + x]) * 0.25;
+  }
+}
+
+/** A tile map spread into a glow: part close round each tile, part (`wide`) much wider, so thin stars make a smooth one. */
+function glowOf(map: Float32Array, tw: number, th: number, wide: number): void {
+  soften(map, tw, th, 1);
+  soften(map, tw, th, 1);
+  close.set(map);
+  soften(map, tw, th, 2);
+  soften(map, tw, th, 4);
+  for (let t = 0; t < tw * th; t += 1) map[t] = close[t] + (map[t] - close[t]) * wide;
+}
+const WIDE = 0.3;
+const WIDEST = 0.75;
+
+/** Past this spread a grain seen round the giant hole is drawn out to an arc (but the faintest); and the most more of the haze it makes. */
+const ARC_FROM = 1.4;
+/** Only the brighter grains, three in ten, have a second picture there: the haze of it is for them all. */
+const TWIN_HAZE = 3.3;
+const BENT_MOST = 3;
+/**
+ * The grains straight behind the hole would all be drawn out along one thin circle round it, a bubble with an edge. So each
+ * is bent up to this much less than it should be, by its own number (most by about half of it), and drawn out no longer than
+ * this, and dimmer: a soft band of short strokes, with no edge to it.
+ */
+const SOFT = 0.4;
+const ARC_MOST = 9;
+const ARC_LIGHT = 0.8;
+/** How much nearer the hole its second pictures may be, the same. */
+const TWIN_SOFT = 0.3;
+/** The hole's bend (`imageOf`'s), kept for the frame: by the sine of half a thing's angle from the hole, the cosine and the sine of where it is seen. */
+const BENDS = 1024;
+const bentC = new Float32Array(BENDS + 2);
+const bentS = new Float32Array(BENDS + 2);
+function keepBend(): void {
+  const { ex, ey, ez } = grand;
+  // (Any way across it.)
+  let [px, py, pz] = Math.abs(ey) < 0.9 ? [ez, 0, -ex] : [0, -ez, ey];
+  const l = 1 / Math.sqrt(px * px + py * py + pz * pz);
+  [px, py, pz] = [px * l, py * l, pz * l];
+  for (let k = 0; k <= BENDS + 1; k += 1) {
+    const t = Math.min(1 - 1e-6, Math.max(1e-4, k / BENDS));
+    const c = 1 - 2 * t * t;
+    const s = 2 * t * Math.sqrt(1 - t * t);
+    imageOf(c * ex + s * px, c * ey + s * py, c * ez + s * pz);
+    bentC[k] = spot.x * ex + spot.y * ey + spot.z * ez;
+    bentS[k] = spot.x * px + spot.y * py + spot.z * pz;
+  }
+}
+/** A grain's own place between, 0 to 1, oftenest in the middle. */
+const between = (n: number): number => (own(n) + (Math.imul(n + 5, 0x27d4eb2f) >>> 24)) / 510;
+/** Near the hole, where the sky is full and each grain costs the most, this share of them is drawn (each for more), by how far off it is in its own radii. */
+const HOLE_LEAST = 0.7;
+const HOLE_NEAR = 150;
+const HOLE_FAR = 500;
+/** Only every so many-th grain makes the haze, for them all. */
+const HAZE_OF = 2;
+
+/** A grain's second picture, on the far side of the giant hole. */
+function twinArc(pixels: Uint32Array, w: number, h: number, camera: Camera, x: number, y: number, z: number, share: number, ink: number, ground: number, much: number, tw: number, near: number): void {
+  const light = twinOf(x, y, z) * share * ARC_LIGHT;
+  if (light <= 0.1) return;
+  spot.x += (grand.ex - spot.x) * near;
+  spot.y += (grand.ey - spot.y) * near;
+  spot.z += (grand.ez - spot.z) * near;
+  const depth = spot.x * camera.fx + spot.y * camera.fy + spot.z * camera.fz;
+  if (depth < 0.05) return;
+  const sx = w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / depth) * camera.focal;
+  const sy = h / 2 - ((spot.x * camera.ux + spot.y * camera.uy + spot.z * camera.uz) / depth) * camera.focal;
+  if (sx < 0 || sx >= w || sy < 0 || sy >= h) return;
+  arc(pixels, w, h, sx, sy, Math.min(ARC_MOST, spot.spread), mix(ground, ink, ARC_LIGHT * drawnOut(light * much, spot.spread)), ground);
+  const t = Math.floor(sy / TILE) * tw + Math.floor(sx / TILE);
+  const haze = TWIN_HAZE * light * Math.min(BENT_MOST, spot.spread);
+  many[t] += haze;
+  red[t] += (ink & 255) * haze;
+  green[t] += ((ink >>> 8) & 255) * haze;
+  blue[t] += ((ink >>> 16) & 255) * haze;
+}
+
+/** The share of a galaxy's grains drawn with the camera `away` radii from the planet followed (Infinity: none): `least` close up, all of them farther out. */
+export const BODY_CLOSE = 0.35;
+export const closeShare = (away: number): number => (away >= 40 ? 1 : away <= 14 ? BODY_CLOSE : BODY_CLOSE + ((1 - BODY_CLOSE) * (away - 14)) / 26);
+
+const farShares = new WeakMap<BodyGrains, number>();
+/** How many grains to draw where `count` of them (`grainCount`'s) are as many as the picture has room for, `outside` (of which only the `far` ones show). */
+export function bodyCount(portrait: Portrait & { readonly grains: BodyGrains }, count: number, lit: number, outside: number): number {
+  const { grains } = portrait;
+  if (grains.far === undefined) return count;
+  let share = farShares.get(grains);
+  if (share === undefined) {
+    let many = 0;
+    for (let n = 0; n < grains.n; n += 1) if (grains.far[n] > 0) many += 1;
+    share = Math.max(0.05, many / Math.max(1, grains.n));
+    farShares.set(grains, share);
+  }
+  return Math.min(Math.round(grains.n * lit), Math.round(count / (1 - outside * (1 - share))));
+}
+
+/** Draws a galaxy's body into `pixels`, over what is there (its grains) and where nothing is (its haze). Says how many grains it drew. */
+export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Camera, portrait: Portrait & { readonly grains: BodyGrains }, view: BodyView): number {
+  hazeInks.length = 0;
+  const { grains } = portrait;
+  let count = Math.min(grains.n, view.count);
+  if (count <= 0 || view.light <= 0) return 0;
+  const { x, y, z, light, heat } = grains;
+  const { x: cx, y: cy, z: cz, rx, ry, rz, ux, uy, uz, fx, fy, fz, focal } = camera;
+  // (Near its heart you are in among them.)
+  const heart = view.heart ?? 0;
+  const least = heart > 0 ? Math.min(BODY_NEAR, HEART_SHARE * Math.hypot(cx, cy, cz)) : BODY_NEAR;
+  const near = Math.max(least, BODY_SHARE * Math.hypot(view.sun.x - cx, view.sun.y - cy, view.sun.z - cz));
+  const near2 = near * near;
+  const whole = Math.max((BODY_WHOLE * least) / BODY_NEAR, near * 1.25);
+  const whole2 = whole * whole;
+  const halfW = w / 2;
+  const halfH = h / 2;
+  // The giant hole's bend: what lies behind it is seen where its light ends up (and the haze, made of them, with it).
+  const bend = grand.on ? (view.bend ?? 1) : 0;
+  const { ex, ey, ez, distance: holeAt } = grand;
+  let stands = view.stands;
+  if (bend > 0 && grand.far < HOLE_FAR) {
+    const share = HOLE_LEAST + (1 - HOLE_LEAST) * Math.max(0, (grand.far - HOLE_NEAR) / (HOLE_FAR - HOLE_NEAR));
+    count = Math.round(count * share);
+    stands /= share;
+  }
+  // (Nothing this far round from straight ahead can be bent into view.)
+  const inView = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(halfW, halfH) / focal) + grand.ring + 0.03));
+  // The crowd round the heart, wheeling: how far round each is by now, by how far out it is (`rank`).
+  const wheeling = wheelOf(portrait.radius, heart, view.clock ?? 0);
+  const { rank } = grains;
+  const twins = bend > 0 ? Math.cos(Math.min(Math.PI, grand.ring * 2.2 + 0.03)) : 2;
+
+  // The colours: a grain's own by its heat, and toward each sun's by how near it is.
+  const inkOf = inkedOf(grains);
+  const outside = view.outside ?? 0;
+  // (None of the suns' colours from outside, coming in as the view comes well in among them.)
+  fillTable(view.inks, grains.sun === undefined ? null : view.suns, (1 - Math.round(outside * 8) / 8) ** 2);
+  // How much of it each shade shows (0 to 256), and how white.
+  // (Where its tones are told, gas with no sun lit, piled up it shows a little more than the last, and nothing turns white.)
+  const { tones: told } = view;
+  const lights = GRAIN_TONES.length;
+  const tones = told !== undefined ? Array.from({ length: lights + PILED.length }, (_, n) => told[Math.min(n, told.length - 1)] + 0.05 * Math.max(0, n - lights + 1)) : [...GRAIN_TONES.map((t, n) => t + (OUT_TONES[n] - t) * outside), ...PILED];
+  const shows = tones.map((t) => Math.round((t + (1 - t) * GATHER * view.small) * view.light * 256));
+  const whites = tones.map((_, n) => (told !== undefined ? 0 : n >= lights ? PILE_WHITE * (n - lights + 1) * 0.6 : n >= lights - 2 ? GATHER_WHITE * view.small : 0));
+  const groundRB = view.ground & 0xff00ff;
+  const groundG = view.ground & 0xff00;
+
+  const cells = w * h;
+  if (struck.length < cells) {
+    struck = new Uint8Array(cells);
+    best = new Uint8Array(cells);
+  } else struck.fill(0, 0, cells);
+  const tw = Math.ceil(w / TILE);
+  const th = Math.ceil(h / TILE);
+  if (tiles < tw * th) {
+    tiles = tw * th;
+    [many, red, green, blue, spread, close, shut, shutAt] = Array.from({ length: 8 }, () => new Float32Array(tiles));
+    hazeAt = new Uint16Array(tiles);
+  } else for (const map of [many, red, green, blue, shut, shutAt]) map.fill(0);
+
+  // The dust: how much each tile's lets through (1 - `shut`, later), and how far off it is.
+  const { dust } = grains;
+  let dusty = false;
+  const dustNear = Math.max(near, DUST_NEAR);
+  if (dust !== undefined) {
+    for (let n = 0; n < dust.n; n += 1) {
+      let dx = dust.x[n] - cx;
+      let dy = dust.y[n] - cy;
+      let dz = dust.z[n] - cz;
+      if (bend > 0) {
+        const past = dx * ex + dy * ey + dz * ez - holeAt;
+        if (past > 0) {
+          const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          imageOf(dx / length, dy / length, dz / length, (bend * past) / (past + holeAt));
+          dx = spot.x * length;
+          dy = spot.y * length;
+          dz = spot.z * length;
+        }
+      }
+      const depth = dx * fx + dy * fy + dz * fz;
+      if (depth <= dustNear) continue;
+      const scale = focal / depth / TILE;
+      const sx = halfW / TILE + (dx * rx + dy * ry + dz * rz) * scale - 0.5;
+      const sy = halfH / TILE - (dx * ux + dy * uy + dz * uz) * scale - 0.5;
+      const r = dust.size[n] * scale + 0.75;
+      if (sx < -r || sx > tw + r || sy < -r || sy > th + r) continue;
+      dusty = true;
+      // (Smaller than a tile: the part of it that it covers.)
+      const part = DUST * Math.min(1, (r - 0.75) / 0.75) * Math.min(1, (depth - dustNear) / dustNear);
+      const [x0, x1] = [Math.max(0, Math.ceil(sx - r)), Math.min(tw - 1, Math.floor(sx + r))];
+      const [y0, y1] = [Math.max(0, Math.ceil(sy - r)), Math.min(th - 1, Math.floor(sy + r))];
+      for (let ty = y0; ty <= y1; ty += 1) {
+        for (let tx = x0; tx <= x1; tx += 1) {
+          const d2 = ((tx - sx) ** 2 + (ty - sy) ** 2) / (r * r);
+          if (d2 >= 1) continue;
+          const weight = part * (1 - d2);
+          shut[ty * tw + tx] += weight;
+          shutAt[ty * tw + tx] += weight * depth;
+        }
+      }
+    }
+    if (dusty) {
+      for (let t = 0; t < tw * th; t += 1) {
+        if (shut[t] <= 0) continue;
+        shutAt[t] /= shut[t];
+        shut[t] = 256 * (1 - Math.exp(-shut[t]));
+      }
+    }
+  }
+
+  // The grains: from outside, the `far` ones alone; on the way there the others go one by one.
+  const far = outside > 0 ? grains.far : undefined;
+  const gone = Math.round(outside * 256);
+  const hotter = Math.round(outside * FAR_HEAT);
+  // (Not once it settles to the oval the cosmos draws; gas settles to a quarter of the way.)
+  const higher = outside * FAR_HIGH * Math.max(0, 1 - 4 * view.small);
+  if (bend > 0) keepBend();
+  // (With the hole in the picture a grain the bend moves goes straight out from it, so one out of the picture stays out.)
+  const outward = bend > 0 && grand.front && grand.hx >= 0 && grand.hx < w && grand.hy >= 0 && grand.hy < h;
+  let drawn = 0;
+  const haze = (view.haze ?? 1) * view.light * (1 - outside);
+  const hazy = haze >= 0.03;
+  // (Few of them, and every one makes some.)
+  const hazeOf = count > 6000 ? HAZE_OF : 1;
+  for (let n = 0; n < count; n += 1) {
+    if (far !== undefined && far[n] === 0 && Math.imul(n + 3, 0x9e3779b1) >>> 24 < gone) continue;
+    let dx = x[n] - cx;
+    let dy = y[n] - cy;
+    let dz = z[n] - cz;
+    if (far !== undefined && far[n] === 3) dy += y[n] * higher;
+    if (rank[n] < wheeling) {
+      const c = wheelC[rank[n]];
+      const s = wheelS[rank[n]];
+      dx = x[n] * c - z[n] * s - cx;
+      dz = x[n] * s + z[n] * c - cz;
+    }
+    // How many times as long round the hole as it truly is.
+    let drawnTo = 1;
+    if (bend > 0) {
+      const toward = dx * ex + dy * ey + dz * ez;
+      if (toward > holeAt) {
+        const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const ahead = dx * fx + dy * fy + dz * fz;
+        if (ahead < length * inView) continue;
+        const share = (bend * (toward - holeAt)) / toward;
+        const inv = 1 / length;
+        // (Its twin, for the brighter ones.)
+        if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], view.ground, shows[light[n]] / 256, tw, TWIN_SOFT * between(n));
+        if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
+        // (`imageOf`, written out: there are tens of thousands of them.)
+        const c = toward * inv;
+        const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
+        const at = t * BENDS;
+        const b = at | 0;
+        const part = at - b;
+        const s = Math.max(1e-5, 2 * t * Math.sqrt(1 - t * t));
+        const much = share * (1 - SOFT * between(n));
+        let cos = bentC[b] + (bentC[b + 1] - bentC[b]) * part;
+        let sin = bentS[b] + (bentS[b + 1] - bentS[b]) * part;
+        cos = c + (cos - c) * much;
+        sin = s + (sin - s) * much;
+        drawnTo = sin / (s * Math.sqrt(cos * cos + sin * sin));
+        const hole = (cos * drawnTo * s) / sin * length - drawnTo * toward;
+        dx = hole * ex + drawnTo * dx;
+        dy = hole * ey + drawnTo * dy;
+        dz = hole * ez + drawnTo * dz;
+      }
+    }
+    const depth = dx * fx + dy * fy + dz * fz;
+    if (depth <= 1) continue;
+    const scale = focal / depth;
+    const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
+    const sx = Math.floor(atX);
+    if (sx < 0 || sx >= w) continue;
+    const atY = halfH - (dx * ux + dy * uy + dz * uz) * scale;
+    const sy = Math.floor(atY);
+    if (sy < 0 || sy >= h) continue;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < near2) continue;
+    if (dusty) {
+      // Behind dust: as many of them hidden as it stops, by each one's own number (and read a little aside, or the tiles would show).
+      const mine = own(n);
+      const tx = Math.min(tw - 1, Math.max(0, Math.floor((sx + ((mine & 15) - 7.5) * 0.4) / TILE)));
+      const ty = Math.min(th - 1, Math.max(0, Math.floor((sy + ((mine >> 4) - 7.5) * 0.4) / TILE)));
+      const t = ty * tw + tx;
+      if (shut[t] > 0 && depth > shutAt[t] && (Math.imul(n + 7, 0x85ebca6b) >>> 24) < shut[t]) continue;
+    }
+    const ink = far !== undefined && far[n] === 2 ? table[Math.min(HEATS - 1, inkOf[n] < HEATS ? inkOf[n] + hotter : (heat[n] >> 3) + hotter)] : table[inkOf[n]];
+    let fade = 1;
+    if (d2 < whole2) fade = (Math.sqrt(d2) - near) / (whole - near);
+    // (Bent round the hole, there is as much more of its light as it is drawn out.)
+    if (hazy && n % hazeOf === 0) {
+      const t = ((sy / TILE) | 0) * tw + ((sx / TILE) | 0);
+      const much = hazeOf * (drawnTo > 1 ? fade * Math.min(BENT_MOST, drawnTo) : fade);
+      many[t] += much;
+      red[t] += (ink & 255) * much;
+      green[t] += ((ink >>> 8) & 255) * much;
+      blue[t] += ((ink >>> 16) & 255) * much;
+    }
+    drawn += 1;
+    const i = sy * w + sx;
+    if (drawnTo > ARC_FROM && light[n] > 0) arc(pixels, w, h, atX, atY, Math.min(ARC_MOST, drawnTo), mix(view.ground, ink, ARC_LIGHT * drawnOut((shows[light[n]] / 256) * fade, drawnTo)), view.ground);
+    const hits = struck[i];
+    const lit = hits > 0 && best[i] > light[n] ? best[i] : light[n];
+    if (hits < 255) struck[i] = hits + 1;
+    // (A brighter one is there already: it keeps its place, unless one more lifts it a shade.)
+    if (hits > 0 && lit > light[n] && hits + 1 !== PILE[0] && hits + 1 !== PILE[1] && hits + 1 !== PILE[2]) continue;
+    best[i] = lit;
+    let level = lit;
+    if (hits + 1 >= PILE[0]) level += 1;
+    if (hits + 1 >= PILE[1]) level += 1;
+    if (hits + 1 >= PILE[2]) level += 1;
+    if (level >= tones.length) level = tones.length - 1;
+    // (The nearer it is, the more of its light comes.)
+    // (From outside, piled up it is no brighter.)
+    const show = level > lit && outside > 0 ? shows[lit] + (shows[level] - shows[lit]) * (1 - outside) : shows[level];
+    const k = Math.min(256, (show * (d2 < CLOSE2 ? fade * (1 + CLOSER * (1 - d2 / CLOSE2)) : fade)) | 0);
+    const pale = level > lit && outside > 0 ? whites[lit] + (whites[level] - whites[lit]) * (1 - outside) : whites[level];
+    const colour = pale > 0 ? mix(ink, view.white, pale) : ink;
+    const rb = ((Math.imul(groundRB, 256 - k) + Math.imul(colour & 0xff00ff, k)) >>> 8) & 0xff00ff;
+    const g = ((groundG * (256 - k) + (colour & 0xff00) * k) >>> 8) & 0xff00;
+    pixels[i] = (0xff000000 | rb | g) >>> 0;
+  }
+
+  // The haze.
+  if (!hazy) return drawn;
+  // As the eye gets used to a darker way to look: few stars in view, and what glow there is shows a little more, and smoother.
+  let all = 0;
+  for (let t = 0; t < tw * th; t += 1) all += many[t];
+  const eye = Math.max(1, Math.min(EYE, Math.sqrt(EYE_FULL / Math.max(1e-6, all / (tw * th)))));
+  const wide = WIDE + ((WIDEST - WIDE) * (eye - 1)) / (EYE - 1);
+  for (const map of [many, red, green, blue]) glowOf(map, tw, th, wide);
+  hazePlace.fill(0xffff);
+  const gain = HAZE_GAIN * Math.sqrt(stands * eye);
+  const thick = many;
+  for (let t = 0; t < tw * th; t += 1) {
+    const m = thick[t];
+    const shade = m > HAZE_FROM ? gain * Math.sqrt(m - HAZE_FROM) - HAZE_LESS : 0;
+    if (shade <= 0) {
+      thick[t] = -1;
+      continue;
+    }
+    // The mean colour of its grains, with most of the grey in it taken out and brought up to full.
+    let [r, g, b] = [red[t] / m, green[t] / m, blue[t] / m];
+    const grey = Math.min(r, g, b) * KEEP_GREY;
+    const most = Math.max(r, g, b) - grey;
+    [r, g, b] = [(r - grey) / most, (g - grey) / most, (b - grey) / most];
+    const place = Math.round(r * (STEPS - 1)) * STEPS * STEPS + Math.round(g * (STEPS - 1)) * STEPS + Math.round(b * (STEPS - 1));
+    if (hazePlace[place] === 0xffff) {
+      hazePlace[place] = hazeInks.length;
+      const of = (v: number): number => Math.round((255 * Math.round(v * (STEPS - 1))) / (STEPS - 1));
+      const ink = pixel(of(r), of(g), of(b));
+      for (const tone of HAZE_TONES) hazeInks.push(mix(view.ground, ink, tone * haze));
+    }
+    hazeAt[t] = hazePlace[place];
+    thick[t] = shade;
+  }
+  const inks = Uint32Array.from(hazeInks);
+  for (let sy = 0; sy < h; sy += 2) {
+    const row = sy * w;
+    const py = ((sy >> 1) & 3) << 2;
+    for (let sx = (sy >> 1) & 1; sx < w; sx += 2) {
+      const i = row + sx;
+      if (pixels[i] !== 0) continue;
+      const p = py + ((sx >> 1) & 3);
+      let ty = ((sy + JITTER_Y[p]) / TILE) | 0;
+      let tx = ((sx + JITTER_X[p]) / TILE) | 0;
+      if (ty >= th) ty = th - 1;
+      if (tx >= tw) tx = tw - 1;
+      const t = ty * tw + tx;
+      let shade = thick[t] + ROUND[p];
+      if (shade < 1) continue;
+      if (shade > SHADES) shade = SHADES;
+      pixels[i] = inks[hazeAt[t] + (shade | 0) - 1];
+    }
+  }
+  return drawn;
+}
+
+/** The share of a galaxy's suns you can visit that keep their arms of light from anywhere in it, the hottest; and how many of the nearest do. */
+const BEACONS = 1 / 8;
+const NEAREST = 12;
+/** From this far off a sun is going quiet, and is by here; how much of its colour it keeps. */
+export const QUIET_FROM = 900;
+export const QUIET = 1200;
+export const QUIET_LIGHT = 0.55;
+
+const beacons = new WeakMap<object, number>();
+const quiets = new Float32Array(1024);
+const nearest = new Float64Array(NEAREST);
+
+/**
+ * How quiet each of a galaxy's suns is from here (0: as it always was; 1: one plain cell among the grains, no arms of light):
+ * the far ones, but for the sun followed, the dozen nearest, and the hottest one in eight.
+ */
+export function quietSuns(systems: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number; readonly heat: number }>, off: ArrayLike<number>, count: number, camera: Vec, followed: number): Float32Array {
+  let hot = beacons.get(systems);
+  if (hot === undefined) {
+    const heats = systems.map((s) => s.heat).sort((a, b) => b - a);
+    hot = heats.length === 0 ? 1 : heats[Math.min(heats.length - 1, Math.max(0, Math.round(heats.length * BEACONS) - 1))];
+    beacons.set(systems, hot);
+  }
+  nearest.fill(Infinity);
+  const n = Math.min(count, quiets.length);
+  for (let k = 0; k < n; k += 1) {
+    const s = systems[k];
+    const d = Math.hypot(s.x + off[k * 3] - camera.x, s.y + off[k * 3 + 1] - camera.y, s.z + off[k * 3 + 2] - camera.z);
+    quiets[k] = d;
+    if (d >= nearest[NEAREST - 1]) continue;
+    let at = NEAREST - 1;
+    for (; at > 0 && nearest[at - 1] > d; at -= 1) nearest[at] = nearest[at - 1];
+    nearest[at] = d;
+  }
+  for (let k = 0; k < n; k += 1) {
+    const d = quiets[k];
+    quiets[k] = k === followed || systems[k].heat >= hot || d <= nearest[NEAREST - 1] ? 0 : Math.max(0, Math.min(1, (d - QUIET_FROM) / (QUIET - QUIET_FROM)));
+  }
+  return quiets;
+}
