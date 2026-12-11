@@ -52,7 +52,8 @@ function grainsAt(world, p, values = VALUES, k = 40) {
   for (let i = 0; i < pa.length; i += 1) if (pa[i] !== 0 && pb[i] === 0) cells.push([i % W, Math.floor(i / W)]);
   return { cells, state: a.state, e: a.e, picture: pa, bare: pb };
 }
-const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, giant: kit.galaxy('giant', 815, { tilt: -0.9 }).world, dwarf: kit.galaxy('dwarf', 77, { tilt: 0.4 }).world };
+const LAID = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }), giant: kit.galaxy('giant', 815, { tilt: -0.9 }), dwarf: kit.galaxy('dwarf', 77, { tilt: 0.4 }) };
+const GALAXIES = Object.fromEntries(Object.entries(LAID).map(([kind, { world }]) => [kind, world]));
 
 /* ---- 1. p, and the table */
 {
@@ -84,6 +85,8 @@ const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, gian
   assert.ok(Math.hypot(mid.x - MIDDLE[0], mid.y - MIDDLE[1]) <= 3, `its middle at the screen's (${mid.x.toFixed(1)}, ${mid.y.toFixed(1)})`);
   assert.ok(cells.length > 2000, `a galaxy of suns (${cells.length} cells)`);
   // Each lit cell, brought back down to the disc: on an arm's line (within 0.2 of a radian), or as near the middle between two.
+  // (The arms are `layout.ts`'s own, each with its own winding.)
+  const arms = kit.L.armsOf('spiral', 4711);
   const g = GALAXIES.spiral.portrait.radius / 2200;
   let [on, off] = [0, 0];
   for (let y = 0; y < H; y += 1) {
@@ -97,10 +100,15 @@ const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, gian
       const [px, pz] = [camera.x + dx * t, camera.z + dz * t];
       const r = Math.hypot(px, pz);
       if (r < 850 * g || r > 2200 * g) continue;
-      const turn = Math.atan2(pz, px) - Math.log(r / (400 * g)) / Math.tan(Math.PI / 10);
-      const from = Math.abs(turn - Math.PI * Math.round(turn / Math.PI));
-      if (from <= 0.2) on += 1;
-      else if (from >= Math.PI / 2 - 0.2) off += 1;
+      const turn = Math.atan2(pz, px);
+      const lines = Array.from({ length: arms.arms }, (_, k) => {
+        const past = (turn - kit.L.armAngle(arms, k, r, g)) / (Math.PI * 2);
+        return (past - Math.floor(past)) * Math.PI * 2;
+      }).sort((one, two) => one - two);
+      // How far past the last arm's line, and how far before the next one's.
+      const [after, before] = [lines[0], Math.PI * 2 - lines[lines.length - 1]];
+      if (Math.min(after, before) <= 0.2) on += 1;
+      else if (Math.abs(after - before) <= 0.4 && after + before > 1.2) off += 1;
     }
   }
   assert.ok(on >= 3 * off && on > 1200, `lit cells on the arms against between them: ${on} to ${off}`);
@@ -123,7 +131,11 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     [xx, xy, yy] = [xx + dx * dx, xy + dx * dy, yy + dy * dy];
   }
   // Its grains thin out to nothing on the way (9), as the cosmos's own light does: its suns go all the way.
-  for (const s of world.systems) {
+  // (The few by themselves far out of it, past its edge, are no part of its oval.)
+  const { roles } = LAID[kind].lay;
+  assert.equal(roles.length, world.systems.length, `${kind}: what each of its suns is`);
+  for (const [k, s] of world.systems.entries()) {
+    if (roles[k] === kit.L.ROLE.loner) continue;
     const at = place(state.camera, s.x, s.y, s.z);
     const [dx, dy] = [at.x - mid.x, at.y - mid.y];
     along = Math.max(along, Math.abs(dx * Math.cos(endTilt) + dy * Math.sin(endTilt)));

@@ -3133,6 +3133,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       inks: grainInks,
       suns: bodySuns,
       tones: gasBody ? GAS_TONES : undefined,
+      care: still ? 1 : state.care.share,
     });
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) drawJets(pixels, w, h, camera, { radius: portrait.radius, heart: jetsOf, clock: still ? 0 : state.clock, ground: farGround, white, gold: chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08), light: 1 - 0.55 * settled(state.outer.p) });

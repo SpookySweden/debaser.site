@@ -82,6 +82,12 @@ for (let jet = 0; jet < 2; jet += 1) {
   }
 }
 
+/** By how far along it is, in `PARTS`: how many of its grains are left, how far out it is, how much of its light. */
+const PARTS = 1024;
+const leftAt = Float32Array.from({ length: PARTS + 1 }, (_, k) => (1 - k / PARTS) ** THINS);
+const outAt = Float32Array.from({ length: PARTS + 1 }, (_, k) => (k / PARTS) ** QUICKENS);
+const fadeAt = Float32Array.from({ length: PARTS + 1 }, (_, k) => (1 - k / PARTS) ** FADES);
+
 /** Whether a heart of this radius throws jets. */
 export const hasJets = (r: number): boolean => r >= JETS_FROM;
 
@@ -118,12 +124,13 @@ export function drawJets(pixels: Uint32Array, w: number, h: number, camera: Came
     const at = along[n] + gone;
     const s = at - Math.floor(at);
     // It thins: fewer and fewer of its grains, and each fainter.
-    const left = (1 - s) ** THINS;
+    const k = (s * PARTS) | 0;
+    const left = leftAt[k];
     if (own[n] > left) continue;
-    const far = start + (long - start) * s ** QUICKENS;
+    const far = start + (long - start) * (outAt[k] + (outAt[k + 1] - outAt[k]) * (s * PARTS - k));
     const wide = foot + JET_WIDENS * far;
     const come = Math.min(1, (far / dark - CLEAR) / (WHOLE - CLEAR));
-    const shows = lights[n] * come * (1 - s) ** FADES * Math.min(1, ((left - own[n]) / left) * 6) * light;
+    const shows = lights[n] * come * fadeAt[k] * Math.min(1, ((left - own[n]) / left) * 6) * light;
     if (shows < 0.03) continue;
     const a = aside[n] * wide;
     const b = askew[n] * wide;
