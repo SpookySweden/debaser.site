@@ -187,7 +187,7 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
-- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): all six pushes built; left: one of Luke's real games, then its WIP mark comes off. Push 6 POLISH 494a087d (2026-12-11): title lines and dotted rows for the stray boxes, the keyboard and screen-reader fixes, a match that couldn't be kept tried again. Push 5 live ee07f0d0 (2026-12-11): STATS, counted from
+- CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): all six pushes built; left: one of Luke's real games, then its WIP mark comes off. Push 6 POLISH live f4a4e440 (2026-12-11): title lines and dotted rows for the stray boxes, the keyboard and screen-reader fixes, a match that couldn't be kept tried again; then the card strips cropped, so none starts blank white. Push 5 live ee07f0d0 (2026-12-11): STATS, counted from
   the kept matches (`app/lib/cardbot/stats.ts`): each deck (last 20 against all), [ SHOW ] for one deck against each class, going
   first against the coin, best and worst cards from 50 games; ranked and casual count until another mode is pressed on. Proof:
   `Temp/check-cardbot-stats.cjs`, `scripts/drive-cardbot-stats.cjs`. Push 4 live 9cb5bd17 (2026-12-06), keeping matches for real

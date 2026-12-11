@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthProvider';
-import { FAULT, useRowStop, type RowStop } from './CardBotParts';
+import { FAULT, STRIP, useRowStop, type RowStop } from './CardBotParts';
 import { cardbotRepository, DECK_NAME_MAX, type Saved, type SavedDeck } from '../lib/cardbot/cardbot-repository';
 import { cardRenderUrl, cardStripUrl, plainCardText, type CardIndex } from '../lib/cardbot/hearthstone/card-facts';
 import { loadCards, refreshForUnknown } from '../lib/cardbot/hearthstone/cards';
@@ -72,7 +72,7 @@ export function CardRow({ row, onPoint, pointed, stop }: { row: DeckRow; onPoint
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          className="h-8 w-auto shrink-0"
+          className={`h-8 ${STRIP}`}
           onError={() => setFailed(true)}
           data-cardbot-strip
         />

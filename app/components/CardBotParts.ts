@@ -7,6 +7,12 @@ import { useState, type KeyboardEvent } from 'react';
 /** A refusal or an error in words (docs/design.md: faults are Rose chips). */
 export const FAULT = 'w-fit bg-bubble-pale px-1 text-label text-ink-bar';
 
+/**
+ * A card's thin picture, its right 168 of 256: nearly half of HearthstoneJSON's are blank white at the left, by up to 75
+ * (82 counting the other flat edges), measured over 590 cards. The same crop for all, so a list's pictures line up.
+ */
+export const STRIP = 'aspect-[168/59] w-auto shrink-0 object-cover object-right';
+
 /** What a row of `useRowStop`'s list spreads onto itself. */
 export type RowStop = { tabIndex: 0 | -1; onFocus: () => void };
 

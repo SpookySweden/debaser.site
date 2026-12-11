@@ -21,6 +21,7 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const sharp = require('sharp');
 const { open, goto, capture, close, sleep } = require('./browser.cjs');
 
 const PORT = 3215;
@@ -258,6 +259,25 @@ async function drive({ page, context, log }) {
   await shoot('1-in-a-match.png');
   await page.locator('[data-cardbot-summoned] summary').click();
   await shoot('2-every-kind.png', { fullPage: true });
+
+  // No picture starts with the blank white HearthstoneJSON leaves at the left of some (seen with the crop taken off).
+  const blanks = async () => {
+    let blank = 0;
+    for (const strip of await page.locator('[data-cardbot-match] img[data-cardbot-strip]:visible').all()) {
+      const { data, info } = await sharp(await strip.screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      let white = true;
+      for (let y = 2; y < info.height - 2; y += 1) for (let k = 0; k < 3; k += 1) if (data[(y * info.width + 2) * info.channels + k] < 235) white = false;
+      if (white) blank += 1;
+    }
+    return blank;
+  };
+  const cropped = await blanks();
+  const off = await page.addStyleTag({ content: '[data-cardbot-strip] { aspect-ratio: 256 / 59 !important; }' });
+  const whole = await blanks();
+  await off.evaluate((style) => style.remove());
+  assert.ok(whole > 0, 'this look sees a blank strip where there is one');
+  assert.equal(cropped, 0, 'a card picture starts with a blank white strip');
+  console.log(`ok   no picture starts blank (${whole} do with the crop off)`);
 
   // A card pointed at: the whole card in the side box.
   const row = page.locator('[data-cardbot-seen-list] [data-cardbot-seen]').nth(8);

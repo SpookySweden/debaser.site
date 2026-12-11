@@ -17,7 +17,7 @@ import { chanceWords, deckOdds, type DeckListCard } from '../lib/cardbot/hearths
 import { matchLine, seenWords, summonedWords, type NameOf } from '../lib/cardbot/live/match-words';
 import { readPlaying, type Playing } from '../lib/cardbot/playing';
 import { TITLE_BAR } from '../lib/ui/controls';
-import { useRowStop, type RowStop } from './CardBotParts';
+import { STRIP, useRowStop, type RowStop } from './CardBotParts';
 
 const SMALL_PRINT = 'text-label text-ink-quiet';
 /** A section's title line: pulled out by its own padding, so its rule starts level with the rows under it. */
@@ -39,7 +39,7 @@ function Strip({ cardId }: { cardId: string }) {
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      className="h-6 w-auto shrink-0"
+      className={`h-6 ${STRIP}`}
       onError={() => setFailed(true)}
       data-cardbot-strip
     />
