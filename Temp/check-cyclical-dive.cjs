@@ -260,13 +260,28 @@ const settled = (state, values, env, most = 200) => {
   // is going (it gets there step by step, and with motion off no steps run), and it zooms where the pointer is. The climb
   // brings the web back at rest where it was aimed, the dot dived into still under the pointer, not still easing.
   {
-    // OMEGA PLACES: the pointer was 4 cells off the middle at the old deepest zoom (16); at 48 every cell of offset lands the dot
-    // 41 cells off its aim (the zoom about the pointer is three times as long), so the pointer sits on the middle here.
-    const still = { ...env, still: true, pointer: { x: centre.x, y: centre.y } };
+    // OMEGA PLACES 7c, THE AIM: the pointer is a cell and a half off the galaxy (at 48 that would land the galaxy 60 cells off its
+    // aim); the wheel keeps the galaxy's true place under the pointer through the whole roll, every notch from zoom 1 to the dive.
+    const still = { ...env, still: true, pointer: { x: centre.x + 1, y: centre.y + 1 } };
     const fast = engine.init(still, v);
     engine.step(fast, v, still);
-    S.centreOnDot(fast.cosmos, dot, fast.cosmos.root.camTo.z);
-    for (let n = 0; n < 80 && fast.rung === 'cosmos'; n += 1) engine.action(fast, 'wheel-in', v, still);
+    let aimed = dot;
+    for (let k = 0; k < 600; k += 1) {
+      const cand = (dot + k) % fast.cosmos.cycle.matter.n;
+      if (fast.cosmos.rails.matterIn[cand] === 1) continue;
+      S.centreOnDot(fast.cosmos, cand, 1);
+      if (S.dotUnder(fast.cosmos, still.pointer.x, still.pointer.y, still, 2) === cand) {
+        aimed = cand;
+        break;
+      }
+    }
+    ok(S.dotUnder(fast.cosmos, still.pointer.x, still.pointer.y, still, 2) === aimed, 'the pointer is within two cells of a galaxy, and it is the nearest');
+    let notches = 0;
+    for (let n = 0; n < 80 && fast.rung === 'cosmos'; n += 1) {
+      engine.action(fast, 'wheel-in', v, still);
+      notches += 1;
+    }
+    ok(fast.rung === 'galaxy' && fast.dot === aimed, `rolled in ${notches} notches off the galaxy's cell: it dived into that very galaxy (${fast.dot}, aimed at ${aimed})`);
     ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z < S.ZOOM.most * 0.9, `rolled in fast, motion off: inside at once, the web's zoom left mid-ease (at ${fast.cosmos.root.cam.z.toFixed(2)})`);
     const dived = fast.dot;
     ok(O.atFarEnd(fast, v), 'and at the far end');
@@ -275,6 +290,29 @@ const settled = (state, values, env, most = 200) => {
     const { cam: at, camTo: aim } = fast.cosmos.root;
     ok(at.x === aim.x && at.y === aim.y && at.z === aim.z && at.z === S.ZOOM.most, `the web comes back at rest where it was aimed, at the deepest zoom (at ${at.z.toFixed(2)})`);
     ok(S.dotUnder(fast.cosmos, still.pointer.x, still.pointer.y, still, O.DIVE.reach) === dived, 'the dot dived into still under the pointer');
+  }
+  // 7c, THE AIM, as a visitor rolls: real wheel notches, the camera easing between them (a few steps a notch), the pointer a cell
+  // and a half off a galaxy. Without the aim the zoom about the pointer's cell leaves the galaxy 60 cells away at the deepest zoom
+  // and the dive reaches for some other one (or none).
+  for (const [dx, dy] of [[1, 1], [-1, 1], [0, -1.5]]) {
+    const live = { ...env, pointer: { x: centre.x + dx, y: centre.y + dy, down: false } };
+    const roll = engine.init(live, v);
+    engine.step(roll, v, live);
+    let aimed = -1;
+    for (let k = 0; k < 600 && aimed < 0; k += 1) {
+      const cand = (dot + k) % roll.cosmos.cycle.matter.n;
+      if (roll.cosmos.rails.matterIn[cand] === 1) continue;
+      S.centreOnDot(roll.cosmos, cand, 1);
+      if (S.dotUnder(roll.cosmos, live.pointer.x, live.pointer.y, live, 2) === cand) aimed = cand;
+    }
+    ok(aimed >= 0, `a galaxy within two cells of the pointer at (${dx}, ${dy}) to start from`);
+    let notches = 0;
+    for (let n = 0; n < 60 && roll.rung === 'cosmos'; n += 1) {
+      engine.action(roll, 'wheel-in', v, live);
+      notches += 1;
+      for (let s = 0; s < 6; s += 1) engine.step(roll, v, live);
+    }
+    ok(roll.rung !== 'cosmos' && roll.dot === aimed, `rolled in ${notches} notches from zoom 1 with the pointer off the galaxy by (${dx}, ${dy}): it dived into that galaxy (${roll.dot}, aimed at ${aimed})`);
   }
 
   // V6 (GALAXY-VIEW.md): a dive taken off the middle of the screen comes back with its dot in the middle, all through the

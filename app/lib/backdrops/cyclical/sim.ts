@@ -306,10 +306,12 @@ export type Root = {
   heated: boolean;
   /** AUTO's ladder: when this frame's first step began (-1: none yet). */
   frameFrom: number;
+  /** 7c, THE AIM: the dot a roll of the wheel is aimed at (the zoom keeps it under the pointer), where the pointer was, and when it last rolled. */
+  aim: { dot: number; px: number; py: number; at: number } | null;
 };
 
 function newRoot(): Root {
-  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1 };
+  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null };
 }
 
 /**
@@ -1865,7 +1867,7 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
 }
 
 /** The camera sent `by` times closer (or further) about a cell, keeping the place under it where it is. */
-function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number): void {
+function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number, anchor: { x: number; y: number } | null = null): void {
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
   const z = Math.min(ZOOM.most, Math.max(1, t.z * by));
@@ -1874,9 +1876,48 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
     root.camTo = { ...HOME_CAM };
     return;
   }
+  const ux = anchor !== null ? anchor.x : t.x + (px - env.w / 2) / (base * t.z);
+  const uy = anchor !== null ? anchor.y : t.y + (py - env.h / 2) / (base * t.z);
+  root.camTo = { x: fold(ux - (px - env.w / 2) / (base * z), W), y: fold(uy - (py - env.h / 2) / (base * z), H), z };
+}
+
+/**
+ * 7c, THE AIM. Zoomed about the pointer's cell the zoom ends where the pointer's own point of the cosmos goes, and at 48 a cell
+ * of offset is 40 cells on the screen: pointing at a galaxy a cell or two off and rolling all the way in missed it. So a roll that
+ * starts with a galaxy within `AIM.reach` cells of the pointer keeps that galaxy's TRUE place under the pointer, through the
+ * whole roll, until the pointer moves more than `AIM.moved` cells or the roll stops for `AIM.hold` ms.
+ */
+export const AIM = { reach: 2, moved: 2, hold: 1000 };
+function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, start: boolean): { x: number; y: number } | null {
+  const root = state.root;
+  const rails = state.rails;
+  const now = CYCLICAL_CLOCK.now();
+  const aim = root.aim;
+  if (aim !== null) {
+    if (Math.hypot(px - aim.px, py - aim.py) <= AIM.moved && now - aim.at <= AIM.hold && rails.matterIn[aim.dot] !== 1) {
+      aim.at = now;
+      return { x: rails.matterX[aim.dot], y: rails.matterY[aim.dot] };
+    }
+    root.aim = null;
+  }
+  if (!start || AIM.reach <= 0 || scaleAt(rails.f) < 1) return null;
+  const base = Math.max(env.w / W, env.h / H);
+  const t = root.camTo;
   const ux = t.x + (px - env.w / 2) / (base * t.z);
   const uy = t.y + (py - env.h / 2) / (base * t.z);
-  root.camTo = { x: fold(ux - (px - env.w / 2) / (base * z), W), y: fold(uy - (py - env.h / 2) / (base * z), H), z };
+  let best = -1;
+  let bestD = AIM.reach;
+  for (let i = 0; i < state.cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1) continue;
+    const d = Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z;
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  if (best < 0) return null;
+  root.aim = { dot: best, px, py, at: now };
+  return { x: rails.matterX[best], y: rails.matterY[best] };
 }
 
 /**
@@ -1905,8 +1946,10 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     const t = root.camTo;
     root.camTo = { x: fold(t.x + (dx * env.w) / (base * t.z), W), y: fold(t.y + (dy * env.h) / (base * t.z), H), z: t.z };
   };
-  if (action === 'wheel-in') zoomAbout(root, env, ZOOM.step, p?.x ?? mid.x, p?.y ?? mid.y);
-  else if (action === 'wheel-out') zoomAbout(root, env, 1 / ZOOM.step, p?.x ?? mid.x, p?.y ?? mid.y);
+  if (action === 'wheel-in' || action === 'wheel-out') {
+    const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
+    zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'));
+  }
   else if (action === 'zoom-in') zoomAbout(root, env, ZOOM.step, mid.x, mid.y);
   else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y);
   else if (action === 'left') step(-0.1, 0);
