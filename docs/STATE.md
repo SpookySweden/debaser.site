@@ -341,7 +341,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (thousands of rolls at random, every frame looked at). THE ROAD (DIVE.md part 1, 2026-12-11): no fade and no flight between the web and a
   galaxy; the switch is one frame in which both are drawn at the same cell, size and lean, with what you point at staying under the pointer
   both ways (`road.ts` turns the camera; `Visit.off`), one roll 1.25 times at every scale in OMEGA, the dark matter's haze gone by then, and
-  the galaxies round yours still there just outside it. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  the galaxies round yours still there just outside it. THE WEB HAS DEPTH (DIVE.md part 3, `cyclical/lift.ts`): every galaxy has a height;
+  rolled in past zoom 2, those nearer than the one aimed at grow and slide out past the edges, those beyond stay behind. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
