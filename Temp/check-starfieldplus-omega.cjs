@@ -591,6 +591,29 @@ const size = 0.5 + 0.5 * V.size;
   }
   ok(seen === 6, `enough landed on (${seen})`);
 
+  // A planet close round a big sun is arrived at near its night, or goes round faster than the view turns: landed on by day too.
+  {
+    let met = 0;
+    let dark = 0;
+    for (let k = 0; k < 40 && dark < 4; k += 1) {
+      const system = omega().systems[k];
+      const p = system.planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.a * (1 - q.e) > system.radius * (0.5 + 0.5 * V.size) * 1.3);
+      if (p < 0) continue;
+      const state = living();
+      ST.goTo(state, k, V, p); // Straight from roaming, nothing followed before it.
+      if (Math.abs(state.visit.aside) < 0.7) continue;
+      run(state, mid, 260);
+      met += 1;
+      ok((ST.terrainAway(state) ?? 9) > 2.4, `${k}: flown straight to, a planet close by its sun is met from orbit, not in its air`);
+      run(state, mid, 560);
+      if (day(state, k, p) > 0.35) continue;
+      dark += 1;
+      ok(roll(state, 'wheel-in', 8, onGround), `${k}: rolled down to it`);
+      ok(day(state, k, p) > 0.3, `${k}: met by night, it is landed on by day (the sun ${Math.round((Math.asin(day(state, k, p)) * 180) / Math.PI)} degrees up)`);
+    }
+    ok(met > 5 && dark === 4, `enough of them, and met by night (${met}, ${dark})`);
+  }
+
   // Near the ground the camera stays over its spot: only high up does it go round with the sun. A hand on it ends that.
   {
     const k = Array.from({ length: 160 }, (_, i) => i).find((i) => landing(i, omega().systems[i]) >= 0);
@@ -618,6 +641,7 @@ const size = 0.5 + 0.5 * V.size;
     run(state, still, 2);
     ok(state.visit.heading !== state.visit.yaw, '... in orbit again, too');
     const keyed = there(living, k, p);
+    roll(keyed, 'wheel-in', 8, (one) => (ST.terrainAway(one) ?? 9) < 1.6);
     run(keyed, mid, 30);
     engine.action(keyed, 'left', V, mid);
     run(keyed, still, 90);

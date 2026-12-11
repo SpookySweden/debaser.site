@@ -847,6 +847,8 @@ type TerrainView = {
   lastY: number;
   /** OMEGA, kept to the day side while it is high (`keepOver`): the sun as the planet had it last step; null once let go by hand. */
   sun: [number, number, number] | null;
+  /** OMEGA: how far further round from under its sun than usual the ground took over, in radians: made up on the way down (`keepOver`). */
+  late: number;
   /** OMEGA: how much time slows over this planet (`slowing`). */
   slowing: number;
 };
@@ -1320,8 +1322,9 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
   const yaw = Math.atan2(sunward.x, sunward.z);
   const size = 0.5 + 0.5 * num(values, 'size');
-  const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
-  const usual = visitDistance(state, visit, values, room, 1);
+  // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
+  const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+  const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
   const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * 3.2));
   visit.first = visit.zoom = visit.shown = distance / usual;
   visit.swing = 0;
@@ -1747,8 +1750,11 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
-  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, slowing: slowing(held, planet) };
-  if (visit.aside !== undefined) visit.terrain.sun = sunOver(state, visit.terrain);
+  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, planet) };
+  if (visit.aside !== undefined) {
+    visit.terrain.sun = sunOver(state, visit.terrain);
+    visit.terrain.late = Math.max(0, angleOf(c.g, visit.terrain.sun) - DAY_ASIDE);
+  }
   // The orbit looks a little above the middle as it nears SKYLINE (its tip): that much more of the user's own tilt, so the
   // first frame looks just where the orbit's last did (TERRAIN's camera starts looking at the middle).
   const [f0x, f0y, f0z] = [camera.fx, camera.fy, camera.fz];
@@ -1767,14 +1773,18 @@ function sunOver(state: StarState, terrain: TerrainView): [number, number, numbe
   return toPlanet(planetTurn(terrain.face, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone)), sunward.x / out, sunward.y / out, sunward.z / out);
 }
 
+/** How fast the terrain camera goes round to the day on the way down, in radians a second. */
+const DOWN_TURN = 0.8;
 /** The heights (in radii over the ground) the day side is kept above: wholly from the first, not at all under the second. */
 const KEEP_DAY = { from: 0.5, gone: 0.04 };
 
 /**
  * OMEGA, a planet arrived at on its day side (`keepDay`): coming down to it, the terrain camera goes on round with the sun
- * while it is high, less and less as it nears the ground, where time is slow: so you land by day. Let go by a hand on it.
+ * while it is high, less and less as it nears the ground, where time is slow: so you land by day. Where the ground takes
+ * over by night (a planet near a big sun, `toDaySide`; one that goes round its sun faster than `keepDay` turns), the way back
+ * to day is made on the way down. Let go by a hand on it.
  */
-function keepOver(state: StarState, terrain: TerrainView): void {
+function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: Values): void {
   if (terrain.sun === null) return;
   const c = terrain.c;
   if (c.held !== null || terrain.turning) {
@@ -1784,9 +1794,29 @@ function keepOver(state: StarState, terrain: TerrainView): void {
   const was = terrain.sun;
   const sun = (terrain.sun = sunOver(state, terrain));
   const high = Math.min(1, Math.max(0, (Math.log(awayOf(c) - 1) - Math.log(KEEP_DAY.gone)) / Math.log(KEEP_DAY.from / KEEP_DAY.gone)));
-  const [x, y, z] = [was[1] * sun[2] - was[2] * sun[1], was[2] * sun[0] - was[0] * sun[2], was[0] * sun[1] - was[1] * sun[0]];
+  const held = ease(high);
+  const went = angleOf(was, sun);
+  turnFrom(c, was, sun, went * held);
+  terrain.late += went * (1 - held);
+  if (terrain.late <= 0 || held <= 0) return;
+  // Never up against the sun: as far round as keeps the camera clear of it.
+  const out = Math.hypot(sunward.x, sunward.y, sunward.z);
+  const distance = awayOf(c) * radiusOf(state, visit, values);
+  const clear = state.systems[terrain.system].radius * (0.5 + 0.5 * num(values, 'size')) * 1.6;
+  let least = DAY_ASIDE;
+  while (least < 1.35 && Math.hypot(Math.cos(least) * out - distance, Math.sin(least) * out) < clear) least += 0.05;
+  const round = Math.min(terrain.late, (DOWN_TURN / 60) * held, Math.max(0, angleOf(c.g, sun) - least));
+  terrain.late -= round;
+  turnFrom(c, c.g, sun, round);
+}
+
+/** The angle between two ways. */
+const angleOf = (a: ArrayLike<number>, b: ArrayLike<number>): number => Math.atan2(Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+
+/** The terrain camera taken round its planet by an angle, the way that goes from one way to another. */
+function turnFrom(c: TerrainView['c'], from: ArrayLike<number>, to: ArrayLike<number>, angle: number): void {
+  const [x, y, z] = [from[1] * to[2] - from[2] * to[1], from[2] * to[0] - from[0] * to[2], from[0] * to[1] - from[1] * to[0]];
   const across = Math.hypot(x, y, z);
-  const angle = Math.atan2(across, was[0] * sun[0] + was[1] * sun[1] + was[2] * sun[2]) * ease(high);
   if (across < 1e-12 || angle === 0) return;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   for (const v of [c.g, c.t, c.gAim, c.tAim]) {
@@ -1872,7 +1902,7 @@ function terrainStep(state: StarState, visit: Visit, terrain: TerrainView, value
     if (c.held !== null) cameraLetGo(c);
     terrain.turning = false;
   }
-  keepOver(state, terrain);
+  keepOver(state, visit, terrain, values);
   cameraStep(c, dt, fovHalf);
   const target = visitTarget(state, visit, visitAt);
   const radius = radiusOf(state, visit, values);
