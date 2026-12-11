@@ -147,14 +147,15 @@ export function createSupabaseCardbotRepository(
       return error ? FAILED : { ok: true, value: true };
     },
     matchesOn,
-    async saveMatch(_userId, match) {
+    async saveMatch(userId, match) {
       if (!matchesOn) return MATCHES_OFF;
       const c = db();
       if (!c) return NO_DATABASE;
       // A guest (let into a room without an account) keeps nothing: the table's rule stops a guest reading, not adding.
       const { data: session } = await c.auth.getSession();
       if (session.session?.user.is_anonymous) return { ok: false, why: 'SIGN IN WITH AN ACCOUNT TO KEEP YOUR MATCHES.' };
-      // No owner sent: the database fills it in from who is signed in.
+      // No owner sent: the database fills it in from who is signed in, so that must still be who this match was read for.
+      if (session.session?.user.id !== userId) return { ok: false, why: 'THE SIGN-IN CHANGED WHILE THIS MATCH WAS BEING KEPT.' };
       const { error } = await c.from('card_matches').insert({
         game: 'hearthstone',
         match_key: match.matchKey,
@@ -172,7 +173,7 @@ export function createSupabaseCardbotRepository(
       });
       if (!error) return { ok: true, value: 'saved' };
       if (error.code === ALREADY_THERE) return { ok: true, value: 'already' };
-      return { ok: false, why: "THE MATCH COULDN'T BE SAVED. IT WILL BE TRIED AGAIN THE NEXT TIME CARDBOT READS THIS LOG." };
+      return { ok: false, why: "THE MATCH COULDN'T BE SAVED. IT WILL BE TRIED AGAIN." };
     },
     async listMatches(_userId, limit = MATCHES_LISTED) {
       if (!matchesOn) return { ok: true, value: [] };

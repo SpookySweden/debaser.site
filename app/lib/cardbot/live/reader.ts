@@ -66,6 +66,31 @@ export const observeFolder: Observe = (folder, changed) => {
 
 export type Reader = { stop(): void; wake(): void };
 
+/**
+ * The midnights a log has passed: its lines carry a clock and no date, so a clock well before the line above's is a new
+ * day (a minute's grace for lines written out of order). A game left open and silent past the same time the next day
+ * can't be told apart.
+ */
+export class LogDay {
+  day = 0;
+  private last = -1;
+
+  line(line: string): void {
+    const m = /^D (\d{1,2}):(\d{2}):(\d{2})/.exec(line);
+    if (!m) return;
+    const now = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+    if (now < this.last - 60) this.day += 1;
+    this.last = now;
+  }
+}
+
+/** Whether someone else's game is being watched after this line (the game's own marks, as HearthSim's hslog reads them). */
+function spectatingAfter(line: string, before: boolean): boolean {
+  if (!line.includes('================== ')) return before;
+  if (line.includes('Start Spectator Game') || line.includes('Begin Spectating')) return true;
+  return line.includes('End Spectator') ? false : before;
+}
+
 export function startReader(
   folder: FolderLike,
   picked: string,
@@ -85,10 +110,14 @@ export function startReader(
   const folderOf = new Map<MatchTracker, string | null>();
   let toldCurrent = false;
   const closed: MatchTracker[] = [];
+  let when = new LogDay();
+  let spectating = false;
   const follower = new LogFollower(
     folder,
     (line) => {
       lines += 1;
+      when.line(line);
+      spectating = spectatingAfter(line, spectating);
       if (edges.seen(line) === 'start') {
         if (tracker !== null) {
           // The next match began: the last one's lines are all written (told again only if it wasn't told already).
@@ -96,7 +125,7 @@ export function startReader(
           if (toldCurrent) folderOf.delete(tracker);
           else closed.push(tracker);
         }
-        tracker = new MatchTracker();
+        tracker = new MatchTracker(when.day, spectating);
         toldCurrent = false;
         folderOf.set(tracker, lastFolder);
       }
@@ -105,6 +134,8 @@ export function startReader(
     {
       onRestart: () => {
         edges.restart();
+        when = new LogDay();
+        spectating = false;
         // A new launch may be a new folder: matches begun after this take the folder this tick ends on, not the last one.
         lastFolder = null;
         if (tracker !== null && !toldCurrent) closed.push(tracker);

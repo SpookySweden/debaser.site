@@ -12,7 +12,8 @@ import type { Playing } from '../playing';
 import type { FinishedMatch } from './reader';
 
 export type KeepState = 'saved' | 'already' | 'refused';
-export type KeepWord = { key: string; state: KeepState; line: string };
+/** `again`: refused for a reason that may pass, so worth another try. */
+export type KeepWord = { key: string; state: KeepState; line: string; again?: true };
 
 export type KeepWith = {
   repo: CardbotRepository;
@@ -64,9 +65,8 @@ export async function keepFinished(f: FinishedMatch, w: KeepWith): Promise<KeepW
   const key = record.matchKey;
   if (w.userId === null) return { key, state: 'refused', line: 'SIGN IN TO KEEP YOUR MATCHES IN HISTORY. THIS ONE ISN\'T KEPT.' };
   if (!w.repo.matchesOn) return { key, state: 'refused', line: 'MATCH HISTORY IS SWITCHED ON SOON. THIS ONE ISN\'T KEPT.' };
-  // Without the card facts the row would be kept for good with no classes and no deck (the key stops a better one later):
-  // wait, and the next read of this log keeps it whole.
-  if (w.index === null) return { key, state: 'refused', line: "THE CARD FACTS DIDN'T LOAD, SO THIS MATCH ISN'T KEPT YET. IT'S KEPT THE NEXT TIME CARDBOT READS THIS LOG." };
+  // Without the card facts the row would be kept for good with no classes and no deck (the key stops a better one later): wait.
+  if (w.index === null) return { key, state: 'refused', line: "THE CARD FACTS DIDN'T LOAD, SO THIS MATCH ISN'T KEPT YET. IT WILL BE TRIED AGAIN.", again: true };
   let deckId = deckFor(record, w.playing, w.index);
   let got = await w.repo.saveMatch(w.userId, { ...record, deckId });
   // The deck may have gone from this account (picked under another account in this browser): keep the match without it.
@@ -74,9 +74,62 @@ export async function keepFinished(f: FinishedMatch, w: KeepWith): Promise<KeepW
     deckId = null;
     got = await w.repo.saveMatch(w.userId, { ...record, deckId });
   }
-  if (!got.ok) return { key, state: 'refused', line: got.why };
+  if (!got.ok) return { key, state: 'refused', line: got.why, again: true };
   const deck = deckId !== null && w.playing ? ` WITH ${w.playing.name.toUpperCase()}` : '';
   return got.value === 'saved'
     ? { key, state: 'saved', line: `KEPT IN HISTORY${deck}.` }
     : { key, state: 'already', line: 'ALREADY IN HISTORY.' };
+}
+
+/** Between tries at a match refused for a reason that may pass, and how many tries it gets while CARDBOT is open. */
+export const AGAIN_MS = 60_000;
+export const TRIES = 10;
+
+/** One account's keeper for a visit: each finished match handed to `keepFinished` once, and again while it may yet work. */
+export class MatchKeeper {
+  private handled = new Set<string>();
+  private timers = new Set<unknown>();
+  private stopped = false;
+
+  constructor(
+    private readonly w: {
+      repo: CardbotRepository;
+      userId: string | null;
+      cards: () => Promise<CardIndex | null>;
+      playing: () => Playing | null;
+      say: (word: KeepWord) => void;
+      later: (run: () => void, ms: number) => unknown;
+      cancel: (timer: unknown) => void;
+    },
+  ) {}
+
+  keep(finished: readonly FinishedMatch[]): void {
+    for (const f of finished) {
+      const key = finishedKey(f);
+      if (key === null || this.handled.has(key)) continue;
+      this.handled.add(key);
+      void this.one(f, 1);
+    }
+  }
+
+  stop(): void {
+    this.stopped = true;
+    for (const timer of this.timers) this.w.cancel(timer);
+  }
+
+  private async one(f: FinishedMatch, tries: number): Promise<void> {
+    // The card facts name a hero's class and check the picked deck; asked for only once a match has finished.
+    const index = await this.w.cards();
+    if (this.stopped) return;
+    const { repo, userId } = this.w;
+    const word = await keepFinished(f, { repo, userId, index, playing: this.w.playing() });
+    if (this.stopped || !word) return;
+    this.w.say(word);
+    if (!word.again || tries >= TRIES) return;
+    const timer = this.w.later(() => {
+      this.timers.delete(timer);
+      void this.one(f, tries + 1);
+    }, AGAIN_MS);
+    this.timers.add(timer);
+  }
 }

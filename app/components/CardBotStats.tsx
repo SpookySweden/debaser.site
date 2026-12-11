@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
+import { FAULT } from './CardBotParts';
 import { cardbotRepository, type CardLogEntry, type SavedMatch } from '../lib/cardbot/cardbot-repository';
 import { MATCHES_COUNTED, MATCH_CARDS_READ } from '../lib/cardbot/deck-shape';
 import type { CardIndex } from '../lib/cardbot/hearthstone/card-facts';
@@ -260,9 +261,9 @@ export default function CardBotStats({ newlyKept }: { newlyKept: number }) {
       </p>
     );
   } else if (cards !== null && cards.of === cardsOf && cards.fault !== null) {
-    cardsBody = <p className="px-2 text-label text-ink">{cards.fault}</p>;
+    cardsBody = <p role="alert" className={`mx-2 ${FAULT}`}>! {cards.fault}</p>;
   } else if (index === 'failed') {
-    cardsBody = <p className="px-2 text-label text-ink">THE CARD FACTS DIDN&apos;T LOAD. TRY AGAIN IN A MINUTE.</p>;
+    cardsBody = <p role="alert" className={`mx-2 ${FAULT}`}>! THE CARD FACTS DIDN&apos;T LOAD. TRY AGAIN IN A MINUTE.</p>;
   } else if (ranking === null) {
     cardsBody = <p className={`px-2 ${SMALL_PRINT}`}>READING THE CARDS OF {gamesWord(mine.length)}...</p>;
   } else {
@@ -289,7 +290,7 @@ export default function CardBotStats({ newlyKept }: { newlyKept: number }) {
     body = <p className="px-2 text-label text-ink">MATCH HISTORY IS SWITCHED OFF: THERE ARE NO MATCHES TO COUNT.</p>;
   } else if (fault) {
     state = 'fault';
-    body = <p className="px-2 text-label text-ink">{fault}</p>;
+    body = <p role="alert" className={`mx-2 ${FAULT}`}>! {fault}</p>;
   } else if (matches === null) {
     state = 'loading';
     body = <p className={`px-2 ${SMALL_PRINT}`}>LOADING YOUR MATCHES...</p>;

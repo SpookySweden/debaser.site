@@ -16,9 +16,12 @@ import type { MatchView, Seen } from '../lib/cardbot/hearthstone/events';
 import { chanceWords, deckOdds, type DeckListCard } from '../lib/cardbot/hearthstone/odds';
 import { matchLine, seenWords, summonedWords, type NameOf } from '../lib/cardbot/live/match-words';
 import { readPlaying, type Playing } from '../lib/cardbot/playing';
+import { TITLE_BAR } from '../lib/ui/controls';
+import { useRowStop, type RowStop } from './CardBotParts';
 
 const SMALL_PRINT = 'text-label text-ink-quiet';
-const HEAD = 'border-b border-line py-1 text-label text-ink';
+/** A section's title line: pulled out by its own padding, so its rule starts level with the rows under it. */
+const HEAD = `${TITLE_BAR} -mx-2`;
 
 /** The card the pointer or focus is on, for the whole-card box. */
 type Pointed = { cardId: string; fact: CardFact | null } | null;
@@ -53,7 +56,7 @@ function Whole({ pointed }: { pointed: Pointed }) {
         // eslint-disable-next-line @next/next/no-img-element -- HearthstoneJSON's art server, at its own size (art.md, the sixth exception); never copied.
         <img
           src={cardRenderUrl(pointed.cardId)}
-          alt={pointed.fact?.name ?? pointed.cardId}
+          alt=""
           width={256}
           height={388}
           decoding="async"
@@ -70,10 +73,29 @@ function Whole({ pointed }: { pointed: Pointed }) {
   );
 }
 
-function pointProps(cardId: string | null, index: CardIndex | null, point: (p: Pointed) => void) {
+function pointProps(cardId: string | null, index: CardIndex | null, point: (p: Pointed) => void, stop: RowStop) {
   if (!cardId) return {};
   const at = () => point({ cardId, fact: index?.byId.get(cardId) ?? null });
-  return { tabIndex: 0, onMouseEnter: at, onFocus: at, onMouseLeave: () => point(null), onBlur: () => point(null) };
+  const focused = () => {
+    stop.onFocus();
+    at();
+  };
+  return { tabIndex: stop.tabIndex, onMouseEnter: at, onFocus: focused, onMouseLeave: () => point(null), onBlur: () => point(null) };
+}
+
+const seenKey = (s: Seen, i: number) => `${s.entity}-${i}`;
+const pointable = (list: readonly Seen[]) => list.flatMap((s, i) => (s.card ? [seenKey(s, i)] : []));
+
+/** A list of the opponent's cards, one line each: the arrows move between them. */
+function SeenList({ list, name, index, point, ...rest }: { list: readonly Seen[]; name: NameOf; index: CardIndex | null; point: (p: Pointed) => void; 'data-cardbot-seen-list'?: number }) {
+  const stops = useRowStop(pointable(list));
+  return (
+    <ol className="flex flex-col" {...stops.list} {...rest}>
+      {list.map((s, i) => (
+        <SeenLine key={seenKey(s, i)} seen={s} name={name} index={index} point={point} stop={stops.row(seenKey(s, i))} />
+      ))}
+    </ol>
+  );
 }
 
 function YourDeck({ match, index, playing, point }: { match: MatchView; index: CardIndex | null; playing: Playing | null; point: (p: Pointed) => void }) {
@@ -94,34 +116,35 @@ function YourDeck({ match, index, playing, point }: { match: MatchView; index: C
       return ca !== cb ? ca - cb : (fact(a.cardId)?.name ?? a.cardId).localeCompare(fact(b.cardId)?.name ?? b.cardId, 'en');
     });
   }, [odds.rows, index]);
+  const stops = useRowStop(rows.map((row) => row.cardId));
   const heroClass = match.you.cls ?? (match.you.hero ? (index?.byId.get(match.you.hero)?.cardClass ?? null) : null);
   const picked = deck ? deckClass(deck, index) : null;
   const wrongClass = picked !== null && heroClass !== null && picked !== heroClass;
 
   return (
     <section className="flex flex-col" aria-label="Your deck" data-cardbot-your-deck={odds.count}>
-      <h3 className={HEAD}>
+      <h2 className={HEAD}>
         YOUR DECK · {odds.count} {odds.count === 1 ? 'CARD' : 'CARDS'} LEFT · {match.you.hand} IN HAND{heroClass ? ` · ${classWord(heroClass)}` : ''}
-      </h3>
+      </h2>
       {!playing ? (
         <p className={SMALL_PRINT} data-cardbot-no-deck>
-          PICK THE DECK YOU ARE PLAYING IN DECKS (PLAY THIS NEXT) TO SEE EACH CARD LEFT AND ITS CHANCE.
+          PICK THE DECK YOU ARE PLAYING IN DECKS (PLAY NEXT) TO SEE EACH CARD LEFT AND ITS CHANCE.
         </p>
       ) : (
         <p className={SMALL_PRINT}>
           {playing.name.toUpperCase()}: CHANCE EACH CARD IS YOUR NEXT DRAW{wrongClass ? ` · THIS DECK IS ${classWord(picked)}, YOU ARE PLAYING ${classWord(heroClass)}` : ''}
         </p>
       )}
-      <ul className="flex flex-col">
+      <ul className="flex flex-col" {...stops.list}>
         {rows.map((row) => {
           const fact = index?.byId.get(row.cardId) ?? null;
           const gone = row.left === 0;
           return (
             <li
               key={row.cardId}
-              {...pointProps(row.cardId, index, point)}
+              {...pointProps(row.cardId, index, point, stops.row(row.cardId))}
               aria-label={`${fact?.name ?? row.cardId}, ${row.left} left${row.inList ? ` of ${row.inList}` : ', put in during the match'}, ${chanceWords(row.chance)} next draw`}
-              className="flex h-7 items-center gap-2 border-b border-line pr-1 text-label focus-visible:outline-2 focus-visible:outline-focus-ring"
+              className="rule-pixel flex h-7 items-center gap-2 pr-1 text-label focus-visible:outline-2 focus-visible:outline-focus-ring"
               data-cardbot-left={row.left}
               data-card-id={row.cardId}
             >
@@ -157,11 +180,11 @@ function YourDeck({ match, index, playing, point }: { match: MatchView; index: C
   );
 }
 
-function SeenLine({ seen, name, index, point }: { seen: Seen; name: NameOf; index: CardIndex | null; point: (p: Pointed) => void }) {
+function SeenLine({ seen, name, index, point, stop }: { seen: Seen; name: NameOf; index: CardIndex | null; point: (p: Pointed) => void; stop: RowStop }) {
   return (
     <li
-      {...pointProps(seen.card, index, point)}
-      className="flex min-h-7 items-center gap-2 border-b border-line text-label text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
+      {...pointProps(seen.card, index, point, stop)}
+      className="rule-pixel flex min-h-7 items-center gap-2 text-label text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
       data-cardbot-seen={seen.how}
       data-card-id={seen.card ?? ''}
     >
@@ -173,12 +196,13 @@ function SeenLine({ seen, name, index, point }: { seen: Seen; name: NameOf; inde
 
 function Opponent({ match, index, name, point }: { match: MatchView; index: CardIndex | null; name: NameOf; point: (p: Pointed) => void }) {
   const o = match.opponent;
+  const hand = useRowStop(pointable(o.knownInHand));
   const cls = o.cls ?? (o.hero ? (index?.byId.get(o.hero)?.cardClass ?? null) : null);
   return (
     <section className="flex flex-col" aria-label="Opponent" data-cardbot-opponent>
-      <h3 className={HEAD} data-cardbot-opponent-counts={`${o.hand}/${o.deck}`}>
+      <h2 className={HEAD} data-cardbot-opponent-counts={`${o.hand}/${o.deck}`}>
         OPPONENT{cls ? ` · ${classWord(cls)}` : ''} · {o.hand} IN HAND · {o.deck} IN DECK
-      </h3>
+      </h2>
       {o.startingSize > 0 ? (
         <p className={SMALL_PRINT}>
           {o.startingUnseen} OF THEIR {o.startingSize} STARTING CARDS STILL IN THEIR DECK UNSEEN
@@ -187,12 +211,12 @@ function Opponent({ match, index, name, point }: { match: MatchView; index: Card
       {o.knownInHand.length > 0 ? (
         <div className="flex flex-col py-1" data-cardbot-known-in-hand={o.knownInHand.length}>
           <p className="text-label text-ink">KNOWN IN HAND</p>
-          <ul className="flex flex-col">
-            {o.knownInHand.map((s) => (
+          <ul className="flex flex-col" {...hand.list}>
+            {o.knownInHand.map((s, i) => (
               <li
                 key={s.entity}
-                {...pointProps(s.card, index, point)}
-                className="flex h-7 items-center gap-2 border-b border-line text-label text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
+                {...pointProps(s.card, index, point, hand.row(seenKey(s, i)))}
+                className="rule-pixel flex h-7 items-center gap-2 text-label text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
               >
                 <span className="min-w-0 flex-1 truncate">
                   {s.card ? name.id(s.card) : '?'}
@@ -205,19 +229,11 @@ function Opponent({ match, index, name, point }: { match: MatchView; index: Card
         </div>
       ) : null}
       {o.seen.length === 0 ? <p className={SMALL_PRINT}>NOTHING OF THEIRS SEEN YET.</p> : null}
-      <ol className="flex flex-col" data-cardbot-seen-list={o.seen.length}>
-        {o.seen.map((s, i) => (
-          <SeenLine key={`${s.entity}-${i}`} seen={s} name={name} index={index} point={point} />
-        ))}
-      </ol>
+      <SeenList list={o.seen} name={name} index={index} point={point} data-cardbot-seen-list={o.seen.length} />
       {o.summoned.length > 0 ? (
         <details className="text-label text-ink" data-cardbot-summoned={o.summoned.length}>
           <summary className="cursor-pointer py-1">{summonedWords(o.summoned, name)}</summary>
-          <ol className="flex flex-col">
-            {o.summoned.map((s, i) => (
-              <SeenLine key={`${s.entity}-${i}`} seen={s} name={name} index={index} point={point} />
-            ))}
-          </ol>
+          <SeenList list={o.summoned} name={name} index={index} point={point} />
         </details>
       ) : null}
     </section>

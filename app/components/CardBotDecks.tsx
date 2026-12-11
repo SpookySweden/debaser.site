@@ -10,16 +10,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthProvider';
+import { FAULT, useRowStop, type RowStop } from './CardBotParts';
 import { cardbotRepository, DECK_NAME_MAX, type Saved, type SavedDeck } from '../lib/cardbot/cardbot-repository';
 import { cardRenderUrl, cardStripUrl, plainCardText, type CardIndex } from '../lib/cardbot/hearthstone/card-facts';
 import { loadCards, refreshForUnknown } from '../lib/cardbot/hearthstone/cards';
 import { deckClass, deckClassWord, deckRows, deckSize, defaultDeckName, readDeckCode, writeDeckCode, type Deck, type DeckRow } from '../lib/cardbot/hearthstone/deck';
 import { classWord, type Rarity } from '../lib/cardbot/hearthstone/enums';
 import { keepPlaying, readPlaying, type Playing } from '../lib/cardbot/playing';
-import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED } from '../lib/ui/controls';
+import { FIELD_TIGHT, PLATE, PLATE_MAIN, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
-const FAULT = 'w-fit bg-bubble-pale px-1 text-label text-ink-bar';
 const SMALL_PRINT = 'text-label text-ink-quiet';
 
 /** A rarity's colour, on the count (SPEC: "count in the rarity's colour token"); common and free stay plain. */
@@ -36,19 +36,28 @@ function deckFacts(deck: Deck, index: CardIndex | null): string {
   return `${deckClassWord(deck, index)} · ${deck.format} · ${deckSize(deck)} CARDS`;
 }
 
-export function CardRow({ row, onPoint, pointed }: { row: DeckRow; onPoint: (row: DeckRow | null) => void; pointed: boolean }) {
+const rowKey = (row: DeckRow) => `${row.owner ?? 'm'}-${row.dbfId}`;
+
+/** Where the keyboard goes after a press that took its key away (or moved what it shows). */
+const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+
+export function CardRow({ row, onPoint, pointed, stop }: { row: DeckRow; onPoint: (row: DeckRow | null) => void; pointed: boolean; stop?: RowStop }) {
   const [failed, setFailed] = useState(false);
   const ink = row.rarity ? RARITY_INK[row.rarity] : 'text-ink';
   const legendary = row.rarity === 'LEGENDARY';
+  const words = plainCardText(row.text);
   return (
     <li
-      tabIndex={0}
+      tabIndex={stop?.tabIndex ?? 0}
       onMouseEnter={() => onPoint(row)}
       onMouseLeave={() => onPoint(null)}
-      onFocus={() => onPoint(row)}
+      onFocus={() => {
+        stop?.onFocus();
+        onPoint(row);
+      }}
       onBlur={() => onPoint(null)}
-      aria-label={`${row.cost ?? '?'} mana, ${row.name}, ${legendary ? 'legendary, one copy' : `${row.count} ${row.count === 1 ? 'copy' : 'copies'}`}`}
-      className={`flex h-8 items-center gap-2 border-b border-line text-label focus-visible:outline-2 focus-visible:outline-focus-ring ${pointed ? 'bg-chrome-dark' : ''}`}
+      aria-label={`${row.cost ?? '?'} mana, ${row.name}, ${legendary ? 'legendary, one copy' : `${row.count} ${row.count === 1 ? 'copy' : 'copies'}`}${words ? `. ${words}` : ''}`}
+      className={`rule-pixel flex h-8 items-center gap-2 text-label focus-visible:outline-2 focus-visible:outline-focus-ring ${pointed ? 'bg-chrome-dark' : ''}`}
       data-cardbot-card={row.dbfId}
     >
       <span className="w-6 shrink-0 text-right tabular-nums text-ink">{row.cost ?? '?'}</span>
@@ -81,7 +90,7 @@ export function WholeCard({ row }: { row: DeckRow | null }) {
     <div className="flex flex-col gap-1" data-cardbot-whole={row.dbfId}>
       {row.cardId && failed !== row.cardId ? (
         // eslint-disable-next-line @next/next/no-img-element -- HearthstoneJSON's art server, at its own size (art.md, the sixth exception); never copied.
-        <img src={cardRenderUrl(row.cardId)} alt={row.name} width={256} height={388} decoding="async" referrerPolicy="no-referrer" className="h-auto w-full" onError={() => setFailed(row.cardId)} />
+        <img src={cardRenderUrl(row.cardId)} alt="" width={256} height={388} decoding="async" referrerPolicy="no-referrer" className="h-auto w-full" onError={() => setFailed(row.cardId)} />
       ) : null}
       <p className="text-label text-ink">
         {row.cost ?? '?'} MANA · {row.name.toUpperCase()}
@@ -112,6 +121,8 @@ export default function CardBotDecks() {
   const read = useMemo(() => (pasted.trim() ? readDeckCode(pasted) : null), [pasted]);
   const deck = read?.ok ? read.deck : null;
   const rows = useMemo(() => (deck ? deckRows(deck, index) : null), [deck, index]);
+  const mainStops = useRowStop(rows?.main.map(rowKey) ?? []);
+  const sideStops = useRowStop(rows?.sideboard.map(rowKey) ?? []);
   const signedIn = status === 'signed-in' && user !== null;
 
   useEffect(() => {
@@ -214,6 +225,7 @@ export default function CardBotDecks() {
     setBusy(false);
     if (got.ok) {
       setRenaming(null);
+      focusSoon(`cb-rename-key-${got.value.id}`);
       setFault(null);
       setNotice(`RENAMED TO ${got.value.name.toUpperCase()}.`);
       if (playing && playing.code === got.value.code) pick({ code: got.value.code, name: got.value.name, id: got.value.id });
@@ -229,6 +241,7 @@ export default function CardBotDecks() {
     if (got.ok) {
       setFault(null);
       setNotice(`PUT AWAY ${d.name.toUpperCase()}.`);
+      focusSoon('cb-your-decks');
       void loadSaved();
     } else setFault(got.why);
   }
@@ -253,6 +266,10 @@ export default function CardBotDecks() {
         />
       </label>
 
+      {/* The same words for a screen reader: always here, so a change is said. */}
+      <p role="status" className="sr-only">
+        {(read && !read.ok ? read.why : null) ?? fault ?? notice ?? ''}
+      </p>
       {read && !read.ok ? <p className={FAULT} data-cardbot-fault>! {read.why}</p> : null}
       {fault ? <p className={FAULT} data-cardbot-fault>! {fault}</p> : notice ? <p className="text-label text-ink" data-cardbot-notice-line>{notice}</p> : null}
       {cardsState === 'loading' && deck ? <p className={SMALL_PRINT}>READING THE CARD LIST...</p> : null}
@@ -302,11 +319,11 @@ export default function CardBotDecks() {
             {saveBlocked ? <span className={SMALL_PRINT} data-cardbot-save-blocked>{saveBlocked}</span> : null}
           </div>
 
-          <div className="flex items-start gap-4">
+          <div className="flex items-start gap-4 max-sm:flex-wrap">
             <div className="flex w-full max-w-md flex-col gap-2">
-              <ul aria-label={`${deckSize(deck)} cards`} className="border-t border-line" data-cardbot-list>
+              <ul aria-label={`${deckSize(deck)} cards`} {...mainStops.list} data-cardbot-list>
                 {rows.main.map((row) => (
-                  <CardRow key={`m${row.dbfId}`} row={row} pointed={pointed?.dbfId === row.dbfId && pointed.owner === null} onPoint={setPointed} />
+                  <CardRow key={`m${row.dbfId}`} row={row} pointed={pointed?.dbfId === row.dbfId && pointed.owner === null} onPoint={setPointed} stop={mainStops.row(rowKey(row))} />
                 ))}
               </ul>
               {rows.sideboard.length > 0 ? (
@@ -315,9 +332,9 @@ export default function CardBotDecks() {
                     SIDEBOARD
                     {[...new Set(rows.sideboard.map((r) => r.owner))].map((owner) => ` · ${owner !== null ? (index?.byDbf.get(owner)?.name ?? `CARD ${owner}`).toUpperCase() : ''}`).join('')}
                   </p>
-                  <ul aria-label="Sideboard" className="border-t border-line" data-cardbot-sideboard>
+                  <ul aria-label="Sideboard" {...sideStops.list} data-cardbot-sideboard>
                     {rows.sideboard.map((row) => (
-                      <CardRow key={`s${row.owner}-${row.dbfId}`} row={row} pointed={pointed?.dbfId === row.dbfId && pointed.owner === row.owner} onPoint={setPointed} />
+                      <CardRow key={`s${row.owner}-${row.dbfId}`} row={row} pointed={pointed?.dbfId === row.dbfId && pointed.owner === row.owner} onPoint={setPointed} stop={sideStops.row(rowKey(row))} />
                     ))}
                   </ul>
                 </>
@@ -328,7 +345,7 @@ export default function CardBotDecks() {
                 </p>
               ) : null}
             </div>
-            <div className="sticky top-2 w-64 shrink-0" aria-live="polite" data-cardbot-whole-box>
+            <div className="sticky top-2 w-64 shrink-0" data-cardbot-whole-box>
               <WholeCard row={pointed} />
             </div>
           </div>
@@ -336,7 +353,7 @@ export default function CardBotDecks() {
       ) : null}
 
       <section className="flex flex-col gap-1 pt-2" aria-label="Your decks" data-cardbot-saved>
-        <p className="text-label text-ink">YOUR DECKS</p>
+        <h2 id="cb-your-decks" tabIndex={-1} className={`${TITLE_BAR} -mx-2`}>YOUR DECKS</h2>
         {playing ? (
           <p className={SMALL_PRINT} data-cardbot-playing>
             PLAYING NEXT: {playing.name.toUpperCase()}
@@ -353,10 +370,10 @@ export default function CardBotDecks() {
         ) : (
           <ul className="flex flex-col" data-cardbot-saved-list>
             {saved.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-2 border-b border-line py-1 text-label text-ink" data-cardbot-saved-deck={d.id}>
+              <li key={d.id} className="rule-pixel flex flex-wrap items-center gap-2 py-1 text-label text-ink" data-cardbot-saved-deck={d.id}>
                 {renaming?.id === d.id ? (
                   <form
-                    className="flex items-center gap-2"
+                    className="flex flex-wrap items-center gap-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void rename();
@@ -369,7 +386,10 @@ export default function CardBotDecks() {
                     <button type="submit" className={PLATE_MAIN} disabled={busy} {...explain('Keeps the new name.', 'Enter in the box does the same.')}>
                       [ KEEP ]
                     </button>
-                    <button type="button" className={PLATE} onClick={() => setRenaming(null)} {...explain('Leaves the name as it was.')}>
+                    <button type="button" className={PLATE} onClick={() => {
+                        setRenaming(null);
+                        focusSoon(`cb-rename-key-${d.id}`);
+                      }} {...explain('Leaves the name as it was.')}>
                       [ CANCEL ]
                     </button>
                   </form>
@@ -378,7 +398,10 @@ export default function CardBotDecks() {
                     <span className="min-w-0 flex-1 truncate">
                       {d.name.toUpperCase()} <span className="text-ink-quiet">· {classWord(d.heroClass)} · {d.format}</span>
                     </span>
-                    <button type="button" className={PLATE} onClick={() => pasteChanged(d.code)} {...explain(`Shows ${d.name} above, card by card.`)}>
+                    <button type="button" className={PLATE} onClick={() => {
+                        pasteChanged(d.code);
+                        focusSoon('cb-paste');
+                      }} {...explain(`Shows ${d.name} above, card by card.`)}>
                       [ SHOW ]
                     </button>
                     <button
@@ -393,7 +416,10 @@ export default function CardBotDecks() {
                     <button type="button" className={PLATE} onClick={() => void copyCode(d.code, d.name.toUpperCase())} {...explain(`Copies ${d.name}'s deck code.`, "Paste it in the game's deck list to make the deck there.")}>
                       [ COPY CODE ]
                     </button>
-                    <button type="button" className={PLATE} onClick={() => setRenaming({ id: d.id, name: d.name })} {...explain(`Gives ${d.name} a new name in your saved decks.`, 'KEEP saves the new name; CANCEL keeps the old one.')}>
+                    <button type="button" id={`cb-rename-key-${d.id}`} className={PLATE} onClick={() => {
+                        setRenaming({ id: d.id, name: d.name });
+                        focusSoon(`cb-rename-${d.id}`);
+                      }} {...explain(`Gives ${d.name} a new name in your saved decks.`, 'KEEP saves the new name; CANCEL keeps the old one.')}>
                       [ RENAME ]
                     </button>
                     <button type="button" className={PLATE} disabled={busy} onClick={() => void putAway(d)} {...explain(`Takes ${d.name} out of your saved decks.`, 'Matches already played with it keep their record.')}>

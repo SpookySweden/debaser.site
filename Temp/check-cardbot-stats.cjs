@@ -265,7 +265,7 @@ test('HISTORY\'s opened match: the lines under START and TURN n drop their own S
   const markup = html(React.createElement(MatchLog, { match: { ...TWELVE[0], cardLog: [entry('CS2_029', { turn: 0 }), e, entry('CS2_029', { side: 'opponent', how: 'secret', triggered: 6 })] }, name }));
   const lines = [...markup.matchAll(/<li[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(lines, ['YOU DREW Fireball', 'YOU DREW Fireball', 'THEY PUT UP A SECRET: Fireball (triggered T6)']);
-  assert.deepEqual([...markup.matchAll(/<h4[^>]*>([^<]*)</g)].map((m) => m[1]), ['START', 'TURN 3']);
+  assert.deepEqual([...markup.matchAll(/<h3[^>]*>([^<]*)</g)].map((m) => m[1]), ['START', 'TURN 3']);
 });
 
 (async () => {

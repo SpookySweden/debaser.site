@@ -7,14 +7,15 @@
  * `HistoryTable` and `MatchLog` draw from what they are given, so the checks render them without a repository.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthProvider';
+import { FAULT } from './CardBotParts';
 import { cardbotRepository, type OpenedMatch, type SavedMatch } from '../lib/cardbot/cardbot-repository';
 import type { CardIndex } from '../lib/cardbot/hearthstone/card-facts';
 import { loadCards } from '../lib/cardbot/hearthstone/cards';
 import { classWord } from '../lib/cardbot/hearthstone/enums';
 import { historyCells, logWords, RESULT_WORDS, whenWords, type NameOf } from '../lib/cardbot/live/match-words';
-import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
+import { PLATE, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
 const SMALL_PRINT = 'text-label text-ink-quiet';
@@ -23,7 +24,8 @@ function resultLook(result: SavedMatch['result']): string {
   return result === 'win' ? 'bg-sun px-1 text-ink-plate' : result === 'draw' ? 'px-1 text-ink' : 'bg-ena px-1 text-ink-bar';
 }
 
-export function HistoryTable({ matches, openedId, onOpen }: { matches: readonly SavedMatch[]; openedId: string | null; onOpen: (id: string) => void }) {
+/** The table; the opened match (`openedId`) has its cards (`children`) in a line of their own under its row. */
+export function HistoryTable({ matches, openedId, onOpen, children }: { matches: readonly SavedMatch[]; openedId: string | null; onOpen: (id: string) => void; children?: ReactNode }) {
   const wins = matches.filter((m) => m.result === 'win').length;
   return (
     <table className="w-full text-label text-ink" data-cardbot-history-rows={matches.length}>
@@ -53,7 +55,8 @@ export function HistoryTable({ matches, openedId, onOpen }: { matches: readonly 
           const c = historyCells(m);
           const open = m.id === openedId;
           return (
-            <tr key={m.id} className="rule-pixel" data-cardbot-history-row={m.result}>
+            <Fragment key={m.id}>
+            <tr className="rule-pixel" data-cardbot-history-row={m.result}>
               <td className="tabular-nums">{c.when}</td>
               <td>{c.deck}</td>
               <td>{c.classes}</td>
@@ -68,8 +71,9 @@ export function HistoryTable({ matches, openedId, onOpen }: { matches: readonly 
               <td className="py-1 text-right">
                 <button
                   type="button"
-                  className={open ? `${PLATE_PRESSED} cursor-pointer` : PLATE}
-                  aria-pressed={open}
+                  className={PLATE}
+                  aria-expanded={open}
+                  aria-controls={open ? `cb-match-${m.id}` : undefined}
                   onClick={() => onOpen(m.id)}
                   data-cardbot-history-open={m.id}
                   {...explain(`Shows the cards of the match of ${c.when}, turn by turn.`, 'Your draws and plays, and every card of theirs you saw. Press again to close it.')}
@@ -78,6 +82,14 @@ export function HistoryTable({ matches, openedId, onOpen }: { matches: readonly 
                 </button>
               </td>
             </tr>
+            {open && children ? (
+              <tr>
+                <td colSpan={8} id={`cb-match-${m.id}`} className="pb-2">
+                  {children}
+                </td>
+              </tr>
+            ) : null}
+            </Fragment>
           );
         })}
       </tbody>
@@ -103,16 +115,16 @@ export function MatchLog({ match, name }: { match: OpenedMatch; name: Pick<NameO
   const yours = match.cardLog.filter((e) => e.side === 'you').length;
   return (
     <section className="flex flex-col gap-1" aria-label="The match's cards" data-cardbot-history-log={match.cardLog.length}>
-      <h3 className={`${TITLE_BAR} -mx-2`}>
+      <h2 className={`${TITLE_BAR} -mx-2`}>
         {whenWords(match.startedAt)} · {classWord(match.myClass)} VS {classWord(match.opponentClass)} · {RESULT_WORDS[match.result]}
-      </h3>
+      </h2>
       <p className={SMALL_PRINT}>
         {yours} OF YOURS DRAWN OR PLAYED · {match.cardLog.length - yours} OF THEIRS SEEN
       </p>
       {turns.length === 0 ? <p className={SMALL_PRINT}>NO CARDS WERE KEPT FOR THIS MATCH.</p> : null}
       {turns.map((g) => (
         <div key={g.turn} className="flex flex-col" data-cardbot-history-turn={g.turn}>
-          <h4 className="pt-1 text-label text-ink">{g.turn === 0 ? 'START' : `TURN ${g.turn}`}</h4>
+          <h3 className="pt-1 text-label text-ink">{g.turn === 0 ? 'START' : `TURN ${g.turn}`}</h3>
           <ol className="flex flex-col pl-2">
             {g.lines.map((l, i) => (
               <li key={i} className={l.side === 'you' ? 'text-label text-ink' : 'text-label text-ink-quiet'} data-cardbot-history-line={l.side}>
@@ -192,7 +204,7 @@ export default function CardBotHistory({ newlyKept }: { newlyKept: number }) {
     body = <p className="text-label text-ink">MATCH HISTORY IS SWITCHED ON SOON: UNTIL THEN NO MATCH IS KEPT.</p>;
   } else if (fault) {
     state = 'fault';
-    body = <p className="text-label text-ink">{fault}</p>;
+    body = <p role="alert" className={FAULT}>! {fault}</p>;
   } else if (matches === null) {
     state = 'loading';
     body = <p className={SMALL_PRINT}>LOADING YOUR MATCHES...</p>;
@@ -207,9 +219,10 @@ export default function CardBotHistory({ newlyKept }: { newlyKept: number }) {
     state = 'list';
     body = (
       <>
-        <HistoryTable matches={matches} openedId={opened?.id ?? null} onOpen={(id) => void open(id)} />
-        {openFault ? <p className="text-label text-ink">{openFault}</p> : null}
-        {opened ? <MatchLog match={opened} name={name} /> : null}
+        {openFault ? <p role="alert" className={FAULT}>! {openFault}</p> : null}
+        <HistoryTable matches={matches} openedId={opened?.id ?? null} onOpen={(id) => void open(id)}>
+          {opened ? <MatchLog match={opened} name={name} /> : null}
+        </HistoryTable>
       </>
     );
   }

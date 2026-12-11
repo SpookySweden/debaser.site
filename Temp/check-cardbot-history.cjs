@@ -39,7 +39,7 @@ stub('components/AuthProvider.js', { default: ({ children }) => children, useAut
 
 const { MatchTracker, matchesIn } = require(path.join(LIB, 'hearthstone', 'events.js'));
 const { matchRecord, matchStart, matchLength, deckFits } = require(path.join(LIB, 'hearthstone', 'match-record.js'));
-const { keepFinished, heldFinished, finishedKey, deckFor, FINISHED_HELD } = require(path.join(LIB, 'live', 'keeper.js'));
+const { MatchKeeper, TRIES, AGAIN_MS, keepFinished, heldFinished, finishedKey, deckFor, FINISHED_HELD } = require(path.join(LIB, 'live', 'keeper.js'));
 const { startReader } = require(path.join(LIB, 'live', 'reader.js'));
 const { logWords, historyCells, lengthWords } = require(path.join(LIB, 'live', 'match-words.js'));
 const { createMockCardbotRepository } = require(path.join(LIB, 'mock-cardbot-repository.js'));
@@ -134,6 +134,9 @@ test('not kept: a log cut before the end, no clock, a mode with no deck, no resu
   assert.equal(matchRecord({ ...V176, conceded: false, result: 'TIED' }, FOLDER).result, 'draw');
   assert.equal(matchStart('Hearthstone_2026_12_06_23_50_00', '00:10:00.5'), new Date(2026, 11, 7, 0, 10, 0, 500).toISOString());
   assert.equal(matchLength('23:59:50.0', '00:00:10.0'), 20);
+  // A game left open past a midnight: later on the clock than the launch, but on the next day.
+  assert.equal(matchStart('Hearthstone_2026_12_06_19_00_00', '19:30:00.0', 1), new Date(2026, 11, 7, 19, 30).toISOString());
+  assert.equal(matchStart('Hearthstone_2026_12_06_23_50_00', '00:10:00.0', 2), new Date(2026, 11, 8, 0, 10).toISOString());
 });
 
 /* ---------------------------------------------------------------- the deck picked in DECKS */
@@ -214,7 +217,7 @@ function fakeClient({ error = null, anonymous = false, rows = [] } = {}) {
     single: async () => ({ data: rows[0] ?? null, error: rows[0] ? null : { code: 'PGRST116' } }),
   };
   const client = {
-    auth: { getSession: async () => ({ data: { session: { user: { is_anonymous: anonymous } } } }) },
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'u', is_anonymous: anonymous } } } }) },
     from: (t) => { calls.push(['from', t]); return chain; },
   };
   return { client, calls };
@@ -252,6 +255,11 @@ test('database: on as shipped; off, it asks no database; on, the insert sends no
   const g = await createSupabaseCardbotRepository(guest.client, true, true).saveMatch('u', { ...R176, deckId: null });
   assert.deepEqual(g, { ok: false, why: 'SIGN IN WITH AN ACCOUNT TO KEEP YOUR MATCHES.' });
   assert.equal(guest.calls.length, 0, 'nothing sent for a guest');
+
+  // Signed in as someone else by the time the match is saved: the row would go to them.
+  const other = fakeClient();
+  assert.equal((await createSupabaseCardbotRepository(other.client, true, true).saveMatch('someone-before', { ...R176, deckId: null })).ok, false);
+  assert.equal(other.calls.length, 0, 'nothing sent for an account that isn\'t signed in any more');
 
   const list = fakeClient();
   await createSupabaseCardbotRepository(list.client, true, true).listMatches('u');
@@ -292,10 +300,74 @@ test('keeper: signed out, switched off, kept, already; a deck no longer yours is
   const repo3 = createMockCardbotRepository(store3);
   const waiting = await keepFinished(f, { repo: repo3, userId: 'user-a', index: null, playing });
   assert.equal(waiting.state, 'refused');
-  assert.match(waiting.line, /CARD FACTS DIDN'T LOAD.*KEPT THE NEXT TIME/);
+  assert.match(waiting.line, /CARD FACTS DIDN'T LOAD.*TRIED AGAIN/);
   assert.equal((await repo3.listMatches('user-a')).value.length, 0, 'nothing written without the card facts');
   assert.equal((await keepFinished(f, { repo: repo3, userId: 'user-a', index: INDEX, playing: null })).state, 'saved');
   assert.equal((await repo3.listMatches('user-a')).value.length, 1, 'kept on the read that has the card facts');
+});
+
+test('keeper: a match refused for a reason that may pass is tried again, and only then; stopped, it stops', async () => {
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise((r) => setImmediate(r)); };
+  const f = { folder: FOLDER, view: V176 };
+  const keeperOf = (over) => {
+    const said = [];
+    const waiting = [];
+    const keeper = new MatchKeeper({
+      repo: createMockCardbotRepository(memory()), userId: 'user-a', cards: async () => INDEX, playing: () => null,
+      say: (word) => said.push(word.state), later: (run, ms) => { assert.equal(ms, AGAIN_MS); waiting.push(run); return run; },
+      cancel: (run) => waiting.splice(waiting.indexOf(run), 1), ...over,
+    });
+    const again = async () => { for (const run of waiting.splice(0)) run(); await settle(); };
+    return { keeper, said, waiting, again };
+  };
+  // The card facts fail once, then load.
+  let loads = 0;
+  const facts = keeperOf({ cards: async () => ((loads += 1) === 1 ? null : INDEX) });
+  facts.keeper.keep([f]);
+  facts.keeper.keep([f]);
+  await settle();
+  assert.deepEqual(facts.said, ['refused'], 'handed over once, however often the page names it');
+  await facts.again();
+  assert.deepEqual(facts.said, ['refused', 'saved']);
+  assert.equal(facts.waiting.length, 0, 'kept: not tried again');
+  // A save that never works: tried TRIES times, not for ever.
+  const down = keeperOf({ repo: { ...createMockCardbotRepository(memory()), saveMatch: async () => ({ ok: false, why: 'DOWN' }) } });
+  down.keeper.keep([f]);
+  await settle();
+  for (let i = 0; i < TRIES + 5; i += 1) await down.again();
+  assert.equal(down.said.length, TRIES);
+  // Signed out: waiting doesn't help.
+  const out = keeperOf({ userId: null });
+  out.keeper.keep([f]);
+  await settle();
+  assert.deepEqual([out.said, out.waiting.length], [['refused'], 0]);
+  // The window closes (or the account changes) while a try is waiting.
+  const shut = keeperOf({ cards: async () => null });
+  shut.keeper.keep([f]);
+  await settle();
+  assert.equal(shut.waiting.length, 1);
+  shut.keeper.stop();
+  assert.equal(shut.waiting.length, 0);
+});
+
+test('reader: a game left open past midnight is dated the next day; a watched game is named but never kept', async () => {
+  const read = async (text) => {
+    const bytes = Buffer.from(text, 'latin1');
+    const file = { kind: 'file', name: 'Power.log', getFile: async () => ({ size: bytes.length, lastModified: 1, slice: (a, b) => ({ arrayBuffer: async () => bytes.subarray(a, b) }) }) };
+    const launch = { kind: 'directory', name: FOLDER, async *values() { yield file; }, getFileHandle: async () => file };
+    const folder = { kind: 'directory', name: 'Hearthstone-Logs', async *values() { yield launch; }, getDirectoryHandle: async () => launch };
+    const said = [];
+    const reader = startReader(folder, 'Hearthstone-Logs', (m) => said.push(m), { now: () => 0, later: () => 1, cancel: () => undefined }, () => null, async () => undefined);
+    for (let i = 0; i < 200 && said.length < 1; i += 1) await new Promise((r) => setImmediate(r));
+    reader.stop();
+    return said[0];
+  };
+  const late = LOG_176014.replace(/^D 15:/gm, 'D 22:');
+  const two = await read(`${late}\r\n${LOG_176014}\r\n`);
+  assert.deepEqual(two.finished.map((f) => matchRecord(f.view, f.folder).startedAt), [new Date(2026, 11, 6, 22, 3, 14, 665).toISOString(), new Date(2026, 11, 7, 15, 3, 14, 665).toISOString()]);
+  // The lines the game writes round a watched game (hslog's tokens.py).
+  const watched = await read(`D 14:59:00.0000000 ================== Start Spectator Game ==================\r\n${LOG_176014}\r\nD 15:59:00.0000000 ================== End Spectator Game ==================\r\n${LOG_176014.replace(/^D 15:/gm, 'D 16:')}\r\n`);
+  assert.deepEqual(watched.finished.map((f) => [f.view.tracked, f.view.mode === 'SPECTATING', matchRecord(f.view, f.folder) !== null]), [[false, true, false], [true, false, true]]);
 });
 
 test(`held: one entry per match (named again, replaced), the newest ${FINISHED_HELD}`, () => {
@@ -393,7 +465,11 @@ test('HISTORY renders: the columns and words; no picture; an opened match by tur
     deck: 'NO SAVED DECK', classes: 'PRIEST VS DEATH KNIGHT', order: 'HAD THE COIN', result: 'CONCEDED', turns: '12', length: '7:58',
   });
   assert.equal(lengthWords(3725), '1:02:05');
-  const html = renderToStaticMarkup(React.createElement(HistoryTable, { matches: rows, openedId: 'm1', onOpen: () => {} }));
+  const html = renderToStaticMarkup(React.createElement(HistoryTable, { matches: rows, openedId: 'm1', onOpen: () => {} }, 'ITS CARDS'));
+  // [ CLOSE ] says what it opened, and the cards are straight under its row (docs/design.md, THIS IS OPEN).
+  assert.deepEqual(html.match(/aria-expanded="\w+"/g), ['aria-expanded="false"', 'aria-expanded="true"']);
+  assert.match(html, /\[ CLOSE \][^]*<td colSpan="8" id="cb-match-m1"[^>]*>ITS CARDS/i);
+  assert.match(html, /aria-controls="cb-match-m1"/);
   for (const head of ['DATE', 'DECK', 'CLASSES', 'ORDER', 'RESULT', 'TURNS', 'LENGTH']) assert.match(html, new RegExp(`<th scope="col"[^>]*>${head}</th>`));
   assert.match(html, /YOUR LAST 2 MATCHES, NEWEST FIRST · 1 WIN/);
   assert.match(html, /BIG PRIEST/);
@@ -407,7 +483,7 @@ test('HISTORY renders: the columns and words; no picture; an opened match by tur
 
   const name = { id: (c) => ({ REV_018: 'Prince Renathal', TSC_823: 'Murkwater Scribe' })[c] ?? c };
   const log = renderToStaticMarkup(React.createElement(MatchLog, { match: { ...rows[1], cardLog: R176.cardLog }, name }));
-  assert.match(log, /data-cardbot-history-turn="0"><h4[^>]*>START<\/h4>/);
+  assert.match(log, /data-cardbot-history-turn="0"><h3[^>]*>START<\/h3>/);
   assert.match(log, />YOU DREW Murkwater Scribe/);
   assert.match(log, />REVEALED IN THEIR DECK: Prince Renathal/);
   assert.match(log, />YOU PLAYED TSC_827/, 'a card the data doesn\'t know shows its id');

@@ -49,17 +49,17 @@ function seconds(clock: string): number {
   return Number(h) * 3600 + Number(m) * 60 + Number(s);
 }
 
-/** The folder's date with the log's clock, as an ISO time; null when either can't be read. */
-export function matchStart(folder: string, clock: string): string | null {
+/** The folder's date with the log's clock, as an ISO time (`day`: midnights the log had passed); null when either can't be read. */
+export function matchStart(folder: string, clock: string, day = 0): string | null {
   const f = FOLDER.exec(folder);
   if (!f || !/^\d{1,2}:\d{2}:\d{2}(\.\d+)?$/.test(clock)) return null;
   const [, y, mo, d, h, mi, s] = f.map(Number);
   const at = seconds(clock);
-  const day = new Date(y, mo - 1, d);
-  if (at < h * 3600 + mi * 60 + s) day.setDate(day.getDate() + 1);
+  const date = new Date(y, mo - 1, d);
+  date.setDate(date.getDate() + (day > 0 ? day : at < h * 3600 + mi * 60 + s ? 1 : 0));
   const whole = Math.floor(at);
-  day.setHours(Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60, Math.round((at - whole) * 1000) % 1000);
-  return day.toISOString();
+  date.setHours(Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60, Math.round((at - whole) * 1000) % 1000);
+  return date.toISOString();
 }
 
 /** First line to last, in whole seconds (past midnight counts on). */
@@ -87,7 +87,7 @@ export function deckFits(record: MatchRecord, deckClass: string | null, inDeck: 
 export function matchRecord(view: MatchView, folder: string, classOf: (heroCard: string) => string | null = () => null): MatchRecord | null {
   if (!view.over || view.result === null || !view.tracked || !view.you.found) return null;
   if (view.clock.start === null || view.clock.end === null) return null;
-  const startedAt = matchStart(folder, view.clock.start);
+  const startedAt = matchStart(folder, view.clock.start, view.clock.day);
   if (startedAt === null) return null;
   const result: MatchResult = view.conceded ? 'conceded' : view.result === 'WON' ? 'win' : view.result === 'LOST' ? 'loss' : 'draw';
   const cls = (side: { hero: string | null; cls: string | null }) => side.cls ?? (side.hero ? classOf(side.hero) : null);

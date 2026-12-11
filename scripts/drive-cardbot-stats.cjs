@@ -197,3 +197,5 @@ if (require.main === module) (async () => {
     server.kill();
   }
 })();
+
+module.exports = { seed, seeding, tabUntil, text };

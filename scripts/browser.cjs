@@ -42,6 +42,13 @@ const { chromium } = require('playwright-core');
 const BROWSE = path.join('Temp', 'browse');
 const SESSION_FILE = path.join(BROWSE, 'browser.json');
 
+/**
+ * Git Bash hands its children `__COMPAT_LAYER=DetectorsAppHealth`. An Edge started with it starts itself again under a
+ * new pid and the first one ends, so closing the pid a tool started closes nothing: hidden browsers were left open for
+ * days (found 2026-12-11). Gone from here on, for this process and everything it starts.
+ */
+delete process.env.__COMPAT_LAYER;
+
 /** Chrome, in the order it is looked for. The first that exists is used, or the run refuses. */
 const CHROME_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',

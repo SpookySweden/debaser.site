@@ -35,7 +35,7 @@ export type FloatKey = { can: boolean; open: boolean; press: () => void };
 /** The setup by hand, for a computer without RUN-ME-hearthstone-logs (D2): the same changes the setup file makes. */
 function SetupSteps() {
   return (
-    <details className="flex flex-col gap-1 text-label text-ink" data-cardbot-setup-steps>
+    <details className="flex flex-col gap-1 text-label wrap-anywhere text-ink" data-cardbot-setup-steps>
       <summary className="cursor-pointer">SETUP, ONCE, ON THE COMPUTER YOU PLAY ON</summary>
       <ol className="flex list-decimal flex-col gap-2 pl-6 pt-2">
         <li>Close Hearthstone.</li>
@@ -69,6 +69,9 @@ export default function CardBotLive({ live, float, kept = {} }: { live: LiveView
     status.kind === 'connected' && live.match?.over && live.match.clock.start !== null ? (kept[`${status.folder}/${live.match.clock.start}`] ?? null) : null;
   const picked = 'picked' in status ? status.picked : null;
   const press = connection.key === 'RECONNECT' ? reconnectLogsFolder : connectLogsFolder;
+  // What a screen reader is told: the line in words, without the log's size, which changes all through a match.
+  const said = connection.state === 'in-match' ? 'IN A MATCH' : connection.state === 'waiting' ? 'CONNECTED, WAITING FOR A MATCH' : connection.line;
+  const result = status.kind === 'connected' && live.match?.over && live.match.result ? `MATCH OVER: ${live.match.result}` : null;
 
   return (
     <div
@@ -79,8 +82,11 @@ export default function CardBotLive({ live, float, kept = {} }: { live: LiveView
       data-live-lines={live.lines}
       data-live-refused={live.refused}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-line py-1 text-label text-ink">
-        <p role="status" className="min-w-0 flex-1" data-cardbot-connection>
+      <p role="status" className="sr-only" data-cardbot-said>
+        {[said, result, keptWord?.line].filter(Boolean).join('. ')}
+      </p>
+      <div className="flex flex-wrap items-center gap-2 py-1 text-label text-ink">
+        <p className="min-w-0 flex-1" data-cardbot-connection>
           {connection.line}
         </p>
         {connection.key !== null && (

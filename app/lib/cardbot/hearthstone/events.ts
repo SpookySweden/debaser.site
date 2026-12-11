@@ -86,8 +86,8 @@ export type MatchView = {
   /** The log's own names for the mode and format (`GT_RANKED`, `FT_STANDARD`), as saved with the match; null in old logs. */
   gameType: string | null;
   formatType: string | null;
-  /** The log's clock (this computer's time, no date) at the match's first line and its newest line. */
-  clock: { start: string | null; end: string | null };
+  /** The log's clock (this computer's time, no date) at the match's first line and its newest line; midnights the log passed before it. */
+  clock: { start: string | null; end: string | null; day: number };
   /** You conceded (the result is then LOST). */
   conceded: boolean;
   you: { found: boolean; player: number | null; first: boolean | null; hero: string | null; cls: string | null; hand: number; deck: YourDeck; mine: Mine[] };
@@ -139,7 +139,11 @@ export class MatchTracker {
    */
   private mainBegun = false;
 
-  constructor() {
+  /** `day`: midnights this log had passed when the match began. `spectating`: someone else's game, watched. */
+  constructor(
+    private readonly day = 0,
+    private readonly spectating = false,
+  ) {
     this.game = new GameState({
       created: (e) => this.created(e),
       changed: (e, tag, value, before) => this.changed(e, tag, value, before),
@@ -463,12 +467,12 @@ export class MatchTracker {
     return {
       over: game ? game.tags.get('STATE') === 'COMPLETE' || game.tags.get('STATE') === '3' : false,
       result: result === 'WON' || result === 'LOST' || result === 'TIED' ? result : null,
-      mode: mode?.mode ?? null,
+      mode: this.spectating ? 'SPECTATING' : (mode?.mode ?? null),
       format: formatNumber ? FORMATS[Number(formatNumber) as keyof typeof FORMATS] : null,
-      tracked: mode?.tracked ?? true,
+      tracked: !this.spectating && (mode?.tracked ?? true),
       gameType: g.gameType ? `GT_${g.gameType.replace(/^GT_/, '')}` : null,
       formatType: g.formatType ? `FT_${g.formatType.replace(/^FT_/, '')}` : null,
-      clock: { start: this.clockStart, end: this.clockEnd },
+      clock: { start: this.clockStart, end: this.clockEnd, day: this.day },
       conceded: youEntity !== undefined && this.conceders.has(youEntity.id),
       turn: this.playerTurn(),
       // Unknown until the log marks whose turn it is.

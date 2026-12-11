@@ -33,6 +33,8 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'stats', label: 'STATS' },
 ];
 
+const PANEL = 'focus-visible:outline-2 focus-visible:outline-focus-ring';
+
 /** What each view's key says it does (EXPLAIN). */
 const VIEW_WORDS: Record<View, Explanation> = {
   decks: { what: 'Shows a Hearthstone deck from its deck code, and your saved decks.', why: 'Paste a code to see every card, name it, save it, copy it back, and pick the deck you play next. Left and right arrows move between the tabs.' },
@@ -48,9 +50,8 @@ function FloatView({ live }: { live: LiveView }) {
     // Its own paper: the float's page has no window around it, and its body takes the desktop's backdrop (black).
     <div className="flex min-h-screen flex-col gap-2 bg-paper p-2 text-ink" data-cardbot-float-view>
       <p className="text-label text-ink-quiet">STAYS ON TOP OF OTHER WINDOWS. OVER A FULLSCREEN GAME IT MAY NOT SHOW: USE THE GAME&apos;S WINDOWED MODE IF SO.</p>
-      <p role="status" className="border-b border-line py-1 text-label text-ink">
-        {connection.line}
-      </p>
+      <h1 className="sr-only">CARDBOT</h1>
+      <p className="py-1 text-label text-ink">{connection.line}</p>
       {live.status.kind === 'connected' && live.match ? <CardBotMatch match={live.match} compact /> : null}
     </div>
   );
@@ -100,8 +101,8 @@ export default function CardBot() {
 
   return (
     <div className="flex flex-col gap-2 py-2" data-cardbot>
-      <div role="tablist" aria-label="Card games" className="flex flex-wrap gap-2 px-2">
-        <button type="button" role="tab" aria-selected className={`${PLATE_PRESSED} cursor-pointer`} {...explain('Shows the HEARTHSTONE section.', 'The only game so far; a later one gets its own key here.')}>
+      <div role="group" aria-label="Card games" className="flex flex-wrap gap-2 px-2">
+        <button type="button" aria-pressed className={`${PLATE_PRESSED} cursor-pointer`} {...explain('Shows the HEARTHSTONE section.', 'The only game so far; a later one gets its own key here.')}>
           [ HEARTHSTONE ]
         </button>
       </div>
@@ -111,9 +112,12 @@ export default function CardBot() {
         aria-label="Hearthstone views"
         className="flex flex-wrap gap-2 px-2"
         onKeyDown={(event) => {
-          if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
           const at = VIEWS.findIndex((v) => v.view === view);
-          const next = VIEWS[(at + (event.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length].view;
+          const last = VIEWS.length - 1;
+          const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
+          if (to === undefined) return;
+          event.preventDefault();
+          const next = VIEWS[to].view;
           setView(next);
           document.getElementById(`cb-tab-${next}`)?.focus();
         }}
@@ -137,17 +141,21 @@ export default function CardBot() {
         ))}
       </div>
 
-      <div role="tabpanel" id={`cb-panel-${view}`} aria-labelledby={`cb-tab-${view}`} tabIndex={0} className="focus-visible:outline-2 focus-visible:outline-focus-ring">
-        {view === 'decks' ? (
-          <CardBotDecks />
-        ) : view === 'live' ? (
-          <CardBotLive live={live} kept={kept.words} float={{ can: floatable, open: floatWin !== null, press: () => void pressFloat() }} />
-        ) : view === 'history' ? (
-          <CardBotHistory newlyKept={kept.newlyKept} />
-        ) : (
-          <CardBotStats newlyKept={kept.newlyKept} />
-        )}
+      {/* DECKS stays, out of sight, while another tab shows: a pasted deck is still there on the way back. */}
+      <div role="tabpanel" id="cb-panel-decks" aria-labelledby="cb-tab-decks" tabIndex={0} hidden={view !== 'decks'} className={PANEL}>
+        <CardBotDecks />
       </div>
+      {view === 'decks' ? null : (
+        <div role="tabpanel" id={`cb-panel-${view}`} aria-labelledby={`cb-tab-${view}`} tabIndex={0} className={PANEL}>
+          {view === 'live' ? (
+            <CardBotLive live={live} kept={kept.words} float={{ can: floatable, open: floatWin !== null, press: () => void pressFloat() }} />
+          ) : view === 'history' ? (
+            <CardBotHistory newlyKept={kept.newlyKept} />
+          ) : (
+            <CardBotStats newlyKept={kept.newlyKept} />
+          )}
+        </div>
+      )}
 
       {floatWin ? createPortal(<FloatView live={live} />, floatWin.document.body) : null}
 
