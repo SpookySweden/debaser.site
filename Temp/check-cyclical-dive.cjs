@@ -446,7 +446,7 @@ const settled = (state, values, env, most = 600) => {
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
-    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
+    ok(g.span === 8 && least >= 140 - 1e-6, `span 8, and no two systems nearer than 140 (${least.toFixed(0)})`);
     ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
@@ -1474,8 +1474,10 @@ const settled = (state, values, env, most = 600) => {
   const sb = galaxy.sb;
   const sys = galaxy.systems;
   // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
-  let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  // It must also have room (no other system within 400): with systems as near as 140 (OMEGA GRAND part 5) a freed one can lose a planet to a neighbour's pull inside three seconds, which is not what this step tries.
+  const roomy = (j) => sys.every((o, i) => i === j || Math.hypot(sys[j].x - o.x, sys[j].y - o.y, sys[j].z - o.z) >= 400);
+  let k = -1;
+  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if ((k < 0 || Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z)) && sys[j].planets.length >= 2 && roomy(j)) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   for (let n = 0; n < 400; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
