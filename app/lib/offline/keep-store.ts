@@ -118,7 +118,7 @@ export async function writePcFolder(accountId: string, picked: PickedFolder | nu
   else await set(`${accountId}|pc`, picked, db);
 }
 
-/** The keys let go since the folder was last written (its browser may not have allowed it then): never read back from it. */
+/** The keys of what the person removed: never read back from their folder, whichever folder it is, until kept again. */
 export async function readPcLetGo(accountId: string): Promise<string[]> {
   const db = indexDb();
   if (db === null || accountId === '') return [];
@@ -133,7 +133,7 @@ export async function readPcLetGo(accountId: string): Promise<string[]> {
 export async function writePcLetGo(accountId: string, keysGone: readonly string[]): Promise<void> {
   const db = indexDb();
   if (db === null || accountId === '') return;
-  await set(`${accountId}|pc-let-go`, [...new Set(keysGone)], db);
+  await set(`${accountId}|pc-let-go`, [...new Set(keysGone)].slice(-5000), db);
 }
 
 type Writable ={ write: (chunk: unknown) => Promise<void>; close: () => Promise<void> } & WritableStream<Uint8Array>;

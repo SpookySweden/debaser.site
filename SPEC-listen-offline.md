@@ -254,14 +254,21 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
   carry "Artist - Title" where the source gives it), each kept playlist's `.m3u8` in the playlist's order, and
   `debaser-kept.json`, the list the read-back goes by. A whole folder is read back for the signed-in account only.
 - **Nothing in the folder is ever deleted or written over**: `[ × ]`, FREE SPACE and STOP leave the files; a name already
-  the person's own becomes "Old Tune (2).wav". What was let go is not read back.
+  the person's own becomes "Old Tune (2).wav".
+- **What the person removed never comes back by itself** (coordinator-1211): it is noted before anything goes, whether or
+  not the folder is in use (`noteLetGo`), and kept out of every read-back, after a STOP and another folder too, until they
+  keep it again. One gap: removed while the browser isn't allowed into the folder, and the browser then clears everything
+  before it is, it comes back (nothing that remembers it is left).
 - FREE SPACE, and a thing that makes room, stay kept while they are in the folder: the row says ON THIS PC, they take none
   of the 2 GB, and they play from the folder while the browser allows it. A thing too big for the 2 GB goes straight there.
 - Two things differ from the SPEC: a page can't read a disk's free space (the browser tells only its own), so the line says
   the files and their size, and YOUR DISK IS FULL when a write fails; and a browser that clears everything forgets the
   folder too, so the person picks the same folder once more, and then all of it is read back, the playlists with it.
-- Proof: `check-listen-offline` 94 (16 planted bugs red, the SPEC's two among them). `drive-listen-offline` 16/16: n, what
+- Proof: `check-listen-offline` 94 (16 planted bugs red, the SPEC's two among them). `drive-listen-offline` 17/17: n, what
   is kept and a playlist are in the folder, the person's own file untouched, the one that made room plays from the folder;
   o, the browser cleared, the same folder read back; p, the browser asking again, FREE SPACE, STOP, a browser that can't
-  (red with playing from the folder off, the read-back off, and the permission not asked for).
-- Not yet checked: the real folder picker in a real browser window (the drive hands the page a folder of its own).
+  (red with playing from the folder off, the read-back off, and the permission not asked for); q, what was removed stays out (red with the folder not
+  told, with it forgotten once synced, and with a kept-again thing left out).
+- The real picker by hand (2026-12-11, a headed Edge on SERVER, which has no Chrome; the same engine): the folder picked,
+  3 songs and the `.m3u8` written into it; the next visit asked again and [ OPEN IT AGAIN ] opened it; the browser cleared
+  and the same folder picked again, all 3 were read back.

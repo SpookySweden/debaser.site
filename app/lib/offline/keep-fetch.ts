@@ -313,6 +313,7 @@ async function keepOne(ask: KeepAsk, account: string, listId: string | null, pro
       throw failure;
     }
     for (const one of plan.letGo) await removeKeptFile(account, one.file);
+    await keptAgain(account, key);
     protect.add(key);
     letGoAll.push(...out.gone);
     updateFor(account, { kept });
@@ -367,10 +368,11 @@ export function letGoKept(account: string, key: string): Promise<void> {
     const one = status.kept.find((each) => each.key === key);
     if (one === undefined) return;
     const kept = status.kept.filter((each) => each.key !== key);
+    await noteLetGo(account, [one]);
     await writeIndex(account, kept);
     await removeKeptFile(account, one.file);
     updateFor(account, { kept });
-    await letGoOnPc(account, [one]);
+    await syncPc(account);
   });
 }
 
@@ -385,6 +387,7 @@ export function letGoList(account: string, listId: string): Promise<void> {
       else if (one.lists.length > 1 || one.own) kept.push({ ...one, lists: one.lists.filter((id) => id !== listId) });
       else going.push(one);
     }
+    await noteLetGo(account, going);
     await writeIndex(account, kept);
     for (const one of going) await removeKeptFile(account, one.file);
     const listNames = { ...status.listNames };
@@ -394,7 +397,7 @@ export function letGoList(account: string, listId: string): Promise<void> {
     await writeListNames(account, listNames);
     await writeSeen(account, seen);
     updateFor(account, { kept, listNames, seen });
-    await letGoOnPc(account, going);
+    await syncPc(account);
   });
 }
 
@@ -454,10 +457,11 @@ export async function followKeptList(account: string, list: KeepList, asks: read
       const gone = new Set(plan.letGo.map((one) => one.key));
       const loosen = new Set(plan.loosen.map((one) => one.key));
       const kept = status.kept.filter((one) => !gone.has(one.key)).map((one) => (loosen.has(one.key) ? { ...one, lists: one.lists.filter((id) => id !== listId) } : one));
+      await noteLetGo(account, plan.letGo);
       await writeIndex(account, kept);
       for (const one of plan.letGo) await removeKeptFile(account, one.file);
       updateFor(account, { kept });
-      await letGoOnPc(account, plan.letGo);
+      await syncPc(account);
     }
     if (plan.add.length === 0) {
       const seen = { ...status.seen, [listId]: songs };
@@ -505,11 +509,18 @@ async function loadPc(account: string): Promise<void> {
   updateFor(account, { pc });
 }
 
-/** Songs let go: their names are noted first (the folder may not be allowed now), then the folder's list follows. */
-async function letGoOnPc(account: string, going: readonly KeptThing[]): Promise<void> {
-  const keys = going.filter((one) => one.pc !== undefined).map((one) => one.key);
-  if (keys.length > 0) await writePcLetGo(account, [...(await readPcLetGo(account)), ...keys]);
-  await syncPc(account);
+/**
+ * What the person removed, noted before anything goes (their file stays in the folder, so this is what keeps it from being
+ * read back). Noted whether or not the folder is in use now, and for good: until that thing is kept again.
+ */
+async function noteLetGo(account: string, going: readonly KeptThing[]): Promise<void> {
+  if (going.length > 0) await writePcLetGo(account, [...(await readPcLetGo(account)), ...going.map((one) => one.key)]);
+}
+
+/** Kept again: it may be read back from the folder as before. */
+async function keptAgain(account: string, key: string): Promise<void> {
+  const keys = await readPcLetGo(account);
+  if (keys.includes(key)) await writePcLetGo(account, keys.filter((one) => one !== key));
 }
 
 /** Brings the folder and the keep together (inside the keep's turn). Another tab already doing it: left to that tab. */
@@ -578,7 +589,6 @@ async function syncPcNow(account: string): Promise<void> {
     await writeListNames(account, { ...Object.fromEntries(Object.entries(done.lists).map(([id, list]) => [id, list.name])), ...(await readListNames(account)) });
     await writeSeen(account, { ...Object.fromEntries(Object.entries(done.lists).map(([id, list]) => [id, list.songs])), ...(await readSeen(account)) });
   }
-  if (letGo.length > 0) await writePcLetGo(account, (await readPcLetGo(account)).filter((key) => !letGo.includes(key)));
   if (!(await reread(account))) return;
 
   // Copied back into the browser, what was played last first, as far as its room goes.
@@ -656,7 +666,6 @@ export function stopPc(account: string): Promise<void> {
   return inTurn(async () => {
     const kept = (await readIndex(account)).filter((one) => one.pcOnly !== true).map((one): KeptThing => ({ ...one, pc: undefined }));
     await writePcFolder(account, null);
-    await writePcLetGo(account, []);
     await writeIndex(account, kept);
     if (picked?.account === account) picked = null;
     updateFor(account, { kept, pc: NO_FOLDER });

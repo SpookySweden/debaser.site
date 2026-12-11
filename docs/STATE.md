@@ -609,7 +609,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   the picture (R1206-18); `drive-listen-offline` 13/13 (your room's queue offline too), `drive-card-keys` 3/3 (each red
   planted). Push 3 (KEEP ON THIS PC): in DOWNLOADS the person picks a folder of their own (Chrome, Edge, Opera); every kept
   thing is a plain file there with each playlist's .m3u8, read back if the browser loses its copies; nothing in it is ever
-  deleted or written over; `drive-listen-offline` 16/16, `check-listen-offline` 94. No database change. Proof of push 1:
+  deleted or written over; `drive-listen-offline` 17/17, `check-listen-offline` 94. No database change. Proof of push 1:
   `check-listen-offline` 43 (18 planted bugs red), `drive-listen-offline` 6/6 on mock
   (red with made-room files left behind). Not covered: a real yt-dlp job, a real Archive host's answer to a page reading it.
 - STARFIELDPLUS-4 (R1201-14, `SPEC-backgrounds.md` "STARFIELDPLUS-4"): step 1 NEVER LOST is live (9f999a98, 2026-12-02), with

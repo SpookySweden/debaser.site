@@ -47,7 +47,9 @@
  *   o. the browser's space cleared (index, files and folder handle all gone): pressing it again on the same folder reads
  *      everything back, the list too, and copies back into the browser what its room holds;
  *   p. the browser asking again: [ OPEN IT AGAIN ]; until pressed, what is only there is not marked KEPT; FREE SPACE keeps
- *      what is in the folder; [ STOP ] forgets it, every file staying; a browser that can't (Firefox) says so.
+ *      what is in the folder; [ STOP ] forgets it, every file staying; a browser that can't (Firefox) says so;
+ *   q. what the person removed never comes back by itself: removed with the folder in use, while the browser asks again,
+ *      or after [ STOP ], and the folder picked again; kept again, it is back, as the file it had.
  * Pictures at 1366 in the shots folder.
  */
 const assert = require('node:assert/strict');
@@ -199,7 +201,7 @@ async function open(browser) {
       delete Window.prototype.showDirectoryPicker;
       return;
     }
-    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('My Music', { create: true });
+    window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(sessionStorage.getItem('drive.folder') ?? 'My Music', { create: true });
     FileSystemHandle.prototype.queryPermission = async () => (sessionStorage.getItem('drive.asks') === null ? 'granted' : 'prompt');
     FileSystemHandle.prototype.requestPermission = async () => {
       sessionStorage.removeItem('drive.asks');
@@ -678,7 +680,107 @@ async function openDownloads(page) {
 const pcWords = (page, wanted) => page.waitForFunction((words) => (document.querySelector('[data-kept-pc-words]')?.textContent ?? '').includes(words), wanted, { timeout: 30000 });
 const rowsKept = (page) => page.locator('[data-kept-thing]').evaluateAll((rows) => rows.map((row) => [row.getAttribute('title'), row.querySelector('[data-kept-pc-only]') !== null]).sort());
 
+const titles = async (page) => (await rowsKept(page)).map(([title]) => title);
+const remove = async (page, title) => {
+  const row = page.locator(`[data-kept-thing][title="${title}"]`);
+  await row.locator('[data-kept-forget]').click();
+  await row.locator('[data-kept-forget]').click();
+  await row.waitFor({ state: 'detached', timeout: 15000 });
+  await sleep(1000);
+};
+const visitDownloads = async (page) => {
+  await profile(page);
+  const kept = await openDownloads(page);
+  await sleep(1500);
+  return kept;
+};
+
+const stopFolder = async (kept) => {
+  await kept.locator('[data-kept-pc-stop]').click();
+  await kept.locator('[data-kept-pc-stop]').click();
+  await kept.locator('[data-kept-pc-pick]').waitFor({ timeout: 15000 });
+};
+
+/** q. Starts after STOP: nothing kept, four things' files and the folder's list in the folder. */
+async function removedStaysOut(page) {
+  const files = sounds(await pcFiles(page));
+  let kept = await openDownloads(page);
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, '4 FILES');
+  await sleep(1500);
+  // With the folder in use.
+  await remove(page, 'A Mock Recording');
+  kept = await visitDownloads(page);
+  assert.deepEqual(await titles(page), ['Harbour Song', 'Old Tune', 'Tide Song'], 'q. removed with the folder in use: not back on the next visit');
+  // While the browser asks again.
+  await page.evaluate(() => sessionStorage.setItem('drive.asks', '1'));
+  kept = await visitDownloads(page);
+  await pcWords(page, 'THE BROWSER ASKS YOU ONCE MORE');
+  await remove(page, 'Old Tune');
+  await kept.locator('[data-kept-pc-open]').click();
+  await pcWords(page, '2 FILES');
+  await sleep(1000);
+  assert.deepEqual(await titles(page), ['Harbour Song', 'Tide Song'], 'q. removed while the browser asked: not back once the folder is opened');
+  // After STOP (what was only there leaves the list), and the folder picked again.
+  await stopFolder(kept);
+  await remove(page, 'Tide Song');
+  // Another folder in between: what was removed is not forgotten with it.
+  await page.evaluate(() => sessionStorage.setItem('drive.folder', 'Other Music'));
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, 'THE FOLDER "Other Music"');
+  await sleep(1000);
+  await stopFolder(kept);
+  await page.evaluate(() => sessionStorage.removeItem('drive.folder'));
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, 'THE FOLDER "My Music"');
+  await sleep(1500);
+  assert.deepEqual(await titles(page), ['Harbour Song'], 'q. removed after STOP: not back when the folder is picked again');
+  assert.deepEqual(sounds(await pcFiles(page)), files, 'q. and every file is still in the folder');
+  // Kept again: back, as the file it had, and back too when the browser has lost everything; the one not kept again is not.
+  await page.keyboard.press('Control+j');
+  await page.locator('[data-playlist="Keep Three"] [data-playlist-keep]').click();
+  await page.waitForFunction(() => document.querySelector('[data-playlist="Keep Three"] [data-playlist-keep]')?.getAttribute('data-playlist-keep') === 'all', null, { timeout: 30000 });
+  kept = await openDownloads(page);
+  await pcWords(page, '3 FILES');
+  assert.deepEqual(sounds(await pcFiles(page)), files, 'q. kept again: the same files, none put there twice');
+  await kept.locator('[data-kept-free]').click();
+  await kept.locator('[data-kept-free]').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-kept-pc-only]').length === 3, null, { timeout: 15000 });
+  await stopFolder(kept);
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, 'THE FOLDER "My Music"');
+  await sleep(1500);
+  assert.deepEqual(await titles(page), ['Harbour Song', 'Old Tune', 'Tide Song'], 'q. kept again: read back as before');
+  await clearBrowser(page);
+  kept = await openDownloads(page);
+  await kept.locator('[data-kept-pc-pick]').click();
+  await pcWords(page, '3 FILES');
+  assert.deepEqual(await titles(page), ['Harbour Song', 'Old Tune', 'Tide Song'], 'q. the browser cleared: the ones kept again are read back, the one removed for good is not');
+  await stopFolder(kept);
+}
+
+/** The browser's space cleared as a browser does it: the keep's index, files and the folder's handle. */
+async function clearBrowser(page) {
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await sleep(1500);
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('keep', { recursive: true });
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('debaser.keep.v1');
+      open.onsuccess = () => {
+        const cleared = open.result.transaction('index', 'readwrite').objectStore('index').clear();
+        cleared.onsuccess = resolve;
+        cleared.onerror = reject;
+      };
+      open.onerror = reject;
+    });
+  });
+  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+  await sleep(2000);
+}
+
 async function onThisPc(page, context) {
+
   const own = "the person's own old tune";
   await page.evaluate(async (text) => {
     const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('My Music', { create: true });
@@ -725,22 +827,7 @@ async function onThisPc(page, context) {
   pass('n. [ KEEP ON THIS PC ]: what is kept, and a playlist as it is kept, are files in the folder by their names with Keep Three.m3u8 beside them; the person\'s own Old Tune.wav untouched; the one that made room stays, ON THIS PC, and plays from the folder');
 
   // o. The browser's space cleared: index, files and the folder's handle.
-  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  await sleep(1500);
-  await page.evaluate(async () => {
-    await (await navigator.storage.getDirectory()).removeEntry('keep', { recursive: true });
-    await new Promise((resolve, reject) => {
-      const open = indexedDB.open('debaser.keep.v1');
-      open.onsuccess = () => {
-        const cleared = open.result.transaction('index', 'readwrite').objectStore('index').clear();
-        cleared.onsuccess = resolve;
-        cleared.onerror = reject;
-      };
-      open.onerror = reject;
-    });
-  });
-  await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
-  await sleep(2000);
+  await clearBrowser(page);
   kept = await openDownloads(page);
   await kept.locator('[data-kept-empty]').waitFor({ timeout: 15000 });
   await kept.locator('[data-kept-pc-pick]').click();
@@ -777,12 +864,14 @@ async function onThisPc(page, context) {
   await kept.locator('[data-kept-empty]').waitFor({ timeout: 15000 });
   assert.equal(await kept.locator('[data-kept-pc-pick]').count(), 1, 'STOP: the key is back');
   assert.deepEqual(sounds(await pcFiles(page)), before, 'and every file in the folder stays');
+  await removedStaysOut(page);
   await page.evaluate(() => sessionStorage.setItem('drive.noPicker', '1'));
   await profile(page);
   kept = await openDownloads(page);
   assert.equal(await kept.locator('[data-kept-pc]').getAttribute('data-kept-pc'), 'unable', 'a browser without the picker');
   assert.match((await kept.locator('[data-kept-pc]').textContent()) ?? '', /NEEDS CHROME, EDGE OR OPERA.*\[ DOWNLOAD \].*ZIP/, 'says so, and the way that works there');
   await page.screenshot({ path: join(SHOTS, 'pc-unable-1366.png') });
+  pass('q. removed with [ × ] (the folder in use; the browser asking again; after [ STOP ]), a thing stays out of the list however often the folder is read back; kept again, it is back as the file it had, and stays');
   pass('p. [ OPEN IT AGAIN ] when the browser asks again; FREE SPACE leaves the four ON THIS PC; [ STOP ] leaves every file there; a browser that can\'t write to a folder says so, with the zip');
 }
 

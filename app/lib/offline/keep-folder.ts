@@ -151,7 +151,7 @@ export type FolderAsk = {
   listNames: Readonly<Record<string, string>>;
   /** Each kept playlist's songs, in its order (thing ids). */
   seen: Readonly<Record<string, readonly string[]>>;
-  /** The keys let go since the folder was last written. */
+  /** The keys of what the person removed (and has not kept again): never read back. */
   letGo: readonly string[];
   /** The browser's copy of a kept thing. */
   copyOf: (one: KeptThing) => Promise<Blob | null>;
