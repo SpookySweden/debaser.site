@@ -325,7 +325,7 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
       least = Math.min(least, Math.hypot(grains.x[n], grains.y[n], grains.z[n]) / r);
       if (d < 18) round[Math.floor(((Math.atan2(grains.z[n], grains.x[n]) / Math.PI + 1) / 2) * 24) % 24] += 1;
     }
-    assert.ok(Math.min(...round) >= 4, `${what}: no gap anywhere round it (${round})`);
+    assert.ok(Math.min(...round) > 0.4 * (round.reduce((t, v) => t + v) / 24), `${what}: no gap anywhere round it (${round})`);
     assert.ok(least > 7, `${what}: none in its dark (${least.toFixed(1)})`);
   }
   // Seen from straight over it: how far round a grain has gone.

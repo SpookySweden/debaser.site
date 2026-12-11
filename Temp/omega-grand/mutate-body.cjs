@@ -14,7 +14,7 @@ const CHECK = path.join(ROOT, 'Temp', 'check-starfieldplus-body.cjs');
 /** File, name, then pairs of text, each changed at its first place. */
 const PLANTS = [
   ['body', 'the near cut removed', ['if (d2 < near2) continue;', '']],
-  ['body', 'grains at the sun you are at', ['Math.max(BODY_NEAR, BODY_SHARE *', 'Math.max(BODY_NEAR, 0 *']],
+  ['body', 'grains at the sun you are at', ['Math.max(least, BODY_SHARE *', 'Math.max(least, 0 *']],
   ['body', 'they come in at once', ['if (d2 < whole2) fade =', 'if (d2 < 0) fade =']],
   ['body', "grains on the band's fixed plane", ['let dx = x[n] - cx;', 'let dx = x[n];'], ['let dy = y[n] - cy;', 'let dy = y[n];'], ['let dz = z[n] - cz;', 'let dz = z[n];']],
   ['body', 'piling up off', ['const PILE = [2, 4, 8] as const;', 'const PILE = [999, 999, 999] as const;']],

@@ -66,6 +66,8 @@ const WHEEL_OUT = 6;
 /** How much of its ink a grain shows, by its light (70, 22, 7 and 1 in a hundred), then two shades more for a cell struck often. */
 export const GRAIN_TONES: readonly number[] = [0.22, 0.36, 0.55, 0.85];
 const PILED: readonly number[] = [1, 1];
+/** And in a galaxy with no sun lit yet: its gas, quiet, as `GRAIN_TONES` goes. */
+export const GAS_TONES: readonly number[] = [0.31, 0.4, 0.5, 0.58];
 /** And from outside (Luke, 2026-12-11: "crisp fine stars, clean blue arms, gold middle" kept, with the suns' colours among them). */
 const OUT_TONES: readonly number[] = [0.3, 0.52, 0.8, 0.95];
 /** Nearer than this a grain is brighter, up to so much again. */
@@ -294,10 +296,12 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   fillTable(view.inks, grains.sun === undefined ? null : view.suns);
   // How much of it each shade shows (0 to 256), and how white.
   const outside = view.outside ?? 0;
-  const tones = [...(view.tones ?? GRAIN_TONES.map((t, n) => t + (OUT_TONES[n] - t) * outside)), ...PILED];
-  const lights = tones.length - PILED.length;
+  // (Where its tones are told, gas with no sun lit, piled up it shows a little more than the last, and nothing turns white.)
+  const { tones: told } = view;
+  const lights = GRAIN_TONES.length;
+  const tones = told !== undefined ? Array.from({ length: lights + PILED.length }, (_, n) => told[Math.min(n, told.length - 1)] + 0.05 * Math.max(0, n - lights + 1)) : [...GRAIN_TONES.map((t, n) => t + (OUT_TONES[n] - t) * outside), ...PILED];
   const shows = tones.map((t) => Math.round((t + (1 - t) * GATHER * view.small) * view.light * 256));
-  const whites = tones.map((_, n) => (n >= lights ? PILE_WHITE * (n - lights + 1) * 0.6 : n === lights - 1 ? GATHER_WHITE * view.small : 0));
+  const whites = tones.map((_, n) => (told !== undefined ? 0 : n >= lights ? PILE_WHITE * (n - lights + 1) * 0.6 : n >= lights - 2 ? GATHER_WHITE * view.small : 0));
   const groundRB = view.ground & 0xff00ff;
   const groundG = view.ground & 0xff00;
 
@@ -446,7 +450,7 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
 
   // The haze.
   const haze = (view.haze ?? 1) * view.light * (1 - outside);
-  if (haze <= 0) return drawn;
+  if (haze < 0.03) return drawn;
   // As the eye gets used to a darker way to look: few stars in view, and what glow there is shows a little more, and smoother.
   let all = 0;
   for (let t = 0; t < tw * th; t += 1) all += many[t];
