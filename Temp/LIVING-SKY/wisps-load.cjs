@@ -24,6 +24,7 @@ function load(file) {
   return mod.exports;
 }
 const WISPS = load(process.env.WISPS_SRC || path.join(BD, 'starfieldplus', 'wisps.ts'));
+const STARSKY = load(process.env.STARSKY_SRC || path.join(BD, 'starfieldplus', 'starsky.ts'));
 const FIELD = load(process.env.FIELD_SRC || path.join(BD, 'cyclical', 'field.ts'));
-const LAYOUT = load(path.join(BD, 'cyclical', 'layout.ts'));
-module.exports = { WISPS, FIELD, LAYOUT, ROOT, BD };
+const LAYOUT = load(process.env.LAYOUT_SRC ? process.env.LAYOUT_SRC : path.join(BD, 'cyclical', 'layout.ts'));
+module.exports = { WISPS, STARSKY, FIELD, LAYOUT, ROOT, BD };

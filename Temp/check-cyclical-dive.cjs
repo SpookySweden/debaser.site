@@ -2070,7 +2070,9 @@ const rolledOut = (state, values, env, most = 80) => {
   for (let seed = 1; seed <= 50; seed += 1) {
     for (const kind of ['dwarf', 'spiral', 'giant']) {
       const b = built(kind, seed);
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
+      // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
+      const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;

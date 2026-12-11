@@ -48,6 +48,7 @@ import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
+import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -116,6 +117,8 @@ const num = (values: Values, key: string): number => values[key] as number;
 const ALL_ROUND = 8;
 /** How many far stars there can be, all round. */
 export const MOST_STARS = 1200 * ALL_ROUND;
+/** FAR STARS at this is the sky as the galaxy's field says (LIVING SKY part 3): less, fewer; more, more (until part 9 takes the knob away). */
+const SKY_KNOB_ONE = 360;
 /** How long a warp jump lasts, in seconds. */
 export const HYPER_SECONDS = 2;
 /** Farther than this nothing of the universe is drawn (the far stars are drawn at any distance: they have none). */
@@ -191,6 +194,8 @@ export type StarState = {
   /** The far stars: a direction each (unit), a colour and a flicker of its own. */
   stars: Float32Array;
   starTone: Float32Array;
+  /** LIVING SKY part 3 (`./starsky.ts`): which far stars are lit where the camera is, in a galaxy that has a field (null: the FAR STARS knob counts them). */
+  sky: Sky | null;
   /** Each sun's place on the screen last step (NaN when it was not on it), for the streaks of a warp jump. */
   lastX: Float32Array;
   lastY: Float32Array;
@@ -444,6 +449,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     hyper: 0,
     stars,
     starTone,
+    sky: world.portrait?.skyField !== undefined ? makeSky(7, stars, FARSKY.stars) : null,
     lastX: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     lastY: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     systemsInView: 0,
@@ -3141,11 +3147,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
-  const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
+  // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
+  const { sky } = state;
+  const skyField = portrait?.skyField;
+  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: num(values, 'stars') / SKY_KNOB_ONE, outside: wave, snap: still });
+  const skyOn = sky !== null && skyField !== undefined;
+  let skyDrawn = 0;
+  const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   if (galaxy > 0) {
     // With the galaxy: each star its heat's colour (COLOURS SKY), most faint and a few bright, the brightest with a small glint.
     for (let s = 0; s < STAR_HEAT.length; s += 1) heatDyes[s] = dye(palette, STAR_HEAT[s]);
     for (let n = 0; n < starCount; n += 1) {
+      const lit = skyOn ? lightOf(sky, n) : 1;
+      if (lit <= 0) continue;
       let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
       let spread = 1;
       if (grand.on) {
@@ -3158,10 +3172,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
       const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
       if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+      if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
       const tone = state.starTone[n];
-      const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40));
+      const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit;
       const bright = (tone * 13) % 1;
-      const base = chosen === 'sky' ? heatDyes[STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)]] : fromSet(tone);
+      const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
+      const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky, n) * (STAR_HEAT.length - 1)))) : heat] : fromSet(tone);
       const px = Math.floor(sx);
       const py = Math.floor(sy);
       const i = py * w + px;
@@ -3182,6 +3198,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
   }
   for (let n = 0; galaxy <= 0 && n < starCount; n += 1) {
+    const lit = skyOn ? lightOf(sky, n) : 1;
+    if (lit <= 0) continue;
     let x = state.stars[n * 3], y = state.stars[n * 3 + 1], z = state.stars[n * 3 + 2];
     if (grand.on) {
       imageOf(x, y, z);
@@ -3192,8 +3210,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
     const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+    if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
     const tone = state.starTone[n];
-    const flicker = 1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40));
+    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit;
     const base = chosen === 'sky' ? (tone < 0.8 ? white : dye(palette, SUN_HEAT[Math.floor(tone * 37) % SUN_HEAT.length])) : fromSet(tone);
     pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
