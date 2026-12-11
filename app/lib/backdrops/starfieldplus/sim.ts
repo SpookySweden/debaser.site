@@ -4,7 +4,7 @@ import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, cloudDisc, CLOSE, sunClose } from './closeup';
+import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose } from './closeup';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, WEATHER, type Climate, type Weather } from './climate';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
@@ -370,6 +370,7 @@ function driveSeen(state: StarState): void {
     away: terrainAway(state),
     planet: visit?.planet ?? -1,
     can: visit !== null && terrainCanFollow(state, visit),
+    kind: visit !== null && terrainCanFollow(state, visit) ? (terrainWorld(state.terrain, state.systems, visit.system, visit.planet)?.kind ?? null) : null,
     climbed: visit?.climbed === true,
     camera: c === null ? null : { g: [...c.g], t: [...c.t], lh: c.lh, user: c.user, held: c.held !== null },
     // How much the camera is over the planet's day side (1 under the sun, -1 under midnight): the drive comes down by day.
@@ -770,6 +771,13 @@ export type Visit = {
   terrain?: TerrainView | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */
   climbed?: boolean;
+  /** OMEGA, TO THE HEART (`goToHeart`): what it goes to and looks at is this, the galaxy's giant hole (`system` is one beside it). */
+  heart?: Hole;
+  /** OMEGA, a planet arrived at on its day side: the nearness it arrived at; the heading's turn aside from its sun's line, and the heading and the pitch that made (turned by hand it is no longer those). */
+  first?: number;
+  aside?: number;
+  heading?: number;
+  lean?: number;
 };
 
 /**
@@ -906,6 +914,7 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   out.x = system.x + off[visit.system * 3] + visit.ox;
   out.y = system.y + off[visit.system * 3 + 1] + visit.oy;
   out.z = system.z + off[visit.system * 3 + 2] + visit.oz;
+  if (visit.heart !== undefined) seenAt(state, visit.heart.x, visit.heart.y, visit.heart.z, out);
   if (visit.planet >= 0) {
     placeOnOrbit(system.planets[visit.planet], simTime(state), orbitAt);
     out.x += orbitAt.x;
@@ -915,9 +924,14 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   return out;
 }
 
+/** TO THE HEART: how much of the view's width its black disc takes on arrival (a spiral's, HOME's: 18%; a giant's: 25%), and at the nearest. */
+const heartShare = (r: number): number => Math.min(0.25, Math.max(0.16, 0.18 + (r - 10) * 0.0125));
+export const HEART_NEAREST = 0.44;
+
 /** How far out the camera sits: the whole system in view for a sun, the planet and its moons for a planet; times the zoom. */
 function visitDistance(state: StarState, visit: Visit, values: Values, room: number, zoom = visit.zoom): number {
   const system = state.systems[visit.system];
+  if (visit.heart !== undefined) return ((visit.heart.r * state.camera.focal) / (heartShare(visit.heart.r) * Math.min(state.w / 2, (room * state.w) / Math.min(state.w, state.h)))) * zoom;
   const size = 0.5 + 0.5 * num(values, 'size');
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
   let extent: number;
@@ -989,6 +1003,11 @@ const radiusOf = (state: StarState, visit: Visit, values: Values): number => sta
 
 /** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
 export function zoomLeast(state: StarState, visit: Visit, values: Values): number {
+  if (visit.heart !== undefined) {
+    // TO THE HEART: in to where its disc is as big as it gets (`HEART_NEAREST` of the height, in radius), and no nearer.
+    const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r) / visit.zoom;
+    return Math.min(1, (visit.heart.r * state.camera.focal) / (state.h * HEART_NEAREST) / Math.max(1e-6, unit));
+  }
   if (visit.planet < 0) return ZOOM_NEAREST;
   // INTO THE AIR (DESCENT push 4): on down past SKYLINE to AIR_LOW (`air.ts`: the height over the ground follows the zoom).
   if (AIR.on) return skylineZoom(state, visit, values) * AIR_SHARE_LEAST;
@@ -1215,6 +1234,7 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
     seconds: same ? 1.3 : 1.6 + Math.min(2.2, distance / 260),
     from: poseOf(camera),
   };
+  if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
   if (!state.visited.includes(k)) state.visited.push(k);
   // DISCOVERY: the first time ever (in this browser) is a find, and written down.
   if (state.atlas[k] === 0) {
@@ -1226,6 +1246,89 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
   state.back = 0;
   state.hyper = 0;
 }
+
+const sunward: Vec = { x: 0, y: 0, z: 0 };
+/** How far round from straight under its sun a planet is first seen from, in radians: the sun behind you and off to one side. */
+const DAY_ASIDE = 0.62;
+/** How fast the view goes round with it after that, in radians a second, to keep to its day side. */
+const DAY_TURN = 0.45;
+
+/** The pitch that looks down the way the sun (`out` away, `sunward`) shines on a planet, from a little above it. */
+const dayPitch = (out: number): number => clampPitch(Math.max(-0.9, Math.min(0.9, Math.asin(Math.max(-1, Math.min(1, sunward.y / out))) * 0.85 - 0.16)));
+
+/**
+ * OMEGA: a planet is arrived at on its day side. The camera comes to rest between the planet and its sun, the sun behind it
+ * and off to the side that is the shorter way round: never further from the planet than the sun is (the small inner ones are
+ * seen from nearer than usual), and from further round still where that would be up against the sun.
+ */
+function toDaySide(state: StarState, visit: Visit, values: Values): void {
+  const system = state.systems[visit.system];
+  const planet = system.planets[visit.planet];
+  if (planet === undefined) return;
+  placeOnOrbit(planet, simTime(state), sunward);
+  const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
+  const yaw = Math.atan2(sunward.x, sunward.z);
+  const size = 0.5 + 0.5 * num(values, 'size');
+  const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+  const usual = visitDistance(state, visit, values, room, 1);
+  const distance = Math.min(usual, Math.max(out * 0.6, planet.radius * size * 3.2));
+  visit.first = visit.zoom = visit.shown = distance / usual;
+  visit.swing = 0;
+  visit.lean = visit.pitch = dayPitch(out);
+  let aside = DAY_ASIDE;
+  while (aside < 1.35 && Math.hypot(Math.cos(aside) * out - distance, Math.sin(aside) * out) < system.radius * size * 2.4) aside += 0.1;
+  const away = (side: number): number => Math.abs(turnBetween(visit.yaw, yaw + side));
+  visit.aside = away(aside) <= away(-aside) ? aside : -aside;
+  visit.heading = visit.yaw = yaw + visit.aside;
+}
+
+/** Whether a planet passes inside its own sun (or within `room` of its radii), both as big as SIZE draws them. */
+function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1): boolean {
+  const system = state.systems[k];
+  const planet = system.planets[n];
+  return planet.a * (1 - planet.e) < system.radius * (0.5 + 0.5 * num(values, 'size')) * room;
+}
+
+/** The way round from one heading to another, the short way. */
+const turnBetween = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/**
+ * The orbit's heading and pitch kept on the day side: at once while flying there (the planet goes on round its sun meanwhile), then
+ * no faster than `DAY_TURN`, so the sky does not whirl round an inner planet. LOOK AROUND lets it be meanwhile.
+ * Over once it has been turned by hand, or the wheel is well in.
+ */
+function keepDay(state: StarState, visit: Visit): void {
+  const planet = state.systems[visit.system].planets[visit.planet];
+  if (planet === undefined || (visit.arrive >= 1 && visit.zoom < (visit.first ?? 1) * 0.6)) {
+    visit.aside = undefined;
+    return;
+  }
+  placeOnOrbit(planet, simTime(state), sunward);
+  const turn = turnBetween(visit.yaw, Math.atan2(sunward.x, sunward.z) + (visit.aside ?? 0));
+  visit.yaw += visit.arrive < 1 ? turn : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, turn));
+  visit.heading = visit.yaw;
+  const tip = dayPitch(Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z))) - visit.pitch;
+  visit.pitch += visit.arrive < 1 ? tip : Math.max(-DAY_TURN / 60, Math.min(DAY_TURN / 60, tip));
+  visit.lean = visit.pitch;
+}
+
+/**
+ * OMEGA, TO THE HEART: flown to the galaxy's giant hole, looked at as a sun is (`k`: a system beside it, whose readings the
+ * visit gives). Nothing in a galaxy with none.
+ */
+export function goToHeart(state: StarState, k: number, values: Values): void {
+  const heart = state.holes.find((hole) => hole.giant === true);
+  if (heart === undefined || state.systems[k] === undefined) return;
+  goTo(state, k, values);
+  const visit = state.visit as Visit;
+  const { camera } = state;
+  seenAt(state, heart.x, heart.y, heart.z, visitAt);
+  const [dx, dy, dz] = [visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z];
+  visit.heart = heart;
+  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom: 1, shown: 1, swing: 0, seconds: HEART_SECONDS });
+}
+/** How long the flight to the heart takes. */
+const HEART_SECONDS = 3;
 
 /** Back to the wide view: the drift's loop (flown back to) or, in RUSH, on along the way the camera faces. */
 export function leaveVisit(state: StarState): void {
@@ -1338,7 +1441,15 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     case 'next': {
       // A tour: the nearest one not yet seen on it, from where you are; when every one has been seen, it starts again.
       const from = here ?? camera;
-      let k = nearestTo(state, values, from.x, from.y, from.z, state.visited);
+      // OMEGA: suns with planets first, round and round them; those without only where there are no others.
+      const full = (n: number): boolean => state.sb.how[n] === WHOLE && state.systems[n].planets.length > 0;
+      let k = nearestTo(state, values, from.x, from.y, from.z, state.visited, state.features.omega ? full : undefined);
+      if (k < 0 && state.features.omega) {
+        const again = visit === null ? [] : [visit.system];
+        k = nearestTo(state, values, from.x, from.y, from.z, again, full);
+        if (k >= 0) state.visited = again;
+        else k = nearestTo(state, values, from.x, from.y, from.z, state.visited);
+      }
       if (k < 0) {
         state.visited = visit === null ? [] : [visit.system];
         k = nearestTo(state, values, from.x, from.y, from.z, state.visited);
@@ -1378,7 +1489,14 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
         return;
       }
       const planets = state.sb.how[visit.system] === WHOLE ? Math.min(most, state.systems[visit.system].planets.length) : 0;
-      const next = visit.planet + 1 < planets ? visit.planet + 1 : -1;
+      let next = visit.planet + 1 < planets ? visit.planet + 1 : -1;
+      // OMEGA: not one skimming its sun, drawn as big as SIZE makes it (round in seconds, and nothing else in the picture),
+      // while there are others; nor ever one its sun has swallowed.
+      if (state.features.omega) {
+        let room = 1.1;
+        for (let n = 0; n < planets; n += 1) if (!swallowed(state, visit.system, n, values, 1.6)) room = 1.6;
+        while (next >= 0 && swallowed(state, visit.system, next, values, room)) next = next + 1 < planets ? next + 1 : -1;
+      }
       goTo(state, visit.system, values, next);
       return;
     }
@@ -1434,7 +1552,8 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
     visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
-  } else if (state.sb.grab === null) {
+  } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit);
+  else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
     visit.yaw += (0.05 + (num(values, 'spin') / 100) * 0.3) / 60;
   }
@@ -1476,7 +1595,9 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   // swinging near the clamp. So the orbit's pitch is held where the view needs no more than PITCH_MOST_CLOSE.
   if (near > 0) {
     const tip = Math.atan((bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) / camera.focal);
+    const kept = visit.lean === visit.pitch;
     visit.pitch = Math.min(visit.pitch, Math.max(-PITCH_MOST_ORBIT, PITCH_MOST_CLOSE - tip));
+    if (kept) visit.lean = visit.pitch;
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   const pitch = state.portrait === null ? visit.pitch : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
@@ -1489,6 +1610,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.x = from.x + (target.x - fx * distance - from.x) * k;
   camera.y = from.y + (target.y - fy * distance - from.y) * k;
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
+  if (k < 1 && state.features.omega) {
+    if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
+    else if (visit.planet >= 0) roundSun(state, visit, values, camera, target, fx, fy, fz, distance, k);
+  }
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
   const ly = target.y - camera.y;
@@ -1525,6 +1650,39 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) handOver(state, visit, target, radius, distance);
   // How fast the camera moves, for the dust and the streaks.
   state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
+}
+
+/**
+ * TO THE HEART's flight: off at once, and nearer by the same share every moment (so a hole a thousand times as far off as
+ * it ends swells all the way, not in the last half second), easing in at the end; round it from the side it set off on.
+ */
+function heartFlight(camera: Camera, from: Pose, target: Vec, fx: number, fy: number, fz: number, distance: number, arrive: number): void {
+  const t = 1 - (1 - arrive) * (1 - arrive);
+  const [ax, ay, az] = [from.x - target.x, from.y - target.y, from.z - target.z];
+  const start = Math.max(1e-3, Math.hypot(ax, ay, az));
+  const [x, y, z] = [(ax / start) * (1 - t) - fx * t, (ay / start) * (1 - t) - fy * t, (az / start) * (1 - t) - fz * t];
+  const length = Math.hypot(x, y, z);
+  const far = Math.exp(Math.log(start) * (1 - t) + Math.log(distance) * t);
+  if (length < 1e-3) return;
+  camera.x = target.x + (x / length) * far;
+  camera.y = target.y + (y / length) * far;
+  camera.z = target.z + (z / length) * far;
+}
+
+/** A flight to a planet goes round its sun, never through it or up against it. */
+function roundSun(state: StarState, visit: Visit, values: Values, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number, k: number): void {
+  const system = state.systems[visit.system];
+  const off = state.sb.off;
+  const [sx, sy, sz] = [system.x + off[visit.system * 3] + visit.ox, system.y + off[visit.system * 3 + 1] + visit.oy, system.z + off[visit.system * 3 + 2] + visit.oz];
+  const { from } = visit;
+  const end = Math.hypot(target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz);
+  const start = Math.hypot(from.x - sx, from.y - sy, from.z - sz);
+  const clear = Math.min(system.radius * (0.5 + 0.5 * num(values, 'size')) * 4, start + (end - start) * k);
+  const [x, y, z] = [camera.x - sx, camera.y - sy, camera.z - sz];
+  const away = Math.hypot(x, y, z);
+  if (away >= clear || away < 1e-3) return;
+  const push = clear / away;
+  [camera.x, camera.y, camera.z] = [sx + x * push, sy + y * push, sz + z * push];
 }
 
 /** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
@@ -1996,6 +2154,7 @@ function farStarUnder(x: number, y: number): number {
 /** Back down to the sun followed from the PULL-BACK, flown to as a click on a sun flies (the zoom as it first fits). */
 function comeBack(state: StarState, values: Values): void {
   const visit = state.visit as Visit;
+  if (visit.heart !== undefined) return goToHeart(state, visit.system, values);
   goTo(state, visit.system, values, -1);
   Object.assign(state.visit as Visit, { zoom: 1, shown: 1, swing: 0 });
 }
@@ -2044,8 +2203,9 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
  * (a click on it does, or rolling out); nor to another planet on the way here, once rolled in at all, or over this one's disc.
  */
 function keepsTo(state: StarState, visit: Visit, under: number, x: number, y: number): boolean {
+  if (visit.heart !== undefined) return true;
   if (visit.planet < 0) return false;
-  if (under < 0 || visit.arrive < 1 || visit.zoom < 0.99) return true;
+  if (under < 0 || visit.arrive < 1 || visit.zoom < (visit.first ?? 1) * 0.99) return true;
   const gap = Math.hypot(state.pickX[visit.planet] - x, state.pickY[visit.planet] - y);
   return gap < state.pickR[visit.planet] + 2;
 }
@@ -2120,7 +2280,7 @@ function clickSky(state: StarState, x: number, y: number, values: Values): void 
   const visit = state.visit;
   if (visit !== null) {
     const best = pickedInVisit(state, visit, x, y);
-    if (best > -2 && best !== visit.planet) goTo(state, visit.system, values, best);
+    if (best > -2 && (best !== visit.planet || visit.heart !== undefined)) goTo(state, visit.system, values, best);
     else if (best === -2) {
       // A STAR TO CLICK (R1201-14 step 2): another star clicked, near or far, is flown to and followed; the star followed,
       // clicked out in the PULL-BACK, is flown back down to. Out in the PULL-BACK a click on nothing goes back to the open sky
@@ -2159,6 +2319,20 @@ const STAR_HEAT: readonly DyeName[] = ['light-blue', 'white', 'vellum', 'daffodi
 const STAR_HEAT_OF = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5];
 const heatDyes = new Uint32Array(STAR_HEAT.length);
 const GLINT = 0.975;
+
+/** The dyes a theme repaints, and the one among them most like fire (`sunBurn`'s edge). */
+const FIRE: readonly DyeName[] = ['tangerine', 'salmon', 'coral', 'orchid', 'light-blue', 'brilliant-pink', 'mint'];
+function warmest(palette: Palette): number {
+  let best = dye(palette, FIRE[0]);
+  let most = -Infinity;
+  for (const name of FIRE) {
+    const c = dye(palette, name);
+    const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+    const fire = r - Math.abs(g - r * 0.5) - b * 0.6;
+    if (fire > most) [best, most] = [c, fire];
+  }
+  return best;
+}
 
 /** A 4 x 4 ordered dither: which cells of a faint glow are lit. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
@@ -2554,6 +2728,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
   const planetColour = (tone: number) => (chosen === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   const white = dye(palette, 'white');
+  // What a pale sun cools to: the most like fire of the colours this sky has.
+  const warm = chosen === 'white' ? white : warmest(palette);
   const size = 0.5 + 0.5 * num(values, 'size');
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
@@ -2673,7 +2849,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     // Its true size: SIZE swells the suns and planets, so they can be seen; a heart is big enough.
-    let rad = Math.min((hole.r * focal) / where.depth, h * HEART_MOST);
+    let rad = Math.min((hole.r * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
     // In RUSH, where only the nearest repeat of anything is drawn, it grows out of nothing at the edge instead of popping in.
     if (rush) rad *= Math.min(1, Math.max(0, (far - where.depth) / (far * 0.4)));
     if (rad <= 0) continue;
@@ -3190,7 +3366,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
-        if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
+        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], warm, state.clock, s.which[n]);
+        else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
       };

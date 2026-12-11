@@ -32,17 +32,17 @@ const arg = (name, fallback) => {
 const BASE = arg('--base', null);
 const FILM = process.argv.includes('--film');
 const SHARE = Number(arg('--at', '0.3'));
-const JOURNEYS = ['home', 'spiral', 'giant', 'dwarf', 'hole'];
+const JOURNEYS = ['home', 'spiral', 'giant', 'dwarf', 'hole', 'unlit', 'ground'];
 const ONLY = arg('--only', JOURNEYS.join(',')).split(',');
 if (BASE === null) {
   console.error('drive-omega-journey: run it as `node Temp/run-mock-drive.cjs scripts/drive-omega-journey.cjs`');
   process.exit(2);
 }
-// Its own time limit: never holds a machine past 14 minutes.
+// Its own time limit: never holds a machine past 24 minutes.
 setTimeout(() => {
-  console.error('drive-omega-journey: stopped at its 14-minute limit');
+  console.error('drive-omega-journey: stopped at its 24-minute limit');
   process.exit(3);
-}, 14 * 60_000).unref();
+}, 24 * 60_000).unref();
 
 fs.mkdirSync(SHOTS, { recursive: true });
 execFileSync(
@@ -103,7 +103,7 @@ function copyOfCosmos() {
       for (let k = 0; k < rails.holeMass.length; k += 1) if (onScreen(holeAt(k)) && (h < 0 || rails.holeMass[k] > rails.holeMass[h])) h = k;
       return { where: () => holeAt(h), dot: -1, words: `the cosmos's biggest hole on the screen (hole ${h}, mass ${rails.holeMass[h].toFixed(2)})` };
     }
-    const kindWanted = { home: 'spiral', spiral: 'spiral', giant: 'giant', dwarf: 'dwarf' }[what];
+    const kindWanted = { home: 'spiral', spiral: 'spiral', giant: 'giant', dwarf: 'dwarf', unlit: 'spiral' }[what];
     const places = P.placesOf(state.cycle);
     let best = null;
     for (let i = 0; i < matter.n; i += 1) {
@@ -117,7 +117,7 @@ function copyOfCosmos() {
       const life = D.dotPlace(state, i, VALUES);
       const lit = life.stage === 'burning' ? 2 : life.stage === 'young' || life.stage === 'fading' ? 1 : 0;
       // The loneliest, among the ones alight (a spiral all by itself on its thread; for the others it only makes them easy to aim at).
-      const alone = what === 'home' ? -Math.hypot(p.x - env.w / 2, p.y - env.h / 2) : lit * 1e6;
+      const alone = what === 'home' ? -Math.hypot(p.x - env.w / 2, p.y - env.h / 2) : (what === 'unlit' ? Number(life.stage === 'unlit') : lit) * 1e6;
       if (best === null || alone > best.alone) best = { alone, i, life: { ...life }, list: [i] };
       else if (alone === best.alone) best.list.push(i);
     }
@@ -206,7 +206,7 @@ async function sheet(browser, file, title, cards, columns, each) {
 
 async function journey(browser, what) {
   const cosmos = copyOfCosmos();
-  const target = cosmos.find(what);
+  const target = cosmos.find(what === 'ground' ? 'home' : what);
   console.log(`\n${what.toUpperCase()}: ${target === null ? 'nothing of the kind on the screen' : target.words}`);
   if (target === null) return;
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
@@ -225,7 +225,20 @@ async function journey(browser, what) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('worker', (worker) => worker.evaluate(shiftClock, clockBy).catch(() => {}));
+  page.on('worker', (worker) =>
+    worker
+      .evaluate(shiftClock, clockBy)
+      // The sky's thread says where the terrain camera is (sim.ts's driveSeen).
+      .then(() => worker.evaluate(() => void (globalThis.__debaserDriveSeen = {})))
+      .catch(() => {}),
+  );
+  const seen = async () => {
+    for (const worker of page.workers()) {
+      const value = await worker.evaluate(() => globalThis.__debaserDriveSeen ?? null).catch(() => null);
+      if (value !== null && value.steps > 0) return value;
+    }
+    return { away: null, planet: -1, kind: null };
+  };
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
@@ -314,6 +327,65 @@ async function journey(browser, what) {
     for (const c of cards) fs.rmSync(c.file, { force: true });
   };
 
+  /** Down to the ground and back up: a living planet (seas, or mild) and a cold one (ice), whichever NEXT and FOLLOW come to first. */
+  const grounds = async () => {
+    const wanted = { living: ['temperate', 'ocean'], cold: ['ice'] };
+    const met = [];
+    const told = async (name) => {
+      const s = await seen();
+      console.log(`      ${name}: ${s.away === null ? 'orbit' : `ground camera, ${s.away.toFixed(4)} radii`}, day ${s.day === null || s.day === undefined ? '-' : s.day.toFixed(2)}`);
+    };
+    const down = async (word) => {
+      const on = (await seen()).planet;
+      await stop(`${word}: met`, 'PLANET', 800);
+      await told('met');
+      const go = async (name, until, most, inward = true) => {
+        await through(`${word}: ${name}`, 1500, async () => {
+          for (let n = 0; n < most; n += 1) {
+            if (until(await seen())) break;
+            await roll(inward);
+            await sleep(130);
+          }
+        });
+      };
+      await go('rolling in', (s) => s.away !== null, 60);
+      await stop(`${word}: where the ground takes over`, 'PLANET', 1200);
+      await told('taken over');
+      await go('down through the sky', (s) => s.away !== null && s.away < 1.1, 60);
+      await stop(`${word}: in its sky`, 'PLANET', 1200);
+      await told('in its sky');
+      await go('down to the ground', (s) => s.away !== null && s.away < 1.012, 60);
+      await stop(`${word}: over the ground`, 'PLANET', 1500);
+      await told('over the ground');
+      await go('as low as it goes', () => false, 24);
+      await stop(`${word}: as low as it goes`, 'PLANET', 2000);
+      await told('as low as it goes');
+      await go('back up', (s) => s.away === null, 120, false);
+      const s = await seen();
+      await stop(`${word}: back in orbit`, 'PLANET', 1200);
+      await told('back in orbit');
+      if (s.planet !== on) console.log(`      it left planet ${on} for ${s.planet} on the way up`);
+    };
+    const left = new Set(Object.keys(wanted));
+    for (let system = 0; system < 16 && left.size > 0; system += 1) {
+      await through(`on to system ${system + 1}`, 5000, () => key('next'));
+      for (let n = 0; n < 5 && left.size > 0; n += 1) {
+        await through('on to its next planet', 4200, () => key('follow'));
+        const s = await seen();
+        if (s.planet < 0) break;
+        met.push(s.kind);
+        for (const word of left) {
+          if (!s.can || !wanted[word].includes(s.kind)) continue;
+          left.delete(word);
+          console.log(`    ${word}: a ${s.kind} world, planet ${s.planet} of the system ${system + 1} on`);
+          await down(word);
+          break;
+        }
+      }
+    }
+    console.log(`    worlds met: ${met.join(', ')}${left.size > 0 ? `   NOT MET: ${[...left].join(', ')}` : ''}`);
+  };
+
   try {
     await stop('1 the whole cosmos', 'COSMOS');
     // In over it, the pointer kept on it, stopping on the way at 4, 16 and 48 (whichever this build reaches).
@@ -347,12 +419,17 @@ async function journey(browser, what) {
       throw new Error('the wheel at the deepest zoom over it went nowhere');
     }
     await stop('3 the galaxy from its far end', 'GALAXY');
+    if (what === 'ground') await grounds();
+    // The dive into a galaxy not yet lit, for its frames.
+    else if (what !== 'unlit') {
+    // A galaxy with no heart: a dwarf, whichever journey came to it.
+    const dwarf = /DWARF/.test(JSON.stringify(await label()));
     // TO THE HEART (nothing in a dwarf).
     await through('4 to the heart', 6000, () => key('toheart'));
-    await stop(what === 'dwarf' ? '4 TO THE HEART in a dwarf (does nothing)' : '4 at the heart', null, 2500);
+    await stop(dwarf ? '4 TO THE HEART in a dwarf (does nothing)' : '4 at the heart', null, 2500);
     // Out, the wheel rolled back a little way, then on to another system by NEXT.
     await page.mouse.move(middle.x * CELL, middle.y * CELL);
-    if (what !== 'dwarf') {
+    if (!dwarf) {
     await through('5 rolling out from there', 800, async () => {
       for (let n = 0; n < 12; n += 1) {
         await roll(false);
@@ -419,6 +496,7 @@ async function journey(browser, what) {
         }
       });
       await stop('11 the whole cosmos again', 'COSMOS');
+    }
     }
   } catch (error) {
     console.log(`  STOPPED: ${error && error.message ? error.message : error}`);

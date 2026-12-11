@@ -72,6 +72,7 @@ const GATES = {
   CLOSE: require(path.join(OUT, 'starfieldplus/closeup.js')).CLOSE,
   LENS: require(path.join(OUT, 'starfieldplus/lensing.js')).LENS,
   SPRING: require(path.join(OUT, 'starfieldplus/zoomfx.js')).SPRING,
+  BURN: require(path.join(OUT, 'starfieldplus/closeup.js')).BURN,
 };
 const gatesNow = () => JSON.stringify(GATES);
 const ST_STRUCT = require(path.join(OUT, 'cyclical/structure.js'));
@@ -111,7 +112,7 @@ const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, 
 // What the far stages switch off for STARFIELDPLUS's older pinned pictures, as Temp/check-starfieldplus.cjs holds them (that
 // check's own way, put back at once; the wrapper itself never touches them: 4).
 const stagesOff = (draw) => {
-  const names = ['STAGES', 'LAYERS', 'AIR', 'WEATHER', 'SKY', 'GROUND'];
+  const names = ['STAGES', 'LAYERS', 'AIR', 'WEATHER', 'SKY', 'GROUND', 'BURN'];
   for (const n of names) GATES[n].on = false;
   try {
     return draw();

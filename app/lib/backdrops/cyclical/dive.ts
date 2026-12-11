@@ -1,7 +1,7 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
 import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
-import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
@@ -777,7 +777,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
   }
-  // OMEGA-STRUCTURE part 8, TO THE HEART: fly to a court system with the heart in view (nothing in a dwarf, or outside a galaxy).
+  // OMEGA-STRUCTURE part 8, TO THE HEART: fly to the giant hole itself (nothing in a dwarf, or outside a galaxy).
   if (action === TO_HEART) {
     const structure = state.galaxy === null ? undefined : STRUCTURE_OF.get(state.galaxy);
     if (state.rung !== 'galaxy' || state.galaxy === null || structure === undefined) return;
@@ -785,8 +785,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     const to = heartVisit(structure, state.galaxy.systems, typeof laid.systems === 'number' ? Math.round(laid.systems) : state.galaxy.systems.length);
     if (to === null) return;
     letHeldGo(state);
-    goTo(state.galaxy, to.system, laid);
-    if (state.galaxy.visit !== null) Object.assign(state.galaxy.visit, { yaw: to.yaw, pitch: to.pitch });
+    goToHeart(state.galaxy, to.system, laid);
     return;
   }
   if (action !== REWIND_ACTION) letHeldGo(state);
