@@ -9,13 +9,14 @@
  *   4. a dark cloud over a field of grains leaves none where it is thick, and all of them where it is not; in a galaxy seen
  *      from outside it blots the galaxy's own grains.
  *   5. the camera moved 300 units, a cloud 600 away moves 3 times the cells of one 2,400 away.
- *   6. inside one its far walls are seen, dark gaps between, and nine stars in ten as if it were not there; round its sun is a clear
- *      hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
+ *   6. inside one its far walls are seen, dark gaps between, and all but a few of the stars and the body's haze as if it were not there; the suns in it glow on it
+ *      as they do on the empty sky; round its sun is a clear hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
  *   7. the samples worked out never pass the budget.
  *   8. NEBULAE at 0, or a galaxy with none: dot for dot without them; a portrait with no clouds has the old nine; motion off: still.
  *   9. a lit cloud's heart takes the colour of the brightest sun within 0.8 of its size, its edge keeps its own, one farther off does nothing.
  *  10. behind a hole that bends the sky it is seen where the sky's light comes from, none in the dark; before the hole, as ever.
- *  11. worked out again when the view has moved, not when it has not: at rest one picture in four, and never over half a cell out.
+ *  11. worked out again when the view has moved, not when it has not, and shared out over four pictures: none has more than 0.35 of
+ *      it to do, and while the view turns and moves on it is where it would be if each had it all; a jump is worked out at once.
  *
  * Planted bugs: node Temp/omega-crowd/mutate-nebulae.cjs. Run: npm run checks -- --only check-starfieldplus-nebulae
  */
@@ -25,6 +26,8 @@ const kit = require('./omega-crowd/portrait-kit.cjs');
 const { E, L, ST } = kit;
 const N = kit.of('starfieldplus', 'nebulae.ts');
 const C = kit.of('cyclical', 'clouds.ts');
+// (THE BLOOM lights the empty sky between the gas's dots: it has a check of its own.)
+kit.of('starfieldplus', 'bloom.ts').BLOOM.on = false;
 
 const [W, H] = [640, 360];
 const BLACK = E.pixel(8, 8, 10);
@@ -214,6 +217,15 @@ function blocks(pixels, w = W, h = H) {
 /* ---- 6. from within */
 {
   const VALUES = kit.VALUES({ orbits: 0 });
+  // (The sky as it is just before the gas is laid on it, and just after: the suns and their glow come later.)
+  const drawClouds = N.drawClouds;
+  let [before, after] = [null, null];
+  N.drawClouds = (pixels, ...rest) => {
+    before = pixels.slice();
+    drawClouds(pixels, ...rest);
+    after = pixels.slice();
+  };
+  let [glows, glowing] = [0, 0];
   let tried = 0;
   let mostLit = 0;
   for (const seed of [1998, 4711, 4242, 1111, 2222, 3333]) {
@@ -223,10 +235,10 @@ function blocks(pixels, w = W, h = H) {
       if (k < 0 || tried >= 6) continue;
       const seen = (clouds) => {
         const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds } }, W, H, VALUES, k, 0);
-        return { pixels: kit.picture(state, VALUES, W, H, e), state };
+        return { pixels: kit.picture(state, VALUES, W, H, e), state, before, after };
       };
-      const without = seen([]).pixels;
-      const { pixels: within, state } = seen([cloud]);
+      const { pixels: without, before: sky } = seen([]);
+      const { pixels: within, state, after: gas } = seen([cloud]);
       let [empty, lit, bright, near, nearBright, stars, shown] = [0, 0, 0, 0, 0, 0, 0];
       const s = state.systems[k];
       const c = state.camera;
@@ -236,10 +248,10 @@ function blocks(pixels, w = W, h = H) {
       const depth = (s.x - c.x) * c.fx + (s.y - c.y) * c.fy + (s.z - c.z) * c.fz;
       const reach = (s.reach * c.focal) / depth;
       for (let n = 0; n < within.length; n += 1) {
-        if (without[n] !== 0) {
-          [stars, shown] = [stars + 1, shown + (within[n] === without[n] ? 1 : 0)];
-          continue;
-        }
+        if (sky[n] !== 0) [stars, shown] = [stars + 1, shown + (gas[n] === sky[n] ? 1 : 0)];
+        // A cell of a sun's glow (it comes after, on an empty cell), the gas there too: is it on the gas?
+        else if (without[n] !== 0 && gas[n] !== 0) [glows, glowing] = [glows + 1, glowing + (within[n] !== gas[n] ? 1 : 0)];
+        if (without[n] !== 0) continue;
         empty += 1;
         const top = Math.max(...rgb(within[n]));
         if (Math.hypot((n % W) - W / 2, Math.floor(n / W) - H / 2) < reach * 0.6) [near, nearBright] = [near + 1, nearBright + top];
@@ -250,12 +262,16 @@ function blocks(pixels, w = W, h = H) {
       if (process.env.DEBUG) console.log(seed, k, cloud.r.toFixed(0), (Math.hypot(c.x - cloud.x, c.y - cloud.y, c.z - cloud.z) / cloud.r).toFixed(2), share(lit, empty).toFixed(2), share(bright, lit).toFixed(0), near, share(nearBright, near).toFixed(0), 'stars', share(shown, stars).toFixed(3), JSON.stringify(N.CLOUDS_DREW));
       assert.ok(share(lit, empty) >= 0.03, `inside a cloud its far walls are seen: ${(share(lit, empty) * 100).toFixed(0)}%`);
       assert.ok(share(lit, empty) < 0.7, `and dark gaps between them: ${(share(lit, empty) * 100).toFixed(0)}%`);
-      assert.ok(share(shown, stars) > 0.9, `and the stars show through: ${(share(shown, stars) * 100).toFixed(0)}%`);
+      // (Counted as they are when the gas is laid on them: the suns' glows come after.)
+      assert.ok(share(shown, stars) > 0.97, `and the stars show through: ${(share(shown, stars) * 100).toFixed(0)}%`);
       mostLit = Math.max(mostLit, share(lit, empty));
       assert.ok(share(bright, lit) < 190, `and thinly: ${share(bright, lit).toFixed(0)} of 255`);
       if (near > 200) assert.ok(share(nearBright, near) < 85, `thinner still before its planets: ${share(nearBright, near).toFixed(0)} of 255`);
     }
   }
+  N.drawClouds = drawClouds;
+  if (process.env.DEBUG) console.log({ glows, glowing });
+  assert.ok(glows > 1000 && share(glowing, glows) > 0.9, `the suns in it glow on it: ${glowing} cells of ${glows}`);
   assert.ok(tried >= 4, `systems inside clouds were found: ${tried}`);
   assert.ok(mostLit > 0.3, `and they are no wisp: ${(mostLit * 100).toFixed(0)}%`);
   // By itself: it is thinner from its middle than from just outside it, and thinner still before the planets of the sun you are at.
@@ -513,15 +529,20 @@ function blocks(pixels, w = W, h = H) {
   const at = (camera, more = {}) => {
     const pixels = new Uint32Array(W * H);
     N.drawClouds(pixels, W, H, camera, clouds, look({ keep: true, ...more }));
-    return { pixels, kept: N.CLOUDS_DREW.kept };
+    return { pixels, kept: N.CLOUDS_DREW.kept, samples: N.CLOUDS_DREW.samples };
   };
   const turned = (cells) => {
     const a = cells / 352;
     return { ...cam(), fx: Math.sin(a), fz: Math.cos(a), rx: Math.cos(a), rz: -Math.sin(a) };
   };
   const first = at(cam());
-  const run = Array.from({ length: 8 }, () => at(cam()));
-  assert.deepEqual([first, ...run].map((r) => r.kept), [false, true, true, true, false, true, true, true, false], 'at rest one picture in four is worked out');
+  const run = Array.from({ length: 10 }, () => at(cam()));
+  const [T, F] = [true, false];
+  assert.equal(N.SHARE.pictures, 4, 'shared out over four pictures');
+  assert.deepEqual([first, ...run].map((r) => r.kept), [F, T, T, T, F, F, F, F, T, T, T], 'at rest it is worked out again after three pictures, over four');
+  const shares = run.slice(3, 7).map((r) => r.samples);
+  assert.equal(shares.reduce((a, b) => a + b), first.samples, `all of it between them: ${shares} of ${first.samples}`);
+  assert.ok(Math.max(...shares) < first.samples * 0.35, `no picture has much of it to do: ${shares} of ${first.samples}`);
   for (const r of run) same(r.pixels, first.pixels, 'and they are all alike');
   for (const [what, camera, more] of [
     ['the view turned a cell', turned(1.2)],
@@ -532,8 +553,8 @@ function blocks(pixels, w = W, h = H) {
     ['the colours', cam(), { colours: 'rainbow' }],
     ['the ground', cam(), { ground: E.pixel(40, 10, 20) }],
   ]) {
-    at(cam());
-    at(cam());
+    at(cam(), { keep: false });
+    assert.equal(at(cam()).kept, true, `${what}: kept while still`);
     const second = at(camera, more);
     assert.equal(second.kept, false, `${what}: worked out again`);
     N.drawClouds(second.pixels.fill(0), W, H, camera, clouds, look(more));
@@ -545,12 +566,39 @@ function blocks(pixels, w = W, h = H) {
   at(cam());
   N.drawClouds(new Uint32Array(W * H), W, H, cam(), other, look({ keep: true }));
   assert.equal(N.CLOUDS_DREW.kept, false, "another galaxy's are worked out");
-  // Turning slowly all the while, it is never half a cell and a bit out of where it should be.
-  let last = null;
-  for (let n = 0; n < 60; n += 1) {
-    const now = at(turned(n * 0.17));
-    if (!now.kept) last = n;
-    assert.ok((n - last) * 0.17 < 0.6, `never far behind: ${(n - last) * 0.17} cells`);
+  // All the while the view turns, moves on, moves aside or rolls: each picture is as if it had all been worked out for it (by the
+  // light in squares of 8 cells, so no dot counts), and has no more than its share to do.
+  const light = (pixels) => {
+    const out = new Float64Array((W / 8) * (H / 8));
+    pixels.forEach((c, n) => (out[Math.floor(n / W / 8) * (W / 8) + Math.floor((n % W) / 8)] += Math.max(...rgb(c))));
+    return out;
+  };
+  const apartBy = (a, b) => {
+    const [p, q] = [light(a), light(b)];
+    return p.reduce((sum, v, n) => sum + Math.abs(v - q[n]), 0) / q.reduce((sum, v) => sum + v, 0);
+  };
+  const rolled = (a) => ({ ...cam(), rx: Math.cos(a), ry: Math.sin(a), ux: -Math.sin(a), uy: Math.cos(a) });
+  for (const [what, way, most] of [
+    ['turning slowly', (n) => turned(n * 0.3), 0.1],
+    ['turning fast', (n) => turned(n * 5), 0.2],
+    ['moving aside', (n) => cam(n * 12, 0, 0), 0.2],
+    ['coming nearer', (n) => cam(0, 0, n * 12), 0.2],
+    ['rolling', (n) => rolled(n * 0.03), 0.2],
+  ]) {
+    at(way(0), { keep: false });
+    const pictures = Array.from({ length: 24 }, (_, n) => at(way(n + 1)));
+    const whole = Array.from({ length: 24 }, (_, n) => at(way(n + 1), { keep: false }));
+    const out = pictures.map((p, n) => apartBy(p.pixels, whole[n].pixels));
+    const part = Math.max(...pictures.map((p, n) => p.samples / whole[n].samples));
+    if (process.env.DEBUG) console.log(what, Math.max(...out).toFixed(3), part.toFixed(2));
+    assert.ok(Math.max(...out) < most, `${what}: where it would be: ${(Math.max(...out) * 100).toFixed(0)}% out`);
+    assert.ok(part < 0.45, `${what}: no picture has more than its share: ${(part * 100).toFixed(0)}%`);
+  }
+  // A jump: all of it at once, and right.
+  for (const there of [turned(200), cam(700, 0, 0), { ...cam(), fz: -1, rx: -1 }]) {
+    at(cam(), { keep: false });
+    const jumped = at(there);
+    same(jumped.pixels, at(there, { keep: false }).pixels, 'after a jump it is all worked out at once');
   }
 }
 
