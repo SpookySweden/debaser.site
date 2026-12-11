@@ -90,6 +90,8 @@ const court = home.structure.court[0];
     const [dx, dy, dz] = [heart.x - s.x, heart.y - s.y, heart.z - s.z];
     Object.assign(state.visit, { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) });
     step(state, 400);
+    // (On till it is in: a far flight takes up to 9 s, GRAND 7.)
+    for (let n = 0; n < 300 && state.visit.arrive < 1; n += 1) step(state, 1);
   };
   toward(far);
   ok(darkOf(state) >= 12, `FAR: from ${gap(far).toFixed(0)} its dark is ${darkOf(state).toFixed(1)} cells in radius (at least 12)`);

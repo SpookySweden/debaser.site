@@ -39,8 +39,10 @@ export const FADING_TO = 1;
 /** The burn time read for a `tau` that is NaN or not above 0 (a share of the cycle): out in an instant. */
 export const TAU_LEAST = 1e-6;
 
-/** How many years one whole cycle stands for, in the words (the real universe's 13.8 billion; a choice, change it here). */
-export const YEARS_PER_CYCLE = 13.8e9;
+/** How many years one whole cycle stands for: the one number, read by the words, the life inside a galaxy and the time-scale line
+ * (`sandbox.ts` CYCLE_YEARS is this). A choice: long enough for suns to burn out and holes to swallow the rest (not 13.8 billion,
+ * the age of the universe now: that is part way through a cycle). */
+export const YEARS_PER_CYCLE = 100e9;
 
 /** The words never read more than this many years (keeps the label within WORDS_MOST characters for any `f`). */
 const YEARS_MOST = 99.9e9;

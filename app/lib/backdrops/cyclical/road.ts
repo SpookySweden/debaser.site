@@ -229,7 +229,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
 }
 
 /** A flight still playing, stopped where it is (what it was flying to stays what is followed). */
-function stopFlight(galaxy: StarState, visit: Visit, values: Values): void {
+export function stopFlight(galaxy: StarState, visit: Visit, values: Values): void {
   if (visit.arrive >= 1 || !hasRoad(galaxy) || visit.planet >= 0) return;
   const spot = visit.heart === undefined ? visit.spot : followed(galaxy, visit);
   // (Its own zoom, where it was flying to, is let go with it.)

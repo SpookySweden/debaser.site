@@ -281,7 +281,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   near(was.roll, 0.6, 0.03, 'rolled as far as the oval is tilted');
   // Out there, off to another sun: a flight, eased.
   ST.goTo(state, 90, VALUES);
-  for (let n = 0; n < 300; n += 1) {
+  for (let n = 0; n < 600; n += 1) {
     ST.starfieldplusEngine.step(state, VALUES, e);
     still('flying to another sun', 0.08);
   }

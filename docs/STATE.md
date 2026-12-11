@@ -87,7 +87,7 @@ working sessions' status notes.
   The filler (which runs the night shift) loads its code only when it starts (SERVER's sign-in), so the 12-02 and 12-03
   night stamps said commit "". Since 562315f3 (R1204-18), a stamp whose log names no commit takes the commit the night
   asked for; it takes effect at the filler's next start. The night shift runs only on the PC, never on SERVER: a hot card
-  (over 80 °C; since 2026-12-06 a job on the card starts only under 80 °C whatever the fan reads and ends at 85 °C, and a job that leaves the card idle starts with a still fan only at 75 °C or under) means no run that night. 2026-12-04 17:27Z: a daytime full run of
+  (over 80 °C; since 2026-12-11 (Luke: "we can now use the gpu up to 90c") every job starts at 89 °C or under whatever the fan reads, a reading of 90 °C holds card work (drives, shots, speed steps, the local model) until 74 °C or under, a running job ends at 92 °C, and the stopped-fan phone alert comes once per hot spell: at 85 °C, then not again until the card has read under 75 °C) means no run that night. 2026-12-04 17:27Z: a daytime full run of
   562315f3 passed 368/369 (only the known red). The day stamp was written by hand on the coordinator's word, because main
   moved mid-run. Since heavy-step d245f856 (R1204-20, 2026-12-04 18:3xZ) a whole run's day stamp names the commit it
   started on (origin/main's tip then) if HEAD is still that commit with nothing uncommitted at its end, wherever main is
@@ -343,7 +343,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   both ways (`road.ts` turns the camera; `Visit.off`), one roll 1.25 times at every scale in OMEGA, the dark matter's haze gone by then, and
   the galaxies round yours still there just outside it. THE WEB HAS DEPTH (DIVE.md part 3, `cyclical/lift.ts`): every galaxy has a height;
   rolled in past zoom 2, those nearer than the one aimed at grow and slide out past the edges, those beyond stay behind. NO COLOUR JUMP: from zoom 22 the galaxy you roll at is drawn on the web
-  by its own sky, wholly by 42 (`Stand` in `dive.ts`), so nothing changes colour where the web ends (the meter's COLOUR rule). `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  by its own sky, wholly by 42 (`Stand` in `dive.ts`), so nothing changes colour where the web ends (the meter's COLOUR rule). THE WEB IS THE SKY (DIVE part 4): inside a galaxy the 160 web galaxies nearest it are its far
+  galaxies, where the web drew them (`websky.ts`; STARFIELDPLUS keeps its painted nine). A cycle is 100 billion years in the words. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  THE DARK MATTER UNSEEN (live 0527c5b3, 2026-12-11; Luke chose STRONGER): the web's grey is gone; the dark matter shows only by what it
+  bends, a far light behind everything picking out the threads (DIVE 3b; never on or beside a galaxy, under half a young one's light), thinning
+  as you roll in; the vaults are sealed black rings with a glimpse of a galaxy not ours from their own line; at the reset it draws in to a point,
+  ~5 s black, and every vault opens in its own colours for about a minute, then seals (`darkmatter.ts`, `DARK.look = 'goo'` brings the grey
+  back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
+  by the grey before, seen without it): CYCLICAL smoothing.
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
@@ -363,8 +370,18 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   than the screen, the whole sky bent round it, matter wheeling in a disc over, under and behind it, no light or rim of its own; at the
   last stop the burning edge still curves across. The eye adjusts smoothly, full again in 0.4 s (`zoomfx.ts`). STARFIELDPLUS has none.
   It is surrounded (`starfieldplus/around.ts`): stars and gas right up round it, streams winding in, suns pulled apart, and close
-  in the sky's stars packed into arcs at the dark's edge. Where a picture takes over 13 ms it sheds its own detail, a little at a time.
-  Check: `check-starfieldplus-grand`. On the gaming PC a frame there is 17 ms in the middle, 23 at the 95th.
+  in the sky's stars packed into arcs at the dark's edge. Where pictures take over 10 ms it sheds its own detail, a little at a time.
+  Check: `check-starfieldplus-grand`. On the gaming PC a frame at the heart is 17 ms in the middle, 27 at the 95th (db017243); part
+  way out 17 / 19 with every lane's work in. OMEGA's afterglow is kept in a third of the memory (the same to a step).
+  GRAND part 6, a planet's ground under it (TERRAIN, d17b9273, live 2026-12-11): from orbit a lit line of air along the edge, brightest
+  toward the sun; a cold world's far land fades into its own air colour; at night near a heart, slopes facing it catch its light and
+  their backs go dark; moons close up have a face. Check: `check-starfield-ground` (34 claims). Ground frames 17 ms on the gaming PC.
+  The suns' glow at the heart (TERRAIN, 22941298, live 2026-12-11): a crowded row of planet dots no longer leaves dark streaks in the
+  glow (it kept only six spans a row and ran the rest together), so the heart's gold no longer steps at the wave's start; the glow is
+  a fifth cheaper at the heart (SERVER, 3.5 to 2.8 ms) and is about 2.5 of a heart frame's 22 ms. Check: `check-omega-suns` (88 claims).
+  FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
+  any roll of the wheel or drag ends a flight where it is, still following what it flew to. The wheel's own moves are as they were.
+  Check: `check-starfieldplus-omega` (section 10).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
