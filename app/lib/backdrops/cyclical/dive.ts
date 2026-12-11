@@ -5,7 +5,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
-import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
+import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
@@ -13,6 +13,7 @@ import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from
 import { HOME_HEART } from './places';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
@@ -142,6 +143,10 @@ export type OmegaState = {
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };
   aimIn?: number;
+  /** CRASH MARKS (X3): the click's flight and follow (a coming crash, or an old one's place), its ghost replay (a young past one), and the marks last worked out (what a click finds its crash in). */
+  go?: Go;
+  ghost?: Ghost;
+  cands?: Candidate[];
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
@@ -808,7 +813,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
         rephase(state, values, env);
       }
     }
-    const gv = galaxyValues(state, values);
+    // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
+    const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
+    if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
     keepHearts(galaxy);
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
@@ -824,6 +831,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     else if (galaxy.visit.arrive >= 1) state.arrived = galaxy.visit.system;
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
+    if (state.go !== undefined || state.ghost !== undefined) goStep(state, galaxy, gv, values, env);
     if (state.held) keepHeld(state, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays.
@@ -886,6 +894,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
+  if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
 
@@ -1041,6 +1050,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     state.crashes = nextMode(state.crashes ?? 'smart');
     return;
   }
+  // CRASH MARKS (X3): a mark clicked.
+  if (action.startsWith(GO_ACTION)) {
+    goOmega(state, action.slice(GO_ACTION.length), values, env);
+    return;
+  }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
   if (action.startsWith('edit')) {
     actEdit(state, action, values);
@@ -1050,6 +1064,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
+  }
+  // Any other key of yours takes the camera back (the flight to a crash ends; a ghost goes on).
+  if (state.go !== undefined) {
+    state.go = undefined;
+    if (state.galaxy !== null) glideBack(state.galaxy);
   }
   // OMEGA-STRUCTURE part 8, TO THE HEART: fly to the giant hole itself (nothing in a dwarf, or outside a galaxy).
   if (action === TO_HEART) {
@@ -1277,8 +1296,87 @@ function lookedIds(state: OmegaState, galaxy: StarState): number[] {
 }
 
 /** CRASH MARKS (X2): after the galaxy's step, one frame of the scratch flight that finds the crashes to come; and the held body's line's end. */
+/** Galaxy seconds a real second now (the TIME knob, or the sim's own rate). */
+const rateOf = (galaxy: StarState, values: Values): number => (galaxy.simRate === undefined ? (values.time as number) : galaxy.simRate * 60);
+
+/** A mark clicked (X3): a coming crash, the camera flies to both and follows them in; a young past one plays again as a ghost; an old one is flown to. Motion off: nothing. */
+function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv): void {
+  const galaxy = state.galaxy;
+  if (galaxy === null || state.rung !== 'galaxy' || env.still === true) return;
+  const c = state.cands?.find((x) => x.key === key);
+  if (c === undefined) return;
+  state.ghost = undefined;
+  state.go = undefined;
+  const log = CRASHES_OF.get(galaxy);
+  const rec = c.soon || log === undefined ? undefined : log.records.find((r) => `c${r.n}` === key);
+  const ring = state.rewind;
+  if (rec !== undefined && log !== undefined && ring !== null && ring !== undefined && young(log, rec)) {
+    const snap = snapshotFor(ring.snaps, ring.last, ring.every, rec.ls, 3);
+    if (snap !== null) {
+      const gv = galaxyValues(state, values);
+      const dt = aimStep(galaxy, gv) * 2;
+      const hearts = heartsOf(galaxy);
+      state.ghost = newGhost(snap, rec, {
+        systems: galaxy.systems,
+        count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)),
+        shown: Math.round(gv.planets as number),
+        pull: gv.pull as number,
+        dt: Math.min(3 / 60, Math.max(1 / 240, dt > 0 ? dt : 1 / 120)),
+        t: rec.t,
+        edge: galaxy.sb.edge,
+        mostFree: galaxy.sb.mostFree ?? 400,
+        nextId: galaxy.sb.nextId ?? 1,
+        hearts,
+        stepper: makeLiveStepper({ hearts, quiet: true }),
+        random: () => 0.5,
+      });
+      return;
+    }
+  }
+  state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number);
+}
+
+/** After a galaxy step (X3): the ghost made on or played on, and the camera kept on its way to the crash. */
+function goStep(state: OmegaState, galaxy: StarState, gv: Values, values: Values, env: EngineEnv): void {
+  const ghost = state.ghost;
+  if (ghost !== undefined) {
+    if (ghost.state === 'making') {
+      stepGhostMaking(ghost, { systems: galaxy.systems, count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)), shown: Math.round(gv.planets as number), pull: gv.pull as number, random: () => 0.5 }, 1, () => CYCLICAL_CLOCK.perf());
+    } else if (!stepGhost(ghost, 1 / 60)) state.ghost = undefined;
+    if (ghost.state === 'none') state.ghost = undefined;
+  }
+  const go = state.go;
+  if (go !== undefined && !stepGo(go, galaxy.sb, galaxy.systems, galaxy.camera, simTime(galaxy), 1 / 60, values.time as number, env.w)) {
+    state.go = undefined;
+    glideBack(galaxy);
+  } else if (go !== undefined) {
+    aimCamera(galaxy.camera);
+    galaxy.velocity = 0;
+  }
+}
+
+const ghosted: Projected = { sx: 0, sy: 0, depth: 0 };
+const ghostPoint = { x: 0, y: 0, z: 0 };
+
+/** The ghost's dots (X3): each body a single cell, faint (0.45 at most), every other cell skipped so it is dithered; no faces, no sparks. */
+function drawGhost(g: Ghost, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
+  if (g.state !== 'playing') return;
+  const strength = ghostStrength(g);
+  const white = dye(palette, 'white');
+  for (let i = 0; i < Math.min(g.bodies, GHOST_DOTS); i += 1) {
+    ghostAt(g, i, ghostPoint);
+    project(galaxy.camera, ghostPoint.x, ghostPoint.y, ghostPoint.z, w, h, ghosted);
+    if (ghosted.depth < NEAR_PLANE) continue;
+    const x = Math.floor(ghosted.sx);
+    const y = Math.floor(ghosted.sy);
+    if (x < 0 || x >= w || y < 0 || y >= h || (x + y) % 2 !== 0) continue;
+    const at = y * w + x;
+    pixels[at] = mix(pixels[at], white, strength);
+  }
+}
+
 function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: ReturnType<typeof CROWD_OF.get>): void {
-  const fore = (state.foresee ??= newForesight());
+  const fore: Foresight & { look?: Look } = (state.foresee ??= newForesight());
   const log = CRASHES_OF.get(galaxy);
   if (log === undefined) return dropForesight(fore);
   const look = (fore.look ??= {
@@ -1361,6 +1459,9 @@ function marksOmega(state: OmegaState): unknown {
   if (state.foresee !== undefined) cands.push(...comingOf(state.foresee, now));
   const aimed = aimMark(state, galaxy, now);
   if (aimed !== null) cands.push(aimed);
+  state.cands = cands;
+  const go = state.go;
+  if (go !== undefined && go.soon) for (const c of cands) if (c.key === go.key) go.t = c.t;
   const shown = showOf(cands, {
     mode,
     now,

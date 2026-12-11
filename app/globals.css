@@ -218,6 +218,7 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-align: center;
   line-height: calc(var(--spacing) * 4);
   font-weight: 100;
+  cursor: pointer;
   pointer-events: auto;
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
 }

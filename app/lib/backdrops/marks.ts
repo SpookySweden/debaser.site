@@ -67,3 +67,6 @@ export function spanWords(seconds: number): string {
   if (s < 86_400 * 90) return `${Math.floor(s / 86_400)} D ${Math.floor((s % 86_400) / 3600)} H`;
   return `${(s / YEAR_S).toFixed(s < YEAR_S * 10 ? 2 : 0)} YEARS`;
 }
+
+/** The word a mark's click sends the sky, then the mark's key (X3). */
+export const GO_ACTION = 'crashgo:';
