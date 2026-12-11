@@ -49,7 +49,7 @@ execFileSync(
   process.execPath,
   [
     path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/dive.ts', 'app/lib/backdrops/cyclical/def.ts', 'app/lib/backdrops/engine.ts',
-    '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--lib', 'es2023,dom', '--skipLibCheck', '--strict', '--types', 'node',
+    '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--lib', 'es2023,dom,dom.iterable', '--skipLibCheck', '--strict', '--types', 'node',
   ],
   { cwd: ROOT, stdio: 'inherit' },
 );
@@ -438,6 +438,11 @@ async function journey(browser, what) {
 }
 
 (async () => {
+  if (process.argv.includes('--targets')) {
+    // Only what each journey would go to (no browser): a quick look.
+    for (const what of JOURNEYS) console.log(what, copyOfCosmos().find(what));
+    process.exit(0);
+  }
   console.log(`ONE WHOLE JOURNEY on ${BASE}${FILM ? ', filmed' : ''}: ${(SHARE * 100).toFixed(0)}% through a cycle, the cosmos's deepest zoom ${S.ZOOM.most}`);
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars'] });
   try {
