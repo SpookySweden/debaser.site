@@ -4,9 +4,10 @@
  * Thousands of rolls at random (fast flicks, stops, turning back half way, the pointer moving, drags, keys, ESC, clicks, the
  * window resized, the tab left), every frame looked at. No frame may break one of these:
  *   1. how far in you are never jumps: not from one frame to the next, not from the web into a galaxy or back;
- *   2. a frame draws the web or a galaxy, never both, and the number alone says which;
+ *   2. a frame draws the web or a galaxy, never both, and the number alone says which (near the web's deepest zoom the galaxy
+ *      aimed at is drawn from its own sky in place of its oval: `Stand` in dive.ts; by the zoom alone, and never sooner);
  *   3. the galaxy arrives where the web drew it, and leaves to where the web draws it (within two cells), facing as it faced;
- *   4. the web's alone is the picture on the web, and while a galaxy is being made behind it;
+ *   4. the web's alone is the picture on the web, and while a galaxy is being made behind it (but for that one);
  *   5. nothing plays by itself: let go of the wheel, the view comes to rest;
  *   6. rolling out always gets you out to the web, and rolling in at a galaxy always gets you into it, from wherever you were;
  *   7. a notch of a mouse's wheel is one roll, and a trackpad's many small pushes are a roll each time they add up to one.
@@ -53,6 +54,7 @@ let rests = 0;
 let ins = 0;
 let outs = 0;
 let pictures = 0;
+let stands = 0;
 const outOf = new Set();
 
 for (let seed = 1; seed <= SEEDS; seed += 1) {
@@ -111,11 +113,17 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       engine.render(state, v, seen, palette, env);
       // Which of the two it drew, counted as it drew them (the galaxy's drawing keeps a little of what it drew last, so a
       // second drawing to compare with is not always the same).
-      if (drawn.web > 0 && drawn.galaxy > 0) fail('2. both are drawn');
-      if (inside ? drawn.web > 0 : drawn.galaxy > 0) fail(`2. ${inside ? 'in a galaxy, the web is drawn' : 'on the web, a galaxy is drawn'}`);
+      const share = inside ? 0 : O.standShare(state);
+      if (share > 0) {
+        stands += 1;
+        if (S.dotZoom(state.cosmos, state.stand.dot) <= O.STAND.from) fail('2. a galaxy is drawn from its own sky too far out');
+      }
+      if (drawn.web > 0 && drawn.galaxy > 0 && share <= 0) fail('2. both are drawn');
+      if (inside ? drawn.web > 0 : drawn.galaxy > 0 && share <= 0) fail(`2. ${inside ? 'in a galaxy, the web is drawn' : 'on the web, a galaxy is drawn'}`);
       if (inside) return;
       // (The third frame of a dive shows the second's again: it is the web's, a frame old.)
-      if (state.rung === 'in' && state.fade === 3) return;
+      if (state.rung === 'in' && state.stand?.steps === 3) return;
+      if (share > 0) return;
       S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
       let notWeb = 0;
       for (let i = 0; i < seen.length; i += 1) if (seen[i] !== web[i]) notWeb += 1;
@@ -263,9 +271,9 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${rests} rests), out from ${[...outOf].join(', ')}`);
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${stands} with a galaxy from its own sky, ${rests} rests), out from ${[...outOf].join(', ')}`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || rests < 3) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || stands < 10 || rests < 3) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }
