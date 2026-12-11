@@ -187,8 +187,8 @@ const against = (values, set, worldA = same, worldB = wide) => {
     const s = ST.newStars(W, H, world());
     look(s, k, 0, 40, -600, 0, 0);
     ST.goTo(s, 3, bare);
-    // (Flown to its end: a flight takes as long as the way is, up to 9 s; GRAND 7.)
-    for (let n = 0; n < 900 && s.visit.arrive < 1; n += 1) engine.step(s, bare, env);
+    // (10 s in both: past the end of a flight however far, up to 9 s, GRAND 7; and the same time gone in both skies.)
+    for (let n = 0; n < 600; n += 1) engine.step(s, bare, env);
     s.visit.zoom = ST.zoomMost(s, s.visit, bare);
     s.visit.shown = s.visit.zoom;
     s.visit.swing = 0;
