@@ -638,6 +638,8 @@ const settled = (state, values, env, most = 200) => {
   }
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in', 'diving');
+  let before = null;
+  const clock = state.galaxy.clock;
   const times = [];
   const galaxyCells = [];
   const cosmosPx = new Uint32Array(W * H);
@@ -668,6 +670,17 @@ const settled = (state, values, env, most = 200) => {
     if (state.veil) require(path.join(OUT, 'cyclical/veil.js')).mixVeil(galaxyPx, state.veil, O.veilShare(state, v), W);
     env.random = realRandom;
     Math.random = realRandom;
+    // The first three frames: the cosmos alone, a dive's costs one to a frame (made, its first step, its weather and its veil
+    // under the picture of the frame before).
+    if (state.fade <= 3) {
+      const painted = state.fade === 3;
+      ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the cosmos alone${painted ? ', as it was the frame before' : ''}`);
+      ok(state.fade === 3 || (state.veil ?? null) === null, 'and no veil painted before the third');
+      ok((state.galaxy.clock === clock) === (state.fade === 1), `and the galaxy ${state.fade === 1 ? 'not stepped yet' : 'stepped'}`);
+      before = px.slice();
+      galaxyCells.push(0);
+      continue;
+    }
     let differ = 0;
     let galaxy = 0;
     let neither = 0;
@@ -1053,6 +1066,15 @@ const settled = (state, values, env, most = 200) => {
     const { dot, f } = found.get(stage);
     at(f);
     O.dive(state, dot, v, env);
+    if (V.veilOf(stage) > 0) {
+      // Its first three frames, drawn: the third paints the veil and shows the second's picture again.
+      const shot = [1, 2, 3].map(() => {
+        engine.step(state, v, env);
+        return [frame(), (state.veil ?? null) !== null];
+      });
+      ok(!shot[0][1] && !shot[1][1] && shot[2][1], `a ${stage} galaxy's veil is painted in the dive's third frame`);
+      ok(hash(shot[2][0]) === hash(shot[1][0]), 'over the picture of the frame before');
+    }
     settled(state, v, env);
     const shown = frame();
     const want = V.veilOf(stage);
@@ -1247,6 +1269,23 @@ const settled = (state, values, env, most = 200) => {
     ok(O.WARM.drawn === O.WARM.most, `and the galaxies' drawing was warmed up meanwhile (${O.WARM.drawn} small pictures)`);
   }
   // The HOME dot: never asked for ahead (it is made whenever there is nothing else to make).
+  {
+    // The veil's own warming: a few small pictures out of sight, only in the cosmos seen whole, the view left where it was.
+    ok(O.WARM.drawn === O.WARM.most, 'the galaxies warmed up');
+    const px = new Uint32Array(env.w * env.h);
+    const draws = (zoom) => {
+      S.centreOnDot(cosmos, dot, zoom);
+      O.WARM.veils = 0;
+      for (let k = 0; k < 2 * O.WARM.veilsMost + 4; k += 1) {
+        engine.step(state, v, env);
+        engine.render(state, v, px, palette, env);
+      }
+      return O.WARM.veils;
+    };
+    ok(draws(S.ZOOM.most) === 0, "zoomed in, no veil warmed (it would blink the goo's wisps)");
+    ok(draws(1) === O.WARM.veilsMost && cosmos.lensAlso === -1, `in the cosmos seen whole, the veils warmed (${O.WARM.veils} small pictures)`);
+    ok(cosmos.root.cam.z === 1, 'the view left where it was');
+  }
   const home = homeDot(cosmos);
   ok(home >= 0, 'a HOME dot');
   S.centreOnDot(cosmos, home, S.ZOOM.most);

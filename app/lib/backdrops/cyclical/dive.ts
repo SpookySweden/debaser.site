@@ -1,7 +1,7 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
 import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
-import { conditionsOf, startClimate, stepClimate, stepWeather, WEATHER } from '../starfieldplus/climate';
+import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
@@ -225,11 +225,13 @@ function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
   const air = WEATHER.on ? conditionsOf(sky.systems, 0, 0) : null;
   if (air !== null) {
     const grid = startClimate(air, 0, 0);
-    for (let n = 0; n < 24; n += 1) {
+    for (let n = 0; n < 96; n += 1) {
       stepClimate(grid, air, 0);
       if (n % 8 === 7) yield;
     }
     stepWeather(sky.weather, sky.systems, 0, -1, sky.clock);
+    // (Taken as caught up with the clock, or every step after would work out a frame's most of it.)
+    for (const made of sky.weather.grids.values()) made.tick = tickAt(sky.clock, 0);
     yield;
   }
   goTo(sky, 0, values);
@@ -253,6 +255,7 @@ function smallOf(env: EngineEnv): EngineEnv {
 /**
  * The same for a veil (`paintVeil`): the cosmos drawn small as a veil draws it, round a dot a hole has taken (its light bent
  * round it) and at both the veils' zooms, once this frame's own picture is done. (AUTO's ladder doesn't count it: `frameFrom`.)
+ * Only in the cosmos seen whole: zoomed in, the goo's fine wisps are kept for the view they were drawn for, and would blink.
  */
 function warmVeil(state: OmegaState, values: Values, palette: Palette, env: EngineEnv): void {
   const cosmos = state.cosmos;
@@ -678,22 +681,22 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
-    if (state.odd && env.pointer !== null && WARM.drawn >= WARM.most && WARM.veils < WARM.veilsMost) warmVeil(state, values, palette, env);
+    if (state.odd && env.pointer !== null && WARM.drawn >= WARM.most && WARM.veils < WARM.veilsMost && Math.round(state.cosmos.root.cam.z) <= 1) warmVeil(state, values, palette, env);
     return;
   }
   // A dive's first three frames (and the last of one out) show the cosmos alone, so no frame has two of a dive's first costs:
-  // the galaxy is made in the first, takes its first step in the second, and its veil is painted in the third, over the picture
-  // of the frame before. Its own first picture is the fourth's. (The dither shows none of it in two of the three anyway.)
+  // the galaxy is made in the first and takes its first step in the second; in the third its first weather is worked out and its
+  // veil painted, under the picture of the frame before. Its own first picture is the fourth's. (The dither shows none of it in two of the three anyway.)
   const share = galaxyShare(state) * 16;
   const unseen = state.rung !== 'galaxy' && share <= (UNSEEN * 16) / DIVE.steps;
-  const held = state.under !== null && state.under.length === pixels.length && state.underAt === state.fade - 1 && state.fade === UNSEEN;
+  const held = unseen && state.under !== null && state.under.length === pixels.length && state.underAt === state.fade - 1 && state.fade === UNSEEN;
   if (state.veilDue === true && (!unseen || held)) {
     state.veilDue = false;
     paintVeil(state, values, palette, env);
-    if (unseen && state.veil !== null && state.under !== null) {
-      pixels.set(state.under);
-      return;
-    }
+  }
+  if (held && state.under !== null) {
+    pixels.set(state.under);
+    return;
   }
   if (state.rung === 'galaxy') {
     const gv = galaxyValues(state, values);
