@@ -13,6 +13,7 @@ const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
+const GR = require(path.join(OUT, 'starfieldplus/grand.js'));
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
   for (let i = 0; i < px.length; i += 1) if (px[i] !== E.pixel(0, 0, 0)) yield [Math.hypot((i % w) + 0.5 - w / 2, Math.floor(i / w) + 0.5 - h / 2)];
@@ -273,24 +274,28 @@ const size = 0.5 + 0.5 * V.size;
 /* ---- 3. TO THE HEART */
 {
   const seed = omega();
-  for (const [r, share] of [[6, 0.16], [10, 0.18], [30, 0.25]]) {
+  // GRAND (grand.ts; Luke, 2026-12-11): the hole takes over the screen. How it is drawn: check-starfieldplus-grand.
+  for (const r of [6, 10, 30]) {
     const state = ST.newStars(W, H, { atlas: null, systems: seed.systems, holes: [{ x: 0, y: 0, z: 0, r, mass: 50, giant: true }], span: 1 });
     const disc = () => {
       const c = state.camera;
       const hole = state.holes.find((one) => one.giant === true);
-      return (hole.r * c.focal) / Math.hypot(c.x - hole.x, c.y - hole.y, c.z - hole.z) / (W / 2);
+      return (GR.grandRadius(hole.r) * c.focal) / Math.hypot(c.x - hole.x, c.y - hole.y, c.z - hole.z) / (W / 2);
     };
     run(state, envAt(null), 30);
     ST.goToHeart(state, 3, V);
     ok(state.visit !== null && state.visit.heart === state.holes.find((one) => one.giant === true), `r ${r}: TO THE HEART goes to the heart`);
     const start = disc();
-    run(state, envAt(null), 18);
-    ok(disc() > start * 1.1, `r ${r}: it is off within 0.3 s (${(disc() / start).toFixed(2)} times as big by then)`);
+    const came = Math.hypot(state.camera.x, state.camera.y, state.camera.z) / (GR.grandRadius(r) / (Math.sqrt(27) / 2));
+    // (A tenth of the flight, as it was: the flight is twice as long.)
+    run(state, envAt(null), 36);
+    // (From nearer than it is come to from afar, it goes only a fifth of the way in: not far in a tenth of the time.)
+    ok(disc() > start * 1.02, `r ${r}: it is off within 0.6 s (${(disc() / start).toFixed(2)} times as big by then)`);
     let was = disc();
     let back = 0;
     let jump = 0;
     const steps = [];
-    for (let n = 0; n < 220; n += 1) {
+    for (let n = 0; n < 420; n += 1) {
       run(state, envAt(null), 1);
       const now = disc();
       if (now < was * 0.999) back += 1;
@@ -300,7 +305,9 @@ const size = 0.5 + 0.5 * V.size;
     }
     ok(back === 0, `r ${r}: it only ever comes nearer (${back} steps back)`);
     ok(jump < 1.12, `r ${r}: no rush: never more than an eighth bigger in one frame (${jump.toFixed(3)})`);
-    ok(Math.abs(disc() - share) < 0.004, `r ${r}: its black disc is ${share} of the width (${disc().toFixed(3)})`);
+    // As far off as it is come to: fourteen of its own radii, or on in from where it was if that was nearer.
+    const share = ((Math.sqrt(27) / 2) * state.camera.focal) / Math.min(14, came * 0.8) / (W / 2);
+    ok(Math.abs(disc() - share) < 0.006, `r ${r}: its black disc is ${share.toFixed(3)} of the width (${disc().toFixed(3)})`);
     ok(angleTo(state, [0, 0, 0]) < 3, `r ${r}: in the middle of the screen`);
     // The wheel over a sun in the picture is still the heart's.
     const beside = [...state.systems.keys()].find((k) => state.lastX[k] > 5 && state.lastX[k] < W - 5 && state.lastY[k] > 5 && state.lastY[k] < H - 5 && Math.hypot(state.lastX[k] - W / 2, state.lastY[k] - H / 2) > 60);
@@ -316,11 +323,10 @@ const size = 0.5 + 0.5 * V.size;
     }
     run(state, envAt(null), 60);
     ok(state.visit !== null && state.visit.heart !== undefined, `r ${r}: rolled in, it stays at the heart`);
-    ok(Math.abs((disc() * W) / 2 - H * 0.44) < 1.5, `r ${r}: rolled all the way in, the disc fills the screen's height (${((disc() * W) / H).toFixed(2)} of it)`);
     let black = 0;
     engine.render(state, { ...V, dust: 0 }, pixels, palette, envAt(null));
-    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) < H * 0.4 && pixels[y * W + x] === E.pixel(0, 0, 0)) black += 1;
-    ok(black > Math.PI * (H * 0.4) ** 2 * 0.6, `r ${r}: and it is drawn that big (${(black / (Math.PI * (H * 0.4) ** 2)).toFixed(2)} of it black)`);
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (pixels[y * W + x] === E.pixel(0, 0, 0)) black += 1;
+    ok(black > W * H * 0.35 && black < W * H * 0.99, `r ${r}: rolled all the way in, it is dark past the foot of the screen, and not all of it (${(black / (W * H)).toFixed(2)} of the screen)`);
     for (let n = 0; n < 60; n += 1) {
       engine.action(state, 'wheel-out', V, envAt(W / 2, H / 2));
       run(state, envAt(W / 2, H / 2), 3);
@@ -688,7 +694,12 @@ const size = 0.5 + 0.5 * V.size;
   };
   for (const giant of [false, true]) {
     const what = giant ? 'the heart' : 'a black hole';
-    for (const aside of [0, 5, 10]) ok(look(omega, giant, aside, false).length === 0, `OMEGA: a sun behind ${what} (${aside} cells from its middle) is not named`);
+    // (Behind the heart, GRAND, one is seen round its edge, where its light is bent to: never in the dark.)
+    for (const aside of [0, 5, 10]) {
+      const named = look(omega, giant, aside, false);
+      const dark = giant ? Math.max(W, H) * 0.55 * Math.tan(GR.grand.edge) - 6 : Infinity;
+      ok(named.every((spot) => spot > dark), `OMEGA: a sun behind ${what} (${aside} cells from its middle) is not named in the dark (${Math.min(...named).toFixed(0)} from its middle)`);
+    }
     const edge = look(omega, giant, 15, false);
     ok(edge.length > 0 && Math.min(...edge) >= DISC - 0.01, `... one half showing is, and not through the disc (${edge.length})`);
     ok(look(omega, giant, 40, false).length > 0, '... and a sun beside it');

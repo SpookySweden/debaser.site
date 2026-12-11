@@ -11,7 +11,7 @@ import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers'
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendRim, bendSky, BIGGEST_DISC, LENS, lensReach, rimReach } from './lensing';
 import { drawHeart, HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
-import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, twinOf } from './grand';
+import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
@@ -40,7 +40,7 @@ import {
 } from './terrain';
 import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
-import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
+import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
   aimCamera,
@@ -1383,7 +1383,10 @@ export function goToHeart(state: StarState, k: number, values: Values): void {
   seenAt(state, heart.x, heart.y, heart.z, visitAt);
   const [dx, dy, dz] = [visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z];
   visit.heart = heart;
-  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom: 1, shown: 1, swing: 0, seconds: grandly(state) ? GRAND_SECONDS : HEART_SECONDS });
+  // GRAND: from already nearer than it is come to, on in, not back out.
+  const unit = visitDistance(state, visit, values, Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r, 1);
+  const zoom = grandly(state) ? Math.min(1, Math.max(zoomLeast(state, visit, values) * 1.5, (Math.hypot(dx, dy, dz) * 0.8) / unit)) : 1;
+  Object.assign(visit, { yaw: Math.atan2(dx, dz), pitch: Math.max(-0.5, Math.min(-0.16, Math.atan2(dy, Math.hypot(dx, dz)))), zoom, shown: zoom, swing: 0, seconds: grandly(state) ? GRAND_SECONDS : HEART_SECONDS });
 }
 /** How long the flight to the heart takes. */
 const HEART_SECONDS = 3;
@@ -1686,6 +1689,8 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
   let [asideX, asideY] = [(bare.x - state.w / 2) * facing, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing];
+  // GRAND: near enough, the hole's top edge is what is looked at (`sunk`).
+  if (visit.heart !== undefined && grandly(state)) asideY += sunk(grandRadius(visit.heart.r), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
   // R12: the roll at the far end turns the screen about its middle, so it is put where the roll takes it to that patch.
   const roll = state.portrait === null ? 0 : rollOf(state.portrait, outside);
   if (roll !== 0) [asideX, asideY] = [asideX * Math.cos(roll) + asideY * Math.sin(roll), asideY * Math.cos(roll) - asideX * Math.sin(roll)];
@@ -3225,7 +3230,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const depth = where.depth;
     // GRAND: one behind the hole is seen where the hole bends its light to, with all it has round it.
     let [bentX, bentY] = [0, 0];
-    if (grand.on && k !== visiting && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
+    if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
       [bentX, bentY] = [bent.x - where.sx, bent.y - where.sy];
       [where.sx, where.sy] = [bent.x, bent.y];
       if (how !== DWARF) sunArcs(pixels, w, h, camera, bx, by, bz, bent.x, bent.y, bent.spread, sunColour(system.heat, (system.heat * 7.3) % 1), black, gas ? emberOf(k < EMBERS, wave) : 1);
@@ -3802,7 +3807,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   hideFar(farCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
-  expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
+  // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
+  if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
+  else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));

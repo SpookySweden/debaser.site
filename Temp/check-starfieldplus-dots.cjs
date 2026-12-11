@@ -171,7 +171,11 @@ among('A SUN', sun, 1.8, vals({ size: 1 }));
 among('A SUN in its glow', sun, 1.8, vals({ size: 1, glow: 100 }));
 const world = { ...born[0].planets[0], a: 0.001, e: 0, radius: 4, ring: false, moons: [], tone: 0.8 };
 among('A PLANET', () => sky([{ ...born[0], x: 0, y: 0, z: 60, radius: 0.001, planets: [world], reach: 5 }], [], {}), 1.8, vals({ size: 1, planets: 7, orbits: 0 }));
+// (heart.ts's drawing of it, not GRAND's: there, what is behind the dark or in front of it is check-starfieldplus-grand's.)
+const GRAND = require(path.join(OUT, 'starfieldplus/grand.js')).GRAND;
+GRAND.on = false;
 among('THE HEART', () => sky([], [{ x: 0, y: 0, z: 60, r: 6, giant: true }], {}), 2, vals({ holes: 0 }));
+GRAND.on = true;
 {
   // A hole that bends the sky: one in front of it is where it is, not bent with the sky behind.
   const hole = () => sky([], [{ x: 0, y: 0, z: 60, r: 3 }], {});
