@@ -1,7 +1,9 @@
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
-import { bendSky, BIGGEST_DISC } from '../starfieldplus/lensing';
+import { bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
+import { patchSeed } from './galaxies';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, scaleAt, STILL_FROM } from './cycle';
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { CALM, gliding, readSandboxAction, simNow, type Sandbox } from './sandbox';
@@ -34,7 +36,24 @@ export const HOME_CAM: Readonly<Cam> = { x: W / 2, y: H / 2, z: 1 };
  * The zoom's range and the wheel's step; from where the matter's dots are drawn as small smudges of light (the KNOT rung: a
  * galaxy seen from afar), and how big (cells per zoom); how far the camera eases toward where it is sent each step.
  */
-export const ZOOM = { most: 16, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0.3 };
+export const ZOOM = { most: 48, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0.3 };
+
+/**
+ * OMEGA-STRUCTURE part 7 (DEPTH): a galaxy's smudge shows its kind. Its size is the kind's (dwarf, spiral, giant) times the
+ * plain one, to at most `most` cells; from `shapeFrom` it is a dithered oval with a bright core cell (a spiral tilted, from
+ * its patch, and flat; a giant round; a dwarf faint, with no core); from `heartFrom` a galaxy with a heart has one dark cell
+ * inside its core. At most `cells` cells of shaped smudge a frame in all: past that, the ones farthest from the middle of the
+ * screen are drawn at the plain size.
+ */
+export const SMUDGE = { size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55 };
+
+/**
+ * The seam for `bendRim` (OMEGA-STRUCTURE part 2, `starfieldplus/lensing.ts`, STARFIELD's lane): how a hole whose disc is
+ * past `BIGGEST_DISC` bends the sky. Until it is on main this is null and such a hole bends nothing (its black inside hides
+ * what `bendSky` could reach); when it lands, one line wires it: `RIM.bend = bendRim` (it returns the cells it moved).
+ * `budget`: the most cells those bends may move in a frame, in screens (biggest hole first).
+ */
+export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number) => number) | null; budget: number } = { bend: null, budget: 3 };
 
 /**
  * POINTER's pokes (SPEC-starfield-2's push 5, folded into SPEC-3's push 1): FRICTION, stirring, makes the matter under it burn
@@ -78,8 +97,8 @@ export function resetAuto(): void {
   AUTO.level = rungOf(GOVERNOR);
 }
 
-/** What a black hole's mass is in suns, for the hover label (masses run from about 0.3 to 40: a few hundred thousand to tens of millions). */
-export const SUNS_PER_MASS = 1_000_000;
+/** What a black hole's mass is in suns, for the hover label (masses run from about 0.3 to 40 and more: a few hundred million to tens of billions; `places.ts` holds the figure, one for the seats' hearts too). */
+export const SUNS_PER_MASS = SEAT_SUNS_PER_MASS;
 
 /**
  * One realm (SPEC "Black holes share one realm", B9, his "Yes, always"): now and then every black hole in every pane brightens
@@ -225,6 +244,8 @@ export type CyclicalState = {
    */
   gooLayer: Uint32Array;
   gooBack: Uint32Array;
+  /** The galaxies of one frame at the oval rung, gathered so SMUDGE.cells can pick which are shaped. */
+  crowd: Crowd;
   gooFrozen: Float32Array;
   gooStale: boolean;
   band: number;
@@ -422,6 +443,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     smoothed: state?.smoothed ?? new Float32Array(0),
     gooLayer: state?.gooLayer ?? new Uint32Array(0),
     gooBack: state?.gooBack ?? new Uint32Array(0),
+    crowd: state?.crowd ?? newCrowd(),
     gooFrozen: state?.gooFrozen ?? new Float32Array(0),
     gooStale: true,
     band: 0,
@@ -441,6 +463,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
     coarse: state?.coarse ?? new Float32Array(0),
     root: state?.root ?? newRoot(),
   };
+  traitsOf(cycle);
   if (f >= STILL_FROM) makeNext(built);
   return built;
 }
@@ -448,6 +471,7 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
 /** The next cycle at its first moment (see `CyclicalState.next`). */
 function makeNext(state: CyclicalState): void {
   const cycle = makeCycle(state.u, state.n + 1, { detail: state.detail, share: state.share, spread: state.spread });
+  traitsOf(cycle);
   state.next = { n: state.n + 1, cycle, rails: stateAt(cycle, 0, newState(cycle)) };
 }
 
@@ -586,7 +610,7 @@ export function viewOf(w: number, h: number): { s: number; ox: number; oy: numbe
 
 /** A black hole's disc, in cells, from its mass, at this view (the same size on any screen). */
 export function discOf(mass: number, s: number): number {
-  return Math.min(BIGGEST_DISC, (0.8 + 1.1 * Math.sqrt(mass)) * (s / 512));
+  return (0.8 + 1.1 * Math.sqrt(mass)) * (s / 512);
 }
 
 /**
@@ -1065,6 +1089,131 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
   }
 }
 
+/** A dot's trait byte: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn). */
+export const TRAIT_PLAIN = 1;
+const NO_TRAITS = new Uint8Array(0);
+const TRAITS = new WeakMap<object, Uint8Array>();
+
+/** Each matter dot's trait byte, from the place its patch holds (made once with the cycle: about 2 ms over 18,000 dots at HIGH). */
+export function traitsOf(cycle: Cycle): Uint8Array {
+  const kept = TRAITS.get(cycle);
+  if (kept) return kept;
+  const places = placesOf(cycle);
+  const m = cycle.matter;
+  const out = new Uint8Array(m.n);
+  for (let i = 0; i < m.n; i += 1) {
+    const patch = patchIndexOf(m.qx[i], m.qy[i]);
+    const kind = places.kind[patch];
+    out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3);
+  }
+  TRAITS.set(cycle, out);
+  return out;
+}
+
+/** The smudges of one frame at the oval rung, gathered so the cap can pick which are shaped (`SMUDGE.cells`). */
+export type Crowd = { n: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint8Array; away: Float32Array };
+export function newCrowd(): Crowd {
+  return { n: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint8Array(0), away: new Float32Array(0) };
+}
+function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number): void {
+  if (c.n === c.x.length) {
+    const size = Math.max(1024, c.n * 2);
+    const grow = <T extends Float32Array | Uint32Array | Uint8Array>(a: T): T => {
+      const b = new (a.constructor as new (n: number) => T)(size);
+      b.set(a);
+      return b;
+    };
+    c.x = grow(c.x);
+    c.y = grow(c.y);
+    c.r = grow(c.r);
+    c.colour = grow(c.colour);
+    c.trait = grow(c.trait);
+    c.away = grow(c.away);
+  }
+  const n = c.n;
+  c.x[n] = x;
+  c.y[n] = y;
+  c.r[n] = r;
+  c.colour[n] = colour;
+  c.trait[n] = trait;
+  c.away[n] = away;
+  c.n = n + 1;
+}
+
+/** The cells a shaped smudge of radius `r` and this trait covers: its oval's area. */
+function shapeCells(r: number, trait: number): number {
+  return Math.PI * r * r * ((trait & 3) === 1 ? SMUDGE.flat : 1) + 1;
+}
+
+/**
+ * The crowd drawn, in the order it was gathered. Past `SMUDGE.cells` of shaped cells in all, the ones nearest the middle of the
+ * screen are shaped and the rest drawn plain, at the size a smudge always had (\`plain\`).
+ */
+function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, plain: number, zoom: number): void {
+  let total = 0;
+  for (let j = 0; j < c.n; j += 1) total += shapeCells(c.r[j], c.trait[j]);
+  let limit = Infinity;
+  if (total > SMUDGE.cells) {
+    const order = Array.from({ length: c.n }, (_, j) => j).sort((a, b) => c.away[a] - c.away[b]);
+    let used = 0;
+    for (const j of order) {
+      used += shapeCells(c.r[j], c.trait[j]);
+      if (used > SMUDGE.cells) {
+        limit = c.away[j];
+        break;
+      }
+    }
+  }
+  for (let j = 0; j < c.n; j += 1) {
+    if (c.away[j] >= limit) smudgeAt(pixels, w, h, c.x[j], c.y[j], plain, c.colour[j]);
+    else shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom);
+  }
+}
+
+const CORE = pixel(255, 255, 255);
+
+/**
+ * A galaxy at the oval rung: a dithered oval of its light (a spiral tilted by its trait and flat, a giant round, a dwarf faint),
+ * a brighter core cell in the spirals and giants, and from SMUDGE.heartFrom one dark cell in the core of one with a heart.
+ */
+function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, trait: number, zoom: number): void {
+  const kind = trait & 3;
+  const a = r;
+  const b = kind === 1 ? r * SMUDGE.flat : r;
+  const angle = ((trait >> 3) * Math.PI) / 32;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const reach = Math.ceil(a);
+  const x0 = Math.max(0, Math.floor(cx - reach));
+  const x1 = Math.min(w - 1, Math.ceil(cx + reach));
+  const y0 = Math.max(0, Math.floor(cy - reach));
+  const y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  const strength = kind === 0 ? SMUDGE.faint : 1;
+  for (let y = y0; y <= y1; y += 1) {
+    const dy = y + 0.5 - cy;
+    const row = (y & 3) << 2;
+    for (let x = x0; x <= x1; x += 1) {
+      const dx = x + 0.5 - cx;
+      const u = (dx * cos + dy * sin) / a;
+      const v = (dy * cos - dx * sin) / b;
+      const q = u * u + v * v;
+      if (q >= 1) continue;
+      const fade = 1 - q;
+      if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = colour;
+    }
+  }
+  if (kind === 0 || a < 2) return;
+  // The core: a brighter cell, three across when the galaxy is big enough; the dark cell of the heart in the middle of it.
+  const ix = Math.floor(cx);
+  const iy = Math.floor(cy);
+  const core = mix(colour, CORE, 0.55);
+  const span = a >= 6 ? 1 : 0;
+  for (let y = iy - span; y <= iy + span; y += 1) {
+    for (let x = ix - span; x <= ix + span; x += 1) if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = core;
+  }
+  if ((trait & 4) !== 0 && zoom >= SMUDGE.heartFrom && ix >= 0 && ix < w && iy >= 0 && iy < h) pixels[iy * w + ix] = HOLE;
+}
+
 /** The stirring's heat at a place in the universe, 0 to 1. */
 function heatAt(heat: Float32Array, x: number, y: number): number {
   const v = heat[Math.min(HEAT_H - 1, ((y / H) * HEAT_H) | 0) * HEAT_W + Math.min(HEAT_W - 1, ((x / W) * HEAT_W) | 0)];
@@ -1129,6 +1278,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const lut = state.matterLut;
   const heat = main && state.root.heated ? state.root.heat : null;
   const smudge = view.z >= ZOOM.smudgeFrom ? ZOOM.smudge * view.z : 0;
+  // A galaxy's kind sets its smudge's size (and, from SMUDGE.shapeFrom, its shape): one trait byte a dot (`traitsOf`).
+  const traits = smudge > 0 ? traitsOf(cycle) : NO_TRAITS;
+  const biggest = Math.min(SMUDGE.most, smudge * Math.max(...SMUDGE.size));
+  const shaped = view.z >= SMUDGE.shapeFrom;
+  const crowd = state.crowd;
+  crowd.n = 0;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1) continue;
     let fx = rails.matterX[i] * s - ox;
@@ -1141,15 +1296,25 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       x = fx | 0;
       y = fy | 0;
       if (x < 0 || x >= w || y < 0 || y >= h) continue;
-    } else if ((fx > w + smudge && fx - ws < -smudge) || (fy > h + smudge && fy - hs < -smudge)) continue;
+    } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
     let burn = rails.friction[i];
     if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
     const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
     const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
     const colour = lut[k * BRIGHT_STEPS + m];
     if (smudge === 0) pixels[y * w + x] = colour;
-    else for (const sx of copiesOf(fx, ws, w, smudge, true)) for (const sy of copiesOf(fy, hs, h, smudge, true)) smudgeAt(pixels, w, h, sx, sy, smudge, colour);
+    else {
+      const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
+      const r = Math.min(SMUDGE.most, smudge * SMUDGE.size[trait & 3]);
+      for (const sx of copiesOf(fx, ws, w, r, true)) {
+        for (const sy of copiesOf(fy, hs, h, r, true)) {
+          if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, (sx - w / 2) * (sx - w / 2) + (sy - h / 2) * (sy - h / 2));
+          else smudgeAt(pixels, w, h, sx, sy, r, colour);
+        }
+      }
+    }
   }
+  if (shaped) crowdDraw(crowd, pixels, w, h, Math.min(SMUDGE.most, smudge), view.z);
 
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
@@ -1160,9 +1325,21 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const lensed = born.slice(0, Math.min(state.lenses, born.length));
   const also = state.lensAlso ?? -1;
   if (also >= 0 && rails.holeMass[also] > 0 && !lensed.includes(also)) lensed.push(also);
+  // A hole whose disc is past BIGGEST_DISC (a great hole, now drawn at its true size) bends through `RIM.bend`, biggest first, to
+  // at most RIM.budget screens of cells a frame; the rest as they always were.
+  let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
-    const ring = discOf(rails.holeMass[k], s) * RING;
-    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, ring, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, ring, free)) bendSky(pixels, w, h, cx, cy, ring);
+    const r = discOf(rails.holeMass[k], s);
+    const great = r > BIGGEST_DISC;
+    if (great && (RIM.bend === null || rimLeft <= 0)) continue;
+    const ring = r * RING;
+    const reach = great ? r + lensReach(Infinity) : ring;
+    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) {
+      for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) {
+        if (!great) bendSky(pixels, w, h, cx, cy, ring);
+        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r);
+      }
+    }
   }
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
@@ -1187,6 +1364,77 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
 }
 
+/** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
+export const UNIVERSE_LY = 93e9;
+
+const HOME_DOTS = new WeakMap<object, number>();
+/** The matter dot that started nearest the universe's middle: home's own, in every cycle at every DETAIL (the cycle's dots are the web's). */
+function homeDotOf(cycle: Cycle): number {
+  const kept = HOME_DOTS.get(cycle);
+  if (kept !== undefined) return kept;
+  const m = cycle.matter;
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < m.n; i += 1) {
+    const d = Math.hypot(nearOn(m.qx[i] - W / 2, W), nearOn(m.qy[i] - H / 2, H));
+    if (d < bestD) {
+      best = i;
+      bestD = d;
+    }
+  }
+  HOME_DOTS.set(cycle, best);
+  return best;
+}
+
+/** The knot a patch sits in, numbered as the hover label numbers one (its great hole's: the nearest seat's). */
+function knotNumber(cycle: Cycle, patch: number): number {
+  const places = placesOf(cycle);
+  let best = -1;
+  let bestD = Infinity;
+  const c = patch % places.cols;
+  const r = Math.floor(patch / places.cols);
+  for (let h = 0; h < places.seatPatch.length; h += 1) {
+    const sc = places.seatPatch[h] % places.cols;
+    const sr = Math.floor(places.seatPatch[h] / places.cols);
+    const d = Math.hypot(nearOn(sc - c, places.cols), nearOn(sr - r, places.rows));
+    if (d < bestD) {
+      best = h;
+      bestD = d;
+    }
+  }
+  return best + 1;
+}
+
+/**
+ * The readings quiet readout reads from the cosmos (OMEGA-STRUCTURE part 5's `whereLine`; not meters of the window's): `view-ly`
+ * the width of the view in light-years; `place` what the view's middle is in (0 VOID, 1 THREAD, 2 KNOT), `knot` its number
+ * (knots only); `home-ly` how far home is, `home-in-view` above 0 while home is on the screen. Only for the one universe on the
+ * screen at its full size, as the camera is.
+ */
+function whereReadings(state: CyclicalState): Reading[] {
+  if (panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return [];
+  const cam = state.root.cam;
+  const rails = state.rails;
+  const places = placesOf(state.cycle);
+  const patch = patchIndexOf(cam.x, cam.y);
+  const out: Reading[] = [
+    { id: 'view-ly', label: 'VIEW', value: UNIVERSE_LY / cam.z, most: UNIVERSE_LY, quiet: true },
+    { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
+  ];
+  if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
+  const home = homeDotOf(state.cycle);
+  const dx = nearOn(rails.matterX[home] - cam.x, W);
+  const dy = nearOn(rails.matterY[home] - cam.y, H);
+  // The screen's shape is the last one counted for (2 to 1 until a picture has been made).
+  const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
+  const base = Math.max(aspect / W, 1 / H);
+  const halfW = aspect / (2 * base * cam.z);
+  const halfH = 1 / (2 * base * cam.z);
+  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * UNIVERSE_LY, most: UNIVERSE_LY, quiet: true });
+  out.push({ id: 'home-in-view', label: 'HOME IN VIEW', value: Math.abs(dx) <= halfW && Math.abs(dy) <= halfH ? 1 : 0, most: 1, quiet: true });
+  return out;
+}
+
 export function cyclicalMeters(state: CyclicalState): Reading[] {
   const rails = state.rails;
   return [
@@ -1196,6 +1444,7 @@ export function cyclicalMeters(state: CyclicalState): Reading[] {
     { id: 'cycle', label: 'CYCLE', value: state.n, most: Math.max(1, state.n) },
     // What AUTO (or the reader) drew it at: HIGH 3, MEDIUM 2, LOW 1.
     { id: 'detail', label: 'DETAIL', value: LADDER.length - LADDER.indexOf(state.detail), most: LADDER.length },
+    ...whereReadings(state),
   ];
 }
 
@@ -1395,6 +1644,36 @@ export function sunsOf(mass: number): string {
  */
 export const KNOT = { reach: 5, dense: 2, least: 3, burning: 0.1, near: 0.01 };
 
+const PLACE_WORDS: Record<(typeof PLACE_IDS)[number], string> = { void: 'IN A VOID', thread: 'ON A THREAD', knot: 'IN A KNOT' };
+
+/** What a galaxy's heart is, in suns, or 0 for none: home's, a seat's (its cosmos hole's own figure), a spiral's or giant's by its seed. */
+export function heartSunsOf(state: CyclicalState, dot: number): number {
+  const cycle = state.cycle;
+  const places = placesOf(cycle);
+  const q = cycle.matter;
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  const kind = KIND_IDS[places.kind[patch]];
+  if (kind === 'dwarf') return 0;
+  if (places.home[patch] === 1) return HOME_HEART.suns;
+  if (places.seat[patch] >= 0) return seatHeart(state.rails.holeMass[places.seat[patch]]).suns;
+  const [c, r] = highPatchOf(q.qx[dot], q.qy[dot]);
+  return heartOf(kind, patchSeed(cycle.u, cycle.n, c, r))?.suns ?? 0;
+}
+
+/** The hover label of a galaxy: \`GALAXY · SPIRAL · ON A THREAD · BURNING · HEART 4.0 MILLION SUNS\` (a dwarf: \`NO HEART\`). */
+export function galaxyLine(state: CyclicalState, dot: number): string {
+  const cycle = state.cycle;
+  const places = placesOf(cycle);
+  const q = cycle.matter;
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  const kind = KIND_IDS[places.kind[patch]].toUpperCase();
+  const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
+  const rails = state.rails;
+  const burn = rails.friction[dot] >= KNOT.burning ? 'BURNING' : rails.t < IGNITE.from ? 'NOT LIT YET' : 'SPENT';
+  const heart = heartSunsOf(state, dot);
+  return `GALAXY · ${kind} · ${place} · ${burn} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+}
+
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
   if (panesShown(state) !== 1) return null;
   const rails = state.rails;
@@ -1433,6 +1712,12 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
           ? 'SWALLOWING'
           : 'QUIET';
     return `BLACK HOLE · ${sunsOf(rails.holeMass[best])} · ${doing}`;
+  }
+  // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
+  // burns and its heart.
+  if (view.z >= ZOOM.smudgeFrom) {
+    const dot = dotUnder(state, x, y, env, Math.max(2, Math.min(SMUDGE.most, ZOOM.smudge * view.z * SMUDGE.size[1])));
+    if (dot >= 0) return galaxyLine(state, dot);
   }
   // A knot: enough matter round the pointer, against the even spread, to be one; numbered by the hole most of it will fall into.
   const reach = (KNOT.reach / view.s) * Math.sqrt(view.z);
