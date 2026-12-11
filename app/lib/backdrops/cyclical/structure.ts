@@ -1,6 +1,6 @@
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
-import { KIND_IDS, patchIndexOf, type Heart } from './places';
+import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import { makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
@@ -19,7 +19,7 @@ import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 export const HOME_ISLANDS = { on: true };
 
 /** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. `tilt` and `size`: its dot's, as the cosmos draws it (`tiltOf`, `sizeStepOf`). */
-export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number };
+export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number; cast?: Cast };
 
 /**
  * A galaxy's portrait (GALAXY-VIEW V2): what the far view draws and where it ends, handed to `newStars` for the camera and the
@@ -40,6 +40,8 @@ export type Structure = {
   court: number[];
   span: number;
   portrait: Portrait;
+  /** The part of the colour wheel its suns keep to (`castOf`, places.ts); null where none is given. */
+  cast: Cast | null;
 };
 
 /**
@@ -91,7 +93,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
     systems: lay.systems,
     holes: lay.holes,
     span: lay.span,
-    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait },
+    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait, cast: spec.cast ?? null },
     portrait,
   };
 }
