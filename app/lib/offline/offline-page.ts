@@ -9,12 +9,7 @@
  */
 import { ASLEEP_WORKER, wantsAsleepWorker } from '../shell/asleep-worker';
 import { keepStatus, subscribeKeep } from './keep-fetch';
-
-export const OFFLINE_STORE = 'debaser-offline-v1';
-export const OFFLINE_PAGE = '/offline';
-/** The account whose keep the page shows; not there: nobody is signed in. */
-export const OFFLINE_WHOSE = '/offline/whose';
-export const OFFLINE_FACE = '/offline/face';
+import { OFFLINE_FACE, OFFLINE_PAGE, OFFLINE_STORE, OFFLINE_WHOSE } from './offline-names';
 
 let started = false;
 let saving: Promise<void> | null = null;

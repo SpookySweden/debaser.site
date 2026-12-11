@@ -72,12 +72,13 @@ async function offlinePage() {
  * branch here, never a second fetch handler.
  *   why 'no-connection': no answer at all (this device offline, or the site gone without a word): OFFLINE where music is
  *     kept in this browser (Luke's B1, 2026-12-06), else /asleep.
- *   why 'server-down': the tunnel's down answer (DOWN): /asleep.
+ *   why 'server-down': the tunnel's down answer (DOWN): /asleep; OFFLINE only at its own address, which /asleep's key
+ *     [ PLAY WHAT YOU KEPT ] opens (push 5).
  * Returns null when nothing is kept, so the caller hands back what it would have without the worker.
  */
-async function keptPageFor(why) {
+async function keptPageFor(why, path) {
   if (why === 'no-connection') return (await offlinePage().catch(() => null)) || asleepPage().catch(() => null);
-  if (why === 'server-down') return asleepPage().catch(() => null);
+  if (why === 'server-down') return (path === OFFLINE && (await offlinePage().catch(() => null))) || asleepPage().catch(() => null);
   return null;
 }
 
@@ -99,9 +100,9 @@ self.addEventListener('fetch', (event) => {
         answer = (await event.preloadResponse) || (await fetch(request));
       } catch {
         // No answer at all: the site is off, or this phone is offline.
-        return (await keptPageFor('no-connection')) || Response.error();
+        return (await keptPageFor('no-connection', url.pathname)) || Response.error();
       }
-      if (DOWN.has(answer.status)) return (await keptPageFor('server-down')) || answer;
+      if (DOWN.has(answer.status)) return (await keptPageFor('server-down', url.pathname)) || answer;
       event.waitUntil(noteAnswered().catch(() => undefined));
       return answer;
     })(),

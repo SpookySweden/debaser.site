@@ -43,6 +43,10 @@
  *      it (a song, then the next, then the video), nothing asked of anyone; the connection back while something plays: it
  *      goes on until [ OPEN THE SITE ]; back with nothing played: the site opens by itself; with a connection, every page
  *      is the site's own; signed out, it shows nothing of anyone's; at 390 nothing sideways.
+ * Push 5, the asleep page's key (after r):
+ *   s. SERVER off (its version unanswered): /asleep has [ PLAY WHAT YOU KEPT ] for someone who keeps something here, and only
+ *      then (signed out: no key); it opens the OFFLINE page, which says DEBASER_OS IS ASLEEP and plays; SERVER back while it
+ *      plays: DEBASER_OS IS AWAKE, and [ OPEN THE SITE ] opens the address asked for, never another site's.
  *   f. [ FREE SPACE ] asks first, then empties the folder (read back: no file left) and the window says nothing is kept.
  * Push 3, KEEP ON THIS PC (after f). No drive can press the browser's own picker, so it hands over a folder made in the
  * browser's own storage (a real folder handle), with a file of the person's own in it; the real picker is tried by hand.
@@ -693,6 +697,80 @@ async function opensOffline(page, context) {
   pass('r. with no connection any address opens the OFFLINE page: what is kept, by playlist, plays (song, next, video) with nothing asked of anyone; the connection back never cuts off what plays; every page is the site\'s own otherwise; signed out it shows nothing');
 }
 
+/** s. The asleep page's key (push 5). What the worker does with SERVER off is Temp/check-asleep-sw.cjs's. */
+async function asleepKey(page, context) {
+  let off = true;
+  const version = (url) => url.pathname === '/api/version';
+  const answer = (route) => (off ? route.fulfill({ status: 503, body: 'asleep' }) : route.continue());
+  await context.route(version, answer);
+  try {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await profile(page);
+    await until(page, async () => ((await (await caches.open('debaser-offline-v1')).match('/offline/whose')) ? { yes: true } : { no: 'not noted' }), 30000, 's. whose keep it is, noted');
+    await page.goto(`${BASE}/asleep`, { waitUntil: 'domcontentloaded' });
+    const key = page.locator('#kept');
+    await key.waitFor({ timeout: 15000 });
+    assert.equal(await key.textContent(), '[ PLAY WHAT YOU KEPT ]', 's. the key is there');
+    await page.screenshot({ path: join(SHOTS, 'asleep-key-1366.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await sleep(300);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390, 's. at 390 nothing is sideways');
+    await page.screenshot({ path: join(SHOTS, 'asleep-key-390.png') });
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await key.click();
+    await page.locator('html[data-offline-ready] [data-offline-page]').waitFor({ timeout: 15000 });
+    assert.equal(new URL(page.url()).pathname + new URL(page.url()).hash, '/offline#/asleep', 's. it opens the OFFLINE page, with the address asked for');
+    assert.equal(await page.locator('#title').textContent(), 'DEBASER_OS IS ASLEEP', 's. which says the site is asleep');
+    assert.equal((await page.locator('#why').innerText()).trim(), 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW. WHAT YOU KEPT PLAYS WITHOUT IT.', 's. and why');
+
+    // As it is from any address: the one asked for comes after the #.
+    await page.goto(`${BASE}/asleep`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/offline#/media?in=books#row`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.row', { hasText: 'Old Tune' }).locator('button').click();
+    await page.waitForFunction(() => { const m = document.getElementById('media'); return !m.paused && m.currentTime > 0.5; }, null, { timeout: 15000 });
+    await page.screenshot({ path: join(SHOTS, 'asleep-playing-1366.png') });
+    await page.locator('#again').click();
+    await page.waitForFunction(() => document.getElementById('again').textContent === '[ TRY AGAIN ]', null, { timeout: 15000 });
+    assert.equal(await page.locator('#title').textContent(), 'DEBASER_OS IS ASLEEP', 's. SERVER still off: it goes on saying so');
+    off = false;
+    await page.locator('#again').click();
+    await page.waitForFunction(() => document.getElementById('again').textContent === '[ OPEN THE SITE ]', null, { timeout: 15000 });
+    assert.equal(await page.locator('#title').textContent(), 'DEBASER_OS IS AWAKE', 's. SERVER back: it says so');
+    assert.equal(await page.locator('#media').evaluate((media) => !media.paused), true, 's. and what plays goes on');
+    await page.locator('#again').click();
+    await page.waitForURL((url) => url.pathname === '/media', { timeout: 60000 });
+    assert.equal(new URL(page.url()).search, '?in=books', 's. [ OPEN THE SITE ] opens the address asked for');
+    // An address after the # that is not this site's opens the front page.
+    for (const bad of ['//example.com/x', 'https://example.com/', '/offline', '/asleep']) {
+      await page.goto(`${BASE}/asleep`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${BASE}/offline#${bad}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('html[data-offline-ready] [data-offline-page]').waitFor({ timeout: 15000 });
+      await page.locator('#again').click();
+      await page.locator('[data-offline-page]').waitFor({ state: 'detached', timeout: 60000 });
+      assert.equal(new URL(page.url()).origin, new URL(BASE).origin, `s. ${bad} after the # never leaves the site`);
+      assert.ok(!['/offline', '/asleep'].includes(new URL(page.url()).pathname), `s. nor opens a page like this one (${page.url()})`);
+    }
+
+    // Signed out: the asleep page as it always was.
+    off = true;
+    const sessionIs = (id) => page.evaluate((owner) => {
+      const name = 'debaser.auth.mock.v1';
+      window.localStorage.setItem(name, JSON.stringify({ ...JSON.parse(window.localStorage.getItem(name)), sessionUserId: owner }));
+    }, id);
+    await profile(page);
+    await sessionIs(null);
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await until(page, async () => ((await (await caches.open('debaser-offline-v1')).match('/offline/whose')) ? { no: 'still noted' } : { yes: true }), 30000, 's. signed out: forgotten');
+    await page.goto(`${BASE}/asleep`, { waitUntil: 'domcontentloaded' });
+    await sleep(2000);
+    assert.equal(await key.isVisible(), false, 's. signed out: no key');
+    await sessionIs(OWNER.id);
+  } finally {
+    await context.unroute(version, answer);
+  }
+  pass("s. the asleep page has [ PLAY WHAT YOU KEPT ] for someone who keeps something here, and only then; it opens the OFFLINE page, which says DEBASER_OS IS ASLEEP and plays; SERVER back: IS AWAKE, what plays goes on, [ OPEN THE SITE ] opens the address asked for, never another site's");
+}
+
 async function run(browser) {
   const { context: browserContext, page } = await open(browser);
   await profile(page);
@@ -766,7 +844,7 @@ async function run(browser) {
   pass('e. the shrunk room: One More kept, Harbour Song let go ("1 SONG MADE ROOM: HARBOUR SONG", key and window); Private One NOT KEPT with yt-dlp\'s words');
 
   // Each on its own: one that fails is said, and the rest still run.
-  for (const [name, step] of [['g-k', playsEverywhere], ['l', queueWindow], ['m', playlistRow], ['r', opensOffline]]) {
+  for (const [name, step] of [['g-k', playsEverywhere], ['l', queueWindow], ['m', playlistRow], ['r', opensOffline], ['s', asleepKey]]) {
     try {
       await step(page, browserContext);
     } catch (failure) {

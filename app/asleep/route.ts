@@ -1,5 +1,6 @@
 import { FALLBACK_THEME, THEME_TOKEN_NAMES } from '../lib/ui/themes';
 import { themeBootScript } from '../lib/ui/theme-slot';
+import { OFFLINE_PAGE, OFFLINE_STORE, OFFLINE_WHOSE } from '../lib/offline/offline-names';
 
 /**
  * The asleep page (R1205-27; Luke, 2026-12-05, Q14 in SPEC-android-app.md: "Yes, with the pings (Recommended)"). When
@@ -15,6 +16,9 @@ import { themeBootScript } from '../lib/ui/theme-slot';
  * When the phone itself has no connection (the browser says it is offline), the same page says so instead of blaming
  * SERVER, and asks the site the moment the connection comes back. With SERVER off behind the tunnel, Cloudflare's own
  * asleep page (cloudflare/asleep, 503) answers first; the worker shows this one, in the reader's theme, in its place.
+ *
+ * In a browser that keeps music offline (SPEC-listen-offline.md push 5), and only there, it has one more key,
+ * [ PLAY WHAT YOU KEPT ]: the OFFLINE page (app/offline), told which address to open once the site is back.
  */
 export const dynamic = 'force-static';
 
@@ -57,6 +61,10 @@ function page(): string {
     `var ASK_MS=${ASK_MS};`,
     "function wake(){if(location.pathname==='/asleep'||location.pathname.indexOf('/asleep/')===0)location.replace('/m');else location.reload()}",
     "function ask(){if(busy)return;busy=true;key.disabled=true;key.textContent='[ ASKING... ]';var stop=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort()},ASK_MS);fetch('/api/version',{cache:'no-store',signal:stop?stop.signal:undefined}).then(function(r){if(r.ok){wake();return}throw 0}).catch(function(){clearTimeout(timer);busy=false;key.disabled=false;key.textContent='[ TRY AGAIN ]'})}",
+    // Something kept in this browser by whoever is signed in: the key to it. Nothing is made here (a keep that is not there stays so).
+    `var STORE_O=${JSON.stringify(OFFLINE_STORE)},PAGE_O=${JSON.stringify(OFFLINE_PAGE)},WHOSE_O=${JSON.stringify(OFFLINE_WHOSE)},kept=document.getElementById('kept');`,
+    "if(window.caches&&window.indexedDB){caches.has(STORE_O).then(function(has){return has?caches.open(STORE_O):null}).then(function(c){return c?Promise.all([c.match(PAGE_O),c.match(WHOSE_O)]):[]}).then(function(f){return f[0]&&f[1]?f[1].text():null}).then(function(who){if(!who)return;var db=indexedDB.open('debaser.keep.v1');db.onupgradeneeded=function(){db.transaction.abort()};db.onerror=function(e){e.preventDefault()};db.onsuccess=function(){try{var got=db.result.transaction('index').objectStore('index').get(who);got.onsuccess=function(){db.result.close();kept.hidden=!(Array.isArray(got.result)&&got.result.length>0)}}catch(e){db.result.close()}}}).catch(function(){})}",
+    "kept.addEventListener('click',function(){location.href=PAGE_O+'#'+location.pathname+location.search+location.hash});",
     "say();window.addEventListener('offline',say);window.addEventListener('online',function(){say();ask()});key.addEventListener('click',ask);setInterval(ask,RETRY);",
     '})();',
   ].join('');
@@ -77,6 +85,7 @@ function page(): string {
     `<p id="why">${ASLEEP_WHY}</p>`,
     '<p id="last" class="quiet" hidden></p>',
     '<button id="again" type="button">[ TRY AGAIN ]</button>',
+    '<button id="kept" type="button" hidden>[ PLAY WHAT YOU KEPT ]</button>',
     '<p class="quiet">THIS PAGE TRIES BY ITSELF EVERY 30 SECONDS AND OPENS THE SITE AS SOON AS IT ANSWERS.</p>',
     '</main>',
     `<script>${script}</script>`,

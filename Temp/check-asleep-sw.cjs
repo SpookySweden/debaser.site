@@ -223,8 +223,12 @@ const upFor = (pages) => (request) => (new URL(request.url).pathname === '/aslee
     ok((await (await music.page('/media')).clone().text()) === 'OFFLINE PAGE', '10b no answer: the OFFLINE page');
     answers = () => site(530, 'tunnel');
     ok((await (await music.page('/media')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b SERVER off: still the asleep page');
+    ok((await (await music.page('/offline')).clone().text()) === 'OFFLINE PAGE', '10b SERVER off, /offline asked for (the asleep page\'s key): the OFFLINE page');
+    ok((await (await music.page('/offline/whose')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b ...and no other address');
     ok(music.stores.get('debaser-offline-v1').size === 1, '10b ...and no page was ever added to it');
     music.stores.set('debaser-offline-v1', new Map());
+    answers = () => site(530, 'tunnel');
+    ok((await (await music.page('/offline')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b SERVER off, /offline asked for with none kept: the asleep page');
     answers = offline;
     ok((await (await music.page('/media')).clone().text()).includes('DEBASER_OS IS ASLEEP'), '10b its store empty: the asleep page');
   }
@@ -238,7 +242,7 @@ const upFor = (pages) => (request) => (new URL(request.url).pathname === '/aslee
     ok(route.includes("'THIS PHONE IS OFFLINE'") && route.includes("navigator.onLine===false") && route.includes("addEventListener('online'"), '11 the phone offline says so (not SERVER off) and asks the moment it is back (the drive proves it in a browser)');
     ok(route.includes('themeBootScript()') && route.includes('FALLBACK_THEME.tokens[token]'), '11 the reader\'s theme, else the visitor default');
     ok(route.includes("const STORE = 'debaser-asleep-v1'") && route.includes("const LAST = '/asleep/last'"), '11 it reads "last answered" where the worker writes it');
-    ok((source.match(/addEventListener\('fetch'/g) || []).length === 1 && source.includes("keptPageFor('no-connection')") && source.includes("keptPageFor('server-down')"), '11 one fetch handler; one chooser with the no-connection and SERVER-down cases apart (SPEC-listen-offline push 4 adds its branch there)');
+    ok((source.match(/addEventListener\('fetch'/g) || []).length === 1 && source.includes("keptPageFor('no-connection',") && source.includes("keptPageFor('server-down',"), '11 one fetch handler; one chooser with the no-connection and SERVER-down cases apart (SPEC-listen-offline pushes 4 and 5 have their branches there)');
     ok(source.includes("const STORE = 'debaser-asleep-v1'") && source.includes("const LAST = '/asleep/last'"), '11 ...the same names in the worker');
   }
   // 12. Who registers it: every phone page, never the Android app.

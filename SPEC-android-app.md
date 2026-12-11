@@ -480,7 +480,7 @@ Q14 (any time after step 7). When SERVER is off, what should the app show?
   `keptPageFor(why)`, picks the page, with two separate branches: no connection (the fetch throws) and SERVER down (the
   tunnel's 502-504/520-527/530, and Cloudflare's own asleep page's 503). Both show `/asleep`, except that in a
   browser that keeps music offline, no connection shows DOWNLOADS' OFFLINE page (SPEC-listen-offline.md push 4, Luke's
-  B1). Never a second handler. Details: docs/phone.md, "DEBASER_OS IS ASLEEP".
+  B1), and `/asleep` there has a [ PLAY WHAT YOU KEPT ] key to it (push 5). Never a second handler. Details: docs/phone.md, "DEBASER_OS IS ASLEEP".
 
 ## Not verified in this draft
 - Whether `app/m/layout.tsx`'s `viewport` overrides the root layout's 1280 (S3); how page code sees its address under a

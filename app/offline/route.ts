@@ -7,7 +7,7 @@ import { themeBootScript } from '../lib/ui/theme-slot';
  * The OFFLINE page (SPEC-listen-offline.md push 4, card R1205-23; Luke's B1, 2026-12-06): with no connection, any address
  * of the site opens this instead of the browser's grey error. It lists what the signed-in account keeps in this browser and
  * plays it. A browser saves it the first time something is kept (`app/lib/offline/offline-page.ts`); the site's one worker
- * (`public/sw.js`, `keptPageFor`) hands it over only when the site gives no answer at all.
+ * (`public/sw.js`, `keptPageFor`) hands it over only when the site gives no answer at all, or when the asleep page's key opens it.
  *
  * It must work with nothing to fetch, so it is one self-contained page, as `/asleep` is: no stylesheet, script or font
  * file. Its script is `offline-page.js` beside this file, written in when the site is built. Its colours are the reader's
@@ -68,7 +68,7 @@ function page(): string {
     '<main>',
     '<div class="window">',
     '<h1 id="title">NO CONNECTION</h1>',
-    `<div class="say"><p id="why">DEBASER CAN'T BE REACHED FROM HERE RIGHT NOW.<span id="plays"> WHAT YOU KEPT PLAYS WITHOUT IT.</span></p><button id="again" class="key" type="button">[ TRY AGAIN ]</button></div>`,
+    `<div class="say"><p id="why"><span id="cause">DEBASER CAN'T BE REACHED FROM HERE RIGHT NOW.</span><span id="plays"> WHAT YOU KEPT PLAYS WITHOUT IT.</span></p><button id="again" class="key" type="button">[ TRY AGAIN ]</button></div>`,
     '<video id="media" playsinline hidden></video>',
     '<div class="kept">',
     '<div class="say"><p id="total" hidden></p><button id="folder" class="key" type="button" hidden>[ OPEN YOUR FOLDER ]</button></div>',

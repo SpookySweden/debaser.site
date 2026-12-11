@@ -291,3 +291,14 @@ rule, pictures at 1366 to the coordinator before verify:clean for each push that
 - Pages open as fast with the worker as without (the built site on SERVER, 40 rounds by turns, /media and /forum): painted
   120-136 ms with it, 128-136 without, the same spread as two browsers without it. The worker's first version cost 8-12 ms:
   every script and picture passed through it. Now the browser is told only page loads do (`pagesOnly`, `addRoutes`).
+- On the live site, once (2026-12-11, TEST ACCOUNT A): a recording kept, the browser's network cut, an address opened, the
+  recording played from the browser, the network back, the site opened.
+
+## As built, push 5 (2026-12-11, DOWNLOADS): THE ASLEEP PAGE'S KEY
+- SERVER off: `/asleep` has [ PLAY WHAT YOU KEPT ] under [ TRY AGAIN ], only where the signed-in account keeps something in
+  this browser (the page saved, the account noted, its index not empty). Otherwise the page is as it was.
+- It opens `/offline#<the address asked for>`, the one address the worker's `'server-down'` branch answers with the OFFLINE
+  page. The page then says DEBASER_OS IS ASLEEP and why; SERVER back: nothing played opens the address asked for, something
+  played says DEBASER_OS IS AWAKE and waits for [ OPEN THE SITE ]. An address that is not this site's opens the front page.
+- The store's names moved to `app/lib/offline/offline-names.ts`, which `/asleep` (ANDROID's) reads too.
+- Proof: `drive-listen-offline` 19/19, step s, and `check-asleep-sw` 44 (six planted bugs red). Not provable here: SERVER really off (Luke's one look).

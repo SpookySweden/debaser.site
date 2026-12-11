@@ -604,8 +604,9 @@ router) and tests what it draws, including that every key carries its words for 
 - **The one shared point**: which kept page a failed page load gets is chosen in one function in `public/sw.js`,
   `keptPageFor(why)`, with two separate branches: `'no-connection'` (the fetch throws) and `'server-down'` (a DOWN code).
   In a browser that keeps music offline, no connection goes to DOWNLOADS' OFFLINE page (SPEC-listen-offline.md push 4,
-  Luke's B1, 2026-12-06), saved in `debaser-offline-v1` by the site's pages; SERVER off stays `/asleep`. Never a second
-  fetch handler.
+  Luke's B1, 2026-12-06), saved in `debaser-offline-v1` by the site's pages; SERVER off stays `/asleep`, which in such a
+  browser, and only there, has one more key, [ PLAY WHAT YOU KEPT ] (push 5): it opens `/offline#<the address asked for>`,
+  the one address SERVER-off answers with the OFFLINE page. Never a second fetch handler.
 - Proof: `check-asleep-sw` (the worker run in a sandbox: each answer, the store, what it never touches; red with the
   worker from before, and without the down codes), `drive-phone-asleep` (a real browser offline on mock: no worker in the
   faked app, the asleep page saying the phone is offline, TRY AGAIN, back again by itself, the SERVER-off wording). Not provable here: SERVER really off behind the real tunnel (Luke).

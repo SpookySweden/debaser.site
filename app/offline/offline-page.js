@@ -352,9 +352,26 @@
   const again = $('again');
   let asking = false;
   let back_ = false;
+  /** Opened by the asleep page's key (push 5), which put the address that was asked for after the #. */
+  const fromAsleep = location.pathname === '/offline' && location.hash.length > 1;
+  if (fromAsleep) {
+    $('title').textContent = 'DEBASER_OS IS ASLEEP';
+    $('cause').textContent = 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW.';
+  }
+  /** The address to open: this one, or the one asked for before (this site's only, and never a page like this one). */
   function openSite() {
-    if (location.pathname === '/offline') location.replace('/');
-    else location.reload();
+    if (location.pathname !== '/offline') {
+      location.reload();
+      return;
+    }
+    let to = '/';
+    try {
+      const asked = new URL(location.hash.slice(1) || '/', location.origin);
+      if (asked.origin === location.origin && !['/offline', '/asleep'].includes(asked.pathname)) to = asked.href;
+    } catch {
+      // Not an address: the front page.
+    }
+    location.replace(to);
   }
   async function ask() {
     if (asking || back_) return;
@@ -372,7 +389,7 @@
         return;
       }
       back_ = true;
-      $('title').textContent = 'THE CONNECTION IS BACK';
+      $('title').textContent = fromAsleep ? 'DEBASER_OS IS AWAKE' : 'THE CONNECTION IS BACK';
       $('why').textContent = 'WHAT IS PLAYING GOES ON UNTIL YOU OPEN THE SITE.';
       again.classList.add('main');
     } catch {
