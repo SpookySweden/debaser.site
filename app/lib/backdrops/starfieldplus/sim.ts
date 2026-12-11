@@ -3218,8 +3218,6 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
     project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
-    // THE BLOOM: its sun's colour, as the glow of its whole system, whether or not the sun itself is in view.
-    if (blooming) bloomSun(camera, w, h, bx, by, bz, Math.max(system.reach, 6), system.radius, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     // GRAND: one behind the hole is seen where the hole bends its light to, with all it has round it.
     let [bentX, bentY] = [0, 0];
     if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
@@ -3227,6 +3225,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       [where.sx, where.sy] = [bent.x, bent.y];
       if (how !== DWARF) sunArcs(pixels, w, h, camera, bx, by, bz, bent.x, bent.y, bent.spread, sunColour(system.heat, (system.heat * 7.3) % 1), black, gas ? emberOf(k < EMBERS, wave) : 1);
     }
+    // THE BLOOM: its sun's colour, as the glow of its whole system, whether or not the sun itself is in view (and where a hole bends it to).
+    const [aside, above] = [(bentX * depth) / focal, (-bentY * depth) / focal];
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6), system.radius, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
     // Behind the camera and not reaching round it, or too far: not drawn.
     if (depth < -system.reach || depth > farSys) {
