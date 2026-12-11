@@ -19,13 +19,33 @@ import type { Camera } from './universe';
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
 export const GRAND = { on: true };
 
+/**
+ * How much of a hole's detail is drawn (its grains and streaks; its disc finer or coarser): all of it, while pictures are
+ * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least`; and takes it back,
+ * slower, when they are under `quick`. (Between the two it stays as it is. For the checks: `on`, and the clock.)
+ */
+export const CARE = { on: true, now: (): number => performance.now(), slow: 16, quick: 10, least: 0.25 };
+export type Care = { share: number; took: number };
+export const newCare = (): Care => ({ share: 1, took: 0 });
+/** A picture with a hole in it took so long. */
+export function careAfter(care: Care, ms: number): void {
+  if (!CARE.on) {
+    care.share = 1;
+    return;
+  }
+  // (The one that stumbled does not count for more than a slow one.)
+  care.took += (Math.min(ms, 40) - care.took) * (care.took === 0 ? 0.3 : 0.05);
+  if (care.took > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.01);
+  else if (care.took < CARE.quick) care.share = Math.min(1, care.share + 0.003);
+}
+
 /** A hole's dark disc seen from far off, in its own radii. */
 const DARK = Math.sqrt(27) / 2;
 /** How big a heart's dark disc is, in the galaxy's units, from its hole's `r` (THINK's 5.6 times; the gulf round it, `cyclical/layout.ts`, holds it and its disc). */
 export const grandRadius = (r: number): number => 5.6 * r;
 /** The hot disc's inner and outer edge, in the hole's own radii. */
 const DISC_IN = 2.7;
-const DISC_OUT = 7;
+const DISC_OUT = 13;
 /** TO THE HEART: how far off it is come to, and the nearest the wheel takes you, in the hole's own radii. */
 export const ARRIVE_AT = 14;
 export const NEAREST_AT = 2.9;
@@ -91,12 +111,14 @@ export type Grand = {
   far: number;
   /** The angle from its middle to the edge of the dark. */
   edge: number;
+  /** ...and to where the sky behind you is seen a second time, as close in to it as that goes. */
+  inner: number;
   /** Where its middle is on the screen, and whether that is in front of the camera at all. */
   hx: number;
   hy: number;
   front: boolean;
 };
-const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, hx: 0, hy: 0, front: false });
+const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false });
 export const grand: Grand = none();
 let pathsFor = 0;
 
@@ -198,6 +220,7 @@ export function setGrand(camera: Camera, x: number, y: number, z: number, size: 
   }
   paths(grand.far);
   grand.ring = Math.atan2(imageS[0], imageC[0]);
+  grand.inner = Math.atan2(Math.abs(twinS[IMAGES]), twinC[IMAGES]);
 }
 
 /** How far off (world units) is so many of the hole's own radii, for a dark disc `size` in radius. */
@@ -212,8 +235,8 @@ export function grandReach(focal: number): number {
 /** Where a thing is seen (a way from the camera, one long), and how many times as long round the hole as it truly is. */
 export const spot = { x: 0, y: 0, z: 0, spread: 1 };
 
-/** Where the thing that lies that way (one long) is seen, into `spot`; `share` of the bend (1: as far off as the sky). */
-export function imageOf(x: number, y: number, z: number, share = 1): void {
+/** Where the thing that lies that way (one long) is seen, into `spot`; `behind`: how far behind the hole it is, of how far off it is (1: as far off as the sky). */
+export function imageOf(x: number, y: number, z: number, behind = 1): void {
   const c = Math.min(1, Math.max(-1, x * grand.ex + y * grand.ey + z * grand.ez));
   const t = Math.max(1e-4, Math.sqrt((1 - c) / 2));
   const at = t * IMAGES;
@@ -222,12 +245,17 @@ export function imageOf(x: number, y: number, z: number, share = 1): void {
   let cos = imageC[k] + (imageC[k + 1] - imageC[k]) * f;
   let sin = imageS[k] + (imageS[k + 1] - imageS[k]) * f;
   const s = 2 * t * Math.sqrt(Math.max(1e-9, 1 - t * t));
-  if (share < 1) {
-    cos = c + (cos - c) * share;
-    sin = s + (sin - s) * share;
-    const l = 1 / Math.hypot(cos, sin);
-    cos *= l;
-    sin *= l;
+  if (behind < 1) {
+    // As a lens goes: rings as wide as the root of how far behind a thing is, and one well aside moved by as much as that.
+    const true_ = 2 * Math.asin(Math.min(1, t));
+    const lens = Math.min(Math.atan2(sin, cos), (true_ + Math.sqrt(true_ * true_ + 4 * grand.ring * grand.ring * behind)) / 2);
+    if (lens > true_) {
+      cos = Math.cos(lens);
+      sin = Math.sin(lens);
+    } else {
+      cos = c;
+      sin = s;
+    }
   }
   const look = sin / s;
   const hole = cos - look * c;
@@ -243,14 +271,30 @@ export function bendPoint(camera: Camera, x: number, y: number, z: number, w: nu
   const past = dx * grand.ex + dy * grand.ey + dz * grand.ez - grand.distance;
   if (past <= 0) return false;
   const length = Math.hypot(dx, dy, dz);
-  // (A thing not far behind it is bent less: as the root of how far behind, as rings round a lens go.)
-  imageOf(dx / length, dy / length, dz / length, Math.sqrt(past / (past + grand.distance)));
+  // (A thing not far behind it is bent less.)
+  imageOf(dx / length, dy / length, dz / length, past / (past + grand.distance));
   const depth = spot.x * camera.fx + spot.y * camera.fy + spot.z * camera.fz;
   if (depth < 0.02) return false;
   const sx = w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / depth) * camera.focal;
   spot.y = h / 2 - ((spot.x * camera.ux + spot.y * camera.uy + spot.z * camera.uz) / depth) * camera.focal;
   spot.x = sx;
   return true;
+}
+
+/** Where the second picture of a thing that lies that way is seen, close in by the dark's edge, into `spot`; however faint. */
+export function twinAt(x: number, y: number, z: number): void {
+  const c = Math.min(1, Math.max(-1, x * grand.ex + y * grand.ey + z * grand.ez));
+  const t = Math.max(1e-4, Math.sqrt((1 - c) / 2));
+  const at = t * IMAGES;
+  const k = at | 0;
+  const f = at - k;
+  const cos = twinC[k] + (twinC[k + 1] - twinC[k]) * f;
+  const look = -(twinS[k] + (twinS[k + 1] - twinS[k]) * f) / (2 * t * Math.sqrt(Math.max(1e-9, 1 - t * t)));
+  const hole = cos - look * c;
+  spot.x = hole * grand.ex + look * x;
+  spot.y = hole * grand.ey + look * y;
+  spot.z = hole * grand.ez + look * z;
+  spot.spread = -look;
 }
 
 /** Where its twin is seen, on the hole's other side: how bright (0 to 1) it is given back, 0 for none worth drawing. */
@@ -396,9 +440,13 @@ const TIP = 0.16;
 const PX = Math.cos(0.7), PZ = Math.sin(0.7);
 const QX = -Math.sin(0.7) * Math.cos(TIP), QY = Math.sin(TIP), QZ = Math.cos(0.7) * Math.cos(TIP);
 const NX = -PZ * QY, NY = PZ * QX - PX * QZ, NZ = PX * QY;
+export const GRAND_PLANE = { PX, PZ, QX, QY, QZ, NX, NY, NZ };
 
 /** The disc's matter: bands from its inner edge out, each a ring of lighter and darker lengths, going round at its own pace. */
-const BANDS = 96;
+const BANDS = 128;
+/** (The nearer in the closer together.) How far off a band is. */
+const WIDE = Math.log(DISC_OUT / DISC_IN);
+const bandRadius = (b: number): number => DISC_IN * Math.exp((WIDE * (b + 0.5)) / BANDS);
 const ROUND = 1024;
 let matter: Float32Array | null = null;
 function matterOf(): Float32Array {
@@ -420,16 +468,73 @@ function matterOf(): Float32Array {
   }
   // Each band a little of its neighbours, so they run into one another.
   for (let b = BANDS - 1; b > 0; b -= 1) for (let a = 0; a < ROUND; a += 1) out[b * ROUND + a] = out[b * ROUND + a] * 0.65 + out[(b - 1) * ROUND + a] * 0.35;
+  // And all of it grains and streaks, not a glow: lit ones, and gaps.
+  for (let b = 0; b < BANDS; b += 1) {
+    let g = random();
+    const row = out.subarray(b * ROUND, (b + 1) * ROUND);
+    const rough = 0.4 + 0.5 * clamp01((bandRadius(b) - 3) / 5);
+    for (let a = 0; a < ROUND; a += 1) {
+      if (random() < 0.22) g = random();
+      row[a] *= 1 - rough + rough * 2.1 * g * g;
+    }
+  }
   matter = out;
   return out;
 }
+/**
+ * Where its matter lies: in lanes wound round it, close in; and farther out, where the disc frays, only along its arms, each
+ * a stream of what it is drawing in (`./around.ts`), which runs on out to the sun it comes from. (Still: the matter goes
+ * round through it.) How bright, by band and how far round.
+ */
+export const WIND = 1.7;
+const WAVES = 256;
+let wave = new Float32Array(BANDS * WAVES);
+let armsFor = '';
+/** Those of the last holes drawn. */
+const waves = new Map<string, Float32Array<ArrayBuffer>>();
+const MOST_WAVES = 6;
+/** The arms: how far round each would be at one radius off. */
+export function setArms(arms: readonly number[]): void {
+  const key = arms.map((a) => a.toFixed(3)).join();
+  if (key === armsFor) return;
+  armsFor = key;
+  const kept = waves.get(key);
+  if (kept !== undefined) {
+    wave = kept;
+    return;
+  }
+  wave = new Float32Array(BANDS * WAVES);
+  if (waves.size >= MOST_WAVES) waves.clear();
+  waves.set(key, wave);
+  const strong = [1, 0.85, 0.75];
+  for (let b = 0; b < BANDS; b += 1) {
+    const r = bandRadius(b);
+    const deep = Math.log(r);
+    const x = clamp01((r - 4) / 3.4);
+    const frayed = x * x * (3 - 2 * x);
+    for (let n = 0; n < WAVES; n += 1) {
+      const turn = (n / WAVES) * Math.PI * 2;
+      const wound = turn + WIND * deep;
+      const lanes = Math.min(1.1, Math.max(0.12, 0.62 + 0.26 * Math.sin(2 * wound + 0.4) + 0.2 * Math.sin(3 * turn + 8 * deep + 1) + 0.14 * Math.sin(5 * wound + 5 * deep + 2)));
+      let arm = 0;
+      arms.forEach((at, k) => {
+        const off = (wound - at) / (Math.PI * 2);
+        const d = (off - Math.round(off)) * Math.PI * 2;
+        // (Sharp on the side it leads with, ragged behind.)
+        const broad = d > 0 ? 0.2 : 0.34 + 0.3 * frayed;
+        arm = Math.max(arm, strong[k % 3] * Math.exp(-((d / broad) ** 2)));
+      });
+      wave[b * WAVES + n] = lanes * (1 - frayed) * (0.75 + 0.35 * arm) + frayed * arm * (0.8 + 0.3 * lanes);
+    }
+  }
+}
+const WAVE_STEP = WAVES / (Math.PI * 2);
 const turned = new Float32Array(BANDS);
 const fallen = new Float32Array(BANDS);
 const speed = new Float32Array(BANDS);
 for (let b = 0; b < BANDS; b += 1) {
-  const x = (b + 0.5) / BANDS;
-  const r = DISC_IN + (DISC_OUT - DISC_IN) * x;
-  fallen[b] = clamp01(x / 0.05) * (1 - x) ** 1.6 * 1.4;
+  const r = bandRadius(b);
+  fallen[b] = clamp01((r - DISC_IN) / 0.2) * (r < 3.4 ? 1 : (3.4 / r) ** 1.15) * clamp01((DISC_OUT - r) / 4) * 1.4;
   speed[b] = 0.75 * Math.sqrt(0.5 / (r - 1));
 }
 
@@ -450,7 +555,7 @@ function turnOf(y: number, x: number): number {
   return y < 0 ? -r : r;
 }
 
-export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number };
+export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number };
 
 /** One line of sight worked out (`lineAt`): its path, whether it ends in the dark; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
 const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
@@ -493,10 +598,10 @@ function lineAt(dx: number, dy: number): void {
     const p = k * pd - l * Pe;
     const q = k * qd - l * Qe;
     ray.turn[hit] = turnOf(q, p);
-    const b = ray.u[hit] >= UIN ? 0 : (BANDS * (1 / Math.max(UOUT, ray.u[hit]) - DISC_IN)) / (DISC_OUT - DISC_IN);
+    const b = ray.u[hit] >= UIN ? 0 : bandOfU[((Math.max(UOUT, ray.u[hit]) - UOUT) * U_STEP) | 0];
     const g = 1 + speed[Math.min(BANDS - 1, b | 0)] * (q * Pe - p * Qe);
     // (Its second picture, thin along the dark: faint, so it is never taken for a rim.)
-    ray.glow[hit] = g * g * g * (hit === 0 ? 1.25 : 0.5);
+    ray.glow[hit] = g * g * (hit === 0 ? 0.95 : 0.45);
   }
 }
 
@@ -505,10 +610,12 @@ const UOUT = 1 / DISC_OUT;
 /** By 1 / how far from the hole, from the disc's outer edge in: which band (in so many steps). */
 const BY_U = 1024;
 const bandOfU = new Uint8Array(BY_U + 1);
-for (let n = 0; n <= BY_U; n += 1) bandOfU[n] = Math.min(BANDS - 1, Math.max(0, Math.floor((BANDS * (1 / (UOUT + ((UIN - UOUT) * n) / BY_U) - DISC_IN)) / (DISC_OUT - DISC_IN))));
+for (let n = 0; n <= BY_U; n += 1) bandOfU[n] = Math.min(BANDS - 1, Math.max(0, Math.floor((BANDS * Math.log(1 / (UOUT + ((UIN - UOUT) * n) / BY_U) / DISC_IN)) / WIDE)));
 const U_STEP = BY_U / (UIN - UOUT);
 const TURN_STEP = ROUND / (Math.PI * 2);
 
+/** Matter thinner than this does not show. */
+const THIN = 0.1;
 /** How bright the disc's matter is there. */
 function matterAt(noise: Float32Array, u: number, turn: number, glow: number): number {
   const band = bandOfU[((u - UOUT) * U_STEP) | 0];
@@ -517,7 +624,8 @@ function matterAt(noise: Float32Array, u: number, turn: number, glow: number): n
   const f = a - n;
   const row = band * ROUND;
   const one = noise[row + (n & (ROUND - 1))];
-  return fallen[band] * (one + (noise[row + ((n + 1) & (ROUND - 1))] - one) * f) * glow;
+  const lit = fallen[band] * wave[band * WAVES + ((((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1))] * (one + (noise[row + ((n + 1) & (ROUND - 1))] - one) * f) * glow - THIN;
+  return lit > 0 ? lit : 0;
 }
 
 /** The lines of sight worked out at every `BLOCK`th cell of this row of blocks and the next: 15 numbers each. */
@@ -529,16 +637,18 @@ let nodes = new Float32Array(0);
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
   const { camera, colour, white, black } = look;
   const { focal } = camera;
+  // (Two rows at a time; and what is worked out cell by cell, four cells.)
+  const coarse = (look.share ?? 1) < 0.6;
   const noise = matterOf();
   for (let n = 0; n <= SHADES; n += 1) {
     // (The realm's pulse warms its matter.)
     const k = Math.min(1, (n / SHADES) * (1 + 0.35 * clamp01(look.light)));
-    shades[n] = k < 0.45 ? mix(black, colour, 0.3 + (k / 0.45) * 0.7) : mix(colour, white, ((k - 0.45) / 0.55) * 0.92);
+    shades[n] = k < 0.55 ? mix(black, colour, 0.22 + (k / 0.55) * 0.78) : mix(colour, white, ((k - 0.55) / 0.45) * 0.6);
     ink?.add(shades[n]);
   }
   ink?.add(black);
   for (let b = 0; b < BANDS; b += 1) {
-    const r = DISC_IN + (DISC_OUT - DISC_IN) * ((b + 0.5) / BANDS);
+    const r = bandRadius(b);
     turned[b] = (((look.clock * 1.1 * (DISC_IN / r) ** 1.5) / 6.28319) % 1) * ROUND;
   }
   const { ex, ey, ez } = grand;
@@ -595,6 +705,13 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const exactly = (x: number, y: number): void => {
     if (look.part < 1 && BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)] > look.part) return;
     lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+    cellOf(x, y);
+    if (!coarse) return;
+    if (x < x1) cellOf(x + 1, y);
+    if (y < y1) cellOf(x, y + 1);
+    if (x < x1 && y < y1) cellOf(x + 1, y + 1);
+  };
+  const cellOf = (x: number, y: number): void => {
     for (let hit = 0; hit < 2; hit += 1) {
       const u = ray.u[hit];
       if (u <= UOUT || u >= UIN) continue;
@@ -641,7 +758,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         }
         return;
       }
-      for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) exactly(x, y);
+      for (let y = by; y <= yEnd; y += coarse ? 2 : 1) for (let x = bx; x <= xEnd; x += coarse ? 2 : 1) exactly(x, y);
       return;
     }
     const dark = nodes[a + 1] > 0;
@@ -652,10 +769,11 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     // The two crossings, shared out across the block.
     if ((hits & 1) !== 0) shareOut(0, a, b, d, e);
     if ((hits & 2) !== 0) shareOut(1, a, b, d, e);
-    for (let y = by; y <= yEnd; y += 1) {
+    for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
       const v = (y - by) / size;
       let i = y * w + bx;
       const bayerRow = (y & 3) << 2;
+      const under = coarse && y < yEnd ? ((y + 1) & 3) << 2 : -1;
       let u0 = 0, us = 0, t0 = 0, ts = 0, g0 = 0, gs = 0, v0 = 0, vs = 0, q0 = 0, qs = 0, k0 = 0, ks = 0;
       if ((hits & 1) !== 0) {
         u0 = share[0] + share[2] * v;
@@ -693,6 +811,14 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         let lit = front > threshold ? front : bright;
         if (lit > threshold) pixels[i] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
         else if (solid) pixels[i] = black;
+        if (under >= 0) {
+          for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
+            const level = BAYER[((x + k) & 3) + under] * 0.9;
+            const shown = front > level ? front : bright;
+            if (shown > level) pixels[i + w + k] = shades[shown >= 1 ? SHADES : (shown * SHADES) | 0];
+            else if (solid) pixels[i + w + k] = black;
+          }
+        }
         if (x === xEnd) continue;
         lit = front > beside ? front : bright;
         if (lit > beside) pixels[i + 1] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];

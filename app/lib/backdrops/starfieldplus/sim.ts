@@ -11,7 +11,7 @@ import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers'
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
 import { bendRim, bendSky, BIGGEST_DISC, LENS, lensReach, rimReach } from './lensing';
 import { drawHeart, HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
-import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf } from './grand';
+import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
@@ -40,6 +40,7 @@ import {
 } from './terrain';
 import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait, roadPitch } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
+import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import {
@@ -164,6 +165,8 @@ export type StarState = {
   span: number;
   /** HEART (R1207-02, for CYCLICAL OMEGA): the realm's pulse on this galaxy's giant hole, 0 to 1, set by the caller: its rim brightens with it. */
   heartLight: number;
+  /** How much of a hole's detail this machine has time for (`CARE`, ./grand.ts). */
+  care: Care;
   /** C6: dots handed to this galaxy by the caller, drawn in among its bodies (none: null). */
   dots: StarDots | null;
   /** HEART seen from outside its galaxy (OMEGA-STRUCTURE V5): the least its glow reaches, in cells, set by whatever draws the galaxy from there; 0, as it comes, is none. */
@@ -425,6 +428,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     span,
     heartLight: 0,
+    care: newCare(),
     dots: null,
     heartKnot: 0,
     portrait: world.portrait ?? null,
@@ -2652,6 +2656,13 @@ const holeSX = new Float32Array(MOST_HOLES);
 const holeSY = new Float32Array(MOST_HOLES);
 const holeSR = new Float32Array(MOST_HOLES);
 const holeSD = new Float32Array(MOST_HOLES);
+/** Which of the state's holes, where it may be drawn GRAND (OMEGA's); -1. */
+const holeOf = new Int32Array(MOST_HOLES);
+/** A hole out between the suns is drawn GRAND from so many cells across its dark's half on, wholly from so many more. */
+const LOOSE_FROM = 6;
+const LOOSE_OVER = 6;
+/** Where the giant hole is seen this frame (`grand` may hold another). */
+const giantSeen = { hx: 0, hy: 0, front: false, edge: 0, distance: 1, ahead: 1, reach: 0 };
 /** The same for the giants (HEART): a galaxy has one. */
 const MOST_HEARTS = 2;
 const heartSX = new Float32Array(MOST_HEARTS);
@@ -2676,6 +2687,24 @@ const LENS_SCREENS = 2;
 const lensKeep: number[] = [];
 /** Orbit dots in front of a hole that bends the sky under them: where, their colour, how far; drawn once it has bent. */
 const laterAt: number[] = [];
+/** A square of the picture kept, and given back where what was drawn over it is not to be seen yet (`share` of it: in the same cells as a hole that is so much there, `./grand.ts`). */
+let kept = new Uint32Array(0);
+const keptBox = { x0: 0, y0: 0, x1: -1, y1: -1 };
+function keepCells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, reach: number): void {
+  const [x0, x1] = [Math.max(0, Math.floor(cx - reach)), Math.min(w - 1, Math.ceil(cx + reach))];
+  const [y0, y1] = [Math.max(0, Math.floor(cy - reach)), Math.min(h - 1, Math.ceil(cy + reach))];
+  Object.assign(keptBox, { x0, y0, x1, y1 });
+  if (x1 < x0 || y1 < y0) return;
+  const wide = x1 - x0 + 1;
+  if (kept.length < wide * (y1 - y0 + 1)) kept = new Uint32Array(wide * (y1 - y0 + 1));
+  for (let y = y0; y <= y1; y += 1) kept.set(pixels.subarray(y * w + x0, y * w + x1 + 1), (y - y0) * wide);
+}
+function giveBack(pixels: Uint32Array, w: number, share: number): void {
+  const { x0, y0, x1, y1 } = keptBox;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) if (BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)] <= share) pixels[y * w + x] = kept[(y - y0) * (x1 - x0 + 1) + x - x0];
+  }
+}
 const laterCol: number[] = [];
 const laterDepth: number[] = [];
 const laterOrder: number[] = [];
@@ -2995,7 +3024,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const staged = STAGES.on;
   // R12: from outside, the far edge moves out past the far end, and no system is drawn fainter than `least` of its colour.
   const { portrait } = state;
-  const wave = portrait === null || rush ? 0 : waveOf(state.outer.p);
+  const risen = portrait === null || rush ? 0 : waveOf(state.outer.p);
+  // (Not yet at all, however a sum is rounded.)
+  const wave = risen < 1e-6 ? 0 : risen;
   const reach = portrait === null || wave <= 0 ? span : reachRatio(portrait, wave, focal, span);
   const least = systemLeast(wave);
   // (One with no sun lit yet: its gas, with no bright heart.)
@@ -3017,15 +3048,51 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky, each thing as it is drawn.
   grand.on = false;
   grand.drawn = false;
+  // One that is out between the suns does too, when it is near enough to look bigger.
   let grandHole: Hole | null = null;
+  let mainHole: Hole | null = null;
+  let mainSize = 0;
   if (grandly(state) && !gas && wave < 1) {
     for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
-      setGrand(camera, grandHole.x, grandHole.y, grandHole.z, grandRadius(grandHole.r), w, h);
+      mainHole = grandHole;
+      mainSize = grandRadius(grandHole.r);
+      setGrand(camera, grandHole.x, grandHole.y, grandHole.z, mainSize, w, h);
+      Object.assign(giantSeen, { hx: grand.hx, hy: grand.hy, front: grand.front, edge: grand.edge, distance: grand.distance, ahead: grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz, reach: grandReach(camera.focal) });
+    }
+    let biggest = Math.max(LOOSE_FROM, (camera.focal * mainSize) / Math.max(1e-6, grandHole === null ? 1 : giantSeen.distance));
+    let plain = 0;
+    for (const hole of state.holes) {
+      if (hole.giant === true) continue;
+      if (plain >= Math.round((MOST_HOLES * num(values, 'holes')) / 100)) break;
+      plain += 1;
+      const rad = (hole.r * (0.5 + 0.5 * num(values, 'size')) * camera.focal) / Math.max(1e-6, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z));
+      if (rad > biggest) [biggest, mainHole, mainSize] = [rad, hole, hole.r * (0.5 + 0.5 * num(values, 'size'))];
+    }
+    if (mainHole !== null) {
+      if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
       grand.on &&= Math.round(num(values, 'holes')) > 0;
       if (grand.on && (galaxy > 0 || num(values, 'nebulae') > 0)) skyFrom(camera, w, h);
     }
   }
+  const from = CARE.now();
+  let holed = false;
+  /** A hole drawn GRAND, with all it has round it, behind it and in front. */
+  const drawWhole = (hole: Hole, dark: number, colour: number, part: number): void => {
+    if (hole !== mainHole) setGrand(camera, hole.x, hole.y, hole.z, dark, w, h);
+    const look = { camera, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
+    holed = true;
+    const ink = laterAt.length > 0 ? heartInk : undefined;
+    setSources(state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1), hole.x, hole.y, hole.z, radiiOff(dark, 1));
+    drawAround(pixels, w, h, look, true, ink);
+    drawGrand(pixels, w, h, look, ink);
+    drawAround(pixels, w, h, look, false, ink);
+    if (hole !== mainHole && mainHole !== null) {
+      const { on } = grand;
+      setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
+      grand.on = on;
+    }
+  };
   drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : bandOf(state.outer.p), 1 - FAR_DIM * wave);
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
@@ -3123,19 +3190,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (hole.giant !== true || heartsSeen >= MOST_HEARTS) continue;
     if (hole === grandHole) {
       // In sight at all: its middle or its disc (near by, that is everywhere you look).
-      grandLens = grandReach(focal);
-      const ahead = grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz;
-      if (grandLens < Infinity && (!grand.front || grand.hx < -grandLens || grand.hx > w + grandLens || grand.hy < -grandLens || grand.hy > h + grandLens)) continue;
+      const g = giantSeen;
+      grandLens = g.reach;
+      if (grandLens < Infinity && (!g.front || g.hx < -grandLens || g.hx > w + grandLens || g.hy < -grandLens || g.hy > h + grandLens)) continue;
       grand.drawn = true;
-      lensX.push(grand.hx);
-      lensY.push(grand.hy);
+      lensX.push(g.hx);
+      lensY.push(g.hy);
       lensRing.push(Infinity);
-      lensDepth.push(Math.fround(ahead * grand.distance));
+      lensDepth.push(Math.fround(g.ahead * g.distance));
       lensDisc.push(Infinity);
-      heartSX[heartsSeen] = grand.hx;
-      heartSY[heartsSeen] = grand.hy;
-      heartSR[heartsSeen] = focal * Math.tan(Math.min(1.5, grand.edge));
-      heartSD[heartsSeen] = ahead * grand.distance;
+      heartSX[heartsSeen] = g.hx;
+      heartSY[heartsSeen] = g.hy;
+      heartSR[heartsSeen] = focal * Math.tan(Math.min(1.5, g.edge));
+      heartSD[heartsSeen] = g.ahead * g.distance;
       heartsSeen += 1;
       continue;
     }
@@ -3164,30 +3231,34 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   if (heartsSeen > 0 && galaxy > 0) glowColours(bandGlow);
   if (holesShown > 0) {
-    const bend = (x: number, y: number, z: number, r: number, natural: boolean) => {
+    const bend = (x: number, y: number, z: number, r: number, natural: boolean, hole = -1) => {
       seenAt(state, x, y, z, at);
       project(camera, at.x, at.y, at.z, w, h, where);
       if (where.depth < NEAR_PLANE || where.depth > far) return;
       const rad = (r * size * focal) / where.depth;
       const ring = rad * LENS.ring;
-      if (where.sx < -ring * 4 || where.sx > w + ring * 4 || where.sy < -ring * 4 || where.sy > h + ring * 4) return;
-      lensX.push(where.sx);
-      lensY.push(where.sy);
-      lensRing.push(ring);
-      lensDepth.push(where.depth);
-      lensDisc.push(0);
+      if (hole < 0 || rad < LOOSE_FROM) {
+        if (where.sx < -ring * 4 || where.sx > w + ring * 4 || where.sy < -ring * 4 || where.sy > h + ring * 4) return;
+        lensX.push(where.sx);
+        lensY.push(where.sy);
+        lensRing.push(ring);
+        lensDepth.push(where.depth);
+        lensDisc.push(0);
+      }
       if (natural && rad >= 1.2 && holesSeen < MOST_HOLES) {
         // Big enough to show its disc: drawn with the bodies, in depth order.
-        [holeSX[holesSeen], holeSY[holesSeen], holeSR[holesSeen], holeSD[holesSeen]] = [where.sx, where.sy, rad, where.depth];
+        [holeSX[holesSeen], holeSY[holesSeen], holeSR[holesSeen], holeSD[holesSeen], holeOf[holesSeen]] = [where.sx, where.sy, rad, where.depth, hole];
         holesSeen += 1;
       }
     };
     let plain = 0;
-    for (const hole of state.holes) {
+    const loose = grandly(state) && !gas && wave < 1;
+    for (let k = 0; k < state.holes.length; k += 1) {
+      const hole = state.holes[k];
       if (hole.giant === true) continue;
       if (plain >= holesShown) break;
       plain += 1;
-      bend(hole.x, hole.y, hole.z, hole.r, true);
+      bend(hole.x, hole.y, hole.z, hole.r, true, loose ? k : -1);
     }
     for (const b of state.sb.free) if (b.kind === HOLE) bend(b.x, b.y, b.z, b.r, false);
     if (lensX.length > 1) capLenses(w, h);
@@ -3594,7 +3665,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     s.rad[drawn] = holeSR[k];
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
-    s.which[drawn] = 0;
+    s.which[drawn] = holeOf[k] + 1;
     s.system[drawn] = -1;
     s.kind[drawn] = 3;
     s.colour[drawn] = holeColour;
@@ -3703,13 +3774,23 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        drawGrand(pixels, w, h, { camera, clock: still ? 0 : state.clock, colour: s.colour[n], white, black, light: state.heartLight, part: 1 - wave }, laterAt.length > 0 ? heartInk : undefined);
+        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r), s.colour[n], 1 - wave);
         if (wave <= 0) continue;
+        // (That comes as the hole goes, a few cells more at a time.)
+        keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);
       }
       drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera, clock: state.clock, colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      if (grand.drawn) giveBack(pixels, w, 1 - wave);
       continue;
     }
     if (s.kind[n] === 3) {
+      const hole = s.which[n] > 0 ? state.holes[s.which[n] - 1] : undefined;
+      const whole = hole === undefined ? 0 : Math.min(1, (s.rad[n] - LOOSE_FROM) / LOOSE_OVER);
+      if (hole !== undefined && whole > 0) {
+        if (whole < 1) holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
+        drawWhole(hole, hole.r * size, s.colour[n], whole * (1 - wave));
+        continue;
+      }
       // With BLACK HOLES on, no bigger than its bent ring allows (a close pass shows the ring round it, not a black screen).
       if (holesShown > 0) s.rad[n] = Math.min(s.rad[n], BIGGEST_DISC);
       holeDisc(pixels, w, h, s.sx[n], s.sy[n], s.rad[n], state.clock * 1.4, s.colour[n]);
@@ -3864,6 +3945,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
+  if (holed && !still) careAfter(state.care, CARE.now() - from);
 }
 
 /**
