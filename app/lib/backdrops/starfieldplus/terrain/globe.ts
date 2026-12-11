@@ -143,7 +143,7 @@ export type DrawStats = { cells: number; baked: number; tiles: number; wanted: n
 
 const now0 = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-function detailOf(w: World): Float32Array {
+export function detailOf(w: World): Float32Array {
   const out = new Float32Array(DETAIL_W * DETAIL_H);
   const n = makeNoise(hash32(w.seed, 77));
   for (let j = 0; j < DETAIL_H; j += 1) {
@@ -2069,6 +2069,9 @@ function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, 
   else if (k > bayer * 0.36) pixels[i] = mix(black, c, 0.34);
 }
 
+/** Under this much of the sky, the climate grid's cloud thins out to none. */
+const CLOUD_OUT = 0.15;
+
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
 
@@ -2076,7 +2079,7 @@ const STORM = new Float64Array(3);
  * How far into a cloud a point of the planet (its frame) is: above 0 cloud, below clear. The climate grid (rows north to south, columns round, turned so
  * its sun is over the lit side as cloudDisc turns it) made ragged by the world's detail map, drifting slowly.
  */
-function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number): number {
+export function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: number, sunLon: number, drift: number): number {
   const lat = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);
   const lon = Math.atan2(z, x);
   // The detail map, read first: it also bends where the grid is read (by up to about two of its cells), so the grid's rows
@@ -2102,11 +2105,14 @@ function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, z: numb
   const st = g.storm;
   const cover = (cl[r0 * g.cols + c0] * (1 - fc) + cl[r0 * g.cols + c1] * fc) * (1 - fr) + (cl[r1 * g.cols + c0] * (1 - fc) + cl[r1 * g.cols + c1] * fc) * fr;
   STORM[0] = (st[r0 * g.cols + c0] * (1 - fc) + st[r0 * g.cols + c1] * fc) * (1 - fr) + (st[r1 * g.cols + c0] * (1 - fc) + st[r1 * g.cols + c1] * fc) * fr;
-  if (cover <= 0.02) return -1;
+  if (cover <= 0.02) return -1.5;
+  // (Little by little less of it as the grid's cloud runs out: cut off where it ends, a cloud had the grid's own straight
+  // sides and square corners.)
+  const out = cover < CLOUD_OUT ? 1 - cover / CLOUD_OUT : 0;
   // The grid says how much of the sky is cloud; the detail map says where: cloud wherever the map stands above the level
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
   const d = coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3;
-  return d - (0.72 - 0.42 * cover * 0.85);
+  return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
 }
 
 /**

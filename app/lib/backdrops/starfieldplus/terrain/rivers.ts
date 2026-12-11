@@ -452,7 +452,9 @@ export function riverAt(net: RiverNet, x: number, y: number, z: number, fp: numb
     let wobble = 0.12 * snoise(net.noise, x * 9 + 3.3, y * 9 - 1.9, z * 9 + 6.1);
     // T7: the shore's bays and inlets, finer and finer as it is seen closer (a lake close up was a straight-sided slab).
     if (mask < 1) for (let f = 27; f * fp < 0.35 && f < 60000; f *= 2.7) wobble += (SHORE / f) * snoise(net.noise, x * f + 3.3, y * f - 1.9, z * f + 6.1);
-    out.lake = smooth(0.35, 0.65, mask + wobble);
+    // (None of it where the grid's lake begins or ends: a wobble that still moved the shore there was cut off dead straight
+    // along the grid's lines, with square corners.)
+    out.lake = smooth(0.35, 0.65, mask + wobble * 4 * mask * (1 - mask));
     if (out.lake > 0) {
       // The level of the lake corner with the most weight: one lake, one surface.
       let best = -1;

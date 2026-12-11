@@ -105,7 +105,7 @@ const given = path.resolve(argv.find((a) => !a.startsWith('--')) ?? path.join(__
 const ROOT_OUT = fs.existsSync(path.join(given, 'backdrops')) ? given : path.dirname(given);
 
 /** The fingerprint of three worlds' heights and biomes (SAME): pinned, so another machine must make the same worlds. */
-const PINNED = '97792fb02c5266ba';
+const PINNED = '93a75aa7d10f8b0d';
 
 const DEG = Math.PI / 180;
 /** Two points this far apart (radians) are the same place, as far as a seam is concerned. */
@@ -1612,6 +1612,130 @@ function claims(L) {
     claim('FOG', dry2 === 0 && orbit === 0, `the fog changed ${dry2} cells over a desert world (wanted none: wet worlds only) and ${orbit} from 1.4 radii (wanted none: close in only)`);
   }
   {
+    // COASTS (coordinator-1211: sand and water with "straight, square edges and right-angled corners", a cloud with "a square
+    // left end"). A shore is found on many lines, from land to sea; a ring round it (a dozen cells across) crosses a smooth shore
+    // twice and a ragged one more often; one a twentieth of that, as it is seen from low down, not much more than twice. A lake's shore crossed in
+    // tiny steps is soft, never from none to all in one; and no more is a cloud where the climate grid's cover runs out.
+    let s = 4242;
+    const rnd = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+    const unit = () => {
+      const p = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5];
+      const l = Math.hypot(...p);
+      return p.map((c) => c / l);
+    };
+    const mixed = (p, q, t) => {
+      const m = p.map((c, i) => c + (q[i] - c) * t);
+      const l = Math.hypot(...m);
+      return m.map((c) => c / l);
+    };
+    for (const kind of ['temperate', 'ocean']) {
+      const w = worldsOf([kind], 1)[0];
+      const flat = { ...w, hillAmp: 0 };
+      const seen = [];
+      let slopes = 0;
+      let good = 0;
+      for (const [ring, fp] of [[0.012, 0.002], [0.0006, 0.0001]]) {
+        let crossings = 0;
+        let shores = 0;
+        for (let k = 0; k < 4000 && shores < 60; k += 1) {
+          let land = unit();
+          const along = unit();
+          let sea = mixed(land, land.map((c, i) => c + along[i] * 0.3), 1);
+          if (T.sample(w, ...land, fp, false) < 0 || T.sample(w, ...sea, fp, false) >= 0) continue;
+          for (let n = 0; n < 24; n += 1) {
+            const mid = mixed(land, sea, 0.5);
+            if (T.sample(w, ...mid, fp, false) >= 0) land = mid;
+            else sea = mid;
+          }
+          const a = unit();
+          const ax = [a[1] * land[2] - a[2] * land[1], a[2] * land[0] - a[0] * land[2], a[0] * land[1] - a[1] * land[0]];
+          const al = Math.hypot(...ax);
+          const e = ax.map((c) => c / al);
+          const g = [land[1] * e[2] - land[2] * e[1], land[2] * e[0] - land[0] * e[2], land[0] * e[1] - land[1] * e[0]];
+          let last = null;
+          for (let n = 0; n <= 96; n += 1) {
+            const t = (n / 96) * Math.PI * 2;
+            const at = mixed(land, land.map((c, i) => c + ring * (Math.cos(t) * e[i] + Math.sin(t) * g[i])), 1);
+            const wet = T.sample(w, ...at, fp, false) < 0;
+            if (last !== null && wet !== last) crossings += 1;
+            last = wet;
+          }
+          shores += 1;
+          // Its slope, a little inland and out to sea, against the real one (a centred difference; the hills off, as SLOPE).
+          for (const to of [-0.004, 0.004]) {
+            const at = mixed(land, land.map((c, i) => c + to * e[i]), 1);
+            T.sample(flat, ...at, fp, true);
+            const said = [T.OUT[1], T.OUT[2], T.OUT[3]];
+            const size = Math.hypot(...said);
+            if (size < 1e-3) continue;
+            const d = 2e-6;
+            const beside = (m) => T.sample(flat, ...mixed(at, at.map((c, i) => c + (m * d * said[i]) / size), 1), fp, false);
+            slopes += 1;
+            if (Math.abs((beside(1) - beside(-1)) / (2 * d) / size - 1) <= 0.1) good += 1;
+          }
+        }
+        seen.push(crossings / Math.max(1, shores));
+        const times = crossings / Math.max(1, shores);
+        const far = ring > 0.005;
+        claim('COASTS', shores >= 40 && (far ? times >= COAST_CROSSINGS : times <= COAST_CLEAN), `${kind}: a ring ${ring} across crosses the shore ${times.toFixed(2)} times, over ${shores} shores (wanted ${far ? `${COAST_CROSSINGS} at least: 2 is a smooth one` : `${COAST_CLEAN} at most: a beach, not confetti`})`);
+      }
+      claim('COASTS', slopes >= 160 && good >= slopes * 0.6, `${kind}: the shore's slope is the real one at ${good} of ${slopes} points (wanted 60%)`);
+      if (process.env.TERM_DEBUG) console.log('COASTS', kind, seen, good, slopes);
+      // The lakes.
+      const net = T.makeRivers(w);
+      T.bakeRiversSome(net, Infinity);
+      const lakes = [];
+      for (let c = 0; c < net.cells; c += 1) if (net.lake[c] === 1) lakes.push(c);
+      const out = T.makeRiverOut();
+      let soft = 0;
+      let cut = 0;
+      for (let k = 0; k < 400 && lakes.length > 0; k += 1) {
+        const c = lakes[Math.floor(rnd() * lakes.length)];
+        const p = [net.P[c * 3], net.P[c * 3 + 1], net.P[c * 3 + 2]];
+        const to = unit();
+        let last = -1;
+        for (let i = 0; i < 2000; i += 1) {
+          const q = mixed(p, p.map((v, j) => v + to[j] * i * 2e-5), 1);
+          T.riverAt(net, q[0], q[1], q[2], 2e-3, out);
+          if (last >= 0 && (last > 0.5) !== (out.lake > 0.5)) {
+            if (Math.abs(out.lake - last) > 0.2) cut += 1;
+            else soft += 1;
+          }
+          last = out.lake;
+        }
+      }
+      claim('COASTS', soft >= 10 && cut === 0, `${kind}: ${cut} of ${soft + cut} lake shores cut off in one step (wanted none)`);
+    }
+    // The clouds: one column in eight of a climate grid with any cloud in it, and between them bare sky.
+    const rows = 24;
+    const cols = 48;
+    const g = { cloud: new Float32Array(rows * cols), storm: new Float32Array(rows * cols), rows, cols, sunAt: 0 };
+    for (let k = 0; k < rows * cols; k += 1) g.cloud[k] = (k % cols) % 8 === 0 ? 0.9 : 0;
+    const detail = T.detailOf(temperate);
+    let sides = 0;
+    let cutOff = 0;
+    for (let k = 0; k < 400; k += 1) {
+      const p = unit();
+      const to = unit();
+      let last = null;
+      for (let i = 0; i < 1500; i += 1) {
+        const q = mixed(p, p.map((v, j) => v + to[j] * i * 2e-4), 1);
+        if (Math.abs(q[1]) > 0.9) break; // (by the poles a step is a long way round)
+        const d = T.cloudAt(g, detail, q[0], q[1], q[2], 0, 0);
+        if (last !== null && d > 0 !== last > 0) {
+          sides += 1;
+          if (Math.abs(d - last) > 0.5) cutOff += 1;
+        }
+        last = d;
+      }
+    }
+    claim('COASTS', sides >= 60 && cutOff === 0, `${cutOff} of ${sides} sides of a cloud cut off in one step (wanted none)`);
+    if (process.env.TERM_DEBUG) console.log('COASTS clouds', sides, cutOff);
+  }
+  {
     // RIVERS (T5, SPEC "Rivers": rivers.ts drawn through the tiles): a temperate world's tiles near its greatest river,
     // baked with its rivers and without (riversOff): water (shallow sea's biome) comes onto land only with them, lakes
     // lie flat at their one level, valleys are carved (never raised), the rivers freeze on an ice world, an airless world
@@ -2233,6 +2357,10 @@ const streamsSeen = [];
 const lodseamSeen = [];
 /** CLIFF's and STARLIT's measures. */
 const cliffSeen = [];
+/** COASTS: how often a ring round a point of the shore must cross it (a smooth shore: twice). */
+const COAST_CROSSINGS = 3;
+/** And close in, at the most (a beach is clean there, not confetti). */
+const COAST_CLEAN = 3;
 /** COASTMATCH's measures. */
 const coastSeen = [];
 
@@ -2250,7 +2378,7 @@ const MUTATIONS = [
   { name: 'no rain shadow (no rain from rising ground)', file: 'biome.js', from: /const LIFT = 2\.4;/, to: 'const LIFT = 0;', red: ['SHADOW'] },
   { name: 'octaves step in (no fade)', file: 'planet.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['LOD'] },
   { name: 'no craters', file: 'planet.js', from: /craterDensity: kind === 'airless' \? 0\.85 :/, to: "craterDensity: kind === 'airless' ? 0 :", red: ['CRATERS'] },
-  { name: "the slope's chain rule broken", file: 'planet.js', from: /const gx = S\[0\] \* bend;/, to: 'const gx = S[0] * scale;', red: ['SLOPE'] },
+  { name: "the slope's chain rule broken", file: 'planet.js', from: /const gx = \(S\[0\] \* scale \+ cx\) \* bend;/, to: 'const gx = S[0] * scale + cx;', red: ['SLOPE'] },
   { name: "the noise's 0.6 kernel (steps across simplex faces)", file: 'noise.js', from: /const KERNEL = 0\.5;/, to: 'const KERNEL = 0.6;', red: ['SEAMLESS'] },
   { name: 'the warp left out of the slope', file: 'planet.js', from: /const k = w\.warpAmp \* WARP_FREQ;/, to: 'const k = 0;', red: ['SLOPE'] },
   // T2: the globe.
@@ -2372,6 +2500,12 @@ const MUTATIONS = [
   { name: 'crisp rock and snow from higher up', file: 'globe.js', from: /const CRISP_FROM = 0.0095;\s*const CRISP_FULL = 0.0075;/, to: 'const CRISP_FROM = 0.02; const CRISP_FULL = 0.015;', red: ['CRISP'] },
   { name: 'no loose stones', file: 'globe.js', from: /if \(stoneMap\[at\] < loose \* \(1 - rise\) \|\| stoneMap\[at2\] < loose \* rise\)/, to: 'if (false)', red: ['CRISP'] },
   { name: 'the far clouds one smooth line again', file: 'globe.js', from: /const DECK_WORN = 0.45;/, to: 'const DECK_WORN = 0;', red: ['WISPS'] },
+  // SQUARE EDGES: the coasts' bays, a lake's shore and a cloud's side cut off along a grid's lines.
+  { name: 'coasts smooth again (drawn as straight sides and square corners)', file: 'planet.js', from: /const COAST_WANDER = 0.035;/, to: 'const COAST_WANDER = 0;', red: ['COASTS'] },
+  { name: 'a beach seen from low down all confetti', file: 'planet.js', from: /const COAST_FINE = 0.35;/, to: 'const COAST_FINE = 0.7;', red: ['COASTS'] },
+  { name: "the coasts' slope left out", file: 'planet.js', from: /const g = amp \* fade \* f \* q \* q;/, to: 'const g = 0;', red: ['COASTS'] },
+  { name: "a lake's shore cut off along the river grid's lines", file: 'rivers.js', from: /mask \+ wobble \* 4 \* mask \* \(1 - mask\)/, to: 'mask + wobble', red: ['COASTS'] },
+  { name: "a cloud cut off along the climate grid's lines", file: 'globe.js', from: / - out \* out \* 1.4;/, to: ';', red: ['COASTS'] },
   { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
 ];
 

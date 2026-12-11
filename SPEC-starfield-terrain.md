@@ -508,3 +508,10 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   alone there the whole frame is 7.67 ms at 1.01 (95%: 9.26), 9.07 at 1.005 (10.49), 7.84 at 1.002 (8.81): inside the gate.
   With it: far off the clouds overhead are worn into wisps and gaps (`DECK_WORN`), where their underside was one smooth
   line that read as hills floating over the horizon. Claims CRISP (two) and WISPS with 5 plants (81 in all).
+- **T7 SQUARE EDGES (2026-12-11, coordinator-1211's LOOK notes).** The grey patches with straight sides and right-angled
+  corners at 1.27 radii were the SEA'S SHORE: the land ran so smoothly into the sea that its shore had nothing finer than
+  a few dozen cells, and a smooth line read every 3 cells draws as straight sides. (Not a coarse tile, a cube edge or a
+  lake: each ruled out in the scene itself.) So land near the sea's height now wanders about it (`COAST_*` in planet.ts):
+  bays, inlets and islands from orbit, beaches still clean from low down; heights and slopes stay exact. The square cloud
+  was cut off along the climate grid's lines (`cloudAt` in globe.ts): it now thins out to its edge. A lake's shore no
+  longer follows the river grid's lines either (rivers.ts). Claims COASTS (9) with 5 plants (86 in all). No cost a frame.

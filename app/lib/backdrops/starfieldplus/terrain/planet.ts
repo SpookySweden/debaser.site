@@ -293,19 +293,48 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
-  const above = raw >= w.sea;
-  const scale = above ? w.landScale : w.seaScale;
-  const lin = (raw - w.sea) * scale;
+  const scale = raw >= w.sea ? w.landScale : w.seaScale;
+  let lin = (raw - w.sea) * scale;
+  let cx = 0;
+  let cy = 0;
+  let cz = 0;
+  if (w.hasSea && lin > -COAST_GATE && lin < COAST_GATE) {
+    // COASTS: bays, inlets and islets, finer and finer (see COAST_WANDER).
+    const q = 1 - (lin * lin) / (COAST_GATE * COAST_GATE);
+    let sum = 0;
+    let amp = COAST_WANDER;
+    let f = COAST_FREQ;
+    for (let o = 0; o < COAST_OCTAVES; o += 1) {
+      const fade = fadeOf(f, footprint);
+      if (fade <= 0) break;
+      sum += amp * fade * snoise(w.contNoise, x * f + 7.7, y * f - 4.1, z * f + 2.9, withSlope);
+      if (withSlope) {
+        const g = amp * fade * f * q * q;
+        cx += g * GRAD[0];
+        cy += g * GRAD[1];
+        cz += g * GRAD[2];
+      }
+      amp *= o < COAST_BAYS ? COAST_FALL : COAST_FINE;
+      f *= 2.1;
+    }
+    if (withSlope) {
+      const k = (-4 * q * lin * scale * sum) / (COAST_GATE * COAST_GATE);
+      cx += k * S[0];
+      cy += k * S[1];
+      cz += k * S[2];
+    }
+    lin += q * q * sum;
+  }
   // Land is bent toward the sea (most land is lowland, peaks stay tall): height = lin^LAND_BEND, and its slope with it.
-  const bent = above && w.hasSea;
+  const bent = lin >= 0 && w.hasSea;
   const h = bent ? Math.pow(lin, LAND_BEND) : lin;
-  const bend = bent && lin > 1e-9 ? scale * LAND_BEND * Math.pow(lin, LAND_BEND - 1) : scale;
+  const bend = bent && lin > 1e-9 ? LAND_BEND * Math.pow(lin, LAND_BEND - 1) : 1;
   OUT[0] = h;
   if (withSlope) {
     // Along the sphere only: the part of the gradient pointing out of the ground is taken away.
-    const gx = S[0] * bend;
-    const gy = S[1] * bend;
-    const gz = S[2] * bend;
+    const gx = (S[0] * scale + cx) * bend;
+    const gy = (S[1] * scale + cy) * bend;
+    const gz = (S[2] * scale + cz) * bend;
     const out = gx * x + gy * y + gz * z;
     OUT[1] = gx - out * x;
     OUT[2] = gy - out * y;
@@ -313,6 +342,21 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
   }
   return h;
 }
+
+/**
+ * COASTS (coordinator-1211: sand and water "with straight, square edges and right-angled corners"): the land alone runs so
+ * smoothly into the sea that its shore had nothing finer than a few dozen cells in it, and a line that smooth is drawn as
+ * straight sides and square corners. So ground this near the sea's height (before LAND_BEND) wanders up and down about it:
+ * by COAST_WANDER at COAST_FREQ waves, and by COAST_FALL of that at each 2.1 times finer; past COAST_BAYS of those (the bays
+ * and islands seen from orbit) by only COAST_FINE of it, so a beach seen from low down is clean, not confetti.
+ */
+const COAST_GATE = 0.15;
+const COAST_WANDER = 0.035;
+const COAST_FREQ = 85;
+const COAST_FALL = 0.7;
+const COAST_BAYS = 2;
+const COAST_FINE = 0.35;
+const COAST_OCTAVES = 10;
 
 /** Land heights are bent by this power (over 1: wide lowlands by the sea, tall peaks kept); worlds with a sea only. */
 const LAND_BEND = 1.7;
