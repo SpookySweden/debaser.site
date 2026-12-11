@@ -82,7 +82,7 @@ export function armAngle(a: Arms, k: number, r: number, g: number): number {
 export const LAYOUT_VERSION = 2;
 
 /** What a placed system is, in `Layout.roles`. */
-export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6 } as const;
+export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7 } as const;
 
 /** A heart: an ordinary hole with the mark R9 reads. */
 export type HeartHole = Hole & { giant: true };
@@ -123,10 +123,16 @@ export function heartRadius(kind: Kind, seed: number): number {
 const CELL = 256;
 const key = (ix: number, iy: number, iz: number): number => (ix + 512) * 1048576 + (iy + 512) * 1024 + (iz + 512);
 
-/** A spiral's systems: the share in clusters and the share between (on the arm's edge); the rest are loners out in the dark. */
-export const SHARES = { cluster: 0.75, between: 0.14 };
-/** A cluster: its scatter (radius), the least between two clusters' middles, and how many of them an arm has. */
-export const CLUSTER = { scatter: 170, apart: 400, perArmLeast: 7, perArmMost: 11, size: 11, half: 340, reach: 620, reaches: 5, stretch: 1.4, compact: 250 };
+/** A spiral's systems (Luke's call, 2026-12-11): 45% on the arms' own spines, 35% in knots, 8% in the bulge, the rest scattered. */
+export const SHARES = { spine: 0.45, cluster: 0.35, bulge: 0.08 };
+/**
+ * An arm's spine: a band along the arm's curve, thick at its middle and thinning outward (`width` at the core end, losing
+ * `taper` of it by the rim), its edge ragged; suns thin outward by `thin` (the power of the draw); each arm is broken once
+ * with chance `broken` (a gap of `gapLeast` to `gapMost` along the arm), the others whole.
+ */
+export const SPINE = { width: 190, taper: 0.45, thin: 1.2, broken: 0.5, gapLeast: 650, gapMost: 1000 };
+/** Knots: sizes follow a power law (`tail`), from `smallest` up to `largest`; the first two are always big. Drawn out along the arm. */
+export const CLUSTER = { smallest: 2, largest: 25, tail: 1.1, big: 15, apart: 450, scatter: 70, least: 150, stretch: 2, off: 230, lean: 0.2 };
 /** A loner sits at least this far from every other system. */
 export const LONER_APART = 700;
 /** ...and settles for no less than this, however hard it is to find room (4 times the least apart, with a little over). */
@@ -158,17 +164,16 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     const r = Math.sqrt(1 - z * z);
     return { x: r * Math.cos(turn), y: z, z: r * Math.sin(turn) };
   };
-  // One or two loose clumps of a dwarf, fixed for the galaxy.
-  const clumps = ((): Pt[] => {
-    if (kind !== 'dwarf') return [];
-    if (random() < 0.4) return [{ x: 0, y: 0, z: 0 }];
-    const turn = random() * Math.PI * 2;
-    const reach = 340;
-    return [
-      { x: Math.cos(turn) * reach, y: 0, z: Math.sin(turn) * reach },
-      { x: -Math.cos(turn) * reach, y: 0, z: -Math.sin(turn) * reach },
-    ];
-  })();
+  // A dwarf: a lopsided, bent smear (dense at one end, a long tail at the other) with one or two knots on it.
+  const smearTurn = random() * Math.PI * 2;
+  const smearKnots = kind === 'dwarf' ? 1 + (random() < 0.5 ? 1 : 0) : 0;
+  const smearAt = (t: number, across: number, g: number): Pt => {
+    const u = t * 1100 * g;
+    const v = across * g + 300 * t * t * g;
+    const c = Math.cos(smearTurn);
+    const s = Math.sin(smearTurn);
+    return { x: u * c - v * s, y: 0, z: u * s + v * c };
+  };
 
   /** Where a spiral's arms begin (the bar's end, or 500) and end, at scale `g`. */
   const armIn = (g: number): number => (arms.bar > 0 ? arms.bar * RADIUS.spiral : 500) * g;
@@ -205,11 +210,10 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       return { x: d.x * r, y: d.y * r * 0.6, z: d.z * r };
     }
     if (kind === 'dwarf') {
-      const clump = clumps[Math.floor(random() * clumps.length)];
-      const radius = (clumps.length === 1 ? 880 : 640) * g;
-      const d = ball();
-      const r = radius * Math.cbrt(random());
-      return { x: clump.x * g + d.x * r, y: d.y * r * 0.7, z: clump.z * g + d.z * r };
+      const t = 1 - 2 * random() ** 2.6;
+      const wide = 330 * (1 - 0.35 * ((t + 1) / 2));
+      const p = smearAt(t, Math.max(-2, Math.min(2, normal())) * wide, g);
+      return { x: p.x, y: Math.max(-2, Math.min(2, normal())) * 110 * g, z: p.z };
     }
     // A spiral: 15% in the bulge (or bar), the rest on the arms thinning outward.
     if (random() < 0.15) return inBulge(g);
@@ -349,85 +353,82 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
 
   const left = count - court.length;
   if (kind === 'spiral') {
+    const nSpine = Math.round(left * SHARES.spine);
     const nCluster = Math.round(left * SHARES.cluster);
-    const nBetween = Math.round(left * SHARES.between);
-    const nLoner = left - nCluster - nBetween;
-    const perArm = Math.max(CLUSTER.perArmLeast, Math.min(CLUSTER.perArmMost, Math.round(nCluster / (arms.arms * CLUSTER.size))));
-    // The knots' middles: along each arm, never nearer than `apart` to another knot. Some gaps are only a knot's width (a chain
-    // of knots), a few are REACHES: an empty stretch of at least `reach` between one knot's edge and the next's.
-    const centres: { p: Pt; arm: number; dir: { x: number; z: number }; stretch: number }[] = [];
-    const bridges: { p: Pt; arm: number }[] = [];
-    const arc = (armOut(1) - armIn(1)) / pitchSin;
-    for (let k = 0; k < arms.arms; k += 1) {
-      const usable = arc - 270;
-      // As many knots as fit with the reaches in (an open, short arm holds fewer; one too short for five long knots holds
-      // five round ones).
-      let half: number = CLUSTER.half;
-      let stretch: number = CLUSTER.stretch;
-      let touch = Math.max(CLUSTER.apart, 1.5 * half);
-      let wide = 2 * half + CLUSTER.reach;
-      let n = perArm;
-      const reaches = (m: number): number => Math.min(m - 1, CLUSTER.reaches);
-      const needs = (m: number): number => (m - 1 - reaches(m)) * touch + reaches(m) * wide;
-      while (n > 5 && needs(n) > usable) n -= 1;
-      if (needs(n) > usable) {
-        half = CLUSTER.compact;
-        stretch = 1;
-        touch = Math.max(CLUSTER.apart, 1.5 * half);
-        wide = 2 * half + CLUSTER.reach;
-      }
-      const nReach = reaches(n);
-      const isReach = Array.from({ length: n - 1 }, (_, j) => j);
-      for (let i = isReach.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(random() * (i + 1));
-        [isReach[i], isReach[j]] = [isReach[j], isReach[i]];
-      }
-      const reachSet = new Set(isReach.slice(0, nReach));
-      const base = (n - 1 - nReach) * touch + nReach * wide;
-      const spare = Math.max(0, usable - base) * (0.6 + 0.4 * random());
-      const w = Array.from({ length: n - 1 }, (_, j) => (reachSet.has(j) ? 0.3 + random() : 0));
-      const wsum = w.reduce((a, b) => a + b, 0) || 1;
-      let s = 135;
-      for (let j = 0; j < n; j += 1) {
-        if (j > 0) s += (reachSet.has(j - 1) ? wide : touch) + (spare * w[j - 1]) / wsum;
-        const r = armIn(1) + s * pitchSin;
-        let p = onArm(1, k, r, 0);
-        for (let tries = 0; tries < 30; tries += 1) {
-          const a = armAngle(arms, k, r, 1) + normal() * (50 / r);
-          const y = Math.max(-200, Math.min(200, normal() * 80));
-          p = { x: r * Math.cos(a), y, z: r * Math.sin(a) };
-          let ok = Math.hypot(p.x, p.y, p.z) >= gulf + CLUSTER.scatter;
-          for (const c of centres) if (Math.hypot(c.p.x - p.x, c.p.y - p.y, c.p.z - p.z) < CLUSTER.apart) ok = false;
-          if (ok) break;
-        }
-        // Where two knots run into one another, a thread of suns joins them (the arm's body between the beads).
-        if (j > 0 && !reachSet.has(j - 1)) {
-          const q = centres[centres.length - 1].p;
-          bridges.push({ p: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, arm: k });
-        }
-        // The arm's own direction here (a log spiral crosses each circle at its pitch), for stretching the knot along it.
-        const at = Math.atan2(p.z, p.x);
-        const pitch = (arms.pitch * Math.PI) / 180;
-        const dir = { x: Math.sin(pitch) * Math.cos(at) - Math.cos(pitch) * Math.sin(at), z: Math.sin(pitch) * Math.sin(at) + Math.cos(pitch) * Math.cos(at) };
-        centres.push({ p, arm: k, dir, stretch });
-      }
-    }
-    // The knots' suns.
-    const sizes = split(nCluster, centres.length);
-    centres.forEach((c, i) => {
-      for (let m = 0; m < sizes[i]; m += 1) place(around(c.p, Math.max(CLUSTER.scatter, 75 * Math.sqrt(sizes[i])), 0.3, c.dir, c.stretch), ROLE.cluster, c.arm, minApart, false);
+    const nBulge = Math.round(left * SHARES.bulge);
+    const nLoner = left - nSpine - nCluster - nBulge;
+    const span = armOut(1) - armIn(1);
+    const pitch = (arms.pitch * Math.PI) / 180;
+    // Each arm broken once or whole (with two or more arms, never all alike).
+    const broken = Array.from({ length: arms.arms }, () => random() < SPINE.broken);
+    if (arms.arms > 1 && broken.every((b) => b === broken[0])) broken[Math.floor(random() * arms.arms)] = !broken[0];
+    const gaps = broken.map((b) => {
+      const from = armIn(1) + span * (0.28 + 0.4 * random());
+      return b ? { from, to: from + (SPINE.gapLeast + random() * (SPINE.gapMost - SPINE.gapLeast)) * pitchSin } : null;
     });
-    // Between: on a knot's fringe or in the bulge (or bar).
-    for (let m = 0; m < nBetween; m += 1) {
-      if (random() < 0.45) place(() => inBulge(g), ROLE.bulge, -1);
-      else if (bridges.length > 0 && random() < 0.6) {
-        const b = bridges[Math.floor(random() * bridges.length)];
-        place((fails) => around(b.p, 120 + 120 * random(), 0.4)(fails), ROLE.between, b.arm);
-      } else {
-        const c = centres[Math.floor(random() * centres.length)];
-        place((fails) => around(c.p, CLUSTER.scatter + 90 + 260 * random(), 0.5)(fails), ROLE.between, c.arm);
-      }
+    const inGap = (k: number, r: number, margin = 0): boolean => {
+      const gap = gaps[k];
+      return gap !== null && r > gap.from - margin * pitchSin && r < gap.to + margin * pitchSin;
+    };
+    // The spine's ragged edge: a smooth wobble of its width along the arm, its own for each arm.
+    const wob = Array.from({ length: arms.arms }, () => [random() * 6.3, random() * 6.3, random() * 6.3]);
+    const rough = (k: number, r: number): number => 0.5 + 0.5 * (0.5 * Math.sin(r / 150 + wob[k][0]) + 0.3 * Math.sin(r / 330 + wob[k][1]) + 0.2 * Math.sin(r / 700 + wob[k][2]));
+    const direction = (p: Pt): { x: number; z: number } => {
+      const at = Math.atan2(p.z, p.x);
+      return { x: Math.sin(pitch) * Math.cos(at) - Math.cos(pitch) * Math.sin(at), z: Math.sin(pitch) * Math.sin(at) + Math.cos(pitch) * Math.cos(at) };
+    };
+
+    // Knots: sizes by a power law (a few big, many of two to four), at irregular spots by the arms, drawn out along them.
+    const sizes: number[] = [];
+    let rest = nCluster;
+    while (rest > 0) {
+      let s = sizes.length < 2 && nCluster >= 50 ? CLUSTER.big + Math.floor(random() * (CLUSTER.largest - CLUSTER.big + 1)) : Math.floor(CLUSTER.smallest * (1 - random()) ** (-1 / CLUSTER.tail));
+      s = Math.min(s, CLUSTER.largest, rest);
+      if (rest - s === 1) s += 1;
+      if (s < 1) s = 1;
+      sizes.push(s);
+      rest -= s;
     }
+    const centres: { p: Pt; arm: number; dir: { x: number; z: number }; n: number; r: number }[] = [];
+    for (const n of sizes) {
+      const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(n));
+      let best: (typeof centres)[number] | null = null;
+      for (let tries = 0; tries < 400 && best === null; tries += 1) {
+        const k = Math.floor(random() * arms.arms);
+        const r = armIn(1) + span * (0.06 + 0.94 * random() ** 1.15);
+        if (inGap(k, r, 250)) continue;
+        const a = armAngle(arms, k, r, 1) + (normal() * CLUSTER.off) / r;
+        const p = { x: r * Math.cos(a), y: Math.max(-200, Math.min(200, normal() * 80)), z: r * Math.sin(a) };
+        if (Math.hypot(p.x, p.y, p.z) < gulf + scatter) continue;
+        if (tries < 80 && centres.some((c) => Math.hypot(c.p.x - p.x, c.p.y - p.y, c.p.z - p.z) < CLUSTER.apart + 10 * Math.sqrt(n * c.n))) continue;
+        const d = direction(p);
+        const lean = normal() * CLUSTER.lean;
+        best = { p, arm: k, dir: { x: d.x * Math.cos(lean) - d.z * Math.sin(lean), z: d.x * Math.sin(lean) + d.z * Math.cos(lean) }, n, r };
+      }
+      if (best !== null) centres.push(best);
+    }
+    centres.forEach((c) => {
+      const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(c.n));
+      for (let m = 0; m < c.n; m += 1) place(around(c.p, scatter, 0.3, c.dir, CLUSTER.stretch), ROLE.cluster, c.arm, minApart, false);
+    });
+    // The spines.
+    for (let m = 0; m < nSpine; m += 1) {
+      const k = m % arms.arms;
+      place(
+        (fails) => {
+          let r = armIn(g) + span * g * random() ** SPINE.thin;
+          while (inGap(k, r / g)) r = armIn(g) + span * g * random() ** SPINE.thin;
+          const t = (r / g - armIn(1)) / span;
+          const sigma = SPINE.width * (1 - SPINE.taper * t) * (0.55 + 0.9 * rough(k, r)) * (1 + fails / 120);
+          const off = Math.max(-2.2, Math.min(2.2, normal())) * sigma;
+          const a = armAngle(arms, k, r, g) + off / r;
+          return { x: r * Math.cos(a), y: Math.max(-200, Math.min(200, normal() * 80)) * g, z: r * Math.sin(a) };
+        },
+        ROLE.spine,
+        k,
+      );
+    }
+    for (let m = 0; m < nBulge; m += 1) place(() => inBulge(g), ROLE.bulge, -1);
     // Loners: half way between two arms, far from everything.
     for (let m = 0; m < nLoner; m += 1) {
       const k = Math.floor(random() * arms.arms);
@@ -455,7 +456,15 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     });
     for (let m = nBall; m < left; m += 1) place(() => shape(g), ROLE.swarm, -1);
   } else {
-    for (let m = 0; m < left; m += 1) place(() => shape(g), ROLE.swarm, -1);
+    // A dwarf: one or two knots on the smear, then the smear.
+    let rest = left;
+    for (let i = 0; i < smearKnots; i += 1) {
+      const c = smearAt(-0.3 + random() * 1.1, normal() * 120, 1);
+      const n = Math.min(rest, 10 + Math.floor(random() * 6));
+      for (let m = 0; m < n; m += 1) place(around(c, 140, 0.5), ROLE.ball, -1, minApart, false);
+      rest -= n;
+    }
+    for (let m = 0; m < rest; m += 1) place(() => shape(g), ROLE.swarm, -1);
   }
 
   // Dealt to the systems by a seeded shuffle, so SYSTEMS (and a phase's thinning) thins the whole shape evenly.

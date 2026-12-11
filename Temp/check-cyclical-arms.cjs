@@ -3,11 +3,12 @@
  *   1. the same seed, the same map; the input never written;
  *   2. over 200 seeds the shares of spirals' arms: two arms about 60%, three about 15%, two from a bar about 25% (each within 5 points);
  *      the pitch 14 to 24 degrees, the turn all round; a dwarf and a giant keep today's;
- *   3. nearest-neighbour distances in a spiral: the widest tenth at least 4 times the narrowest tenth (the 90th percentile over the 10th);
- *   4. each arm has at least 4 reaches of 400 or more with no system, between systems on it;
+ *   3. the shares (of the 218 after the court): 45% on the arms' spines, 35% in knots, 8% in the bulge, the rest loners;
+ *   4. knots: sizes by a power law (the biggest at least 10 in nine seeds in ten, a median of 2 or more of 2 to 4);
  *   5. none nearer than the least apart (140, or 2.5 times the widest reach); the court on its ring; none inside the gulf;
- *   6. the systems lie on the arms: nine in ten of a spiral's cluster and fringe suns are within 450 units of an arm's curve,
- *      and a bar's systems in the bulge are stretched along it;
+ *   6. spine suns: nine in ten within 500 of their own arm, the inner half of the arm holding the most; arms broken once (a gap
+ *      of 650 or more along the spine) in some, whole in others, mixed within a galaxy; a bar's bulge stretched along it;
+ *   8. a dwarf is a lopsided smear (long against wide, off-centre) with one or two knots, not a disc;
  *   7. a giant has 5 to 9 balls: at least a third of its systems have 5 neighbours within 300.
  * LAYOUT_SRC names another source to test (Temp/mutate-cyclical-arms.cjs plants). Run: node Temp/check-cyclical-arms.cjs
  */
@@ -59,7 +60,9 @@ assert.ok(Math.abs(two / SEEDS - 0.6) <= 0.05, `two arms 60% (${two / SEEDS})`);
 assert.ok(Math.abs(three / SEEDS - 0.15) <= 0.05, `three arms 15% (${three / SEEDS})`);
 assert.ok(Math.abs(bar / SEEDS - 0.25) <= 0.05, `a bar 25% (${bar / SEEDS})`);
 
-let ratioLeast = Infinity, reachLeast = Infinity, onArmLeast = 1, barStretch = [];
+let onArmLeast = 1, barStretch = [];
+const maxKnot = [], knotCount = [], smallKnots = [], innerShare = [];
+let armsSeen = 0, armsBroken = 0, mixed = 0, multi = 0;
 for (let seed = 1; seed <= SEEDS; seed += 1) {
   const lay = L.layoutGalaxy('spiral', seed, input);
   const tag = `spiral ${seed}`;
@@ -69,64 +72,73 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   if (seed <= 20) assert.equal(JSON.stringify(L.layoutGalaxy('spiral', seed, input).systems.map((s) => [s.x, s.y, s.z])), JSON.stringify(sys.map((s) => [s.x, s.y, s.z])), `${tag}: same seed, same map`);
   // 5
   let least = Infinity;
-  const nn = new Array(sys.length).fill(Infinity);
   for (let i = 0; i < sys.length; i += 1) for (let j = i + 1; j < sys.length; j += 1) {
     const d = dist(sys[i], sys[j]);
     least = Math.min(least, d);
-    nn[i] = Math.min(nn[i], d);
-    nn[j] = Math.min(nn[j], d);
   }
   assert.ok(lay.minApart >= 140, `${tag}: the least apart is at least 140`);
   assert.ok(least >= lay.minApart - 1e-6, `${tag}: none nearer than ${lay.minApart} (${least.toFixed(1)})`);
   for (const s of sys) assert.ok(dist(s, ORIGIN) >= lay.gulf - 1e-6, `${tag}: none inside the gulf`);
   for (const i of lay.court) assert.ok(Math.abs(dist(sys[i], ORIGIN) - lay.gulf) < 1e-6, `${tag}: the court whole, on its ring`);
-  // 3
-  const sorted = nn.slice().sort((a, b) => a - b);
-  const ratio = pct(sorted, 0.9) / pct(sorted, 0.1);
-  ratioLeast = Math.min(ratioLeast, ratio);
-  assert.ok(ratio >= 4, `${tag}: widest tenth of nearest-neighbour distances at least 4 times the narrowest (${ratio.toFixed(2)})`);
-  // 4
-  for (let k = 0; k < lay.arms.arms; k += 1) {
-    // Each system's place ALONG its arm: the radius of the point on the arm's curve nearest it (a flat arm is nearly tangent, so
-    // sorting by the system's own radius would mix knots side by side).
-    const curve = [];
-    for (let rr = 400; rr <= 3200; rr += 8) curve.push({ r: rr, x: rr * Math.cos(L.armAngle(lay.arms, k, rr, 1)), z: rr * Math.sin(L.armAngle(lay.arms, k, rr, 1)) });
-    const along = (s) => {
-      let best = Infinity, at = 0;
-      for (const c of curve) {
-        const d = (c.x - s.x) ** 2 + (c.z - s.z) ** 2;
-        if (d < best) { best = d; at = c.r; }
-      }
-      return at;
-    };
-    const onArm = [];
-    for (let i = 0; i < sys.length; i += 1) if (lay.armOf[i] === k && (lay.roles[i] === 1 || lay.roles[i] === 2)) onArm.push({ s: sys[i], at: along(sys[i]) });
-    onArm.sort((a, b) => a.at - b.at);
-    const ordered = onArm.map((o) => o.s);
-    onArm.length = 0;
-    for (const s of ordered) onArm.push(s);
-    let reaches = 0;
-    for (let i = 1; i < onArm.length; i += 1) if (dist(onArm[i - 1], onArm[i]) >= 400) reaches += 1;
-    reachLeast = Math.min(reachLeast, reaches);
-    assert.ok(reaches >= 4, `${tag}: arm ${k} has at least 4 reaches of 400 (${reaches})`);
-  }
-  // 6
-  let near = 0, total = 0;
-  for (let i = 0; i < sys.length; i += 1) {
-    if (lay.roles[i] !== 1 && lay.roles[i] !== 2) continue;
-    // within 450 units of an arm's curve (a knot is about 400 across: its middle is on the arm, its edge not far off)
-    let best = Infinity;
-    for (let k = 0; k < lay.arms.arms; k += 1) {
-      for (let rr = 400; rr <= 3200; rr += 10) {
-        const ang = L.armAngle(lay.arms, k, rr, 1);
-        best = Math.min(best, Math.hypot(rr * Math.cos(ang) - sys[i].x, rr * Math.sin(ang) - sys[i].z));
-      }
+  // 3. the shares of the 218 after the court: 45% on the spines, 35% in knots, 8% in the bulge, the rest loners
+  const cnt = new Array(8).fill(0);
+  for (const r of lay.roles) cnt[r] += 1;
+  assert.equal(cnt[7], Math.round(218 * 0.45), `${tag}: 45% on the spines`);
+  assert.equal(cnt[1], Math.round(218 * 0.35), `${tag}: 35% in knots`);
+  assert.equal(cnt[4], Math.round(218 * 0.08), `${tag}: 8% in the bulge`);
+  // 4. knots: sizes by a power law. A knot is a run of knot suns each within 170 of the next (single link).
+  const kn = [];
+  for (let i = 0; i < sys.length; i += 1) if (lay.roles[i] === 1) kn.push(i);
+  const seen = new Set();
+  const comps = [];
+  for (const i of kn) {
+    if (seen.has(i)) continue;
+    const stack = [i];
+    seen.add(i);
+    let n = 0;
+    while (stack.length > 0) {
+      const a = stack.pop();
+      n += 1;
+      for (const b of kn) if (!seen.has(b) && dist(sys[a], sys[b]) <= 170) { seen.add(b); stack.push(b); }
     }
-    total += 1;
-    if (best <= 450) near += 1;
+    comps.push(n);
   }
-  onArmLeast = Math.min(onArmLeast, total === 0 ? 1 : near / total);
-  assert.ok(total === 0 || near / total >= 0.9, `${tag}: nine in ten of the arm's suns lie on an arm (${near}/${total})`);
+  maxKnot.push(Math.max(...comps));
+  knotCount.push(comps.length);
+  smallKnots.push(comps.filter((n) => n <= 4).length);
+  // 6. the spines: nine in ten within 500 of their own arm's curve; thinning outward; where each arm is broken
+  const sp = Math.sin((lay.arms.pitch * Math.PI) / 180);
+  const curves = [];
+  for (let k = 0; k < lay.arms.arms; k += 1) {
+    const curve = [];
+    for (let rr = 400; rr <= 3200; rr += 10) curve.push({ x: rr * Math.cos(L.armAngle(lay.arms, k, rr, 1)), z: rr * Math.sin(L.armAngle(lay.arms, k, rr, 1)) });
+    curves.push(curve);
+  }
+  let near = 0, total = 0, inner = 0;
+  const radii = curves.map(() => []);
+  const lo = lay.arms.bar > 0 ? lay.arms.bar * 2200 : 500;
+  for (let i = 0; i < sys.length; i += 1) {
+    if (lay.roles[i] !== 7) continue;
+    total += 1;
+    const r = Math.hypot(sys[i].x, sys[i].z);
+    radii[lay.armOf[i]].push(r);
+    if (r < lo + (2200 - lo) / 2) inner += 1;
+    let best = Infinity;
+    for (const c of curves[lay.armOf[i]]) best = Math.min(best, Math.hypot(c.x - sys[i].x, c.z - sys[i].z));
+    if (best <= 500) near += 1;
+  }
+  onArmLeast = Math.min(onArmLeast, near / total);
+  assert.ok(near / total >= 0.9, `${tag}: nine in ten spine suns on their arm (${near}/${total})`);
+  innerShare.push(inner / total);
+  const broke = radii.map((rs) => {
+    rs.sort((a, b) => a - b);
+    let g = 0;
+    for (let i = 1; i < rs.length; i += 1) g = Math.max(g, (rs[i] - rs[i - 1]) / sp);
+    return g >= 650;
+  });
+  for (const b of broke) { armsSeen += 1; if (b) armsBroken += 1; }
+  if (lay.arms.arms > 1 && broke.some((b) => b) && broke.some((b) => !b)) mixed += 1;
+  if (lay.arms.arms > 1) multi += 1;
   // the loners lie between the arms: half way round from the nearest arm, give or take (median within 0.3 of the spacing)
   const offs = [];
   for (let i = 0; i < sys.length; i += 1) {
@@ -138,6 +150,16 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
     for (let k = 0; k < lay.arms.arms; k += 1) best = Math.min(best, Math.abs((((((a - L.armAngle(lay.arms, k, r, 1)) % TAU) + TAU) % TAU) + Math.PI) % TAU - Math.PI));
     offs.push(Math.abs(best - Math.PI / lay.arms.arms));
   }
+  // ...and alone: the median loner has no system within 500
+  const alone = [];
+  for (let i = 0; i < sys.length; i += 1) {
+    if (lay.roles[i] !== 3) continue;
+    let b = Infinity;
+    for (let j = 0; j < sys.length; j += 1) if (j !== i) b = Math.min(b, dist(sys[i], sys[j]));
+    alone.push(b);
+  }
+  alone.sort((x, y) => x - y);
+  assert.ok(alone.length === 0 || alone[Math.floor(alone.length / 2)] >= 500, `${tag}: the loners are alone (median nearest ${alone[Math.floor(alone.length / 2)]})`);
   offs.sort((x, y) => x - y);
   assert.ok(offs.length === 0 || offs[Math.floor(offs.length / 2)] <= 0.3 * Math.PI / lay.arms.arms, `${tag}: the loners lie between the arms (median ${offs[Math.floor(offs.length / 2)]})`);
   if (lay.arms.bar > 0) {
@@ -151,6 +173,37 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
 if (barStretch.length > 0) {
   barStretch.sort((a, b) => a - b);
   assert.ok(barStretch[Math.floor(barStretch.length / 2)] >= 1.5, `a bar's bulge systems lie along it (median ${barStretch[Math.floor(barStretch.length / 2)].toFixed(2)})`);
+}
+
+const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+assert.ok(med(maxKnot) >= 15, `the biggest knot is big (median ${med(maxKnot)})`);
+assert.ok(maxKnot.filter((n) => n >= 10).length / SEEDS >= 0.9, 'the biggest knot is at least 10 in nine seeds in ten');
+assert.ok(med(smallKnots) >= 2, `many small knots (median ${med(smallKnots)})`);
+assert.ok(med(knotCount) >= 5, `several knots (median ${med(knotCount)})`);
+assert.ok(med(innerShare) >= 0.55, `the spine thins outward (inner half holds ${med(innerShare).toFixed(2)})`);
+assert.ok(armsBroken / armsSeen >= 0.3 && armsBroken / armsSeen <= 0.85, `some arms broken, others whole (${armsBroken}/${armsSeen} broken)`);
+assert.ok(mixed / multi >= 0.4, `within a galaxy some arms broken and others whole (${mixed}/${multi})`);
+
+// 8. dwarfs: a lopsided smear with one or two knots
+{
+  const longs = [], skews = [], knots = [];
+  for (let seed = 1; seed <= 60; seed += 1) {
+    const lay = L.layoutGalaxy('dwarf', seed, input);
+    const s = lay.systems;
+    const mx = s.reduce((a, p) => a + p.x, 0) / s.length, mz = s.reduce((a, p) => a + p.z, 0) / s.length;
+    let sxx = 0, szz = 0, sxz = 0;
+    for (const p of s) { sxx += (p.x - mx) ** 2; szz += (p.z - mz) ** 2; sxz += (p.x - mx) * (p.z - mz); }
+    const tr = sxx + szz, det = sxx * szz - sxz * sxz, lam = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+    longs.push(Math.sqrt((tr / 2 + lam) / Math.max(1, tr / 2 - lam)));
+    const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+    const along = s.map((p) => (p.x - mx) * Math.cos(ang) + (p.z - mz) * Math.sin(ang));
+    const sd = Math.sqrt(along.reduce((a, v) => a + v * v, 0) / along.length);
+    skews.push(Math.abs(along.reduce((a, v) => a + (v / sd) ** 3, 0) / along.length));
+    knots.push(lay.roles.filter((r) => r === 5).length);
+  }
+  assert.ok(med(longs) >= 1.5, `a dwarf is long against wide, not a disc (median ${med(longs).toFixed(2)})`);
+  assert.ok(med(skews) >= 0.2, `a dwarf is lopsided (median skew ${med(skews).toFixed(2)})`);
+  assert.ok(knots.every((n) => n >= 10 && n <= 30), 'a dwarf has one or two knots');
 }
 
 // 7. giants' balls
@@ -167,4 +220,4 @@ for (let seed = 1; seed <= 40; seed += 1) {
   assert.equal(lay.roles.filter((r) => r === 5).length, Math.round((320 - 6) * 0.4), `giant ${seed}: 40% in balls`);
 }
 assert.equal(JSON.stringify(input), before, 'the input systems are unchanged');
-console.log(`check-cyclical-arms: OK (200 spirals: arm shares ${two / SEEDS}/${three / SEEDS}/${bar / SEEDS}, nearest-neighbour ratio at least ${ratioLeast.toFixed(2)}, reaches per arm at least ${reachLeast}, on-arm share at least ${onArmLeast.toFixed(2)})`);
+console.log(`check-cyclical-arms: OK (200 spirals: arm shares ${two / SEEDS}/${three / SEEDS}/${bar / SEEDS}; 45/35/8 split; biggest knot median ${med(maxKnot)}; ${armsBroken}/${armsSeen} arms broken, ${mixed}/${multi} galaxies mixed; spine on-arm share at least ${onArmLeast.toFixed(2)}; dwarfs lopsided smears)`);
