@@ -6,6 +6,7 @@ import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose, type Cover } from './closeup';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
+import { bodyColours, closeShare, drawBody, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
@@ -38,7 +39,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
+import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -927,6 +928,19 @@ function nearGround(state: StarState): number {
 export function terrainAway(state: StarState): number | null {
   const terrain = state.visit?.terrain;
   return terrain === undefined || terrain === null ? null : awayOf(terrain.c);
+}
+
+/** How many of its radii the camera is from the planet followed (Infinity: none followed). */
+function followedRadii(state: StarState, size: number): number {
+  const visit = state.visit;
+  if (visit === null || visit.planet < 0) return Infinity;
+  const system = state.systems[visit.system];
+  const planet = system?.planets[visit.planet];
+  if (planet === undefined) return Infinity;
+  placeOnOrbit(planet, simTime(state), at);
+  const off = state.sb.off;
+  const k = visit.system * 3;
+  return Math.hypot(system.x + off[k] + at.x - state.camera.x, system.y + off[k + 1] + at.y - state.camera.y, system.z + off[k + 2] + at.z - state.camera.z) / (planet.radius * size);
 }
 
 type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
@@ -2550,6 +2564,7 @@ let drawnBy: StarState | null = null;
 // (And for a galaxy's grains, R12.)
 const farCells = newFarCells(MOST_SYSTEMS * 24 + MOST_GRAINS);
 const grainInks = new Uint32Array(256);
+const bodySuns = new Uint32Array(MOST_SYSTEMS);
 let drawnLast = 0;
 /**
  * A STAR TO CLICK (R1201-14 step 2): where each system drawn past the old reach (a far stage's cell, its sun's place) was
@@ -2972,7 +2987,32 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (grand.on && (galaxy > 0 || num(values, 'nebulae') > 0)) skyFrom(camera, w, h);
     }
   }
-  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : bandOf(state.outer.p), 1 - FAR_DIM * wave);
+  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
+  if (portrait !== null && !rush) {
+    // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
+    const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
+    const gasBody = gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+    if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
+    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(sunColour(n / 256, grainHue(n / 256)), white, grainWhite(n / 256));
+    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
+    const close = closeShare(followedRadii(state, size));
+    drawBody(pixels, w, h, camera, portrait, {
+      count: Math.round(grainCount(portrait, camera, gasBody ? 1 : litShare(suns, state.systems.length)) * close),
+      stands: 1 / close,
+      sun: state.outer.sun,
+      light: gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0),
+      small: (gasBody ? GAS_GATHER : 1) * settled(state.outer.p),
+      bend: 1 - wave,
+      outside: wave,
+      heart: grandHole?.r ?? 0,
+      clock: still ? 0 : state.clock,
+      ground: farGround,
+      white,
+      inks: grainInks,
+      suns: bodySuns,
+      tones: gasBody ? GAS_INK : undefined,
+    });
+  }
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -3108,7 +3148,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     heartSD[heartsSeen] = where.depth;
     heartsSeen += 1;
   }
-  if (heartsSeen > 0 && galaxy > 0) glowColours(bandGlow);
+  if (heartsSeen > 0 && portrait !== null && !rush) bodyColours(bandGlow);
+  else if (heartsSeen > 0 && galaxy > 0) glowColours(bandGlow);
   if (holesShown > 0) {
     const bend = (x: number, y: number, z: number, r: number, natural: boolean) => {
       seenAt(state, x, y, z, at);
@@ -3200,14 +3241,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     hider.horizon = terrainNow === null ? 0 : Math.sqrt(Math.max(0, off * off - hider.r * hider.r));
     if (terrainNow !== null) hider.depth = off;
   }
-  if (portrait !== null && wave > 0) {
-    if (gas) drawGrains(portrait, camera, w, h, pixels, farCells, grainCount(portrait, camera, 1), wave, state.outer.sun, 1, GAS_GATHER * settled(state.outer.p), farGround, white, grainInks.fill(dye(palette, GAS_DYE)), GAS_INK);
-    else {
-      for (let n = 0; n < 256; n += 1) grainInks[n] = sunColour(n / 256, GRAIN_HUES * (n / 256));
-      const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
-      drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), settled(state.outer.p), farGround, white, grainInks);
-    }
-  }
+  const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     const how = sb.how[k];
@@ -3253,11 +3287,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const lit = gas ? emberOf(k < EMBERS || k === visiting, wave) : 1;
+    const lit = (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1) * (quiet === null ? 1 : 1 - (1 - QUIET_LIGHT) * quiet[k]);
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
-    const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
-    const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
+    const loud = quiet === null ? 1 : 1 - quiet[k];
+    const halo = how === DWARF || !sunInFront || !staged ? 0 : loud * haloWeight(stageR, k);
+    const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;
     let signature = sunCol;
     if (spark > 0 && how !== DWARF) {
       let biggest = -1;
@@ -3332,7 +3367,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastY[k] = where.sy;
       if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
-    if (stageR < WHOLE_FROM || how === DWARF) continue;
+    if (stageR < WHOLE_FROM || how === DWARF || loud <= 0) continue;
 
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
