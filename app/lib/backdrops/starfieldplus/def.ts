@@ -169,6 +169,8 @@ const BASE: BackdropDef = {
         { value: 'dyes', label: 'DYES', tip: "THE SITE'S OWN" },
         { value: 'warm', label: 'WARM', tip: 'YELLOWS AND ORANGES' },
         { value: 'rainbow', label: 'RAINBOW', tip: 'EVERY COLOUR' },
+        // OMEGA's own default (Luke, 2026-12-11: "also yes make colours mix the default"); STARFIELDPLUS comes as it came.
+        { value: 'mix', label: 'MIX', tip: 'SUNS AND PLANETS AS SKY HAS THEM; EVERYTHING ELSE IN EVERY COLOUR' },
       ],
     },
   ],

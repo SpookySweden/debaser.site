@@ -3088,13 +3088,18 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   state.hear.wind = 0;
   state.hear.storm = 0;
   const black = pixel(0, 0, 0);
-  const chosen = values.colours as string;
+  // MIX (Luke, 2026-12-11: "also yes make colours mix the default", OMEGA's): the suns and planets (and a sun's own light: its
+  // glow, its flashes, the dust it lights) as SKY has them; everything else (the galaxy's band and grains, nebulae, far stars,
+  // moments, sparks, the hole's light) as RAINBOW.
+  const picked = values.colours as string;
+  const chosen = picked === 'mix' ? 'rainbow' : picked;
+  const bodies = picked === 'mix' ? 'sky' : picked;
   const set = chosen === 'rainbow' || chosen === 'sky' ? null : (SETS[chosen] ?? SETS.white).map((name) => dye(palette, name));
   const fromSet = (tone: number) => (set === null ? wheel(tone) : set[Math.floor(tone * set.length) % set.length]);
   // R3: an aged galaxy's suns are cooler (undefined age: 1, the heat as it always was).
   const cool = 1 - AGE_COOL * (state.age ?? 0);
-  const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
-  const planetColour = (tone: number) => (chosen === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  const sunColour = (heat: number, tone: number) => (bodies === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
+  const planetColour = (tone: number) => (bodies === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
   const orbitsShown = num(values, 'orbits') / 100;
@@ -3415,7 +3420,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   if (portrait !== null && wave > 0) {
     if (gas) drawGrains(portrait, camera, w, h, pixels, farCells, grainCount(portrait, camera, 1), wave, state.outer.sun, 1, GAS_GATHER * settled(state.outer.p), farGround, white, grainInks.fill(dye(palette, GAS_DYE)), GAS_INK);
     else {
-      for (let n = 0; n < 256; n += 1) grainInks[n] = sunColour(n / 256, GRAIN_HUES * (n / 256));
+      // (A galaxy's grains are its band, not its suns: in MIX, every colour.)
+      for (let n = 0; n < 256; n += 1) grainInks[n] = picked === 'mix' ? fromSet(GRAIN_HUES * (n / 256)) : sunColour(n / 256, GRAIN_HUES * (n / 256));
       const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
       drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), settled(state.outer.p), farGround, white, grainInks);
     }
@@ -4379,7 +4385,8 @@ function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, pale
   if (thick <= 0) return;
   const { w, h, camera } = state;
   const black = pixel(0, 0, 0);
-  const chosen = values.colours as string;
+  // (MIX: nebulae as RAINBOW has them.)
+  const chosen = values.colours === 'mix' ? 'rainbow' : (values.colours as string);
   // As wide apart and as big as the galaxy is (its `span`; RUSH's cosmos has none).
   const span = rush ? 1 : state.span;
   if (grand.on) {
