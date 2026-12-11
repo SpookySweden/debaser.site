@@ -114,7 +114,8 @@ for (const file of AWAITING_LUKE) {
 // sandbox-tools.ts for push 5 (EDIT), throw.ts and debris.ts for push 6 (throwGalaxy, scale). Same rule: off once wired.
 // nbody.ts came off: live-step.ts (push 4) imports it.
 // OMEGA PLACES 2026-12-11: places.ts (part 4) waits for its readers: part 7 DEPTH (cyclical/sim.ts) and part 8 HOOK-UP (galaxies.ts, structure.ts).
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/debris.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/places.ts']);
+// OMEGA CROWD 2026-12-11 (the coordinator's word): crowd/light.ts (C4; it brings in paths.ts and types.ts) waits for CROWD's C8, the hook-up, which takes it off.
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/debris.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/places.ts', 'app/lib/backdrops/cyclical/crowd/light.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
