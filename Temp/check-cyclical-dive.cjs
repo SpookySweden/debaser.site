@@ -1579,8 +1579,10 @@ const settled = (state, values, env, most = 200) => {
   const sb = galaxy.sb;
   const sys = galaxy.systems;
   // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
-  let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  // It must also have room (no other system within 400): with systems as near as 140 (OMEGA GRAND part 5) a freed one can lose a planet to a neighbour's pull inside three seconds, which is not what this step tries.
+  const roomy = (j) => sys.every((o, i) => i === j || Math.hypot(sys[j].x - o.x, sys[j].y - o.y, sys[j].z - o.z) >= 400);
+  let k = -1;
+  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if ((k < 0 || Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z)) && sys[j].planets.length >= 2 && roomy(j)) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   for (let n = 0; n < 400; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
