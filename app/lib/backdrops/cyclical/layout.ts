@@ -35,6 +35,25 @@ export const SMALL_HOLES = 11;
 /** The gulf round a heart of radius `r`: no system nearer than this. */
 export const gulfOf = (r: number): number => Math.max(6 * r, 240);
 
+/**
+ * What a spiral's arms are (OMEGA GRAND, the one shared thing): how many, how open (`pitch`, degrees), how long the bright bar
+ * is (`bar`, as a fraction of the radius; 0 none) and how far the whole is turned (`turn`, radians). The systems, the grains
+ * and the clouds all read arms only through this and `armAngle`, so they always agree.
+ */
+export type Arms = { arms: number; pitch: number; bar: number; turn: number };
+
+/** A galaxy's arms from its kind and seed. For now every seed has today's: two arms, 18 degrees, no bar, no turn. */
+export function armsOf(kind: Kind, seed: number): Arms {
+  void kind;
+  void seed;
+  return { arms: 2, pitch: 18, bar: 0, turn: 0 };
+}
+
+/** The angle (radians) of arm `k` at radius `r`, for a shape at scale `g` (1 as first dealt): a logarithmic spiral from 400 g. */
+export function armAngle(a: Arms, k: number, r: number, g: number): number {
+  return a.turn + (k * Math.PI * 2) / a.arms + Math.log(r / (400 * g)) / Math.tan((a.pitch * Math.PI) / 180);
+}
+
 /** A heart: an ordinary hole with the mark R9 reads. */
 export type HeartHole = Hole & { giant: true };
 
@@ -99,7 +118,7 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       { x: -Math.cos(turn) * reach, y: 0, z: -Math.sin(turn) * reach },
     ];
   })();
-  const tan = Math.tan((18 * Math.PI) / 180);
+  const arms = armsOf(kind, seed);
 
   /** A place in the kind's shape, at scale `g` (1 as first dealt). */
   const shape = (g: number): Pt => {
@@ -124,7 +143,7 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     }
     const arm = random() < 0.5 ? 0 : 1;
     const r = (500 + (RADIUS.spiral - 500) * random() ** 1.15) * g;
-    const turn = arm * Math.PI + Math.log(r / (400 * g)) / tan + normal() * 0.2;
+    const turn = armAngle(arms, arm, r, g) + normal() * 0.2;
     const y = Math.max(-220, Math.min(220, normal() * 110)) * g;
     return { x: r * Math.cos(turn), y, z: r * Math.sin(turn) };
   };
