@@ -26,8 +26,8 @@ import { makeLiveStepper, type Heart } from './live-step';
  *    at that same step; a mismatch (a grab, a throw, an add, NOVA, WELL, EDIT, a rewind, CLEAR, TIME changing, anything)
  *    begins again from the real world as it is. The old marks go from the list, and the thinning rule fades them over 0.3 s.
  *
- * Pure: no DOM, no Math.random, no clock of its own (the caller's `clock`). Every call after the first allocates only what
- * the crashes it finds make.
+ * Pure: no DOM, no Math.random, no clock of its own (the caller's `clock`). Nothing is allocated for a frame or for a flight
+ * once the pools have grown (the copy's bodies, the arrays, the sets): only what a crash it finds makes (its record, its lumps).
  */
 
 /** Steps flown ahead of the real one at most (a minute at 60 a second), and what is kept of them in the ring. */
@@ -60,8 +60,8 @@ export type Look = {
   /** Whether the crowd makes lumps (`crowdCrash`'s `on`). */
   crowdOn: boolean;
   hearts: readonly Heart[];
-  /** The numbers of the free bodies looked at, and where the camera is (for a partial flight). */
-  looked: readonly number[];
+  /** The numbers of the free bodies looked at (asked for only when a flight is partial), and where the camera is. */
+  looked: () => readonly number[];
   camera: { x: number; y: number; z: number };
   /** The galaxy's crash log (its lumps are known to the copy). */
   log: CrashLog;
@@ -90,8 +90,12 @@ export type Foresight = {
   tPer: number;
   lastT: number;
   about: boolean;
-  /** The numbers of the bodies flown. */
-  ids: Set<number>;
+  /** The numbers of the bodies flown: `flying[id]` is 1 (a bitmap that grows with the numbers handed out, so a frame asks it without a lookup that allocates). */
+  flying: Uint8Array;
+  /** How many. */
+  flyingN: number;
+  /** The copy's bodies (a pool that only grows). */
+  pool: Free[];
   /** The copy's signature after each step. */
   sigPos: Float64Array;
   sigSys: Float64Array;
@@ -104,6 +108,8 @@ export type Foresight = {
   crowdOn: boolean;
   systems: readonly StarSystem[];
   random: () => number;
+  /** Steps flown in all (a check divides what was allocated by it). */
+  flown: number;
   /** A step's cost lately, ms (a slice stops when the next would go over the budget). */
   cost: number;
 };
@@ -126,7 +132,9 @@ export function newForesight(): Foresight {
     tPer: 0,
     lastT: Number.NaN,
     about: false,
-    ids: new Set(),
+    flying: new Uint8Array(1024),
+    flyingN: 0,
+    pool: [],
     sigPos: new Float64Array(RING),
     sigSys: new Float64Array(RING),
     sigAlive: new Int32Array(RING),
@@ -138,6 +146,7 @@ export function newForesight(): Foresight {
     systems: [],
     random: () => 0.5,
     cost: 0,
+    flown: 0,
   };
   fs.sb.onCrash = (e) => hear(fs, e);
   fs.sb.crash = lumpsCrash(() => fs.crowdOn);
@@ -174,11 +183,11 @@ function hear(fs: Foresight, e: CrashEvent): void {
 }
 
 /** A signature of a sandbox: where the bodies flown are, how many of them live, the next number, the systems. */
-function sign(sb: Sandbox, ids: ReadonlySet<number>, count: number, out: { pos: number; sys: number; alive: number; next: number }): void {
+function sign(sb: Sandbox, flying: Uint8Array, count: number, out: { pos: number; sys: number; alive: number; next: number }): void {
   let pos = 0;
   let alive = 0;
   for (const b of sb.free) {
-    if (!b.alive || b.id === undefined || !ids.has(b.id)) continue;
+    if (!b.alive || b.id === undefined || b.id >= flying.length || flying[b.id] === 0) continue;
     pos += b.x + b.y * 1.3 + b.z * 1.7;
     alive += 1;
   }
@@ -194,7 +203,7 @@ function sign(sb: Sandbox, ids: ReadonlySet<number>, count: number, out: { pos: 
 const sig = { pos: 0, sys: 0, alive: 0, next: 0 };
 
 function put(fs: Foresight, at: number): void {
-  sign(fs.sb, fs.ids, fs.count, sig);
+  sign(fs.sb, fs.flying, fs.count, sig);
   const i = at % RING;
   fs.sigPos[i] = sig.pos;
   fs.sigSys[i] = sig.sys;
@@ -210,15 +219,56 @@ function choose(L: Look, out: Free[]): boolean {
     for (const b of free) if (b.alive) out.push(b);
     return false;
   }
-  const seen = new Set<Free>();
-  for (const b of free) if (b.alive && b.id !== undefined && L.looked.includes(b.id) && out.length < FLY_MOST) (out.push(b), seen.add(b));
+  taken.clear();
+  nearby.length = 0;
+  const looked = L.looked();
+  for (const b of free) {
+    if (b.alive && b.id !== undefined && looked.includes(b.id) && out.length < FLY_MOST) {
+      out.push(b);
+      taken.add(b);
+    }
+  }
   const c = L.camera;
-  const near = free.filter((b) => b.alive && !seen.has(b) && (b.x - c.x) ** 2 + (b.y - c.y) ** 2 + (b.z - c.z) ** 2 <= FLY_NEAR * FLY_NEAR).sort((p, q) => q.m - p.m);
-  for (const b of near) if (out.length < FLY_MOST) out.push(b);
+  for (const b of free) if (b.alive && !taken.has(b) && (b.x - c.x) ** 2 + (b.y - c.y) ** 2 + (b.z - c.z) ** 2 <= FLY_NEAR * FLY_NEAR) nearby.push(b);
+  nearby.sort(byMass);
+  for (let i = 0; i < nearby.length && out.length < FLY_MOST; i += 1) out.push(nearby[i]);
+  nearby.length = 0;
+  taken.clear();
   return true;
 }
 
 const picked: Free[] = [];
+const taken = new Set<Free>();
+const nearby: Free[] = [];
+const byMass = (p: Free, q: Free): number => q.m - p.m;
+
+function blank(): Free {
+  return { kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, m: 0, r: 0, tone: 0, heat: 0, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+}
+
+/** A copy of a body into a pooled one (every field, the number and the planet it came from too). */
+function copyFree(to: Free, from: Free): void {
+  to.kind = from.kind;
+  to.x = from.x;
+  to.y = from.y;
+  to.z = from.z;
+  to.vx = from.vx;
+  to.vy = from.vy;
+  to.vz = from.vz;
+  to.m = from.m;
+  to.r = from.r;
+  to.tone = from.tone;
+  to.heat = from.heat;
+  to.lx = from.lx;
+  to.ly = from.ly;
+  to.lz = from.lz;
+  to.alive = from.alive;
+  to.sx = from.sx;
+  to.sy = from.sy;
+  to.sr = from.sr;
+  to.id = from.id;
+  to.from = from.from;
+}
 
 /** Starts a flight from the real world as it is now. */
 function begin(fs: Foresight, L: Look): void {
@@ -260,22 +310,31 @@ function begin(fs: Foresight, L: Look): void {
   s.sparkNext = 0;
   s.flashes.length = 0;
   fs.about = choose(L, picked);
-  fs.ids.clear();
+  fs.flying.fill(0);
+  fs.flyingN = 0;
+  let top = 0;
+  for (let i = 0; i < picked.length; i += 1) if ((picked[i].id ?? 0) > top) top = picked[i].id ?? 0;
+  if (top >= fs.flying.length) fs.flying = new Uint8Array((top + 1) * 2);
   s.free.length = picked.length;
   for (let i = 0; i < picked.length; i += 1) {
-    const copy = { ...picked[i] };
+    const copy = fs.pool[i] ?? (fs.pool[i] = blank());
+    copyFree(copy, picked[i]);
     s.free[i] = copy;
-    if (copy.id !== undefined) fs.ids.add(copy.id);
+    if (copy.id !== undefined) {
+      fs.flying[copy.id] = 1;
+      fs.flyingN += 1;
+    }
   }
-  fs.hearts.length = 0;
-  for (const h of L.hearts) fs.hearts.push(h);
+  fs.hearts.length = L.hearts.length;
+  for (let i = 0; i < L.hearts.length; i += 1) fs.hearts[i] = L.hearts[i];
+  picked.length = 0;
   put(fs, 0);
 }
 
 /** Whether the real world is where the copy was at the same step. */
 function same(fs: Foresight, L: Look): boolean {
   if (fs.dt !== L.dt || fs.count !== L.count || fs.shown !== L.shown || fs.pull !== L.pull || fs.crowdOn !== L.crowdOn) return false;
-  sign(L.sb, fs.ids, L.count, sig);
+  sign(L.sb, fs.flying, L.count, sig);
   const i = fs.real % RING;
   if (sig.alive !== fs.sigAlive[i] || sig.next !== fs.sigNext[i]) return false;
   const tol = fs.about ? SAME_ABOUT : SAME;
@@ -316,6 +375,7 @@ export function stepForesight(fs: Foresight, L: Look): void {
     const t = L.t + (fs.k + 1 - fs.real) * fs.tPer;
     stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt, fs.pull, fs.random);
     fs.k += 1;
+    fs.flown += 1;
     put(fs, fs.k);
     flown += 1;
   } while (flown < want && L.clock() - from + fs.cost < BUDGET_MS);

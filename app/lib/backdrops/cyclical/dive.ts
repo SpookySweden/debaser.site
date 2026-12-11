@@ -11,8 +11,9 @@ import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type 
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
+import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
-import { comingOf, dropForesight, newForesight, stepForesight, type Foresight } from './foresee';
+import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
@@ -139,7 +140,7 @@ export type OmegaState = {
   marksAt?: number;
   marksSent?: string;
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
-  foresee?: Foresight;
+  foresee?: Foresight & { look?: Look };
   aimIn?: number;
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
@@ -1270,27 +1271,44 @@ function lookedAt(state: OmegaState, galaxy: StarState): string[] {
 
 const marked: Projected = { sx: 0, sy: 0, depth: 0 };
 
+/** The numbers of the free bodies looked at. */
+function lookedIds(state: OmegaState, galaxy: StarState): number[] {
+  return lookedAt(state, galaxy).filter((k) => k.startsWith('f')).map((k) => Number(k.slice(1)));
+}
+
 /** CRASH MARKS (X2): after the galaxy's step, one frame of the scratch flight that finds the crashes to come; and the held body's line's end. */
 function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: ReturnType<typeof CROWD_OF.get>): void {
-  const fs = (state.foresee ??= newForesight());
+  const fore = (state.foresee ??= newForesight());
   const log = CRASHES_OF.get(galaxy);
-  if (log === undefined) return dropForesight(fs);
-  stepForesight(fs, {
+  if (log === undefined) return dropForesight(fore);
+  const look = (fore.look ??= {
     sb: galaxy.sb,
     systems: galaxy.systems,
-    count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)),
-    shown: Math.round(gv.planets as number),
-    pull: gv.pull as number,
-    t: simTime(galaxy),
-    dt: aimStep(galaxy, gv) * 2,
-    crowdOn: crowd?.on === true,
-    hearts: heartsOf(galaxy),
-    looked: lookedAt(state, galaxy).filter((k) => k.startsWith('f')).map((k) => Number(k.slice(1))),
+    count: 0,
+    shown: 0,
+    pull: 0,
+    t: 0,
+    dt: 0,
+    crowdOn: false,
+    hearts: [],
+    looked: () => lookedIds(state, galaxy),
     camera: galaxy.camera,
     log,
-    rushing: galaxy.rushing,
     clock: () => CYCLICAL_CLOCK.perf(),
   });
+  look.sb = galaxy.sb;
+  look.systems = galaxy.systems;
+  look.count = Math.min(galaxy.systems.length, Math.round(gv.systems as number));
+  look.shown = Math.round(gv.planets as number);
+  look.pull = gv.pull as number;
+  look.t = simTime(galaxy);
+  look.dt = aimStep(galaxy, gv) * 2;
+  look.crowdOn = crowd?.on === true;
+  look.hearts = heartsOf(galaxy);
+  look.camera = galaxy.camera;
+  look.log = log;
+  look.rushing = galaxy.rushing;
+  stepForesight(fore, look);
   const ap = state.aimPath;
   state.aimIn = ap === undefined || ap === null ? undefined : ap.points * AIM_EVERY * aimStep(galaxy, gv);
 }
@@ -1356,7 +1374,7 @@ function marksOmega(state: OmegaState): unknown {
     looked: lookedAt(state, galaxy),
     memory: log.memory,
   });
-  const marks = [];
+  const marks: MarkOut[] = [];
   for (const m of shown) {
     project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
