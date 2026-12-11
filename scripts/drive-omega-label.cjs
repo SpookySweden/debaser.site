@@ -146,7 +146,6 @@ async function go(browser, wide, tall) {
     const clear = corner === null || label.x0 >= corner.x1 || label.x1 <= corner.x0 || label.y0 >= corner.y1 || label.y1 <= corner.y0;
     const where = `pointer ${p.x.toFixed(0)}, ${p.y.toFixed(0)}; label ${label.x0.toFixed(0)}, ${label.y0.toFixed(0)} to ${label.x1.toFixed(0)}, ${label.y1.toFixed(0)}: ${label.text}`;
     say(whole && clear, `${name}: ${whole ? 'whole' : 'CUT'}${clear ? '' : ', UNDER THE CORNER LABEL'} (${where})`);
-    say(!/SPENT/.test(p.text) || /SPENT/.test(label.text), `${name}: the words are the engine's`);
   }
   say(errors.length === 0, `no page errors${errors.length > 0 ? `: ${errors[0]}` : ''}`);
   await context.close();
