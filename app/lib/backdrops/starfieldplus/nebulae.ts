@@ -16,6 +16,7 @@
 import { dye, mix, wheel, type DYES, type Palette } from '../engine';
 import { seeded, type Camera } from './universe';
 import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
+import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
 
 type DyeName = (typeof DYES)[number];
 
@@ -66,7 +67,7 @@ export type CloudLook = {
   endCells: number;
   /** The sun followed, and how far its planets go: the gas round it, as you see it, takes its colour, and thins before its planets. */
   sun?: { x: number; y: number; z: number; reach: number; colour: number } | null;
-  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): a lit cloud's heart takes the colour of the brightest one in it. */
+  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): the four nearest a cloud light it, each round its own place in its own colour (LIVING SKY part 6); the brightest in it blows its hollow. */
   suns?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number; readonly radius: number; readonly heat: number }>;
   sunColour?: (k: number) => number;
   /**
@@ -74,6 +75,8 @@ export type CloudLook = {
    * `skyZ`, as `skyFrom` works them out; all noughts: the dark), and the hole. Clouds behind it are bent round it.
    */
   sky?: { x: Float32Array; y: Float32Array; z: Float32Array; hole: { readonly ex: number; readonly ey: number; readonly ez: number; readonly distance: number; readonly ring: number; readonly edge: number } } | null;
+  /** LIVING SKY part 6: the novas lighting the gas (`./gaslight.ts`; `sim.ts` starts and steps them). A cloud a shell is in is worked afresh each picture. */
+  novas?: Novas | null;
 };
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
@@ -298,6 +301,11 @@ const CORNER = Uint8Array.from({ length: 64 }, (_, n) => {
 
 /** A cloud's three colours, as red, green and blue from 0 to 1, for these settings. */
 const threeInks = new Float32Array(9);
+/** LIVING SKY part 6: the suns lighting the cloud being laid, their colours (red, green, blue, 0 to 1, each), and what they and the novas do at a sample. */
+const litBy = newSunSet();
+const litInks = new Float32Array(GL.most * 3);
+const sunLight = newSunLight();
+const novaHere = newNovaAt();
 function inksOf(cloud: Cloud, look: CloudLook): void {
   const { palette, colours } = look;
   for (let n = 0; n < 3; n += 1) {
@@ -350,7 +358,21 @@ function alike(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
   const k = last;
   const sky = look.sky === undefined || look.sky === null ? 0 : 1;
   const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
-  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02;
+  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
+}
+
+/** Whether a nova's shell (LIVING SKY part 6) is passing through any of the clouds: then the gas is worked afresh each picture till it has gone. */
+function shellIn(novas: Novas | null | undefined, clouds: readonly Cloud[]): boolean {
+  if (novas === undefined || novas === null) return false;
+  for (const v of novas.list) {
+    if (v.age >= GL.life) continue;
+    const radius = GL.speed * v.age;
+    for (const c of clouds) {
+      const d = Math.hypot(c.x - v.x, c.y - v.y, c.z - v.z);
+      if (d < radius + GL.thick / 2 + c.reach && d > radius - GL.thick / 2 - c.reach) return true;
+    }
+  }
+  return false;
 }
 
 /** How far each little square of the gas last worked out is from where it is seen now, in cells (`movedBy`); and, for each of its samples, one over how far off its gas is. */
@@ -678,6 +700,20 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
     sunG = ((colour >>> 8) & 255) / 255;
     sunB = ((colour >>> 16) & 255) / 255;
   }
+  // LIVING SKY part 6: the (up to four) shown suns nearest it light it, each round its own place in its own colour
+  // (`./gaslight.ts`), in place of the one brightest's colour; a dark one none. The novas, where there are any.
+  const sunColour = look.sunColour;
+  const lit = dark || look.suns === undefined || sunColour === undefined ? null : pickSuns(cloud, look.suns, (k) => sunColour(k) !== 0, litBy);
+  if (lit !== null) {
+    for (let n = 0; n < lit.n; n += 1) {
+      const colour = sunColour!(lit.k[n]);
+      litInks[n * 3] = (colour & 255) / 255;
+      litInks[n * 3 + 1] = ((colour >>> 8) & 255) / 255;
+      litInks[n * 3 + 2] = ((colour >>> 16) & 255) / 255;
+    }
+  }
+  const suns = lit !== null && lit.n > 0 ? lit : null;
+  const novas = !dark && look.novas !== undefined && look.novas !== null && look.novas.list.length > 0 ? look.novas : null;
   // The hollow a sun has blown in it, seen clear round that sun: the sun you follow's (a great one if it is in this cloud or close
   // by, else clear of its planets and no more), else the brightest's there is in it.
   let [sunX, sunY, hollow] = [0, 0, 0];
@@ -859,16 +895,49 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       let hue = clamp01(tint * 0.85 + glow * 0.4 - 0.12 + facing * 0.3);
       hue -= Math.max(0, hue - 0.4) * far;
       // Its heart, round the sun in it, in that sun's colour.
-      const own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
-      const bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
+      let own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
+      let bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
       const keep = 1 - Math.min(0.8, thick * 0.85);
       const k = hue < 0.5 ? hue * 2 : hue * 2 - 1;
       let r = hue < 0.5 ? r0 + (r1 - r0) * k : r1 + (r2 - r1) * k;
       let g = hue < 0.5 ? g0 + (g1 - g0) * k : g1 + (g2 - g1) * k;
       let bl = hue < 0.5 ? b0 + (b1 - b0) * k : b1 + (b2 - b1) * k;
-      r += (sunR - r) * own;
-      g += (sunG - g) * own;
-      bl += (sunB - bl) * own;
+      let [tr, tg, tb] = [sunR, sunG, sunB];
+      // (Where this sample's gas is, in the galaxy.)
+      const px = camera.x + deep * dx;
+      const py = camera.y + deep * dy;
+      const pz = camera.z + deep * dz;
+      if (suns !== null) {
+        // Each sun near it lends this sample its colour, as near as it is to that sun.
+        lightAt(suns, px, py, pz, sunLight);
+        if (sunLight.amount > 0) {
+          [tr, tg, tb] = [0, 0, 0];
+          for (let n = 0; n < suns.n; n += 1) {
+            const s = sunLight.share[n];
+            tr += s * litInks[n * 3];
+            tg += s * litInks[n * 3 + 1];
+            tb += s * litInks[n * 3 + 2];
+          }
+        }
+        own = Math.max(sunLight.amount, edge * 0.75) * (1 - far);
+      }
+      r += (tr - r) * own;
+      g += (tg - g) * own;
+      bl += (tb - bl) * own;
+      if (novas !== null) {
+        // A nova's shell brightens and whitens it as it passes; after, the gas round the star keeps the nova's colour a while.
+        novaAt(novas, px, py, pz, novaHere);
+        if (novaHere.of >= 0) {
+          const c = novas.list[novaHere.of].colour;
+          r += ((c & 255) / 255 - r) * novaHere.glow;
+          g += (((c >>> 8) & 255) / 255 - g) * novaHere.glow;
+          bl += (((c >>> 16) & 255) / 255 - bl) * novaHere.glow;
+        }
+        r += (1 - r) * novaHere.white;
+        g += (1 - g) * novaHere.white;
+        bl += (1 - bl) * novaHere.white;
+        bright *= novaHere.boost;
+      }
       red[at] = red[at] * keep + r * bright;
       green[at] = green[at] * keep + g * bright;
       blue[at] = blue[at] * keep + bl * bright;
