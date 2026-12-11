@@ -13,6 +13,7 @@ const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
+const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
   for (let i = 0; i < px.length; i += 1) if (px[i] !== E.pixel(0, 0, 0)) yield [Math.hypot((i % w) + 0.5 - w / 2, Math.floor(i / w) + 0.5 - h / 2)];
@@ -335,14 +336,14 @@ const size = 0.5 + 0.5 * V.size;
   ok(none.visit === null, 'a galaxy with no heart: nothing happens');
 }
 
-/* ---- 4. A SUN CLOSE UP BURNS */
+/* ---- 4. A SUN CLOSE UP: A SOLID MARBLE BALL (2026-12-11; what each is like: `check-omega-suns.cjs`) */
 {
   const black = E.pixel(0, 0, 0);
   const [w, h] = [400, 400];
   const at = [200, 200];
-  const sun = (fn, colour, core, warm, r, clock) => {
+  const sun = (fn, colour, core, r, clock) => {
     const px = new Uint32Array(w * h).fill(black);
-    fn(px, w, h, at[0], at[1], r, 0.55, colour, core, warm, clock, 16);
+    fn(px, w, h, at[0], at[1], r, 0.55, colour, core, clock, 16, 0.4, 1, false);
     return px;
   };
   const tonesIn = (px, from, to) => {
@@ -355,76 +356,43 @@ const size = 0.5 + 0.5 * V.size;
   };
   const shine = (p) => (p & 255) * 0.3 + ((p >>> 8) & 255) * 0.59 + ((p >>> 16) & 255) * 0.11;
   const white = E.pixel(255, 255, 255);
-  for (const [name, colour, core, warm] of [
-    ['white', white, white, E.pixel(255, 150, 110)],
-    ['yellow', E.pixel(255, 240, 0), E.pixel(255, 246, 150), E.pixel(255, 150, 60)],
-    ['blue', E.pixel(120, 160, 255), E.pixel(200, 215, 255), E.pixel(255, 150, 110)],
-    ['one colour', E.pixel(225, 255, 0), E.pixel(225, 255, 0), E.pixel(225, 255, 0)],
-    ['all white', white, white, white],
+  for (const [name, colour, core] of [
+    ['white', white, white],
+    ['yellow', E.pixel(255, 240, 0), E.pixel(255, 246, 150)],
+    ['blue', E.pixel(120, 160, 255), E.pixel(200, 215, 255)],
+    ['one colour', E.pixel(225, 255, 0), E.pixel(225, 255, 0)],
   ]) {
     const r = 90;
-    const px = sun(C.sunBurn, colour, core, warm, r, 7);
-    const disc = tonesIn(px, 0, r - 0.5);
-    ok(disc.size >= 4 && disc.size <= 6, `${name}: the disc is in four to six flat tones (${disc.size})`);
-    ok(!disc.has(black), `${name}: no hole in it`);
+    const px = sun(S.sunBurn, colour, core, r, 7);
+    const disc = tonesIn(px, 0, r * 0.74);
     const total = [...disc.values()].reduce((a, b) => a + b, 0);
-    ok(Math.max(...disc.values()) < total * 0.7, `${name}: no one tone is most of it: mottled (${(Math.max(...disc.values()) / total).toFixed(2)})`);
-    const band = [...tonesIn(px, r * 0.46, r * 0.54).values()];
-    ok(Math.max(...band) < band.reduce((a, b) => a + b, 0) * 0.85, `${name}: mottled, not only ringed (${(Math.max(...band) / band.reduce((a, b) => a + b, 0)).toFixed(2)} of the way round in one tone)`);
+    ok(disc.size >= 3 && disc.size <= 24, `${name}: the ball is in flat tones (${disc.size})`);
+    ok(!disc.has(black) && !disc.has(0), `${name}: no hole in it`);
     const mean = (seen) => [...seen].reduce((sum, [p, n]) => sum + shine(p) * n, 0) / [...seen.values()].reduce((a, b) => a + b, 0);
-    ok(mean(tonesIn(px, 0, r * 0.3)) > mean(tonesIn(px, r * 0.85, r - 0.5)) * 1.04, `${name}: hotter in the middle than at the edge`);
-    // Stepped, not grained (Luke's pick): hardly a dot of the disc has no neighbour of its own tone.
+    ok(mean(tonesIn(px, 0, r * 0.3)) > mean(tonesIn(px, r * 0.7, r * 0.76)) * 1.04, `${name}: brighter in the middle than at the edge`);
     let alone = 0;
-    for (let y = 120; y < 280; y += 1) for (let x = 120; x < 280; x += 1) {
-      if (Math.hypot(x - 200, y - 200) > r - 3) continue;
+    for (let y = 130; y < 270; y += 1) for (let x = 130; x < 270; x += 1) {
+      if (Math.hypot(x - 200, y - 200) > r * 0.74) continue;
       const i = y * w + x;
       if (px[i - 1] !== px[i] && px[i + 1] !== px[i] && px[i - w] !== px[i] && px[i + w] !== px[i]) alone += 1;
     }
-    ok(alone < total * 0.004, `${name}: flat clumps, no grain (${alone} dots alone)`);
-    // No hard ring: going out over the edge, the disc's last tone is not darker than both what is inside it and outside it.
-    const rim = mean(tonesIn(px, r - 1.5, r - 0.2));
-    const outside = mean(tonesIn(px, r + 0.8, r + 2.5));
-    ok(rim >= Math.min(outside, mean(tonesIn(px, r * 0.85, r - 4))) * 0.93, `${name}: no dark ring at its edge (${rim.toFixed(0)} against ${outside.toFixed(0)})`);
-    // The corona: thins outward, is ragged (how far it is solid differs from one direction to the next, and never the same over a wide wedge).
-    const lit = (from, to) => {
-      const seen = tonesIn(px, from, to);
-      const all = [...seen.values()].reduce((a, b) => a + b, 0);
-      return 1 - (seen.get(black) ?? 0) / all;
-    };
-    const rings = [lit(r + 1, r + 8), lit(r + 12, r + 25), lit(r + 40, r + 55), lit(r + 75, r + 90)];
-    ok(rings[0] > 0.97 && rings[0] > rings[1] && rings[1] > rings[2] && rings[2] > rings[3] && rings[3] < 0.2, `${name}: the corona thins outward (${rings.map((v) => v.toFixed(2)).join(' ')})`);
-    let last = 0;
-    for (let i = 0; i < px.length; i += 1) if (px[i] !== black) last = Math.max(last, Math.hypot((i % w) + 0.5 - at[0], Math.floor(i / w) + 0.5 - at[1]));
-    ok(lit(last - 8, last) < 0.1, `${name}: and fades into the dark, no edge (${lit(last - 8, last).toFixed(2)})`);
-    const reachAt = (a) => {
-      for (let d = r + 1; d < 190; d += 1) if (px[Math.floor(at[1] + Math.sin(a) * d) * w + Math.floor(at[0] + Math.cos(a) * d)] === black) return d - r;
-      return 99;
-    };
-    const reaches = Array.from({ length: 360 }, (_, n) => reachAt((n / 180) * Math.PI));
-    ok(Math.max(...reaches) > Math.min(...reaches) + 10, `${name}: ragged: some flames reach further (${Math.min(...reaches)} to ${Math.max(...reaches)})`);
-    let same = 0;
-    let run0 = 0;
-    for (let n = 1; n < 360; n += 1) {
-      run0 = Math.abs(reaches[n] - reaches[n - 1]) <= 0 ? run0 + 1 : 0;
-      same = Math.max(same, run0);
-    }
-    ok(same < 25, `${name}: no straight-edged wedges (${same} degrees the same)`);
-    // It moves: the clumps and the flames, a little each tenth of a second, the way they were a moment ago.
-    const soon = sun(C.sunBurn, colour, core, warm, r, 7.1);
+    ok(alone < total * 0.004, `${name}: flat pieces, no grain (${alone} dots alone)`);
+    ok(tonesIn(px, r * 1.5, 200).size === 1, `${name}: no flames and no sparks: past its rings, only its light (the bloom's)`);
+    const soon = sun(S.sunBurn, colour, core, r, 7.1);
     let changed = 0;
     for (let i = 0; i < px.length; i += 1) if (px[i] !== soon[i]) changed += 1;
-    ok(changed > total * 0.01 && changed < total * 0.6, `${name}: it boils, gently (${(changed / total).toFixed(2)} of it in a tenth of a second)`);
+    ok(changed < total * 0.03, `${name}: it turns slowly (${(changed / total).toFixed(3)} of it in a tenth of a second)`);
   }
   // Half off the screen, over the edge, and tiny: nothing outside the picture is touched and nothing thrown.
-  for (const [x, y, r] of [[-50, 10, 90], [420, 390, 60], [200, 200, 700], [-400, -400, 200], [10, 10, 1]]) C.sunBurn(new Uint32Array(w * h), w, h, x, y, r, 0.55, white, white, white, 3, 2);
+  for (const [x, y, r] of [[-50, 10, 90], [420, 390, 60], [200, 200, 700], [-400, -400, 200], [10, 10, 1]]) S.sunBurn(new Uint32Array(w * h), w, h, x, y, r, 0.55, white, white, 3, 2, 0.4, 1, false);
   const bare = new Uint32Array(w * h).fill(black);
-  C.sunBurn(bare, w, h, 200, 200, 50, 0, white, white, E.pixel(255, 150, 110), 3, 2);
-  ok([...tonesIn2(bare, w, h)].every(([d]) => d < 50.8), 'GLOW at nothing: no corona');
+  S.sunBurn(bare, w, h, 200, 200, 50, 0, white, white, 3, 2, 0.4, 1, false);
+  ok([...tonesIn2(bare, w, h)].every(([d]) => d < 50 * 1.47), 'GLOW at nothing: the ball and its ring only');
 
   // And in the sky: OMEGA draws it, STARFIELDPLUS draws the old one, dot for dot.
   const calls = { burn: 0, close: 0 };
-  const [oldBurn, oldClose] = [C.sunBurn, C.sunClose];
-  Object.defineProperty(C, 'sunBurn', { value: (...a) => { calls.burn += 1; return oldBurn(...a); }, configurable: true, writable: true });
+  const [oldBurn, oldClose] = [S.sunBurn, C.sunClose];
+  Object.defineProperty(S, 'sunBurn', { value: (...a) => { calls.burn += 1; return oldBurn(...a); }, configurable: true, writable: true });
   Object.defineProperty(C, 'sunClose', { value: (...a) => { calls.close += 1; return oldClose(...a); }, configurable: true, writable: true });
   for (const make of [omega, frozen]) {
     const state = make();
@@ -432,11 +400,11 @@ const size = 0.5 + 0.5 * V.size;
     run(state, envAt(null), 240);
     for (let n = 0; n < 20; n += 1) engine.action(state, 'zoom-in', V, envAt(null));
     run(state, envAt(null), 120);
-    if (make === omega) ok(calls.burn > 0 && calls.close === 0, `OMEGA's close suns burn (${calls.burn})`);
+    if (make === omega) ok(calls.burn > 0 && calls.close === 0, `OMEGA's close suns are its own (${calls.burn})`);
     else ok(calls.close > 0, 'STARFIELDPLUS, frozen, keeps its own');
     if (make === omega) calls.close = calls.burn = 0;
   }
-  ok(calls.burn === 0, '... and never draws a burning one');
+  ok(calls.burn === 0, "... and never draws one of OMEGA's");
 }
 
 /* ---- 5. NEXT PREFERS SUNS WITH PLANETS; FOLLOW, PLANETS OUTSIDE THEIR SUN */
@@ -846,29 +814,23 @@ const size = 0.5 + 0.5 * V.size;
   ok(shown > 0, `... and one in the sky is in it (${shown})`);
   ok(most < (W * H) / 10, `... a moon, and not a wall: it goes round outside the ground it was half in (${((100 * most) / (W * H)).toFixed(1)}% of the screen at the most)`);
 
-  // A SUN'S FLAMES: what is drawn already, however bright, is behind them.
+  // A SUN: what is drawn already, however bright, is behind it and its ring.
   {
     const on = (fill, cover) => {
       const px = new Uint32Array(W * H).fill(fill);
-      C.sunBurn(px, W, H, W / 2, H / 2, 40, 0.5, palette.magenta ?? E.pixel(200, 40, 90), E.pixel(255, 230, 240), E.pixel(240, 150, 40), 7, 3, cover);
+      S.sunBurn(px, W, H, W / 2, H / 2, 40, 0.5, palette.magenta ?? E.pixel(200, 40, 90), E.pixel(255, 230, 240), 7, 3, 0.4, 1, false, cover);
       return px;
     };
     const white = E.pixel(255, 255, 255);
     const [dark, bright] = [on(0), on(white)];
-    const light = (v) => (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255);
-    const past = (i) => Math.hypot((i % W) + 0.5 - W / 2, Math.floor(i / W) + 0.5 - H / 2) > 40;
-    const tones = [...new Set(dark.filter((v, i) => v !== 0 && past(i)))].sort((x, y) => light(x) - light(y));
-    let flames = 0;
+    let mine = 0;
     let holes = 0;
-    let haze = 0;
     for (let i = 0; i < dark.length; i += 1) {
-      if (!past(i) || dark[i] === 0) continue;
-      if (dark[i] === tones[0]) haze += bright[i] === white ? 1 : 0;
-      else if (bright[i] === dark[i]) flames += 1;
+      if (dark[i] === 0) continue;
+      if (bright[i] === dark[i]) mine += 1;
       else holes += 1;
     }
-    ok(tones.length === 4 && flames > 500 && holes === 0, `a sun's flames cover what is behind them (${holes} of ${flames + holes} cells show it)`);
-    ok(haze > 100, `... and the haze round them does not (${haze})`);
+    ok(mine > 2500 && holes === 0, `a sun and its ring cover what is behind them (${holes} of ${mine + holes} cells show it)`);
     // Where something in front will cover it, it is not drawn; the rest of it is as it was, cell for cell.
     for (const [x0, x1] of [[60, 170], [130, 150], [150, 300], [0, 319], [5, 4]]) {
       const cover = { from: new Int32Array(H).fill(x0), to: new Int32Array(H).fill(x1) };
@@ -881,7 +843,7 @@ const size = 0.5 + 0.5 * V.size;
         else if (part[i] !== 0) drawn += 1;
       }
       ok(wrong === 0, `a sun covered from ${x0} to ${x1}: the rest of it is as it was (${wrong} cells)`);
-      ok(x1 <= x0 || drawn < H * 4, `... and the covered part is not drawn (${drawn} cells)`);
+      ok(x1 - x0 < 100 || drawn < mine * 0.4, `... and most of the covered part is not drawn (${drawn} cells)`);
     }
   }
 

@@ -4,7 +4,9 @@ import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose, type Cover } from './closeup';
+import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
+import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
+import { sunBurn, sunEdge, type Cover } from './suns';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
@@ -2450,20 +2452,6 @@ const STAR_HEAT_OF = [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3
 const heatDyes = new Uint32Array(STAR_HEAT.length);
 const GLINT = 0.975;
 
-/** The dyes a theme repaints, and the one among them most like fire (`sunBurn`'s edge). */
-const FIRE: readonly DyeName[] = ['tangerine', 'salmon', 'coral', 'orchid', 'light-blue', 'brilliant-pink', 'mint'];
-function warmest(palette: Palette): number {
-  let best = dye(palette, FIRE[0]);
-  let most = -Infinity;
-  for (const name of FIRE) {
-    const c = dye(palette, name);
-    const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
-    const fire = r - Math.abs(g - r * 0.5) - b * 0.6;
-    if (fire > most) [best, most] = [c, fire];
-  }
-  return best;
-}
-
 /** A 4 x 4 ordered dither: which cells of a faint glow are lit. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -2810,6 +2798,8 @@ function depthBehind(camera: Camera, x: number, y: number, z: number, depth: num
   return hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth;
 }
 
+/** THE BLOOM: how much of its sun's colour a planet's or a moon's lit side takes (its lit edge takes more: `sunEdge`). */
+const SUN_TINT = 0.03;
 /** The planet followed hides the cells well inside its edge, once it is this many cells across its radius. */
 const COVER_FROM = 24;
 const COVER_IN = 0.97;
@@ -2913,8 +2903,6 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const sunColour = (heat: number, tone: number) => (chosen === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
   const planetColour = (tone: number) => (chosen === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   const white = dye(palette, 'white');
-  // What a pale sun cools to: the most like fire of the colours this sky has.
-  const warm = chosen === 'white' ? white : warmest(palette);
   const size = 0.5 + 0.5 * num(values, 'size');
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
@@ -3153,6 +3141,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), settled(state.outer.p), farGround, white, grainInks);
     }
   }
+  const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
+  if (blooming) bloomStart(w, h);
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
     const how = sb.how[k];
@@ -3168,6 +3158,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
     project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
+    // THE BLOOM: its sun's colour, as the glow of its whole system, whether or not the sun itself is in view.
+    if (blooming) bloomSun(camera, w, h, bx, by, bz, Math.max(system.reach, 6), system.radius, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
     // Behind the camera and not reaching round it, or too far: not drawn.
     if (depth < -system.reach || depth > farSys) {
@@ -3323,7 +3315,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // Toward its sun, in the camera's frame.
       const tx = -at.x, ty = -at.y, tz = -at.z;
       const length = Math.hypot(tx, ty, tz) || 1;
-      const col = planetColour(planet.tone);
+      // THE BLOOM: what its sun shines on takes a little of the sun's own colour (never its night).
+      const hue = planetColour(planet.tone);
+      const col = blooming ? mix(hue, sunCol, SUN_TINT) : hue;
       s.kind[drawn] = 1;
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
@@ -3331,7 +3325,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.depth[drawn] = followed ? where.depth : depthBehind(camera, px, py, pz, where.depth);
       s.rad[drawn] = rad;
       s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
-      s.night[drawn] = mix(black, col, 0.22 * fade);
+      s.night[drawn] = mix(black, hue, 0.22 * fade);
       if (away < LIMB_FROM) {
         // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
         // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
@@ -3404,7 +3398,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         // B9: a moon whose middle is behind the followed planet's sphere goes down before it (the planet covers what it hides).
         s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
         s.rad[drawn] = (moon.radius * size * focal) / where.depth;
-        s.colour[drawn] = mix(black, mcol, 0.85 * fade);
+        s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
         s.night[drawn] = mix(black, mcol, 0.18 * fade);
         s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
         s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
@@ -3563,7 +3557,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], warm, state.clock, s.which[n], front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
+        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], state.systems[s.which[n]].heat * cool, state.systems[s.which[n]].radius, sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
@@ -3651,6 +3645,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
+      // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
+      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1));
       if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
@@ -3730,6 +3726,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   keepGlow(state, values, pixels, airy);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+  // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
+  // never keeps it.
+  if (blooming) {
+    bloomKeepNone(h);
+    for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && s.rad[n] >= 1.5) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : s.rad[n]);
+    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null);
+  }
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
 }
