@@ -118,6 +118,14 @@ artwork in, with drawings and palettes kept for each person on SERVER and autosa
   near-pair colours exact, where the old quantize shifted them; sheet JSON; switch rule; hard copy; see-through over 256), `scripts/
   drive-animate.cjs --only pixel4` (28 checks: 4X blocks, GIF pixels, sheet rects, 1X round trip after a reload byte for byte, the
   slot list's name and size, the switch both ways, the copy, 2048 timing), each red on a planted bug first.
+- **Push 5, the mock side (stages A to D), live 8a8ab525 (read 2026-12-11 05:52Z), switched off for everyone** until
+  `NEXT_PUBLIC_ANIMATE_DATA_SOURCE` says `supabase`. Unlike the table: the files are `server-copy.ts` (pure: parts named by SHA-256, gzipped
+  JSON, a manifest a version), `server-sync.ts`, `server-keeper.ts`, `server-repository.ts`, `mock-server-repository.ts`,
+  `palette-sync.ts`, `share-link.ts`, `share-player.ts`. MENU > ON THE SERVER holds this project's versions (the newest 10 and every KEPT
+  one; opening one makes a copy), KEEP THIS VERSION, SHARE LINK and the person's other server projects. The link's secret stays in the
+  browser that made it, so another browser can only make a NEW LINK. The share address sends `X-Robots-Tag: noindex, nofollow` and
+  `Cache-Control: private, no-store` (next.config.ts, that address only; both read live, and /forum gets neither). Proof:
+  `Temp/check-animate-server.cjs`, `scripts/drive-animate.cjs --only server5,palettes5,share5`. The Supabase side is its own push.
 
 ## The pixel switch on a big drawing (Q3 c, sized honestly)
 - On: the drawing tools become the pixel tools, smoothing goes off, zoom moves in whole steps; what was already drawn stays as it was

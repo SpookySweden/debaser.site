@@ -228,8 +228,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   `--only pixel3`. Push 4 live 1f54434a (served in 241cd3b5, read 2026-12-06 ~18:55Z): EXPORT in a pixel project at 1X-16X with hard
   edges, see-through by default, [ PNG ], a GIF in the drawing's exact colours, [ SPRITE SHEET ] (PNG + Aseprite-shape JSON in a zip),
   [ EXPORT FOR SLOT ] (download under the slot's file name and size); MENU > PIXEL MODE ON / OFF on drawings (to 512 at once; 513-2048
-  asks MAKE A PIXEL COPY 1/2 1/4 1/8 or KEEP THIS SIZE; over 2048 only the copy). Drive `--only pixel4`. Next: push 5 (server copies,
-  SHARE LINK) has Luke's OK in principle; its migration plan goes to Luke through the coordinator first.
+  asks MAKE A PIXEL COPY 1/2 1/4 1/8 or KEEP THIS SIZE; over 2048 only the copy). Drive `--only pixel4`. Push 5, the mock side, live 8a8ab525
+  (read 2026-12-11 05:52Z), SWITCHED OFF for everyone: `NEXT_PUBLIC_ANIMATE_DATA_SOURCE` is unset, and stays unset until the coordinator's
+  word (never "mock"), so no drawing is kept on the server yet, MENU > ON THE SERVER says it is not on for this account yet, and `/animate/share/<secret>` says SHARE
+  LINKS ARE NOT ON YET. Built behind it: every ANIMATE project kept on the server by itself when signed in, VERSIONS, MY PALETTES following
+  you, SHARE LINK with a bare player (`X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`, read live). Its tables and
+  private folder are live since 2026-12-06 (20261206185736). 98 database checks were not run before the push (no database change in it).
+  Check `Temp/check-animate-server.cjs`, drive `--only server5,palettes5,share5`. Next: the Supabase side (built on
+  `claude/pixel-door-2ea0b4`, unpushed), then the switch-on.
 - CHARACTER EVERYWHERE (R1130-68, `SPEC-character-everywhere.md`, 3 pushes): all 3 pushes live (1+2 41c37928; 3 in e089dbbd, read 2026-12-06 11:32Z; card done). On
   the board's posts, replies and USERS (full rows) a 28 px still of the person's shown character sits after their name;
   pointing plays today's greeting once (`app/lib/character/daily.ts`: the Stockholm day + the person, the same for
