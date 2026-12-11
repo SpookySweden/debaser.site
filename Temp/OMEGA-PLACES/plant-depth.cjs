@@ -26,7 +26,8 @@ const PLANTS = [
   ['no background below a rank (voids lit)', SIM, 'black: 0.5, rise: 7, floor: 0.2', 'black: -0.5, rise: 7, floor: 0.2'],
   ['the top tone a flat slab', SIM, 'rise: 7,', 'rise: 30,'],
   ['a giant a filled lamp', SIM, 'SMUDGE.swarm.density * fade * fade * Math.sqrt(fade)', '1.5'],
-  ['a giant with its old dark ring', SIM, 'SMUDGE.swarm.dim * k * k', 'k'],
+  ['a giant with its old dark ring', SIM, 'else if (k * k > BAYER[row + (x & 3)]) pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * SMUDGE.swarm.dim);', 'else pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * k);'],
+  ['a giant with a flat lit middle', SIM, 'grainOf(gy, gx, trait + 7) < 1 - q / SMUDGE.swarm.core ? middle : edge', 'q < 0.4 ? middle : edge'],
   ['every galaxy one size', SIM, 'sizes: [0.65, 1.35]', 'sizes: [1, 1]'],
 ];
 

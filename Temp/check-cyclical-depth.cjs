@@ -306,6 +306,37 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (BUR
   const rim = ring(0.8, 1);
   ok(centre > 0.35 && centre < 0.95, `a giant's middle is grains, not a filled disc (${(centre * 100).toFixed(0)}% of cells changed)`);
   ok(rim < 0.12, `and thins to almost nothing at its rim (${(rim * 100).toFixed(0)}% of cells changed)`);
+  // 7b+: thicker toward the core, and the middle is two tones of grain with no flat disc and no line where it stops.
+  const core = ring(0, 0.25);
+  const mid = ring(0.45, 0.65);
+  ok(core > mid && mid > rim + 0.1, `the swarm thickens toward the core (${(core * 100).toFixed(0)}% in the core, ${(mid * 100).toFixed(0)}% half way out, ${(rim * 100).toFixed(0)}% at the rim)`);
+  const tones = (lo2, hi2) => {
+    let light = 0;
+    let lit = 0;
+    for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
+      const d = Math.hypot(x + 0.5 - 45, y + 0.5 - 45) / 25;
+      if (d < lo2 || d >= hi2 || buf[y * bw + x] === ground) continue;
+      lit += 1;
+      if (buf[y * bw + x] !== E.pixel(200, 200, 200)) light += 1;
+    }
+    return lit > 0 ? light / lit : 0;
+  };
+  const innerTone = tones(0.1, 0.5);
+  ok(innerTone > 0.15 && innerTone < 0.9, `the middle mixes two tones of grain, not one flat disc (${(innerTone * 100).toFixed(0)}% of its grains are the lighter tone)`);
+  const shaded = (lo2, hi2) => {
+    let on = 0;
+    let all = 0;
+    for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
+      const d = Math.hypot(x + 0.5 - 45, y + 0.5 - 45) / 25;
+      if (d < lo2 || d >= hi2) continue;
+      all += 1;
+      if (buf[y * bw + x] !== ground) on += 1;
+    }
+    return on / all;
+  };
+  const near = shaded(1.02, 1.1);
+  const far = shaded(1.2, 1.3);
+  ok(near > 0.5 && far < 0.3 && near > far * 2, `the darker web round a giant is dithered away outward, no hard circle (${(near * 100).toFixed(0)}% just outside, ${(far * 100).toFixed(0)}% at the edge)`);
   let dark = 0;
   for (let y = 0; y < bh; y += 1) for (let x = 0; x < bw; x += 1) {
     const d = Math.hypot(x + 0.5 - 45, y + 0.5 - 45) / 25;

@@ -45,7 +45,7 @@ export const ZOOM = { most: 48, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0
  * inside its core. At most `cells` cells of shaped smudge a frame in all: past that, the ones farthest from the middle of the
  * screen are drawn at the plain size.
  */
-export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { density: 0.9, power: 2.5, dim: 0.5, core: 0.12 }, size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
+export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { density: 1, power: 2.5, dim: 0.5, core: 0.4 }, size: [0.6, 1, 1.5] as readonly number[], most: 28, shapeFrom: 16, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
 
 /**
  * The seam for `bendRim` (OMEGA-STRUCTURE part 2, `starfieldplus/lensing.ts`, STARFIELD's lane): how a hole whose disc is
@@ -1487,13 +1487,20 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
         const p = pixels[y * w + x];
         const k = (h2 - q) / (h2 - 1);
         // A giant's surround is half as dark and soft (a swarm has no edge to ring); the others' as before.
-        if (p !== 0) pixels[y * w + x] = kind === 2 ? shade(p, 1 - (1 - SMUDGE.dim) * SMUDGE.swarm.dim * k * k) : shade(p, 1 - (1 - SMUDGE.dim) * k);
+        if (p !== 0) {
+          // Where galaxies crowd, a whole tone step round each one drew circles; a giant's is dithered away to nothing instead.
+          if (kind !== 2) pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * k);
+          else if (k * k > BAYER[row + (x & 3)]) pixels[y * w + x] = shade(p, 1 - (1 - SMUDGE.dim) * SMUDGE.swarm.dim);
+        }
         continue;
       }
       const fade = 1 - q;
       if (kind === 2) {
         // A giant is a swarm: single grains thinning outward to nothing (the chance falls as fade to the 2.5), no edge.
-        if (grainOf(Math.floor(x - cx), Math.floor(y - cy), trait) < SMUDGE.swarm.density * fade * fade * Math.sqrt(fade)) pixels[y * w + x] = q < SMUDGE.swarm.core ? middle : edge;
+        // Thickest in the middle with no solid disc: the lighter tone is a grain too, more of them toward the core.
+        const gx = Math.floor(x - cx);
+        const gy = Math.floor(y - cy);
+        if (grainOf(gx, gy, trait) < SMUDGE.swarm.density * fade * fade * Math.sqrt(fade)) pixels[y * w + x] = grainOf(gy, gx, trait + 7) < 1 - q / SMUDGE.swarm.core ? middle : edge;
         continue;
       }
       if (fade * fade * strength > BAYER[row + (x & 3)]) pixels[y * w + x] = q < SMUDGE.middleTo ? middle : edge;
