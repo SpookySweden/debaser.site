@@ -1,5 +1,5 @@
 import { seeded } from '../starfieldplus/universe';
-import { armAngle, BAR, LY_PER_UNIT, RADIUS, spurAngle, type Arms, type Kind } from './layout';
+import { armAngle, armsOf, BAR, LY_PER_UNIT, RADIUS, spurAngle, type Arms, type Kind } from './layout';
 import type { Stage } from './phase-layer';
 
 /**
@@ -288,6 +288,26 @@ export function fieldOf(kind: Kind, seed: number, radius: number, arms: Arms, st
   };
 
   return { kind, seed, radius, stage, at, lump };
+}
+
+/** A field per galaxy, kept (building one is the lumps' tables and a few arrays: cheap, but not for every sun of a loop). */
+const KEPT = new Map<string, Field>();
+/** The field of galaxy `seed` of `kind` as built (radius as built; its own arms from `armsOf`), at `stage`: kept, so asking again is a lookup. */
+export function fieldFor(kind: Kind, seed: number, radius: number, stage: Stage): Field {
+  const key = `${kind}|${seed}|${radius}|${stage}`;
+  let f = KEPT.get(key);
+  if (f === undefined) {
+    if (KEPT.size >= 48) KEPT.delete(KEPT.keys().next().value as string);
+    f = fieldOf(kind, seed, radius, armsOf(kind, seed), stage);
+    KEPT.set(key, f);
+  }
+  return f;
+}
+
+const SCRATCH: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+/** How thick the old stars lie at a point, 0 to 1: a sun's crowding (what CRASH MARKS reads at a system's sun). Pure; allocates nothing. */
+export function starsAt(field: Field, x: number, y: number, z: number): number {
+  return field.at(x, y, z, SCRATCH).stars;
 }
 
 /** The galaxy's systems near a point: how many within `SUNS_NEAR_WITHIN`, and the nearest one's distance in light-years (null: no systems). */

@@ -32,6 +32,8 @@ const PLANTS = [
   { name: 'no vertical thinning of the stars', from: 'sky = Math.exp(-ay / FIELD.starsHeight);', to: 'sky = 1;' },
   { name: 'the arms drawn without their own pitch (all one angle)', from: 'const side = r * l.sin * d;', to: 'const side = r * 0.3 * d;' },
   { name: 'the stage moves the stars', from: 'o.stars = clamp01(stars * sky);', to: 'o.stars = clamp01(stars * sky * Math.max(0.3, stageGas));' },
+  { name: 'starsAt reads the gas', from: 'return field.at(x, y, z, SCRATCH).stars;', to: 'return field.at(x, y, z, SCRATCH).gas;' },
+  { name: 'fieldFor forgets (a new field each ask)', from: 'let f = KEPT.get(key);', to: 'let f: Field | undefined;' },
   { name: 'a giant with arms', from: "      nGas = 0.3;\n      nDust = 0.3;\n      nYoung = 0.3;\n      bulge = Math.exp(-(x * x + z * z + 4 * y * y) / (bulgeW * bulgeW));", to: "      nGas = 0.3;\n      nDust = 0.3;\n      nYoung = 0.3;\n      armBump = 0.5;\n      bulge = Math.exp(-(x * x + z * z + 4 * y * y) / (bulgeW * bulgeW));" },
 ];
 const run = (src) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, FIELD_SRC: src } });

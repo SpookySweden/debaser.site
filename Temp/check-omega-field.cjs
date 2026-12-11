@@ -248,6 +248,20 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   assert.ok(lit / cells < 0.35, `10: a dwarf's stars are a smear, not a disc (${(lit / cells).toFixed(2)} of the square)`);
 }
 
+// 12: starsAt and fieldFor (CRASH MARKS reads a sun's crowding through them)
+{
+  const f = make('spiral', 1998);
+  for (let i = 0; i < 100; i += 1) {
+    const x = Math.sin(i * 1.3) * R, z = Math.cos(i * 2.1) * R, y = Math.sin(i) * 60;
+    assert.equal(F.starsAt(f, x, y, z), read(f, x, y, z).stars, 'starsAt is the stars of the field');
+  }
+  const kept = F.fieldFor('spiral', 1998, R, 'young');
+  assert.equal(F.fieldFor('spiral', 1998, R, 'young'), kept, 'a field asked for twice is kept');
+  assert.deepEqual(read(kept, 300, 0, 200), read(f, 300, 0, 200), 'fieldFor is fieldOf with the own arms of the galaxy');
+  assert.notEqual(F.fieldFor('spiral', 1998, R, 'spent'), kept, 'a stage is its own field');
+  assert.ok(F.starsAt(f, 0, 0, 0) > 0.9 && F.starsAt(f, 0.9 * R, 0, 0) < 0.2, 'crowded at the heart, thin at the rim');
+}
+
 // 11: the words
 {
   const f = make('spiral', 1998);
