@@ -296,7 +296,7 @@ module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) =
     assert.ok(least >= 0.739 && least < 0.8, `OMEGA's eye: a glare dims it, never under 0.74 (${least.toFixed(3)})`);
     const began = got.findIndex((v) => v < 0.999);
     const back = got.findIndex((v, n) => n > began && v >= 0.999);
-    assert.ok(began <= 2 && (back - began) / 60 <= 0.44, `... and is as drawn again in 0.4 s (${((back - began) / 60).toFixed(2)})`);
+    assert.ok(began >= 0 && began <= 2 && back > began && (back - began) / 60 <= 0.44, `... and is as drawn again in 0.4 s (${((back - began) / 60).toFixed(2)})`);
     for (let n = 1; n < got.length; n += 1) assert.ok(Math.abs(got[n] - got[n - 1]) < 0.09, `... with no steps (${got[n - 1].toFixed(3)} to ${got[n].toFixed(3)})`);
     assert.ok(new Set(got.map((v) => v.toFixed(3))).size > 15, '... at many strengths, not a few levels');
     const dark = Z.newEye();
