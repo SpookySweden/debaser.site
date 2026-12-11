@@ -85,20 +85,39 @@ facts.push(`spirals: 12 seeds, 224 + 96; worst gap between suns ${worstApart.toF
 
 /* ---- 2. the count the dial makes. */
 const S = SKYDIAL.sunsShown;
-must(S('spiral', 224, 320, 224, 50, -1) === 224 && S('spiral', 224, 320, 320, 50, -1) === 224, 'at 50 a full spiral shows its 224, as it was');
-must(S('spiral', 224, 320, 120, 50, -1) === 120, 'at 50 what the phase asks (120) is what shows');
-must(S('spiral', 224, 320, 224, 0, -1) === 134 && S('spiral', 224, 320, 224, 100, -1) === 320, 'a spiral: 134 at SPARSE, 320 at RICH');
-must(S('dwarf', 96, 144, 96, 0, -1) === 58 && S('dwarf', 96, 144, 96, 100, -1) === 144, 'a dwarf: 58 to 144');
-must(S('giant', 320, 320, 320, 100, -1) === 320 && S('giant', 320, 320, 320, 0, -1) === 192, 'a giant (HOME): 192 to 320');
-must(S('spiral', 224, 320, 112, 100, -1) === 160 && S('spiral', 224, 320, 112, 0, -1) === 67, 'half the phase is half of every stop (160, 67)');
-must(S('spiral', 224, 320, 224, 100, 400) === 320 && S('spiral', 224, 320, 224, 0, 250) === 251, 'a pin shows itself: index 250 keeps 251 at SPARSE');
-must(S('spiral', 224, 320, 224, 0, 50) === 134, 'a pin already inside the line changes nothing');
-must(S('spiral', 224, 320, 224, 0, 29) === 134 && S('spiral', 224, 320, 20, 0, 29) === 30, "HOME's five (index 29) are never hidden: 30 at least");
-must(S('spiral', 224, 320, 0, 50, -1) === 1 && S('spiral', 224, 320, 224, 100, 999) === 320, 'never below 1 or above the pool');
-must(S('spiral', 224, 224, 224, 100, -1) === 224, 'a pool with no extras stays at its own');
+must(S('spiral', 224, 320, 224, 50) === 224 && S('spiral', 224, 320, 320, 50) === 224, 'at 50 a full spiral shows its 224, as it was');
+must(S('spiral', 224, 320, 120, 50) === 120, 'at 50 what the phase asks (120) is what shows');
+must(S('spiral', 224, 320, 224, 0) === 134 && S('spiral', 224, 320, 224, 100) === 320, 'a spiral: 134 at SPARSE, 320 at RICH');
+must(S('dwarf', 96, 144, 96, 0) === 58 && S('dwarf', 96, 144, 96, 100) === 144, 'a dwarf: 58 to 144');
+must(S('giant', 320, 320, 320, 100) === 320 && S('giant', 320, 320, 320, 0) === 192, 'a giant (HOME): 192 to 320');
+must(S('spiral', 224, 320, 112, 100) === 160 && S('spiral', 224, 320, 112, 0) === 67, 'half the phase is half of every stop (160, 67)');
+must(S('spiral', 224, 320, 224, 0) === 134, 'the count has no pin in it: SPARSE is 134 however far you have gone');
+{
+  // The pins are a SET beside the count (Luke's coordinator, 2026-12-11): a visit to a far sun adds that one sun, never the ones before it.
+  const P = SKYDIAL.pinsFor;
+  const out = new Uint8Array(320), how = new Uint8Array(320), five = [0, 3, 7, 14, 29];
+  let top = P(out, 320, -1, [], how, 0, []);
+  must(top === -1 && out.every((v) => v === 0), 'nothing to keep: no pins');
+  top = P(out, 320, 250, [], how, 0, []);
+  must(top === 250 && out[250] === 1 && out.reduce((a, b) => a + b, 0) === 1, 'a visit to sun 250 pins that one sun only, not the 250 before it');
+  top = P(out, 320, -1, five, how, 0, []);
+  must(top === 29 && five.every((k) => out[k] === 1) && out.reduce((a, b) => a + b, 0) === 5, "HOME's five, and only they");
+  how[100] = 1; how[300] = 2;
+  top = P(out, 320, 40, [], how, 0, [200, 200]);
+  must(top === 300 && [40, 100, 200, 300].every((k) => out[k] === 1) && out.reduce((a, b) => a + b, 0) === 4, 'visited, gone or dwarfed (how not whole) and moving: each pinned once');
+  top = P(out, 224, 250, [], new Uint8Array(224), 0, [999, -3]);
+  must(top === -1 && out.every((v) => v === 0), 'nothing beyond the galaxy is pinned');
+  // Shown = first N plus the pins: at SPARSE 134 + the pins past 134, never more.
+  const shown = (n, pins) => { let c = Math.min(n, 320); for (let k = n; k < 320; k += 1) if (pins[k] === 1) c += 1; return c; };
+  how.fill(0);
+  top = P(out, 320, 250, five, how, 0, []);
+  must(shown(134, out) === 135 && shown(320, out) === 320, 'at SPARSE: the first 134 plus the one pinned beyond them (250; the HOME five are inside), at RICH all');
+}
+must(S('spiral', 224, 320, 0, 50) === 1 && S('spiral', 224, 100, 224, 100) === 100, 'never below 1 or above the pool');
+must(S('spiral', 224, 224, 224, 100) === 224, 'a pool with no extras stays at its own');
 for (const laid of [224, 120, 40]) {
   let prev = -1, ok = true;
-  for (let d = 0; d <= 100; d += 5) { const v = S('spiral', 224, 320, laid, d, -1); if (v < prev) ok = false; prev = v; }
+  for (let d = 0; d <= 100; d += 5) { const v = S('spiral', 224, 320, laid, d); if (v < prev) ok = false; prev = v; }
   must(ok, `never decreasing as the dial rises (phase ${laid})`);
 }
 must(SKYDIAL.coreOf([1, 2, 3]) === 3, 'with no core set a galaxy is all its own');
@@ -109,7 +128,7 @@ must(SKYDIAL.coreOf([1, 2, 3]) === 3, 'with no core set a galaxy is all its own'
   const l = LAYOUT.layoutGalaxy('spiral', 3, input, { field: FIELD.fieldFor('spiral', 3, LAYOUT.RADIUS.spiral, 'young'), rich: 320 });
   let ok = true;
   for (const phase of [224, 150, 60]) for (let d = 0; d < 100; d += 5) {
-    const lo = S('spiral', 224, 320, phase, d, -1), hi = S('spiral', 224, 320, phase, d + 5, -1);
+    const lo = S('spiral', 224, 320, phase, d), hi = S('spiral', 224, 320, phase, d + 5);
     if (lo > hi) ok = false;
     for (let i = 0; i < lo; i += 1) if (!same(l.systems[i], l.systems[i])) ok = false;
   }
@@ -121,7 +140,9 @@ const src = (f) => fs.readFileSync(path.join(BD, f), 'utf8').replace(/\r\n/g, '\
 const dive = src('cyclical/dive.ts'), structure = src('cyclical/structure.ts'), sim = src('starfieldplus/sim.ts');
 must(dive.includes('return skyValues(state.galaxy, state.seed, phase.laid); // SKY'), 'dive.ts: galaxyValues returns skyValues');
 must(dive.includes('starfieldplusEngine.step(stand.galaxy, standLaid,') && dive.includes('skyValues(stand.galaxy, stand.seed, stand.laid), stood'), "dive.ts: the stand's step and render take skyValues");
-must(/for \(let k = galaxy\.systems\.length - 1; k > pin; k -= 1\) if \(how\[k\] !== WHOLE\) pin = k;/.test(dive) && dive.includes('seed === HOME_SEED ? Math.max(pin, HOME_FIVE)') && dive.includes('galaxy.visit === null ? -1 : galaxy.visit.system'), 'dive.ts: the pin is the system in, one pushed or gone, and HOME\'s five');
+must(dive.includes('pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving)') && dive.includes('sb.pins.set(PIN_NOW)'), "dive.ts: the pin set is the system in, one pushed or gone, and HOME's five, written to sb.pins");
+const powers = src('starfieldplus/powers.ts');
+must(powers.includes('pins: new Uint8Array(MOST_SYSTEMS)') && (sim.match(/sunOn\(state,/g) ?? []).length >= 9 && sim.includes('stepSandbox(sb, state.systems, sunTop(state, count)'), 'sim.ts and powers.ts: the draw, hover, fly-by and physics loops take the first count plus the pins');
 must(structure.includes('rich: spec.home === true ? undefined : RICH_SUNS[spec.kind]') && structure.includes('setCore(lay.systems, lay.core)') && structure.includes('lay.systems.slice(0, lay.core)'), 'structure.ts: asks RICH, sets the core, lights the core\'s grains only');
 must((sim.match(/coreOf\(state\.systems\)/g) ?? []).length === 3, "sim.ts: three lit shares count the galaxy's own suns");
 facts.push('4 hook files read: dive.ts (galaxyValues, stand), structure.ts, sim.ts (3 lit shares)');

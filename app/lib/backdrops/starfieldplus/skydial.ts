@@ -48,15 +48,34 @@ export const sunCount = (kind: keyof typeof RICH_SUNS, today: number, dial: numb
  * The suns on show (LIVING SKY part 9, SKY). A galaxy's `systems` come in rank order (the layout's own seeded shuffle, then the
  * extra suns only RICH shows, dealt last), so the suns shown are simply the first N: the dial moves a line along that order and
  * never a place. `core` is how many the galaxy has of its own (HOME: all 320), `pool` how many it was dealt (core and the extras),
- * `laid` what the phase's layer already asks (its youth and ash thin it), `pin` the highest index that must not be hidden: HOME's
- * five, the system you are in or following, one pushed, dwarfed or gone (-1: none). At 50 this is `laid` itself (as it was);
- * the phase's thinning scales all three stops alike. Whole, at least 1, at most `pool`.
+ * `laid` what the phase's layer already asks (its youth and ash thin it). At 50 this is `laid` itself (as it was); the phase's
+ * thinning scales all three stops alike. Whole, at least 1, at most `pool`. The suns the dial must not hide are NOT in this
+ * count: they are a set beside it (`pinsFor`), shown as extras, so a visit to a far sun never fills the sky.
  */
-export const sunsShown = (kind: keyof typeof RICH_SUNS, core: number, pool: number, laid: number, dial: number | undefined, pin: number): number => {
+export const sunsShown = (kind: keyof typeof RICH_SUNS, core: number, pool: number, laid: number, dial: number | undefined): number => {
   const c = Math.max(1, core);
   const f = Math.max(0, Math.min(c, laid)) / c;
-  return Math.min(Math.max(1, pool), Math.max(1, Math.round(f * sunCount(kind, c, dial)), pin + 1));
+  return Math.min(Math.max(1, pool), Math.max(1, Math.round(f * sunCount(kind, c, dial))));
 };
+
+/**
+ * The suns the dial must not hide, written into `out` (1 each; `out` is cleared first) and the highest index (-1: none): the system
+ * visited (`visit`, -1: none), `always` (HOME's five), any whose `how` is not `whole` (pushed, dwarfed or gone: the crash marks
+ * of today), and any that is `moving`. Beyond `n` systems nothing is pinned. Returns the top; a set, never a prefix.
+ */
+export function pinsFor(out: Uint8Array, n: number, visit: number, always: ReadonlyArray<number>, how: ArrayLike<number>, whole: number, moving: ReadonlyArray<number>): number {
+  out.fill(0);
+  let top = -1;
+  const pin = (k: number): void => {
+    if (k >= 0 && k < n && out[k] === 0) out[k] = 1;
+    if (k >= 0 && k < n && k > top) top = k;
+  };
+  pin(visit);
+  for (const k of always) pin(k);
+  for (let k = 0; k < n; k += 1) if (how[k] !== whole) pin(k);
+  for (const k of moving) pin(k);
+  return top;
+}
 
 /** How many of a galaxy's `systems` are its own (the first ones; the rest are RICH's extras): set when it is built, keyed by the array. */
 const CORES = new WeakMap<object, number>();

@@ -2,7 +2,8 @@ import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Readin
 import type { Values } from '../knobs';
 import { GONE, MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
 import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
-import { coreOf, sunsShown } from '../starfieldplus/skydial'; // SKY
+import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
+import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
@@ -336,26 +337,33 @@ export function galaxyValues(state: OmegaState, values: Values): Values {
  * second to cross), so turning it sweeps suns in or out. Never fewer than HOME's five, the system in or followed, or one pushed,
  * dwarfed or gone. The result is kept (one object) until the dial or a pin moves; `laid` itself is never written.
  */
-const SKY_OF = new WeakMap<Values, { key: number; galaxy: StarState; values: Values }>();
-const HOME_FIVE = Math.max(...ODD_SYSTEMS.map((one) => one.system));
+const SKY_OF = new WeakMap<Values, { dial: number; pin: number; galaxy: StarState; values: Values }>();
+const HOME_FIVE = ODD_SYSTEMS.map((one) => one.system);
+const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
+/** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
 function skyPin(galaxy: StarState, seed: number): number {
-  let pin = galaxy.visit === null ? -1 : galaxy.visit.system;
-  const { how, moving } = galaxy.sb;
-  for (let k = galaxy.systems.length - 1; k > pin; k -= 1) if (how[k] !== WHOLE) pin = k;
-  for (const k of moving) if (k > pin) pin = k;
-  return seed === HOME_SEED ? Math.max(pin, HOME_FIVE) : pin;
+  const { sb } = galaxy;
+  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving);
+  let same = top === sb.pinTop;
+  for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
+  if (!same) {
+    sb.pins.set(PIN_NOW);
+    sb.pinTop = top;
+    PIN_KEY.set(galaxy, (PIN_KEY.get(galaxy) ?? 0) + 1);
+  }
+  return PIN_KEY.get(galaxy) ?? 0;
 }
+const PIN_KEY = new WeakMap<StarState, number>();
 export function skyValues(galaxy: StarState | null, seed: number, laid: Values): Values {
   const structure = galaxy === null ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy === null || structure === undefined) return laid;
   const dial = galaxy.dial >= 0 ? galaxy.dial : typeof laid.sky === 'number' ? laid.sky : 50;
   const pin = skyPin(galaxy, seed);
-  const key = dial * 1024 + pin + 1;
   const kept = SKY_OF.get(laid);
-  if (kept !== undefined && kept.key === key && kept.galaxy === galaxy) return kept.values;
+  if (kept !== undefined && kept.dial === dial && kept.pin === pin && kept.galaxy === galaxy) return kept.values;
   const asked = typeof laid.systems === 'number' ? laid.systems : galaxy.systems.length;
-  const values = { ...laid, systems: sunsShown(structure.kind, coreOf(galaxy.systems), galaxy.systems.length, Math.round(asked), dial, pin) };
-  SKY_OF.set(laid, { key, galaxy, values });
+  const values = { ...laid, systems: sunsShown(structure.kind, coreOf(galaxy.systems), galaxy.systems.length, Math.round(asked), dial) };
+  SKY_OF.set(laid, { dial, pin, galaxy, values });
   return values;
 }
 
