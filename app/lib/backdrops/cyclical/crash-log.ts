@@ -57,9 +57,11 @@ export type Candidate = {
   outcome: CrashEvent['outcome'];
   /** The record's number (a past crash's order), for newest first. */
   n: number;
+  /** Foresight's partial flight (not every body was flown): the mark says ABOUT and is drawn weaker. */
+  about?: boolean;
 };
 
-export type Memory = Map<string, { on: boolean; level: number; hold: number }>;
+export type Memory = Map<string, { on: boolean; level: number; hold: number; last?: Candidate }>;
 
 export type CrashLog = {
   records: CrashRecord[];
@@ -89,13 +91,13 @@ export function weightOf(light: { kind: number; lump: boolean }, heavy: { kind: 
   return Math.min(1, base + (fast ? 0.15 : 0) + (heavy.kind === HOLE || heavy.heart === true ? 0.1 : 0));
 }
 
-function bodyOf(log: CrashLog, systems: readonly StarSystem[], w: CrashWho): Body {
+function bodyOf(lumps: ReadonlySet<string>, systems: readonly StarSystem[], w: CrashWho): Body {
   if (w.heart === true) return { key: HEART_KEY, word: 'HEART', kind: HOLE, m: w.m };
   if (w.body !== null) {
     const key = freeKey(w.body.id ?? -1);
     const from = w.body.from;
     const word =
-      w.body.kind === HOLE ? 'BLACK HOLE' : w.body.kind === SUN ? 'SUN' : log.lumps.has(key) ? 'LUMP' : from !== undefined && systems[from.k] !== undefined ? `${systems[from.k].name} ${ROMAN[from.p] ?? from.p + 1}` : 'PLANET';
+      w.body.kind === HOLE ? 'BLACK HOLE' : w.body.kind === SUN ? 'SUN' : lumps.has(key) ? 'LUMP' : from !== undefined && systems[from.k] !== undefined ? `${systems[from.k].name} ${ROMAN[from.p] ?? from.p + 1}` : 'PLANET';
     return { key, word, kind: w.body.kind, m: w.m };
   }
   return { key: systemKey(w.system), word: systems[w.system]?.name ?? 'SYSTEM', kind: SUN, m: w.m };
@@ -117,7 +119,16 @@ export function nearestSystem(sb: Sandbox, systems: readonly StarSystem[], x: nu
  * straight with a hand-made event.
  */
 export function record(log: CrashLog, sb: Sandbox, systems: readonly StarSystem[], time: number, e: CrashEvent): CrashRecord {
-  const [a, b] = [bodyOf(log, systems, e.a), bodyOf(log, systems, e.b)];
+  const rec = describe(log.lumps, sb, systems, time, log.ls, (log.serial += 1), e);
+  for (const key of rec.made) log.lumps.add(key);
+  log.records.push(rec);
+  if (log.records.length > LOG_MOST) log.records.splice(0, log.records.length - LOG_MOST);
+  return rec;
+}
+
+/** A crash as a record, written down or not: `lumps` are the lumps known so far (a lump's weight is the least), `n` its number. Used by the log and by foresight (a crash that has not happened yet). */
+export function describe(lumps: ReadonlySet<string>, sb: Sandbox, systems: readonly StarSystem[], time: number, ls: number, n: number, e: CrashEvent): CrashRecord {
+  const [a, b] = [bodyOf(lumps, systems, e.a), bodyOf(lumps, systems, e.b)];
   // The heavier is a black hole or the heart if either is one (they are what they are), else by mass.
   const holeA = e.a.heart === true || e.a.kind === HOLE;
   const holeB = e.b.heart === true || e.b.kind === HOLE;
@@ -125,9 +136,9 @@ export function record(log: CrashLog, sb: Sandbox, systems: readonly StarSystem[
   const [heavy, light, heavyWho, lightWho] = aHeavy ? [a, b, e.a, e.b] : [b, a, e.b, e.a];
   const made = e.lumps.map((f) => freeKey(f.id ?? -1));
   const rec: CrashRecord = {
-    n: (log.serial += 1),
+    n,
     t: time,
-    ls: log.ls,
+    ls,
     x: e.x,
     y: e.y,
     z: e.z,
@@ -137,11 +148,8 @@ export function record(log: CrashLog, sb: Sandbox, systems: readonly StarSystem[
     outcome: e.outcome,
     made,
     system: nearestSystem(sb, systems, e.x, e.y, e.z),
-    weight: weightOf({ kind: lightWho.kind, lump: log.lumps.has(light.key) }, { kind: heavyWho.kind, heart: heavyWho.heart }, e.fast),
+    weight: weightOf({ kind: lightWho.kind, lump: lumps.has(light.key) }, { kind: heavyWho.kind, heart: heavyWho.heart }, e.fast),
   };
-  for (const key of made) log.lumps.add(key);
-  log.records.push(rec);
-  if (log.records.length > LOG_MOST) log.records.splice(0, log.records.length - LOG_MOST);
   return rec;
 }
 
@@ -214,6 +222,8 @@ export const HOLD_S = 1;
 export const LOOKED_MOST = 24;
 export const STRONG = 0.9;
 export const PLAIN = 0.7;
+/** A mark from a partial flight (some bodies left out) is drawn this strong. */
+export const ABOUT = 0.4;
 /** On the screen in all, besides the looked-at ones. */
 export const SCREEN_MOST = 12;
 
@@ -307,9 +317,17 @@ export function showOf(cands: readonly Candidate[], rule: Rule): Shown[] {
       mem.set(c.key, m);
       live.add(c.key);
     }
-    if (m.level > 0.01) out.push({ ...c, strength: m.level * (strong.has(c.key) ? STRONG : PLAIN), looked: strong.has(c.key) });
+    m.last = c;
+    if (m.level > 0.01) out.push({ ...c, strength: m.level * (c.about === true ? ABOUT : strong.has(c.key) ? STRONG : PLAIN), looked: strong.has(c.key) });
   }
-  for (const key of [...mem.keys()]) if (!live.has(key)) mem.delete(key);
+  // What has gone from the list (a coming crash that changed, a crash a rewind took back) fades out over the same 0.3 s.
+  for (const [key, m] of [...mem.entries()]) {
+    if (live.has(key)) continue;
+    m.on = false;
+    m.level -= step;
+    if (m.level <= 0 || m.last === undefined) mem.delete(key);
+    else out.push({ ...m.last, strength: m.level * PLAIN, looked: false });
+  }
   return out;
 }
 

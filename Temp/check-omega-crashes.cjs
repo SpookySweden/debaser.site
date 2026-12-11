@@ -245,5 +245,20 @@ const keys = (out) => out.filter((m) => m.strength > 0.5).map((m) => m.key).sort
   ok(Math.abs(L.weightNow(c, 300) - 0.3) < 1e-9, 'B6 a purple mark\'s weight halves over 5 minutes');
   ok(L.weightNow({ ...c, soon: true }, 300) === 0.6, 'B7 a red one does not age');
 }
+{
+  // A coming crash that changed (X2: the old flight's mark leaves the list) fades out over 0.3 s, it does not vanish.
+  const soon = cand(1, { soon: true, weight: 0.85, who: ['a', 'b'] });
+  const r = rule({ crowd: () => 0 });
+  settle([soon], r);
+  let out = L.showOf([], r);
+  ok(out.length === 1 && out[0].strength > 0 && out[0].strength < 0.7, `B8a a mark gone from the list is still there, fainter, the next picture (${out.length})`);
+  for (let i = 0; i < 8; i += 1) {
+    r.real += 50;
+    out = L.showOf([], r);
+  }
+  ok(out.length === 0, 'B8b and gone within 0.3 s');
+  const about = settle([cand(2, { soon: true, weight: 0.85, who: ['c', 'd'], about: true })], rule({ crowd: () => 0 }));
+  ok(about.length === 1 && Math.abs(about[0].strength - 0.4) < 1e-9, `B9 a mark from a partial flight is 0.4 strong (${about[0] && about[0].strength})`);
+}
 
 console.log(`ok: ${held} things held${plant ? ` (PLANT ${plant} NOT CAUGHT)` : ''}`);

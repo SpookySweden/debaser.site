@@ -1,7 +1,7 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { GONE, MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
-import { candidateOf, crowdOf, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
+import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
@@ -11,7 +11,8 @@ import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type 
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
-import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import { comingOf, dropForesight, newForesight, stepForesight, type Foresight } from './foresee';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
@@ -137,6 +138,9 @@ export type OmegaState = {
   crashes?: Mode;
   marksAt?: number;
   marksSent?: string;
+  /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
+  foresee?: Foresight;
+  aimIn?: number;
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
@@ -831,6 +835,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     if (state.rung === 'galaxy') {
       state.aimPath ??= newAimPath();
       stepAimPath(state.aimPath, galaxy, gv);
+      foreseeOmega(state, galaxy, gv, crowd);
     }
   }
   if (state.rung === 'galaxy' && pastFarEnd(state, values)) climb(state, values, env);
@@ -1258,10 +1263,62 @@ function lookedAt(state: OmegaState, galaxy: StarState): string[] {
   }
   const held = state.held?.on;
   if (held !== undefined && held.id !== undefined) keys.push(freeKey(held.id));
+  const hand = galaxy.sb.grab?.body;
+  if (hand !== null && hand !== undefined && hand.id !== undefined) keys.push(freeKey(hand.id));
   return keys;
 }
 
 const marked: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** CRASH MARKS (X2): after the galaxy's step, one frame of the scratch flight that finds the crashes to come; and the held body's line's end. */
+function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: ReturnType<typeof CROWD_OF.get>): void {
+  const fs = (state.foresee ??= newForesight());
+  const log = CRASHES_OF.get(galaxy);
+  if (log === undefined) return dropForesight(fs);
+  stepForesight(fs, {
+    sb: galaxy.sb,
+    systems: galaxy.systems,
+    count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)),
+    shown: Math.round(gv.planets as number),
+    pull: gv.pull as number,
+    t: simTime(galaxy),
+    dt: aimStep(galaxy, gv) * 2,
+    crowdOn: crowd?.on === true,
+    hearts: heartsOf(galaxy),
+    looked: lookedAt(state, galaxy).filter((k) => k.startsWith('f')).map((k) => Number(k.slice(1))),
+    camera: galaxy.camera,
+    log,
+    rushing: galaxy.rushing,
+    clock: () => CYCLICAL_CLOCK.perf(),
+  });
+  const ap = state.aimPath;
+  state.aimIn = ap === undefined || ap === null ? undefined : ap.points * AIM_EVERY * aimStep(galaxy, gv);
+}
+
+/** The held body's line ends in a sun: a coming crash like the flight's (the same red x), at the line's last point. */
+function aimMark(state: OmegaState, galaxy: StarState, now: number): Candidate | null {
+  const ap = state.aimPath ?? null;
+  const body = ap?.body;
+  if (ap === null || body === null || body === undefined || ap.points === 0 || ap.hit < 0 || state.aimIn === undefined) return null;
+  const i = (ap.points - 1) * 3;
+  const id = body.id ?? -1;
+  return {
+    key: 'xaim',
+    soon: true,
+    weight: 0.85,
+    x: ap.path[i] + body.x - ap.from[0],
+    y: ap.path[i + 1] + body.y - ap.from[1],
+    z: ap.path[i + 2] + body.z - ap.from[2],
+    system: ap.hit,
+    who: [freeKey(id), systemKey(ap.hit)],
+    made: [],
+    t: now + state.aimIn,
+    words: ['THE BODY IN HAND', galaxy.systems[ap.hit]?.name ?? 'A SUN'],
+    fast: true,
+    outcome: 'swallowed',
+    n: 0,
+  };
+}
 
 /**
  * CRASH MARKS (X1, X7; `Engine.marks`): what the page draws over the sky for the galaxy's crashes, each step while one is in
@@ -1282,7 +1339,11 @@ function marksOmega(state: OmegaState): unknown {
   state.marksAt = real;
   const now = simTime(galaxy);
   const crowds = new Map<number, number>();
-  const shown = showOf(log.records.map(candidateOf), {
+  const cands = log.records.map(candidateOf);
+  if (state.foresee !== undefined) cands.push(...comingOf(state.foresee, now));
+  const aimed = aimMark(state, galaxy, now);
+  if (aimed !== null) cands.push(aimed);
+  const shown = showOf(cands, {
     mode,
     now,
     dt,
@@ -1299,7 +1360,7 @@ function marksOmega(state: OmegaState): unknown {
   for (const m of shown) {
     project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;

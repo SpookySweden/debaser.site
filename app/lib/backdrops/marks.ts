@@ -21,6 +21,8 @@ export type MarkOut = {
   fast: boolean;
   outcome: string;
   made: number;
+  /** A crash foreseen from a partial flight: its time and place are about, not exact. */
+  about?: boolean;
 };
 
 export type Marks = {

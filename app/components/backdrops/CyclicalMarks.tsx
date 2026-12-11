@@ -24,7 +24,7 @@ export default function CyclicalMarks() {
   const since = (performance.now() - marks.at) / 1000;
   const words = (m: MarkOut): string[] => {
     const ago = m.ago + marks.rate * since;
-    const when = m.soon ? `IN ${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
+    const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
     return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`];
   };
   return (
