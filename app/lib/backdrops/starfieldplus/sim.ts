@@ -838,6 +838,8 @@ export type Visit = {
   off?: { x: number; y: number };
   turned?: number;
   twist?: number;
+  /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
+  trail?: { x: number; y: number; away: number }[];
   pick?: { x: number; y: number; at: number };
 };
 
@@ -1647,7 +1649,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
-  const road = state.features.omega && state.portrait !== null;
+  const road = state.turn !== undefined && state.portrait !== null;
   // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). Out in the
   // pull-back of OMEGA's road, as the cosmos's own web follows its wheel, so the one goes on as the other did.
   if (road && visit.planet < 0 && Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM) easeZoom(visit, env.still === true);
@@ -1718,7 +1720,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
   // (What OMEGA's road keeps where it was pointed at is turned to there by `state.turn`, afterwards.)
-  const bareward = road && state.turn !== undefined ? 1 - keptAt(visit) : 1;
+  const bareward = road ? 1 - keptAt(visit) : 1;
   let [asideX, asideY] = [(bare.x - state.w / 2) * facing * bareward, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing * bareward];
   // GRAND: near enough, the hole's top edge is what is looked at (`sunk`).
   if (visit.heart !== undefined && grandly(state)) asideY += sunk(grandRadius(visit.heart.r), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
@@ -1751,9 +1753,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
 /** OMEGA's road: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
 const ROAD_EASE = 1 - Math.sqrt(0.7);
 function easeZoom(visit: Visit, still: boolean): void {
-  const gap = Math.log(visit.zoom / visit.shown);
+  const goal = Math.log(visit.zoom);
+  const was = Math.log(visit.shown) - goal;
   visit.swing = 0;
-  visit.shown = still || !(Math.abs(gap) > 1e-4) ? visit.zoom : visit.shown * Math.exp(gap * ROAD_EASE);
+  visit.shown = still ? visit.zoom : Math.exp(goal + (Math.abs(was) > 1e-4 ? was * (1 - ROAD_EASE) : 0));
 }
 
 /** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */

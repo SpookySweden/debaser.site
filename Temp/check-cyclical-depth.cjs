@@ -124,11 +124,14 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
   S.SMUDGE.cells = keep;
 }
 
-// 8. the web keeps its structure: the top tone never a slab (a quarter of the cells at most) and no tone over two fifths, at 16 and 48 (several views each)
+// 8. the web keeps its structure: the top tone never a slab (a quarter of the cells at most) and no tone over two fifths, at 16 (several views); it thins out as you come in and at 48 there is none (a galaxy's own sky takes over there)
 {
   const views = [[0.5, 0.25], [0.3, 0.2], [0.7, 0.3], [0.52, 0.27]];
   let worst = 0;
-  for (const z of [16, 48]) {
+  ok([1, 12].every((z) => S.hazeAt(z) === 1) && S.hazeAt(46) === 0 && S.hazeAt(48) === 0 && S.hazeAt(20) > S.hazeAt(30), 'the web is whole to 12 and gone by 46');
+  look(0.5, 0.25, 48);
+  ok(state.gooLut.every((tone) => tone === E.pixel(0, 0, 0)), 'none of its tones is drawn at 48');
+  for (const z of [16]) {
     for (const [x, y] of views) {
       look(x, y, z);
       const count = new Map();
@@ -140,6 +143,7 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
       const top = (count.get(tones[3]) || 0) / pixels.length;
       worst = Math.max(worst, biggest);
       ok(top <= 0.25, `zoom ${z} at ${x},${y}: the top tone of the web is ${(top * 100).toFixed(1)}% of the cells (at most 25%)`);
+      ok(biggest > 0.02, `zoom ${z} at ${x},${y}: the web is there (its biggest tone ${(biggest * 100).toFixed(1)}%)`);
       ok(biggest <= 0.4, `zoom ${z} at ${x},${y}: no tone of the web is over two fifths of the cells (the biggest is ${(biggest * 100).toFixed(1)}%)`);
     }
   }
@@ -197,9 +201,10 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
   while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
   while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
   ok(x1 - x0 + 1 <= 2 * S.DISC.most * h + 2 && x1 - x0 + 1 > h * 0.4, `at 48 on the biggest hole the drawn disc is ${x1 - x0 + 1} cells across (at most ${2 * S.DISC.most * h})`);
-  let black = 0;
-  for (const p of pixels) if (p === 0xff000000) black += 1;
-  ok(black / pixels.length < 0.3, `and the screen is not black (${((black / pixels.length) * 100).toFixed(0)}% of it is the disc)`);
+  // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
+  const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
+  ok(share < 0.3, 'and the screen is not all disc (' + (share * 100).toFixed(0) + '% of it)');
+  ok(lit() > 0 && pixels.some((p) => (p & 0xffffff) !== 0), 'with something lit round it');
 }
 
 // 11. the rim: the great disc bends the sky through RIM.bend within its budget, with a thin warm ring
@@ -232,7 +237,6 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
 
 // 12. voids are the background (7b): a void is mostly black with a few thin wisps, a knot is lit all over, a thread has both
 {
-  const lutSet = new Set(state.gooLut.slice(0, 4));
   const pick = (placeCode) => {
     let best = -1;
     let score = -1;
@@ -250,6 +254,7 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
   };
   const dots = { void: pick(0), thread: pick(1), knot: pick(2) };
   const share = () => {
+    const lutSet = new Set(state.gooLut.slice(0, 4));
     let dark = 0;
     let web = 0;
     for (const p of pixels) {
@@ -258,7 +263,8 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
     }
     return { dark: dark / pixels.length, web: web / pixels.length };
   };
-  for (const z of [16, 48]) {
+  // (At 16: by 48 the haze is gone, section 8.)
+  for (const z of [16]) {
     const at = (name) => {
       S.centreOnDot(state, dots[name], z);
       draw();
@@ -268,8 +274,8 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
     ok(v.dark >= 0.7, `a void at zoom ${z} is ${(v.dark * 100).toFixed(0)}% background (at least 70%)`);
     ok(v.web > 0.01, `and it keeps a few thin wisps (${(v.web * 100).toFixed(1)}% of the cells)`);
     const k = at('knot');
-    ok(k.dark <= (z === 16 ? 0.35 : 0.2), `a knot at zoom ${z} is lit all over (${(k.dark * 100).toFixed(0)}% background)`);
-    if (z === 16) {
+    ok(k.dark <= 0.35, `a knot at zoom ${z} is lit all over (${(k.dark * 100).toFixed(0)}% background)`);
+    {
       const th = at('thread');
       ok(th.dark >= 0.05 && th.dark <= 0.6 && th.web >= 0.2, `a thread at zoom 16 has web and black (${(th.dark * 100).toFixed(0)}% background, ${(th.web * 100).toFixed(0)}% web)`);
     }

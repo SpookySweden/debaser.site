@@ -23,6 +23,17 @@ const seen: Projected = { sx: 0, sy: 0, depth: 0 };
 /** Whether this galaxy has the road: it can be seen from outside, and the sky is not flying (RUSH). */
 const hasRoad = (galaxy: StarState): boolean => galaxy.portrait !== null && !galaxy.rushing;
 
+/** The cell what is followed is kept at, from the bare patch's middle, seen from `away`: each pick's own move of it given back on the way out past where it was picked. */
+function offAt(visit: Visit, away: number): { x: number; y: number } {
+  let { x, y } = visit.off ?? { x: 0, y: 0 };
+  for (const t of visit.trail ?? []) {
+    const back = 1 - Math.min(1, t.away / away);
+    x -= t.x * back;
+    y -= t.y * back;
+  }
+  return { x, y };
+}
+
 /* ---- the camera's turn */
 
 /** Turns the camera's frame by `angle` about the line (x, y, z) (of length 1). */
@@ -75,7 +86,8 @@ export function turnCamera(galaxy: StarState): void {
   const [dx, dy, dz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
   const away = Math.hypot(dx, dy, dz);
   if (!(away > 0)) return;
-  turnFrom(camera, rayOf(camera, w, h, aim.x + visit.off.x * kept, aim.y + visit.off.y * kept), { x: dx / away, y: dy / away, z: dz / away });
+  const off = offAt(visit, away);
+  turnFrom(camera, rayOf(camera, w, h, aim.x + off.x * kept, aim.y + off.y * kept), { x: dx / away, y: dy / away, z: dz / away });
   // The one turn the two make: kept for when the road ends.
   const trace = (['r', 'u', 'f'] as const).reduce((sum, k) => sum + camera[`${k}x`] * bare[`${k}x`] + camera[`${k}y`] * bare[`${k}y`] + camera[`${k}z`] * bare[`${k}z`], 0);
   const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));
@@ -174,6 +186,19 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   const [lx, ly, lz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
   const away = Math.hypot(lx, ly, lz);
   const asked = visit.zoom / visit.shown;
+  // What the picks before have moved the cell by as it is seen now; and this one's.
+  const off = { x: sx - galaxy.aim.x, y: sy - galaxy.aim.y };
+  let trail: NonNullable<Visit['trail']> = [];
+  if (visit.off !== undefined && visit.arrive >= 1) {
+    const wasAway = Math.max(1e-6, awayFrom(galaxy, followed(galaxy, visit)));
+    const was = offAt(visit, wasAway);
+    trail = (visit.trail ?? []).map((t) => {
+      const left = Math.min(1, t.away / wasAway);
+      return { x: t.x * left, y: t.y * left, away: (Math.max(t.away, wasAway) * away) / wasAway };
+    });
+    trail.push({ x: off.x - was.x, y: off.y - was.y, away });
+    trail = trail.filter((t) => Math.hypot(t.x, t.y) > 0.1).slice(-24);
+  }
   visit.system = k;
   visit.planet = -1;
   if (spot === undefined) delete visit.spot;
@@ -196,7 +221,8 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.shown = (far * away) / farEnd(portrait, camera.focal);
   visit.zoom = visit.shown * asked;
   visit.turned = settled(galaxy.outer.p);
-  visit.off = { x: sx - galaxy.aim.x, y: sy - galaxy.aim.y };
+  visit.off = off;
+  visit.trail = trail;
   galaxy.outer.slip = galaxy.outer.p - outwards(visit.shown, ZOOM_SYSTEM, far);
   if (!galaxy.visited.includes(k) && spot === undefined) galaxy.visited.push(k);
   return true;

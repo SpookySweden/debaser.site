@@ -1999,7 +1999,9 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
     return;
   }
   const { x: ux, y: uy } = anchor ?? cellToUniverse(viewAt(env.w, env.h, t), px, py);
-  root.camTo = { x: fold(ux - (px - env.w / 2) / (base * z), W), y: fold(uy - (py - env.h / 2) / (base * z), H), z };
+  // (Whole again, it is drawn by whole cells (`viewAt`): it eases to one of those, four by four as its dither is, so it doesn't twitch as it settles.)
+  const whole = (u: number, home: number): number => (z === 1 ? home + (Math.round(((u - home) * base) / 4) * 4) / base : u);
+  root.camTo = { x: fold(whole(ux - (px - env.w / 2) / (base * z), HOME_CAM.x), W), y: fold(whole(uy - (py - env.h / 2) / (base * z), HOME_CAM.y), H), z };
 }
 
 /**

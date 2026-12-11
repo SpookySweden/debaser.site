@@ -16,6 +16,7 @@
  *   --dots N               how many galaxies to dive (one of each stage first: default 3)
  *   --plant <name>         a fault put in on purpose (the check proves each is caught): drop-rolls, step, jump, both, veil, flash
  *   --json <file>          every frame's numbers
+ *   --all                  every break of a rule, not only the first
  *   --w 240 --h 135        the room, in cells
  *
  * Measured every frame: where the picked thing is against the pointer; its size step a roll; the share of lit cells that changed;
@@ -89,7 +90,8 @@ const C = loadTs(path.join(OUT, 'cyclical/cycle.ts'));
 const K = loadTs(path.join(OUT, 'knobs.ts'));
 const SP = loadTs(path.join(OUT, 'starfieldplus/sim.ts'));
 const E = loadTs(path.join(OUT, 'engine.ts'));
-const VEIL = loadTs(path.join(OUT, 'cyclical/veil.ts'));
+// (The stage veil, in the trees that still have one.)
+const VEIL = fs.existsSync(path.join(OUT, 'cyclical/veil.ts')) ? loadTs(path.join(OUT, 'cyclical/veil.ts')) : { mixVeil: () => 0 };
 const { CYCLICAL_DEF } = loadTs(path.join(OUT, 'cyclical/def.ts'));
 S.AUTO.on = false;
 const engine = O.omegaEngine;
@@ -253,6 +255,15 @@ function plantAfterRender(run) {
 }
 
 /* ------------------------------------------------------------------ stepping and measuring */
+/** Whether a cell is another thing's now: lit or not, or of another colour. (Brighter or dimmer alone is the eye opening, not a cut.) */
+function differs(a, b) {
+  if (a === b) return false;
+  if (a === 0 || b === 0) return true;
+  const most = (p) => Math.max(p & 255, (p >> 8) & 255, (p >> 16) & 255);
+  const [ma, mb] = [most(a), most(b)];
+  for (const k of [0, 8, 16]) if (Math.abs(((a >> k) & 255) / ma - ((b >> k) & 255) / mb) > 0.15) return true;
+  return false;
+}
 function frame(run, extra = {}) {
   const { state, env, screen, prev } = run;
   cur = { state, screen };
@@ -271,7 +282,7 @@ function frame(run, extra = {}) {
       const a = screen[i] & 0xffffff, b = prev[i] & 0xffffff;
       if (a !== 0 || b !== 0) {
         lit += 1;
-        if (a !== b) changed += 1;
+        if (differs(a, b)) changed += 1;
       }
     }
   }
@@ -314,6 +325,8 @@ function frame(run, extra = {}) {
     first: !run.hasPrev,
     dragging: run.frame < run.dragUntil,
     held: run.holdPointer,
+    oval: run.pickDot >= 0 ? S.smudgeRadius(Math.min(S.ZOOM.most, depth.shown), S.traitsOf(state.cosmos.cycle)[run.pickDot]) : 0,
+    planet: state.rung === 'galaxy' && (state.galaxy?.visit?.planet ?? -1) >= 0,
     band: state.rung === 'galaxy' && state.galaxy && state.galaxy.visit ? bandP(state) : null,
     skipJump: extra.skipJump === true || run.skipNext === true,
   };
@@ -353,7 +366,7 @@ function roll(run, how, gap) {
   const after = depthOf(state);
   const sigAfter = signature(state);
   const log = { scenario: run.scenario, tag: run.tag, n: run.rollCount, how, frame: run.frame, rungBefore, rungAfter: state.rung, before, after, dropped: false, why: '', ratio: null, expected: how === 'wheel-in' ? 1.25 : 1 / 1.25 };
-  if (rungBefore === 'in' || rungBefore === 'out') {
+  if ((rungBefore === 'in' || rungBefore === 'out') && sigBefore === sigAfter) {
     log.dropped = true;
     log.why = `rolled while the hand-over (${rungBefore}) was running; the roll was ignored`;
   } else if (sigBefore === sigAfter && rungBefore === 'cosmos' && ((how === 'wheel-in' && before.asked < S.ZOOM.most * 0.999) || (how === 'wheel-out' && before.asked > 1.001))) {
@@ -365,7 +378,9 @@ function roll(run, how, gap) {
   }
   if (before.kind === after.kind && before.kind !== 'handover' && before.kind !== 'galaxy-flight' && before.asked > 0) {
     const interior = after.asked < S.ZOOM.most * 0.999 && after.asked > 1.001 && before.asked < S.ZOOM.most * 0.999 && before.asked > 1.001;
-    if (interior || before.kind === 'galaxy') log.ratio = after.asked / before.asked;
+    // (Over what is shown, so a roll that goes to another thing, nearer or farther off, is measured by its step alone; one held at the nearest there is has none.)
+    const held = before.kind === 'galaxy' && how === 'wheel-in' && SP.zoomLeast && state.galaxy?.visit && state.galaxy.visit.zoom <= SP.zoomLeast(state.galaxy, state.galaxy.visit, O.galaxyValues(state, values)) * 1.0001;
+    if ((interior || before.kind === 'galaxy') && !held) log.ratio = after.asked / after.shown / (before.asked / before.shown);
   }
   run.rolls.push(log);
   run.rollCount += 1;
@@ -549,9 +564,11 @@ function judge(run, fails, warns) {
     if (bag === fails) run.bad.add(rec.i);
     const where = `${rec.scenario} ${rec.tag}, roll ${rec.roll}, frame ${rec.i} (${rec.rung}${rec.rung === 'in' || rec.rung === 'out' ? ` ${rec.fade}/${O.DIVE ? O.DIVE.steps : '?'}` : ''}, depth ${rec.depth.toFixed(1)})`;
     if (f.first === null) f.first = `${where}: ${detail}`;
+    if (flag('all') && bag === fails && detail !== '') console.log(`${rule} ${where}: ${detail}`);
     return f;
   };
   let handover = 0;
+  let picked = false;
   let lastHue = null;
   const pictures = [];
   run.frames.forEach((r, k) => {
@@ -570,8 +587,11 @@ function judge(run, fails, warns) {
     if (rec.rung === 'galaxy' && rec.web > 0 && !band) add('LAYERS', rec, `the web is drawn under a galaxy at p ${rec.band === null ? '?' : rec.band.toFixed(2)} (only p 0.75 and over may)`);
     if (rec.veil > 0) add('VEIL', rec, 'the web laid over the inside of a galaxy (the stage veil mixed in)');
     // FOLLOW
-    if (rec.held && !rec.dragging && !rec.first) for (const w of rec.where) if (w.dist > TOL.follow) {
-      const f = add('FOLLOW', rec, `the ${w.kind} is ${w.dist.toFixed(1)} cells from the pointer (it is at ${w.x.toFixed(0)},${w.y.toFixed(0)}, the pointer at ${rec.pointer.x.toFixed(0)},${rec.pointer.y.toFixed(0)}); limit ${TOL.follow}`);
+    // (Once a sun or a spot of it has been gone to, that is what stays under the pointer: the galaxy's middle is within its own drawn oval of it.)
+    if (rec.rung === 'galaxy') picked = true;
+    const limit = picked ? Math.max(TOL.follow, rec.oval) : TOL.follow;
+    if (rec.held && !rec.dragging && !rec.first) for (const w of rec.where) if (w.dist > limit) {
+      const f = add('FOLLOW', rec, `the ${w.kind} is ${w.dist.toFixed(1)} cells from the pointer (it is at ${w.x.toFixed(0)},${w.y.toFixed(0)}, the pointer at ${rec.pointer.x.toFixed(0)},${rec.pointer.y.toFixed(0)}); limit ${limit.toFixed(1)}`);
       if (f.worst === null || w.dist > f.worst) {
         f.worst = w.dist;
         f.worstText = `${rec.scenario} roll ${rec.roll} frame ${rec.i}, ${w.dist.toFixed(0)} cells`;
@@ -580,7 +600,9 @@ function judge(run, fails, warns) {
     // JUMP: share of lit cells changed
     // (A flat map magnified moves most of its cells every frame, so a share alone cannot tell a zoom from a cut: a JUMP is a
     // frame that changes more than the limit AND more than 5 times (and 10 points over) what the pictures round it change, the way a cut stands out.)
-    if (!rec.first && !rec.skipJump) {
+    // (At rest is the web's rule: inside a galaxy the view goes slowly round what is followed, so its stars move all the time.)
+    // (At a planet the dive is over: what its face does is STARFIELDPLUS's.)
+    if (!rec.first && !rec.skipJump && !rec.planet) {
       // (The web draws a new picture every second frame, 30 a second, so the frames it does not change are left out of the round.)
       const at = pictures.indexOf(run.frames.indexOf(rec));
       const round = [];
@@ -589,7 +611,7 @@ function judge(run, fails, warns) {
       const typical = round.length > 0 ? round[Math.floor(round.length / 2)] : 0;
       const rolling = rec.sinceRoll <= 8;
       if (rec.changed > TOL.jump && rec.changed > 5 * typical + 0.1) add('JUMP', rec, `${(rec.changed * 100).toFixed(0)}% of the lit cells changed in one frame, the frames round it ${(typical * 100).toFixed(0)}% (a cut; limit ${TOL.jump * 100}%)`);
-      else if (!rolling && !rec.dragging && rec.sinceRoll > 40 && rec.changed > TOL.rest) add('JUMP', rec, `${(rec.changed * 100).toFixed(0)}% of the lit cells changed at rest (limit ${TOL.rest * 100}%)`);
+      else if (!rolling && !rec.dragging && rec.sinceRoll > 40 && rec.depthKind === 'web' && rec.changed > TOL.rest) add('JUMP', rec, `${(rec.changed * 100).toFixed(0)}% of the lit cells changed at rest (limit ${TOL.rest * 100}%)`);
     }
     // hue (warning)
     if (rec.hue !== null && lastHue !== null && near180(rec.hue, lastHue) > 90) add('HUE', rec, `the picked body's hue jumped ${near180(rec.hue, lastHue).toFixed(0)} degrees in one frame`, warns);
