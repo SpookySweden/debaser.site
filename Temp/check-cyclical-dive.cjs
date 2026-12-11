@@ -2122,5 +2122,58 @@ const settled = (state, values, env, most = 200) => {
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 
+// THE DRAG (Luke, 2026-12-11; the rest of it is check-cyclical-sandbox.cjs's 3b): through OMEGA the web keeps up with the hand on
+// every step, the ones between the cosmos's own too; nothing is made ahead meanwhile; a press held through a dive drags nothing.
+{
+  const v = omegaValues({ pointer: 'ignore' });
+  const env = envOf({ pointer: { ...centre } });
+  const state = engine.init(env, v);
+  for (let k = 0; k < 4; k += 1) engine.step(state, v, env);
+  const root = state.cosmos.root;
+  const s = S.viewAt(w, h, S.HOME_CAM).s;
+  engine.press(state, centre.x, centre.y, v, env);
+  let kept = true;
+  for (let k = 1; k <= 12; k += 1) {
+    env.pointer = { x: centre.x + 3 * k, y: centre.y - 2 * k, down: true };
+    engine.step(state, v, env);
+    if (Math.abs((S.HOME_CAM.x - root.cam.x) * s - 3 * k) > 1e-6 || Math.abs((S.HOME_CAM.y - root.cam.y) * s + 2 * k) > 1e-6) kept = false;
+  }
+  ok(kept, 'the web is under the hand on every step of the page');
+  env.pointer = { ...env.pointer, down: false };
+  let last = root.cam.x;
+  let glided = 0;
+  for (let k = 0; k < 10; k += 1) {
+    engine.step(state, v, env);
+    if (Math.abs(root.cam.x - last) * s > 0.1) glided += 1;
+    last = root.cam.x;
+  }
+  ok(glided === 10, `and glides on every step, let go (${glided} of 10)`);
+  // Held through a dive.
+  S.centreOnDot(state.cosmos, aDot(state.cosmos), S.ZOOM.most);
+  root.glide = { vx: 4, vy: 0 };
+  env.pointer = { ...centre };
+  engine.action(state, 'wheel-in', v, env);
+  ok(state.rung === 'in', 'a dive');
+  const aim = { ...root.camTo };
+  for (let k = 1; k <= 12; k += 1) {
+    env.pointer = { x: centre.x + 5 * k, y: centre.y, down: true };
+    engine.step(state, v, env);
+  }
+  ok(root.camTo.x === aim.x && root.camTo.y === aim.y && root.drag === null && root.glide === null, 'a press held through a dive drags nothing, and a glide ends with it');
+  // Held over a galaxy that would be made ahead of a dive.
+  const rest = engine.init(env, v);
+  engine.step(rest, v, env);
+  let far = -1;
+  for (let i = rest.cosmos.cycle.matter.n - 1; i >= 0 && far < 0; i -= 1) if (rest.cosmos.rails.matterIn[i] !== 1) far = i;
+  S.centreOnDot(rest.cosmos, far, S.ZOOM.most);
+  const before = G.MADE.ahead;
+  env.pointer = { ...centre, down: true };
+  for (let k = 0; k < 60; k += 1) engine.step(rest, v, env);
+  ok(G.MADE.ahead === before, `nothing made ahead while the web is held (${G.MADE.ahead - before})`);
+  env.pointer = { ...centre };
+  for (let k = 0; k < 60; k += 1) engine.step(rest, v, env);
+  ok(G.MADE.ahead > before, 'and it is, let go');
+}
+
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');
 console.log(`check-cyclical-dive: ok (${passed} held)`);

@@ -299,8 +299,12 @@ export type Root = {
   /** The camera as drawn, and where it is easing to. */
   cam: Cam;
   camTo: Cam;
-  /** Where a held pointer was last step while LOOK drags the view (cells), null when not dragging. */
-  drag: { x: number; y: number } | null;
+  /** The hand holding the web (`dragCyclical`): where it was last step and its speed (cells, a step), how far it has gone, and the poke its press made; null when nothing is held. */
+  drag: { x: number; y: number; vx: number; vy: number; far: number; poke: Poke | null } | null;
+  /** The web gliding on after a drag: cells a step; null at rest. */
+  glide: { vx: number; vy: number } | null;
+  /** Dragged off its home: rolling all the way out then leaves the web where it was put (ESC takes it home). */
+  roamed: boolean;
   pokes: Poke[];
   /** The stirring's heat on the coarse grid (0 when no FRICTION poke is left), and whether any is. */
   heat: Float32Array;
@@ -312,16 +316,18 @@ export type Root = {
 };
 
 function newRoot(): Root {
-  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null };
+  return { sandbox: CALM, cam: { ...HOME_CAM }, camTo: { ...HOME_CAM }, drag: null, glide: null, roamed: false, pokes: [], heat: new Float32Array(HEAT_W * HEAT_H), heated: false, frameFrom: -1, aim: null };
 }
 
 /**
  * Where the universe falls on a grid of `w` by `h` cells through a camera: cells per unit (`s`), the crop (`ox`, `oy`, folded
  * into the universe's size on the screen, `ws` by `hs`, since it is periodic), and the grain the goo is counted on (`g` cells a
  * square, `cw` by `ch` squares: zoomed in, a cell holds too few goo dots to read as density). At the home camera every number
- * is the one `viewOf` gives, worked out the same way, so the picture is the one it always was (`free` false).
+ * is the one `viewOf` gives, worked out the same way, so the picture is the one it always was (`free` false). At zoom 1 the
+ * web is moved by whole cells from home (`bx`, `by`: which of the dither's four columns and rows that brings to the corner),
+ * so a drag slides the one picture along and nothing in it boils.
  */
-export type View = { s: number; ox: number; oy: number; ws: number; hs: number; free: boolean; g: number; cw: number; ch: number; key: string; z: number; cx: number; cy: number };
+export type View = { s: number; ox: number; oy: number; ws: number; hs: number; free: boolean; g: number; cw: number; ch: number; key: string; z: number; cx: number; cy: number; bx: number; by: number };
 
 export function viewAt(w: number, h: number, cam: Cam): View {
   const base = Math.max(w / W, h / H);
@@ -329,10 +335,15 @@ export function viewAt(w: number, h: number, cam: Cam): View {
   const ws = W * s;
   const hs = H * s;
   const free = cam.z !== 1 || cam.x !== HOME_CAM.x || cam.y !== HOME_CAM.y;
-  const ox = free ? fold(cam.x * s - w / 2, ws) : (W * s - w) / 2;
-  const oy = free ? fold(cam.y * s - h / 2, hs) : (H * s - h) / 2;
+  const homeX = (W * s - w) / 2;
+  const homeY = (H * s - h) / 2;
+  const whole = free && cam.z === 1;
+  const px = whole ? Math.round((cam.x - HOME_CAM.x) * s) : 0;
+  const py = whole ? Math.round((cam.y - HOME_CAM.y) * s) : 0;
+  const ox = whole ? fold(homeX + px, ws) : free ? fold(cam.x * s - w / 2, ws) : homeX;
+  const oy = whole ? fold(homeY + py, hs) : free ? fold(cam.y * s - h / 2, hs) : homeY;
   const g = free ? Math.max(1, Math.round(cam.z)) : 1;
-  return { s, ox, oy, ws, hs, free, g, cw: Math.ceil(w / g), ch: Math.ceil(h / g), key: `${w} ${h} ${s} ${ox} ${oy} ${g}`, z: cam.z, cx: cam.x, cy: cam.y };
+  return { s, ox, oy, ws, hs, free, g, cw: Math.ceil(w / g), ch: Math.ceil(h / g), key: `${w} ${h} ${s} ${ox} ${oy} ${g}`, z: cam.z, cx: cam.x, cy: cam.y, bx: px & 3, by: py & 3 };
 }
 
 /** The camera this pane draws through: the one universe on the screen has the root's; PARALLEL's panes are seen whole. */
@@ -567,6 +578,7 @@ function countGoo(state: CyclicalState, w: number, h: number, view: View): boole
  */
 function countSlice(state: CyclicalState, view: View, w: number, h: number, part: number, parts: number): void {
   const { s, ox, oy, ws, hs, g, cw } = view;
+  const edge = view.free ? 0 : -1;
   const rails = state.rails;
   const density = state.density;
   const cell = state.gooCell;
@@ -576,8 +588,8 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
     if (rails.gooIn[i] !== 1) {
       let fx = rails.gooX[i] * s - ox;
       let fy = rails.gooY[i] * s - oy;
-      if (fx <= -1) fx += ws;
-      if (fy <= -1) fy += hs;
+      if (fx < 0 && fx <= edge) fx += ws;
+      if (fy < 0 && fy <= edge) fy += hs;
       const x = fx | 0;
       const y = fy | 0;
       if (x >= 0 && x < w && y >= 0 && y < h) now = g === 1 ? y * w + x : ((y / g) | 0) * cw + ((x / g) | 0);
@@ -637,7 +649,7 @@ export function discOf(mass: number, s: number, h = 0): number {
  * then cut to four tones with an ordered dither. Measured against every goo dot spread evenly, swallowed ones included, so
  * the sky darkens as the holes take it.
  */
-function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: number, y1: number, density: Float32Array, layer: Uint32Array): void {
+function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: number, y1: number, density: Float32Array, layer: Uint32Array, bx = 0, by = 0): void {
   const goo = state.cycle.goo;
   const smoothed = state.smoothed;
   // The rows' own, and one each side for the smoothing down the screen.
@@ -657,10 +669,10 @@ function drawGoo(state: CyclicalState, w: number, h: number, s: number, y0: numb
     const row = y * w;
     const up = y > 0 ? row - w : row;
     const down = y < h - 1 ? row + w : row;
-    const b = (y & 3) << 2;
+    const b = ((y + by) & 3) << 2;
     for (let x = 0; x < w; x += 1) {
       const sum = smoothed[up + x] + 2 * smoothed[row + x] + smoothed[down + x];
-      const level = sum === 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + (x & 3)]));
+      const level = sum === 0 ? 0 : Math.min(tones, Math.floor(sum * full * tones + BAYER[b + ((x + bx) & 3)]));
       layer[row + x] = level > 0 ? state.gooLut[level - 1] : 0;
     }
   }
@@ -1565,7 +1577,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   countGoo(state, w, h, view);
   if (view.g > 1) drawCoarse(state, view, w, h);
   else if (state.gooStale) {
-    drawGoo(state, w, h, s, 0, h, state.density, state.gooLayer);
+    drawGoo(state, w, h, s, 0, h, state.density, state.gooLayer, view.bx, view.by);
     state.gooStale = false;
     state.band = 0;
   } else {
@@ -1576,7 +1588,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       state.gooFrozen.set(state.density);
       if (state.gooBack.length !== w * h) state.gooBack = new Uint32Array(w * h);
     }
-    drawGoo(state, w, h, s, Math.floor((band * h) / GOO_PARTS), Math.floor(((band + 1) * h) / GOO_PARTS), state.gooFrozen, state.gooBack);
+    drawGoo(state, w, h, s, Math.floor((band * h) / GOO_PARTS), Math.floor(((band + 1) * h) / GOO_PARTS), state.gooFrozen, state.gooBack, view.bx, view.by);
     state.band = (band + 1) % GOO_PARTS;
     if (state.band === 0) {
       const shown = state.gooLayer;
@@ -1597,12 +1609,13 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const shaped = view.z >= SMUDGE.shapeFrom;
   const crowd = state.crowd;
   crowd.n = 0;
+  const edge = free ? 0 : -1;
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (rails.matterIn[i] === 1) continue;
     let fx = rails.matterX[i] * s - ox;
     let fy = rails.matterY[i] * s - oy;
-    if (fx <= -1) fx += ws;
-    if (fy <= -1) fy += hs;
+    if (fx < 0 && fx <= edge) fx += ws;
+    if (fy < 0 && fy <= edge) fy += hs;
     let x = 0;
     let y = 0;
     if (smudge === 0) {
@@ -1849,30 +1862,92 @@ function easeCam(root: Root): void {
 }
 
 /**
- * Each step, before the panes move: LOOK's drag pans the view (SANDBOX), FRICTION's stirring lays heat where the pointer goes
- * (the calm background's POINTER, or SANDBOX's tool), the camera eases, the pokes fade.
+ * THE DRAG (Luke, 2026-12-11: "in the most zoomed out version of the universe U need to be able to click and drag around"): how
+ * much of the hand's newest move its speed takes a step, how much of that speed the web keeps each step once let go (gone in
+ * about 0.6 of a second), the least it glides at, and how far (cells) a press may
+ * stray and still be a plain click.
+ */
+export const GRIP = { mix: 0.35, keep: 0.875, least: 0.05, click: 2 };
+
+/** The web moved by this many cells under the hand, the camera and where it is easing to alike. */
+function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): void {
+  const root = state.root;
+  const per = Math.max(env.w / W, env.h / H) * root.cam.z * scaleAt(state.rails.f);
+  const ux = dx / per;
+  const uy = dy / per;
+  root.cam = { x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H), z: root.cam.z };
+  root.camTo = { x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H), z: root.camTo.z };
+  root.roamed = true;
+}
+
+/**
+ * A press and drag on the bare web moves the whole cosmos under the hand, every way, with no edge (it is periodic: the far side
+ * comes in), and glides on a little when let go (not with motion off). Once a step of the page (OMEGA's cosmos steps every
+ * other one). In SANDBOX only LOOK drags: its other tools have the press. A poke the press made goes once it turns out a drag.
+ */
+export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
+  const root = state.root;
+  const p = env.pointer;
+  const was = root.drag;
+  if (p !== null && p.down && panesShown(state) === 1 && (!root.sandbox.on || root.sandbox.tool === 'look')) {
+    root.glide = null;
+    if (was === null) {
+      root.drag = { x: p.x, y: p.y, vx: 0, vy: 0, far: 0, poke: null };
+      return;
+    }
+    const dx = p.x - was.x;
+    const dy = p.y - was.y;
+    was.vx += (dx - was.vx) * GRIP.mix;
+    was.vy += (dy - was.vy) * GRIP.mix;
+    if (dx === 0 && dy === 0) return;
+    was.x = p.x;
+    was.y = p.y;
+    was.far += Math.hypot(dx, dy);
+    if (was.poke !== null && was.far > GRIP.click) {
+      const made = was.poke;
+      root.pokes = root.pokes.filter((poke) => poke !== made);
+      was.poke = null;
+    }
+    panBy(state, env, dx, dy);
+    return;
+  }
+  if (was !== null) {
+    root.drag = null;
+    if (env.still !== true && was.far > GRIP.click) root.glide = { vx: was.vx, vy: was.vy };
+  }
+  const on = root.glide;
+  if (on === null) return;
+  if (Math.hypot(on.vx, on.vy) < GRIP.least) {
+    root.glide = null;
+    return;
+  }
+  panBy(state, env, on.vx, on.vy);
+  on.vx *= GRIP.keep;
+  on.vy *= GRIP.keep;
+}
+
+/** The web let go of where it is (a dive, a key, a saved scene): nothing held, nothing gliding. */
+export function letWebGo(state: CyclicalState): void {
+  state.root.drag = null;
+  state.root.glide = null;
+}
+
+/**
+ * Each step, before the panes move: the drag (above), FRICTION's stirring lays heat where the pointer goes (SANDBOX's tool) or
+ * where it holds the web (the calm background's POINTER), the camera eases, the pokes fade.
  */
 function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number): void {
   const root = state.root;
   const real = CYCLICAL_CLOCK.now();
   const p = env.pointer;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
-  if (k === 1 && p !== null && p.down) {
-    if (mode === 'look') {
-      if (root.sandbox.on && root.drag !== null) {
-        const v = viewAt(env.w, env.h, root.cam);
-        const x = fold(root.cam.x - (p.x - root.drag.x) / v.s, W);
-        const y = fold(root.cam.y - (p.y - root.drag.y) / v.s, H);
-        root.cam = { x, y, z: root.cam.z };
-        root.camTo = { x, y, z: root.camTo.z };
-      }
-      root.drag = { x: p.x, y: p.y };
-    } else if (mode === 'friction') {
-      const v = viewAt(env.w, env.h, root.cam);
-      for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
-      stir(root, v, p.x, p.y, real);
-    }
-  } else root.drag = null;
+  dragCyclical(state, env);
+  if (k === 1 && p !== null && p.down && mode === 'friction') {
+    const v = viewAt(env.w, env.h, root.cam);
+    // (Dragging the calm web, the way the hand came lies under it no more: only what it holds burns.)
+    if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
+    stir(root, v, p.x, p.y, real);
+  }
   easeCam(root);
   if (root.pokes.length > 0 || root.heated) heatUp(root, real);
 }
@@ -1882,13 +1957,12 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
   const z = Math.min(ZOOM.most, Math.max(1, t.z * by));
-  // Zoomed all the way out on the calm background, the view goes home (it has no other way to pan back).
-  if (z <= 1 && !root.sandbox.on) {
+  // Zoomed all the way out on the calm background, the view goes home, unless you have dragged it elsewhere.
+  if (z <= 1 && !root.sandbox.on && !root.roamed) {
     root.camTo = { ...HOME_CAM };
     return;
   }
-  const ux = anchor !== null ? anchor.x : t.x + (px - env.w / 2) / (base * t.z);
-  const uy = anchor !== null ? anchor.y : t.y + (py - env.h / 2) / (base * t.z);
+  const { x: ux, y: uy } = anchor ?? cellToUniverse(viewAt(env.w, env.h, t), px, py);
   root.camTo = { x: fold(ux - (px - env.w / 2) / (base * z), W), y: fold(uy - (py - env.h / 2) / (base * z), H), z };
 }
 
@@ -1914,8 +1988,7 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   if (!start || AIM.reach <= 0 || scaleAt(rails.f) < 1) return null;
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
-  const ux = t.x + (px - env.w / 2) / (base * t.z);
-  const uy = t.y + (py - env.h / 2) / (base * t.z);
+  const { x: ux, y: uy } = cellToUniverse(viewAt(env.w, env.h, t), px, py);
   let best = -1;
   let bestD = AIM.reach;
   for (let i = 0; i < state.cycle.matter.n; i += 1) {
@@ -1944,12 +2017,13 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     root.sandbox = sandbox;
     // WATCH THE CYCLE starting: the camera pulls back to see the web form. Leaving SANDBOX: back home with the moment.
     const watch = sandbox.clock.watch;
-    if (watch !== null && (was.clock.watch === null || was.clock.watch.to !== watch.to)) root.camTo = { ...HOME_CAM };
-    if (was.on && !sandbox.on) root.camTo = { ...HOME_CAM };
-    if (!sandbox.on || sandbox.tool !== 'look') root.drag = null;
+    if (watch !== null && (was.clock.watch === null || was.clock.watch.to !== watch.to)) goHome(state);
+    if (was.on && !sandbox.on) goHome(state);
+    if (!sandbox.on || sandbox.tool !== 'look') letWebGo(state);
     return;
   }
   if (panesShown(state) !== 1) return;
+  root.glide = null;
   const p = env.pointer;
   const mid = { x: env.w / 2, y: env.h / 2 };
   const base = Math.max(env.w / W, env.h / H);
@@ -1967,7 +2041,14 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
   else if (action === 'right') step(0.1, 0);
   else if (action === 'up') step(0, -0.1);
   else if (action === 'down') step(0, 0.1);
-  else if (action === 'wide') root.camTo = { ...HOME_CAM };
+  else if (action === 'wide') goHome(state);
+}
+
+/** The camera sent home, wherever the web was dragged to. */
+function goHome(state: CyclicalState): void {
+  state.root.camTo = { ...HOME_CAM };
+  state.root.roamed = false;
+  letWebGo(state);
 }
 
 /** A press on the bare background: POINTER's poke (calm), or SANDBOX's tool. With PARALLEL's panes it leaves them alone. */
@@ -1977,9 +2058,14 @@ export function pressCyclical(state: CyclicalState, x: number, y: number, values
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
   const view = viewAt(env.w, env.h, root.cam);
   const real = CYCLICAL_CLOCK.now();
+  // The hand takes hold of the web (and a gliding one stops under it).
+  root.glide = null;
+  root.drag = !root.sandbox.on || mode === 'look' ? { x, y, vx: 0, vy: 0, far: 0, poke: null } : null;
   if (mode === 'hole') {
     const at = cellToUniverse(view, x, y);
-    addPoke(root, { kind: 'hole', x: at.x, y: at.y, at: real });
+    const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };
+    addPoke(root, poke);
+    if (root.drag !== null) root.drag.poke = poke;
   } else if (mode === 'friction') stir(root, view, x, y, real, true);
 }
 

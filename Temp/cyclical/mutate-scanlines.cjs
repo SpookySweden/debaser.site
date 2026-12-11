@@ -27,7 +27,7 @@ fs.rmSync(MUT, { recursive: true, force: true });
 fs.cpSync(OUT, MUT, { recursive: true });
 const file = path.join(MUT, 'cyclical', 'sim.js');
 const original = fs.readFileSync(file, 'utf8');
-const planted = original.replace('state.gooFrozen, state.gooBack);', 'state.density, state.gooLayer);').replace(/state\.gooLayer = state\.gooBack;/, '');
+const planted = original.replace('state.gooFrozen, state.gooBack, view.bx, view.by);', 'state.density, state.gooLayer, view.bx, view.by);').replace(/state\.gooLayer = state\.gooBack;/, '');
 if (planted === original || planted.includes('state.gooLayer = state.gooBack;')) {
   console.log('MISSING: the back picture is not in the compile');
   process.exit(1);

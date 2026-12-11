@@ -1,7 +1,7 @@
 // SANDBOX, POINTER, the hover label's rest and AUTO's ladder, shown red (R1205-12, SPEC-starfield-3 push 1): each plant breaks
 // one promise in a fresh compile of the engine and Temp/check-cyclical-sandbox.cjs must fail on it; the compile is restored
 // after each. Compiles its own copy (Temp/cyclical/sandbox-plant-out), so the check's own compile is never touched:
-//   node Temp/cyclical/mutate-sandbox.cjs
+//   node Temp/cyclical/mutate-sandbox.cjs ["<name>|<name>"]      (only the plants whose name holds one of these)
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -39,7 +39,7 @@ const PLANTS = [
   { name: 'SANDBOX keeps PARALLEL\'s panes', file: SIM, from: 'return state.root.sandbox.on ? 1 : state.panes.length + 1;', to: 'return state.panes.length + 1;' },
   { name: 'WATCH THE CYCLE leaves the camera where it is', file: SIM, from: 'if (watch !== null && (was.clock.watch === null', to: 'if (false && (was.clock.watch === null' },
   // 3. The camera.
-  { name: 'the wheel zooms at the middle, not the pointer', file: SIM, from: 'const ux = t.x + (px - env.w / 2) / (base * t.z);', to: 'const ux = t.x + (px - env.w / 2) / (base * z);', also: ['const uy = t.y + (py - env.h / 2) / (base * t.z);', 'const uy = t.y + (py - env.h / 2) / (base * z);'] },
+  { name: 'the wheel zooms at the middle, not the pointer', file: SIM, from: /cellToUniverse\(viewAt\(env\.w, env\.h, t\), px, py\)/g, to: 'cellToUniverse(viewAt(env.w, env.h, t), env.w / 2, env.h / 2)' },
   { name: 'the zoom has no ceiling', file: SIM, from: /Math\.min\(([\w.]*ZOOM)\.most, Math\.max\(1, t\.z \* by\)\)/, to: 'Math.max(1, t.z * by)' },
   // 4. POINTER.
   { name: 'pokes never fade', file: SIM, from: /return age <= 0 \? 1 : [^;]*;/, to: 'return 1;' },
@@ -60,13 +60,32 @@ const PLANTS = [
   // 7. The knobs.
   { name: 'POINTER starts on IGNORE', file: DEF, from: "pointer: 'friction'", to: "pointer: 'ignore'" },
   // 8. Luke's scan lines (2026-12-06): the goo's bands drawn straight to the screen, as push 2 to 4b did.
-  { name: 'the goo\'s bands drawn straight to the screen', file: SIM, from: 'state.gooFrozen, state.gooBack);', to: 'state.density, state.gooLayer);', also: [/state\.gooLayer = state\.gooBack;/, ''] },
+  { name: 'the goo\'s bands drawn straight to the screen', file: SIM, from: 'state.gooFrozen, state.gooBack, view.bx, view.by);', to: 'state.density, state.gooLayer, view.bx, view.by);', also: [/state\.gooLayer = state\.gooBack;/, ''] },
+  // 9. THE DRAG (Luke, 2026-12-11).
+  { name: 'DRAG: it lags the hand', file: SIM, from: 'panBy(state, env, dx, dy);', to: 'panBy(state, env, dx * 0.8, dy * 0.8);' },
+  { name: 'DRAG: it goes the wrong way', file: SIM, from: 'panBy(state, env, dx, dy);', to: 'panBy(state, env, -dx, -dy);' },
+  { name: 'DRAG: the same pull at every zoom', file: SIM, from: '* root.cam.z * (0, cycle_1.scaleAt)', to: '* (0, cycle_1.scaleAt)' },
+  { name: 'DRAG: the far side does not come in (a bare edge)', file: SIM, from: /if \(fy < 0 && fy <= edge\)\s*fy \+= hs;\s*const x = fx \| 0;/, to: 'const x = fx | 0;', also: [/if \(fy < 0 && fy <= edge\)\s*fy \+= hs;/, ''] },
+  { name: 'DRAG: the dots pile on the first row (the seam)', file: SIM, from: /const edge = view\.free \? 0 : -1;/, to: 'const edge = -1;', also: [/const edge = free \? 0 : -1;/, 'const edge = -1;'] },
+  { name: 'DRAG: the dither stays behind (the goo boils)', file: SIM, from: 'bx: px & 3, by: py & 3', to: 'bx: 0, by: 0' },
+  { name: 'DRAG: not by whole cells', file: SIM, from: 'const whole = free && cam.z === 1;', to: 'const whole = false;' },
+  { name: 'DRAG: no glide', file: SIM, from: 'root.glide = { vx: was.vx, vy: was.vy };', to: '{ }' },
+  { name: 'DRAG: it glides on and on', file: SIM, from: 'keep: 0.875', to: 'keep: 0.99' },
+  { name: 'DRAG: it glides with motion off', file: SIM, from: 'env.still !== true && was.far', to: 'was.far' },
+  { name: 'DRAG: it glides after a hand that had stopped', file: SIM, from: /was\.vx \+= [^;]*;\s*was\.vy \+= [^;]*;\s*if \(dx === 0 && dy === 0\)\s*return;/, to: 'if (dx === 0 && dy === 0) return; was.vx = dx; was.vy = dy;' },
+  { name: 'DRAG: the black hole stays where the drag began', file: SIM, from: 'if (root.drag !== null)\n            root.drag.poke = poke;', to: '' },
+  { name: 'DRAG: a click moves the web', file: SIM, from: 'root.drag = !root.sandbox.on', to: 'panBy(state, env, 3, 0); root.drag = !root.sandbox.on' },
+  { name: 'DRAG: rolling all the way out undoes it', file: SIM, from: ' && !root.roamed', to: '' },
+  { name: 'DRAG: ESC leaves it there', file: SIM, from: /function goHome\(state\) \{/, to: 'function goHome(state) { return;' },
+  { name: "DRAG: SANDBOX's tools drag too", file: SIM, from: "(!root.sandbox.on || root.sandbox.tool === 'look')", to: 'true' },
+  { name: 'DRAG: with panes side by side too', file: SIM, from: /p\.down && panesShown\(state\) === 1 && /, to: 'p.down && ' },
 ];
 
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));
 const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, to));
 let bad = 0;
-for (const plant of PLANTS) {
+const ONLY = process.argv[2]?.split('|');
+for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.some((o) => p.name.includes(o)))) {
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');
   if (!has(original, plant.from) || (plant.also !== undefined && !has(original, plant.also[0]))) {

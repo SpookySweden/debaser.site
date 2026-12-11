@@ -25,7 +25,7 @@ import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart 
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { YEAR_S } from '../shared/time-scale';
-import { centreOnDot, CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
+import { centreOnDot, CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, dragCyclical, letWebGo, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, UNLIT_TAIL, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
@@ -174,6 +174,8 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
     a.px = Number.NaN;
     return;
   }
+  // Nothing is made ahead while the web is dragged or glides: those frames are all its own.
+  if (p.down || state.cosmos.root.glide !== null) return;
   if (!state.odd && workAhead(AHEAD_MS, CYCLICAL_CLOCK.perf)) warmUp(values, env);
   const cosmos = state.cosmos;
   const n = dotsNear(cosmos, p.x, p.y, env, AHEAD_REACH, a.idx, a.cols.x, a.cols.y);
@@ -531,6 +533,7 @@ function live(galaxy: StarState, seed: number): StarState {
 /** Into the galaxy under `dot`, at the far end of the PULL-BACK round the dot's sun. */
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
   const cosmos = state.cosmos;
+  letWebGo(cosmos);
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
@@ -628,7 +631,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   if (state.rung !== 'galaxy') state.workFrom = -1;
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
-  if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, env);
+  // (Going in or out, the hand has nothing to hold: a press held through a dive doesn't drag the web off under it.)
+  if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
+  // The web under the hand keeps up with it on the steps between, too.
+  else if (state.rung === 'cosmos') dragCyclical(state.cosmos, env);
   if (state.rung === 'cosmos') lookAhead(state, values, env);
   const galaxy = state.galaxy;
   if (galaxy !== null) {
@@ -681,7 +687,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
-    if (state.odd && env.pointer !== null && WARM.drawn >= WARM.most && WARM.veils < WARM.veilsMost && Math.round(state.cosmos.root.cam.z) <= 1) warmVeil(state, values, palette, env);
+    if (state.odd && env.pointer !== null && !env.pointer.down && state.cosmos.root.glide === null && WARM.drawn >= WARM.most && WARM.veils < WARM.veilsMost && Math.round(state.cosmos.root.cam.z) <= 1) warmVeil(state, values, palette, env);
     return;
   }
   // A dive's first three frames (and the last of one out) show the cosmos alone, so no frame has two of a dive's first costs:
@@ -765,6 +771,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   const { cosmos } = state;
   const sky = readSky(part.sky);
   cyclicalEngine.step(cosmos, values, env);
+  letWebGo(cosmos);
   if (sky.web !== null) {
     const z = Math.min(ZOOM.most, Math.max(1, sky.web.z));
     cosmos.root.camTo = { x: sky.web.x, y: sky.web.y, z };

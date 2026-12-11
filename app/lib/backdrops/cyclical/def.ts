@@ -111,9 +111,9 @@ const OWN: BackdropDef = {
       key: 'pointer',
       tab: 'look',
       label: 'POINTER',
-      tip: 'WHAT A PRESS OR A DRAG ON THE BARE BACKGROUND DOES. YOURS ALONE, AND IT FADES BACK INTO THE SHARED TIMELINE IN A FEW MINUTES',
+      tip: 'WHAT A PRESS ON THE BARE BACKGROUND DOES (A DRAG MOVES THE WHOLE UNIVERSE). YOURS ALONE, AND IT FADES BACK INTO THE SHARED TIMELINE IN A FEW MINUTES',
       options: [
-        { value: 'friction', label: 'FRICTION', tip: 'DRAG TO MAKE THE MATTER UNDER THE POINTER BURN' },
+        { value: 'friction', label: 'FRICTION', tip: 'PRESS AND HOLD TO MAKE THE MATTER UNDER THE POINTER BURN' },
         { value: 'hole', label: 'BLACK HOLE', tip: 'A PRESS DROPS A SMALL BLACK HOLE THAT GROWS LIKE THE OTHERS' },
         { value: 'ignore', label: 'IGNORE', tip: 'THE UNIVERSE IGNORES THE POINTER' },
       ],

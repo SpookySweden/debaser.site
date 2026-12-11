@@ -202,6 +202,10 @@ const PLANTS = [
   { name: 'GALAXY-VIEW: the portrait without its tilt', file: STRUCT, from: 'endTilt: (0, universe_1.seeded)((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI', to: 'endTilt: 0' },
   { name: 'GALAXY-VIEW: the portrait\'s end cells doubled', file: STRUCT, from: 'endCells: end.cells', to: 'endCells: end.cells * 2' },
   { name: 'GALAXY-VIEW: the veil tail removed', file: 'backdrops/cyclical/veil.js', from: 'if (t <= exports.VEIL_TAIL_FROM)', to: 'if (true)' },
+  // THE DRAG.
+  { name: "DRAG: the web moves only on the cosmos's own steps", file: DIVE, from: /else if \(state\.rung === 'cosmos'\)\s*\(0, \w+\.dragCyclical\)\(state\.cosmos, env\);/, to: '' },
+  { name: 'DRAG: a press held through a dive drags the web', file: DIVE, from: "state.rung === 'cosmos' ? env : { ...env, pointer: null }", to: 'env' },
+  { name: 'DRAG: galaxies made ahead while held', file: DIVE, from: /if \(p\.down \|\| state\.cosmos\.root\.glide !== null\)\s*return;/, to: '' },
   { name: 'GALAXY-VIEW: the grains near the heart kept', file: 'backdrops/cyclical/grains.js', from: 'if (d < clear || d > radius)', to: 'if (d > radius)' },
 ];
 

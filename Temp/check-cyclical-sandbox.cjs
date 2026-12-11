@@ -248,6 +248,209 @@ function straight(sim, v = low) {
   assert.deepEqual(s.state.root.camTo, S.HOME_CAM, 'ESC goes home');
 }
 
+// 3b. THE DRAG (Luke, 2026-12-11: "in the most zoomed out version of the universe U need to be able to click and drag around").
+{
+  const real = quietAfter(base + 0.4 * LENGTH);
+  const ignore = { ...low, pointer: 'ignore' };
+  const near = (a, b, span) => Math.abs(a - b - span * Math.round((a - b) / span));
+  const rest = (s) => { for (let k = 0; k < 2 * S.GOO_PARTS; k += 1) frame(s, real); };
+  const press = (s, x, y) => {
+    s.e.pointer = { x, y, down: true };
+    S.cyclicalEngine.press(s.state, x, y, s.v, s.e);
+  };
+  const to = (s, x, y) => {
+    s.e.pointer = { x, y, down: true };
+    frame(s, real);
+  };
+  const letGo = (s) => { s.e.pointer = { ...s.e.pointer, down: false }; };
+  const placeAt = (s, x, y) => S.cellToUniverse(S.viewAt(w, h, s.state.root.cam), x, y);
+  const started = (v = ignore) => {
+    const s = sky(real, v);
+    rest(s);
+    return s;
+  };
+
+  // What is under the hand stays under it, however far and whichever way it goes, at zoom 1 and zoomed in. (At zoom 1 the
+  // picture moves by whole cells: half a cell.)
+  for (const zoom of [1, 6]) {
+    const s = started();
+    for (let k = 0; zoom > 1 && k < 8; k += 1) S.cyclicalEngine.action(s.state, 'wheel-in', s.v, { ...s.e, pointer: { x: 100, y: 60, down: false } });
+    for (let k = 0; k < 40; k += 1) frame(s, real);
+    const z = s.state.root.cam.z;
+    assert.ok(zoom === 1 ? z === 1 : z > 4, 'the drag is tried at zoom 1 and deep');
+    press(s, 100.3, 60.7);
+    const held = placeAt(s, 100.3, 60.7);
+    const cell = 1 / S.viewAt(w, h, s.state.root.cam).s;
+    for (let k = 1; k <= 90; k += 1) {
+      const x = 100.3 + 37.4 * k * (k % 30 < 15 ? 1 : -0.4);
+      const y = 60.7 - 21.9 * k;
+      to(s, x, y);
+      const there = placeAt(s, x, y);
+      assert.ok(near(there.x, held.x, R.W) <= 0.51 * cell && near(there.y, held.y, R.H) <= 0.51 * cell, `the place under the hand stays under it at zoom ${z.toFixed(1)}, step ${k}`);
+    }
+    assert.ok(s.state.root.cam.z === z, 'and the zoom is as it was');
+  }
+
+  // The web rolls round: the picture is home's moved over, cell for cell, the far side coming in with no seam. (The universe
+  // is a screen tall here, so down the screen every row has its row at home. The two rows at each edge aside, where the goo's
+  // blur has no neighbours; and the cells round a hole that lies over the top or the bottom of either picture aside: cut at
+  // home, whole here or the other way about, and its light is bent from what is on the screen.)
+  const home = started();
+  for (const [dx, dy] of [[37, 0], [0, 50], [-61, -90], [90, 300]]) {
+    const s = started();
+    press(s, 110, 60);
+    to(s, 110 + dx, 60 + dy);
+    let wrong = 0;
+    let seen = 0;
+    const rails = s.state.rails;
+    const view = S.viewAt(w, h, S.HOME_CAM);
+    const sixth = [...rails.holeMass].sort((a, b) => b - a)[s.state.lenses - 1]; // (the biggest bend the sky round them)
+    const cut = [];
+    for (let k = 0; k < rails.holeMass.length; k += 1) {
+      const r = rails.holeMass[k] >= sixth ? 20 : S.discOf(rails.holeMass[k], view.s, h) * 3 + 4;
+      const y = rails.holeY[k] * view.s - view.oy;
+      const on = [y, (((y + dy) % h) + h) % h].some((at) => at < r || at > h - r);
+      if (rails.holeMass[k] > 0 && on) cut.push({ x: rails.holeX[k] * view.s - view.ox + dx, y: y + dy, r });
+    }
+    const byHole = (x, y) => cut.some((c) => Math.hypot(near(x, c.x, view.ws), near(y, c.y, h)) < c.r);
+    for (let y = 2; y < h - 2; y += 1) {
+      const fromY = (((y - dy) % h) + h) % h;
+      if (fromY < 2 || fromY >= h - 2) continue;
+      for (let x = Math.max(0, dx) + 2; x < Math.min(w, w + dx) - 2; x += 1) {
+        if (byHole(x, y)) continue;
+        seen += 1;
+        if (s.pixels[y * w + x] === home.pixels[fromY * w + x - dx]) continue;
+        wrong += 1;
+      }
+    }
+    assert.ok(seen > cells / 2 && wrong < seen * 0.01, `dragged ${dx}, ${dy} the picture is home's moved over (${wrong} of ${seen} cells differ)`);
+    let blank = 0;
+    for (let y = 0; y < h; y += 1) blank += s.pixels.subarray(y * w, y * w + w).some((p) => p !== 0) ? 0 : 1;
+    assert.equal(blank, 0, 'with no bare row anywhere: no edge');
+    // The seam itself (the rows the comparison leaves out): as much dark matter on the first row as the row has at home.
+    const held = (state, y) => state.density.subarray(y * w, y * w + w).reduce((sum, v) => sum + v, 0);
+    if (dx === 0) assert.equal(held(s.state, 0), held(home.state, (((0 - dy) % h) + h) % h), `dragged ${dx}, ${dy} nothing piles up where the far side comes in`);
+  }
+  // All the way round is home again.
+  const round = started();
+  const span = S.viewAt(w, h, S.HOME_CAM);
+  press(round, 110, 60);
+  to(round, 110 + span.ws, 60 + 2 * span.hs);
+  assert.ok(near(round.state.root.cam.x, S.HOME_CAM.x, R.W) < 1e-9 && near(round.state.root.cam.y, S.HOME_CAM.y, R.H) < 1e-9, 'dragged a whole universe across and two down, it is where it began');
+  assert.ok(differ(round.pixels, home.pixels) < cells * 0.03, 'and looks it');
+
+  // HOME in the corner line: the nearest way round, in view or not.
+  {
+    const reading = (s, id) => S.cyclicalEngine.meters(s.state).find((r) => r.id === id).value;
+    const s = started();
+    const before = reading(s, 'home-ly');
+    assert.equal(reading(s, 'home-in-view'), 1, 'home is in view to begin with');
+    press(s, 0, 60);
+    to(s, span.ws / 2, 60);
+    assert.equal(reading(s, 'home-in-view'), 0, 'dragged half a universe across, home is off the side');
+    assert.ok(reading(s, 'home-ly') > 0.45 * S.UNIVERSE_LY && reading(s, 'home-ly') <= 0.56 * S.UNIVERSE_LY, 'half a universe off');
+    to(s, span.ws, 60);
+    assert.ok(reading(s, 'home-in-view') === 1 && Math.abs(reading(s, 'home-ly') - before) < 1e-6 * S.UNIVERSE_LY, 'and the rest of the way, it is back');
+  }
+
+  // Let go, it glides on the way it was going, a little, and stops; not with motion off, not after a hand that had stopped.
+  {
+    const fling = (more = {}, pause = 0) => {
+      const s = started();
+      Object.assign(s.e, more);
+      press(s, 40, 40);
+      for (let k = 1; k <= 12; k += 1) to(s, 40 + 6 * k, 40 + 2 * k);
+      for (let k = 0; k < pause; k += 1) to(s, 112, 64);
+      letGo(s);
+      const from = { ...s.state.root.cam };
+      const gone = [];
+      for (let k = 0; k < 40; k += 1) {
+        frame(s, real);
+        gone.push(near(s.state.root.cam.x, from.x, R.W) * span.s);
+      }
+      return { s, from, gone };
+    };
+    const { s, from, gone } = fling();
+    assert.ok(gone[0] > 2 && gone.at(-1) > gone[0] * 2, `let go, it glides on (${gone.at(-1).toFixed(1)} cells)`);
+    assert.ok(gone.at(-1) < 60, 'only a little');
+    assert.ok(gone[36] > gone.at(-1) - 0.2 && s.state.root.glide === null, 'and has stopped in about 0.6 of a second');
+    const went = ((from.x - s.state.root.cam.x + 0.5) % 1) - 0.5;
+    assert.ok(went > 0, 'the way the hand was going');
+    assert.equal(fling({ still: true }).gone.at(-1), 0, 'with motion off there is no glide');
+    assert.ok(fling({}, 20).gone.at(-1) < 0.1, 'nor after a hand that had stopped');
+    const caught = fling().s;
+    caught.state.root.glide = { vx: 5, vy: 5 };
+    press(caught, 60, 60);
+    const at = { ...caught.state.root.cam };
+    frame(caught, real);
+    assert.deepEqual(caught.state.root.cam, at, 'a press catches a gliding web');
+  }
+
+  // A plain click is what it was: nothing moves, and POINTER has its press. A drag leaves no black hole behind.
+  {
+    const s = started({ ...low, pointer: 'hole' });
+    press(s, 50, 50);
+    frame(s, real);
+    letGo(s);
+    frame(s, real);
+    assert.ok(s.state.root.pokes.length === 1 && s.state.root.cam.x === S.HOME_CAM.x && s.state.root.cam.y === S.HOME_CAM.y && s.state.root.glide === null, 'a click drops its black hole and moves nothing');
+    press(s, 50, 50);
+    assert.equal(s.state.root.pokes.length, 2, 'another press, another hole');
+    to(s, 70, 55);
+    assert.equal(s.state.root.pokes.length, 1, 'which goes when the press turns out to be a drag');
+    const f = started({ ...low, pointer: 'friction' });
+    press(f, 50, 50);
+    to(f, 90, 70);
+    const held = placeAt(f, 90, 70);
+    assert.ok(f.state.root.pokes.length > 0 && f.state.root.pokes.every((p) => near(p.x, held.x, R.W) * span.s < 1.1 && near(p.y, held.y, R.H) * span.s < 1.1), 'FRICTION: what the hand holds burns, not the way it was dragged');
+  }
+
+  // The wheel goes in on what is under the pointer wherever it was dragged to; rolled all the way out it is where you put it;
+  // ESC is home.
+  {
+    const s = started();
+    press(s, 30, 30);
+    to(s, 30 + 70, 30 + 45);
+    letGo(s);
+    for (let k = 0; k < 40; k += 1) frame(s, real);
+    const put = { ...s.state.root.cam };
+    const at = { x: 150, y: 40, down: false };
+    const under = placeAt(s, at.x, at.y);
+    const cell = 1 / span.s;
+    for (let k = 0; k < 12; k += 1) S.cyclicalEngine.action(s.state, 'wheel-in', s.v, { ...s.e, pointer: at });
+    for (let k = 0; k < 60; k += 1) frame(s, real);
+    const there = placeAt(s, at.x, at.y);
+    assert.ok(s.state.root.cam.z > 10 && near(there.x, under.x, R.W) <= (S.AIM.reach + 1) * cell && near(there.y, under.y, R.H) <= (S.AIM.reach + 1) * cell, 'the wheel rolls into what is under the pointer after a drag');
+    for (let k = 0; k < 20; k += 1) S.cyclicalEngine.action(s.state, 'wheel-out', s.v, { ...s.e, pointer: at });
+    for (let k = 0; k < 60; k += 1) frame(s, real);
+    assert.ok(s.state.root.cam.z === 1 && near(s.state.root.cam.x, put.x, R.W) <= (S.AIM.reach + 1) * cell && near(s.state.root.cam.y, put.y, R.H) <= (S.AIM.reach + 1) * cell, 'rolled all the way out it is where you dragged it');
+    S.cyclicalEngine.action(s.state, 'wide', s.v, s.e);
+    for (let k = 0; k < 60; k += 1) frame(s, real);
+    assert.deepEqual(s.state.root.cam, S.HOME_CAM, 'ESC takes it home');
+  }
+
+  // SANDBOX's own pressing has the press while it is on (LOOK drags, as ever); PARALLEL's panes are left alone.
+  {
+    const moment = B.togglePause(B.setSpeed(B.SHARED, real, 1), real);
+    for (const tool of ['friction', 'hole', 'look']) {
+      const s = started();
+      tell(s, { on: true, clock: moment, tool });
+      press(s, 60, 60);
+      for (let k = 1; k < 6; k += 1) to(s, 60 + 8 * k, 60);
+      const moved = near(s.state.root.cam.x, S.HOME_CAM.x, R.W) * span.s;
+      assert.ok(tool === 'look' ? Math.abs(moved - 40) < 1e-6 : moved === 0, `SANDBOX's ${tool} ${tool === 'look' ? 'drags' : 'never drags'} (${moved})`);
+      const pokes = s.state.root.pokes.length;
+      assert.ok(tool === 'look' ? pokes === 0 : pokes > 0, 'and its press does what it did');
+    }
+    const s = sky(real, { ...ignore, parallel: '3' });
+    frame(s, real);
+    press(s, 60, 60);
+    to(s, 120, 90);
+    to(s, 150, 100);
+    assert.deepEqual(s.state.root.cam, S.HOME_CAM, 'with panes side by side nothing is dragged');
+  }
+}
+
 // 4. POINTER: FRICTION, BLACK HOLE, IGNORE. In SANDBOX, paused, so only your pokes change the picture.
 {
   const real = quietAfter(base + 0.33 * LENGTH);

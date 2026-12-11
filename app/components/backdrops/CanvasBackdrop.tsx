@@ -265,7 +265,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (event.button !== 0 || !onBare(event.target)) return;
       held = true;
       // A star held and dragged must not paint a text selection across whatever it passes (STARFIELD's PRESS A STAR).
-      if (engine.id === 'starfield' && values.touch !== 'off') document.addEventListener('selectstart', noSelect);
+      // Nor may CYCLICAL OMEGA's web, dragged.
+      if ((engine.id === 'starfield' && values.touch !== 'off') || engine.id === 'cyclical') document.addEventListener('selectstart', noSelect);
       if (thread !== null) tell({ type: 'press', x: event.clientX / cell, y: event.clientY / cell, move: event.shiftKey });
       else if (state !== null) engine.press?.(state, event.clientX / cell, event.clientY / cell, sized(), env, event.shiftKey);
     };
