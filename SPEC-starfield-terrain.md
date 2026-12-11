@@ -523,4 +523,7 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   a long frame at each new thing on the way down (the sky, the ground standing up, the night, the deck), so when a world is
   first drawn on a big screen 48 pictures of 64 by 36 cells, from every height by day, dusk and night, are drawn out of sight,
   one every other frame, once a page; and a frame's numbers are said once to be any number (\`loosen\`). A NEW WORLD's
-  cloud detail map is made over 16 frames, not in its first one. Check: REST, 5 plants.
+  cloud detail map is made over 16 frames, not in its first one. Check: REST, 5 plants. The gaming PC, 1920 by 1080, the
+  middle frame before and after: home close 32 to 17, over the cold ground 32 to 17, down to it 32 to 17, down through the
+  living sky 31 to 17; the worst on the way down 82 to 42. Left at 31: a planet in front of a sun that fills the screen
+  (the sun's own flames, `sunBurn`, STARFIELD's), where the terrain's share is under half.
