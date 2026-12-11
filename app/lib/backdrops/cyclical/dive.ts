@@ -5,7 +5,7 @@ import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER }
 import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt, scaleAt } from './cycle';
-import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type FateBuf, type Place } from './fate';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
@@ -82,6 +82,10 @@ export const AGE_STEP = 0.02;
 
 /** Sim seconds a real second inside a galaxy at TIME 1x: STARFIELDPLUS's orbits read as a day a second (TERRAIN's own reading, `terrain/time.ts`: "with the orbit at one day a second"). A choice, stated, as CYCLE_YEARS is the cosmos's. */
 export const GALAXY_DAY_S = 86_400;
+
+/** The years a galaxy's life inside takes to go round once at TIME 1x: its pace, kept as it was (13.8 billion) though a cycle now
+ * stands for YEARS_PER_CYCLE in the words (coordinator-1211, 2026-12-11: the words agree, the picture's pace unchanged). */
+export const LIFE_PACE_YEARS = 13.8e9;
 
 /**
  * The galaxy's phase: the dot's stage, its age for R3, and the knob values laid for it (made again when the values change).
@@ -350,7 +354,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   const moved = sim - life.sim;
   const passed = real - life.real;
   const yours = Math.abs(moved - passed) > Math.max(50, passed * 0.5);
-  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * galaxy.ease * passed) / 1000 / (YEARS_PER_CYCLE * YEAR_S);
+  life.f += yours ? moved / cycleMs(minutesOf(values)) : (galaxyRate(values) * galaxy.ease * passed) / 1000 / (LIFE_PACE_YEARS * YEAR_S);
   life.sim = sim;
   life.real = real;
   stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
