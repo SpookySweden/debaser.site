@@ -886,7 +886,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     if (env.still === true) crowdAfter(crowd, galaxy, gv, { dots: CROWD_DOTS.most, light: crowd.light.room }, 60);
     crowdDots(crowd, galaxy, gv);
   }
-  farSky.list = state.sky ?? null;
+  farSky.list = skyShown(state);
   try {
     starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   } finally {
@@ -926,11 +926,34 @@ let around: Uint32Array = new Uint32Array(0);
  * ovals, as it draws them at this depth round your galaxy's middle, fading by light as you go in. Never yours a second time,
  * never the web's haze, and only on cells your galaxy leaves empty.
  */
+/** How much of the web's own picture is drawn round the galaxy (0: none, 1: all of it). */
+function aroundLight(state: OmegaState): number {
+  const { galaxy } = state;
+  if (galaxy === null || galaxy.visit === null || galaxy.portrait === null || galaxy.outer.p <= AROUND.from || !dotHeld(state)) return 0;
+  const u = Math.min(1, (galaxy.outer.p - AROUND.from) / (AROUND.full - AROUND.from));
+  return u * u * (3 - 2 * u);
+}
+
+/** The sky as drawn now: it gives way to the web's own picture round the galaxy (the same galaxies: never both at once). */
+let skyFaded: { from: SkyGalaxy[] | null; step: number; list: SkyGalaxy[] } = { from: null, step: -1, list: [] };
+export function skyShown(state: OmegaState): SkyGalaxy[] | null {
+  const sky = state.sky ?? null;
+  if (sky === null) return null;
+  const light = aroundLight(state);
+  if (light <= 0) return sky;
+  if (light >= 1) return [];
+  const step = Math.round((1 - light) * 16);
+  if (skyFaded.from !== sky || skyFaded.step !== step) {
+    const black = pixel(0, 0, 0);
+    skyFaded = { from: sky, step, list: sky.map((g) => ({ ...g, ink: mix(black, g.ink, step / 16) })) };
+  }
+  return skyFaded.list;
+}
+
 function drawAround(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const { galaxy, cosmos } = state;
-  if (galaxy === null || galaxy.visit === null || galaxy.portrait === null || galaxy.outer.p <= AROUND.from || !dotHeld(state)) return;
-  const u = Math.min(1, (galaxy.outer.p - AROUND.from) / (AROUND.full - AROUND.from));
-  const light = u * u * (3 - 2 * u);
+  const light = aroundLight(state);
+  if (galaxy === null || light <= 0) return;
   const at = middleCell(galaxy);
   if (around.length !== pixels.length) around = new Uint32Array(pixels.length);
   around.fill(0);
