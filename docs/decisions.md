@@ -92,6 +92,26 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   recorded in the free-models ledger as caller API-LANE. The lane follows the same rules as any other: own worktree, heavy-step,
   main only on the coordinator's word.
 
+- **The model split, and Fable as enclosed thinkers** (Luke, 2026-12-10, typed to coordinator-1206, accepting "Opus 5.5
+  coordinator, hard 3D/physics, tricky bugs, reviews; Fable 5.2 short design and SPEC sessions only; Sonnet 5.5 most
+  building; Haiku spelled-out bulk edits; a Sonnet trial on one OMEGA push": "yes as above, but ensure these short fable
+  design sessions are enclosed and fit for purpose ... i want those fable sessions as focused thinkers, they can stay around
+  too and be recalled and unarchived if our notes say these thinking sessions hold the right train of thought that we need";
+  then "good and can separate the design and orchestral fable thinkers from the ones that are made for splitting tasks into
+  parallel work"). Rules: `docs/sessions.md`, "Thinkers".
+
+- **Speed first, no API spend** (Luke, 2026-12-10, typed to coordinator-1206, choosing B of speed with an API cap / speed
+  with no API spend / spread over the week: "b speed first, there is no reason to have a problem with the work being done
+  faster."). Full speed in parallel, no pacing across the week; he is told at about 70% and when it runs out. No paid API
+  runs (the API-credit lane, `npm run ask -- review`) until he says otherwise: the free prereview stands in. Cloud sessions
+  draw on the same weekly usage (his words the same day), so they relieve the machines, not the usage.
+
+- **OMEGA's structure, built straight from his answers** (Luke, 2026-12-10, on R1207-01..03: "1a 2 kind of like in real
+  life, i want it to feel grand but also as an artistic take of the cosmos. 3a, sky all rec"; then "build straight from my
+  answers"). Solar systems are compact islands with darkness between; a supermassive hole, scaled to its galaxy, at the
+  heart of each large galaxy; clusters, filaments, voids and a distance readout; grand and artistic, not a simulation.
+  SKY SOUND keeps its four recommended answers.
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.

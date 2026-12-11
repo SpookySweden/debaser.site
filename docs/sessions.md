@@ -122,10 +122,16 @@ The recipe is the `batch` skill; these are the rules behind it.
 - **Explore cards.** When his request is open ("make it the best it can be") or a matter of taste, the builder makes two
   or three variants (behind a knob, or as shots from a mock server) and the coordinator shows him the choice in the box.
   That is the one case screenshots go to him.
-- **Which model (Luke, 2026-11-30, to "which Claude model should builders start on?": "Fable for the hardest too"):**
-  Haiku for spelled-out bulk edits; Sonnet for the `quick` lane, S cards, docs and routine tooling; Opus for M and L
-  features, tricky bugs and every code review; Fable for the few hardest (new architecture across areas) and the
-  coordinator. The free models read and draft under all of them. The report says which model each lane got.
+- **Which model (Luke, 2026-12-10, "yes as above", decisions.md "The model split"; replaces 2026-11-30's "Fable for the
+  hardest too"):** Opus 5.5 for the coordinator, hard 3D and physics, tricky bugs and every code review; Sonnet 5.5 for
+  most building; Haiku for spelled-out bulk edits; Fable 5.2 only for THINKERS. The free models read and draft under all
+  of them. The report says which model each lane got.
+- **Thinkers (Luke, 2026-12-10):** enclosed design sessions, read-only on the repo, that write one design file and stay
+  idle to be recalled. Two kinds: THINK <NAME> (Fable: what it is and how it feels) and SPLIT <NAME> (Opus: cuts a
+  settled design into file-disjoint pieces, each with a ready brief, for builders at the same time). Rules and the index
+  (read it before starting a new one): `I:\DEBASER\sessions\thinkers\README.md`, `INDEX.md`. `start_session` ignores
+  a Fable id from an Opus coordinator: start it, `set_session_model` it, then `stop_session` and message it to carry on,
+  because the turn already running finishes on the old model (2026-12-11).
 - **Review.** M and L cards get one `code-reviewer` (Opus, fresh context) on the diff before the push; its real
   findings are fixed in the same card. S cards rely on their check.
 - **Claude second opinion before a push line (R1202-09, Luke, 2026-12-02: "use every single one of these credits").**

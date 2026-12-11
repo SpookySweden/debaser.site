@@ -13,9 +13,9 @@ the decisions; it points at files instead of copying them.
   it (`coordinator-notes.md`). Up to 10 builders at once (Luke, 2026-12-05): SERVER has 32 GB, the gaming PC takes the
   heavy steps first.
 - The lightest model that can do the job (Luke, 2026-11-28: "new tasks need to be started in lighter models where
-  possible"; on Ultra, 2026-11-30: "Fable for the hardest too"): pass `model` to start_session. Haiku for spelled-out
-  bulk edits; Sonnet for the `quick` lane, small fixes with a clear proof, docs, routine tooling and read-only work; Opus
-  for M and L features, tricky bugs and code reviews; Fable for the few hardest (new architecture across areas). A card
+  possible"; the split of 2026-12-10): pass `model` to start_session. Haiku for spelled-out bulk edits; Sonnet for most
+  building; Opus for hard 3D and physics, tricky bugs and code reviews; Fable only for a THINKER design session
+  (`docs/sessions.md`, "Thinkers"; its brief skeleton: `I:\DEBASER\sessions\thinkers\README.md`). A card
   Luke starts himself inherits the coordinator's model: switch it with `set_session_model` as soon as it starts. Say in
   the report to Luke which model each session got.
 - Write the brief to `I:\DEBASER\sessions\briefs\<task>-brief.md` first, then start the session with a short prompt that

@@ -176,18 +176,15 @@ working sessions' status notes.
 Since 2026-11-30 the board is the current picture, not this paragraph: `npm run board` (one card per request of
 Luke's, in `I:\DEBASER\sessions\board`; `npm run board -- lanes` says who is working where). How it runs:
 `docs/sessions.md`, "Batches" (board, lanes, scouts, question rounds, the night shift), the `batch` skill. One
-coordinator, pinned, on Fable 5.2 since Luke moved to the Ultra plan (2026-11-30); its notes:
+coordinator, pinned, on Opus 5.5 (Fable 5.2 only for design sessions, Luke, 2026-12-10); its notes:
 `I:\DEBASER\sessions\coordinator-notes.md`. Builders work in lanes (`frontend`, `backend`, `media`, `browser`,
 `tooling`, `quick`), each in its own worktree. Kept idle on purpose, never archived: BROWSER-FIREFOX (waits for the
 Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sessions did before 2026-11-30: git log and
 the old notes folders (`docs/sessions.md`, "Notes").
-OMEGA ONLY until the weekly reset (Luke, 2026-12-06 ~23:00Z: "OMEGA only"; weekly usage 89%, resets 2026-12-11 01:00Z).
-Working: CYCLICAL, STARFIELD, TERRAIN (each with its own push word for OMEGA pushes), six cloud lanes on their own
-branches (`claude/cloud-omega-gravity2`, `-edit`, `-phase`, `-scenes`, `claude/cloud-terrain-dunes`, `-clouds`) and the
-API-credit lane (`scripts/host/claude-api-lane.cjs`, branch `claude/omega-api`; docs/decisions.md 501bb247). heavy-step
-serves those three groups first (`first-groups.json`; empty it to turn that off). Paused with their work committed and
-unpushed: PIXEL (stages B-D), DOWNLOADS (offline push 2 + R1206-18), CARDBOT (switch-on push), TOOLING; their hand-overs
-say `STATE: paused`. STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
+Since the reset of 2026-12-11: speed first (Luke, decisions.md). Working: CYCLICAL, STARFIELD, TERRAIN (OMEGA, own push
+words, first on the machines: `first-groups.json`), DOWNLOADS, CARDBOT, PIXEL, and the design session THINK
+OMEGA-STRUCTURE; a splitter and several builders follow it. Paused: ANDROID, ANDROID APP, LEAGUEBOT, Bedrock.
+STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
 - CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): push 3 live 930835de (2026-12-06): LIVE during a match: the match
