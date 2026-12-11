@@ -60,6 +60,8 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const A = require(path.join(OUT, 'starfieldplus/atlas.js'));
 const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS: SD } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+// (The hole sheds its detail by the real clock when a machine is slow: two plays on a busy one would differ.)
+require(path.join(OUT, 'starfieldplus/grand.js')).CARE.on = false;
 const E = require(path.join(OUT, 'engine.js'));
 const GATES = {
   AIR: require(path.join(OUT, 'starfieldplus/air.js')).AIR,
