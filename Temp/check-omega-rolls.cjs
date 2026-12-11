@@ -3,12 +3,11 @@
  * really buggy rn, the universe overlay glitches and appears at times it should not and sometimes both are visible at once").
  * Thousands of rolls at random (fast flicks, stops, turning back half way, the pointer moving, drags, keys, ESC, clicks, the
  * window resized, the tab left), every frame looked at. No frame may break one of these:
- *   1. one number says how far in you are (0 the web, 1 the galaxy), and it never jumps;
- *   2. the web and the galaxy are in one picture only in the hand-over, and only with the web drawn all the way in and the
- *      galaxy all the way out, never over a system, a planet or open flight;
- *   3. a roll the other way in the hand-over turns it round at once;
- *   4. the picture is what the number says: the web's alone at 0, the galaxy's alone at 1, each cell one or the other between;
- *   5. the web never jumps under you in the hand-over: your dot moves across the screen a step at a time;
+ *   1. how far in you are never jumps: not from one frame to the next, not from the web into a galaxy or back;
+ *   2. a frame draws the web or a galaxy, never both, and the number alone says which;
+ *   3. the galaxy arrives where the web drew it, and leaves to where the web draws it (within two cells), facing as it faced;
+ *   4. the web's alone is the picture on the web, and while a galaxy is being made behind it;
+ *   5. nothing plays by itself: let go of the wheel, the view comes to rest;
  *   6. rolling out always gets you out to the web, and rolling in at a galaxy always gets you into it, from wherever you were;
  *   7. a notch of a mouse's wheel is one roll, and a trackpad's many small pushes are a roll each time they add up to one.
  *
@@ -38,7 +37,7 @@ for (const [of, what] of [[S.cyclicalEngine, 'web'], [ST.starfieldplusEngine, 'g
     return own.apply(of, rest);
   };
 }
-const depth = O.depthOf ?? O.galaxyShare;
+const R = require(path.join(OUT, 'cyclical/road.js'));
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -50,8 +49,10 @@ const problems = new Map();
 let frames = 0;
 let rolls = 0;
 let mixed = 0;
+let rests = 0;
+let ins = 0;
+let outs = 0;
 let pictures = 0;
-let turned = 0;
 const outOf = new Set();
 
 for (let seed = 1; seed <= SEEDS; seed += 1) {
@@ -63,7 +64,8 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   const state = engine.init(env, v);
   const story = [];
   let was = null;
-  let wanted = 0;
+  const depth = (st) => O.depthOf(st, v);
+  let quiet = 0;
   const fail = (what) => {
     const f = problems.get(what) ?? { n: 0, first: '' };
     f.n += 1;
@@ -73,52 +75,52 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   const look = () => {
     frames += 1;
     const d = depth(state);
-    const share = O.galaxyShare(state);
     const g = state.galaxy;
-    const cam = state.cosmos.root.cam;
-    if (was !== null) {
-      if (Math.abs(d - was.d) > 2 / O.DIVE.steps + 1e-9) fail('1. how far in you are jumped');
-      if (wanted !== 0 && (wanted > 0 ? d < was.d : d > was.d)) fail('3. a roll the other way did not turn it round');
+    const inside = state.rung === 'galaxy';
+    quiet += 1;
+    if (was !== null && was.w === env.w) {
+      const step = Math.abs(Math.log(d / was.d));
+      const crossed = inside !== was.inside;
+      // (Inside, a flight to a planet or a system you asked for goes as fast as it goes.)
+      if (crossed ? step > 0.45 : !inside && step > 1.3) fail(`1. how far in you are jumped ${crossed ? (inside ? 'going in' : 'coming out') : 'on the web'}`);
+      if (crossed) {
+        const at = inside ? (Number.isNaN(g.aim.x) ? null : R.middleCell(g)) : state.cosmos.rails.matterIn[state.dot] === 1 ? null : S.dotAt(state.cosmos, state.dot, env);
+        const gap = at === null || was.at === null ? 0 : Math.hypot(at.x - was.at.x, at.y - was.at.y);
+        // (The web is turning under its dots, and a camera rolling keeps one cell still, not every one.)
+        if (gap > 6) fail(`3. the galaxy jumped across the screen ${inside ? 'going in' : 'coming out'}`);
+        if (inside) ins += 1;
+        else outs += 1;
+      }
     }
-    if (wanted !== 0) turned += 1;
-    wanted = 0;
-    const handing = state.rung === 'in' || state.rung === 'out';
-    if (share > 0 && share < 1) {
-      mixed += 1;
-      if (!handing) fail('2. both in one picture with no hand-over');
-      if (cam.z < S.ZOOM.most * 0.97) fail('2. both in one picture, the web not yet rolled in');
-      const visit = g?.visit ?? null;
-      if (visit === null || visit.planet >= 0) fail('2. the web over open flight or a planet');
-      else if (visit.arrive < 1 || visit.shown < ST.zoomMost(g, visit, O.galaxyValues(state, v)) * 0.88) fail('2. the web over a galaxy not yet drawn far out');
-    }
-    // The dot's place on the screen, hand-over frame to frame.
     let at = null;
-    if (handing && S.dotAt !== undefined && state.cosmos.rails.matterIn[state.dot] !== 1) at = S.dotAt(state.cosmos, state.dot, env);
-    if (at !== null && was !== null && was.at !== null && was.w === env.w && Math.hypot(at.x - was.at.x, at.y - was.at.y) > 0.11 * env.w) fail('5. the web jumped under you');
-    was = { d, at, w: env.w };
+    if (inside && g.visit !== null) at = R.middleCell(g);
+    else if (state.dot >= 0 && state.cosmos.rails.matterIn[state.dot] !== 1) at = S.dotAt(state.cosmos, state.dot, env);
+    was = { d, at, w: env.w, inside };
+    // At rest, when nothing has been asked for three seconds.
+    if (inside && quiet === 181 && g.visit !== null && g.visit.planet < 0 && g.visit.arrive >= 1) {
+      rests += 1;
+      if (Math.abs(Math.log(g.visit.shown / g.visit.zoom)) > 0.01) fail('5. the view is not at rest');
+    }
+    const handing = state.rung === 'in';
+    if (handing) mixed += 1;
     // Its picture, now and then (and more often in the hand-over).
     if (frames % (handing ? 9 : 61) === 0 && !(g !== null && g.sb.grab !== null)) {
       pictures += 1;
-      const [seen, web, galaxy] = [0, 1, 2].map(() => new Uint32Array(env.w * env.h));
+      const [seen, web] = [0, 1].map(() => new Uint32Array(env.w * env.h));
       drawn.web = drawn.galaxy = 0;
       engine.render(state, v, seen, palette, env);
       // Which of the two it drew, counted as it drew them (the galaxy's drawing keeps a little of what it drew last, so a
       // second drawing to compare with is not always the same).
-      if (share === 1 && drawn.web > 0) fail('4. in the galaxy, the web is drawn too');
-      if (share === 0 && drawn.galaxy > 0) fail('4. on the web, a galaxy is drawn too');
-      if (share === 1) return;
+      if (drawn.web > 0 && drawn.galaxy > 0) fail('2. both are drawn');
+      if (inside ? drawn.web > 0 : drawn.galaxy > 0) fail(`2. ${inside ? 'in a galaxy, the web is drawn' : 'on the web, a galaxy is drawn'}`);
+      if (inside) return;
       // (The third frame of a dive shows the second's again: it is the web's, a frame old.)
       if (state.rung === 'in' && state.fade === 3) return;
       S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
-      if (share > 0) ST.starfieldplusEngine.render(g, O.galaxyValues(state, v), galaxy, palette, env);
-      let [notWeb, neither] = [0, 0];
-      for (let i = 0; i < seen.length; i += 1) {
-        if (seen[i] !== web[i]) notWeb += 1;
-        if (seen[i] !== web[i] && seen[i] !== galaxy[i]) neither += 1;
-      }
-      if (share === 0 && notWeb > 0) fail("4. in the web, the picture is not the web's alone");
-      // (STARFIELDPLUS's drawing keeps a little of what it drew, a shooting star's trail: drawn a second time a cell may differ.)
-      if (share > 0 && share < 1 && neither > 8) fail('4. a cell that is neither');
+      let notWeb = 0;
+      for (let i = 0; i < seen.length; i += 1) if (seen[i] !== web[i]) notWeb += 1;
+      // (And the few dots that show the way to the nearest galaxy, when none is in reach.)
+      if (notWeb > (state.hint ? O.HINT.cells / 2 + 1 : 0)) fail("4. in the web, the picture is not the web's alone");
     }
   };
   const run = (n) => {
@@ -130,10 +132,8 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   };
   const act = (how) => {
     rolls += 1;
-    const going = state.rung;
+    quiet = 0;
     engine.action(state, how, v, env);
-    const way = how === 'wheel-in' || how === 'zoom-in' ? 1 : -1;
-    if ((going === 'in' && way < 0) || (going === 'out' && way > 0)) wanted = way;
   };
   const move = (dx, dy) => Object.assign(env.pointer, { x: Math.min(env.w - 1, Math.max(0, env.pointer.x + dx)), y: Math.min(env.h - 1, Math.max(0, env.pointer.y + dy)) });
   const roll = (how, n, gap) => {
@@ -263,9 +263,9 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
   for (const line of wrong) problems.set(`7. the wheel: ${line}`, { n: 1, first: '' });
 }
 
-console.log(`${rolls} rolls, ${frames} frames (${mixed} in the hand-over, ${turned} of them turned back; ${pictures} pictures), out from ${[...outOf].join(', ')}`);
+console.log(`${rolls} rolls, ${frames} frames (${ins} times in, ${outs} out, ${mixed} frames on the way in; ${pictures} pictures, ${rests} rests), out from ${[...outOf].join(', ')}`);
 for (const [what, { n, first }] of [...problems].sort()) console.error(`FAIL ${what}: ${n} frames. The first: ${first}`);
-if (frames < 5000 || mixed < 200 || pictures < 100 || turned < 10) {
+if (frames < 5000 || ins < 20 || outs < 20 || pictures < 100 || rests < 3) {
   console.error('too little of it was tried to say anything');
   process.exit(1);
 }

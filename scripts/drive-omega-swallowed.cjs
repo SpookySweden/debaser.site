@@ -70,10 +70,7 @@ function copyOfCosmos() {
       S.cyclicalEngine.step(state, VALUES, env);
       state.root.cam = { ...state.root.camTo };
     },
-    where(i) {
-      const v = S.viewAt(env.w, env.h, state.root.camTo);
-      return { x: env.w / 2 + wrap(state.rails.matterX[i] - state.root.camTo.x, 1) * v.s, y: env.h / 2 + wrap(state.rails.matterY[i] - state.root.camTo.y, 0.5) * v.s };
-    },
+    where: (i) => S.dotAt(state, i, env),
     z: () => state.root.camTo.z,
     roll: (p, action) => S.cyclicalEngine.action(state, action, VALUES, { ...env, pointer: { ...p, down: false } }),
   };

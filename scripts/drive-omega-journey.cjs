@@ -89,7 +89,7 @@ function copyOfCosmos() {
     const v = S.viewAt(env.w, env.h, state.root.camTo);
     return { x: env.w / 2 + wrap(x - state.root.camTo.x, 1) * v.s, y: env.h / 2 + wrap(y - state.root.camTo.y, 0.5) * v.s };
   };
-  const dotAt = (i) => cells(state.rails.matterX[i], state.rails.matterY[i]);
+  const dotAt = (i) => S.dotAt(state, i, env);
   const holeAt = (h) => cells(state.rails.holeX[h], state.rails.holeY[h]);
   const seedOf = (i) => G.galaxySeed(state.u, state.n, matter, i);
   const onScreen = (p) => p.x > env.w * 0.08 && p.x < env.w * 0.92 && p.y > env.h * 0.1 && p.y < env.h * 0.85;

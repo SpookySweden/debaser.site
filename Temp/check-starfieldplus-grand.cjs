@@ -19,11 +19,15 @@ const OUT = fs.existsSync(path.join(given, 'backdrops', 'starfieldplus', 'sim.js
 const at = (file) => require(path.join(OUT, file));
 const ST = at('starfieldplus/sim.js');
 const G = at('starfieldplus/grand.js');
+const A = at('starfieldplus/around.js');
 const D = at('starfieldplus/def.js');
 const E = at('engine.js');
 const K = at('knobs.js');
 const SC = at('cyclical/structure.js');
 const P = at('cyclical/places.js');
+
+// (All of it drawn, however slow the machine: what it sheds is tried below.)
+G.CARE.on = false;
 
 let count = 0;
 const bad = [];
@@ -43,12 +47,14 @@ const newHome = (more = {}) => ST.newStars(W, H, { systems: home.systems, holes:
 const step = (state, n) => {
   for (let i = 0; i < n; i += 1) engine.step(state, V, env, 1 / 60);
 };
-const picture = (state, values = V) => {
+const picture = (state, values = V, round = true) => {
+  A.AROUND.on = round;
   const pixels = new Uint32Array(W * H);
   // (Twice: what is bent a frame behind, or kept from the last, has settled.)
   engine.render(state, values, pixels, palette, env);
   pixels.fill(0);
   engine.render(state, values, pixels, palette, env);
+  A.AROUND.on = true;
   return pixels;
 };
 const heartOf = (state) => state.holes.find((hole) => hole.giant === true);
@@ -106,7 +112,7 @@ const court = home.structure.court[0];
   step(state, 600);
   const arrived = darkOf(state);
   ok(arrived >= H * 0.13 && arrived < H * 0.3, `ARRIVE: huge already, and room to grow (${arrived.toFixed(0)} cells)`);
-  ok(Math.abs(drawnOf(picture(state)) - arrived) <= 3, `ARRIVE: drawn as big as it truly looks (${drawnOf(picture(state))} for ${arrived.toFixed(0)})`);
+  ok(Math.abs(drawnOf(picture(state, V, false)) - arrived) <= 3, `ARRIVE: drawn as big as it truly looks (${drawnOf(picture(state, V, false))} for ${arrived.toFixed(0)})`);
   let rolls = 0;
   let shrank = 0;
   let idle = 0;
@@ -123,7 +129,7 @@ const court = home.structure.court[0];
     if (now - was < 1 && now < 999) idle += 1;
     if (fills === 0 && now > H / 2) fills = rolls;
     if (now < H * 0.37) {
-      const drawn = drawnOf(picture(state));
+      const drawn = drawnOf(picture(state, V, false));
       ok(Math.abs(drawn - now) <= 3, `ROLL ${rolls}: drawn as big as it truly looks (${drawn} for ${now.toFixed(0)})`);
     }
     was = now;
@@ -256,11 +262,12 @@ const ahead = (far) => {
 {
   ST.goToHeart(state, court, V);
   step(state, 700);
-  const on = picture(state);
+  // (The hole and its disc alone, with nothing round them: section 5 has those.)
+  const on = picture(state, V, false);
   const g = { hx: G.grand.hx, hy: G.grand.hy, edge: state.camera.focal * Math.tan(G.grand.edge), ring: state.camera.focal * Math.tan(G.grand.ring) };
   ok(Math.abs(g.hx - W / 2) < 2 && Math.abs(g.hy - H / 2) < 2, 'PICTURE: the hole in the middle of it');
   // All over the sky, against the same sky with the hole's bend left off (as with BLACK HOLES 0).
-  const off = picture(state, { ...V, holes: 0 });
+  const off = picture(state, { ...V, holes: 0 }, false);
   let quiet = 0;
   for (let ty = 0; ty < 3; ty += 1) {
     for (let tx = 0; tx < 4; tx += 1) {
@@ -286,9 +293,9 @@ const ahead = (far) => {
     ok(lit < round * 0.5, `PICTURE: no rim drawn round it (${lit} of ${round} places along its edge lit)`);
   }
   // The disc: over the top of the dark, and under it.
-  const sum = (x0, x1, y0, y1) => {
+  const sum = (x0, x1, y0, y1, of = on) => {
     let all = 0;
-    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(on[y * W + x]);
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(of[y * W + x]);
     return all;
   };
   const e = g.edge;
@@ -297,8 +304,13 @@ const ahead = (far) => {
   ok(over > past * 3 && over > 10000, `DISC: its far half is lifted over the top (${over} of light there, ${past} in the sky past it)`);
   const under = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6);
   ok(under > over * 0.5, `DISC: and it goes by in front and under (${under})`);
-  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e);
-  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e);
+  // (Its own light, without what the suns near it give the sky round them: bloom.ts.)
+  const { BLOOM } = require(path.join(OUT, 'starfieldplus/bloom.js'));
+  BLOOM.on = false;
+  const own = picture(state);
+  BLOOM.on = true;
+  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e, own);
+  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e, own);
   ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
@@ -345,9 +357,16 @@ const ahead = (far) => {
         if (Math.abs(a - b) > 16 * 130) wrong += 1;
       }
     }
-    for (let i = 0; i < quick.length; i += 1) if ((quick[i] === 7) !== (slow[i] === 7)) lost += 1;
+    // (Its matter is fine grains, so how much of each eight by eight cells it covers, not which of them.)
+    for (let y = 0; y < H; y += 8) {
+      for (let x = 0; x < W; x += 8) {
+        let [a, b] = [0, 0];
+        for (let j = 0; j < 8; j += 1) for (let i = 0; i < 8; i += 1) [a, b] = [a + (quick[(y + j) * W + x + i] === 7 ? 0 : 1), b + (slow[(y + j) * W + x + i] === 7 ? 0 : 1)];
+        if (Math.abs(a - b) > 8) lost += 1;
+      }
+    }
     ok(wrong <= shown * 0.03 + 4, `QUICK at ${state.visit.zoom.toFixed(2)}: as bright as drawn cell by cell (${wrong} of ${shown} blocks not)`);
-    ok(lost <= W * H * 0.015, `QUICK at ${state.visit.zoom.toFixed(2)}: covers what it should (${lost} cells not)`);
+    ok(lost <= 36, `QUICK at ${state.visit.zoom.toFixed(2)}: covers what it should (${lost} of 3600 blocks not)`);
   }
 }
 
@@ -366,7 +385,7 @@ const ahead = (far) => {
   const way = [-c.x / away(one), -c.y / away(one), -c.z / away(one)];
   const put = (d, side = 0) => {
     Object.assign(one.systems[0], { x: c.x + way[0] * d + c.rx * side, y: c.y + way[1] * d + c.ry * side, z: c.z + way[2] * d + c.rz * side });
-    return picture(one, { ...V, systems: 320 });
+    return picture(one, { ...V, systems: 320 }, false);
   };
   const dark = (pixels) => {
     let lit = 0;
@@ -398,7 +417,286 @@ const ahead = (far) => {
   ok(dark(put(away(one) * 0.3)) > 20, `IN FRONT: one in front of it shows (${dark(put(away(one) * 0.3))} cells)`);
 }
 
-/* ---- 5. NOBODY ELSE'S */
+/* ---- 5. SURROUNDED (Luke, 2026-12-11: they "do not have anything touching them, going into them, or surrounding them much") */
+{
+  const { PX, PZ, QX, QY, QZ, NX, NY, NZ } = G.GRAND_PLANE;
+  const one = newHome();
+  ST.goToHeart(one, court, V);
+  step(one, 700);
+  picture(one);
+  const [hx, hy] = [G.grand.hx, G.grand.hy];
+  const edge = one.camera.focal * Math.tan(G.grand.edge);
+  const draw = (clock, behind) => {
+    const p = new Uint32Array(W * H);
+    const look = { camera: one.camera, clock, colour: E.pixel(230, 120, 30), white: E.pixel(255, 255, 255), black: BLACK, part: 1 };
+    for (const side of behind === undefined ? [true, false] : [behind]) A.drawAround(p, W, H, look, side);
+    return p;
+  };
+  const cells = (p, from = 0, to = 1e9) => {
+    let lit = 0;
+    const sectors = new Array(12).fill(0);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const r = Math.hypot(x - hx, y - hy) / edge;
+        if (r < from || r > to || light(p[y * W + x]) < 60) continue;
+        lit += 1;
+        sectors[Math.floor(((Math.atan2(y - hy, x - hx) / (Math.PI * 2) + 1) % 1) * 12)] += 1;
+      }
+    }
+    return { lit, least: Math.min(...sectors) };
+  };
+  const differ = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+    return n;
+  };
+  // The crowd and the streams: all round it, behind it and in front of it, and going.
+  const now = draw(100);
+  const near = cells(now, 1, 3);
+  ok(near.lit > 3000 && near.least > 100, `SURROUNDED: stars and gas right up round it, on every side (${near.lit} cells, ${near.least} in the emptiest twelfth)`);
+  const wide = cells(now, 3, 7);
+  ok(wide.lit > 800, `SURROUNDED: and on out from it (${wide.lit} cells)`);
+  const [back, front] = [cells(draw(100, true)).lit, cells(draw(100, false)).lit];
+  ok(back > 8000 && front > 1000, `SURROUNDED: behind it and in front of it (${back} and ${front} cells)`);
+  ok(cells(draw(100, true), 0, 0.9).lit === 0 && cells(draw(100, false), 0, 0.9).lit > 20, 'SURROUNDED: none behind it shows through the dark, some go across in front');
+  ok(differ(now, draw(100.5)) > 12000, `SURROUNDED: it all goes round (${differ(now, draw(100.5))} cells in half a second)`);
+  // The streams wind in, never out, faster the nearer, and end in the disc.
+  for (let k = 0; k < 3; k += 1) {
+    let outward = 0;
+    let last = A.streamAt(k, 0);
+    const speed = [];
+    const turn = [];
+    for (let n = 1; n <= 100; n += 1) {
+      const p = A.streamAt(k, n / 100);
+      if (p.r > last.r) outward += 1;
+      speed.push(Math.hypot(p.p - last.p, p.q - last.q));
+      const round = Math.atan2(p.q, p.p) - Math.atan2(last.q, last.p);
+      turn.push(Math.abs(Math.atan2(Math.sin(round), Math.cos(round))));
+      last = p;
+    }
+    const first = A.streamAt(k, 0);
+    ok(outward === 0 && first.r >= 8 && last.r > 2.7 && last.r < 5 && Math.abs(last.n) < 0.2, `STREAM ${k}: comes in from ${first.r.toFixed(1)} of its radii to ${last.r.toFixed(1)}, into the disc`);
+    ok(speed[96] > speed[20] * 1.2 && turn[96] > turn[20] * 2, `STREAM ${k}: faster and faster (${speed[20].toFixed(2)} to ${speed[96].toFixed(2)}; round by ${turn[20].toFixed(3)} to ${turn[96].toFixed(3)})`);
+    ok(turn.reduce((a, b) => a + b, 0) > 1.2, `STREAM ${k}: round it on the way (${((turn.reduce((a, b) => a + b, 0) / Math.PI) * 180).toFixed(0)} degrees)`);
+  }
+  // A sun pulled apart: one every 80 seconds (the first at 12, for 44).
+  const pulled = (clock) => {
+    A.AROUND.torn = false;
+    const without = draw(clock);
+    A.AROUND.torn = true;
+    return differ(draw(clock), without);
+  };
+  const torn = [15, 26, 40, 60, 80, 95, 106].map(pulled);
+  ok(torn[0] > 3 && torn[0] < 80 && torn[1] > 80 && torn[2] > 80, `TORN: a sun comes in whole, and is pulled apart (${torn.slice(0, 3).join(', ')} cells of it)`);
+  ok(torn[3] === 0 && torn[4] === 0 && torn[5] > 3 && torn[6] > 80, `TORN: it is gone, and another comes (${torn.slice(3).join(', ')})`);
+  // Its disc, from straight over it: whole close in, only in arms farther out.
+  {
+    const far = 26;
+    const size = G.grandRadius(heart.r);
+    const off = (far * size) / (Math.sqrt(27) / 2);
+    const eye = { x: NX * off, y: NY * off, z: NZ * off, fx: -NX, fy: -NY, fz: -NZ, rx: PX, ry: 0, rz: PZ, ux: QX, uy: QY, uz: QZ, focal: 352 };
+    G.setGrand(eye, 0, 0, 0, size, W, H);
+    const over = () => {
+      const p = new Uint32Array(W * H).fill(7);
+      G.drawGrand(p, W, H, { camera: eye, clock: 3, colour: E.pixel(230, 120, 30), white: E.pixel(255, 255, 255), black: BLACK, light: 0, part: 1 });
+      return p;
+    };
+    const p = over();
+    const ring = (from, to, p) => {
+      const lit = new Array(24).fill(0);
+      const all = new Array(24).fill(0);
+      for (let y = 0; y < H; y += 1) {
+        for (let x = 0; x < W; x += 1) {
+          const r = (Math.tan(Math.atan(Math.hypot(x + 0.5 - W / 2, y + 0.5 - H / 2) / 352)) * far);
+          if (r < from || r > to) continue;
+          const s = Math.floor(((Math.atan2(y + 0.5 - H / 2, x + 0.5 - W / 2) / (Math.PI * 2) + 1) % 1) * 24);
+          all[s] += 1;
+          if (p[y * W + x] !== 7 && light(p[y * W + x]) > 60) lit[s] += 1;
+        }
+      }
+      return lit.map((n, k) => n / all[k]);
+    };
+    const [inner, outer] = [ring(3, 4.2, p), ring(7, 9, p)];
+    const most = Math.max(...outer);
+    ok(inner.filter((n) => n > 0.02).length >= 20, `DISC: whole, close in (lit in ${inner.filter((n) => n > 0.02).length} of 24 parts round it)`);
+    ok(most > 0.05 && outer.filter((n) => n < most * 0.1).length >= 8, `DISC: frayed into its streams, farther out (${most.toFixed(2)} of it lit where it is thickest; hardly any in ${outer.filter((n) => n < most * 0.1).length} of 24 parts)`);
+    // (And its arms are its streams': turned half round, so is all of it that far out.)
+    const arms = [0.2, 0.9, 1.6];
+    const turned = [0, Math.PI].map((by) => {
+      G.setArms(arms.map((a) => a + by));
+      return ring(8, 11, over());
+    });
+    const apart = turned[0].reduce((all, n, k) => all + Math.abs(n - turned[1][k]), 0) / turned[0].reduce((all, n, k) => all + n + turned[1][k], 0);
+    ok(apart > 0.75, `DISC: it is its streams, that far out (${apart.toFixed(2)} of it moves as they do)`);
+  }
+  // Close in (Luke: "all encompassing and warping the lens"): twice as full, and the sky packed into arcs right up to the dark's edge.
+  {
+    const view = (zoom) => {
+      const s = newHome();
+      ST.goToHeart(s, court, V);
+      step(s, 700);
+      s.visit.zoom = zoom;
+      step(s, 400);
+      picture(s);
+      return s;
+    };
+    /** Its cells so far (of an angle) out from the dark's edge: how many are lit, of how many; and in front of the dark, how many. */
+    const seen = (s) => {
+      const c = s.camera;
+      const p = new Uint32Array(W * H);
+      // (While no sun is being pulled apart.)
+      const look = { camera: c, clock: 70, colour: E.pixel(230, 120, 30), white: E.pixel(255, 255, 255), black: BLACK, part: 1 };
+      for (const side of [true, false]) A.drawAround(p, W, H, look, side);
+      const front = new Uint32Array(W * H);
+      A.drawAround(front, W, H, { ...look }, false);
+      const bands = Array.from({ length: 12 }, () => [0, 0]);
+      let [over, all, whole] = [0, 0, 0];
+      for (let y = 0; y < H; y += 1) {
+        for (let x = 0; x < W; x += 1) {
+          const [dx, dy] = [(x + 0.5 - W / 2) / c.focal, (H / 2 - y - 0.5) / c.focal];
+          const d = [0, 1, 2].map((k) => [c.fx, c.fy, c.fz][k] + dx * [c.rx, c.ry, c.rz][k] + dy * [c.ux, c.uy, c.uz][k]);
+          const off = Math.acos((d[0] * G.grand.ex + d[1] * G.grand.ey + d[2] * G.grand.ez) / Math.hypot(...d)) - G.grand.edge;
+          const lit = light(p[y * W + x]) > 40 ? 1 : 0;
+          whole += lit;
+          if (off < -0.015 && y < G.grand.hy - 45) [over, all] = [over + (light(front[y * W + x]) > 40 ? 1 : 0), all + 1];
+          const band = Math.floor(off / 0.01);
+          if (band >= 0 && band < 12) bands[band] = [bands[band][0] + lit, bands[band][1] + 1];
+        }
+      }
+      return { share: bands.map(([n, of]) => n / Math.max(1, of)), over: over / all, whole: whole / (W * H) };
+    };
+    // (Over the dark: its top. The disc goes by in front of the rest.)
+    for (const [zoom, name] of [[0.47, 'a third in'], [0.285, 'two thirds in'], [0.207, 'all the way in']]) {
+      const { share, over, whole } = seen(view(zoom));
+      const edge = (share[0] + share[1]) / 2;
+      const out = (share[8] + share[9] + share[10] + share[11]) / 4;
+      ok(edge > 0.3 && edge < 0.75, `CLOSE IN: ${name}, the sky's stars are packed to the dark's edge, with gaps (${edge.toFixed(2)} of it lit)`);
+      ok(edge > out * 1.4, `CLOSE IN: ${name}, closer the nearer to it (${edge.toFixed(2)}, then ${out.toFixed(2)})`);
+      ok(over < 0.0003, `CLOSE IN: ${name}, next to nothing over the dark itself, but its disc below (${(over * 100).toFixed(2)} in a hundred)`);
+      if (zoom === 0.47) ok(whole > 0.1, `CLOSE IN: ${name}, twice as full as it was (${(whole * 100).toFixed(1)} in a hundred lit)`);
+    }
+  }
+  // Zooming out past its galaxy's edge it gives way to the heart of the portrait without a jump.
+  {
+    const PO = at('starfieldplus/portrait.js');
+    const s = newHome();
+    ST.goTo(s, court, V);
+    Object.assign(s.visit, { arrive: 1, pitch: -0.32, yaw: 0.8 });
+    step(s, 1);
+    const most = ST.zoomMost(s, s.visit, V);
+    const bright = (p) => {
+      const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
+      Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
+      step(s, 1);
+      s.clock = 3;
+      const px = picture(s);
+      const [c, g] = [s.camera, heartOf(s)];
+      const d = [g.x - c.x, g.y - c.y, g.z - c.z];
+      const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
+      const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
+      let sum = 0;
+      for (let j = -30; j <= 30; j += 1) for (let i = -30; i <= 30; i += 1) sum += light(px[Math.floor(y + j) * W + Math.floor(x + i)]);
+      return sum;
+    };
+    const way = [0.18, 0.19, 0.2, 0.205, 0.21, 0.22, 0.23, 0.25, 0.27, 0.3];
+    const lit = way.map(bright);
+    const jump = Math.max(...lit.slice(1).map((v, n) => Math.abs(v / lit[n] - 1)));
+    ok(PO.waveOf(0.2) < 1e-6 && PO.waveOf(0.21) > 0 && jump < 0.15, `OUT: the galaxy's edge passed, its look does not jump (by ${(jump * 100).toFixed(0)} in a hundred at most)`);
+  }
+  // On a machine that is slow with it, it sheds its detail, a little at a time, and takes it back.
+  {
+    const s = newHome();
+    ST.goToHeart(s, court, V);
+    step(s, 700);
+    picture(s);
+    let [clock, ms] = [0, 5];
+    const { now } = G.CARE;
+    G.CARE.on = true;
+    G.CARE.now = () => (clock += ms);
+    const pixels = new Uint32Array(W * H);
+    const run = (n, each, more = {}) => {
+      ms = each;
+      let most = 0;
+      for (let k = 0; k < n; k += 1) {
+        const was = s.care.share;
+        engine.render(s, V, pixels, palette, { ...env, ...more });
+        most = Math.max(most, Math.abs(s.care.share - was));
+      }
+      return most;
+    };
+    run(60, 5);
+    ok(s.care.share === 1, 'SLOW: all of it, while pictures are quick');
+    run(60, 10);
+    ok(s.care.share === 1, 'SLOW: all of it, at the pace it is built to');
+    run(1, 400);
+    ok(s.care.share === 1, 'SLOW: one stumble costs nothing');
+    const jump = run(200, 25);
+    ok(s.care.share === G.CARE.least && jump <= 0.0101, `SLOW: it sheds, a little at a time (to ${s.care.share}, by ${jump.toFixed(3)} at most)`);
+    run(200, 12);
+    const thin = pixels.slice();
+    ok(s.care.share === G.CARE.least, 'SLOW: it stays as it is until there is time to spare');
+    const lean = (share) => {
+      const p = new Uint32Array(W * H);
+      const look = { camera: s.camera, clock: 100, colour: E.pixel(230, 120, 30), white: E.pixel(255, 255, 255), black: BLACK, light: 0, part: 1, share };
+      const grains = new Uint32Array(W * H);
+      for (const side of [true, false]) A.drawAround(grains, W, H, look, side);
+      G.drawGrand(p, W, H, look);
+      return { grains: cells(grains, 0).lit, p };
+    };
+    const [full, least] = [lean(1), lean(G.CARE.least)];
+    ok(least.grains < full.grains * 0.5 && least.grains > full.grains * 0.1, `SLOW: fewer grains then (${least.grains} cells of ${full.grains})`);
+    let pairs = 0;
+    let same = 0;
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+      const [a, b] = [full.p[y * W + x], least.p[y * W + x]];
+      if ((a !== 0) !== (b !== 0)) pairs += 1;
+      else same += 1;
+    }
+    ok(pairs < (pairs + same) * 0.06, `SLOW: its disc where it was (${pairs} cells of ${pairs + same} otherwise)`);
+    run(300, 5, { still: true });
+    ok(s.care.share === G.CARE.least, 'SLOW: a still picture is not a pace');
+    run(400, 5);
+    ok(s.care.share === 1, 'SLOW: and it comes back');
+    ok(differ(pixels, thin) > 1500, `SLOW: it is what is drawn that sheds (${differ(pixels, thin)} cells)`);
+    Object.assign(G.CARE, { now, on: false });
+  }
+  // Held still (reduced motion): as it stands.
+  picture(one);
+  const calm = { ...env, still: true };
+  const rest = (c) => {
+    one.clock = c;
+    const pixels = new Uint32Array(W * H);
+    engine.render(one, V, pixels, palette, calm);
+    engine.render(one, V, pixels.fill(0), palette, calm);
+    return pixels;
+  };
+  const clock = one.clock;
+  const stood = differ(rest(clock), rest(clock + 0.5));
+  one.clock = clock;
+  ok(stood < 400, `SURROUNDED: held still, it all stands still (${stood} cells)`);
+  // A system's own hole, near: grand too, with all that round it.
+  const loose = home.holes.find((hole) => hole.giant !== true);
+  ok(loose !== undefined, 'LOOSE: the galaxy has others');
+  const by = (one) => {
+    const c = one.camera;
+    const d = loose.r * 5;
+    Object.assign(c, { x: loose.x - c.fx * d, y: loose.y - c.fy * d, z: loose.z - c.fz * d });
+  };
+  const shot = (on, features, values = V) => {
+    G.GRAND.on = on;
+    const s = newHome(features === undefined ? {} : { features });
+    step(s, 2);
+    by(s);
+    const p = picture(s, values);
+    G.GRAND.on = true;
+    return { p, on: G.grand.on, s };
+  };
+  const [grandly, plain] = [shot(true), shot(false)];
+  ok(differ(grandly.p, plain.p) > 5000, `LOOSE: one near by takes over the sky as a heart does (${differ(grandly.p, plain.p)} cells)`);
+  ok(differ(shot(true, { omega: false }).p, shot(false, { omega: false }).p) === 0, 'LOOSE: not in STARFIELDPLUS');
+  }
+
+/* ---- 6. NOBODY ELSE'S */
 {
   const pair = (more, act = () => {}, values = V) => {
     const both = [true, false].map((on) => {
@@ -421,7 +719,7 @@ const ahead = (far) => {
   ok(pair({ features: { omega: false } }, (one) => ST.goToHeart(one, court, V)) === 0, 'STARFIELDPLUS: nor at a heart');
 }
 
-/* ---- 6. HOW LONG IT TAKES */
+/* ---- 7. HOW LONG IT TAKES */
 {
   const timed = newHome();
   ST.goToHeart(timed, court, V);
