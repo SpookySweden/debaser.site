@@ -282,6 +282,8 @@ export type CyclicalState = {
   lenses: number;
   /** One more hole lensed besides the biggest (OMEGA's stage veil, push 3b: the hole that took the dot); unset or -1: none. */
   lensAlso?: number;
+  /** The galaxy being drawn from its own sky in place of its oval (`dive.ts`), and how much of the oval is left: 1 all of it, 0 none. */
+  standIn?: { dot: number; left: number } | null;
   /**
    * PARALLEL's other panes, each a whole state of its own (empty when OFF: this state is the one pane), the knobs they were made
    * for (`layout`), and this pane's own picture before it is copied into its place (`buf`).
@@ -369,7 +371,7 @@ function camOf(state: CyclicalState, k: number): Cam {
 }
 
 /** How many panes are drawn: PARALLEL's, or one while SANDBOX has the screen (the main timeline alone). */
-function panesShown(state: CyclicalState): number {
+export function panesShown(state: CyclicalState): number {
   return state.root.sandbox.on ? 1 : state.panes.length + 1;
 }
 
@@ -1395,7 +1397,7 @@ export function traitsOf(cycle: Cycle): Uint16Array {
 }
 
 /** The smudges of one frame at the oval rung, gathered so the cap can pick which are shaped (`SMUDGE.cells`). */
-export type Crowd = { n: number; shaped: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint16Array; away: Float32Array; zoom: Float32Array };
+export type Crowd = { n: number; shaped: number; stood?: number; left?: number; x: Float32Array; y: Float32Array; r: Float32Array; colour: Uint32Array; trait: Uint16Array; away: Float32Array; zoom: Float32Array };
 export function newCrowd(): Crowd {
   return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint16Array(0), away: new Float32Array(0), zoom: new Float32Array(0) };
 }
@@ -1496,12 +1498,18 @@ function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number): void {
   for (const j of order) {
     const zoom = c.zoom[j];
     if (c.colour[j] === 0) continue;
-    if (c.away[j] >= limit) smudgeAt(pixels, w, h, c.x[j], c.y[j], Math.min(SMUDGE.most, ZOOM.smudge * zoom), c.colour[j]);
+    // (The one its own sky is taking the place of: what is left of its oval.)
+    const left = j === c.stood ? (c.left ?? 1) : 1;
+    if (left <= 0) {
+      drawn += cellsOf(j);
+      continue;
+    }
+    if (c.away[j] >= limit) smudgeAt(pixels, w, h, c.x[j], c.y[j], Math.min(SMUDGE.most, ZOOM.smudge * zoom), c.colour[j], 1 - left, c.trait[j]);
     else {
       // (Coming near enough it turns from a plain smudge into its shape, grain by grain.)
       const part = zoom >= SMUDGE.shapeFrom ? 1 : (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend);
       if (part < 1) smudgeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], part, c.trait[j]);
-      shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), part);
+      shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), Math.min(part, left));
       drawn += cellsOf(j);
     }
   }
@@ -1680,6 +1688,8 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   const crowd = state.crowd;
   crowd.n = 0;
+  crowd.stood = -1;
+  crowd.left = state.standIn?.left;
   placeDots(placed, state.cycle, state.rails, view, MARGIN);
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
@@ -1701,6 +1711,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
       continue;
     }
     const r = smudgeRadius(zoom, traits[i]);
+    if (i === state.standIn?.dot) crowd.stood = crowd.n;
     if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
     else smudgeAt(pixels, w, h, x, y, r, colour);
   }
@@ -2484,9 +2495,19 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
   zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), ZOOM.most * Math.pow(ZOOM.step, 24));
 }
 
+/** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
+export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
+
+/** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */
+export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
+  const trait = traitsOf(state.cycle)[i];
+  const long = (z: number): number => smudgeRadius(z, trait) * longOf(z);
+  return zoom >= ZOOM.most ? zoom / ZOOM.most : long(zoom) / long(ZOOM.most);
+}
+
 /** The cell dot `i` is drawn at now, through the camera as drawn. */
 export function dotAt(state: CyclicalState, i: number, env: EngineEnv, cam: Cam = state.root.cam): { x: number; y: number } {
-  const s = Math.max(env.w / W, env.h / H) * (zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z);
+  const s = Math.max(env.w / W, env.h / H) * dotZoom(state, i, cam);
   return { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
 }
 

@@ -292,9 +292,9 @@ export type StarState = {
    * AFTERGLOW (STARFIELDPLUS-3 step 5): the last drawing as it was shown, glow and all, and the clock when it was drawn (null:
    * none kept); and the one before it, of an earlier instant, which a drawing again of the same instant is laid on.
    */
-  glow: Float32Array | null;
+  glow: Float32Array | Uint32Array | null;
   glowAt: number;
-  glowBase: Float32Array | null;
+  glowBase: Float32Array | Uint32Array | null;
   glowBaseAt: number;
   /** RIPPLE and EYE ADJUSTING (R1201-40 push 4, `./zoomfx.ts`): each sun's and planet's rung and its ripple; the exposure. */
   rungs: Rungs;
@@ -4085,6 +4085,52 @@ export function layGlow(from: Float32Array, into: Float32Array, pixels: Uint32Ar
   }
 }
 
+/**
+ * OMEGA's glow: the same (`layGlow`), each dot's three colours kept in one number, in quarter steps (a third of the memory to
+ * go through: at the heart of a galaxy the glow cost more than anything drawn there). `turn` (0 to 1, another each drawing) is
+ * where the quarters are cut, so that a slow fade is neither quicker nor slower for being counted in them.
+ */
+export function layPacked(from: Uint32Array, into: Uint32Array, pixels: Uint32Array, fade: number, turn: number): void {
+  for (let v = 0; v < 1024; v += 1) faded[v] = Math.max(0, Math.floor(4 * ((v / 4 + GLOW_SINK) * fade - GLOW_SINK) + turn));
+  const count = pixels.length;
+  for (let i = 0; i < count; i += 1) {
+    const now = pixels[i];
+    const kept = from[i];
+    if (kept === 0) {
+      into[i] = ((now & 0xff) << 2) | ((now & 0xff00) << 4) | ((now & 0xff0000) << 6);
+      continue;
+    }
+    let r = faded[kept & 1023];
+    let g = faded[(kept >>> 10) & 1023];
+    let b = faded[kept >>> 20];
+    if (now !== 0) {
+      const nr = (now & 0xff) << 2;
+      const ng = (now & 0xff00) >>> 6;
+      const nb = (now & 0xff0000) >>> 14;
+      if (r <= nr && g <= ng && b <= nb) {
+        into[i] = nr | (ng << 10) | (nb << 20);
+        continue;
+      }
+      if (nr > r) r = nr;
+      if (ng > g) g = ng;
+      if (nb > b) b = nb;
+    } else if (r < 2 && g < 2 && b < 2) {
+      into[i] = 0;
+      continue;
+    }
+    into[i] = r | (g << 10) | (b << 20);
+    pixels[i] = (0xff000000 | (((b + 2) >> 2) << 16) | (((g + 2) >> 2) << 8) | ((r + 2) >> 2)) >>> 0;
+  }
+}
+const faded = new Uint16Array(1024);
+
+/** A drawing as OMEGA's glow keeps it. */
+export function packedOf(pixels: Uint32Array): Uint32Array {
+  const kept = new Uint32Array(pixels.length);
+  for (let i = 0; i < pixels.length; i += 1) kept[i] = ((pixels[i] & 0xff) << 2) | ((pixels[i] & 0xff00) << 4) | ((pixels[i] & 0xff0000) << 6);
+  return kept;
+}
+
 /** A drawing as the glow keeps it: three colours a dot. */
 export function glowOf(pixels: Uint32Array): Float32Array {
   const kept = new Float32Array(pixels.length * 3);
@@ -4111,28 +4157,32 @@ function keepGlow(state: StarState, values: Values, pixels: Uint32Array, part: n
     state.glowBase = null;
     return;
   }
-  const size = pixels.length * 3;
+  const packed = state.features.omega;
+  const size = packed ? pixels.length : pixels.length * 3;
+  const keep = packed ? packedOf : glowOf;
   const gap = state.clock - state.glowAt;
   // None kept yet, a new size of sky, or a long gap (the tab asleep): this drawing starts the glow.
   if (state.glow === null || state.glow.length !== size || gap < 0 || gap > GLOW_GAP) {
-    state.glow = glowOf(pixels);
+    state.glow = keep(pixels);
     state.glowAt = state.clock;
     state.glowBase = null;
     return;
   }
   if (gap > 0) {
     // A new instant: the drawing kept so far is what this one is laid on (its buffer reused for the new one).
-    const into = state.glowBase ?? new Float32Array(size);
+    const into = state.glowBase ?? (packed ? new Uint32Array(size) : new Float32Array(size));
     state.glowBase = state.glow;
     state.glowBaseAt = state.glowAt;
     state.glow = into;
     state.glowAt = state.clock;
   } else if (state.glowBase === null) {
     // The first instant drawn again: nothing earlier to lay under it.
-    state.glow = glowOf(pixels);
+    state.glow = keep(pixels);
     return;
   }
-  layGlow(state.glowBase, state.glow, pixels, 0.5 ** ((state.clock - state.glowBaseAt) / half));
+  const fade = 0.5 ** ((state.clock - state.glowBaseAt) / half);
+  if (packed) layPacked(state.glowBase as Uint32Array, state.glow as Uint32Array, pixels, fade, (state.clock * 37.0820393) % 1);
+  else layGlow(state.glowBase as Float32Array, state.glow as Float32Array, pixels, fade);
 }
 
 /** A planet's ring, dotted, in the plane of its orbit: the half behind it (`behind`) before the planet, the half in front after. */

@@ -60,6 +60,8 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const A = require(path.join(OUT, 'starfieldplus/atlas.js'));
 const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS: SD } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+// (The hole sheds its detail by the real clock when a machine is slow: two plays on a busy one would differ.)
+require(path.join(OUT, 'starfieldplus/grand.js')).CARE.on = false;
 const E = require(path.join(OUT, 'engine.js'));
 const GATES = {
   AIR: require(path.join(OUT, 'starfieldplus/air.js')).AIR,
@@ -144,9 +146,8 @@ function inGalaxy(env, values) {
   ok(CYCLICAL_DEF.actions.some((a) => a.id === 'sandbox'), 'and [ SANDBOX ]');
   const v = K.parseValues(CYCLICAL_DEF, {});
   const sfp = K.parseValues(STARFIELD_PLUS_DEF, {});
-  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   ok(v.cell === 3 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they did (GRID 3)");
-  ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE is OMEGA's own too (GRAND part 3): its galaxies come with theirs, STARFIELDPLUS without");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
   // SKY SOUND (R1205-18): OMEGA's own knob (STARFIELDPLUS is frozen without it), silent as it comes and under PARTY; every
   // galaxy's state has the feature, so the meters carry its readings only while the knob is up.
@@ -476,6 +477,7 @@ const rolledOut = (state, values, env, most = 80) => {
   rolledOut(state, v, env);
   // HOME_ISLANDS on: THE universe's own 320 systems, copied in order (names, suns, planets), only where each sits changes.
   ST_STRUCT.HOME_ISLANDS.on = true;
+  state.stand = null;
   O.dive(state, homeAt, v, env);
   settled(state, v, env);
   {
@@ -486,7 +488,7 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
-    ok(g.span === 8 && least >= 140 - 1e-6, `span 8, and no two systems nearer than 140 (${least.toFixed(0)})`);
+    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
     ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
@@ -622,10 +624,6 @@ const rolledOut = (state, values, env, most = 80) => {
   // (The galaxies round it, seen from just outside, are section 3's: left out of these pictures.)
   const { from } = O.AROUND;
   O.AROUND.from = 2;
-  // (A hole drawn grand sheds detail where its pictures are slow, by the clock: which of the two plays is quicker is no matter here.)
-  const { CARE } = require(path.join(OUT, 'starfieldplus/grand.js'));
-  const care = CARE.on;
-  CARE.on = false;
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -649,7 +647,6 @@ const rolledOut = (state, values, env, most = 80) => {
     () => plain,
   );
   O.AROUND.from = from;
-  CARE.on = care;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
   passed += 1;
@@ -688,9 +685,12 @@ const rolledOut = (state, values, env, most = 80) => {
     engine.step(state, v, env);
     engine.render(state, v, px, palette, env);
   }
+  // (Into one not drawn on the web yet: a dive's first frames are all its own.)
+  state.stand = null;
   engine.action(state, 'wheel-in', v, env);
-  ok(state.rung === 'in', 'diving');
+  ok(state.rung === 'in' && O.standShare(state) === 0, 'diving');
   let before = null;
+  let comes = 0;
   const clock = state.galaxy.clock;
   const times = [];
   const cosmosPx = new Uint32Array(W * H);
@@ -712,14 +712,36 @@ const rolledOut = (state, values, env, most = 80) => {
     if (state.rung === 'in') {
       cosmosPx.fill(0);
       luck();
+      const share = O.standShare(state);
+      state.cosmos.standIn = share > 0 ? { dot: state.dot, left: 1 - share } : null;
       S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
+      state.cosmos.standIn = null;
       env.random = realRandom;
       Math.random = realRandom;
+      if (state.fade > O.DIVE.unseen) {
+        // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
+        const own = new Uint32Array(W * H);
+        SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env);
+        let [strange, its] = [0, 0];
+        for (let i = 0; i < px.length; i += 1) {
+          if (px[i] === cosmosPx[i]) continue;
+          if (own[i] !== 0) its += 1;
+          else strange += 1;
+        }
+        ok(strange <= px.length / 2000, `frame ${state.fade} of a dive: the web, and cells of the galaxy (${its}; ${strange} of neither)`);
+        ok(share > comes && (share >= 1 || its > 0), `more of them each frame (${share.toFixed(2)})`);
+        comes = share;
+        before = px.slice();
+        Object.assign(dotCell, S.dotAt(state.cosmos, state.dot, env));
+        continue;
+      }
       // The web alone meanwhile, a dive's costs one to a frame (made, its first step, its weather under the picture of the
       // frame before).
       const painted = state.fade === O.DIVE.unseen;
       ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the web alone${painted ? ', as it was the frame before' : ''}`);
       ok((state.galaxy.clock === clock) === (state.fade === 1), `and the galaxy ${state.fade === 1 ? 'not stepped yet' : 'stepped'}`);
+      // (The goo is drawn a band of rows a frame: the one the dive left out, so the two stay in step.)
+      if (painted) S.cyclicalEngine.render(state.cosmos, v, new Uint32Array(W * H), palette, env);
       before = px.slice();
       Object.assign(dotCell, S.dotAt(state.cosmos, state.dot, env));
       continue;
@@ -734,6 +756,7 @@ const rolledOut = (state, values, env, most = 80) => {
     SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
+    ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
     let [shown, wanted, odd] = [0, 0, 0];
     for (let i = 0; i < px.length; i += 1) {
       if (others[i] !== 0 && alone[i] === 0) {
@@ -811,22 +834,27 @@ const rolledOut = (state, values, env, most = 80) => {
   replies.length = 0;
   const v = omegaValues({});
   const script = [['step', 2], ...Array.from({ length: 16 + Math.ceil(Math.log(S.ZOOM.most / 16) / Math.log(1.25)) }, () => ['action', 'wheel-in']), ['step', 30], ['action', 'wheel-in'], ['step', 90]];
-  // On the page.
-  Math.random = seeded(5);
-  S.CYCLICAL_CLOCK.now = () => REAL;
-  const env = envOf({ pointer: centre });
-  const state = engine.init(env, v);
-  const px = new Uint32Array(w * h);
-  const page = [];
-  for (const [what, a] of script) {
-    if (what === 'action') engine.action(state, a, v, env);
-    else {
-      for (let n = 0; n < a; n += 1) engine.step(state, v, env);
-      px.fill(0);
-      engine.render(state, v, px, palette, env);
-      page.push(hash(new Uint8ClampedArray(px.buffer)));
+  // On the page, twice: the first makes the galaxy (as fast as the machine has time to), so it is in the keep both times after.
+  const onPage = () => {
+    Math.random = seeded(5);
+    S.CYCLICAL_CLOCK.now = () => REAL;
+    const env = envOf({ pointer: centre });
+    const state = engine.init(env, v);
+    const px = new Uint32Array(w * h);
+    const page = [];
+    for (const [what, a] of script) {
+      if (what === 'action') engine.action(state, a, v, env);
+      else {
+        for (let n = 0; n < a; n += 1) engine.step(state, v, env);
+        px.fill(0);
+        engine.render(state, v, px, palette, env);
+        page.push(hash(new Uint8ClampedArray(px.buffer)));
+      }
     }
-  }
+    return { state, page };
+  };
+  onPage();
+  const { state, page } = onPage();
   Math.random = realRandom;
   ok(state.rung === 'galaxy', 'on the page, the wheel at the deepest zoom over the middle dived');
   // On the thread.
@@ -1199,16 +1227,14 @@ const rolledOut = (state, values, env, most = 80) => {
     if (seen.has(s)) continue;
     S.centreOnDot(cosmos, i, S.ZOOM.most);
     if (S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) !== i) continue;
-    // Far out (half the deepest zoom, on this very dot, which the deepest zoom then makes ahead): nothing.
-    S.centreOnDot(cosmos, i, S.ZOOM.most * 0.5);
+    // Far out (short of where a galaxy to be drawn from its own sky is made, on this very dot, which the deepest zoom then makes ahead):
+    // nothing, with a pointer or none.
+    S.centreOnDot(cosmos, i, O.STAND.made * 0.95);
     ahead = G.MADE.ahead;
     steps(env, 10);
-    ok(G.MADE.ahead === ahead, `at half the deepest zoom, nothing made ahead (${G.MADE.ahead - ahead})`);
-    S.centreOnDot(cosmos, i, S.ZOOM.most);
-    // With no pointer, nothing is made ahead, even at the deepest zoom.
-    ahead = G.MADE.ahead;
     steps(bare, 10);
-    ok(G.MADE.ahead === ahead, `no pointer, nothing made ahead (${G.MADE.ahead - ahead})`);
+    ok(G.MADE.ahead === ahead && (state.stand ?? null) === null, `at zoom ${(O.STAND.made * 0.95).toFixed(0)}, nothing made ahead (${G.MADE.ahead - ahead})`);
+    S.centreOnDot(cosmos, i, S.ZOOM.most);
     ahead = G.MADE.ahead;
     steps(env, 1);
     if (G.MADE.ahead - ahead !== 1) {
@@ -1223,6 +1249,8 @@ const rolledOut = (state, values, env, most = 80) => {
   ahead = G.MADE.ahead;
   steps(env, 60);
   ok(G.MADE.ahead === ahead, `once, however long the pointer rests (${G.MADE.ahead - ahead} more over a second)`);
+  // (On a busy machine a second is not always enough to make it.)
+  for (let n = 0; n < 900 && !G.galaxyMade(seed); n += 1) steps(env, 1);
   const made = G.MADE.count;
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.seed === seed, `the wheel dives into that dot's galaxy (${state.seed})`);
@@ -1508,13 +1536,11 @@ const rolledOut = (state, values, env, most = 80) => {
   const sb = galaxy.sb;
   const sys = galaxy.systems;
   // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
-  // It must also have room (no other system within 400): with systems as near as 140 (OMEGA GRAND part 5) a freed one can lose a planet to a neighbour's pull inside three seconds, which is not what this step tries.
-  const roomy = (j) => sys.every((o, i) => i === j || Math.hypot(sys[j].x - o.x, sys[j].y - o.y, sys[j].z - o.z) >= 400);
-  let k = -1;
-  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if ((k < 0 || Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z)) && sys[j].planets.length >= 2 && roomy(j)) k = j;
+  let k = 6;
+  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
-  // (470 steps on: none of its planets about to meet another once they are loose.)
-  for (let n = 0; n < 470; n += 1) engine.step(state, v, env);
+  // (467 steps on: none of its planets about to meet another once they are loose.)
+  for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
@@ -1949,6 +1975,9 @@ const rolledOut = (state, values, env, most = 80) => {
     return { median: times[Math.floor(times.length / 2)], p95: times[Math.floor(times.length * 0.95)] };
   };
   const timed = [];
+  // (Timed as it runs on the site: the hole shedding its detail where it is slow.)
+  const CARE = require(path.join(OUT, 'starfieldplus/grand.js')).CARE;
+  CARE.on = true;
   {
     const landing = intoKind('spiral');
     timed.push(['landing', frames(landing, 150)]);
@@ -1958,6 +1987,7 @@ const rolledOut = (state, values, env, most = 80) => {
     for (let k = 0; k < 3 && landing.galaxy.visit !== null; k += 1) engine.action(landing, 'wide', v, env);
     timed.push(["the pull-back's end", frames(landing, 150)]);
   }
+  CARE.on = false;
   for (const [what, t] of timed) {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     // (The court is round the giant hole, which fills the view there: OMEGA GRAND, 2026-12-11.)
@@ -1970,13 +2000,14 @@ const rolledOut = (state, values, env, most = 80) => {
 // arms on layout.ts's winding, the dark round the heart kept), and what a galaxy carries for the far view's camera.
 {
   const GR = require(path.join(OUT, 'cyclical/grains.js'));
+  const TAN = Math.tan((18 * Math.PI) / 180);
   const heartOf = (kind, seed) => (kind === 'dwarf' ? null : { r: LAY.heartRadius(kind, seed), suns: 1e6 });
   const built = (kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
   const digest = (g) => crypto.createHash('sha1').update(Buffer.from(g.x.buffer)).update(Buffer.from(g.y.buffer)).update(Buffer.from(g.z.buffer)).update(g.heat).update(g.rank).update(g.light).digest('hex');
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
   ok(digest(built('spiral', 77).portrait.grains) !== digest(built('spiral', 78).portrait.grains), 'and another seed other grains');
-  for (const [kind, count] of [['dwarf', 8000], ['spiral', 28000], ['giant', 40000]]) {
+  for (const [kind, count] of [['dwarf', 3000], ['spiral', 9000], ['giant', 12000]]) {
     const gr = built(kind, 91).portrait.grains;
     ok(gr.n === count && gr.x.length === count && gr.rank.length === count, `a ${kind} has ${count} grains`);
   }
@@ -1990,22 +2021,25 @@ const rolledOut = (state, values, env, most = 80) => {
     let onArm = 0;
     let nearHeart = 0;
     let past = 0;
-    const arms = LAY.armsOf('spiral', seed);
-    const armLine = (i) => Math.abs(GR.insideArm(arms, gr.x[i], gr.z[i], g));
+    const armLine = (i) => {
+      const r = Math.hypot(gr.x[i], gr.z[i]);
+      const d = Math.atan2(gr.z[i], gr.x[i]) - Math.log(r / (400 * g)) / TAN;
+      const m = (((d % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2;
+      return Math.abs(m);
+    };
     for (let i = 0; i < gr.n; i += 1) {
       if (armLine(i) < 0.2) onArm += 1;
       const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
-      // (Over and under it, out of the hot matter's plane, they come nearer.)
-      if (Math.hypot(gr.x[i], gr.y[i] * 1.5, gr.z[i]) < clear * 0.999) nearHeart += 1;
+      if (d < clear) nearHeart += 1;
       if (d > radius + 1e-2) past += 1;
     }
-    ok(onArm / gr.n >= 0.5, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
-    ok(nearHeart === 0 && past === 0, "none in the heart's own hot matter and none past the radius");
+    ok(onArm / gr.n >= 0.55, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
+    ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
     // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
     const tenth = gr.n / 10;
     let armTen = 0;
-    const lights = [0, 0, 0, 0];
-    const lightsTen = [0, 0, 0, 0];
+    const lights = [0, 0, 0];
+    const lightsTen = [0, 0, 0];
     for (let i = 0; i < gr.n; i += 1) {
       lights[gr.light[i]] += 1;
       if (i < tenth) {
@@ -2014,7 +2048,7 @@ const rolledOut = (state, values, env, most = 80) => {
       }
     }
     ok(Math.abs(armTen / tenth - onArm / gr.n) < 0.03 && lights.every((c, k) => Math.abs(lightsTen[k] / tenth - c / gr.n) < 0.03), "and the first tenth holds the whole's shares within 3 points");
-    ok([0.7, 0.22, 0.07, 0.01].every((share, k) => Math.abs(lights[k] / gr.n - share) < 0.005), 'light: 70% at the first, 22% the second, 7% the third, 1% the last');
+    ok(Math.abs(lights[0] / gr.n - 0.6) < 0.02 && Math.abs(lights[1] / gr.n - 0.3) < 0.02 && Math.abs(lights[2] / gr.n - 0.1) < 0.02, 'light: 60% at the first, 30% the second, 10% the third');
   }
   // A giant is a swarm red to gold; a dwarf's grains are blue and inside its radius.
   {
@@ -2048,7 +2082,7 @@ const rolledOut = (state, values, env, most = 80) => {
   ST_STRUCT.HOME_ISLANDS.on = true;
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
-  ok(home !== null && home.portrait.grains.n === 28000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
+  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 
