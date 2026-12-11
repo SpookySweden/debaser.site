@@ -26,7 +26,7 @@ import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { YEAR_S } from '../shared/time-scale';
 import { refocus } from './lift';
-import { fromWeb, middleCell, roadIn, roadOut, toMiddle, turnCamera, webZoom } from './road';
+import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, dragCyclical, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, ZOOM, zoomPast, type CyclicalState } from './sim';
 
 /**
@@ -477,6 +477,7 @@ function live(galaxy: StarState, seed: number): StarState {
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
   galaxy.turn = turnCamera;
+  galaxy.halt = stopFlight;
   return galaxy;
 }
 
@@ -761,7 +762,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
   const k = gone(at) ? galaxy.systems.findIndex((_, n) => !gone(n)) : at;
   if (k < 0) return false;
   const laid = galaxyValues(state, values);
-  goTo(galaxy, k, laid);
+  goTo(galaxy, k, laid, -1, true);
   holdFar(galaxy, laid);
   return true;
 }
