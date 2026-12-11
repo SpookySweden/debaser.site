@@ -591,7 +591,13 @@ async function opensOffline(page, context) {
     assert.equal(await page.locator('[data-offline-page]').count(), 0, `r. with a connection, ${path} is the site's own (${answer.status()})`);
   }
 
-  await context.setOffline(true);
+  // Not while a page is still fetching its own code (the backdrop's worker): that is another thing's test.
+  const cutOff = async () => {
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => undefined);
+    await sleep(1000);
+    await context.setOffline(true);
+  };
+  await cutOff();
   const cut = async (path) => {
     await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.locator('html[data-offline-ready] [data-offline-page]').waitFor({ timeout: 15000 });
@@ -655,7 +661,7 @@ async function opensOffline(page, context) {
   assert.equal(new URL(page.url()).pathname, '/media', 'r. [ OPEN THE SITE ] opens the address that was asked for');
 
   // Nothing played: the site opens by itself.
-  await context.setOffline(true);
+  await cutOff();
   await cut('/forum');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(400);
@@ -673,7 +679,7 @@ async function opensOffline(page, context) {
   await sessionIs(null);
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await until(page, async () => ((await (await caches.open('debaser-offline-v1')).match('/offline/whose')) ? { no: 'still noted' } : { yes: true }), 30000, 'r. signed out: whose keep it was is forgotten');
-  await context.setOffline(true);
+  await cutOff();
   await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-offline-page]').waitFor({ timeout: 15000 });
   await sleep(1000);
