@@ -258,7 +258,7 @@ export type StarState = {
    * every addition reaches CYCLICAL OMEGA, STARFIELDPLUS-2, through these). All false unless `newStars` is given them;
    * may be switched while running.
    */
-  features: { terrain: boolean; skySound: boolean };
+  features: { terrain: boolean; skySound: boolean; omega: boolean };
   atlasCount: number;
   newFind: number;
   /** MUSIC (STARFIELDPLUS-2 step 6, `./music.ts`): how swelled the sky is by what plays, 0 to 1, eased, times the knob. */
@@ -337,8 +337,10 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  *
  * The additions a state may switch on (all off: STARFIELDPLUS as frozen). `terrain`: the planet followed, rocky with no bands,
  * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
+ * `omega`: the small ways a galaxy of CYCLICAL OMEGA's differs (how you get about in it); unset, it is one if it was given
+ * an atlas of its own, as only OMEGA's are.
  */
-export type StarFeatures = { terrain?: boolean; skySound?: boolean };
+export type StarFeatures = { terrain?: boolean; skySound?: boolean; omega?: boolean };
 
 export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number; portrait?: Portrait | null };
 
@@ -464,7 +466,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     age: undefined,
     holesBorn: holes,
     agedDwarf: new Uint8Array(MOST_SYSTEMS),
-    features: { terrain: world.features?.terrain === true || driveTerrain(world), skySound: world.features?.skySound === true },
+    features: { terrain: world.features?.terrain === true || driveTerrain(world), skySound: world.features?.skySound === true, omega: world.features?.omega ?? world.atlas !== undefined },
     atlasCount: 0,
     newFind: -1,
     atlasWait: 'none',
@@ -2012,6 +2014,7 @@ function comeBack(state: StarState, values: Values): void {
  * planets (or its sun) it follows that one, anywhere else it comes nearer; rolled out it goes farther, and when it is as far
  * as it goes, out a step: from a planet to its sun, from the sun back to the open sky. Out in the open, rolled in over a sun
  * or a planet it flies to it and follows it; elsewhere it does nothing (the wheel never jumps you somewhere you didn't point).
+ * In OMEGA (`features.omega`) the wheel stays with the planet followed (`keepsTo`).
  */
 function wheelAt(state: StarState, inward: boolean, values: Values, pointer: EngineEnv['pointer']): void {
   const visit = state.visit;
@@ -2022,7 +2025,8 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
     return;
   }
   if (inward) {
-    const picked = pointer === null ? -2 : pickedInVisit(state, visit, pointer.x, pointer.y);
+    const under = pointer === null ? -2 : pickedInVisit(state, visit, pointer.x, pointer.y);
+    const picked = pointer !== null && state.features.omega && keepsTo(state, visit, under, pointer.x, pointer.y) ? -2 : under;
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
@@ -2040,6 +2044,19 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   else if (visit.planet >= 0) {
     if (fresh) goTo(state, visit.system, values, -1);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * 1.22);
+}
+
+/**
+ * OMEGA: whether a roll in keeps to the planet followed, though another body of its system (`under`) is nearest the pointer.
+ * Close in, the planet's middle is off the screen and its sun, huge behind it, is all there is to point at: rolling down to
+ * a planet threw you to its sun, every time (2026-12-11, `scripts/drive-omega-journey.cjs`). So it never goes to the sun
+ * (a click on it does, or rolling out); nor to another planet on the way here, once rolled in at all, or over this one's disc.
+ */
+function keepsTo(state: StarState, visit: Visit, under: number, x: number, y: number): boolean {
+  if (visit.planet < 0) return false;
+  if (under < 0 || visit.arrive < 1 || visit.zoom < 0.99) return true;
+  const gap = Math.hypot(state.pickX[visit.planet] - x, state.pickY[visit.planet] - y);
+  return gap < state.pickR[visit.planet] + 2;
 }
 
 /** The rule's grid for a planet drawn close without a climate of its own (one at a time: filled when it is drawn). */
