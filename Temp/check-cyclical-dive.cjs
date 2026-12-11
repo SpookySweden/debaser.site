@@ -977,6 +977,14 @@ const settled = (state, values, env, most = 200) => {
     ok(scale() === 1, "on the way to another system's planet: GALAXY");
     state.galaxy.visit.system -= 1;
     state.galaxy.visit.arrive = 1;
+    state.galaxy.visit.planet = -1;
+    state.galaxy.visit.arrive = 0.5;
+    ok(scale() === 2, 'rolling back out from a planet to its sun: SYSTEM, never GALAXY on the way');
+    state.galaxy.visit.system += 1;
+    ok(scale() === 1, 'on the way to another sun: GALAXY');
+    state.galaxy.visit.system -= 1;
+    state.galaxy.visit.planet = 0;
+    state.galaxy.visit.arrive = 1;
     ok(scale() === 3, 'at a planet: PLANET');
     const ours = readings().filter((r) => ['scale', 'galaxy-stage', 'galaxy-age', 'galaxy-years', 'galaxy-rate'].includes(r.id));
     ok(ours.length === 5 && ours.every((r) => r.quiet === true), "OMEGA's own readings are quiet: never drawn among the settings window's meters");

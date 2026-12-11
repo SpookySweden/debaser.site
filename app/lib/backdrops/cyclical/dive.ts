@@ -426,15 +426,15 @@ export const SYSTEM_TO = 8;
 /**
  * Which scale is in view (the `scale` reading): the web, a galaxy (its open sky or pulled back), a system, a planet. The word
  * changes as you arrive, not as you set off: on the way to another system it says GALAXY, on the way to one of this system's
- * planets SYSTEM, and diving in COSMOS until the galaxy is whole.
+ * planets (or back out to its sun) SYSTEM, and diving in COSMOS until the galaxy is whole.
  */
 export function scaleOf(state: OmegaState): number {
   const galaxy = state.galaxy;
   if (state.rung !== 'galaxy' || galaxy === null) return 0;
   const visit = galaxy.visit;
   if (visit === null) return 1;
-  if (visit.arrive < 1) return visit.planet >= 0 && state.arrived === visit.system ? 2 : 1;
-  if (visit.planet >= 0) return 3;
+  if (visit.arrive < 1 && state.arrived !== visit.system) return 1;
+  if (visit.planet >= 0) return visit.arrive < 1 ? 2 : 3;
   return Math.max(visit.zoom, visit.shown) < SYSTEM_TO ? 2 : 1;
 }
 

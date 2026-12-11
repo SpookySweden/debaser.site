@@ -285,7 +285,9 @@ for (const { name, budget } of BUDGETS) {
     });
   run(); // warm up the JIT
   const control = grow(() => {});
-  const used = run();
+  // The lowest of three: the engine is still compiling `feed` in the first (about 1 MB of it, 40 KB in the ones after, measured
+  // 2026-12-11), and what feed itself kept would be there in all three.
+  const used = Math.min(run(), run(), run());
   const slack = 1_000_000; // a million feeds: even 8 bytes a call would be 8 MB
   assert.ok(used <= control + slack, `8: feed grew the heap by ${used} bytes over 1M calls (control ${control})`);
 }
