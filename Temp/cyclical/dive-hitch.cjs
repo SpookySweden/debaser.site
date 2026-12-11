@@ -1,5 +1,5 @@
 // Every frame from the web at home, rolling in to a dot, resting on it, the dive and a second and a half inside: HOME first,
-// then an unlit, a lit and a swallowed galaxy (coordinator-1211, 2026-12-11: no frame over 33 ms on the laptop from resting on
+// then an unlit and a lit galaxy (coordinator-1211, 2026-12-11: no frame over 33 ms on the laptop from resting on
 // a dot to settled inside). In Node, no browser; three fresh processes, and each stretch's worst frame in each.
 //   node Temp/cyclical/dive-hitch.cjs          the table
 //   node Temp/cyclical/dive-hitch.cjs why      and what every frame over 25 ms was doing (a little slower: the profiler is on)
@@ -40,7 +40,7 @@ if (!process.argv.includes('--one')) {
     if (WHY || process.argv.includes('list')) for (const line of lines.slice(0, -1)) console.log(line);
     runs.push(JSON.parse(lines[lines.length - 1]));
   }
-  console.log('the worst frame of each stretch, ms (frames over 33 in brackets), in each of ' + runs.length + ' fresh processes (the first starts with HOME, the next with unlit, lit, swallowed):');
+  console.log('the worst frame of each stretch, ms (frames over 33 in brackets), in each of ' + runs.length + ' fresh processes (the first starts with HOME, the next with unlit, lit):');
   for (const key of Object.keys(runs[0])) console.log('  ' + key.padEnd(34) + runs.map((r) => r[key] && `${r[key].worst.toFixed(0)} (${r[key].over})`).map((t) => (t ?? "-").padStart(10)).join(''));
   return;
 }
@@ -105,7 +105,8 @@ many(5);
 env.pointer = { x: W / 2, y: H / 2, down: false };
 many(115);
 const { matter } = state.cosmos.cycle;
-const want = { HOME: null, unlit: null, lit: null, swallowed: null };
+// (No swallowed one: the wheel skips a galaxy its hole has taken, scripts/drive-omega-swallowed.cjs.)
+const want = { HOME: null, unlit: null, lit: null };
 for (let i = 0; i < matter.n; i += 1) {
   if (G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) {
     want.HOME ??= i;

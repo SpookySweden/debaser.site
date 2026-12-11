@@ -338,6 +338,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and dust. A galaxy's heart pulls what you add, whatever BLACK HOLES says. `[ LIVE ]` counts bodies and grains.
   (`crowd/hookup.ts`, `hearts.ts`; drawn in among the bodies by C6; check `check-cyclical-crowd-hookup`, 40 plants.) Rolling out of a galaxy lands with its
   dot in the middle of the screen. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
+  OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
+  `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
+  The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
+  (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
+  live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
+  (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), time
+  slowing at the ground (`terrainEase`, STARFIELD wires it next), the graphics-card gravity, `bake-client.ts`.
   HEART (STARFIELD, 2026-12-11, 4d5099af live 05:27Z): a galaxy's giant black hole (part 8 gives galaxies one) is drawn from
   anywhere in its galaxy: one bright cell in a warm glow, then a black disc, a bright rim, nested dotted rings, the sky bent
   round it (`starfieldplus/heart.ts`, `bendRim`). STARFIELDPLUS has none. Check: `check-starfieldplus-heart`.
