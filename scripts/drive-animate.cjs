@@ -2520,12 +2520,15 @@ phases.share5 = async (page, shot) => {
           if (data[i] !== data[j] || data[i + 1] !== data[j + 1] || data[i + 2] !== data[j + 2]) soft += 1;
         }
       }
-      const rect = document.querySelector('[data-animate-share="ready"]').getBoundingClientRect();
-      return { width: canvas.width, height: canvas.height, times, soft, bottom: Math.round(rect.bottom), tall: window.innerHeight, fit: document.querySelector('[data-animate-share-fit]')?.textContent?.trim() ?? null };
+      const pane = document.querySelector('[data-scroll-pane="page"]');
+      const foot = pane.getBoundingClientRect().bottom;
+      // Every key and the drawing itself, all the way above the window's own foot (the dock and the music bar are below it).
+      const hidden = [canvas, ...document.querySelectorAll('[data-animate-share="ready"] button')].filter((el) => el.getBoundingClientRect().bottom > foot + 1).map((el) => el.textContent.trim() || 'the drawing');
+      return { width: canvas.width, height: canvas.height, times, soft, hidden, scrolls: pane.scrollHeight - pane.clientHeight, fit: document.querySelector('[data-animate-share-fit]')?.textContent?.trim() ?? null };
     });
   const big = await sized();
   check('it is enlarged by a whole number to fit the window, every edge hard', big.times >= 2 && Number.isInteger(big.times) && big.height === 240 * big.times && big.soft === 0 && big.fit === `[ ${big.times}X ]`, JSON.stringify(big));
-  check('and the whole player fits in the window', big.bottom <= big.tall, `${big.bottom} of ${big.tall}`);
+  check('and the whole player fits in the window: the drawing and every key, nothing to scroll to', big.hidden.length === 0 && big.scrolls <= 1, JSON.stringify({ hidden: big.hidden, scrolls: big.scrolls }));
   await viewer.locator('[data-animate-share-own]').click();
   await viewer.waitForFunction(() => document.querySelector('[data-animate-share-canvas]')?.width === 320, null, { timeout: 10000 });
   check('[ 1X ] shows it at its own size', (await sized()).height === 240);
