@@ -14,16 +14,17 @@
  *                          border where a rule broke (default: Temp/omega-dive-strip.png)
  *   --scenarios a,b,...    steady flick turns wander glide empty esc tab resize (default: all)
  *   --dots N               how many galaxies to dive (one of each stage first: default 3)
- *   --plant <name>         a fault put in on purpose (the check proves each is caught): drop-rolls, step, jump, both, veil, flash
+ *   --plant <name>         a fault put in on purpose (the check proves each is caught): drop-rolls, step, jump, both, veil, flash, oval
  *   --json <file>          every frame's numbers
  *   --all                  every break of a rule, not only the first
  *   --w 240 --h 135        the room, in cells
  *
  * Measured every frame: where the picked thing is against the pointer; its size step a roll; the share of lit cells that changed;
  * which painters drew (web, galaxy, veil: found from the calls the engine makes, nothing added to it); rolls dropped; the picked
- * body's hue. Rules (DIVE.md parts 1 and 2, as numbers): FOLLOW within 2 cells; STEP 1.25 a roll; JUMP at most 12% of lit cells
+ * body's hue; the colours round it. Rules (DIVE.md parts 1 and 2, as numbers): FOLLOW within 2 cells; STEP 1.25 a roll; JUMP at most 12% of lit cells
  * changed a frame; DROPPED 0; LAYERS never both web and galaxy but in the one band (web under the galaxy, p 0.75 and over, none
- * of it on the way in or out by a clock); VEIL never; CLOCK: no hand-over run by steps. Hue jumps are a warning only (Luke: yellow
+ * of it on the way in or out by a clock); VEIL never; CLOCK: no hand-over run by steps; COLOUR: the colours in its box change
+ * at the switch no more than between the frames round it (or an eighth; --colours lists every switch). Hue jumps are a warning only (Luke: yellow
  * to white is allowed).
  * What it cannot see: the page (the canvas scaled up, the worker's real pace, frames dropped by a slow machine, the real pointer
  * and wheel events' timing, WebGL), the sky's deepest stretches (a sun's or a planet's close-up are located only while STARFIELD
@@ -47,7 +48,7 @@ const W = Number(opt('w', 240));
 const H = Number(opt('h', 135));
 const PLANT = opt('plant', '');
 const WEB_ONLY = flag('web');
-const TOL = { follow: Number(opt('follow', 2)), step: Number(opt('step', 0.015)), jump: Number(opt('jump', 0.12)), rest: Number(opt('rest', 0.12)) };
+const TOL = { follow: Number(opt('follow', 2)), step: Number(opt('step', 0.015)), jump: Number(opt('jump', 0.12)), rest: Number(opt('rest', 0.12)), colour: Number(opt('colour', 0.12)) };
 
 /* ------------------------------------------------------------------ the tree to film */
 function sourceRoot() {
@@ -252,12 +253,38 @@ function differs(a, b) {
   for (const k of [0, 8, 16]) if (Math.abs(((a >> k) & 255) / ma - ((b >> k) & 255) / mb) > 0.15) return true;
   return false;
 }
+/**
+ * The colours in the picked galaxy's box (its oval and half as much again round it), counted: lit cells by colour, six steps a
+ * channel against the brightest, so a thing only brighter or dimmer is the same colour.
+ */
+function coloursIn(screen, w, h, at, half) {
+  const counts = new Int32Array(217);
+  for (let y = Math.max(0, Math.round(at.y - half)); y <= Math.min(h - 1, Math.round(at.y + half)); y += 1)
+    for (let x = Math.max(0, Math.round(at.x - half)); x <= Math.min(w - 1, Math.round(at.x + half)); x += 1) {
+      const p = screen[y * w + x];
+      const c = [p & 255, (p >> 8) & 255, (p >> 16) & 255];
+      const most = Math.max(...c);
+      if (most < 64) continue;
+      const [r, g, b] = c.map((v) => Math.round((v / most) * 5));
+      counts[r * 36 + g * 6 + b] += 1;
+      counts[216] += 1;
+    }
+  return counts;
+}
+/** How much of the colours is another's, 0 to 1. */
+function coloursMoved(a, b) {
+  let moved = 0;
+  for (let k = 0; k < 216; k += 1) moved += Math.abs(a[k] - b[k]);
+  return moved / Math.max(1, a[216] + b[216]);
+}
 function frame(run, extra = {}) {
   const { state, env, screen, prev } = run;
   cur = { state, screen };
   run.now += DT;
   seen.web = seen.galaxy = seen.veilMixed = seen.veilPaint = 0;
   engine.step(state, values, env);
+  // (The galaxy aimed at left an oval to the last: what its own sky on the web is there to stop.)
+  if (PLANT === 'oval') state.stand = null;
   screen.fill(0);
   engine.render(state, values, screen, palette, env);
   plantAfterRender(run);
@@ -301,6 +328,7 @@ function frame(run, extra = {}) {
     fade: state.fade,
     web: seen.web,
     galaxy: seen.galaxy,
+    stand: state.rung !== 'galaxy' && O.standShare ? O.standShare(state) : 0,
     veil: seen.veilMixed,
     depth: depth.shown,
     depthKind: depth.kind,
@@ -310,6 +338,8 @@ function frame(run, extra = {}) {
     changed: lit > 0 ? changed / lit : 0,
     changedCells: changed,
     hue,
+    colours: where.length > 0 ? coloursIn(screen, env.w, env.h, where[where.length - 1], 4 + 1.5 * (run.pickDot >= 0 ? S.smudgeRadius(Math.min(S.ZOOM.most, depth.shown), S.traitsOf(state.cosmos.cycle)[run.pickDot]) : 0)) : null,
+    mine: state.rung !== 'galaxy' || state.dot === run.pickDot,
     first: !run.hasPrev,
     dragging: run.frame < run.dragUntil,
     held: run.holdPointer,
@@ -571,7 +601,8 @@ function judge(run, fails, warns) {
     } else handover = 0;
     // LAYERS
     const band = rec.rung === 'galaxy' && rec.band !== null && rec.band >= 0.75 - 1e-6;
-    if (rec.web > 0 && rec.galaxy > 0 && !band) add('LAYERS', rec, `both the web and the galaxy are drawn on the screen at once (${rec.rung === 'in' || rec.rung === 'out' ? 'the cross-fade' : 'outside the one band of p 0.75 and over'})`);
+    // (The galaxy aimed at is drawn from its own sky on the web, in place of its oval, as the web's deepest zoom comes.)
+    if (rec.web > 0 && rec.galaxy > 0 && !band && !(rec.stand > 0)) add('LAYERS', rec, `both the web and the galaxy are drawn on the screen at once (${rec.rung === 'in' || rec.rung === 'out' ? 'the cross-fade' : 'outside the one band of p 0.75 and over'})`);
     if (rec.rung === 'galaxy' && rec.web > 0 && !band) add('LAYERS', rec, `the web is drawn under a galaxy at p ${rec.band === null ? '?' : rec.band.toFixed(2)} (only p 0.75 and over may)`);
     if (rec.veil > 0) add('VEIL', rec, 'the web laid over the inside of a galaxy (the stage veil mixed in)');
     // FOLLOW
@@ -600,6 +631,27 @@ function judge(run, fails, warns) {
       const rolling = rec.sinceRoll <= 8;
       if (rec.changed > TOL.jump && rec.changed > 5 * typical + 0.1) add('JUMP', rec, `${(rec.changed * 100).toFixed(0)}% of the lit cells changed in one frame, the frames round it ${(typical * 100).toFixed(0)}% (a cut; limit ${TOL.jump * 100}%)`);
       else if (!rolling && !rec.dragging && rec.sinceRoll > 40 && rec.depthKind === 'web' && rec.changed > TOL.rest) add('JUMP', rec, `${(rec.changed * 100).toFixed(0)}% of the lit cells changed at rest (limit ${TOL.rest * 100}%)`);
+    }
+    // COLOUR: where the web ends and the galaxy begins, the colours in the galaxy's box change no more than they do between the
+    // frames round it (an eighth of them is let by: the grains are drawn afresh at each size).
+    const n = run.frames.indexOf(rec);
+    const last = run.frames[n - 1];
+    if (last && (rec.rung === 'galaxy') !== (last.rung === 'galaxy') && !rec.first && !rec.skipJump && rec.mine && last.mine && rec.colours !== null && last.colours !== null) {
+      const round = [];
+      for (let k = Math.max(1, n - 6); k <= Math.min(run.frames.length - 1, n + 6); k += 1) {
+        const [a, b] = [run.frames[k - 1], run.frames[k]];
+        if (a.rung === b.rung && a.colours !== null && b.colours !== null) round.push(coloursMoved(a.colours, b.colours));
+      }
+      const [moved, most] = [coloursMoved(last.colours, rec.colours), Math.max(0, ...round)];
+      run.switches = (run.switches ?? 0) + 1;
+      if (flag('colours')) console.log(`colours ${rec.scenario} frame ${rec.i} ${last.rung} to ${rec.rung}: ${(moved * 100).toFixed(1)}% (round it ${(most * 100).toFixed(1)}%), ${last.colours[216]} lit cells, then ${rec.colours[216]}`);
+      if (moved > Math.max(most * 1.25, TOL.colour)) {
+        const f = add('COLOUR', rec, `${(moved * 100).toFixed(0)}% of the colours round the galaxy changed at the switch; between the frames round it ${(most * 100).toFixed(0)}% at most`);
+        if (f.worst === null || moved > f.worst) {
+          f.worst = moved;
+          f.worstText = `${rec.scenario} roll ${rec.roll} frame ${rec.i}`;
+        }
+      }
     }
     // hue (warning)
     if (rec.hue !== null && lastHue !== null && near180(rec.hue, lastHue) > 90) add('HUE', rec, `the picked body's hue jumped ${near180(rec.hue, lastHue).toFixed(0)} degrees in one frame`, warns);
@@ -828,7 +880,7 @@ function badFrames(run) {
       if (handover >= 8) set.add(rec.i);
     } else handover = 0;
     const band = rec.rung === 'galaxy' && rec.band !== null && rec.band >= 0.75 - 1e-6;
-    if ((rec.web > 0 && rec.galaxy > 0 && !band) || rec.veil > 0) set.add(rec.i);
+    if ((rec.web > 0 && rec.galaxy > 0 && !band && !(rec.stand > 0)) || rec.veil > 0) set.add(rec.i);
     if (rec.held && !rec.dragging && !rec.first && rec.where.some((x) => x.dist > TOL.follow)) set.add(rec.i);
     if (!rec.first && !rec.skipJump && rec.sinceRoll <= 8 && rec.changed > TOL.jump) set.add(rec.i);
   }

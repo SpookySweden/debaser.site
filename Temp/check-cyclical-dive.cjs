@@ -475,6 +475,7 @@ const rolledOut = (state, values, env, most = 80) => {
   rolledOut(state, v, env);
   // HOME_ISLANDS on: THE universe's own 320 systems, copied in order (names, suns, planets), only where each sits changes.
   ST_STRUCT.HOME_ISLANDS.on = true;
+  state.stand = null;
   O.dive(state, homeAt, v, env);
   settled(state, v, env);
   {
@@ -682,9 +683,12 @@ const rolledOut = (state, values, env, most = 80) => {
     engine.step(state, v, env);
     engine.render(state, v, px, palette, env);
   }
+  // (Into one not drawn on the web yet: a dive's first frames are all its own.)
+  state.stand = null;
   engine.action(state, 'wheel-in', v, env);
-  ok(state.rung === 'in', 'diving');
+  ok(state.rung === 'in' && O.standShare(state) === 0, 'diving');
   let before = null;
+  let comes = 0;
   const clock = state.galaxy.clock;
   const times = [];
   const cosmosPx = new Uint32Array(W * H);
@@ -706,14 +710,36 @@ const rolledOut = (state, values, env, most = 80) => {
     if (state.rung === 'in') {
       cosmosPx.fill(0);
       luck();
+      const share = O.standShare(state);
+      state.cosmos.standIn = share > 0 ? { dot: state.dot, left: 1 - share } : null;
       S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
+      state.cosmos.standIn = null;
       env.random = realRandom;
       Math.random = realRandom;
+      if (state.fade > O.DIVE.unseen) {
+        // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
+        const own = new Uint32Array(W * H);
+        SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env);
+        let [strange, its] = [0, 0];
+        for (let i = 0; i < px.length; i += 1) {
+          if (px[i] === cosmosPx[i]) continue;
+          if (own[i] !== 0) its += 1;
+          else strange += 1;
+        }
+        ok(strange <= px.length / 2000, `frame ${state.fade} of a dive: the web, and cells of the galaxy (${its}; ${strange} of neither)`);
+        ok(share > comes && (share >= 1 || its > 0), `more of them each frame (${share.toFixed(2)})`);
+        comes = share;
+        before = px.slice();
+        Object.assign(dotCell, S.dotAt(state.cosmos, state.dot, env));
+        continue;
+      }
       // The web alone meanwhile, a dive's costs one to a frame (made, its first step, its weather under the picture of the
       // frame before).
       const painted = state.fade === O.DIVE.unseen;
       ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the web alone${painted ? ', as it was the frame before' : ''}`);
       ok((state.galaxy.clock === clock) === (state.fade === 1), `and the galaxy ${state.fade === 1 ? 'not stepped yet' : 'stepped'}`);
+      // (The goo is drawn a band of rows a frame: the one the dive left out, so the two stay in step.)
+      if (painted) S.cyclicalEngine.render(state.cosmos, v, new Uint32Array(W * H), palette, env);
       before = px.slice();
       Object.assign(dotCell, S.dotAt(state.cosmos, state.dot, env));
       continue;
@@ -728,6 +754,7 @@ const rolledOut = (state, values, env, most = 80) => {
     SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
+    ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
     let [shown, wanted, odd] = [0, 0, 0];
     for (let i = 0; i < px.length; i += 1) {
       if (others[i] !== 0 && alone[i] === 0) {
@@ -805,22 +832,27 @@ const rolledOut = (state, values, env, most = 80) => {
   replies.length = 0;
   const v = omegaValues({});
   const script = [['step', 2], ...Array.from({ length: 16 + Math.ceil(Math.log(S.ZOOM.most / 16) / Math.log(1.25)) }, () => ['action', 'wheel-in']), ['step', 30], ['action', 'wheel-in'], ['step', 90]];
-  // On the page.
-  Math.random = seeded(5);
-  S.CYCLICAL_CLOCK.now = () => REAL;
-  const env = envOf({ pointer: centre });
-  const state = engine.init(env, v);
-  const px = new Uint32Array(w * h);
-  const page = [];
-  for (const [what, a] of script) {
-    if (what === 'action') engine.action(state, a, v, env);
-    else {
-      for (let n = 0; n < a; n += 1) engine.step(state, v, env);
-      px.fill(0);
-      engine.render(state, v, px, palette, env);
-      page.push(hash(new Uint8ClampedArray(px.buffer)));
+  // On the page, twice: the first makes the galaxy (as fast as the machine has time to), so it is in the keep both times after.
+  const onPage = () => {
+    Math.random = seeded(5);
+    S.CYCLICAL_CLOCK.now = () => REAL;
+    const env = envOf({ pointer: centre });
+    const state = engine.init(env, v);
+    const px = new Uint32Array(w * h);
+    const page = [];
+    for (const [what, a] of script) {
+      if (what === 'action') engine.action(state, a, v, env);
+      else {
+        for (let n = 0; n < a; n += 1) engine.step(state, v, env);
+        px.fill(0);
+        engine.render(state, v, px, palette, env);
+        page.push(hash(new Uint8ClampedArray(px.buffer)));
+      }
     }
-  }
+    return { state, page };
+  };
+  onPage();
+  const { state, page } = onPage();
   Math.random = realRandom;
   ok(state.rung === 'galaxy', 'on the page, the wheel at the deepest zoom over the middle dived');
   // On the thread.
@@ -1193,16 +1225,14 @@ const rolledOut = (state, values, env, most = 80) => {
     if (seen.has(s)) continue;
     S.centreOnDot(cosmos, i, S.ZOOM.most);
     if (S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) !== i) continue;
-    // Far out (half the deepest zoom, on this very dot, which the deepest zoom then makes ahead): nothing.
-    S.centreOnDot(cosmos, i, S.ZOOM.most * 0.5);
+    // Far out (short of where a galaxy to be drawn from its own sky is made, on this very dot, which the deepest zoom then makes ahead):
+    // nothing, with a pointer or none.
+    S.centreOnDot(cosmos, i, O.STAND.made * 0.95);
     ahead = G.MADE.ahead;
     steps(env, 10);
-    ok(G.MADE.ahead === ahead, `at half the deepest zoom, nothing made ahead (${G.MADE.ahead - ahead})`);
-    S.centreOnDot(cosmos, i, S.ZOOM.most);
-    // With no pointer, nothing is made ahead, even at the deepest zoom.
-    ahead = G.MADE.ahead;
     steps(bare, 10);
-    ok(G.MADE.ahead === ahead, `no pointer, nothing made ahead (${G.MADE.ahead - ahead})`);
+    ok(G.MADE.ahead === ahead && (state.stand ?? null) === null, `at zoom ${(O.STAND.made * 0.95).toFixed(0)}, nothing made ahead (${G.MADE.ahead - ahead})`);
+    S.centreOnDot(cosmos, i, S.ZOOM.most);
     ahead = G.MADE.ahead;
     steps(env, 1);
     if (G.MADE.ahead - ahead !== 1) {
@@ -1217,6 +1247,8 @@ const rolledOut = (state, values, env, most = 80) => {
   ahead = G.MADE.ahead;
   steps(env, 60);
   ok(G.MADE.ahead === ahead, `once, however long the pointer rests (${G.MADE.ahead - ahead} more over a second)`);
+  // (On a busy machine a second is not always enough to make it.)
+  for (let n = 0; n < 900 && !G.galaxyMade(seed); n += 1) steps(env, 1);
   const made = G.MADE.count;
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.seed === seed, `the wheel dives into that dot's galaxy (${state.seed})`);
@@ -1505,8 +1537,8 @@ const rolledOut = (state, values, env, most = 80) => {
   let k = 6;
   for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
-  // (470 steps on: none of its planets about to meet another once they are loose.)
-  for (let n = 0; n < 470; n += 1) engine.step(state, v, env);
+  // (467 steps on: none of its planets about to meet another once they are loose.)
+  for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.

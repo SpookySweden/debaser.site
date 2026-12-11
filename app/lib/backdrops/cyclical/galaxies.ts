@@ -144,6 +144,9 @@ export function enterGalaxy(seed: number): Galaxy {
   return make(seed);
 }
 
+/** Whether galaxy `seed` is made already (HOME: `homeAhead`'s). */
+export const galaxyMade = (seed: number): boolean => (seed === HOME_SEED ? homeAhead(HOME_HEART) : has(GALAXIES, seed));
+
 /**
  * D9 (a): galaxy `seed` to be made AHEAD, while the pointer rests near its dot, so the dive into it finds it made. Made by
  * `workAhead`, over frames, and kept (not pinned: the one in view stays pinned). Nothing for the HOME galaxy (`workAhead` makes
