@@ -81,7 +81,7 @@ const GATHER = 0.4;
 const GATHER_WHITE = 0.45;
 
 /** How much of a sun's colour a grain takes, by how near it is: nearly all of it beside it, and soon its own again. */
-export const STAIN: readonly number[] = [0.12, 0.35, 0.65, 0.9];
+export const STAIN: readonly number[] = [0.06, 0.26, 0.6, 0.9];
 /** A grain's own colour goes by its heat in this many steps; one a sun lights, in fewer. */
 const HEATS = 32;
 const LIT_HEATS = 8;
@@ -114,7 +114,7 @@ const DUST = 0.85;
 const DUST_NEAR = 420;
 
 /** Where on the colour wheel a grain is by its heat (0 to 1), in a COLOURS of the wheel's: ember to gold for the old, teal to blue for the young; and how white the hottest are. The suns it is near give it the rest. */
-export const grainHue = (heat: number): number => (heat < 0.5 ? 0.03 + heat * 0.28 : 0.48 + (heat - 0.5) * 0.36);
+export const grainHue = (heat: number): number => (heat < 0.5 ? 0.03 + heat * 0.28 : 0.48 + (heat - 0.5) * 0.24);
 export const grainWhite = (heat: number): number => Math.max(0, heat - 0.5) * 0.8;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
