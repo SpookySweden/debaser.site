@@ -111,6 +111,42 @@ for (const def of BACKDROP_DEFS) {
 const sizes = Object.fromEntries(BACKDROP_DEFS.map((def) => [def.id, sheet.sheetLayout(def).size]));
 assert.ok(sizes.aquarium.w > 400 && sizes.fluid.w > 400, 'larger than the old 400-wide window');
 
+/* ---------------------------------------------- 2b. the columns kept, and the same as trying every way (2026-12-11) */
+// OMEGA's nine sections are 19,683 ways to share out, tried twice each time its window drew: the page stopped for a moment on
+// arriving anywhere. Worked out once for each background now, and not every way tried; here every way is, as it was.
+{
+  const tall = (column) => column.reduce((sum, s, i) => sum + s.height + (i > 0 ? 8 : 0), 0);
+  const every = (sections, count) => {
+    const ways = [];
+    for (let way = 0; way < count ** sections.length; way += 1) {
+      const columns = Array.from({ length: count }, () => []);
+      sections.forEach((s, i) => columns[Math.floor(way / count ** i) % count].push(s));
+      if (columns.some((c) => c.length === 0)) continue;
+      if (columns.some((c, i) => i > 0 && sections.indexOf(c[0]) < sections.indexOf(columns[i - 1][0]))) continue;
+      const read = columns.flat().map((s) => sections.indexOf(s));
+      let disorder = 0;
+      for (let a = 0; a < read.length; a += 1) for (let b = a + 1; b < read.length; b += 1) if (read[a] > read[b]) disorder += 1;
+      ways.push({ columns, tallest: Math.max(...columns.map(tall)), disorder });
+    }
+    if (ways.length === 0) return [[...sections]];
+    const shortest = Math.min(...ways.map((w) => w.tallest));
+    return ways.filter((w) => w.tallest <= shortest + 16).sort((a, b) => a.disorder - b.disorder || a.tallest - b.tallest)[0].columns;
+  };
+  const ids = (columns) => columns.map((c) => c.map((s) => s.id));
+  for (const d of BACKDROP_DEFS) {
+    const sections = sheet.sheetSections(d);
+    assert.deepEqual(ids(sheet.sheetLayout(d).columns), ids(every(sections, Math.min(3, sections.length))), `${d.label}: the columns are the best of every way to share its sections out`);
+    assert.equal(sheet.sheetLayout(d), sheet.sheetLayout(d), `${d.label}: its sheet is worked out once and kept`);
+  }
+  let seed = 7;
+  const roll = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  for (let n = 0; n < 300; n += 1) {
+    const list = Array.from({ length: 1 + (n % 7) }, (_, i) => ({ id: String(i), label: '', height: 28 + roll(400) / 2 }));
+    const count = 1 + (Math.floor(n / 7) % 3);
+    assert.deepEqual(ids(sheet.shareColumns(list, count)), ids(every(list, count)), `sections ${list.map((s) => s.height).join(' ')} in ${count}: the best of every way`);
+  }
+}
+
 /* ------------------------------------------------------------------ 3. even lines */
 const def = (id) => BACKDROP_DEFS.find((d) => d.id === id);
 const knob = (id, key) => def(id).knobs.find((k) => k.key === key);

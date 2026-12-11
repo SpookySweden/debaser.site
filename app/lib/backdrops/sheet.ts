@@ -193,12 +193,13 @@ const ORDER_ALLOWANCE = 16;
 
 /**
  * The sections shared out between `count` columns, each column keeping the sections in their own order: whichever way makes
- * the tallest column shortest (a few sections at most, so every way is tried), unless a way that reads more nearly in order is
+ * the tallest column shortest (every way is tried: see `sheetLayout`), unless a way that reads more nearly in order is
  * within `ORDER_ALLOWANCE` of it. Each column starts later in the list than the one before it, so the sheet reads left to right.
  */
 export function shareColumns(sections: readonly SheetSection[], count: number): SheetSection[][] {
-  const ways: { columns: SheetSection[][]; tallest: number; disorder: number }[] = [];
-  for (let way = 0; way < count ** sections.length; way += 1) {
+  const ways: { columns: SheetSection[][]; tallest: number }[] = [];
+  // (The first section always starts the first column, so only every `count`th way can be one.)
+  for (let way = 0; way < count ** sections.length; way += count) {
     const columns: SheetSection[][] = Array.from({ length: count }, () => []);
     let rest = way;
     for (const section of sections) {
@@ -207,27 +208,37 @@ export function shareColumns(sections: readonly SheetSection[], count: number): 
     }
     if (columns.some((column) => column.length === 0)) continue;
     if (columns.some((column, index) => index > 0 && sections.indexOf(column[0]) < sections.indexOf(columns[index - 1][0]))) continue;
-    ways.push({ columns, tallest: Math.max(...columns.map(columnHeight)), disorder: outOfOrder(sections, columns) });
+    ways.push({ columns, tallest: Math.max(...columns.map(columnHeight)) });
   }
   if (ways.length === 0) return [Array.from(sections)];
   const shortest = Math.min(...ways.map((way) => way.tallest));
-  const near = ways.filter((way) => way.tallest <= shortest + ORDER_ALLOWANCE);
+  const near = ways.filter((way) => way.tallest <= shortest + ORDER_ALLOWANCE).map((way) => ({ ...way, disorder: outOfOrder(sections, way.columns) }));
   near.sort((a, b) => a.disorder - b.disorder || a.tallest - b.tallest);
   return near[0].columns;
 }
+
+/** Each background's sheet, once worked out. */
+const SHEETS = new WeakMap<BackdropDef, SheetLayout>();
 
 /**
  * The sheet for a background: its columns, and the size its window opens at. Three columns (two when it has only two
  * sections): the window's title line holds `[ THEME ]`, the theme's name and the meters beside `[ 50% ]`, and only a
  * three-column window's title has room for them with a long theme name (R1201-10; FLUID, STARFIELD and MYSTIFY were two
  * columns, 696 wide, until then). Shorter too: every background then fits a guest's 1366 x 768 whole.
+ *
+ * Worked out once for each background and kept: the window asks twice each time it draws, and OMEGA's nine sections are
+ * thousands of ways to share out, which held the page up for a moment on arriving anywhere in it (2026-12-11).
  */
 export function sheetLayout(def: BackdropDef): SheetLayout {
+  const known = SHEETS.get(def);
+  if (known !== undefined) return known;
   const sections = sheetSections(def);
   const columns = shareColumns(sections, Math.min(3, sections.length));
   const tallest = Math.max(...columns.map(columnHeight));
-  return {
+  const layout = {
     columns,
     size: { w: columns.length * COLUMN_W + (columns.length - 1) * COLUMN_GAP + 24, h: CHROME + tallest },
   };
+  SHEETS.set(def, layout);
+  return layout;
 }
