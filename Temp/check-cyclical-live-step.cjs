@@ -9,6 +9,10 @@
  *   6. no Math.random and no clock read; the free list's length never changes; inputs (frozen systems) never mutated;
  *   7. a hole pulls with its mass x strength; the well is a fixed puller and never moves; a system's sun pulls a free body;
  *      every alive body is stepped; dead bodies are left alone.
+ *   8. the pull kept between calls never changes a result;
+ *   9. a galaxy's HEART (OMEGA-STRUCTURE part 9): none changes nothing, bit for bit; a body let go 4 radii out falls in and is
+ *      swallowed with sparks and a flash; one 10 radii out feels nothing; forward then back returns; a round orbit stays; the
+ *      pull fades to nothing at 6 radii; it pulls no system; the hand keeps what it holds; a heart that grows is noticed.
  * Modules are transpiled in memory (no files written); relative imports resolve against the real source folder.
  * LIVESTEP_SRC names another live-step.ts to test (the mutate script's plants). Run: node Temp/check-cyclical-live-step.cjs
  */
@@ -305,6 +309,167 @@ try {
     });
     if (!withSystems) assert.ok(kept.well !== undefined);
     assert.deepEqual(Array.from(kept.off), Array.from(fresh.off), 'the systems move the same');
+  }
+
+  // 9. The hearts.
+  {
+    const { heartMass } = LS;
+    const heartOf = (r, x = 0) => Object.freeze({ x, y: 0, z: 0, m: heartMass(r), r });
+    const numbers = (sb) => sb.free.map((b) => [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.lx, b.ly, b.lz, b.alive]);
+    const lit = (sb) => {
+      let n = 0;
+      for (let i = 6; i < sb.sparks.length; i += 8) if (sb.sparks[i] > 0) n += 1;
+      return n;
+    };
+
+    // No heart, and one too far to matter: every number as a stepper that was never told of hearts.
+    const run = (opts) => {
+      const sb = sandbox();
+      const rand = rng(33);
+      for (let i = 0; i < 20; i += 1) add(sb, i % 4 === 0 ? SUN : i % 7 === 1 ? HOLE : PLANET, (rand() - 0.5) * 40, (rand() - 0.5) * 40, (rand() - 0.5) * 40, rand() - 0.5, rand() - 0.5, rand() - 0.5, 0.5 + rand() * 3, 0.01);
+      const systems = [{ name: 'a', x: 6, y: 0, z: 0, mass: 6, radius: 1, heat: 0.5, planets: [], reach: 5 }];
+      const step = LS.makeLiveStepper(opts);
+      for (let i = 0; i < 1000; i += 1) {
+        if (i === 300) sb.well = { x: 4, y: 1, z: -2 };
+        step(sb, systems, 1, H, 1.3);
+      }
+      return [...numbers(sb), Array.from(sb.off), Array.from(sb.vel)];
+    };
+    const plain = run({});
+    assert.deepEqual(run({ hearts: Object.freeze([]) }), plain, 'no hearts: every number as before, bit for bit');
+    assert.deepEqual(run({ hearts: [heartOf(20, 9000)] }), plain, 'a heart out of reach: the same');
+    assert.notDeepEqual(run({ hearts: [heartOf(8, 30)] }), plain, 'and one near by is not');
+
+    // Let go at rest 4 radii out: it falls in, in about 12 seconds whatever the heart's size, and is swallowed at the rim.
+    for (const r of [6, 14, 36, 60]) {
+      const sb = sandbox();
+      const body = add(sb, PLANET, 4 * r, 0, 0, 0, 0, 0, 0.1, 0.2);
+      const step = LS.makeLiveStepper({ hearts: [heartOf(r)] });
+      let calls = 0;
+      let before = 4 * r;
+      while (body.alive && calls < 4000) {
+        before = body.x;
+        step(sb, NONE, 0, H, 1);
+        calls += 1;
+      }
+      const seconds = calls * H;
+      assert.ok(!body.alive, `a body 4 radii from a heart of ${r} falls in`);
+      assert.ok(seconds > 9 && seconds < 14, `in about 12 seconds (${seconds.toFixed(1)}, a heart of ${r})`);
+      assert.ok(before > r && Math.abs(body.x) <= r, `swallowed as it crosses the rim (${before.toFixed(2)} to ${body.x.toFixed(2)} of ${r})`);
+      assert.equal(lit(sb), 30, 'with its sparks');
+      assert.equal(sb.flashes.length, 1, 'and its flash');
+      assert.equal(sb.free.length, 1, "the list is powers.ts's to clear");
+      step(sb, NONE, 0, H, 1);
+      assert.equal(sb.flashes.length, 1, 'swallowed once');
+      // The aim's own flight ahead: swallowed the same, and the real sky stays dark.
+      const aim = sandbox();
+      const ghost = add(aim, PLANET, 4 * r, 0, 0, 0, 0, 0, 0.1, 0.2);
+      const quiet = LS.makeLiveStepper({ hearts: [heartOf(r)], quiet: true });
+      for (let i = 0; i < calls; i += 1) quiet(aim, NONE, 0, H, 1);
+      assert.ok(!ghost.alive && ghost.x === body.x, 'the aim sees the same fall');
+      assert.equal(lit(aim) + aim.flashes.length, 0, 'and lights nothing');
+    }
+    {
+      // A sun goes out louder than a planet.
+      const sb = sandbox();
+      add(sb, SUN, 10.5, 0, 0, -5, 0, 0, 2, 0.5);
+      const step = LS.makeLiveStepper({ hearts: [heartOf(10)] });
+      for (let i = 0; i < 60; i += 1) step(sb, NONE, 0, H, 1);
+      assert.ok(!sb.free[0].alive && lit(sb) === 160, `a sun swallowed sparks like a sun (${lit(sb)})`);
+    }
+
+    // 10 radii out, and just past the reach: nothing at all, ever.
+    for (const far of [10, 6.0001]) {
+      const sb = sandbox();
+      const body = add(sb, PLANET, 0, 0, far * 20, 0, 0, 0, 0.1, 0.2);
+      const step = LS.makeLiveStepper({ hearts: [heartOf(20)] });
+      for (let i = 0; i < 1200; i += 1) step(sb, NONE, 0, H, 1);
+      assert.deepEqual([body.x, body.y, body.z, body.vx, body.vy, body.vz, body.alive], [0, 0, far * 20, 0, 0, 0, true], `a body ${far} radii out is not pulled`);
+    }
+
+    // The pull: the hole's law where it is whole, times the strength; fading, always falling, to nothing at the edge.
+    const pullAt = (d, s = 1) => {
+      const sb = sandbox();
+      add(sb, PLANET, d * 20, 0, 0, 0, 0, 0, 0.1, 0.2);
+      LS.makeLiveStepper({ hearts: [heartOf(20)] })(sb, NONE, 0, 1e-6, s);
+      return -sb.free[0].vx / 1e-6;
+    };
+    assert.ok(Math.abs(pullAt(3) / ((G * heartMass(20)) / 60 ** 2) - 1) < 1e-6, "the pull is gravity's own inside");
+    assert.ok(Math.abs(pullAt(3, 2) / pullAt(3) - 2) < 1e-6, 'and goes with the GRAVITY knob');
+    let last = pullAt(4.4);
+    for (let d = 4.5; d <= 6; d += 0.1) {
+      const now = pullAt(d);
+      assert.ok(now < last, `the pull only falls on the way out (at ${d.toFixed(1)} radii)`);
+      last = now;
+    }
+    assert.ok(pullAt(5.99) < pullAt(4.4) / 1000, 'and is all but nothing at the edge (no jolt as a body comes in)');
+
+    // Forward then back returns where it began, in and out of the fade; a round orbit stays round.
+    {
+      const sb = sandbox();
+      add(sb, PLANET, 60, 5, 0, 0, 0, 12, 0.1, 0.1);
+      add(sb, SUN, 0, 90, 20, 8, 0, 0, 3, 0.1);
+      const before = numbers(sb).map((b) => b.slice(0, 6));
+      const step = LS.makeLiveStepper({ hearts: [heartOf(20)] });
+      for (let i = 0; i < 600; i += 1) step(sb, NONE, 0, H, 1);
+      assert.ok(sb.free.every((b) => b.alive) && Math.abs(sb.free[0].z) > 10, 'they flew');
+      for (let i = 0; i < 600; i += 1) step(sb, NONE, 0, -H, 1);
+      let worst = 0;
+      numbers(sb).forEach((b, i) => before[i].forEach((v, c) => (worst = Math.max(worst, Math.abs(b[c] - v)))));
+      assert.ok(worst < 1e-8, `forward then back returns where it began (off by ${worst.toExponential(2)})`);
+
+      const ring = sandbox();
+      const body = add(ring, PLANET, 40, 0, 0, 0, 0, Math.sqrt((G * heartMass(20)) / 40), 1e-6, 0.1);
+      const go = LS.makeLiveStepper({ hearts: [heartOf(20)] });
+      let off = 0;
+      for (let i = 0; i < 6000; i += 1) {
+        go(ring, NONE, 0, H, 1);
+        off = Math.max(off, Math.abs(Math.hypot(body.x, body.y, body.z) / 40 - 1));
+      }
+      assert.ok(body.alive && off < 0.01, `a round orbit 2 radii out stays round for 50 seconds (off by ${(off * 100).toFixed(3)}%)`);
+    }
+
+    // No system is pulled; the hand keeps what it holds; a heart that grows or moves between calls is noticed.
+    {
+      const sb = sandbox();
+      add(sb, PLANET, 90, 0, 0, 0, 0, 0, 0.1, 0.1);
+      const system = { name: 's', x: 60, y: 0, z: 0, mass: 5, radius: 1, heat: 0.5, planets: [], reach: 5 };
+      const step = LS.makeLiveStepper({ hearts: [heartOf(20)] });
+      for (let i = 0; i < 60; i += 1) step(sb, [system], 1, H, 1);
+      assert.ok(sb.moving.length === 0 && sb.vel[0] === 0 && sb.off[0] === 0, 'a heart pulls no system');
+    }
+    {
+      const sb = sandbox();
+      const held = add(sb, PLANET, 3, 0, 0, 0, 0, 0, 0.1, 0.1);
+      sb.grab = { what: 'free', index: 0, body: held, depth: 0, vx: 0, vy: 0, vz: 0, handX: 0, handY: 0, moved: 0, shiftX: 0, shiftY: 0, shiftZ: 0, startX: 0, startY: 0, startZ: 0, orbit: false };
+      const step = LS.makeLiveStepper({ hearts: [heartOf(20)] });
+      for (let i = 0; i < 60; i += 1) step(sb, NONE, 0, H, 1);
+      assert.deepEqual([held.x, held.vx, held.alive], [3, 0, true], 'a body held inside the rim is neither moved nor swallowed');
+      sb.grab = null;
+      step(sb, NONE, 0, H, 1);
+      assert.equal(held.alive, false, 'and is swallowed when let go');
+    }
+    {
+      const mk = () => {
+        const sb = sandbox();
+        add(sb, PLANET, 70, 0, 0, 0, 0, 6, 0.1, 0.1);
+        add(sb, SUN, 0, 80, 0, 3, 0, 0, 2, 0.1);
+        return sb;
+      };
+      const kept = mk();
+      const fresh = mk();
+      const grow = { x: 0, y: 0, z: 0, m: heartMass(20), r: 20 };
+      const list = [grow];
+      const step = LS.makeLiveStepper({ hearts: list });
+      for (let call = 0; call < 200; call += 1) {
+        if (call === 50) grow.m *= 2;
+        if (call === 90) grow.x = 4;
+        if (call === 130) list.push({ x: 60, y: 60, z: 0, m: heartMass(8), r: 8 });
+        step(kept, NONE, 0, H, 1);
+        LS.makeLiveStepper({ hearts: list })(fresh, NONE, 0, H, 1);
+      }
+      assert.deepEqual(numbers(kept), numbers(fresh), 'a heart that grows, moves or joins is noticed at once');
+    }
   }
 } finally {
   disarm();

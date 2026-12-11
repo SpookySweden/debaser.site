@@ -1,4 +1,4 @@
-import { G, GONE, HOLE, PLANET, SUN, freeCap, massOf, type Sandbox, type Stepper } from '../starfieldplus/powers';
+import { G, GONE, HOLE, PLANET, SUN, burst, flash, freeCap, massOf, type Sandbox, type Stepper } from '../starfieldplus/powers';
 import { MOST_SYSTEMS, type StarSystem } from '../starfieldplus/universe';
 import { allPairs, clearWorld, newWorld, type Forces, type World } from './nbody';
 
@@ -17,27 +17,46 @@ import { allPairs, clearWorld, newWorld, type Forces, type World } from './nbody
  * - Free bodies' light (lx/ly/lz) points toward the hardest pull of a light (a system's sun, a free sun), as ownStep sets it.
  * - Moves positions and speeds only; never adds or removes a body, never changes the free list. No Math.random, no clock,
  *   no allocation per call once warmed up (the world and its scratch are grown to `freeCap(sb)` and kept).
+ * - HEARTS (OMEGA-STRUCTURE part 9; DESIGN.md "The HEART"): a galaxy's supermassive hole, handed in as a list. It never moves
+ *   and pulls free bodies only (not whole systems) within 6 of its radius, with its mass times `strength`, as a hole. A body
+ *   that crosses its rim is swallowed: marked dead (powers.ts clears the dead away, as it does its own) with the sparks and
+ *   flash a sun's swallow has. No hearts: every number as before, bit for bit.
  */
 
 /** Suns pull free bodies only within this (the universe's units), as ownStep. */
 const REACH = 90;
 /** Free suns pull systems only within this (ownStep's 70). */
 const SYS_REACH = 70;
+/** Sparks at a heart's rim are carried along by nothing (a heart never moves). */
+const STILL = { x: 0, y: 0, z: 0 };
 /** A gone system's place for the pull pass: out of every reach. */
 const FAR = 1e30;
 /** The grid gives way to the plain loop if the systems spread over more cells than this (never in the universe's own size). */
 const MOST_CELLS = 1 << 18;
 
+/** A heart: where it is, its mass (`heartMass`) and its black disc's radius, in the galaxy's units. */
+export type Heart = { x: number; y: number; z: number; m: number; r: number };
+/** A heart pulls within this many of its radii, whole up to HEART_WHOLE and fading to nothing at the edge (so nothing jolts). */
+const HEART_REACH = 6;
+const HEART_WHOLE = 4.5;
+/**
+ * A heart's mass from its radius: as the cube, so every heart takes the same time whatever its size. A body let go at rest 4
+ * radii out crosses the rim in about 12 seconds; a round orbit there takes about 70.
+ */
+export const heartMass = (r: number): number => (0.55 * r * r * r) / G;
+
 /**
  * `forces` (CYCLICAL, push 4): how the free bodies' pulls on each other are worked out; all pairs unless given (OMEGA passes
  * octree.ts's `pairsOrOctree`, so past a few hundred bodies a frame stays inside its budget).
  */
-export type LiveStepOptions = { soft?: number; forces?: Forces; /** The systems' pull through a grid (default true); false runs the plain every-system loop, which gives the same numbers bit for bit. */ grid?: boolean };
+export type LiveStepOptions = { soft?: number; forces?: Forces; /** The systems' pull through a grid (default true); false runs the plain every-system loop, which gives the same numbers bit for bit. */ grid?: boolean; /** The galaxy's hearts, read afresh every call (their owner may move or grow them); none by default. */ hearts?: readonly Heart[]; /** A swallowed body leaves no sparks and no flash (the aim's flight ahead, which must not light the real sky). */ quiet?: boolean };
 
 export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   const soft = typeof opts.soft === 'number' && opts.soft >= 0 ? opts.soft : 0.05;
   const pairs: Forces = opts.forces ?? allPairs;
   const useGrid = opts.grid !== false;
+  const hearts: readonly Heart[] = opts.hearts ?? [];
+  const quiet = opts.quiet === true;
   let world: World = newWorld({ soft, cap: 64 });
   let slot = new Int32Array(64); // world index -> index in sb.free
   let sunIdx = new Int32Array(64); // the free suns' world indices, listed each light pass
@@ -63,6 +82,14 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let seenOff = new Float32Array(0);
   let seenHow = new Uint8Array(0);
   let seenGrown = new Float32Array(0);
+  let seenHearts = new Float64Array(0); // x, y, z, m, r per heart, as the last call found them
+  let seenHeartsN = 0;
+  // The sparks' own dice (a fixed seed, so the same flight sparks the same way every time).
+  let dice = 0x5bd1e995;
+  const roll = (): number => {
+    dice = (Math.imul(dice, 1664525) + 1013904223) >>> 0;
+    return dice / 4294967296;
+  };
 
   /** Today's loop (every system on every free body), kept as the reference `outerGrid` must equal bit for bit (the `grid: false` option runs it). */
   const outerAll = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
@@ -362,6 +389,56 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   const accelerate = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
     pairs(world);
     outer(sb, systems, count, strength, light);
+    for (const heart of hearts) heartPull(heart, strength);
+  };
+
+  /** One heart's pull on every free body within its reach. */
+  const heartPull = (heart: Heart, strength: number): void => {
+    const w = world;
+    const reach = heart.r * HEART_REACH;
+    const whole = heart.r * HEART_WHOLE;
+    for (let i = 0; i < w.n; i += 1) {
+      const dx = heart.x - w.x[i];
+      const dy = heart.y - w.y[i];
+      const dz = heart.z - w.z[i];
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      // At its very middle there is no way to pull (a body is swallowed long before: this is one held there by the hand).
+      if (!(d < reach) || d < heart.r * 0.05) continue;
+      const u = d <= whole ? 1 : (reach - d) / (reach - whole);
+      const a = (G * heart.m * strength * u * u * (3 - 2 * u)) / (d * d * d);
+      w.ax[i] += dx * a;
+      w.ay[i] += dy * a;
+      w.az[i] += dz * a;
+    }
+  };
+
+  /** Whether the hearts are just as the last call found them. */
+  const heartsAsSeen = (): boolean => {
+    if (seenHeartsN !== hearts.length) return false;
+    for (let i = 0; i < hearts.length; i += 1) {
+      const heart = hearts[i];
+      if (seenHearts[i * 5] !== heart.x || seenHearts[i * 5 + 1] !== heart.y || seenHearts[i * 5 + 2] !== heart.z || seenHearts[i * 5 + 3] !== heart.m || seenHearts[i * 5 + 4] !== heart.r) return false;
+    }
+    return true;
+  };
+
+  /** Every body past a heart's rim is swallowed (one in the hand never is: the hand has it). */
+  const swallow = (sb: Sandbox): void => {
+    for (const heart of hearts) {
+      for (let i = 0; i < world.n; i += 1) {
+        const b = sb.free[slot[i]];
+        if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;
+        const dx = b.x - heart.x;
+        const dy = b.y - heart.y;
+        const dz = b.z - heart.z;
+        if (dx * dx + dy * dy + dz * dz > heart.r * heart.r) continue;
+        b.alive = false;
+        if (quiet) continue;
+        const sun = b.kind !== PLANET;
+        burst(sb, b, STILL, sun ? 160 : 30, Math.max(sun ? 12 : 6, heart.r * 0.5), b.tone, roll);
+        flash(sb, b, sun ? 10 : 3, b.heat);
+      }
+    }
   };
 
   return (sb, systems, count, h, strength) => {
@@ -474,6 +551,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     for (let i = 0; same && i < n; i += 1) {
       if (seen[i * 5] !== w.x[i] || seen[i * 5 + 1] !== w.y[i] || seen[i * 5 + 2] !== w.z[i] || seen[i * 5 + 3] !== w.m[i] || seen[i * 5 + 4] !== w.kind[i]) same = false;
     }
+    if (same && !heartsAsSeen()) same = false;
     if (!same) accelerate(sb, systems, count, strength, false);
     for (let i = 0; i < n; i += 1) {
       if (i === held) continue;
@@ -520,5 +598,16 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     seenOff.set(sb.off);
     seenHow.set(sb.how);
     seenGrown.set(sb.grown);
+    if (seenHearts.length < hearts.length * 5) seenHearts = new Float64Array(hearts.length * 5);
+    for (let i = 0; i < hearts.length; i += 1) {
+      const heart = hearts[i];
+      seenHearts[i * 5] = heart.x;
+      seenHearts[i * 5 + 1] = heart.y;
+      seenHearts[i * 5 + 2] = heart.z;
+      seenHearts[i * 5 + 3] = heart.m;
+      seenHearts[i * 5 + 4] = heart.r;
+    }
+    seenHeartsN = hearts.length;
+    if (hearts.length > 0) swallow(sb);
   };
 }

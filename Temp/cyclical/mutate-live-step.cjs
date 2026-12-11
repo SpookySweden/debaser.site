@@ -16,7 +16,7 @@ const PLANT = path.join(dir, 'live-step.ts');
 const FIRST_KICK = '      w.vx[i] += w.ax[i] * half;\n      w.vy[i] += w.ay[i] * half;\n      w.vz[i] += w.az[i] * half;\n';
 const MASS = 'w.m[n] = b.m * (b.kind === HOLE ? strength : 1);';
 
-/** A plant is a list of [from, to] edits, each applied once and each required to be found. */
+/** A plant is a list of [from, to] edits, each applied everywhere it occurs and each required to be found. */
 const PLANTS = [
   {
     name: 'Euler instead of leapfrog (no first kick, a whole kick after)',
@@ -31,7 +31,7 @@ const PLANTS = [
     name: 'one-sided pairs (each pulls the later ones, the later never pull back)',
     edits: [
       [
-        '    allPairs(world);\n',
+        '    pairs(world);\n',
         '    { const w = world; const n = w.n; const e2 = w.soft * w.soft; w.ax.fill(0, 0, n); w.ay.fill(0, 0, n); w.az.fill(0, 0, n);\n' +
           '      for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) { const dx = w.x[j] - w.x[i]; const dy = w.y[j] - w.y[i]; const dz = w.z[j] - w.z[i];\n' +
           '        const r2 = dx * dx + dy * dy + dz * dz + e2; const f = (w.g * w.m[j]) / (r2 * Math.sqrt(r2)); w.ax[i] += dx * f; w.ay[i] += dy * f; w.az[i] += dz * f; } }\n',
@@ -44,7 +44,7 @@ const PLANTS = [
   { name: 'a body is skipped (the last one is never moved)', edits: [['      if (i === held) continue;\n      w.vx[i] += w.ax[i] * half;', '      if (i === held || i === n - 1) continue;\n      w.vx[i] += w.ax[i] * half;']] },
   { name: 'planets are massless (they pull nobody)', edits: [[MASS, 'w.m[n] = b.kind === PLANET ? 0 : b.m * (b.kind === HOLE ? strength : 1);']] },
   { name: "the well's strength is ignored", edits: [['G * 45 * strength) / (r2 * Math.sqrt(r2))', 'G * 45) / (r2 * Math.sqrt(r2))']] },
-  { name: "a system's sun does not pull free bodies", edits: [['const a = (G * massOf(sb, system, k)) / (r2 * d);', 'const a = 0 * (G * massOf(sb, system, k)) / (r2 * d);']] },
+  { name: "a system's sun does not pull free bodies", edits: [['const a = (G * massOf(sb, systems[k], k)) / (r2 * d);', 'const a = 0 * (G * massOf(sb, systems[k], k)) / (r2 * d);']] },
   { name: 'planets pull systems', edits: [['if (!b.alive || b.kind === PLANET) continue; // planets do not pull systems', 'if (!b.alive) continue;']] },
   { name: 'a dead body is stepped too', edits: [['      if (!b.alive) continue;\n      if (sb.grab !== null && sb.grab.body === b) held = n;', '      if (sb.grab !== null && sb.grab.body === b) held = n;']] },
   { name: 'the second kick is dropped (drift-kick only)', edits: [['      b.vx = w.vx[i] + w.ax[i] * half;', '      b.vx = w.vx[i];'], ['      b.vy = w.vy[i] + w.ay[i] * half;', '      b.vy = w.vy[i];'], ['      b.vz = w.vz[i] + w.az[i] * half;', '      b.vz = w.vz[i];']] },
@@ -57,6 +57,20 @@ const PLANTS = [
   { name: 'the kept pull ignores the well', edits: [['same = well === null ? seenWell[0] === 0 : seenWell[0] === 1 && seenWell[1] === well.x && seenWell[2] === well.y && seenWell[3] === well.z;', 'void well;']] },
   { name: 'the kept pull ignores the strength', edits: [['seenStrength === strength && ', '']] },
   { name: 'the free list is rebuilt (a new array)', edits: [['    const free = sb.free;\n', '    sb.free = sb.free.slice();\n    const free = sb.free;\n']] },
+  // Part 9: the hearts.
+  { name: 'HEARTS: the heart pulls from anywhere', edits: [['if (!(d < reach) || d < heart.r * 0.05) continue;', 'if (d < heart.r * 0.05) continue;'], ['(reach - d) / (reach - whole)', 'Math.max(0.2, (reach - d) / (reach - whole))']] },
+  { name: 'HEARTS: nothing is swallowed', edits: [['    if (hearts.length > 0) swallow(sb);\n', '']] },
+  { name: 'HEARTS: the swallowed make no sparks', edits: [["if (quiet) continue;", 'continue;']] },
+  { name: "HEARTS: the aim's fall sparks in the real sky", edits: [["if (quiet) continue;", '']] },
+  { name: 'HEARTS: no fade (a jolt at the edge)', edits: [['const u = d <= whole ? 1 : (reach - d) / (reach - whole);', 'const u = 1;']] },
+  { name: 'HEARTS: the strength is ignored', edits: [['G * heart.m * strength * u', 'G * heart.m * u']] },
+  { name: 'HEARTS: the heart is pulled along (it drifts)', edits: [['      const a = (G * heart.m * strength', '      (heart as { x: number }).x -= 1e-4;\n      const a = (G * heart.m * strength']] },
+  { name: 'HEARTS: pulled in the first kick only (no way back)', edits: [['for (const heart of hearts) heartPull(heart, strength);', 'if (!light) for (const heart of hearts) heartPull(heart, strength);']] },
+  { name: 'HEARTS: a heart that changes is not noticed', edits: [['    if (same && !heartsAsSeen()) same = false;\n', '']] },
+  { name: 'HEARTS: the hand loses what it holds', edits: [['if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;\n        const dx = b.x - heart.x;', 'if (!b.alive) continue;\n        const dx = b.x - heart.x;']] },
+  { name: 'HEARTS: the rim is the heart\'s middle', edits: [['> heart.r * heart.r) continue;', '> 1) continue;']] },
+  { name: "HEARTS: a heart's mass goes with its radius, not the cube", edits: [['(0.55 * r * r * r) / G', '(0.55 * r * 100) / G']] },
+  { name: 'HEARTS: pulls systems too', edits: [['    if (sb.well !== null) {\n      wellAt.x', '    for (const heart of hearts) pulls.set([heart.x, heart.y, heart.z, heart.m], 4 * np++);\n    if (sb.well !== null) {\n      wellAt.x']] },
   { name: 'the moving systems do not drift', edits: [['      sb.off[k * 3] += sb.vel[k * 3] * h;\n', '']] },
 ];
 
@@ -80,7 +94,7 @@ try {
         missing = from.slice(0, 50);
         break;
       }
-      text = text.replace(from, () => to);
+      text = text.split(from).join(to); // everywhere: the grid path carries the same lines
     }
     if (missing !== null) {
       console.log(`MISSING ${p.name}: text not in live-step.ts: ${JSON.stringify(missing)}`);
