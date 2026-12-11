@@ -77,9 +77,14 @@ const COARSE_FROM = 220;
 /** The most samples one picture works out: the smallest clouds go without past it. */
 export const MOST_SAMPLES = 20_000;
 /** How much gas shows at the most when you are inside its cloud, so it does not smother the system you are at. */
-const WITHIN = 0.4;
-/** How much gas is all round you there. */
-const HAZE = 0.8;
+const WITHIN = 0.75;
+/** The air round you there is clear for so much of the cloud's size: what you see is its far walls. */
+const CLEAR = 0.58;
+const FAR_PART = 0.45;
+/** The hollow a sun has blown in its cloud: how big, as a share of the cloud's size and at the most of the picture's width. */
+const HOLLOW = { size: 0.28, most: 0.19, least: 0.09, near: 2.2 };
+/** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, and its brightest there. */
+const STAIN = { light: 0.6, most: 0.26 };
 /** How bright it is at the most before the planets you are at. */
 const THIN = 0.2;
 /** How dark its dark threads are, and how bright its bright ones. */
@@ -427,7 +432,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   if (stillGood(camera, w, h, clouds, look, held)) {
     CLOUDS_DREW.kept = true;
     blit(pixels, w, h, look.ground, false);
-    for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held);
+    for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain));
     return;
   }
   sized(fineGas, w, h);
@@ -435,20 +440,25 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const broad = placed.findIndex((p) => p.step !== GRID);
   if (broad >= 0) sized(broadGas, w, h);
 
+  // From outside they sink to a stain in the arms, whose stars always show over them; and from within one the stars show through.
+  const far = out <= look.radius ? 0 : 1 - smooth(0.45, 1, look.radius / out);
+  starsShow = far;
+  for (const p of placed) starsShow = Math.max(starsShow, 1 - smooth(0.6, 1.4, p.away / p.cloud.r));
+  stain = far;
   const gain = 0.4 + look.thick;
   placed.forEach((p, n) => {
     // A middling one in front of a great one goes on the great one's grid, to be laid over it.
     if (broad >= 0 && n > broad && p.wide > COARSE_FROM / 4) p.step = GRID * 2;
-    layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, focal, camera, look, gain, held);
+    layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, focal, camera, look, gain, held, far);
   });
   if (broad >= 0) layBroad();
   if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
   blit(pixels, w, h, look.ground, true);
-  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held);
+  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain));
 }
 
 /** One cloud's gas laid over what is there so far. */
-function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: number, focal: number, camera: Camera, look: CloudLook, gain: number, held: number): void {
+function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: number, focal: number, camera: Camera, look: CloudLook, gain: number, held: number, far: number): void {
   const { cloud } = p;
   const { step, gw, gh, red, green, blue, pass, blot } = samples;
   CLOUDS_DREW.clouds += 1;
@@ -475,12 +485,14 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
     seenLobes[m + 5] = rows === null ? Infinity : Math.floor(rows[0] / step);
     seenLobes[m + 6] = rows === null ? -Infinity : Math.ceil(rows[1] / step);
   }
-  // Nearer its middle than its size you are in it: it thins, so what you came to see is still seen.
+  // Nearer its middle than its size you are in it: it thins, so what you came to see is still seen, and what is close is clear air.
   const inside = 1 - smooth(0.35, 1.15, p.away / cloud.r);
+  const about = 1 - smooth(0.9, 1.5, p.away / cloud.r);
+  const clear = CLEAR * cloud.r * about;
+  // (Its far walls, the thicker for it.)
+  const wall = 1 + 0.5 * about + 1.2 * (1 - smooth(0.1, 0.45, p.away / cloud.r));
   const thin = 1 - (1 - WITHIN) * inside;
   const dark = cloud.kind === 'dark';
-  // And its gas is all round you, whichever way you look, its filaments with it.
-  const haze = inside * HAZE;
   // Half its light lost across the galaxy; from outside, counted from the galaxy's near edge.
   const outside = Math.max(0, Math.hypot(camera.x, camera.y, camera.z) - look.radius);
   const light = held * Math.max(0.25, 1 - (0.6 * Math.max(0, p.away - cloud.r - outside)) / (1.2 * look.radius)) * (1 - 0.2 * inside);
@@ -520,6 +532,24 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
     sunG = ((colour >>> 8) & 255) / 255;
     sunB = ((colour >>> 16) & 255) / 255;
   }
+  // The hollow a sun has blown in it, seen clear round that sun: the sun you follow's (a great one if it is in this cloud or close
+  // by, else clear of its planets and no more), else the brightest's there is in it.
+  let [sunX, sunY, hollow] = [0, 0, 0];
+  const mine = look.sun ?? null;
+  const blown = mine ?? (within >= 0 ? look.suns?.[within] : null) ?? null;
+  if (blown !== null && (mine !== null || p.bend === 0)) {
+    const [sx, sy, sz] = [blown.x - camera.x, blown.y - camera.y, blown.z - camera.z];
+    const off = sx * camera.fx + sy * camera.fy + sz * camera.fz;
+    if (off > 0) {
+      sunX = (w / 2 + ((sx * camera.rx + sy * camera.ry + sz * camera.rz) / off) * focal) / step;
+      sunY = (h / 2 - ((sx * camera.ux + sy * camera.uy + sz * camera.uz) / off) * focal) / step;
+      const beside = Math.hypot(blown.x - cloud.x, blown.y - cloud.y, blown.z - cloud.z) < cloud.r * HOLLOW.near;
+      const system = mine === null ? 0 : (mine.reach * 1.5 * focal) / Math.max(off, mine.reach);
+      const great = beside ? (cloud.r * HOLLOW.size * focal) / Math.max(off, p.away) : 0;
+      hollow = Math.min(w * (beside ? HOLLOW.most : HOLLOW.least), Math.max(system, great)) / step;
+    }
+  }
+  const hollowTo = hollow * 2.2;
   const facingGain = step === GRID ? 2 : 1.6;
   const { rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
   const { bend } = p;
@@ -576,22 +606,25 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
           dd = dx * dx + dy * dy + dz * dz;
         }
       }
-      let through = haze;
-      let depths = haze * 1.1 * cloud.r * Math.sqrt(dd);
+      let through = 0;
+      let depths = 0;
+      const open = clear * Math.sqrt(dd);
       for (let n = 0; n < shown; n += 5) {
         const k = rowLobes[n] * a + rowLobes[n + 1] * up1 + rowLobes[n + 2] * ahead1;
         const r = rowLobes[n + 3];
         const left = (r - rowLobes[n + 4]) * dd + k * k;
         if (left <= 0) continue;
         const c = Math.sqrt(left);
-        const far = k + c;
-        if (far <= 0) continue;
-        const near = k > c ? k - c : 0;
-        const chord = far - near;
+        const end = k + c;
+        if (end <= 0) continue;
+        // (No nearer than the clear air reaches; of a lobe all within that, its far part.)
+        const air = open < end * FAR_PART ? open : end * FAR_PART;
+        const near = k - c > air ? k - c : air;
+        const chord = end - near;
         // The line of sight's way through it, over the longest there is, squared: a ball with no hard edge.
-        const weight = (chord * chord) / (4 * r * dd);
+        const weight = (wall * chord * chord) / (4 * r * dd);
         through += weight;
-        depths += weight * (near + far);
+        depths += weight * (near + end);
       }
       let d = 0;
       let deep = 0;
@@ -631,7 +664,17 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
           } else d = 0;
         }
       }
-      const dense = d * thin;
+      let dense = d * thin;
+      // Clear round its sun, ragged (its lumps stand into it), and its inner edge alight.
+      let edge = 0;
+      if (hollow > 0 && dense > 0) {
+        const hx2 = (i - sunX) * (i - sunX) + (j - sunY) * (j - sunY);
+        if (hx2 < hollowTo * hollowTo) {
+          const q = Math.sqrt(hx2) / hollow + (lump - 0.5) * 1.1;
+          dense *= smooth(0.75, 1.15, q);
+          edge = q < 1 ? smooth(0.7, 1, q) : 1 - smooth(1, 1.75, q);
+        }
+      }
       // (What is beside it and above it: the last few, so the light falls on its shapes and not on its grain.)
       if (beside < 0) beside = dense;
       const up = above[i] < 0 ? dense : above[i];
@@ -643,9 +686,9 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       if (dense <= 0.01) continue;
       const at = j * gw + i;
       if (dark) {
-        const shade = smooth(0.12, 0.42, dense) * Math.min(1, gain) * held;
+        const shade = smooth(0.12, 0.42, dense) * Math.min(1, gain) * held * (1 - far);
         // The faintest rust where the galaxy's middle lights it, so it has a shape even on an empty sky.
-        const rim = light * smooth(0.03, 0.5, dense) * Math.max(0, Math.min(0.2, 0.07 + 0.12 * (lump - 0.5) + facing * 0.25));
+        const rim = light * (1 - far) * smooth(0.03, 0.5, dense) * Math.max(0, Math.min(0.2, 0.07 + 0.12 * (lump - 0.5) + facing * 0.25));
         const keep = 1 - shade;
         red[at] = red[at] * keep + r0 * rim;
         green[at] = green[at] * keep + g0 * rim;
@@ -658,10 +701,11 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       let thick = dense * gain;
       if (thick > 1.1) thick = 1.1;
       const tint = clamp01(0.62 * d + 0.5 * (lump - 0.5) + 0.2 * wisp);
-      const hue = clamp01(tint * 0.85 + glow * 0.4 - 0.12 + facing * 0.3);
+      let hue = clamp01(tint * 0.85 + glow * 0.4 - 0.12 + facing * 0.3);
+      hue -= Math.max(0, hue - 0.4) * far;
       // Its heart, round the sun in it, in that sun's colour.
-      const own = glow > 0.4 ? 0.7 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0;
-      const bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * light;
+      const own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
+      const bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
       const keep = 1 - Math.min(0.8, thick * 0.85);
       const k = hue < 0.5 ? hue * 2 : hue * 2 - 1;
       let r = hue < 0.5 ? r0 + (r1 - r0) * k : r1 + (r2 - r1) * k;
@@ -674,7 +718,7 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       green[at] = green[at] * keep + g * bright;
       blue[at] = blue[at] * keep + bl * bright;
       pass[at] *= keep;
-      blot[at] = 1 - (1 - blot[at]) * (1 - 0.4 * (1 - keep) * (1 - 0.7 * inside));
+      blot[at] = 1 - (1 - blot[at]) * (1 - 0.4 * (1 - keep) * (1 - inside) * (1 - far));
     }
   }
   CLOUDS_DREW.samples += worked;
@@ -732,7 +776,7 @@ function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLo
       if (there <= 0) continue;
       const off2 = (i - sx) * (i - sx) + (j - sy) * (j - sy);
       const d2 = Math.min(1, off2 / (reach * reach));
-      const k = (1 - d2) * (1 - d2) * 0.7;
+      const k = (1 - d2) * (1 - d2) * 0.5;
       let lift = there * (1 + 0.5 * k);
       if (system > 4 && lift > THIN) {
         const clear = 1 - smooth(system * 0.8, system * 1.6, Math.sqrt(off2));
@@ -749,6 +793,9 @@ function layBloom(w: number, h: number, camera: Camera, sun: NonNullable<CloudLo
   }
 }
 
+/** How far the stars drawn already show over the gas, however bright it is, and how far the gas is but a stain, 0 to 1. */
+let starsShow = 0;
+let stain = 0;
 /** The gas, from its coarse grid to the picture's cells, in dots. */
 const STEP_TO = new Int32Array(64);
 let stepsFor = 0;
@@ -762,6 +809,10 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
     part = new Uint8Array(room);
     hides = new Uint8Array(room);
   }
+  const dim = 1 - (1 - STAIN.light) * stain;
+  const brightest = BRIGHTEST - (BRIGHTEST - STAIN.most) * stain;
+  const over = starsShow * 256;
+  const range = TONES + 2.2 * stain;
   const gr = ground & 255;
   const gg = (ground >>> 8) & 255;
   const gb = (ground >>> 16) & 255;
@@ -778,15 +829,15 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
       continue;
     }
     // Thin gas is single dots with the sky between them; past the second tone every cell of it is lit. Its brightest is held back.
-    const held = (most * 1.25) / (1 + 0.5 * most);
-    const level = (held > BRIGHTEST ? BRIGHTEST : held) * TONES;
+    const held = ((most * 1.25) / (1 + 0.5 * most)) * dim;
+    const level = (held > brightest ? brightest : held) * TONES;
     const low = level < SPARSE ? 0 : level | 0;
     part[n] = level < SPARSE ? (level / SPARSE) * 255 : (level - low) * 255;
     // Its colour at full strength, less the ground: each tone is so far from the ground to it.
     const lift = 255 / most;
-    const dr = (r * lift - gr) / TONES;
-    const dg = (g * lift - gg) / TONES;
-    const db = (b * lift - gb) / TONES;
+    const dr = (r * lift - gr) / range;
+    const dg = (g * lift - gg) / range;
+    const db = (b * lift - gb) / range;
     tones[n * 2] = low === 0 ? 0 : (0xff000000 | (((gb + db * low) | 0) << 16) | (((gg + dg * low) | 0) << 8) | ((gr + dr * low) | 0)) | 0;
     const high = low === 0 ? SPARSE : low + 1;
     tones[n * 2 + 1] = (0xff000000 | (((gb + db * high) | 0) << 16) | (((gg + dg * high) | 0) << 8) | ((gr + dr * high) | 0)) | 0;
@@ -825,7 +876,7 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
           }
           // A star stays but for where the gas hides it, or is brighter than it.
           if (hides[s] > dot) pixels[at] = c === 0 && deep !== 0 && hides[s] * 1.6 - 153 > dot ? deep : c;
-          else if (c !== 0 && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
+          else if (c !== 0 && dot >= over && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) < (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255)) pixels[at] = c;
           else continue;
           blotted += 1;
         }
@@ -839,6 +890,7 @@ function blit(picture: Uint32Array, w: number, h: number, ground: number, fresh:
 
 /** A lit cloud's newborn stars: single cells, hot and pale, close together at its heart. */
 function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, p: Placed, look: CloudLook, held: number): void {
+  if (held < 0.05) return;
   const { cloud } = p;
   const white = look.colours === 'rainbow' || look.colours === 'sky' ? dye(look.palette, 'white') : dye(look.palette, 'vellum');
   const ink = look.colours === 'rainbow' ? wheel(cloud.hues[2]) : dye(look.palette, cloud.inks[2]);

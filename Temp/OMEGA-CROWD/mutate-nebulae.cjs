@@ -22,6 +22,16 @@ function hookFirst(text) {
 
 /** File, name, then pairs of text, each changed at its first place (or a function of the whole). */
 const PLANTS = [
+  ['nebulae', 'new: as bright from far outside as from within', ['const far = out <= look.radius ? 0 :', 'const far = out > 0 ? 0 :']],
+  ['nebulae', "new: over the arms' stars from far outside", ['  starsShow = far;', '  starsShow = 0;']],
+  ['nebulae', 'new: pale from far outside', ['hue -= Math.max(0, hue - 0.4) * far;', 'if (far > 0) [r0, g0, b0, r1, g1, b1] = [1, 1, 1, 1, 1, 1];'], ['const [r0, g0, b0, r1', 'let [r0, g0, b0, r1']],
+  ['nebulae', 'new: brighter than the arms from far outside', ['const range = TONES + 2.2 * stain', 'const range = TONES - 2 * stain']],
+  ['nebulae', 'new: gone from far outside', ['const STAIN = { light: 0.6, most: 0.26 }', 'const STAIN = { light: 0, most: 0 }']],
+  ['nebulae', 'new: no hollow round its sun', ['if (hollow > 0 && dense > 0) {', 'if (hollow < 0 && dense > 0) {']],
+  ['nebulae', "new: the hollow's edge unlit", ['edge * 0.75', '0']],
+  ['nebulae', 'new: no hollow round a sun before it', ['const system = mine === null ? 0 :', 'const system = mine !== null ? 0 :']],
+  ['nebulae', 'new: fog all round you', ['const CLEAR = 0.58', 'const CLEAR = 0']],
+  ['nebulae', 'new: the stars drown in it', ['starsShow = Math.max(starsShow, 1 - smooth', 'Math.max(starsShow, 1 - smooth'], ['(1 - keep) * (1 - inside)', '(1 - keep)']],
   ['nebulae', 'never worked out again', ['turned + moved < KEEP.cells && rolled < KEEP.cells * 2', 'true']],
   ['nebulae', 'a turn of the view unnoticed', ['turned + moved < KEEP.cells', 'moved < KEEP.cells']],
   ['nebulae', 'a move of the view unnoticed', ['turned + moved < KEEP.cells', 'turned < KEEP.cells']],

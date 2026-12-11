@@ -9,7 +9,8 @@
  *   4. a dark cloud over a field of grains leaves none where it is thick, and all of them where it is not; in a galaxy seen
  *      from outside it blots the galaxy's own grains.
  *   5. the camera moved 300 units, a cloud 600 away moves 3 times the cells of one 2,400 away.
- *   6. inside one, at least 15% of the empty sky is lit in its ink; it is thin, and thinner still before the planets you are at.
+ *   6. inside one its far walls are seen, dark gaps between, and nine stars in ten as if it were not there; round its sun is a clear
+ *      hollow, lit at its edge in the sun's colour. From far outside it is a stain: no arm's star hidden, none out-shone, none pale.
  *   7. the samples worked out never pass the budget.
  *   8. NEBULAE at 0, or a galaxy with none: dot for dot without them; a portrait with no clouds has the old nine; motion off: still.
  *   9. a lit cloud's heart takes the colour of the brightest sun within 0.8 of its size, its edge keeps its own, one farther off does nothing.
@@ -214,6 +215,7 @@ function blocks(pixels, w = W, h = H) {
 {
   const VALUES = kit.VALUES({ orbits: 0 });
   let tried = 0;
+  let mostLit = 0;
   for (const seed of [1998, 4711, 4242, 1111, 2222, 3333]) {
     const { world } = kit.galaxy('spiral', seed, { home: seed === 1998 });
     for (const cloud of world.portrait.clouds.filter((c) => c.kind === 'lit')) {
@@ -225,7 +227,7 @@ function blocks(pixels, w = W, h = H) {
       };
       const without = seen([]).pixels;
       const { pixels: within, state } = seen([cloud]);
-      let [empty, lit, bright, near, nearBright] = [0, 0, 0, 0, 0];
+      let [empty, lit, bright, near, nearBright, stars, shown] = [0, 0, 0, 0, 0, 0, 0];
       const s = state.systems[k];
       const c = state.camera;
       // (The camera in it too, and not only the sun.)
@@ -234,7 +236,10 @@ function blocks(pixels, w = W, h = H) {
       const depth = (s.x - c.x) * c.fx + (s.y - c.y) * c.fy + (s.z - c.z) * c.fz;
       const reach = (s.reach * c.focal) / depth;
       for (let n = 0; n < within.length; n += 1) {
-        if (without[n] !== 0) continue;
+        if (without[n] !== 0) {
+          [stars, shown] = [stars + 1, shown + (within[n] === without[n] ? 1 : 0)];
+          continue;
+        }
         empty += 1;
         const top = Math.max(...rgb(within[n]));
         if (Math.hypot((n % W) - W / 2, Math.floor(n / W) - H / 2) < reach * 0.6) [near, nearBright] = [near + 1, nearBright + top];
@@ -242,13 +247,17 @@ function blocks(pixels, w = W, h = H) {
         lit += 1;
         bright += top;
       }
-      if (process.env.DEBUG) console.log(seed, k, cloud.r.toFixed(0), (Math.hypot(c.x - cloud.x, c.y - cloud.y, c.z - cloud.z) / cloud.r).toFixed(2), share(lit, empty).toFixed(2), share(bright, lit).toFixed(0), near, share(nearBright, near).toFixed(0), JSON.stringify(N.CLOUDS_DREW));
-      assert.ok(share(lit, empty) >= 0.15, `inside a cloud the sky is lit: ${(share(lit, empty) * 100).toFixed(0)}%`);
+      if (process.env.DEBUG) console.log(seed, k, cloud.r.toFixed(0), (Math.hypot(c.x - cloud.x, c.y - cloud.y, c.z - cloud.z) / cloud.r).toFixed(2), share(lit, empty).toFixed(2), share(bright, lit).toFixed(0), near, share(nearBright, near).toFixed(0), 'stars', share(shown, stars).toFixed(3), JSON.stringify(N.CLOUDS_DREW));
+      assert.ok(share(lit, empty) >= 0.03, `inside a cloud its far walls are seen: ${(share(lit, empty) * 100).toFixed(0)}%`);
+      assert.ok(share(lit, empty) < 0.7, `and dark gaps between them: ${(share(lit, empty) * 100).toFixed(0)}%`);
+      assert.ok(share(shown, stars) > 0.9, `and the stars show through: ${(share(shown, stars) * 100).toFixed(0)}%`);
+      mostLit = Math.max(mostLit, share(lit, empty));
       assert.ok(share(bright, lit) < 190, `and thinly: ${share(bright, lit).toFixed(0)} of 255`);
       if (near > 200) assert.ok(share(nearBright, near) < 85, `thinner still before its planets: ${share(nearBright, near).toFixed(0)} of 255`);
     }
   }
   assert.ok(tried >= 4, `systems inside clouds were found: ${tried}`);
+  assert.ok(mostLit > 0.3, `and they are no wisp: ${(mostLit * 100).toFixed(0)}%`);
   // By itself: it is thinner from its middle than from just outside it, and thinner still before the planets of the sun you are at.
   const mean = (pixels, near = Infinity) => {
     let [sum, n] = [0, 0];
@@ -258,11 +267,67 @@ function blocks(pixels, w = W, h = H) {
   const ball = (z) => bare({ ...moved(LIT[0], 0, 0, z), r: 600, reach: 600, lobes: Float32Array.from([0, 0, 0, 600]), hot: { x: 0, y: 0, z: 0 } });
   const middle = mean(alone(ball(60)));
   if (process.env.DEBUG) console.log({ middle });
-  assert.ok(middle > 25 && middle < 75, `thinner from within: ${middle.toFixed(0)}`);
-  const sun = (reach) => ({ x: 0, y: 0, z: 400, reach, colour: E.pixel(255, 255, 255) });
-  const [before, bloomed] = [mean(alone(ball(400), { sun: sun(60) }), 50), mean(alone(ball(400), { sun: sun(1) }), 50)];
-  if (process.env.DEBUG) console.log({ before, bloomed });
-  assert.ok(before > 10 && before < bloomed * 0.75, `thinner still before its planets: ${before.toFixed(0)} to ${bloomed.toFixed(0)}`);
+  assert.ok(middle > 5 && middle < 75, `thinner from within: ${middle.toFixed(0)}`);
+  // ROUND ITS SUN: a clear hollow, the gas about it lit in its colour; round one that is only before it, clear of its planets.
+  const green = E.pixel(60, 255, 80);
+  const ring = (pixels, from, to) => {
+    let [light, hue, n, lit] = [0, 0, 0, 0];
+    for (let k = 0; k < pixels.length; k += 1) {
+      const off = Math.hypot((k % W) - W / 2, Math.floor(k / W) - H / 2);
+      if (off < from || off >= to) continue;
+      const [r, g, b] = rgb(pixels[k]);
+      [light, n] = [light + Math.max(r, g, b), n + 1];
+      if (pixels[k] !== 0) [hue, lit] = [hue + (g - (r + b) / 2) / Math.max(r, g, b), lit + 1];
+    }
+    return { light: light / n, hue: hue / Math.max(1, lit) };
+  };
+  const sun = (z, reach) => ({ x: 0, y: 0, z, reach, colour: green });
+  const held = ball(1500);
+  const [whole, hollowed] = [alone(held), alone(held, { sun: sun(1500, 1) })];
+  if (process.env.DEBUG) console.log(ring(whole, 0, 20), ring(hollowed, 0, 20), ring(whole, 35, 60), ring(hollowed, 35, 60));
+  assert.ok(ring(whole, 0, 20).light > 30 && ring(hollowed, 0, 20).light < 3, `clear round its sun: ${ring(whole, 0, 20).light.toFixed(0)} to ${ring(hollowed, 0, 20).light.toFixed(0)}`);
+  assert.ok(ring(hollowed, 35, 60).hue > ring(whole, 35, 60).hue + 0.2, `the hollow's edge is lit by it: ${ring(whole, 35, 60).hue.toFixed(2)} to ${ring(hollowed, 35, 60).hue.toFixed(2)}`);
+  assert.ok(ring(hollowed, 35, 60).light > ring(whole, 35, 60).light * 0.8, 'and bright');
+  const [small, great] = [alone(held, { sun: sun(90, 0.4) }), alone(held, { sun: sun(90, 8) })];
+  assert.ok(ring(great, 0, 30).light < ring(small, 0, 30).light * 0.3, `one well before it: clear of its planets: ${ring(small, 0, 30).light.toFixed(0)} to ${ring(great, 0, 30).light.toFixed(0)}`);
+}
+
+/* ---- 6b. from far outside: a stain in the arms */
+{
+  const values = kit.VALUES({ nebulae: 60, orbits: 0 });
+  for (const seed of [1998, 4711]) {
+    const { world } = kit.galaxy('spiral', seed, { home: seed === 1998, tilt: null });
+    const seen = (clouds, p) => {
+      const { state, e } = kit.stateAt({ ...world, portrait: { ...world.portrait, clouds } }, W, H, values, 40, p);
+      return kit.picture(state, values, W, H, e);
+    };
+    const [none, some] = [seen([], 0.7), seen(world.portrait.clouds, 0.7)];
+    let [hidden, stars, gas, least] = [0, [], [], 0];
+    const top = (c) => Math.max(...rgb(c));
+    const ground = top(kit.ground);
+    for (let n = 0; n < none.length; n += 1) {
+      if (none[n] !== 0) {
+        stars.push(top(none[n]));
+        if (some[n] !== none[n]) hidden += 1;
+      } else if (some[n] !== 0) {
+        gas.push(top(some[n]));
+        // Its own hue: not pale.
+        if (Math.min(...rgb(some[n])) > 0.72 * top(some[n])) least += 1;
+      }
+    }
+    const at = (list, part) => list.sort((a, b) => a - b)[Math.floor(list.length * part)];
+    if (process.env.DEBUG) console.log({ seed, hidden, stars: stars.length, gas: gas.length, least, star: at(stars, 0.5), gasMost: at(gas, 0.98), ground });
+    assert.ok(gas.length > 150, `a stain is seen: ${gas.length} cells`);
+    assert.ok(hidden < none.length * 0.0005, `no star of an arm is hidden: ${hidden}`); // (A few faint lights are drawn later, on empty cells only.)
+    assert.ok(at(gas, 0.98) <= at(stars, 0.5), `no brighter than the arm's stars: ${at(gas, 0.98)} to ${at(stars, 0.5)}`);
+    assert.ok(share(least, gas.length) < 0.1, `nor paler: ${least} of ${gas.length}`);
+    // And rolling in it grows to its full self.
+    const full = seen(world.portrait.clouds, 0);
+    const bare0 = seen([], 0);
+    let bright = 0;
+    for (let n = 0; n < full.length; n += 1) if (bare0[n] === 0 && top(full[n]) > 150) bright += 1;
+    assert.ok(seed !== 1998 || bright > 1000, `from inside, its full self: ${bright} cells`);
+  }
 }
 
 /* ---- 7. its budget */
