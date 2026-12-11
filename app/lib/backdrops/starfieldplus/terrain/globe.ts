@@ -444,6 +444,8 @@ const DECK = 0.022;
 const DECK_FADE = 0.005;
 const DECK_FINE = 7;
 const DECK_FINER = 31;
+/** How much stronger the finer shapes are far off (from 0.03 radii to all of it at 0.1). */
+const DECK_WORN = 0.45;
 const NO_DECK = -9;
 /** ...and where a sample takes it from the ones beside it (every other one across and down asks for itself). */
 const DECK_BETWEEN = -8;
@@ -459,6 +461,11 @@ const DECK_INK = new Uint32Array(DECK_TONES * DECK_HAZES);
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
 
+// CRISP: how steep each sample is (above 0.45 rock; -9 not land), where it reads the grain's map (before its scale), what lies there if it is not rock.
+let sSteep = new Float32Array(0);
+let sGu = new Float32Array(0);
+let sGv = new Float32Array(0);
+let sUnder = new Uint8Array(0);
 function grow(n: number): void {
   if (n <= cap) return;
   cap = Math.ceil(n * 1.25);
@@ -479,6 +486,10 @@ function grow(n: number): void {
   sSx = new Float32Array(cap);
   sSy = new Float32Array(cap);
   sDeck = new Float32Array(cap);
+  sSteep = new Float32Array(cap);
+  sGu = new Float32Array(cap);
+  sGv = new Float32Array(cap);
+  sUnder = new Uint8Array(cap);
 }
 
 /**
@@ -547,6 +558,27 @@ function grainAt(u: number, v: number): number {
   const top = a + (grainMap[y0 + x1] - a) * fu;
   return top + (b + (grainMap[y1 + x1] - b) * fu - top) * fv;
 }
+/**
+ * CRISP: the last of the way down, rock and snow are drawn a cell at a time instead of shaded smoothly between the samples:
+ * stepped tones with no dither, a hard ragged edge where the snow gives way to rock, and loose stones as single cells, thick
+ * under the faces they fell from. The grain is read at its nearest point, off the ground, so it stays put as the camera moves.
+ */
+const CRISP_FROM = 0.0095;
+const CRISP_FULL = 0.0075;
+/** Added to a place on the grain's map (a multiple of its side) so it is above nought at any scale read there. */
+const GRAIN_LIFT = 2 ** 29;
+/** A stone's rank at each point of the grain's map (0 the first to show, 255 the last). */
+const stoneMap: Uint8Array = (() => {
+  const out = new Uint8Array(GRAIN_W * GRAIN_W);
+  for (let y = 0; y < GRAIN_W; y += 1) for (let x = 0; x < GRAIN_W; x += 1) out[y * GRAIN_W + x] = hash32(x, y, 4177) >>> 24;
+  return out;
+})();
+/** The grounds drawn so (1): bare rock, snow and ice, and any face steeper than CRISP_STEEP. Never (2) the frost and bare ground an
+ * ice world's plains are speckled with, which in hard cells were a checkered cloth. */
+const CRISP_OF = new Uint8Array(256);
+for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) CRISP_OF[b] = 1;
+CRISP_OF[BIOME.COLD_DESERT] = 2;
+const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
 const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
 
@@ -660,6 +692,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let closeIn = 0;
   // ...and of the starlight on the night ground (from higher up: the sky's own heights).
   let starIn = 0;
+  // ...and of CRISP's.
+  let crisp = 0;
   if (cam !== undefined) {
     const d0 = Math.hypot(CE[0], CE[1], CE[2]);
     const h0 = d0 - 1;
@@ -667,6 +701,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
     rayLift = rs * RELIEF * RELIEF_NEAR;
     closeIn = rs;
+    const ct = (CRISP_FROM - h0) / (CRISP_FROM - CRISP_FULL);
+    crisp = ct <= 0 ? 0 : ct >= 1 ? 1 : ct;
     const st = (STAR_FROM - d0) / (STAR_FROM - STAR_FULL);
     starIn = st <= 0 ? 0 : st >= 1 ? 1 : st * st * (3 - 2 * st);
     // (The clouds catch it best of all: pale over the night ground.)
@@ -883,9 +919,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
-  const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn };
+  const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn };
   const sampleRow = (gj: number): void => {
-    const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
+    const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
     let last: Tile | null = null;
@@ -1046,6 +1082,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       let biome = t.biome[k + (fu > gb ? 1 : 0) + (fv > 1 - gb ? TL : 0)];
       let tv: number;
       let gl = 0;
+      let steepAt = -9;
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
@@ -1086,6 +1123,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const shade = relit < 0.2 ? (0.2 - relit) * 0.3 * day + (up - 0.5) * 0.4 : 0;
           // How steep, with the face's own bands to it: (nearer 0.5 of the share) some ledges hold what lies on top.
           let steep = (ROCK_FROM - up) / ROCK_SPAN - (1 - closeIn) * 2;
+          if (crisp > 0) {
+            const high = (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11) * RELIEF * RELIEF_NEAR;
+            sUnder[s] = biome;
+            sGu[s] = a * 0.8 + high * 0.3;
+            sGv[s] = b * 0.8 + high * 3;
+            steepAt = steep;
+          }
           if (steep > -0.5) {
             const high = (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11) * RELIEF * RELIEF_NEAR;
             // (Along the face: whichever of the planet's axes runs most along it, so no face meets its bands end on.)
@@ -1095,8 +1139,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             const along = tx > ty ? (tx > tz ? qx : qz) : ty > tz ? qy : qz;
             const u0 = along * 0.4 * g0;
             const v0 = (high + along * 0.08) * g0;
-            const bands = grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf;
+            const bands = crisp >= 1 ? grainMap[((Math.floor(v0) & 63) << 6) | (Math.floor(u0) & 63)] * (1 - gf) + grainMap[((Math.floor(v0 * 2) & 63) << 6) | (Math.floor(u0 * 2) & 63)] * gf : grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf;
             steep -= bands * 0.5;
+            steepAt = steep;
             if (steep > 0.45) {
               biome = cliff;
               // (Never its sunlit end, which is the sun's gold: a lit ledge read as a yellow stripe.)
@@ -1105,13 +1150,16 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             } else {
               // (With the soft grain as well: one lit facet on a dark hillside was a smooth white oval.)
               if (tv > 2.9) tv += (2.9 - tv) * closeIn;
-              tv += ((bands - 0.25) * 1.6 + (grainAt(a * g0 * 0.6, b * g0 * 0.6) * (1 - gf) + grainAt(a * g0 * 1.2, b * g0 * 1.2) * gf) * 0.9) * closeIn;
+              const soft = crisp >= 1 ? 0 : (grainAt(a * g0 * 0.6, b * g0 * 0.6) * (1 - gf) + grainAt(a * g0 * 1.2, b * g0 * 1.2) * gf) * 0.9 * (1 - crisp);
+              tv += ((bands - 0.25) * 1.6 + soft) * closeIn;
             }
           } else {
             const u0 = a * g0 * 0.6;
             const v0 = b * g0 * 0.6;
             if (tv > 3.7) tv += (3.7 - tv) * closeIn;
-            tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn;
+            // (Rock and snow have their own, a cell at a time, where CRISP draws them.)
+            const soft = CRISP_OF[biome] === 1 ? 1 - crisp : 1;
+            if (soft > 0) tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn * soft;
           }
           tv += shade * closeIn;
         }
@@ -1174,6 +1222,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
       sBiome[s] = biome;
+      if (crisp > 0) sSteep[s] = steepAt;
     }
   };
   for (let gj = 0; gj < GH; gj += 1) sampleRow(gj);
@@ -1652,9 +1701,88 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const line = a === Infinity ? b : b === Infinity ? a : a + (b - a) * fx;
     return yy >= line;
   };
-  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
+  // CRISP: a clear day's block of rock or snow, a cell at a time (see CRISP_FROM).
+  const crispNumbers = { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
+  const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+    const { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
+    const s10 = s00 + 1;
+    const s01 = s00 + GW;
+    const s11 = s01 + 1;
+    const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
+    const sky = air.sky[airBin((sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25)];
+    const hazed = part >= 0.04;
+    const cliffRow = cliff * TONES;
+    const dith = (1 - crisp) * 0.9;
+    const grit = crisp * 0.42;
+    // The map's scale here: the whole halvings that keep a point of it between one cell across and two.
+    const du = Math.abs(sGu[s10] - sGu[s00]) + Math.abs(sGu[s01] - sGu[s00]);
+    const dv = Math.abs(sGv[s10] - sGv[s00]) + Math.abs(sGv[s01] - sGv[s00]);
+    const wide = Math.sqrt(du * dv) / 3;
+    const want = wide > 1e-8 ? 0.6 / wide : 6e7;
+    const g0 = 1 << (31 - Math.clz32(want < 1 ? 1 : want));
+    const rise = want / g0 - 1;
+    const t00 = sTv[s00];
+    const t10 = sTv[s10];
+    const t01 = sTv[s01];
+    const t11 = sTv[s11];
+    const k00 = sSteep[s00];
+    const k10 = sSteep[s10];
+    const k01 = sSteep[s01];
+    const k11 = sSteep[s11];
+    const u00 = sGu[s00];
+    const v00 = sGv[s00];
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) * perSN;
+      let t = t00 + (t01 - t00) * fv;
+      const dt = (t10 + (t11 - t10) * fv - t) * perSN;
+      let st = k00 + (k01 - k00) * fv;
+      const ds = (k10 + (k11 - k10) * fv - st) * perSN;
+      // (From the block's corner, so the numbers stay small enough to be exact.)
+      let gu = ((sGu[s01] - u00) * fv + u00) * g0 + GRAIN_LIFT;
+      const dgu = (sGu[s10] + (sGu[s11] - sGu[s10]) * fv - u00 - (sGu[s01] - u00) * fv) * g0 * perSN;
+      let gv = ((sGv[s01] - v00) * fv + v00) * g0 + GRAIN_LIFT;
+      const dgv = (sGv[s10] + (sGv[s11] - sGv[s10]) * fv - v00 - (sGv[s01] - v00) * fv) * g0 * perSN;
+      const by = (y & 3) << 2;
+      const i = y * width;
+      for (let x = xs; x <= xe; x += 1, t += dt, st += ds, gu += dgu, gv += dgv) {
+        const at = ((gv & 63) << 6) | (gu & 63);
+        const at2 = (((gv * 2) & 63) << 6) | ((gu * 2) & 63);
+        const g = grainMap[at] * (1 - rise) + grainMap[at2] * rise;
+        const off = (BAYER4[(x & 3) + by] - 0.5) * dith;
+        const steep = st - g * 0.4 * crisp + off * 0.5;
+        const fu = (x - xs) * perSN + g * 0.25;
+        let row: number;
+        let most = 4;
+        let least = 0;
+        if (steep > 0.45) {
+          row = cliffRow;
+          most = 2;
+        } else {
+          const fw = fv + g * 0.25;
+          const under = sUnder[fu > 0.5 ? (fw > 0.5 ? s11 : s10) : fw > 0.5 ? s01 : s00];
+          row = under * TONES;
+          most = 3;
+          if (GLOW_OF[under] === 1) least = 2;
+        }
+        let tv = t + off + g * grit + (steep > 0.45 ? crisp * 0.45 : 0);
+        // Loose stones, thickest under the faces.
+        const loose = (steep > -0.7 ? (steep > 0.4 ? 18 : 3 + (steep + 0.7) * 18) : 3) * crisp;
+        if (stoneMap[at] < loose * (1 - rise) || stoneMap[at2] < loose * rise) {
+          if (row === cliffRow) tv -= 1.3;
+          else {
+            row = cliffRow;
+            least = 0;
+            tv = 1;
+          }
+        }
+        const c = pal[row + (tv < least ? least : tv >= most ? most : tv | 0)];
+        pixels[i + x] = hazed ? blend(c, sky, part) : c;
+      }
+    }
+  };
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
   const blockRow = (bj: number): void => {
-    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -1750,6 +1878,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const k01 = SEA_OF[sBiome[s01]];
       const k11 = SEA_OF[sBiome[s11]];
       const dull = (k00 === 0 || sGlint[s00] < 0.991) && (k10 === 0 || sGlint[s10] < 0.991) && (k01 === 0 || sGlint[s01] < 0.991) && (k11 === 0 || sGlint[s11] < 0.991);
+      if (crisp > 0 && clear && day && sSteep[s00] > -8 && sSteep[s10] > -8 && sSteep[s01] > -8 && sSteep[s11] > -8) {
+        const of = CRISP_OF[b00] | CRISP_OF[sBiome[s10]] | CRISP_OF[sBiome[s01]] | CRISP_OF[sBiome[s11]];
+        if (of === 1 || (of === 0 && (sSteep[s00] > CRISP_STEEP || sSteep[s11] > CRISP_STEEP))) {
+          crispBlock(xs, xe, ys, ye, s00);
+          continue;
+        }
+      }
       if (!plain && clear && day && dull) {
         // T7 SPEED: a clear day's block of more than one biome (a coast, a treeline): the biome picked by the dither and
         // its tone as `general` has them, with the block's own haze.
@@ -1990,12 +2125,15 @@ function deckAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: nu
   const qz = M[6] * x + M[7] * y + M[8] * z;
   const c = cloudAt(g, detail, qx, qy, qz, sunLon, drift);
   // (Too far from any cloud for the fine detail to make one.)
-  if (c <= -0.24) return c;
+  const worn = t < 0.03 ? 0 : t > 0.1 ? DECK_WORN : ((t - 0.03) / 0.07) * DECK_WORN;
+  if (c <= -0.24 - worn * 0.7) return c;
   const u = STORM[1];
   const vv = STORM[2];
   const fine = detailRead(detail, u * DECK_FINE + 57, mirror(vv * DECK_FINE)) - 0.5;
   const finer = t < 0.06 ? detailRead(detail, u * DECK_FINER + 211, mirror(vv * DECK_FINER)) - 0.5 : 0;
-  return c + fine * 0.32 + finer * 0.16 * (1 - t / 0.06);
+  // (Far off the deck's edge is seen along it, squeezed into a line: it is worn raggeder the further it is.)
+  const rag = worn > 0 ? (detailRead(detail, u * DECK_FINER + 83, mirror(vv * DECK_FINER)) - 0.5) * worn * 0.7 : 0;
+  return c + fine * (0.32 + worn) + rag + finer * 0.16 * (1 - t / 0.06);
 }
 
 /** T7 CLOUDS: the samples that took no deck of their own (DECK_BETWEEN): the middle of the two beside them (or above and below). */

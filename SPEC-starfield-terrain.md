@@ -499,3 +499,11 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   half, eight times at most): a lit square keeps its light in one quarter, new ones come on in the dark between, thick in the
   town's middle, so it opens into a small cluster of points. From far it is as it was to the cell. At night with MAN-MADE on
   it costs about 0.2 to 1 ms a frame (busy SERVER, the draw alone), by day nothing. Claim TOWNS (four) with 3 plants (76 in all).
+- **T7 CRISP ROCK AND SNOW, AND WISPS (2026-12-11, coordinator-1211's LOOK notes).** From 1.0095 radii down (all of it by
+  1.0075), by day, under no cloud, rock, snow, ice and steep faces are drawn a cell at a time (`crispBlock` in globe.ts):
+  stepped tones with no dither, a hard ragged snow line, loose stones as single cells, thickest under the faces. The grain
+  and the stones are read off the ground (two scales, blended), so they stay put as the camera moves; the smooth grain those
+  grounds had is no longer worked out there. Not on the speckled frost of an ice world's plains (COLD_DESERT), which in hard
+  cells was a checkered cloth. Beside other work on SERVER it costs about 0.1 to 0.4 ms a frame against the build before.
+  With it: far off the clouds overhead are worn into wisps and gaps (`DECK_WORN`), where their underside was one smooth
+  line that read as hills floating over the horizon. Claims CRISP (two) and WISPS with 5 plants (81 in all).

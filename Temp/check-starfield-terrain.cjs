@@ -74,6 +74,8 @@
  *            water (ice on the ice world), and none off one; the ground is lowered by the deeper of the stream's valley and
  *            the river's, never both; none on too steep a face; two tiles agree along the edge they share
  * T6, THE LIGHTS OF LIFE (globe.ts townLight):
+ *   WISPS       far off the clouds overhead are broken into wisps and gaps
+ *   CRISP       close in rock and snow are drawn a cell at a time: no dither, a ragged snow line, loose stones
  *   TOWNS       from far a town is one square of ground, 5 to 9% of them; close in small lights over 3 to 30% of it, and a lit
  *            square always keeps a light at the next size down; drawn by night at 1.006, TOWN_CELLS of light and no slab
  *            three rows tall over TOWN_RUN cells wide
@@ -135,6 +137,9 @@ const CAM_CUT = 0.15;
 const CAMVIEW_SAME = 0.995;
 /** DECK: the least of the sky the overhead clouds cover under a cloudy weather, close in. */
 const DECK_LEAST = 0.2;
+/** WISPS: the least edge the far clouds may have for their size. CRISP: the least loose stones. */
+const WISPS_LEAST = 0.72;
+const STONES_LEAST = 390;
 /** CLIFF: the least of the view under the highest range that is bare rock; STARLIT: the least of its night ground that stands out. */
 const CLIFF_LEAST = 0.01;
 const STARLIT_LEAST = 0.1;
@@ -2003,6 +2008,54 @@ function claims(L) {
     const decks = [1.024, 1.0185, 1.016].map(overhead);
     if (process.env.TERM_DEBUG) console.log('DECK', JSON.stringify(decks));
     claim('DECK', decks[0].sky === 0 && decks[1].sky > 0 && decks[1].sky < decks[2].sky * 0.8 && decks[2].sky >= DECK_LEAST && decks[2].land === 0, `of the sky 1.024 ${(decks[0].sky * 100).toFixed(1)}%, 1.0185 ${(decks[1].sky * 100).toFixed(1)}%, 1.016 ${(decks[2].sky * 100).toFixed(1)}% is cloud (wanted none, some, ${DECK_LEAST * 100}%); ${decks[2].land} cells of ground changed`);
+    // WISPS (T7): far off the clouds overhead are broken into wisps and gaps, never one smooth line hung over the horizon:
+    // how much edge the cloud has for its size, in squares four cells across (so the dither of an edge does not count).
+    const wisps = { cloud: 0, edge: 0 };
+    for (const o of [[1, 0.2, 0.3], [-0.4, 0.5, 0.8], [-0.7, -0.3, -0.6], [0.3, -0.4, 0.9]]) {
+      const l = Math.hypot(...o);
+      const over = o.map((c) => c / l);
+      const clear = drawn(1.015, 1, 0, over);
+      const under = drawn(1.015, 1, 0.5, over);
+      const thick = (bx, by) => {
+        let n = 0;
+        for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) if (clear[(by * 4 + y) * W + bx * 4 + x] !== under[(by * 4 + y) * W + bx * 4 + x]) n += 1;
+        return n > 8;
+      };
+      for (let by = 1; by < 16; by += 1) {
+        for (let bx = 1; bx < W / 4; bx += 1) {
+          const c = thick(bx, by);
+          if (c) wisps.cloud += 1;
+          if (c !== thick(bx - 1, by)) wisps.edge += 1;
+          if (c !== thick(bx, by - 1)) wisps.edge += 1;
+        }
+      }
+    }
+    if (process.env.TERM_DEBUG) console.log('WISPS', JSON.stringify(wisps));
+    claim('WISPS', wisps.cloud > 300 && wisps.edge >= wisps.cloud * WISPS_LEAST, `${wisps.edge} squares of edge to ${wisps.cloud} of far cloud (wanted ${WISPS_LEAST} of it)`);
+    // CRISP (T7): rock and snow under about 1.0075 radii are drawn a cell at a time. Dithered ground is a checkerboard (a cell
+    // unlike the one each side of it, and like the next): close in there is next to none, higher up there is as there was. And
+    // loose stones lie about: single cells of rock (its ink red here) redder than all four beside them.
+    const grid = (away) => {
+      const px = drawn(away, 1);
+      const redder = (c, o) => (c & 255) - ((c >>> 16) & 255) > (o & 255) - ((o >>> 16) & 255) + 20;
+      let checks = 0;
+      let stones = 0;
+      let cells = 0;
+      for (let y = H >> 2; y < H - 1; y += 1) {
+        for (let x = 2; x < W - 2; x += 1) {
+          const i = y * W + x;
+          const c = px[i];
+          cells += 1;
+          if (px[i - 1] !== c && px[i + 1] === px[i - 1] && px[i - 2] === c && px[i + 2] === c) checks += 1;
+          if (redder(c, px[i - 1]) && redder(c, px[i + 1]) && redder(c, px[i - W]) && redder(c, px[i + W])) stones += 1;
+        }
+      }
+      return { checks: checks / cells, stones };
+    };
+    const crisp = [1.012, 1.005, 1.003].map(grid);
+    if (process.env.TERM_DEBUG) console.log('CRISP', JSON.stringify(crisp));
+    claim('CRISP', crisp[0].checks >= 0.08 && crisp[1].checks <= 0.04 && crisp[2].checks <= 0.04, `a checkerboard over ${crisp.map((c) => (c.checks * 100).toFixed(1)).join('%, ')}% of the view at 1.012, 1.005, 1.003 (wanted 8% or more, then 4% or less)`);
+    claim('CRISP', crisp[1].stones + crisp[2].stones >= STONES_LEAST, `${crisp[1].stones + crisp[2].stones} loose stones at 1.005 and 1.003 (wanted ${STONES_LEAST})`);
     // TOWNS (T6): MAN-MADE's lights. From far a town is one square of ground, TOWN of the squares; close in it opens into
     // small lights, and a square that is lit keeps a light in it at the next size down (a light never goes out coming down).
     const town = { far: 0, towns: 0, squares: 0, lost: 0, lit: 0, asked: 0, cells: 0, run: 0 };
@@ -2313,6 +2366,12 @@ const MUTATIONS = [
   { name: 'streams down faces too steep to hold one', file: 'tiles.js', from: /if \(sx \* sx \+ sy \* sy \+ sz \* sz > FROZEN_STEEP \* FROZEN_STEEP\)\s*continue;/, to: '', red: ['STREAMS'] },
   { name: 'streams never frozen', file: 'tiles.js', from: /FROZEN\.has\(biome\) \|\| net\.world\.kind === 'ice' \? biome_1\.BIOME\.SEA_ICE/, to: 'false ? biome_1.BIOME.SEA_ICE', red: ['STREAMS'] },
   { name: "only a cell's own streams looked for (a seam where its tree reaches past it)", file: 'subrivers.js', from: /for \(let d = 0; d < 8; d \+= 1\) \{\s*const to = /, to: 'for (let d = 0; d < 0; d += 1) { const to = ', red: ['STREAMS'] },
+  // T7 CRISP and WISPS: rock and snow a cell at a time; the far clouds broken up.
+  { name: 'rock and snow close in shaded smoothly again', file: 'globe.js', from: /if \(crisp > 0 && clear && day &&/, to: 'if (false && clear && day &&', red: ['CRISP'] },
+  { name: 'crisp rock and snow still dithered', file: 'globe.js', from: /const dith = \(1 - crisp\) \* 0.9;/, to: 'const dith = 0.9;', red: ['CRISP'] },
+  { name: 'crisp rock and snow from higher up', file: 'globe.js', from: /const CRISP_FROM = 0.0095;\s*const CRISP_FULL = 0.0075;/, to: 'const CRISP_FROM = 0.02; const CRISP_FULL = 0.015;', red: ['CRISP'] },
+  { name: 'no loose stones', file: 'globe.js', from: /if \(stoneMap\[at\] < loose \* \(1 - rise\) \|\| stoneMap\[at2\] < loose \* rise\)/, to: 'if (false)', red: ['CRISP'] },
+  { name: 'the far clouds one smooth line again', file: 'globe.js', from: /const DECK_WORN = 0.45;/, to: 'const DECK_WORN = 0;', red: ['WISPS'] },
   { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
 ];
 
