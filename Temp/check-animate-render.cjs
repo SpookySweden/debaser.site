@@ -1,13 +1,15 @@
 /*
  * ANIMATE's panels, drawn: the loader says what it's doing, the few keys show, the tools and panels open. The canvases need a browser, so
  * the drawing itself is driven by `scripts/drive-animate.cjs`.
- *   npx tsc app/components/animate/AnimateLoader.tsx app/components/animate/AnimateStudio.tsx --rootDir app --outDir Temp/animate-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/animate/AnimateLoader.tsx app/components/animate/AnimateStudio.tsx app/components/animate/AnimateSharePlayer.tsx --rootDir app --outDir Temp/animate-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
+// The switch unset, as on the live site, whatever this machine sets (the remote lane sets every data source to mock).
+delete process.env.NEXT_PUBLIC_ANIMATE_DATA_SOURCE;
 const OUT = path.join(__dirname, 'animate-render-out');
 const el = React.createElement;
 
@@ -17,6 +19,10 @@ function stub(file, exports) {
 }
 
 stub('next/dynamic', { default: (load, options) => () => options.loading() });
+
+// Who is signed in is a test's choice: nobody, until one says otherwise.
+let auth = { user: null, status: 'anonymous', usingMockAuth: false };
+stub('./animate-render-out/components/AuthProvider.js', { default: ({ children }) => children, useAuth: () => auth, useOptionalAuth: () => auth });
 
 const AnimateLoader = require('./animate-render-out/components/animate/AnimateLoader.js').default;
 const AnimateStudio = require('./animate-render-out/components/animate/AnimateStudio.js').default;
@@ -201,5 +207,24 @@ const Colours = require('./animate-render-out/lib/animate/colours.js');
 assert.deepEqual(Colours.readPalette('{"swatches":[{"name":"A","colour":"#ABCDEF"},{"name":"bad","colour":"red"}]}'), [{ name: 'A', colour: '#abcdef' }], 'a palette file: good swatches kept, bad ones left out');
 assert.equal(Colours.readPalette('nonsense'), null);
 assert.equal(Colours.readPalette('{"swatches":[]}'), null);
+
+// Push 5: what is on the server. With no server keeping here, nobody is told their work is on it.
+useStudio.setState({ panel: 'server', serverState: 'off', serverKeptAt: null });
+html = draw();
+assert.ok(html.includes('data-animate-server-panel') && html.includes('SERVER KEEPING IS NOT ON FOR THIS ACCOUNT YET'), 'the ON THE SERVER panel says when server keeping is off');
+assert.ok(!html.includes('[ KEEP THIS VERSION ]'), 'and then offers no key that would do nothing');
+useStudio.setState({ panel: 'none', serverState: 'kept', serverKeptAt: Date.now(), saveState: 'saved' });
+assert.match(draw(), /data-animate-server-status="kept"[^>]*>KEPT ON THE SERVER/, 'the status line says when a version is on the server');
+useStudio.setState({ serverState: 'off', serverKeptAt: null });
+
+// The SHARE LINK page's first paint: it never shows a drawing it hasn't got.
+const AnimateSharePlayer = require('./animate-render-out/components/animate/AnimateSharePlayer.js').default;
+const shared = () => renderToStaticMarkup(el(AnimateSharePlayer, { token: 'a'.repeat(43) }));
+auth = { user: null, status: 'loading', usingMockAuth: false };
+assert.match(shared(), /data-animate-share="loading"/, 'it waits to know who is asking');
+auth = { user: null, status: 'anonymous', usingMockAuth: false };
+assert.match(shared(), /data-animate-share="not-on"[^>]*>\s*SHARE LINKS ARE NOT ON YET/, 'with no server keeping, share links are not on');
+auth = { user: null, status: 'anonymous', usingMockAuth: true };
+assert.match(shared(), /data-animate-share="loading"/, 'with a door, it opens the link');
 
 console.log('animate render: all passed');

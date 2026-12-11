@@ -8,6 +8,8 @@
  *   npx tsc app/lib/animate/server-copy.ts app/lib/animate/server-repository.ts app/lib/animate/mock-server-repository.ts app/lib/animate/server-sync.ts app/lib/animate/project.ts app/lib/animate/zip.ts app/lib/animate/palette-sync.ts app/lib/animate/palette-library.ts app/lib/animate/share-link.ts app/lib/animate/animate-source.ts --rootDir app/lib --outDir Temp/animate-server-out --module commonjs --target es2022 --moduleResolution node --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
+// The switch unset, as on the live site, whatever this machine sets (the remote lane sets every data source to mock).
+delete process.env.NEXT_PUBLIC_ANIMATE_DATA_SOURCE;
 const C = require('./animate-server-out/animate/server-copy.js');
 const M = require('./animate-server-out/animate/mock-server-repository.js');
 const S = require('./animate-server-out/animate/server-sync.js');

@@ -108,7 +108,7 @@ function ShareSection({ localId, round, onChange }: { localId: string; round: nu
           {url !== null ? (
             <div className="flex flex-wrap items-center gap-2">
               <input readOnly value={url} aria-label="The share link" className="min-w-0 flex-1 border-line border-ink bg-paper px-1 text-key" data-animate-share-url onFocus={(event) => event.currentTarget.select()} />
-              <button type="button" className={PLATE_MEDIUM} onClick={() => void navigator.clipboard?.writeText(url).then(() => setSaid('COPIED.'))} {...explain('Copies the link.', 'Send it to whoever should see this drawing.')}>
+              <button type="button" className={PLATE_MEDIUM} onClick={() => void navigator.clipboard?.writeText(url).then(() => setSaid('COPIED.'))} {...explain('Copies the link to the clipboard.', 'Send it to whoever should see this drawing.')}>
                 [ COPY ]
               </button>
             </div>

@@ -123,10 +123,10 @@ export default function AnimateSharePlayer({ token }: { token: string }) {
         <button type="button" className={PLATE_MEDIUM} data-animate-share-play onClick={() => setPlaying((on) => !on)} {...explain(playing ? 'Stops the drawing where it is.' : 'Plays the drawing round and round.', 'At the speed below.')}>
           {playing ? '[ PAUSE ]' : '[ PLAY ]'}
         </button>
-        <button type="button" className={PLATE_MEDIUM} data-animate-share-back onClick={() => step(-1)} {...explain('One frame back.', 'It stops playing.')}>
+        <button type="button" className={PLATE_MEDIUM} data-animate-share-back onClick={() => step(-1)} {...explain('Steps back one frame.', 'It stops playing.')}>
           [ &lt; ]
         </button>
-        <button type="button" className={PLATE_MEDIUM} data-animate-share-next onClick={() => step(1)} {...explain('One frame on.', 'It stops playing.')}>
+        <button type="button" className={PLATE_MEDIUM} data-animate-share-next onClick={() => step(1)} {...explain('Steps on one frame.', 'It stops playing.')}>
           [ &gt; ]
         </button>
         <span aria-live="off">
