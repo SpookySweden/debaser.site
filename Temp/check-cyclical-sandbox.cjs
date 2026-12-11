@@ -224,7 +224,10 @@ function straight(sim, v = low) {
   for (let k = 0; k < 60; k += 1) frame(s, real);
   const there = S.cellToUniverse(S.viewAt(w, h, s.state.root.cam), at.x, at.y);
   const near = (a, b, span) => Math.abs(a - b - span * Math.round((a - b) / span));
-  assert.ok(near(there.x, under.x, R.W) < 1e-3 && near(there.y, under.y, R.H) < 1e-3, 'it zooms about the pointer: the place under it stays under it');
+  // 7c, THE AIM: the pointer is on a dot, so the zoom keeps the dot's own true place under it, which is within AIM.reach cells of
+  // the pointer's cell at the zoom it began at (the same thing to a cell's width; the dive check shows it far finer at 48).
+  const cell = Math.abs(S.cellToUniverse(S.viewAt(w, h, home.state.root.cam), at.x + 1, at.y).x - under.x);
+  assert.ok(near(there.x, under.x, R.W) <= (S.AIM.reach + 0.01) * cell && near(there.y, under.y, R.H) <= (S.AIM.reach + 0.01) * cell, 'it zooms about the pointer: the place under it stays under it (to the cell: a dot within two cells of it is kept there)');
   const c = count(s);
   // DEPTH: past SMUDGE.shapeFrom a smudge is drawn in shaded tones of the matter's own colours (a bright core, a darker halo): those are
   // the only other cells, and under a tenth of the picture.
