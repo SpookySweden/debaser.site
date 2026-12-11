@@ -205,7 +205,19 @@ function straight(sim, v = low) {
   const s = sky(real);
   for (let k = 0; k < 2 * S.GOO_PARTS; k += 1) frame(s, real);
   assert.equal(differ(s.pixels, home.pixels), 0, 'at home the picture is the one it always was');
-  const at = { x: 40, y: 30, down: false };
+  // The pointer on a dot of matter (the deepest zoom is a small patch of the web: a fixed cell may hold none).
+  const atDot = (() => {
+    const own = new Set(s.state.matterLut);
+    let best = { x: 40, y: 30 };
+    let far = Infinity;
+    for (let y = 8; y < h - 8; y += 1) for (let x = 8; x < w - 8; x += 1) {
+      if (!own.has(home.pixels[y * w + x])) continue;
+      const d = (x - 40) ** 2 + (y - 30) ** 2;
+      if (d < far) { far = d; best = { x, y }; }
+    }
+    return best;
+  })();
+  const at = { ...atDot, down: false };
   const under = S.cellToUniverse(S.viewAt(w, h, s.state.root.cam), at.x, at.y);
   for (let k = 0; k < 30; k += 1) S.cyclicalEngine.action(s.state, 'wheel-in', s.v, { ...s.e, pointer: at });
   assert.equal(s.state.root.camTo.z, S.ZOOM.most, `the wheel zooms in to ${S.ZOOM.most} and no further`);
@@ -214,7 +226,9 @@ function straight(sim, v = low) {
   const near = (a, b, span) => Math.abs(a - b - span * Math.round((a - b) / span));
   assert.ok(near(there.x, under.x, R.W) < 1e-3 && near(there.y, under.y, R.H) < 1e-3, 'it zooms about the pointer: the place under it stays under it');
   const c = count(s);
-  assert.equal(c.other, 0, 'zoomed in, every cell is still the goo, the matter, a hole or empty');
+  // DEPTH: past SMUDGE.shapeFrom a smudge is drawn in shaded tones of the matter's own colours (a bright core, a darker halo): those are
+  // the only other cells, and under a tenth of the picture.
+  assert.ok(c.other < cells * 0.1, `zoomed in, every cell is the goo, the matter (or its shaded tones), a hole or empty (${c.other} shaded cells)`);
   assert.ok(c.matter > 0 && differ(s.pixels, home.pixels) > cells * 0.3, `at the KNOT rung the matter is drawn as smudges of light (${c.matter} cells)`);
   for (let k = 0; k < 40; k += 1) S.cyclicalEngine.action(s.state, 'wheel-out', s.v, { ...s.e, pointer: at });
   for (let k = 0; k < 60; k += 1) frame(s, real);
@@ -315,9 +329,10 @@ function straight(sim, v = low) {
   assert.ok(horizon.length > 3, 'some black holes to ask about at EVENT HORIZON');
   for (const text of horizon) assert.match(text, /^BLACK HOLE · [\d.,]+ (MILLION |BILLION )?SUNS · (SWALLOWING|QUIET)$/, `a black hole's words (${text})`);
   assert.ok(horizon.some((text) => text.endsWith('SWALLOWING')), 'and some are swallowing');
-  assert.ok(horizon.some((text) => / MILLION SUNS /.test(text)), 'weighed in millions of suns');
+  // OMEGA PLACES: one unit of a hole's mass is a billion suns (places.ts SUNS_PER_MASS, so a knot's heart reads its hole's own figure).
+  assert.ok(horizon.some((text) => / BILLION SUNS /.test(text)), 'weighed in billions of suns');
   for (const text of holeWords(0.88)) assert.match(text, /· STILL$/, `at POINT B every hole is still (${text})`);
-  assert.equal(S.sunsOf(3.1), '3.1 MILLION SUNS', 'a mass in suns');
+  assert.equal(S.sunsOf(3.1), '3.1 BILLION SUNS', 'a mass in suns');
   // A knot, phase by phase; the void.
   const knot = (f) => {
     const { s } = words(f, 0, 0);
@@ -345,7 +360,7 @@ function straight(sim, v = low) {
     const s = sky(real, { ...low, pointer: 'hole' });
     S.cyclicalEngine.press(s.state, 100, 70, s.v, s.e);
     frame(s, real + 1000);
-    assert.match(S.cyclicalEngine.probe(s.state, 100, 70, s.v, s.e), /^BLACK HOLE · YOURS · [\d,]+ SUNS · GROWING$/, 'your own hole is named yours');
+    assert.match(S.cyclicalEngine.probe(s.state, 100, 70, s.v, s.e), /^BLACK HOLE · YOURS · [\d.,]+ (MILLION |BILLION )?SUNS · GROWING$/, 'your own hole is named yours');
   }
   // The rest: asked once after half a second still, never while moving; an answer for a place left behind is dropped.
   const rest = P.makeRest();

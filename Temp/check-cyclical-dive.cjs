@@ -257,7 +257,9 @@ const settled = (state, values, env, most = 200) => {
   // is going (it gets there step by step, and with motion off no steps run), and it zooms where the pointer is. The climb
   // brings the web back at rest where it was aimed, the dot dived into still under the pointer, not still easing.
   {
-    const still = { ...env, still: true, pointer: { x: centre.x + 4, y: centre.y } };
+    // OMEGA PLACES: the pointer was 4 cells off the middle at the old deepest zoom (16); at 48 every cell of offset lands the dot
+    // 41 cells off its aim (the zoom about the pointer is three times as long), so the pointer sits on the middle here.
+    const still = { ...env, still: true, pointer: { x: centre.x, y: centre.y } };
     const fast = engine.init(still, v);
     engine.step(fast, v, still);
     S.centreOnDot(fast.cosmos, dot, fast.cosmos.root.camTo.z);
