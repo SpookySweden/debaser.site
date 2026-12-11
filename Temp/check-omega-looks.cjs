@@ -54,6 +54,8 @@ assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.id), ['unseen', 'classic'], 'the
 assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.label), ['UNSEEN', 'CLASSIC'], 'in those words');
 const differs = Object.keys(UNSEEN).filter((k) => UNSEEN[k] !== CLASSIC[k]).sort();
 assert.deepEqual(differs, ['cell', 'detail', 'theme'], 'the two looks differ in exactly THEME, DETAIL and GRID');
+// DOT SIZE comes at 4 for someone with nothing saved (Luke, 2026-12-11) while CLASSIC keeps the 3 it was: the looks do not follow the def.
+assert.equal(def.defaults.cell, 4, 'OMEGA comes with GRID 4 for someone with nothing saved');
 // What moved in the def since the looks were frozen is news, not a failure: the looks stay.
 const moved = Object.keys(CLASSIC).filter((k) => def.defaults[k] !== CLASSIC[k]);
 console.log(`looks frozen at 2026-12-11; the def's defaults differ from CLASSIC in: ${moved.length === 0 ? 'nothing' : moved.map((k) => `${k} (${CLASSIC[k]} -> ${def.defaults[k]})`).join(', ')}`);

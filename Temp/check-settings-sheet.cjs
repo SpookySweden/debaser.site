@@ -13,7 +13,7 @@
  * A real browser holds the "nothing scrolls" itself: scripts/drive-settings-sheet.cjs on a local mock server.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/sheet.ts app/lib/backdrops/registry.ts app/lib/ui/window-layout.ts --outDir Temp/settings-sheet-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/sheet.ts app/lib/backdrops/registry.ts app/lib/ui/window-layout.ts --outDir Temp/settings-sheet-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -54,7 +54,9 @@ const SHORT_ON_SMALL = {};
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
 for (const def of BACKDROP_DEFS) {
-  const { columns, size } = sheet.sheetLayout(def);
+  const { columns, size: generic } = sheet.sheetLayout(def);
+  // CYCLICAL OMEGA opens at the size of its own sheet (cyclical/settings-sheet.ts), not the one the tabs' sections would make.
+  const size = def.id === 'cyclical' ? load('lib/backdrops/cyclical/settings-sheet.js').OMEGA_SIZE : generic;
   const sections = columns.flat();
   // CYCLICAL OMEGA draws its own sheet (OmegaSettings.tsx; its data cyclical/settings-sheet.ts): three columns by where a setting
   // works, [ THEME ] in a top bar with the looks. Its sections are not the tabs': Temp/check-omega-looks.cjs holds them.
@@ -72,13 +74,13 @@ for (const def of BACKDROP_DEFS) {
   if (!own) assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
   assert.match(html, new RegExp(`data-backdrop-sheet="${columns.length}"`), `${def.label}: in its columns`);
   const inWidget = new Set(def.widgets.flatMap((w) => (w.kind === 'pad' ? [w.x, w.y] : [w.low, w.high])));
-  for (const knob of def.knobs) {
+  for (const knob of own ? [] : def.knobs) { // OMEGA: every knob drawn, the mode-dependent ones when they matter: Temp/check-omega-looks.cjs
     if (inWidget.has(knob.key)) continue;
     const marks = knob.kind === 'choice' ? knob.options.map((o) => `${knob.key}-${o.value}`) : [knob.key];
     for (const mark of marks) assert.ok(html.includes(`data-backdrop-knob="${mark}"`), `${def.label}: ${knob.label} (${mark}) is on the sheet`);
   }
-  for (const widget of def.widgets) assert.ok(html.includes(widget.kind === 'pad' ? `data-backdrop-pad="${widget.id}"` : `data-backdrop-band="${widget.id}"`), `${def.label}: ${widget.label} drawn`);
-  for (const action of def.actions) assert.ok(html.includes(`data-backdrop-knob="${action.id}"`), `${def.label}: ${action.label} drawn`);
+  for (const widget of own ? [] : def.widgets) assert.ok(html.includes(widget.kind === 'pad' ? `data-backdrop-pad="${widget.id}"` : `data-backdrop-band="${widget.id}"`), `${def.label}: ${widget.label} drawn`);
+  for (const action of own ? [] : def.actions) assert.ok(html.includes(`data-backdrop-knob="${action.id}"`), `${def.label}: ${action.label} drawn`);
   // Drawn without the window (as on a phone): [ THEME ] heads the sheet, over it or (numbersOnTitle) atop its first column.
   // On a computer the window puts the head on its title line instead: scripts/drive-settings-sheet.cjs holds that.
   const firstSection = html.indexOf('data-backdrop-section=');

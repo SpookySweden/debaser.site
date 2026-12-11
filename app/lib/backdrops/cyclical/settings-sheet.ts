@@ -91,6 +91,8 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             ],
           },
           {
+            // LIVING SKY (coordinator-1211, Luke 2026-12-11): ONE SKY dial, SPARSE to RICH, will replace NEBULAE, FAR STARS and STAR SYSTEMS
+            // (the last is in STARS AND PLANETS above). It is one row here; the three stay, their keys unchanged, until it lands.
             label: 'THE SKY BEHIND',
             rows: [
               { type: 'range', key: 'nebulae', label: 'NEBULAE', help: 'Great faint clouds of colour among the stars. Higher is thicker, 0 is none.' },
