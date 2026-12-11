@@ -24,7 +24,7 @@ export const GRAND = { on: true };
  * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least`; and takes it back,
  * slower, when they are under `quick`. (Between the two it stays as it is. For the checks: `on`, and the clock.)
  */
-export const CARE = { on: true, now: (): number => performance.now(), slow: 16, quick: 10, least: 0.25 };
+export const CARE = { on: true, now: (): number => performance.now(), slow: 13, quick: 9, least: 0.25 };
 export type Care = { share: number; took: number };
 export const newCare = (): Care => ({ share: 1, took: 0 });
 /** A picture with a hole in it took so long. */
@@ -638,7 +638,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const { camera, colour, white, black } = look;
   const { focal } = camera;
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
-  const coarse = (look.share ?? 1) < 0.6;
+  const coarse = (look.share ?? 1) < 0.4;
   const noise = matterOf();
   for (let n = 0; n <= SHADES; n += 1) {
     // (The realm's pulse warms its matter.)

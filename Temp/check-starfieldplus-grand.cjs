@@ -621,7 +621,7 @@ const ahead = (far) => {
     };
     run(60, 5);
     ok(s.care.share === 1, 'SLOW: all of it, while pictures are quick');
-    run(60, 13);
+    run(60, 10);
     ok(s.care.share === 1, 'SLOW: all of it, at the pace it is built to');
     run(1, 400);
     ok(s.care.share === 1, 'SLOW: one stumble costs nothing');
@@ -648,7 +648,7 @@ const ahead = (far) => {
       else same += 1;
     }
     ok(pairs < (pairs + same) * 0.06, `SLOW: its disc where it was (${pairs} cells of ${pairs + same} otherwise)`);
-    run(300, 25, { still: true });
+    run(300, 5, { still: true });
     ok(s.care.share === G.CARE.least, 'SLOW: a still picture is not a pace');
     run(400, 5);
     ok(s.care.share === 1, 'SLOW: and it comes back');
