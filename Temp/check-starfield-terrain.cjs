@@ -2304,6 +2304,85 @@ function claims(L) {
     claim('LODSEAM', tried >= LODSEAM_POINTS && ratio <= LODSEAM_SHARE, `coming down the height steps ${(ratio * 100).toFixed(0)}% of a level's difference at once (${tried} points)`);
   }
   {
+    // REST (T7 SPEED): a view held still is drawn from samples taken a share a frame: the picture is the one a whole frame
+    // would draw, every frame of it; the first frame that moves, or under another sun, is drawn whole; a fast move on a big
+    // screen is sharp again as soon as it stops.
+    const ts = T.makeTerrainState();
+    const rows = 16;
+    const cols = 32;
+    const cloud = new Float32Array(rows * cols);
+    for (let n = 0; n < cloud.length; n += 1) cloud[n] = 0.45 + 0.35 * Math.sin(((n / cols) | 0) * 1.7 + (n % cols) * 0.9);
+    const weather = { cloud, storm: new Float32Array(rows * cols), rows, cols, sunAt: 0 };
+    const camAt = (away, turn) => {
+      const cam = T.makeCamera(0.3, 0.5, 0.81, Math.sin(turn), Math.cos(turn), 0, away, 0.00005);
+      for (let k = 0; k < 120; k += 1) T.cameraStep(cam, 1 / 60, 0.5);
+      return T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+    };
+    const screen = (W, H, over) => view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: 0.5, weather, ...over });
+    const unlike = (W, H, v, pix) => {
+      const whole = new Uint32Array(W * H);
+      T.terrainDraw({ ...ts, rest: undefined }, temperate, whole, W, H, v);
+      let n = 0;
+      for (let i = 0; i < whole.length; i += 1) for (let k = 0; k < 24; k += 8) n += Math.abs(((whole[i] >>> k) & 255) - ((pix[i] >>> k) & 255));
+      return n / 3 / whole.length;
+    };
+    for (const away of [1.1, 1.01, 1.003]) {
+      const W = 160;
+      const H = 90;
+      const pix = new Uint32Array(W * H);
+      const camera = camAt(away, 0);
+      for (let n = 0; n < 80; n += 1) {
+        const s = T.terrainDraw(ts, temperate, pix, W, H, screen(W, H, { camera, clock: 100 + n }));
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      let worst = 0;
+      let rested = 0;
+      let v = null;
+      const frame = (n, over) => {
+        v = screen(W, H, { camera, clock: 300 + n / 60, spin: 0.9 + (0.08 * n) / 60, ...over });
+        pix.fill(0);
+        T.terrainDraw(ts, temperate, pix, W, H, v);
+      };
+      let base = 0;
+      for (const long of [3, 4, 5, 6, 9, 14, 20]) {
+        base += 1000;
+        rested = 0;
+        for (let n = 0; n < long; n += 1) {
+          frame(base + n, {});
+          if (ts.rest.phase >= 0) rested += 1;
+        }
+        // (The whole draw beside it takes the samples in hand, so each look is at a rest of its own.)
+        worst = Math.max(worst, unlike(W, H, v, Uint32Array.from(pix)));
+      }
+      if (process.env.TERM_DEBUG) console.log('REST', away, worst.toFixed(3), rested);
+      claim('REST', rested >= 12, 'at ' + away + ' a still view was drawn from kept samples in only ' + rested + ' of 20 frames');
+      claim('REST', worst < 8, 'at ' + away + ' a still view is ' + worst.toFixed(1) + ' of 255 off the whole picture, a cell');
+      for (let n = 0; n < 12; n += 1) frame(2e5 + n, {});
+      frame(2e5 + 12, { camera: camAt(away, 0.03) });
+      claim('REST', unlike(W, H, v, Uint32Array.from(pix)) === 0, 'at ' + away + ' the first frame that moves is not drawn whole');
+      for (let n = 0; n < 12; n += 1) frame(3e5 + n, {});
+      frame(3e5 + 12, { lx: 0.6, ly: 0.2, lz: 0.75 });
+      claim('REST', unlike(W, H, v, Uint32Array.from(pix)) === 0, 'at ' + away + ' another sun over a still view is not drawn whole');
+    }
+    {
+      const W = 480;
+      const H = 270;
+      const pix = new Uint32Array(W * H);
+      let v = null;
+      const frame = (n, turn) => {
+        v = screen(W, H, { camera: camAt(1.1, turn), clock: 900 + n / 60 });
+        pix.fill(0);
+        T.terrainDraw(ts, temperate, pix, W, H, v);
+      };
+      // (Past the warm-up, which takes the samples in hand every other frame.)
+      for (let n = -120; n < 0; n += 1) frame(n, 0);
+      for (let n = 0; n < 6; n += 1) frame(n, n * 0.05);
+      claim('REST', ts.rest.fast > 0, 'a fast move on a big screen is not drawn with fewer samples');
+      for (let n = 6; n < 8; n += 1) frame(n, 0.25);
+      claim('REST', unlike(W, H, v, Uint32Array.from(pix)) === 0, 'a fast move on a big screen is not sharp again when it stops');
+    }
+  }
+  {
     // BUDGET: a settled frame filling most of a 1366 screen (456 x 256 cells), timed. The SPEC's share is ~5 ms on SERVER
     // alone; a check machine may be busy, so this only catches a frame many times over (the alone figure is in the push).
     const W = 456;
@@ -2483,6 +2562,12 @@ const MUTATIONS = [
   { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
   { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
   { name: 'the clouds overhead all at once', file: 'globe.js', from: /const DECK_FADE = 0.005;/, to: 'const DECK_FADE = 1e-6;', red: ['DECK'] },
+  // T7 SPEED: a view at rest.
+  { name: 'a moving view drawn as if at rest', file: 'rest.js', from: /return disc [+] [(]gone [+] turned[)] [*] focal;/, to: 'return 0;', red: ['REST'] },
+  { name: 'a still view drawn from samples half taken', file: 'globe.js', from: /if \(!ends\)\s*takeBank\(front\);/, to: '', red: ['REST'] },
+  { name: "another sun over a still view left for later", file: 'rest.js', from: /if \(sun > 0.06\)/, to: 'if (sun > 1e9)', red: ['REST'] },
+  { name: 'a still view never at rest', file: 'rest.js', from: /r\.still < 3/, to: 'r.still < 3e9', red: ['REST'] },
+  { name: 'a view left coarse after a fast move', file: 'rest.js', from: /r\.fast = 0;/, to: '', red: ['REST'] },
   // T6 TOWNS: the lights of life close in.
   { name: 'a town close in still one great slab of light', file: 'globe.js', from: /if \(!\(halvings > 0\)\)/, to: 'if (true)', red: ['TOWNS'] },
   { name: 'a town close in thinned out to one light', file: 'globe.js', from: /if \(lit === 0\) \{\s*const own/, to: 'if (lit === 0 && false) { const own', red: ['TOWNS'] },

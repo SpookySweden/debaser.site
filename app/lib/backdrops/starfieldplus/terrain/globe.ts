@@ -25,13 +25,14 @@ import { makeBodies, type SystemBodies } from '../bodies';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BIOME, BIOMES, isSea, lightsCanBe } from './biome';
-import type { CameraBasis } from './camera';
+import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, paletteOf } from './palette';
 import { RELIEF, makeWorld, type World } from './planet';
+import { restStep, type Rest } from './rest';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
@@ -48,6 +49,8 @@ type Seen = {
   made: string;
   /** Its clouds' detail map (DETAIL_W x DETAIL_H round the sphere, 0 to 1). */
   detail: Float32Array;
+  /** How many rows of it are made. */
+  detailed: number;
 };
 
 export type TerrainState = {
@@ -58,6 +61,8 @@ export type TerrainState = {
   frame: number;
   /** T5: bake a world's rivers in one go on arrival (the checks and the print script); off, they come in slices. */
   riversAtOnce?: boolean;
+  /** T7 SPEED: the view at rest, its samples taken a share a frame (rest.ts). */
+  rest?: Rest;
   /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
   riversOff?: boolean;
 };
@@ -145,8 +150,14 @@ const now0 = (): number => (typeof performance !== 'undefined' ? performance.now
 
 export function detailOf(w: World): Float32Array {
   const out = new Float32Array(DETAIL_W * DETAIL_H);
+  detailRows(w, out, 0, DETAIL_H);
+  return out;
+}
+/** T7 SPEED: ...its rows from `from` to `to`: on a big screen a share a frame (a world's first frame was a long one). */
+const DETAIL_SHARES = 16;
+function detailRows(w: World, out: Float32Array, from: number, to: number): void {
   const n = makeNoise(hash32(w.seed, 77));
-  for (let j = 0; j < DETAIL_H; j += 1) {
+  for (let j = from; j < to; j += 1) {
     const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
     const c = Math.cos(lat);
     const s = Math.sin(lat);
@@ -165,7 +176,6 @@ export function detailOf(w: World): Float32Array {
       out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
     }
   }
-  return out;
 }
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
@@ -184,7 +194,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
-    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: detailOf(w) };
+    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: 0 };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
@@ -333,6 +343,9 @@ export const STRIDE = 3;
 /** Disc sizes (cells) up to which a sample a cell, then one every other cell, still fit the budget. */
 const EVERY_CELL = 6000;
 const EVERY_OTHER = 24000;
+/** T7 SPEED: on a screen of so many cells, the samples so far apart while the view moves fast (rest.ts). */
+const BIG_SCREEN = 120000;
+const STRIDE_FAST = 4;
 // The tiles' constants as plain module constants (an import is read as a property each time in the cell loops).
 const TL = TILE;
 const ML = MOST_LEVEL;
@@ -490,6 +503,45 @@ function grow(n: number): void {
   sGu = new Float32Array(cap);
   sGv = new Float32Array(cap);
   sUnder = new Uint8Array(cap);
+}
+/**
+ * T7 SPEED: the samples are kept in two sets: the one drawn, and the one being taken while the view is at rest (rest.ts).
+ * The names above are whichever is in hand. `whose`: the state whose samples the drawn set holds.
+ */
+const bankOut = () => ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, rayTop, raySky });
+/**
+ * T7 SPEED: a frame's numbers, said once to be any number (or any weather, or none): first seen whole (0 on a frame far out,
+ * a fraction coming in), each one that turned into a fraction threw the rows' compiled code away, several times on the way
+ * down, and the frames after ran it uncompiled.
+ */
+const LOOSE = new Set<string>();
+const ANY_NUMBER = new Set('cx cy r camK focal skyIn upX upY upZ dip Lx Ly Lz skyS skyLit twilight lim2 kp D kRelief closeIn crisp starIn Px Py Pz deckIn sunLon drift clock thick hazeK perSN reach2 duskK'.split(' '));
+function loosen(name: string, numbers: object): void {
+  if (LOOSE.has(name)) return;
+  LOOSE.add(name);
+  const n = numbers as Record<string, unknown>;
+  for (const key of Object.keys(n)) {
+    const was = n[key];
+    if (ANY_NUMBER.has(key)) n[key] = 0.5;
+    else if (key === 'weather' || key === 'deck') n[key] = was === null ? {} : null;
+    n[key] = was;
+  }
+}
+const BANKS: (ReturnType<typeof bankOut> | null)[] = [null, null];
+let inHand = 0;
+let whose: TerrainState | null = null;
+function takeBank(n: number): void {
+  if (n === inHand) return;
+  BANKS[inHand] = bankOut();
+  const b = BANKS[n];
+  inHand = n;
+  if (b === null) {
+    cap = 0;
+    rayTop = new Int32Array(0);
+    raySky = new Float64Array(0);
+    return;
+  }
+  ({ cap, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, sDeck, sSteep, sGu, sGv, sUnder, rayTop, raySky } = b);
 }
 
 /**
@@ -653,13 +705,22 @@ function blend(from: number, to: number, t: number): number {
 }
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
-export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, v: GlobeView): DrawStats {
+export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
-  const seen = seenOf(ts, w, v);
+  const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
   const { pal, nightPal, starPal, air, detail } = seen;
-  const baked = bakeSome(wt, v.clock, v.bakeMs ?? BAKE_MS, v.now ?? now0, frame);
+  if (seen.detailed < DETAIL_H) {
+    const to = warming || width * height > BIG_SCREEN ? Math.min(DETAIL_H, seen.detailed + DETAIL_H / DETAIL_SHARES) : DETAIL_H;
+    detailRows(w, detail, seen.detailed, to);
+    seen.detailed = to;
+  }
+  const baked = warming ? 0 : bakeSome(wt, now.clock, now.bakeMs ?? BAKE_MS, now.now ?? now0, frame);
+  // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
+  const rest = restStep(ts, seen, now, width, height, whose === ts);
+  const v = rest === null ? now : rest.view;
+  whose = ts;
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);
   const glint = mix(white, v.sun, 0.3);
@@ -781,7 +842,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       for (let k = 0; k < DECK_HAZES; k += 1) DECK_INK[n * DECK_HAZES + k] = mix(c, mix(black, skyLow, skyLit), (k / DECK_HAZES) * 0.75);
     }
   }
-  const cloudCoarse = viaCam && D - 1 < CLOUD_COARSE;
+  const cloudCoarse = (viaCam && D - 1 < CLOUD_COARSE) || (width * height > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0);
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
   const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
@@ -793,12 +854,19 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : STRIDE;
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 ? STRIDE_FAST : STRIDE;
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.
   const GW = Math.floor((x1 - x0) / SN) + 2;
   const GH = Math.floor((y1 - y0) / SN) + 2;
+  // (A set in the making is taken in the one not drawn, its rows a share a frame, and drawn once it is whole.)
+  const front = inHand;
+  const begins = rest === null || rest.phase === 0;
+  const ends = rest === null || rest.phase === rest.of - 1;
+  const row0 = rest === null ? 0 : Math.floor((GH * rest.phase) / rest.of);
+  const row1 = rest === null ? GH : Math.floor((GH * (rest.phase + 1)) / rest.of);
+  if (rest !== null) takeBank(1 - front);
   grow(GW * GH);
   const lim = 1 + (SN * 1.5) / r;
   const lim2 = lim * lim;
@@ -809,9 +877,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const rayRows = GH;
   const RC = Math.ceil((GW - 1) / RAYCAST_COLS) + 1;
   RAY_LAST.on = rayOn;
-  if (rayOn) {
+  if (rayOn && begins) {
+    if (rayUs.length < GW) rayUs = new Float64Array(GW);
     if (raySky.length < GW) {
-      rayUs = new Float64Array(GW);
       rayTop = new Int32Array(GW);
       raySky = new Float64Array(GW);
     }
@@ -920,6 +988,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
   // every use.)
   const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn };
+  loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
     const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF, Px, Py, Pz, weather, cloudCoarse, deck, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
     const y = y0 + gj * SN;
@@ -1225,11 +1294,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (crisp > 0) sSteep[s] = steepAt;
     }
   };
-  for (let gj = 0; gj < GH; gj += 1) sampleRow(gj);
-  if (deck !== null) deckBetween(GW, GH);
+  for (let gj = row0; gj < row1; gj += 1) sampleRow(gj);
+  if (deck !== null && ends) deckBetween(GW, GH);
   // (The clouds of the samples between: along the rows first, then the rows between.)
-  if (cloudCoarse && weather !== null) {
-    for (let gj = 0; gj < GH; gj += 1) {
+  if (cloudCoarse && weather !== null && ends) {
+    const betweenRow = (gj: number): void => {
       const down = (gj & 1) === 1;
       for (let gi = down ? 0 : 1; gi < GW; gi += down ? 1 : 2) {
         const s = gj * GW + gi;
@@ -1247,13 +1316,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           sStorm[s] = (sStorm[a] + sStorm[b] + sStorm[c] + sStorm[d]) * 0.25;
         }
       }
-    }
+    };
+    for (let gj = 0; gj < GH; gj += 1) betweenRow(gj);
   }
   // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
   // it as the screen shows that step), by day.
-  if (weather !== null) {
+  if (weather !== null && ends) {
     const step = (0.035 * r) / SN;
-    for (let gj = 0; gj < GH; gj += 1) {
+    const shadowRow = (gj: number): void => {
       for (let gi = 0; gi < GW; gi += 1) {
         const s = gj * GW + gi;
         const biome = sBiome[s];
@@ -1270,8 +1340,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const o = sj * GW + si;
         if (sBiome[o] !== OFF && sCloud[o] > 0) sTv[s] -= 1.4;
       }
-    }
+    };
+    for (let gj = 0; gj < GH; gj += 1) shadowRow(gj);
   }
+
+  if (!ends) takeBank(front);
 
   // 2. THE CELLS: each blended from its four samples, its own dither choosing the tone, the cloud's edge and the biome.
   // Block by block (the cells between four samples): a plain block (one biome, no cloud near, all day or all night, no
@@ -1540,6 +1613,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     return Math.sqrt(across * down) / SN;
   };
   const generalNumbers = { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim };
+  loosen('general', generalNumbers);
   const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
     const { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim } = generalNumbers;
     const s10 = s00 + 1;
@@ -1703,6 +1777,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   };
   // CRISP: a clear day's block of rock or snow, a cell at a time (see CRISP_FROM).
   const crispNumbers = { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
+  loosen('crisp', crispNumbers);
   const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
     const { GW, perSN, width, pal, air, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff } = crispNumbers;
     const s10 = s00 + 1;
@@ -1781,6 +1856,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
   };
   const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
+  loosen('block', blockNumbers);
   const blockRow = (bj: number): void => {
     const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
     let cells = 0;
@@ -2040,7 +2116,49 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     drawn += cells;
   };
   for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+  if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
+}
+
+/**
+ * T7 SPEED: the way down warmed up. Code run for the first time (the sky, the ground standing up, the night, the clouds
+ * overhead) runs slowly for some frames, and on the way down each new thing cost one long frame. So when a world is first
+ * drawn on a big screen, small pictures of it from every height, by day, dusk and night, are drawn out of sight, one every
+ * other frame, WARMS of them in all, once a page.
+ */
+const WARM_HEIGHTS = [1.27, 1.1, 1.05, 1.025, 1.012, 1.006, 1.003, 1.0012];
+const WARMS = WARM_HEIGHTS.length * 6;
+const WARM_EVERY = 2;
+const WARM_W = 64;
+const WARM_H = 36;
+const WARM_SUN = new Float64Array(3);
+let warmed = 0;
+let warming = false;
+let warmCells: Uint32Array | null = null;
+function warmUp(ts: TerrainState, w: World, v: GlobeView): void {
+  warmed += 1;
+  if (warmed % WARM_EVERY !== 0) return;
+  const n = warmed / WARM_EVERY - 1;
+  // A place of its own each time, and the sun over it, under it or along its horizon.
+  const y = 0.8 - 1.6 * ((n * 0.618) % 1);
+  const flat = Math.sqrt(1 - y * y);
+  const gx = Math.cos(n * 2.4) * flat;
+  const gz = Math.sin(n * 2.4) * flat;
+  const part = Math.floor(n / WARM_HEIGHTS.length) % 3;
+  const c = makeCamera(gx, y, gz, 0, 1, 0, WARM_HEIGHTS[n % WARM_HEIGHTS.length], 0.00005);
+  toFacing(part === 0 ? gx : part === 1 ? -gx : -gz, part === 0 ? y : part === 1 ? -y : 0.05, part === 0 ? gz : part === 1 ? -gz : gx, WARM_SUN, 0);
+  if (warmCells === null) warmCells = new Uint32Array(WARM_W * WARM_H);
+  else warmCells.fill(0);
+  const camera = cameraBasis(c, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+  warming = true;
+  try {
+    terrainDraw({ ...ts, rest: undefined }, w, warmCells, WARM_W, WARM_H, { ...v, cx: WARM_W / 2, cy: WARM_H / 2, r: WARM_H / 2, away: Infinity, lx: WARM_SUN[0], ly: WARM_SUN[1], lz: WARM_SUN[2], bakeMs: 0, fovHalf: v.fovHalf ?? 0.5, camera });
+  } finally {
+    warming = false;
+    // (The samples in hand are the small picture's now: the next frame is drawn whole.)
+    whose = null;
+  }
+  if (warmed >= WARMS * WARM_EVERY) warmCells = null;
 }
 
 /** The air's colour over a sun height, from its table. */
@@ -2144,19 +2262,18 @@ function deckAt(g: Weather, detail: Float32Array, dx: number, dy: number, dz: nu
 
 /** T7 CLOUDS: the samples that took no deck of their own (DECK_BETWEEN): the middle of the two beside them (or above and below). */
 function deckBetween(GW: number, GH: number): void {
-  for (let odd = 0; odd < 2; odd += 1) {
-    const step = odd === 0 ? 1 : GW;
-    for (let gj = odd; gj < GH; gj += 2) {
-      for (let gi = odd === 0 ? 1 : 0; gi < GW; gi += 2 - odd) {
-        const s = gj * GW + gi;
-        if (sDeck[s] !== DECK_BETWEEN) continue;
-        const a = sDeck[s - step];
-        const b = (odd === 0 ? gi + 1 < GW : gj + 1 < GH) ? sDeck[s + step] : NO_DECK;
-        const hasA = a > DECK_BETWEEN;
-        const hasB = b > DECK_BETWEEN;
-        sDeck[s] = hasA ? (hasB ? (a + b) * 0.5 : a) : hasB ? b : -1;
-      }
-    }
+  for (let odd = 0; odd < 2; odd += 1) for (let gj = odd; gj < GH; gj += 2) deckBetweenRow(GW, GH, gj, odd);
+}
+function deckBetweenRow(GW: number, GH: number, gj: number, odd: number): void {
+  const step = odd === 0 ? 1 : GW;
+  for (let gi = odd === 0 ? 1 : 0; gi < GW; gi += 2 - odd) {
+    const s = gj * GW + gi;
+    if (sDeck[s] !== DECK_BETWEEN) continue;
+    const a = sDeck[s - step];
+    const b = (odd === 0 ? gi + 1 < GW : gj + 1 < GH) ? sDeck[s + step] : NO_DECK;
+    const hasA = a > DECK_BETWEEN;
+    const hasB = b > DECK_BETWEEN;
+    sDeck[s] = hasA ? (hasB ? (a + b) * 0.5 : a) : hasB ? b : -1;
   }
 }
 

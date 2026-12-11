@@ -515,3 +515,12 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   bays, inlets and islands from orbit, beaches still clean from low down; heights and slopes stay exact. The square cloud
   was cut off along the climate grid's lines (`cloudAt` in globe.ts): it now thins out to its edge. A lake's shore no
   longer follows the river grid's lines either (rivers.ts). Claims COASTS (9) with 5 plants (86 in all). No cost a frame.
+- **T7 SPEED IN OMEGA (2026-12-11, coordinator-1211's order: 17 ms in the middle at every stop of the gaming PC's flight,
+  nothing over 50 on the way down).** The slow stops were the rocky worlds (the gas giants beside them were 17 already).
+  Four cuts, all in terrain/: A VIEW AT REST (rest.ts) keeps its samples and takes a new set a quarter of the rows a frame,
+  drawn once it is whole; the first frame that moves is sampled whole. A FAST MOVE on a big screen (over 120,000 cells)
+  samples every 4 cells in place of 3, sharp again when it stops. THE WARM-UP: code run for the first time ran uncompiled,
+  a long frame at each new thing on the way down (the sky, the ground standing up, the night, the deck), so when a world is
+  first drawn on a big screen 48 pictures of 64 by 36 cells, from every height by day, dusk and night, are drawn out of sight,
+  one every other frame, once a page; and a frame's numbers are said once to be any number (\`loosen\`). A NEW WORLD's
+  cloud detail map is made over 16 frames, not in its first one. Check: REST, 5 plants.
