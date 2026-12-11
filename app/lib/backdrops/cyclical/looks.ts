@@ -11,8 +11,9 @@ import type { BackdropDef, Values } from '../knobs';
  *
  * CLASSIC is OMEGA as it came on 2026-12-11 (commit db017243, before the grand changes): THEME on, the grid at 3 px, DETAIL on AUTO.
  * UNSEEN is the dark-matter gif's look: OMEGA's own colours on the site's NIGROSINE ground (THEME off), DETAIL HIGH, GRID 4 px.
- * Its dark matter (`DARK.look = 'unseen'`, branch dark-matter-2) is not a setting: when that lands it is the one look there is,
- * and CLASSIC's grey goo goes with it (Luke chose to drop the grey).
+ * The dark matter is not a setting, so it is in both: it landed on main (0527c5b3, 2026-12-11) as `DARK.look = 'unseen'`, the one look
+ * there is, and the grey goo went with it (Luke chose to drop the grey). UNSEEN and CLASSIC both show it; `Temp/check-omega-looks.cjs`
+ * holds that `DARK.look` is still 'unseen' (it would be red if the goo came back as the look).
  */
 
 export const CLASSIC: Values = {

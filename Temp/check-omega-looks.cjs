@@ -170,6 +170,8 @@ assert.deepEqual(twice, [], `no two settings share a name (${twice.join(', ')})`
 assert.ok(!labels.some((l) => ['CYCLE', 'NOVA', 'SPREAD', 'BLACK HOLE'].includes(l)), 'and the old clashing names are gone');
 assert.ok(sheet.OMEGA_SIZE.w >= 900 && sheet.OMEGA_SIZE.h >= 400, 'its window opens at a size of its own');
 
+// The dark matter is not a setting: it is the one look both looks show (darkmatter.ts, live 0527c5b3), so UNSEEN has it with no value of its own.
+assert.match(require('node:fs').readFileSync('app/lib/backdrops/cyclical/darkmatter.ts', 'utf8'), /export const DARK[^=]*=\s*\{\s*look:\s*'unseen'\s*\}/, "DARK.look is 'unseen': the dark matter UNSEEN is made for is the one there is");
 /* -------------------------------------------------------------- 7. saved settings */
 const saving = load('lib/backdrops/cyclical/saved-settings.js');
 const store = load('lib/backdrops/store.js');
