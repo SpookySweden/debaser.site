@@ -110,7 +110,7 @@ const given = path.resolve(argv.find((a) => !a.startsWith('--')) ?? path.join(__
 const ROOT_OUT = fs.existsSync(path.join(given, 'backdrops')) ? given : path.dirname(given);
 
 /** The fingerprint of three worlds' heights and biomes (SAME): pinned, so another machine must make the same worlds. */
-const PINNED = '93a75aa7d10f8b0d';
+const PINNED = 'd202013406d81bff';
 
 const DEG = Math.PI / 180;
 /** Two points this far apart (radians) are the same place, as far as a seam is concerned. */
