@@ -201,6 +201,45 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
 }
 
+/* CRASH MARKS (CyclicalMarks.tsx, TURNS-AND-CRASHES X1): a thin x where a crash will happen (red) or happened (purple), in the
+   site's own dyes, over the sky; only the mark itself takes the pointer, so the sky under it still answers. */
+.crash-marks {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.crash-mark {
+  position: absolute;
+  width: calc(var(--spacing) * 4);
+  height: calc(var(--spacing) * 4);
+  margin: calc(var(--spacing) * -2) 0 0 calc(var(--spacing) * -2);
+  text-align: center;
+  line-height: calc(var(--spacing) * 4);
+  font-weight: 100;
+  pointer-events: auto;
+  text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+.crash-mark-soon {
+  color: var(--dye-light-red);
+}
+
+.crash-mark-past {
+  color: var(--dye-orchid);
+}
+
+.crash-mark-words {
+  position: absolute;
+  left: calc(var(--spacing) * 4);
+  top: 0;
+  white-space: pre;
+  text-align: left;
+  line-height: normal;
+  color: var(--color-ink-bar);
+}
+
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE
    WINDOW's mark on as well; the background, its readout, its label and strip and the cursor stay. The dock goes too (the
    coordinator, R1206-08: its row peeked out under the strip; ESC and [ LEAVE ] leave). Hidden, not removed: the floating video

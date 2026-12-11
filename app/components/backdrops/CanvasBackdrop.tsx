@@ -6,6 +6,7 @@ import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
 import { setBackdropCard } from '../../lib/backdrops/card';
+import { setBackdropMarks } from '../../lib/backdrops/marks';
 import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
@@ -215,6 +216,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         // CYCLICAL OMEGA's EDIT card, when the step had something new for it.
         if (reply.card !== undefined) setBackdropCard(reply.card);
         if (reply.scene !== undefined) tellBackdropScene(reply.scene);
+        if (reply.marks !== undefined) setBackdropMarks(reply.marks, cell);
         if (reply.meters !== null && metersOwed !== null) {
           setBackdropMeters([...reply.meters, { id: 'steps', label: 'STEPS A SECOND', value: metersOwed, most: Math.max(1, engine.rate(values)) }]);
           metersOwed = null;
@@ -504,6 +506,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         const card = engine.card(state, sized(), env);
         if (card !== undefined) setBackdropCard(card);
       }
+      if (state !== null && engine.marks !== undefined) {
+        const marks = engine.marks(state, sized(), env);
+        if (marks !== undefined) setBackdropMarks(marks, cell);
+      }
       if (state !== null && engine.scene !== undefined) {
         const scene = engine.scene(state);
         if (scene !== undefined) tellBackdropScene(scene);
@@ -541,6 +547,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       setBackdropMeters([]);
       if (engine.probe !== undefined) setProbe(null);
       if (engine.card !== undefined) setBackdropCard(null);
+      if (engine.marks !== undefined) setBackdropMarks(null, cell);
     };
   }, [engine, still, stage, onPage, restart]);
 

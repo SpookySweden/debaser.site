@@ -1,9 +1,11 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { GONE, MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
+import { candidateOf, crowdOf, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars } from '../starfieldplus/galaxy';
-import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
@@ -131,6 +133,10 @@ export type OmegaState = {
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
   rewind?: Rewind | null;
   liveS?: number;
+  /** CRASH MARKS (X1): which marks show (SMART by default), when they were last worked out (real ms), and what the page was last sent. */
+  crashes?: Mode;
+  marksAt?: number;
+  marksSent?: string;
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
@@ -466,6 +472,9 @@ function roomWatch(state: OmegaState, galaxy: StarState): void {
  * free body pulls every other, planets too (`live-step.ts`), up to LIVE_MOST at once. Part 9: its heart pulls them too.
  * CROWD: it has a crowd of its own, whose grains awake follow each substep.
  */
+/** CRASH MARKS (X1): each galaxy's record of its crashes. */
+export const CRASHES_OF = new WeakMap<StarState, CrashLog>();
+
 function live(galaxy: StarState, seed: number): StarState {
   const crowd = newCrowd(seed);
   CROWD_OF.set(galaxy, crowd);
@@ -476,6 +485,10 @@ function live(galaxy: StarState, seed: number): StarState {
     crowdSub(crowd, galaxy, h);
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
+  // CRASH MARKS (X1): every crash in it is written down.
+  const log = newCrashLog();
+  CRASHES_OF.set(galaxy, log);
+  watchCrashes(log, galaxy.sb, galaxy.systems, () => simTime(galaxy));
   galaxy.turn = turnCamera;
   return galaxy;
 }
@@ -811,6 +824,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
       state.liveS = (state.liveS ?? 0) + 1 / 60;
+      const record = CRASHES_OF.get(galaxy);
+      if (record !== undefined) record.ls = state.liveS;
       if (rewindTick(state.rewind, galaxy.sb, state.liveS) && crowd !== undefined) crowdKeep(crowd);
     }
     if (state.rung === 'galaxy') {
@@ -1015,6 +1030,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     sceneIn(state, scene, values, env);
     return;
   }
+  // CRASH MARKS (X1): the strip's key: SMART, then ALL, then OFF.
+  if (action === CRASHES_ACTION) {
+    state.crashes = nextMode(state.crashes ?? 'smart');
+    return;
+  }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
   if (action.startsWith('edit')) {
     actEdit(state, action, values);
@@ -1071,7 +1091,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // Push 4: `[ < ]` takes what POWERS added back a few seconds (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION) {
     if (state.rewind === null || state.rewind === undefined) return;
+    const before = state.rewind.snaps.length;
     rewindBack(state.rewind, galaxy.sb, REWIND_S);
+    // The crashes after the moment it went back to did not happen.
+    const record = CRASHES_OF.get(galaxy);
+    if (record !== undefined) trimAfter(record, (state.liveS ?? 0) - (before - state.rewind.snaps.length) * state.rewind.every);
     const crowd = CROWD_OF.get(galaxy);
     if (crowd !== undefined) crowdBack(crowd, galaxy, REWIND_S);
     return;
@@ -1102,6 +1126,14 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     }
   } else if (INWARD.has(action) && roadIn(galaxy, gv, action === 'wheel-in' ? env.pointer : null, galaxy.clock * 1000)) return;
   starfieldplusEngine.action?.(galaxy, action, gv, env);
+  // CLEAR takes everything added away, and the crashes with it.
+  if (action === 'clear') {
+    const record = CRASHES_OF.get(galaxy);
+    if (record !== undefined) {
+      record.records.length = 0;
+      record.memory.clear();
+    }
+  }
 }
 
 /** Roman numerals for a planet's place round its sun, as the site names them (`TOVUM-29 III`). */
@@ -1215,6 +1247,66 @@ function cardOmega(state: OmegaState): unknown {
   return undefined;
 }
 
+/** What the camera looks at (X7): the system visited, the body or system whose card is open, the added body held. */
+function lookedAt(state: OmegaState, galaxy: StarState): string[] {
+  const keys: string[] = [];
+  if (galaxy.visit !== null) keys.push(systemKey(galaxy.visit.system));
+  const edit = state.edit;
+  if (edit !== null && edit !== undefined) {
+    if (edit.k >= 0) keys.push(systemKey(edit.k));
+    for (const body of edit.bound.values()) if (body.id !== undefined) keys.push(freeKey(body.id));
+  }
+  const held = state.held?.on;
+  if (held !== undefined && held.id !== undefined) keys.push(freeKey(held.id));
+  return keys;
+}
+
+const marked: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * CRASH MARKS (X1, X7; `Engine.marks`): what the page draws over the sky for the galaxy's crashes, each step while one is in
+ * view: where on the screen (in cells), how strong, who met, and how long ago, with the mode and the galaxy's time rate so the
+ * page can keep the hover's clock ticking between steps. Undefined: nothing new to send.
+ */
+function marksOmega(state: OmegaState): unknown {
+  const galaxy = state.galaxy;
+  const log = galaxy === null ? undefined : CRASHES_OF.get(galaxy);
+  const mode = state.crashes ?? 'smart';
+  if (galaxy === null || log === undefined || state.rung !== 'galaxy') {
+    if (state.marksSent === undefined || state.marksSent === mode + ':0') return undefined;
+    state.marksSent = mode + ':0';
+    return { mode, now: 0, rate: 1, marks: [] };
+  }
+  const real = CYCLICAL_CLOCK.perf();
+  const dt = state.marksAt === undefined ? 0 : Math.min(0.25, Math.max(0, (real - state.marksAt) / 1000));
+  state.marksAt = real;
+  const now = simTime(galaxy);
+  const crowds = new Map<number, number>();
+  const shown = showOf(log.records.map(candidateOf), {
+    mode,
+    now,
+    dt,
+    real,
+    crowd: (k) => {
+      let c = crowds.get(k);
+      if (c === undefined) crowds.set(k, (c = crowdOf(galaxy.sb, galaxy.systems, k)));
+      return c;
+    },
+    looked: lookedAt(state, galaxy),
+    memory: log.memory,
+  });
+  const marks = [];
+  for (const m of shown) {
+    project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
+    if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length });
+  }
+  const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
+  if (marks.length === 0 && state.marksSent === sent) return undefined;
+  state.marksSent = sent;
+  return { mode, now, rate: galaxy.simRate === undefined ? 1 : galaxy.simRate * 60, marks };
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   keeps: true,
   id: 'cyclical',
@@ -1246,6 +1338,7 @@ export const omegaEngine: Engine<OmegaState> = {
     return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values)];
   },
   card: cardOmega,
+  marks: marksOmega,
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

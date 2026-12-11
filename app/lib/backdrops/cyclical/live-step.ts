@@ -437,6 +437,8 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
         const sun = b.kind !== PLANET;
         burst(sb, b, STILL, sun ? 160 : 30, Math.max(sun ? 12 : 6, heart.r * 0.5), b.tone, roll);
         flash(sb, b, sun ? 10 : 3, b.heat);
+        // CRASH MARKS (X1): told to the galaxy's record, as every crash is.
+        sb.onCrash?.({ t: Number.NaN, x: b.x, y: b.y, z: b.z, a: { kind: HOLE, m: heart.m, body: null, system: -1, planet: -1, heart: true }, b: { kind: b.kind, m: b.m, body: b, system: -1, planet: -1 }, fast: true, outcome: 'swallowed', lumps: [] });
       }
     }
   };
