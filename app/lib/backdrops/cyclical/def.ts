@@ -14,6 +14,8 @@ const DEFAULTS: Values = {
   minutes: CYCLE_MINUTES.default,
   detail: 'auto',
   cell: 3,
+  // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
+  crowd: 60,
   readout: 'on',
   parallel: 'off',
   spread: 'spread',
@@ -117,6 +119,7 @@ const OWN: BackdropDef = {
       ],
     },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN', min: 2, max: 6, step: 1, unit: 'px' },
+    { kind: 'range', key: 'crowd', tab: 'look', label: 'CROWD', tip: 'HOW FULL EACH SYSTEM IS OF SMALL BODIES AS YOU COME IN: BELTS, CLUMPS, RINGS AND COMETS, WHICH WHAT YOU THROW THROUGH THEM SCATTERS. 0: NONE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
     // SKY SOUND (R1205-18, STARFIELD's, OMEGA only: STARFIELDPLUS is frozen): wind, storm and thunder down in a planet's air, from
     // its own weather (the galaxy states' `features.skySound`, dive.ts). 0 is silent; PARTY never turns it up.
     { kind: 'range', key: 'skysound', tab: 'look', label: 'SKY SOUND', tip: 'DOWN IN A PLANET’S AIR, ITS WIND, ITS STORMS AND THUNDER AFTER EACH FLASH, FROM ITS OWN WEATHER, AS LOUD AS THIS. SILENT IN SPACE AND IN CALM AIR. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },

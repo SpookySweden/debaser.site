@@ -103,12 +103,16 @@ export function galaxyLines(meters: readonly { id: string; value: number }[]): {
   const rate = of('galaxy-rate');
   const live = of('galaxy-live');
   const named = stage === undefined ? undefined : STAGES[stage];
+  // CROWD: the grains flying under real gravity, beside the bodies.
+  const grains = Math.round(of('galaxy-grains') ?? 0);
+  const bodies = Math.round(live ?? 0);
+  const counts = [bodies > 0 ? `${bodies} ${bodies === 1 ? 'BODY' : 'BODIES'}` : '', grains > 0 ? `${grains.toLocaleString('en-US')} ${grains === 1 ? 'GRAIN' : 'GRAINS'}` : ''].filter((words) => words !== '');
   return {
     scale: scale === undefined ? null : (SCALES[scale] ?? null),
     galaxy: named === undefined ? null : `THIS GALAXY · ${wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years: of('galaxy-years') ?? 0 })}`,
     rate: rate === undefined ? null : rate,
     // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
-    live: live === undefined || !(live > 0) ? null : `[ LIVE ] ${Math.round(live)} ${Math.round(live) === 1 ? 'BODY' : 'BODIES'}`,
+    live: counts.length === 0 ? null : `[ LIVE ] ${counts.join(' · ')}`,
   };
 }
 

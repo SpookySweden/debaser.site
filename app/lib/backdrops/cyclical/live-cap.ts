@@ -27,7 +27,7 @@ const MIN_FRAMES = 20;
 const EVERY = 4;
 const MOST_SAMPLES = 4096;
 
-export type LiveCapOptions = { least?: number; most?: number; step?: number };
+export type LiveCapOptions = { least?: number; most?: number; step?: number; /** Where it starts (its least unless given). */ from?: number };
 
 /** A frame's length as the dials count it (one that is not a number counts as nothing). */
 const frameOf = (frameMs: number): number => (Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0);
@@ -122,7 +122,7 @@ export function makeDial(opts: LiveCapOptions = {}): Dial {
   const least = Math.max(1, Math.floor(opts.least ?? 100));
   const most = Math.max(least, Math.floor(opts.most ?? 2000));
   const step = Math.max(1, Math.floor(opts.step ?? 50));
-  let cap = least;
+  let cap = Math.min(most, Math.max(least, Math.floor(opts.from ?? least)));
   let sinceStep = 0; // frame time since it last moved
   let quietLeft = 0; // frame time still owed before a climb
   let quietMs = QUIET_MS;
@@ -170,7 +170,7 @@ export function makeLiveCap(opts: LiveCapOptions = {}): (frameMs: number) => num
 export type Rooms = { bodies: number; dots: number; light: number };
 /** What is in use this frame, the same three. */
 export type RoomsUsed = Rooms;
-export type RoomsOptions = { bodies?: LiveCapOptions; dots?: { least: number; most: number; step: number }; light?: { least: number; step: number } };
+export type RoomsOptions = { bodies?: LiveCapOptions; dots?: { least: number; most: number; step: number; from?: number }; light?: { least: number; step: number } };
 
 /**
  * PORTABLE: LIVEROOMS. Two dials on one judge (CROWD.md, "Rooms"): the bodies' (push 6's, as it was) and the crowd's (its dots

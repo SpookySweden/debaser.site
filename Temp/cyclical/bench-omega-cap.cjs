@@ -1,6 +1,6 @@
 // Measures (asserts nothing): push 6 SCALE. Where the room for live bodies (dive.ts `roomWatch`) settles on this machine: an
 // OMEGA galaxy visited, kept full (a body laid round the visited system whenever there is room), for N seconds of frames.
-//   node Temp/cyclical/bench-omega-cap.cjs [seconds]   (compiles its own copy, Temp/cyclical/cap-out)
+//   node Temp/cyclical/bench-omega-cap.cjs [seconds] [untouched | <how many bodies>]   (CROWD: the crowd's room beside it; compiles its own copy, Temp/cyclical/cap-out)
 const path = require('node:path');
 const os = require('node:os');
 const CAP_OUT = path.join(__dirname, 'cap-out');
@@ -19,6 +19,9 @@ S.AUTO.on = false;
 const LENGTH = 60 * 60_000;
 S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.3 * LENGTH);
 const SECONDS = Number(process.argv[2] ?? 60);
+const KEEP = process.argv[3] === 'untouched' ? 0 : Number(process.argv[3] ?? Infinity);
+const HOOK = require(path.join(OUT, 'cyclical/crowd/hookup.js'));
+const crowdNow = () => { const c = HOOK.CROWD_OF.get(state.galaxy); return `crowd room ${state.cap?.dots}, ${c?.shown} dots, ${c?.light.count} awake`; };
 const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0 });
 const W = 455;
 const H = 256;
@@ -55,7 +58,7 @@ let shown = -1;
 let slice = [];
 let at = 0;
 while (performance.now() - t0 < SECONDS * 1000) {
-  for (let n = 0; n < 4 && sb.free.length < sb.mostFree; n += 1) lay();
+  for (let n = 0; n < 4 && sb.free.length < Math.min(KEEP, sb.mostFree); n += 1) lay();
   const f0 = performance.now();
   engine.step(state, v, env);
   engine.render(state, v, pixels, palette, env);
@@ -63,7 +66,7 @@ while (performance.now() - t0 < SECONDS * 1000) {
   const room = state.cap?.room ?? 0;
   if (room !== shown || performance.now() - at > 15_000) {
     slice.sort((a, b) => a - b);
-    console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  room ${String(room).padStart(4)}, ${String(sb.free.length).padStart(4)} live, frames since: median ${(slice[slice.length >> 1] ?? 0).toFixed(2)} ms, 95th ${(slice[Math.floor(slice.length * 0.95)] ?? 0).toFixed(2)} ms`);
+    console.log(`${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  room ${String(room).padStart(4)}, ${String(sb.free.length).padStart(4)} live, ${crowdNow()}, frames since: median ${(slice[slice.length >> 1] ?? 0).toFixed(2)} ms, 95th ${(slice[Math.floor(slice.length * 0.95)] ?? 0).toFixed(2)} ms`);
     shown = room;
     slice = [];
     at = performance.now();

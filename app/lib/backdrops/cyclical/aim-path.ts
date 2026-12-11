@@ -4,7 +4,8 @@ import { ownStep, PLANET, pullOf, type Free, type Sandbox, type Stepper } from '
 import { THROW, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { aimAhead, newAim, type Aim } from './aim-ahead';
-import { makeLiveStepper } from './live-step';
+import { heartsOf } from './hearts';
+import { makeLiveStepper, type Heart } from './live-step';
 
 /**
  * CYCLICAL OMEGA push 4, AIM (SPEC-starfield-3, "Push 4"): while a free body is held inside a galaxy, a dotted line shows
@@ -67,11 +68,14 @@ export type AimPath = {
   view: Sandbox;
   others: Free[];
   v: number[];
+  /** Part 9: the galaxy's hearts, which the aim's stepper reads (a body one swallows ends the line at its rim). */
+  hearts: Heart[];
   stepper: Stepper;
 };
 
 export function newAimPath(): AimPath {
   const aim = newAim(AIM_MOST);
+  const hearts: Heart[] = [];
   return {
     aim,
     path: new Float32Array(3 * AIM_MOST),
@@ -95,7 +99,8 @@ export function newAimPath(): AimPath {
     view: { ...aim.sb },
     others: [],
     v: [0, 0, 0],
-    stepper: makeLiveStepper(),
+    hearts,
+    stepper: makeLiveStepper({ hearts, quiet: true }),
   };
 }
 
@@ -144,6 +149,9 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
   const fresh = !ap.building || ap.bBody !== body || ap.bH !== h || ap.bCount !== count || ap.bStrength !== strength || ap.bLast !== (sb.free.length > 0 ? sb.free[sb.free.length - 1] : null);
   if (fresh && ap.building && ap.bBody === body) ap.whole = false; // what it was flown in changed: the line grows again
   const stepper = sb.stepper === null ? ownStep : ap.stepper;
+  const hearts = heartsOf(galaxy);
+  ap.hearts.length = hearts.length;
+  for (let i = 0; i < hearts.length; i += 1) ap.hearts[i] = hearts[i];
   const t0 = AIM_CLOCK.now();
   let first = fresh;
   do {
@@ -183,7 +191,7 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
     if (r.hit >= 0) ap.bHit = r.hit;
     const edge = galaxy.sb.edge ?? 1500; // where a free body is lost: the galaxy's own (span times 1500), not a fixed 1500
     const lost = Math.abs(mine.x) > edge || Math.abs(mine.y) > edge || Math.abs(mine.z) > edge;
-    if (r.hit >= 0 || lost || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST) {
+    if (r.hit >= 0 || lost || !mine.alive || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST) {
       show(ap, true);
       ap.building = false;
       return;

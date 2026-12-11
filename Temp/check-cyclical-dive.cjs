@@ -103,7 +103,8 @@ S.AUTO.on = false;
 const LENGTH = 60 * 60_000;
 const REAL = C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.3 * LENGTH);
 S.CYCLICAL_CLOCK.now = () => REAL;
-const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, ...changes });
+// (CROWD's dots are its own check's: check-cyclical-crowd-hookup.cjs. Here the galaxies are as they are without them.)
+const omegaValues = (changes = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, ...changes });
 
 // What the far stages switch off for STARFIELDPLUS's older pinned pictures, as Temp/check-starfieldplus.cjs holds them (that
 // check's own way, put back at once; the wrapper itself never touches them: 4).

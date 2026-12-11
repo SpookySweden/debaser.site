@@ -10,7 +10,9 @@ import { HOME_HEART } from './places';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
-import { makeLiveCap } from './live-cap';
+import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdKeep, crowdSub, crowdTie, drawCrowd, newCrowd } from './crowd/hookup';
+import { heartsOf, keepHearts } from './hearts';
+import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
@@ -101,8 +103,8 @@ export type OmegaState = {
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
   edit?: EditLive | null;
   editShut?: boolean;
-  /** Push 6, SCALE: this machine's room for live bodies (`live-cap.ts`), kept across dives, and when this frame's work began (-1: not yet). */
-  cap?: { feed: (ms: number) => number; room: number } | null;
+  /** Push 6, SCALE, and CROWD: this machine's room for live bodies, for the crowd's dots and for its grains awake (`live-cap.ts`), kept across dives, and when this frame's work began (-1: not yet). */
+  cap?: { feed: (ms: number, used: RoomsUsed) => Rooms; room: number; dots: number; light: number } | null;
   workFrom?: number;
   /** Push 7, saved scenes: the page has asked for what the sky holds; and the added body the camera is held on in a loaded one. */
   sceneDue?: boolean;
@@ -318,14 +320,14 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
   // OMEGA-STRUCTURE part 8: HOME gets the islands and its heart (`HOME_ISLANDS`; off, STARFIELDPLUS's own packed layout).
   if (seed === HOME_SEED) {
     const home = homeBuilt(HOME_HEART);
-    if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }));
-    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: OMEGA_ATLAS.of('home'), features }));
+    if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }), seed);
+    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: OMEGA_ATLAS.of('home'), features }), seed);
     STRUCTURE_OF.set(sky, home.structure);
     return sky;
   }
   const { systems, holes, span, structure, portrait } = enterGalaxy(seed);
   // Push 3: aged as it is made (R3), so its first picture already has the dot's own age.
-  const sky = live(newStars(env.w, env.h, { systems, holes, span, portrait, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
+  const sky = live(newStars(env.w, env.h, { systems, holes, span, portrait, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }), seed);
   STRUCTURE_OF.set(sky, structure);
   return sky;
 }
@@ -347,24 +349,48 @@ export const LIVE_MOST = 100;
  */
 export const LIVE_STEP = 50;
 
+/** CROWD's rooms (CROWD.md, "Rooms"): the dots shown, from 900 (a full system) up and down by the same frames. */
+const CROWD_DOTS = { least: 150, most: 3000, step: 150, from: 900 };
+
+const newRooms = (): NonNullable<OmegaState['cap']> => ({
+  feed: makeLiveRooms({ bodies: { least: LIVE_MOST, most: MOST_FREE_EVER, step: LIVE_STEP }, dots: CROWD_DOTS }),
+  room: LIVE_MOST,
+  dots: CROWD_DOTS.from,
+  light: 1200,
+});
+
 function roomWatch(state: OmegaState, galaxy: StarState): void {
   const from = state.workFrom ?? -1;
   state.workFrom = -1;
   const sb = galaxy.sb;
-  state.cap ??= { feed: makeLiveCap({ least: LIVE_MOST, most: MOST_FREE_EVER, step: LIVE_STEP }), room: LIVE_MOST };
-  const cap = state.cap;
+  const cap = (state.cap ??= newRooms());
   const bodies = sb.free.length;
-  if (from >= 0 && bodies >= cap.room - LIVE_STEP && bodies <= cap.room) cap.room = cap.feed(CYCLICAL_CLOCK.perf() - from);
+  const crowd = CROWD_OF.get(galaxy);
+  // The bodies' dial counts a frame only near its own room, the crowd's only near its (`makeLiveRooms`).
+  if (from >= 0) {
+    const rooms = cap.feed(CYCLICAL_CLOCK.perf() - from, { bodies, dots: crowd?.shown ?? 0, light: crowd?.light.count ?? 0 });
+    cap.room = rooms.bodies;
+    cap.dots = rooms.dots;
+    cap.light = rooms.light;
+  }
   sb.mostFree = Math.max(cap.room, bodies);
 }
 
 /**
  * Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap): every
- * free body pulls every other, planets too (`live-step.ts`), up to LIVE_MOST at once.
+ * free body pulls every other, planets too (`live-step.ts`), up to LIVE_MOST at once. Part 9: its heart pulls them too.
+ * CROWD: it has a crowd of its own, whose grains awake follow each substep.
  */
-function live(galaxy: StarState): StarState {
+function live(galaxy: StarState, seed: number): StarState {
+  const crowd = newCrowd(seed);
+  CROWD_OF.set(galaxy, crowd);
+  const gravity = makeLiveStepper({ hearts: heartsOf(galaxy) });
   galaxy.sb.mostFree = LIVE_MOST;
-  galaxy.sb.stepper = makeLiveStepper();
+  galaxy.sb.stepper = (sb, systems, count, h, strength) => {
+    gravity(sb, systems, count, h, strength);
+    crowdSub(crowd, galaxy, h);
+  };
+  galaxy.sb.crash = crowdCrash(crowd, galaxy);
   return galaxy;
 }
 
@@ -471,7 +497,14 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       }
     }
     const gv = galaxyValues(state, values);
+    keepHearts(galaxy);
+    const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
+    if (crowd !== undefined) {
+      if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
+      crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
+    }
     starfieldplusEngine.step(galaxy, gv, env);
+    if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (state.rung === 'in') holdFar(galaxy, gv);
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
@@ -480,7 +513,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
       state.liveS = (state.liveS ?? 0) + 1 / 60;
-      rewindTick(state.rewind, galaxy.sb, state.liveS);
+      if (rewindTick(state.rewind, galaxy.sb, state.liveS) && crowd !== undefined) crowdKeep(crowd);
     }
     if (state.rung === 'galaxy') {
       state.aimPath ??= newAimPath();
@@ -504,7 +537,14 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     paintVeil(state, values, palette, env);
   }
   if (state.rung === 'galaxy') {
-    starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
+    const gv = galaxyValues(state, values);
+    starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
+    const crowd = CROWD_OF.get(galaxy);
+    if (crowd !== undefined) {
+      // Motion off: the one still picture has the whole crowd, not its first moment.
+      if (env.still === true) crowdAfter(crowd, galaxy, gv, { dots: CROWD_DOTS.most, light: crowd.light.room }, 60);
+      drawCrowd(crowd, galaxy, gv, heartsOf(galaxy), pixels, palette);
+    }
     if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
     if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
     roomWatch(state, galaxy);
@@ -675,7 +715,10 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (state.rung !== 'galaxy' || galaxy === null) return;
   // Push 4: `[ < ]` takes what POWERS added back a few seconds (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION) {
-    if (state.rewind !== null && state.rewind !== undefined) rewindBack(state.rewind, galaxy.sb, REWIND_S);
+    if (state.rewind === null || state.rewind === undefined) return;
+    rewindBack(state.rewind, galaxy.sb, REWIND_S);
+    const crowd = CROWD_OF.get(galaxy);
+    if (crowd !== undefined) crowdBack(crowd, galaxy, REWIND_S);
     return;
   }
   if ((action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)) {
@@ -743,6 +786,9 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
+  // CROWD: the grains flying under real gravity now.
+  const light = galaxy === null ? undefined : CROWD_OF.get(galaxy)?.light;
+  if (light !== undefined) out.push({ id: 'galaxy-grains', label: 'GRAINS', value: light.count, most: Math.max(1, light.room), quiet: true });
   const speed = typeof values.time === 'number' ? values.time : 1;
   out.push({ id: 'galaxy-rate', label: 'RATE', value: (values.backwards === true ? -1 : 1) * speed * GALAXY_DAY_S, most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
