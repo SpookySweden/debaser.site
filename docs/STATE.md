@@ -317,7 +317,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   takes that system off its rails into the live sandbox (R4 GONE, every body a free body where it was), so a heavier sun
   pulls harder at once; the camera stays with it while the card is open; `[ RESET ]` puts it back on its rails
   (`edit-live.ts`, words `edit-words.ts`, the page's store `lib/backdrops/card.ts`, `OmegaInspect.tsx`). Check: dive
-  section 13, 9 plants. Next: push 6 (SCALE: gravity on the graphics card, a must).
+  section 13, 9 plants. Push 6 (2026-12-11): the room for live bodies grows by itself from 100 while frames keep 8 / 12 ms
+  (`live-cap.ts`, `roomWatch` in `dive.ts`), and the systems' pull goes through a grid; the graphics-card path stays on
+  `claude/omega-api-scale` (it only pays over 350 bodies, past what the gaming PC's frames carry). Check: dive section 14.
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

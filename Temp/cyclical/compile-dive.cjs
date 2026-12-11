@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(__dirname, 'dive-plant-out');
+const OUT = process.env.CYCLICAL_DIVE_OUT ?? path.join(__dirname, 'dive-plant-out');
 const tsc = spawnSync(
   'npx',
   [

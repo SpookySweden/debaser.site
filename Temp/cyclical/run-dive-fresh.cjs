@@ -4,6 +4,6 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const run = spawnSync(process.execPath, [path.join(__dirname, '..', 'check-cyclical-dive.cjs')], {
   stdio: 'inherit',
-  env: { ...process.env, CYCLICAL_DIVE_OUT: path.join(__dirname, 'dive-plant-out') },
+  env: { ...process.env, CYCLICAL_DIVE_OUT: path.join(__dirname, 'dive-plant-out'), ...(process.argv[2] === 'claims' ? { CYCLICAL_SPEED: 'off' } : {}) },
 });
 process.exit(run.status ?? 1);

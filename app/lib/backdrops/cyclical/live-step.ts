@@ -25,21 +25,32 @@ const REACH = 90;
 const SYS_REACH = 70;
 /** A gone system's place for the pull pass: out of every reach. */
 const FAR = 1e30;
+/** The grid gives way to the plain loop if the systems spread over more cells than this (never in the universe's own size). */
+const MOST_CELLS = 1 << 18;
 
 /**
  * `forces` (CYCLICAL, push 4): how the free bodies' pulls on each other are worked out; all pairs unless given (OMEGA passes
  * octree.ts's `pairsOrOctree`, so past a few hundred bodies a frame stays inside its budget).
  */
-export type LiveStepOptions = { soft?: number; forces?: Forces };
+export type LiveStepOptions = { soft?: number; forces?: Forces; /** The systems' pull through a grid (default true); false runs the plain every-system loop, which gives the same numbers bit for bit. */ grid?: boolean };
 
 export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   const soft = typeof opts.soft === 'number' && opts.soft >= 0 ? opts.soft : 0.05;
   const pairs: Forces = opts.forces ?? allPairs;
+  const useGrid = opts.grid !== false;
   let world: World = newWorld({ soft, cap: 64 });
   let slot = new Int32Array(64); // world index -> index in sb.free
   let sunIdx = new Int32Array(64); // the free suns' world indices, listed each light pass
   let sysAt = new Float64Array(0); // each shown system's place this pass (x, y, z; FAR when gone)
   let onMoving = new Uint8Array(0); // which systems are on sb.moving this call (its `includes` per system was count x count)
+  let cellStart = new Int32Array(0); // the grid: first item of each cell in cellItems
+  let cellFill = new Int32Array(0);
+  let cellItems = new Int32Array(0); // system indices by cell, ascending within a cell
+  let cellOf = new Int32Array(0);
+  let cand = new Int32Array(0); // 0 .. count - 1, for a body with no place
+  let listStart = new Int32Array(0); // per cell: where its candidate list starts in pool (-1: not made this pass)
+  let listLen = new Int32Array(0);
+  let pool = new Int32Array(0); // the candidate lists, one after another
   let pulls = new Float64Array(4 * 8); // moving pullers for systems: x, y, z, m
   const wellAt = { x: 0, y: 0, z: 0 };
   // What the last call's closing pull stood for: if the next call finds exactly this, that pull is the opening pull (half the cost).
@@ -53,8 +64,8 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let seenHow = new Uint8Array(0);
   let seenGrown = new Float32Array(0);
 
-  /** The pull of everything but the free bodies on each free body (suns of systems, the well); fills light when asked. */
-  const outer = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
+  /** Today's loop (every system on every free body), kept as the reference `outerGrid` must equal bit for bit (the `grid: false` option runs it). */
+  const outerAll = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
     const w = world;
     const n = w.n;
     const e2 = 0.25;
@@ -142,6 +153,210 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       w.ay[i] += ay;
       w.az[i] += az;
     }
+  };
+
+  /**
+   * The pull of everything but the free bodies on each free body (suns of systems, the well); fills light when asked.
+   * CYCLICAL scale: the systems are bucketed once a pass in cells of REACH on x/z, and a body visits only its own cell and the
+   * eight round it (a system farther than REACH on x or z is skipped anyway), so the cost is bodies x a handful, not bodies x
+   * every system. The same numbers as outerAll, bit for bit.
+   */
+  const outerGrid = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
+    const w = world;
+    const n = w.n;
+    const e2 = 0.25;
+    const well = sb.well;
+    // CYCLICAL, push 4 (speed, the same numbers): each system's place read once a pass (a gone one far out of every reach),
+    // and the free suns listed once, so the light pass is not every pair of bodies.
+    if (sysAt.length < count * 3) sysAt = new Float64Array(count * 3);
+    for (let k = 0; k < count; k += 1) {
+      const gone = sb.how[k] === GONE;
+      const system = systems[k];
+      sysAt[k * 3] = gone ? FAR : system.x + sb.off[k * 3];
+      sysAt[k * 3 + 1] = gone ? FAR : system.y + sb.off[k * 3 + 1];
+      sysAt[k * 3 + 2] = gone ? FAR : system.z + sb.off[k * 3 + 2];
+    }
+    // ---- the grid: counting sort of the shown systems into cells, ascending system index within a cell ----
+    let minCx = Infinity;
+    let maxCx = -Infinity;
+    let minCz = Infinity;
+    let maxCz = -Infinity;
+    let finite = true;
+    for (let k = 0; k < count; k += 1) {
+      if (sb.how[k] === GONE) continue;
+      const sx = sysAt[k * 3];
+      const sz = sysAt[k * 3 + 2];
+      if (sx - sx !== 0 || sz - sz !== 0 || sysAt[k * 3 + 1] - sysAt[k * 3 + 1] !== 0) {
+        finite = false;
+        break;
+      }
+      const cx = Math.floor(sx / REACH);
+      const cz = Math.floor(sz / REACH);
+      if (cx < minCx) minCx = cx;
+      if (cx > maxCx) maxCx = cx;
+      if (cz < minCz) minCz = cz;
+      if (cz > maxCz) maxCz = cz;
+    }
+    if (!finite) return outerAll(sb, systems, count, strength, light);
+    const nx = maxCx >= minCx ? maxCx - minCx + 1 : 0;
+    const nz = maxCz >= minCz ? maxCz - minCz + 1 : 0;
+    if ((nx + 2) * (nz + 2) > MOST_CELLS) return outerAll(sb, systems, count, strength, light);
+    if (cellStart.length < nx * nz + 1) cellStart = new Int32Array(nx * nz + 1);
+    if (cellItems.length < count) {
+      cellItems = new Int32Array(count);
+      cellOf = new Int32Array(count);
+    }
+    if (cand.length < count) cand = new Int32Array(count);
+    cellStart.fill(0, 0, nx * nz + 1);
+    for (let k = 0; k < count; k += 1) {
+      if (sb.how[k] === GONE) {
+        cellOf[k] = -1;
+        continue;
+      }
+      const c = (Math.floor(sysAt[k * 3 + 2] / REACH) - minCz) * nx + (Math.floor(sysAt[k * 3] / REACH) - minCx);
+      cellOf[k] = c;
+      cellStart[c + 1] += 1;
+    }
+    for (let c = 0; c < nx * nz; c += 1) cellStart[c + 1] += cellStart[c];
+    if (cellFill.length < nx * nz) cellFill = new Int32Array(nx * nz);
+    for (let c = 0; c < nx * nz; c += 1) cellFill[c] = cellStart[c];
+    for (let k = 0; k < count; k += 1) if (cellOf[k] >= 0) cellItems[cellFill[cellOf[k]]++] = k;
+    // Each cell's candidate list (its block of nine cells, ascending system index) is made the first time a body needs it
+    // this pass and shared by every body in that cell. The cells run one past the systems' own on every side.
+    const ex = nx + 2;
+    const ez = nz + 2;
+    if (listStart.length < ex * ez) {
+      listStart = new Int32Array(ex * ez);
+      listLen = new Int32Array(ex * ez);
+    }
+    listStart.fill(-1, 0, ex * ez);
+    let poolUsed = 0;
+    let suns = 0;
+    if (light) for (let j = 0; j < n; j += 1) if (w.kind[j] === SUN) sunIdx[suns++] = j;
+    for (let i = 0; i < n; i += 1) {
+      const b = sb.free[slot[i]];
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
+      let hardest = 0;
+      let lx = 0;
+      let ly = 0;
+      let lz = 0;
+      const bx = w.x[i];
+      const by = w.y[i];
+      const bz = w.z[i];
+      // The candidates: the systems in this body's cell and the eight round it, in ascending system index (so every sum is
+      // taken in the order outerAll takes it). A body with no place (NaN) takes every system, as outerAll does.
+      let src = pool;
+      let off = 0;
+      let nc = 0;
+      if (bx - bx === 0 && bz - bz === 0) {
+        const gx = Math.floor(bx / REACH) - minCx;
+        const gz = Math.floor(bz / REACH) - minCz;
+        if (gx >= -1 && gx <= nx && gz >= -1 && gz <= nz) {
+          const key = (gz + 1) * ex + gx + 1;
+          if (listStart[key] < 0) {
+            if (pool.length < poolUsed + count) {
+              const grown = new Int32Array(Math.max(pool.length * 2, poolUsed + count));
+              grown.set(pool);
+              pool = grown;
+            }
+            let made = 0;
+            for (let cz = gz - 1; cz <= gz + 1; cz += 1) {
+              if (cz < 0 || cz >= nz) continue;
+              for (let cx = gx - 1; cx <= gx + 1; cx += 1) {
+                if (cx < 0 || cx >= nx) continue;
+                const cell = cz * nx + cx;
+                for (let p = cellStart[cell]; p < cellStart[cell + 1]; p += 1) pool[poolUsed + made++] = cellItems[p];
+              }
+            }
+            for (let p = 1; p < made; p += 1) {
+              const v = pool[poolUsed + p];
+              let q = p - 1;
+              while (q >= 0 && pool[poolUsed + q] > v) {
+                pool[poolUsed + q + 1] = pool[poolUsed + q];
+                q -= 1;
+              }
+              pool[poolUsed + q + 1] = v;
+            }
+            listStart[key] = poolUsed;
+            listLen[key] = made;
+            poolUsed += made;
+          }
+          src = pool;
+          off = listStart[key];
+          nc = listLen[key];
+        }
+      } else {
+        for (let k = 0; k < count; k += 1) cand[k] = k;
+        src = cand;
+        nc = count;
+      }
+      for (let c = 0; c < nc; c += 1) {
+        const k = src[off + c];
+        const dx = sysAt[k * 3] - bx;
+        const dz = sysAt[k * 3 + 2] - bz;
+        if (dx > REACH || dx < -REACH || dz > REACH || dz < -REACH) continue;
+        const dy = sysAt[k * 3 + 1] - by;
+        const r2 = dx * dx + dy * dy + dz * dz + e2;
+        if (r2 > REACH * REACH) continue;
+        const d = Math.sqrt(r2);
+        const a = (G * massOf(sb, systems[k], k)) / (r2 * d);
+        ax += dx * a;
+        ay += dy * a;
+        az += dz * a;
+        if (a * d > hardest) {
+          hardest = a * d;
+          lx = dx / d;
+          ly = dy / d;
+          lz = dz / d;
+        }
+      }
+      if (well !== null) {
+        const dx = well.x - bx;
+        const dy = well.y - by;
+        const dz = well.z - bz;
+        const r2 = dx * dx + dy * dy + dz * dz + e2;
+        if (r2 >= 0.3) {
+          const a = (G * 45 * strength) / (r2 * Math.sqrt(r2));
+          ax += dx * a;
+          ay += dy * a;
+          az += dz * a;
+        }
+      }
+      if (light) {
+        // A free sun is a light too: the hardest pull of any light.
+        for (let s = 0; s < suns; s += 1) {
+          const j = sunIdx[s];
+          if (j === i) continue;
+          const dx = w.x[j] - bx;
+          const dy = w.y[j] - by;
+          const dz = w.z[j] - bz;
+          const r2 = dx * dx + dy * dy + dz * dz + e2;
+          const d = Math.sqrt(r2);
+          const a = (G * w.m[j]) / (r2 * d);
+          if (a * d > hardest) {
+            hardest = a * d;
+            lx = dx / d;
+            ly = dy / d;
+            lz = dz / d;
+          }
+        }
+        if (hardest > 0) {
+          b.lx = lx;
+          b.ly = ly;
+          b.lz = lz;
+        }
+      }
+      w.ax[i] += ax;
+      w.ay[i] += ay;
+      w.az[i] += az;
+    }
+  };
+
+  const outer = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {
+    if (useGrid) outerGrid(sb, systems, count, strength, light);
+    else outerAll(sb, systems, count, strength, light);
   };
 
   const accelerate = (sb: Sandbox, systems: readonly StarSystem[], count: number, strength: number, light: boolean): void => {

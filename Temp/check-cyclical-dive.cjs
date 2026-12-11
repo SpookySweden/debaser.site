@@ -33,6 +33,8 @@
  *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
  *  13. push 5, EDIT: a press on a body opens its card; a row set takes its system off its rails into the live sandbox (the sun as
  *      heavy as the card says, its planets still going round); a planet made a hole is one; RESET; an added body's own card.
+ *  14. push 6, SCALE: a galaxy's room for live bodies grows while the frames of a full galaxy are quick, to what they can
+ *      carry, and comes back down (taking no body away) when they are not; never under LIVE_MOST; kept across dives.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -532,7 +534,9 @@ const settled = (state, values, env, most = 200) => {
   const sorted = [...times].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
   console.log(`  hand-over at ${W} x ${H} cells: median ${sorted[Math.floor(sorted.length / 2)].toFixed(2)} ms, 95th ${p95.toFixed(2)} ms, worst ${sorted.at(-1).toFixed(2)} ms`);
-  ok(p95 < 12, `the hand-over's frames inside 12 ms (95th ${p95.toFixed(2)} ms)`);
+  // CYCLICAL_SPEED=off (a run beside other work, when the claims are wanted and not the speed): said, not held.
+  if (process.env.CYCLICAL_SPEED === 'off') console.log('  SPEED NOT HELD (CYCLICAL_SPEED=off)');
+  else ok(p95 < 12, `the hand-over's frames inside 12 ms (95th ${p95.toFixed(2)} ms)`);
 }
 
 /* ------------------------------------------------------------------ 4. STARFIELDPLUS's atlas left alone */
@@ -1316,6 +1320,82 @@ const settled = (state, values, env, most = 200) => {
   ok(added.alive && Math.abs(added.m - m0) < 1e-12, 'RESET puts the added body back as its card found it');
   engine.action(state, EW.EDIT_CLOSE, v, env);
   ok(state.edit === null && engine.card(state, v, env) === null && engine.card(state, v, env) === undefined, 'closed: the page is told once');
+}
+
+// 14. Push 6, SCALE: the room for live bodies (`sb.mostFree`) grows LIVE_STEP at a time while a full galaxy's frames keep
+// median 8 ms (on a clock of the check's own: a frame's work costs what its bodies are said to), to the count they can
+// carry and no further; an empty galaxy's quick frames say nothing; slow frames bring it down without taking a body away,
+// never under LIVE_MOST; what the machine showed is kept across dives; the LIVE reading gives the room.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const realPerf = S.CYCLICAL_CLOCK.perf;
+  let clock = 1000;
+  S.CYCLICAL_CLOCK.perf = () => clock;
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  const sb = () => state.galaxy.sb;
+  const px14 = new Uint32Array(w * h);
+  const frames = (n, cost, top) => {
+    for (let k = 0; k < n; k += 1) {
+      engine.step(state, v, env);
+      clock += cost(sb().free.length);
+      engine.render(state, v, px14, palette, env);
+      clock += 8; // the rest until the next frame: not this background's work
+      if (top) while (sb().free.length < sb().mostFree) lay();
+    }
+  };
+  let laid = 0;
+  const lay = () => {
+    laid += 1;
+    PW.addFree(sb(), PW.PLANET, { x: -1400 + (laid % 70) * 40, y: -1400 + Math.floor((laid % 4900) / 70) * 40, z: 1400 }, { x: 0, y: 0, z: 0 }, 0.02, 0.2, 0.5, 0);
+  };
+  frames(900, () => 7, false);
+  ok(sb().mostFree === O.LIVE_MOST, `an empty galaxy's quick frames leave the room at ${O.LIVE_MOST} (${sb().mostFree})`);
+  while (sb().free.length < O.LIVE_MOST) lay();
+  // 7.5 ms up to 200 bodies, 9 over: it may try 250, and comes back.
+  const curve = (n) => (n <= 200 ? 7.5 : 9);
+  frames(450, curve, true);
+  ok(sb().mostFree === O.LIVE_MOST + O.LIVE_STEP, `3 s of a full galaxy's quick work: one step more room (${sb().mostFree})`);
+  let most = 0;
+  for (let k = 0; k < 16; k += 1) {
+    frames(100, curve, true);
+    most = Math.max(most, sb().mostFree);
+  }
+  ok(most > 200 && most <= 251, `it climbs to what the frames carry, and tries one step past it (${most})`);
+  // The step past it came back: the room is down again, the bodies stay, and one more takes the oldest's place.
+  const before = sb().free.length;
+  const room0 = state.cap.room;
+  ok(room0 === 200 && before === 250, `the step that cost too much comes back (${room0}), taking no body away (${before})`);
+  const oldest = sb().free[0];
+  lay();
+  ok(sb().free.length === before && sb().free[0] !== oldest, `a new one takes the oldest's place (${sb().free.length})`);
+  const reading = engine.meters(state, v, env).find((r) => r.id === 'galaxy-live');
+  ok(reading.value === before && reading.most === sb().mostFree, `LIVE reads ${reading.value} of ${reading.most}`);
+  // Slow now, with as many as the room holds: down a step.
+  sb().free.length = room0;
+  frames(60, () => 20, false);
+  ok(state.cap.room === room0 - O.LIVE_STEP && sb().free.length === room0, `slow frames bring the room down (${room0} to ${state.cap.room}, ${sb().free.length} bodies)`);
+  // Out and into another galaxy: the same machine, the same room.
+  const room = state.cap.room;
+  for (let k = 0; k < 3 && state.rung === 'galaxy'; k += 1) engine.action(state, 'wide', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'cosmos', `out on the web (${state.rung})`);
+  S.centreOnDot(state.cosmos, dot + 1, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  frames(2, () => 5, false);
+  ok(state.rung === 'galaxy' && sb().free.length < room && room > O.LIVE_MOST && sb().mostFree === room, `the room is the machine's, kept across dives (${room}, ${sb().mostFree})`);
+  // Never under LIVE_MOST, however slow.
+  while (sb().free.length < O.LIVE_MOST) lay();
+  frames(400, () => 40, false);
+  ok(state.cap.room === O.LIVE_MOST, `never under ${O.LIVE_MOST} (${state.cap.room})`);
+  S.CYCLICAL_CLOCK.perf = realPerf;
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

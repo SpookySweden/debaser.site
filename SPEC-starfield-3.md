@@ -764,6 +764,24 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   free body and put back by RESET; closed, the page told once). Plants (`mutate-dive`): 9 for section 13, each red.
   `check-cyclical-edit` green. Not seen in a browser (the card is the API lane's, checked there by its own check).
 
+### Push 6: SCALE, a galaxy's room for live bodies (2026-12-11, CYCLICAL)
+- **What Luke sees.** Fill a galaxy with what POWERS adds, and on a machine that has the speed to spare it holds more than
+  100 at once: the room grows by 50 at a time while the frames stay quick, and comes back when they don't. SERVER stays at
+  about 100; the gaming PC has shown speed for about 300. Nothing is taken away when the room comes down: until they are
+  fewer, a new body takes the oldest's place. The label's LIVE count is as before.
+- **How.** Two pieces of the API lane's (`claude/omega-api-scale`): the systems' pull on loose bodies goes through a grid
+  (`live-step.ts`, the same numbers bit for bit), and the cap (`live-cap.ts`, PORTABLE: LIVECAP). Wired in `dive.ts`
+  (`roomWatch`): it is fed each frame's WORK (from the frame's first step to the end of its picture, not the wait between
+  frames), the house budget its line (median 8 ms, 95th 12), only while the galaxy is within 50 of its room (an empty
+  galaxy's quick frames say nothing). It starts at LIVE_MOST (100), never goes under it, and is the machine's: kept across
+  dives.
+- **The graphics card, not wired** (coordinator-1211's ruling: only if the cap reaches 400 live on the gaming PC). Measured
+  there (whole frame): about 285 live 7.5 to 9.6 ms, 433 live 15.8, so the cap stops at about 300, and under 350 the card path
+  costs 2 to 3 ms more than it saves. It waits on `claude/omega-api-scale` (`card-forces.ts`). Most of a crowded frame
+  is STARFIELDPLUS's own meeting test and the drawing.
+- **Proof.** `check-cyclical-scale` (the grid bit-identical over 2,000 calls; the cap's rules), `check-cyclical-dive`
+  section 14 (10 claims, its own clock: no machine's speed in them), 6 plants, each red.
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

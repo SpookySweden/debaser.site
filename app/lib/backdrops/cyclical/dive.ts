@@ -1,5 +1,6 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
+import { MOST_FREE_EVER } from '../starfieldplus/powers';
 import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
@@ -7,6 +8,7 @@ import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } fro
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { cardLive, editLive, holdCamera, letCameraGo, openEdit, resetLive, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
+import { makeLiveCap } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
@@ -14,7 +16,7 @@ import { phaseLayer } from './phase-layer';
 import { SCALES } from './readout';
 import { readSandboxAction, REWIND_ACTION, REWIND_S } from './sandbox';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
-import { cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
+import { CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
@@ -95,6 +97,9 @@ export type OmegaState = {
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
   edit?: EditLive | null;
   editShut?: boolean;
+  /** Push 6, SCALE: this machine's room for live bodies (`live-cap.ts`), kept across dives, and when this frame's work began (-1: not yet). */
+  cap?: { feed: (ms: number) => number; room: number } | null;
+  workFrom?: number;
 };
 
 /** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
@@ -299,11 +304,31 @@ export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState 
 
 /**
  * Push 4: how many bodies POWERS may add to an OMEGA galaxy at once (STARFIELDPLUS's own: 160, which pull nothing between
- * them; R4's `mostFree`). 100 live bodies on the CPU path, every pair pulling; more with the card path (gpu-gravity.ts, not
- * wired yet). coordinator-1206's rule: the largest count whose whole frame (step and drawing, in a visit, holding a body and
- * not) keeps median 8 ms and 95th 12 on SERVER: 100 does (7.9 / 9.4), 125 does not (8.4).
+ * them; R4's `mostFree`), before a machine shows it can carry more (LIVE_STEP). coordinator-1206's rule: the largest count
+ * whose whole frame (step and drawing, in a visit, holding a body and not) keeps median 8 ms and 95th 12 on SERVER: 100 does
+ * (7.9 / 9.4), 125 does not (8.4).
  */
 export const LIVE_MOST = 100;
+
+/**
+ * Push 6, SCALE: the room grows by itself (`live-cap.ts`, PORTABLE: LIVECAP), LIVE_STEP bodies at a time, while whole frames'
+ * work (from the frame's first step to the end of its picture) keeps median 8 ms and 95th 12, and comes back down when it
+ * does not; never under LIVE_MOST. Only a galaxy near its room (within LIVE_STEP of it) says anything about what one more
+ * step would cost, so only its frames count. The room coming down takes no body away: until they are fewer, a new one takes
+ * the oldest's place.
+ */
+export const LIVE_STEP = 50;
+
+function roomWatch(state: OmegaState, galaxy: StarState): void {
+  const from = state.workFrom ?? -1;
+  state.workFrom = -1;
+  const sb = galaxy.sb;
+  state.cap ??= { feed: makeLiveCap({ least: LIVE_MOST, most: MOST_FREE_EVER, step: LIVE_STEP }), room: LIVE_MOST };
+  const cap = state.cap;
+  const bodies = sb.free.length;
+  if (from >= 0 && bodies >= cap.room - LIVE_STEP && bodies <= cap.room) cap.room = cap.feed(CYCLICAL_CLOCK.perf() - from);
+  sb.mostFree = Math.max(cap.room, bodies);
+}
 
 /**
  * Push 4: an OMEGA galaxy's POWERS made live (R4, per state: STARFIELDPLUS's own states keep their own step and cap): every
@@ -399,6 +424,9 @@ function settle(state: OmegaState): void {
 }
 
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
+  // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
+  if (state.rung !== 'galaxy') state.workFrom = -1;
+  else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
   if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, env);
   if (state.rung === 'cosmos') lookAhead(state, env);
@@ -449,6 +477,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
     if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
     if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
+    roomWatch(state, galaxy);
     return;
   }
   if (state.under === null || state.under.length !== pixels.length) state.under = new Uint32Array(pixels.length);

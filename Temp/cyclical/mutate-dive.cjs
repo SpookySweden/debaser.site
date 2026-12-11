@@ -123,15 +123,25 @@ const PLANTS = [
   { name: 'EDIT: a planet as heavy as its card, not its pull', file: EDIT, from: 'const pullOfBody = (b) => (kindOf(b) === powers_1.PLANET ? planetPull(b) : b.m);', to: 'const pullOfBody = (b) => b.m;' },
   { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
   { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },
+  // Push 6, SCALE (section 14).
+  { name: 'SCALE: an empty galaxy raises the room', file: DIVE, from: 'bodies >= cap.room - exports.LIVE_STEP && bodies <= cap.room', to: 'true' },
+  { name: 'SCALE: the room never grows', file: DIVE, from: /cap\.room = cap\.feed\(/, to: 'cap.feed(' },
+  { name: 'SCALE: the wait between frames counted as work', file: DIVE, from: /const from = state\.workFrom \?\? -1;\s*state\.workFrom = -1;/, to: 'const from = state.workFrom ?? -1; state.workFrom = sim_2.CYCLICAL_CLOCK.perf();' },
+  { name: 'SCALE: the room not given to the galaxy', file: DIVE, from: 'sb.mostFree = Math.max(cap.room, bodies);', to: '' },
+  { name: 'SCALE: the room coming down takes bodies', file: DIVE, from: 'sb.mostFree = Math.max(cap.room, bodies);', to: 'sb.mostFree = cap.room;' },
+  { name: 'SCALE: the room starts again at each dive', file: DIVE, from: 'state.liveS = 0;', to: 'state.liveS = 0; state.cap = null;' },
 ];
 
 const has = (text, from) => (typeof from === 'string' ? text.includes(from) : from.test(text));
 const swap = (text, from, to) => (typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, to));
 let bad = 0;
+let ran = 0;
+// The speed claim is left out (CYCLICAL_SPEED=off): a busy machine's slow frame must not count as a plant caught.
 // MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
 const ONLY = process.env.MUTATE_ONLY ?? process.argv[2];
 // (several, split by `|`).
 for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o)))) {
+  ran += 1;
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');
   if (!has(original, plant.from)) {
@@ -142,7 +152,7 @@ for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').s
   try {
     fs.writeFileSync(file, swap(original, plant.from, plant.to));
     const t0 = Date.now();
-    const run = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 5 * 60_000, env: { ...process.env, CYCLICAL_DIVE_OUT: OUT } });
+    const run = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 5 * 60_000, env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT } });
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     if (run.error !== undefined || run.signal !== null) {
       bad += 1;
@@ -156,10 +166,10 @@ for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').s
     fs.writeFileSync(file, original);
   }
 }
-const clean = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CYCLICAL_DIVE_OUT: OUT } });
+const clean = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT } });
 if (clean.status !== 0) {
   bad += 1;
   console.log(`the unplanted compile fails: ${clean.stderr.slice(0, 300)}`);
 }
-console.log(bad === 0 ? `mutate-dive: every plant (${PLANTS.length}) turned the check red; unplanted it is green` : `mutate-dive: ${bad} plant(s) not caught`);
+console.log(bad === 0 ? `mutate-dive: every plant run (${ran}, of ${PLANTS.length}) turned the check red; unplanted it is green` : `mutate-dive: ${bad} plant(s) not caught`);
 process.exit(bad === 0 ? 0 : 1);
