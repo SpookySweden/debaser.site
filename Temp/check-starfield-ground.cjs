@@ -320,7 +320,7 @@ function claims(root) {
 const FAULTS = [
   ['haze on an airless world', /const farHaze = [^;]*;/, () => 'const farHaze = 0.7;'],
   ['no haze at all', /const farHaze = /, () => 'const farHaze = 0 * '],
-  ['haze from underfoot', /HAZE_FROM = 0\.35;/, () => 'HAZE_FROM = -2;'],
+  ['haze from underfoot', /HAZE_FROM = 0.3;/, () => 'HAZE_FROM = -2;'],
   ['the sky never covers what is behind it by day', /SKY_OVER = 0\.3;/, () => 'SKY_OVER = 9;'],
   ['the sky covers what is behind it by night too', /SKY_UNDER = 0\.2;/, () => 'SKY_UNDER = -9;'],
   ['the sun cut off by the air', /const nearSun = \(x, y\) => sunR > 0/, () => 'const nearSun = (x, y) => sunR > 1e9'],
