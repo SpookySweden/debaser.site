@@ -42,6 +42,8 @@ export const DAY_TURN = 0.08;
 export const WARM = 1000;
 /** Steps all the grids may take in one frame together (a new grid catches up over a few frames). */
 export const STEPS_A_FRAME = 24;
+/** OMEGA's: its first seconds at a system are drawn with more going on (its weather shows a second or two later). */
+export const STEPS_A_FRAME_OMEGA = 8;
 /** Air this thick (a share of the radius) or thicker counts as thick as any (as `air.ts` fills its sky). */
 const AIR_FULL = 0.017;
 
@@ -387,16 +389,16 @@ export const makeWeather = (): Weather => ({ system: -1, grids: new Map() });
 
 /**
  * Keeps the system visited's grids up to the clock: every planet of it with air gets a grid (the planet followed first),
- * warmed up from the rule, all stepping together at most `STEPS_A_FRAME` steps a frame. Leaving the system drops them.
+ * warmed up from the rule, all stepping together at most `most` steps a frame. Leaving the system drops them.
  */
-export function stepWeather(weather: Weather, systems: readonly StarSystem[], system: number, followed: number, time: number): void {
+export function stepWeather(weather: Weather, systems: readonly StarSystem[], system: number, followed: number, time: number, most = STEPS_A_FRAME): void {
   if (system !== weather.system) {
     weather.grids.clear();
     weather.system = system;
   }
   if (system < 0) return;
   const planets = systems[system]?.planets.length ?? 0;
-  let budget = STEPS_A_FRAME;
+  let budget = most;
   const order: number[] = [];
   if (followed >= 0 && followed < planets) order.push(followed);
   for (let p = 0; p < planets; p += 1) if (p !== followed) order.push(p);

@@ -15,8 +15,8 @@ import { seeded } from './universe';
 
 /** A sun bigger than this (radius in cells) gets a surface; a planet bigger than this gets bands or patches, and rings three. */
 export const CLOSE = { sun: 8, planet: 5 };
-/** OMEGA's suns close up burn (`sunBurn`); off, they are STARFIELDPLUS's, for the checks that hold OMEGA's picture to its dot for dot. */
-export const BURN = { on: true };
+/** OMEGA's suns close up burn (`sunBurn`); off, they are STARFIELDPLUS's, for the checks that hold OMEGA's picture to its dot for dot (`cover`: that nothing is drawn where the planet followed covers it). */
+export const BURN = { on: true, cover: true };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -87,6 +87,8 @@ function makeSunMap(): void {
     return [q * Math.cos(a), z, q * Math.sin(a)];
   };
   const centres = Array.from({ length: 48 }, () => ({ at: point(), tone: Math.floor(random() * 3) }));
+  // Their places in one flat row: read for every cell of the map (6 million times), they are a tenth of the wait as that.
+  const places = Float64Array.from(centres.flatMap((centre) => centre.at));
   // Two or three big dark spots, in the middle latitudes.
   const spots = Array.from({ length: 3 }, () => {
     const lon = random() * Math.PI * 2;
@@ -95,14 +97,19 @@ function makeSunMap(): void {
   });
   for (let y = 0; y < SUN_H; y += 1) {
     for (let x = 0; x < SUN_W; x += 1) {
-      const [px, py, pz] = sphereAt(x, y);
+      const spot = sphereAt(x, y);
+      const px = spot[0], py = spot[1], pz = spot[2];
       // The nearest two centres: the nearest gives the shape, a near tie draws the seam between them.
-      let [best, next, tone] = [-2, -2, 0];
-      for (const centre of centres) {
-        const dot = px * centre.at[0] + py * centre.at[1] + pz * centre.at[2];
-        if (dot > best) [next, best, tone] = [best, dot, centre.tone];
-        else if (dot > next) next = dot;
+      let best = -2, next = -2, nearest = 0;
+      for (let c = 0; c < places.length; c += 3) {
+        const dot = px * places[c] + py * places[c + 1] + pz * places[c + 2];
+        if (dot > best) {
+          next = best;
+          best = dot;
+          nearest = c;
+        } else if (dot > next) next = dot;
       }
+      const tone = centres[nearest / 3].tone;
       let value = best - next < 0.008 ? tone | SEAM : tone;
       if (spots.some((spot) => px * spot.at[0] + py * spot.at[1] + pz * spot.at[2] > spot.size)) value = SPOT;
       sunMap[y * SUN_W + x] = value;
@@ -301,6 +308,8 @@ const apart = (a: number, b: number): number => Math.abs((a & 255) - (b & 255)) 
 /** How long the flames are along the row being drawn (`sunBurn`): -1 where not worked out yet. */
 let flameRow = new Float32Array(512);
 let flameNext = new Float32Array(512);
+/** The cells of each row that something in front covers whole: from the first to the last of them (none: the last before the first). */
+export type Cover = { from: Int32Array; to: Int32Array };
 const BURN_TONES = 6;
 const burn = new Uint32Array(BURN_TONES);
 const flame = new Uint32Array(4);
@@ -310,9 +319,10 @@ const flame = new Uint32Array(4);
  * tones, white-hot in the middle and cooling to a dark edge, mottled: clumps of hotter and cooler, their edges as ragged as
  * they fall, boiling slowly as it turns. Round it a corona of flames licking outward, solid against the edge and thinning
  * into the dark in a dither. A pale or yellow sun cools toward `warm` (the theme's orange); any other deepens in its own
- * colour. `glow` (the GLOW knob) is how far the corona reaches: none at 0.
+ * colour. `glow` (the GLOW knob) is how far the corona reaches: none at 0. `cover`: the cells of each row that what is drawn
+ * over it next covers whole (from, to; none where to is before from), which are left as they are.
  */
-export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, glow: number, colour: number, core: number, warm: number, clock: number, which: number): void {
+export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, glow: number, colour: number, core: number, warm: number, clock: number, which: number, cover?: Cover): void {
   const black = pixel(0, 0, 0);
   const [cr, cg, cb] = [colour & 255, (colour >>> 8) & 255, (colour >>> 16) & 255];
   const pale = Math.min(cr, cg, cb) >= 140;
@@ -351,7 +361,7 @@ export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, c
   const gap = r >= 36 ? 4 : r >= 18 ? 2 : 1;
   const churn = 0.3 + 0.4 * grown;
   // The flames' lengths likewise, every few cells of every few rows, blended between.
-  const block = r >= 40 ? 3 : r >= 20 ? 2 : 1;
+  const block = r >= 100 ? 5 : r >= 70 ? 4 : r >= 40 ? 3 : r >= 20 ? 2 : 1;
   if (flameRow.length < w + 8) [flameRow, flameNext] = [new Float32Array(w + 8), new Float32Array(w + 8)];
   flameNext.fill(-1);
   const flameAt = (x: number, y: number): number => {
@@ -384,8 +394,16 @@ export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, c
     const half = ddy * ddy < rr ? Math.sqrt(rr - ddy * ddy) : -1;
     const from = half < 0 ? x1 + 1 : Math.max(x0, Math.ceil(cx - half - 0.5));
     const to = half < 0 ? x1 : Math.min(x1, Math.floor(cx + half - 0.5));
+    const hidFrom = cover === undefined ? 0 : cover.from[y];
+    const hidTo = cover === undefined ? -1 : cover.to[y];
     let next = from <= to ? clumpAt(from) : 0;
     for (let x = from; x <= to; ) {
+      if (x >= hidFrom && x + gap <= hidTo + 1) {
+        // On past what is covered, in whole steps, so the clumps beyond it fall where they always do.
+        x += Math.floor((hidTo + 1 - x) / gap) * gap;
+        if (x <= to) next = clumpAt(x);
+        continue;
+      }
       const last = Math.min(to + 1, x + gap);
       const a = next;
       next = clumpAt(Math.min(last, to));
@@ -406,8 +424,12 @@ export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, c
     }
     let [until, right, step, long, was] = [-1, 0, 0, 0, 0];
     for (let x = x0; x <= x1; x += 1) {
-      if (x === from && from <= to) {
+      if (x >= from && x <= to) {
         x = to;
+        continue;
+      }
+      if (x >= hidFrom && x < hidTo) {
+        x = hidTo;
         continue;
       }
       const ddx = x + 0.5 - cx;
@@ -434,10 +456,8 @@ export function sunBurn(pixels: Uint32Array, w: number, h: number, cx: number, c
         lit += Math.max(0, 1 - (d - r) / (reach * long));
       }
       if (lit <= bayer) continue;
-      const tone = flame[lit > 1.05 ? 0 : lit > 0.75 ? 1 : lit > 0.36 ? 2 : 3];
-      const under = pixels[row + x];
-      // Lit, it covers the faint dust and far stars behind it (no holes in it); brighter things stay.
-      if (under === 0 || (lit > 0.6 && shineOf(under) < shineOf(tone))) pixels[row + x] = tone;
+      // A flame covers all that was drawn behind it, whatever its light (a galaxy, a black hole's ring); the haze, nothing.
+      if (lit > 0.36 || pixels[row + x] === 0) pixels[row + x] = flame[lit > 1.05 ? 0 : lit > 0.75 ? 1 : lit > 0.36 ? 2 : 3];
     }
   }
 }

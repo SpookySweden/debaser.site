@@ -695,6 +695,171 @@ const size = 0.5 + 0.5 * V.size;
   }
 }
 
+/* ---- 8. WHAT IS BEHIND IS DRAWN BEHIND: A MOON UNDER THE HORIZON, THE SKY BEHIND A SUN'S FLAMES, A SUN BEHIND THE PLANET */
+{
+  const still = envAt(null);
+  const mid = envAt(W / 2, H / 2);
+  const clear = { ...V, afterglow: 0, twinkle: 0, size: 5 };
+  const living = () => ST.newStars(W, H, { atlas: null, features: { terrain: true } });
+  const landing = (system) => system.planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.a * (1 - q.e) > system.radius * 4);
+  const worlds = [];
+  for (let k = 3, all = omega().systems; k < V.systems && worlds.length < 4; k += 9) if (landing(all[k]) >= 0) worlds.push([k, landing(all[k])]);
+  // (The planets with a moon of their own: one you can land on has to be this big for that.)
+  const moony = [];
+  for (let k = 0, all = omega().systems; k < V.systems && moony.length < 4; k += 1) {
+    const p = all[k].planets.findIndex((q, i) => i < V.planets && q.radius <= 0.36 && q.moons.length > 0 && q.a * (1 - q.e) > all[k].radius * 4);
+    if (p >= 0) moony.push([k, p]);
+  }
+  ok(moony.length === 4, `enough planets to land on with a moon (${moony.length})`);
+  const low = (state, to) => {
+    for (let n = 0; n < 900 && (ST.terrainAway(state) ?? 9) > to; n += 1) {
+      if (n % 6 === 0) engine.action(state, 'wheel-in', clear, mid);
+      run(state, mid, 1, clear);
+    }
+    run(state, still, 30, clear);
+  };
+  const shot = (state) => {
+    engine.render(state, clear, pixels, palette, still);
+    return pixels.slice();
+  };
+
+  // A MOON: put all round the planet, at its nearest rail and farther; none of it over the ground it is behind.
+  let hidden = 0;
+  let over = 0;
+  let shown = 0;
+  let most = 0;
+  for (const [k, p] of moony) {
+    const state = living();
+    state.systems = state.systems.slice();
+    state.systems[k] = { ...state.systems[k], planets: state.systems[k].planets.map((q) => ({ ...q, moons: [] })) };
+    ST.goTo(state, k, clear, p);
+    run(state, mid, 220, clear);
+    const planet = state.systems[k].planets[p];
+    for (const to of [1.4, 1.01]) {
+      low(state, to);
+      // (The ground grows finer for a while after the camera stops: what changes of itself is no moon's.)
+      let bare = shot(state);
+      for (let n = 0, calm = 0; n < 400 && calm < 12; n += 1) {
+        const next = shot(state);
+        calm = next.every((v, i) => v === bare[i]) ? calm + 1 : 0;
+        bare = next;
+      }
+      const spot = { x: 0, y: 0, z: 0 };
+      U.placeOnOrbit(planet, ST.simTime(state), spot);
+      const c = state.camera;
+      const sys = state.systems[k];
+      const to0 = [sys.x + state.sb.off[k * 3] + spot.x - c.x, sys.y + state.sb.off[k * 3 + 1] + spot.y - c.y, sys.z + state.sb.off[k * 3 + 2] + spot.z - c.z];
+      const far2 = to0[0] ** 2 + to0[1] ** 2 + to0[2] ** 2;
+      const r = Math.sqrt(far2) / ST.terrainAway(state);
+      ok(Math.abs(r / planet.radius - 0.5 - 0.5 * clear.size) < 0.1, `${k}: the planet's ball as the check has it (${(r / planet.radius).toFixed(3)})`);
+      const ground = (i) => {
+        const x = ((i % W) + 0.5 - W / 2) / c.focal;
+        const y = (H / 2 - Math.floor(i / W) - 0.5) / c.focal;
+        const d = [c.fx + c.rx * x + c.ux * y, c.fy + c.ry * x + c.uy * y, c.fz + c.rz * x + c.uz * y];
+        const along = (d[0] * to0[0] + d[1] * to0[1] + d[2] * to0[2]) / Math.hypot(...d);
+        return along > 0 && far2 - along * along < (r * 0.97) ** 2;
+      };
+      for (const [px, py, pz, qx, qy, qz] of [[1, 0, 0, 0, 0, 1], [1, 0, 0, 0, 1, 0], [0, 1, 0, 0, 0, 1]]) {
+        for (let n = 0; n < 36; n += 1) {
+          planet.moons.push({ a: planet.radius * 2.2 + 0.35, e: 0, px, py, pz, qx, qy, qz, m0: (n / 36) * Math.PI * 2, n: 0, radius: 0.12, tone: 0.3 });
+          const with1 = shot(state);
+          planet.moons.length = 0;
+          const after = shot(state);
+          let on = 0;
+          let off = 0;
+          for (let i = 0; i < bare.length; i += 1) if (with1[i] !== bare[i] && bare[i] === after[i]) ground(i) ? (on += 1) : (off += 1);
+          // (A cell or two of the ground goes on changing; a moon is hundreds.)
+          if (on > 40) over += 1;
+          else hidden += 1;
+          bare = after;
+          if (off > 0) shown += 1;
+          most = Math.max(most, off);
+        }
+      }
+    }
+  }
+  ok(hidden + over >= 500 && over === 0, `through the terrain camera a moon behind the planet is never drawn over its ground (${over} of ${hidden + over} places)`);
+  ok(shown > 0, `... and one in the sky is in it (${shown})`);
+  ok(most < (W * H) / 10, `... a moon, and not a wall: it goes round outside the ground it was half in (${((100 * most) / (W * H)).toFixed(1)}% of the screen at the most)`);
+
+  // A SUN'S FLAMES: what is drawn already, however bright, is behind them.
+  {
+    const on = (fill, cover) => {
+      const px = new Uint32Array(W * H).fill(fill);
+      C.sunBurn(px, W, H, W / 2, H / 2, 40, 0.5, palette.magenta ?? E.pixel(200, 40, 90), E.pixel(255, 230, 240), E.pixel(240, 150, 40), 7, 3, cover);
+      return px;
+    };
+    const white = E.pixel(255, 255, 255);
+    const [dark, bright] = [on(0), on(white)];
+    const light = (v) => (v & 255) + ((v >>> 8) & 255) + ((v >>> 16) & 255);
+    const past = (i) => Math.hypot((i % W) + 0.5 - W / 2, Math.floor(i / W) + 0.5 - H / 2) > 40;
+    const tones = [...new Set(dark.filter((v, i) => v !== 0 && past(i)))].sort((x, y) => light(x) - light(y));
+    let flames = 0;
+    let holes = 0;
+    let haze = 0;
+    for (let i = 0; i < dark.length; i += 1) {
+      if (!past(i) || dark[i] === 0) continue;
+      if (dark[i] === tones[0]) haze += bright[i] === white ? 1 : 0;
+      else if (bright[i] === dark[i]) flames += 1;
+      else holes += 1;
+    }
+    ok(tones.length === 4 && flames > 500 && holes === 0, `a sun's flames cover what is behind them (${holes} of ${flames + holes} cells show it)`);
+    ok(haze > 100, `... and the haze round them does not (${haze})`);
+    // Where something in front will cover it, it is not drawn; the rest of it is as it was, cell for cell.
+    for (const [x0, x1] of [[60, 170], [130, 150], [150, 300], [0, 319], [5, 4]]) {
+      const cover = { from: new Int32Array(H).fill(x0), to: new Int32Array(H).fill(x1) };
+      const part = on(0, cover);
+      let wrong = 0;
+      let drawn = 0;
+      for (let i = 0; i < part.length; i += 1) {
+        const x = i % W;
+        if (x < x0 || x > x1) wrong += part[i] === dark[i] ? 0 : 1;
+        else if (part[i] !== 0) drawn += 1;
+      }
+      ok(wrong === 0, `a sun covered from ${x0} to ${x1}: the rest of it is as it was (${wrong} cells)`);
+      ok(x1 <= x0 || drawn < H * 4, `... and the covered part is not drawn (${drawn} cells)`);
+    }
+  }
+
+  // A SUN BEHIND THE PLANET: what the planet covers is not drawn, and the picture is the same, dot for dot.
+  let same = 0;
+  let differ = 0;
+  let saved = 0;
+  for (const [k, p] of worlds) {
+    const state = living();
+    ST.goTo(state, k, clear, p);
+    run(state, still, 220, clear);
+    for (let n = 0; n < 200 && ST.terrainAway(state) !== null; n += 1) {
+      engine.action(state, 'wheel-out', clear, mid);
+      run(state, still, 8, clear);
+    }
+    state.visit.aside = undefined;
+    for (let leg = 0; leg < 26; leg += 1) {
+      // Round to the planet's night side, the sun behind it or at its edge; then nearer, to its ground.
+      if (leg < 14) {
+        state.visit.heading = state.visit.yaw = bearing(state, k, p).yaw + Math.PI + (leg - 6.5) * 0.06;
+        state.visit.lean = state.visit.pitch = (leg % 3) * 0.1;
+      }
+      for (const way of leg < 14 ? [] : ['wheel-in', leg % 3 === 0 ? 'left' : 'wheel-in']) engine.action(state, way, clear, mid);
+      for (let n = 0; n < 12; n += 1) run(state, still, 1, clear);
+      if (!(state.sunR > 20)) continue;
+      C.BURN.cover = false;
+      const whole = shot(state);
+      C.BURN.cover = true;
+      const part = shot(state);
+      C.BURN.cover = false;
+      const again = shot(state);
+      C.BURN.cover = true;
+      if (whole.some((v, i) => v !== again[i])) continue;
+      if (part.some((v, i) => v !== whole[i])) differ += 1;
+      else same += 1;
+      if (state.visit.terrain) saved += 1;
+    }
+  }
+  ok(same > 60 && differ === 0, `a sun behind the planet followed: not drawing what the planet covers changes no dot (${differ} of ${same + differ} pictures)`);
+  ok(saved > 15, `... through the terrain camera, too (${saved})`);
+}
+
 if (bad.length > 0) {
   console.error(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);
   process.exit(1);

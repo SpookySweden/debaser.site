@@ -4,8 +4,8 @@ import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose } from './closeup';
-import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, WEATHER, type Climate, type Weather } from './climate';
+import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose, type Cover } from './closeup';
+import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
@@ -739,7 +739,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.clock += 1 / 60;
   state.heldClock += (1 - slow) / 60;
   // The weather keeps the clock: the visited system's planets' climates step on (none kept away from a system).
-  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state));
+  if (WEATHER.on) stepWeather(state.weather, state.systems, state.visit === null ? -1 : state.visit.system, state.visit === null ? -1 : state.visit.planet, worldClock(state), state.features.omega ? STEPS_A_FRAME_OMEGA : undefined);
   state.hyper = Math.max(0, state.hyper - 1 / 60);
   state.lastCamera.x = state.camera.x;
   state.lastCamera.y = state.camera.y;
@@ -989,7 +989,7 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   if (visit.planet < 0) extent = system.reach * 1.1 + system.radius * size * 2;
   else {
     const planet = system.planets[visit.planet];
-    const moons = values.moons === true && planet.moons.length > 0 ? planet.moons[planet.moons.length - 1].a * 1.15 : 0;
+    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
   // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
@@ -2696,7 +2696,7 @@ const moonAt: Vec = { x: 0, y: 0, z: 0 };
  * radius away under the ground: a moon off to the side, a satellite's glint or an orbit dot nearer than that middle was drawn
  * over the ground even from behind the horizon.
  */
-const hider = { x: 0, y: 0, z: 0, r: 0, depth: 0 };
+const hider = { x: 0, y: 0, z: 0, r: 0, depth: 0, horizon: 0 };
 const hiderWhere: Projected = { sx: 0, sy: 0, depth: 0 };
 /** Whether the followed planet's sphere lies between the camera and the point (x, y, z). */
 function hiddenByFollowed(camera: Camera, x: number, y: number, z: number): boolean {
@@ -2761,8 +2761,62 @@ function listDots(state: StarState, dots: StarDots, w: number, h: number, colour
   return n;
 }
 
-/** A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it. */
-const depthBehind = (camera: Camera, x: number, y: number, z: number, depth: number): number => (hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth);
+/**
+ * OMEGA: how much farther out a planet's moons go round than their rails say. SIZE swells the planets (three times, as it
+ * comes) and not the rails, so close to a planet its moons were half in its ground: out past where its ground takes over
+ * (2.4 radii, CAMERA_FROM) for one you can land on, and clear of its disc for the rest.
+ */
+const moonsOut = (planet: Planet, size: number): number => Math.max(0, planet.radius * size * (planet.radius > 0.36 ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);
+/**
+ * A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it.
+ * Through the terrain camera all that is farther than the horizon does, in its own order (a moon half under it, too).
+ */
+function depthBehind(camera: Camera, x: number, y: number, z: number, depth: number): number {
+  if (hider.r > 0 && hider.horizon > 0) {
+    const away = Math.hypot(x - camera.x, y - camera.y, z - camera.z);
+    return away > hider.horizon ? Math.max(depth, hider.depth * 1.000001 + away * 1e-7) : depth;
+  }
+  return hiddenByFollowed(camera, x, y, z) ? Math.max(depth, hider.depth * 1.000001 + 1e-9) : depth;
+}
+
+/** The planet followed hides the cells well inside its edge, once it is this many cells across its radius. */
+const COVER_FROM = 24;
+const COVER_IN = 0.97;
+const cover: Cover = { from: new Int32Array(0), to: new Int32Array(0) };
+/**
+ * The cells of each row the planet followed is sure to cover, into `cover`: its disc, or through the terrain camera (`ground`)
+ * the ball as that camera sees it, each a little smaller than it is drawn.
+ */
+function coverOf(camera: Camera, w: number, h: number, ground: boolean, sx: number, sy: number, rad: number): void {
+  if (cover.from.length < h) [cover.from, cover.to] = [new Int32Array(h), new Int32Array(h)];
+  const r = ground ? hider.r * COVER_IN : rad * COVER_IN - 1;
+  const [cx, cy, cz] = [hider.x - camera.x, hider.y - camera.y, hider.z - camera.z];
+  const right = cx * camera.rx + cy * camera.ry + cz * camera.rz;
+  const up = cx * camera.ux + cy * camera.uy + cz * camera.uz;
+  const ahead = cx * camera.fx + cy * camera.fy + cz * camera.fz;
+  // A line of sight meets the ball where (its way . the middle)^2 >= its length^2 x q: along a row, between two ends.
+  const q = cx * cx + cy * cy + cz * cz - r * r;
+  const a = right * right - q;
+  for (let y = 0; y < h; y += 1) {
+    let [left, last] = [0, -1];
+    if (ground) {
+      const tall = (h / 2 - y - 0.5) / camera.focal;
+      const c = ahead + tall * up;
+      const b = c * right;
+      const d = b * b - a * (c * c - (1 + tall * tall) * q);
+      if (a < 0 && d > 0) {
+        const [x0, x1] = [(-b + Math.sqrt(d)) / a, (-b - Math.sqrt(d)) / a];
+        if (c + ((x0 + x1) / 2) * right > 0) [left, last] = [x0 * camera.focal + w / 2, x1 * camera.focal + w / 2];
+      }
+    } else {
+      const off = y + 0.5 - sy;
+      const half = Math.sqrt(Math.max(0, r * r - off * off));
+      if (half > 0) [left, last] = [sx - half, sx + half];
+    }
+    cover.from[y] = Math.max(0, Math.ceil(left - 0.5));
+    cover.to[y] = Math.min(w - 1, Math.floor(last - 0.5));
+  }
+}
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -3053,7 +3107,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     hider.depth = projectNear(camera, hider.x, hider.y, hider.z, w, h, hiderWhere).depth;
     // Only within LIMB_FROM radii, where it is drawn at the true size of its ball. Farther out it is drawn bigger than its
     // moons' rails (the SIZE knob swells the planets, not the orbits), so a ball that size would hide them all: the old order.
-    if (Math.hypot(hider.x - camera.x, hider.y - camera.y, hider.z - camera.z) >= hider.r * LIMB_FROM) hider.r = 0;
+    const off = Math.hypot(hider.x - camera.x, hider.y - camera.y, hider.z - camera.z);
+    if (off >= hider.r * LIMB_FROM) hider.r = 0;
+    // TERRAIN H2: through the terrain camera it is put down as far off as its middle is (below), whichever way that lies:
+    // what is past its horizon goes down before that. (By its middle's depth, a moon was drawn over the sea.)
+    hider.horizon = terrainNow === null ? 0 : Math.sqrt(Math.max(0, off * off - hider.r * hider.r));
+    if (terrainNow !== null) hider.depth = off;
   }
   if (portrait !== null && wave > 0) {
     if (gas) drawGrains(portrait, camera, w, h, pixels, farCells, grainCount(portrait, camera, 1), wave, state.outer.sun, 1, GAS_GATHER * settled(state.outer.p), farGround, white, grainInks.fill(dye(palette, GAS_DYE)), GAS_INK);
@@ -3161,7 +3220,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.kind[drawn] = 0;
       s.sx[drawn] = where.sx;
       s.sy[drawn] = where.sy;
-      s.depth[drawn] = depth;
+      s.depth[drawn] = terrainNow === null ? depth : depthBehind(camera, bx, by, bz, depth);
       s.rad[drawn] = (sunRadiusOf(sb, system, k) * size * focal) / depth;
       s.colour[drawn] = fade < 1 ? mix(black, centre, fade) : centre;
       s.night[drawn] = mix(centre, white, 0.6);
@@ -3270,12 +3329,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.wy[drawn] = py;
       s.wz[drawn] = pz;
       drawn += 1;
+      const out = state.features.omega ? moonsOut(planet, size) : 0;
       if (LAYERS.on && k === visiting) {
         // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
         // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
         if (moons) {
-          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
-          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1 + out / moon.a, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1 + out / rail.a, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
         }
         if (values.manmade === true) {
           const scale = planet.radius * size;
@@ -3300,6 +3360,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       for (const moon of planet.moons) {
         if (drawn >= MOST_DRAWN) break;
         placeOnOrbit(moon, simTime(state), moonAt);
+        if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
         project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;
         const mcol = planetColour(moon.tone * 0.3 + 0.55);
@@ -3345,7 +3406,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
     s.sx[drawn] = where.sx;
     s.sy[drawn] = where.sy;
-    s.depth[drawn] = where.depth;
+    s.depth[drawn] = terrainNow === null ? where.depth : depthBehind(camera, at.x, at.y, at.z, where.depth);
     s.rad[drawn] = rad;
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;
@@ -3444,6 +3505,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     else if (holesShown > 0) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
   };
   let lensNext = 0;
+  // OMEGA's burning sun is not drawn where the planet followed will cover it (but whole if a hole between bends it).
+  let front = -1;
+  if (BURN.cover && state.features.omega && followedPlanet >= 0) for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 1 && s.which[n] === visiting * 16 + followedPlanet + 1 && s.rad[n] >= COVER_FROM) front = n;
+  if (front >= 0) coverOf(camera, w, h, terrainNow !== null, s.sx[front], s.sy[front], s.rad[front]);
   for (const n of order) {
     glintsTo(s.depth[n]);
     handedTo(s.depth[n]);
@@ -3466,7 +3531,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], warm, state.clock, s.which[n]);
+        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], warm, state.clock, s.which[n], front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
