@@ -467,12 +467,39 @@ if (fs.existsSync(heartFile)) {
   LENS.bendRim(alone, w, h, 100, 100, 8);
   const among = skyOf(spot);
   LENS.bendRim(among, w, h, 100, 100, 8, inks);
-  ok(at(alone).length > 20 && at(alone).join() === at(among).join(), `BAND: a star in front of it keeps every cell (${at(alone).length}, ${at(among).length})`);
+  // (Told of a dither, the bend is worked out once per four cells, so a cell or two lands next door.)
+  const near = (i, list) => list.some((j) => Math.abs((i % w) - (j % w)) <= 1 && Math.abs(Math.floor(i / w) - Math.floor(j / w)) <= 1);
+  ok(at(alone).length > 20 && Math.abs(at(alone).length - at(among).length) <= 2 && at(alone).every((i) => near(i, at(among))) && at(among).every((i) => near(i, at(alone))),
+    `BAND: a star in front of it keeps its cells (${at(alone).length}, ${at(among).length})`);
+  // The same of a whole sky of stars, at every size of hole: each cell lit either way is lit or next door to it, and few move.
+  for (const r of [1, 3, 8, 12.7, 13, 25, 50, 108]) {
+    const stars = new Uint32Array(W * H);
+    for (let n = 0; n < 900; n += 1) stars[(n * 7919 + 13) % (W * H)] = star;
+    const told = stars.slice();
+    LENS.bendRim(stars, W, H, W / 2 + 0.3, H / 2 - 0.2, r);
+    LENS.bendRim(told, W, H, W / 2 + 0.3, H / 2 - 0.2, r, inks);
+    let out = 0;
+    let swap = 0;
+    for (let i = W + 1; i < W * H - W - 1; i += 1) if ((stars[i] === star) !== (told[i] === star)) {
+      swap += 1;
+      const p = stars[i] === star ? told : stars;
+      let by = false;
+      for (let oy = -W; oy <= W; oy += W) for (let ox = -1; ox <= 1; ox += 1) if (p[i + oy + ox] === star) by = true;
+      if (!by) out += 1;
+    }
+    const lit = [...stars.keys()].filter((i) => stars[i] === star).length;
+    ok(lit > 500 && swap <= lit * 0.1 && out <= lit * 0.02, `BAND: at ${r} the stars bend as they did (${swap} of ${lit} swapped, ${out} of them gone or come)`);
+  }
+  // At the right of the picture, nothing spills into the left of it.
+  const side = new Uint32Array(W * H).fill(star);
+  LENS.bendRim(side, W, H, W - 2.3, H / 2, 12, inks);
+  ok([...side.keys()].every((i) => i % W > 40 || side[i] === star), 'BAND: bent at the right edge, the left edge is as it was');
   // Told of next time with other colours, the last ones are forgotten.
+  LENS.bendRim(skyOf(), w, h, 100, 100, 8, inks);
   const next = skyOf();
   LENS.bendRim(next, w, h, 100, 100, 8, [5, 6]);
   const none = skyOf();
-  LENS.bendRim(none, w, h, 100, 100, 8, []);
+  LENS.bendRim(none, w, h, 100, 100, 8, [5, 6]);
   ok([...next.keys()].every((i) => next[i] === 0 || next[i] === none[i]), 'BAND: the colours of one bend are not the next one\'s');
 }
 

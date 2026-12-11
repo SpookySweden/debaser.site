@@ -102,6 +102,9 @@ export function rimReach(r: number): number {
   return r + RIM + RIM_WIDE * near * near;
 }
 
+/** How much of the pull is left `f` (0 to 1) of the way through the fade. */
+const ease = (f: number): number => 1 - f * f * (3 - 2 * f);
+
 /** The colours of a dither, each at its own place in a table (or the next one free), so one look tells whether a cell is of it. */
 const inkTable = new Uint32Array(1024);
 const inkAt = (c: number): number => (c ^ (c >>> 6) ^ (c >>> 13)) & 1023;
@@ -109,6 +112,14 @@ const isInk = (c: number): boolean => {
   for (let n = inkAt(c); inkTable[n] !== 0; n = (n + 1) & 1023) if (inkTable[n] === c) return true;
   return false;
 };
+
+/**
+ * With a dither, how many cells of a row share one working out of the bend, how near the hole (in rings) each has its own, and
+ * the biggest disc it is done for (bigger ones bend too sharply at the rim, and move too few cells to need it).
+ */
+const SPAN = 4;
+const SPAN_FROM = 0.6;
+const SPAN_MOST = BIGGEST_DISC * 2;
 
 /**
  * Bends the sky in `pixels` round a hole whose black disc is `r` cells in radius, as big as it likes (CYCLICAL OMEGA's
@@ -119,7 +130,8 @@ const isInk = (c: number): boolean => {
  *
  * `dither` lists the colours of the galaxy band's even dither (`galaxy.ts`: every other cell of every other row, on an 8-cell
  * pattern). Bent cell by cell the pattern itself would bend, in moire rings; instead each of its cells is read from the place
- * nearest what it shows that has its own place in the pattern, which is the glow bent first and dithered after.
+ * nearest what it shows that has its own place in the pattern, which is the glow bent first and dithered after. Then, away from
+ * the hole, the bend is worked out at every fourth cell of a row and shared out between: a third of a cell out at the most.
  */
 export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = []): number {
   if (!(r * LENS.ring >= 1)) return 0;
@@ -154,6 +166,9 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
   const need = bw * bh;
   if (copy.length < need) copy = new Uint32Array(need);
   for (let y = by0; y <= by1; y += 1) copy.set(pixels.subarray(y * w + bx0, y * w + bx1 + 1), (y - by0) * bw);
+  const spanFrom = Math.max(edge, e * SPAN_FROM);
+  const span2 = spanFrom * spanFrom;
+  const spans = even && r <= SPAN_MOST;
   const fadeFrom = Math.max(r, reach * (FADE_FROM / REACH));
   const fadeSpan = reach - fadeFrom;
   const reach2 = reach * reach;
@@ -175,37 +190,52 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
     // Whether this row has any of the dither, and on its odd cells or its even ones.
     const inkRow = even && (y & 1) === 0;
     const inkSide = (y >> 1) & 1;
-    for (let x = xa; x <= xb; x += 1) {
+    let carried = -1;
+    let k = 0;
+    for (let x = xa; x <= xb; ) {
       if (x >= skipFrom && x <= skipTo) {
-        x = skipTo;
+        x = skipTo + 1;
         continue;
       }
       const dx = x + 0.5 - cx;
       const t2 = dx * dx + dy2;
-      if (t2 >= reach2 || t2 < r2) continue;
-      let k: number;
-      if (t2 <= fade2) k = 1 - e2 / t2;
-      else {
-        const theta = Math.sqrt(t2);
-        const f = (theta - fadeFrom) / fadeSpan;
-        k = 1 - (e2 / t2) * (1 - f * f * (3 - 2 * f));
+      if (t2 >= reach2 || t2 < r2) {
+        x += 1;
+        continue;
       }
-      const fx = cx + dx * k - bx0;
-      const fy = cy + dy * k - by0;
-      let seen = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
-      if (inkRow && (x & 1) === inkSide) {
-        if (seen === 0 || isInk(seen)) {
-          // The nearest cell to it (4 away at the most) that is where this one is in the pattern.
-          const sx = Math.floor(fx);
-          const sy = Math.floor(fy);
-          const ex = sx + ((((x - bx0 - sx) & 7) + 4) & 7) - 4;
-          const ey = sy + ((((y - by0 - sy) & 7) + 4) & 7) - 4;
-          seen = ex < 0 || ex >= bw || ey < 0 || ey >= bh ? 0 : copy[ey * bw + ex];
-          if (seen !== 0 && !isInk(seen)) seen = 0;
+      if (carried !== x) k = t2 <= fade2 ? 1 - e2 / t2 : 1 - (e2 / t2) * ease((Math.sqrt(t2) - fadeFrom) / fadeSpan);
+      let fx = cx + dx * k - bx0;
+      let fy = cy + dy * k - by0;
+      // The next cells along that share this one's working out: none, or the rest of four.
+      let to = x + 1;
+      let gx = 0;
+      let gy = 0;
+      if (spans && x + SPAN <= xb) {
+        const dx1 = dx + SPAN;
+        const u2 = dx1 * dx1 + dy2;
+        if (u2 < reach2 && (dx > 0 ? t2 : dx1 < 0 ? u2 : dy2) >= span2) {
+          carried = to = x + SPAN;
+          k = u2 <= fade2 ? 1 - e2 / u2 : 1 - (e2 / u2) * ease((Math.sqrt(u2) - fadeFrom) / fadeSpan);
+          gx = (cx + dx1 * k - bx0 - fx) / SPAN;
+          gy = (cy + dy * k - by0 - fy) / SPAN;
         }
-      } else if (even && seen !== 0 && isInk(seen)) seen = 0;
-      pixels[row + x] = seen;
-      moved += 1;
+      }
+      for (; x < to; x += 1, fx += gx, fy += gy) {
+        let seen = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
+        if (inkRow && (x & 1) === inkSide) {
+          if (seen === 0 || isInk(seen)) {
+            // The nearest cell to it (4 away at the most) that is where this one is in the pattern.
+            const sx = Math.floor(fx);
+            const sy = Math.floor(fy);
+            const ex = sx + ((((x - bx0 - sx) & 7) + 4) & 7) - 4;
+            const ey = sy + ((((y - by0 - sy) & 7) + 4) & 7) - 4;
+            seen = ex < 0 || ex >= bw || ey < 0 || ey >= bh ? 0 : copy[ey * bw + ex];
+            if (seen !== 0 && !isInk(seen)) seen = 0;
+          }
+        } else if (even && seen !== 0 && isInk(seen)) seen = 0;
+        pixels[row + x] = seen;
+        moved += 1;
+      }
     }
   }
   return moved;
