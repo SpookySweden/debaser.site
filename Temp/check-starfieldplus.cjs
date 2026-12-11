@@ -2876,9 +2876,10 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   const env = { w: SW, h: SH, pointer: null, solids: [], random: Math.random };
   const still = vals({ moments: 0, afterglow: 0 });
   assert.equal(T.TERRAIN.on, false, 'features: the terrain module gate is off as shipped');
-  assert.deepEqual(ST.newStars(W, H).features, { terrain: false, skySound: false }, 'features: unset, all off');
-  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true, skySound: true } }).features, { terrain: true, skySound: true }, 'features: given, on');
-  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true } }).features, { terrain: true, skySound: false }, 'features: one given, the other off');
+  assert.deepEqual(ST.newStars(W, H).features, { terrain: false, skySound: false, omega: false }, 'features: unset, all off');
+  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true, skySound: true } }).features, { terrain: true, skySound: true, omega: false }, 'features: given, on');
+  assert.deepEqual(ST.newStars(W, H, { features: { terrain: true } }).features, { terrain: true, skySound: false, omega: false }, 'features: one given, the other off');
+  assert.equal(ST.newStars(W, H, { atlas: null }).features.omega, true, "features: a galaxy of OMEGA's (an atlas of its own, or none): getting about its way");
 
   // Follow the first planet on the tour the terrain makes a world for, wheel in, and draw it still with terrain off and on.
   const t = engine.init(env, still);
