@@ -35,6 +35,8 @@
  *      heavy as the card says, its planets still going round); a planet made a hole is one; RESET; an added body's own card.
  *  14. push 6, SCALE: a galaxy's room for live bodies grows while the frames of a full galaxy are quick, to what they can
  *      carry, and comes back down (taking no body away) when they are not; never under LIVE_MOST; kept across dives.
+ *  15. push 7, saved scenes: a galaxy saved and loaded on a sky made afresh is the same, bit for bit, and goes on the same;
+ *      the web alone, the HOME galaxy, an edited system's held camera; junk never crashes it.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
@@ -1396,6 +1398,156 @@ const settled = (state, values, env, most = 200) => {
   frames(400, () => 40, false);
   ok(state.cap.room === O.LIVE_MOST, `never under ${O.LIVE_MOST} (${state.cap.room})`);
   S.CYCLICAL_CLOCK.perf = realPerf;
+}
+
+// 15. Push 7, saved scenes: what the sky hands the page to save, through text (as it is kept) and onto a sky made afresh,
+// is the same galaxy: every added body bit for bit, the pushed and blown up systems, its time, its stage, the view; and it
+// goes on the same from there. The web alone, the HOME galaxy, an edited system's held camera, and junk, too.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const SW = require(path.join(OUT, 'cyclical/scene-words.js'));
+  const SC = require(path.join(OUT, 'cyclical/scenes.js'));
+  const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: null });
+  const at = { ...env, pointer: centre };
+  const fresh = () => {
+    const state = engine.init(env, v);
+    engine.step(state, v, env);
+    return state;
+  };
+  const into = (dot) => {
+    const state = fresh();
+    S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+    engine.action(state, 'wheel-in', v, at);
+    settled(state, v, env);
+    return state;
+  };
+  /** Asked, stepped, answered once; then kept as `scenes.ts` keeps it and read back. */
+  const saved = (state) => {
+    ok(engine.scene(state) === undefined, 'nothing to save until asked');
+    engine.action(state, SW.SCENE_SAVE, v, env);
+    const part = engine.scene(state);
+    ok(part !== undefined && engine.scene(state) === undefined, 'asked once, answered once');
+    const back = SC.decodeScene(SC.encodeScene({ v: 1, name: 'A', savedAt: 1, knobs: {}, clock: { t: 1, rate: 1 }, bodies: part.bodies, galaxy: part.galaxy, sky: part.sky }));
+    ok(back !== null, 'what the sky holds is a scene the store keeps');
+    return { galaxy: back.galaxy, bodies: back.bodies, sky: back.sky };
+  };
+  const load = (state, part) => engine.action(state, SW.sceneAction(part), v, env);
+  const bodiesOf = (state) => JSON.stringify(state.galaxy.sb.free.map((f) => [f.kind, f.x, f.y, f.z, f.vx, f.vy, f.vz, f.m, f.r, f.tone, f.heat]));
+  const systemsOf = (state) => {
+    const sb = state.galaxy.sb;
+    return [sb.off, sb.vel, sb.how, sb.grown].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64')).join();
+  };
+  const viewOf = (state) => JSON.stringify([state.galaxy.visit?.system, state.galaxy.visit?.planet, state.galaxy.visit?.yaw, state.galaxy.visit?.pitch, state.galaxy.visit?.zoom]);
+
+  const dot = aDot(fresh().cosmos);
+  const one = into(dot);
+  const g = one.galaxy;
+  const sb = g.sb;
+  let k = 0;
+  for (let j = 1; j < Math.min(g.systems.length, 150); j += 1) if (g.systems[j].planets.length > g.systems[k].planets.length) k = j;
+  ST.goTo(g, k, O.galaxyValues(one, v), 1);
+  for (let n = 0; n < 300; n += 1) engine.step(one, v, env);
+  const c = g.systems[k];
+  for (let n = 0; n < 24; n += 1) PW.addFree(sb, n % 3, { x: c.x + 9 + n * 3, y: c.y + n, z: c.z - n * 2 }, { x: 0.3, y: 0.1 * n, z: -0.2 }, 0.1 + n * 0.02, 0.3, n / 24, 0.2);
+  // One system flung, one gone, one dead, one grown.
+  const [a, b, d, e] = [0, 1, 2, 3].map((n) => (k + 40 + n) % g.systems.length);
+  sb.vel.set([2, 0.5, -1], a * 3);
+  sb.off.set([4, 5, 6], a * 3);
+  sb.moving.push(a);
+  sb.how[b] = PW.GONE;
+  sb.how[d] = PW.DWARF;
+  sb.grown[e] = 1.75;
+  sb.touched = true;
+  // Out from where a visit starts, so a zoom not put back shows.
+  g.visit.zoom *= 1.4;
+  for (let n = 0; n < 30; n += 1) engine.step(one, v, env);
+  const part = saved(one);
+  ok(part.galaxy === one.seed && part.bodies.length === sb.free.filter((f) => f.alive).length && part.bodies.length > 12, `the galaxy's seed and its ${part.bodies.length} added bodies are saved`);
+  const two = fresh();
+  load(two, part);
+  ok(two.rung === 'galaxy' && two.seed === one.seed && two.dot === dot, 'loaded on a sky made afresh: that galaxy, in its own dot');
+  ok(bodiesOf(two) === bodiesOf(one), 'every added body where it was, bit for bit');
+  ok(systemsOf(two) === systemsOf(one) && two.galaxy.sb.moving.join() === sb.moving.join(), 'the systems pushed, gone, dead and grown as they were');
+  ok(two.galaxy.t === g.t && viewOf(two) === viewOf(one), 'its own time, and the view');
+  ok(two.phase.place.stage === one.phase.place.stage, 'the stage of life of its dot');
+  const run = (state, n) => {
+    for (let i = 0; i < n; i += 1) engine.step(state, v, env);
+  };
+  run(one, 120);
+  run(two, 120);
+  ok(bodiesOf(two) === bodiesOf(one) && systemsOf(two) === systemsOf(one), 'and it goes on the same from there (2 s)');
+  const px1 = new Uint32Array(w * h);
+  const px2 = new Uint32Array(w * h);
+  engine.render(two, v, px2, palette, env);
+  ok(px2.some((cell) => cell !== px2[0]), 'and is drawn');
+  // Loaded over a galaxy already in view: the same.
+  load(two, part);
+  load(one, part);
+  ok(bodiesOf(two) === bodiesOf(one) && one.galaxy !== g, 'loaded over a galaxy in view: put back as saved');
+
+  // A dot this moment hasn't got: the stage it was saved in, kept.
+  const lost = fresh();
+  load(lost, { ...part, sky: { ...part.sky, galaxy: { ...part.sky.galaxy, dot: dot + 1e6, place: { stage: 'unlit', age: 0, years: 0 } } } });
+  for (let n = 0; n < 200; n += 1) engine.step(lost, v, env);
+  engine.render(lost, v, px1, palette, env);
+  ok(lost.rung === 'galaxy' && lost.dot === -1 && lost.phase.place.stage === 'unlit', 'a galaxy whose dot is not in this cycle keeps the stage it was saved in');
+
+  // An edited system: the camera stays on its sun, until a touch.
+  const ed = into(dot);
+  ST.goTo(ed.galaxy, k, O.galaxyValues(ed, v));
+  for (let n = 0; n < 400; n += 1) engine.step(ed, v, env);
+  engine.render(ed, v, px1, palette, env);
+  let sunAt = null;
+  for (let y = 0; y < h && sunAt === null; y += 1) for (let x = 0; x < w && sunAt === null; x += 1) {
+    const hit = ST.bodyUnder(ed.galaxy, x, y);
+    if (hit !== null && hit[0] === k && hit[1] < 0) sunAt = { x, y };
+  }
+  engine.press(ed, sunAt.x, sunAt.y, v, env, false);
+  const mass = engine.card(ed, v, env).card.rows.find((r) => r.key === 'mass');
+  engine.action(ed, EW.editAction(`s${k}`, 'mass', mass.value * 1.2), v, env);
+  run(ed, 60);
+  const edPart = saved(ed);
+  const cam = (state) => [state.galaxy.camera.x, state.galaxy.camera.y, state.galaxy.camera.z, state.galaxy.camera.yaw, state.galaxy.camera.pitch];
+  const near = (p, q) => p.every((n, i) => Math.abs(n - q[i]) < 1e-6);
+  const ed2 = fresh();
+  load(ed2, edPart);
+  ok(ed2.galaxy.sb.how[k] === PW.GONE && near(cam(ed2), cam(ed)), 'an edited system loads off its rails, seen from where it was');
+  run(ed, 30);
+  run(ed2, 30);
+  ok(near(cam(ed2), cam(ed)), 'the camera stays with it, as its card kept it');
+  const again = saved(ed2);
+  ok(JSON.stringify(again.sky.galaxy.hold) === JSON.stringify(edPart.sky.galaxy.hold), 'saved again: the same view');
+  engine.action(ed2, 'turn-left', v, env);
+  ok(ed2.held === null && ed2.galaxy.back > 0, 'a touch lets the camera go: it glides back');
+
+  // The web alone; HOME; junk.
+  const web = fresh();
+  web.cosmos.root.camTo = { x: 0.31, y: 0.42, z: 7 };
+  const webPart = saved(web);
+  load(one, webPart);
+  ok(webPart.galaxy === null && one.rung === 'cosmos' && one.galaxy === null && one.cosmos.root.cam.z === 7, 'a scene of the web: out of the galaxy, its camera back');
+  const home = into(homeDot(fresh().cosmos));
+  const homePart = saved(home);
+  load(web, homePart);
+  ok(homePart.galaxy === G.HOME_SEED && web.seed === G.HOME_SEED && web.rung === 'galaxy', 'the HOME galaxy');
+  for (const [galaxy, bodies, sky] of [[-1, [], null], [1.5, [], {}], ['x', 'y', 'z'], [part.galaxy, null, { web: 4, galaxy: 5 }], [null, null, null]]) {
+    const state = into(dot);
+    load(state, { galaxy, bodies, sky });
+    run(state, 5);
+    ok(state.rung === 'cosmos', `junk is the web, never a crash (${JSON.stringify(galaxy)})`);
+  }
+  const bent = fresh();
+  load(bent, { galaxy: part.galaxy, bodies: [1, {}, { ...part.bodies[0], kind: 9 }, { ...part.bodies[0], m: -1 }, part.bodies[1]], sky: { ...part.sky, galaxy: { ...part.sky.galaxy, systems: [[9999, 0, 0, 0, 0, 0, 0, 1, 1], ['x'], [5, 0, 0, 0, 0, 0, 0, 7, 1]], moving: [-1, 1e9, 2, 2], visit: { system: 1e6, planet: 0, yaw: 0, pitch: 0, zoom: 1 } } } });
+  ok(bent.galaxy.sb.free.length === 1 && bent.galaxy.sb.moving.join() === '2' && bent.galaxy.visit === null && bent.galaxy.sb.how[5] === PW.WHOLE, 'what is out of range is left out');
+  run(bent, 30);
+  engine.action(bent, 'scene-load|{', v, env);
+  ok(bent.rung === 'galaxy', 'a broken word changes nothing');
+  for (const galaxy of [1.5, -3, 'x']) {
+    load(bent, { ...part, galaxy });
+    ok(bent.rung === 'cosmos' && bent.galaxy === null, `a galaxy of no seed (${galaxy}): the web, not a galaxy`);
+  }
 }
 
 ok(gatesNow() === SHIPPED, 'every STARFIELDPLUS switch as shipped at the end');

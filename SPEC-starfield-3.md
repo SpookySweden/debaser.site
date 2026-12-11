@@ -782,6 +782,25 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
 - **Proof.** `check-cyclical-scale` (the grid bit-identical over 2,000 calls; the cap's rules), `check-cyclical-dive`
   section 14 (10 claims, its own clock: no machine's speed in them), 6 plants, each red.
 
+### Push 7: SCENES and the finish (2026-12-11, CYCLICAL)
+- **What Luke sees.** SANDBOX's strip has a `[ SCENES ]` key: a name and `[ SAVE ]` keeps the universe as it is (the moment
+  and speed, every knob, the galaxy you are in with the time its planets are at, what you threw, blew up, edited and added,
+  and where you were looking from); `[ LOAD ]` puts it back, `[ DELETE ]` asks once more. Kept in this browser only, up to
+  50. ESC shuts the row, then the tool goes back to LOOK, then SANDBOX is left. The EDIT card now stops above the strip, so
+  its last keys are never under it.
+- **How.** `scenes.ts` (the API lane's, PORTABLE: SCENES; its own IndexedDB, `debaser-cyclical-scenes`) keeps the text. What
+  the galaxy holds beyond its seed is read out and put back by `scene-live.ts` (plain numbers; what is out of range is left
+  out, never a crash). The page and the sky's thread talk in two action words (`scene-words.ts`) and one answer
+  (`Engine.scene`, with the step's reply; `scene-road.ts`). A galaxy whose dot this cycle hasn't got keeps the stage of life
+  it was saved in. An edited system's camera stays on its sun until you touch it. Sparks, flashes and the rewind's own
+  seconds are not kept.
+- **Left out.** `features.terrain` (TERRAIN's grounds in OMEGA) and, with it in one commit, the drive's
+  `__debaserDriveTerrain` switch (STARFIELD): when TERRAIN's speed gate passes. The settings window at 1366 x 768 stays on
+  R1201-10's known-short list (coordinator-1206's ruling A): `drive-settings-sheet` now opens it too.
+- **Proof.** `check-cyclical-scenes` (26 plants), `check-cyclical-dive` section 15 (a scene through its text onto a sky made
+  afresh: every body and system bit for bit, and the same two seconds on; 13 plants), `scripts/drive-cyclical-edit.cjs` (the
+  card and the scenes in a real browser, the page loaded afresh between).
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

@@ -1,12 +1,12 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
-import { MOST_FREE_EVER } from '../starfieldplus/powers';
+import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
 import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
 import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
-import { cardLive, editLive, holdCamera, letCameraGo, openEdit, resetLive, type EditLive } from './edit-live';
+import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { makeLiveCap } from './live-cap';
 import { makeLiveStepper } from './live-step';
@@ -15,6 +15,8 @@ import { OMEGA_ATLAS } from './omega-atlas';
 import { phaseLayer } from './phase-layer';
 import { SCALES } from './readout';
 import { readSandboxAction, REWIND_ACTION, REWIND_S } from './sandbox';
+import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
+import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
 import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
@@ -100,7 +102,12 @@ export type OmegaState = {
   /** Push 6, SCALE: this machine's room for live bodies (`live-cap.ts`), kept across dives, and when this frame's work began (-1: not yet). */
   cap?: { feed: (ms: number) => number; room: number } | null;
   workFrom?: number;
+  /** Push 7, saved scenes: the page has asked for what the sky holds; and the added body the camera is held on in a loaded one. */
+  sceneDue?: boolean;
+  held?: Held | null;
 };
+
+type Held = { on: Free; hold: SavedHold };
 
 /** D9 (a): the most dots near the pointer the prefetch weighs (at the deepest zoom they lie some 40 cells apart: a handful). */
 export const AHEAD_DOTS = 32;
@@ -198,7 +205,8 @@ export function galaxyValues(state: OmegaState, values: Values): Values {
 /** The stage of the galaxy in view, when it has a veil (unlit, swallowed) and is not home; null otherwise. */
 function veiled(state: OmegaState): string | null {
   const phase = state.phase;
-  if (phase === null || phase === undefined || state.seed === HOME_SEED) return null;
+  // A loaded scene's galaxy whose dot this cycle hasn't got has no place in the web to show behind it.
+  if (phase === null || phase === undefined || state.seed === HOME_SEED || state.dot < 0) return null;
   return veilOf(phase.place.stage) > 0 ? phase.place.stage : null;
 }
 
@@ -446,6 +454,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     if (state.rung === 'in') holdFar(galaxy, gv);
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
+    if (state.held) keepHeld(state, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
@@ -503,7 +512,103 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
 }
 
+/** What the sky holds, for the page to save (push 7): the galaxy in view with what was added to it, or the cosmos's web. */
+export function sceneOut(state: OmegaState): ScenePart {
+  const { x, y, z } = state.cosmos.root.camTo;
+  const web = { x, y, z };
+  const galaxy = state.galaxy;
+  if (galaxy === null || (state.rung !== 'galaxy' && state.rung !== 'in')) return { galaxy: null, bodies: [], sky: { web, galaxy: null } };
+  // An edited system's camera sits on its sun (the EDIT card's hold, or a loaded scene's): kept with it.
+  const live = state.edit;
+  const taken = live?.hold ? (live.bound.get(`s${live.k}`) ?? null) : null;
+  const on = taken ?? state.held?.on ?? null;
+  const from = taken !== null ? live?.hold : state.held?.hold;
+  const { bodies, at } = bodiesOut(galaxy.sb, on);
+  const hold = at < 0 || !from ? null : { body: at, dx: from.dx, dy: from.dy, dz: from.dz, yaw: from.yaw, pitch: from.pitch };
+  return { galaxy: state.seed, bodies, sky: { web, galaxy: galaxyOut(galaxy, state.dot, state.phase?.place ?? null, hold) } };
+}
+
+/**
+ * A saved scene put on the sky (push 7): the web's camera where it was, and the galaxy made again from its seed with its time,
+ * its pushed and blown up systems, what was added and where you were in it. Its dot is the one it was saved in when this
+ * moment of the cycle still has it (the stage of life then goes on with the cycle); otherwise it keeps the stage it had.
+ */
+export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unknown; sky: unknown }, values: Values, env: EngineEnv): void {
+  const { cosmos } = state;
+  const sky = readSky(part.sky);
+  cyclicalEngine.step(cosmos, values, env);
+  if (sky.web !== null) {
+    const z = Math.min(ZOOM.most, Math.max(1, sky.web.z));
+    cosmos.root.camTo = { x: sky.web.x, y: sky.web.y, z };
+    cosmos.root.cam = { x: sky.web.x, y: sky.web.y, z };
+  }
+  if (state.galaxy !== null) leaveGalaxy(state.seed);
+  state.galaxy = null;
+  state.phase = null;
+  state.veil = null;
+  state.held = null;
+  state.edit = null;
+  state.editShut = true;
+  state.rung = 'cosmos';
+  state.fade = 0;
+  const seed = part.galaxy;
+  const saved = sky.galaxy;
+  if (typeof seed !== 'number' || !Number.isSafeInteger(seed) || seed < 0 || saved === null) return;
+  const matter = cosmos.cycle.matter;
+  const dot = saved.dot >= 0 && saved.dot < matter.n && galaxySeed(cosmos.u, cosmos.n, matter, saved.dot) === seed ? saved.dot : -1;
+  const place = dot >= 0 ? dotPlace(cosmos, dot, values) : saved.place;
+  const { laid, age } = place === null ? { laid: values, age: undefined } : layFor(place, seed, values);
+  const galaxy = galaxyOf(seed, env, age);
+  const on = putBack(galaxy, saved, part.bodies);
+  const visit = saved.visit;
+  const to = visit === null ? undefined : galaxy.systems[visit.system];
+  if (visit !== null && to !== undefined && visit.planet < to.planets.length) {
+    goTo(galaxy, visit.system, laid, visit.planet);
+    if (galaxy.visit !== null) Object.assign(galaxy.visit, { arrive: 1, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.zoom, shown: visit.zoom });
+  }
+  state.galaxy = galaxy;
+  state.seed = seed;
+  state.dot = dot;
+  state.phase = place === null ? null : { place, age, own: values, laid, tick: 0 };
+  state.rung = 'galaxy';
+  state.veilDue = true;
+  state.rewind = newRewind();
+  state.liveS = 0;
+  if (on !== null && saved.hold !== null) {
+    state.held = { on, hold: saved.hold };
+    keepHeld(state, galaxy);
+  }
+}
+
+/** The camera kept on a loaded scene's held body, as the EDIT card kept it (`holdCamera`); let go when that body is gone. */
+function keepHeld(state: OmegaState, galaxy: StarState): void {
+  const held = state.held;
+  if (held === null || held === undefined) return;
+  if (!held.on.alive || !galaxy.sb.free.includes(held.on) || galaxy.visit !== null) {
+    state.held = null;
+    return;
+  }
+  standFrom(galaxy, held.on, held.hold);
+}
+
+/** A loaded scene's held camera let go by a touch: it glides back to the sky's own flight, as after a visit. */
+function letHeldGo(state: OmegaState): void {
+  if (!state.held) return;
+  state.held = null;
+  if (state.galaxy !== null) glideBack(state.galaxy);
+}
+
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  // Push 7: a scene asked for, or put back.
+  if (action === SCENE_SAVE) {
+    state.sceneDue = true;
+    return;
+  }
+  const scene = readSceneAction(action);
+  if (scene !== null) {
+    sceneIn(state, scene, values, env);
+    return;
+  }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
   if (action.startsWith('edit')) {
     actEdit(state, action, values);
@@ -514,6 +619,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
   }
+  if (action !== REWIND_ACTION) letHeldGo(state);
   // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION && state.rung !== 'galaxy') return;
   if (state.rung === 'cosmos') {
@@ -663,6 +769,7 @@ export const omegaEngine: Engine<OmegaState> = {
     else if (state.rung === 'galaxy' && state.galaxy !== null) {
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
+      letHeldGo(state);
       starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
     }
   },
@@ -675,5 +782,10 @@ export const omegaEngine: Engine<OmegaState> = {
       ? [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...galaxyReadings(state, values)]
       : [...(cyclicalEngine.meters?.(state.cosmos, values, env) ?? []), scaleReading(state)],
   card: cardOmega,
+  scene: (state) => {
+    if (state.sceneDue !== true) return undefined;
+    state.sceneDue = false;
+    return sceneOut(state);
+  },
   stillSteps: 2,
 };

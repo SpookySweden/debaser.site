@@ -15,7 +15,7 @@ const isSent = (value: unknown): value is Sent => typeof value === 'object' && v
 /**
  * CYCLICAL OMEGA's EDIT card on the screen (SPEC-starfield-3 push 5, Luke's D6): the body pressed inside a galaxy, every row
  * set live. It sits at the right edge, over the sky and under the menus (`z-sky-label`, as the corner label), absolutely
- * placed so it moves nothing. Every key goes back to the sky as a one-press action word (`edit-words.ts`); the numbers it
+ * placed so it moves nothing; its height stops short of SANDBOX's strip (globals.css), its rows scrolling in it. Every key goes back to the sky as a one-press action word (`edit-words.ts`); the numbers it
  * shows are the sky's own, sent after the steps that changed them.
  */
 export default function OmegaInspect() {
@@ -23,7 +23,7 @@ export default function OmegaInspect() {
   if (!isSent(sent)) return null;
   const { card, follow } = sent;
   return (
-    <div className="omega-inspect fixed right-2 top-12 z-sky-label max-h-screen overflow-y-auto max-sm:hidden" data-sandbox-keep="" data-omega-inspect="">
+    <div className="omega-inspect fixed right-2 top-12 z-sky-label overflow-y-auto max-sm:hidden" data-sandbox-keep="" data-omega-inspect="">
       <InspectCard
         card={card}
         onEdit={(key, value) => fireBackdropAction('cyclical', editAction(card.id, key, value))}

@@ -1,0 +1,150 @@
+import { STAGES, type Place, type Stage } from './fate';
+import type { SavedBody } from './scenes';
+import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
+import type { StarState } from '../starfieldplus/sim';
+
+/**
+ * CYCLICAL OMEGA's saved scenes, the sky's half (SPEC-starfield-3 push 7, "Saving"; `scenes.ts` keeps them in the browser):
+ * what a galaxy holds that its seed does not say (the time its planets are at, its stage of life, what was pushed or blown up,
+ * what was added, where the camera is), read out as plain numbers and put back. Sparks, flashes and a flight under way are
+ * not kept. Pure: no browser, no clock. Nothing here trusts what it is handed: what is out of range is left out, never a crash.
+ */
+
+/** The camera held on one of the added bodies (an edited system's sun), as the EDIT card holds it: which body, and from where. */
+export type SavedHold = { body: number; dx: number; dy: number; dz: number; yaw: number; pitch: number };
+
+/** A saved galaxy, beside its seed and its bodies: plain data. */
+export type SavedGalaxy = {
+  /** The galaxy's own time, in seconds, and how far round its drift the camera is. */
+  t: number;
+  along: number;
+  /** The dot it is in (a matter index of the cosmos), and that dot's stage of life when it was saved. */
+  dot: number;
+  place: Place | null;
+  visit: { system: number; planet: number; yaw: number; pitch: number; zoom: number } | null;
+  hold: SavedHold | null;
+  /** The systems pushed, flung, blown up or grown: [which, off x y z, speed x y z, how, grown]. */
+  systems: number[][];
+  moving: number[];
+};
+
+/** A scene's `sky`: where the web's camera is, and the galaxy when the scene is in one. */
+export type SceneSky = { web: { x: number; y: number; z: number } | null; galaxy: SavedGalaxy | null };
+
+/** What the sky hands the page to save: the galaxy's seed (null: the cosmos's web), what was added, and the rest. */
+export type ScenePart = { galaxy: number | null; bodies: SavedBody[]; sky: SceneSky };
+
+const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const isPlain = (o: unknown): o is Record<string, unknown> => typeof o === 'object' && o !== null && !Array.isArray(o);
+const whole = (n: unknown, least: number, below: number): n is number => isNum(n) && Number.isInteger(n) && n >= least && n < below;
+
+/** What was added, as it stands (the dead, and anything with no place, left out), and where `find` is among it (-1: not there). */
+export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: SavedBody[]; at: number } {
+  const bodies: SavedBody[] = [];
+  let at = -1;
+  for (const f of sb.free) {
+    if (!f.alive) continue;
+    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat };
+    if (!Object.values(body).every(isNum)) continue;
+    if (f === find) at = bodies.length;
+    bodies.push(body);
+  }
+  return { bodies, at };
+}
+
+/** The galaxy read out (`SavedGalaxy`). */
+export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, hold: SavedHold | null): SavedGalaxy {
+  const sb = galaxy.sb;
+  const systems: number[][] = [];
+  for (let k = 0; k < galaxy.systems.length; k += 1) {
+    // A sun its age made a dwarf is the age's, made again with it.
+    const how = sb.how[k] === DWARF && galaxy.agedDwarf[k] === 1 ? WHOLE : sb.how[k];
+    const row = [k, sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2], sb.vel[k * 3], sb.vel[k * 3 + 1], sb.vel[k * 3 + 2], how, sb.grown[k]];
+    if (row.every(isNum) && (how !== WHOLE || sb.grown[k] !== 1 || row.slice(1, 7).some((v) => v !== 0))) systems.push(row);
+  }
+  const visit = galaxy.visit;
+  return {
+    t: galaxy.t,
+    along: galaxy.along,
+    dot,
+    place: place === null ? null : { stage: place.stage, age: place.age, years: place.years },
+    visit: visit === null ? null : { system: visit.system, planet: visit.planet, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.zoom },
+    hold,
+    systems,
+    moving: sb.moving.slice(),
+  };
+}
+
+/** Plain numbers under these names, or null. */
+function numbers<K extends string>(raw: unknown, keys: readonly K[]): Record<K, number> | null {
+  if (!isPlain(raw)) return null;
+  const out = {} as Record<K, number>;
+  for (const key of keys) {
+    const n = raw[key];
+    if (!isNum(n)) return null;
+    out[key] = n;
+  }
+  return out;
+}
+
+function readGalaxy(raw: unknown): SavedGalaxy | null {
+  if (!isPlain(raw) || !isNum(raw.t)) return null;
+  const p = raw.place;
+  const place: Place | null = isPlain(p) && isNum(p.age) && isNum(p.years) && STAGES.includes(p.stage as Stage) ? { stage: p.stage as Stage, age: p.age, years: p.years } : null;
+  const visit = numbers(raw.visit, ['system', 'planet', 'yaw', 'pitch', 'zoom']);
+  const hold = numbers(raw.hold, ['body', 'dx', 'dy', 'dz', 'yaw', 'pitch']);
+  return {
+    t: raw.t,
+    along: isNum(raw.along) ? raw.along : 0,
+    dot: whole(raw.dot, 0, Infinity) ? raw.dot : -1,
+    place,
+    visit: visit !== null && whole(visit.system, 0, Infinity) && whole(visit.planet, -1, Infinity) && visit.zoom > 0 ? visit : null,
+    hold: hold !== null && whole(hold.body, 0, MOST_FREE_EVER) ? hold : null,
+    systems: Array.isArray(raw.systems) ? raw.systems.filter((row): row is number[] => Array.isArray(row) && row.length === 9 && row.every(isNum)) : [],
+    moving: Array.isArray(raw.moving) ? raw.moving.filter(isNum) : [],
+  };
+}
+
+/** A saved sky read back (it came out of this browser's storage): what is not one reads as empty. */
+export function readSky(raw: unknown): SceneSky {
+  if (!isPlain(raw)) return { web: null, galaxy: null };
+  const web = numbers(raw.web, ['x', 'y', 'z']);
+  return { web: web !== null && web.z > 0 ? web : null, galaxy: readGalaxy(raw.galaxy) };
+}
+
+function readBody(raw: unknown): Free | null {
+  if (!isPlain(raw)) return null;
+  const b = numbers(raw, ['kind', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'r']);
+  if (b === null || !whole(b.kind, 0, HOLE + 1) || b.m <= 0 || b.r <= 0) return null;
+  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+}
+
+/**
+ * What was saved put into a galaxy just made: its time, its systems, what was added (the room grows to hold it all). The
+ * body the camera is held on is answered, when there is one.
+ */
+export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown): Free | null {
+  const sb = galaxy.sb;
+  const count = galaxy.systems.length;
+  galaxy.t = saved.t;
+  galaxy.along = saved.along;
+  for (const row of saved.systems) {
+    const k = row[0];
+    if (!whole(k, 0, count) || !whole(row[7], WHOLE, DWARF + 1) || !(row[8] > 0)) continue;
+    for (let d = 0; d < 3; d += 1) {
+      sb.off[k * 3 + d] = row[1 + d];
+      sb.vel[k * 3 + d] = row[4 + d];
+    }
+    if (row[7] !== WHOLE) {
+      sb.how[k] = row[7];
+      galaxy.agedDwarf[k] = 0;
+    }
+    sb.grown[k] = row[8];
+  }
+  sb.moving = saved.moving.filter((k, i) => whole(k, 0, count) && saved.moving.indexOf(k) === i);
+  const list = Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER).map(readBody) : [];
+  sb.free = list.filter((body): body is Free => body !== null);
+  sb.mostFree = Math.max(sb.mostFree, sb.free.length);
+  sb.touched = sb.free.length > 0 || saved.systems.length > 0;
+  return saved.hold === null ? null : (list[saved.hold.body] ?? null);
+}

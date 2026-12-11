@@ -75,6 +75,11 @@ export type Engine<State> = {
    * with the step's reply. Undefined: nothing new to send; null: no card. Plain data (it crosses to the page by copy).
    */
   card?: (state: State, values: Values, env: EngineEnv) => unknown;
+  /**
+   * What the world holds, for the page to save (CYCLICAL OMEGA's scenes, SPEC-starfield-3 push 7): asked after every step, sent
+   * with the step's reply. Undefined: nobody asked. Plain data.
+   */
+  scene?: (state: State) => unknown;
   /** How many steps to run before the one still frame that is shown when motion is off. */
   stillSteps: number;
 };

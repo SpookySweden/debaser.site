@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * CYCLICAL OMEGA's EDIT card and saved scenes in a real browser (SPEC-starfield-3 pushes 5 and 7), at 1366 x 768.
+ *
+ *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>]
+ *
+ * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
+ *   1. dives into a galaxy, finds and follows a planet, goes into SANDBOX and presses the planet: its card opens, every row
+ *      whole inside the window, every key of it reachable; [ + ] on MASS changes the number and the body stays the card's;
+ *   2. the sun's card, the same;
+ *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
+ *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
+ *      [ DELETE ] asks once more, then it is gone.
+ * What is put back, bit for bit, is Temp/check-cyclical-dive.cjs's section 15; here: the page and the sky's thread do it.
+ * It stops itself after 8 minutes.
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const arg = (name, fallback) => {
+  const at = process.argv.indexOf(name);
+  return at >= 0 && process.argv[at + 1] !== undefined ? process.argv[at + 1] : fallback;
+};
+setTimeout(() => {
+  console.error('drive-cyclical-edit: stopped at its 8-minute limit');
+  process.exit(3);
+}, 8 * 60_000).unref();
+
+const W = 1366;
+const H = 768;
+const SETTINGS = '[data-dock-window="aquarium"]';
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function main() {
+  const base = arg('--base', null);
+  if (base === null) throw new Error('needs --base (run it through Temp/run-mock-drive.cjs)');
+  const shots = arg('--shots', null);
+  if (shots !== null) fs.mkdirSync(shots, { recursive: true });
+  const { chromium } = require('playwright-core');
+  const { findChrome } = require('./browser.cjs');
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run'] });
+  try {
+    const context = await browser.newContext({ viewport: { width: W, height: H } });
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      } catch {
+        // No storage: the run fails on what it expects next.
+      }
+    });
+    await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    const shot = async (name) => {
+      if (shots !== null) await page.screenshot({ path: path.join(shots, `${name}.png`) });
+    };
+    const goto = async () => {
+      await page.goto(`${base}/forum`, { waitUntil: 'load', timeout: 180000 });
+      await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+      await sleep(3000);
+    };
+    const sheet = async () => {
+      if ((await page.locator(SETTINGS).count()) === 0) await page.evaluate(() => document.querySelector('[data-backdrop-key]').click());
+      await page.locator(SETTINGS).waitFor({ timeout: 30000 });
+    };
+    const knob = async (key) => {
+      await sheet();
+      await page.locator(`${SETTINGS} [data-backdrop-knob="${key}"]`).click();
+    };
+    const sky = async (key) => {
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await page.keyboard.press(key);
+    };
+    const shut = async () => {
+      await page.keyboard.press('Escape');
+      await page.locator(SETTINGS).waitFor({ state: 'detached', timeout: 10000 });
+      await sleep(300);
+    };
+    const meter = async () => {
+      await sheet();
+      const text = (await page.locator(`${SETTINGS} [data-backdrop-meters]`).innerText()).replace(/\s+/g, ' ');
+      await shut();
+      return text;
+    };
+    const title = () => page.evaluate(() => document.querySelector('[data-cyclical-title]')?.textContent ?? '');
+    const sandbox = async () => {
+      await knob('sandbox');
+      await page.waitForSelector('[data-sandbox-strip]', { timeout: 10000 });
+      await sleep(2500);
+    };
+    const dive = async () => {
+      for (let n = 0; n < 14; n += 1) {
+        await sky('=');
+        await sleep(80);
+      }
+      await sleep(1500);
+      for (let n = 0; n < 10 && !/SYSTEMS IN VIEW/.test(await meter()); n += 1) {
+        await sky('ArrowLeft');
+        await sleep(300);
+        await sky('=');
+        await sleep(1800);
+      }
+      assert.ok(/SYSTEMS IN VIEW/.test(await meter()), 'the = key dives into a galaxy');
+    };
+
+    // The card open now: its id, its rows, and whether all of it can be seen and pressed.
+    const card = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('[data-inspect-card]');
+        if (el === null) return null;
+        const holder = document.querySelector('[data-omega-inspect]').getBoundingClientRect();
+        const strip = document.querySelector('[data-sandbox-strip]')?.getBoundingClientRect() ?? null;
+        const rows = [...el.querySelectorAll('[data-inspect-row]')].map((row) => row.getAttribute('data-inspect-row'));
+        const wide = [...el.querySelectorAll('[data-inspect-row]')].filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => row.getAttribute('data-inspect-row'));
+        return { id: el.getAttribute('data-inspect-card'), line: el.querySelector('[data-inspect-line]').textContent, text: el.innerText, rows, wide, box: { top: holder.top, right: holder.right, bottom: holder.bottom }, strip: strip === null ? null : strip.top };
+      });
+    const rowText = (key) => page.locator(`[data-inspect-row="${key}"] .text-accent-ink`).innerText();
+    /** Presses round the middle of the screen, nearest first, until a card that `wanted` takes is open. */
+    const press = async (wanted, reach) => {
+      const spots = [];
+      for (let y = -reach; y <= reach; y += 9) for (let x = -reach; x <= reach; x += 9) spots.push([x, y]);
+      spots.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+      for (const [x, y] of spots.slice(0, 120)) {
+        await page.mouse.click(W / 2 + x, H / 2 + y);
+        await sleep(250);
+        const open = await card();
+        if (open !== null && wanted(open.id)) return open;
+      }
+      return null;
+    };
+    const whole = async (open, what) => {
+      assert.ok(open.rows.includes('mass') && open.rows.length >= 4, `${what}: its rows (${open.rows.join(', ')})`);
+      assert.deepEqual(open.wide, [], `${what}: no row wider than the card`);
+      assert.ok(open.box.right <= W && open.box.bottom <= H, `${what}: inside the window (its bottom ${open.box.bottom.toFixed(0)} of ${H})`);
+      assert.ok(open.strip === null || open.box.bottom <= open.strip + 1, `${what}: clear of the strip (its bottom ${open.box.bottom.toFixed(0)}, the strip from ${open.strip})`);
+      // Playwright's own test of a key: in sight (scrolled to if need be) and nothing over it.
+      for (const key of ['[ RESET ]', '[ CLOSE ]']) await page.locator('[data-inspect-card] button', { hasText: key }).click({ trial: true, timeout: 5000 });
+      for (const key of open.rows) await page.locator(`[data-inspect-row="${key}"]`).scrollIntoViewIfNeeded();
+    };
+    const heavier = async (what) => {
+      const before = await rowText('mass');
+      const key = page.locator('[data-inspect-row="mass"] button', { hasText: '[ + ]' });
+      for (let n = 0; n < 3; n += 1) {
+        await key.click({ timeout: 5000 });
+        await sleep(400);
+      }
+      await sleep(800);
+      const after = await rowText('mass');
+      assert.notEqual(after, before, `${what}: [ + ] on MASS changes it (${before})`);
+      return `MASS ${before} to ${after}`;
+    };
+
+    await goto();
+    await dive();
+    await knob('nearest');
+    await sleep(5000);
+    await knob('follow');
+    await sleep(4000);
+    await shut();
+    await sandbox();
+    const planet = await press(() => true, 60);
+    assert.ok(planet !== null, 'pressing the planet followed opens its card');
+    console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
+    await shot('card-1');
+    await whole(planet, 'the first card');
+    const one = await heavier('the first card');
+    await shot('card-1-heavier');
+    assert.deepEqual(errors, [], 'no page errors (the card)');
+    console.log(`  ok  a body's card in a real browser: ${planet.id}, ${planet.rows.length} rows, ${one}`);
+
+    // The other kind (a sun's, or a planet's if that was a sun): pull back and look for it round the middle.
+    await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
+    await sleep(800);
+    await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click();
+    await sleep(500);
+    assert.equal(await card(), null, '[ CLOSE ] puts the card away');
+    for (let n = 0; n < 6; n += 1) {
+      await sky('-');
+      await sleep(250);
+    }
+    await sleep(2500);
+    const kind = planet.id[0];
+    const other = await press((id) => id[0] !== kind, 130);
+    if (other !== null) {
+      console.log(`      ${other.id}: ${other.line} (${other.rows.join(', ')})`);
+      await whole(other, 'the second card');
+      const two = await heavier('the second card');
+      await shot('card-2-heavier');
+      console.log(`  ok  and of the other kind: ${other.id}, ${other.rows.length} rows, ${two}`);
+    } else console.log('  --  no body of the other kind found round the middle (not shown, not failed)');
+
+    // The scenes.
+    const where = await title();
+    await page.locator('[data-sandbox-key="scenes"]').click();
+    await page.locator('[data-sandbox-scenes]').waitFor({ timeout: 5000 });
+    await page.locator('[data-scene-name]').fill('test one');
+    await page.locator('[data-sandbox-key="scene-save"]').click();
+    await page.locator('[data-scene="TEST ONE"]').waitFor({ timeout: 10000 });
+    assert.equal(await page.locator('[data-scene-word]').innerText(), 'SAVED TEST ONE', 'it says it is saved');
+    const strip = await page.evaluate(() => {
+      const el = document.querySelector('[data-sandbox-strip]');
+      const box = el.getBoundingClientRect();
+      return { left: box.left, right: box.right, bottom: box.bottom, over: el.scrollWidth - el.clientWidth };
+    });
+    assert.ok(strip.left >= 0 && strip.right <= W && strip.bottom <= H && strip.over <= 1, `the strip with its scenes fits the window (${JSON.stringify(strip)})`);
+    await shot('scenes');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-sandbox-scenes]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.ok(await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox')), 'ESC shuts the scenes and stays in SANDBOX');
+    console.log(`  ok  [ SCENES ]: saved (in "${where}"), listed, ESC shuts the row only`);
+
+    await goto();
+    assert.ok(/ · COSMOS$/.test(await title()), `the page loaded afresh is on the web (${await title()})`);
+    await sandbox();
+    await page.locator('[data-sandbox-key="scenes"]').click();
+    await page.locator('[data-scene="TEST ONE"] [data-sandbox-key="scene-load"]').click({ timeout: 10000 });
+    await sleep(3000);
+    const back = await title();
+    assert.equal(await page.locator('[data-scene-word]').innerText(), 'LOADED TEST ONE', 'it says it is loaded');
+    assert.ok(/ · (GALAXY|SYSTEM|PLANET)$/.test(back), `the galaxy is back (${back}; saved in ${where})`);
+    await shot('scenes-loaded');
+    const gone = page.locator('[data-scene="TEST ONE"] [data-sandbox-key="scene-delete"]');
+    await gone.click();
+    assert.equal(await gone.innerText(), '[ SURE? ]', '[ DELETE ] asks once more');
+    await gone.click();
+    await page.locator('[data-scene="TEST ONE"]').waitFor({ state: 'detached', timeout: 5000 });
+    assert.deepEqual(errors, [], 'no page errors (the scenes)');
+    console.log(`  ok  after the page is loaded afresh the scene is still there; [ LOAD ] puts it back (${back}); [ DELETE ] asks, then it is gone`);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+  console.log('drive-cyclical-edit: OK');
+}
+
+main().catch((error) => {
+  console.error(`drive-cyclical-edit: FAILED: ${error && error.message ? error.message : error}`);
+  process.exit(1);
+});

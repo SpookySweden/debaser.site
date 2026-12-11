@@ -197,10 +197,15 @@ export function holdCamera(live: EditLive, galaxy: StarState): void {
   if (hold === null || hold === undefined || !live.taken || live.k < 0) return;
   const sun = live.bound.get(`s${live.k}`);
   if (!alive(galaxy.sb, sun)) return;
+  standFrom(galaxy, sun, hold);
+}
+
+/** The camera put `hold` away from `at`, looking its way. */
+export function standFrom(galaxy: StarState, at: Vec, hold: { dx: number; dy: number; dz: number; yaw: number; pitch: number }): void {
   const cam = galaxy.camera;
-  cam.x = sun.x + hold.dx;
-  cam.y = sun.y + hold.dy;
-  cam.z = sun.z + hold.dz;
+  cam.x = at.x + hold.dx;
+  cam.y = at.y + hold.dy;
+  cam.z = at.z + hold.dz;
   cam.yaw = hold.yaw;
   cam.pitch = hold.pitch;
   aimCamera(cam);
@@ -214,6 +219,11 @@ const GLIDE_BACK = 2.2;
 export function letCameraGo(live: EditLive, galaxy: StarState): void {
   if (live.hold === null || live.hold === undefined) return;
   live.hold = null;
+  glideBack(galaxy);
+}
+
+/** The camera glides from where it is back to the sky's own flight. */
+export function glideBack(galaxy: StarState): void {
   const cam = galaxy.camera;
   galaxy.backFrom = { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch };
   galaxy.back = GLIDE_BACK;

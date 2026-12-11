@@ -87,6 +87,12 @@ function anchored(clock: SimClock, real: number, change: Partial<SimClock>): Sim
   return { own: true, anchorReal: real, anchorSim: at, speed: speedNow(clock, real) || clock.speed, paused: clock.own && clock.paused, watch: null, glide: null, ...change };
 }
 
+/** Push 7: a saved scene's clock, held at moment `sim` at its saved speed (0 paused; a speed the ladder hasn't got: x1). */
+export function loadedClock(real: number, sim: number, speed: number): SimClock {
+  const known = SPEEDS.find((each) => each === speed);
+  return { own: true, anchorReal: real, anchorSim: sim, speed: known ?? 1, paused: speed === 0, watch: null, glide: null };
+}
+
 /** [ || ]: pause, or go on from where it is held. */
 export function togglePause(clock: SimClock, real: number): SimClock {
   const held = clock.own && clock.paused;

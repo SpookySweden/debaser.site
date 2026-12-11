@@ -251,6 +251,20 @@ html[data-sandbox] .cyclical-readout-label {
   flex: 1 1 0;
 }
 
+/* CYCLICAL OMEGA's EDIT card: from under the dock's row to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). */
+.omega-inspect {
+  max-height: calc(100vh - var(--spacing) * 14 - var(--sandbox-room, calc(var(--spacing) * 12)));
+}
+
+/* The saved scenes' rows, in the strip: they scroll within a third of the screen when there are many. */
+.sandbox-scenes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+  max-height: 33vh;
+  overflow-y: auto;
+}
+
 /* The cycle strip: drag along it to scrub. Its cells are the phases' words; the one you are in is filled, with a line under it
    as far into the phase as you are. The cells keep equal widths (the scrub reads the strip as one even line) and a long phase
    name wraps to a second line, whole: they are Luke's words, never cut (the coordinator, R1206-08). */

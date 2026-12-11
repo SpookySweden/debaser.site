@@ -4,7 +4,7 @@
  *
  *   node scripts/drive-settings-sheet.cjs --base http://localhost:<port> [--out Temp/browse/settings-sheet] [--theme dark]
  *
- *   1. Each background's settings window (AQUARIUM, SAND, FLUID, STARFIELD, STARFIELDPLUS, MYSTIFY), opened from its key on the
+ *   1. Each background's settings window (AQUARIUM, SAND, FLUID, STARFIELD, STARFIELDPLUS, MYSTIFY, CYCLICAL OMEGA), opened from its key on the
  *      background, on a 1366 x 768 and a 1920 x 1080 screen: nothing in it scrolls ("ideally i dont want any scrolling to be
  *      necessary to see all the settings"), every section is inside the window, the last key of every column sits whole inside
  *      it (2026-12-01: a 4px cut of [ PHOTO ] got past the section rule), the head is on the window's title line beside
@@ -56,7 +56,7 @@ const SCREENS = [
   { w: 1366, h: 768 },
   { w: 1920, h: 1080 },
 ];
-const BACKGROUNDS = ['aquarium', 'sand', 'fluid', 'starfield', 'starfieldplus', 'mystify'];
+const BACKGROUNDS = ['aquarium', 'sand', 'fluid', 'starfield', 'starfieldplus', 'mystify', 'cyclical'];
 // The backgrounds whose meters are numbers only on the title line, with [ THEME ] atop the first column (`numbersOnTitle`
 // in knobs.ts), read from their defs as written: a def file that says `numbersOnTitle: true` names its background by its
 // first `id: '...'`.

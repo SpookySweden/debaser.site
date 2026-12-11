@@ -320,6 +320,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   section 13, 9 plants. Push 6 (2026-12-11): the room for live bodies grows by itself from 100 while frames keep 8 / 12 ms
   (`live-cap.ts`, `roomWatch` in `dive.ts`), and the systems' pull goes through a grid; the graphics-card path stays on
   `claude/omega-api-scale` (it only pays over 350 bodies, past what the gaming PC's frames carry). Check: dive section 14.
+  Push 7 (2026-12-11): SANDBOX's `[ SCENES ]` saves and loads the universe as it stands in this browser (`scenes.ts`,
+  `scene-live.ts`, `SceneShelf.tsx`); `features.terrain` waits on TERRAIN's speed gate. Checks: `check-cyclical-scenes`, dive
+  section 15, `drive-cyclical-edit`.
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

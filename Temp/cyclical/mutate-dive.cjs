@@ -1,13 +1,14 @@
 // CYCLICAL OMEGA's dive, shown red (R1206-08, SPEC-starfield-3 push 2a): each plant breaks one promise in a fresh compile and
 // Temp/check-cyclical-dive.cjs must fail on it; the compile is restored after each. Compiles its own copy
 // (Temp/cyclical/dive-plant-out), so the check's own compile is never touched:
-//   node Temp/cyclical/mutate-dive.cjs
+//   node Temp/cyclical/mutate-dive.cjs [part of a plant's name] [--part 2/4]   (a part: every 4th plant, in a compile of its own)
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-setTimeout(() => process.exit(3), 15 * 60_000).unref();
+setTimeout(() => process.exit(3), 22 * 60_000).unref();
+const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1].split('/').map(Number) : null;
 const ROOT = path.join(__dirname, '..', '..');
-const OUT = path.join(__dirname, 'dive-plant-out');
+const OUT = path.join(__dirname, PART === null ? 'dive-plant-out' : `dive-plant-out-${PART[0]}`);
 const CHECK = path.join(ROOT, 'Temp', 'check-cyclical-dive.cjs');
 
 const tsc = spawnSync(
@@ -61,7 +62,7 @@ const PLANTS = [
   { name: 'the galaxies without SKY SOUND', file: DIVE, from: 'const features = { skySound: true };', to: 'const features = { skySound: false };' },
   // Push 3 (SPEC: "Red first: phase ignored, holes shrinking, POINT B stepping"; D7 turns the last round: POINT B frozen inside).
   { name: 'the phase ignored (the knobs as they are)', file: DIVE, from: /if \(phase === null \|\| phase === undefined\)\s*return values;\s*if \(phase\.own !== values\)/, to: 'return values;\n    if (phase.own !== values)' },
-  { name: 'the galaxy made without its age', file: DIVE, from: 'features, age });', to: 'features });' },
+  { name: 'the galaxy made without its age', file: DIVE, from: 'features, age }', to: 'features }' },
   { name: 'the stage never read again inside', file: DIVE, from: /\n\s*rephase\(state, values, env\);/, to: '\n' },
   { name: 'the shared phase, not the dot\'s own (every dot read as dot 0)', file: DIVE, from: /fateAt\)\(cosmos\.cycle, dot, FATE_BUF\)/, to: 'fateAt)(cosmos.cycle, 0, FATE_BUF)' },
   { name: 'holes shrinking as it ages (R3 given the age backwards)', file: DIVE, from: /ageStars\)\(galaxy, age\);/, to: 'ageStars)(galaxy, age === undefined ? undefined : 1 - age);' },
@@ -124,6 +125,19 @@ const PLANTS = [
   { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
   { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },
   // Push 6, SCALE (section 14).
+  { name: 'SCENES: the added bodies not put back', file: 'backdrops/cyclical/scene-live.js', from: 'sb.free = list.filter((body) => body !== null);', to: '' },
+  { name: 'SCENES: a body loses its speed', file: 'backdrops/cyclical/scene-live.js', from: 'vx: f.vx,', to: 'vx: 0,' },
+  { name: 'SCENES: the pushed systems not put back', file: 'backdrops/cyclical/scene-live.js', from: 'for (const row of saved.systems)', to: 'for (const row of [])' },
+  { name: 'SCENES: its own time not put back', file: 'backdrops/cyclical/scene-live.js', from: 'galaxy.t = saved.t;', to: '' },
+  { name: 'SCENES: the moving systems forgotten', file: 'backdrops/cyclical/scene-live.js', from: /sb\.moving = saved[^;]*;/, to: '' },
+  { name: 'SCENES: a kind out of range let in', file: 'backdrops/cyclical/scene-live.js', from: /!whole\(b\.kind, 0, [^)]*\)/, to: 'false' },
+  { name: 'SCENES: the zoom of the visit forgotten', file: DIVE, from: 'zoom: visit.zoom, shown: visit.zoom', to: '' },
+  { name: 'SCENES: every step answers', file: DIVE, from: 'state.sceneDue = false;', to: '' },
+  { name: 'SCENES: the seed not checked', file: DIVE, from: /if \(typeof seed !== 'number'[^)]*\)[^)]*\)/, to: "if (saved === null)" },
+  { name: 'SCENES: any dot taken as the scene\'s own', file: DIVE, from: /=== seed \? saved\.dot : -1/, to: '>= -1 || true ? saved.dot : -1' },
+  { name: 'SCENES: the camera not held on the edited sun', file: DIVE, from: 'state.held = { on, hold: saved.hold };', to: '' },
+  { name: 'SCENES: the held camera never let go', file: DIVE, from: /\(0, [\w$]+\.glideBack\)\(state\.galaxy\)/, to: 'void 0' },
+  { name: 'SCENES: the web scene stays in the galaxy', file: DIVE, from: "state.rung = 'cosmos';\n    state.fade = 0;\n    const seed", to: 'state.fade = 0;\n    const seed' },
   { name: 'SCALE: an empty galaxy raises the room', file: DIVE, from: 'bodies >= cap.room - exports.LIVE_STEP && bodies <= cap.room', to: 'true' },
   { name: 'SCALE: the room never grows', file: DIVE, from: /cap\.room = cap\.feed\(/, to: 'cap.feed(' },
   { name: 'SCALE: the wait between frames counted as work', file: DIVE, from: /const from = state\.workFrom \?\? -1;\s*state\.workFrom = -1;/, to: 'const from = state.workFrom ?? -1; state.workFrom = sim_2.CYCLICAL_CLOCK.perf();' },
@@ -138,9 +152,9 @@ let bad = 0;
 let ran = 0;
 // The speed claim is left out (CYCLICAL_SPEED=off): a busy machine's slow frame must not count as a plant caught.
 // MUTATE_ONLY: run only the plants whose name holds it (the clean run still follows).
-const ONLY = process.env.MUTATE_ONLY ?? process.argv[2];
+const ONLY = process.env.MUTATE_ONLY ?? (process.argv[2]?.startsWith('--') ? undefined : process.argv[2]);
 // (several, split by `|`).
-for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o)))) {
+for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').some((o) => p.name.includes(o))).filter((_, i) => PART === null || i % PART[1] === PART[0] - 1)) {
   ran += 1;
   const file = path.join(OUT, plant.file);
   const original = fs.readFileSync(file, 'utf8');

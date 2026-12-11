@@ -32,12 +32,14 @@ import { fireBackdropAction, onBackdropAction } from '../../lib/backdrops/runtim
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explainFrom } from '../../lib/ui/explain';
 import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
+import SceneShelf from './SceneShelf';
 
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
  * settings window's [ SANDBOX ] key tucks every window away (HIDE WINDOW's mark, and `html[data-sandbox]` for the rest) and
  * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the seven phases to drag
- * along, `[ NOW ]`, WATCH THE CYCLE) and so is what a press does (the tools). ESC puts the tool back to LOOK, then leaves; the
+ * along, `[ NOW ]`, WATCH THE CYCLE), so is what a press does (the tools), and `[ SCENES ]` opens what you saved
+ * (`SceneShelf.tsx`). ESC shuts the scenes, then puts the tool back to LOOK, then leaves; the
  * dock's OS button (which brings the windows back) leaves too. Leaving glides the universe back to the shared moment
  * (`backToNow`). Type and bracket keys only: nothing drawn.
  *
@@ -47,6 +49,13 @@ import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/s
 export default function SandboxStrip({ minutes }: { minutes: number }) {
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
   const [real, setReal] = useState(0);
+  /** Whether the saved scenes' row is open (kept in a ref too, for the ESC key's listener). */
+  const [shelf, setShelf] = useState(false);
+  const shelfRef = useRef(false);
+  const showShelf = useCallback((open: boolean) => {
+    shelfRef.current = open;
+    setShelf(open);
+  }, []);
   /** Whether the windows were already put away (HIDE WINDOW) when SANDBOX opened: leaving leaves them as they were. */
   const hiddenBefore = useRef(false);
   const minutesRef = useRef(minutes);
@@ -57,10 +66,11 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
   const leave = useCallback((windowsBack: boolean) => {
     const now = sandboxNow();
     if (!now.on) return;
+    showShelf(false);
     setSandbox({ on: false, clock: backToNow(now.clock, Date.now(), minutesRef.current), tool: 'look' });
     document.documentElement.removeAttribute('data-sandbox');
     if (windowsBack && !hiddenBefore.current) setSiteHidden(false);
-  }, []);
+  }, [showShelf]);
 
   const enter = useCallback(() => {
     const now = sandboxNow();
@@ -118,7 +128,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
     const tick = () => setReal(Date.now());
     tick();
     const timer = window.setInterval(tick, 200);
-    // ESC: the tool back to LOOK first, then leave (one ESC does one thing). Heard first, and kept from the sky's ESC and the
+    // ESC: the scenes shut, the tool back to LOOK, then leave (one ESC does one thing). Heard first, and kept from the sky's ESC and the
     // windows' (they are put away).
     const key = (event: KeyboardEvent) => {
       const now = sandboxNow();
@@ -127,7 +137,8 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
       event.preventDefault();
       event.stopImmediatePropagation();
       const after = sandboxNow();
-      if (after.tool !== 'look') setSandbox({ ...after, tool: 'look' });
+      if (shelfRef.current) showShelf(false);
+      else if (after.tool !== 'look') setSandbox({ ...after, tool: 'look' });
       else leave(true);
     };
     // Any touch stops WATCH THE CYCLE where it is.
@@ -149,16 +160,16 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
       window.removeEventListener('wheel', touch, { capture: true });
       stopHidden();
     };
-  }, [on, leave]);
+  }, [on, leave, showShelf]);
 
   if (!on || real === 0) return null;
-  return <Strip sandbox={sandbox} real={real} minutes={minutes} onLeave={() => leave(true)} />;
+  return <Strip sandbox={sandbox} real={real} minutes={minutes} shelf={shelf} onShelf={showShelf} onLeave={() => leave(true)} />;
 }
 
 /** Changed: the store and nothing else (the sky hears it from the store). */
 const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next });
 
-function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: number; minutes: number; onLeave: () => void }) {
+function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
   const length = cycleMs(minutes);
@@ -167,6 +178,20 @@ function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: nu
   const round = watching(clock, real);
   const paused = clock.own && clock.paused;
   const cells = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  // How much of the window's foot the strip takes, for the EDIT card to stop above (`.omega-inspect`, globals.css): it grows
+  // with the saved scenes.
+  useEffect(() => {
+    const el = strip.current;
+    if (el === null) return;
+    const root = document.documentElement.style;
+    const watch = new ResizeObserver(() => root.setProperty('--sandbox-room', `${Math.ceil(window.innerHeight - el.getBoundingClientRect().top)}px`));
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.removeProperty('--sandbox-room');
+    };
+  }, []);
   /** The cycle strip dragged: the moment under the pointer. */
   const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = cells.current?.getBoundingClientRect();
@@ -178,7 +203,7 @@ function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: nu
     change({ clock: scrubTo(now.clock, Date.now(), momentAt(now.clock, Date.now(), minutes, at)) });
   };
   return (
-    <div className="sandbox-strip z-sky-label frame bg-hardware text-label max-sm:hidden" data-sandbox-keep="" data-sandbox-strip="" role="toolbar" aria-label="SANDBOX">
+    <div ref={strip} className="sandbox-strip z-sky-label frame bg-hardware text-label max-sm:hidden" data-sandbox-keep="" data-sandbox-strip="" role="toolbar" aria-label="SANDBOX">
       <div className="sandbox-row">
         <span className="text-ink-bar">TIME</span>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => change({ clock: togglePause(sandboxNow().clock, Date.now()) })} data-sandbox-key="pause" aria-pressed={paused} data-explain={paused ? 'RUNS THE UNIVERSE ON AGAIN ON YOUR OWN CLOCK, FROM THE MOMENT IT STOPPED AT' : 'STOPS THE UNIVERSE WHERE IT IS SO YOU CAN LOOK, ZOOM AND DROP THINGS INTO A STILL MOMENT'}>
@@ -230,10 +255,14 @@ function Strip({ sandbox, real, minutes, onLeave }: { sandbox: Sandbox; real: nu
             {tool.word}
           </button>
         ))}
+        <button type="button" className={shelf ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => onShelf(!shelf)} aria-expanded={shelf} data-sandbox-key="scenes" data-explain="SAVES THE UNIVERSE AS IT IS NOW UNDER A NAME, AND BRINGS BACK THE ONES YOU SAVED BEFORE">
+          [ SCENES ]
+        </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave" data-explain="CLOSES SANDBOX: THE UNIVERSE GLIDES BACK TO THE SHARED MOMENT AND YOUR WINDOWS COME BACK">
           [ LEAVE ]
         </button>
       </div>
+      {shelf && <SceneShelf />}
       <div
         ref={cells}
         className="sandbox-cycle"
