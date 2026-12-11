@@ -1,5 +1,8 @@
 import { KEPLER, orbitOf, seeded, tipped, type StarSystem, type Vec } from '../../starfieldplus/universe';
 import { thresholdOf } from './wave';
+import { BELT, CLUMP, RING, COMET, PLANET_PULL, type Grains } from './types';
+
+export { BELT, CLUMP, RING, COMET };
 
 /**
  * PORTABLE: CROWD's SEED (OMEGA-STRUCTURE CROWD.md, C1). A system's own crowd made from the galaxy's seed and the system's
@@ -19,19 +22,17 @@ import { thresholdOf } from './wave';
  *   are measured from their planet (they ride with it).
  */
 
-export const BELT = 0;
-export const CLUMP = 1;
-export const RING = 2;
-export const COMET = 3;
-
-export const BELT_MIN = 150;
-export const BELT_MAX = 450;
-export const CLUMP_SIDE_MIN = 20;
-export const CLUMP_SIDE_MAX = 40;
+/** Counts (Luke asked for fuller: the coordinator scaled CROWD.md's table, belts and clumps most, so a median system has about 900). */
+export const BELT_MIN = 250;
+export const BELT_MAX = 600;
+export const CLUMP_SIDE_MIN = 40;
+export const CLUMP_SIDE_MAX = 80;
 export const RING_MIN = 60;
-export const RING_MAX = 160;
-export const COMETS_MIN = 3;
-export const COMETS_MAX = 8;
+export const RING_MAX = 150;
+export const COMETS_MIN = 4;
+export const COMETS_MAX = 9;
+/** No system's crowd is over this (belts and clumps give way first). */
+export const CROWD_MOST = 1500;
 export const COMET_E_MIN = 0.85;
 export const COMET_E_MAX = 0.97;
 /** A ring's grains lie between these multiples of the planet's radius. */
@@ -50,19 +51,7 @@ export const COMET_PERI = 1.3;
 
 export type Group = { kind: number; parent: number; first: number; count: number; lo: number; hi: number };
 
-export type Crowd = {
-  count: number;
-  parent: Int16Array;
-  a: Float64Array;
-  e: Float64Array;
-  /** Six numbers a grain: p (x, y, z) then q (x, y, z). */
-  plane: Float64Array;
-  m0: Float64Array;
-  n: Float64Array;
-  mass: Float64Array;
-  tone: Float32Array;
-  threshold: Float32Array;
-  kind: Uint8Array;
+export type Crowd = Grains & {
   /** What each run of grains is (belts, clumps, rings, comets), with the orbit range it was laid in. */
   groups: Group[];
   /** The farthest from its sun anything in the sun-parented crowd may reach. */
@@ -138,11 +127,26 @@ export function makeCrowd(seed: number, index: number, sys: StarSystem, opts: Se
   }
   const usable = bands.filter((b) => b.hi - b.lo >= MIN_BAND).sort((x, y) => y.hi - y.lo - (x.hi - x.lo));
   const beltsWanted = usable.length >= 2 && random() < 0.75 ? 2 : 1;
+  // How many of each, all drawn first so the whole can be held to CROWD_MOST (belts and clumps give way; rings and comets stay).
+  const draw = (lo: number, hi: number): number => lo + Math.floor(random() * (hi - lo + 1));
+  const beltCounts = usable.slice(0, beltsWanted).map(() => draw(BELT_MIN, BELT_MAX));
+  const clumpCounts = [draw(CLUMP_SIDE_MIN, CLUMP_SIDE_MAX), draw(CLUMP_SIDE_MIN, CLUMP_SIDE_MAX)];
+  const ringCounts = planets.map((pl) => (pl.ring ? draw(RING_MIN, RING_MAX) : 0));
+  const cometCount = draw(COMETS_MIN, COMETS_MAX);
+  const fixed = cometCount + ringCounts.reduce((t, v) => t + v, 0);
+  const flexible = beltCounts.reduce((t, v) => t + v, 0) + clumpCounts[0] + clumpCounts[1];
+  if (fixed + flexible > CROWD_MOST) {
+    const f = Math.max(0, (CROWD_MOST - fixed) / flexible);
+    for (let i = 0; i < beltCounts.length; i += 1) beltCounts[i] = Math.floor(beltCounts[i] * f);
+    clumpCounts[0] = Math.floor(clumpCounts[0] * f);
+    clumpCounts[1] = Math.floor(clumpCounts[1] * f);
+  }
+  let beltAt = 0;
   for (const band of usable.slice(0, beltsWanted)) {
     const w = band.hi - band.lo;
     const lo = band.lo + 0.05 * w;
     const hi = band.hi - 0.05 * w;
-    const count = BELT_MIN + Math.floor(random() * (BELT_MAX - BELT_MIN + 1));
+    const count = beltCounts[beltAt++];
     const g = openGroup(BELT, -1, lo, hi);
     for (let k = 0; k < count; k += 1) {
       // Eccentric only as far as the band lets the whole orbit fit.
@@ -165,7 +169,7 @@ export function makeCrowd(seed: number, index: number, sys: StarSystem, opts: Se
   const qv: Vec = { x: hp.qx, y: hp.qy, z: hp.qz };
   const nv = cross(pv, qv);
   for (const side of [1, -1]) {
-    const count = CLUMP_SIDE_MIN + Math.floor(random() * (CLUMP_SIDE_MAX - CLUMP_SIDE_MIN + 1));
+    const count = clumpCounts[side === 1 ? 0 : 1];
     const g = openGroup(CLUMP, -1, hp.a * 0.98, hp.a * 1.02);
     for (let k = 0; k < count; k += 1) {
       const e = Math.max(0, hp.e + (random() - 0.5) * 0.04);
@@ -176,7 +180,7 @@ export function makeCrowd(seed: number, index: number, sys: StarSystem, opts: Se
       const q: number[] = [qv.x * ct + nv.x * st, qv.y * ct + nv.y * st, qv.z * ct + nv.z * st];
       const m0 = hp.m0 + side * (Math.PI / 3) + (random() - 0.5) * 0.44;
       const n = KEPLER * Math.sqrt(sunM / (a * a * a));
-      pushGrain(CLUMP, -1, a, e, [pv.x, pv.y, pv.z], q, m0, n, hp.radius * 4 * 1e-4 * (0.5 + random()), (a - hp.a * 0.98) / (hp.a * 0.04), random());
+      pushGrain(CLUMP, -1, a, e, [pv.x, pv.y, pv.z], q, m0, n, hp.radius * PLANET_PULL * 1e-4 * (0.5 + random()), (a - hp.a * 0.98) / (hp.a * 0.04), random());
     }
     g.count = count;
   }
@@ -185,20 +189,19 @@ export function makeCrowd(seed: number, index: number, sys: StarSystem, opts: Se
   for (let pi = 0; pi < planets.length; pi += 1) {
     const pl = planets[pi];
     if (!pl.ring) continue;
-    const count = RING_MIN + Math.floor(random() * (RING_MAX - RING_MIN + 1));
+    const count = ringCounts[pi];
     const g = openGroup(RING, pi, RING_IN * pl.radius, RING_OUT * pl.radius);
     const ringNormal = tipped(normal, 0.3, random);
     for (let k = 0; k < count; k += 1) {
       const a = pl.radius * (RING_IN + (RING_OUT - RING_IN) * random());
       const e = 0.03 * random();
-      const o = orbitOf(a, e, tipped(ringNormal, 0.01, random), pl.radius * 4, random);
-      pushGrain(RING, pi, a, e, [o.px, o.py, o.pz], [o.qx, o.qy, o.qz], o.m0, o.n, pl.radius * 4 * 1e-5 * (0.5 + random()), (a / pl.radius - RING_IN) / (RING_OUT - RING_IN), random());
+      const o = orbitOf(a, e, tipped(ringNormal, 0.01, random), pl.radius * PLANET_PULL, random);
+      pushGrain(RING, pi, a, e, [o.px, o.py, o.pz], [o.qx, o.qy, o.qz], o.m0, o.n, pl.radius * PLANET_PULL * 1e-5 * (0.5 + random()), (a / pl.radius - RING_IN) / (RING_OUT - RING_IN), random());
     }
     g.count = count;
   }
 
   // COMETS: long thin orbits, far out slow and quick past the sun; the perihelion kept off the sun's disc.
-  const cometCount = COMETS_MIN + Math.floor(random() * (COMETS_MAX - COMETS_MIN + 1));
   const cg = openGroup(COMET, -1, 0, limit);
   for (let k = 0; k < cometCount; k += 1) {
     const aph = Math.max(limit * (0.55 + 0.43 * random()), Math.min(limit, 2 * COMET_PERI * sys.radius));

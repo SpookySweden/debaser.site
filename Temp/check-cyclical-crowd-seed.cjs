@@ -2,7 +2,8 @@
  * CROWD's SEED (app/lib/backdrops/cyclical/crowd/seed.ts, OMEGA-STRUCTURE CROWD.md, C1), held over the universe's 320 systems:
  *   1. same seed, same system, same crowd twice, to the bit (every typed array); another seed or another system, another crowd;
  *      the input system is never changed;
- *   2. counts inside the table: 1 or 2 belts of 150..450, 2 clumps of 20..40, 60..160 round every ringed planet (and none
+ *   2. counts inside the table (scaled up for a fuller sky: belts 250..600, clumps 40..80 a side, comets 4..9; belts and clumps give
+ *      way where a crowd would pass 1,500, which none does; the median island crowd about 900): 1 or 2 belts, 2 clumps, 60..150 round every ringed planet (and none
  *      round the others), 3..8 comets; the groups tile the rows exactly; array lengths agree;
  *   3. no belt grain's orbit within a planet's own width (2 radii) of that planet's orbit (clumps and comets share or cross
  *      orbits by design);
@@ -32,6 +33,7 @@ const same = (x, y) => FIELDS.every((f) => Buffer.compare(Buffer.from(x[f].buffe
 const G = { m: 0, sx: 0, sy: 0, sxx: 0, sxy: 0 };
 const times = [];
 const totals = [];
+const islandTotals = [];
 let belts1 = 0;
 let belts2 = 0;
 let beltless = 0;
@@ -50,6 +52,8 @@ for (let i = 0; i < systems.length; i += 1) {
   assert.ok(!same(crowd, S.makeCrowd(SEED, i + 1000, sys)), `${tag}: another system number, another crowd`);
   // 2. counts
   const n = crowd.count;
+  assert.ok(n <= 1500, `${tag}: ${n} grains is over 1,500`);
+  const capped = n >= 1490;
   for (const f of FIELDS) assert.equal(crowd[f].length, f === 'plane' ? 6 * n : n, `${tag}: ${f} length`);
   let at = 0;
   let belts = 0;
@@ -62,16 +66,16 @@ for (let i = 0; i < systems.length; i += 1) {
     at += g.count;
     if (g.kind === S.BELT) {
       belts += 1;
-      assert.ok(g.count >= 150 && g.count <= 450, `${tag}: belt of ${g.count}`);
+      assert.ok(g.count >= (capped ? 1 : 250) && g.count <= 600, `${tag}: belt of ${g.count}`);
     } else if (g.kind === S.CLUMP) {
       clumps += 1;
-      assert.ok(g.count >= 20 && g.count <= 40, `${tag}: clump of ${g.count}`);
+      assert.ok(g.count >= (capped ? 1 : 40) && g.count <= 80, `${tag}: clump of ${g.count}`);
     } else if (g.kind === S.RING) {
       ringsGot.push(g.parent);
-      assert.ok(g.count >= 60 && g.count <= 160, `${tag}: ring of ${g.count}`);
+      assert.ok(g.count >= 60 && g.count <= 150, `${tag}: ring of ${g.count}`);
     } else {
       comets += g.count;
-      assert.ok(g.count >= 3 && g.count <= 8, `${tag}: ${g.count} comets`);
+      assert.ok(g.count >= 4 && g.count <= 9, `${tag}: ${g.count} comets`);
     }
     for (let k = g.first; k < g.first + g.count; k += 1) assert.equal(crowd.kind[k], g.kind, `${tag}: row ${k} kind`);
   }
@@ -83,6 +87,8 @@ for (let i = 0; i < systems.length; i += 1) {
   const islandBelts = islands.groups.filter((g) => g.kind === S.BELT).length;
   assert.ok(islandBelts <= 2, `${tag}: ${islandBelts} belts`);
   if (islandBelts === 0) islandBeltless += 1;
+  assert.ok(islands.count <= 1500, `${tag}: an island crowd of ${islands.count} is over 1,500`);
+  islandTotals.push(islands.count);
   if (islandBelts === 1) belts1 += 1;
   else belts2 += 1;
   assert.equal(clumps, 2, `${tag}: two clumps`);
@@ -153,6 +159,20 @@ for (let i = 0; i < systems.length; i += 1) {
   }
 
 }
+// The cap: a system crowded on purpose (every planet ringed, so rings alone are most of 1,500) is held to 1,500 by belts and clumps giving way.
+{
+  let held = 0;
+  for (let i = 0; i < systems.length; i += 1) {
+    const sys = systems[i];
+    if (sys.planets.length < 5) continue;
+    const crowded = { ...sys, planets: sys.planets.map((p) => ({ ...p, ring: true })) };
+    const c = S.makeCrowd(SEED, i, crowded, { gap: 1000 });
+    assert.ok(c.count <= 1500, `crowded system ${i}: ${c.count} grains is over 1,500`);
+    if (c.count >= 1490) held += 1;
+    assert.ok(c.groups.filter((g) => g.kind === S.RING).length === crowded.planets.length, 'every ring is kept');
+  }
+  assert.ok(held > 5, `the cap held a crowded system down to 1,500 (${held} times)`);
+}
 assert.equal(JSON.stringify(systems), before, 'the input systems are never changed');
 const slope = (G.sxy - (G.sx * G.sy) / G.m) / (G.sxx - (G.sx * G.sx) / G.m);
 assert.ok(slope > 0.15 && slope < 0.25, `belt thresholds rise outward by one fifth (slope ${slope.toFixed(3)})`);
@@ -165,5 +185,10 @@ times.sort((x, y) => x - y);
 const median = times[times.length >> 1];
 assert.ok(median < 3, `a crowd is made in under 3 ms (median ${median.toFixed(3)})`);
 totals.sort((x, y) => x - y);
+islandTotals.sort((x, y) => x - y);
+const pct = (q) => islandTotals[Math.floor(q * (islandTotals.length - 1))];
+console.log(`island crowds: p10 ${pct(0.1)}, median ${pct(0.5)}, p90 ${pct(0.9)}, max ${pct(1)}, min ${pct(0)}`);
+assert.ok(pct(0.5) >= 750 && pct(0.5) <= 1050, `the median island crowd is about 900 (${pct(0.5)})`);
+assert.ok(pct(0.1) >= 450 && pct(0.9) <= 1350, `the middle of the range is 600 to 1,300 (p10 ${pct(0.1)}, p90 ${pct(0.9)})`);
 console.log(`crowds ${systems.length}: grains min ${totals[0]}, median ${totals[totals.length >> 1]}, max ${totals[totals.length - 1]}; island belts 1:${belts1} 2:${belts2}, packed systems with no belt ${beltless}, islands with none ${islandBeltless}; comets with e in 0.85..0.97 ${cometsInRange}/${cometsAll}; made in ${median.toFixed(3)} ms median`);
 console.log('check-cyclical-crowd-seed: ok');
