@@ -1296,6 +1296,20 @@ function keepAtlas(state: StarState, over = false): void {
   store.save(list, over);
 }
 
+/** OMEGA: a flight this far (the galaxy's units) takes `FLIGHT_SECONDS`; every doubling of that, `FLIGHT_DOUBLED` more. */
+const FLIGHT_NEAR = 250;
+const FLIGHT_SECONDS = 4;
+const FLIGHT_DOUBLED = 1.5;
+const FLIGHT_LONGEST = 9;
+/** To another body of the same system, the shortest. */
+const FLIGHT_SHORTEST = 2.5;
+
+/** OMEGA: how many seconds a flight that long takes, so that far feels far; `same`: to a body of the system already at. */
+export function flightSeconds(far: number, same: boolean): number {
+  if (far > FLIGHT_NEAR) return Math.min(FLIGHT_LONGEST, FLIGHT_SECONDS + FLIGHT_DOUBLED * Math.log2(far / FLIGHT_NEAR));
+  return same ? FLIGHT_SHORTEST + (FLIGHT_SECONDS - FLIGHT_SHORTEST) * (far / FLIGHT_NEAR) : FLIGHT_SECONDS;
+}
+
 export function goTo(state: StarState, k: number, values: Values, planet = -1): void {
   const rush = rushMode(values) || state.rushing;
   const system = state.systems[k];
@@ -1326,6 +1340,12 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1): 
     seconds: same ? 1.3 : 1.6 + Math.min(2.2, distance / 260),
     from: poseOf(camera),
   };
+  // OMEGA, outside RUSH: by how far off it is. (Looked at afresh from close by, what is already followed is soon there.)
+  if (state.features.omega && !rush) {
+    visitTarget(state, state.visit, visitAt);
+    const far = Math.hypot(visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z);
+    if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
+  }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
   if (!state.visited.includes(k)) state.visited.push(k);
   // DISCOVERY: the first time ever (in this browser) is a find, and written down.
@@ -1358,8 +1378,10 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   const planet = system.planets[visit.planet];
   if (planet === undefined) return;
   placeOnOrbit(planet, simTime(state), sunward);
-  const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
   const yaw = Math.atan2(sunward.x, sunward.z);
+  // (How far out it will be by then: one that goes round fast has gone a good way.)
+  placeOnOrbit(planet, simTime(state) + visit.seconds * (values.backwards === true ? -1 : 1) * (state.simRate ?? num(values, 'time')), sunward);
+  const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
   const size = 0.5 + 0.5 * num(values, 'size');
   // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
   const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
