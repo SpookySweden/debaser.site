@@ -46,29 +46,30 @@ const TOP = 73;
  * and its card. Empty since R1201-10 (Luke, 2026-12-01: "Numbers on title line"): the head went onto each window's title line,
  * so AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) fit whole now. A window that goes short again goes here with its
  * card, never quietly. scripts/drive-settings-sheet.cjs reads this list.
- * CYCLICAL OMEGA (2026-12-07, coordinator-1206's ruling A, SPEC-starfield-3 push 2a): every STARFIELDPLUS knob in its one sheet
- * (Luke: "retain the planets and stars and the controls"), 653.5 tall, three columns as tight as they share; on 1366 x 768 it
- * opens at 575 and scrolls inside until R1201-10's shared-head redesign makes room: then take it off this list.
- * 679 since its meters are numbers on the title line, which ran out of the window, and [ THEME ] heads the sheet (2026-12-11, coordinator-1211).
+ * CYCLICAL OMEGA was listed here at 679 (2026-12-07 to 2026-12-11). Its own settings window (OMEGA SETTINGS, 2026-12-11: three columns
+ * by where a setting works, the looks and [ THEME ] in a top bar, rows that matter in one mode only drawn then) fits 1366 x 768 whole.
  */
-const SHORT_ON_SMALL = { cyclical: 679 };
+const SHORT_ON_SMALL = {};
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
 for (const def of BACKDROP_DEFS) {
   const { columns, size } = sheet.sheetLayout(def);
   const sections = columns.flat();
+  // CYCLICAL OMEGA draws its own sheet (OmegaSettings.tsx; its data cyclical/settings-sheet.ts): three columns by where a setting
+  // works, [ THEME ] in a top bar with the looks. Its sections are not the tabs': Temp/check-omega-looks.cjs holds them.
+  const own = def.id === 'cyclical';
   // Three columns since R1201-10: only a three-column window's title line has room for [ THEME ] and the meters.
   assert.equal(columns.length, 3, `${def.label}: three columns (${columns.length})`);
-  assert.deepEqual(
+  if (!own) assert.deepEqual(
     sections.map((s) => s.id).sort(),
     [...(def.numbersOnTitle ? [sheet.THEME_SECTION] : []), ...def.tabs.map((tab) => tab.id), sheet.LOOKS_SECTION].sort(),
     `${def.label}: each tab is a section, once, and LOOKS${def.numbersOnTitle ? ', and [ THEME ]' : ''}`,
   );
-  if (def.numbersOnTitle) assert.equal(columns[0][0].id, sheet.THEME_SECTION, `${def.label}: [ THEME ] atop the first column`);
+  if (def.numbersOnTitle && !own) assert.equal(columns[0][0].id, sheet.THEME_SECTION, `${def.label}: [ THEME ] atop the first column`);
   const html = renderToString(React.createElement(BackdropKnobs, { id: def.id })).replace(/<!-- -->/g, '');
   assert.doesNotMatch(html, /data-backdrop-tab=/, `${def.label}: no tabs`);
-  assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
+  if (!own) assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
   assert.match(html, new RegExp(`data-backdrop-sheet="${columns.length}"`), `${def.label}: in its columns`);
   const inWidget = new Set(def.widgets.flatMap((w) => (w.kind === 'pad' ? [w.x, w.y] : [w.low, w.high])));
   for (const knob of def.knobs) {

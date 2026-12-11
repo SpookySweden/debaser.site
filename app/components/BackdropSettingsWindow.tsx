@@ -69,6 +69,8 @@ import { themeById } from '../lib/ui/themes';
 import { PLATE, PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
 import { BandStrip, MINI, MINI_ON, Sparkline, XYPad } from './backdrops/BackdropControls';
+import OmegaSettings from './backdrops/OmegaSettings';
+import { OMEGA_SIZE } from '../lib/backdrops/cyclical/settings-sheet';
 import DockWindow from './DockWindow';
 import { explain } from '../lib/ui/explain';
 
@@ -94,6 +96,9 @@ function subscribeToWide(listener: () => void) {
 const wideScreen = () => window.matchMedia(WIDE).matches;
 
 const NOTE = 'w-fit bg-bubble-pale px-1 text-label text-ink-bar';
+
+/** CYCLICAL OMEGA, the one background with a sheet of its own (`./backdrops/OmegaSettings.tsx`). */
+const OMEGA_ID = 'cyclical';
 
 /*
  * The sheet's grid (Luke, 2026-11-17: "more readable ... ideally i dont want any scrolling"). Every knob is one line, as a
@@ -634,7 +639,8 @@ export function BackdropKnobs({ id, head = true }: { id: string; head?: boolean 
   if (def === null || live === null || values === null) return null;
   const themeOn = values[THEME_KEY] === true;
   const panel: Panel = { def, values, live, locks: extras.locks, sway: extras.sway, still, themed: themeOn ? themeSet(theme, id) : {}, drawn: themeOn ? themedValues(def, live, theme) : live };
-  const sheet = sheetLayout(def);
+  // (OMEGA lays its own sheet out: working out the generic one for its sections is thousands of ways to share them for nothing.)
+  const columns = id === OMEGA_ID ? [] : sheetLayout(def).columns;
   // PARTY, the looks, MORPH and RESET leave `[ THEME ]` as the reader has it, as if it were locked (RESET: `resetValues`).
   // So is STARFIELD's PRESS A STAR (`TOUCH_KEY`): what a press does is the reader's own, not part of a look.
   const kept = [...panel.locks, THEME_KEY, TOUCH_KEY];
@@ -654,8 +660,12 @@ export function BackdropKnobs({ id, head = true }: { id: string; head?: boolean 
 
       {/* The sheet: every section in sight at once, shared out between two or three columns (`../lib/backdrops/sheet.ts`); one
           above another in a phone's bottom sheet, where there is no room for columns. */}
-      <div className="flex min-h-0 flex-1 items-start gap-4 max-sm:flex-col max-sm:items-stretch" data-backdrop-sheet={sheet.columns.length}>
-        {sheet.columns.map((column) => (
+      {id === OMEGA_ID ? (
+        // CYCLICAL OMEGA has a sheet of its own (OMEGA SETTINGS, 2026-12-11): a top bar, three columns by where a setting works.
+        <OmegaSettings panel={panel} theme={theme} active={active} />
+      ) : (
+      <div className="flex min-h-0 flex-1 items-start gap-4 max-sm:flex-col max-sm:items-stretch" data-backdrop-sheet={columns.length}>
+        {columns.map((column) => (
           <div key={column[0].id} className="flex min-w-0 flex-1 flex-col gap-2" data-backdrop-column="">
             {column.map((part) =>
               part.id === THEME_SECTION ? (
@@ -696,6 +706,7 @@ export function BackdropKnobs({ id, head = true }: { id: string; head?: boolean 
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
@@ -807,13 +818,14 @@ export default function BackdropSettingsWindow() {
       id="aquarium"
       // Each background's window has its own size and place (2026-11-17): it opens as big as its sheet, every knob in sight,
       // and a box saved at the old 400 x 700 doesn't stick.
-      layoutId={`backdrop-${scene}`}
+      // (OMEGA's new sheet is a different size: a box saved for the old one doesn't stick.)
+      layoutId={scene === OMEGA_ID ? 'backdrop-cyclical-2' : `backdrop-${scene}`}
       title={def?.label ?? 'BACKGROUND'}
       onClose={closeBackdropWindow}
       status=""
       dock="top"
       tall
-      defaultSize={def === null ? { w: 400, h: 700 } : sheetLayout(def).size}
+      defaultSize={def === null ? { w: 400, h: 700 } : scene === OMEGA_ID ? OMEGA_SIZE : sheetLayout(def).size}
       minSize={{ w: 300, h: 240 }}
       seeThrough={seeThrough}
       titleKeys={
