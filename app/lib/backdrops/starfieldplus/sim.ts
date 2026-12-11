@@ -2887,6 +2887,39 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   }
 }
 
+/** The sun of a system as it was put down to be drawn this frame, on the screen; undefined: not drawn. */
+function sunDiscOf(system: number, drawn: number): { x: number; y: number; r: number } | undefined {
+  const s = scratch;
+  for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 0 && s.which[n] === system && s.system[n] === system) return { x: s.sx[n], y: s.sy[n], r: s.rad[n] };
+  return undefined;
+}
+
+/** GRAND part 6: another planet of the system, seen from the ground of one: a bright cell with arms of light (the air's sky goes over it by day). */
+function neighbourStar(pixels: Uint32Array, w: number, h: number, x: number, y: number, r: number, ink: number, white: number): void {
+  const cx = Math.floor(x);
+  const cy = Math.floor(y);
+  const put = (px: number, py: number, colour: number): void => {
+    if (px >= 0 && px < w && py >= 0 && py < h) pixels[py * w + px] = colour;
+  };
+  const long = 1 + Math.min(3, Math.round(r * 2));
+  for (let n = 1; n <= long; n += 1) {
+    const faint = mix(pixel(0, 0, 0), ink, 0.85 * (1 - (n - 1) / long));
+    const out = Math.round(r) + n - 1;
+    put(cx + out, cy, faint);
+    put(cx - out, cy, faint);
+    put(cx, cy + out, faint);
+    put(cx, cy - out, faint);
+  }
+  put(cx, cy, white);
+}
+
+/** GRAND part 6: what lights the night ground of a system's worlds: its galaxy's heart's own gold, for one in its court. */
+const COURT = 420;
+function nightLightOf(state: StarState, system: StarSystem, palette: Palette): number | undefined {
+  for (const hole of state.holes) if (hole.giant === true && Math.hypot(system.x - hole.x, system.y - hole.y, system.z - hole.z) < COURT * Math.max(1, state.span / 8)) return mix(pixel(0, 0, 0), dye(palette, 'tangerine'), 0.75);
+  return undefined;
+}
+
 /** The universe as colours: far stars, then dotted orbits, then suns, planets and moons from the farthest to the nearest. */
 export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   const { w, h, camera } = state;
@@ -3616,13 +3649,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           cy: terraHere ? h / 2 : s.sy[n],
           r: terraHere ? h / 2 : r,
           away,
-          ...(terraHere && terrainNow !== null ? { camera: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal) } : {}),
+          ...(terraHere && terrainNow !== null ? { camera: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal), sunDisc: sunDiscOf(visiting, drawn) } : {}),
           lx: s.lx[n],
           ly: s.ly[n],
           lz: s.lz[n],
           spin: worldClock(state) * PLANET_SPIN,
           tilt: s.tilt[n],
           colour: s.colour[n],
+          nightLight: nightLightOf(state, system, palette),
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
           airHeight: s.air[n],
           palette,
@@ -3653,6 +3687,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (terraHere) drawPlanet(true);
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
+    if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
     // so a new band ripples in from the horizon.
