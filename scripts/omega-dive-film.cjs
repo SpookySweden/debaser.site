@@ -169,19 +169,7 @@ function locate(run) {
   const out = [];
   const cosmos = state.cosmos;
   if (run.pickDot < 0) return out;
-  const web = () => {
-    const view = S.viewAt(env.w, env.h, cosmos.root.cam);
-    const mid = S.cellToUniverse(view, env.w / 2, env.h / 2);
-    const d = run.pickDot;
-    return { x: nearOn(cosmos.rails.matterX[d] - mid.x, S.W ?? 1e9) * view.s + env.w / 2, y: 0, view, mid };
-  };
-  const webAt = () => {
-    const view = S.viewAt(env.w, env.h, cosmos.root.cam);
-    const mid = S.cellToUniverse(view, env.w / 2, env.h / 2);
-    const d = run.pickDot;
-    const WW = view.ws / view.s, HH = view.hs / view.s;
-    return { x: nearOn(cosmos.rails.matterX[d] - mid.x, WW) * view.s + env.w / 2, y: nearOn(cosmos.rails.matterY[d] - mid.y, HH) * view.s + env.h / 2 };
-  };
+  const webAt = () => S.dotAt(cosmos, run.pickDot, env);
   if (state.rung === 'cosmos' || state.galaxy === null) {
     out.push({ kind: 'web dot', ...webAt() });
     return out;
@@ -208,7 +196,7 @@ function locate(run) {
 /** The depth, one number: the web's zoom; in a galaxy 48 x far / shown. asked: where the wheel has set it going. */
 function depthOf(state) {
   const galaxy = state.galaxy;
-  if (state.rung === 'cosmos' || galaxy === null) return { shown: state.cosmos.root.cam.z, asked: state.cosmos.root.camTo.z, kind: 'web' };
+  if (state.rung === 'cosmos' || galaxy === null) return { shown: S.seenZoom(state.cosmos), asked: (state.cosmos.root.camTo.z * S.seenZoom(state.cosmos)) / state.cosmos.root.cam.z, kind: 'web' };
   const visit = galaxy.visit;
   if (state.rung !== 'galaxy' || !visit || visit.planet >= 0 || visit.arrive < 1) return { shown: S.ZOOM.most, asked: S.ZOOM.most, kind: state.rung === 'galaxy' ? 'galaxy-flight' : 'handover' };
   const far = SP.zoomMost(galaxy, visit, O.galaxyValues(state, values));

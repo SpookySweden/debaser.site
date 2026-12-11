@@ -19,6 +19,7 @@ const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
 const P = require(path.join(OUT, 'cyclical', 'places.js'));
 const E = require(path.join(OUT, 'engine.js'));
+const FLOOR = require(path.join(OUT, 'cyclical', 'lift.js')).LIFT.floor;
 
 let passed = 0;
 function ok(cond, message) {
@@ -48,9 +49,10 @@ const draw = () => {
     S.cyclicalEngine.render(state, values, pixels, palette, env);
   }
 };
-const look = (x, y, z) => {
-  state.root.cam = { x, y, z };
-  state.root.camTo = { x, y, z };
+// (`lift`: the height the zoom is read from, DIVE part 3: a hole's is the lowest of all.)
+const look = (x, y, z, lift = 0) => {
+  state.root.cam = { x, y, z, lift };
+  state.root.camTo = { x, y, z, lift };
   draw();
 };
 const lit = () => pixels.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
@@ -73,7 +75,7 @@ for (let k = 0; k < state.cycle.holes.length; k += 1) if (state.rails.holeMass[k
 const bx = state.rails.holeX[big];
 const by = state.rails.holeY[big];
 const row = (z) => {
-  look(bx, by, z);
+  look(bx, by, z, FLOOR);
   // the run of black cells through the middle of the picture, where the hole sits
   let x0 = w >> 1;
   let x1 = x0;
@@ -195,11 +197,17 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
   ok(grows, 'and keeps growing with its mass');
   ok(Math.abs(S.discOf(2, 100, h) - S.discOf(2, 100)) < 1e-9, 'a small disc is as it was');
   ok(S.discOf(1e5, s * 40, h) > S.DISC.from * h, 'a great disc is past a quarter of the height');
-  look(bx, by, 48);
+  look(bx, by, 48, FLOOR);
   let x0 = w >> 1;
   let x1 = x0;
   while (x0 > 0 && pixels[(h >> 1) * w + x0 - 1] === 0xff000000) x0 -= 1;
   while (x1 < w - 1 && pixels[(h >> 1) * w + x1 + 1] === 0xff000000) x1 += 1;
+  {
+    // The wheel over it reads the zoom at the hole's own height, so it goes on growing to the end (DIVE part 3).
+    look(bx, by, 24);
+    S.actCyclical(state, 'wheel-in', { ...env, pointer: { x: w / 2, y: h / 2, down: false, ghost: false } });
+    ok(state.root.camTo.lift === FLOOR, "the wheel over a hole reads the zoom at the hole's height");
+  }
   ok(x1 - x0 + 1 <= 2 * S.DISC.most * h + 2 && x1 - x0 + 1 > h * 0.4, `at 48 on the biggest hole the drawn disc is ${x1 - x0 + 1} cells across (at most ${2 * S.DISC.most * h})`);
   // (The web's own haze is gone by 48, so the sky is dark there: the disc's share goes by its width.)
   const share = (Math.PI * ((x1 - x0 + 1) / 2) ** 2) / pixels.length;
@@ -267,6 +275,8 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNL
   for (const z of [16]) {
     const at = (name) => {
       S.centreOnDot(state, dots[name], z);
+      // (The zoom read at the web's own height: it lies lowest of all, DIVE part 3.)
+      state.root.cam.lift = state.root.camTo.lift = FLOOR;
       draw();
       return share();
     };

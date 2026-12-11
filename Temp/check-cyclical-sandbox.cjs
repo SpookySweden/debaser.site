@@ -195,7 +195,7 @@ function straight(sim, v = low) {
   S.cyclicalEngine.action(s.state, 'wheel-in', s.v, { ...s.e, pointer: { x: 20, y: 20, down: false } });
   assert.ok(s.state.root.camTo.z > 1, 'and the wheel zooms it');
   tell(s, { on: true, clock: B.watchCycle(B.SHARED, real, minutes), tool: 'look' });
-  assert.deepEqual(s.state.root.camTo, S.HOME_CAM, 'WATCH THE CYCLE pulls the camera back to see the web form');
+  assert.deepEqual({ ...s.state.root.camTo, lift: 0 }, { ...S.HOME_CAM, lift: 0 }, 'WATCH THE CYCLE pulls the camera back to see the web form');
 }
 
 // 3. The camera.
@@ -235,7 +235,7 @@ function straight(sim, v = low) {
   assert.ok(c.matter > 0 && differ(s.pixels, home.pixels) > cells * 0.3, `at the KNOT rung the matter is drawn as smudges of light (${c.matter} cells)`);
   for (let k = 0; k < 40; k += 1) S.cyclicalEngine.action(s.state, 'wheel-out', s.v, { ...s.e, pointer: at });
   for (let k = 0; k < 60; k += 1) frame(s, real);
-  assert.deepEqual(s.state.root.cam, S.HOME_CAM, 'zoomed all the way out on the calm background, the camera is home');
+  assert.deepEqual({ ...s.state.root.cam, lift: 0 }, { ...S.HOME_CAM, lift: 0 }, 'zoomed all the way out on the calm background, the camera is home');
   for (let k = 0; k < 2 * S.GOO_PARTS; k += 1) frame(s, real);
   assert.equal(differ(s.pixels, home.pixels), 0, 'and home is the picture it always was');
   // Panning wraps: the universe is periodic.
@@ -245,7 +245,7 @@ function straight(sim, v = low) {
   S.cyclicalEngine.action(s.state, 'right', s.v, s.e);
   assert.ok(s.state.root.camTo.x !== S.HOME_CAM.x, 'the arrows pan');
   S.cyclicalEngine.action(s.state, 'wide', s.v, s.e);
-  assert.deepEqual(s.state.root.camTo, S.HOME_CAM, 'ESC goes home');
+  assert.deepEqual({ ...s.state.root.camTo, lift: 0 }, { ...S.HOME_CAM, lift: 0 }, 'ESC goes home');
 }
 
 // 3b. THE DRAG (Luke, 2026-12-11: "in the most zoomed out version of the universe U need to be able to click and drag around").
@@ -426,7 +426,7 @@ function straight(sim, v = low) {
     assert.ok(s.state.root.cam.z === 1 && near(s.state.root.cam.x, put.x, R.W) <= (S.AIM.reach + 1) * cell && near(s.state.root.cam.y, put.y, R.H) <= (S.AIM.reach + 1) * cell, 'rolled all the way out it is where you dragged it');
     S.cyclicalEngine.action(s.state, 'wide', s.v, s.e);
     for (let k = 0; k < 60; k += 1) frame(s, real);
-    assert.deepEqual(s.state.root.cam, S.HOME_CAM, 'ESC takes it home');
+    assert.deepEqual({ ...s.state.root.cam, lift: 0 }, { ...S.HOME_CAM, lift: 0 }, 'ESC takes it home');
   }
 
   // SANDBOX's own pressing has the press while it is on (LOOK drags, as ever); PARALLEL's panes are left alone.
@@ -447,7 +447,7 @@ function straight(sim, v = low) {
     press(s, 60, 60);
     to(s, 120, 90);
     to(s, 150, 100);
-    assert.deepEqual(s.state.root.cam, S.HOME_CAM, 'with panes side by side nothing is dragged');
+    assert.deepEqual({ ...s.state.root.cam, lift: 0 }, { ...S.HOME_CAM, lift: 0 }, 'with panes side by side nothing is dragged');
   }
 }
 

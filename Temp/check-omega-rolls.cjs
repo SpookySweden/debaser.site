@@ -119,7 +119,8 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       S.cyclicalEngine.render(state.cosmos, v, web, palette, env);
       let notWeb = 0;
       for (let i = 0; i < seen.length; i += 1) if (seen[i] !== web[i]) notWeb += 1;
-      if (notWeb > 0) fail("4. in the web, the picture is not the web's alone");
+      // (And the few dots that show the way to the nearest galaxy, when none is in reach.)
+      if (notWeb > (state.hint ? O.HINT.cells / 2 + 1 : 0)) fail("4. in the web, the picture is not the web's alone");
     }
   };
   const run = (n) => {
