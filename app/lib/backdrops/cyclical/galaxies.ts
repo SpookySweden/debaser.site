@@ -2,7 +2,8 @@ import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/univ
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
-import { buildSteps, finishBuild, homeAhead, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
+import { sizeStepOf, traitsOf } from './sim';
+import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -86,9 +87,11 @@ export function specOfDot(cycle: Cycle, matter: Species, i: number, seed: number
   const places = placesOf(cycle);
   const at = patchIndexOf(matter.qx[i], matter.qy[i]);
   const seat = places.seat[at];
-  if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)) };
+  const tilt = tiltOf(at);
+  const size = matter === cycle.matter ? sizeStepOf(traitsOf(cycle)[i]) : 0;
+  if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
-  return { kind, heart: heartOf(kind, seed) };
+  return { kind, heart: heartOf(kind, seed), tilt, size };
 }
 
 /** Say what galaxy `seed` is before it is made or entered. */

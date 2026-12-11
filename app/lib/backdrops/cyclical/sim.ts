@@ -1389,9 +1389,12 @@ export function smudgeRadius(zoom: number, trait: number): number {
   return Math.min(SMUDGE.most, ZOOM.smudge * zoom * SMUDGE.size[trait & 3] * sizeOf(trait) * boost);
 }
 
+/** The step of it in its trait. */
+export const sizeStepOf = (trait: number): number => (trait >> 8) & 7;
+
 /** A galaxy's own size against its kind's: 0.65 to 1.35 (seeded, in its trait). */
 export const sizeOf = (trait: number): number => {
-  const step = (trait >> 8) & 7;
+  const step = sizeStepOf(trait);
   // Step 0 is the kind's own size (a trait made without one, TRAIT_PLAIN); 1 to 7 run 0.65 to 1.35.
   return step === 0 ? 1 : SMUDGE.sizes[0] + ((SMUDGE.sizes[1] - SMUDGE.sizes[0]) * (step - 1)) / 6;
 };

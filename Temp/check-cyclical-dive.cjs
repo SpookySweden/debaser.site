@@ -1056,10 +1056,12 @@ const settled = (state, values, env, most = 200) => {
     const shown = frame();
     const want = V.veilOf(stage);
     const share = O.veilShare(state, v);
+    // (An unlit galaxy's far end is its own gas: little of the web left over it.)
+    const tail = stage === 'unlit' ? V.UNLIT_TAIL : V.VEIL_TAIL;
     if (want === 0) {
       ok(share === 0 && (state.veil ?? null) === null, `a ${stage} galaxy: no veil (its look is its own suns, laid and aged)`);
     } else {
-      ok(Math.abs(share - want * V.VEIL_TAIL) < 1e-9, `a ${stage} galaxy landed at the PULL-BACK's far end: the veil's tail, ${V.VEIL_TAIL} of its share (${share.toFixed(2)} of ${want})`);
+      ok(Math.abs(share - want * tail) < 1e-9 && (stage !== 'unlit' || share < 0.11), `a ${stage} galaxy landed at the PULL-BACK's far end: the veil's tail, ${tail} of its share (${share.toFixed(2)} of ${want})`);
       const veil = state.veil;
       const z = V.VEIL_ZOOM[stage];
       const truth = cosmosAt(dot, z, stage === 'swallowed' ? cosmos.cycle.owner[dot] : -1);
@@ -1074,7 +1076,7 @@ const settled = (state, values, env, most = 200) => {
       state.veil = veil;
       let changed = 0;
       for (let n = 0; n < bare.length; n += 1) changed += bare[n] !== shown[n] ? 1 : 0;
-      ok(changed > env.w * env.h * 0.02, `and it shows: ${changed} cells differ from the galaxy bare`);
+      ok(changed > env.w * env.h * 0.05 * tail, `and it shows: ${changed} cells differ from the galaxy bare`);
       if (stage === 'swallowed') {
         const mid = Math.floor(env.h / 2) * env.w + Math.floor(env.w / 2);
         ok(light(veil[mid]) === 0, 'the hole that took the dot is in the middle (its disc)');
@@ -1088,7 +1090,7 @@ const settled = (state, values, env, most = 200) => {
         visit.zoom = O.SYSTEM_TO + (far - O.SYSTEM_TO) * k;
         shares.push(O.veilShare(state, v));
       }
-      ok(Math.abs(shares[0] - want * V.VEIL_TAIL) < 1e-9 && shares[1] > shares[0] && shares[1] >= shares[2] && shares[2] >= shares[3] && shares[3] >= shares[4] && shares[4] === 0 && shares[2] > 0 && shares[2] < want, `its tail at the far end, then the share rising to 0.7 of the way and fading as you roll in (${shares.map((s) => s.toFixed(2)).join(', ')})`);
+      ok(Math.abs(shares[0] - want * tail) < 1e-9 && shares[1] > shares[0] && shares[1] >= shares[2] && shares[2] >= shares[3] && shares[3] >= shares[4] && shares[4] === 0 && shares[2] > 0 && shares[2] < want, `its tail at the far end, then the share rising to 0.7 of the way and fading as you roll in (${shares.map((s) => s.toFixed(2)).join(', ')})`);
       // GALAXY-VIEW V3: from 0.7 of the way out to the far end the share never rises, and it ends at the tail; up to 0.7 it is the old curve.
       {
         const rise = (x) => x * x * (3 - 2 * x);
@@ -2012,17 +2014,17 @@ const settled = (state, values, env, most = 200) => {
     for (const kind of ['dwarf', 'spiral', 'giant']) {
       const b = built(kind, seed);
       const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
-      const end = ST_STRUCT.PORTRAIT_END[kind];
+      const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;
-      if (kind === 'spiral') tilts += p.endTilt > 0 ? 1 : 0;
+      tilts += (kind === 'spiral') === (p.endTilt > 0) ? 1 : 0;
     }
   }
-  ok(same && tilts === 50, "V2: for 50 seeds of each kind the portrait is the radius as built and the oval's numbers (spiral and giant 20 cells, a dwarf 8; a spiral a third as tall as long), the tilt from the seed");
+  ok(same && tilts === 150, "V2: for 50 seeds of each kind the portrait is the radius as built and the oval's numbers as the cosmos draws it (a spiral a third as tall as long, the others round), a spiral's tilt from the seed");
   ST_STRUCT.HOME_ISLANDS.on = true;
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
-  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === 20, "HOME has a portrait (a spiral's grains)");
+  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 

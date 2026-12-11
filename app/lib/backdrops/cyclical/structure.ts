@@ -1,7 +1,9 @@
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
-import type { Heart } from './places';
+import { KIND_IDS, patchIndexOf, type Heart } from './places';
+import { CYCLICAL_SEED, H, hash, W } from './rails';
 import { makeGrains, type Grains } from './grains';
+import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
 /**
  * CYCLICAL OMEGA's structure hook-up (OMEGA-STRUCTURE design, part 8): what a galaxy hands STARFIELDPLUS's `newStars` (systems,
@@ -16,15 +18,15 @@ import { makeGrains, type Grains } from './grains';
 /** One switch (the design's `HOME_ISLANDS`): on, HOME gets the islands and a 4-million-sun heart; off, it is STARFIELDPLUS's packed layout dot for dot. */
 export const HOME_ISLANDS = { on: true };
 
-/** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. */
-export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean };
+/** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. `tilt` and `size`: its dot's, as the cosmos draws it (`tiltOf`, `sizeStepOf`). */
+export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number };
 
 /**
  * A galaxy's portrait (GALAXY-VIEW V2): what the far view draws and where it ends, handed to `newStars` for the camera and the
  * grains. `radius`: the shape's radius as built, in the galaxy's units. The three `end` numbers are the oval the cosmos draws for
  * this galaxy at zoom 48 (the far end's size, flatness and tilt: so the two pictures agree): `endCells` the oval's long half in
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
- * Until DEPTH is on main these four are this file's own (`PORTRAIT_END`); the check goes red the day they differ.
+ * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
  */
 export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains };
 
@@ -41,20 +43,24 @@ export type Structure = {
 };
 
 /**
- * The oval the cosmos draws for a galaxy at zoom 48, by kind, until DEPTH is on main (then `portraitOf` reads the cosmos's own
- * `smudgeRadius(48, trait)`, `longOf(48)`, `SMUDGE.flat` and the trait's angle): the long half in cells (spiral and giant 20,
- * dwarf 8) and short over long (a spiral's oval is a third as tall as it is long; a giant's and a dwarf's are rounder).
+ * The oval the cosmos draws at its nearest zoom for a galaxy of this kind (`sim.ts` `shapeAt`): its long half in cells, and
+ * its short half over its long (only a spiral's is flat). `size`: its dot's step (`sizeStepOf`; 0 the kind's own size).
  */
-export const PORTRAIT_END: Record<Kind, { cells: number; flat: number }> = {
-  dwarf: { cells: 8, flat: 0.6 },
-  spiral: { cells: 20, flat: 1 / 3 },
-  giant: { cells: 20, flat: 0.7 },
-};
+export function ovalOf(kind: Kind, size = 0): { cells: number; flat: number } {
+  const r = smudgeRadius(ZOOM.most, KIND_IDS.indexOf(kind) | (size << 8));
+  const long = kind === 'spiral' ? longOf(ZOOM.most) : 1;
+  return { cells: r * long, flat: kind === 'spiral' ? SMUDGE.flat / long : 1 };
+}
 
-/** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (its tilt from the seed), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number): Portrait {
-  const end = PORTRAIT_END[kind];
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, grains: makeGrains(kind, seed, radius, heartR) };
+/** How far the cosmos turns the oval of the galaxy in patch `patch` (`sim.ts` `traitsOf`), clockwise from level. */
+export function tiltOf(patch: number): number {
+  return ((hash(CYCLICAL_SEED, 32, patch) & 31) * Math.PI) / 32;
+}
+
+/** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0): Portrait {
+  const end = ovalOf(kind, size);
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains: makeGrains(kind, seed, radius, heartR) };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
@@ -80,7 +86,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
   yield;
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0);
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size);
   return {
     systems: lay.systems,
     holes: lay.holes,
@@ -91,11 +97,12 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
 }
 
 let HOME_BUILT: Built | null = null;
+const homeSpec = (heart: Heart): GalaxySpec => ({ kind: 'spiral', heart, home: true, tilt: tiltOf(patchIndexOf(W / 2, H / 2)) });
 
 /** HOME with its islands and heart, made once for the page; null when `HOME_ISLANDS` is off. */
 export function homeBuilt(heart: Heart): Built | null {
   if (!HOME_ISLANDS.on) return null;
-  HOME_BUILT ??= finishBuild((homeSteps ??= buildSteps(UNIVERSE_SEED, { kind: 'spiral', heart, home: true })));
+  HOME_BUILT ??= finishBuild((homeSteps ??= buildSteps(UNIVERSE_SEED, homeSpec(heart))));
   homeSteps = null;
   return HOME_BUILT;
 }
@@ -106,7 +113,7 @@ let homeSteps: Building | null = null;
 /** HOME made a piece further, to be there when it is dived into: true once it is all made (or `HOME_ISLANDS` is off). */
 export function homeAhead(heart: Heart): boolean {
   if (!HOME_ISLANDS.on || HOME_BUILT !== null) return true;
-  const step = (homeSteps ??= buildSteps(UNIVERSE_SEED, { kind: 'spiral', heart, home: true })).next();
+  const step = (homeSteps ??= buildSteps(UNIVERSE_SEED, homeSpec(heart))).next();
   if (step.done !== true) return false;
   HOME_BUILT = step.value;
   homeSteps = null;

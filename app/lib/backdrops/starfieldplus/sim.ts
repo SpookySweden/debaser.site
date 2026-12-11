@@ -36,7 +36,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, drawGrains, farEnd, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, systemLeast, waveOf, type Portrait } from './portrait';
+import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -2572,7 +2572,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const wave = portrait === null || rush ? 0 : waveOf(state.outer.p);
   const reach = portrait === null || wave <= 0 ? span : reachRatio(portrait, wave, focal, span);
   const least = systemLeast(wave);
-  if (portrait !== null) state.heartKnot = knotOf(portrait, camera, wave);
+  // (One with no sun lit yet: its gas, with no bright heart.)
+  const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+  if (portrait !== null) state.heartKnot = gas ? 0 : knotOf(portrait, camera, wave);
   const farSys = rush || !staged ? far : STAGE_FAR * reach;
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
@@ -2586,7 +2588,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // THE GALAXY behind everything (`./galaxy.ts`): its band, its glow, the far galaxies. GALAXY 0 draws none of it and leaves
   // the far stars as they were.
   const galaxy = num(values, 'galaxy') / 100;
-  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, 1 - wave);
+  drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : bandOf(state.outer.p), 1 - FAR_DIM * wave);
 
   // The far stars: directions only, so they turn with the camera and never come nearer.
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -2778,9 +2780,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (Math.hypot(hider.x - camera.x, hider.y - camera.y, hider.z - camera.z) >= hider.r * LIMB_FROM) hider.r = 0;
   }
   if (portrait !== null && wave > 0) {
-    for (let n = 0; n < 256; n += 1) grainInks[n] = sunColour(n / 256, GRAIN_HUES * (n / 256));
-    const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
-    drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), farGround, grainInks);
+    if (gas) drawGrains(portrait, camera, w, h, pixels, farCells, grainCount(portrait, camera, 1), wave, state.outer.sun, 1, GAS_GATHER * settled(state.outer.p), farGround, white, grainInks.fill(dye(palette, GAS_DYE)), GAS_INK);
+    else {
+      for (let n = 0; n < 256; n += 1) grainInks[n] = sunColour(n / 256, GRAIN_HUES * (n / 256));
+      const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
+      drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), settled(state.outer.p), farGround, white, grainInks);
+    }
   }
   for (let k = 0; k < count; k += 1) {
     const system = state.systems[k];
@@ -2820,7 +2825,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const fade = Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
+    const lit = gas ? emberOf(k < EMBERS || k === visiting, wave) : 1;
+    const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
     const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
@@ -2835,7 +2841,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        const shine = Math.max(least, fade * twinkleOf(state.t, k, twinkle, depth / reach, still));
+        const shine = Math.max(lit * least, fade * twinkleOf(state.t, k, twinkle, depth / reach, still));
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
           farPick.k[farPick.n] = k;
@@ -3196,7 +3202,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       continue;
     }
     if (s.kind[n] === 4) {
-      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera, clock: state.clock, colour: s.colour[n], white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
+      drawHeart(pixels, w, h, { cx: s.sx[n], cy: s.sy[n], r: s.rad[n], camera, clock: state.clock, colour: gas ? mix(black, s.colour[n], 1 - GAS_HEART * wave) : s.colour[n], white: gas ? mix(black, white, 1 - GAS_HEART * wave) : white, black, light: state.heartLight, knot: state.heartKnot, risen: portrait === null ? 1 : wave }, laterAt.length > 0 ? heartInk : undefined);
       continue;
     }
     if (s.kind[n] === 3) {

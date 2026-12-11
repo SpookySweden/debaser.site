@@ -37,18 +37,20 @@ export function veilOf(stage: string): number {
  * How much of the veil is left at this zoom (STARFIELDPLUS's visit zoom: `far` the PULL-BACK's far end, `systemTo` where the
  * SYSTEM scale starts): 1 in the open sky (`zoom` null), falling smoothly to 0 at `systemTo`, 0 inside it; rising with the zoom to 0.7 of the way out, then easing down to `VEIL_TAIL` (0.4) at the far end (never up again).
  */
-export function veilFade(zoom: number | null, far: number, systemTo: number): number {
+export function veilFade(zoom: number | null, far: number, systemTo: number, tail = VEIL_TAIL): number {
   if (zoom === null) return 1;
   if (!(zoom > systemTo) || !(far > systemTo)) return 0;
   const t = Math.min(1, (zoom - systemTo) / (far - systemTo));
   if (t <= VEIL_TAIL_FROM) return rise(t);
   const s = (t - VEIL_TAIL_FROM) / (1 - VEIL_TAIL_FROM);
-  return rise(VEIL_TAIL_FROM) + (VEIL_TAIL - rise(VEIL_TAIL_FROM)) * rise(s);
+  return rise(VEIL_TAIL_FROM) + (tail - rise(VEIL_TAIL_FROM)) * rise(s);
 }
 
 /** How far out the tail begins (0 to 1 of the way from SYSTEM scale to the far end), and the share left at the far end (GALAXY-VIEW V3: at the far end the view is about to dissolve into the cosmos's own oval, and a zoom-2 web laid over it would be a jump). */
 export const VEIL_TAIL_FROM = 0.7;
 export const VEIL_TAIL = 0.4;
+/** An unlit galaxy's: its gas is what there is to see there, and the web's dots would drown it. */
+export const UNLIT_TAIL = 0.1;
 const rise = (x: number): number => x * x * (3 - 2 * x);
 
 /** A pixel's brightness (the three channels summed: pixels are 0xAABBGGRR). */

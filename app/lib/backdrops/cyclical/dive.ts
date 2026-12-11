@@ -24,7 +24,7 @@ import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
 import { YEAR_S } from '../shared/time-scale';
 import { centreOnDot, CYCLICAL_CLOCK, cyclicalEngine, dotsNear, dotUnder, minutesOf, momentOf, ZOOM, type CyclicalState } from './sim';
-import { BAYER, mixVeil, VEIL_ZOOM, veilFade, veilOf } from './veil';
+import { BAYER, mixVeil, UNLIT_TAIL, VEIL_ZOOM, veilFade, veilOf } from './veil';
 
 /**
  * CYCLICAL OMEGA's dive (SPEC-starfield-3, push 2a; Luke, 2026-12-06: "cyclical omega is supposed to be a new itteration of
@@ -313,7 +313,7 @@ function paintVeil(state: OmegaState, values: Values, palette: Palette, env: Eng
 }
 
 /**
- * How much of the veil is in the picture now (0 to 1): the stage's share, faded by the zoom (whole in the open sky, 0.4 of it at the PULL-BACK's far end
+ * How much of the veil is in the picture now (0 to 1): the stage's share, faded by the zoom (whole in the open sky, 0.4 of it, an unlit galaxy's 0.1, at the PULL-BACK's far end
  * and in the open sky, none from SYSTEM scale in: `veilFade`), none at home, on a planet, or for a stage with no veil.
  */
 export function veilShare(state: OmegaState, values: Values): number {
@@ -322,7 +322,7 @@ export function veilShare(state: OmegaState, values: Values): number {
   if (stage === null || galaxy === null || state.rung === 'cosmos') return 0;
   const visit = galaxy.visit;
   if (visit !== null && visit.planet >= 0) return 0;
-  const fade = visit === null ? 1 : veilFade(visit.zoom, zoomMost(galaxy, visit, galaxyValues(state, values)), SYSTEM_TO);
+  const fade = visit === null ? 1 : veilFade(visit.zoom, zoomMost(galaxy, visit, galaxyValues(state, values)), SYSTEM_TO, stage === 'unlit' ? UNLIT_TAIL : undefined);
   return veilOf(stage) * fade;
 }
 

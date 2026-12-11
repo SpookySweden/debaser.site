@@ -163,7 +163,7 @@ export type GalaxyColours = {
  * Draws the band's glow, its stars and the far galaxies into an empty picture (before the far stars and everything nearer,
  * which are drawn over it). `amount` is GALAXY, 0 to 1.
  */
-export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32Array, amount: number, palette: Palette, colours: GalaxyColours, light = 1): void {
+export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32Array, amount: number, palette: Palette, colours: GalaxyColours, light = 1, distant = 1): void {
   if (amount <= 0) return;
   const black = pixel(0, 0, 0);
   const focal = camera.focal;
@@ -251,7 +251,7 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
     drawBandStars(stars, first, last, camera, w, h, pixels, colours, warm, cool, dye(palette, 'white'), black);
   }
 
-  drawFarGalaxies(camera, w, h, pixels, palette, colours, black);
+  drawFarGalaxies(camera, w, h, pixels, palette, colours, black, distant);
 }
 
 function drawBandStars(stars: Band, first: number, last: number, camera: Camera, w: number, h: number, pixels: Uint32Array, colours: GalaxyColours, warm: number, cool: number, white: number, black: number): void {
@@ -270,7 +270,7 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
 }
 
 /** The far galaxies: small tilted ovals, a dithered haze round a bright core. */
-function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Array, palette: Palette, colours: GalaxyColours, black: number): void {
+function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Array, palette: Palette, colours: GalaxyColours, black: number, light: number): void {
   const focal = camera.focal;
   for (const far of farGalaxies()) {
     const depth = far.x * camera.fx + far.y * camera.fy + far.z * camera.fz;
@@ -282,7 +282,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     const short = Math.max(1, long * far.flat);
     const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];
     const tint = colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
-    const core = mix(black, dye(palette, 'white'), 0.75);
+    const core = mix(black, dye(palette, 'white'), 0.75 * light);
     const x0 = Math.max(0, Math.floor(cx - long)), x1 = Math.min(w - 1, Math.ceil(cx + long));
     const y0 = Math.max(0, Math.floor(cy - long)), y1 = Math.min(h - 1, Math.ceil(cy + long));
     for (let y = y0; y <= y1; y += 1) {
@@ -298,7 +298,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
           continue;
         }
         const k = (1 - Math.sqrt(q)) ** 1.5;
-        if (k * 1.3 > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = mix(black, tint, 0.25 + 0.45 * k);
+        if (k * 1.3 * light > BAYER[(x & 3) + ((y & 3) << 2)]) pixels[i] = mix(black, tint, 0.25 + 0.45 * k);
       }
     }
     // However small, the cell its middle falls in is core.

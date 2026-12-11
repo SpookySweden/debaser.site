@@ -39,6 +39,9 @@ export type Portrait = {
 /** Where the wave of grains starts and ends; where the camera starts to rise, is up, and has settled (at 1). */
 export const OUT_FROM = 0.2;
 export const OUT_TO = 0.55;
+/** Where the sky's own band is gone, and how much of the painted far galaxies' light the wave takes: the galaxy is the brightest thing there is from outside. */
+export const BAND_TO = 0.5;
+export const FAR_DIM = 0.6;
 export const RISE_FROM = 0.35;
 export const RISE_TO = 0.7;
 /** How high over the disc it rises. */
@@ -53,6 +56,20 @@ export const GRAINS_A_CELL = 0.6;
 /** How much of its ink a grain shows (`PortraitGrains.light`), and how much of it an age of 1 takes. */
 export const GRAIN_INK: readonly number[] = [0.28, 0.5, 0.85];
 export const GRAIN_AGE = 0.5;
+/** On the way to the far end, where it is small: how much of the rest of its ink a grain gains, and how white the brightest tenth turn. */
+const GATHER = 0.4;
+const GATHER_WHITE = 0.45;
+/**
+ * A galaxy with no sun lit yet shows its gas instead: its grains in one quiet ink (the cosmos's own for a place that has not
+ * burned), this much of it; its heart this much dimmer; the first few of its suns, and the one followed, as embers.
+ */
+export const GAS_INK: readonly number[] = [0.2, 0.3, 0.42];
+export const GAS_DYE = 'light-blue';
+/** How much of the light a lit galaxy's grains gain on the way to the far end its gas gains. */
+export const GAS_GATHER = 0.25;
+export const GAS_HEART = 0.85;
+export const EMBERS = 5;
+const EMBER = 0.5;
 /** In a COLOURS of its own (RAINBOW, as OMEGA comes), a grain's hue still goes by its heat, over this much of the wheel: red and gold in a bulge, blue on the arms. */
 export const GRAIN_HUES = 0.7;
 /** The least a real system shows once outside: this, and this much more when the wave is through. */
@@ -76,9 +93,17 @@ const ease = (k: number): number => k * k * (3 - 2 * k);
 export const outwards = (zoom: number, from: number, to: number): number => (zoom <= from || to <= from ? 0 : clamp01(Math.log(zoom / from) / Math.log(to / from)));
 /** The wave, 0 to 1. */
 export const waveOf = (p: number): number => clamp01((p - OUT_FROM) / (OUT_TO - OUT_FROM));
+/** How much of the sky's own band is left. */
+export const bandOf = (p: number): number => 1 - clamp01((p - OUT_FROM) / (BAND_TO - OUT_FROM));
 /** How far the camera's aim has gone from the sun followed to the galaxy's middle. */
 export const aimOf = (p: number): number => ease(clamp01((p - RISE_FROM) / (RISE_TO - RISE_FROM)));
-const settled = (p: number): number => ease(clamp01((p - RISE_TO) / (1 - RISE_TO)));
+/** How far the view has settled to the far end's, 0 to 1. */
+export const settled = (p: number): number => ease(clamp01((p - RISE_TO) / (1 - RISE_TO)));
+
+/** Whether what shows from outside is gas: no sun lit, and none ever burned (a swallowed galaxy has an age). */
+export const gasOnly = (shown: number, all: number, age: number | undefined): boolean => age === undefined && litShare(shown, all) <= 0;
+/** How much of its light sun `k` of such a galaxy keeps once outside: an ember, or (`ember` false) none. */
+export const emberOf = (ember: boolean, wave: number): number => 1 - wave * (ember ? 1 - EMBER : 1);
 
 const thick = new WeakMap<PortraitGrains, number>();
 /** How tall a galaxy is for its width, by where its grains are (0 to 0.95). */
@@ -158,16 +183,20 @@ const whole = new Uint32Array(GRAIN_INK.length * 256);
 /**
  * The grains, drawn under everything nearer as far cells (so AFTERGLOW leaves them alone), how many (`count`, `grainCount`'s)
  * and how far the wave is. `sun`: the sun followed; `light`: 1, less for an old galaxy; `inks`: a sun's colour by its heat, 256 of them.
- * Says how many it drew.
+ * `small`: how far it has settled to the far end (`settled`). Says how many it drew.
  */
-export function drawGrains(portrait: Portrait, camera: Camera, w: number, h: number, pixels: Uint32Array, cells: FarCells, count: number, wave: number, sun: Vec, light: number, ground: number, inks: Uint32Array): number {
+export function drawGrains(portrait: Portrait, camera: Camera, w: number, h: number, pixels: Uint32Array, cells: FarCells, count: number, wave: number, sun: Vec, light: number, small: number, ground: number, white: number, inks: Uint32Array, tones: readonly number[] = GRAIN_INK): number {
   if (wave <= 0 || light <= 0 || count <= 0) return 0;
   const { x, y, z, heat, rank, light: ink } = portrait.grains;
   const { x: cx, y: cy, z: cz, rx, ry, rz, ux, uy, uz, fx, fy, fz, focal } = camera;
   const nearest = (GRAIN_NEAR * Math.hypot(sun.x - cx, sun.y - cy, sun.z - cz)) ** 2;
   const halfW = w / 2;
   const halfH = h / 2;
-  for (let n = 0; n < whole.length; n += 1) whole[n] = mix(ground, inks[n & 255], GRAIN_INK[n >> 8] * light);
+  for (let n = 0; n < whole.length; n += 1) {
+    const share = tones[n >> 8];
+    const hue = n >> 8 === GRAIN_INK.length - 1 ? mix(inks[n & 255], white, GATHER_WHITE * small) : inks[n & 255];
+    whole[n] = mix(ground, hue, (share + (1 - share) * GATHER * small) * light);
+  }
   let drawn = 0;
   for (let n = 0; n < count; n += 1) {
     const shown = wave >= 1 ? 1 : (wave - (rank[n] / 255) * WAVE_AT) / WAVE_FADE;

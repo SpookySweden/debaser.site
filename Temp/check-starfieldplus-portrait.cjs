@@ -5,13 +5,15 @@
  *      design's table; up to p 0.2 the picture is the same galaxy's without a portrait, cell for cell.
  *   2. at p 0.7 a spiral's lit cells lie on its arms, 3 to 1, and its middle is at the screen's.
  *   3. at p 1 the grains fill the oval the cosmos draws for it: as long, as flat, tilted as far; the followed sun is drawn.
- *   4. never more grains than the thinning rule, none near the camera, none unlit, fainter with age; the band goes as they come.
+ *   4. never more grains than the thinning rule, none near the camera, none swallowed, fainter with age; the band goes as they come.
  *   5. it never jumps: rolling out and back, flying to another sun from outside, going back to the drift.
  *   6. motion off: whole and still.
  *   7. its heart: a white-hot knot with a dark cell in it, the brightest thing there, that comes up with the wave, five cells across and gold past that.
  *   8. CYCLICAL OMEGA's galaxies have theirs: home's, and each dot's by its own kind, at the far end from the moment it lands.
  *   9. its grains thin out to nothing over the last 0.3 of the way, a dwarf's raggedly; those between a spiral's arms lie evenly;
- *  10. the dotted bracket round the sun followed goes as the grains come.
+ *  10. the dotted bracket round the sun followed goes as the grains come;
+ *  11. at the far end it is the brightest thing on the screen;
+ *  12. one with no sun lit yet shows its gas: dim, where its stars will be, with no bright heart and a few embers.
  *
  * With no portrait everything is as before: the pinned pictures in Temp/check-starfieldplus.cjs hold that.
  * Planted bugs: node Temp/omega-crowd/mutate-portrait.cjs. Run: npm run checks -- --only check-starfieldplus-portrait
@@ -75,18 +77,18 @@ const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, gian
   near(PO.rollOf({ ...portrait, endTilt: 2.9 }, 1), 2.9 - Math.PI, 1e-9, 'the short way round');
 }
 for (const [kind, world] of Object.entries(GALAXIES)) {
-  for (const p of [0, 0.1, 0.15, 0.2]) {
-    const a = kit.stateAt(world, W, H, VALUES, sun(kind), p);
-    const b = kit.stateAt({ ...world, portrait: undefined }, W, H, VALUES, sun(kind), 0);
+  for (const [p, values, k] of [[0, VALUES, sun(kind)], [0.1, VALUES, sun(kind)], [0.15, VALUES, sun(kind)], [0.2, VALUES, sun(kind)], [0.2, kit.VALUES({ systems: 20 }), 7]]) {
+    const a = kit.stateAt(world, W, H, values, k, p);
+    const b = kit.stateAt({ ...world, portrait: undefined }, W, H, values, k, 0);
     Object.assign(b.state.visit, { zoom: a.state.visit.zoom, shown: a.state.visit.zoom, swing: 0 });
     // As many steps of each, at the same zoom.
-    const c = kit.stateAt(world, W, H, VALUES, sun(kind), 0);
+    const c = kit.stateAt(world, W, H, values, k, 0);
     Object.assign(c.state.visit, { zoom: a.state.visit.zoom, shown: a.state.visit.zoom, swing: 0 });
-    ST.starfieldplusEngine.step(b.state, VALUES, b.e);
-    ST.starfieldplusEngine.step(c.state, VALUES, c.e);
+    ST.starfieldplusEngine.step(b.state, values, b.e);
+    ST.starfieldplusEngine.step(c.state, values, c.e);
     near(b.state.visit.zoom, a.state.visit.zoom, 1e-9, `${kind}: at p ${p} a galaxy with no portrait can be as far out`);
     near(c.state.outer.p, p, 1e-6, `${kind}: where the view is`);
-    const [pb, pc] = [kit.picture(b.state, VALUES, W, H, b.e), kit.picture(c.state, VALUES, W, H, c.e)];
+    const [pb, pc] = [kit.picture(b.state, values, W, H, b.e), kit.picture(c.state, values, W, H, c.e)];
     let differ = 0;
     for (let i = 0; i < pb.length; i += 1) if (pb[i] !== pc[i]) differ += 1;
     assert.equal(differ, 0, `${kind}: at p ${p}, ${differ} cells differ from the same galaxy with no portrait`);
@@ -155,7 +157,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   } else {
     near(across, endCells * endFlat, 2, `${kind}: as flat as the cosmos's oval`);
     const lean = Math.atan2(2 * xy, xx - yy) / 2 - endTilt;
-    near(((lean - Math.PI * Math.round(lean / Math.PI)) * 180) / Math.PI, 0, 8, `${kind}: tilted as the cosmos's oval is, in degrees`);
+    if (endFlat < 1) near(((lean - Math.PI * Math.round(lean / Math.PI)) * 180) / Math.PI, 0, 8, `${kind}: tilted as the cosmos's oval is, in degrees`);
   }
   // The sun followed, with the grains away.
   const bare = kit.stateAt(without(world), W, H, VALUES, sun(kind), 1);
@@ -196,9 +198,9 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   const some = { n: 1, x: new Float32Array(1), y: new Float32Array(1), z: new Float32Array(1), heat: new Uint8Array(1), rank: new Uint8Array(1), light: new Uint8Array(1) };
   const inks = new Uint32Array(256).fill(0xffffffff);
   const { newFarCells } = kit.stages;
-  const draw = (grains, wave, light = 1) => {
+  const draw = (grains, wave, light = 1, small = 0) => {
     const pixels = new Uint32Array(W * H);
-    const drawn = PO.drawGrains({ ...GALAXIES.spiral.portrait, grains }, camera, W, H, pixels, newFarCells(100), grains.n, wave, at, light, 0xff000000, inks);
+    const drawn = PO.drawGrains({ ...GALAXIES.spiral.portrait, grains }, camera, W, H, pixels, newFarCells(100), grains.n, wave, at, light, small, 0xff000000, 0xffffffff, inks);
     return { drawn, pixels };
   };
   for (const part of gone) {
@@ -223,7 +225,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   const lit = grainsAt(GALAXIES.spiral, 0.6).cells.length;
   const half = grainsAt(GALAXIES.spiral, 0.6, kit.VALUES({ systems: 170 })).cells.length;
   near(half / lit, PO.litShare(170, GALAXIES.spiral.systems.length), 0.08, "a galaxy's grains go by how many of its suns are lit");
-  assert.equal(grainsAt(GALAXIES.spiral, 0.6, kit.VALUES({ systems: 20 })).cells.length, 0, 'none in a galaxy whose suns are not lit');
+  assert.equal(grainsAt({ ...GALAXIES.spiral, age: 1 }, 0.6, kit.VALUES({ systems: 20 })).cells.length, 0, 'none in a galaxy whose suns are all gone');
   const sum = (world) => {
     const { cells, picture, bare } = grainsAt(world, 0.6);
     return cells.reduce((t, [x, y]) => t + ((picture[y * W + x] >>> 8) & 255) - ((bare[y * W + x] >>> 8) & 255), 0);
@@ -241,10 +243,10 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     });
     return count[0] - count[1];
   };
-  const [inside, going, outside] = [band(0.1), band(0.4), band(0.6)];
+  const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
   assert.ok(inside > 3000, `the band, from inside (${inside} cells)`);
   assert.ok(going < inside * 0.75 && going > outside, `fainter as the grains come (${going})`);
-  assert.ok(outside < inside * 0.05, `gone from outside (${outside})`);
+  assert.ok(outside < inside * 0.05, `gone at 0.5 (${outside})`);
 }
 
 /* ---- 5. no jump */
@@ -327,7 +329,8 @@ for (const kind of ['spiral', 'giant']) {
   for (let n = 0; n <= 400; n += 1) {
     kit.rollTo(state, VALUES, n / 400, e);
     kit.picture(state, VALUES, W, H, e);
-    if (n / 400 <= 0.2) assert.equal(state.heartKnot, 0, `${kind}: no knot inside`);
+    if (n === 80) continue; // (p is 0.2 there, give or take a rounding.)
+    if (n < 80) assert.equal(state.heartKnot, 0, `${kind}: no knot inside`);
     else assert.ok(state.heartKnot >= 3 && Math.abs(state.heartKnot - Math.max(was, 3)) < 2, `${kind}: its glow jumps from ${was.toFixed(1)} to ${state.heartKnot.toFixed(1)} cells at p ${n / 400}`);
     was = state.heartKnot;
   }
@@ -390,7 +393,8 @@ for (const kind of ['spiral', 'giant']) {
 {
   const O = kit.of('cyclical', 'dive.ts');
   const G = kit.of('cyclical', 'galaxies.ts');
-  const { STRUCTURE_OF, PORTRAIT_END } = kit.of('cyclical', 'structure.ts');
+  const { STRUCTURE_OF, ovalOf } = kit.of('cyclical', 'structure.ts');
+  const { traitsOf: traits, sizeStepOf } = kit.of('cyclical', 'sim.ts');
   const { GRAIN_COUNT } = kit.of('cyclical', 'grains.ts');
   const C = kit.of('cyclical', 'cycle.ts');
   const S = kit.of('cyclical', 'sim.ts');
@@ -403,19 +407,36 @@ for (const kind of ['spiral', 'giant']) {
   const omega = O.omegaEngine.init(e, VALUES);
   const { cosmos } = omega;
   const { matter } = cosmos.cycle;
-  for (const kind of ['dwarf', 'spiral', 'giant']) {
+  // (Each dot is drawn its own size: a small one of each kind and a big one; of the few giants, any not the plain size.)
+  for (const [kind, steps] of [['dwarf', [1]], ['dwarf', [7]], ['spiral', [1]], ['spiral', [7]], ['giant', [1, 2, 3, 5, 6, 7]]]) {
     let dot = -1;
     let seed = 0;
     for (let i = 0; i < matter.n && dot < 0; i += 1) {
       seed = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
-      if (seed !== G.HOME_SEED && G.specOfDot(cosmos.cycle, matter, i, seed).kind === kind) dot = i;
+      if (seed !== G.HOME_SEED && G.specOfDot(cosmos.cycle, matter, i, seed).kind === kind && steps.includes(sizeStepOf(traits(cosmos.cycle)[i]))) dot = i;
     }
     assert.ok(dot >= 0, `a dot that is a ${kind}`);
     O.dive(omega, dot, VALUES, e);
     const { galaxy } = omega;
     assert.equal(galaxy.portrait, STRUCTURE_OF.get(galaxy).portrait, `a ${kind}'s dot: the galaxy's own portrait`);
     assert.equal(galaxy.portrait.grains.n, GRAIN_COUNT[kind], `a ${kind}'s dot: a ${kind}'s grains`);
-    assert.equal(galaxy.portrait.endCells, PORTRAIT_END[kind].cells, `a ${kind}'s dot: as big as the cosmos draws one`);
+    // The oval the cosmos draws: its own cells, painted alone at the deepest zoom, as long and as tall as the portrait says.
+    const trait = traits(cosmos.cycle)[dot];
+    const zoom = S.ZOOM.most;
+    const painted = new Uint32Array(101 * 101);
+    S.shapeAt(painted, 101, 101, 50.5, 50.5, S.smudgeRadius(zoom, trait), kit.E.pixel(255, 255, 255), trait, zoom, S.longOf(zoom));
+    const { endCells, endFlat, endTilt } = galaxy.portrait;
+    let [long, tall] = [0, 0];
+    painted.forEach((v, i) => {
+      if (v === 0) return;
+      const [dx, dy] = [(i % 101) - 50, Math.floor(i / 101) - 50];
+      long = Math.max(long, Math.abs(dx * Math.cos(endTilt) + dy * Math.sin(endTilt)));
+      tall = Math.max(tall, Math.abs(dy * Math.cos(endTilt) - dx * Math.sin(endTilt)));
+    });
+    // (Its edge is dithered away, so it stops a little short.)
+    assert.ok(long > 0.65 * endCells && long <= endCells, `a ${kind}'s dot: as long as the cosmos draws it (${long.toFixed(1)} of ${endCells.toFixed(1)})`);
+    assert.ok(tall > 0.65 * endCells * endFlat && tall <= endCells * endFlat, `a ${kind}'s dot: as tall as the cosmos draws it, turned as far (${tall.toFixed(1)} of ${(endCells * endFlat).toFixed(1)})`);
+    assert.equal(endCells, ovalOf(kind, sizeStepOf(trait)).cells, `a ${kind}'s dot: its own kind's, its own size`);
     for (let n = 0; n < 4; n += 1) O.omegaEngine.step(omega, VALUES, e);
     near(galaxy.outer.p, 1, 1e-6, `a ${kind}'s dot: at the far end when it lands`);
   }
@@ -497,6 +518,130 @@ for (const kind of ['spiral', 'giant']) {
     assert.ok(half > inside * 0.2 && half < inside * 0.8, `${kind}: fainter as the grains come (${half} of ${inside})`);
     assert.ok(gone < 30, `${kind}: gone by 0.6 of the way out (${gone})`);
     assert.ok(Math.abs(bracketAt({ ...GALAXIES[kind], portrait: undefined }, 0.6) - inside) < 60, `${kind}: with no portrait it stays`);
+  }
+}
+
+/* ---- 11. the brightest thing at the far end */
+{
+  const lightOf = (p) => (p === 0 ? 0 : Math.max(0, lum(p) - lum(kit.ground)));
+  const lum = (p) => (p & 255) * 0.3 + ((p >>> 8) & 255) * 0.59 + ((p >>> 16) & 255) * 0.11;
+  const N = 9;
+  for (const [kind, seed, age] of [['dwarf', 77, 0.4], ['dwarf', 5, 0.4], ['dwarf', 91, 0.9], ['spiral', 4711, 0.4], ['spiral', 12, 0.9], ['giant', 815, 0.4], ['giant', 3, 0.9]]) {
+    for (const tilt of [0.6, -0.9]) {
+      const world = { ...kit.galaxy(kind, seed, { tilt }).world, age };
+      const { state, e } = kit.stateAt(world, W, H, VALUES, sun(kind), 1);
+      const px = kit.picture(state, VALUES, W, H, e);
+      // The brightest patch, N cells a side: the galaxy's, and the sky's.
+      let [its, sky] = [0, 0];
+      for (let y = 0; y + N <= H; y += 3) {
+        for (let x = 0; x + N <= W; x += 3) {
+          let sum = 0;
+          for (let b = 0; b < N; b += 1) for (let a = 0; a < N; a += 1) sum += lightOf(px[(y + b) * W + x + a]);
+          const away = Math.hypot(x + N / 2 - W / 2, y + N / 2 - H / 2);
+          if (away < 26) its = Math.max(its, sum);
+          else if (away > 36) sky = Math.max(sky, sum);
+        }
+      }
+      assert.ok(its > 5 * sky, `${kind} ${seed} (age ${age}): the brightest thing at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
+    }
+  }
+  // In the sky too: more of it near white at the far end than on the way.
+  const whiteAt = (p) => {
+    const { state, e } = kit.stateAt(GALAXIES.dwarf, W, H, VALUES, 12, p);
+    const px = kit.picture(state, VALUES, W, H, e);
+    let [white, many] = [0, 0];
+    for (let y = -40; y <= 40; y += 1) for (let x = -60; x <= 60; x += 1) {
+      const c = px[(H / 2 + y) * W + W / 2 + x];
+      if (c === 0) continue;
+      many += 1;
+      if (Math.min(c & 255, (c >>> 8) & 255, (c >>> 16) & 255) > 75) white += 1;
+    }
+    return white / many;
+  };
+  const [way, end] = [whiteAt(0.7), whiteAt(1)];
+  assert.ok(end > way + 0.05, `a dwarf whitens on the way to its far end (${way.toFixed(3)} to ${end.toFixed(3)})`);
+  // Its grains gather light on the way there.
+  const { newFarCells } = kit.stages;
+  const { portrait } = GALAXIES.dwarf;
+  const { state } = kit.stateAt(GALAXIES.dwarf, W, H, VALUES, 12, 1);
+  const inks = new Uint32Array(256).fill(kit.E.pixel(0, 0, 255));
+  const at = state.outer.sun;
+  const [plain, bright] = [0, 1].map((small) => {
+    const px = new Uint32Array(W * H);
+    PO.drawGrains(portrait, state.camera, W, H, px, newFarCells(12_000), PO.grainCount(portrait, state.camera, 1), 1, at, 1, small, kit.E.pixel(0, 0, 0), kit.palette.white, inks);
+    return { sum: px.reduce((t, p) => t + ((p >>> 16) & 255), 0), whitest: px.reduce((t, p) => Math.max(t, p & 255), 0) };
+  });
+  assert.ok(bright.sum > plain.sum * 1.25, `its grains gain light on the way to the far end (${plain.sum.toFixed(0)} to ${bright.sum.toFixed(0)})`);
+  assert.ok(plain.whitest === 0 && bright.whitest > 70, `and the brightest whiten (${bright.whitest})`);
+}
+
+/* ---- 12. no sun lit yet: its gas */
+{
+  const UNLIT = kit.VALUES({ systems: 20 });
+  const lum = (p) => (p & 255) * 0.3 + ((p >>> 8) & 255) * 0.59 + ((p >>> 16) & 255) * 0.11;
+  const N = 9;
+  /** The brightest patch, N cells a side, in the middle and in the sky: how far its cells stand off the ground. */
+  const patches = (px, ground, off) => {
+    let [its, sky] = [0, 0];
+    for (let y = 0; y + N <= H; y += 3) {
+      for (let x = 0; x + N <= W; x += 3) {
+        let sum = 0;
+        for (let b = 0; b < N; b += 1) for (let a = 0; a < N; a += 1) sum += off(px[(y + b) * W + x + a] || ground, ground);
+        const away = Math.hypot(x + N / 2 - W / 2, y + N / 2 - H / 2);
+        if (away < 26) its = Math.max(its, sum);
+        else if (away > 36) sky = Math.max(sky, sum);
+      }
+    }
+    return [its, sky];
+  };
+  const brighter = (p, ground) => Math.max(0, lum(p) - lum(ground));
+  const seen = (world, values, k, p, ground = kit.ground) => {
+    const { state, e } = kit.stateAt(world, W, H, values, k, p, { ground });
+    return kit.picture(state, values, W, H, e);
+  };
+  for (const [kind, seed] of [['dwarf', 77], ['dwarf', 5], ['spiral', 4711], ['spiral', 12], ['giant', 815], ['giant', 3]]) {
+    const { world } = kit.galaxy(kind, seed, { tilt: 0.6 });
+    const called = `${kind} ${seed}, no sun lit`;
+    // (The sun followed is one of its twenty.)
+    const px = seen(world, UNLIT, 7, 1);
+    const [its, sky] = patches(px, kit.ground, brighter);
+    const [lit] = patches(seen({ ...world, age: 0.4 }, VALUES, 7, 1), kit.ground, brighter);
+    assert.ok(its > 2 * sky, `${called}: what there is to see at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
+    assert.ok(its < 0.65 * lit, `${called}: far dimmer than when its suns are lit (${its.toFixed(0)} against ${lit.toFixed(0)})`);
+    // Where its stars will be, and nowhere else.
+    for (const p of [0.6, 1]) {
+      const gas = grainsAt(world, p, UNLIT, 7);
+      const stars = grainsAt(world, p, VALUES, 7);
+      const same = gas.cells.filter(([x, y]) => stars.picture[y * W + x] !== 0).length;
+      assert.ok(gas.cells.length > 40 && same > 0.9 * gas.cells.length && gas.cells.length > 0.8 * stars.cells.length, `${called}: its gas lies where its stars will be, at ${p} (${same} of ${gas.cells.length}; ${stars.cells.length} stars)`);
+      // In two or three quiet tones of one ink, no white.
+      const tones = new Set(gas.cells.map(([x, y]) => gas.picture[y * W + x]));
+      const loud = gas.cells.filter(([x, y]) => lum(gas.picture[y * W + x]) > 125).length;
+      assert.ok(loud < 0.03 * gas.cells.length, `${called}: quiet, at ${p} (${loud} loud of ${gas.cells.length})`);
+      assert.ok(tones.size > 1, `${called}: more than one tone (${tones.size})`);
+      // No bright heart.
+      assert.equal(gas.state.heartKnot, 0, `${called}: its heart has no glow of its own, at ${p}`);
+      let most = 0;
+      for (let dy = -3; dy <= 3; dy += 1) for (let dx = -3; dx <= 3; dx += 1) if (dx !== 0 || dy !== 0) most = Math.max(most, lum(gas.bare[(H / 2 + dy) * W + W / 2 + dx]));
+      if (p === 1) assert.ok(most < 125, `${called}: no bright core (${most.toFixed(0)})`);
+    }
+    // A few embers.
+    const quiet = kit.VALUES({ systems: 20, galaxy: 0, stars: 0 });
+    const bare = kit.stateAt(without(world), W, H, quiet, 7, 1);
+    const dark = kit.picture(bare.state, quiet, W, H, bare.e);
+    let embers = 0;
+    for (let dy = -40; dy <= 40; dy += 1) for (let dx = -40; dx <= 40; dx += 1) if (lum(dark[(H / 2 + dy) * W + W / 2 + dx]) > 45) embers += 1;
+    assert.ok(embers >= 1 && embers <= 9, `${called}: a handful of embers (${embers})`);
+  }
+  // On every theme's ground: it stands off it.
+  const T = kit.of('theme.ts');
+  const apart = (a, b) => Math.hypot((a & 255) - (b & 255), ((a >>> 8) & 255) - ((b >>> 8) & 255), ((a >>> 16) & 255) - ((b >>> 16) & 255));
+  for (const theme of Object.keys(T.THEME_TUNES)) {
+    for (const on of [true, false]) {
+      const ground = T.themeGround(theme, on);
+      const [its] = patches(seen(GALAXIES.dwarf, UNLIT, 7, 1, ground), ground || kit.E.pixel(0, 0, 0), apart);
+      assert.ok(its > N * N * 25, `a dwarf's gas shows on ${theme}'s ground (${(its / N / N).toFixed(0)} a cell)`);
+    }
   }
 }
 
