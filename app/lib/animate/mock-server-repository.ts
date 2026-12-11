@@ -84,7 +84,7 @@ export function browserShelf(): Shelf {
 }
 
 const PATH = /^[0-9A-Za-z_-]+\/[0-9a-f-]{36}\/(files\/[0-9a-f]{64}|versions\/[0-9a-f-]{36}\.json)$/;
-const gone: Saved<never> = { ok: false, why: 'THAT IS GONE FROM THE SERVER' };
+const gone: Saved<never> = { ok: false, why: SERVER_WORDS.gone };
 
 type StoredFile = { blob: Blob; type: string; at: string };
 

@@ -2506,6 +2506,32 @@ phases.share5 = async (page, shot) => {
   });
   check('the link opens the drawing, its stroke on frame 1', seen.state === 'ready' && seen.name === 'SHARED WALK' && seen.width >= 320 && seen.inked > 50, JSON.stringify({ ...seen, robots: undefined }));
   check('with DOWNLOAD GIF / PNG, because its owner allowed them', seen.downloads);
+  const sized = () =>
+    viewer.evaluate(() => {
+      const canvas = document.querySelector('[data-animate-share-canvas]');
+      const times = canvas.width / 320;
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      // Hard-edged: every times x times block is one colour.
+      let soft = 0;
+      for (let y = 0; y < canvas.height; y += 1) {
+        for (let x = 0; x < canvas.width; x += 1) {
+          const i = (y * canvas.width + x) * 4;
+          const j = (Math.floor(y / times) * times * canvas.width + Math.floor(x / times) * times) * 4;
+          if (data[i] !== data[j] || data[i + 1] !== data[j + 1] || data[i + 2] !== data[j + 2]) soft += 1;
+        }
+      }
+      const rect = document.querySelector('[data-animate-share="ready"]').getBoundingClientRect();
+      return { width: canvas.width, height: canvas.height, times, soft, bottom: Math.round(rect.bottom), tall: window.innerHeight, fit: document.querySelector('[data-animate-share-fit]')?.textContent?.trim() ?? null };
+    });
+  const big = await sized();
+  check('it is enlarged by a whole number to fit the window, every edge hard', big.times >= 2 && Number.isInteger(big.times) && big.height === 240 * big.times && big.soft === 0 && big.fit === `[ ${big.times}X ]`, JSON.stringify(big));
+  check('and the whole player fits in the window', big.bottom <= big.tall, `${big.bottom} of ${big.tall}`);
+  await viewer.locator('[data-animate-share-own]').click();
+  await viewer.waitForFunction(() => document.querySelector('[data-animate-share-canvas]')?.width === 320, null, { timeout: 10000 });
+  check('[ 1X ] shows it at its own size', (await sized()).height === 240);
+  await viewer.locator('[data-animate-share-fit]').click();
+  await viewer.waitForFunction((width) => document.querySelector('[data-animate-share-canvas]')?.width === width, big.width, { timeout: 10000 });
+  check('and the other key takes it back up', (await sized()).times === big.times);
   check('search engines are told to stay out, and the address is never sent on', /noindex/.test(seen.robots) && /nofollow/.test(seen.robots) && seen.referrer === 'no-referrer', `${seen.robots} / ${seen.referrer}`);
   await viewer.screenshot({ path: path.join(OUT, 'share-player.png') });
   console.log(`  shot ${path.join(OUT, 'share-player.png')}`);

@@ -133,8 +133,11 @@ class ServerKeeper {
     if (this.repo !== repo) return false;
     if (!saved.ok) {
       const full = saved.why === SERVER_WORDS.full;
-      useStudio.setState({ serverState: full ? 'full' : 'failed' });
+      // A guest, or signed out or in as someone else in another tab: said on the status line, no notice.
+      const signedOut = saved.why === SERVER_WORDS.signedOut;
+      useStudio.setState({ serverState: signedOut ? 'signedOut' : full ? 'full' : 'failed' });
       this.retryAt = Date.now() + RETRY_MS;
+      if (signedOut) return false;
       engine.notify(full ? SERVER_WORDS.full : SERVER_WORDS.failed, true);
       return false;
     }

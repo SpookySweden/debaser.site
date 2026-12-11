@@ -38,7 +38,18 @@ export function sharedFrameCount(drawing: SharedDrawing): number {
   return Math.max(1, drawing.project.frames);
 }
 
-/** The display scale: a pixel drawing grows by whole steps (never blurred), anything else to fit `fit` pixels across. */
+/**
+ * The scale on the page: as many whole times as fit the room (2x, 3x: hard-edged, never blurred). One too big for the room shrinks to it,
+ * except a pixel drawing, which stays 1x and scrolls.
+ */
+export function sharedFit(drawing: SharedDrawing, across: number, down: number): number {
+  const { width, height } = drawing.project;
+  const room = Math.min(across / width, down / height);
+  if (room >= 1) return Math.floor(room);
+  return drawing.project.pixel !== undefined ? 1 : Math.max(0.05, room);
+}
+
+/** The scale a download is made at: a pixel drawing grows by whole steps (never blurred), anything else to fit `fit` pixels across. */
 export function sharedScale(drawing: SharedDrawing, fit: number): number {
   const { width, height } = drawing.project;
   const room = Math.max(1, fit) / Math.max(width, height);

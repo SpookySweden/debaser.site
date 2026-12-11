@@ -1,7 +1,7 @@
 /**
  * ANIMATE's server door (SPEC-pixel-mode.md "The server plan", push 5): one shape, two doors. `mock-server-repository.ts` keeps
  * everything in this browser (or in memory for a Node check), with the same rules as the database; `supabase-server-repository.ts`
- * (after Luke's OK to the migration `20261206185736_animate_server.sql`) uses the `animate_*` tables and the private `animate` folder.
+ * (the migration `20261206185736_animate_server.sql`) uses the `animate_*` tables and the private `animate` folder.
  * One door per signed-in person: every path starts with their id, as the folder's rules ask.
  */
 export type Saved<T> = { ok: true; value: T } | { ok: false; why: string };
@@ -132,5 +132,6 @@ export const SERVER_WORDS = {
   full: 'THE SERVER IS NEARLY FULL: YOUR WORK IS SAFE IN THIS BROWSER, SAVE A FILE TOO',
   failed: 'COULD NOT KEEP IT ON THE SERVER: YOUR WORK IS SAFE IN THIS BROWSER',
   signedOut: 'SIGN IN TO KEEP IT ON THE SERVER',
+  gone: 'THAT IS GONE FROM THE SERVER',
   tooBig: 'ONE PART IS OVER 64 MB, SO THE SERVER CAN\'T TAKE IT: SAVE A FILE',
 } as const;

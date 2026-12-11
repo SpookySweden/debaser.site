@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { formatStamp } from '../../lib/forum/format';
 import { serverKeeper, serverWords } from '../../lib/animate/server-keeper';
-import type { ServerProject, ServerShare, ServerVersion } from '../../lib/animate/server-repository';
+import { SERVER_WORDS, type ServerProject, type ServerShare, type ServerVersion } from '../../lib/animate/server-repository';
 import { makeShareLink, shareUrl, tokenFor, updateShareLink } from '../../lib/animate/share-link';
 import { useStudio } from '../../lib/animate/store';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
@@ -48,7 +48,11 @@ function ShareSection({ localId, round, onChange }: { localId: string; round: nu
     setBusy(true);
     setSaid('');
     try {
-      await serverKeeper.keep(true);
+      // Not kept: the link would show an older drawing than the one on screen.
+      if (!(await serverKeeper.keep(true))) {
+        setSaid(SERVER_WORDS.failed);
+        return;
+      }
       const found = await serverKeeper.versionsOf(localId);
       const head = found?.versions.find((v) => v.id === found.project.headVersion);
       setSaid(found && head ? await work(found.project, head) : 'KEEP A VERSION ON THE SERVER FIRST.');

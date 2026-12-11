@@ -2,13 +2,13 @@
 
 /**
  * The SHARE LINK page's bare player (SPEC-pixel-mode.md "SHARE LINK", push 5 stage D): the one shared drawing, as it was when shared, with
- * PLAY, a frame at a time and the speed. DOWNLOAD GIF / PNG only when its owner allowed it (whatever is on screen can still be
+ * PLAY, a frame at a time and the speed, as many whole times its size as fit the window ([ 1X ] for its own size). DOWNLOAD GIF / PNG only when its owner allowed it (whatever is on screen can still be
  * screenshotted: "no download" means no key, not a lock). A wrong or turned-off link says THIS LINK IS OFF and reads no file.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../AuthProvider';
 import { shareVisitorFor } from '../../lib/animate/animate-source';
-import { drawSharedFrame, loadSharedDrawing, sharedFrameCount, sharedGif, sharedScale, type SharedResult } from '../../lib/animate/share-player';
+import { drawSharedFrame, loadSharedDrawing, sharedFit, sharedFrameCount, sharedGif, sharedScale, type SharedResult } from '../../lib/animate/share-player';
 import { PLATE_MEDIUM, PLATE_PRESSED } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
@@ -18,7 +18,11 @@ const SPEEDS = [
   { value: 2, word: 'DOUBLE' },
 ] as const;
 
+/** What a download is made to fit, and the drawing on the page until the room for it is measured. */
 const FIT = 640;
+/** Kept clear under the player, so its keys aren't against the window's edge. */
+const UNDER = 24;
+const LEAST = 200;
 
 function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
@@ -38,7 +42,11 @@ export default function AnimateSharePlayer({ token }: { token: string }) {
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<number>(1);
+  const [room, setRoom] = useState<{ across: number; down: number } | null>(null);
+  const [ownSize, setOwnSize] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const player = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (visitor === undefined || visitor === null) return;
@@ -53,18 +61,40 @@ export default function AnimateSharePlayer({ token }: { token: string }) {
 
   const drawing = result?.kind === 'ready' ? result.drawing : null;
   const count = drawing === null ? 1 : sharedFrameCount(drawing);
-  const scale = drawing === null ? 1 : sharedScale(drawing, FIT);
+  const fit = drawing === null ? 1 : sharedFit(drawing, room?.across ?? FIT, room?.down ?? FIT);
+  const scale = ownSize ? 1 : fit;
+
+  // The room for the drawing: the player's width, and the window's height less the words and keys round it.
+  useEffect(() => {
+    const outer = player.current;
+    if (drawing === null || outer === null) return;
+    const measure = () => {
+      const around = outer.offsetHeight - (box.current?.offsetHeight ?? 0);
+      const across = outer.clientWidth - 4;
+      const down = Math.max(LEAST, window.innerHeight - Math.max(0, outer.getBoundingClientRect().top) - around - UNDER);
+      setRoom((was) => (was !== null && Math.abs(was.across - across) < 2 && Math.abs(was.down - down) < 2 ? was : { across, down }));
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(outer);
+    window.addEventListener('resize', measure);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [drawing]);
 
   useEffect(() => {
     if (drawing === null || canvas.current === null) return;
-    const sheet = drawSharedFrame(drawing, frame, scale);
+    // Drawn at its own size, then enlarged by whole times with hard edges.
+    const sheet = drawSharedFrame(drawing, frame, Math.min(1, scale));
+    const times = Math.max(1, scale);
     const target = canvas.current;
-    target.width = sheet.width;
-    target.height = sheet.height;
+    target.width = sheet.width * times;
+    target.height = sheet.height * times;
     const ctx = target.getContext('2d');
     if (ctx === null) return;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sheet, 0, 0);
+    ctx.drawImage(sheet, 0, 0, target.width, target.height);
   }, [drawing, frame, scale]);
 
   useEffect(() => {
@@ -106,17 +136,22 @@ export default function AnimateSharePlayer({ token }: { token: string }) {
   }
 
   const { open } = result.drawing;
+  const saveScale = sharedScale(result.drawing, FIT);
+  const savePng = () =>
+    void drawSharedFrame(result.drawing, frame, saveScale)
+      .convertToBlob({ type: 'image/png' })
+      .then((blob) => download(blob, `${fileName(open.name)}-${frame + 1}.png`));
   const step = (by: number) => {
     setPlaying(false);
     setFrame((at) => (at + by + count) % count);
   };
   return (
-    <div className="flex flex-col items-start gap-2 text-key text-ink" data-animate-share="ready" data-animate-share-frame={frame}>
+    <div ref={player} className="flex flex-col items-start gap-2 text-key text-ink" data-animate-share="ready" data-animate-share-frame={frame}>
       <h2 className="text-title text-accent-ink">{open.name}</h2>
       <p>
         {open.width} x {open.height} · {count} {count === 1 ? 'FRAME' : 'FRAMES'} · {open.fps} A SECOND{open.pixel ? ' · PIXEL' : ''}
       </p>
-      <div className="max-w-full overflow-auto border-line border-ink">
+      <div ref={box} className="max-w-full overflow-auto border-line border-ink" data-animate-share-scale={scale}>
         <canvas ref={canvas} role="img" aria-label={`${open.name}, frame ${frame + 1} of ${count}`} className="block" data-animate-share-canvas />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -148,15 +183,26 @@ export default function AnimateSharePlayer({ token }: { token: string }) {
           </button>
         ))}
       </div>
+      {fit !== 1 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Size">
+          <span>SIZE</span>
+          <button type="button" aria-pressed={ownSize} className={ownSize ? PLATE_PRESSED : PLATE_MEDIUM} data-animate-share-own onClick={() => setOwnSize(true)} {...explain('Shows the drawing at its own size.', 'One dot of it to one of the screen.')}>
+            [ 1X ]
+          </button>
+          <button type="button" aria-pressed={!ownSize} className={ownSize ? PLATE_MEDIUM : PLATE_PRESSED} data-animate-share-fit onClick={() => setOwnSize(false)} {...explain('Shows the drawing as big as fits.', fit > 1 ? 'In whole steps, so it stays sharp.' : 'Shrunk to fit this window.')}>
+            {fit > 1 ? `[ ${fit}X ]` : '[ FIT ]'}
+          </button>
+        </div>
+      )}
       {open.allowDownload && (
         <div className="flex flex-wrap items-center gap-2" data-animate-share-downloads>
-          <button type="button" className={PLATE_MEDIUM} onClick={() => download(sharedGif(result.drawing, scale), `${fileName(open.name)}.gif`)} {...explain('Saves the whole drawing as a GIF.', 'Its owner allowed downloads.')}>
+          <button type="button" className={PLATE_MEDIUM} onClick={() => download(sharedGif(result.drawing, saveScale), `${fileName(open.name)}.gif`)} {...explain('Saves the whole drawing as a GIF.', 'Its owner allowed downloads.')}>
             [ DOWNLOAD GIF ]
           </button>
           <button
             type="button"
             className={PLATE_MEDIUM}
-            onClick={() => canvas.current?.toBlob((blob) => blob && download(blob, `${fileName(open.name)}-${frame + 1}.png`), 'image/png')}
+            onClick={savePng}
             {...explain('Saves the frame on screen as a PNG.', 'Its owner allowed downloads.')}
           >
             [ DOWNLOAD PNG ]
