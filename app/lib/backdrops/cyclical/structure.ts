@@ -1,6 +1,7 @@
 import { makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
 import type { Heart } from './places';
+import type { Grains } from './grains';
 
 /**
  * CYCLICAL OMEGA's structure hook-up (OMEGA-STRUCTURE design, part 8): what a galaxy hands STARFIELDPLUS's `newStars` (systems,
@@ -17,6 +18,15 @@ export const HOME_ISLANDS = { on: true };
 
 /** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. */
 export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean };
+
+/**
+ * A galaxy's portrait (GALAXY-VIEW V2): what the far view draws and where it ends, handed to `newStars` for the camera and the
+ * grains. `radius`: the shape's radius as built, in the galaxy's units. The three `end` numbers are the oval the cosmos draws for
+ * this galaxy at zoom 48 (the far end's size, flatness and tilt: so the two pictures agree): `endCells` the oval's long half in
+ * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
+ * Until DEPTH is on main these four are this file's own (`PORTRAIT_END`); the check goes red the day they differ.
+ */
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains };
 
 /** What the readings are read from. */
 export type Structure = {
