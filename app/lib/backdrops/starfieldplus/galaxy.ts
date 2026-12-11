@@ -1,4 +1,5 @@
 import { dye, mix, pixel, type Palette } from '../engine';
+import { arc, drawnOut, grand, imageOf, skyX, skyY, skyZ, spot, twinOf } from './grand';
 import { seeded, type Camera } from './universe';
 
 /**
@@ -187,7 +188,35 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
   const strength = 0.35 + 0.65 * amount;
   // Beyond this height nothing of the glow is drawn (the fall-off is under 0.02 at the band's thickest).
   const far = 0.36;
-  for (let y = light > 0 ? 0 : h; y < h; y += 2) {
+  if (grand.on && light > 0) {
+    // Bent round OMEGA's giant hole (`./grand.ts`): each cell by the sky it shows.
+    const across = (w + 1) >> 1;
+    const down = (h + 1) >> 1;
+    for (let gy = 0; gy < down; gy += 1) {
+      const row = gy * across;
+      const out = gy * 2 * w + (gy & 1);
+      const bayerRow = (gy & 3) << 2;
+      for (let gx = 0; gx < across; gx += 1) {
+        const i = row + gx;
+        const [x, y, z] = [skyX[i], skyY[i], skyZ[i]];
+        const height = N.x * x + N.y * y + N.z * z;
+        if (height > far || height < -far || (x === 0 && y === 0 && z === 0)) continue;
+        const toward = A.x * x + A.y * y + A.z * z;
+        const heart = toward > 0 ? toward * toward : 0;
+        const t = ((height < 0 ? -height : height) / (THIN + PUFF * heart * (toward > 0 ? toward : 0))) * 32;
+        if (t >= 64) continue;
+        const off = height - LANE_AT;
+        const l = ((off < 0 ? -off : off) / (LANE * (0.6 + 0.8 * heart))) * 32;
+        const lane = l >= 96 ? 1 : 1 - 0.8 * FALL[l | 0];
+        const k = FALL[t | 0] * lane * (0.5 + 0.9 * heart) * strength * light;
+        const threshold = BAYER[(gx & 3) + bayerRow];
+        if (k * 1.5 <= threshold || gx * 2 + (gy & 1) >= w) continue;
+        const shade = Math.min(SHADES - 1, Math.floor(k * SHADES));
+        pixels[out + gx * 2] = heart > threshold ? warmShades[shade] : coolShades[shade];
+      }
+    }
+  }
+  for (let y = light > 0 && !grand.on ? 0 : h; y < h; y += 2) {
     const dy = y - h / 2;
     const nRow = nF * focal - nU * dy;
     const aRow = aF * focal - aU * dy;
@@ -243,7 +272,7 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
   // A stretch can be in view only if its middle is within this of straight ahead: the corner of the screen, plus half a
   // stretch, plus the band's thickness (its stars stray at most about 0.4 off its middle line).
   const corner = Math.atan(Math.hypot(w / 2, h / 2) / focal);
-  const reach = Math.cos(Math.min(Math.PI, corner + Math.PI / BUCKETS + 0.45));
+  const reach = Math.cos(Math.min(Math.PI, corner + Math.PI / BUCKETS + 0.45 + (grand.on ? grand.ring * 3.5 : 0)));
   for (let b = 0; b < BUCKETS; b += 1) {
     if (stars.middle[b * 3] * camera.fx + stars.middle[b * 3 + 1] * camera.fy + stars.middle[b * 3 + 2] * camera.fz < reach) continue;
     const first = stars.start[b];
@@ -257,7 +286,20 @@ export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32A
 function drawBandStars(stars: Band, first: number, last: number, camera: Camera, w: number, h: number, pixels: Uint32Array, colours: GalaxyColours, warm: number, cool: number, white: number, black: number): void {
   const focal = camera.focal;
   for (let n = first; n < last; n += 1) {
-    const x = stars.dirs[n * 3], y = stars.dirs[n * 3 + 1], z = stars.dirs[n * 3 + 2];
+    let x = stars.dirs[n * 3], y = stars.dirs[n * 3 + 1], z = stars.dirs[n * 3 + 2];
+    let spread = 1;
+    if (grand.on) {
+      const twin = twinOf(x, y, z);
+      if (twin > 0.1) {
+        const d = spot.x * camera.fx + spot.y * camera.fy + spot.z * camera.fz;
+        if (d > 0.05) arc(pixels, w, h, w / 2 + ((spot.x * camera.rx + spot.y * camera.ry + spot.z * camera.rz) / d) * focal, h / 2 - ((spot.x * camera.ux + spot.y * camera.uy + spot.z * camera.uz) / d) * focal, spot.spread, mix(black, stars.tone[n] > 0.72 ? warm : cool, drawnOut(stars.bright[n] * twin, spot.spread)), black);
+      }
+      imageOf(x, y, z);
+      x = spot.x;
+      y = spot.y;
+      z = spot.z;
+      spread = spot.spread;
+    }
     const depth = x * camera.fx + y * camera.fy + z * camera.fz;
     if (depth < 0.05) continue;
     const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
@@ -265,7 +307,8 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     const tone = stars.tone[n];
     const base = colours.sky ? (tone > 0.72 ? warm : tone > 0.45 ? white : cool) : colours.set(tone);
-    pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, stars.bright[n]);
+    if (spread > 1.4) arc(pixels, w, h, sx, sy, spread, mix(black, base, drawnOut(stars.bright[n], spread)), black);
+    else pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, stars.bright[n]);
   }
 }
 
@@ -273,10 +316,15 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
 function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Array, palette: Palette, colours: GalaxyColours, black: number, light: number): void {
   const focal = camera.focal;
   for (const far of farGalaxies()) {
-    const depth = far.x * camera.fx + far.y * camera.fy + far.z * camera.fz;
+    let { x: fx, y: fy, z: fz } = far;
+    if (grand.on) {
+      imageOf(fx, fy, fz);
+      ({ x: fx, y: fy, z: fz } = spot);
+    }
+    const depth = fx * camera.fx + fy * camera.fy + fz * camera.fz;
     if (depth < 0.2) continue;
-    const cx = w / 2 + ((far.x * camera.rx + far.y * camera.ry + far.z * camera.rz) / depth) * focal;
-    const cy = h / 2 - ((far.x * camera.ux + far.y * camera.uy + far.z * camera.uz) / depth) * focal;
+    const cx = w / 2 + ((fx * camera.rx + fy * camera.ry + fz * camera.rz) / depth) * focal;
+    const cy = h / 2 - ((fx * camera.ux + fy * camera.uy + fz * camera.uz) / depth) * focal;
     const long = (far.size * focal) / depth;
     if (long < 1.5 || cx < -long || cx > w + long || cy < -long || cy > h + long) continue;
     const short = Math.max(1, long * far.flat);
