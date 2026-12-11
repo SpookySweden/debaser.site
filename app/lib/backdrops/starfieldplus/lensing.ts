@@ -102,15 +102,37 @@ export function rimReach(r: number): number {
   return r + RIM + RIM_WIDE * near * near;
 }
 
+/** The colours of a dither, each at its own place in a table (or the next one free), so one look tells whether a cell is of it. */
+const inkTable = new Uint32Array(1024);
+const inkAt = (c: number): number => (c ^ (c >>> 6) ^ (c >>> 13)) & 1023;
+const isInk = (c: number): boolean => {
+  for (let n = inkAt(c); inkTable[n] !== 0; n = (n + 1) & 1023) if (inkTable[n] === c) return true;
+  return false;
+};
+
 /**
  * Bends the sky in `pixels` round a hole whose black disc is `r` cells in radius, as big as it likes (CYCLICAL OMEGA's
  * supermassive hearts; STARFIELDPLUS never calls it). Up to BIGGEST_DISC it is `bendSky` outside the disc, cell for cell.
  * Past it the band narrows as the disc grows, so the nearer the hole the less sky is moved, and its ring keeps just inside
  * the disc's edge, so what is behind it is drawn out in arcs along the rim. The disc itself is left alone: the caller draws
  * it black. Gives back how many cells it moved.
+ *
+ * `dither` lists the colours of the galaxy band's even dither (`galaxy.ts`: every other cell of every other row, on an 8-cell
+ * pattern). Bent cell by cell the pattern itself would bend, in moire rings; instead each of its cells is read from the place
+ * nearest what it shows that has its own place in the pattern, which is the glow bent first and dithered after.
  */
-export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number): number {
+export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = []): number {
   if (!(r * LENS.ring >= 1)) return 0;
+  const even = dither.length > 0 && dither.length < 512;
+  if (even) {
+    inkTable.fill(0);
+    for (const c of dither) {
+      if (isInk(c)) continue;
+      let n = inkAt(c);
+      while (inkTable[n] !== 0) n = (n + 1) & 1023;
+      inkTable[n] = c;
+    }
+  }
   const e = Math.max(Math.min(BIGGEST, r * LENS.ring), r * RIM_PULL);
   const e2 = e * e;
   const reach = rimReach(r);
@@ -150,6 +172,9 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
     const skipFrom = hole > 0 ? Math.ceil(cx - hole - 0.5) : xb + 1;
     const skipTo = hole > 0 ? Math.floor(cx + hole - 0.5) : xb + 1;
     const row = y * w;
+    // Whether this row has any of the dither, and on its odd cells or its even ones.
+    const inkRow = even && (y & 1) === 0;
+    const inkSide = (y >> 1) & 1;
     for (let x = xa; x <= xb; x += 1) {
       if (x >= skipFrom && x <= skipTo) {
         x = skipTo;
@@ -167,7 +192,19 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
       }
       const fx = cx + dx * k - bx0;
       const fy = cy + dy * k - by0;
-      pixels[row + x] = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
+      let seen = fx < 0 || fx >= bw || fy < 0 || fy >= bh ? 0 : copy[(fy | 0) * bw + (fx | 0)];
+      if (inkRow && (x & 1) === inkSide) {
+        if (seen === 0 || isInk(seen)) {
+          // The nearest cell to it (4 away at the most) that is where this one is in the pattern.
+          const sx = Math.floor(fx);
+          const sy = Math.floor(fy);
+          const ex = sx + ((((x - bx0 - sx) & 7) + 4) & 7) - 4;
+          const ey = sy + ((((y - by0 - sy) & 7) + 4) & 7) - 4;
+          seen = ex < 0 || ex >= bw || ey < 0 || ey >= bh ? 0 : copy[ey * bw + ex];
+          if (seen !== 0 && !isInk(seen)) seen = 0;
+        }
+      } else if (even && seen !== 0 && isInk(seen)) seen = 0;
+      pixels[row + x] = seen;
       moved += 1;
     }
   }

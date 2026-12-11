@@ -148,6 +148,11 @@ const SHADES = 32;
 const warmShades = new Uint32Array(SHADES);
 const coolShades = new Uint32Array(SHADES);
 
+/** Adds the colours the band's glow was last drawn in to `into` (`bendRim` keeps its dither even). */
+export function glowColours(into: number[]): void {
+  into.push(...warmShades, ...coolShades);
+}
+
 export type GalaxyColours = {
   /** Colours the far stars and galaxies by heat (COLOURS SKY), or else by `set`. */
   sky: boolean;

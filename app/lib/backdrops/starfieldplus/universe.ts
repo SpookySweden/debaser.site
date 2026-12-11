@@ -183,8 +183,12 @@ export function makeUniverse(seed = UNIVERSE_SEED): StarSystem[] {
   return systems;
 }
 
-/** A black hole out between the systems (STARFIELDPLUS-3 step 2): where it is, and how big its black disc is. */
-export type Hole = { x: number; y: number; z: number; r: number };
+/**
+ * A black hole out between the systems (STARFIELDPLUS-3 step 2): where it is, and how big its black disc is. `giant`
+ * (R1207-02, for CYCLICAL OMEGA's galaxies; none of THE universe's): a galaxy's supermassive heart, drawn from anywhere in it
+ * (`heart.ts`).
+ */
+export type Hole = { x: number; y: number; z: number; r: number; giant?: true };
 /** BLACK HOLES at 100 has this many; 50, half; 0, none. */
 export const MOST_HOLES = 12;
 
