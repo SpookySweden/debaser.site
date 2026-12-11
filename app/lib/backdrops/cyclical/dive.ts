@@ -4,7 +4,9 @@ import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
 import { ageStars, bodyUnder, goTo, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type Place } from './fate';
-import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, sunOf } from './galaxies';
+import { enterGalaxy, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf } from './galaxies';
+import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
+import { HOME_HEART } from './places';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
@@ -170,7 +172,16 @@ function lookAhead(state: OmegaState, env: EngineEnv): void {
   a.view.py = p.y;
   a.view.zoom = cosmos.root.camTo.z;
   const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
-  if (seed !== null) makeAhead(seed);
+  if (seed !== null) {
+    // What the galaxy is comes from the dot it is made for (`galaxies.ts` `specOfDot`).
+    for (let k = 0; k < n; k += 1) {
+      if (a.cols.seed[k] === seed) {
+        rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, a.idx[k], seed));
+        break;
+      }
+    }
+    makeAhead(seed);
+  }
 }
 
 const FATE_BUF = newFate();
@@ -304,10 +315,19 @@ export function galaxyShare(state: OmegaState): number {
 export function galaxyOf(seed: number, env: EngineEnv, age?: number): StarState {
   // SKY SOUND's readings in the meters (R1205-18, STARFIELD's): every galaxy's, while OMEGA's `skysound` knob is up.
   const features = { skySound: true };
-  if (seed === HOME_SEED) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }));
-  const { systems, holes } = enterGalaxy(seed);
+  // OMEGA-STRUCTURE part 8: HOME gets the islands and its heart (`HOME_ISLANDS`; off, STARFIELDPLUS's own packed layout).
+  if (seed === HOME_SEED) {
+    const home = homeBuilt(HOME_HEART);
+    if (home === null) return live(newStars(env.w, env.h, { atlas: OMEGA_ATLAS.of('home'), features }));
+    const sky = live(newStars(env.w, env.h, { systems: home.systems, holes: home.holes, span: home.span, atlas: OMEGA_ATLAS.of('home'), features }));
+    STRUCTURE_OF.set(sky, home.structure);
+    return sky;
+  }
+  const { systems, holes, span, structure } = enterGalaxy(seed);
   // Push 3: aged as it is made (R3), so its first picture already has the dot's own age.
-  return live(newStars(env.w, env.h, { systems, holes, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
+  const sky = live(newStars(env.w, env.h, { systems, holes, span, atlas: OMEGA_ATLAS.of(`g${seed}`), features, age }));
+  STRUCTURE_OF.set(sky, structure);
+  return sky;
 }
 
 /**
@@ -352,6 +372,7 @@ function live(galaxy: StarState): StarState {
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
   const cosmos = state.cosmos;
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
+  rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
   // Push 3: the dot's own stage now, laid over the knobs, and its age given to the galaxy as it is made.
   const place = dotPlace(cosmos, dot, values);
@@ -556,6 +577,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   if (typeof seed !== 'number' || !Number.isSafeInteger(seed) || seed < 0 || saved === null) return;
   const matter = cosmos.cycle.matter;
   const dot = saved.dot >= 0 && saved.dot < matter.n && galaxySeed(cosmos.u, cosmos.n, matter, saved.dot) === seed ? saved.dot : -1;
+  if (dot >= 0) rememberGalaxy(seed, specOfDot(cosmos.cycle, matter, dot, seed));
   const place = dot >= 0 ? dotPlace(cosmos, dot, values) : saved.place;
   const { laid, age } = place === null ? { laid: values, age: undefined } : layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
@@ -617,6 +639,18 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // SANDBOX's clock and tools are the cosmos's, whatever is in view.
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
+    return;
+  }
+  // OMEGA-STRUCTURE part 8, TO THE HEART: fly to a court system with the heart in view (nothing in a dwarf, or outside a galaxy).
+  if (action === TO_HEART) {
+    const structure = state.galaxy === null ? undefined : STRUCTURE_OF.get(state.galaxy);
+    if (state.rung !== 'galaxy' || state.galaxy === null || structure === undefined) return;
+    const laid = galaxyValues(state, values);
+    const to = heartVisit(structure, state.galaxy.systems, typeof laid.systems === 'number' ? Math.round(laid.systems) : state.galaxy.systems.length);
+    if (to === null) return;
+    letHeldGo(state);
+    goTo(state.galaxy, to.system, laid);
+    if (state.galaxy.visit !== null) Object.assign(state.galaxy.visit, { yaw: to.yaw, pitch: to.pitch });
     return;
   }
   if (action !== REWIND_ACTION) letHeldGo(state);
@@ -702,6 +736,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   }
   // Push 4: LIVE, how many bodies the live gravity is moving (what POWERS added, and their debris).
   const galaxy = state.galaxy;
+  // OMEGA-STRUCTURE part 8: the galaxy's kind, width and heart, and how far the visit is from it (the corner label's distance line).
+  const structure = galaxy === null ? undefined : STRUCTURE_OF.get(galaxy);
+  if (galaxy !== null && structure !== undefined) {
+    const asked = galaxyValues(state, values).systems;
+    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length));
+  }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   const speed = typeof values.time === 'number' ? values.time : 1;
   out.push({ id: 'galaxy-rate', label: 'RATE', value: (values.backwards === true ? -1 : 1) * speed * GALAXY_DAY_S, most: 3 * GALAXY_DAY_S, quiet: true });

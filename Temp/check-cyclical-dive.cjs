@@ -72,6 +72,13 @@ const GATES = {
   SPRING: require(path.join(OUT, 'starfieldplus/zoomfx.js')).SPRING,
 };
 const gatesNow = () => JSON.stringify(GATES);
+const ST_STRUCT = require(path.join(OUT, 'cyclical/structure.js'));
+const PL = require(path.join(OUT, 'cyclical/places.js'));
+const LAY = require(path.join(OUT, 'cyclical/layout.js'));
+const RO = require(path.join(OUT, 'cyclical/readout.js'));
+// OMEGA-STRUCTURE part 8: HOME gets islands and a heart by default. The older sections (1 to 6, 8 to 15) hold the HOME galaxy as
+// STARFIELDPLUS's own, dot for dot: that is the proof kept behind the switch, so they run with HOME_ISLANDS off; section 7 turns it on.
+ST_STRUCT.HOME_ISLANDS.on = false;
 // Patch 10, 7 of universe 0's cycle 24 (section 7): the galaxy there on every machine.
 const PINNED_SEED = 2441969781;
 const SHIPPED = gatesNow();
@@ -295,32 +302,60 @@ const settled = (state, values, env, most = 200) => {
   const matter = cosmos.cycle.matter;
   const { u, n } = cosmos;
   const seedOf = (i) => G.galaxySeed(u, n, matter, i);
-  // Named by where the dot started: the same galaxy at every DETAIL. LOW's dot (r, c) starts inside patch (c, r) (its jitter
-  // stays inside its own cell), so each of these HIGH dots has a LOW dot that started in its patch.
-  const low = R.makeCycle(u, n, { detail: 'low' }).matter;
-  ok(cosmos.detail === 'high' && matter.n > low.n, `the web at HIGH (${matter.n} dots) and at LOW (${low.n})`);
-  let same = 0;
-  for (let i = 0; i < matter.n; i += 37) {
+  // Named by where the dot started, on HIGH's matter lattice (190 x 95 = 18,050 galaxies): the same galaxy at every DETAIL.
+  // HIGH's dot (r, c) starts inside patch (c, r) (its jitter stays inside its own cell); a LOW or MEDIUM dot falls in exactly
+  // one HIGH patch and holds that patch's galaxy.
+  ok(cosmos.detail === 'high' && matter.n === G.PATCHES[0] * G.PATCHES[1], `the web at HIGH (${matter.n} dots, one a patch)`);
+  for (let i = 0; i < matter.n; i += 1) {
     const [c, r] = G.patchOf(matter.qx[i], matter.qy[i]);
-    const j = r * G.PATCHES[0] + c;
-    assert.deepEqual(G.patchOf(low.qx[j], low.qy[j]), [c, r], `LOW's dot ${j} started in patch ${c}, ${r}`);
-    assert.equal(G.galaxySeed(u, n, low, j), seedOf(i), `HIGH's dot ${i} and LOW's dot ${j} hold one galaxy`);
-    same += 1;
+    assert.equal(r * G.PATCHES[0] + c, i, `HIGH's dot ${i} started in its own patch`);
   }
-  ok(same > 100, `the same dot holds the same galaxy at HIGH and at LOW (${same} dots)`);
+  let same = 0;
+  for (const detail of ['low', 'medium']) {
+    const lesser = R.makeCycle(u, n, { detail }).matter;
+    ok(lesser.n < matter.n, `the web at ${detail.toUpperCase()} has ${lesser.n} dots`);
+    for (let j = 0; j < lesser.n; j += 1) {
+      const [c, r] = G.patchOf(lesser.qx[j], lesser.qy[j]);
+      assert.equal(G.galaxySeed(u, n, lesser, j), seedOf(r * G.PATCHES[0] + c), `${detail} dot ${j} and HIGH's dot of its patch hold one galaxy`);
+      same += 1;
+    }
+  }
+  ok(same > 5000, `a LOW or MEDIUM dot holds its HIGH patch's galaxy (${same} dots, every one)`);
   // On every machine: the seed is a pure hash, pinned.
   ok(G.patchSeed(0, 24, 10, 7) === PINNED_SEED, `patch 10, 7 of cycle 24 holds galaxy ${G.patchSeed(0, 24, 10, 7)} on every machine`);
   ok(G.patchSeed(0, 25, 10, 7) !== G.patchSeed(0, 24, 10, 7), 'and the next cycle holds a new one there');
   const seeds = new Set();
   for (let i = 0; i < matter.n; i += 1) seeds.add(seedOf(i));
-  ok(seeds.size > 4000, `the web's dots hold ${seeds.size} galaxies (${G.PATCHES[0] * G.PATCHES[1]} patches)`);
-  // Home.
+  let homePatches = 0;
+  for (let c = 0; c < G.PATCHES[0]; c += 1) for (let r = 0; r < G.PATCHES[1]; r += 1) if (G.isHomePatch(c, r)) homePatches += 1;
+  ok(homePatches >= 1 && seeds.size === G.PATCHES[0] * G.PATCHES[1] - homePatches + 1, `the web's dots hold ${seeds.size} galaxies: ${G.PATCHES[0] * G.PATCHES[1]} patches, ${homePatches} of them HOME's (one galaxy)`);
+  // Home. HOME_ISLANDS off (the older sections' way): STARFIELDPLUS's own universe, made once for the page.
   const homeAt = homeDot(cosmos);
   ok(homeAt >= 0 && G.HOME_SEED === 1998, `a dot of the web holds the HOME galaxy (dot ${homeAt})`);
   O.dive(state, homeAt, v, env);
   const universe = ST.newStars(env.w, env.h).systems;
-  ok(state.seed === 1998 && state.galaxy.systems === universe, "the HOME galaxy is STARFIELDPLUS's own universe (its 320 systems, made once for the page)");
+  ok(state.seed === 1998 && state.galaxy.systems === universe, "HOME_ISLANDS off: the HOME galaxy is STARFIELDPLUS's own universe (its 320 systems, made once for the page)");
+  ok(state.galaxy.span === 1 && ST_STRUCT.STRUCTURE_OF.get(state.galaxy) === undefined, 'and has no span and no heart');
   settled(state, v, env);
+  engine.action(state, 'wheel-out', v, env);
+  settled(state, v, env);
+  // HOME_ISLANDS on: THE universe's own 320 systems, copied in order (names, suns, planets), only where each sits changes.
+  ST_STRUCT.HOME_ISLANDS.on = true;
+  O.dive(state, homeAt, v, env);
+  settled(state, v, env);
+  {
+    const g = state.galaxy;
+    const st = ST_STRUCT.STRUCTURE_OF.get(g);
+    ok(g.systems.length === 320 && g.systems !== universe, 'HOME_ISLANDS on: 320 systems, copies');
+    ok(g.systems.every((s, i) => s.name === universe[i].name && s.mass === universe[i].mass && s.radius === universe[i].radius && s.planets === g.systems[i].planets && JSON.stringify(s.planets) === JSON.stringify(universe[i].planets)), "every name, sun and planet THE universe's own, in the same order");
+    ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
+    let least = Infinity;
+    for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
+    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
+    ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
+    ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
+    ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
+  }
   engine.action(state, 'wheel-out', v, env);
   settled(state, v, env);
   // Two dots of two patches: two galaxies; the same dot again: the same galaxy, from the keep.
@@ -331,7 +366,7 @@ const settled = (state, values, env, most = 200) => {
   const visit = (dot) => {
     O.dive(state, dot, v, env);
     settled(state, v, env);
-    const out = { seed: state.seed, systems: state.galaxy.systems, holes: state.galaxy.holesBorn, made: G.MADE.count };
+    const out = { seed: state.seed, systems: state.galaxy.systems, holes: state.galaxy.holesBorn, made: G.MADE.count, structure: ST_STRUCT.STRUCTURE_OF.get(state.galaxy), span: state.galaxy.span };
     engine.action(state, 'wheel-out', v, env);
     settled(state, v, env);
     return out;
@@ -343,17 +378,49 @@ const settled = (state, values, env, most = 200) => {
   const sameAs = (x, y) => JSON.stringify(x.slice(0, 8)) === JSON.stringify(y.slice(0, 8));
   ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
   ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
-  ok(first.systems.length === 320 && sameAs(first.systems, ST.newStars(env.w, env.h, { systems: require(path.join(OUT, 'starfieldplus/universe.js')).makeUniverse(first.seed) }).systems), "and it is STARFIELDPLUS's universe maker's, at that seed");
+  const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
+  const wanted = { dwarf: 96, spiral: 224, giant: 320 };
+  ok(first.systems.length === wanted[first.structure.kind], `a ${first.structure.kind} has ${wanted[first.structure.kind]} systems (${first.systems.length})`);
+  ok(first.span === 8 && other.span === 8, 'a galaxy of its own is eight times the width of THE universe (span 8)');
   {
-    const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
-    const own = UV.makeHoles(first.systems, first.seed + 7);
-    ok(Array.isArray(first.holes) && JSON.stringify(first.holes) === JSON.stringify(own), "its black holes STARFIELDPLUS's maker's, from the galaxy's own seed (seed + 7, as THE universe's are 1998 + 7)");
+    // Its systems are STARFIELDPLUS's universe maker's at that seed, the first so many, in order: only where each sits is new.
+    const own = UV.makeUniverse(first.seed);
+    ok(first.systems.every((s, i) => s.name === own[i].name && JSON.stringify(s.planets) === JSON.stringify(own[i].planets)), "and they are STARFIELDPLUS's universe maker's at that seed, in order");
     const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1;
     ok(other.holes.filter((h, i) => near(h, first.holes[i])).length < other.holes.length / 2, 'two galaxies, their black holes in different places');
   }
   ok(again.seed === first.seed && again.systems === first.systems, 'the same dot again: the same galaxy');
   ok(again.made === other.made && other.made - made0 <= 2, `and kept: diving back made nothing (${G.MADE.count - made0} made for three dives)`);
+  // The kinds: a dot of each place holds its kind (a void a dwarf with no heart, a thread a spiral, a knot a giant), a knot's seat is a
+  // giant whose heart is the cosmos hole's own figure.
+  {
+    const places = PL.placesOf(cosmos.cycle);
+    const find = (kind, seat) => {
+      for (let i = 0; i < matter.n; i += 1) {
+        if (cosmos.rails.matterIn[i] === 1 || seedOf(i) === G.HOME_SEED) continue;
+        const at = PL.patchIndexOf(matter.qx[i], matter.qy[i]);
+        if (PL.KIND_IDS[places.kind[at]] === kind && (places.seat[at] >= 0) === seat) return i;
+      }
+      return -1;
+    };
+    const got = {};
+    for (const [name, kind, seat] of [['dwarf', 'dwarf', false], ['spiral', 'spiral', false], ['giant', 'giant', false], ['seat', 'giant', true]]) {
+      const dot = find(kind, seat);
+      ok(dot >= 0, `a dot of a ${name} patch`);
+      const out = visit(dot);
+      got[name] = out;
+      ok(out.structure.kind === kind && out.systems.length === wanted[kind], `${name}: a ${kind} with ${wanted[kind]} systems`);
+      const giantHoles = out.holes.filter((h) => h.giant === true);
+      if (kind === 'dwarf') ok(giantHoles.length === 0 && out.structure.heart === null && out.holes.length === 12, 'a dwarf has no giant hole and no heart');
+      else ok(giantHoles.length === 1 && out.holes[0].giant === true && out.holes[0].r === out.structure.heart.r, `${name}: one heart, first among its holes, its radius ${out.structure.heart.r.toFixed(1)}`);
+    }
+    ok(got.dwarf.seed !== got.giant.seed && got.dwarf.structure.kind !== got.giant.structure.kind, 'two dots of two places give two kinds');
+    ok(got.spiral.structure.heart.r >= 6 && got.spiral.structure.heart.r <= 14 && got.giant.structure.heart.r >= 16 && got.giant.structure.heart.r <= 36, "a spiral's heart 6 to 14, a giant's 16 to 36");
+    ok(got.seat.structure.heart.r >= 36 && got.seat.structure.heart.r <= 60 && got.seat.structure.heart.suns >= 3e8, `a seat's heart 36 to 60 (${got.seat.structure.heart.r.toFixed(1)}), its words the cosmos hole's own (${(got.seat.structure.heart.suns / 1e9).toFixed(1)} billion suns)`);
+    ok(G.MADE.count - made0 <= 8, 'galaxies are made once each');
+  }
   ok(gatesNow() === SHIPPED, 'no switch of STARFIELDPLUS touched');
+  ST_STRUCT.HOME_ISLANDS.on = false;
 }
 
 /* ------------------------------------------------------------------ 1b. inside, it is STARFIELDPLUS, step for step */
@@ -968,6 +1035,10 @@ const settled = (state, values, env, most = 200) => {
   for (let i = matter.n - 1; i >= 0 && dot < 0; i -= 3) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     const s = G.galaxySeed(cosmos.u, cosmos.n, matter, i);
+    {
+      const at = PL.patchIndexOf(matter.qx[i], matter.qy[i]);
+      if (PL.KIND_IDS[PL.placesOf(cosmos.cycle).kind[at]] === 'spiral') continue;
+    }
     if (seen.has(s)) continue;
     S.centreOnDot(cosmos, i, S.ZOOM.most);
     if (S.dotUnder(cosmos, centre.x, centre.y, env, O.DIVE.reach) !== i) continue;
@@ -1000,6 +1071,11 @@ const settled = (state, values, env, most = 200) => {
   ok(state.rung === 'in' && state.seed === seed, `the wheel dives into that dot's galaxy (${state.seed})`);
   ok(G.MADE.count === made, `and the dive made nothing: it found the galaxy made (${G.MADE.count - made} made)`);
   ok(state.galaxy.systems === G.enterGalaxy(seed).systems, 'the very systems made ahead');
+  {
+    const want = G.specOfDot(cosmos.cycle, matter, dot, seed);
+    const got = ST_STRUCT.STRUCTURE_OF.get(state.galaxy);
+    ok(got !== undefined && got.kind === want.kind && got.kind !== 'spiral' && state.galaxy.span === 8, `a galaxy made ahead is what its dot is (a ${got && got.kind}, span ${state.galaxy.span})`);
+  }
   settled(state, v, env);
   engine.action(state, 'wheel-out', v, env);
   settled(state, v, env);
@@ -1228,9 +1304,9 @@ const settled = (state, values, env, most = 200) => {
   const galaxy = state.galaxy;
   const sb = galaxy.sb;
   const sys = galaxy.systems;
-  // A visit to the system nearest the middle, so its sun and planets are drawn up close.
-  let k = 0;
-  for (let j = 1; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
+  let k = 6;
+  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   for (let n = 0; n < 400; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
@@ -1547,6 +1623,136 @@ const settled = (state, values, env, most = 200) => {
   for (const galaxy of [1.5, -3, 'x']) {
     load(bent, { ...part, galaxy });
     ok(bent.rung === 'cosmos' && bent.galaxy === null, `a galaxy of no seed (${galaxy}): the web, not a galaxy`);
+  }
+}
+
+
+// 16. OMEGA-STRUCTURE part 8 HOOK-UP: the corner label's readings from the galaxy (kind, width, heart, then from the heart and to the
+// next sun at a visit, AU at a planet), TO THE HEART (a court sun with the heart in view; nothing in a dwarf or out in the cosmos),
+// and the galaxy's frames at a landing, at the court and at the pull-back's end inside 8 / 12 ms (SERVER; CYCLICAL_SPEED=off says
+// instead of holding).
+{
+  const v = omegaValues({});
+  const HW = 455;
+  const HH = 256;
+  const env = { w: HW, h: HH, pointer: centre, solids: [], random: Math.random, ground: 0 };
+  const px = new Uint32Array(HW * HH);
+  const intoKind = (kind) => {
+    const state = engine.init(env, v);
+    engine.step(state, v, env);
+    const cosmos = state.cosmos;
+    let dot = -1;
+    const places = PL.placesOf(cosmos.cycle);
+    for (let i = 0; i < cosmos.cycle.matter.n && dot < 0; i += 1) {
+      if (cosmos.rails.matterIn[i] === 1 || G.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i) === G.HOME_SEED) continue;
+      const at = PL.patchIndexOf(cosmos.cycle.matter.qx[i], cosmos.cycle.matter.qy[i]);
+      if (PL.KIND_IDS[places.kind[at]] === kind && places.seat[at] < 0) dot = i;
+    }
+    assert.ok(dot >= 0, `a dot of a ${kind} patch`);
+    O.dive(state, dot, v, env);
+    settled(state, v, env);
+    assert.equal(state.rung, 'galaxy', `dived into a ${kind}`);
+    return state;
+  };
+  const meterOf = (state, id) => {
+    const r = engine.meters(state, v, env).find((m) => m.id === id);
+    return r === undefined ? undefined : r.value;
+  };
+  ok(CYCLICAL_DEF.actions.some((a) => a.id === ST_STRUCT.TO_HEART && a.label === 'TO THE HEART'), 'the TO THE HEART key is in OMEGA\'s window');
+
+  // A spiral: its readings, the label's line, TO THE HEART.
+  const spiral = intoKind('spiral');
+  const st = ST_STRUCT.STRUCTURE_OF.get(spiral.galaxy);
+  ok(meterOf(spiral, 'kind') === 1 && meterOf(spiral, 'galaxy-ly') === st.acrossLy && meterOf(spiral, 'heart-suns') === st.heart.suns, `a spiral says what it is (kind 1, ${Math.round(st.acrossLy)} LY across, ${st.heart.suns.toExponential(1)} suns at its heart)`);
+  {
+    // The dive lands at a sun, so the distance from the heart is there from the first frame; leaving the visit takes it away.
+    const landed = spiral.galaxy.visit;
+    const at = landed === null ? null : spiral.galaxy.systems[landed.system];
+    ok(at !== null && Math.abs(meterOf(spiral, 'heart-ly') - Math.hypot(at.x, at.y, at.z) * 23) < 1e-6, 'landed at a sun: its distance from the heart is read');
+    const kept = spiral.galaxy.visit;
+    spiral.galaxy.visit = null;
+    ok(meterOf(spiral, 'heart-ly') === undefined && meterOf(spiral, 'next-ly') === undefined && meterOf(spiral, 'kind') === 1, 'with nothing visited: no distance, the kind still said');
+    spiral.galaxy.visit = kept;
+  }
+  const line0 = RO.whereLine(engine.meters(spiral, v, env));
+  ok(typeof line0 === 'string' && /LY/.test(line0), `the label's line at the landing: "${line0}"`);
+  engine.action(spiral, ST_STRUCT.TO_HEART, v, env);
+  const visit = spiral.galaxy.visit;
+  ok(visit !== null && visit.system === st.court[0], `TO THE HEART: the first court sun is visited (${visit && visit.system})`);
+  for (let n = 0; n < 400; n += 1) engine.step(spiral, v, env);
+  const fromHeart = meterOf(spiral, 'heart-ly');
+  const sun = spiral.galaxy.systems[st.court[0]];
+  ok(Math.abs(fromHeart - Math.hypot(sun.x, sun.y, sun.z) * 23) < 1e-6 && fromHeart > 0 && fromHeart < st.acrossLy / 4, `at the court: ${Math.round(fromHeart)} LY from the heart, read from the visit`);
+  const next = meterOf(spiral, 'next-ly');
+  ok(next > 0 && next < st.acrossLy, `and ${Math.round(next)} LY to the next sun`);
+  const line1 = RO.whereLine(engine.meters(spiral, v, env));
+  ok(/HEART/i.test(line1 ?? ''), `the label's line at the court: "${line1}"`);
+  // The heart is in view: its way from the camera is inside the view cone (the court yaw turns a little aside from the heart).
+  {
+    const cam = spiral.galaxy.camera;
+    const toHeart = [-cam.x, -cam.y, -cam.z];
+    const len = Math.hypot(...toHeart);
+    const cos = (toHeart[0] * cam.fx + toHeart[1] * cam.fy + toHeart[2] * cam.fz) / len;
+    ok(cos > Math.cos(0.9), `the heart is in view from the court (${(Math.acos(cos) * 57.3).toFixed(0)} degrees off the way the camera looks)`);
+  }
+  // At a planet: AU.
+  const withPlanets = spiral.galaxy.systems.findIndex((s, i) => i >= 6 && s.planets.length > 0);
+  ST.goTo(spiral.galaxy, withPlanets, O.galaxyValues(spiral, v));
+  for (let n = 0; n < 300; n += 1) engine.step(spiral, v, env);
+  spiral.galaxy.visit.planet = 0;
+  const au = meterOf(spiral, 'sun-au');
+  ok(au > 0.05 && au < 200, `at a planet: ${au} AU from its sun`);
+  ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
+
+  // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
+  const dwarf = intoKind('dwarf');
+  ok(meterOf(dwarf, 'kind') === 0 && meterOf(dwarf, 'heart-suns') === 0, 'a dwarf says kind 0 and no heart');
+  const dwarfVisit = dwarf.galaxy.visit;
+  engine.action(dwarf, ST_STRUCT.TO_HEART, v, env);
+  ok(dwarf.galaxy.visit === dwarfVisit && dwarf.galaxy.visit.system === dwarfVisit.system, 'TO THE HEART in a dwarf does nothing');
+  // In the cosmos, nothing either.
+  const sky = engine.init(env, v);
+  engine.step(sky, v, env);
+  engine.action(sky, ST_STRUCT.TO_HEART, v, env);
+  ok(sky.rung === 'cosmos' && (sky.galaxy === null || sky.galaxy === undefined), 'and in the cosmos');
+  // HOME with its islands: a spiral of 4 million suns; the readings carry it.
+  ST_STRUCT.HOME_ISLANDS.on = true;
+  {
+    const home = engine.init(env, v);
+    engine.step(home, v, env);
+    const at = homeDot(home.cosmos);
+    O.dive(home, at, v, env);
+    settled(home, v, env);
+    ok(meterOf(home, 'kind') === 1 && meterOf(home, 'heart-suns') === 4_000_000, 'HOME says: a spiral, 4 million suns at its heart');
+  }
+  ST_STRUCT.HOME_ISLANDS.on = false;
+
+  // Frames: a landing, the court, the pull-back's end (the camera drawn back with WIDE).
+  const frames = (state, count) => {
+    const times = [];
+    for (let n = 0; n < count; n += 1) {
+      const t0 = process.hrtime.bigint();
+      engine.step(state, v, env);
+      px.fill(0);
+      engine.render(state, v, px, palette, env);
+      times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+    }
+    times.sort((a, b) => a - b);
+    return { median: times[Math.floor(times.length / 2)], p95: times[Math.floor(times.length * 0.95)] };
+  };
+  const timed = [];
+  {
+    const landing = intoKind('spiral');
+    timed.push(['landing', frames(landing, 150)]);
+    engine.action(landing, ST_STRUCT.TO_HEART, v, env);
+    for (let n = 0; n < 200; n += 1) engine.step(landing, v, env);
+    timed.push(['the court', frames(landing, 150)]);
+    for (let k = 0; k < 3 && landing.galaxy.visit !== null; k += 1) engine.action(landing, 'wide', v, env);
+    timed.push(["the pull-back's end", frames(landing, 150)]);
+  }
+  for (const [what, t] of timed) {
+    console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
+    if (process.env.CYCLICAL_SPEED !== 'off') ok(t.median < 8 && t.p95 < 12, `a galaxy frame at ${what} inside 8 / 12 ms`);
   }
 }
 

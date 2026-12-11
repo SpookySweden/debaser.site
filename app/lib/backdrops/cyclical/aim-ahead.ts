@@ -130,6 +130,9 @@ export function aimAhead(
     const n = Math.min(Math.max(0, Math.floor(count)), MOST_SYSTEMS, systems.length);
 
     const s = aim.sb;
+    // Where a free body is lost: the galaxy's own (its span times 1500, powers.ts edge), the scratch copy as far out as the real one.
+    s.edge = sb.edge;
+    const lost = sb.edge ?? LOST;
     // The scratch copy: nothing shared with the real sandbox.
     for (let i = 0, e = n * 3; i < e; i += 1) {
       s.off[i] = sb.off[i];
@@ -192,7 +195,7 @@ export function aimAhead(
           break;
         }
       }
-      if (!stop && (Math.abs(mine.x) > LOST || Math.abs(mine.y) > LOST || Math.abs(mine.z) > LOST)) stop = true;
+      if (!stop && (Math.abs(mine.x) > lost || Math.abs(mine.y) > lost || Math.abs(mine.z) > lost)) stop = true;
       if (step % stride === 0 || (stop && points < room)) {
         out[points * 3] = mine.x;
         out[points * 3 + 1] = mine.y;

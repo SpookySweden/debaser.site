@@ -35,6 +35,7 @@ const WORKER = 'backdrops/backdrop.worker.js';
 const GALAXIES = 'backdrops/cyclical/galaxies.js';
 const AIM = 'backdrops/cyclical/aim-path.js';
 const EDIT = 'backdrops/cyclical/edit-live.js';
+const STRUCT = 'backdrops/cyclical/structure.js';
 // The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
@@ -52,7 +53,27 @@ const PLANTS = [
   { name: 'every galaxy is the HOME galaxy (push 2a\'s)', file: GALAXIES, from: 'function patchSeed(u, n, c, r) {', to: 'function patchSeed(u, n, c, r) {\n    return exports.HOME_SEED;' },
   { name: 'one atlas for every galaxy', file: DIVE, from: /OMEGA_ATLAS\.of\(`g\$\{seed\}`\)/, to: "OMEGA_ATLAS.of('home')" },
   { name: 'nothing kept: every dive makes its galaxy again', file: GALAXIES, from: /if \(kept !== undefined\)\s*return kept;/, to: '' },
-  { name: "every galaxy's black holes from THE universe's seed", file: GALAXIES, from: 'makeHoles)(systems, seed + 7)', to: 'makeHoles)(systems)' },
+  // OMEGA-STRUCTURE part 8, HOOK-UP (section 7's re-pin, section 16).
+  { name: 'STRUCTURE: HOME_ISLANDS off still draws the islands', file: STRUCT, from: /if \(!exports\.HOME_ISLANDS\.on\)\s*return null;/, to: '' },
+  { name: 'STRUCTURE: HOME without its span', file: DIVE, from: 'span: home.span, ', to: '' },
+  { name: 'STRUCTURE: a galaxy of its own without its span', file: DIVE, from: 'holes, span, atlas', to: 'holes, atlas' },
+  { name: 'STRUCTURE: the galaxies named by LOW patches again', file: GALAXIES, from: 'exports.patchOf = places_1.highPatchOf;', to: 'exports.patchOf = (qx, qy) => { const [c, r] = (0, places_1.highPatchOf)(qx, qy); return [Math.floor(c / 2), Math.floor(r / 2)]; };' },
+  { name: 'STRUCTURE: HOME only in one patch', file: GALAXIES, from: /if \(isHomePatch\(c, r\)\)/, to: 'if (c === 95 && r === 47)' },
+  { name: 'STRUCTURE: every galaxy a spiral (the kind never told)', file: GALAXIES, from: 'SPECS.set(seed, spec);', to: '' },
+  { name: 'STRUCTURE: a knot seat not a giant with its own heart', file: GALAXIES, from: 'if (seat >= 0)', to: 'if (false)' },
+  { name: 'STRUCTURE: a galaxy made ahead without its kind', file: DIVE, from: /\(0, galaxies_1\.rememberGalaxy\)\(seed, \(0, galaxies_1\.specOfDot\)\(cosmos\.cycle, cosmos\.cycle\.matter, a\.idx\[k\], seed\)\);/, to: '' },
+  { name: 'STRUCTURE: the galaxy made without its structure (no readings)', file: DIVE, from: 'structure_1.STRUCTURE_OF.set(sky, structure);', to: '' },
+  { name: 'STRUCTURE: the galaxy left unsaid: no kind reading', file: STRUCT, from: "{ id: 'kind', label: 'KIND'", to: "{ id: 'kindx', label: 'KIND'" },
+  { name: 'STRUCTURE: the width halved', file: STRUCT, from: "value: s.acrossLy, most: s.acrossLy, quiet }", to: "value: s.acrossLy / 2, most: s.acrossLy, quiet }" },
+  { name: 'STRUCTURE: a dwarf with a heart in its words', file: STRUCT, from: 'value: s.heart?.suns ?? 0,', to: 'value: s.heart?.suns ?? 4e6,' },
+  { name: 'STRUCTURE: the distance from the sun, not the heart', file: STRUCT, from: 'const fromHeart = Math.hypot(sun.x, sun.y, sun.z) * layout_1.LY_PER_UNIT;', to: 'const fromHeart = Math.hypot(sun.x - 50, sun.y, sun.z) * layout_1.LY_PER_UNIT;' },
+  { name: 'STRUCTURE: the next sun counts itself', file: STRUCT, from: /if \(j === k\)\s*continue;/, to: '' },
+  { name: 'STRUCTURE: AU not scaled', file: STRUCT, from: 'value: planet.a * AU_PER_UNIT,', to: 'value: planet.a,' },
+  { name: 'STRUCTURE: TO THE HEART flies to the last court sun', file: STRUCT, from: 's.court.find(', to: 's.court.slice().reverse().find(' },
+  { name: 'STRUCTURE: TO THE HEART looks away from the heart', file: STRUCT, from: 'Math.atan2(-at.x, -at.z) + 0.6', to: 'Math.atan2(-at.x, -at.z) + 3.1' },
+  { name: 'STRUCTURE: TO THE HEART in a dwarf flies anyway', file: STRUCT, from: /if \(s\.heart === null\)\s*return null;/, to: 'if (s.heart === null) return { system: 0, yaw: 0, pitch: 0 };' },
+  { name: 'STRUCTURE: TO THE HEART ignored', file: DIVE, from: 'if (action === structure_1.TO_HEART) {', to: 'if (false) {' },
+  { name: 'STRUCTURE: aim lost at a fixed 1500', file: 'backdrops/cyclical/aim-ahead.js', from: 'const lost = sb.edge ?? LOST;', to: 'const lost = LOST;' },
   { name: 'the hand-over cuts', file: DIVE, from: 'steps: 72,', to: 'steps: 1,' },
   // The dive and the climb.
   { name: 'the climb lands somewhere else', file: DIVE, from: /root\.cam = \{ \.\.\.root\.camTo \};/, to: '' },

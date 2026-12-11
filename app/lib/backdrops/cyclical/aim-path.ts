@@ -181,7 +181,8 @@ export function stepAimPath(ap: AimPath, galaxy: StarState, values: Values): voi
     ap.bPoints += take;
     ap.bDone += steps;
     if (r.hit >= 0) ap.bHit = r.hit;
-    const lost = Math.abs(mine.x) > 1500 || Math.abs(mine.y) > 1500 || Math.abs(mine.z) > 1500;
+    const edge = galaxy.sb.edge ?? 1500; // where a free body is lost: the galaxy's own (span times 1500), not a fixed 1500
+    const lost = Math.abs(mine.x) > edge || Math.abs(mine.y) > edge || Math.abs(mine.z) > edge;
     if (r.hit >= 0 || lost || r.points < steps / AIM_EVERY || ap.bDone >= AIM_SUBSTEPS || ap.bPoints >= AIM_MOST) {
       show(ap, true);
       ap.building = false;

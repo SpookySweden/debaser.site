@@ -1,6 +1,8 @@
-import { makeHoles, makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
+import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
-import { CYCLICAL_SEED, H, hash, LATTICES, W, type Species } from './rails';
+import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
+import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type Species } from './rails';
+import { buildGalaxy, type GalaxySpec, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -21,26 +23,33 @@ import { CYCLICAL_SEED, H, hash, LATTICES, W, type Species } from './rails';
  *   assumes one sky a thread). A galaxy's systems are never changed once made, as THE universe's never are.
  */
 
-/** LOW's matter lattice: the patches a dot's starting place is named by. */
-export const PATCHES: readonly [number, number] = LATTICES.low.matter;
+/**
+ * The patches (OMEGA-STRUCTURE part 8, "18,050 galaxies"): HIGH's matter lattice (190 x 95), `places.ts`. A LOW or MEDIUM dot
+ * starts at a point that falls in exactly one HIGH patch, so every DETAIL names one dot's galaxy the same.
+ */
+export const PATCHES: readonly [number, number] = PATCHES_HIGH;
 
 /** The HOME galaxy's seed: STARFIELDPLUS's own universe. */
 export const HOME_SEED = UNIVERSE_SEED;
 
 /** The patch (column, row) a starting place falls in. */
-export function patchOf(qx: number, qy: number): [number, number] {
-  const [cols, rows] = PATCHES;
-  const c = Math.floor(((((qx / W) % 1) + 1) % 1) * cols);
-  const r = Math.floor(((((qy / H) % 1) + 1) % 1) * rows);
-  return [Math.min(cols - 1, c), Math.min(rows - 1, r)];
-}
+export const patchOf = highPatchOf;
 
-/** The patch the universe's middle starts in: home. */
-export const HOME_PATCH: readonly [number, number] = patchOf(W / 2, H / 2);
+const HOME_LOW: readonly [number, number] = [Math.floor(LATTICES.low.matter[0] / 2), Math.floor(LATTICES.low.matter[1] / 2)];
+
+/**
+ * Whether a patch is HOME: its middle lies in LOW's middle patch (where home has always been found, so home is home at every
+ * DETAIL; `places.ts` reads the same rule). A few HIGH patches are, and all hold the one HOME galaxy.
+ */
+export function isHomePatch(c: number, r: number): boolean {
+  const at = patchMiddle(c, r);
+  const [cols, rows] = LATTICES.low.matter;
+  return Math.min(cols - 1, Math.floor((at.x / W) * cols)) === HOME_LOW[0] && Math.min(rows - 1, Math.floor((at.y / H) * rows)) === HOME_LOW[1];
+}
 
 /** The galaxy in patch (`c`, `r`) of cycle `n` of universe `u`. */
 export function patchSeed(u: number, n: number, c: number, r: number): number {
-  if (c === HOME_PATCH[0] && r === HOME_PATCH[1]) return HOME_SEED;
+  if (isHomePatch(c, r)) return HOME_SEED;
   const seed = hash(CYCLICAL_SEED, 12, u, n, c, r);
   return seed === HOME_SEED ? seed + 1 : seed;
 }
@@ -62,7 +71,36 @@ export function sunOf(matter: Species, i: number, seed: number, shown: number): 
   return hash(seed, 13, fx, fy) % Math.max(1, shown);
 }
 
-export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[] };
+export type Galaxy = { seed: number; systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure };
+
+/**
+ * What a galaxy is, by seed (OMEGA-STRUCTURE part 8): its kind and heart come from where its dot sits in the web
+ * (`places.ts`), which only a caller with the cycle knows, so it says so before the galaxy is made (`rememberGalaxy`); a seed
+ * nobody has spoken for (a loaded scene whose dot is gone) is a spiral.
+ */
+const SPECS = new Map<number, GalaxySpec>();
+
+/** What the galaxy of dot `i` of `matter` (seed `seed`) is, from its place in `cycle`'s web: home, a knot's seat, or by its place. */
+export function specOfDot(cycle: Cycle, matter: Species, i: number, seed: number): GalaxySpec {
+  if (seed === HOME_SEED) return { kind: 'spiral', heart: HOME_HEART, home: true };
+  const places = placesOf(cycle);
+  const at = patchIndexOf(matter.qx[i], matter.qy[i]);
+  const seat = places.seat[at];
+  if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)) };
+  const kind = KIND_IDS[places.kind[at]];
+  return { kind, heart: heartOf(kind, seed) };
+}
+
+/** Say what galaxy `seed` is before it is made or entered. */
+export function rememberGalaxy(seed: number, spec: GalaxySpec): void {
+  SPECS.set(seed, spec);
+}
+
+/** The spec for a seed: as remembered, or a spiral. */
+export function specOf(seed: number): GalaxySpec {
+  if (seed === HOME_SEED) return { kind: 'spiral', heart: HOME_HEART, home: true };
+  return SPECS.get(seed) ?? { kind: 'spiral', heart: heartOf('spiral', seed) };
+}
 
 /** One galaxy's size in the keep, as measured (Temp/cyclical/galaxy-cost.cjs: about 800 KB). */
 export const GALAXY_BYTES = 800 * 1024;
@@ -76,10 +114,9 @@ export const MADE = { count: 0, ahead: 0 };
 
 /** Galaxy `seed` made and kept (not pinned). */
 function make(seed: number): Galaxy {
-  const systems = makeUniverse(seed);
-  // Its black holes from a seed of its own, as STARFIELDPLUS's are from THE universe's (UNIVERSE_SEED + 7): with the default
-  // every galaxy would try the same spots for its holes.
-  const made: Galaxy = { seed, systems, holes: makeHoles(systems, seed + 7) };
+  // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
+  const built = buildGalaxy(seed, specOf(seed));
+  const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure };
   put(GALAXIES, seed, made);
   return made;
 }

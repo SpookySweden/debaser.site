@@ -1,0 +1,122 @@
+import { makeUniverse, UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
+import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
+import type { Heart } from './places';
+
+/**
+ * CYCLICAL OMEGA's structure hook-up (OMEGA-STRUCTURE design, part 8): what a galaxy hands STARFIELDPLUS's `newStars` (systems,
+ * holes, span), and what the galaxy tells the corner label (kind, width, heart, how far from it). PORTABLE: pure, seeded, no
+ * clock, no browser; it knows no engine (the state it reads from is passed in as plain numbers).
+ *
+ * A galaxy's systems are `makeUniverse(seed)`'s, copied and placed by `layout.ts`; the galaxy's black holes are the layout's
+ * (the heart first, marked `giant`, then the small ones in the gaps). HOME's are THE universe's own 320, in order, so every
+ * name, planet and find is the same and only where each sits changes, and only here: STARFIELDPLUS the background is untouched.
+ */
+
+/** One switch (the design's `HOME_ISLANDS`): on, HOME gets the islands and a 4-million-sun heart; off, it is STARFIELDPLUS's packed layout dot for dot. */
+export const HOME_ISLANDS = { on: true };
+
+/** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. */
+export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean };
+
+/** What the readings are read from. */
+export type Structure = {
+  kind: Kind;
+  heart: Heart | null;
+  /** Width in light-years as built, the gulf round the heart, the court's indexes (into the systems), the span. */
+  acrossLy: number;
+  gulf: number;
+  court: number[];
+  span: number;
+};
+
+export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure };
+
+/** Galaxy `seed` as `newStars` takes it. */
+export function buildGalaxy(seed: number, spec: GalaxySpec): Built {
+  const input = makeUniverse(spec.home === true ? UNIVERSE_SEED : seed);
+  const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
+  return {
+    systems: lay.systems,
+    holes: lay.holes,
+    span: lay.span,
+    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span },
+  };
+}
+
+let HOME_BUILT: Built | null = null;
+
+/** HOME with its islands and heart, made once for the page; null when `HOME_ISLANDS` is off. */
+export function homeBuilt(heart: Heart): Built | null {
+  if (!HOME_ISLANDS.on) return null;
+  HOME_BUILT ??= buildGalaxy(UNIVERSE_SEED, { kind: 'spiral', heart, home: true });
+  return HOME_BUILT;
+}
+
+/** The structure of the galaxy a sky state was made for (the state is STARFIELDPLUS's; what it is, is ours). */
+export const STRUCTURE_OF = new WeakMap<object, Structure>();
+
+/** The action id of OMEGA's TO THE HEART key (def.ts spells it the same; the dive check holds that). */
+export const TO_HEART = 'toheart';
+
+export const KIND_CODES: readonly Kind[] = ['dwarf', 'spiral', 'giant'];
+
+/** A planet's orbit in AU from its size in the universe's units (`edit-model.ts` UNITS.auPerUnit: the nearest planets sit about 1 AU out). */
+const AU_PER_UNIT = 0.25;
+
+export type Reading = { id: string; label: string; value: number; most: number; quiet: true };
+
+const NEXT = { system: -1, shown: -1, systems: null as readonly StarSystem[] | null, ly: 0 };
+
+/** The distance in light-years from a system to the nearest other of the first `shown` (kept for the one asked last: the label asks every frame). */
+function nextSunLy(systems: readonly StarSystem[], k: number, shown: number): number {
+  if (NEXT.systems === systems && NEXT.system === k && NEXT.shown === shown) return NEXT.ly;
+  const a = systems[k];
+  let best = Infinity;
+  const n = Math.min(shown, systems.length);
+  for (let j = 0; j < n; j += 1) {
+    if (j === k) continue;
+    best = Math.min(best, Math.hypot(systems[j].x - a.x, systems[j].y - a.y, systems[j].z - a.z));
+  }
+  NEXT.systems = systems;
+  NEXT.system = k;
+  NEXT.shown = shown;
+  NEXT.ly = Number.isFinite(best) ? best * LY_PER_UNIT : Number.NaN;
+  return NEXT.ly;
+}
+
+/**
+ * The quiet readings the corner label's distance line reads (`readout.ts` `whereLine`): the galaxy's kind, width and heart; with
+ * a system visited, light-years from the heart (a dwarf's: from the middle) and to the next sun; at a planet, its AU.
+ */
+export function structureReadings(s: Structure, systems: readonly StarSystem[], visit: { system: number; planet: number } | null, shown: number): Reading[] {
+  const quiet = true as const;
+  const out: Reading[] = [
+    { id: 'kind', label: 'KIND', value: KIND_CODES.indexOf(s.kind), most: 2, quiet },
+    { id: 'galaxy-ly', label: 'WIDTH', value: s.acrossLy, most: s.acrossLy, quiet },
+    { id: 'heart-suns', label: 'HEART', value: s.heart?.suns ?? 0, most: Math.max(1, s.heart?.suns ?? 0), quiet },
+  ];
+  const sun = visit === null ? undefined : systems[visit.system];
+  if (visit === null || sun === undefined) return out;
+  const fromHeart = Math.hypot(sun.x, sun.y, sun.z) * LY_PER_UNIT;
+  out.push({ id: 'heart-ly', label: 'FROM HEART', value: fromHeart, most: Math.max(1, s.acrossLy), quiet });
+  const next = nextSunLy(systems, visit.system, shown);
+  if (Number.isFinite(next)) out.push({ id: 'next-ly', label: 'NEXT SUN', value: next, most: Math.max(1, s.acrossLy), quiet });
+  const planet = visit.planet >= 0 ? sun.planets[visit.planet] : undefined;
+  if (planet !== undefined) out.push({ id: 'sun-au', label: 'FROM SUN', value: planet.a * AU_PER_UNIT, most: 30, quiet });
+  return out;
+}
+
+/**
+ * TO THE HEART: the court system to fly to (the first court system the galaxy shows), and the way to look so the heart is in
+ * view past it: null in a dwarf (nothing to fly to), and when no court system is shown. `yaw` is the camera's way to the system,
+ * as `goTo` keeps it, turned a little aside so the heart is not hidden behind the sun.
+ */
+export function heartVisit(s: Structure, systems: readonly StarSystem[], shown: number): { system: number; yaw: number; pitch: number } | null {
+  if (s.heart === null) return null;
+  const k = s.court.find((i) => i < shown && systems[i] !== undefined);
+  if (k === undefined) return null;
+  const at = systems[k];
+  return { system: k, yaw: Math.atan2(-at.x, -at.z) + 0.6, pitch: -0.2 };
+}
+
+export { SPAN };

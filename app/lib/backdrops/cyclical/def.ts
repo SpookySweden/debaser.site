@@ -129,6 +129,13 @@ const OWN: BackdropDef = {
       label: 'SANDBOX',
       tip: 'THE TIME IS YOURS: PAUSE, SPEED UP TO A MILLION TIMES, DRAG ALONG THE CYCLE, WATCH A WHOLE CYCLE IN A MINUTE. THE WINDOWS STEP ASIDE; ESC OR [ LEAVE ] BRINGS THEM BACK AND GLIDES THE UNIVERSE BACK TO THE SHARED MOMENT',
     },
+    {
+      // OMEGA-STRUCTURE part 8 (`structure.ts` TO_HEART spells the id the same): inside a galaxy, fly to a system beside its heart.
+      id: 'toheart',
+      tab: 'look',
+      label: 'TO THE HEART',
+      tip: 'IN A SPIRAL OR A GIANT GALAXY: FLY TO A SUN NEAREST ITS SUPERMASSIVE BLACK HOLE, THE HOLE IN VIEW. A DWARF HAS NO HEART, SO IT DOES NOTHING',
+    },
   ],
   defaults: DEFAULTS,
   looks: [{ id: 'cycle', label: 'CYCLE', tip: 'ONE UNIVERSE, AN HOUR A CYCLE, AS IT COMES', values: DEFAULTS }],
