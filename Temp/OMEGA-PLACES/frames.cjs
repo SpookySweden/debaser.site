@@ -81,6 +81,7 @@ function densest(state) {
 }
 
 function timeCase(label, zoom, where) {
+  if (arg('--only', '') && !label.includes(arg('--only', ''))) return;
   const all = [];
   for (const f of [0.15, 0.33, 0.5, 0.7, 0.84]) {
     const { state, start } = freshAt(f);

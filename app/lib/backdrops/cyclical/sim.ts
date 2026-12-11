@@ -698,19 +698,18 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
   const e = smooth((view.z - SLAB.from) / (SLAB.full - SLAB.from));
   let lo = 0;
   let span = 0;
+  const at = (x: number, y: number): number => {
+    const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
+    const gx = Math.min(cw - 1, Math.max(0, (x + 0.5) / g - 0.5));
+    const y0 = Math.floor(gy);
+    const x0 = Math.floor(gx);
+    const y1 = Math.min(ch - 1, y0 + 1);
+    const x1 = Math.min(cw - 1, x0 + 1);
+    const top = coarse[y0 * cw + x0] + (coarse[y0 * cw + x1] - coarse[y0 * cw + x0]) * (gx - x0);
+    const bottom = coarse[y1 * cw + x0] + (coarse[y1 * cw + x1] - coarse[y1 * cw + x0]) * (gx - x0);
+    return top + (bottom - top) * (gy - y0);
+  };
   if (e > 0) {
-    // The window's own field, sampled every 4th cell each way as the picture will read it (between the squares).
-    const at = (x: number, y: number): number => {
-      const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
-      const gx = Math.min(cw - 1, Math.max(0, (x + 0.5) / g - 0.5));
-      const y0 = Math.floor(gy);
-      const x0 = Math.floor(gx);
-      const y1 = Math.min(ch - 1, y0 + 1);
-      const x1 = Math.min(cw - 1, x0 + 1);
-      const top = coarse[y0 * cw + x0] + (coarse[y0 * cw + x1] - coarse[y0 * cw + x0]) * (gx - x0);
-      const bottom = coarse[y1 * cw + x0] + (coarse[y1 * cw + x1] - coarse[y1 * cw + x0]) * (gx - x0);
-      return top + (bottom - top) * (gy - y0);
-    };
     lo = Infinity;
     let hi = -Infinity;
     for (let y = 0; y < h; y += 4) {
@@ -741,6 +740,48 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
   const inv2 = inv1 * SLAB.finer;
   const wx = view.ox;
   const wy = view.oy;
+  if (WISPS.length < (w >> 1) + 2) WISPS = new Float32Array((w >> 1) + 2);
+  if (SUMS.length < (w >> 2) + 2) SUMS = new Float32Array((w >> 2) + 2);
+  if (e > 0) {
+    // The tone is worked out once for each 2 by 2 cells (the field and the wisps are wider than that), the dither tells the four apart.
+    // The wisps are fixed to the universe: made again only when the view moves.
+    const bw = (w >> 1) + 1;
+    const wkey = `${view.key} ${inv1}`;
+    if (WISP_KEY !== wkey || WISP_FIELD.length !== bw * ((h >> 1) + 1)) {
+      if (WISP_FIELD.length !== bw * ((h >> 1) + 1)) WISP_FIELD = new Float32Array(bw * ((h >> 1) + 1));
+      WISP_KEY = wkey;
+      for (let yb = 0; yb < (h >> 1) + 1; yb += 1) {
+        const py = yb * 2 + 1 + wy;
+        for (let xb = 0; xb < bw; xb += 1) {
+          const px = xb * 2 + 1 + wx;
+          WISP_FIELD[yb * bw + xb] = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+        }
+      }
+    }
+    const wisps = WISP_FIELD;
+    for (let y = 0; y < h; y += 1) {
+      const row = y * w;
+      const b = (y & 3) << 2;
+      if ((y & 1) === 0) {
+        for (let xb = 0; xb << 1 < w; xb += 1) {
+          const x = xb << 1;
+          // The field is read once for each 4 by 4 cells.
+          if ((xb & 1) === 0 && (y & 3) === 0) SUMS[xb >> 1] = at(x + 2, y + 2);
+          const sum = SUMS[xb >> 1];
+          const old = sum <= 0 ? 0 : Math.min(1, sum * full) * tones;
+          const rk = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
+          const wisp = wisps[(y >> 1) * bw + xb];
+          const next = rk * 5 - 0.5 + SLAB.wisps * wisp * (0.35 + rk);
+          WISPS[xb] = old + (next - old) * e;
+        }
+      }
+      for (let x = 0; x < w; x += 1) {
+        const level = Math.floor(WISPS[x >> 1] + BAYER[b + (x & 3)]);
+        layer[row + x] = level > 0 ? lut[(level > tones ? tones : level) - 1] : 0;
+      }
+    }
+    return;
+  }
   for (let y = 0; y < h; y += 1) {
     const gy = Math.min(ch - 1, Math.max(0, (y + 0.5) / g - 0.5));
     const y0 = Math.floor(gy);
@@ -764,9 +805,13 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
         const old = sum <= 0 ? 0 : Math.min(1, sum * full) * tones;
         const rank = CDF[span > 0 ? Math.max(0, Math.min(CDF_BINS - 1, Math.floor(((sum - lo) / span) * CDF_BINS))) : 0];
         // Strands: the ridges of two octaves of value noise fixed to the universe, strongest where the web is thick.
-        const px = x + wx;
-        const py = y + wy;
-        const wisp = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+        // One value for each 2 by 2 cells (the wisps are wider than that; the dither still tells the four apart).
+        if ((x & 1) === 0 && (y & 1) === 0) {
+          const px = x + 1 + wx;
+          const py = y + 1 + wy;
+          WISPS[x >> 1] = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+        }
+        const wisp = WISPS[x >> 1];
         const next = rank * 5 - 0.5 + SLAB.wisps * wisp * (0.35 + rank);
         level = Math.max(0, Math.min(tones, Math.floor(old + (next - old) * e + BAYER[b + (x & 3)])));
       }
@@ -776,6 +821,10 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
 }
 
 const SLAB = { from: 6, full: 16, wisp: 0.0009, finer: 2.3, wisps: 1.5 };
+let WISPS = new Float32Array(0);
+let SUMS = new Float32Array(0);
+let WISP_FIELD = new Float32Array(0);
+let WISP_KEY = '';
 const CDF_BINS = 128;
 const CDF = new Float32Array(CDF_BINS);
 const WISP_TABLE = (() => {
