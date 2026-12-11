@@ -804,6 +804,23 @@ import and STARFIELD's R1 (`newStars(w, h, { atlas })`, 0d82685); 2b gives each 
   afresh: every body and system bit for bit, and the same two seconds on; 13 plants), `scripts/drive-cyclical-edit.cjs` (the
   card and the scenes in a real browser, the page loaded afresh between).
 
+### THE ROAD, part 1: the join goes (2026-12-11)
+- **What Luke asked.** "need a lot of work done on the zoom in feeling consistent, like you pick a spot and you really feel yourself going to
+  it". Design: THINK OMEGA-STRUCTURE's DIVE.md, part 1.
+- **What he sees.** He points at a galaxy and rolls: it grows where it is, from a dot to an oval to the galaxy, no fade, no pause, no slide to
+  the middle of the screen. Rolling out, it shrinks into its own dot under the pointer. Just outside a galaxy its neighbours stay in view.
+- **How.** One number says how far in (`depthOf`): the web's zoom, and inside a galaxy 48 times the far end's distance over the camera's
+  (`webZoom`, `cyclical/road.ts`). Past 48 the galaxy is drawn, before it the web, and the change is one frame (`dive`, `climb`); three
+  frames in which the galaxy is made still show the web. `Visit.off` is the cell what is followed is kept at; `turnCamera` turns the camera
+  (not slides it, as DIVE.md has it: near a galaxy's face a slide or a yaw cannot reach) to hold it there, letting go as a system comes to fill
+  the bare patch. A roll in a galaxy picks the spot under the pointer (`Visit.spot`) and goes to it; no roll starts a flight. The web's camera
+  eases 0.3 of the way a cosmos step, and a roll is 0.8 or 1.25 in OMEGA. The dark matter's haze thins from zoom 12 and is gone by 46
+  (`hazeAt`). `drawAround` draws the neighbouring galaxies, never yours and never the dark matter, from `outer.p` 0.7 out, only on
+  empty cells. All of it in `starfieldplus/` is behind `features.omega`: STARFIELDPLUS is dot for dot what it was.
+- **Proof.** `check-omega-rolls` (seven claims: the depth never jumps; never both drawn; the galaxy arrives and leaves at the same cell; the
+  web alone before; at rest when let go; in and out always work; the wheel), `check-cyclical-dive` sections 2, 3, 9. Plants: `mutate-dive`'s
+  eight ROAD ones.
+
 ## OMEGA parity (D10 (a): each STARFIELDPLUS feature, and whether it works in OMEGA yet)
 Since push 2a every STARFIELDPLUS feature is in OMEGA by import: the dive lands in ONE STARFIELDPLUS state (since push 2b the
 dot's own galaxy, the HOME galaxy THE universe), made, stepped, drawn and steered by `starfieldplusEngine` itself, so whatever STARFIELDPLUS ships reaches it.

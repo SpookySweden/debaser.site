@@ -260,6 +260,8 @@ export type CyclicalState = {
   ground: number;
   matterLut: Uint32Array;
   gooLut: Uint32Array;
+  /** How much of its light the goo has (`hazeAt`), as the colours were last worked out. */
+  haze?: number;
   /**
    * The next cycle at its first moment, made once POINT B begins (the screen is still, so the moment it takes is not seen):
    * the zoom's last frames show it through the dust, and at the turn it becomes this cycle without being made again.
@@ -602,8 +604,10 @@ function countSlice(state: CyclicalState, view: View, w: number, h: number, part
   }
 }
 
-function colours(state: CyclicalState, palette: Palette, ground: number): void {
-  if (state.palette === palette && state.ground === ground) return;
+function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 1): void {
+  const haze = hazeAt(zoom);
+  if (state.palette === palette && state.ground === ground && state.haze === haze) return;
+  state.haze = haze;
   state.palette = palette;
   state.ground = ground;
   state.gooStale = true;
@@ -619,7 +623,13 @@ function colours(state: CyclicalState, palette: Palette, ground: number): void {
   }
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   const ink = dye(palette, 'moon-ink');
-  for (let k = 0; k < GOO_TONES.length; k += 1) state.gooLut[k] = mix(floor, ink, GOO_TONES[k]);
+  for (let k = 0; k < GOO_TONES.length; k += 1) state.gooLut[k] = mix(floor, ink, GOO_TONES[k] * haze);
+}
+
+/** The web's haze thins out as you come in (gone at the deepest zoom, where a galaxy's own sky takes over): none of it goes at once. */
+const HAZE = { from: 12, to: 46 };
+export function hazeAt(zoom: number): number {
+  return zoom <= HAZE.from ? 1 : 1 - smooth(Math.min(1, Math.log(zoom / HAZE.from) / Math.log(HAZE.to / HAZE.from)));
 }
 
 /** Where the universe falls on a grid of `w` by `h` cells: cells per unit, and the crop. */
@@ -1348,8 +1358,14 @@ export function traitsOf(cycle: Cycle): Uint16Array {
   const places = placesOf(cycle);
   const m = cycle.matter;
   const out = new Uint16Array(m.n);
+  // Home's few dots show the one galaxy it is (`structure.ts` homeSpec): a spiral with a heart, its kind's own size, leaning as it does.
+  const home = 1 | (1 << 2) | ((hash(CYCLICAL_SEED, 32, patchIndexOf(W / 2, H / 2)) & 31) << 3);
   for (let i = 0; i < m.n; i += 1) {
     const patch = patchIndexOf(m.qx[i], m.qy[i]);
+    if (places.home[patch] === 1) {
+      out[i] = home;
+      continue;
+    }
     const kind = places.kind[patch];
     out[i] = kind | ((kind > 0 ? 1 : 0) << 2) | ((hash(CYCLICAL_SEED, 32, patch) & 31) << 3) | ((hash(CYCLICAL_SEED, 33, i) & 7) << 8);
   }
@@ -1546,12 +1562,72 @@ function heatAt(heat: Float32Array, x: number, y: number): number {
 }
 
 /**
+ * The galaxies of the web alone, through this camera, on `pixels` as they are: none of its haze, none of its holes, and not dot
+ * `skip` (the one you are in: `dive.ts`).
+ */
+export function renderNeighbours(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cam: Cam, skip: number): void {
+  if (scaleAt(state.rails.f) < 1) return;
+  colours(state, palette, env.ground ?? 0, cam.z);
+  drawMatter(state, pixels, env.w, env.h, viewAt(env.w, env.h, cam), null, skip);
+}
+
+/**
+ * The matter: colour by what it has left, brightness by how hard it burns now (and how hard you stirred it, POINTER's
+ * FRICTION). Zoomed in to the KNOT rung each dot is a small smudge of light, a galaxy seen from afar.
+ */
+function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: number, view: View, heat: Float32Array | null, skip = -1): void {
+  const { s, ox, oy, ws, hs, free } = view;
+  const { rails, cycle } = state;
+  const lut = state.matterLut;
+  const smudge = view.z >= ZOOM.smudgeFrom ? ZOOM.smudge * view.z : 0;
+  // A galaxy's kind sets its smudge's size (and, from SMUDGE.shapeFrom, its shape): one trait byte a dot (`traitsOf`).
+  const traits = smudge > 0 ? traitsOf(cycle) : NO_TRAITS;
+  const biggest = smudge > 0 ? smudgeRadius(view.z, 2) * (1 + SMUDGE.longer) * SMUDGE.halo + 1 : 0;
+  const shaped = view.z >= SMUDGE.shapeFrom;
+  const crowd = state.crowd;
+  crowd.n = 0;
+  const edge = free ? 0 : -1;
+  for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (rails.matterIn[i] === 1 || i === skip) continue;
+    let fx = rails.matterX[i] * s - ox;
+    let fy = rails.matterY[i] * s - oy;
+    if (fx < 0 && fx <= edge) fx += ws;
+    if (fy < 0 && fy <= edge) fy += hs;
+    let x = 0;
+    let y = 0;
+    if (smudge === 0) {
+      x = fx | 0;
+      y = fy | 0;
+      if (x < 0 || x >= w || y < 0 || y >= h) continue;
+    } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
+    let burn = rails.friction[i];
+    if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
+    const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
+    const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
+    const colour = lut[k * BRIGHT_STEPS + m];
+    if (smudge === 0) pixels[y * w + x] = colour;
+    else {
+      const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
+      const r = smudgeRadius(view.z, trait);
+      const reachR = shaped ? r * longOf(view.z) * SMUDGE.halo + 1 : r;
+      for (const sx of copiesOf(fx, ws, w, reachR, true)) {
+        for (const sy of copiesOf(fy, hs, h, reachR, true)) {
+          if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, (sx - w / 2) * (sx - w / 2) + (sy - h / 2) * (sy - h / 2));
+          else smudgeAt(pixels, w, h, sx, sy, r, colour);
+        }
+      }
+    }
+  }
+  if (shaped) crowdDraw(crowd, pixels, w, h, Math.min(SMUDGE.most, smudge), view.z);
+}
+
+/**
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
-  colours(state, palette, env.ground ?? 0);
+  colours(state, palette, env.ground ?? 0, view.z);
   const { s, ox, oy, ws, hs, free } = view;
   const rails = state.rails;
   const cycle = state.cycle;
@@ -1598,50 +1674,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   pixels.set(state.gooLayer);
 
-  // The matter: colour by what it has left, brightness by how hard it burns now (and how hard you stirred it, POINTER's
-  // FRICTION). Zoomed in to the KNOT rung each dot is a small smudge of light, a galaxy seen from afar.
-  const lut = state.matterLut;
-  const heat = main && state.root.heated ? state.root.heat : null;
-  const smudge = view.z >= ZOOM.smudgeFrom ? ZOOM.smudge * view.z : 0;
-  // A galaxy's kind sets its smudge's size (and, from SMUDGE.shapeFrom, its shape): one trait byte a dot (`traitsOf`).
-  const traits = smudge > 0 ? traitsOf(cycle) : NO_TRAITS;
-  const biggest = smudge > 0 ? smudgeRadius(view.z, 2) * (1 + SMUDGE.longer) * SMUDGE.halo + 1 : 0;
-  const shaped = view.z >= SMUDGE.shapeFrom;
-  const crowd = state.crowd;
-  crowd.n = 0;
-  const edge = free ? 0 : -1;
-  for (let i = 0; i < cycle.matter.n; i += 1) {
-    if (rails.matterIn[i] === 1) continue;
-    let fx = rails.matterX[i] * s - ox;
-    let fy = rails.matterY[i] * s - oy;
-    if (fx < 0 && fx <= edge) fx += ws;
-    if (fy < 0 && fy <= edge) fy += hs;
-    let x = 0;
-    let y = 0;
-    if (smudge === 0) {
-      x = fx | 0;
-      y = fy | 0;
-      if (x < 0 || x >= w || y < 0 || y >= h) continue;
-    } else if ((fx > w + biggest && fx - ws < -biggest) || (fy > h + biggest && fy - hs < -biggest)) continue;
-    let burn = rails.friction[i];
-    if (heat !== null) burn += heatAt(heat, rails.matterX[i], rails.matterY[i]) * POKE.burn;
-    const k = Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1));
-    const m = Math.round(Math.min(1, Math.sqrt(burn * BURN_FULL)) * (BRIGHT_STEPS - 1));
-    const colour = lut[k * BRIGHT_STEPS + m];
-    if (smudge === 0) pixels[y * w + x] = colour;
-    else {
-      const trait = traits.length > i ? traits[i] : TRAIT_PLAIN;
-      const r = smudgeRadius(view.z, trait);
-      const reachR = shaped ? r * longOf(view.z) * SMUDGE.halo + 1 : r;
-      for (const sx of copiesOf(fx, ws, w, reachR, true)) {
-        for (const sy of copiesOf(fy, hs, h, reachR, true)) {
-          if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, (sx - w / 2) * (sx - w / 2) + (sy - h / 2) * (sy - h / 2));
-          else smudgeAt(pixels, w, h, sx, sy, r, colour);
-        }
-      }
-    }
-  }
-  if (shaped) crowdDraw(crowd, pixels, w, h, Math.min(SMUDGE.most, smudge), view.z);
+  drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null);
 
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
@@ -1858,7 +1891,10 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  root.cam = { x: fold(c.x + dx * ZOOM.ease, W), y: fold(c.y + dy * ZOOM.ease, H), z: Math.exp(lz + (lt - lz) * ZOOM.ease) };
+  const z = Math.exp(lz + (lt - lz) * ZOOM.ease);
+  // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
+  const k = Math.abs(lt - lz) < 1e-3 ? ZOOM.ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
+  root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z };
 }
 
 /**
@@ -1953,10 +1989,10 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
 }
 
 /** The camera sent `by` times closer (or further) about a cell, keeping the place under it where it is. */
-function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number, anchor: { x: number; y: number } | null = null): void {
+function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number, anchor: { x: number; y: number } | null = null, most: number = ZOOM.most): void {
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
-  const z = Math.min(ZOOM.most, Math.max(1, t.z * by));
+  const z = Math.min(most, Math.max(1, t.z * by));
   // Zoomed all the way out on the calm background, the view goes home, unless you have dragged it elsewhere.
   if (z <= 1 && !root.sandbox.on && !root.roamed) {
     root.camTo = { ...HOME_CAM };
@@ -2253,13 +2289,18 @@ export function centreOnDot(state: CyclicalState, i: number, z: number): void {
   state.root.camTo = { ...cam };
 }
 
-/** The dive's: the camera put, at once, where dot `i` is drawn at the cell (x, y), at zoom `z`. */
-export function putDotAt(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): void {
-  const most = Math.min(ZOOM.most, z);
-  const s = Math.max(env.w / W, env.h / H) * most;
-  const cam = { x: fold(state.rails.matterX[i] - (x - env.w / 2) / s, W), y: fold(state.rails.matterY[i] - (y - env.h / 2) / s, H), z: most };
-  state.root.cam = { ...cam };
-  state.root.camTo = { ...cam };
+/** The dive's: the camera that draws dot `i` at the cell (x, y), at zoom `z` (past the deepest too). */
+export function camForDot(state: CyclicalState, i: number, z: number, x: number, y: number, env: EngineEnv): Cam {
+  const s = Math.max(env.w / W, env.h / H) * z;
+  return { x: fold(state.rails.matterX[i] - (x - env.w / 2) / s, W), y: fold(state.rails.matterY[i] - (y - env.h / 2) / s, H), z };
+}
+
+/** A roll in at the web's deepest zoom, on past it: the dive takes over once the picture is there (`dive.ts`). */
+export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): void {
+  if (panesShown(state) !== 1) return;
+  state.root.glide = null;
+  const at = (aimed ? env.pointer : null) ?? { x: env.w / 2, y: env.h / 2 };
+  zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), ZOOM.most * Math.pow(ZOOM.step, 24));
 }
 
 /** The cell dot `i` is drawn at now, through the camera as drawn. */

@@ -1,0 +1,283 @@
+import type { Values } from '../knobs';
+import { GONE } from '../starfieldplus/powers';
+import { endPitchOf, farEnd, outwards, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
+import { keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { aimCamera, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+
+/**
+ * THE ROAD (OMEGA-STRUCTURE's DIVE.md, parts 1 and 2; Luke, 2026-12-11: "you pick a spot and you really feel yourself going to
+ * it and becoming surrounded by everything that surrounds it"). Out in a galaxy's pull-back the wheel goes where the pointer
+ * is, and what it goes to stays under the pointer:
+ *
+ * - A roll in picks, in order: a sun drawn within `ROAD.sun` cells of the pointer; near a spot already (`ROAD.near` units), the
+ *   sun nearest the pointer, or nearest the spot; else the spot where the pointer's line meets the galaxy's disc. It is held
+ *   while the pointer rests (`ROAD.hold`, `ROAD.moved`).
+ * - Picking never moves the camera: what is picked takes the cell it is seen at (`Visit.off`, `Visit.twist`) and the distance it is at. No
+ *   flight, so nothing plays by itself, and a roll made while one does stops it where it is.
+ * - One step, in and out (`ROAD.step`); the galaxy's way back to how the web draws it comes back by depth alone (`roadPitch`).
+ */
+export const ROAD = { step: 1.25, sun: 6, reach: 40, near: 900, hold: 1000, moved: 2, rim: 1.2 };
+
+const seen: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** Whether this galaxy has the road: it can be seen from outside, and the sky is not flying (RUSH). */
+const hasRoad = (galaxy: StarState): boolean => galaxy.portrait !== null && !galaxy.rushing;
+
+/* ---- the camera's turn */
+
+/** Turns the camera's frame by `angle` about the line (x, y, z) (of length 1). */
+function turnAbout(camera: Camera, x: number, y: number, z: number, angle: number): void {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const spin = (vx: number, vy: number, vz: number): [number, number, number] => {
+    const along = (x * vx + y * vy + z * vz) * (1 - c);
+    return [vx * c + (y * vz - z * vy) * s + x * along, vy * c + (z * vx - x * vz) * s + y * along, vz * c + (x * vy - y * vx) * s + z * along];
+  };
+  [camera.rx, camera.ry, camera.rz] = spin(camera.rx, camera.ry, camera.rz);
+  [camera.ux, camera.uy, camera.uz] = spin(camera.ux, camera.uy, camera.uz);
+  [camera.fx, camera.fy, camera.fz] = spin(camera.fx, camera.fy, camera.fz);
+}
+
+/** Turns the camera's frame the short way, as takes the line `from` to the line `to` (both of length 1). */
+function turnFrom(camera: Camera, from: Vec, to: Vec): void {
+  const [x, y, z] = [from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x];
+  const s = Math.hypot(x, y, z);
+  if (s > 1e-9) turnAbout(camera, x / s, y / s, z / s, Math.atan2(s, from.x * to.x + from.y * to.y + from.z * to.z));
+}
+
+/** The line from the camera through a cell. */
+function rayOf(camera: Camera, w: number, h: number, sx: number, sy: number): Vec {
+  const a = (sx - w / 2) / camera.focal;
+  const b = (h / 2 - sy) / camera.focal;
+  const [x, y, z] = [camera.fx + camera.rx * a + camera.ux * b, camera.fy + camera.ry * a + camera.uy * b, camera.fz + camera.rz * a + camera.uz * b];
+  const l = Math.hypot(x, y, z);
+  return { x: x / l, y: y / l, z: z / l };
+}
+
+/** The turn the road gave each galaxy's camera last (a line and an angle), let go gently when the road ends (a flight begins). */
+const TURNS = new WeakMap<StarState, { x: number; y: number; z: number; angle: number }>();
+const bare = newCamera();
+
+/** `StarState.turn`: what is followed on the road put where it was pointed at, by the camera's own frame (a yaw and a pitch cannot near straight down). */
+export function turnCamera(galaxy: StarState): void {
+  const { camera, w, h, visit, aim } = galaxy;
+  const kept = visit !== null && galaxy.portrait !== null && !galaxy.rushing && visit.planet < 0 ? keptAt(visit) : 0;
+  const turn = TURNS.get(galaxy);
+  if (visit === null || visit.off === undefined || !(kept > 0)) {
+    if (turn === undefined) return;
+    turn.angle *= 0.9;
+    if (Math.abs(turn.angle) < 1e-3) TURNS.delete(galaxy);
+    else turnAbout(camera, turn.x, turn.y, turn.z, turn.angle);
+    return;
+  }
+  Object.assign(bare, camera);
+  rollCamera(camera, (visit.twist ?? 0) * kept);
+  const to = followed(galaxy, visit);
+  const [dx, dy, dz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
+  const away = Math.hypot(dx, dy, dz);
+  if (!(away > 0)) return;
+  turnFrom(camera, rayOf(camera, w, h, aim.x + visit.off.x * kept, aim.y + visit.off.y * kept), { x: dx / away, y: dy / away, z: dz / away });
+  // The one turn the two make: kept for when the road ends.
+  const trace = (['r', 'u', 'f'] as const).reduce((sum, k) => sum + camera[`${k}x`] * bare[`${k}x`] + camera[`${k}y`] * bare[`${k}y`] + camera[`${k}z`] * bare[`${k}z`], 0);
+  const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));
+  const axis = { x: 0, y: 0, z: 0 };
+  for (const k of ['r', 'u', 'f'] as const) {
+    axis.x += bare[`${k}y`] * camera[`${k}z`] - bare[`${k}z`] * camera[`${k}y`];
+    axis.y += bare[`${k}z`] * camera[`${k}x`] - bare[`${k}x`] * camera[`${k}z`];
+    axis.z += bare[`${k}x`] * camera[`${k}y`] - bare[`${k}y`] * camera[`${k}x`];
+  }
+  const l = Math.hypot(axis.x, axis.y, axis.z);
+  if (l < 1e-9) TURNS.delete(galaxy);
+  else TURNS.set(galaxy, { x: axis.x / l, y: axis.y / l, z: axis.z / l, angle });
+}
+
+/* ---- what is followed */
+
+/** The visit the road is on: a sun or a spot's, out in the pull-back. */
+export function onRoad(galaxy: StarState): Visit | null {
+  const visit = galaxy.visit;
+  if (visit === null || visit.planet >= 0 || !hasRoad(galaxy)) return null;
+  return Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM ? visit : null;
+}
+
+/** A sun's place now (where POWERS pushed it). */
+function sunAt(galaxy: StarState, k: number): Vec {
+  const system = galaxy.systems[k];
+  const { off } = galaxy.sb;
+  return { x: system.x + off[k * 3], y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] };
+}
+
+/** How many of the galaxy's suns are out. */
+const shownOf = (galaxy: StarState, values: Values): number => Math.min(galaxy.systems.length, Math.round(typeof values.systems === 'number' ? values.systems : galaxy.systems.length));
+
+/** The sun drawn nearest a cell, within `reach` cells; -1: none. */
+function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach: number): number {
+  const { camera, w, h } = galaxy;
+  let best = -1;
+  let bestGap = reach;
+  const count = shownOf(galaxy, values);
+  for (let k = 0; k < count; k += 1) {
+    if (galaxy.sb.how[k] === GONE) continue;
+    const at = sunAt(galaxy, k);
+    project(camera, at.x, at.y, at.z, w, h, seen);
+    if (seen.depth < 1) continue;
+    const gap = Math.hypot(seen.sx - x, seen.sy - y);
+    if (gap <= bestGap) [best, bestGap] = [k, gap];
+  }
+  return best;
+}
+
+/** The sun nearest a place; -1: none is left. */
+function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
+  let best = -1;
+  let bestD = Infinity;
+  const count = shownOf(galaxy, values);
+  for (let k = 0; k < count; k += 1) {
+    if (galaxy.sb.how[k] === GONE) continue;
+    const at = sunAt(galaxy, k);
+    const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
+    if (d < bestD) [best, bestD] = [k, d];
+  }
+  return best;
+}
+
+/** Where the line through a cell meets the galaxy's disc; its middle, when that is past its rim, behind, or nowhere. */
+function spotUnder(galaxy: StarState, x: number, y: number): Vec {
+  const { camera, w, h } = galaxy;
+  const a = (x - w / 2) / camera.focal;
+  const b = (h / 2 - y) / camera.focal;
+  const dx = camera.fx + camera.rx * a + camera.ux * b;
+  const dy = camera.fy + camera.ry * a + camera.uy * b;
+  const dz = camera.fz + camera.rz * a + camera.uz * b;
+  const t = Math.abs(dy) < 1e-6 ? -1 : -camera.y / dy;
+  const spot = { x: camera.x + dx * t, y: 0, z: camera.z + dz * t };
+  const rim = (galaxy.portrait?.radius ?? 0) * ROAD.rim;
+  return t > 0 && Math.hypot(spot.x, spot.z) <= rim ? spot : { x: 0, y: 0, z: 0 };
+}
+
+/** How far the camera is from what is followed. */
+const awayFrom = (galaxy: StarState, to: Vec): number => Math.hypot(to.x - galaxy.camera.x, to.y - galaxy.camera.y, to.z - galaxy.camera.z);
+
+/** What a visit follows, when that is a sun or a spot. */
+const followed = (galaxy: StarState, visit: Visit): Vec => visit.spot ?? (visit.heart !== undefined ? { x: visit.heart.x, y: visit.heart.y, z: visit.heart.z } : sunAt(galaxy, visit.system));
+
+/**
+ * Follows sun `k`, or the spot given (with `k` the sun nearest it), from just where the camera is: it stays at the cell it is
+ * drawn at and as far off as it is. False when it is behind the camera, or out of the picture by more than its own width.
+ */
+function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefined, values: Values): boolean {
+  const { camera, w, h, portrait } = galaxy;
+  if (portrait === null || k < 0) return false;
+  const to = spot ?? sunAt(galaxy, k);
+  project(camera, to.x, to.y, to.z, w, h, seen);
+  if (seen.depth < 1 || Math.abs(seen.sx - w / 2) > w * 1.5 || Math.abs(seen.sy - h / 2) > h * 1.5) return false;
+  const { sx, sy } = seen;
+  const [lx, ly, lz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
+  const away = Math.hypot(lx, ly, lz);
+  const asked = visit.zoom / visit.shown;
+  visit.system = k;
+  visit.planet = -1;
+  if (spot === undefined) delete visit.spot;
+  else visit.spot = spot;
+  delete visit.heart;
+  [visit.ox, visit.oy, visit.oz] = [0, 0, 0];
+  visit.yaw = Math.atan2(lx, lz);
+  visit.pitch = Math.atan2(ly, Math.hypot(lx, lz));
+  // How far round the view of it is turned, against one with no turn.
+  Object.assign(bare, camera);
+  turnFrom(bare, { x: bare.fx, y: bare.fy, z: bare.fz }, { x: lx / away, y: ly / away, z: lz / away });
+  const flat = { ...bare, yaw: visit.yaw, pitch: visit.pitch };
+  aimCamera(flat);
+  const round = Math.atan2(bare.rx * flat.ux + bare.ry * flat.uy + bare.rz * flat.uz, bare.rx * flat.rx + bare.ry * flat.ry + bare.rz * flat.rz) - rollOf(portrait, galaxy.outer.p);
+  visit.twist = Math.atan2(Math.sin(round), Math.cos(round));
+  visit.arrive = 1;
+  visit.swing = 0;
+  // The zoom that has it this far off: the far end's is `farEnd` off.
+  const far = zoomMost(galaxy, visit, values);
+  visit.shown = (far * away) / farEnd(portrait, camera.focal);
+  visit.zoom = visit.shown * asked;
+  visit.turned = settled(galaxy.outer.p);
+  visit.off = { x: sx - galaxy.aim.x, y: sy - galaxy.aim.y };
+  galaxy.outer.slip = galaxy.outer.p - outwards(visit.shown, ZOOM_SYSTEM, far);
+  if (!galaxy.visited.includes(k) && spot === undefined) galaxy.visited.push(k);
+  return true;
+}
+
+/** A flight still playing, stopped where it is (what it was flying to stays what is followed). */
+function stopFlight(galaxy: StarState, visit: Visit, values: Values): void {
+  if (visit.arrive >= 1 || !hasRoad(galaxy) || visit.planet >= 0) return;
+  const spot = visit.heart === undefined ? visit.spot : followed(galaxy, visit);
+  // (Its own zoom, where it was flying to, is let go with it.)
+  visit.zoom = visit.shown;
+  follow(galaxy, visit, visit.system, spot, values);
+}
+
+/** What a roll in at the pointer goes to, chosen: nothing moves. */
+function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): void {
+  const sun = sunUnder(galaxy, values, x, y, ROAD.sun);
+  if (sun >= 0) {
+    if (sun !== visit.system || visit.spot !== undefined) follow(galaxy, visit, sun, undefined, values);
+    return;
+  }
+  const spot = spotUnder(galaxy, x, y);
+  if (awayFrom(galaxy, spot) < ROAD.near && land(galaxy, visit, values, spot, { x, y })) return;
+  follow(galaxy, visit, sunNearest(galaxy, values, spot), spot, values);
+}
+
+/** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
+function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
+  const near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
+  return follow(galaxy, visit, near >= 0 ? near : sunNearest(galaxy, values, spot), undefined, values);
+}
+
+/**
+ * A roll in, out in the pull-back (`at` the pointer; null, the + key, which goes on to what is followed). False when the road
+ * is not on: STARFIELDPLUS's own wheel then.
+ */
+export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: number } | null, now: number): boolean {
+  let visit = galaxy.visit;
+  if (visit === null || Number.isNaN(galaxy.aim.x)) return false;
+  stopFlight(galaxy, visit, values);
+  visit = onRoad(galaxy);
+  if (visit === null) return false;
+  const held = visit.pick;
+  if (at !== null && held !== undefined && Math.hypot(at.x - held.x, at.y - held.y) <= ROAD.moved && now - held.at <= ROAD.hold) held.at = now;
+  else if (at !== null) {
+    choose(galaxy, visit, values, at.x, at.y);
+    visit.pick = { x: at.x, y: at.y, at: now };
+  }
+  if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
+  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / ROAD.step);
+  return true;
+}
+
+/** A roll out from a sun or a spot: as far as it is asked, past the far end too (the web then: `dive.ts`). False: not the road's. `flying`: a flight goes on. */
+export function roadOut(galaxy: StarState, values: Values, flying = false): boolean {
+  const visit = galaxy.visit;
+  if (visit === null || visit.planet >= 0 || galaxy.rushing || Number.isNaN(galaxy.aim.x)) return false;
+  if (!flying) stopFlight(galaxy, visit, values);
+  visit.zoom = Math.min(visit.zoom * ROAD.step, zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
+  return true;
+}
+
+/** The galaxy's middle followed, seen as the web draws it: how a dive arrives. */
+export function fromWeb(galaxy: StarState): void {
+  const { visit, portrait } = galaxy;
+  if (visit === null || portrait === null) return;
+  visit.spot = { x: 0, y: 0, z: 0 };
+  visit.pitch = endPitchOf(portrait, galaxy.outer.side, 1.35);
+  visit.turned = 0;
+}
+
+/** How deep in the web's own zoom the galaxy's picture is, the web's deepest `zoom`: past it inside, less past the far end. */
+export function webZoom(galaxy: StarState, values: Values, zoom: number): number {
+  const { visit, portrait, camera } = galaxy;
+  if (portrait !== null) return (zoom * farEnd(portrait, camera.focal)) / Math.max(1, Math.hypot(camera.x, camera.y, camera.z));
+  return visit === null ? zoom : (zoom * zoomMost(galaxy, visit, values)) / visit.shown;
+}
+
+/** The cell the galaxy's middle is drawn at (the bare patch's middle, when that is behind the camera). */
+export function middleCell(galaxy: StarState): { x: number; y: number } {
+  project(galaxy.camera, 0, 0, 0, galaxy.w, galaxy.h, seen);
+  if (galaxy.portrait === null || seen.depth < 1) return { x: galaxy.aim.x, y: galaxy.aim.y };
+  return { x: seen.sx, y: seen.sy };
+}
