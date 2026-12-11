@@ -2764,9 +2764,10 @@ function listDots(state: StarState, dots: StarDots, w: number, h: number, colour
 /**
  * OMEGA: how much farther out a planet's moons go round than their rails say. SIZE swells the planets (three times, as it
  * comes) and not the rails, so close to a planet its moons were half in its ground: out past where its ground takes over
- * (2.4 radii, CAMERA_FROM) for one you can land on, and clear of its disc for the rest.
+ * (2.4 radii, CAMERA_FROM) for one you can land on, and clear of its disc for the rest. (`MOONS` off: where STARFIELDPLUS has them, for the checks, as `BURN` is.)
  */
-const moonsOut = (planet: Planet, size: number): number => Math.max(0, planet.radius * size * (planet.radius > 0.36 ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);
+export const MOONS = { on: true };
+const moonsOut = (planet: Planet, size: number): number => (MOONS.on ? 1 : 0) * Math.max(0, planet.radius * size * (planet.radius > 0.36 ? 1.6 : 2.6) - planet.radius * 2.2 - 0.35);
 /**
  * A body's depth for the drawing order: one the followed planet hides (its middle behind the sphere) goes down before it.
  * Through the terrain camera all that is farther than the horizon does, in its own order (a moon half under it, too).

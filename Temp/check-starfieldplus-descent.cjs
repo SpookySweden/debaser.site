@@ -664,7 +664,7 @@ let weatherLine = '';
   ok(CL.WEATHER.on === true, 'the weather is on for everyone (only the checks turn it off, to hold the older pinned pictures)');
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'climate.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the climate: only the planet and the sky\'s clock');
-  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /spin: worldClock\(state\) \* PLANET_SPIN/.test(sim), 'the sky steps the weather on its own steady clock (the one the ground turns by; TIME and BACKWARDS do not speed or turn it back), with the system visited');
+  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)(?:, state\.features\.omega \? STEPS_A_FRAME_OMEGA : undefined)?\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /spin: worldClock\(state\) \* PLANET_SPIN/.test(sim), 'the sky steps the weather on its own steady clock (the one the ground turns by; TIME and BACKWARDS do not speed or turn it back), with the system visited');
 
   // Air or none: a planet with air has conditions, one without (the metal world among them) has none, so no weather.
   let airy = 0;
