@@ -3,15 +3,18 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { firstSway, keepingLocks, morphValues, parseValues, partyValues, rolledValue, sameValues, shownValue, withValue, type BackdropDef, type ChoiceKnob, type Knob, type RangeKnob, type Values } from '../../lib/backdrops/knobs';
 import { matchesLook, OMEGA_LOOKS, type OmegaLook } from '../../lib/backdrops/cyclical/looks';
+import type { SavedSetting } from '../../lib/backdrops/cyclical/saved-settings';
 import { BAR_HELP, OMEGA_COLUMNS, type Row } from '../../lib/backdrops/cyclical/settings-sheet';
 import { GHOST_SECONDS, fireBackdropAction, ghostState, serverGhostState, startGhost, stopGhost, subscribeToGhost } from '../../lib/backdrops/runtime';
 import { setBackdropLock, setBackdropSway, setBackdropValues } from '../../lib/backdrops/store';
 import { THEME_KEY } from '../../lib/backdrops/theme';
 import { resetValues } from '../../lib/backdrops/theme-switch';
 import { themeById } from '../../lib/ui/themes';
-import { PLATE, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
+import { TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import { BandStrip } from './BackdropControls';
+import { KEY, KEY_ON } from './omega-keys';
+import OmegaSaved from './OmegaSaved';
 
 /**
  * CYCLICAL OMEGA's settings window (OMEGA SETTINGS, Luke, 2026-12-11: "organised significntly more cleally with a much more
@@ -34,14 +37,13 @@ export type OmegaPanel = {
   themed: Values;
   /** ...and the settings as drawn, the theme's nudges included. */
   drawn: Values;
+  /** The reader's SAVED SETTINGS (OmegaSaved.tsx). */
+  saved: readonly SavedSetting[];
 };
 
 /** The row the pointer or the keyboard is on last: what the foot of the window talks about. */
 type Watched = { label: string; help: string; knobs: readonly Knob[] };
 
-/** The keys a little closer together than the site's (the sheet must fit a screen whole): two pixels off each key's height, the pressed pill's too. */
-const KEY = `${PLATE} py-0.5! leading-4`;
-const KEY_ON = `${PLATE_PRESSED} py-0! leading-4`;
 
 const SET_BY_THEME = 'SET BY THE THEME WHILE [ THEME ] IS ON. SWITCH IT OFF TO SET THIS YOURSELF';
 
@@ -305,7 +307,7 @@ function Morph({ panel, watch }: { panel: OmegaPanel; watch: Watch }) {
         data-backdrop-morph-target={look.id}
         {...explain('Picks which look the MORPH slider slides towards; each press moves to the other look.', 'Then drag the slider beside it: every unlocked setting slides from where it is to that look.')}
       >
-        [ {look.label} ]
+        [ TO {look.label} ]
       </button>
       <input
         type="range"
@@ -326,7 +328,7 @@ function Morph({ panel, watch }: { panel: OmegaPanel; watch: Watch }) {
             setBackdropValues(def.id, next);
           }
         }}
-        className="h-4 w-28 cursor-pointer accent-bubble"
+        className="h-4 w-16 cursor-pointer accent-bubble"
         data-backdrop-morph=""
       />
     </Line>
@@ -366,8 +368,8 @@ function BarGroup({ label, children, className = '' }: { label: string; children
 
 /**
  * The top bar. PICK A LOOK: UNSEEN and CLASSIC, each filled while the settings still match it (a locked setting is not asked).
- * MATCH THE SITE'S COLOURS: the `[ THEME ]` toggle, unchanged in what it does. START AGAIN / SURPRISE ME: RESET and PARTY.
- * TAKE CONTROL: SANDBOX and PHOTO.
+ * MATCH THE SITE'S COLOURS: the `[ THEME ]` toggle, unchanged in what it does. YOUR SETTINGS: DEFAULT (what RESET was), SAVE and the
+ * list of saved settings (OmegaSaved.tsx). SURPRISE ME: PARTY. TAKE CONTROL: SANDBOX and PHOTO.
  */
 function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string; watch: Watch; active: readonly string[] }) {
   const { def } = panel;
@@ -379,7 +381,7 @@ function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string
   const sandbox = def.actions.find((action) => action.id === 'sandbox');
   const photo = def.actions.find((action) => action.id === 'photo');
   return (
-    <div className="flex flex-wrap items-start gap-x-6 gap-y-1 border-b border-ink pb-2" data-omega-bar="">
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-ink pb-2" data-omega-bar="">
       <BarGroup label="PICK A LOOK">
         {OMEGA_LOOKS.map((look) => {
           const pressed = matchesLook(panel.def, look, panel.values, panel.locks);
@@ -414,33 +416,20 @@ function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string
           >
             [ THEME: {themeOn ? 'ON' : 'OFF'} ]
           </button>
-          {themeOn ? <span className="max-w-40 truncate text-key font-strong" title={themeName}>{themeName}</span> : null}
+          {themeOn ? <span className="max-w-28 truncate text-key font-strong" title={themeName}>{themeName}</span> : null}
         </span>
       </BarGroup>
-      <BarGroup label="START AGAIN / SURPRISE ME">
-        <span onMouseEnter={() => watch(bar('RESET', BAR_HELP.reset))} onFocus={() => watch(bar('RESET', BAR_HELP.reset))}>
-          <button
-            type="button"
-            title={themeOn ? "BACK TO CYCLICAL OMEGA AS IT COMES, IN THE THEME'S LOOK" : "BACK TO CYCLICAL OMEGA'S OWN SETTINGS, AS IT COMES WITHOUT A THEME"}
-            onClick={() => setBackdropValues(id, resetValues(def, panel.values, panel.locks))}
-            className={KEY}
-            data-backdrop-look="reset"
-            {...explain(themeOn ? "Puts every unlocked setting back to CYCLICAL OMEGA as it comes, in the theme's look." : "Puts every unlocked setting back to CYCLICAL OMEGA's own settings, as it comes.", 'For starting again after trying things. THEME and locked settings stay as they are.')}
-          >
-            [ RESET ]
-          </button>
-        </span>
+      <BarGroup label="YOUR SETTINGS">
+        <OmegaSaved panel={panel} watch={watch} />
+      </BarGroup>
+      <BarGroup label="SURPRISE ME">
         <span onMouseEnter={() => watch(bar('PARTY', BAR_HELP.party))} onFocus={() => watch(bar('PARTY', BAR_HELP.party))}>
           <button type="button" title="EVERY SETTING SOMEWHERE AT RANDOM" onClick={() => setBackdropValues(id, partyValues(def, Math.random, panel.values, [...panel.locks, THEME_KEY]))} className={KEY} data-backdrop-look="party" {...explain('Throws every unlocked setting somewhere at random at once.', 'A quick way to a new look; lock the settings you want kept first.')}>
             [ PARTY ]
           </button>
         </span>
+        {panel.still ? null : <Morph key={id} panel={panel} watch={watch} />}
       </BarGroup>
-      {panel.still ? null : (
-        <BarGroup label="MORPH TO">
-          <Morph key={id} panel={panel} watch={watch} />
-        </BarGroup>
-      )}
       <BarGroup label="TAKE CONTROL" className="ml-auto">
         {[
           { action: sandbox, label: 'SANDBOX', help: BAR_HELP.sandbox },

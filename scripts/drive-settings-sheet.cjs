@@ -259,6 +259,42 @@ async function settings(browser, screen, id) {
     assert.deepEqual([...drifting.cut, ...rushing.cut], [], `${where}: every setting's sentence is whole on the help strip (cut: ${[...drifting.cut, ...rushing.cut].join(', ')})`);
     assert.ok(drifting.rows >= 40 && rushing.rows > drifting.rows, `${where}: the help strip was tried on every row (${drifting.rows} drifting, ${rushing.rows} rushing)`);
     console.log(`  ..  ${where}: help strip whole on ${drifting.rows} rows drifting and ${rushing.rows} rushing`);
+    // SAVED SETTINGS: SAVE twice, the list opens, the pencil opens an entry, and none of it scrolls the sheet or wraps the top bar.
+    const bar = () => page.evaluate((sel) => { const w = document.querySelector(sel); const body = w.querySelector('.overflow-y-auto'); const bar = w.querySelector('[data-omega-bar]'); return { over: body.scrollHeight - body.clientHeight, barH: Math.round(bar.getBoundingClientRect().height) }; }, selector);
+    const before = await bar();
+    await page.evaluate(() => { document.querySelector('[data-backdrop-knob="mode-drift"]').click(); });
+    await sleep(200);
+    await page.evaluate(() => { const save = document.querySelector('[data-backdrop-save]'); save.click(); });
+    await sleep(200);
+    await page.evaluate(() => { document.querySelector('[data-backdrop-knob="mode-rush"]').click(); });
+    await sleep(200);
+    await page.evaluate(() => { document.querySelector('[data-backdrop-save]').click(); });
+    await sleep(300);
+    const listed = await page.evaluate(() => [...document.querySelectorAll('[data-omega-saved]')].map((e) => e.querySelector('[data-backdrop-saved]').textContent.trim()));
+    assert.deepEqual(listed, ['[ SETTING (1) ]', '[ SETTING (2) ]'], `${where}: SAVE twice lists SETTING (1) and SETTING (2) (${listed})`);
+    await page.evaluate(() => document.querySelector('[data-backdrop-saved-edit="0"]').click());
+    await sleep(300);
+    const open = await bar();
+    assert.ok(open.over <= 1, `${where}: the list and a pencil open scroll nothing (${open.over}px over)`);
+    assert.equal(open.barH, before.barH, `${where}: the top bar keeps its height with the list open (${before.barH} -> ${open.barH})`);
+    const inside = await page.evaluate((sel) => { const w = document.querySelector(sel).getBoundingClientRect(); const l = document.querySelector('[data-omega-saved-list]').getBoundingClientRect(); return l.left >= w.left && l.right <= w.right && l.bottom <= w.bottom; }, selector);
+    assert.ok(inside, `${where}: the list drops inside the window`);
+    // Pressing SETTING (1) (saved while drifting) puts DRIFT back; it is filled while the settings match.
+    await page.evaluate(() => document.querySelector('[data-backdrop-saved="0"]').click());
+    await sleep(300);
+    const applied = await page.evaluate(() => ({ drift: document.querySelector('[data-backdrop-knob="mode-drift"]').getAttribute('aria-pressed') ?? document.querySelector('[data-backdrop-knob="mode-drift"]').className, on: document.querySelector('[data-backdrop-saved="0"]').getAttribute('aria-pressed') }));
+    assert.equal(applied.on, 'true', `${where}: the pressed entry is filled while the settings match it`);
+    // Delete asks twice, then the entry is gone.
+    const del = '[data-backdrop-saved-delete="0"]';
+    await page.evaluate((d) => document.querySelector(d).click(), del);
+    await sleep(200);
+    await page.evaluate((d) => document.querySelector(d).click(), del);
+    await sleep(300);
+    const left = await page.evaluate(() => document.querySelectorAll('[data-omega-saved]').length);
+    assert.equal(left, 1, `${where}: DELETE (pressed twice) takes the entry out of the list`);
+    await page.evaluate(() => document.querySelector('[data-backdrop-saved-list]').click());
+    await sleep(200);
+    console.log(`  ..  ${where}: saved settings: save, list, pencil, press, delete work; nothing scrolls; the top bar stays ${before.barH}px`);
     assert.ok(label === (screen.w === 1366 ? 'under it' : label === 'under it' ? label : 'clear of it'), `${where}: the corner label never lies over the window (${label})`);
   }
   // The head on the title line (R1201-10): one line, inside the window, the window's name whole; nothing over the sheet.

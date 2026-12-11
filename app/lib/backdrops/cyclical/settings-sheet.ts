@@ -176,6 +176,8 @@ export const BAR_HELP = {
   classic: 'OMEGA as it came before: matched to the site’s colours, detail left to the computer.',
   theme: 'Matches OMEGA to the site’s theme: its colours, light and mood, following the theme when it changes.',
   reset: 'Every setting back to how OMEGA comes. Locked settings and THEME stay as they are.',
+  save: 'Keeps every setting as it is now in your list, to come back to. It is named SETTING and its number.',
+  saved: 'Your saved settings: press one to put it on; its pencil names it, colours its words or deletes it.',
   party: 'Every setting somewhere at random, inside limits that keep it worth looking at. Locked ones stay.',
   sandbox: 'The time is yours: pause, speed up, drag along the cycle. The windows step aside; ESC brings them back.',
   photo: 'Save a picture of the sky as it is now, without the windows, to your downloads. Nothing is sent anywhere.',
@@ -199,4 +201,4 @@ export function sheetKeys(): { knobs: string[]; actions: string[] } {
 }
 
 /** The window's size before anybody resizes it, in CSS pixels (measured by `scripts/drive-settings-sheet.cjs`). */
-export const OMEGA_SIZE = { w: 1180, h: 570 };
+export const OMEGA_SIZE = { w: 1250, h: 570 };

@@ -66,6 +66,7 @@ import { resetValues } from '../lib/backdrops/theme-switch';
 import { TOUCH_KEY } from '../lib/backdrops/starfield/touch';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, setBackdrop, subscribeToBackdrop } from '../lib/ui/backdrop-slot';
 import { themeById } from '../lib/ui/themes';
+import type { SavedSetting } from '../lib/backdrops/cyclical/saved-settings';
 import { PLATE, PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED, PLATE_PRESSED, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { useAuth } from './AuthProvider';
 import { BandStrip, MINI, MINI_ON, Sparkline, XYPad } from './backdrops/BackdropControls';
@@ -129,6 +130,8 @@ type Panel = {
   themed: Values;
   /** ...and the settings as the background is drawn, the theme's nudges included, for the `35% → 50%` beside a nudged slider. */
   drawn: Values;
+  /** CYCLICAL OMEGA's saved settings (none for the others). */
+  saved: readonly SavedSetting[];
 };
 
 const SET_BY_THEME = 'SET BY THE THEME WHILE [ THEME ] IS ON. SWITCH IT OFF TO SET THIS YOURSELF';
@@ -638,7 +641,7 @@ export function BackdropKnobs({ id, head = true }: { id: string; head?: boolean 
 
   if (def === null || live === null || values === null) return null;
   const themeOn = values[THEME_KEY] === true;
-  const panel: Panel = { def, values, live, locks: extras.locks, sway: extras.sway, still, themed: themeOn ? themeSet(theme, id) : {}, drawn: themeOn ? themedValues(def, live, theme) : live };
+  const panel: Panel = { def, values, live, locks: extras.locks, sway: extras.sway, still, themed: themeOn ? themeSet(theme, id) : {}, drawn: themeOn ? themedValues(def, live, theme) : live, saved: extras.saved ?? [] };
   // (OMEGA lays its own sheet out: working out the generic one for its sections is thousands of ways to share them for nothing.)
   const columns = id === OMEGA_ID ? [] : sheetLayout(def).columns;
   // PARTY, the looks, MORPH and RESET leave `[ THEME ]` as the reader has it, as if it were locked (RESET: `resetValues`).

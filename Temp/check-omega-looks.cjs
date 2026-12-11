@@ -13,11 +13,16 @@
  *   4. the new labels move no stored key: every knob of the def is on the sheet exactly once (THEME in the top bar) and every
  *      action once, and no row names a key the def lacks;
  *   5. every row has its sentence for the help strip, short enough for one line (the drive holds each is whole in the real strip);
+ *   7. SAVED SETTINGS (Luke: "a default button and a save settings button next to it with an arrow which lists saved settings ..."):
+ *      SAVE adds "SETTING (n)" in a random dye of the site's own, at most 8; an entry is stored lean against the frozen CLASSIC and
+ *      reads back exactly, whatever the def's defaults become; damaged entries are mended; the account's row (store.ts, the same
+ *      row, no database change) stays inside its room and drops the last entries first when it cannot hold them; every colour
+ *      is a dye readable (4.5:1) on Black, which the list is drawn on; the pencil is the character, no hex in the component.
  *   6. the window is drawn with the top bar, the three columns, the help strip, and the old head's tabs are gone.
  * That nothing scrolls at 1920 x 1080 and 1366 x 768 is a real browser's to hold: scripts/drive-settings-sheet.cjs --of cyclical.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/looks.ts app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/registry.ts --outDir Temp/omega-looks-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/looks.ts app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/registry.ts app/lib/backdrops/cyclical/saved-settings.ts app/lib/backdrops/store.ts app/lib/ui/themes.ts --outDir Temp/omega-looks-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -164,5 +169,90 @@ const twice = labels.filter((l, i) => labels.indexOf(l) !== i && l !== 'SPEED');
 assert.deepEqual(twice, [], `no two settings share a name (${twice.join(', ')})`);
 assert.ok(!labels.some((l) => ['CYCLE', 'NOVA', 'SPREAD', 'BLACK HOLE'].includes(l)), 'and the old clashing names are gone');
 assert.ok(sheet.OMEGA_SIZE.w >= 900 && sheet.OMEGA_SIZE.h >= 400, 'its window opens at a size of its own');
+
+/* -------------------------------------------------------------- 7. saved settings */
+const saving = load('lib/backdrops/cyclical/saved-settings.js');
+const store = load('lib/backdrops/store.js');
+const { DYES } = load('lib/ui/themes.js');
+const fsx = require('node:fs');
+// Every dye a saved setting's words can be is the site's own, named in tokens.css, and readable on Black (4.5:1; hardware is Black in every theme).
+const luminance = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrastOnBlack = (hex) => (luminance(hex) + 0.05) / 0.05;
+const tokens = fsx.readFileSync('app/theme/tokens.css', 'utf8');
+for (const dye of saving.SAVED_DYES) {
+  const camel = dye.id.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+  assert.ok(DYES[camel], `${dye.label} is one of the site's dyes`);
+  assert.ok(tokens.includes(`--dye-${dye.id}:`), `${dye.label} is a token (--dye-${dye.id})`);
+  assert.ok(contrastOnBlack(DYES[camel]) >= 4.5, `${dye.label} reads on Black (${contrastOnBlack(DYES[camel]).toFixed(1)}:1)`);
+  assert.equal(saving.dyeVar(dye.id), `var(--dye-${dye.id})`, 'and is asked for as the token');
+}
+assert.equal(new Set(saving.SAVED_DYES.map((d) => d.id)).size, saving.SAVED_DYES.length, 'no dye twice');
+// SAVE: SETTING (n), a random dye, every value as it is now, at most eight.
+let rolls = 0;
+const roll = () => [0, 0.5, 0.999999][rolls++ % 3];
+let list = [];
+for (let n = 1; n <= saving.SAVED_MAX; n += 1) {
+  const next = saving.addSaved(list, { ...UNSEEN, stars: n * 10 }, roll);
+  assert.ok(next !== null && next.length === n, `SAVE number ${n} adds an entry`);
+  assert.equal(next[n - 1].name, `SETTING (${n})`, `its name is SETTING (${n}), its number in the list`);
+  assert.ok(saving.SAVED_DYES.some((d) => d.id === next[n - 1].colour), 'its colour is one of the dyes');
+  assert.equal(next[n - 1].values.stars, n * 10, 'it holds every setting as it was');
+  list = next;
+}
+assert.equal(saving.addSaved(list, CLASSIC, roll), null, `the list holds ${saving.SAVED_MAX}: a ninth is refused`);
+assert.deepEqual(new Set(list.map((e) => e.colour)).size > 1, true, 'the colours are not all alike');
+assert.equal(saving.randomDye(() => 0.9999999), saving.SAVED_DYES.at(-1).id, 'a random dye is always on the list (the top)');
+assert.equal(saving.randomDye(() => 0), saving.SAVED_DYES[0].id, 'and the bottom');
+// Names: kept to the key, upper case, empty goes back to the number.
+assert.equal(saving.cleanName('  my  quiet sky ', 3), 'MY QUIET SKY');
+assert.equal(saving.cleanName('   ', 3), 'SETTING (3)');
+assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
+// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its three.
+const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: CLASSIC }, { name: 'B', colour: 'coral', values: UNSEEN }], def, looks.CLASSIC);
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4 } }], 'an entry is its name, its colour and what is not CLASSIC');
+const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.CLASSIC);
+assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
+assert.deepEqual(back[0].values, CLASSIC, 'a saved CLASSIC reads back as CLASSIC');
+assert.deepEqual(back[1].values, UNSEEN, 'a saved UNSEEN reads back as UNSEEN');
+// ...whatever the def's defaults become (a new starting NEBULAE, DOT SIZE...): what was saved does not move.
+const moved2 = { ...def, defaults: { ...def.defaults, nebulae: 60, cell: 6, colours: 'sky' } };
+assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.CLASSIC).map((e) => e.values), [CLASSIC, UNSEEN], 'a default that moves later moves nothing saved');
+// The press and the filled key: the entry's settings, locks asked of nobody.
+assert.ok(saving.matchesSaved(def, back[1], UNSEEN, []), 'filled while the settings match the entry');
+assert.ok(!saving.matchesSaved(def, back[1], { ...UNSEEN, stars: 1 }, []), 'and not once one moves');
+assert.ok(saving.matchesSaved(def, back[1], { ...UNSEEN, stars: 1 }, ['stars']), 'a locked setting is not asked');
+// Damaged entries are mended or left out, never trusted.
+assert.deepEqual(saving.parseSaved(def, 'x', looks.CLASSIC), [], 'not a list: nothing');
+const mended = saving.parseSaved(def, [null, 4, { n: 7, c: 'not-a-dye', v: { cell: 99, stars: 'lots', nothing: 1 } }, { v: [] }], looks.CLASSIC);
+assert.equal(mended.length, 2, 'what is not an entry is left out');
+assert.deepEqual(mended.map((e) => e.name), ['SETTING (1)', 'SETTING (2)'], 'a name that is not words goes back to its number');
+assert.ok(mended.every((e) => saving.SAVED_DYES.some((d) => d.id === e.colour)), 'a colour that is not a dye is replaced by one');
+assert.deepEqual(mended[0].values, knobs.parseValues(def, { ...CLASSIC, cell: 99, stars: 'lots' }), 'and a value a knob does not accept is mended by the knob');
+assert.equal(saving.parseSaved(def, Array.from({ length: 20 }, () => ({})), looks.CLASSIC).length, saving.SAVED_MAX, 'at most eight are read');
+// The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
+const blank = store.parseSavedBackdrops({});
+const worst = (n) => Array.from({ length: n }, (_, i) => ({ name: 'SETTING (' + (i + 1) + ')', colour: 'mint', values: Object.fromEntries(def.knobs.map((k) => [k.key, k.kind === 'range' ? k.max : k.kind === 'choice' ? k.options.at(-1).value : !CLASSIC[k.key]])) }));
+const rowWith = (saved) => store.rowObject({ ...blank, scenes: { ...blank.scenes, cyclical: { ...blank.scenes.cyclical, extras: { ...blank.scenes.cyclical.extras, saved } } } });
+const starStep = def.knobs.find((k) => k.key === 'stars').step;
+const typical = list.map((e, i) => ({ ...e, values: { ...CLASSIC, stars: 100 + i * starStep } }));
+const typicalRow = rowWith(typical);
+assert.ok(JSON.stringify(typicalRow).length <= store.ROW_ROOM, `eight everyday entries fit the account's row (${JSON.stringify(typicalRow).length} of ${store.ROW_ROOM})`);
+assert.deepEqual(store.parseSavedBackdrops(JSON.parse(JSON.stringify(typicalRow))).scenes.cyclical.extras.saved.map((e) => [e.name, e.colour, e.values.stars]), typical.map((e) => [e.name, e.colour, e.values.stars]), 'saved to the account and read back, every entry is as it was');
+const heavy = rowWith(worst(saving.SAVED_MAX));
+const kept = heavy.scenes.cyclical._saved;
+assert.ok(JSON.stringify(heavy).length <= store.ROW_ROOM, `even eight entries with every setting moved never make the row too big (${JSON.stringify(heavy).length} of ${store.ROW_ROOM}); the last are left out of the account's copy (${kept.length} kept)`);
+console.log(`saved settings: 8 everyday entries take ${JSON.stringify(typicalRow).length - JSON.stringify(rowWith([])).length} bytes of the account's row; with every setting moved ${kept.length} of 8 fit`);
+assert.deepEqual(kept.map((e) => e.n), worst(kept.length).map((e) => e.name), 'the first are kept, the last are the ones left out');
+assert.equal(JSON.stringify(rowWith([])).includes('_saved'), false, 'nothing saved, nothing written: the row of somebody who saved nothing is as it was');
+// The window: DEFAULT and SAVE and the list, the pencil as a character, the dyes as tokens, no colour written out.
+assert.match(html, /\[ DEFAULT \]/, 'the top bar has [ DEFAULT ] (what RESET was)');
+assert.match(html, /\[ SAVE \]/, 'and [ SAVE ]');
+assert.match(html, /data-backdrop-saved-list=/, 'and the arrow that lists them');
+assert.doesNotMatch(html, /\[ RESET \]/, 'and [ RESET ] is gone: it is DEFAULT');
+const savedUi = fsx.readFileSync('app/components/backdrops/OmegaSaved.tsx', 'utf8');
+assert.ok(savedUi.includes('✎'), 'the pencil is the character ✎, not a drawn icon');
+assert.doesNotMatch(savedUi, /#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(/, 'no colour written out in the component: the dyes are tokens');
+assert.doesNotMatch(savedUi, /<svg|<canvas|background-image/i, 'and nothing drawn');
+assert.ok(savedUi.includes('<ConfirmKey'), 'DELETE asks first');
 
 console.log(`omega looks: UNSEEN and CLASSIC frozen over ${keys.length} settings; pressing gives exactly them; ${rows} rows each with a help sentence; every key kept once.`);
