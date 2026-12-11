@@ -408,15 +408,15 @@ test('HISTORY renders: the columns and words; no picture; an opened match by tur
   const name = { id: (c) => ({ REV_018: 'Prince Renathal', TSC_823: 'Murkwater Scribe' })[c] ?? c };
   const log = renderToStaticMarkup(React.createElement(MatchLog, { match: { ...rows[1], cardLog: R176.cardLog }, name }));
   assert.match(log, /data-cardbot-history-turn="0"><h4[^>]*>START<\/h4>/);
-  assert.match(log, /START YOU DREW Murkwater Scribe/);
-  assert.match(log, /T1 REVEALED IN THEIR DECK: Prince Renathal/);
-  assert.match(log, /T1 YOU PLAYED TSC_827/, 'a card the data doesn\'t know shows its id');
+  assert.match(log, />YOU DREW Murkwater Scribe/);
+  assert.match(log, />REVEALED IN THEIR DECK: Prince Renathal/);
+  assert.match(log, />YOU PLAYED TSC_827/, 'a card the data doesn\'t know shows its id');
   assert.ok(!/<img/.test(log));
   const ownCount = R176.cardLog.filter((e) => e.side === 'you').length;
   assert.match(log, new RegExp(`${ownCount} OF YOURS DRAWN OR PLAYED · ${R176.cardLog.length - ownCount} OF THEIRS SEEN`));
 
-  assert.equal(logWords({ side: 'opponent', card: null, turn: 4, how: 'secret', created: false, by: null, triggered: null }, name), 'T4 THEY PUT UP A SECRET: never shown');
-  assert.equal(logWords({ side: 'opponent', card: 'X', turn: 5, how: 'secret', created: true, by: 'REV_018', triggered: 6 }, name), 'T5 THEY PUT UP A SECRET: X (triggered T6) (created by Prince Renathal)');
+  assert.equal(logWords({ side: 'opponent', card: null, turn: 4, how: 'secret', created: false, by: null, triggered: null }, name), 'THEY PUT UP A SECRET: never shown');
+  assert.equal(logWords({ side: 'opponent', card: 'X', turn: 5, how: 'secret', created: true, by: 'REV_018', triggered: 6 }, name), 'THEY PUT UP A SECRET: X (triggered T6) (created by Prince Renathal)');
 
   account = null;
   assert.match(renderToStaticMarkup(React.createElement(CardBotHistory, { newlyKept: 0 })), /data-cardbot-history="signed-out"[^]*SIGN IN TO KEEP YOUR MATCHES/);

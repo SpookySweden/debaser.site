@@ -208,8 +208,8 @@ async function drive({ page, log }) {
   assert.ok(turns.length >= 5, `${turns.length} turn groups`);
   const lines = await page.locator('[data-cardbot-history-line]').evaluateAll((ls) => ls.map((l) => l.textContent.trim()));
   assert.equal(lines.length, mine.cardLog.length, 'every kept card shown');
-  assert.ok(lines.some((l) => /^START YOU DREW /.test(l)), 'your opening hand');
-  assert.ok(lines.some((l) => / THEY PUT UP A SECRET: /.test(l)), 'their secret');
+  assert.ok(lines.some((l) => /^YOU DREW /.test(l)), 'your opening hand');
+  assert.ok(lines.some((l) => /^THEY PUT UP A SECRET: /.test(l)), 'their secret');
   const byId = lines.filter((l) => /\b[A-Z0-9]{2,6}_[A-Z0-9_]+\b/.test(l));
   console.log(`ok   opened: ${lines.length} lines in ${turns.length} turn groups; first "${lines[0]}"; ${byId.length} shown by id (not in the mock card data)`);
   await page.locator('[data-cardbot-history-log]').scrollIntoViewIfNeeded();

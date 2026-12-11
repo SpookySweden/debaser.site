@@ -33,6 +33,9 @@ export type SavedMatch = Omit<MatchRecord, 'cardLog'> & { id: string; deckId: st
 /** One match opened: the list row plus its cards. */
 export type OpenedMatch = SavedMatch & { cardLog: CardLogEntry[] };
 
+/** One match's card list on its own, for STATS. */
+export type MatchCards = { id: string; cardLog: CardLogEntry[] };
+
 export type CardbotRepository = {
   /** Can decks be saved here at all (false until the tables exist on the live database). */
   savingOn: boolean;
@@ -45,9 +48,11 @@ export type CardbotRepository = {
   matchesOn: boolean;
   /** Keeps a finished match once: the same key again answers 'already'. */
   saveMatch(userId: string, match: NewMatch): Promise<Saved<'saved' | 'already'>>;
-  /** Your kept matches, newest first, at most MATCHES_LISTED. */
-  listMatches(userId: string): Promise<Saved<SavedMatch[]>>;
+  /** Your kept matches, newest first, at most `limit` (MATCHES_LISTED for HISTORY, MATCHES_COUNTED for STATS). */
+  listMatches(userId: string, limit?: number): Promise<Saved<SavedMatch[]>>;
   openMatch(userId: string, id: string): Promise<Saved<OpenedMatch>>;
+  /** The card lists of the matches played with one deck, newest first, at most MATCH_CARDS_READ (STATS' best and worst cards). */
+  listMatchCards(userId: string, deckId: string): Promise<Saved<MatchCards[]>>;
 };
 
 export const DECK_NAME_MAX = 60;
@@ -55,6 +60,9 @@ export const DECKS_MAX = 200;
 /** HISTORY lists the newest this many; the mock keeps the newest MATCHES_KEPT. */
 export const MATCHES_LISTED = 200;
 export const MATCHES_KEPT = 500;
+/** STATS counts the newest this many (the database hands over 1000 rows at most), and reads the cards of this many of a deck's. */
+export const MATCHES_COUNTED = 1000;
+export const MATCH_CARDS_READ = 300;
 
 export function cleanDeckName(name: string): string {
   return name.replace(/\s+/g, ' ').trim().slice(0, DECK_NAME_MAX);

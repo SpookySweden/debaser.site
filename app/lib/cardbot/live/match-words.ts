@@ -110,36 +110,35 @@ export function historyCells(m: SavedMatch): { when: string; deck: string; class
   };
 }
 
-/** A kept card-list entry in words: `T3 YOU PLAYED Fireball`, `T5 THEY PLAYED Frostbolt (created by ...)`. */
+/** A kept card-list entry in words: `YOU PLAYED Fireball`, `THEY PLAYED Frostbolt (created by ...)`; its turn is the heading it stands under. */
 export function logWords(e: CardLogEntry, name: Pick<NameOf, 'id'>): string {
-  const t = e.turn <= 0 ? 'START' : `T${e.turn}`;
   const card = e.card ? name.id(e.card) : null;
   const made = e.created ? (e.by ? ` (created by ${name.id(e.by)})` : ' (created)') : '';
-  if (e.side === 'you') return `${t} YOU ${e.how === 'drawn' ? 'DREW' : 'PLAYED'} ${card ?? 'a card'}${made}`;
+  if (e.side === 'you') return `YOU ${e.how === 'drawn' ? 'DREW' : 'PLAYED'} ${card ?? 'a card'}${made}`;
   switch (e.how) {
     case 'played':
-      return `${t} THEY PLAYED ${card ?? 'a card'}${made}`;
+      return `THEY PLAYED ${card ?? 'a card'}${made}`;
     case 'secret':
-      return `${t} THEY PUT UP A SECRET: ${card ?? 'never shown'}${e.triggered !== null ? ` (triggered T${e.triggered})` : ''}${made}`;
+      return `THEY PUT UP A SECRET: ${card ?? 'never shown'}${e.triggered !== null ? ` (triggered T${e.triggered})` : ''}${made}`;
     case 'quest':
-      return `${t} THEY STARTED A QUEST: ${card ?? 'never shown'}${made}`;
+      return `THEY STARTED A QUEST: ${card ?? 'never shown'}${made}`;
     case 'revealed':
-      return `${t} REVEALED IN THEIR DECK: ${card ?? 'a card'}${made}`;
+      return `REVEALED IN THEIR DECK: ${card ?? 'a card'}${made}`;
     case 'discarded':
-      return `${t} THEY DISCARDED ${card ?? 'a card'}${made}`;
+      return `THEY DISCARDED ${card ?? 'a card'}${made}`;
     case 'burned':
-      return `${t} THEY BURNED ${card ?? 'a card'}${made}`;
+      return `THEY BURNED ${card ?? 'a card'}${made}`;
     case 'milled':
-      return `${t} MILLED / DESTROYED FROM THEIR DECK: ${card ?? 'a card'}${made}`;
+      return `MILLED / DESTROYED FROM THEIR DECK: ${card ?? 'a card'}${made}`;
     case 'pulled':
-      return `${t} PULLED FROM THEIR DECK OR HAND: ${card ?? 'a card'}${made}`;
+      return `PULLED FROM THEIR DECK OR HAND: ${card ?? 'a card'}${made}`;
     case 'took':
-      return `${t} THEY TOOK your ${card ?? 'card'}`;
+      return `THEY TOOK your ${card ?? 'card'}`;
     case 'copied':
-      return `${t} THEY COPIED your ${card ?? 'card'}`;
+      return `THEY COPIED your ${card ?? 'card'}`;
     case 'summoned':
-      return `${t} THEY SUMMONED ${card ?? 'a minion'}${made}`;
+      return `THEY SUMMONED ${card ?? 'a minion'}${made}`;
     default:
-      return `${t} ${e.how.toUpperCase()} ${card ?? 'a card'}`;
+      return `${e.how.toUpperCase()} ${card ?? 'a card'}`;
   }
 }

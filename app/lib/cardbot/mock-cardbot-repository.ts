@@ -6,6 +6,7 @@ import {
   cleanDeckName,
   DECKS_MAX,
   MATCHES_KEPT,
+  MATCH_CARDS_READ,
   MATCHES_LISTED,
   type CardbotRepository,
   type NewDeck,
@@ -161,13 +162,20 @@ export function createMockCardbotRepository(given?: KeyValue, now: () => Date = 
       }
       return { ok: true, value: 'saved' };
     },
-    async listMatches(userId) {
+    async listMatches(userId, limit = MATCHES_LISTED) {
       const s = storage();
       if (!s) return noStore;
       const shelf = readShelf(s, userId);
       const kept = readMatches(s, userId);
       kept.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-      return { ok: true, value: kept.slice(0, MATCHES_LISTED).map((m) => listRow(m, shelf)) };
+      return { ok: true, value: kept.slice(0, limit).map((m) => listRow(m, shelf)) };
+    },
+    async listMatchCards(userId, deckId) {
+      const s = storage();
+      if (!s) return noStore;
+      const kept = readMatches(s, userId).filter((m) => m.deckId === deckId);
+      kept.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+      return { ok: true, value: kept.slice(0, MATCH_CARDS_READ).map((m) => ({ id: m.id, cardLog: m.cardLog })) };
     },
     async openMatch(userId, id) {
       const s = storage();

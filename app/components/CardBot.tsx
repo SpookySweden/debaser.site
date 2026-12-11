@@ -5,7 +5,7 @@
  * top (HEARTHSTONE only for now; the row is there so a later game slots in, 7a), and inside HEARTHSTONE the four views
  * DECKS, LIVE, HISTORY and STATS. Push 1 built DECKS; push 2 LIVE's connection to the game's logs (the reader runs while
  * this window is open, whichever view is showing); push 3 the match itself; push 4 HISTORY (each finished match kept by
- * itself); STATS says in words when it comes.
+ * itself); push 5 STATS, counted from them.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +23,7 @@ import CardBotDecks from './CardBotDecks';
 import CardBotHistory from './CardBotHistory';
 import CardBotLive from './CardBotLive';
 import CardBotMatch from './CardBotMatch';
+import CardBotStats from './CardBotStats';
 
 type View = 'decks' | 'live' | 'history' | 'stats';
 const VIEWS: { view: View; label: string }[] = [
@@ -37,12 +38,7 @@ const VIEW_WORDS: Record<View, Explanation> = {
   decks: { what: 'Shows a Hearthstone deck from its deck code, and your saved decks.', why: 'Paste a code to see every card, name it, save it, copy it back, and pick the deck you play next. Left and right arrows move between the tabs.' },
   live: { what: 'Follows the match you are playing.', why: 'The cards left in your deck with the odds of drawing each, and every card your opponent plays or reveals. It reads the game\'s own log on this computer.' },
   history: { what: 'Lists the matches you have played with CARDBOT open.', why: 'Newest first: the deck, both classes, who went first, the result; one opens to its cards turn by turn. Private to you.' },
-  stats: { what: 'Will count your wins.', why: 'Each deck\'s win rate, against each class, going first against the coin, and the cards that win most.' },
-};
-
-/** Which push brings each view still to come (SPEC-cardbot.md, the build order). */
-const COMING: Record<Exclude<View, 'decks' | 'live' | 'history'>, string> = {
-  stats: 'STATS COMES AFTER HISTORY, ONCE THERE ARE MATCHES TO COUNT. EVERY FIGURE SHOWS HOW MANY GAMES IT IS FROM.',
+  stats: { what: 'Counts your wins.', why: 'Each deck\'s win rate, against each class, going first against the coin, and the cards that win most.' },
 };
 
 /** What the FLOAT window holds: a first line about fullscreen games, where LIVE stands, and the match (SPEC, 1c). */
@@ -149,9 +145,7 @@ export default function CardBot() {
         ) : view === 'history' ? (
           <CardBotHistory newlyKept={kept.newlyKept} />
         ) : (
-          <p className="px-2 text-label text-ink" data-cardbot-coming={view}>
-            {COMING[view]}
-          </p>
+          <CardBotStats newlyKept={kept.newlyKept} />
         )}
       </div>
 

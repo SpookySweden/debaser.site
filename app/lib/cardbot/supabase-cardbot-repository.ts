@@ -9,6 +9,7 @@ import { getSupabaseBrowserClient } from '../supabase/client';
 import {
   cleanDeckName,
   DECKS_MAX,
+  MATCH_CARDS_READ,
   MATCHES_LISTED,
   type CardbotRepository,
   type CardLogEntry,
@@ -173,7 +174,7 @@ export function createSupabaseCardbotRepository(
       if (error.code === ALREADY_THERE) return { ok: true, value: 'already' };
       return { ok: false, why: "THE MATCH COULDN'T BE SAVED. IT WILL BE TRIED AGAIN THE NEXT TIME CARDBOT READS THIS LOG." };
     },
-    async listMatches() {
+    async listMatches(_userId, limit = MATCHES_LISTED) {
       if (!matchesOn) return { ok: true, value: [] };
       const c = db();
       if (!c) return NO_DATABASE;
@@ -182,7 +183,7 @@ export function createSupabaseCardbotRepository(
         .select(MATCH_COLUMNS)
         .eq('game', 'hearthstone')
         .order('started_at', { ascending: false })
-        .limit(MATCHES_LISTED);
+        .limit(limit);
       if (error || !data) return { ok: false, why: "YOUR MATCHES DIDN'T LOAD. TRY AGAIN IN A MINUTE." };
       return { ok: true, value: (data as unknown as MatchRow[]).map(toMatch) };
     },
@@ -194,6 +195,20 @@ export function createSupabaseCardbotRepository(
       if (error || !data) return { ok: false, why: "THAT MATCH DIDN'T LOAD. TRY AGAIN IN A MINUTE." };
       const row = data as unknown as MatchRow;
       return { ok: true, value: { ...toMatch(row), cardLog: Array.isArray(row.card_log) ? row.card_log : [] } };
+    },
+    async listMatchCards(_userId, deckId) {
+      if (!matchesOn) return { ok: true, value: [] };
+      const c = db();
+      if (!c) return NO_DATABASE;
+      const { data, error } = await c
+        .from('card_matches')
+        .select('id, card_log')
+        .eq('game', 'hearthstone')
+        .eq('deck_id', deckId)
+        .order('started_at', { ascending: false })
+        .limit(MATCH_CARDS_READ);
+      if (error || !data) return { ok: false, why: "THE CARDS OF YOUR MATCHES DIDN'T LOAD. TRY AGAIN IN A MINUTE." };
+      return { ok: true, value: (data as Pick<MatchRow, 'id' | 'card_log'>[]).map((r) => ({ id: r.id, cardLog: Array.isArray(r.card_log) ? r.card_log : [] })) };
     },
   };
 }

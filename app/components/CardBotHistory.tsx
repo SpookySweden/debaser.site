@@ -14,11 +14,10 @@ import type { CardIndex } from '../lib/cardbot/hearthstone/card-facts';
 import { loadCards } from '../lib/cardbot/hearthstone/cards';
 import { classWord } from '../lib/cardbot/hearthstone/enums';
 import { historyCells, logWords, RESULT_WORDS, whenWords, type NameOf } from '../lib/cardbot/live/match-words';
-import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 
 const SMALL_PRINT = 'text-label text-ink-quiet';
-const HEAD = 'border-b border-line py-1 text-label text-ink';
 
 function resultLook(result: SavedMatch['result']): string {
   return result === 'win' ? 'bg-sun px-1 text-ink-plate' : result === 'draw' ? 'px-1 text-ink' : 'bg-ena px-1 text-ink-bar';
@@ -104,7 +103,7 @@ export function MatchLog({ match, name }: { match: OpenedMatch; name: Pick<NameO
   const yours = match.cardLog.filter((e) => e.side === 'you').length;
   return (
     <section className="flex flex-col gap-1" aria-label="The match's cards" data-cardbot-history-log={match.cardLog.length}>
-      <h3 className={HEAD}>
+      <h3 className={`${TITLE_BAR} -mx-2`}>
         {whenWords(match.startedAt)} · {classWord(match.myClass)} VS {classWord(match.opponentClass)} · {RESULT_WORDS[match.result]}
       </h3>
       <p className={SMALL_PRINT}>
