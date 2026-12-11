@@ -1365,15 +1365,13 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
   state.hyper = 0;
 }
 
-/** OMEGA: a roll or a drag ends a flight where it is: what it was going to (or its sun) stays what is followed, looked at from there. */
+/** OMEGA: a roll or a drag ends a flight where it is: what it was going to stays what is followed, looked at from there. */
 function endFlight(state: StarState, values: Values): void {
   const { visit, camera } = state;
   if (visit === null || visit.clicked !== true || visit.arrive >= 1) return;
   visitTarget(state, visit, visitAt);
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const off = () => Math.hypot(visitAt.x - camera.x, visitAt.y - camera.y, visitAt.z - camera.z) / Math.max(1e-6, visitDistance(state, visit, values, room, 1));
-  // (A planet is not followed from farther off than the wheel goes from it: its sun, then.)
-  if (visit.planet >= 0 && off() > ZOOM_SYSTEM) visit.planet = -1;
   if (visit.planet < 0) state.halt?.(state, visit, values);
   if (visit.arrive >= 1) return;
   visitTarget(state, visit, visitAt);

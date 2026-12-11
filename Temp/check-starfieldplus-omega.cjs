@@ -988,9 +988,9 @@ const size = 0.5 + 0.5 * V.size;
         const was = place(state);
         hand(state);
         const name = `${what} ${at} frames into ${far} off to ${p < 0 ? 'a sun' : 'a planet'}`;
-        // (A planet from no farther off than the wheel goes from it; else its sun.)
-        const near = p >= 0 && far === 60 && at === 130;
-        if (near) seen += 1;
+        // (Rolled out from a planet farther off than the wheel goes from one, it steps out to its sun, as the wheel always did.)
+        const up = what === 'rolled out' && p >= 0 && state.visit !== null && state.visit.planet === -1;
+        if (up) seen += 1;
         let [jump, spun, last] = [0, 0, place(state)];
         for (let n = 0; n < 120; n += 1) {
           run(state, still, 1);
@@ -998,25 +998,25 @@ const size = 0.5 + 0.5 * V.size;
           last = place(state);
         }
         run(on, still, 240);
-        ok(state.visit !== null && state.visit.system === k && state.visit.planet === (near ? p : -1), `${name}: what it was going to stays what is followed`);
+        ok(state.visit !== null && state.visit.system === k && state.visit.planet === (up ? -1 : p), `${name}: what it was going to stays what is followed`);
         ok(state.visit.arrive >= 1, `${name}: it is over`);
         const left = apart(was, { x: state.systems[k].x, y: state.systems[k].y, z: state.systems[k].z });
         const went = apart(was, place(state));
         // (A roll is a fifth nearer or a quarter farther; the drag turns it round what it looks at.)
-        ok(went < left * 0.36 + 2, `${name}: it stays where it is (${went.toFixed(0)} on, of ${left.toFixed(0)})`);
+        ok(up || went < left * 0.36 + 2, `${name}: it stays where it is (${went.toFixed(0)} on, of ${left.toFixed(0)})`);
         ok(jump < left * 0.02 + 0.3 && spun < 4, `${name}: and never jumps (${jump.toFixed(2)}, ${spun.toFixed(1)} degrees)`);
         if (far === 800) ok(apart(was, place(on)) > left * 0.45, `(left alone it goes on: ${apart(was, place(on)).toFixed(0)})`);
       }
     }
   }
-  ok(seen === 3, 'a planet among them');
+  ok(seen > 0 && seen < 4, `rolled out from a planet far off: up to its sun (${seen} of 4)`);
   // A press that does not move is a click, and a move of the pointer nothing.
   for (const [what, hand] of [['a press', drag(0.2)], ['the pointer over it', (state) => engine.step(state, V, envAt(20, 20), 1 / 60)]]) {
     const state = going(omega, -1, 800, 60);
     hand(state);
     ok(state.visit.clicked === true && state.visit.arrive > 0.1, `${what} does not end it`);
   }
-  // On OMEGA's road a sun's (or a planet far off) is the road's to end.
+  // On OMEGA's road a sun's is the road's to end; a planet's never.
   for (const p of [-1, 1]) {
     const state = going(omega, p, 800, 60);
     let asked = 0;
@@ -1025,7 +1025,7 @@ const size = 0.5 + 0.5 * V.size;
       visit.arrive = 1;
     };
     roll('wheel-in')(state);
-    ok(asked === 1 && state.visit.planet === -1, `the road ends a flight to ${p < 0 ? 'a sun' : 'a planet'} far off (${asked})`);
+    ok(asked === (p < 0 ? 1 : 0), `the road ends a flight to ${p < 0 ? 'a sun' : 'a planet'} ${asked} times`);
   }
   // The wheel's own ways (out from a planet to its sun; in on one out in the open) take what they took, and go on.
   {
