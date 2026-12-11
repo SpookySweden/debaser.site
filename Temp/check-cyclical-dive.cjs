@@ -60,6 +60,8 @@ const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const A = require(path.join(OUT, 'starfieldplus/atlas.js'));
 const { STARFIELD_PLUS_DEF, STARFIELD_PLUS_OLD_DEFAULTS: SD } = require(path.join(OUT, 'starfieldplus/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
+// (The hole sheds its detail by the real clock when a machine is slow: two plays on a busy one would differ.)
+require(path.join(OUT, 'starfieldplus/grand.js')).CARE.on = false;
 const E = require(path.join(OUT, 'engine.js'));
 const GATES = {
   AIR: require(path.join(OUT, 'starfieldplus/air.js')).AIR,
@@ -1976,6 +1978,9 @@ const rolledOut = (state, values, env, most = 80) => {
     return { median: times[Math.floor(times.length / 2)], p95: times[Math.floor(times.length * 0.95)] };
   };
   const timed = [];
+  // (Timed as it runs on the site: the hole shedding its detail where it is slow.)
+  const CARE = require(path.join(OUT, 'starfieldplus/grand.js')).CARE;
+  CARE.on = true;
   {
     const landing = intoKind('spiral');
     timed.push(['landing', frames(landing, 150)]);
@@ -1985,6 +1990,7 @@ const rolledOut = (state, values, env, most = 80) => {
     for (let k = 0; k < 3 && landing.galaxy.visit !== null; k += 1) engine.action(landing, 'wide', v, env);
     timed.push(["the pull-back's end", frames(landing, 150)]);
   }
+  CARE.on = false;
   for (const [what, t] of timed) {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     // (The court is round the giant hole, which fills the view there: OMEGA GRAND, 2026-12-11.)
