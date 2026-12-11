@@ -370,6 +370,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   GRAND part 6, a planet's ground under it (TERRAIN, d17b9273, live 2026-12-11): from orbit a lit line of air along the edge, brightest
   toward the sun; a cold world's far land fades into its own air colour; at night near a heart, slopes facing it catch its light and
   their backs go dark; moons close up have a face. Check: `check-starfield-ground` (34 claims). Ground frames 17 ms on the gaming PC.
+  The suns' glow at the heart (TERRAIN, 22941298, live 2026-12-11): a crowded row of planet dots no longer leaves dark streaks in the
+  glow (it kept only six spans a row and ran the rest together), so the heart's gold no longer steps at the wave's start; the glow is
+  a fifth cheaper at the heart (SERVER, 3.5 to 2.8 ms) and is about 2.5 of a heart frame's 22 ms. Check: `check-omega-suns` (88 claims).
   FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
   any roll of the wheel or drag ends a flight where it is, still following what it flew to. The wheel's own moves are as they were.
   Check: `check-starfieldplus-omega` (section 10).
