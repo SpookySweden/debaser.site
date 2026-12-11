@@ -396,5 +396,123 @@ function run(cap, state, ms, costOf, rand) {
   assert.ok(same, 'two caps fed the same frames agree (pure)');
 }
 
+// 9. The rooms (CROWD.md, C8): the bodies' dial and the crowd's on one judge.
+{
+  const near = (room) => ({ bodies: room, dots: 0, light: 0 });
+
+  // No crowd: push 6's dial, frame for frame, near its room and not.
+  const alone = CAP.makeLiveCap();
+  const rooms = CAP.makeLiveRooms();
+  const rand = rng(61);
+  let was = alone(1);
+  let now = rooms(1, near(100));
+  let moves = 0;
+  for (let i = 0; i < 60_000; i += 1) {
+    const f = Math.floor(i / 6000) % 2 === 0 ? 2 + rand() * 4 : 6 + rand() * 6;
+    const far = i % 7 === 3; // far from its room: neither is fed
+    if (!far) {
+      const next = alone(f);
+      if (next !== was) moves += 1;
+      was = next;
+    }
+    now = rooms(f, far ? near(now.bodies - 80) : near(now.bodies));
+    assert.equal(now.bodies, was, `with no crowd the bodies' room is push 6's (frame ${i})`);
+  }
+  assert.ok(moves > 20, `and it moved (${moves} times)`);
+  assert.deepEqual([now.dots, now.light], [150, 200], "the crowd's rooms stay at their floors with no crowd");
+  // One made with push 6's own numbers keeps them.
+  assert.equal(CAP.makeLiveRooms({ bodies: { least: 300, most: 400, step: 70 } })(1, near(0)).bodies, 300);
+}
+
+/** A machine: what is wanted, held to the rooms, and what a frame of it costs. */
+function machine(rooms, wants, ms, costOf, state) {
+  const log = [];
+  const end = state.t + ms;
+  while (state.t < end) {
+    const used = { bodies: Math.min(wants.bodies, state.rooms.bodies), dots: Math.min(wants.dots, state.rooms.dots), light: Math.min(wants.light, state.rooms.light) };
+    const f = costOf(used);
+    state.t += f;
+    const before = { ...state.rooms };
+    state.rooms = { ...rooms(f, used) };
+    if (before.bodies !== state.rooms.bodies || before.dots !== state.rooms.dots) log.push({ t: state.t, before, after: { ...state.rooms } });
+  }
+  return log;
+}
+const fresh = () => ({ t: 0, rooms: { bodies: 100, dots: 150, light: 200 } });
+
+{
+  // A quick machine fills its crowd and stops a step past what there is to show; the bodies' room is left alone.
+  const rooms = CAP.makeLiveRooms();
+  const state = fresh();
+  const log = machine(rooms, { bodies: 5, dots: 900, light: 0 }, 5 * 60_000, () => 3, state);
+  assert.ok(state.rooms.dots >= 900 && state.rooms.dots <= 1050, `the crowd's room grows to hold what there is to show, no more than a step past it (${state.rooms.dots})`);
+  assert.equal(state.rooms.bodies, 100, "and the bodies' room stays");
+  assert.ok(log.every((l) => l.after.dots - l.before.dots === 150 && l.after.light - l.before.light === 200), 'dots and LIGHT go up together, a step each');
+  machine(rooms, { bodies: 5, dots: 9000, light: 9000 }, 5 * 60_000, () => 3, state);
+  assert.deepEqual(state.rooms, { bodies: 100, dots: 3000, light: 4000 }, 'and at the most 3,000 and 4,000');
+}
+
+{
+  // The visitor fills the sky with bodies: the crowd gives way first, all the way to its floor, before one body's room goes.
+  const rooms = CAP.makeLiveRooms();
+  const state = fresh();
+  const cost = (u) => 2 + 0.0104 * u.bodies + 0.002 * u.dots;
+  machine(rooms, { bodies: 5, dots: 900, light: 0 }, 2 * 60_000, cost, state);
+  assert.ok(state.rooms.dots >= 900, 'the crowd full first');
+  const log = machine(rooms, { bodies: 2000, dots: 900, light: 0 }, 10 * 60_000, cost, state);
+  const drops = log.filter((l) => l.after.bodies < l.before.bodies);
+  assert.ok(drops.length > 0 && drops.every((l) => l.before.dots <= 150), "the bodies' room comes down only with the crowd at its floor");
+  assert.ok(log.some((l) => l.after.dots < l.before.dots), 'the crowd gave way');
+  // 2 + 0.3 (150 dots) + 0.0104 x 500 = 7.5, 550 = 8.02: 500 fits.
+  assert.ok(state.rooms.bodies >= 500 && state.rooms.bodies <= 550, `and the bodies reach what the machine carries (${state.rooms.bodies})`);
+  assert.ok(log.filter((l) => l.t > state.t - 5 * 60_000).length <= 20, 'and it settles to a try now and then (each tries again after its own quiet)');
+}
+
+{
+  // A room far over what is shown comes down from what is shown: one step is felt at once.
+  const rooms = CAP.makeLiveRooms();
+  const state = fresh();
+  machine(rooms, { bodies: 5, dots: 1500, light: 0 }, 5 * 60_000, () => 3, state);
+  assert.ok(state.rooms.dots >= 1500);
+  const log = machine(rooms, { bodies: 5, dots: 400, light: 0 }, 3000, () => 10, state);
+  assert.equal(log[0].after.dots, 300, `400 shown: the room goes to 300 at once (${log[0].after.dots})`);
+  assert.equal(log[0].after.light, 400, 'and LIGHT with it');
+  assert.equal(state.rooms.dots, 150, 'then to the floor, and no lower');
+  assert.equal(state.rooms.bodies, 100);
+
+  // LIGHT alone can be what is too much.
+  const lit = CAP.makeLiveRooms();
+  const s2 = fresh();
+  machine(lit, { bodies: 5, dots: 100, light: 1000 }, 5 * 60_000, () => 3, s2);
+  assert.ok(s2.rooms.light >= 1000 && s2.rooms.light <= 1200, `LIGHT's room grows for LIGHT (${s2.rooms.light})`);
+  const l2 = machine(lit, { bodies: 5, dots: 100, light: 1000 }, 3000, () => 10, s2);
+  assert.ok(l2.length > 0 && l2[0].after.light === 800, `and comes down for it (${l2[0]?.after.light})`);
+}
+
+{
+  // A crowd at its floor is not to blame: the bodies' room goes, at once, and the crowd's stays.
+  const rooms = CAP.makeLiveRooms();
+  const state = fresh();
+  machine(rooms, { bodies: 300, dots: 100, light: 0 }, 3 * 60_000, () => 3, state);
+  const top = state.rooms.bodies;
+  assert.ok(top >= 300);
+  const kept = state.rooms.dots;
+  const log = machine(rooms, { bodies: 2000, dots: 100, light: 0 }, 2500, () => 10, state);
+  assert.equal(log[0].after.bodies, top - 50, 'a step of bodies at once');
+  assert.equal(state.rooms.dots, kept, 'and none of the crowd');
+}
+
+{
+  // Nothing built per call, and the answer is the same object every time.
+  const rooms = CAP.makeLiveRooms();
+  const used = { bodies: 100, dots: 900, light: 300 };
+  const first = rooms(3, used);
+  let same = true;
+  const n = counting(() => {
+    for (let i = 0; i < 20_000; i += 1) if (rooms(i % 5000 < 2500 ? 3 : 10, used) !== first) same = false;
+  });
+  assert.ok(n === 0 && same, `nothing built per call (${n} arrays)`);
+}
+
 for (const n of TYPED) globalThis[n] = originals[n];
 console.log('check-cyclical-scale: OK');

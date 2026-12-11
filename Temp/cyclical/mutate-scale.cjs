@@ -45,17 +45,26 @@ const PLANTS = [
   { part: 'b', file: 'card', env: 'CARDFORCES_SRC', name: 'B uses G = 1', from: ['u.g.value = w.g;'], to: ['u.g.value = 1;'] },
   // C: live-cap.ts
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C no quiet after a step down', from: ['quietLeft = quietMs;'], to: ['quietLeft = 0;'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C goes under least', from: ['if (size < MIN_FRAMES || cap <= least) return cap;', 'cap = Math.max(least, cap - step);'], to: ['if (size < MIN_FRAMES) return cap;', 'cap = cap - step;'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C drops two steps at once', from: ['cap = Math.max(least, cap - step);'], to: ['cap = Math.max(least, cap - 2 * step);'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C judges a window of a few frames (a spike drops it)', from: ['if (size < MIN_FRAMES || cap <= least) return cap;'], to: ['if (cap <= least) return cap;'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C goes under least', from: ['if (cap <= least) return false;', 'cap = Math.max(least, Math.min(cap, from) - step);'], to: ['', 'cap = Math.min(cap, from) - step;'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C drops two steps at once', from: ['cap = Math.max(least, Math.min(cap, from) - step);'], to: ['cap = Math.max(least, Math.min(cap, from) - 2 * step);'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C judges a window of a few frames (a spike drops it)', from: ['return size < MIN_FRAMES ? 0 : -1;'], to: ['return -1;'] },
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C the median is the slowest frame', from: ['const median = sorted[size >> 1];'], to: ['const median = sorted[size - 1];'] },
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C a failed climb does not back off', from: ['quietMs = sinceStep < WINDOW_MS * 2 && lastWasUp ? Math.min(QUIET_MS * QUIET_CAP, quietMs * 2) : QUIET_MS;'], to: ['quietMs = QUIET_MS;'] },
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C the back-off has no cap', from: ['Math.min(QUIET_MS * QUIET_CAP, quietMs * 2)'], to: ['quietMs * 2'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C climbs without a whole window', from: ['(spanMs >= WINDOW_MS || size === MOST_SAMPLES)'], to: ['true'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C climbs without a whole window', from: ['return spanMs >= WINDOW_MS || size === MOST_SAMPLES ? 1 : 0;'], to: ['return 1;'] },
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C climbs past most', from: ['cap = Math.min(most, cap + step);'], to: ['cap = cap + step;'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C builds an array every call', from: ['    const f = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0;'], to: ['    const f = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0;\n    void new Float64Array(1);'] },
-  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C reads a clock', from: ['    const f = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0;'], to: ['    const f = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0;\n    void Date.now();'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C builds an array every call', from: ['    const f = frameOf(frameMs);\n    // Add'], to: ['    const f = frameOf(frameMs);\n    void new Float64Array(1);\n    // Add'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C reads a clock', from: ['    const f = frameOf(frameMs);\n    // Add'], to: ['    const f = frameOf(frameMs);\n    void Date.now();\n    // Add'] },
   { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C trusts a NaN frame time', from: ['Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0'], to: ['frameMs'] },
+  // The rooms (CROWD's second dial).
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: "C ROOMS: the crowd's dial fed to the bodies' (slow frames take the bodies' room first)", from: ['moved = overFloor ? crowd.down(needs) : nearBodies && heavy.down();'], to: ['moved = (nearBodies && heavy.down()) || (overFloor && crowd.down(needs));'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: both dials come down at once', from: ['moved = overFloor ? crowd.down(needs) : nearBodies && heavy.down();'], to: ['moved = [overFloor && crowd.down(needs), nearBodies && heavy.down()].some(Boolean);'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: the crowd comes down from its room, not from what shows', from: ['crowd.down(needs)'], to: ['crowd.down()'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: the crowd climbs whatever it shows', from: ['const nearCrowd = (used.dots > 0 || used.light > 0) && held > crowd.at() - dots.step;'], to: ['const nearCrowd = true;'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: "C ROOMS: the bodies' room climbs with none near it", from: ['moved = (nearBodies && heavy.up()) ||'], to: ['moved = heavy.up() ||'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: LIGHT is not counted', from: ['Math.ceil(Math.max(0, used.light - light.least) / light.step)'], to: ['0'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: the window is never started afresh', from: ['    if (moved) {\n      judge.clear();'], to: ['    if (moved) {'] },
+  { part: 'c', file: 'cap', env: 'LIVECAP_SRC', name: 'C ROOMS: a new answer every frame', from: ['    if (!nearBodies && !nearCrowd && !overFloor) return out;\n'], to: ['    if (!nearBodies && !nearCrowd && !overFloor) return out;\n    return { ...out };\n'] },
 ];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scale-plant-'));
