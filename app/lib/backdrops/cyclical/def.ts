@@ -13,7 +13,9 @@ import { CYCLE_MINUTES } from './cycle';
 const DEFAULTS: Values = {
   minutes: CYCLE_MINUTES.default,
   detail: 'auto',
-  cell: 3,
+  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4). CLASSIC, the look, keeps the old 3
+  // (cyclical/looks.ts, frozen); UNSEEN is 4.
+  cell: 4,
   // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
   crowd: 60,
   // NEBULAE (OMEGA GRAND part 3; Luke, 2026-12-11: "the nebulae needs to feel fuller"): each galaxy's own clouds.

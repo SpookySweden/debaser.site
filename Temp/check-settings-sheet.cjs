@@ -13,7 +13,7 @@
  * A real browser holds the "nothing scrolls" itself: scripts/drive-settings-sheet.cjs on a local mock server.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/sheet.ts app/lib/backdrops/registry.ts app/lib/ui/window-layout.ts --outDir Temp/settings-sheet-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/sheet.ts app/lib/backdrops/registry.ts app/lib/ui/window-layout.ts --outDir Temp/settings-sheet-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -46,38 +46,41 @@ const TOP = 73;
  * and its card. Empty since R1201-10 (Luke, 2026-12-01: "Numbers on title line"): the head went onto each window's title line,
  * so AQUARIUM (590), STARFIELD (579) and STARFIELDPLUS (624.5) fit whole now. A window that goes short again goes here with its
  * card, never quietly. scripts/drive-settings-sheet.cjs reads this list.
- * CYCLICAL OMEGA (2026-12-07, coordinator-1206's ruling A, SPEC-starfield-3 push 2a): every STARFIELDPLUS knob in its one sheet
- * (Luke: "retain the planets and stars and the controls"), 653.5 tall, three columns as tight as they share; on 1366 x 768 it
- * opens at 575 and scrolls inside until R1201-10's shared-head redesign makes room: then take it off this list.
- * 679 since its meters are numbers on the title line, which ran out of the window, and [ THEME ] heads the sheet (2026-12-11, coordinator-1211).
+ * CYCLICAL OMEGA was listed here at 679 (2026-12-07 to 2026-12-11). Its own settings window (OMEGA SETTINGS, 2026-12-11: three columns
+ * by where a setting works, the looks and [ THEME ] in a top bar, rows that matter in one mode only drawn then) fits 1366 x 768 whole.
  */
-const SHORT_ON_SMALL = { cyclical: 679 };
+const SHORT_ON_SMALL = {};
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');
 for (const def of BACKDROP_DEFS) {
-  const { columns, size } = sheet.sheetLayout(def);
+  const { columns, size: generic } = sheet.sheetLayout(def);
+  // CYCLICAL OMEGA opens at the size of its own sheet (cyclical/settings-sheet.ts), not the one the tabs' sections would make.
+  const size = def.id === 'cyclical' ? load('lib/backdrops/cyclical/settings-sheet.js').OMEGA_SIZE : generic;
   const sections = columns.flat();
+  // CYCLICAL OMEGA draws its own sheet (OmegaSettings.tsx; its data cyclical/settings-sheet.ts): three columns by where a setting
+  // works, [ THEME ] in a top bar with the looks. Its sections are not the tabs': Temp/check-omega-looks.cjs holds them.
+  const own = def.id === 'cyclical';
   // Three columns since R1201-10: only a three-column window's title line has room for [ THEME ] and the meters.
   assert.equal(columns.length, 3, `${def.label}: three columns (${columns.length})`);
-  assert.deepEqual(
+  if (!own) assert.deepEqual(
     sections.map((s) => s.id).sort(),
     [...(def.numbersOnTitle ? [sheet.THEME_SECTION] : []), ...def.tabs.map((tab) => tab.id), sheet.LOOKS_SECTION].sort(),
     `${def.label}: each tab is a section, once, and LOOKS${def.numbersOnTitle ? ', and [ THEME ]' : ''}`,
   );
-  if (def.numbersOnTitle) assert.equal(columns[0][0].id, sheet.THEME_SECTION, `${def.label}: [ THEME ] atop the first column`);
+  if (def.numbersOnTitle && !own) assert.equal(columns[0][0].id, sheet.THEME_SECTION, `${def.label}: [ THEME ] atop the first column`);
   const html = renderToString(React.createElement(BackdropKnobs, { id: def.id })).replace(/<!-- -->/g, '');
   assert.doesNotMatch(html, /data-backdrop-tab=/, `${def.label}: no tabs`);
-  assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
+  if (!own) assert.equal((html.match(/data-backdrop-section="/g) ?? []).length, sections.length, `${def.label}: every section drawn`);
   assert.match(html, new RegExp(`data-backdrop-sheet="${columns.length}"`), `${def.label}: in its columns`);
   const inWidget = new Set(def.widgets.flatMap((w) => (w.kind === 'pad' ? [w.x, w.y] : [w.low, w.high])));
-  for (const knob of def.knobs) {
+  for (const knob of own ? [] : def.knobs) { // OMEGA: every knob drawn, the mode-dependent ones when they matter: Temp/check-omega-looks.cjs
     if (inWidget.has(knob.key)) continue;
     const marks = knob.kind === 'choice' ? knob.options.map((o) => `${knob.key}-${o.value}`) : [knob.key];
     for (const mark of marks) assert.ok(html.includes(`data-backdrop-knob="${mark}"`), `${def.label}: ${knob.label} (${mark}) is on the sheet`);
   }
-  for (const widget of def.widgets) assert.ok(html.includes(widget.kind === 'pad' ? `data-backdrop-pad="${widget.id}"` : `data-backdrop-band="${widget.id}"`), `${def.label}: ${widget.label} drawn`);
-  for (const action of def.actions) assert.ok(html.includes(`data-backdrop-knob="${action.id}"`), `${def.label}: ${action.label} drawn`);
+  for (const widget of own ? [] : def.widgets) assert.ok(html.includes(widget.kind === 'pad' ? `data-backdrop-pad="${widget.id}"` : `data-backdrop-band="${widget.id}"`), `${def.label}: ${widget.label} drawn`);
+  for (const action of own ? [] : def.actions) assert.ok(html.includes(`data-backdrop-knob="${action.id}"`), `${def.label}: ${action.label} drawn`);
   // Drawn without the window (as on a phone): [ THEME ] heads the sheet, over it or (numbersOnTitle) atop its first column.
   // On a computer the window puts the head on its title line instead: scripts/drive-settings-sheet.cjs holds that.
   const firstSection = html.indexOf('data-backdrop-section=');
