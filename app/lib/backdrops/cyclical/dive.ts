@@ -1,6 +1,8 @@
 import type { Engine, EngineEnv, Palette, Reading } from '../engine';
 import type { Values } from '../knobs';
 import { MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
+import { conditionsOf, startClimate, stepClimate, stepWeather, WEATHER } from '../starfieldplus/climate';
+import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { cycleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
@@ -98,6 +100,8 @@ export type OmegaState = {
   veil?: Uint32Array | null;
   /** The veil is to be painted again by the next frame (in that frame's inks). */
   veilDue?: boolean;
+  /** The step of the hand-over `under` was last drawn at. */
+  underAt?: number;
   /** D9 (a), the prefetch's own state and columns (made on the first cosmos step with a pointer). */
   ahead?: Ahead | null;
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
@@ -200,30 +204,78 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
 export const AHEAD_MS = 4;
 
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
-export const WARM = { most: 8, drawn: 0 };
-let warmSky: StarState | null = null;
+export const WARM = { most: 8, drawn: 0, veilsMost: 6, veils: 0 };
 
 /**
  * A browser runs a piece of code slowly the first few times it is asked to: the first galaxy's first step and picture took 90 ms
  * of a dive. So a few small pictures of HOME (a throwaway sky, as a dive lands in it: no finds, nothing kept) are drawn where nobody
- * sees them, one a turn, while the pointer is on the web.
+ * sees them while the pointer is on the web, a piece a turn: what is made once for the page (the sky's band), a
+ * system's weather, a step, a picture. Then the veil's (`warmVeil`).
  */
+function* warming(values: Values, env: EngineEnv): Generator<void, void, void> {
+  const small = smallOf(env);
+  bandStars();
+  yield;
+  const home = homeBuilt(HOME_HEART);
+  const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
+  const sky = newStars(small.w, small.h, { ...world, atlas: null });
+  yield;
+  starfieldplusEngine.step(sky, values, small);
+  yield;
+  const air = WEATHER.on ? conditionsOf(sky.systems, 0, 0) : null;
+  if (air !== null) {
+    const grid = startClimate(air, 0, 0);
+    for (let n = 0; n < 24; n += 1) {
+      stepClimate(grid, air, 0);
+      if (n % 8 === 7) yield;
+    }
+    stepWeather(sky.weather, sky.systems, 0, -1, sky.clock);
+    yield;
+  }
+  goTo(sky, 0, values);
+  if (sky.visit !== null) sky.visit.arrive = 1;
+  const pixels = new Uint32Array(small.w * small.h);
+  while (WARM.drawn < WARM.most) {
+    starfieldplusEngine.step(sky, values, small);
+    yield;
+    holdFar(sky, values);
+    starfieldplusEngine.render(sky, values, pixels, {}, small);
+    WARM.drawn += 1;
+    yield;
+  }
+}
+
+/** The size the warming is drawn at: an eighth of the sky each way. */
+function smallOf(env: EngineEnv): EngineEnv {
+  return { ...env, w: Math.max(1, env.w >> 3), h: Math.max(1, env.h >> 3), pointer: null, solids: [], random: () => 0.5 };
+}
+
+/**
+ * The same for a veil (`paintVeil`): the cosmos drawn small as a veil draws it, round a dot a hole has taken (its light bent
+ * round it) and at both the veils' zooms, once this frame's own picture is done. (AUTO's ladder doesn't count it: `frameFrom`.)
+ */
+function warmVeil(state: OmegaState, values: Values, palette: Palette, env: EngineEnv): void {
+  const cosmos = state.cosmos;
+  const root = cosmos.root;
+  const small = smallOf(env);
+  const { cam: was, frameFrom } = root;
+  const taken = Math.max(0, cosmos.cycle.owner.findIndex((hole) => hole >= 0));
+  root.cam = { x: cosmos.rails.matterX[taken], y: cosmos.rails.matterY[taken], z: VEIL_ZOOM[WARM.veils % 2 === 0 ? 'unlit' : 'swallowed'] };
+  cosmos.lensAlso = cosmos.cycle.owner[taken];
+  try {
+    cyclicalEngine.render(cosmos, values, new Uint32Array(small.w * small.h), palette, small);
+  } finally {
+    root.cam = was;
+    root.frameFrom = frameFrom;
+    cosmos.lensAlso = -1;
+  }
+  WARM.veils += 1;
+}
+
+let warm: Generator<void, void, void> | null = null;
 function warmUp(values: Values, env: EngineEnv): void {
   if (WARM.drawn >= WARM.most) return;
-  const small: EngineEnv = { ...env, w: Math.max(1, env.w >> 2), h: Math.max(1, env.h >> 2), pointer: null, solids: [], random: () => 0.5 };
-  const home = homeBuilt(HOME_HEART);
-  if (warmSky === null) {
-    const world = home === null ? {} : { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait };
-    warmSky = newStars(small.w, small.h, { ...world, atlas: null });
-    goTo(warmSky, 0, values);
-    if (warmSky.visit !== null) warmSky.visit.arrive = 1;
-    return;
-  }
-  starfieldplusEngine.step(warmSky, values, small);
-  holdFar(warmSky, values);
-  starfieldplusEngine.render(warmSky, values, new Uint32Array(small.w * small.h), {}, small);
-  WARM.drawn += 1;
-  if (WARM.drawn >= WARM.most) warmSky = null;
+  if ((warm ??= warming(values, env)).next().done === true) warm = null;
 }
 
 /** The moment of the cosmos's cycle, as a share of it: past its end once the cycle has turned over, at its start before it. */
@@ -276,9 +328,6 @@ function veiled(state: OmegaState): string | null {
   if (phase === null || phase === undefined || state.seed === HOME_SEED || state.dot < 0) return null;
   return veilOf(phase.place.stage) > 0 ? phase.place.stage : null;
 }
-
-/** The step of the hand-over the veil is first painted at. */
-const VEIL_FROM = 4;
 
 /**
  * The veil's picture painted: the cosmos drawn as it stands, its camera put on the dot at the stage's own zoom (`VEIL_ZOOM`)
@@ -500,6 +549,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   state.fade = 0;
   state.veil = null;
   state.veilDue = true;
+  state.underAt = -1;
   state.rewind = newRewind();
   state.liveS = 0;
   // Motion off: no steps run between the still frames, so the hand-over is made at once, the galaxy let settle as
@@ -595,7 +645,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
-    starfieldplusEngine.step(galaxy, gv, env);
+    // (Not in the frame a dive makes it in: `renderOmega`.)
+    if (state.rung !== 'in' || state.fade > 0) starfieldplusEngine.step(galaxy, gv, env);
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (state.rung === 'in') holdFar(galaxy, gv);
     if (galaxy.visit === null) state.arrived = -1;
@@ -620,16 +671,29 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   }
 }
 
+/** How many steps of the hand-over have nothing of the galaxy in the picture. */
+const UNSEEN = 3;
+
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     cyclicalEngine.render(state.cosmos, values, pixels, palette, env);
+    if (state.odd && env.pointer !== null && WARM.drawn >= WARM.most && WARM.veils < WARM.veilsMost) warmVeil(state, values, palette, env);
     return;
   }
-  // (Not in a dive's first frames, which have the galaxy's own making to do: a dot in sixteen of it is in the picture then.)
-  if (state.veilDue === true && (state.rung !== 'in' || state.fade >= VEIL_FROM)) {
+  // A dive's first three frames (and the last of one out) show the cosmos alone, so no frame has two of a dive's first costs:
+  // the galaxy is made in the first, takes its first step in the second, and its veil is painted in the third, over the picture
+  // of the frame before. Its own first picture is the fourth's. (The dither shows none of it in two of the three anyway.)
+  const share = galaxyShare(state) * 16;
+  const unseen = state.rung !== 'galaxy' && share <= (UNSEEN * 16) / DIVE.steps;
+  const held = state.under !== null && state.under.length === pixels.length && state.underAt === state.fade - 1 && state.fade === UNSEEN;
+  if (state.veilDue === true && (!unseen || held)) {
     state.veilDue = false;
     paintVeil(state, values, palette, env);
+    if (unseen && state.veil !== null && state.under !== null) {
+      pixels.set(state.under);
+      return;
+    }
   }
   if (state.rung === 'galaxy') {
     const gv = galaxyValues(state, values);
@@ -649,11 +713,15 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const under = state.under;
   under.fill(0);
   cyclicalEngine.render(state.cosmos, values, under, palette, env);
+  state.underAt = state.fade;
+  if (unseen) {
+    pixels.set(under);
+    return;
+  }
   galaxy.dots = null;
   starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
   if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
   // Row by row, the dither's four columns worked out once a row (no division per cell: this runs on every cell of a frame).
-  const share = galaxyShare(state) * 16;
   const w = env.w;
   const h = Math.floor(pixels.length / w);
   for (let y = 0, i = 0; y < h; y += 1) {

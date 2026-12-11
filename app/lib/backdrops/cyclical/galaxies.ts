@@ -158,15 +158,17 @@ export function makeAhead(seed: number): boolean {
 
 /**
  * The galaxy asked for ahead, then HOME, made for up to `ms` (a piece is never cut short, so a little over). Returns whether
- * there is nothing left to make.
+ * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number): boolean {
   const until = now() + ms;
+  let worked = false;
   do {
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
-    } else if (homeAhead(HOME_HEART)) return true;
+    } else if (homeAhead(HOME_HEART)) return !worked;
+    worked = true;
   } while (now() < until);
   return false;
 }

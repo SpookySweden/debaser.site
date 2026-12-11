@@ -110,14 +110,14 @@ export function homeBuilt(heart: Heart): Built | null {
 /** HOME being made ahead, until it is made. */
 let homeSteps: Building | null = null;
 
-/** HOME made a piece further, to be there when it is dived into: true once it is all made (or `HOME_ISLANDS` is off). */
+/** HOME made a piece further, to be there when it is dived into: true when there was nothing left of it to make (or `HOME_ISLANDS` is off). */
 export function homeAhead(heart: Heart): boolean {
   if (!HOME_ISLANDS.on || HOME_BUILT !== null) return true;
   const step = (homeSteps ??= buildSteps(UNIVERSE_SEED, homeSpec(heart))).next();
   if (step.done !== true) return false;
   HOME_BUILT = step.value;
   homeSteps = null;
-  return true;
+  return false;
 }
 
 /** The structure of the galaxy a sky state was made for (the state is STARFIELDPLUS's; what it is, is ours). */
