@@ -183,7 +183,7 @@ Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sess
 the old notes folders (`docs/sessions.md`, "Notes").
 Since the reset of 2026-12-11: speed first (Luke, decisions.md). Working: CYCLICAL, STARFIELD, TERRAIN (OMEGA, own push
 words, first on the machines: `first-groups.json`), DOWNLOADS, CARDBOT, PIXEL, TOOLING, and the
-coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (design: `I:DEBASERsessions	hinkersOMEGA-STRUCTURE`, DESIGN.md and CROWD.md; the design session THINK OMEGA-STRUCTURE is idle, to be recalled). Paused: ANDROID, ANDROID APP, LEAGUEBOT, Bedrock.
+coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (design: `I:\DEBASER\sessions\thinkers\OMEGA-STRUCTURE`, DESIGN.md and CROWD.md; the design session THINK OMEGA-STRUCTURE is idle, to be recalled). Paused: ANDROID, ANDROID APP, LEAGUEBOT, Bedrock.
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
