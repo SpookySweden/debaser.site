@@ -6,7 +6,7 @@ import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunBurn, sunClose, type Cover } from './closeup';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
-import { bodyColours, closeShare, drawBody, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
+import { bodyColours, closeShare, drawBody, GAS_TONES, grainHue, grainWhite, QUIET_LIGHT, quietSuns } from './body';
 import { drawGalaxy, glowColours } from './galaxy';
 import { dataMoonsOf, railsOf, GLINT_LIGHT, LAYERS, RING_LIGHT } from './layers';
 import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, descentOf } from './air';
@@ -39,7 +39,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
+import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -3010,7 +3010,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       white,
       inks: grainInks,
       suns: bodySuns,
-      tones: gasBody ? GAS_INK : undefined,
+      tones: gasBody ? GAS_TONES : undefined,
     });
   }
 

@@ -2,7 +2,7 @@ import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
 import { KIND_IDS, patchIndexOf, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
-import { makeGrains, type Grains } from './grains';
+import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
 /**
@@ -58,9 +58,9 @@ export function tiltOf(patch: number): number {
 }
 
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0): Portrait {
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains: makeGrains(kind, seed, radius, heartR) };
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
@@ -86,7 +86,8 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
   yield;
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size);
+  const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems);
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains);
   return {
     systems: lay.systems,
     holes: lay.holes,
