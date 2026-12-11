@@ -49,9 +49,9 @@ const TOP = 73;
  * CYCLICAL OMEGA (2026-12-07, coordinator-1206's ruling A, SPEC-starfield-3 push 2a): every STARFIELDPLUS knob in its one sheet
  * (Luke: "retain the planets and stars and the controls"), 653.5 tall, three columns as tight as they share; on 1366 x 768 it
  * opens at 575 and scrolls inside until R1201-10's shared-head redesign makes room: then take it off this list.
- * 655 since STARFIELD's SKY SOUND knob joined OMEGA's LOOK (R1205-18, 2026-12-07; told to coordinator-1206 in push 2b's LIVE line).
+ * 679 since its meters are numbers on the title line, which ran out of the window, and [ THEME ] heads the sheet (2026-12-11, coordinator-1211).
  */
-const SHORT_ON_SMALL = { cyclical: 655 };
+const SHORT_ON_SMALL = { cyclical: 679 };
 
 /* ------------------------------------------------------------------ 1. one sheet, every knob */
 assert.equal(BACKDROP_DEFS.length >= 5, true, 'AQUARIUM, SAND, FLUID, STARFIELD and MYSTIFY at least');

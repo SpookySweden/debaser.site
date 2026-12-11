@@ -5,9 +5,9 @@
  *   node Temp/run-mock-drive.cjs scripts/drive-cyclical-edit.cjs [--shots <folder>]
  *
  * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
- *   1. dives into a galaxy, finds and follows a planet, goes into SANDBOX and presses the planet: its card opens, every row
- *      whole inside the window, every key of it reachable; [ + ] on MASS changes the number and the body stays the card's;
- *   2. the sun's card, the same;
+ *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
+ *      inside the window, every key of it reachable; [ + ] on MASS changes the number; [ RESET ], [ CLOSE ];
+ *   2. follows a planet and presses it: its card, the same;
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
@@ -156,11 +156,31 @@ async function main() {
     await dive();
     await knob('nearest');
     await sleep(5000);
+    await shut();
+    await sandbox();
+    // The flight ends going round a sun, at the middle of the screen: its card first.
+    const sun = await press((id) => /^s[0-9]+b?$/.test(id), 60);
+    assert.ok(sun !== null, 'pressing the sun at the middle opens its card');
+    console.log(`      ${sun.id}: ${sun.line} (${sun.rows.join(', ')})`);
+    await shot('card-sun');
+    await whole(sun, "the sun's card");
+    const suns = await heavier("the sun's card");
+    await shot('card-sun-heavier');
+    console.log(`  ok  the sun's card: ${sun.rows.length} rows, ${suns}`);
+    await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
+    await sleep(800);
+    await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click();
+    await sleep(500);
+    assert.equal(await card(), null, '[ CLOSE ] puts the card away');
+    for (let n = 0; n < 4 && (await page.evaluate(() => document.documentElement.hasAttribute('data-sandbox'))); n += 1) {
+      await page.keyboard.press('Escape');
+      await sleep(600);
+    }
     await knob('follow');
     await sleep(4000);
     await shut();
     await sandbox();
-    const planet = await press(() => true, 60);
+    const planet = await press((id) => !/^s[0-9]+b?$/.test(id), 60);
     assert.ok(planet !== null, 'pressing the planet followed opens its card');
     console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
     await shot('card-1');
@@ -169,27 +189,6 @@ async function main() {
     await shot('card-1-heavier');
     assert.deepEqual(errors, [], 'no page errors (the card)');
     console.log(`  ok  a body's card in a real browser: ${planet.id}, ${planet.rows.length} rows, ${one}`);
-
-    // The other kind (a sun's, or a planet's if that was a sun): pull back and look for it round the middle.
-    await page.locator('[data-inspect-card] button', { hasText: '[ RESET ]' }).click();
-    await sleep(800);
-    await page.locator('[data-inspect-card] button', { hasText: '[ CLOSE ]' }).click();
-    await sleep(500);
-    assert.equal(await card(), null, '[ CLOSE ] puts the card away');
-    for (let n = 0; n < 6; n += 1) {
-      await sky('-');
-      await sleep(250);
-    }
-    await sleep(2500);
-    const kind = planet.id[0];
-    const other = await press((id) => id[0] !== kind, 130);
-    if (other !== null) {
-      console.log(`      ${other.id}: ${other.line} (${other.rows.join(', ')})`);
-      await whole(other, 'the second card');
-      const two = await heavier('the second card');
-      await shot('card-2-heavier');
-      console.log(`  ok  and of the other kind: ${other.id}, ${other.rows.length} rows, ${two}`);
-    } else console.log('  --  no body of the other kind found round the middle (not shown, not failed)');
 
     // The scenes.
     const where = await title();

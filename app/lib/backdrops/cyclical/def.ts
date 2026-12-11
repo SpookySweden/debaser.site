@@ -26,6 +26,8 @@ const DEFAULTS: Values = {
 const OWN: BackdropDef = {
   id: 'cyclical',
   label: 'CYCLICAL OMEGA',
+  // Six meters: on the settings window's title line as numbers only, [ THEME ] atop the first column, as STARFIELDPLUS's.
+  numbersOnTitle: true,
   tabs: [
     { id: 'cycle', label: 'CYCLE' },
     { id: 'look', label: 'LOOK' },

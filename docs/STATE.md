@@ -1284,7 +1284,7 @@ call): a full run failing only these no longer makes `checks:changed` say FULL R
   (2026-12-04, R1201-10's close): as a guest 15/0, and signed in (`--signed-in`, a made-up account in the mock store) 12/0;
   every settings window whole at 1366 x 768 both ways (AQUARIUM 554 tall, STARFIELDPLUS 546, STARFIELD 376), nothing short.
   Since push 2a of SPEC-starfield-3 (2026-12-07, coordinator-1206's ruling A): CYCLICAL OMEGA's sheet, with every STARFIELDPLUS
-  knob, is 653.5 tall and on SHORT_ON_SMALL (cap 654): on 1366 x 768 it opens at 575 and scrolls inside; whole at 1920 x 1080.
+  knob, is 678.5 tall (its meters numbers on the title line since 2026-12-11) and on SHORT_ON_SMALL (cap 679): on 1366 x 768 it opens at 575 and scrolls inside; whole at 1920 x 1080.
   Whoever picks up R1201-10 (the shared-head redesign) takes it off the list when it fits.
 - The whole suite, split (f348c9a7, 2026-12-02 08:13-08:44Z, lane 3748407): 337/340. The gaming PC took its 340 at once;
   SERVER ran its 14 (the 10 listed, check-free-models-agy and check-seeing flagged, check-build-trace and check-not-judged
