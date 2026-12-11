@@ -30,6 +30,8 @@ const O = at('cyclical/dive.js');
 const G = at('cyclical/galaxies.js');
 const PL = at('cyclical/places.js');
 const ST = at('starfieldplus/sim.js');
+// Its own colours, without the suns' glow over the same sky (bloom.ts): the glow's own look is the BLOOM checks'; portrait and grand read it the same way.
+at('starfieldplus/bloom.js').BLOOM.on = false;
 const U = at('starfieldplus/universe.js');
 const P = at('starfieldplus/powers.js');
 const K = at('knobs.js');
