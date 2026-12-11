@@ -112,9 +112,16 @@ export function waveShows(out: number, rank: number): number {
 
 /** How far inside (more than 0) or outside the nearest arm's line a place of a spiral's disc is, in radians. `g`: how much the shape grew. */
 export function insideArm(a: Arms, x: number, z: number, g: number): number {
-  const between = (Math.PI * 2) / a.arms;
-  const off = (Math.atan2(z, x) - armAngle(a, 0, Math.hypot(x, z), g)) / between;
-  return (off - Math.round(off)) * between;
+  const turn = Math.atan2(z, x);
+  const r = Math.hypot(x, z);
+  let nearest = Infinity;
+  for (let k = 0; k < a.arms; k += 1) {
+    // (Each arm winds in its own way.)
+    const off = (turn - armAngle(a, k, r, g)) / (Math.PI * 2);
+    const inside = (off - Math.round(off)) * Math.PI * 2;
+    if (Math.abs(inside) < Math.abs(nearest)) nearest = inside;
+  }
+  return nearest;
 }
 
 /** A cluster: its middle, how wide it is (a grain's usual way from its middle), its heat, and where its share of the clustered grains ends (0 to 1). */

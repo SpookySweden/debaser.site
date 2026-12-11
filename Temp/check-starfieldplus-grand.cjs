@@ -293,9 +293,9 @@ const ahead = (far) => {
     ok(lit < round * 0.5, `PICTURE: no rim drawn round it (${lit} of ${round} places along its edge lit)`);
   }
   // The disc: over the top of the dark, and under it.
-  const sum = (x0, x1, y0, y1, of = on) => {
+  const sum = (x0, x1, y0, y1) => {
     let all = 0;
-    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(of[y * W + x]);
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += light(on[y * W + x]);
     return all;
   };
   const e = g.edge;
@@ -303,14 +303,30 @@ const ahead = (far) => {
   const past = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 4, g.hy - e * 3.05);
   ok(over > past * 3 && over > 10000, `DISC: its far half is lifted over the top (${over} of light there, ${past} in the sky past it)`);
   const under = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6);
-  ok(under > over * 0.5, `DISC: and it goes by in front and under (${under})`);
-  // (Its own light, without what the suns near it give the sky round them: bloom.ts.)
+  // (Its own light, over what else there is in the sky there: its galaxy's body, and what the suns near it give: bloom.ts.)
   const { BLOOM } = require(path.join(OUT, 'starfieldplus/bloom.js'));
   BLOOM.on = false;
-  const own = picture(state);
+  const own = picture(state, V, false);
+  const drawGrand = G.drawGrand;
+  G.drawGrand = () => {};
+  const bare = picture(state, V, false);
+  G.drawGrand = drawGrand;
   BLOOM.on = true;
-  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e, own);
-  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e, own);
+  const more = own.map((p, i) => Math.max(0, light(p) - light(bare[i])));
+  const sides = (of, lit) => [-1, 1].map((side) => {
+    let all = 0;
+    for (let y = Math.floor(g.hy - e); y < g.hy + e; y += 1) for (let x = Math.floor(e * 1.1); x < e * 3; x += 1) all += lit(of[y * W + Math.floor(g.hx + side * x)]);
+    return all;
+  });
+  const [left, right] = sides(more, (p) => p);
+  // (Its own light under the dark against over it: the galaxy's haze is no part of it.)
+  const ownOf = (x0, x1, y0, y1) => {
+    let all = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += more[y * W + x];
+    return all;
+  };
+  const [ownOver, ownUnder] = [ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 2, g.hy - e * 1.05), ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6)];
+  ok(ownUnder > ownOver * 0.5, `DISC: and it goes by in front and under (${ownUnder} of its own light there, ${ownOver} over the top; ${under} in all)`);
   ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
@@ -584,6 +600,7 @@ const ahead = (far) => {
     Object.assign(s.visit, { arrive: 1, pitch: -0.32, yaw: 0.8 });
     step(s, 1);
     const most = ST.zoomMost(s, s.visit, V);
+    /** How bright a cell is, all in all, round its dark (which is smaller the farther out), as far out as twice its width again. */
     const bright = (p) => {
       const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
       Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
@@ -594,9 +611,16 @@ const ahead = (far) => {
       const d = [g.x - c.x, g.y - c.y, g.z - c.z];
       const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
       const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
-      let sum = 0;
-      for (let j = -30; j <= 30; j += 1) for (let i = -30; i <= 30; i += 1) sum += light(px[Math.floor(y + j) * W + Math.floor(x + i)]);
-      return sum;
+      const edge = c.focal * Math.tan(G.grand.edge);
+      let [sum, cells] = [0, 0];
+      for (let j = Math.floor(y - edge * 3); j <= y + edge * 3; j += 1) {
+        for (let i = Math.floor(x - edge * 3); i <= x + edge * 3; i += 1) {
+          const out = Math.hypot(i - x, j - y) / edge;
+          if (out < 1.05 || out > 3 || i < 0 || i >= W || j < 0 || j >= H) continue;
+          [sum, cells] = [sum + light(px[j * W + i]), cells + 1];
+        }
+      }
+      return sum / cells;
     };
     const way = [0.18, 0.19, 0.2, 0.205, 0.21, 0.22, 0.23, 0.25, 0.27, 0.3];
     const lit = way.map(bright);
@@ -631,8 +655,8 @@ const ahead = (far) => {
     run(1, 400);
     ok(s.care.share === 1, 'SLOW: one stumble costs nothing');
     const jump = run(200, 25);
-    ok(s.care.share === G.CARE.least && jump <= 0.0101, `SLOW: it sheds, a little at a time (to ${s.care.share}, by ${jump.toFixed(3)} at most)`);
-    run(200, 12);
+    ok(s.care.share === G.CARE.least && jump <= 0.0201, `SLOW: it sheds, a little at a time (to ${s.care.share}, by ${jump.toFixed(3)} at most)`);
+    run(200, 8.5);
     const thin = pixels.slice();
     ok(s.care.share === G.CARE.least, 'SLOW: it stays as it is until there is time to spare');
     const lean = (share) => {
@@ -653,6 +677,33 @@ const ahead = (far) => {
       else same += 1;
     }
     ok(pairs < (pairs + same) * 0.06, `SLOW: its disc where it was (${pairs} cells of ${pairs + same} otherwise)`);
+    // Coming in (and going) it is what it is when it is all there, so much of it, two cells by two: no dearer to draw.
+    {
+      const at = (part) => {
+        const p = new Uint32Array(W * H).fill(BARE);
+        G.drawGrand(p, W, H, { camera: s.camera, clock: 100, colour: E.pixel(230, 120, 30), white: E.pixel(255, 255, 255), black: BLACK, light: 0, part, share: 1 });
+        return p;
+      };
+      const BARE = E.pixel(1, 2, 3);
+      const [whole, half, none] = [at(1), at(0.5), at(0)];
+      let [kept, other, broken, all] = [0, 0, 0, 0];
+      const square = new Map();
+      for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) {
+        const i = y * W + x;
+        if (whole[i] === BARE) continue;
+        all += 1;
+        const there = half[i] !== BARE;
+        if (there) kept += 1;
+        if (there && half[i] !== whole[i]) other += 1;
+        const of = (y >> 1) * W + (x >> 1);
+        if (square.has(of) && square.get(of) !== there) broken += 1;
+        square.set(of, there);
+      }
+      ok(all > 5000 && kept > all * 0.4 && kept < all * 0.6, `IN: half way in, half of it (${kept} cells of ${all})`);
+      ok(other < all * 0.01, `IN: and that half as it will be (${other} cells are not)`);
+      ok(broken === 0, `IN: two cells by two (${broken} broken)`);
+      ok(none.every((p) => p === BARE), 'IN: none of it before it comes');
+    }
     run(300, 5, { still: true });
     ok(s.care.share === G.CARE.least, 'SLOW: a still picture is not a pace');
     run(400, 5);
@@ -719,8 +770,48 @@ const ahead = (far) => {
   ok(pair({ features: { omega: false } }, (one) => ST.goToHeart(one, court, V)) === 0, 'STARFIELDPLUS: nor at a heart');
 }
 
-/* ---- 7. HOW LONG IT TAKES */
+/* ---- 6b. OMEGA'S GLOW IS STARFIELDPLUS'S GLOW (kept in a third of the memory) */
 {
+  const N = 4000;
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const scene = () => Uint32Array.from({ length: N }, () => (random() < 0.4 ? 0 : E.pixel(Math.floor(random() ** 3 * 256), Math.floor(random() ** 3 * 256), Math.floor(random() ** 3 * 256))));
+  for (const half of [0.04, 0.5, 4]) {
+    const [first, fade] = [scene(), 0.5 ** (1 / 60 / half)];
+    let [a, b, c, d] = [ST.glowOf(first), new Float32Array(N * 3), ST.packedOf(first), new Uint32Array(N)];
+    let [most, off, bare, lit] = [0, 0, 0, 0];
+    for (let k = 1; k <= 120; k += 1) {
+      const now = k % 40 === 5 ? scene() : new Uint32Array(N);
+      const [p, q] = [now.slice(), now.slice()];
+      ST.layGlow(a, b, p, fade);
+      ST.layPacked(c, d, q, fade, (k * 0.618034) % 1);
+      [a, b, c, d] = [b, a, d, c];
+      for (let i = 0; i < N; i += 1) {
+        if (p[i] !== 0) lit += 1;
+        if ((p[i] === 0) !== (q[i] === 0)) bare += 1;
+        for (const s of [0, 8, 16]) {
+          const apart = Math.abs(((p[i] >>> s) & 255) - ((q[i] >>> s) & 255));
+          most = Math.max(most, apart);
+          if (apart > 1) off += 1;
+        }
+      }
+    }
+    ok(lit > 2000 && most <= 3 && off < lit * 0.01 && bare < lit * 0.01, `GLOW: fading by half in ${half} s, the same to a step or so (${most} at most, ${off} more than one, ${bare} bare of ${lit})`);
+  }
+  for (const omega of [true, false]) {
+    const s = omega ? newHome() : ST.newStars(W, H);
+    const px = new Uint32Array(W * H);
+    for (let n = 0; n < 3; n += 1) {
+      step(s, 1);
+      engine.render(s, V, px, palette, env);
+    }
+    ok(s.features.omega === omega && s.glow instanceof (omega ? Uint32Array : Float32Array) && s.glow.length === W * H * (omega ? 1 : 3), `GLOW: ${omega ? "OMEGA's kept small" : "STARFIELDPLUS's as it was"}`);
+  }
+}
+
+/* ---- 7. HOW LONG IT TAKES (as it runs: shedding its detail where it is slow) */
+{
+  G.CARE.on = true;
   const timed = newHome();
   ST.goToHeart(timed, court, V);
   step(timed, 700);
@@ -742,6 +833,7 @@ const ahead = (far) => {
     times.push(Math.min(middle(), middle(), middle()));
   }
   console.log(`  a frame, rolling in: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
+  G.CARE.on = false;
   ok(process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
 }
 

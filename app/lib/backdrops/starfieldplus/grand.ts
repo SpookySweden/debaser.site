@@ -21,21 +21,24 @@ export const GRAND = { on: true };
 
 /**
  * How much of a hole's detail is drawn (its grains and streaks; its disc finer or coarser): all of it, while pictures are
- * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least`; and takes it back,
+ * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least` (the disc coarser
+ * first, under `coarse`: hardly to be seen); and takes it back,
  * slower, when they are under `quick`. (Between the two it stays as it is. For the checks: `on`, and the clock.)
  */
-export const CARE = { on: true, now: (): number => performance.now(), slow: 13, quick: 9, least: 0.25 };
-export type Care = { share: number; took: number };
-export const newCare = (): Care => ({ share: 1, took: 0 });
+export const CARE = { on: true, now: (): number => performance.now(), slow: 10, quick: 7, least: 0.25, coarse: 0.85 };
+export type Care = { share: number; took: number; /** The last picture, how long. */ last: number };
+export const newCare = (): Care => ({ share: 1, took: 0, last: 0 });
 /** A picture with a hole in it took so long. */
 export function careAfter(care: Care, ms: number): void {
   if (!CARE.on) {
     care.share = 1;
     return;
   }
-  // (The one that stumbled does not count for more than a slow one.)
-  care.took += (Math.min(ms, 40) - care.took) * (care.took === 0 ? 0.3 : 0.05);
-  if (care.took > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.01);
+  // (One that stumbled does not count for more than a slow one, and costs nothing by itself.)
+  const both = Math.min(ms, care.last);
+  care.last = ms;
+  care.took += (Math.min(ms, 3 * CARE.slow) - care.took) * (care.took === 0 ? 0.3 : 0.1);
+  if (care.took > CARE.slow && both > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.02);
   else if (care.took < CARE.quick) care.share = Math.min(1, care.share + 0.003);
 }
 
@@ -126,7 +129,7 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
 /** The paths of the light that reaches an eye `far` radii from the hole. */
 function paths(far: number): void {
-  if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 1e-4) return;
+  if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 5e-4) return;
   pathsFor = far;
   const lapse = Math.sqrt(1 - 1 / far);
   const rim = Math.asin(Math.min(1, (DARK / far) * lapse));
@@ -638,7 +641,11 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const { camera, colour, white, black } = look;
   const { focal } = camera;
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
-  const coarse = (look.share ?? 1) < 0.4;
+  const coarse = (look.share ?? 1) < CARE.coarse;
+  // Coming in or going: the cells it has so far, two by two.
+  const { part } = look;
+  const held = part < 1;
+  const shown = (x: number, y: number): boolean => !held || BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)] <= part;
   const noise = matterOf();
   for (let n = 0; n <= SHADES; n += 1) {
     // (The realm's pulse warms its matter.)
@@ -703,7 +710,6 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   };
   /** One cell, worked out by itself. */
   const exactly = (x: number, y: number): void => {
-    if (look.part < 1 && BAYER[((x >> 1) & 3) + (((y >> 1) & 3) << 2)] > look.part) return;
     lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
     cellOf(x, y);
     if (!coarse) return;
@@ -712,6 +718,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     if (x < x1 && y < y1) cellOf(x + 1, y + 1);
   };
   const cellOf = (x: number, y: number): void => {
+    if (!shown(x, y)) return;
     for (let hit = 0; hit < 2; hit += 1) {
       const u = ray.u[hit];
       if (u <= UOUT || u >= UIN) continue;
@@ -733,7 +740,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const yEnd = Math.min(y1, by + size - 1);
     const least = Math.min(nodes[a], nodes[b], nodes[d], nodes[e]);
     const most = Math.max(nodes[a], nodes[b], nodes[d], nodes[e]);
-    let one = look.part < 1 || (least < INSIDE + EXACT_OUT && most > INSIDE - EXACT_IN);
+    let one = least < INSIDE + EXACT_OUT && most > INSIDE - EXACT_IN;
     // Which of its two crossings may meet the disc anywhere in the block; and any that jump across it, cell by cell.
     let hits = 0;
     for (let hit = 0; hit < 2 && !one; hit += 1) {
@@ -746,7 +753,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       if (Math.abs(nodes[a + n] - nodes[b + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[d + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[e + n]) > 0.8) one = true;
     }
     if (one) {
-      if (size === BLOCK && look.part >= 1) {
+      if (size === BLOCK) {
         // In quarters, each looked at again.
         const half = BLOCK / 2;
         for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) node(spare + (r * 3 + c) * NODE, bx + c * half + 0.5 - w / 2, by + r * half + 0.5 - h / 2);
@@ -763,7 +770,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     }
     const dark = nodes[a + 1] > 0;
     if (hits === 0) {
-      if (dark) for (let y = by; y <= yEnd; y += 1) for (let i = y * w + bx, end = i + xEnd - bx; i <= end; i += 1) pixels[i] = black;
+      if (dark) for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) if (shown(x, y)) pixels[y * w + x] = black;
       return;
     }
     // The two crossings, shared out across the block.
@@ -809,17 +816,19 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
           if (bright > SOLID) solid = true;
         }
         let lit = front > threshold ? front : bright;
-        if (lit > threshold) pixels[i] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+        if (!shown(x, y)) lit = -1;
+        else if (lit > threshold) pixels[i] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
         else if (solid) pixels[i] = black;
         if (under >= 0) {
           for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
             const level = BAYER[((x + k) & 3) + under] * 0.9;
-            const shown = front > level ? front : bright;
-            if (shown > level) pixels[i + w + k] = shades[shown >= 1 ? SHADES : (shown * SHADES) | 0];
+            const seen = front > level ? front : bright;
+            if (!shown(x + k, y + 1)) continue;
+            if (seen > level) pixels[i + w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
             else if (solid) pixels[i + w + k] = black;
           }
         }
-        if (x === xEnd) continue;
+        if (x === xEnd || !shown(x + 1, y)) continue;
         lit = front > beside ? front : bright;
         if (lit > beside) pixels[i + 1] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
         else if (solid) pixels[i + 1] = black;

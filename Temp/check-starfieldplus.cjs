@@ -2914,8 +2914,12 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   let [mx, my] = [0, 0];
   for (const i of changed) [mx, my] = [mx + (i % SW), my + Math.floor(i / SW)];
   [mx, my] = [mx / Math.max(1, changed.length), my / Math.max(1, changed.length)];
-  const far = changed.reduce((most, i) => Math.max(most, Math.hypot((i % SW) - mx, Math.floor(i / SW) - my)), 0);
+  // (With its land drawn, every rocky planet is its land's colour from afar too, `true-colour.ts`: a dot that only changed colour.)
   const areaR = Math.sqrt(changed.length / Math.PI);
+  const dots = changed.filter((i) => off[i] !== 0 && on[i] !== 0 && Math.hypot((i % SW) - mx, Math.floor(i / SW) - my) >= areaR * 1.35 + 3);
+  assert.ok(dots.length < 0.03 * changed.length, `features: and other planets' dots their land's colour (${dots.length} cells)`);
+  const recoloured = new Set(dots);
+  const far = changed.reduce((most, i) => (recoloured.has(i) ? most : Math.max(most, Math.hypot((i % SW) - mx, Math.floor(i / SW) - my))), 0);
   assert.ok(changed.length > 500, `features: terrain on draws the followed planet another way (${changed.length} cells)`);
   assert.ok(far < areaR * 1.35 + 3, `features: and only its disc (farthest ${far.toFixed(1)} from the middle, its disc's radius ${areaR.toFixed(1)})`);
   assert.ok(back.every((v, i) => v === off[i]), 'features: switched off again, the picture as it was');

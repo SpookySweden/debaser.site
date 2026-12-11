@@ -318,6 +318,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       const r = at3.r;
       if (!place(camera, w, h, at3.p, at3.q, at3.n)) continue;
       inFront = put.past <= 0;
+      // (None of it still out of the disc's plane across the dark itself.)
+      if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
       const [x0, y0] = [put.x, put.y];
       if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) continue;
       // From near the hole, a stream far out from it is seen far round the sky (a grain `r` radii out is `r / far` of the way round
