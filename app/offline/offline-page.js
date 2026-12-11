@@ -357,6 +357,7 @@
   if (fromAsleep) {
     $('title').textContent = 'DEBASER_OS IS ASLEEP';
     $('cause').textContent = 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW.';
+    $('plays').textContent = ' WHAT YOU KEPT STILL PLAYS.';
   }
   /** The address to open: this one, or the one asked for before (this site's only, and never a page like this one). */
   function openSite() {

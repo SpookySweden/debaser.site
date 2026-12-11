@@ -721,7 +721,7 @@ async function asleepKey(page, context) {
     await page.locator('html[data-offline-ready] [data-offline-page]').waitFor({ timeout: 15000 });
     assert.equal(new URL(page.url()).pathname + new URL(page.url()).hash, '/offline#/asleep', 's. it opens the OFFLINE page, with the address asked for');
     assert.equal(await page.locator('#title').textContent(), 'DEBASER_OS IS ASLEEP', 's. which says the site is asleep');
-    assert.equal((await page.locator('#why').innerText()).trim(), 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW. WHAT YOU KEPT PLAYS WITHOUT IT.', 's. and why');
+    assert.equal((await page.locator('#why').innerText()).trim(), 'THE COMPUTER THE SITE RUNS ON IS SWITCHED OFF FOR NOW. WHAT YOU KEPT STILL PLAYS.', 's. and why');
 
     // As it is from any address: the one asked for comes after the #.
     await page.goto(`${BASE}/asleep`, { waitUntil: 'domcontentloaded' });
