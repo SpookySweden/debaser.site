@@ -42,6 +42,8 @@ type Seen = {
   /** Its palette and air, and what they were made from (remade when the theme or its colours change). */
   pal: Uint32Array;
   nightPal: Uint32Array;
+  /** T7 LOOK: the ground by starlight, STARS tones a biome (the first the plain night ground). */
+  starPal: Uint32Array;
   air: Air;
   made: string;
   /** Its clouds' detail map (DETAIL_W x DETAIL_H round the sphere, 0 to 1). */
@@ -119,6 +121,13 @@ export type GlobeView = {
   now?: () => number;
 };
 
+/** T7 LOOK: the night ground's tones close in. */
+const STARS = 3;
+
+/** ...which grow in through the camera from this far out (radii from the middle) to this. */
+const STAR_FROM = 1.16;
+const STAR_FULL = 1.08;
+
 /** A frame's baking at most (SPEC "Budget": slices of at most 1.5 ms). */
 export const BAKE_MS = 1.5;
 /** The relief made this much taller from orbit (so ranges read), down to none at the ground. */
@@ -167,13 +176,20 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   const black = pixel(0, 0, 0);
   const nightPal = new Uint32Array(BIOMES);
   for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  // (Starlight: three tones a biome, from the night ground up: its own shadow tone, dim, leaning to the night sky's blue.)
+  const starPal = new Uint32Array(BIOMES * STARS);
+  const starBlue = mix(black, v.palette['royal-blue'] ?? black, 0.7);
+  for (let b = 0; b < BIOMES; b += 1) {
+    for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = n === 0 || GLOWS.has(b) ? nightPal[b] : mix(mix(black, pal[b * TONES + 1], 0.22 + 0.2 * n), starBlue, 0.3);
+  }
   const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
   if (seen === undefined) {
-    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, air, made, detail: detailOf(w) };
+    seen = { tiles: makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, nightPal, starPal, air, made, detail: detailOf(w) };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
     seen.nightPal = nightPal;
+    seen.starPal = starPal;
     seen.air = air;
     seen.made = made;
   }
@@ -217,6 +233,13 @@ export const SKY_FULL = 0.01;
 const SKY_OVER = 0.3;
 /** The sky's steps of strength, dithered between (a gradient in a few flat shades, the screen's own Bayer). */
 const SKY_STEPS = 5;
+/**
+ * T7 SPEED: the sky's colours this frame, mixed once each as they are met: by how near the horizon (SKY_LOWS steps), how
+ * warm (SKY_WARMS steps) and which of the SKY_STEPS of strength.
+ */
+const SKY_LOWS = 64;
+const SKY_WARMS = 24;
+const SKY_INK = new Uint32Array((SKY_LOWS + 1) * (SKY_WARMS + 1) * SKY_STEPS);
 
 /**
  * T4b VALLEY FOG (SPEC T4): mist lying in the low ground of a wet world (Earth-like, ocean, ice; never dust, ash or no
@@ -328,9 +351,13 @@ const NIGHT_TO = -0.045;
 const NIGHT_SPAN = NIGHT_FROM - NIGHT_TO;
 const DUSK_HALF = 0.02;
 const CLOUD_LIT = 0.04;
+/** Above this a storm cloud is drawn by its daylight (as `general` has it). */
+const STORM_LIT = 0.05;
 const CLOUD_DARK = -0.04;
 const DAY_FROM = 0.06;
 const DAY_TO = -0.02;
+/** Above this every cell is in full day: no night dither, no warm band. */
+const DAY_LEAST = Math.max(NIGHT_FROM, DUSK_HALF);
 
 // Per-sample scratch, grown as needed (module level holds only scratch: one galaxy state per thread, SPEC-3).
 let cap = 0;
@@ -375,13 +402,23 @@ const RAYCAST_MOST = 1.3;
  * march took ~12 ms of a 19 ms frame at 1.01 radii (SERVER, 1366); the silhouettes soften a little, nothing flickers.
  */
 const RAYCAST_STEP = 2;
+/**
+ * T7 SPEED: the march's columns, in samples apart. The heights a column reads are already smooth over RAYCAST_STEP samples
+ * (the footprint it asks at), so a column on every sample read almost the same ground twice: with one every RAYCAST_STEP
+ * the ground between two columns is their middle, and the march costs half.
+ */
+const RAYCAST_COLS = 2;
+/** T7 SPEED: the march's steps, in the footprints it reads (raycast.ts `walk`). */
+const RAYCAST_WALK = 2;
 const RG = makeRayGrid();
 let rayUs = new Float64Array(0);
 let rayVs = new Float64Array(0);
-/** Per sample column: the first fine row (from the top) whose ray meets the ground (rows + 1: none). */
+/** Per march column: the first sample row (from the top) whose ray meets the ground (rows + 1: none). */
 let rayTop = new Int32Array(0);
 /** Per sample column, the ground's skyline in cell rows from the drawn area's top (raycast.ts `top`; Infinity: none). */
 let raySky = new Float64Array(0);
+/** Two columns' distances this many times apart are two different hills: the ground between them is not their middle. */
+const RAY_JUMP = 1.25;
 /** The last frame's raycast, for the check (COASTMATCH): its camera (lifted, facing frame), k, whether it ran. */
 const RAY_CAM = new Float64Array(12);
 const RAY_LAST = { on: false, k: 0, cols: 0, rows: 0 };
@@ -390,6 +427,13 @@ export function rayLast(): { grid: RayGrid; cam: Float64Array; k: number; us: Fl
   if (!RAY_LAST.on) return null;
   return { grid: RG, cam: RAY_CAM, k: RAY_LAST.k, us: rayUs.subarray(0, RAY_LAST.cols), vs: rayVs.subarray(0, RAY_LAST.rows) };
 }
+/**
+ * T7 SPEED: through a camera nearer the ground than this (radii above the sphere), the clouds are worked out at every other
+ * sample each way and the rest are the middle of those beside them: there the samples stand far closer together than the
+ * cloud map's own points (a quarter of a degree and more), so nothing is lost. A sample with one of those beside it off the
+ * ground (at a skyline) is worked out itself.
+ */
+const CLOUD_COARSE = 0.12;
 /** A sample's biome slot when it lies too far off the disc to be wanted. */
 const OFF = 255;
 
@@ -414,6 +458,80 @@ function grow(n: number): void {
   sSy = new Float32Array(cap);
 }
 
+/**
+ * T7 LOOK: the ground close in (under the raycast, fading in with it). What a tile says is laid from above, so on a face
+ * near upright it draws as long smears, and a broad face says nothing at all. So: STEEP ground is bare rock whatever lies on
+ * top of it, in bands that follow the height (with ledges where the snow or grass holds); every other face has a soft grain
+ * lying on it; a face turned from the sun keeps its form; and by night the slopes open to the sky catch the stars.
+ *
+ * The grain is one small wrapping map, read at two scales an octave apart and blended between them as the camera comes down
+ * (never a step): ROCK_CELLS is the cells a map point spans.
+ */
+const GRAIN_W = 64;
+const ROCK_CELLS = 1.3;
+/** How steep (the cosine of the slope) is wholly rock, and from where it begins. */
+const ROCK_FROM = 0.74;
+const ROCK_SPAN = 0.34;
+const grainMap: Float32Array = (() => {
+  // Bumps of two sizes, then lit from above (along the map's v): the tops of the ledges catch the light, their undersides
+  // and the cracks do not.
+  const bumps = new Float32Array(GRAIN_W * GRAIN_W);
+  for (let y = 0; y < GRAIN_W; y += 1) {
+    for (let x = 0; x < GRAIN_W; x += 1) {
+      for (let o = 0; o < 2; o += 1) {
+        const side = 10 << o;
+        const u = (x / GRAIN_W) * side;
+        const w = (y / GRAIN_W) * side;
+        const i = u | 0;
+        const j = w | 0;
+        const su = u - i;
+        const sw = w - j;
+        const fu = su * su * (3 - 2 * su);
+        const fw = sw * sw * (3 - 2 * sw);
+        const at = (c: number, d: number) => hash32(c % side, d % side, 911 + o) / 2147483648 - 1;
+        const n = (at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fw) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fw;
+        bumps[y * GRAIN_W + x] += o === 0 ? n : (0.4 - Math.abs(n)) * 0.7;
+      }
+    }
+  }
+  const out = new Float32Array(GRAIN_W * GRAIN_W);
+  let sum = 0;
+  for (let y = 0; y < GRAIN_W; y += 1) {
+    for (let x = 0; x < GRAIN_W; x += 1) {
+      const here = bumps[y * GRAIN_W + x];
+      const above = bumps[((y + 2) % GRAIN_W) * GRAIN_W + ((x + 1) % GRAIN_W)];
+      const v = (here - above) * 1.2 + here * 0.5;
+      out[y * GRAIN_W + x] = v;
+      sum += v * v;
+    }
+  }
+  const scale = 0.5 / Math.sqrt(sum / out.length);
+  for (let n = 0; n < out.length; n += 1) out[n] = Math.max(-1, Math.min(1, out[n] * scale));
+  return out;
+})();
+/** The grain (-1 to 1) at (u, v) map points. */
+function grainAt(u: number, v: number): number {
+  const fu0 = Math.floor(u);
+  const fv0 = Math.floor(v);
+  const fu = u - fu0;
+  const fv = v - fv0;
+  const x0 = fu0 & 63;
+  const x1 = (x0 + 1) & 63;
+  const y0 = (fv0 & 63) << 6;
+  const y1 = (y0 + 64) & 4095;
+  const a = grainMap[y0 + x0];
+  const b = grainMap[y1 + x0];
+  const top = a + (grainMap[y0 + x1] - a) * fu;
+  return top + (b + (grainMap[y1 + x1] - b) * fu - top) * fv;
+}
+/** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
+const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
+
+/** A plain block's tones, hazed (scratch). */
+const TONE_INK = new Uint32Array(TONES);
+/** The dither's ends (dither.ts BAYER4's least and most). */
+const BAYER_LOW = 0.5 / 16;
+const BAYER_HIGH = 15.5 / 16;
 /** Per biome: a sea, may have lights, glows (tables, so the cell loop asks no Set). */
 const SEA_OF = new Uint8Array(256);
 const LIGHTS_OF = new Uint8Array(256);
@@ -439,7 +557,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const frame = ts.frame;
   const seen = seenOf(ts, w, v);
   const wt = seen.tiles;
-  const { pal, nightPal, air, detail } = seen;
+  const { pal, nightPal, starPal, air, detail } = seen;
   const baked = bakeSome(wt, v.clock, v.bakeMs ?? BAKE_MS, v.now ?? now0, frame);
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);
@@ -450,7 +568,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const cloudLit = mix(v.colour, white, 0.8);
   const cloudShade = mix(v.colour, white, 0.5);
   const cloudDusk = mix(mix(air.dusk, white, 0.35), black, 0.25);
-  const cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
+  let cloudNight = mix(black, mix(air.night, white, 0.3), 0.2);
   const stormCol = mix(black, mix(v.colour, white, 0.45), 0.7);
   const dusk = air.dusk;
 
@@ -469,12 +587,21 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   }
   // T5 RAYCAST: how much of the ground's height stands up (0 above RAYCAST_FROM), and the camera lifted over the ground.
   let rayLift = 0;
+  // T7 LOOK: how much of the ground's close look is in (0 from RAYCAST_FROM up, 1 at RAYCAST_FULL).
+  let closeIn = 0;
+  // ...and of the starlight on the night ground (from higher up: the sky's own heights).
+  let starIn = 0;
   if (cam !== undefined) {
     const d0 = Math.hypot(CE[0], CE[1], CE[2]);
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
     rayLift = rs * RELIEF * RELIEF_NEAR;
+    closeIn = rs;
+    const st = (STAR_FROM - d0) / (STAR_FROM - STAR_FULL);
+    starIn = st <= 0 ? 0 : st >= 1 ? 1 : st * st * (3 - 2 * st);
+    // (The clouds catch it best of all: pale over the night ground.)
+    if (starIn > 0) cloudNight = mix(cloudNight, mix(black, mix(v.palette['light-blue'] ?? white, white, 0.5), 0.3), starIn);
     if (rayLift > 0) {
       const hx = CE[0] / d0;
       const hy = CE[1] / d0;
@@ -526,8 +653,14 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const skyLow = skyIn > 0 ? mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.3) : 0;
   const skyLit = skyIn > 0 ? 0.2 + 0.8 * lightAt(air, muCam) : 0;
   const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
-  const weather = v.weather;
+  if (skyIn > 0) SKY_INK.fill(0);
+  // Whether the rim's glow can still be brighter than the sky anywhere (the most it can be against the least the sky can).
+  const rimCan = RIM_MOST * (1 - skyS) > 0.5 * skyS * 0.2 * 0.55;
+  // (T7 LOOK: coming down under them, the clouds thin off the ground and are gone once it all stands up: they are painted on
+  // it, so on a mountain's face they were flat patches. Clouds overhead are the CLOUDS step's.)
+  const weather = closeIn >= 1 ? null : v.weather;
   const drift = v.clock * 0.004;
+  const cloudCoarse = viaCam && D - 1 < CLOUD_COARSE;
 
   // Through a camera the planet may fill any part of the screen: the whole screen is looked at.
   const x0 = viaCam ? 0 : Math.max(0, Math.floor(cx - r * reach));
@@ -548,49 +681,72 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   grow(GW * GH);
   const lim = 1 + (SN * 1.5) / r;
   const lim2 = lim * lim;
-  let last: Tile | null = null;
-  let lastWant = -1;
   // T5 RAYCAST: the samples met with the ground's heights, column by column; each column's skyline comes back finer than
   // the rows (so a ridge's line against the sky is placed to the cell; between columns it is drawn straight from one to
   // the next).
   const rayOn = rayLift > 0;
   const rayRows = GH;
+  const RC = Math.ceil((GW - 1) / RAYCAST_COLS) + 1;
   RAY_LAST.on = rayOn;
   if (rayOn) {
-    if (rayUs.length < GW) {
+    if (raySky.length < GW) {
       rayUs = new Float64Array(GW);
       rayTop = new Int32Array(GW);
       raySky = new Float64Array(GW);
     }
     if (rayVs.length < rayRows) rayVs = new Float64Array(rayRows);
-    const us = rayUs.subarray(0, GW);
+    const us = rayUs.subarray(0, RC);
     const vs = rayVs.subarray(0, rayRows);
-    for (let gi = 0; gi < GW; gi += 1) us[gi] = (x0 + gi * SN + 0.5 - cx) / r;
+    for (let c = 0; c < RC; c += 1) us[c] = (x0 + c * RAYCAST_COLS * SN + 0.5 - cx) / r;
     for (let gj = 0; gj < rayRows; gj += 1) vs[gj] = (y0 + gj * SN + 0.5 - cy) / r;
     const groundOf = (x: number, y: number, z: number, fp: number): number =>
       heightAt(wt, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z, fp, frame, v.clock, false) * rayLift;
-    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP);
+    raycastGrid(CE, camK, us, vs, groundOf, RG, RAYCAST_MOST * rayLift, RAYCAST_STEP / RAYCAST_COLS, false, RAYCAST_WALK);
     RAY_CAM.set(CE);
     RAY_LAST.k = camK;
-    RAY_LAST.cols = GW;
+    RAY_LAST.cols = RC;
     RAY_LAST.rows = rayRows;
-    for (let gi = 0; gi < GW; gi += 1) {
+    for (let c = 0; c < RC; c += 1) {
       let top = rayRows + 1;
       for (let gj = 0; gj < rayRows; gj += 1) {
-        if (RG.hit[gj * GW + gi] === 1) {
+        if (RG.hit[gj * RC + c] === 1) {
           top = gj;
           break;
         }
       }
-      rayTop[gi] = top;
-      const sky = RG.top[gi];
-      raySky[gi] = sky === Infinity ? Infinity : sky * r + cy - 0.5 - y0;
+      rayTop[c] = top;
+    }
+    const skyOf = (c: number): number => (RG.top[c] === Infinity ? Infinity : RG.top[c] * r + cy - 0.5 - y0);
+    for (let gi = 0; gi < GW; gi += 1) {
+      const c = (gi / RAYCAST_COLS) | 0;
+      const a = skyOf(c);
+      const f = gi / RAYCAST_COLS - c;
+      const b = f > 0 ? skyOf(c + 1) : a;
+      // (Between a column that meets ground and one that meets none: the one's line, as rayGround takes it.)
+      raySky[gi] = a === Infinity ? b : b === Infinity ? a : a + (b - a) * f;
     }
   }
   /** T5 RAYCAST: a sample's ray from the grid into RAY (as camRay would; a miss near a ridge takes the ridge's top). */
   const gridRay = (gi: number, gj: number, u: number, vv: number): boolean => {
-    const i = gj * GW + gi;
-    if (RG.hit[i] === 1) {
+    const c = (gi / RAYCAST_COLS) | 0;
+    const f = gi / RAYCAST_COLS - c;
+    let i = gj * RC + c;
+    let met = RG.hit[i] === 1;
+    let mid = false;
+    if (f > 0) {
+      // Between two columns: on the ground at or below the line between their skylines; its point is the two's middle,
+      // or the nearer one's where one column meets a ridge in front and the other passes it.
+      const j = i + 1;
+      const other = RG.hit[j] === 1;
+      if (met && other) {
+        const ta = RG.t[i];
+        const tb = RG.t[j];
+        if (ta < tb * RAY_JUMP && tb < ta * RAY_JUMP) mid = true;
+        else if (tb < ta) i = j;
+      } else if (other) i = j;
+      met = (met || other) && gj * SN >= raySky[gi];
+    }
+    if (met) {
       let dx = CE[9] + (u * CE[3] + vv * CE[6]) * camK;
       let dy = CE[10] + (u * CE[4] + vv * CE[7]) * camK;
       let dz = CE[11] + (u * CE[5] + vv * CE[8]) * camK;
@@ -601,18 +757,32 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       RAY[0] = dx;
       RAY[1] = dy;
       RAY[2] = dz;
-      RAY[3] = RG.gx[i];
-      RAY[4] = RG.gy[i];
-      RAY[5] = RG.gz[i];
       RAY[6] = RG.t[i];
       RAY[7] = 0;
+      if (mid) {
+        const j = i + 1;
+        const x = RG.gx[i] + (RG.gx[j] - RG.gx[i]) * f;
+        const y = RG.gy[i] + (RG.gy[j] - RG.gy[i]) * f;
+        const z = RG.gz[i] + (RG.gz[j] - RG.gz[i]) * f;
+        const k = 1 / Math.sqrt(x * x + y * y + z * z);
+        RAY[3] = x * k;
+        RAY[4] = y * k;
+        RAY[5] = z * k;
+        RAY[6] += (RG.t[j] - RG.t[i]) * f;
+      } else {
+        RAY[3] = RG.gx[i];
+        RAY[4] = RG.gy[i];
+        RAY[5] = RG.gz[i];
+      }
       return true;
     }
     camRay(u, vv, camK);
-    const top = rayTop[gi];
+    // (Between two columns: the one whose ground stands higher.)
+    const col = f > 0 && rayTop[c + 1] < rayTop[c] ? c + 1 : c;
+    const top = rayTop[col];
     // Within two strides above the ground's line: kept, standing on the ridge's top (so the ridge's cells have samples).
     if (top <= rayRows && gj >= top - 2) {
-      const t = top * GW + gi;
+      const t = top * RC + col;
       RAY[3] = RG.gx[t];
       RAY[4] = RG.gy[t];
       RAY[5] = RG.gz[t];
@@ -621,9 +791,20 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     return false;
   };
-  for (let gj = 0; gj < GH; gj += 1) {
+  const openSky = rayOn && skyIn > 0 && !rimCan;
+  const cliff = cliffOf(w.kind);
+  const GRAIN_PER = 1 / ROCK_CELLS / 2;
+  // T7 SPEED: a row at a time in a function of its own (as the blocks below are): called many times a frame, it is
+  // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
+  // (The frame's numbers are read once a row, into locals of the same names: a number out of a closure is unwrapped at
+  // every use.)
+  const sampleNumbers = { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, detail, sunLon, drift, thick, hazeK, fogOn };
+  const sampleRow = (gj: number): void => {
+    const { GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, rimCan, air, skyS, skyLit, twilight, openSky, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock, DS, kRelief, closeIn, starIn, cliff, GRAIN_PER, Px, Py, Pz, weather, cloudCoarse, detail, sunLon, drift, thick, hazeK, fogOn } = sampleNumbers;
     const y = y0 + gj * SN;
     const vy = (y + 0.5 - cy) / r;
+    let last: Tile | null = null;
+    let lastWant = -1;
     for (let gi = 0; gi < GW; gi += 1) {
       const s = gj * GW + gi;
       const x = x0 + gi * SN;
@@ -635,11 +816,38 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
       let met = true;
       if (viaCam) {
+        if (openSky && gj * SN < raySky[gi] - SN * 3) {
+          // T7 SPEED: clear of the ridges' line by more than the samples kept above it: the sky's, nothing else asked.
+          const dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
+          const dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
+          const dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
+          const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+          sBiome[s] = OFF;
+          sMu[s] = ((dx * upX + dy * upY + dz * upZ) * n - dip) / (1 - dip);
+          sTv[s] = (dx * Lx + dy * Ly + dz * Lz) * n;
+          sHit[s] = 1;
+          continue;
+        }
         // Through a camera: a ray that misses is kept as a sample at the sphere's side only when it passes within about a
         // stride and a half of it (so a cell at the horizon has four to blend), as the disc keeps its limb.
         met = rayOn ? gridRay(gi, gj, ux, vy) : camRay(ux, vy, camK);
         if (!met && (RAY[6] <= 0 || (RAY[7] / RAY[6]) * focal > SN * 1.5)) {
           sBiome[s] = OFF;
+          if (skyIn > 0) {
+            // T7 SPEED: a sample of the sky keeps its ray (how far up, the cosine from the sun) in sMu and sTv, so the cells
+            // between four of them are the sky's without a ray each; sHit 1 where the rim's glow is clearly the fainter.
+            const up = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
+            const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
+            sMu[s] = up;
+            sTv[s] = sd;
+            sHit[s] = 1;
+            if (rimCan && RAY[7] < air.height) {
+              const a = up < 0 ? 0 : up > 1 ? 1 : up;
+              const low = (1 - a) * (1 - a) * (1 - a);
+              const kR = rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, RAY[7]) * (1 - skyS);
+              if (kR > 0.8 * skyIn * (skyLit * (0.55 + 0.45 * low) + (sd > 0 ? twilight * sd * sd * low * 1.2 : 0))) sHit[s] = 0;
+            }
+          } else sHit[s] = thick === 0 || RAY[7] >= air.height ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
           continue;
         }
       }
@@ -714,7 +922,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         lastWant = want;
       }
       // Arriving: dissolved in from its middle over DISSOLVE (the parent drawn where it has not reached yet).
-      const age = v.clock - t.born;
+      const age = clock - t.born;
       if (age < DS && t.parent !== null) {
         const half = t.side / 2;
         const ea = Math.abs(a - (t.a0 + half)) / half;
@@ -738,12 +946,17 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const H = t.height;
       // The biome: one of the four corners, picked by a dither tied to the ground (its edges dithered, and they stay put).
       const gb = groundBayer(t.i * STEPS + i0, t.j * STEPS + j0, fu, fv);
-      const biome = t.biome[k + (fu > gb ? 1 : 0) + (fv > 1 - gb ? TL : 0)];
+      let biome = t.biome[k + (fu > gb ? 1 : 0) + (fv > 1 - gb ? TL : 0)];
       let tv: number;
       let gl = 0;
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
+        if (starIn > 0 && mu < DAY_FROM) {
+          // By starlight: the sky's own faint light on the water.
+          const day = mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
+          tv = tv * day + (0.55 + 0.9 * starIn) * (1 - day);
+        }
         if (mu > 0 && biome !== BIOME.SEA_ICE) {
           const gx = Lx - dx;
           const gy = Ly - dy;
@@ -762,15 +975,58 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const nx = qx - kRelief * gx;
         const ny = qy - kRelief * gy;
         const nz = qz - kRelief * gz;
-        const lit = (nx * Px + ny * Py + nz * Pz) / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        const up = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        const lit = (nx * Px + ny * Py + nz * Pz) * up;
         const day = mu > DAY_FROM ? 1 : mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
         const relit = mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
+        if (closeIn > 0) {
+          // T7 LOOK (see grainMap). The map's scale here: two whole halvings round the size of a cell, blended.
+          const wantG = (focal / dist) * GRAIN_PER;
+          const lg = 31 - Math.clz32(wantG < 1 ? 1 : wantG > 1e9 ? 1e9 : wantG);
+          const g0 = 1 << lg;
+          const gf = wantG / g0 - 1;
+          const shade = relit < 0.2 ? (0.2 - relit) * 0.3 * day + (up - 0.5) * 0.4 : 0;
+          // How steep, with the face's own bands to it: (nearer 0.5 of the share) some ledges hold what lies on top.
+          let steep = (ROCK_FROM - up) / ROCK_SPAN - (1 - closeIn) * 2;
+          if (steep > -0.5) {
+            const high = (H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11) * RELIEF * RELIEF_NEAR;
+            // (Along the face: whichever of the planet's axes runs most along it, so no face meets its bands end on.)
+            const tx = Math.abs(qy * gz - qz * gy);
+            const ty = Math.abs(qz * gx - qx * gz);
+            const tz = Math.abs(qx * gy - qy * gx);
+            const along = tx > ty ? (tx > tz ? qx : qz) : ty > tz ? qy : qz;
+            const u0 = along * 0.4 * g0;
+            const v0 = (high + along * 0.08) * g0;
+            const bands = grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf;
+            steep -= bands * 0.5;
+            if (steep > 0.45) {
+              biome = cliff;
+              tv += (bands * 1.3 + 0.5) * closeIn;
+            } else {
+              if (tv > 3.6) tv += (3.6 - tv) * closeIn;
+              tv += (bands - 0.25) * 1.3 * closeIn;
+            }
+          } else {
+            const u0 = a * g0 * 0.6;
+            const v0 = b * g0 * 0.6;
+            if (tv > 3.7) tv += (3.7 - tv) * closeIn;
+            tv += (grainAt(u0, v0) * (1 - gf) + grainAt(u0 * 2, v0 * 2) * gf - 0.2) * 0.65 * closeIn;
+          }
+          tv += shade * closeIn;
+        }
+        if (starIn > 0 && day < 1) {
+          // By starlight: the slopes turned to one side of the sky (east) catch it, those turned from it stay dark.
+          const rho = Math.sqrt(qx * qx + qz * qz);
+          const east = rho > 1e-6 ? ((nx * qz - nz * qx) / rho) * up : 0;
+          const star = up * 0.7 + east * 1.7 + (tv - 0.4) * 0.5;
+          tv = tv * day + (0.55 + (star > 0 ? star : 0) * starIn) * (1 - day);
+        }
       }
       let cover = -1;
       let fury = 0;
-      if (weather !== null) {
-        cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift);
+      if (weather !== null && (!cloudCoarse || ((gi | gj) & 1) === 0)) {
+        cover = cloudAt(weather, detail, qx, qy, qz, sunLon, drift) - closeIn * 0.8;
         fury = STORM[0];
       }
       // The haze between the camera and here: thicker toward the limb (a longer path), as bright as the sun lights it.
@@ -819,6 +1075,29 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
       sBiome[s] = biome;
     }
+  };
+  for (let gj = 0; gj < GH; gj += 1) sampleRow(gj);
+  // (The clouds of the samples between: along the rows first, then the rows between.)
+  if (cloudCoarse && weather !== null) {
+    for (let gj = 0; gj < GH; gj += 1) {
+      const down = (gj & 1) === 1;
+      for (let gi = down ? 0 : 1; gi < GW; gi += down ? 1 : 2) {
+        const s = gj * GW + gi;
+        if (sBiome[s] === OFF) continue;
+        const across = (gi & 1) === 1;
+        const a = s - (across ? 1 : 0) - (down ? GW : 0);
+        const b = s + (across ? 1 : 0) + (down ? GW : 0);
+        const c = s + (across ? 1 : 0) - (down ? GW : 0);
+        const d = s - (across ? 1 : 0) + (down ? GW : 0);
+        if ((across && gi + 1 >= GW) || (down && gj + 1 >= GH) || sBiome[a] === OFF || sBiome[b] === OFF || sBiome[c] === OFF || sBiome[d] === OFF) {
+          sCloud[s] = cloudAt(weather, detail, sQx[s], sQy[s], sQz[s], sunLon, drift) - closeIn * 0.8;
+          sStorm[s] = STORM[0];
+        } else {
+          sCloud[s] = (sCloud[a] + sCloud[b] + sCloud[c] + sCloud[d]) * 0.25;
+          sStorm[s] = (sStorm[a] + sStorm[b] + sStorm[c] + sStorm[d]) * 0.25;
+        }
+      }
+    }
   }
   // Cloud shadows: the land under a cloud a little toward the sun (read from the samples, a step along the ground toward
   // it as the screen shows that step), by day.
@@ -848,6 +1127,78 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // Block by block (the cells between four samples): a plain block (one biome, no cloud near, all day or all night, no
   // glint) takes a short path; the rest go cell by cell.
 
+  /** T4 SKY: how strong the sky is this near the horizon (`low`) and toward the sun. */
+  const skyK = (low: number, toSun: number): number => skyIn * (skyLit * (0.55 + 0.45 * low) + twilight * toSun * 1.2);
+  /** The sky's colour at step `f` (1 to SKY_STEPS) of its strength, mixed once a frame each. */
+  const skyInk = (low: number, toSun: number, f: number): number => {
+    const warm = twilight * toSun * 1.6;
+    const wq = warm > 0.02 ? (warm >= 1 ? SKY_WARMS : (warm * SKY_WARMS + 0.5) | 0) : 0;
+    const key = (((low * SKY_LOWS + 0.5) | 0) * (SKY_WARMS + 1) + wq) * SKY_STEPS + f - 1;
+    let c = SKY_INK[key];
+    if (c === 0) {
+      c = mix(skyTop, skyLow, ((low * SKY_LOWS + 0.5) | 0) / SKY_LOWS);
+      if (wq > 0) c = mix(c, dusk, wq / SKY_WARMS);
+      if (f < SKY_STEPS) c = mix(black, c, f / SKY_STEPS);
+      SKY_INK[key] = c;
+    }
+    return c;
+  };
+  /**
+   * T4 SKY: cell `i`'s sky, its ray `a` up from the horizon (0) to overhead (1) and `sd` the cosine from the sun; false,
+   * drawing nothing, where the rim's glow `kR` is the brighter.
+   */
+  const skyCell = (i: number, bayer: number, up: number, sd: number, kR: number): boolean => {
+    const a = up < 0 ? 0 : up > 1 ? 1 : up;
+    const low = (1 - a) * (1 - a) * (1 - a);
+    // Toward the sun near the horizon the air glows (the twilight arch), and keeps glowing a little after sunset.
+    const toSun = sd > 0 ? sd * sd * low : 0;
+    const kS = skyK(low, toSun);
+    if (kS < kR) return false;
+    if (pixels[i] !== 0 && kS < SKY_OVER) return true;
+    const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer));
+    // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
+    // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii); dithered in as the sky fades in, so coming
+    // down from SKY_FROM there is no step to a black field (credit review of 241a19e).
+    if (f <= 0) {
+      if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
+      return true;
+    }
+    pixels[i] = skyInk(low, toSun, f);
+    return true;
+  };
+  /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
+  const skyBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
+    const a = up < 0 ? 0 : up > 1 ? 1 : up;
+    const low = (1 - a) * (1 - a) * (1 - a);
+    const toSun = sd > 0 ? sd * sd * low : 0;
+    const kS = skyK(low, toSun);
+    const under = kS >= SKY_OVER;
+    const dither = BAYER4;
+    const steps = kS * SKY_STEPS;
+    const f0 = steps >= SKY_STEPS ? SKY_STEPS : steps | 0;
+    // A cell takes the step above where its dither reaches it.
+    const up1 = f0 >= SKY_STEPS ? 2 : f0 + 1 - steps;
+    const c0 = f0 <= 0 ? 0 : skyInk(low, toSun, f0);
+    const c1 = f0 >= SKY_STEPS ? c0 : skyInk(low, toSun, f0 + 1);
+    if (under && f0 >= SKY_STEPS) {
+      for (let y = ys; y <= ye; y += 1) {
+        const i = y * width;
+        for (let x = xs; x <= xe; x += 1) pixels[i + x] = c0;
+      }
+      return;
+    }
+    for (let y = ys; y <= ye; y += 1) {
+      const row = (y & 3) << 2;
+      let i = y * width + xs;
+      for (let x = xs; x <= xe; x += 1, i += 1) {
+        if (!under && pixels[i] !== 0) continue;
+        const bayer = dither[(x & 3) + row];
+        if (bayer >= up1) pixels[i] = c1;
+        else if (c0 !== 0) pixels[i] = c0;
+        else if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
+      }
+    }
+  };
   /** THE RIM: the air seen edge-on against space, on the sunny side, on empty cells only (stars show through). */
   const rimCell = (x: number, y: number, ux: number, vy: number, q: number): void => {
     const i = y * width + x;
@@ -855,33 +1206,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       // T4 SKY: the ray's sky, against the rim's glow where the ray passes through the shell: the brighter is drawn.
       camRay(ux, vy, camK);
       const bayer = screenBayer(x, y);
-      let a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
-      a = a < 0 ? 0 : a > 1 ? 1 : a;
-      const low = (1 - a) * (1 - a) * (1 - a);
-      // Toward the sun near the horizon the air glows (the twilight arch), and keeps glowing a little after sunset.
+      const a = (RAY[0] * upX + RAY[1] * upY + RAY[2] * upZ - dip) / (1 - dip);
       const sd = RAY[0] * Lx + RAY[1] * Ly + RAY[2] * Lz;
-      const toSun = sd > 0 ? sd * sd * low : 0;
-      const kS = skyIn * (skyLit * (0.55 + 0.45 * low) + twilight * toSun * 1.2);
       const hgt = RAY[7];
       // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
-      const kR = hgt < air.height ? rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt) * (1 - skyS) : 0;
-      if (kS < kR) {
-        if (pixels[i] === 0) rim(pixels, i, air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt, bayer, black);
-        return;
-      }
-      if (pixels[i] !== 0 && kS < SKY_OVER) return;
-      const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer)) / SKY_STEPS;
-      // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
-      // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii); dithered in as the sky fades in, so coming
-      // down from SKY_FROM there is no step to a black field (credit review of 241a19e).
-      if (f <= 0) {
-        if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
-        return;
-      }
-      let c = mix(skyTop, skyLow, low);
-      const warm = twilight * toSun * 1.6;
-      if (warm > 0.02) c = mix(c, dusk, warm);
-      pixels[i] = f >= 1 ? c : mix(black, c, f);
+      const kR = rimCan && hgt < air.height ? rimK(air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt) * (1 - skyS) : 0;
+      if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) rim(pixels, i, air, RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz, hgt, bayer, black);
       return;
     }
     if (pixels[i] !== 0 || thick === 0) return;
@@ -949,6 +1279,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     // Night across the line into it: dithered from the first of the dark (NIGHT_FROM) to all of it (NIGHT_TO).
     if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
       c = nightPal[biome];
+      if (starIn > 0) {
+        const star = (sTv[s00] * w00 + sTv[s10] * w10 + sTv[s01] * w01 + sTv[s11] * w11) / (w00 + w10 + w01 + w11) - 0.55 + bayer;
+        c = starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)];
+      }
       if (v.manmade && sea === 0 && LIGHTS_OF[biome] === 1 && sH[s00] * w00 + sH[s10] * w10 + sH[s01] * w01 + sH[s11] * w11 < 0.07) {
         // Life's lights, tied to the ground (a hash of where it is, never a shape).
         const qx = sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11;
@@ -1002,7 +1336,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const manmade = v.manmade;
   const skyOf = air.sky;
   const binOf = airBin;
+  const generalNumbers = { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim };
   const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+    const { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim } = generalNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -1016,31 +1352,56 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const tv00 = sTv[s00], tv10 = sTv[s10], tv01 = sTv[s01], tv11 = sTv[s11];
     const b00 = sBiome[s00], b10 = sBiome[s10], b01 = sBiome[s01], b11 = sBiome[s11];
     const k00 = SEA_OF[b00], k10 = SEA_OF[b10], k01 = SEA_OF[b01], k11 = SEA_OF[b11];
+    // T7 SPEED: all sea or all land: its tone is the four's plain blend, carried along the rows like the rest.
+    const oneKind = k00 === k10 && k00 === k01 && k00 === k11;
+    const perSN = 1 / SN;
+    // T7 SPEED: the haze of the block's middle (cells apart it is the same to a shade), each colour hazed once; and what
+    // can't happen in this block (a storm, the warm band) never asked per cell.
+    const part = (pa00 + pa10 + pa01 + pa11) * 0.25;
+    const hazed = part >= 0.04;
+    const sky = skyOf[binOf((mu00 + mu10 + mu01 + mu11) * 0.25)];
+    const muLow = Math.min(mu00, mu10, mu01, mu11);
+    const muHigh = Math.max(mu00, mu10, mu01, mu11);
+    const dusky = thick > 0 && muLow < DUSK_HALF && muHigh > -DUSK_HALF;
+    const stormy = st00 > 0.05 || st10 > 0.05 || st01 > 0.05 || st11 > 0.05;
+    let ink0 = 0;
+    let out0 = 0;
+    let ink1 = 0;
+    let out1 = 0;
     for (let y = ys; y <= ye; y += 1) {
-      const fv = (y - ys) / SN;
+      const fv = (y - ys) * perSN;
+      const tvL = tv00 + (tv01 - tv00) * fv;
+      const tvR = tv10 + (tv11 - tv10) * fv;
       const gv = 1 - fv;
       const muL = mu00 + (mu01 - mu00) * fv;
       const muR = mu10 + (mu11 - mu10) * fv;
-      const paL = pa00 + (pa01 - pa00) * fv;
-      const paR = pa10 + (pa11 - pa10) * fv;
       const cvL = cv00 + (cv01 - cv00) * fv;
       const cvR = cv10 + (cv11 - cv10) * fv;
       let i = y * width + xs;
       for (let x = xs; x <= xe; x += 1, i += 1) {
-        const fu = (x - xs) / SN;
+        const fu = (x - xs) * perSN;
         const bayer = BAYER4[(x & 3) + ((y & 3) << 2)];
         const mu = muL + (muR - muL) * fu;
-        const part = paL + (paR - paL) * fu;
         let c: number;
         if (cl) {
           const cover = cvL + (cvR - cvL) * fu;
           if (cover * 4.5 > bayer) {
-            const fury = (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv;
+            const fury = stormy ? (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv : 0;
             if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
             else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
             else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
             else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
-            pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
+            if (hazed) {
+              if (c === ink0) c = out0;
+              else if (c === ink1) c = out1;
+              else {
+                ink1 = ink0;
+                out1 = out0;
+                ink0 = c;
+                out0 = c = blend(c, sky, part);
+              }
+            }
+            pixels[i] = c;
             continue;
           }
         }
@@ -1050,6 +1411,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const sea = SEA_OF[biome];
         if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) {
           c = nightPal[biome];
+          if (starIn > 0) {
+            const star = tvL + (tvR - tvL) * fu - 0.55 + bayer;
+            c = starPal[biome * STARS + (star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0)];
+          }
           if (manmade && sea === 0 && LIGHTS_OF[biome] === 1 && (h00 * (1 - fu) + h10 * fu) * gv + (h01 * (1 - fu) + h11 * fu) * fv < 0.07) {
             const w00 = (1 - fu) * gv;
             const w10 = fu * gv;
@@ -1062,29 +1427,32 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             if (cell < 0.07) c = cell < 0.025 ? lightOn : lightDim;
           }
         } else {
-          const w00 = (1 - fu) * gv;
-          const w10 = fu * gv;
-          const w01 = (1 - fu) * fv;
-          const w11 = fu * fv;
-          let tw = 0;
           let tv = 0;
-          if (k00 === sea) {
-            tw += w00;
-            tv += tv00 * w00;
+          if (oneKind) tv = tvL + (tvR - tvL) * fu + (bayer - 0.5);
+          else {
+            const w00 = (1 - fu) * gv;
+            const w10 = fu * gv;
+            const w01 = (1 - fu) * fv;
+            const w11 = fu * fv;
+            let tw = 0;
+            if (k00 === sea) {
+              tw += w00;
+              tv += tv00 * w00;
+            }
+            if (k10 === sea) {
+              tw += w10;
+              tv += tv10 * w10;
+            }
+            if (k01 === sea) {
+              tw += w01;
+              tv += tv01 * w01;
+            }
+            if (k11 === sea) {
+              tw += w11;
+              tv += tv11 * w11;
+            }
+            tv = (tw > 1e-6 ? tv / tw : right ? (down ? tv11 : tv10) : down ? tv01 : tv00) + (bayer - 0.5);
           }
-          if (k10 === sea) {
-            tw += w10;
-            tv += tv10 * w10;
-          }
-          if (k01 === sea) {
-            tw += w01;
-            tv += tv01 * w01;
-          }
-          if (k11 === sea) {
-            tw += w11;
-            tv += tv11 * w11;
-          }
-          tv = (tw > 1e-6 ? tv / tw : right ? (down ? tv11 : tv10) : down ? tv01 : tv00) + (bayer - 0.5);
           if (sea === 1) {
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
             c = pal[biome * TONES + tone];
@@ -1097,13 +1465,24 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             c = pal[biome * TONES + tone];
           }
         }
-        if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
-        pixels[i] = part < 0.04 ? c : blend(c, skyOf[binOf(mu)], part);
+        if (dusky && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        if (hazed) {
+          if (c === ink0) c = out0;
+          else if (c === ink1) c = out1;
+          else {
+            ink1 = ink0;
+            out1 = out0;
+            ink0 = c;
+            out0 = c = blend(c, sky, part);
+          }
+        }
+        pixels[i] = c;
       }
     }
   };
 
-  let cells = 0;
+  let drawn = 0;
+  const perSN = 1 / SN;
   const qOf = (gi: number, gj: number): number => {
     const ux = (x0 + gi * SN + 0.5 - cx) / r;
     const vy = (y0 + gj * SN + 0.5 - cy) / r;
@@ -1117,7 +1496,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const line = a === Infinity ? b : b === Infinity ? a : a + (b - a) * fx;
     return yy >= line;
   };
-  for (let bj = 0; bj < GH - 1; bj += 1) {
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF };
+  const blockRow = (bj: number): void => {
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, thick, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF } = blockNumbers;
+    let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
     for (let bi = 0; bi < GW - 1; bi += 1) {
@@ -1130,6 +1512,11 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const b00 = sBiome[s00];
       const off = b00 === OFF || sBiome[s10] === OFF || sBiome[s01] === OFF || sBiome[s11] === OFF;
       const inside = !off && (viaCam ? sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1);
+      if (off && viaCam && b00 === OFF && sBiome[s10] === OFF && sBiome[s01] === OFF && sBiome[s11] === OFF && sHit[s00] + sHit[s10] + sHit[s01] + sHit[s11] === 4) {
+        // T7 SPEED: all space, or all sky: the sky's own block, from the middle of its four samples' rays.
+        if (skyIn > 0) skyBlock(xs, xe, ys, ye, (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25, (sTv[s00] + sTv[s10] + sTv[s01] + sTv[s11]) * 0.25);
+        continue;
+      }
       if (!inside && viaCam) {
         // At the horizon or above it, through a camera: each cell's own ray says ground, air or empty.
         for (let y = ys; y <= ye; y += 1) {
@@ -1137,7 +1524,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const fv = (y - ys) / SN;
           for (let x = xs; x <= xe; x += 1) {
             const ux = (x + 0.5 - cx) / r;
-            if (!(rayOn ? rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) rimCell(x, y, ux, vy, 0);
+            // (Under a steep ridge's line with no sample of it: the sky behind, never a bare cell.)
+            if (!(rayOn ? !off && rayGround(bi, (x - xs) / SN, y - y0) : camRay(ux, vy, camK))) rimCell(x, y, ux, vy, 0);
             else if (!off) {
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
@@ -1176,31 +1564,71 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const dayUp = m00 > CLOUD_LIT && m10 > CLOUD_LIT && m01 > CLOUD_LIT && m11 > CLOUD_LIT;
       const nightDown = m00 < CLOUD_DARK && m10 < CLOUD_DARK && m01 < CLOUD_DARK && m11 < CLOUD_DARK;
       if (solid && ((dayUp && sStorm[s00] <= 0.05 && sStorm[s10] <= 0.05 && sStorm[s01] <= 0.05 && sStorm[s11] <= 0.05) || nightDown)) {
-        const c = dayUp ? cloudLit : cloudNight;
-        const p00 = sPart[s00];
-        const p10 = sPart[s10];
-        const p01 = sPart[s01];
-        const p11 = sPart[s11];
-        if (p00 < 0.04 && p10 < 0.04 && p01 < 0.04 && p11 < 0.04) {
-          for (let y = ys; y <= ye; y += 1) pixels.fill(c, y * width + xs, y * width + xe + 1);
-          continue;
-        }
-        const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+        const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
+        const col = dayUp ? cloudLit : cloudNight;
+        const c = part < 0.04 ? col : blend(col, air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)], part);
         for (let y = ys; y <= ye; y += 1) {
-          const fv = (y - ys) / SN;
-          const pl = p00 + (p01 - p00) * fv;
-          const pr = p10 + (p11 - p10) * fv;
-          let i = y * width + xs;
-          for (let x = xs; x <= xe; x += 1, i += 1) {
-            const part = pl + (pr - pl) * ((x - xs) / SN);
-            pixels[i] = part < 0.04 ? c : blend(c, sky, part);
-          }
+          const i = y * width;
+          for (let x = xs; x <= xe; x += 1) pixels[i + x] = c;
         }
         continue;
       }
       // No cover at any corner is no cloud anywhere between (a cell shows cloud only past its dither, above 0).
-      const plain = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11] && (weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0));
-      if (plain && m00 > NIGHT_FROM && m10 > NIGHT_FROM && m01 > NIGHT_FROM && m11 > NIGHT_FROM && m00 > DUSK_HALF && m10 > DUSK_HALF && m01 > DUSK_HALF && m11 > DUSK_HALF && (SEA_OF[b00] === 0 || (sGlint[s00] < 0.991 && sGlint[s10] < 0.991 && sGlint[s01] < 0.991 && sGlint[s11] < 0.991))) {
+      const clear = weather === null || (c00 <= 0 && sCloud[s10] <= 0 && sCloud[s01] <= 0 && sCloud[s11] <= 0);
+      const oneBiome = b00 === sBiome[s10] && b00 === sBiome[s01] && b00 === sBiome[s11];
+      const plain = clear && oneBiome;
+      // T7 SPEED: cloud over one biome by day: lit cloud (or storm) where its cover passes the dither, a clear block's ground
+      // elsewhere.
+      const fair = !clear && oneBiome && m00 > STORM_LIT && m10 > STORM_LIT && m01 > STORM_LIT && m11 > STORM_LIT;
+      const day = m00 > DAY_LEAST && m10 > DAY_LEAST && m01 > DAY_LEAST && m11 > DAY_LEAST;
+      const k00 = SEA_OF[b00];
+      const k10 = SEA_OF[sBiome[s10]];
+      const k01 = SEA_OF[sBiome[s01]];
+      const k11 = SEA_OF[sBiome[s11]];
+      const dull = (k00 === 0 || sGlint[s00] < 0.991) && (k10 === 0 || sGlint[s10] < 0.991) && (k01 === 0 || sGlint[s01] < 0.991) && (k11 === 0 || sGlint[s11] < 0.991);
+      if (!plain && clear && day && dull) {
+        // T7 SPEED: a clear day's block of more than one biome (a coast, a treeline): the biome picked by the dither and
+        // its tone as `general` has them, with the block's own haze.
+        const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
+        const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+        const hazed = part >= 0.04;
+        const t00 = sTv[s00];
+        const t10 = sTv[s10];
+        const t01 = sTv[s01];
+        const t11 = sTv[s11];
+        const one = k00 === k10 && k00 === k01 && k00 === k11;
+        for (let y = ys; y <= ye; y += 1) {
+          const fv = (y - ys) * perSN;
+          const gv = 1 - fv;
+          const tl = t00 + (t01 - t00) * fv;
+          const tr = t10 + (t11 - t10) * fv;
+          const by = (y & 3) << 2;
+          const i = y * width;
+          for (let x = xs; x <= xe; x += 1) {
+            const fu = (x - xs) * perSN;
+            const bayer = BAYER4[(x & 3) + by];
+            const s = fu > bayer ? (fv > 1 - bayer ? s11 : s10) : fv > 1 - bayer ? s01 : s00;
+            const biome = sBiome[s];
+            const sea = SEA_OF[biome];
+            let tv: number;
+            if (one) tv = tl + (tr - tl) * fu + bayer - 0.5;
+            else {
+              const gu = 1 - fu;
+              const w00 = k00 === sea ? gu * gv : 0;
+              const w10 = k10 === sea ? fu * gv : 0;
+              const w01 = k01 === sea ? gu * fv : 0;
+              const w11 = k11 === sea ? fu * fv : 0;
+              const tw = w00 + w10 + w01 + w11;
+              tv = (tw > 1e-6 ? (t00 * w00 + t10 * w10 + t01 * w01 + t11 * w11) / tw : sTv[s]) + bayer - 0.5;
+            }
+            const most = 4 - sea;
+            let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
+            if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
+            const c = pal[biome * TONES + tone];
+            pixels[i + x] = hazed ? blend(c, sky, part) : c;
+          }
+        }
+      } else if ((plain || fair) && day && (k00 === 0 || dull)) {
         // A plain day block: the tone blended across it, this cell's dither, the haze.
         const row = b00 * TONES;
         const most = SEA_OF[b00] === 1 ? 3 : 4;
@@ -1213,32 +1641,107 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const p10 = sPart[s10];
         const p01 = sPart[s01];
         const p11 = sPart[s11];
+        // T7 SPEED: the haze of its middle (cells apart the haze is the same to a shade), so each tone is hazed once.
+        const part = (p00 + p10 + p01 + p11) * 0.25;
         const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+        for (let n = glow ? 2 : 0; n <= most; n += 1) TONE_INK[n] = part < 0.04 ? pal[row + n] : blend(pal[row + n], sky, part);
+        if (glow) TONE_INK[0] = TONE_INK[1] = TONE_INK[2];
+        if (fair) {
+          const over = part < 0.04 ? cloudLit : blend(cloudLit, sky, part);
+          const c10 = sCloud[s10];
+          const c01 = sCloud[s01];
+          const c11 = sCloud[s11];
+          const f00 = sStorm[s00];
+          const f10 = sStorm[s10];
+          const f01 = sStorm[s01];
+          const f11 = sStorm[s11];
+          const wild = f00 > 0.05 || f10 > 0.05 || f01 > 0.05 || f11 > 0.05;
+          const dark = wild ? (part < 0.04 ? stormCol : blend(stormCol, sky, part)) : over;
+          for (let y = ys; y <= ye; y += 1) {
+            const fv = (y - ys) * perSN;
+            let t = t00 + (t01 - t00) * fv;
+            const dt = (t10 + (t11 - t10) * fv - t) * perSN;
+            let cover = c00 + (c01 - c00) * fv;
+            const dc = (c10 + (c11 - c10) * fv - cover) * perSN;
+            const by = (y & 3) << 2;
+            const i = y * width;
+            for (let x = xs; x <= xe; x += 1, t += dt, cover += dc) {
+              const bayer = BAYER4[(x & 3) + by];
+              if (cover * 4.5 > bayer) {
+                let c = over;
+                if (wild) {
+                  const fu = (x - xs) * perSN;
+                  const fury = (f00 + (f10 - f00) * fu) * (1 - fv) + (f01 + (f11 - f01) * fu) * fv;
+                  if (fury > 0.05 && bayer < fury * 1.2) c = dark;
+                }
+                pixels[i + x] = c;
+              } else {
+                const tv = t + bayer;
+                pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
+              }
+            }
+          }
+          continue;
+        }
+        const tLow = Math.min(t00, t10, t01, t11) + BAYER_LOW;
+        const tHigh = Math.max(t00, t10, t01, t11) + BAYER_HIGH;
+        const toneLow = tLow < 0 ? 0 : tLow >= most ? most : tLow | 0;
+        if (toneLow === (tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0)) {
+          // One tone whatever the dither.
+          const c = TONE_INK[toneLow];
+          for (let y = ys; y <= ye; y += 1) {
+            const i = y * width;
+            for (let x = xs; x <= xe; x += 1) pixels[i + x] = c;
+          }
+          continue;
+        }
         for (let y = ys; y <= ye; y += 1) {
-          const fv = (y - ys) / SN;
-          const tl = t00 + (t01 - t00) * fv;
-          const tr = t10 + (t11 - t10) * fv;
-          const pl = p00 + (p01 - p00) * fv;
-          const pr = p10 + (p11 - p10) * fv;
-          let i = y * width + xs;
-          for (let x = xs; x <= xe; x += 1, i += 1) {
-            const fu = (x - xs) / SN;
-            const tv = tl + (tr - tl) * fu + BAYER4[(x & 3) + ((y & 3) << 2)];
-            let tone = tv < 0 ? 0 : tv >= most ? most : tv | 0;
-            if (glow && tone < 2) tone = 2;
-            const c = pal[row + tone];
-            const part = pl + (pr - pl) * fu;
-            pixels[i] = part < 0.04 ? c : blend(c, sky, part);
+          const fv = (y - ys) * perSN;
+          let t = t00 + (t01 - t00) * fv;
+          const dt = (t10 + (t11 - t10) * fv - t) * perSN;
+          const by = (y & 3) << 2;
+          const i = y * width;
+          for (let x = xs; x <= xe; x += 1, t += dt) {
+            const tv = t + BAYER4[(x & 3) + by];
+            pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
           }
         }
       } else if (plain && m00 < NIGHT_TO && m10 < NIGHT_TO && m01 < NIGHT_TO && m11 < NIGHT_TO && m00 < -DUSK_HALF && m10 < -DUSK_HALF && m01 < -DUSK_HALF && m11 < -DUSK_HALF && !(v.manmade && SEA_OF[b00] === 0 && LIGHTS_OF[b00] === 1)) {
         // A plain night block with no lights to show: its biome's night colour.
         const c = nightPal[b00];
-        for (let y = ys; y <= ye; y += 1) pixels.fill(c, y * width + xs, y * width + xe + 1);
+        if (starIn > 0) {
+          // T7 LOOK: close in, its slopes by starlight (as `general` has them), under the block's own haze.
+          const row = b00 * STARS;
+          const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
+          const sky = air.sky[airBin((m00 + m10 + m01 + m11) * 0.25)];
+          for (let n = 0; n < STARS; n += 1) TONE_INK[n] = part < 0.04 ? starPal[row + n] : blend(starPal[row + n], sky, part);
+          const t00 = sTv[s00] - 0.55;
+          const t01 = sTv[s01] - 0.55;
+          const t10 = sTv[s10] - 0.55;
+          const t11 = sTv[s11] - 0.55;
+          for (let y = ys; y <= ye; y += 1) {
+            const fv = (y - ys) * perSN;
+            let t = t00 + (t01 - t00) * fv;
+            const dt = (t10 + (t11 - t10) * fv - t) * perSN;
+            const by = (y & 3) << 2;
+            const i = y * width;
+            for (let x = xs; x <= xe; x += 1, t += dt) {
+              const star = t + BAYER4[(x & 3) + by];
+              pixels[i + x] = TONE_INK[star >= STARS - 1 ? STARS - 1 : star > 0 ? star | 0 : 0];
+            }
+          }
+          continue;
+        }
+        for (let y = ys; y <= ye; y += 1) {
+          const i = y * width;
+          for (let x = xs; x <= xe; x += 1) pixels[i + x] = c;
+        }
       } else generalBlock(xs, xe, ys, ye, s00);
     }
-  }
-  return { cells, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
+    drawn += cells;
+  };
+  for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+  return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
 }
 
 /** The air's colour over a sun height, from its table. */
@@ -1251,10 +1754,12 @@ const lightAt = (air: Air, mu: number): number => {
   return air.light[k <= 0 ? 0 : k >= AIR_BINS - 1 ? AIR_BINS - 1 : k | 0];
 };
 
+/** The rim's strength at most (rimK with its air at its thickest and lit, at the ground). */
+const RIM_MOST = 1.35;
 /** The rim against space: three stepped shades, dithered only where it fades. */
 function rimK(air: Air, mu: number, hgt: number): number {
   const density = Math.exp(-hgt / (air.height * 0.35));
-  return density * (0.15 + 0.85 * lightAt(air, mu)) * (0.55 + 0.45 * air.thick) * 1.35;
+  return density * (0.15 + 0.85 * lightAt(air, mu)) * (0.55 + 0.45 * air.thick) * RIM_MOST;
 }
 function rim(pixels: Uint32Array, i: number, air: Air, mu: number, hgt: number, bayer: number, black: number): void {
   const k = rimK(air, mu, hgt);

@@ -96,7 +96,7 @@ const given = path.resolve(argv.find((a) => !a.startsWith('--')) ?? path.join(__
 const ROOT_OUT = fs.existsSync(path.join(given, 'backdrops')) ? given : path.dirname(given);
 
 /** The fingerprint of three worlds' heights and biomes (SAME): pinned, so another machine must make the same worlds. */
-const PINNED = 'ed94c10c6709986e';
+const PINNED = '97792fb02c5266ba';
 
 const DEG = Math.PI / 180;
 /** Two points this far apart (radians) are the same place, as far as a seam is concerned. */
@@ -126,6 +126,9 @@ const CAM_HEIGHT = 0.12;
 const CAM_CUT = 0.15;
 /** CAMVIEW: the share of cells a camera at the disc's own viewpoint must draw as the disc does; the share of a low view that must be ground; how far clear of the planet (cells) a ray may still be drawn with no air. */
 const CAMVIEW_SAME = 0.995;
+/** CLIFF: the least of the view under the highest range that is bare rock; STARLIT: the least of its night ground that stands out. */
+const CLIFF_LEAST = 0.01;
+const STARLIT_LEAST = 0.1;
 const CAMVIEW_GROUND = 0.3;
 const CAMVIEW_OFF = 2;
 /** SKY: the share of open-sky cells covered by day (and of stars kept at night); how much lighter the sky is at the horizon than overhead; the largest step in its strength between two heights 0.0025 radii apart, as a share of the whole. */
@@ -1745,8 +1748,8 @@ function claims(L) {
     // sea's level, where the ground has no height: so the sea must lie flat where planet.ts has it (every sample whose
     // ground point planet.ts calls clearly sea has no height), and ground with no height must be met where the smooth
     // sphere's ray meets it (within COAST_FP footprints), as from orbit. Hills hiding the sea behind them are counted.
-    const W = 240;
-    const H = 135;
+    const W = 360;
+    const H = 203;
     const FOV = 0.5;
     const spin = 0.9;
     const tilt = 0.2;
@@ -1828,6 +1831,65 @@ function claims(L) {
       coast >= 0 && sea >= 200 && level >= 200 && flat / sea >= COAST_SHARE && same / level >= COAST_SHARE && raised / hits >= 0.05,
       `coast ${coast}: sea flat ${flat}/${sea}, level ground where the sphere meets it ${same}/${level}, raised ${(raised / Math.max(1, hits) * 100).toFixed(1)}%`,
     );
+  }
+  {
+    // CLIFF and STARLIT (T7 LOOK): close in under the world's highest range (its ground is snow from above), the steep
+    // faces are bare rock (here its ink made pure red, so it can be counted), and by night the slopes open to the stars
+    // are lighter than the ground that is not, where from higher up (no raycast) the night ground is one flat tone.
+    const W = 240;
+    const H = 135;
+    const FOV = 0.5;
+    const pts = T.fibonacci(20000);
+    let top = -1;
+    let at = 0;
+    for (let n = 0; n < 20000; n += 1) {
+      const h = T.sample(temperate, pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2], 0.005, false);
+      if (h > top) {
+        top = h;
+        at = n;
+      }
+    }
+    const g = [pts[at * 3], pts[at * 3 + 1], pts[at * 3 + 2]];
+    const drawn = (away, sun) => {
+      const back = 2 * (away - 1);
+      const n = [-g[0] * g[1], 1 - g[1] * g[1], -g[2] * g[1]];
+      const nl = Math.hypot(...n);
+      const q = g.map((v, i) => v - (n[i] / nl) * back);
+      const ql = Math.hypot(...q);
+      const cam = T.makeCamera(q[0] / ql, q[1] / ql, q[2] / ql, 0, 1, 0, away, 0.00005);
+      for (let f = 0; f < 240; f += 1) T.cameraStep(cam, 1 / 60, FOV);
+      const b = T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+      // The sun straight over the camera (1) or straight under its feet (-1): a planet-frame direction in the facing frame.
+      const M = T.globeFrame(0.9, 0.2);
+      const l = [0, 1, 2].map((c) => (M[c] * q[0] + M[3 + c] * q[1] + M[6 + c] * q[2]) * (sun / ql));
+      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, spin: 0.9, tilt: 0.2, airHeight: 0.04, fovHalf: FOV, camera: b, lx: l[0], ly: l[1], lz: l[2], manmade: false });
+      const ts = T.makeTerrainState();
+      const pixels = new Uint32Array(W * H);
+      for (let k = 0; k < 60; k += 1) {
+        pixels.fill(0);
+        const s = T.terrainDraw(ts, temperate, pixels, W, H, { ...v, palette: { ...v.palette, 'sepia-ink': 0xff0000ff }, clock: 100 + k });
+        if (s.wanted === 0 && s.baked === 0) break;
+      }
+      return pixels;
+    };
+    const day = drawn(1.005, 1);
+    let red = 0;
+    for (const c of day) if ((c & 255) > ((c >>> 8) & 255) + 50 && (c & 255) > ((c >>> 16) & 255) + 50) red += 1;
+    const rock = red / day.length;
+    // The lower half of the night's picture (all ground): how much of it is a clear step lighter or darker than the cell
+    // beside it (the starlight's dither; one flat tone, hazed a block at a time, has next to none).
+    const starlit = (away) => {
+      const px = drawn(away, -1);
+      const light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
+      let steps = 0;
+      for (let i = W * (H >> 1); i < W * H - 1; i += 1) if (Math.abs(light(px[i]) - light(px[i + 1])) > 20) steps += 1;
+      return steps / (W * H * 0.5);
+    };
+    const near = starlit(1.005);
+    cliffSeen.push({ rock, near });
+    if (process.env.TERM_DEBUG) console.log('CLIFF', JSON.stringify(cliffSeen.at(-1)));
+    claim('CLIFF', rock >= CLIFF_LEAST, `${(rock * 100).toFixed(1)}% of the view at 1.005 is bare rock (wanted ${CLIFF_LEAST * 100}%)`);
+    claim('STARLIT', near >= STARLIT_LEAST, `${(near * 100).toFixed(1)}% of the night ground at 1.005 stands out by starlight (wanted ${STARLIT_LEAST * 100}%)`);
   }
   {
     // LODSEAM (T5, heights.ts): coming down, the height raycast.ts stands on slides from one tile level to the next with no
@@ -1936,6 +1998,8 @@ const fogSeen = [];
 const riversSeen = [];
 /** LODSEAM's measures. */
 const lodseamSeen = [];
+/** CLIFF's and STARLIT's measures. */
+const cliffSeen = [];
 /** COASTMATCH's measures. */
 const coastSeen = [];
 
@@ -2016,15 +2080,15 @@ const MUTATIONS = [
     to: 'out[o] = M[0] * x + M[1] * y + M[2] * z; out[o + 1] = M[3] * x + M[4] * y + M[5] * z; out[o + 2] = M[6] * x + M[7] * y + M[8] * z;',
     red: ['CAMVIEW'],
   },
-  { name: 'every block taken as wholly on the ground (no per-cell rays at the horizon)', file: 'globe.js', from: /sHit\[s00\] \+ sHit\[s10\] \+ sHit\[s01\] \+ sHit\[s11\] === 4/, to: 'true', red: ['CAMVIEW'] },
+  { name: 'every block taken as wholly on the ground (no per-cell rays at the horizon)', file: 'globe.js', from: /\(viaCam \? sHit\[s00\] \+ sHit\[s10\] \+ sHit\[s01\] \+ sHit\[s11\] === 4/, to: '(viaCam ? true', red: ['CAMVIEW'] },
   { name: 'ground met behind the camera', file: 'globe.js', from: /if \(disc >= 0 && -b - Math\.sqrt\(disc\) > 0\) \{/, to: 'if (disc >= 0) {', red: ['CAMVIEW'] },
   // T4: the sky from below (begun far above SKY; never over the stars; the gradient flipped; the sun overhead always; a step).
   { name: 'the sky begun a radius up (far above SKY)', file: 'globe.js', from: /exports\.SKY_FROM = 0\.1;/, to: 'exports.SKY_FROM = 1;', red: ['SKY'] },
   { name: 'the sky never drawn over the stars', file: 'globe.js', from: /const SKY_OVER = 0\.3;/, to: 'const SKY_OVER = 99;', red: ['SKY'] },
-  { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/, to: 'const low = a * a * a;', red: ['SKY'] },
+  { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/g, to: 'const low = a * a * a;', red: ['SKY'] },
   { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
-  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /if \(pixels\[i\] === 0 && bayer < skyS\)\s*pixels\[i\] = black;\s*return;/, to: 'return;', red: ['SKY'] },
+  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/g, to: 'false)', red: ['SKY'] },
   // T5: rivers and lakes (never baked in again after the rivers; no valleys; lakes not flat; never frozen).
   { name: 'the tiles never baked again once the rivers are done (they stay dry)', file: 'tiles.js', from: /wt\.stale = all;/, to: '', red: ['RIVERS'] },
   { name: 'no valleys (the carve ignored)', file: 'tiles.js', from: /if \(RO\.carve > 0\)\s*t\.height\[k\] -= RO\.carve;/, to: '', red: ['RIVERS'] },
@@ -2038,7 +2102,7 @@ const MUTATIONS = [
   { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
   { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
   { name: 'dunes up to the poles (no polar fade)', file: 'dunes.js', from: /const polar = smooth\(0\.25, 0\.5, cosLat\);/, to: 'const polar = 1;', red: ['DUNES'] },
-  { name: 'the night backdrop black all at once (not dithered in with the sky)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/, to: 'pixels[i] === 0 && skyS > 0)', red: ['SKY'] },
+  { name: 'the night backdrop black all at once (not dithered in with the sky)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/g, to: 'pixels[i] === 0 && skyS > 0)', red: ['SKY'] },
   { name: 'sand everywhere', file: 'dunes.js', from: /return dry \* hot \* low \* flat \* shore;/, to: 'return 1;', red: ['DUNES'] },
   { name: 'symmetric dunes (no slip face)', file: 'dunes.js', from: /exports\.DUNE_STOSS = 0\.75;/, to: 'exports.DUNE_STOSS = 0.5;', red: ['TRANSVERSE'] },
   { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
@@ -2051,6 +2115,10 @@ const MUTATIONS = [
   { name: 'the fog unlit (glowing in the dark)', file: 'globe.js', from: /const lit = exports\.FOG_LIT \* light;/, to: 'const lit = 1;', red: ['FOG'] },
   { name: 'fog seen from orbit (FOG_FP a radian)', file: 'globe.js', from: /exports\.FOG_FP = 0\.0012;/, to: 'exports.FOG_FP = 1;', red: ['FOG'] },
   { name: 'the fog steps in (no fade with the footprint)', file: 'globe.js', from: /const near = fp <= exports\.FOG_FP \? 1 : 2 - fp \/ exports\.FOG_FP;/, to: 'const near = fp <= exports.FOG_FP ? 1 : 0;', red: ['FOG'] },
+  // T7 LOOK: the ground close in.
+  { name: 'steep faces left as they are from above (no bare rock)', file: 'globe.js', from: /biome = cliff;/, to: '', red: ['CLIFF'] },
+  { name: 'no starlight on the slopes (the night one flat tone)', file: 'globe.js', from: /= n === 0 \|\| palette_1\.GLOWS/, to: '= n >= 0 || palette_1.GLOWS', red: ['STARLIT'] },
+  { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
 ];
 
 function copyDir(from, to) {
@@ -2069,14 +2137,17 @@ if (MUTANTS) {
   const onlyArg = argv.find((a) => a.startsWith('--only='));
   const onlyText = onlyArg ? onlyArg.slice(7) : process.env.TERM_ONLY;
   const only = onlyText ? onlyText.split('|') : null;
+  // --plants=32-61: those numbers only (the whole list is more than one heavy step's time).
+  const plants = argv.find((a) => a.startsWith('--plants='))?.slice(9).split('-').map(Number) ?? [1, MUTATIONS.length];
   MUTATIONS.forEach((m, n) => {
     if (only && !only.some((s) => m.name.includes(s))) return;
+    if (n + 1 < plants[0] || n + 1 > plants[1]) return;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
     copyDir(ROOT_OUT, copy);
     const file = path.join(copy, 'backdrops', 'starfieldplus', 'terrain', m.file);
     const text = fs.readFileSync(file, 'utf8');
     const hits = text.match(new RegExp(m.from.source, 'g'))?.length ?? 0;
-    if (hits !== 1) throw new Error(`mutant "${m.name}": its line was found ${hits} times in ${m.file} (want once)`);
+    if (m.from.global ? hits < 1 : hits !== 1) throw new Error(`mutant "${m.name}": its line was found ${hits} times in ${m.file} (want once)`);
     fs.writeFileSync(file, text.replace(m.from, m.to));
     const { failed } = claims(load(copy));
     const caught = m.red.every((name) => name in failed);

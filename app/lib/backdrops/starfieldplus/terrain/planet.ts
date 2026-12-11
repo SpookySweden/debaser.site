@@ -262,6 +262,11 @@ const CONT_OCTAVES = 5;
 const CRATER_LAYERS = 15;
 /** Each crater size this much finer than the last. */
 const CRATER_STEP = 1.9;
+/**
+ * Where there is air, wind and weather wear the small craters away: none of a layer finer than this (T7: close in they
+ * drew as small white lozenges on a mountain's face). The big ones stay.
+ */
+const CRATER_WORN = 40;
 
 /**
  * An octave of frequency `f` seen with footprint `fp`: 1 while it can be shown, fading to 0 over the next doubling.
@@ -614,7 +619,7 @@ function craters(w: World, x: number, y: number, z: number, fp: number, slope: b
   for (let layer = 0; layer < CRATER_LAYERS; layer += 1, s *= CRATER_STEP) {
     // The biggest crater of this size is 0.33 / s radians across its radius; shown while that spans a footprint or more.
     const fade = fadeOf(3 * s, fp * 1.4);
-    if (fade <= 0) break;
+    if (fade <= 0 || (w.thick > 0 && s > CRATER_WORN)) break;
     const px = x * s;
     const py = y * s;
     const pz = z * s;

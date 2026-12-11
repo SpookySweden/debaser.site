@@ -441,18 +441,37 @@ alluring scenes" before verify:clean; a local drive (its own `scripts/drive-star
   view": 795 cells, 216 with the camera lift alone); globe.ts now reads them without asking (`heightAt(..., ask)`), only
   what the drawn ground asked for, the coarser tile standing in elsewhere (the prints unchanged). Prints:
   `TERRAIN_AT=range` (before the highest range), LOW rows at 1.005 and 1.002.
-  **THE SPEED GAP (open, T7 owns it; coordinator-1206, 2026-12-07):** the terrain frame is over DESCENT's ceilings (median
-  9.39 ms, 95% under 12 ms). terrainDraw at 1366, the median of 20 settled frames, gaming PC alone, the print's default
-  spot over s3p1 (heavy-step does not carry `TERRAIN_AT` to the PC; both columns there), the five lights:
+  **THE SPEED GAP (T7 below):** T5c's frames were 14-20 ms close in against DESCENT's 9.39 ms median, 12 ms 95%.
+- **T7 SPEED AND THE GROUND'S LOOK (2026-12-11, before anything else of T7: coordinator-1211).**
+  **Speed.** The whole engine frame (the step and the picture) on SERVER at 456 x 256 cells, STARFIELD's skip of the hidden
+  afterglow and orbit dots counted in (9d628f7d: gone below 1.1 radii), median / 95%:
 
-  | height | before the cuts | after |
-  |---|---|---|
-  | 1.03 (no raycast) | 8.2-11.2 ms | 8.2-11.0 ms |
-  | 1.01 | 25.2-29.2 ms | 14.2-17.4 ms |
-  | 1.005 | 28.1-32.4 ms | 15.7-19.3 ms |
-  | 1.002 | 30.0-35.0 ms | 16.1-19.9 ms |
+  | height | ordinary priority | raised priority | ceilings |
+  |---|---|---|---|
+  | 1.1 | 5.7 / 10.2 ms | 5.3 / 6.7 ms | 9.39 / 12 ms |
+  | 1.03 | 8.5 / **17.3** ms | 7.9 / 9.5 ms | 9.39 / 12 ms |
+  | 1.01 | 6.7 / 11.3 ms | 6.2 / 7.1 ms | 9.39 / 12 ms |
+  | 1.005 | 7.7 / **13.5** ms | 6.9 / 8.7 ms | 9.39 / 12 ms |
+  | 1.002 | 6.9 / 10.8 ms | 6.4 / 7.7 ms | 9.39 / 12 ms |
 
-  (SERVER, the march alone at 1.01: 12 ms first, 4.7 ms after.) `TERRAIN.on` (and OMEGA's `features.terrain`) does not
-  turn on for visitors until every height (1.03, 1.01, 1.005, 1.002) meets DESCENT's ceilings, measured on SERVER. In T7
-  PRESENTABLE's speed step: try columns 2 strides wide (about 3 ms less; the ridge from 152 points across the screen to
-  76) with other cuts, the coarser ridge judged by eye in a picture pair.
+  Alone in SERVER's queue, 2026-12-11 04:07-04:11Z. Every median passes; at ordinary priority the 95% misses at two
+  heights. The same build with the timing's priority raised over SERVER's other programs passes everywhere, and the
+  processor time a frame is much the same both ways, so the misses look like those programs taking the processor (read
+  from that, not proved); coordinator-1211 ruled on the raised run (the budget measures our drawing): the gate passes. 1.03 is the dearest because the sun was up in that view: STARFIELD's sun up close (`sunClose`,
+  `sunDisc`) is 2 to 3 ms of it.
+
+  Measured by `node Temp/terrain/frame-one.cjs <compiled> [--skip] [--high]` (settled first, the land turning under the
+  camera). What was cut: the march reads two columns a stride and steps two footprints along the ground; blocks of one thing
+  (sky, space, solid cloud, one biome by day, two biomes, night) drawn without asking each cell; the haze once a block; the
+  clouds read at every other sample below 1.12 radii; the sky's colours from a table. Above all, the per-sample and per-block
+  loops moved out of terrainDraw into functions called a row at a time with their numbers in locals: the one long function
+  was compiled and thrown away again and again by the engine (thousands of times a minute). Any new hot loop goes the same
+  way. The ground keeps its 3-cell samples (4 was tried and put back: coarser, and not needed).
+  **Look** (the coordinator's three notes on T5c's picture; all close in, below the raycast's 1.03, unless said):
+  steep faces are rock by slope (`ROCK_FROM`, rust on desert and metal worlds, basalt on volcanic ones) in bands following
+  the height, no longer snow stretched down the face; other faces a fine grain lit from above (`grainMap`); the white
+  lozenges were craters a few cells wide, so a world with air now draws none finer than `CRATER_WORN`; a frozen stream on a
+  steep face stays snow (`FROZEN_STEEP`); the painted clouds thin off the ground as it stands up (on a mountain they were
+  flat patches; clouds overhead are the CLOUDS step's); at night, from 1.16 radii down, starlight on the slopes turned to one
+  side of the sky, on water and on cloud (`starPal`). It costs 0.2-0.3 ms a frame. Claims CLIFF (bare rock low over the
+  range) and STARLIT (the night ground's dither), red first with three new plants (64 in all); SAME repinned (the craters).

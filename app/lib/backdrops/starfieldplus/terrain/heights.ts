@@ -31,8 +31,11 @@ function tileHeight(t: Tile, a: number, b: number, clock: number): number {
 export function levelOf(a: number, b: number, fp: number): number {
   const lx = 2 / STEPS / (Math.sqrt(1 + a * a + b * b) * fp);
   if (!(lx > 1)) return 0;
-  const l = Math.log2(lx);
-  return l > MOST_LEVEL ? MOST_LEVEL : l;
+  // T7 SPEED: its whole part is lx's bit count, its fraction a straight line to the next power of two (it only fades the
+  // next level in: continuous, and the same at both ends).
+  if (lx >= 1 << MOST_LEVEL) return MOST_LEVEL;
+  const l = 31 - Math.clz32(lx);
+  return l + lx / (1 << l) - 1;
 }
 
 /**

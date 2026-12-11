@@ -80,6 +80,8 @@ export type WorldTiles = {
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
 /** Water biomes: a river or lake reads as shallow water (its glint and haze for free), frozen where the land is ice. */
+/** How steep (heights a radian) is too steep for a frozen stream to show on. */
+const FROZEN_STEEP = 80;
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 /** The dry biomes a river's valley greens (TERRAIN T5, river nearness: the Nile's green strip): to grass, savanna to forest. */
 const BANKS: ReadonlySet<number> = new Set([BIOME.HOT_DESERT, BIOME.COLD_DESERT, BIOME.DUNES, BIOME.SALT, BIOME.SAVANNA]);
@@ -260,7 +262,9 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         if (RO.carve > 0) t.height[k] -= RO.carve;
         const ground = t.height[k];
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
-        if (water > jitter) {
+        // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
+        const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
+        if (water > jitter && !sunk) {
           t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;
