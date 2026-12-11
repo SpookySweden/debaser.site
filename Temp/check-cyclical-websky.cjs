@@ -1,5 +1,9 @@
 // check-cyclical-websky (DIVE part 4): inside a galaxy, the web's galaxies are its sky. Claims: 160 in it; at the hand-over each
 // one on screen is where the web drew it (within 1 cell); some passed on the way in are behind; the sky is gone on leaving.
+/*
+ * Shares check-cyclical-dive's compiled folder; built with:
+ *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ */
 const assert = require('node:assert/strict');
 const OUT = process.cwd() + '/Temp/cyclical-dive-out/backdrops';
 const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.js'), C = require(OUT + '/cyclical/cycle.js'), K = require(OUT + '/knobs.js');
