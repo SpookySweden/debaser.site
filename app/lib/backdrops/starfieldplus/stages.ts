@@ -28,7 +28,11 @@ import { mix } from '../engine';
  */
 export const STAGES = { on: true };
 
-/** How far a system is drawn at all, out of RUSH: past the whole cloud (760 across) from anywhere the camera goes. */
+/**
+ * How far a system is drawn at all, out of RUSH: past the whole cloud (760 across) from anywhere the camera goes. In a galaxy
+ * that many times wider (`StarWorld.span`) this and the distances below are that many times longer: sim.ts multiplies the
+ * two it compares, and hands `farFade` and `twinkleOf` a depth divided by the span.
+ */
 export const STAGE_FAR = 4000;
 /** Where the old drawing ended (today's FAR): inside it a sun is a body (it can be clicked, it glows); past it a far cell. */
 export const NEAR_FAR = 1100;

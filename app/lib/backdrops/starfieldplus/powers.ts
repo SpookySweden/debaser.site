@@ -106,7 +106,12 @@ export type Sandbox = {
    * million tests a substep: what a state can afford is the state's to measure. CLEAR keeps it.
    */
   mostFree: number;
+  /** How far out (each way from the middle) a free body is lost: EDGE, times the galaxy's `span` (R1207-02); none is EDGE. CLEAR keeps it. */
+  edge?: number;
 };
+
+/** How far out a free body is lost, in a galaxy of THE universe's size. */
+export const EDGE = 1500;
 
 /** R4: the free-body cap a sandbox holds to: its `mostFree`, whole, from 1 to MOST_FREE_EVER (Infinity: MOST_FREE_EVER; MOST_FREE when it is not a number). */
 export const freeCap = (sb: Sandbox): number =>
@@ -120,8 +125,9 @@ export const freeCap = (sb: Sandbox): number =>
  */
 export type Stepper = (sb: Sandbox, systems: readonly StarSystem[], count: number, h: number, strength: number) => void;
 
-export function newSandbox(): Sandbox {
+export function newSandbox(span = 1): Sandbox {
   return {
+    edge: EDGE * span,
     off: new Float32Array(MOST_SYSTEMS * 3),
     vel: new Float32Array(MOST_SYSTEMS * 3),
     how: new Uint8Array(MOST_SYSTEMS),
@@ -306,7 +312,8 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
   }
   collideSystems(sb, systems, count, shown, t, random);
   // Gone far out of the universe: lost. The dead are cleared out, and one held that died is let go.
-  for (const b of sb.free) if (Math.abs(b.x) > 1500 || Math.abs(b.y) > 1500 || Math.abs(b.z) > 1500) b.alive = false;
+  const edge = sb.edge ?? EDGE;
+  for (const b of sb.free) if (Math.abs(b.x) > edge || Math.abs(b.y) > edge || Math.abs(b.z) > edge) b.alive = false;
   if (sb.free.some((b) => !b.alive)) sb.free = sb.free.filter((b) => b.alive);
   if (sb.grab !== null && ((sb.grab.body !== null && !sb.grab.body.alive) || (sb.grab.what === 'system' && sb.how[sb.grab.index] === GONE))) sb.grab = null;
 }

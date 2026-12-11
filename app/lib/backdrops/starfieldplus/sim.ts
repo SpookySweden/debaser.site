@@ -139,6 +139,8 @@ export type StarState = {
    */
   hear: { wind: number; storm: number; flashes: number; close: number; slot: number; slotLit: number };
   heard: Heard;
+  /** How many times wider than THE universe's cloud this galaxy is (`StarWorld.span`; 1: THE universe). */
+  span: number;
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;
@@ -299,12 +301,18 @@ const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
  * finds; a store to keep one). Nothing given: THE universe, its holes and the browser's atlas, as STARFIELDPLUS has always had.
  */
 /**
+ * `span` (R1207-02, for CYCLICAL OMEGA's galaxies, eight times wider): how many times wider than THE universe's cloud this
+ * galaxy is, 1 unless given (nothing, 0, less or not a number: 1). Every distance sized to the galaxy is that many times
+ * longer: how far things are drawn (`FAR`) and the far stages run (`stages.ts`), how far a click reaches, the PULL-BACK's
+ * end, the drift's loop, the nebulae, where a loose body is lost. Not a body's or a system's own size, not how fast the
+ * drift or a flight goes, and nothing of RUSH (its cosmos repeats by a distance of its own).
+ *
  * The additions a state may switch on (all off: STARFIELDPLUS as frozen). `terrain`: the planet followed, rocky with no bands,
  * drawn close up by TERRAIN (as `TERRAIN.on` does for every state). `skySound`: SKY SOUND's readings in the meters (R1205-18), while the state's `skysound` knob is up.
  */
 export type StarFeatures = { terrain?: boolean; skySound?: boolean };
 
-export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures };
+export type StarWorld = { systems?: StarSystem[]; holes?: Hole[]; atlas?: AtlasStore | null; age?: number; features?: StarFeatures; span?: number };
 
 /**
  * THE DRIVE'S SWITCH (coordinator-1206, R1206-09 H2-H4: "a drive or env override that nothing shipped reads"). The local
@@ -369,6 +377,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     starTone[n] = random();
   }
   const holes = world.holes ?? (own ? makeHoles(world.systems!) : theHoles());
+  const span = world.span !== undefined && Number.isFinite(world.span) && world.span > 0 ? world.span : 1;
   const state: StarState = {
     w,
     h,
@@ -379,6 +388,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     simT: 0,
     hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0 },
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
+    span,
     along: 0.6,
     gaze: 0,
     hyper: 0,
@@ -411,7 +421,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     pickR: new Float32Array(MOST_PICKED),
     sunR: 0,
     aim: { x: Number.NaN, y: 0, r: 0 },
-    sb: newSandbox(),
+    sb: newSandbox(span),
     clock: 0,
     weather: makeWeather(),
     wheelOut: -1,
@@ -586,19 +596,19 @@ function nextFlyBy(state: StarState, count: number, way: number): number {
   return best;
 }
 
-/** The loop the camera drifts round: a wandering ring through the cloud, rising and dipping. */
+/** The loop the camera drifts round: a wandering ring through the cloud, rising and dipping (times the galaxy's `span`). */
 const LOOP = 240;
 
 /** Where the camera is for how far along its loop it has drifted, looking along the way it goes (turned by SPIN). */
 function placeCamera(state: StarState): void {
-  const { camera, along } = state;
-  const ring = LOOP + 70 * Math.sin(along * 0.6);
+  const { camera, along, span } = state;
+  const ring = span * (LOOP + 70 * Math.sin(along * 0.6));
   camera.x = ring * Math.cos(along);
   camera.z = ring * Math.sin(along);
-  camera.y = 18 * Math.sin(along * 1.7);
+  camera.y = span * 18 * Math.sin(along * 1.7);
   // The way it goes, a little ahead.
   const ahead = along + 0.02;
-  const ringAhead = LOOP + 70 * Math.sin(ahead * 0.6);
+  const ringAhead = span * (LOOP + 70 * Math.sin(ahead * 0.6));
   const tx = ringAhead * Math.cos(ahead) - camera.x;
   const tz = ringAhead * Math.sin(ahead) - camera.z;
   camera.yaw = Math.atan2(tx, tz) + 0.35 + state.gaze;
@@ -686,7 +696,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // DRIFT: up to 30 units a second along the loop; a warp jump is ten times that at its height.
     const speed = (num(values, 'drift') / 100) * 30 * (1 + 12 * warpOf(state.hyper)) * (1 + DRIFT_SWELL * state.swell);
     state.velocity = speed;
-    state.along += (speed * real) / LOOP;
+    state.along += (speed * real) / (LOOP * state.span);
     state.gaze += (num(values, 'spin') / 100) * 0.25 * real;
     placeCamera(state);
     flyBack(state);
@@ -900,7 +910,7 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   if (visit.planet >= 0) return ZOOM_SYSTEM;
   const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const unit = visitDistance(state, visit, values, room) / visit.zoom;
-  return Math.max(ZOOM_SYSTEM, (state.rushing ? PULL_FAR_RUSH : PULL_FAR) / Math.max(1e-6, unit));
+  return Math.max(ZOOM_SYSTEM, (state.rushing ? PULL_FAR_RUSH : PULL_FAR * state.span) / Math.max(1e-6, unit));
 }
 
 /**
@@ -1888,7 +1898,7 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
     // Moons, black holes and what POWERS added (no system of its own) are not followed.
     if (s.kind[n] > 1 || s.system[n] < 0) continue;
     // Past the old reach (a big system drawn WHOLE far off, R1201-11): not followed by a click, as before.
-    if (s.depth[n] > NEAR_FAR) continue;
+    if (s.depth[n] > NEAR_FAR * state.span) continue;
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
@@ -2388,11 +2398,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const focal = camera.focal;
   const rush = state.rushing;
   // In RUSH the cosmos repeats, so nothing farther than half a repeat is drawn (it fades in before that).
-  const far = rush ? REPEAT / 2 : FAR;
+  const span = state.span;
+  const far = rush ? REPEAT / 2 : FAR * span;
   // THE FAR STAGES (R1201-11, `./stages.ts`): out of RUSH a system is drawn on past `far`, as a halo, a spark, a distant star,
   // out to STAGE_FAR. Everything else (black holes, what POWERS added) stops at `far` as before.
   const staged = STAGES.on;
-  const farSys = rush || !staged ? far : STAGE_FAR;
+  const farSys = rush || !staged ? far : STAGE_FAR * span;
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
@@ -2595,7 +2606,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // A sun that went nova is a small white dead one, with nothing left going round it.
     const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
-    const fade = near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth);
+    const fade = near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / span);
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const halo = how === DWARF || !sunInFront || !staged ? 0 : haloWeight(stageR, k);
     const spark = sunInFront && staged ? sparkWeight(stageR, k) : 0;
@@ -2610,7 +2621,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        const shine = fade * twinkleOf(state.t, k, twinkle, depth, still);
+        const shine = fade * twinkleOf(state.t, k, twinkle, depth / span, still);
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
           farPick.k[farPick.n] = k;
@@ -3368,21 +3379,24 @@ function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, pale
   const { w, h, camera } = state;
   const black = pixel(0, 0, 0);
   const chosen = values.colours as string;
+  // As wide apart and as big as the galaxy is (its `span`; RUSH's cosmos has none).
+  const span = rush ? 1 : state.span;
   for (const cloud of NEBULAE) {
-    const cx = rush ? camera.x + wrap(cloud.x - camera.x, REPEAT) : cloud.x;
-    const cy = rush ? camera.y + wrap(cloud.y - camera.y, REPEAT_UP) : cloud.y;
-    const cz = rush ? camera.z + wrap(cloud.z - camera.z, REPEAT) : cloud.z;
+    const cloudR = cloud.r * span;
+    const cx = rush ? camera.x + wrap(cloud.x - camera.x, REPEAT) : cloud.x * span;
+    const cy = rush ? camera.y + wrap(cloud.y - camera.y, REPEAT_UP) : cloud.y * span;
+    const cz = rush ? camera.z + wrap(cloud.z - camera.z, REPEAT) : cloud.z * span;
     project(camera, cx, cy, cz, w, h, where);
     // Close enough to be inside it: it is drawn as if a little way in front, filling the view thinly.
-    const depth = Math.max(where.depth, cloud.r * 0.6);
-    if (where.depth < -cloud.r) continue;
+    const depth = Math.max(where.depth, cloudR * 0.6);
+    if (where.depth < -cloudR) continue;
     const sx = where.depth < NEAR_PLANE ? w / 2 : where.sx;
     const sy = where.depth < NEAR_PLANE ? h / 2 : where.sy;
-    const r = (cloud.r * camera.focal) / depth;
+    const r = (cloudR * camera.focal) / depth;
     if (r < 4 || sx < -r || sx > w + r || sy < -r || sy > h + r) continue;
     const base = chosen === 'sky' || chosen === 'dyes' ? dye(palette, cloud.dye) : chosen === 'rainbow' ? wheel(cloud.tone) : dye(palette, chosen === 'warm' ? 'tangerine' : 'white');
     // Fainter far off and up close, so it neither pops in nor smothers.
-    const near = Math.min(1, Math.max(0, 1 - (where.depth - 500) / 600)) * Math.min(1, where.depth / cloud.r + 0.4);
+    const near = Math.min(1, Math.max(0, 1 - (where.depth - 500 * span) / (600 * span))) * Math.min(1, where.depth / cloudR + 0.4);
     const strength = thick * near;
     if (strength <= 0.02) continue;
     // Its shades worked out once (in 64 steps, finer than the eye sees through the dither), not mixed again for every dot.
