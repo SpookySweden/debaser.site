@@ -319,17 +319,19 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
 /* ---- 9. the crowd round the heart */
 {
   for (const [what, grains, r] of [['spiral', body, lay.heart.r], ['giant', giant.world.portrait.grains, giant.lay.heart.r]]) {
-    const thick = (from, to) => {
+    // Those seen only from within: few under the stars the hole has of its own (STARFIELD's, out to 47 of its heart's radii), full past them.
+    const many = (from, to) => {
       let in_ = 0;
       for (let n = 0; n < grains.n; n += 1) {
-        const d = Math.hypot(grains.x[n], grains.y[n] / 0.6, grains.z[n]) / r;
-        if (d >= from && d < to) in_ += 1;
+        const d = Math.hypot(grains.x[n], grains.y[n], grains.z[n]) / r;
+        if (grains.far[n] === 0 && d >= from && d < to) in_ += 1;
       }
-      return in_ / (to ** 3 - from ** 3);
+      return in_;
     };
-    const steps = [[11, 15], [15, 22], [22, 32], [32, 46]].map(([a, b]) => thick(a, b));
-    steps.forEach((t, k) => k > 0 && assert.ok(t < steps[k - 1], `${what}: the nearer the hole the thicker (${steps.map((v) => v.toFixed(3))})`));
-    assert.ok(steps[0] > 6 * steps[3], `${what}: thickest of all right by it (${steps.map((v) => v.toFixed(3))})`);
+    const [under, past] = [many(11, 37), many(47, 70)];
+    assert.ok(under > 300 && under < 0.5 * past, `${what}: few of them close in, full farther out (${under}, ${past})`);
+    const thick = (from, to) => many(from, to) / (to ** 3 - from ** 3);
+    assert.ok(thick(47, 56) > 3 * thick(75, 100), `${what}: and thickest right there (${thick(47, 56).toFixed(4)}, ${thick(75, 100).toFixed(4)})`);
     const round = new Array(24).fill(0);
     let least = Infinity;
     for (let n = 0; n < grains.n; n += 1) {

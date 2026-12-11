@@ -34,6 +34,14 @@ const CROWD_BULGE = 0.55;
 const CROWD_GIANT = 0.16;
 const CROWD_OUT = 4.5;
 /**
+ * Out to so many of the heart's radii there are stars of the hole's own, wheeling close round it (STARFIELD's: 22 of the hole's
+ * own radii): under those only this share of the grains is kept, and it is past them that the crowd is thickest, out to
+ * `CROWD_PAST` times as far. (Those seen from outside lie as they always did.)
+ */
+export const SURROUND = 47;
+export const UNDER = 0.3;
+const CROWD_PAST = 1;
+/**
  * From far outside the galaxy shows so many of them, no clusters and no crowd: crisp single stars, even along the arms, dark
  * between (Luke, 2026-12-11, of the galaxy as it was first drawn: "i do also like the left galaxy a lot").
  */
@@ -148,6 +156,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   };
   const g = radius / RADIUS[kind];
   const clear = HEART_CLEAR * heartR;
+  const full = SURROUND * heartR;
   const arms = armsOf(kind, seed);
   const tan = Math.tan((arms.pitch * Math.PI) / 180);
   // Where the arms start: at the ends of the bar, where there is one.
@@ -188,10 +197,10 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     const turn = armAngle(arms, Math.floor(random() * arms.arms), r, g) + normal() * off;
     return [r * Math.cos(turn), normal() * high * g, r * Math.sin(turn), way];
   };
-  /** A place in the crowd round the heart, thickest nearest it. */
-  const inCrowd = (): [number, number, number] => {
+  /** A place in the crowd round the heart, thickest nearest it (or, but for those seen from outside, half of them just past the stars of the hole's own). */
+  const inCrowd = (fromFar: boolean): [number, number, number] => {
     const [dx, dy, dz] = ball();
-    const r = clear * (0.68 + CROWD_OUT * random() ** 2.6);
+    const r = fromFar || random() < 0.45 ? clear * (0.68 + CROWD_OUT * random() ** 2.6) : full * (0.95 + CROWD_PAST * random() ** 2);
     return [dx * r, dy * r * 0.6, dz * r];
   };
   /** A place in one of a dwarf's heaps: where, or null (past its ragged edge). */
@@ -263,9 +272,13 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   inFar.arms = (ARMS - BULGE) * (1 - CLUSTERED.spiral);
   inFar.between = 1 - ARMS;
   inFar.crowd = kind === 'giant' ? CROWD_GIANT : BULGE * CROWD_BULGE;
+  /** Its last try: a grain is never left out. */
+  let sure = false;
   const put = (i: number, x: number, y: number, z: number, heat: number): boolean => {
     const d = Math.sqrt(x * x + y * y + z * z);
     if (x * x + z * z + y * y * HEART_FLAT * HEART_FLAT < clear * clear || d > radius || inLane(x, z) || inGap(x, y, z)) return false;
+    // (Coming in over a fifth of the way.)
+    if (!sure && d < full && out.far[i] === 0 && random() > UNDER + (1 - UNDER) * Math.max(0, (d / full - 0.8) / 0.2)) return false;
     out.x[i] = x;
     out.y[i] = y;
     out.z[i] = z;
@@ -285,6 +298,7 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     // Which of the grains are in clusters is dealt evenly too.
     const clustered = frac(u * 89 + i * 1e-4) < CLUSTERED[kind];
     for (let tries = 0; tries < 50; tries += 1) {
+      sure = tries === 49;
       const t = random();
       const h = random();
       if (kind === 'giant') {
@@ -294,8 +308,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
         }
         const part = frac(u * 53 + i * 1e-4);
         if (clear > 0 && part >= 1 - CROWD_GIANT) {
-          const [x, y, z] = inCrowd();
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
+          const [x, y, z] = inCrowd(out.far[i] > 0);
           if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
           continue;
         }
@@ -335,8 +349,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
       } else if (u < BULGE) {
         // The bulge: round, squashed, red to gold; half of it crowded close round the heart.
         if (clear > 0 && frac(u * 37) < CROWD_BULGE) {
-          const [x, y, z] = inCrowd();
           out.far[i] = farOf(i, FAR_CROWD * inFar.crowd, inFar.crowd);
+          const [x, y, z] = inCrowd(out.far[i] > 0);
           if (put(i, x, y, z, 0.12 + 0.33 * h)) break;
           continue;
         }

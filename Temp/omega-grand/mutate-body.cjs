@@ -44,6 +44,7 @@ const PLANTS = [
   ['body', 'haze from outside', [' * view.light * (1 - outside);', ' * view.light;']],
   ['body', 'from outside no brighter', ['(OUT_TONES[n] - t) * outside', '0']],
   ['grains', 'a gulf round the heart', ['const CROWD_BULGE = 0.55;', 'const CROWD_BULGE = 0;'], ['const CROWD_GIANT = 0.16;', 'const CROWD_GIANT = 0;']],
+  ['grains', "as thick under the hole's own stars", ['export const UNDER = 0.3;', 'export const UNDER = 1;']],
   ['grains', 'the crowd on one side of it', ['return [dx * r, dy * r * 0.6, dz * r];\n  };\n  /** A place in one', 'return [Math.abs(dx * r), dy * r * 0.6, dz * r];\n  };\n  /** A place in one']],
   ['grains', 'the lane removed', ['return inside > LANE.from && inside < LANE.to;', 'return false;']],
   ['grains', 'Math.random', ['const random = seeded((seed ^ 0x6b43a9b5) >>> 0);', 'const random = Math.random;']],

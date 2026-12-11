@@ -2,10 +2,10 @@
  * OMEGA GRAND part 8 (ACTIVE HEARTS, app/lib/backdrops/starfieldplus/jets.ts): THINK's GRAND.md.
  *
  *   1. a giant's heart and a knot's seat throw jets, a spiral's and HOME's never;
- *   2. they lie along the way the heart's matter turns about, within two degrees, both ways from it, 1.3 of the galaxy's
- *      radius long, and start clear of the hole;
- *   3. white at the foot, the heart's gold by the middle, next to nothing at the tip;
- *   4. the beads move out; the same clock is the same picture, and a stopped one stands still;
+ *   2. they lie along the way the heart's matter turns about, within two degrees, both ways from it, not so long as the
+ *      galaxy is wide, and start clear of the hole: narrow cones, wider the farther out, of grains and no pole;
+ *   3. white at the foot, the heart's gold farther out, thinning and fading to nothing;
+ *   4. knotted; it all streams out; the same clock is the same picture, and a stopped one stands still;
  *   5. what is behind the hole is bent as the rest of the sky is.
  *
  * Planted bugs: node Temp/omega-grand/mutate-jets.cjs. Run: npm run checks -- --only check-starfieldplus-jets
@@ -89,47 +89,73 @@ for (const turn of [0, 0.8, 2, 4]) {
   }
   const lean = Math.abs(Math.atan(sum[0] / sum[1]) * 180) / Math.PI;
   assert.ok(lean < 2, `on the axis, as it is seen (${lean.toFixed(2)} degrees off, from ${turn})`);
-  const long = 1.3 * RADIUS * perUnit * l;
-  for (const end of ends) assert.ok(end > 0.85 * long && end < 1.12 * long, `both ways, 1.3 of the galaxy's radius long (${end.toFixed(0)} cells, not ${long.toFixed(0)}, from ${turn})`);
-  assert.ok(wide < 8, `thin (${wide.toFixed(1)} cells)`);
+  const long = RADIUS * perUnit * l;
+  for (const end of ends) assert.ok(end > 0.5 * long && end < 1.05 * long, `both ways, and gone by its stars' own edge (${end.toFixed(0)} cells of ${long.toFixed(0)}, from ${turn})`);
+  assert.ok(wide < 0.16 * long, `narrow (${wide.toFixed(1)} cells)`);
 }
 
 /* ---- 3. the colours */
-const still = cellsOf(draw(cameraAt(0)).pixels);
-const longest = Math.max(...still.map(([, y]) => Math.abs(y)));
+const CLOSE = 4500;
+const still = cellsOf(draw(cameraAt(0, CLOSE)).pixels);
+const longest = RADIUS * (FOCAL / CLOSE) * 0.95;
 const part = (from, to, cells = still) => cells.filter(([, y]) => Math.abs(y) >= from * longest && Math.abs(y) < to * longest);
 const mean = (cells, k) => cells.reduce((t, c) => t + rgb(c[2])[k], 0) / Math.max(1, cells.length);
 const blueShare = (cells) => mean(cells, 2) / Math.max(1, mean(cells, 0));
-assert.ok(blueShare(part(0, 0.15)) > 0.65, `white at the foot (${blueShare(part(0, 0.15)).toFixed(2)})`);
+assert.ok(blueShare(part(0, 0.12)) > 0.5, `white at the foot (${blueShare(part(0, 0.12)).toFixed(2)})`);
 assert.ok(blueShare(part(0.5, 0.8)) < 0.08, `the heart's gold farther out (${blueShare(part(0.5, 0.8)).toFixed(2)})`);
-const bright = (cells) => Math.max(...cells.map((c) => rgb(c[2])[0]));
-assert.ok(bright(part(0.92, 1.01)) < 0.45 * bright(part(0.15, 0.4)), `next to nothing at the tip (${bright(part(0.92, 1.01))}, ${bright(part(0.15, 0.4))} nearer)`);
+const light = (cells) => cells.reduce((t, c) => t + rgb(c[2])[0], 0);
+const parts = [[0.1, 0.3], [0.3, 0.5], [0.5, 0.7], [0.7, 0.9]].map(([a, b]) => light(part(a, b)));
+parts.forEach((t, k) => k > 0 && assert.ok(t < 0.85 * parts[k - 1], `less and less of it on the way out (${parts})`));
+assert.ok(parts[3] < 0.2 * parts[0], `next to nothing at the tip (${parts})`);
+// No pole: wider the farther out, and even near the foot with gaps of dark in it.
+const sides = (cells) => Math.sqrt(cells.reduce((t, [x, y]) => t + (x - (y * A.x) / A.y) ** 2, 0) / cells.length);
+assert.ok(sides(part(0.45, 0.75)) > 1.8 * sides(part(0.08, 0.2)), `a cone (${sides(part(0.08, 0.2)).toFixed(1)} cells, ${sides(part(0.45, 0.75)).toFixed(1)} farther out)`);
+for (const d of [4500, 9000, 24000]) {
+  // Of the cells of its middle, all the way along, how many are lit.
+  const { pixels } = draw(cameraAt(0, d));
+  const unit = FOCAL / d;
+  let [lit, all] = [0, 0];
+  for (let far = 0.35 * RADIUS; far < 0.8 * RADIUS; far += 1 / unit) {
+    for (const way of [-1, 1]) {
+      all += 1;
+      const [px, py] = [Math.floor(N / 2 + way * A.x * far * unit), Math.floor(N / 2 - way * A.y * far * unit)];
+      const c = pixels[py * N + px];
+      if (c !== 0 && rgb(c)[0] > 90) lit += 1;
+    }
+  }
+  assert.ok(lit < 0.35 * all, `no pole, from ${d} off (${lit} of ${all} cells of its middle lit)`);
+}
 
-/* ---- 4. the beads */
+/* ---- 4. it streams out */
 const same = (a, b) => a.every((v, i) => v === b[i]);
 assert.ok(same(draw(cameraAt(0), { clock: 3 }).pixels, draw(cameraAt(0), { clock: 3 }).pixels), 'the same clock, the same picture');
 assert.ok(!same(draw(cameraAt(0), { clock: 3 }).pixels, draw(cameraAt(0), { clock: 4 }).pixels), 'a second on, another');
-/** How light each stretch of the upper jet is, against its own mean over a whole bead's passing. */
-const STRETCH = 50;
+/** How many grains there are in each stretch of the upper one (each way out, as a share of its length, to the power it quickens by). */
+const STRETCH = 100;
 const profile = (clock) => {
   const of = new Float64Array(STRETCH);
-  for (const [, y, c] of cellsOf(draw(cameraAt(0), { clock }).pixels)) if (y > 0) of[Math.min(STRETCH - 1, Math.floor((y / longest) * STRETCH))] += total(c);
+  const start = 1.6 * HOLE.grandRadius(R);
+  const long = J.JET_LONG * RADIUS;
+  for (const [, y] of cellsOf(draw(cameraAt(0, CLOSE), { clock }).pixels)) {
+    const s = ((y * CLOSE) / FOCAL / A.y - start) / (long - start);
+    if (s > 0 && s < 1) of[Math.min(STRETCH - 1, Math.floor(s ** (1 / 1.7) * STRETCH))] += 1;
+  }
   return of;
 };
-const pass = J.BEAD_EVERY / J.BEAD_SPEED;
-const times = Array.from({ length: 24 }, (_, n) => profile((n / 24) * Math.abs(pass)));
+const times = Array.from({ length: 24 }, (_, n) => profile(n * 1.4 + 0.3));
 const usual = Array.from({ length: STRETCH }, (_, k) => times.reduce((t, p) => t + p[k], 0) / times.length);
 const swing = (p) => Array.from(p, (v, k) => (usual[k] > 0 ? v / usual[k] - 1 : 0));
-const [first, next] = [swing(profile(0.4)), swing(profile(1.2))];
+const [first, next] = [swing(profile(0)), swing(profile(0.06 / J.JET_SPEED))];
 let [most, moved] = [-Infinity, 0];
-for (let d = -3; d <= 3; d += 1) {
+for (let d = -12; d <= 12; d += 1) {
   let t = 0;
-  for (let k = 8; k < 42; k += 1) t += first[k] * next[k + d];
+  for (let k = 20; k < 60; k += 1) t += first[k] * next[k + d];
   if (t > most) [most, moved] = [t, d];
 }
-// (0.8 of a second at 0.05 a second: 0.04 of it, two of the fifty stretches.)
-assert.ok(moved === 2, `the beads move out, 0.05 of its length a second (${moved} stretches in 0.8 s, not 2)`);
-assert.ok(Math.max(...first.slice(8, 40)) > 0.12 && Math.min(...first.slice(8, 40)) < -0.1, `and stand out from the rest of it (${Math.max(...first.slice(8, 40)).toFixed(2)}, ${Math.min(...first.slice(8, 40)).toFixed(2)})`);
+// (In the time it takes to go 0.06 of the way: six of the hundred stretches.)
+assert.ok(J.JET_SPEED > 0.01 && J.JET_SPEED < 0.1, 'at no great pace');
+assert.ok(Math.abs(moved - 6) <= 1, `it streams out (${moved} stretches, not 6)`);
+assert.ok(Math.max(...first.slice(15, 60)) > 0.6 && Math.min(...first.slice(15, 60)) < -0.4, `knotted and uneven (${Math.max(...first.slice(15, 60)).toFixed(2)}, ${Math.min(...first.slice(15, 60)).toFixed(2)})`);
 
 /* ---- 5. bent */
 {
@@ -148,17 +174,17 @@ assert.ok(Math.max(...first.slice(8, 40)) > 0.12 && Math.min(...first.slice(8, 4
   const bent = draw(c).pixels;
   // Places along the jet going away, as the hole shows them.
   let [there, before] = [0, 0];
-  const PLACES = [1200, 1500, 1800, 2100];
+  const PLACES = [850, 1000, 1150, 1300];
   for (const far of PLACES) {
     assert.ok(HOLE.bendPoint(c, -a[0] * far, -a[1] * far, -a[2] * far, N, N), 'the hole bends that place');
     const [px, py] = [Math.floor(HOLE.spot.x), Math.floor(HOLE.spot.y)];
-    const lit = (pixels) => [-2, -1, 0, 1, 2].some((y) => [-2, -1, 0, 1, 2].some((x) => pixels[(py + y) * N + px + x] !== 0));
+    const lit = (pixels) => [-3, -2, -1, 0, 1, 2, 3].some((y) => [-3, -2, -1, 0, 1, 2, 3].some((x) => pixels[(py + y) * N + px + x] !== 0));
     if (lit(bent)) there += 1;
     if (lit(plain)) before += 1;
   }
   HOLE.grand.on = false;
   assert.ok(!same(plain, bent), 'the hole bends them');
-  assert.ok(there === PLACES.length && before === 0, `what is behind it is seen where the hole bends it to (${there} of ${PLACES.length} places; ${before} unbent)`);
+  assert.ok(there === PLACES.length && before <= 1, `what is behind it is seen where the hole bends it to (${there} of ${PLACES.length} places; ${before} unbent)`);
 }
 
 console.log('ok: active hearts (the jets)');
