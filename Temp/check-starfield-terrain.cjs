@@ -11,6 +11,8 @@
  *   WATER    each world's sea covers its own share of the surface
  *   BELTS    deserts in the dry belts: on three-belt worlds, more desert at 20-38 degrees than within 10 of the equator
  *   POLES    ice at the poles: frozen biomes over 60% beyond 72 degrees, under 5% within 20 of the equator
+ *   FLOES    where the sea's ice ends it breaks into floes: close to, hardly a point is ice beside water (not a field of dots),
+ *            and farther out its edge is broken, not a smooth line
  *   SHADOW   rain shadows: across a range, the downwind side is much drier than the upwind, more than across flat land
  *   LAPSE    height is colder: high tropical land is mostly snow or rock, low tropical land almost never
  *   CRATERS  airless worlds are cratered (their craters change much of the ground; air worlds have none)
@@ -79,6 +81,9 @@
  *   TOWNS       from far a town is one square of ground, 5 to 9% of them; close in small lights over 3 to 30% of it, and a lit
  *            square always keeps a light at the next size down; drawn by night at 1.006, TOWN_CELLS of light and no slab
  *            three rows tall over TOWN_RUN cells wide
+ *   GLINT       the sun on the sea is light on water, never a disc: short flat dashes with sea between them (no run over
+ *            GLINT_RUN cells, hardly a block of 4 by 3 all lit), thick in the middle and thinning out, longer than wide low down,
+ *            none of it on land or over cloud, the same from one frame to the next, and slowly changing
  *   COASTMATCH  a terrain camera at 1.01 and 1.003 over a coast, the ground standing up (raycast.ts): the sea lies flat where
  *            planet.ts has it, and level ground is met where the smooth sphere's ray meets it (COAST_SHARE each), as from orbit
  *   LODSEAM     heights.ts (raycast.ts's ground): coming down a 3% footprint step at a time the height never steps more than
@@ -146,6 +151,8 @@ const STARLIT_LEAST = 0.1;
 /** TOWNS: the cells of light six night views at 1.006 must show, and the widest a light three rows tall may be. */
 const TOWN_CELLS = 100;
 const TOWN_RUN = 8;
+/** GLINT: the longest dash, in cells. */
+const GLINT_RUN = 20;
 const CAMVIEW_GROUND = 0.3;
 const CAMVIEW_OFF = 2;
 /** SKY: the share of open-sky cells covered by day (and of stars kept at night); how much lighter the sky is at the horizon than overhead; the largest step in its strength between two heights 0.0025 radii apart, as a share of the whole. */
@@ -348,6 +355,56 @@ function claims(L) {
   claim('POLES', share(band.tropic) < 0.05, `ice within 20 degrees of the equator: ${(share(band.tropic) * 100).toFixed(1)}%`);
   claim('LAPSE', tropicHigh[1] > 30 && share(tropicHigh) > 0.5, `high tropical land snow or rock: ${(share(tropicHigh) * 100).toFixed(1)}% of ${tropicHigh[1]}`);
   claim('LAPSE', share(tropicLow) < 0.05, `low tropical land snow or rock: ${(share(tropicLow) * 100).toFixed(1)}%`);
+
+  // FLOES: 24 by 24 points about places on the ice's edge, close together (dots) and far apart (floes).
+  {
+    const ice = (w, x, y, z, h, jitter) => T.biomeAt(w, x, y, z, h, 0, jitter) === T.BIOME.SEA_ICE;
+    const grid = (w, [x, y, z], h, step) => {
+      const l = Math.hypot(x, z) || 1;
+      const east = [z / l, 0, -x / l];
+      const north = [-y * (x / l), l, -y * (z / l)];
+      let beside = 0;
+      for (let j = 0; j < 24; j += 1) {
+        let before = null;
+        for (let i = 0; i < 24; i += 1) {
+          const q = [0, 1, 2].map((k) => [x, y, z][k] + (east[k] * (i - 12) + north[k] * (j - 12)) * step);
+          const ql = Math.hypot(...q);
+          // (The jitter as a tile's points have it.)
+          const now = ice(w, q[0] / ql, q[1] / ql, q[2] / ql, h, T.BAYER4[(i & 3) + ((j & 3) << 2)]);
+          if (before !== null && before !== now) beside += 1;
+          before = now;
+        }
+      }
+      return beside / (24 * 23);
+    };
+    const spots = [];
+    for (const w of wet) {
+      let some = 0;
+      for (let n = 0; n < 3000 && some < 8; n += 1) {
+        const p = P(n);
+        const h = T.sample(w, ...p, 0.01, false);
+        if (h > -0.1) continue;
+        // The edge: a step along the meridian either way is ice at one end and water at the other.
+        const l = Math.hypot(p[0], p[2]) || 1;
+        const on = (d) => {
+          const q = [p[0] - p[1] * (p[0] / l) * d, p[1] + l * d, p[2] - p[1] * (p[2] / l) * d];
+          const ql = Math.hypot(...q);
+          return ice(w, q[0] / ql, q[1] / ql, q[2] / ql, h, 0.5);
+        };
+        if (on(-0.03) === on(0.03)) continue;
+        spots.push([w, p, h]);
+        some += 1;
+      }
+    }
+    const close = spots.map(([w, p, h]) => grid(w, p, h, 0.0006));
+    const wide = spots.map(([w, p, h]) => grid(w, p, h, 0.004));
+    const dots = close.reduce((sum, g) => sum + g, 0) / (spots.length || 1);
+    const broken = wide.reduce((sum, g) => sum + g, 0) / (spots.length || 1);
+    if (process.env.TERM_DEBUG) console.log('FLOES', spots.length, dots, broken);
+    claim('FLOES', spots.length >= 20, `too few places on the ice's edge (${spots.length})`);
+    claim('FLOES', dots < 0.12, `close to, ${(dots * 100).toFixed(1)}% of points are ice beside water`);
+    claim('FLOES', broken > 0.08, `the ice's edge is a smooth line (${(broken * 100).toFixed(1)}% of points beside the other)`);
+  }
 
   // SHADOW: along the wind, across mountain cells against across flat ones (each two cells either side), from the climate.
   {
@@ -2383,6 +2440,117 @@ function claims(L) {
     }
   }
   {
+    // GLINT: the sun on the sea, through a camera over the widest sea of a living world (no air, so its colours are exact).
+    const W = 480;
+    const H = 270;
+    let w = null;
+    for (const e of all) for (const b of e.bodies) if (w === null && b.kind !== 'gas' && b.kind !== 'anomaly' && T.makeWorld(b, e.suns[0]).kind === 'temperate') w = T.makeWorld(b, e.suns[0]);
+    const spots = T.fibonacci(1200);
+    const spot = (n) => [spots[n * 3], spots[n * 3 + 1], spots[n * 3 + 2]];
+    const land = [];
+    for (let n = 0; n < 1200; n += 1) if (T.sample(w, ...spot(n), 0.01, false) > 0) land.push(n);
+    const isLand = new Set(land);
+    /** The spot farthest from the spots of `from`. */
+    const widest = (from, of) => {
+      let best = 0;
+      let far = -1;
+      for (const n of of) {
+        const p = spot(n);
+        if (Math.abs(p[1]) > 0.6) continue;
+        let near = 9;
+        for (const m of from) near = Math.min(near, -(p[0] * spots[m * 3] + p[1] * spots[m * 3 + 1] + p[2] * spots[m * 3 + 2]));
+        if (near > far) {
+          far = near;
+          best = n;
+        }
+      }
+      return spot(best);
+    };
+    const wet = [...Array(1200).keys()].filter((n) => !isLand.has(n));
+    const open = widest(land, wet);
+    const inland = widest(wet, land);
+    const full = { cloud: new Float32Array(64).fill(3), storm: new Float32Array(64), rows: 8, cols: 8, sunAt: 0 };
+    /** The picture at `g` from `away`, the sun `deg` up ahead, at each of these moments. */
+    const seen = (g, away, deg, weather, ...clocks) => {
+      const cam = T.makeCamera(...g, 0, 1, 0, away, 0.00005);
+      for (let n = 0; n < 4; n += 1) T.cameraStep(cam, 1 / 60, 0.5);
+      const camera = T.cameraBasis(cam, { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0, dx: 0, dy: 0, dz: 0, fx: 0, fy: 0, fz: 0 });
+      const s = [0, 1, 2].map((c) => g[c] * Math.sin(deg * DEG) + cam.t[c] * Math.cos(deg * DEG));
+      const M = T.globeFrame(0.9, 0.2);
+      const ts = T.makeTerrainState();
+      const v = view({ cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: M[0] * s[0] + M[3] * s[1] + M[6] * s[2], ly: M[1] * s[0] + M[4] * s[1] + M[7] * s[2], lz: M[2] * s[0] + M[5] * s[1] + M[8] * s[2], spin: 0.9, tilt: 0.2, sun: palette.flavine, airHeight: 0, manmade: false, weather, bakeMs: 1e9, fovHalf: 0.5, camera });
+      const p = new Uint32Array(W * H);
+      for (let n = 0; n < 60; n += 1) {
+        const st = T.terrainDraw(ts, w, p, W, H, { ...v, clock: 1 + n });
+        if (st.wanted === 0 && st.baked === 0) break;
+      }
+      return clocks.map((clock) => {
+        p.fill(0);
+        T.terrainDraw(ts, w, p, W, H, { ...v, clock });
+        return Uint32Array.from(p);
+      });
+    };
+    const red = (c) => c & 255;
+    const [a, b, c] = seen(open, 1.003, 17, null, 100, 100 + 1 / 60, 106);
+    const lit = (p) => Array.from(p, (q) => (red(q) > 105 ? 1 : 0));
+    const A = lit(a);
+    const inks = new Set(Array.from(a).filter((q) => red(q) > 105));
+    let cells = 0;
+    let run = 0;
+    let slabs = 0;
+    let mx = 0;
+    let my = 0;
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0, r = 0; x < W; x += 1) {
+        const i = y * W + x;
+        r = A[i] ? r + 1 : 0;
+        run = Math.max(run, r);
+        if (!A[i]) continue;
+        cells += 1;
+        mx += x;
+        my += y;
+        if (x + 3 < W && y + 2 < H) {
+          let all12 = true;
+          for (let dy = 0; dy < 3 && all12; dy += 1) for (let dx = 0; dx < 4; dx += 1) if (!A[i + dy * W + dx]) all12 = false;
+          if (all12) slabs += 1;
+        }
+      }
+    }
+    mx /= cells;
+    my /= cells;
+    let vx = 0;
+    let vy = 0;
+    for (let i = 0; i < A.length; i += 1) {
+      if (!A[i]) continue;
+      vx += ((i % W) - mx) ** 2;
+      vy += (Math.floor(i / W) - my) ** 2;
+    }
+    const sx = Math.sqrt(vx / cells);
+    const sy = Math.sqrt(vy / cells);
+    const ring = [0, 0, 0].map(() => [0, 0]);
+    for (let i = 0; i < A.length; i += 1) {
+      const far = Math.hypot(((i % W) - mx) / sx, (Math.floor(i / W) - my) / sy);
+      const k = far < 0.8 ? 0 : far < 1.6 ? 1 : far < 2.4 ? 2 : -1;
+      if (k < 0) continue;
+      ring[k][0] += A[i];
+      ring[k][1] += 1;
+    }
+    const share = ring.map(([n, of]) => n / of);
+    const changed = (p) => {
+      const B = lit(p);
+      return B.reduce((n, v, i) => n + (v !== A[i] ? 1 : 0), 0) / cells;
+    };
+    const inkOf = (p) => p.reduce((n, q) => n + (inks.has(q) ? 1 : 0), 0);
+    const over = { cloud: inkOf(seen(open, 1.2, 40, full, 100)[0]), clear: inkOf(seen(open, 1.2, 40, null, 100)[0]), land: inkOf(seen(inland, 1.003, 17, null, 100)[0]) };
+    if (process.env.TERM_DEBUG) console.log('GLINT', JSON.stringify({ cells, run, slabs, sx, sy, share, next: changed(b), later: changed(c), inks: inks.size, over }));
+    claim('GLINT', cells > 250, `${cells} cells of the sea glint at 1.003 (wanted over 250)`);
+    claim('GLINT', run <= GLINT_RUN && slabs <= cells * 0.02, `the glint is a slab: a run of ${run} cells (at most ${GLINT_RUN}), ${slabs} blocks of 4 by 3 all lit`);
+    claim('GLINT', share[0] < 0.75 && share[0] > share[1] * 1.3 && share[1] > share[2] * 1.5 && share[2] < 0.15, `the glint does not thin out: ${share.map((s) => s.toFixed(2))} of it lit, from its middle out`);
+    claim('GLINT', sy > sx * 1.5, `low down the glint is no longer than it is wide (${sy.toFixed(1)} by ${sx.toFixed(1)})`);
+    claim('GLINT', changed(b) < 0.03 && changed(c) > 0.15, `the glint flickers or stands still: ${changed(b).toFixed(3)} of it changed in a frame, ${changed(c).toFixed(3)} in 6 seconds`);
+    claim('GLINT', over.clear > 100 && over.cloud === 0 && over.land < over.clear * 0.01, `glints over cloud or land: ${over.cloud} and ${over.land} (${over.clear} with the sky clear)`);
+  }
+  {
     // MEET (T7 SPEED): in a browser a world met for the first time is made a slice a frame, not all in the frame it is first
     // drawn: null till it is whole, then the very world and tiles the checks get at once. (A made-up clock: each reading of
     // it a millisecond later, so nothing here hangs on the machine's speed.)
@@ -2619,6 +2787,16 @@ const MUTATIONS = [
   { name: "another sun over a still view left for later", file: 'rest.js', from: /if \(sun > 0.06\)/, to: 'if (sun > 1e9)', red: ['REST'] },
   { name: 'a still view never at rest', file: 'rest.js', from: /r\.still < 3/, to: 'r.still < 3e9', red: ['REST'] },
   { name: 'a view left coarse after a fast move', file: 'rest.js', from: /r\.fast = 0;/, to: '', red: ['REST'] },
+  // The sea's ice.
+  { name: "the sea's ice a field of dots at its edge", file: 'biome.js', from: /warm < FLOES [*] floesAt[(]w, x, y, z[)]/, to: 't < -15', red: ['FLOES'] },
+  { name: "the sea's ice ending in a smooth line", file: 'biome.js', from: /FLOES [*] floesAt[(]w, x, y, z[)]/, to: 'FLOES * 0', red: ['FLOES'] },
+  // The sun on the sea.
+  { name: 'the sun on the sea a solid disc again', file: 'globe.js', from: /const turned = [(]now < was/, to: 'const turned = true ? 0 : (now < was', red: ['GLINT'] },
+  { name: 'the glint all of one thickness', file: 'globe.js', from: /\) - 1\) \* GLINT_THIN\)/, to: ') - 1) * GLINT_THIN) > 0.1 ? 0.3 : 0', red: ['GLINT'] },
+  { name: 'the glint drawn over clouds', file: 'globe.js', from: /if \(cl && \(cvL/, to: 'if (false && (cvL', red: ['GLINT'] },
+  { name: 'the glint flickering', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 8', red: ['GLINT'] },
+  { name: 'the glint never moving', file: 'globe.js', from: /now\.clock \* RIPPLE_SLOW/, to: 'now.clock * 0', red: ['GLINT'] },
+  { name: "the whole sea alight", file: 'globe.js', from: /let gl = 0;/, to: 'let gl = 0.5;', red: ['GLINT'] },
   // T6 TOWNS: the lights of life close in.
   { name: 'a town close in still one great slab of light', file: 'globe.js', from: /if \(!\(halvings > 0\)\)/, to: 'if (true)', red: ['TOWNS'] },
   { name: 'a town close in thinned out to one light', file: 'globe.js', from: /if \(lit === 0\) \{\s*const own/, to: 'if (lit === 0 && false) { const own', red: ['TOWNS'] },

@@ -287,6 +287,11 @@ export const BIOME_FOOTPRINT = 0.004;
 const JITTER_HEAT = 2.5;
 const JITTER_WET = 0.05;
 
+/** The sea's ice breaks up over these degrees either way: floes and leads of the world's own, not the jitter's dots (close to, each a # on the water). */
+const FLOES = 3;
+const floesAt = (w: World, x: number, y: number, z: number): number =>
+  0.8 * snoise(w.hillNoise, x * 60 + 4.2, y * 60 - 8.8, z * 60 + 1.7) + 0.4 * snoise(w.ridgeNoise, x * 230 - 6.1, y * 230 + 2.9, z * 230 + 7.4);
+
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
  * size of `sample`'s slope times RELIEF), with `jitter` 0 to 1 (the ground-tied dither there; 0.5 for none). Reads the plate
@@ -310,7 +315,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   }
 
   if (w.hasSea && h < 0) {
-    if (t < -15) return BIOME.SEA_ICE;
+    const warm = CLIMATE[0] + 15;
+    if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) return BIOME.SEA_ICE;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;
     return h > -0.45 ? BIOME.SEA : BIOME.DEEP;
   }

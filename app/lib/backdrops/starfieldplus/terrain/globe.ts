@@ -8,7 +8,7 @@
  * 7 to 110 ms a frame on SERVER). Then:
  * - LIGHT across the relief: the ground's normal from its slope (the relief made taller the farther out, so ranges read
  *   from orbit), its sun's light on it in five tones of its biome (`palette.ts`), dithered between them;
- * - SEAS that glint where the sun's reflection falls (a short dithered streak of bright cells), flat, coloured by depth;
+ * - SEAS that glint where the sun's reflection falls (short flat dashes of light, as the ripples turn), flat, coloured by depth;
  * - the AIR (`atmosphere.ts`): a rim against space on the sunny side, haze thickening toward the limb, a warm band where
  *   day turns to night, all from its own air table; airless worlds have a crisp edge;
  * - NIGHT: the dark side dim in its biomes' darkest tones, lava glowing, and with MAN-MADE on the lights of life along
@@ -748,6 +748,38 @@ for (let b = 0; b < BIOMES; b += 1) {
   GLOW_OF[b] = GLOWS.has(b) ? 1 : 0;
 }
 
+/**
+ * THE SUN ON THE SEA: light on water, never a disc. A sample keeps how much of the sea there glints (GLINT_MOST where the
+ * sun's reflection falls, thinning out with the slope a wave would need to catch it); a cell of it is lit where its own
+ * ripple, or one of the two on its left, is turned the sun's way just now, so the light is short flat dashes. The ripples
+ * are the sea's own (a hash of where they are, about a cell and a half wide from wherever they are seen) and turn slowly.
+ */
+const GLINT_MOST = 0.72;
+const GLINT_THIN = 185;
+const GLINT_LEAST = 0.025;
+/** Of the lit, the brightest (this share of the share: many in the middle, next to none at the edge), and how many more are a sheen. */
+const GLINT_BRIGHT = 0.8;
+const GLINT_SHEEN = 2;
+const RIPPLE_WIDE = 1.1;
+/** How fast a ripple turns (turns a second). */
+const RIPPLE_SLOW = 0.025;
+
+/** The last two ripples of the block before, on each of its rows (scratch: more than a block's rows, SN). */
+const RAN = new Int32Array(16);
+const RAN_2 = new Int32Array(16);
+
+/**
+ * How far the ripple at a place (in ripples, RIPPLE_FROM added so none is below nought) is from turned the sun's way: 0 to
+ * 65535, evenly. `time` in 65536ths of a turn (whole numbers throughout: this is asked of every cell of the glint).
+ */
+const RIPPLE_FROM = 8388608;
+const RIPPLE_SHARE = 3 / 65536;
+function rippleAt(x: number, y: number, z: number, time: number): number {
+  const at = hash32(x | 0, y | 0, z | 0);
+  const way = ((at >>> 16) + (Math.imul(time, 180 + (at & 127)) >>> 8)) & 65535;
+  return way < 32768 ? way * 2 : 131071 - way * 2;
+}
+
 /** Two pixels blended, `t` (0 to 1) of the way to the second: integer arithmetic, for the cell loop. */
 function blend(from: number, to: number, t: number): number {
   const k = t <= 0 ? 0 : t >= 1 ? 256 : (t * 256) | 0;
@@ -777,7 +809,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const black = pixel(0, 0, 0);
   const white = v.palette.white ?? pixel(255, 255, 255);
   const glint = mix(white, v.sun, 0.3);
-  const glintSoft = mix(mix(white, v.sun, 0.3), pal[BIOME.SEA * TONES + 3], 0.45);
+  const glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
+  const glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
+  const rippleTime = (now.clock * RIPPLE_SLOW * 65536) | 0;
   const lightOn = mix(v.palette.flavine ?? white, white, 0.35);
   const lightDim = mix(lightOn, black, 0.45);
   const cloudLit = mix(v.colour, white, 0.8);
@@ -1218,7 +1252,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const gy = Ly - dy;
           const gz = Lz - dz;
           const gn = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
-          gl = (hx * gx + hy * gy + hz * gz) / gn;
+          gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
+          if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
       } else {
         // LAND: the normal from the slope (the relief drawn taller from far out), its light and shade made stronger than the
@@ -1568,6 +1603,94 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
   };
 
+  /** The glints of a block's sea, laid over it once it is drawn: where `general` shows sea by day, its ripples' light and the sheen between. */
+  const glintNumbers = { GW, SN, width, weather, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, skyOf: air.sky, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4, SEA_OF };
+  loosen('glint', glintNumbers);
+  const glintBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+    const { GW, SN, width, weather, glint, glintSoft, glintFaint, rippleTime, dusk, duskK, thick, skyOf, sGlint, sMu, sCloud, sPart, sQx, sQy, sQz, sBiome, BAYER4, SEA_OF } = glintNumbers;
+    const s10 = s00 + 1;
+    const s01 = s00 + GW;
+    const s11 = s01 + 1;
+    const gl00 = sGlint[s00], gl10 = sGlint[s10], gl01 = sGlint[s01], gl11 = sGlint[s11];
+    const mu00 = sMu[s00], mu10 = sMu[s10], mu01 = sMu[s01], mu11 = sMu[s11];
+    const cl = weather !== null;
+    const cv00 = sCloud[s00], cv10 = sCloud[s10], cv01 = sCloud[s01], cv11 = sCloud[s11];
+    const k00 = SEA_OF[sBiome[s00]], k10 = SEA_OF[sBiome[s10]], k01 = SEA_OF[sBiome[s01]], k11 = SEA_OF[sBiome[s11]];
+    const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
+    const hazed = part >= 0.04;
+    const sky = skyOf[airBin((mu00 + mu10 + mu01 + mu11) * 0.25)];
+    const bright = hazed ? blend(glint, sky, part) : glint;
+    const soft = hazed ? blend(glintSoft, sky, part) : glintSoft;
+    const faint = hazed ? blend(glintFaint, sky, part) : glintFaint;
+    // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
+    const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
+    const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
+    const per = 1 << (31 - Math.clz32(want < 1 ? 1 : want > 4e6 ? 4e6 : want));
+    const perSN = 1 / SN;
+    const px = dx * per * perSN, py = dy * per * perSN, pz = dz * per * perSN;
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) * perSN;
+      const gL = gl00 + (gl01 - gl00) * fv;
+      const gR = gl10 + (gl11 - gl10) * fv;
+      if (gL <= GLINT_LEAST && gR <= GLINT_LEAST) {
+        RAN[y - ys] = RAN_2[y - ys] = 65535;
+        continue;
+      }
+      const muL = mu00 + (mu01 - mu00) * fv;
+      const muR = mu10 + (mu11 - mu10) * fv;
+      const cvL = cv00 + (cv01 - cv00) * fv;
+      const cvR = cv10 + (cv11 - cv10) * fv;
+      let x3 = (sQx[s00] + (sQx[s01] - sQx[s00]) * fv) * per + RIPPLE_FROM;
+      let y3 = (sQy[s00] + (sQy[s01] - sQy[s00]) * fv) * per + RIPPLE_FROM;
+      let z3 = (sQz[s00] + (sQz[s01] - sQz[s00]) * fv) * per + RIPPLE_FROM;
+      // (The two on the left: the block before's.)
+      let was = RAN[y - ys];
+      let was2 = RAN_2[y - ys];
+      let i = y * width + xs;
+      for (let x = xs; x <= xe; x += 1, i += 1, x3 += px, y3 += py, z3 += pz) {
+        const now = rippleAt(x3, y3, z3, rippleTime);
+        // (The three's chances of it: a third of the share each.)
+        const turned = (now < was ? (now < was2 ? now : was2) : was < was2 ? was : was2) * RIPPLE_SHARE;
+        was2 = was;
+        was = now;
+        const fu = (x - xs) * perSN;
+        const g = gL + (gR - gL) * fu;
+        if (g <= GLINT_LEAST) continue;
+        if (turned >= g * GLINT_SHEEN) continue;
+        const bayer = BAYER4[(x & 3) + ((y & 3) << 2)];
+        if (cl && (cvL + (cvR - cvL) * fu) * 4.5 > bayer) continue;
+        if ((fu > bayer ? (fv > 1 - bayer ? k11 : k10) : fv > 1 - bayer ? k01 : k00) === 0) continue;
+        const mu = muL + (muR - muL) * fu;
+        if (bayer > (mu - NIGHT_TO) / NIGHT_SPAN) continue;
+        let c = turned < g ? (turned < g * g * GLINT_BRIGHT ? bright : soft) : faint;
+        if (thick > 0 && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
+        pixels[i] = c;
+      }
+      RAN[y - ys] = was;
+      RAN_2[y - ys] = was2;
+    }
+  };
+  /** The same for one cell of the sea (coloured `c`), where the cells go one by one. */
+  const glintOn = (c: number, s00: number, fu: number, fv: number, g: number): number => {
+    const s10 = s00 + 1;
+    const s01 = s00 + GW;
+    const s11 = s01 + 1;
+    const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
+    const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
+    const per = 1 << (31 - Math.clz32(want < 1 ? 1 : want > 4e6 ? 4e6 : want));
+    const w00 = (1 - fu) * (1 - fv);
+    const w10 = fu * (1 - fv);
+    const w01 = (1 - fu) * fv;
+    const w11 = fu * fv;
+    const x = (sQx[s00] * w00 + sQx[s10] * w10 + sQx[s01] * w01 + sQx[s11] * w11) * per + RIPPLE_FROM;
+    const y = (sQy[s00] * w00 + sQy[s10] * w10 + sQy[s01] * w01 + sQy[s11] * w11) * per + RIPPLE_FROM;
+    const z = (sQz[s00] * w00 + sQz[s10] * w10 + sQz[s01] * w01 + sQz[s11] * w11) * per + RIPPLE_FROM;
+    const step = per / SN;
+    const turned = RIPPLE_SHARE * Math.min(rippleAt(x, y, z, rippleTime), rippleAt(x - dx * step, y - dy * step, z - dz * step, rippleTime), rippleAt(x - 2 * dx * step, y - 2 * dy * step, z - 2 * dz * step, rippleTime));
+    if (turned >= g * GLINT_SHEEN) return c;
+    return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
+  };
+
   /** A cell of the disc, the whole way: blended from its four samples (s00 the top left one; fu, fv across them). */
   const general = (x: number, y: number, s00: number, fu: number, fv: number): void => {
     const bayer = screenBayer(x, y);
@@ -1639,8 +1762,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
         c = pal[biome * TONES + tone];
         const g = sGlint[s00] * w00 + sGlint[s10] * w10 + sGlint[s01] * w01 + sGlint[s11] * w11;
-        if (g > 0.9975) c = glint;
-        else if (g > 0.991 && bayer < (g - 0.991) / 0.0065) c = glintSoft;
+        if (g > GLINT_LEAST) c = glintOn(c, s00, fu, fv, g);
       } else {
         let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
         if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -1665,10 +1787,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const down = Math.hypot(sQx[s + GW] - sQx[s], sQy[s + GW] - sQy[s], sQz[s + GW] - sQz[s]);
     return Math.sqrt(across * down) / SN;
   };
-  const generalNumbers = { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim };
+  const generalNumbers = { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim };
   loosen('general', generalNumbers);
   const generalBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
-    const { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, glint, glintSoft, lightOn, lightDim } = generalNumbers;
+    const { GW, SN, width, weather, thick, duskK, dusk, pal, nightPal, starPal, starIn, skyOf, binOf, manmade, BAYER4, SEA_OF, TONES, CLOUD_LIT, NIGHT_TO, NIGHT_SPAN, DUSK_HALF, stormCol, cloudNight, cloudLit, cloudDusk, cloudShade, lightOn, lightDim } = generalNumbers;
     const s10 = s00 + 1;
     const s01 = s00 + GW;
     const s11 = s01 + 1;
@@ -1677,7 +1799,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const cl = weather !== null;
     const cv00 = sCloud[s00], cv10 = sCloud[s10], cv01 = sCloud[s01], cv11 = sCloud[s11];
     const st00 = sStorm[s00], st10 = sStorm[s10], st01 = sStorm[s01], st11 = sStorm[s11];
-    const gl00 = sGlint[s00], gl10 = sGlint[s10], gl01 = sGlint[s01], gl11 = sGlint[s11];
     const h00 = sH[s00], h10 = sH[s10], h01 = sH[s01], h11 = sH[s11];
     const tv00 = sTv[s00], tv10 = sTv[s10], tv01 = sTv[s01], tv11 = sTv[s11];
     const b00 = sBiome[s00], b10 = sBiome[s10], b01 = sBiome[s01], b11 = sBiome[s11];
@@ -1788,9 +1909,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           if (sea === 1) {
             const tone = tv < 0 ? 0 : tv >= 3 ? 3 : tv | 0;
             c = pal[biome * TONES + tone];
-            const g = (gl00 * (1 - fu) + gl10 * fu) * gv + (gl01 * (1 - fu) + gl11 * fu) * fv;
-            if (g > 0.9975) c = glint;
-            else if (g > 0.991 && bayer < (g - 0.991) / 0.0065) c = glintSoft;
           } else {
             let tone = tv < 0 ? 0 : tv >= 4 ? 4 : tv | 0;
             if (GLOW_OF[biome] === 1 && tone < 2) tone = 2;
@@ -1908,10 +2026,10 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
     }
   };
-  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
+  const blockNumbers = { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep };
   loosen('block', blockNumbers);
   const blockRow = (bj: number): void => {
-    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sGlint, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
+    const { GW, SN, perSN, x0, y0, x1, y1, width, skyIn, cx, cy, r, viaCam, rayOn, weather, air, pal, nightPal, starPal, starIn, deckIn, cloudLit, cloudNight, stormCol, reach2, camK, sMu, sTv, sCloud, sStorm, sPart, sBiome, sHit, SEA_OF, GLOW_OF, BAYER4, TONES, TONE_INK, CLOUD_LIT, CLOUD_DARK, STORM_LIT, SOLID, DAY_LEAST, NIGHT_TO, DUSK_HALF, STARS, OFF, crisp, CRISP_OF, CRISP_STEEP, sSteep } = blockNumbers;
     let cells = 0;
     const ys = y0 + bj * SN;
     const ye = Math.min(ys + SN - 1, y1);
@@ -2006,7 +2124,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const k10 = SEA_OF[sBiome[s10]];
       const k01 = SEA_OF[sBiome[s01]];
       const k11 = SEA_OF[sBiome[s11]];
-      const dull = (k00 === 0 || sGlint[s00] < 0.991) && (k10 === 0 || sGlint[s10] < 0.991) && (k01 === 0 || sGlint[s01] < 0.991) && (k11 === 0 || sGlint[s11] < 0.991);
       if (crisp > 0 && clear && day && sSteep[s00] > -8 && sSteep[s10] > -8 && sSteep[s01] > -8 && sSteep[s11] > -8) {
         const of = CRISP_OF[b00] | CRISP_OF[sBiome[s10]] | CRISP_OF[sBiome[s01]] | CRISP_OF[sBiome[s11]];
         if (of === 1 || (of === 0 && (sSteep[s00] > CRISP_STEEP || sSteep[s11] > CRISP_STEEP))) {
@@ -2014,7 +2131,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           continue;
         }
       }
-      if (!plain && clear && day && dull) {
+      if (!plain && clear && day) {
         // T7 SPEED: a clear day's block of more than one biome (a coast, a treeline): the biome picked by the dither and
         // its tone as `general` has them, with the block's own haze.
         const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
@@ -2056,7 +2173,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             pixels[i + x] = hazed ? blend(c, sky, part) : c;
           }
         }
-      } else if ((plain || fair) && day && (k00 === 0 || dull)) {
+      } else if ((plain || fair) && day) {
         // A plain day block: the tone blended across it, this cell's dither, the haze.
         const row = b00 * TONES;
         const most = SEA_OF[b00] === 1 ? 3 : 4;
@@ -2168,7 +2285,30 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     drawn += cells;
   };
-  for (let bj = 0; bj < GH - 1; bj += 1) blockRow(bj);
+  /** The glints over a row of blocks, drawn: on the whole ones (a block at the horizon or the limb has its own, cell by cell). */
+  const glintRow = (bj: number): void => {
+    const ys = y0 + bj * SN;
+    const ye = Math.min(ys + SN - 1, y1);
+    let last = -2;
+    for (let bi = 0; bi < GW - 1; bi += 1) {
+      const s00 = bj * GW + bi;
+      const s01 = s00 + GW;
+      if (!(sGlint[s00] > GLINT_LEAST || sGlint[s00 + 1] > GLINT_LEAST || sGlint[s01] > GLINT_LEAST || sGlint[s01 + 1] > GLINT_LEAST)) continue;
+      if (sBiome[s00] === OFF || sBiome[s00 + 1] === OFF || sBiome[s01] === OFF || sBiome[s01 + 1] === OFF) continue;
+      if (!(viaCam ? sHit[s00] + sHit[s00 + 1] + sHit[s01] + sHit[s01 + 1] === 4 : qOf(bi, bj) < 1 && qOf(bi + 1, bj) < 1 && qOf(bi, bj + 1) < 1 && qOf(bi + 1, bj + 1) < 1)) continue;
+      if (last !== bi - 1) {
+        RAN.fill(65535);
+        RAN_2.fill(65535);
+      }
+      last = bi;
+      const xs = x0 + bi * SN;
+      glintBlock(xs, Math.min(xs + SN - 1, x1), ys, ye, s00);
+    }
+  };
+  for (let bj = 0; bj < GH - 1; bj += 1) {
+    blockRow(bj);
+    glintRow(bj);
+  }
   if (warmed < WARMS * WARM_EVERY && !warming && width * height > BIG_SCREEN) warmUp(ts, w, now);
   return { cells: drawn, baked, tiles: wt.count, wanted: wt.wanted.length + wt.stale.length + (wt.rivers.baked ? 0 : 1), deepest };
 }
