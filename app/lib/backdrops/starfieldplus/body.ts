@@ -316,6 +316,16 @@ const HOLE_FAR = 500;
 const HAZE_OF = 2;
 /** On a machine with no time for more, this share of the grains (each for more). */
 const CARE_LEAST = 0.5;
+/**
+ * Close round the giant hole the haze is thin, so the hole's own disc is seen, and which side of it is the brighter: at the
+ * dark's edge this much of it, all of it again this many times the dark's own width out (never more than so far, an angle).
+ * All that only of a hole of some size in the picture (cells).
+ */
+const CLEAR_LEAST = 0.2;
+const CLEAR_OUT = 2.4;
+const CLEAR_MOST = 0.4;
+const CLEAR_FROM = 14;
+const CLEAR_FULL = 50;
 
 /** A grain's second picture, on the far side of the giant hole. */
 function twinArc(pixels: Uint32Array, w: number, h: number, camera: Camera, x: number, y: number, z: number, share: number, ink: number, ground: number, much: number, tw: number, hw: number, near: number): void {
@@ -620,6 +630,22 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
     const m = thick[t];
     const shade = m > HAZE_FROM ? gain * Math.sqrt(m - HAZE_FROM) - HAZE_LESS : 0;
     thick[t] = shade > 0 ? shade : -1;
+  }
+  if (bend > 0 && grand.front) {
+    const big = Math.min(1, Math.max(0, (focal * Math.tan(Math.min(1.5, grand.edge)) - CLEAR_FROM) / (CLEAR_FULL - CLEAR_FROM)));
+    const clear = (1 - CLEAR_LEAST) * big * bend * (1 - outside);
+    const atEdge = Math.cos(grand.edge);
+    const out = Math.cos(Math.min(Math.PI, grand.edge + Math.min(CLEAR_MOST, grand.edge * CLEAR_OUT)));
+    const [ahead, right, up] = [ex * fx + ey * fy + ez * fz, ex * camera.rx + ey * camera.ry + ez * camera.rz, ex * camera.ux + ey * camera.uy + ez * camera.uz];
+    for (let t = 0; clear > 0 && t < tw * th; t += 1) {
+      if (thick[t] <= 0) continue;
+      const x = ((t % tw) + 0.5) * TILE - halfW;
+      const y = (((t / tw) | 0) + 0.5) * TILE - halfH;
+      const cos = (ahead * focal + right * x - up * y) / Math.sqrt(x * x + y * y + focal * focal);
+      if (cos <= out) continue;
+      const k = Math.min(1, (cos - out) / (atEdge - out));
+      thick[t] *= 1 - clear * k * k * (3 - 2 * k);
+    }
   }
   for (let t = 0; t < hw * hh; t += 1) {
     // The mean colour of its grains, with most of the grey in it taken out and brought up to full.

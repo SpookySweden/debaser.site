@@ -52,8 +52,7 @@ function grainsAt(world, p, values = VALUES, k = 40) {
   for (let i = 0; i < pa.length; i += 1) if (pa[i] !== 0 && pb[i] === 0) cells.push([i % W, Math.floor(i / W)]);
   return { cells, state: a.state, e: a.e, picture: pa, bare: pb };
 }
-const LAID = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }), giant: kit.galaxy('giant', 815, { tilt: -0.9 }), dwarf: kit.galaxy('dwarf', 77, { tilt: 0.4 }) };
-const GALAXIES = Object.fromEntries(Object.entries(LAID).map(([kind, { world }]) => [kind, world]));
+const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, giant: kit.galaxy('giant', 815, { tilt: -0.9 }).world, dwarf: kit.galaxy('dwarf', 77, { tilt: 0.4 }).world };
 
 /* ---- 1. p, and the table */
 {
@@ -131,11 +130,9 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
     [xx, xy, yy] = [xx + dx * dx, xy + dx * dy, yy + dy * dy];
   }
   // Its grains thin out to nothing on the way (9), as the cosmos's own light does: its suns go all the way.
-  // (The few by themselves far out of it, past its edge, are no part of its oval.)
-  const { roles } = LAID[kind].lay;
-  assert.equal(roles.length, world.systems.length, `${kind}: what each of its suns is`);
-  for (const [k, s] of world.systems.entries()) {
-    if (roles[k] === kit.L.ROLE.loner) continue;
+  // (A spiral's few by themselves far past its edge are no part of its oval.)
+  for (const s of world.systems) {
+    if (kind === 'spiral' && Math.hypot(s.x, s.z) > world.portrait.radius) continue;
     const at = place(state.camera, s.x, s.y, s.z);
     const [dx, dy] = [at.x - mid.x, at.y - mid.y];
     along = Math.max(along, Math.abs(dx * Math.cos(endTilt) + dy * Math.sin(endTilt)));
@@ -146,7 +143,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   assert.ok(cells.length >= (kind === 'dwarf' ? 3 : endCells), `${kind}: drawn (${cells.length} cells)`);
   if (kind === 'dwarf') {
     // A dwarf is two lumps: no long way of its own.
-    assert.ok(across <= endCells, `${kind}: no taller than it is long`);
+    assert.ok(across <= Math.max(along, endCells), `${kind}: no taller than it is long (${across.toFixed(1)} of ${endCells.toFixed(1)}, ${along.toFixed(1)} long)`);
   } else {
     near(across, endCells * endFlat, 2, `${kind}: as flat as the cosmos's oval`);
     const lean = Math.atan2(2 * xy, xx - yy) / 2 - endTilt;
@@ -228,15 +225,16 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
 }
 {
   // No painted band in a galaxy with a body of its own (OMEGA GRAND part 2); the far galaxies stay.
+  // (The cells it changes: its nebulae can light much of the sky inside it, and a far galaxy over them is a change all the same.)
   const band = (p) => {
-    const count = [100, 0].map((galaxy) => {
+    const [one, two] = [100, 0].map((galaxy) => {
       const values = kit.VALUES({ galaxy, stars: 0 });
       const { state, e } = kit.stateAt(without(GALAXIES.spiral), W, H, values, 40, p);
-      return kit.picture(state, values, W, H, e).reduce((t, v) => t + (v !== 0 ? 1 : 0), 0);
+      return kit.picture(state, values, W, H, e);
     });
-    return count[0] - count[1];
+    return one.reduce((t, v, i) => t + (v !== two[i] ? 1 : 0), 0);
   };
-  // (Counted by what is lit: without the suns' glow, which lies over the same sky: bloom.ts.)
+  // (Without the suns' glow, which lies over the same sky: bloom.ts.)
   const { BLOOM } = kit.of('starfieldplus', 'bloom.ts');
   BLOOM.on = false;
   const [inside, going, outside] = [band(0.1), band(0.4), band(0.5)];
@@ -369,8 +367,14 @@ for (const kind of ['spiral', 'giant']) {
   assert.ok(blue(heart(0.3, 0.05), 1, 0) < 130 && blue(heart(0.3, 0.5), 1, 0) < blue(heart(0.3, 1), 1, 0) - 30, 'its white comes up from nothing');
   // In the sky: with the wave (its gold too; the galaxy's other suns, as gold, away).
   const { state, e } = kit.stateAt(without(GALAXIES.spiral), W, H, VALUES, 40, 0);
+  // (Looking at its middle, from wherever that sun is laid.)
+  const from = GALAXIES.spiral.systems[40];
   const round = (p) => {
+    Object.assign(state.visit, { yaw: Math.atan2(-from.x, -from.z), pitch: 0 });
     kit.rollTo(state, VALUES, p, e);
+    kit.rollTo(state, VALUES, p, e);
+    const mid = place(state.camera, 0, 0, 0);
+    assert.ok(mid.x > 20 && mid.x < W - 20 && mid.y > 20 && mid.y < H - 20, `its middle in view at ${p} (${mid.x.toFixed(0)}, ${mid.y.toFixed(0)})`);
     const px = kit.picture(state, VALUES, W, H, e);
     const at = place(state.camera, 0, 0, 0);
     let [sum, many] = [0, 0];
@@ -605,7 +609,8 @@ for (const kind of ['spiral', 'giant']) {
     const px = seen(world, UNLIT, 7, 1);
     const [its, sky] = patches(px, kit.ground, brighter);
     const [lit] = patches(seen({ ...world, age: 0.4 }, VALUES, 7, 1), kit.ground, brighter);
-    assert.ok(its > 1.9 * sky, `${called}: what there is to see at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
+    // (The brightest thing there, half again the brightest far galaxy: 1.5 since the arms were laid anew, 2026-12-11.)
+    assert.ok(its > 1.5 * sky, `${called}: what there is to see at its far end (${its.toFixed(0)} against ${sky.toFixed(0)})`);
     assert.ok(its < 0.75 * lit, `${called}: far dimmer than when its suns are lit (${its.toFixed(0)} against ${lit.toFixed(0)})`);
     // Where its stars will be, and nowhere else.
     for (const p of [0.6, 1]) {

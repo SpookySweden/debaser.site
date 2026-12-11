@@ -622,6 +622,10 @@ const rolledOut = (state, values, env, most = 80) => {
   // (The galaxies round it, seen from just outside, are section 3's: left out of these pictures.)
   const { from } = O.AROUND;
   O.AROUND.from = 2;
+  // (A hole drawn grand sheds detail where its pictures are slow, by the clock: which of the two plays is quicker is no matter here.)
+  const { CARE } = require(path.join(OUT, 'starfieldplus/grand.js'));
+  const care = CARE.on;
+  CARE.on = false;
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -645,6 +649,7 @@ const rolledOut = (state, values, env, most = 80) => {
     () => plain,
   );
   O.AROUND.from = from;
+  CARE.on = care;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
   passed += 1;

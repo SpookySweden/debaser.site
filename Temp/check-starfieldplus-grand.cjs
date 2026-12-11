@@ -303,14 +303,30 @@ const ahead = (far) => {
   const past = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 4, g.hy - e * 3.05);
   ok(over > past * 3 && over > 10000, `DISC: its far half is lifted over the top (${over} of light there, ${past} in the sky past it)`);
   const under = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6);
-  ok(under > over * 0.5, `DISC: and it goes by in front and under (${under})`);
-  // (Its own light, without what the suns near it give the sky round them: bloom.ts.)
+  // (Its own light, over what else there is in the sky there: its galaxy's body, and what the suns near it give: bloom.ts.)
   const { BLOOM } = require(path.join(OUT, 'starfieldplus/bloom.js'));
   BLOOM.on = false;
-  const own = picture(state);
+  const own = picture(state, V, false);
+  const drawGrand = G.drawGrand;
+  G.drawGrand = () => {};
+  const bare = picture(state, V, false);
+  G.drawGrand = drawGrand;
   BLOOM.on = true;
-  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e, own);
-  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e, own);
+  const more = own.map((p, i) => Math.max(0, light(p) - light(bare[i])));
+  const sides = (of, lit) => [-1, 1].map((side) => {
+    let all = 0;
+    for (let y = Math.floor(g.hy - e); y < g.hy + e; y += 1) for (let x = Math.floor(e * 1.1); x < e * 3; x += 1) all += lit(of[y * W + Math.floor(g.hx + side * x)]);
+    return all;
+  });
+  const [left, right] = sides(more, (p) => p);
+  // (Its own light under the dark against over it: the galaxy's haze is no part of it.)
+  const ownOf = (x0, x1, y0, y1) => {
+    let all = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += more[y * W + x];
+    return all;
+  };
+  const [ownOver, ownUnder] = [ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 2, g.hy - e * 1.05), ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6)];
+  ok(ownUnder > ownOver * 0.5, `DISC: and it goes by in front and under (${ownUnder} of its own light there, ${ownOver} over the top; ${under} in all)`);
   ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
@@ -584,6 +600,7 @@ const ahead = (far) => {
     Object.assign(s.visit, { arrive: 1, pitch: -0.32, yaw: 0.8 });
     step(s, 1);
     const most = ST.zoomMost(s, s.visit, V);
+    /** How bright a cell is, all in all, round its dark (which is smaller the farther out), as far out as twice its width again. */
     const bright = (p) => {
       const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
       Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
@@ -594,9 +611,16 @@ const ahead = (far) => {
       const d = [g.x - c.x, g.y - c.y, g.z - c.z];
       const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
       const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
-      let sum = 0;
-      for (let j = -30; j <= 30; j += 1) for (let i = -30; i <= 30; i += 1) sum += light(px[Math.floor(y + j) * W + Math.floor(x + i)]);
-      return sum;
+      const edge = c.focal * Math.tan(G.grand.edge);
+      let [sum, cells] = [0, 0];
+      for (let j = Math.floor(y - edge * 3); j <= y + edge * 3; j += 1) {
+        for (let i = Math.floor(x - edge * 3); i <= x + edge * 3; i += 1) {
+          const out = Math.hypot(i - x, j - y) / edge;
+          if (out < 1.05 || out > 3 || i < 0 || i >= W || j < 0 || j >= H) continue;
+          [sum, cells] = [sum + light(px[j * W + i]), cells + 1];
+        }
+      }
+      return sum / cells;
     };
     const way = [0.18, 0.19, 0.2, 0.205, 0.21, 0.22, 0.23, 0.25, 0.27, 0.3];
     const lit = way.map(bright);

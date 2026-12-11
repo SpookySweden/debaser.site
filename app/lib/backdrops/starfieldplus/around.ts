@@ -318,6 +318,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       const r = at3.r;
       if (!place(camera, w, h, at3.p, at3.q, at3.n)) continue;
       inFront = put.past <= 0;
+      // (None of it still out of the disc's plane across the dark itself.)
+      if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
       const [x0, y0] = [put.x, put.y];
       if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) continue;
       const light = g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
