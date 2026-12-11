@@ -210,13 +210,15 @@ async function journey(browser, what) {
   console.log(`\n${what.toUpperCase()}: ${target === null ? 'nothing of the kind on the screen' : target.words}`);
   if (target === null) return;
   const context = await browser.newContext({ viewport: { width: WIDE, height: TALL } });
-  await context.addInitScript(([id, html]) => {
+  await context.addInitScript(() => {
     try {
-      localStorage.setItem(id, html);
+      localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+      // Every dot, whatever this machine's AUTO would settle on: the galaxies aimed at here are HIGH's.
+      localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ detail: 'high' }));
     } catch {
       // No storage: the run fails on what it expects next.
     }
-  }, ['debaser.site.backdrop.v3', 'cyclical']);
+  });
   await context.addInitScript(shiftClock, clockBy);
   await context.addInitScript(overhear);
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
@@ -252,10 +254,15 @@ async function journey(browser, what) {
     stops.push({ name, file, words, wants, right: wants === null || said === wants });
     console.log(`  ${name}: ${words.title} | ${words.galaxy ?? '-'} | ${words.where ?? '-'}${wants !== null && said !== wants ? `   (expected ${wants})` : ''}`);
   };
+  /** The pointer put on a cell, and the sky told: it hears where the pointer is with its steps. */
+  const point = async (p) => {
+    await page.mouse.move(p.x * CELL, p.y * CELL);
+    const n = await page.evaluate(() => window.__frames.length);
+    await page.waitForFunction((was) => window.__frames.length >= was + 3, n, { polling: 30, timeout: 10000 });
+  };
   const roll = async (inward, p = null) => {
     if (p !== null) {
-      await page.mouse.move(p.x * CELL, p.y * CELL);
-      await sleep(70);
+      await point(p);
     }
     await page.mouse.wheel(0, inward ? -100 : 100);
   };
@@ -331,8 +338,7 @@ async function journey(browser, what) {
       const p = target.where();
       const under = cosmos.nearest(p);
       if (tries === 0) console.log(`  under the pointer at the deepest zoom: ${under < 0 ? 'no galaxy within reach' : under === target.dot ? 'the one aimed at' : `dot ${under}`}`);
-      await page.mouse.move(p.x * CELL, p.y * CELL);
-      await sleep(250);
+      await point(p);
       await through(`3 into the galaxy${tries > 0 ? ` (try ${tries + 1})` : ''}`, 2200, () => roll(true));
       inside = (await scale()) !== 'COSMOS';
     }
