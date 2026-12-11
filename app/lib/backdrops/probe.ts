@@ -60,6 +60,34 @@ export function makeRest(): Rest {
   };
 }
 
+export type LabelBox = { x0: number; y0: number; x1: number; y1: number };
+
+/** How far the label stands from the pointer, and the least it keeps from the screen's edges, in page pixels. */
+export const LABEL_GAP = 16;
+export const LABEL_EDGE = 4;
+
+/**
+ * Where the label's top-left corner goes: below and right of the pointer, slid in from the right edge, above the pointer
+ * where there is no room below; whole on the screen (`floor`: the top of what is docked across the foot) and out from under
+ * `boxes` (the corner label, SANDBOX's strip, the edit card). Plain numbers, as `makeRest`.
+ */
+export function labelSpot(at: { x: number; y: number }, size: { w: number; h: number }, screen: { w: number; floor: number }, boxes: readonly LabelBox[]): { x: number; y: number } {
+  const keep = (x: number, y: number) => ({
+    x: Math.max(LABEL_EDGE, Math.min(x, screen.w - LABEL_EDGE - size.w)),
+    y: Math.max(LABEL_EDGE, Math.min(y, screen.floor - LABEL_EDGE - size.h)),
+  });
+  const below = at.y + LABEL_GAP;
+  const above = at.y - LABEL_GAP - size.h;
+  const right = at.x + LABEL_GAP;
+  const left = at.x - LABEL_GAP - size.w;
+  const first = below + size.h > screen.floor - LABEL_EDGE ? above : below;
+  const tries = [keep(right, first), keep(left, first), keep(right, above), keep(left, above)];
+  for (const box of boxes) tries.push(keep(right, box.y0 - LABEL_EDGE - size.h), keep(box.x1 + LABEL_EDGE, first), keep(box.x0 - LABEL_EDGE - size.w, first), keep(right, box.y1 + LABEL_EDGE));
+  const covered = (p: { x: number; y: number }) => boxes.some((box) => p.x < box.x1 && p.x + size.w > box.x0 && p.y < box.y1 && p.y + size.h > box.y0);
+  const over = (p: { x: number; y: number }) => at.x >= p.x && at.x <= p.x + size.w && at.y >= p.y && at.y <= p.y + size.h;
+  return tries.find((p) => !covered(p) && !over(p)) ?? tries[0];
+}
+
 let current: Probe | null = null;
 const listeners = new Set<() => void>();
 

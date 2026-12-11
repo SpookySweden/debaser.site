@@ -192,8 +192,8 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
    ink with its black edge; never takes a click. */
 .cyclical-label {
   position: fixed;
-  left: calc(var(--at-x) + var(--spacing) * 4);
-  top: calc(var(--at-y) + var(--spacing) * 4);
+  left: var(--spot-x, 0);
+  top: var(--spot-y, 0);
   pointer-events: none;
   user-select: none;
   white-space: pre;

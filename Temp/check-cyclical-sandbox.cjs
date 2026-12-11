@@ -382,6 +382,24 @@ function straight(sim, v = low) {
   assert.equal(rest.see({ x: 5, y: 5 }, 7600), 'ask', 'resting again asks again');
   rest.later();
   assert.equal(rest.see({ x: 5, y: 5 }, 7616), 'ask', 'a question that could not go out is asked at the next step');
+  // The label is whole on the screen wherever the pointer rests (STARFIELD: at the right of a 1920 screen only its start
+  // showed), off the pointer, and not under the corner label or SANDBOX's strip.
+  const size = { w: 520, h: 14 };
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    const floor = h - 48;
+    const boxes = [{ x0: 12, y0: floor - 100, x1: 330, y1: floor - 12 }];
+    const strip = [{ x0: w / 2 - 400, y0: h - 80, x1: w / 2 + 400, y1: h - 12 }];
+    for (const others of [[], boxes, strip, [...boxes, ...strip]])
+      for (let x = 0; x < w; x += 7)
+        for (let y = 0; y < floor; y += 7) {
+          const p = P.labelSpot({ x, y }, size, { w, floor }, others);
+          const b = { x1: p.x + size.w, y1: p.y + size.h };
+          assert.ok(p.x >= 0 && p.y >= 0 && b.x1 <= w && b.y1 <= floor, `the label is whole on a ${w} screen, the pointer at ${x}, ${y} (${p.x}, ${p.y})`);
+          assert.ok(x < p.x || x > b.x1 || y < p.y || y > b.y1, `and not under the pointer at ${x}, ${y}`);
+          for (const o of others) assert.ok(p.x >= o.x1 || b.x1 <= o.x0 || p.y >= o.y1 || b.y1 <= o.y0, `and not under what stands there, the pointer at ${x}, ${y} (${p.x}, ${p.y})`);
+        }
+  }
+  assert.deepEqual(P.labelSpot({ x: 500, y: 300 }, size, { w: 1366, floor: 720 }, []), { x: 516, y: 316 }, 'with room, below and right of the pointer as ever');
 }
 
 // 6. AUTO's ladder, on a made-up clock: each frame costs `cost` ms between its first step and the end of its picture.
