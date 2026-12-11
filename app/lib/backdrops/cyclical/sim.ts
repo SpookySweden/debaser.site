@@ -747,17 +747,32 @@ function drawCoarse(state: CyclicalState, view: View, w: number, h: number): voi
     // The wisps are fixed to the universe: made again only when the view moves.
     const bw = (w >> 1) + 1;
     const wkey = `${view.key} ${inv1}`;
-    if (WISP_KEY !== wkey || WISP_FIELD.length !== bw * ((h >> 1) + 1)) {
-      if (WISP_FIELD.length !== bw * ((h >> 1) + 1)) WISP_FIELD = new Float32Array(bw * ((h >> 1) + 1));
+    const rows = (h >> 1) + 1;
+    if (WISP_KEY !== wkey || WISP_FIELD.length !== bw * rows || (WISP_COARSE && WISP_STILL > 0)) {
+      // While the view moves (a zoom, a glide) the field is made for each 4 by 4 cells and copied (a quarter of the work); the frame
+      // after it comes to rest the full one is made.
+      const moving = WISP_KEY !== wkey || WISP_FIELD.length !== bw * rows;
+      if (WISP_FIELD.length !== bw * rows) WISP_FIELD = new Float32Array(bw * rows);
       WISP_KEY = wkey;
-      for (let yb = 0; yb < (h >> 1) + 1; yb += 1) {
+      WISP_COARSE = moving;
+      WISP_STILL = 0;
+      const step = moving ? 2 : 1;
+      for (let yb = 0; yb < rows; yb += step) {
         const py = yb * 2 + 1 + wy;
-        for (let xb = 0; xb < bw; xb += 1) {
+        for (let xb = 0; xb < bw; xb += step) {
           const px = xb * 2 + 1 + wx;
-          WISP_FIELD[yb * bw + xb] = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+          const v = (ridge(px * inv1, py * inv1) + 0.6 * ridge(px * inv2 + 17.3, py * inv2 + 5.1)) / 1.6 - 0.5;
+          WISP_FIELD[yb * bw + xb] = v;
+          if (moving) {
+            if (xb + 1 < bw) WISP_FIELD[yb * bw + xb + 1] = v;
+            if (yb + 1 < rows) {
+              WISP_FIELD[(yb + 1) * bw + xb] = v;
+              if (xb + 1 < bw) WISP_FIELD[(yb + 1) * bw + xb + 1] = v;
+            }
+          }
         }
       }
-    }
+    } else if (WISP_COARSE) WISP_STILL += 1;
     const wisps = WISP_FIELD;
     for (let y = 0; y < h; y += 1) {
       const row = y * w;
@@ -825,6 +840,8 @@ let WISPS = new Float32Array(0);
 let SUMS = new Float32Array(0);
 let WISP_FIELD = new Float32Array(0);
 let WISP_KEY = '';
+let WISP_COARSE = false;
+let WISP_STILL = 0;
 const CDF_BINS = 128;
 const CDF = new Float32Array(CDF_BINS);
 const WISP_TABLE = (() => {
