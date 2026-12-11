@@ -1,7 +1,6 @@
-import { dye, mix, wheel, type Palette } from '../../engine';
 import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
-import { simTime, type StarState } from '../../starfieldplus/sim';
+import { simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
 import { DEBRIS_COUNT, shed } from '../debris';
 import type { Heart } from '../live-step';
@@ -20,13 +19,10 @@ import { GRAINS_PER_LUMP, wreckage } from './wreckage';
  * under real gravity, then settle on the orbit they are left on. Only a galaxy you have touched steps anything.
  *
  * `dive.ts` calls it: `crowdBefore` (what stands near wakes grains), the galaxy's own step (whose stepper calls `crowdSub`
- * after each of its substeps), `crowdAfter` (settle, then this frame's dots), `drawCrowd` (over the picture),
+ * after each of its substeps), `crowdAfter` (settle, then this frame's dots), `crowdDots` (handed to the galaxy to draw),
  * `crowdKeep` / `crowdBack` (the rewind). One crowd a galaxy (`CROWD_OF`).
  *
  * A fast crash of two bodies leaves wreckage (`crowdCrash`, the galaxy's `sb.crash`): lumps, and grains awake from the start.
- *
- * Stubbed until STARFIELD's C6 lands: the dots go over the finished picture, hidden behind suns, planets, what you added and
- * the heart by those balls' own shape (C6 will draw them in among the bodies).
  */
 
 /** A system is let go of once its crowd has been out of sight this long (seconds). */
@@ -36,27 +32,23 @@ const PUSHED = 1;
 /** Down by a planet the dots fade: whole this many of its drawn radii off, none by the second number (the air, the ground). */
 const NEAR_FROM = 2.2;
 const NEAR_TO = 1.4;
-/** How strongly a grain shows (the share of its colour laid over what is behind it), and one that is moving or a comet. */
+/** How brightly a grain shows (the share of its colour over black), and one that is moving or a comet. */
 const STRENGTH = 0.8;
 const STRENGTH_LIGHT = 1;
 /** How far the colours of one system's grains spread (in turns of the wheel), so a belt reads as one thing among the stars. */
 const SPREAD = 0.14;
 /** A system visited (framed some 57 cells out from its sun) is full: the wave's cells count for this many times as much. */
 const FULLER = 1.6;
-/** The most balls that hide dots. */
-const MOST_BALLS = 48;
 /** A body lighter than this leaves no wreckage (a lump struck again only sparks, or one crash would go on for ever). */
 const WRECK_FROM = 0.02;
 /** A step this long (motion off) makes the whole picture at once. */
 const WHOLE_STEP = 1;
 
-type DyeName = Parameters<typeof dye>[1];
-const SETS: Readonly<Record<string, readonly DyeName[]>> = {
-  sky: ['ash', 'vellum', 'ash', 'salmon', 'light-blue'],
-  white: ['white'],
-  dyes: ['white', 'daffodil', 'light-blue', 'brilliant-pink', 'mint'],
-  warm: ['vellum', 'daffodil', 'tangerine', 'salmon'],
-};
+/** SKY's dust, as places along the colours SKY gives planets (sim.ts's PLANET_DYES, eight): ash three times, salmon, light blue. */
+const SKY_TONES = [4.5 / 8, 4.5 / 8, 4.5 / 8, 2.5 / 8, 1.5 / 8];
+
+type Dots = StarDots & { x: Float64Array; y: Float64Array; z: Float64Array; tone: Float32Array; light: Float32Array };
+const newDots = (room: number): Dots => ({ count: 0, x: new Float64Array(room), y: new Float64Array(room), z: new Float64Array(room), tone: new Float32Array(room), light: new Float32Array(room) });
 
 const num = (values: Values, key: string, or: number): number => (typeof values[key] === 'number' ? (values[key] as number) : or);
 
@@ -76,6 +68,8 @@ export type CrowdSky = {
   tied: Map<number, Free>;
   /** The grains shown now in their places (the awake ones are `light.count` more). */
   shown: number;
+  /** The frame's dots, as the galaxy is handed them. */
+  dots: Dots;
   /** Whether this step moves grains, which substep it is at, and the seconds they have moved. */
   live: boolean;
   sub: number;
@@ -98,6 +92,7 @@ export const newCrowd = (seed: number): CrowdSky => ({
   owners: [],
   tied: new Map(),
   shown: 0,
+  dots: newDots(0),
   live: false,
   sub: 0,
   seconds: 0,
@@ -499,39 +494,6 @@ export function crowdBack(c: CrowdSky, galaxy: StarState, seconds: number): void
 // ---------------------------------------------------------------------------------------------------------------------
 // The picture
 
-/** What hides dots: balls on the screen (x, y and r in cells, depth, r in units). */
-const balls = new Float64Array(MOST_BALLS * 5);
-let ballCount = 0;
-function ball(galaxy: StarState, x: number, y: number, z: number, r: number): void {
-  if (ballCount >= MOST_BALLS) return;
-  const { camera } = galaxy;
-  project(camera, x, y, z, galaxy.w, galaxy.h, where);
-  if (where.depth < NEAR_PLANE) return;
-  // Near to, a ball is wider than its depth says.
-  const away = Math.hypot(x - camera.x, y - camera.y, z - camera.z) / r;
-  if (away <= 1) return;
-  const cells = away < 4 ? camera.focal / Math.sqrt(away * away - 1) : (r * camera.focal) / where.depth;
-  if (cells < 1) return;
-  const i = ballCount * 5;
-  balls[i] = where.sx;
-  balls[i + 1] = where.sy;
-  balls[i + 2] = cells;
-  balls[i + 3] = where.depth;
-  balls[i + 4] = r;
-  ballCount += 1;
-}
-
-function hidden(x: number, y: number, depth: number): boolean {
-  for (let n = 0; n < ballCount; n += 1) {
-    const i = n * 5;
-    const dx = (x - balls[i]) / balls[i + 2];
-    const dy = (y - balls[i + 1]) / balls[i + 2];
-    const d2 = dx * dx + dy * dy;
-    if (d2 < 1 && depth > balls[i + 3] - balls[i + 4] * Math.sqrt(1 - d2)) return true;
-  }
-  return false;
-}
-
 let orbitAt: Float64Array = new Float64Array(6);
 
 /** How much of the crowd shows from where the camera is (none down in a planet's air). */
@@ -548,40 +510,31 @@ function clearOf(galaxy: StarState, values: Values, t: number): number {
   return Math.min(1, Math.max(0, (away - NEAR_TO) / (NEAR_FROM - NEAR_TO)));
 }
 
-/** The dots, over the galaxy's finished picture. */
-export function drawCrowd(c: CrowdSky, galaxy: StarState, values: Values, hearts: readonly Heart[], pixels: Uint32Array, palette: Palette): void {
+/** This frame's dots, handed to the galaxy to draw in among its bodies (none in a RUSH, or down in a planet's air). */
+export function crowdDots(c: CrowdSky, galaxy: StarState, values: Values): void {
+  galaxy.dots = null;
   if (c.near.size === 0 || galaxy.rushing) return;
-  const { camera, w, h, sb } = galaxy;
   const part = clearOf(galaxy, values, simTime(galaxy));
   if (part <= 0) return;
-  const chosen = typeof values.colours === 'string' ? values.colours : 'sky';
-  const set = (SETS[chosen] ?? SETS.white).map((name) => dye(palette, name));
-  const colour = (tone: number): number => (chosen === 'rainbow' ? wheel(tone) : set[Math.floor(tone * set.length) % set.length]);
-  const size = 0.5 + 0.5 * num(values, 'size', 1);
-  const most = Math.round(num(values, 'planets', 7));
-  ballCount = 0;
-  for (const { k, seen } of c.near.values()) {
-    const { home, origins } = seen;
-    if (!home.gone) ball(galaxy, home.x, home.y, home.z, home.r * size);
-    if (sb.how[k] !== WHOLE || origins.length === 0) continue;
-    for (let p = 0; p < home.planets.length && p < most; p += 1) ball(galaxy, origins[p * 3 + 3], origins[p * 3 + 4], origins[p * 3 + 5], home.planets[p].radius * size);
-  }
-  for (const heart of hearts) ball(galaxy, heart.x, heart.y, heart.z, heart.r);
-  for (const b of sb.free) if (b.alive && b.sr >= 1) ball(galaxy, b.x, b.y, b.z, b.r * size);
+  const { light } = c;
+  const room = c.shown + light.count;
+  if (c.dots.x.length < room) c.dots = newDots(Math.ceil(room * 1.25));
+  const { dots } = c;
+  const sky = values.colours === undefined || values.colours === 'sky';
+  let n = 0;
   const dot = (x: number, y: number, z: number, tone: number, strength: number): void => {
-    project(camera, x, y, z, w, h, where);
-    if (where.depth < NEAR_PLANE) return;
-    const sx = Math.floor(where.sx);
-    const sy = Math.floor(where.sy);
-    if (sx < 0 || sx >= w || sy < 0 || sy >= h || hidden(where.sx, where.sy, where.depth)) return;
-    const i = sy * w + sx;
-    pixels[i] = mix(pixels[i], colour(tone), strength * part);
+    dots.x[n] = x;
+    dots.y[n] = y;
+    dots.z[n] = z;
+    dots.tone[n] = tone;
+    dots.light[n] = strength * part;
+    n += 1;
   };
   /** A grain's place along the colours: its system's own, or its planet's for a ring's (SKY's dust keeps its own mix). */
   const toneOf = (k: number, home: Home, row: number): number => {
     const { grains } = home;
     const own = grains.tone[row];
-    if (chosen === 'sky') return own;
+    if (sky) return SKY_TONES[Math.floor(own * SKY_TONES.length) % SKY_TONES.length];
     const planet = grains.parent[row] >= 0 ? home.planets[grains.parent[row]] : undefined;
     const base = planet !== undefined && 'tone' in planet ? (planet.tone as number) : k * 0.618 + 0.1;
     const at = base + (own - 0.5) * SPREAD + 1;
@@ -595,11 +548,12 @@ export function drawCrowd(c: CrowdSky, galaxy: StarState, values: Values, hearts
       dot(seen.at[j * 3], seen.at[j * 3 + 1], seen.at[j * 3 + 2], toneOf(k, seen.home, row), strength);
     }
   }
-  const { light } = c;
   for (let i = 0; i < light.count; i += 1) {
     const near = c.near.get(light.key[i]);
     const home = light.homes.get(light.key[i]);
     if (near === undefined || home === undefined || near.wave.shownLevel <= 0) continue;
     dot(light.x[i], light.y[i], light.z[i], toneOf(light.key[i], home, light.row[i]), STRENGTH_LIGHT);
   }
+  dots.count = n;
+  galaxy.dots = dots;
 }

@@ -326,7 +326,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   rings, comets: up to 3,000 on the screen as the machine allows, LOOK's CROWD knob, 60 as it comes, 0 none), on set paths until something heavy passes;
   then those near it wake and fall by gravity, and what it eats is gone. A fast crash of two bodies you added leaves lumps
   and dust. A galaxy's heart pulls what you add, whatever BLACK HOLES says. `[ LIVE ]` counts bodies and grains.
-  (`crowd/hookup.ts`, `hearts.ts`; check `check-cyclical-crowd-hookup`, 38 plants.) Rolling out of a galaxy lands with its
+  (`crowd/hookup.ts`, `hearts.ts`; drawn in among the bodies by C6; check `check-cyclical-crowd-hookup`, 40 plants.) Rolling out of a galaxy lands with its
   dot in the middle of the screen. `features.terrain` is on: TERRAIN's grounds are in every OMEGA galaxy.
   HEART (STARFIELD, 2026-12-11, 4d5099af live 05:27Z): a galaxy's giant black hole (part 8 gives galaxies one) is drawn from
   anywhere in its galaxy: one bright cell in a warm glow, then a black disc, a bright rim, nested dotted rings, the sky bent

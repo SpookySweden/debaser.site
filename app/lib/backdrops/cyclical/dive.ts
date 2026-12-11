@@ -10,7 +10,7 @@ import { HOME_HEART } from './places';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { cardLive, editLive, glideBack, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
-import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdKeep, crowdSub, crowdTie, drawCrowd, newCrowd } from './crowd/hookup';
+import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
 import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
@@ -549,13 +549,13 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
   if (state.rung === 'galaxy') {
     const gv = galaxyValues(state, values);
-    starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
     const crowd = CROWD_OF.get(galaxy);
     if (crowd !== undefined) {
       // Motion off: the one still picture has the whole crowd, not its first moment.
       if (env.still === true) crowdAfter(crowd, galaxy, gv, { dots: CROWD_DOTS.most, light: crowd.light.room }, 60);
-      drawCrowd(crowd, galaxy, gv, heartsOf(galaxy), pixels, palette);
+      crowdDots(crowd, galaxy, gv);
     }
+    starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
     if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
     if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
     roomWatch(state, galaxy);
@@ -565,6 +565,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const under = state.under;
   under.fill(0);
   cyclicalEngine.render(state.cosmos, values, under, palette, env);
+  galaxy.dots = null;
   starfieldplusEngine.render(galaxy, galaxyValues(state, values), pixels, palette, env);
   if (state.veil !== null && state.veil !== undefined) mixVeil(pixels, state.veil, veilShare(state, values), env.w);
   // Row by row, the dither's four columns worked out once a row (no division per cell: this runs on every cell of a frame).

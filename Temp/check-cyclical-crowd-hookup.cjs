@@ -111,12 +111,19 @@ const differing = (a, b) => {
   ok(moved > seen.count * 0.8, `1: they go round (${moved} of ${seen.count} in half a second)`);
   // The picture: CROWD on and off are the same picture but for dots of it.
   const full = it.draw().slice();
+  ok(it.galaxy.dots !== null && it.galaxy.dots.count === it.crowd.shown, `1: the galaxy is handed each of them once (${it.galaxy.dots?.count})`);
   const was = it.crowd.near;
   it.crowd.near = new Map();
   const bare = it.draw().slice();
   it.crowd.near = was;
   const dots = differing(full, bare);
   ok(dots > 250 && dots <= it.crowd.shown, `1: they are drawn, at most one cell each (${dots} cells of ${it.crowd.shown} dots)`);
+  // On the way out to the web the galaxy is drawn with none.
+  it.draw();
+  it.state.rung = 'out';
+  it.draw();
+  ok(it.galaxy.dots === null, '1: gone out to the web, none');
+  it.state.rung = 'galaxy';
   // Down in a planet's air there are none.
   const { visit: there } = it.galaxy;
   ok(there !== null && there.system === it.k, '1: the visit is that system\'s');
