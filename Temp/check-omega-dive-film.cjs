@@ -1,0 +1,50 @@
+/**
+ * The meter for CYCLICAL OMEGA's dive (scripts/omega-dive-film.cjs; I:\DEBASER\sessions\thinkers\OMEGA-STRUCTURE\DIVE.md, part 6)
+ * is trustworthy: held here, on the web's own stretch (no roll goes in past 70% of the web's deepest zoom, a steady 8 rolls a second
+ * in and out, the pointer held on a galaxy), with the engine of the tree it is run in:
+ *   1. the clean engine passes it (so a red meter means something);
+ *   2. each fault planted on purpose is caught, by the rule it breaks and no other being the reason it is red:
+ *        drop-rolls  every fifth roll thrown away                    -> DROPPED
+ *        step        every roll 1.1 times too big                    -> STEP
+ *        jump        the web nudged so the galaxy slips from under the pointer -> FOLLOW
+ *        both        the galaxy drawn over the web while it is rolled   -> LAYERS
+ *        veil        the veil mixed in over the picture              -> VEIL
+ *        flash       half the cells flipped for one frame            -> JUMP
+ *   3. the film is made (a PNG with its signature, more than one frame).
+ * What the meter finds in the dive itself (the clock hand-over, the veil, the picked galaxy leaving the pointer) is not asserted
+ * here: that is what it is for, and it is red on the engine as it stands until the dive is mended. Run it on any tree or commit:
+ *   node scripts/omega-dive-film.cjs [--root <worktree> | --commit <ref>]
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const TOOL = path.join(__dirname, '..', 'scripts', 'omega-dive-film.cjs');
+const strip = path.join(os.tmpdir(), `omega-dive-check-${process.pid}.png`);
+const run = (extra) => {
+  const r = spawnSync(process.execPath, [TOOL, '--web', '--dots', '1', '--scenarios', 'steady', '--strip', strip, ...extra], { encoding: 'utf8', timeout: 8 * 60_000 });
+  return { code: r.status, out: `${r.stdout}${r.stderr}` };
+};
+let passed = 0;
+const ok = (condition, message) => {
+  assert.ok(condition, message);
+  passed += 1;
+};
+
+const clean = run([]);
+ok(clean.code === 0, `the clean web stretch passes the meter:\n${clean.out}`);
+ok(fs.existsSync(strip) && fs.readFileSync(strip).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), 'the film is a PNG');
+ok(fs.statSync(strip).size > 5000, 'and has frames in it');
+fs.rmSync(strip, { force: true });
+ok(/PASS/.test(clean.out), 'it says PASS');
+
+const PLANTS = { 'drop-rolls': 'DROPPED', step: 'STEP', jump: 'FOLLOW', both: 'LAYERS', veil: 'VEIL', flash: 'JUMP' };
+for (const [plant, rule] of Object.entries(PLANTS)) {
+  const r = run(['--plant', plant, '--nostrip']);
+  ok(r.code === 1, `plant ${plant}: the meter goes red`);
+  ok(new RegExp(`FAIL ${rule}:`).test(r.out), `plant ${plant}: caught by ${rule}\n${r.out}`);
+  console.log(`  plant ${plant}: ${r.out.split('\n').find((line) => line.startsWith(`FAIL ${rule}:`)).slice(0, 200)}`);
+}
+console.log(`ok: ${passed} things held (the meter passes a clean web stretch and catches ${Object.keys(PLANTS).length} planted faults)`);

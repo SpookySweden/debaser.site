@@ -40,7 +40,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
+import { aimOf, bandOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait, roadPitch } from './portrait';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
@@ -172,8 +172,10 @@ export type StarState = {
   heartKnot: number;
   /** R12 PORTRAIT (`./portrait.ts`): how this galaxy looks from outside (null: STARFIELDPLUS's own sky, which has no outside). */
   portrait: Portrait | null;
+  /** OMEGA's road (`cyclical/road.ts`): the camera turned, once this has set it, to hold what is followed where it was pointed at. */
+  turn?: (state: StarState) => void;
   /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
-  outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec };
+  outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;
@@ -780,6 +782,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     flyBack(state);
   }
   if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, state.outer.p));
+  state.turn?.(state);
   holdStep(state, values, env);
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, state.camera, state.w, state.h, env.solids, state.stars, starCount);
@@ -828,6 +831,18 @@ export type Visit = {
   aside?: number;
   heading?: number;
   lean?: number;
+  /**
+   * OMEGA's road (`cyclical/road.ts`): what is followed is this point of the galaxy (`system` the sun nearest it); the cell it is
+   * kept at, from the middle of the bare patch, and how far round the view of it is turned; how far settled to the far end's view it was when that was chosen
+   * (`roadPitch`); and the pointer and the moment it was chosen by.
+   */
+  spot?: Vec;
+  off?: { x: number; y: number };
+  turned?: number;
+  twist?: number;
+  /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
+  trail?: { x: number; y: number; away: number }[];
+  pick?: { x: number; y: number; at: number };
 };
 
 /**
@@ -965,6 +980,12 @@ const orbitAt: Vec = { x: 0, y: 0, z: 0 };
 
 /** What the camera looks at in a visit: the sun, or the planet it follows, where it is now. */
 function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
+  if (visit.spot !== undefined) {
+    out.x = visit.spot.x;
+    out.y = visit.spot.y;
+    out.z = visit.spot.z;
+    return out;
+  }
   const system = state.systems[visit.system];
   const off = state.sb.off;
   out.x = system.x + off[visit.system * 3] + visit.ox;
@@ -1041,6 +1062,11 @@ function outerStep(state: StarState, values: Values): number {
   else {
     const p = visit.planet >= 0 ? 0 : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));
     outer.p = outer.from + (p - outer.from) * ease(visit.arrive);
+    // (OMEGA's road: another sun followed is a little differently far out; made up over a few steps, so nothing jumps.)
+    if (outer.slip !== undefined && outer.slip !== 0) {
+      outer.p = Math.min(1, Math.max(0, outer.p + outer.slip));
+      outer.slip = Math.abs(outer.slip) < 1e-3 ? 0 : outer.slip * 0.9;
+    }
   }
   if (outer.p <= RISE_FROM) outer.side = visit !== null && visit.pitch > 0 ? 1 : -1;
   return outer.p;
@@ -1624,8 +1650,12 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // The flight there keeps the clock, not TIME: a slow universe does not make a slow trip.
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
-  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion).
-  springStep(visit, env.still === true);
+  // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
+  const road = state.turn !== undefined && state.portrait !== null;
+  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). Out in the
+  // pull-back of OMEGA's road, as the cosmos's own web follows its wheel, so the one goes on as the other did.
+  if (road && visit.planet < 0 && Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM) easeZoom(visit, env.still === true);
+  else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
   const spotNow = bareSpot(state.w, state.h, env.solids);
@@ -1640,7 +1670,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   const outside = outerStep(state, values);
   if (state.portrait !== null) {
     Object.assign(state.outer.sun, target);
-    const left = 1 - aimOf(outside);
+    const left = road ? 1 : 1 - aimOf(outside);
     [target.x, target.y, target.z] = [target.x * left, target.y * left, target.z * left];
   }
   // SKYLINE: never nearer a planet's middle than SKYLINE radii (a bare patch of desk growing would otherwise bring it in).
@@ -1665,7 +1695,8 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     if (kept) visit.lean = visit.pitch;
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
-  const pitch = state.portrait === null ? visit.pitch : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  if (road && settled(outside) <= 0) visit.turned = 0;
+  const pitch = state.portrait === null ? visit.pitch : road ? roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
   const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
   const fy = Math.sin(pitch);
@@ -1690,7 +1721,9 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.pitch = from.pitch + (lookPitch - from.pitch) * facing;
   aimCamera(camera);
   // Then turned a little so what it looks at sits in the bare patch of desk, not behind a window (two small corrections).
-  let [asideX, asideY] = [(bare.x - state.w / 2) * facing, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing];
+  // (What OMEGA's road keeps where it was pointed at is turned to there by `state.turn`, afterwards.)
+  const bareward = road ? 1 - keptAt(visit) : 1;
+  let [asideX, asideY] = [(bare.x - state.w / 2) * facing * bareward, (bare.y - state.h / 2 + near * (limb - (bare.r / 3) * across)) * facing * bareward];
   // GRAND: near enough, the hole's top edge is what is looked at (`sunk`).
   if (visit.heart !== undefined && grandly(state)) asideY += sunk(grandRadius(visit.heart.r), Math.hypot(lx, ly, lz), camera.focal, state.h) * facing;
   // R12: the roll at the far end turns the screen about its middle, so it is put where the roll takes it to that patch.
@@ -1717,6 +1750,21 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) handOver(state, visit, target, radius, distance);
   // How fast the camera moves, for the dust and the streaks.
   state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
+}
+
+/** OMEGA's road: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
+const ROAD_EASE = 1 - Math.sqrt(0.7);
+function easeZoom(visit: Visit, still: boolean): void {
+  const goal = Math.log(visit.zoom);
+  const was = Math.log(visit.shown) - goal;
+  visit.swing = 0;
+  visit.shown = still ? visit.zoom : Math.exp(goal + (Math.abs(was) > 1e-4 ? was * (1 - ROAD_EASE) : 0));
+}
+
+/** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
+export function keptAt(visit: Visit): number {
+  if (visit.off === undefined || visit.planet >= 0 || visit.arrive < 1) return 0;
+  return ease(Math.min(1, Math.max(0, Math.log2(visit.shown) / 2)));
 }
 
 /**
@@ -2313,6 +2361,7 @@ function comeBack(state: StarState, values: Values): void {
  */
 function wheelAt(state: StarState, inward: boolean, values: Values, pointer: EngineEnv['pointer']): void {
   const visit = state.visit;
+  const [inBy, outBy] = state.features.omega ? [0.8, 1.25] : [0.82, 1.22];
   if (visit === null) {
     if (!inward || pointer === null) return;
     const hit = bodyUnder(state, pointer.x, pointer.y);
@@ -2327,7 +2376,7 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
     if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1]);
-    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom * (visit.heart !== undefined && grandly(state) ? 0.82 ** HEART_WHEEL : 0.82));
+    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom * (visit.heart !== undefined && grandly(state) ? 0.82 ** HEART_WHEEL : inBy));
     return;
   }
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
@@ -2335,10 +2384,10 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   // Once in the PULL-BACK it backs away roll by roll to its end and stays there (NEVER LOST: it no longer leaves by itself).
   const fresh = state.clock - state.wheelOut > 0.4;
   state.wheelOut = state.clock;
-  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (visit.heart !== undefined && visit.zoom < 1 && grandly(state) ? 1.22 ** HEART_WHEEL : 1.22));
+  if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (visit.heart !== undefined && visit.zoom < 1 && grandly(state) ? 1.22 ** HEART_WHEEL : outBy));
   else if (visit.planet >= 0) {
     if (fresh) goTo(state, visit.system, values, -1);
-  } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * 1.22);
+  } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);
 }
 
 /**
@@ -3157,7 +3206,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const airy = nearGround(state);
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
   // It goes as a galaxy's far stars come: from outside it would be as big as the galaxy.
-  const bracket = pulledBack(state.visit, true) * (1 - wave);
+  const bracket = state.visit?.spot !== undefined ? 0 : pulledBack(state.visit, true) * (1 - wave);
   // RIPPLE: the body followed is picked a rung by where the zoom is going (its size there: `ahead` times its size now), and
   // the planet followed by how many radii off it is (`followedAway`; Infinity: none).
   const ahead = state.visit === null ? 1 : state.visit.shown / state.visit.zoom;

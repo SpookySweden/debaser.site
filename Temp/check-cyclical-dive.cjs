@@ -8,11 +8,11 @@
  *      RUSH, held with the far stages off as that check holds them) come out of the wrapper dot for dot, drawn with OMEGA's own
  *      merged settings; and from the moment a dive lands, every picture, reading and hover answer through the wrapper is a
  *      plain STARFIELDPLUS's own through a script of FIND, FOLLOW, the wheel (into the air: DESCENT), the keys, a press and ESC;
- *   2. the dive: only at the cosmos's deepest zoom, only over a dot of the web; it lands at the far end of the PULL-BACK round
- *      one of the HOME galaxy's suns; rolling out from there, or ESC from the open sky, climbs back out onto the same dot;
- *   3. the hand-over: 1.2 s, never a cut: the web glides under you, then the galaxy opens out of its dot (each cell one sky
- *      or the other), and each of its frames inside 12 ms at 1366 x 768 (the time is the machine's as much as the code's: it
- *      is run alone);
+ *   2. the dive: only at the cosmos's deepest zoom, only over a dot of the web; one number (`depthOf`) runs on from the web's
+ *      zoom into the galaxy and back; rolling out past the far end, or ESC from the open sky, is the web again on the same dot;
+ *   3. the switch: one frame. The web alone until the galaxy is made (three frames), then the galaxy drawn where its dot was,
+ *      the galaxies round it where the web had them, and none of the web's haze; each of its frames inside 12 ms at 1366 x 768
+ *      (the time is the machine's as much as the code's: it is run alone);
  *   4. STARFIELDPLUS is left as it is: none of its switches (AIR, WEATHER, GROUND, LAYERS, SKY, STAGES, TERRAIN, CLOSE, LENS,
  *      SPRING) is touched, and its atlas is never read or written: the galaxy is made with OMEGA's own store (STARFIELD's R1),
  *      even when the store answers later (the browser's storage does) and STARFIELDPLUS writes from inside that answer;
@@ -51,6 +51,7 @@ const OUT = path.join(process.env.CYCLICAL_DIVE_OUT || path.join(__dirname, 'cyc
 const O = require(path.join(OUT, 'cyclical/dive.js'));
 const OA = require(path.join(OUT, 'cyclical/omega-atlas.js'));
 const G = require(path.join(OUT, 'cyclical/galaxies.js'));
+const R_ROAD = require(path.join(OUT, 'cyclical/road.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
 const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
@@ -197,8 +198,21 @@ function homeDot(cosmos) {
     if (cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, i) === G.HOME_SEED) return i;
   return -1;
 }
-const settled = (state, values, env, most = 600) => {
-  for (let n = 0; n < most && (state.rung === 'in' || state.rung === 'out' || (state.due ?? null) !== null); n += 1) engine.step(state, values, env);
+// On its way in or out of a galaxy still (out: rolled past its far end, the picture not there yet).
+const leaving = (state, values) => {
+  const visit = state.rung === 'galaxy' ? state.galaxy.visit : null;
+  return visit !== null && visit.planet < 0 && visit.zoom > ST.zoomMost(state.galaxy, visit, O.galaxyValues(state, values)) * 1.0001;
+};
+const settled = (state, values, env, most = 900) => {
+  for (let n = 0; n < most && (state.rung === 'in' || (state.due ?? null) !== null || leaving(state, values)); n += 1) engine.step(state, values, env);
+};
+// Rolled out until the web (from a planet, a system or the far end).
+const rolledOut = (state, values, env, most = 80) => {
+  for (let n = 0; n < most && state.rung !== 'cosmos'; n += 1) {
+    engine.action(state, 'wheel-out', values, env);
+    for (let k = 0; k < 6; k += 1) engine.step(state, values, env);
+  }
+  settled(state, values, env);
 };
 {
   const v = omegaValues({});
@@ -248,17 +262,22 @@ const settled = (state, values, env, most = 600) => {
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.galaxy !== null && state.dot === under, 'over a dot at the deepest zoom the wheel dives into it');
   const visit = state.galaxy.visit;
-  ok(visit !== null && visit.planet < 0 && Math.abs(visit.zoom - ST.zoomMost(state.galaxy, visit, v)) < 1e-9, 'it lands round a sun, at the far end of the PULL-BACK');
+  ok(visit !== null && visit.planet < 0 && visit.zoom === visit.shown, 'it lands out where the whole galaxy is seen');
   ok(state.galaxy.systems.length > 0 && state.galaxy.systems[visit.system].name.length > 0, `in the dot's galaxy (at ${state.galaxy.systems[visit.system].name})`);
   settled(state, v, env);
-  ok(state.rung === 'galaxy' && O.atFarEnd(state, v), 'the hand-over ends inside, still at the far end');
-  // Rolling out from the far end climbs back onto the same dot.
+  ok(state.rung === 'galaxy' && O.depthOf(state, v) > S.ZOOM.most && O.depthOf(state, v) < S.ZOOM.most * S.ZOOM.step * 1.02, `the hand-over ends inside, just past the web's deepest zoom (${O.depthOf(state, v).toFixed(1)})`);
+  // Rolling out past the far end is the web again, on the same dot.
+  const inside = O.depthOf(state, v);
   engine.action(state, 'wheel-out', v, env);
-  ok(state.rung === 'out', 'rolling out past the far end climbs back out');
+  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+  ok(state.rung === 'galaxy' && O.depthOf(state, v) < inside && O.atFarEnd(state, v), `a roll out: the far end (${O.depthOf(state, v).toFixed(1)})`);
+  engine.action(state, 'wheel-out', v, env);
+  ok(state.rung === 'galaxy', 'the next: not a cut');
   settled(state, v, env);
-  ok(state.rung === 'cosmos' && state.galaxy === null, 'and the hand-over ends on the web');
+  ok(state.rung === 'cosmos' && state.galaxy === null, 'it ends on the web');
+  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
   const cam = state.cosmos.root.cam;
-  ok(cam.z === S.ZOOM.most && Math.abs(cam.x - state.cosmos.rails.matterX[dot]) < 1 && Math.abs(cam.y - state.cosmos.rails.matterY[dot]) < 1, 'the camera round the dot dived into, at the deepest zoom');
+  ok(Math.abs(cam.z - S.ZOOM.most / S.ZOOM.step) < 0.5, `the web a roll out from its deepest zoom (${cam.z.toFixed(1)})`);
   ok(S.dotUnder(state.cosmos, centre.x, centre.y, env, O.DIVE.reach) === under, 'the same dot under the pointer as before the dive');
   // A dive taken by rolling in fast with motion off and the pointer a little off the middle: the wheel moves where the camera
   // is going (it gets there step by step, and with motion off no steps run), and it zooms where the pointer is. The climb
@@ -343,30 +362,34 @@ const settled = (state, values, env, most = 600) => {
     ok(aside.rung === 'in' && aside.dot === own, 'dived into');
     settled(aside, v, off);
     for (let n = 0; n < 120; n += 1) engine.step(aside, v, off);
-    const at = { x: off.pointer.x, y: off.pointer.y };
-    engine.action(aside, 'wheel-out', v, off);
-    let worst = 0;
-    while (aside.rung === 'out') {
-      if (O.galaxyShare(aside) > 0) worst = Math.max(worst, Math.hypot(S.dotAt(aside.cosmos, own, off).x - aside.galaxy.aim.x, S.dotAt(aside.cosmos, own, off).y - aside.galaxy.aim.y));
-      engine.step(aside, v, off);
-    }
-    ok(aside.rung === 'cosmos' && worst <= 1, `it climbs back with its dot in the middle of the galaxy, within a cell, while any of the galaxy shows (${worst.toFixed(3)} cells)`);
+    const cell = R_ROAD.middleCell(aside.galaxy);
+    const was = S.dotAt(aside.cosmos, own, off);
+    ok(Math.hypot(cell.x - was.x, cell.y - was.y) <= 2, `its galaxy where the dot was, out at the side (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; the dot ${was.x.toFixed(1)}, ${was.y.toFixed(1)})`);
+    rolledOut(aside, v, off);
     const back = S.dotAt(aside.cosmos, own, off);
-    ok(Math.hypot(back.x - at.x, back.y - at.y) <= O.DIVE.reach + 1, `and then back under the pointer it was rolled in from (${back.x.toFixed(1)}, ${back.y.toFixed(1)})`);
-    ok(aside.cosmos.root.cam.z === S.ZOOM.most, 'at the deepest zoom');
+    ok(aside.rung === 'cosmos' && Math.hypot(back.x - was.x, back.y - was.y) <= 2, `and the dot where its galaxy was, back on the web (${back.x.toFixed(1)}, ${back.y.toFixed(1)})`);
     // Another galaxy's by now.
-    engine.action(aside, 'zoom-in', v, env);
+    for (let n = 0; n < 40 && aside.rung === 'cosmos'; n += 1) {
+      engine.action(aside, 'zoom-in', v, env);
+      engine.step(aside, v, env);
+    }
     settled(aside, v, env);
     ok(aside.rung === 'galaxy', 'in again');
     const aim = { ...aside.cosmos.root.camTo, x: aside.cosmos.root.camTo.x + 5 / per };
     aside.cosmos.root.camTo = { ...aim };
     aside.seed += 1;
-    engine.action(aside, 'wheel-out', v, env);
-    ok(aside.rung === 'out' && Math.abs(aside.cosmos.root.cam.x - aim.x) < 1e-9, "a dot that is another galaxy's by now: the web where the dive left it aimed");
+    for (let n = 0; n < 900 && aside.rung === 'galaxy'; n += 1) {
+      if (n % 6 === 0) engine.action(aside, 'wheel-out', v, env);
+      engine.step(aside, v, env);
+    }
+    ok(aside.rung === 'cosmos' && Math.abs(aside.cosmos.root.cam.x - aim.x) < 1e-9, "a dot that is another galaxy's by now: the web where the dive left it aimed");
   }
 
   // ESC from the open sky climbs too; ESC inside a visit is STARFIELDPLUS's own (it leaves the visit first).
-  engine.action(state, 'wheel-in', v, env);
+  for (let n = 0; n < 12 && state.rung === 'cosmos'; n += 1) {
+    engine.action(state, 'wheel-in', v, env);
+    engine.step(state, v, env);
+  }
   settled(state, v, env);
   engine.action(state, 'wide', v, env);
   ok(state.rung === 'galaxy' && state.galaxy.visit === null, "ESC at a sun is STARFIELDPLUS's: back out to its open sky");
@@ -374,7 +397,7 @@ const settled = (state, values, env, most = 600) => {
   engine.action(state, 'wide', v, env);
   let flown = 0;
   for (; flown < 600 && state.rung === 'galaxy'; flown += 1) engine.step(state, v, env);
-  ok(state.rung === 'out' && O.atFarEnd(state, v), `ESC in the open sky flies out to the far end and climbs back out to the web (${(flown / 60).toFixed(1)} s)`);
+  ok(state.rung === 'cosmos' && flown > 30, `ESC in the open sky flies out to the far end and on out to the web (${(flown / 60).toFixed(1)} s)`);
   settled(state, v, env);
 
   // Motion off: the hand-over is made at once, both ways.
@@ -433,8 +456,7 @@ const settled = (state, values, env, most = 600) => {
   ok(state.seed === 1998 && state.galaxy.systems === universe, "HOME_ISLANDS off: the HOME galaxy is STARFIELDPLUS's own universe (its 320 systems, made once for the page)");
   ok(state.galaxy.span === 1 && ST_STRUCT.STRUCTURE_OF.get(state.galaxy) === undefined, 'and has no span and no heart');
   settled(state, v, env);
-  engine.action(state, 'wheel-out', v, env);
-  settled(state, v, env);
+  rolledOut(state, v, env);
   // HOME_ISLANDS on: THE universe's own 320 systems, copied in order (names, suns, planets), only where each sits changes.
   ST_STRUCT.HOME_ISLANDS.on = true;
   O.dive(state, homeAt, v, env);
@@ -452,8 +474,7 @@ const settled = (state, values, env, most = 600) => {
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
   }
-  engine.action(state, 'wheel-out', v, env);
-  settled(state, v, env);
+  rolledOut(state, v, env);
   // Two dots of two patches: two galaxies; the same dot again: the same galaxy, from the keep.
   const a = aDot(cosmos);
   let b = -1;
@@ -463,8 +484,7 @@ const settled = (state, values, env, most = 600) => {
     O.dive(state, dot, v, env);
     settled(state, v, env);
     const out = { seed: state.seed, systems: state.galaxy.systems, holes: state.galaxy.holesBorn, made: G.MADE.count, structure: ST_STRUCT.STRUCTURE_OF.get(state.galaxy), span: state.galaxy.span };
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
     return out;
   };
   const made0 = G.MADE.count;
@@ -582,6 +602,9 @@ const settled = (state, values, env, most = 600) => {
     }
   };
   const words = (st, x, y) => O.probeGalaxy(st, x, y);
+  // (The galaxies round it, seen from just outside, are section 3's: left out of these pictures.)
+  const { from } = O.AROUND;
+  O.AROUND.from = 2;
   const through = play(
     (e) => engine.step(state, v, e),
     (px, e) => engine.render(state, v, px, palette, e),
@@ -604,6 +627,7 @@ const settled = (state, values, env, most = 600) => {
     (e) => SFP.meters(plain, lv, e),
     () => plain,
   );
+  O.AROUND.from = from;
   ok(state.rung === 'galaxy', 'still inside after the script (ESC at a visit, not past the open sky)');
   assert.deepEqual(through, own, 'every picture, reading and hover answer through OMEGA is a plain STARFIELDPLUS\'s own');
   passed += 1;
@@ -647,16 +671,15 @@ const settled = (state, values, env, most = 600) => {
   let before = null;
   const clock = state.galaxy.clock;
   const times = [];
-  const galaxyCells = [];
   const cosmosPx = new Uint32Array(W * H);
-  const galaxyPx = new Uint32Array(W * H);
-  // Each frame's randomness, replayed for the two skies drawn apart (both draw their twinkle and sparkle from it).
+  // Each frame's randomness, replayed for the web drawn apart (it draws its twinkle and sparkle from it).
   let frame = 0;
   const luck = () => {
     env.random = seeded(1000 + frame);
     Math.random = seeded(5000 + frame);
   };
-  while (state.rung === 'in') {
+  const dotCell = { x: 0, y: 0 };
+  for (; frame < 90; ) {
     frame += 1;
     const t0 = performance.now();
     engine.step(state, v, env);
@@ -664,54 +687,43 @@ const settled = (state, values, env, most = 600) => {
     luck();
     engine.render(state, v, px, palette, env);
     times.push(performance.now() - t0);
-    if (state.rung !== 'in') break;
-    // Each cell is one sky's or the other's: count the galaxy's, where the two differ.
-    cosmosPx.fill(0);
-    galaxyPx.fill(0);
-    luck();
-    S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
-    // The galaxy's picture as OMEGA draws it: on the knobs laid for its stage (push 3b moves the far stars, band and colours
-    // too).
-    SFP.render(state.galaxy, O.galaxyValues(state, v), galaxyPx, palette, env);
-    env.random = realRandom;
-    Math.random = realRandom;
-    // The glide: the cosmos alone, a dive's costs one to a frame in its first three (made, its first step, its weather under
-    // the picture of the frame before).
-    if (state.fade <= O.DIVE.glide) {
-      const painted = state.fade === 3;
-      ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the cosmos alone${painted ? ', as it was the frame before' : ''}`);
-      ok(O.galaxyShare(state) === 0, 'and none of the galaxy');
-      if (state.fade > 3) {
-        galaxyCells.push(0);
-        continue;
-      }
+    if (state.rung === 'in') {
+      cosmosPx.fill(0);
+      luck();
+      S.cyclicalEngine.render(state.cosmos, v, cosmosPx, palette, env);
+      env.random = realRandom;
+      Math.random = realRandom;
+      // The web alone meanwhile, a dive's costs one to a frame (made, its first step, its weather under the picture of the
+      // frame before).
+      const painted = state.fade === O.DIVE.unseen;
+      ok(hash(px) === hash(painted ? before : cosmosPx), `frame ${state.fade} of a dive: the web alone${painted ? ', as it was the frame before' : ''}`);
       ok((state.galaxy.clock === clock) === (state.fade === 1), `and the galaxy ${state.fade === 1 ? 'not stepped yet' : 'stepped'}`);
       before = px.slice();
-      galaxyCells.push(0);
+      Object.assign(dotCell, S.dotAt(state.cosmos, state.dot, env));
       continue;
     }
-    let differ = 0;
-    let galaxy = 0;
-    let neither = 0;
+    env.random = realRandom;
+    Math.random = realRandom;
+    if (before === null) continue;
+    // THE SWITCH, one frame: the galaxy where its dot was, the galaxies round it where they were, none of the web's haze.
+    const cell = R_ROAD.middleCell(state.galaxy);
+    ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
+    const alone = new Uint32Array(W * H);
+    SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
+    const others = new Uint32Array(W * H);
+    S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
+    let [shown, wanted, odd] = [0, 0, 0];
     for (let i = 0; i < px.length; i += 1) {
-      if (cosmosPx[i] === galaxyPx[i]) continue;
-      differ += 1;
-      if (px[i] === galaxyPx[i]) galaxy += 1;
-      else if (px[i] !== cosmosPx[i]) neither += 1;
+      if (others[i] !== 0 && alone[i] === 0) {
+        wanted += 1;
+        if (px[i] === others[i]) shown += 1;
+      } else if (px[i] !== 0 && alone[i] === 0) odd += 1;
     }
-    // STARFIELDPLUS's drawing keeps a little of what it drew (a shooting star's trail, the far stars it can pick), so a sky drawn
-    // a second time on its own may differ in a cell or two from the first: one in a thousand of the cells that differ, at most.
-    ok(neither <= Math.ceil(differ / 1000), `every cell of the hand-over is one sky or the other (${neither} of ${differ} neither)`);
-    galaxyCells.push(differ === 0 ? 0 : galaxy / differ);
+    ok(wanted > 100 && shown >= wanted * 0.99, `the galaxies round it as the web draws them (${shown} of ${wanted} cells)`);
+    ok(odd <= px.length / 1000, `and nothing else of the web's (${odd} cells)`);
+    before = null;
   }
-  ok(times.length >= O.DIVE.steps - 1, `the hand-over runs ${times.length} frames (${(times.length / 60).toFixed(2)} s at 60), not a cut`);
-  const opening = galaxyCells.slice(O.DIVE.glide);
-  ok(opening.filter((s) => s > 0.1 && s < 0.9).length > opening.length / 4, 'the galaxy opens out of its dot over many frames, some of each in them');
-  let jump = 0;
-  for (let n = 1; n < galaxyCells.length; n += 1) jump = Math.max(jump, galaxyCells[n] - galaxyCells[n - 1]);
-  ok(jump <= 0.12, `no frame opens more than an eighth of it (${(jump * 100).toFixed(1)}% at most)`);
-  // Both skies move under the dither, so the share wobbles by a cell or two between its steps: never back by half a percent.
-  ok(galaxyCells.every((s, n) => n === 0 || s >= galaxyCells[n - 1] - 0.005), 'the galaxy only ever grows in');
+  ok(state.rung === 'galaxy' && before === null, 'the dive ends inside');
   const sorted = [...times].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
   console.log(`  hand-over at ${W} x ${H} cells: median ${sorted[Math.floor(sorted.length / 2)].toFixed(2)} ms, 95th ${p95.toFixed(2)} ms, worst ${sorted.at(-1).toFixed(2)} ms`);
@@ -901,8 +913,7 @@ const settled = (state, values, env, most = 600) => {
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
     if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
     looks.set(stage, got);
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
   }
   // Young is the brightest of the lit: the most suns and glow, the fewest holes; every later stage further along.
   const young = looks.get('young');
@@ -923,8 +934,7 @@ const settled = (state, values, env, most = 600) => {
       O.dive(state, dot, v, env);
       settled(state, v, env);
       const out = { ...O.galaxyValues(state, v), age: state.galaxy.age };
-      engine.action(state, 'wheel-out', v, env);
-      settled(state, v, env);
+      rolledOut(state, v, env);
       return out;
     });
     ok(looks[0].holes !== looks[1].holes || looks[0].systems !== looks[1].systems || looks[0].age !== looks[1].age, "and two looks: each galaxy its own dot's stage, not the shared phase's");
@@ -1000,8 +1010,7 @@ const settled = (state, values, env, most = 600) => {
     ok(never('dwarfs', 1) && life.at(-1).dwarfs > life[0].dwarfs, `dwarfs never fewer (${life[0].dwarfs} to ${life.at(-1).dwarfs})`);
     ok(life.at(-1).holes > life[0].holes && life.at(-1).systems < life[0].systems, 'and at the end more holes, fewer suns than when it was young');
     cosmos.root.sandbox.clock = { ...cosmos.root.sandbox.clock, own: false };
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
   }
   // D7: never frozen inside a galaxy, POINT B included (only the cosmos's web stands still).
   {
@@ -1055,8 +1064,7 @@ const settled = (state, values, env, most = 600) => {
     state.galaxy.ease = 1;
     state.galaxy.visit.planet = -1;
     state.galaxy.visit.zoom = z0;
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
     ok(state.rung === 'cosmos' && state.phase === null, 'out on the web: no galaxy phase left');
     const back = RD.galaxyLines(engine.meters(state, v, env));
     ok(back.scale === 'COSMOS' && back.galaxy === null && back.rate === null, 'and the readout says COSMOS, its own time line');
@@ -1084,8 +1092,7 @@ const settled = (state, values, env, most = 600) => {
     ok(got.holes === v.holes && got.systems === v.systems && got.glow === v.glow && state.galaxy.age === undefined, `the HOME galaxy: the reader's own look and no age, whatever its dot's stage (${state.phase.place.stage}; holes ${got.holes}/${v.holes}, age ${state.galaxy.age})`);
     ok(!engine.meters(state, v, env).some((r) => r.id === 'galaxy-stage'), 'and the readout names no stage for it');
     engine.render(state, v, new Uint32Array(env.w * env.h), palette, env);
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
   }
   S.CYCLICAL_CLOCK.now = () => REAL;
 }
@@ -1116,20 +1123,25 @@ const settled = (state, values, env, most = 600) => {
     at(f);
     O.dive(state, dot, v, env);
     settled(state, v, env);
-    ok(state.rung === 'galaxy' && O.galaxyShare(state) === 1, `inside a ${stage} galaxy`);
+    ok(state.rung === 'galaxy', `inside a ${stage} galaxy`);
     const far = state.galaxy.visit.zoom;
     for (const zoom of [far, far * 0.6, O.SYSTEM_TO, 1]) {
       state.galaxy.visit.zoom = zoom;
       state.galaxy.visit.shown = zoom;
       const [shown, bare] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+      const out = state.galaxy.outer.p;
+      if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
       SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
-      ok(hash(shown) === hash(bare), `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)})`);
+      state.galaxy.outer.p = out;
+      // (Seen from just outside, the galaxies round it show too, where it is empty.)
+      let over = 0;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (bare[i] !== 0 || zoom !== far)) over += 1;
+      ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;
     state.galaxy.visit.shown = far;
-    engine.action(state, 'wheel-out', v, env);
-    settled(state, v, env);
+    rolledOut(state, v, env);
   }
   S.CYCLICAL_CLOCK.now = () => REAL;
 }
@@ -1201,8 +1213,7 @@ const settled = (state, values, env, most = 600) => {
     ok(got !== undefined && got.kind === want.kind && got.kind !== 'spiral' && state.galaxy.span === 8, `a galaxy made ahead is what its dot is (a ${got && got.kind}, span ${state.galaxy.span})`);
   }
   settled(state, v, env);
-  engine.action(state, 'wheel-out', v, env);
-  settled(state, v, env);
+  rolledOut(state, v, env);
   ok(state.rung === 'cosmos', 'and back out');
   // Made over frames, a small piece at a time: with a clock on which each look is a millisecond, a frame's 4 ms are 4 pieces.
   {
@@ -1478,7 +1489,8 @@ const settled = (state, values, env, most = 600) => {
   let k = 6;
   for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
-  for (let n = 0; n < 400; n += 1) engine.step(state, v, env);
+  // (470 steps on: none of its planets about to meet another once they are loose.)
+  for (let n = 0; n < 470; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.

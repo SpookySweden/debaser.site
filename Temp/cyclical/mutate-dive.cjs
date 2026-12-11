@@ -10,6 +10,7 @@ const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(__dirname, PART === null ? 'dive-plant-out' : `dive-plant-out-${PART[0]}`);
 const CHECK = path.join(ROOT, 'Temp', 'check-cyclical-dive.cjs');
+const ROLLS = path.join(ROOT, 'Temp', 'check-omega-rolls.cjs');
 
 const tsc = spawnSync(
   'npx',
@@ -20,6 +21,7 @@ const tsc = spawnSync(
     'app/lib/backdrops/starfieldplus/def.ts',
     'app/lib/backdrops/backdrop.worker.ts',
     'app/lib/backdrops/knobs.ts',
+    'app/lib/backdrops/wheel.ts',
     'app/lib/backdrops/engine.ts',
     '--outDir', OUT, '--rootDir', 'app/lib', '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strict',
   ],
@@ -56,7 +58,7 @@ const PLANTS = [
   // OMEGA-STRUCTURE part 8, HOOK-UP (section 7's re-pin, section 16).
   { name: 'STRUCTURE: HOME_ISLANDS off still draws the islands', file: STRUCT, from: /if \(!exports\.HOME_ISLANDS\.on\)\s*return null;/, to: '' },
   { name: 'STRUCTURE: HOME without its span', file: DIVE, from: 'span: home.span, ', to: '' },
-  { name: 'STRUCTURE: a galaxy of its own without its span', file: DIVE, from: 'holes, span, atlas', to: 'holes, atlas' },
+  { name: 'STRUCTURE: a galaxy of its own without its span', file: DIVE, from: 'systems, holes, span, portrait', to: 'systems, holes, portrait' },
   { name: 'STRUCTURE: the galaxies named by LOW patches again', file: GALAXIES, from: 'exports.patchOf = places_1.highPatchOf;', to: 'exports.patchOf = (qx, qy) => { const [c, r] = (0, places_1.highPatchOf)(qx, qy); return [Math.floor(c / 2), Math.floor(r / 2)]; };' },
   { name: 'STRUCTURE: HOME only in one patch', file: GALAXIES, from: /if \(isHomePatch\(c, r\)\)/, to: 'if (c === 95 && r === 47)' },
   { name: 'STRUCTURE: every galaxy a spiral (the kind never told)', file: GALAXIES, from: 'SPECS.set(seed, spec);', to: '' },
@@ -74,13 +76,19 @@ const PLANTS = [
   { name: 'STRUCTURE: TO THE HEART in a dwarf flies anyway', file: STRUCT, from: /if \(s\.heart === null\)\s*return null;/, to: 'if (s.heart === null) return { system: 0, yaw: 0, pitch: 0 };' },
   { name: 'STRUCTURE: TO THE HEART ignored', file: DIVE, from: 'if (action === structure_1.TO_HEART) {', to: 'if (false) {' },
   { name: 'STRUCTURE: aim lost at a fixed 1500', file: 'backdrops/cyclical/aim-ahead.js', from: 'const lost = sb.edge ?? LOST;', to: 'const lost = LOST;' },
-  { name: 'the hand-over cuts', file: DIVE, from: 'steps: 72,', to: 'steps: 1,' },
-  // The dive and the climb.
-  { name: 'the climb lands somewhere else', file: DIVE, from: /root\.cam = \{ \.\.\.root\.camTo \};/, to: '' },
+  // The dive and the climb: OMEGA's one road (DIVE.md part 1). Those with `rolls` are check-omega-rolls's to catch.
+  { name: 'ROAD: the galaxy drawn in the middle, not under the pointer', rolls: true, file: DIVE, from: /visit\.off = \{ x: at\.x - [^}]*\};/, to: 'visit.off = { x: 0, y: 0 };' },
+  { name: 'ROAD: the web not put where the galaxy was', rolls: true, file: DIVE, from: /root\.cam = \(0, \w+\.camForDot\)\(cosmos, state\.dot, z, at\.x, at\.y, env\);/, to: '' },
+  { name: 'ROAD: rolling out never gets to the web', rolls: true, file: DIVE, from: 'return visit.zoom > far * 1.0001 && visit.shown >= far;', to: 'return false;' },
+  { name: 'ROAD: rolling in never gets into a galaxy', rolls: true, file: DIVE, from: /if \(state\.fade > exports\.DIVE\.unseen\)/, to: 'if (false)' },
+  { name: 'ROAD: the web drawn over a galaxy', rolls: true, file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: "drawAround(state, values, pixels, palette, env);\n    if (galaxy.outer.p > 0.9) sim_2.cyclicalEngine.render(state.cosmos, values, pixels, palette, env);\n    if (state.aimPath" },
+  { name: 'ROAD: your own galaxy drawn twice, as one of those round it', file: DIVE, from: /at\.x, at\.y, env\), state\.dot\);/, to: 'at.x, at.y, env), -1);' },
+  { name: 'ROAD: the galaxies round it never drawn', file: DIVE, from: 'drawAround(state, values, pixels, palette, env);\n    if (state.aimPath', to: 'if (state.aimPath' },
+  { name: 'ROAD: the galaxies round it drawn all the way in', file: DIVE, from: 'galaxy.outer.p <= exports.AROUND.from || ', to: '' },
   { name: 'the wheel dives at any zoom', file: DIVE, from: / && state\.cosmos\.root\.camTo\.z >= \w+\.ZOOM\.most \* 0\.999/, to: '' },
   { name: 'the + key aims as narrowly as the wheel', file: DIVE, from: 'Math.min(env.w, env.h) / 2', to: 'exports.DIVE.reach' },
-  { name: 'the wheel reaches as far as the + key', file: DIVE, from: /aimed !== null \? exports\.DIVE\.reach :/, to: 'aimed !== null ? 1e9 :' },
-  { name: 'the galaxies without SKY SOUND', file: DIVE, from: 'const features = { skySound: true };', to: 'const features = { skySound: false };' },
+  { name: 'the wheel reaches as far as the + key', file: DIVE, from: /pointer !== null \? exports\.DIVE\.reach :/, to: 'pointer !== null ? 1e9 :' },
+  { name: 'the galaxies without SKY SOUND', file: DIVE, from: 'const features = { skySound: true,', to: 'const features = { skySound: false,' },
   // Push 3 (SPEC: "Red first: phase ignored, holes shrinking, POINT B stepping"; D7 turns the last round: POINT B frozen inside).
   { name: 'the phase ignored (the knobs as they are)', file: DIVE, from: /if \(phase === null \|\| phase === undefined\)\s*return values;\s*if \(phase\.own !== values\)/, to: 'return values;\n    if (phase.own !== values)' },
   { name: 'the galaxy made without its age', file: DIVE, from: 'features, age }', to: 'features }' },
@@ -100,15 +108,13 @@ const PLANTS = [
   { name: 'SYSTEM said as you roll in', file: DIVE, from: /Math\.max\(visit\.zoom, visit\.shown\)/, to: 'visit.zoom' },
   { name: 'a galaxy made ahead all at once', file: GALAXIES, from: /const until = now\(\) \+ ms;/, to: 'const until = Infinity;' },
   { name: 'HOME left to the dive', file: GALAXIES, from: /\(0, \w+\.homeAhead\)\([^)]*\)/, to: 'false' },
-  { name: 'the galaxy in a dive\'s first frames', file: DIVE, from: /const UNSEEN = 3;/, to: 'const UNSEEN = 0;' },
+  { name: 'the galaxy in a dive\'s first frames', file: DIVE, from: /unseen: 3,/, to: 'unseen: 0,' },
   { name: 'the galaxy stepped in the frame it is made in', file: DIVE, from: /if \(state\.rung !== 'in' \|\| state\.fade > 0\)\s*/, to: '' },
   { name: 'nothing warmed up', file: DIVE, from: /exports\.WARM\.drawn \+= 1;/, to: '' },
   { name: 'the scale never says PLANET', file: DIVE, from: /if \(visit\.planet >= 0\)\s*return visit\.arrive < 1 \? 2 : 3;/, to: '' },
   { name: 'the readings drawn among the window\'s meters', file: DIVE, from: 'SCALES.length - 1, quiet: true }', to: 'SCALES.length - 1 }' },
   { name: 'the readout keeps the cosmos\'s time line inside a galaxy', file: 'backdrops/cyclical/readout.js', from: 'rate: rate === undefined ? null : rate,', to: 'rate: null,' },
   { name: 'PARTY turns SKY SOUND up', file: 'backdrops/cyclical/def.js', from: "unit: '%', party: [0, 0] }", to: "unit: '%', party: [0, 60] }" },
-  { name: 'rolling out never climbs', file: DIVE, from: "action !== 'wide' && atFarEnd(state, values)", to: 'false' },
-  { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
   // D9 (a), the prefetch.
   { name: 'nothing made ahead (the prefetch never asked)', file: DIVE, from: /if \(state\.rung === 'cosmos'\)\s*lookAhead\(state, values, env\);/, to: '' },
   { name: 'made ahead far out (no zoom gate)', file: DIVE, from: /newPrefetch\)\(\{ reach: ([\w.]+) \}\)/, to: 'newPrefetch)({ reach: $1, zoomShare: 0 })' },
@@ -146,7 +152,6 @@ const PLANTS = [
   { name: 'AIM: a slow orbit planet still has a line', file: AIM, from: '&& grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3)', to: '&& false)' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
-  { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in' && state\.fade <= UNSEEN\)\s*holdFar\(galaxy, gv\);/, to: '' },
   { name: "a press inside is not STARFIELDPLUS's", file: DIVE, from: /else if \(state\.rung === 'galaxy' && state\.galaxy !== null\)/, to: 'else if (false)' },
   // The thread.
   { name: 'a hover question before the first picture is left hanging', file: WORKER, from: /if \(message\.type === 'probe'\)\s*say\(\{ type: 'probed', id: message\.id, text: null \}\);/, to: '' },
@@ -176,9 +181,6 @@ const PLANTS = [
   { name: 'SCENES: the held camera never let go', file: DIVE, from: /\(0, [\w$]+\.glideBack\)\(state\.galaxy\)/, to: 'void 0' },
   { name: 'SCENES: the web scene stays in the galaxy', file: DIVE, from: "state.rung = 'cosmos';\n    state.fade = 0;\n    const seed", to: 'state.fade = 0;\n    const seed' },
   { name: 'TERRAIN: the galaxies without their grounds', file: DIVE, from: 'skySound: true, terrain: true', to: 'skySound: true' },
-  // GALAXY-VIEW.md's V6: the climb lands on its dot.
-  { name: 'V6: the dot never in the middle', file: DIVE, from: /function placeWeb\(state, env\) \{/, to: 'function placeWeb(state, env) {\n    return;' },
-  { name: 'V6: any dot taken as its own', file: DIVE, from: /matterIn\[dot\] === 1 \|\| [^;]*!== state\.seed\)/, to: 'matterIn[dot] === 1)' },
   { name: 'SCALE: an empty galaxy raises the room', file: DIVE, from: '{ bodies, dots:', to: '{ bodies: cap.room, dots:' },
   { name: 'SCALE: the room never grows', file: DIVE, from: 'cap.room = rooms.bodies;', to: '' },
   { name: 'SCALE: the wait between frames counted as work', file: DIVE, from: /const from = state\.workFrom \?\? -1;\s*state\.workFrom = -1;/, to: 'const from = state.workFrom ?? -1; state.workFrom = sim_2.CYCLICAL_CLOCK.perf();' },
@@ -218,14 +220,14 @@ for (const plant of PLANTS.filter((p) => ONLY === undefined || ONLY.split('|').s
   try {
     fs.writeFileSync(file, swap(original, plant.from, plant.to));
     const t0 = Date.now();
-    const run = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 5 * 60_000, env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT } });
+    const run = spawnSync(process.execPath, [plant.rolls === true ? ROLLS : CHECK], { encoding: 'utf8', timeout: 6 * 60_000, env: { ...process.env, CYCLICAL_SPEED: 'off', CYCLICAL_DIVE_OUT: OUT, OMEGA_ROLLS_OUT: OUT, OMEGA_ROLLS_SEEDS: '1' } });
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     if (run.error !== undefined || run.signal !== null) {
       bad += 1;
       console.log(`TIMED OUT  ${plant.name} (${secs} s)`);
       continue;
     }
-    const why = /AssertionError[^:]*: ([^\n]*)/.exec(run.stderr)?.[1] ?? run.stderr.split('\n').find((l) => l.trim()) ?? '';
+    const why = /AssertionError[^:]*: ([^\n]*)/.exec(run.stderr)?.[1] ?? /[^\n]*(?:FAIL|\bbroke)[^\n]*/i.exec(run.stdout)?.[0] ?? run.stderr.split('\n').find((l) => l.trim()) ?? '';
     if (run.status === 0) bad += 1;
     console.log(`${run.status === 0 ? 'STILL GREEN' : 'red'}  ${plant.name} (${secs} s): ${why.slice(0, 160)}`);
   } finally {
