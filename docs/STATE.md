@@ -354,6 +354,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   HEART (STARFIELD, 2026-12-11, 4d5099af live 05:27Z): a galaxy's giant black hole (part 8 gives galaxies one) is drawn from
   anywhere in its galaxy: one bright cell in a warm glow, then a black disc, a bright rim, nested dotted rings, the sky bent
   round it (`starfieldplus/heart.ts`, `bendRim`). STARFIELDPLUS has none. Check: `check-starfieldplus-heart`.
+  GRAND (STARFIELD, 2026-12-11): come near that hole and it takes over the screen (`starfieldplus/grand.ts`): a black disc up to wider
+  than the screen, the whole sky bent round it, matter wheeling in a disc over, under and behind it, no light or rim of its own; at the
+  last stop the burning edge still curves across. The eye adjusts smoothly, full again in 0.4 s (`zoomfx.ts`). STARFIELDPLUS has none.
+  Check: `check-starfieldplus-grand`. On the gaming PC a frame there is 17 ms in the middle, 23 at the 95th.
   Physics core pushes 1-4 are live and unwired (the GRAVITY lane, R1206-08, 2026-12-06, served in ce38771d, read ~19:40Z;
   SPEC-starfield-3 "Physics core (as built)").
   - `cyclical/nbody.ts`: leapfrog on a fixed 1/60 s step, merges that keep mass and momentum, an exact 2-minute rewind,

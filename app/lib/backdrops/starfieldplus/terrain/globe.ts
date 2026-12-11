@@ -1492,15 +1492,16 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const i = y * width + x;
     const dx = x + 0.5 - sunX;
     const dy = y + 0.5 - sunY;
-    const d = Math.sqrt(dx * dx + dy * dy);
+    const dd = dx * dx + dy * dy;
     let k: number;
     const under = pixels[i];
-    const disc = d < sunR && Math.max(under & 255, (under >>> 8) & 255, (under >>> 16) & 255) > sunDark;
+    const disc = dd < sunR * sunR && Math.max(under & 255, (under >>> 8) & 255, (under >>> 16) & 255) > sunDark;
     if (disc) {
-      k = skyLit * (0.35 + 0.45 * (d / sunR) ** 6);
+      const q = dd / (sunR * sunR);
+      k = skyLit * (0.35 + 0.45 * q * q * q);
     } else {
       skyCell(i, bayer, up, sd, -1);
-      const g = 1 - Math.max(0, d - sunR) / (sunOut - sunR);
+      const g = 1 - Math.max(0, Math.sqrt(dd) - sunR) / (sunOut - sunR);
       if (g <= 0 || pixels[i] === 0) return;
       k = sunGlow * g * g;
     }
@@ -1584,9 +1585,36 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   /** T7 SPEED: a whole block of the sky, `up` and `sd` its middle's: one colour a step, its cells' dither choosing. */
   const skyBlock = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
     if (nearSun(xs, ys)) {
-      for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) sunCell(x, y, BAYER4[(x & 3) + ((y & 3) << 2)], up, sd);
+      const d = Math.hypot((xs + xe + 1) / 2 - sunX, (ys + ye + 1) / 2 - sunY);
+      if (d < sunR + SN) {
+        for (let y = ys; y <= ye; y += 1) for (let x = xs; x <= xe; x += 1) sunCell(x, y, BAYER4[(x & 3) + ((y & 3) << 2)], up, sd);
+        return;
+      }
+      // (Clear of its disc: the plain sky, then its glow over it, one strength to the block.)
+      skyPlain(xs, xe, ys, ye, up, sd);
+      const g = 1 - (d - sunR) / (sunOut - sunR);
+      const k = g <= 0 ? 0 : sunGlow * g * g * 6;
+      if (k + 0.95 < 1) return;
+      for (let y = ys; y <= ye; y += 1) {
+        const row = (y & 3) << 2;
+        let i = y * width + xs;
+        for (let x = xs; x <= xe; x += 1, i += 1) {
+          const step = (k + BAYER4[(x & 3) + row]) | 0;
+          const c = pixels[i];
+          if (step <= 0 || c === 0) continue;
+          if (c !== sunWas || step + 16 !== sunStep) {
+            sunWas = c;
+            sunStep = step + 16;
+            sunIs = mix(c, sunInk, step / 6);
+          }
+          pixels[i] = sunIs;
+        }
+      }
       return;
     }
+    skyPlain(xs, xe, ys, ye, up, sd);
+  };
+  const skyPlain = (xs: number, xe: number, ys: number, ye: number, up: number, sd: number): void => {
     const a = up < 0 ? 0 : up > 1 ? 1 : up;
     const low = (1 - a) * (1 - a) * (1 - a);
     const toSun = sd > 0 ? sd * sd * low : 0;

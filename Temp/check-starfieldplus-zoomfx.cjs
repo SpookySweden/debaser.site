@@ -286,6 +286,38 @@ module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) =
     console.log(`  far stages: ${moved.length} moved by a roll; a frame on, the middle ${mean(inner).toFixed(2)} and the edge ${mean(outer).toFixed(2)} of the way`);
   }
 
+  /* ---------------- EYE ADJUSTING IN OMEGA (Luke, 2026-12-11: "make it smoother and faster") */
+  {
+    const run = (eye, lights, from, watching = true) => lights.map((light, n) => Z.eyeEase(eye, light, from + n / 60, false, 0.5, watching));
+    const eye = Z.newEye();
+    run(eye, Array(60).fill(0.1), 0);
+    const got = run(eye, Array(60).fill(0.6), 1);
+    const least = Math.min(...got);
+    assert.ok(least >= 0.739 && least < 0.8, `OMEGA's eye: a glare dims it, never under 0.74 (${least.toFixed(3)})`);
+    const began = got.findIndex((v) => v < 0.999);
+    const back = got.findIndex((v, n) => n > began && v >= 0.999);
+    assert.ok(began >= 0 && began <= 2 && back > began && (back - began) / 60 <= 0.44, `... and is as drawn again in 0.4 s (${((back - began) / 60).toFixed(2)})`);
+    for (let n = 1; n < got.length; n += 1) assert.ok(Math.abs(got[n] - got[n - 1]) < 0.09, `... with no steps (${got[n - 1].toFixed(3)} to ${got[n].toFixed(3)})`);
+    assert.ok(new Set(got.map((v) => v.toFixed(3))).size > 15, '... at many strengths, not a few levels');
+    const dark = Z.newEye();
+    run(dark, Array(60).fill(0.6), 0);
+    assert.ok(Math.min(...run(dark, Array(60).fill(0.05), 1)) < 0.9, '... and so does a sudden dark');
+    const slow = run(Z.newEye(), Array.from({ length: 120 }, (_, n) => 0.05 * 4 ** (n / 60)), 0);
+    assert.ok(slow.every((v) => v === 1), '... a screen four times as bright every second never does');
+    assert.ok(run(Z.newEye(), [...Array(30).fill(0.1), 0.6, ...Array(30).fill(0.1)], 0).every((v) => v === 1), '... nor one bright frame');
+    assert.ok(run(Z.newEye(), [...Array(30).fill(0.1), ...Array(30).fill(0.6)], 0, false).every((v) => v === 1), '... nor out of a visit');
+    const still = Z.newEye();
+    assert.ok([0.1, 0.1, 0.6, 0.6, 0.6].every((l, n) => Z.eyeEase(still, l, n / 60, true, 0.5) === 1), '... nor under reduced motion');
+    // Never near three flashes a second, whatever the light does.
+    const wild = Z.newEye();
+    const dips = run(wild, Array.from({ length: 600 }, (_, n) => (Math.floor(n / 7) % 2 === 0 ? 0.05 : 0.7)), 0);
+    let starts = 0;
+    for (let n = 1; n < dips.length; n += 1) if (dips[n] < 0.999 && dips[n - 1] >= 0.999) starts += 1;
+    assert.ok(starts > 3 && starts <= 18, `... nor more than twice a second (${starts} in ten seconds)`);
+    const px = Uint32Array.from([0, 0xff804020, 0xffffffff]);
+    Z.exposeBy(px, 0.74);
+    assert.deepEqual([...px], [0, 0xff5f2f18, 0xffbdbdbd], '... and every colour by as much');
+  }
   /* ---------------- EYE ADJUSTING */
   {
     const run = (eye, lights, from) => {
@@ -394,6 +426,24 @@ module.exports = ({ assert, ST, U, engine, palette, envOf, fresh, vals, OUT }) =
     }
     assert.ok(kept > 20 && dimmer > 20, `dimmed, the far stages' stars keep their light (${kept} cells) and the rest is dimmer (${dimmer})`);
     console.log(`  eye: dimmed pull-back keeps ${kept} far cells, dims ${dimmer}`);
+    // OMEGA dims by its own smooth way and not by the steps; STARFIELDPLUS, frozen, by the steps and not by it.
+    const total = (cells) => cells.reduce((sum, c) => sum + light(c), 0);
+    for (const omega of [true, false]) {
+      const was = s.features.omega;
+      s.features.omega = omega;
+      const dimmed = (eye) => {
+        Object.assign(s.eye, { level: 0, dip: 0, changed: -Infinity });
+        const rest = total(draw(s));
+        Object.assign(s.eye, eye);
+        const ratio = total(draw(s)) / rest;
+        Object.assign(s.eye, { level: 0, dip: 0, changed: -Infinity });
+        return ratio;
+      };
+      const smooth = dimmed({ dip: 0.26, changed: s.clock - 0.1 });
+      const stepped = dimmed({ level: 3, changed: s.clock, step: 10 });
+      s.features.omega = was;
+      assert.ok(omega ? smooth < 0.9 && stepped === 1 : smooth === 1 && stepped < 0.9, `${omega ? 'OMEGA' : 'STARFIELDPLUS'}: the eye adjusts its own way (${smooth.toFixed(2)} smooth, ${stepped.toFixed(2)} in steps)`);
+    }
     // In the engine: a full RUSH (suns, nebulae and streaks streaming past) leaves the eye at rest every drawing.
     const rush = vals({ mode: 'rush', speed: 100, dust: 100, nebulae: 100, warp: 100, galaxy: 100 });
     const r = fresh(rush, 60, env);
