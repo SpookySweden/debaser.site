@@ -1355,6 +1355,10 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
+  // OMEGA: a planet of what the road follows keeps the cell its sun was kept at (`keptAt`, `stepOut`).
+  if (state.features.omega && planet >= 0 && was !== null && was.system === k && was.off !== undefined) {
+    Object.assign(state.visit, { off: was.off, trail: was.trail ?? [], twist: was.twist });
+  }
   if (!state.visited.includes(k)) state.visited.push(k);
   // DISCOVERY: the first time ever (in this browser) is a find, and written down.
   if (state.atlas[k] === 0) {
@@ -1814,7 +1818,9 @@ function easeZoom(visit: Visit, still: boolean): void {
 
 /** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
 export function keptAt(visit: Visit): number {
-  if (visit.off === undefined || visit.planet >= 0 || visit.arrive < 1) return 0;
+  if (visit.off === undefined || visit.arrive < 1) return 0;
+  // A planet the road went to: centred close in, its sun given back to the road's cell by its far zoom (DIVE.md rule 2).
+  if (visit.planet >= 0) return ease(Math.min(1, Math.log(Math.max(1, visit.shown)) / Math.log(ZOOM_SYSTEM)));
   return ease(Math.min(1, Math.max(0, Math.log2(visit.shown) / 2)));
 }
 
@@ -2448,8 +2454,21 @@ function wheelAt(state: StarState, inward: boolean, values: Values, pointer: Eng
   const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
   if (visit.zoom < ZOOM_SYSTEM) visit.zoom = Math.min(ZOOM_SYSTEM, visit.zoom * (visit.heart !== undefined && visit.zoom < 1 && grandly(state) ? 1.22 ** HEART_WHEEL : outBy));
   else if (visit.planet >= 0) {
-    if (fresh) goTo(state, visit.system, values, -1, true);
+    if (fresh) stepOut(state, visit, values);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);
+}
+
+/**
+ * Out from a planet to its sun. OMEGA, on the road: no flight, the sun followed from just where it is drawn (`StarState.halt`),
+ * the road's cell the planet kept going on with it, so what was picked stays under the pointer (DIVE.md's rule 2: "the picked
+ * thing stays under the pointer at every scale").
+ */
+function stepOut(state: StarState, visit: Visit, values: Values): void {
+  goTo(state, visit.system, values, -1, true);
+  const sun = state.visit;
+  if (!state.features.omega || state.halt === undefined || sun === null) return;
+  state.halt(state, sun, values);
+  if (visit.off !== undefined && sun.arrive >= 1 && sun.off !== undefined) Object.assign(sun, { off: visit.off, trail: visit.trail ?? [] });
 }
 
 /**

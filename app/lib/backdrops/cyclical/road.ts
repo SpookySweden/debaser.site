@@ -71,7 +71,8 @@ const bare = newCamera();
 /** `StarState.turn`: what is followed on the road put where it was pointed at, by the camera's own frame (a yaw and a pitch cannot near straight down). */
 export function turnCamera(galaxy: StarState): void {
   const { camera, w, h, visit, aim } = galaxy;
-  const kept = visit !== null && galaxy.portrait !== null && !galaxy.rushing && visit.planet < 0 ? keptAt(visit) : 0;
+  // (At a planet the road went to, `keptAt` gives its sun back to the cell by the planet's far zoom.)
+  const kept = visit !== null && galaxy.portrait !== null && !galaxy.rushing ? keptAt(visit) : 0;
   const turn = TURNS.get(galaxy);
   if (visit === null || visit.off === undefined || !(kept > 0)) {
     if (turn === undefined) return;
