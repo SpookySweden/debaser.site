@@ -1,7 +1,7 @@
 /**
  * LIVING SKY part 6 as `nebulae.ts` draws it: HOME's clouds, a camera looking at its biggest lit cloud's middle from `D` away,
  * novas (`gaslight.ts`) set at any age, suns of our own choosing. Shared by `Temp/check-omega-gaslight-real.cjs` and
- * `scripts/omega-gaslight-real-strip.cjs`. `picture({ novas, suns, colours, keep, camera })` gives the clouds alone on an empty sky
+ * `scripts/omega-gaslight-real-strip.cjs`, and part 7's (`flow`, `clock`, `only`: these clouds). `picture({ novas, suns, colours, keep, camera })` gives the clouds alone on an empty sky
  * (0: nothing drawn there).
  */
 const kit = require('../omega-crowd/portrait-kit.cjs');
@@ -23,9 +23,9 @@ function novasAt(list) {
   }
   return novas;
 }
-function picture({ novas = null, suns = [], colours = 'dyes', keep = false, camera = CAMERA, sunColour = () => 0, ground = kit.ground } = {}) {
+function picture({ novas = null, suns = [], colours = 'dyes', keep = false, camera = CAMERA, sunColour = () => 0, ground = kit.ground, clock = 0, flow = undefined, only = clouds } = {}) {
   const pixels = new Uint32Array(W * H);
-  N.drawClouds(pixels, W, H, camera, clouds, { thick: 1, palette: kit.palette, colours, ground, clock: 0, keep, radius: lay.radius, endCells: world.portrait.endCells, suns, sunColour, sun: null, sky: null, novas });
+  N.drawClouds(pixels, W, H, camera, only, { thick: 1, palette: kit.palette, colours, ground, clock, keep, radius: lay.radius, endCells: world.portrait.endCells, suns, sunColour, sun: null, sky: null, novas, flow });
   return pixels;
 }
 /** Where a galaxy point is on the screen (cells), seen from `camera` looking along z. */
