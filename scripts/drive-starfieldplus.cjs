@@ -743,7 +743,10 @@ async function terrainOnOmega(browser) {
   // The ESC quirk (CYCLICAL's drive, coordinator-1206's fix): a planet's air, every window hidden and shown again, two ESCs leave.
   await knob('nearest', 5000);
   await knob('follow', 3500);
-  for (let n = 0; n < 6 && (await seen()).can === true; n += 1) await knob('follow', 3500);
+  // On round its planets until one the terrain cannot take (its air is the older view's); FOLLOW's round goes by the sun, where
+  // there is no planet at all. All of them the terrain's: the first planet again.
+  for (let n = 0; n < 7 && ((await seen()).can === true || (await seen()).planet < 0); n += 1) await knob('follow', 3500);
+  for (let n = 0; n < 2 && (await seen()).planet < 0; n += 1) await knob('follow', 3500);
   now = await seen();
   const airy = now.can !== true;
   for (let n = 0; n < 24; n += 1) {
