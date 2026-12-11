@@ -2501,10 +2501,14 @@ export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.c
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
 
-/** How many cells from its middle the web draws dot `i`'s oval at `zoom` (its long half). */
-export const webHalfOf = (state: CyclicalState, i: number, zoom: number): number => {
+/** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
+export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
   const z = Math.min(zoom, ZOOM.most);
-  return smudgeRadius(z, traitsOf(state.cycle)[i]) * longOf(z) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+  const trait = traitsOf(state.cycle)[i];
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+  // Only a spiral is long and flat; a giant and a dwarf are round.
+  const long = (trait & 3) === 1 ? longOf(z) : 1;
+  return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
 };
 
 /** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */

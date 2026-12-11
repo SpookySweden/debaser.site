@@ -1,3 +1,4 @@
+import { mix, pixel } from '../engine';
 import { baseOf, liftsOf, openAt } from './lift';
 import { H, W, hash, type Cycle, type RailState } from './rails';
 
@@ -22,6 +23,9 @@ export const WEBSKY = {
   light: 0.6,
   /** The least half length an oval is given, in cells at the hand-over (smaller is a speck). */
   least: 0.6,
+  /** Ovals longer than `big` cells (half length): at most `bigMost`, the biggest; the rest are drawn `big` long. */
+  big: 3,
+  bigMost: 24,
 };
 
 /** A galaxy of the sky: its direction (a unit vector in the galaxy's world), how big (a sine of its half length), how flat, its
@@ -44,9 +48,10 @@ const nearest = (v: number, span: number): number => v - span * Math.round(v / s
 
 /**
  * The sky of galaxy `dot`, entered from the web as `web` stood, its far end seen by `camera`. `inkOf(i)`: the web's ink for dot
- * `i`; `halfOf(i, zoom)`: how many cells from its middle the web draws dot `i` at that zoom. Holes of the web are not in it.
+ * `i`; `ovalOf(i, zoom)`: dot `i`'s oval as the web draws it at that zoom (long half in cells, short against long, tilt).
+ * Holes of the web are not in it.
  */
-export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, halfOf: (i: number, zoom: number) => number): SkyGalaxy[] {
+export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }): SkyGalaxy[] {
   const { lift } = liftsOf(cycle);
   const { matterX, matterY, matterIn } = rails;
   const count = Math.min(lift.length, matterX.length);
@@ -78,6 +83,8 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   }
   near.sort((a, b) => a.gap - b.gap);
   const out: SkyGalaxy[] = [];
+  const halves: number[] = [];
+  const black = pixel(0, 0, 0);
   for (const { i } of near.slice(0, WEBSKY.most)) {
     const [x, y, z] = at(i);
     // In the turned frame: across, down, ahead.
@@ -89,19 +96,27 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
     const wx = (across * camera.rx - down * camera.ux + ahead * camera.fx) / length;
     const wy = (across * camera.ry - down * camera.uy + ahead * camera.fy) / length;
     const wz = (across * camera.rz - down * camera.uz + ahead * camera.fz) / length;
-    // Its size as the web drew it from there: `half` cells at its own zoom, at its depth along the view.
+    // Its size, flatness and tilt as the web drew it from there: `half` cells at its own zoom, at its depth along the view.
     const zoom = z > 0 ? 1 / z : 0;
-    const half = Math.max(WEBSKY.least, zoom > 0 ? halfOf(i, zoom) : WEBSKY.least);
-    const depth = Math.abs(ahead) / length;
+    const oval = zoom > 0 ? ovalOf(i, zoom) : { half: WEBSKY.least, flat: 1, lean: 0 };
+    const half = Math.max(WEBSKY.least, oval.half);
+    const depth = Math.max(Math.abs(ahead) / length, 0.05);
+    halves.push(half);
     out.push({
       x: wx, y: wy, z: wz,
-      size: (half * Math.max(depth, 0.05)) / camera.focal,
-      flat: 0.3 + (hash(i, 91, 5) / 4294967296) * 0.5,
-      lean: (hash(i, 91, 6) / 4294967296) * Math.PI,
+      size: (half * depth) / camera.focal,
+      flat: oval.flat,
+      lean: oval.lean,
       tone: hash(i, 91, 7) / 4294967296,
-      ink: inkOf(i),
+      ink: mix(black, inkOf(i), WEBSKY.light),
       dot: i,
     });
+  }
+  // The budget: the biggest `bigMost` keep their size; any other over `big` cells is drawn `big` long.
+  const order = out.map((_, k) => k).sort((a, b) => halves[b] - halves[a]);
+  for (let n = WEBSKY.bigMost; n < order.length; n += 1) {
+    const k = order[n];
+    if (halves[k] > WEBSKY.big) out[k].size *= WEBSKY.big / halves[k];
   }
   return out;
 }
