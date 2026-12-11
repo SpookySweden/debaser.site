@@ -2913,16 +2913,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let lensNext = 0;
   for (const n of order) {
     glintsTo(s.depth[n]);
-    while (lensNext < lensOrder.length && lensDepth[lensOrder[lensNext]] >= s.depth[n]) {
+    const mine = s.system[n] >= 0 && s.system[n] === visiting && (s.kind[n] === 0 ? followedPlanet < 0 : s.which[n] === visiting * 16 + followedPlanet + 1);
+    // TERRAIN H2: the planet followed seen through the terrain camera: drawn whole by the terrain, through that camera, with
+    // no ring, no ripple and no air sky of the disc's (the terrain draws its own air).
+    const terraHere = mine && terrainNow !== null && s.kind[n] === 1;
+    // Seen from the ground (the terrain camera), every hole bends the sky before the ground and its air are drawn over it,
+    // never after: a bend laid over the ground was 4-terrain's pale stepped rectangle.
+    while (lensNext < lensOrder.length && (terraHere || lensDepth[lensOrder[lensNext]] >= s.depth[n])) {
       const k = lensOrder[lensNext++];
       dotsTo(lensDepth[k]);
-      // Under the terrain camera no hole bends the view: its box was laid over the ground TERRAIN draws (4-terrain's pale
-      // stepped rectangle), and the sky behind is the orbit's, not the terrain camera's, to bend.
-      if (terrainNow === null) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+      bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
     }
     // RIPPLE (R1201-40 push 4): suns and planets of a system are drawn at their rung (`rungOf`, with slack, from where the
     // zoom is going for the body followed), and a change of rung spreads across the disc (`rippleDraw`).
-    const mine = s.system[n] >= 0 && s.system[n] === visiting && (s.kind[n] === 0 ? followedPlanet < 0 : s.which[n] === visiting * 16 + followedPlanet + 1);
     const ah = mine ? ahead : 1;
     if (s.kind[n] === 0) {
       const r = s.rad[n];
@@ -2968,9 +2971,6 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         ? rungOf(state.rungs, -0.5 - s.which[n] /* the half-steps between the air sky's keys */, state.clock, still, (was) => (over(was < 0 ? null : was > 0, descentOf(1 + (followedAway - 1) / ah), GROUND_FROM) ? 1 : 0))
         : null;
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
-    // TERRAIN H2: the planet followed seen through the terrain camera: drawn whole by the terrain, through that camera, with
-    // no ring, no ripple and no air sky of the disc's (the terrain draws its own air).
-    const terraHere = mine && terrainNow !== null && s.kind[n] === 1;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0 && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
@@ -3059,7 +3059,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   for (; lensNext < lensOrder.length; lensNext += 1) {
     const k = lensOrder[lensNext];
     dotsTo(lensDepth[k]);
-    if (terrainNow === null) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
+    bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
   }
   dotsTo(-Infinity);
   glintsTo(-Infinity);
