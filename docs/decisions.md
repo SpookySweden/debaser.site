@@ -112,6 +112,17 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   heart of each large galaxy; clusters, filaments, voids and a distance readout; grand and artistic, not a simulation.
   SKY SOUND keeps its four recommended answers.
 
+- **The gaming PC's card works for us again, and the heat stop is 92 °C** (Luke, 2026-12-11, typed to coordinator-1211:
+  "Okay so the card works fine playing arc raiders, the auxiliary fans seem to keep it alive enough, I'm sure it's okay for
+  some of our work too"; then "Make the new cap for stopping 92c"; replaces 85 °C of 2026-12-06). Our jobs start at 75 °C
+  or under, stop at 92, rest to 65 and come back by themselves; his games always win; a still fan alone stops nothing.
+  Drives and shots may use the card; the local model (`free-models.off`) stays off.
+
+- **OMEGA: a fuller private universe first; the shared one last** (Luke, 2026-12-11, typed to coordinator-1211: "we could
+  probably have thousands of actual simulated bodies on screen to different levels of meaning and detail"; then "Just
+  fuller for now. I think I will focus on the fully fleshed out private universe first and the shared one will be a final
+  iteration at some point"). Cards R1211-02 (CROWD) and R1211-03 (shared: backlog, not to be started or asked again).
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.

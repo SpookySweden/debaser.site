@@ -182,8 +182,8 @@ coordinator, pinned, on Opus 5.5 (Fable 5.2 only for design sessions, Luke, 2026
 Mozilla key) and REMOTE-ANYWHERE (waits for Luke's phone-hotspot try). What sessions did before 2026-11-30: git log and
 the old notes folders (`docs/sessions.md`, "Notes").
 Since the reset of 2026-12-11: speed first (Luke, decisions.md). Working: CYCLICAL, STARFIELD, TERRAIN (OMEGA, own push
-words, first on the machines: `first-groups.json`), DOWNLOADS, CARDBOT, PIXEL, and the design session THINK
-OMEGA-STRUCTURE; a splitter and several builders follow it. Paused: ANDROID, ANDROID APP, LEAGUEBOT, Bedrock.
+words, first on the machines: `first-groups.json`), DOWNLOADS, CARDBOT, PIXEL, TOOLING, and the
+coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (design: `I:DEBASERsessions	hinkersOMEGA-STRUCTURE`, DESIGN.md and CROWD.md; the design session THINK OMEGA-STRUCTURE is idle, to be recalled). Paused: ANDROID, ANDROID APP, LEAGUEBOT, Bedrock.
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
