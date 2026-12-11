@@ -102,22 +102,13 @@ const PLANTS = [
   { name: 'HOME left to the dive', file: GALAXIES, from: /\(0, \w+\.homeAhead\)\([^)]*\)/, to: 'false' },
   { name: 'the galaxy in a dive\'s first frames', file: DIVE, from: /const UNSEEN = 3;/, to: 'const UNSEEN = 0;' },
   { name: 'the galaxy stepped in the frame it is made in', file: DIVE, from: /if \(state\.rung !== 'in' \|\| state\.fade > 0\)\s*/, to: '' },
-  { name: 'the veil painted over nothing (the picture before not kept)', file: DIVE, from: /pixels\.set\(state\.under\);/, to: '' },
-  { name: 'the veil warming never done', file: DIVE, from: /exports\.WARM\.veils \+= 1;/, to: '' },
-  { name: 'the veil warmed zoomed in', file: DIVE, from: / && Math\.round\(state\.cosmos\.root\.cam\.z\) <= 1/, to: '' },
-  { name: 'the veil warming leaves the view', file: DIVE, from: /root\.cam = was;\s*root\.frameFrom/, to: 'root.frameFrom' },
   { name: 'nothing warmed up', file: DIVE, from: /exports\.WARM\.drawn \+= 1;/, to: '' },
   { name: 'the scale never says PLANET', file: DIVE, from: /if \(visit\.planet >= 0\)\s*return visit\.arrive < 1 \? 2 : 3;/, to: '' },
   { name: 'the readings drawn among the window\'s meters', file: DIVE, from: 'SCALES.length - 1, quiet: true }', to: 'SCALES.length - 1 }' },
   { name: 'the readout keeps the cosmos\'s time line inside a galaxy', file: 'backdrops/cyclical/readout.js', from: 'rate: rate === undefined ? null : rate,', to: 'rate: null,' },
   { name: 'PARTY turns SKY SOUND up', file: 'backdrops/cyclical/def.js', from: "unit: '%', party: [0, 0] }", to: "unit: '%', party: [0, 60] }" },
-  { name: 'rolling out never climbs', file: DIVE, from: "(action === 'wheel-out' || action === 'zoom-out') && atFarEnd(state, values)", to: 'false' },
+  { name: 'rolling out never climbs', file: DIVE, from: "action !== 'wide' && atFarEnd(state, values)", to: 'false' },
   { name: 'motion off: the hand-over never ends', file: DIVE, from: /if \(env\.still === true\)\s*settle\(state\);/, to: '' },
-  // Push 3b, the stage veil (coordinator-1206: "plants (veil off, wrong stage, home veiled, veil at SYSTEM scale)").
-  { name: 'the veil off (never mixed in)', file: 'backdrops/cyclical/veil.js', from: 'if (!(share > 0) || veil.length !== pixels.length)', to: 'if (true)' },
-  { name: 'the veil for the wrong stage (every galaxy read as unlit)', file: DIVE, from: /veilOf\)\(phase\.place\.stage\) > 0/, to: "veilOf)('unlit') > 0" },
-  { name: 'the HOME galaxy veiled', file: DIVE, from: /\|\| state\.seed === \w+\.HOME_SEED( \|\| state\.dot < 0\))/, to: '$1' },
-  { name: 'the veil left on at SYSTEM scale', file: 'backdrops/cyclical/veil.js', from: /if \(!\(zoom > systemTo\) \|\| !\(far > systemTo\)\)\s*return 0;/, to: 'if (!(far > systemTo)) return 0;' },
   // D9 (a), the prefetch.
   { name: 'nothing made ahead (the prefetch never asked)', file: DIVE, from: /if \(state\.rung === 'cosmos'\)\s*lookAhead\(state, values, env\);/, to: '' },
   { name: 'made ahead far out (no zoom gate)', file: DIVE, from: /newPrefetch\)\(\{ reach: ([\w.]+) \}\)/, to: 'newPrefetch)({ reach: $1, zoomShare: 0 })' },
@@ -155,7 +146,7 @@ const PLANTS = [
   { name: 'AIM: a slow orbit planet still has a line', file: AIM, from: '&& grab.orbit && Math.hypot(v[0], v[1], v[2]) < 3)', to: '&& false)' },
   // Inside it is STARFIELDPLUS.
   { name: 'the galaxy steps twice a frame', file: DIVE, from: /(\w+)\.starfieldplusEngine\.step\(galaxy, gv, env\);(\s*)if \(state\.rung === 'in'\)/, to: "$1.starfieldplusEngine.step(galaxy, gv, env); $1.starfieldplusEngine.step(galaxy, gv, env);$2if (state.rung === 'in')" },
-  { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in'\)\s*holdFar\(galaxy, gv\);/, to: '' },
+  { name: 'the hand-over in not held at the far end', file: DIVE, from: /if \(state\.rung === 'in' && state\.fade <= UNSEEN\)\s*holdFar\(galaxy, gv\);/, to: '' },
   { name: "a press inside is not STARFIELDPLUS's", file: DIVE, from: /else if \(state\.rung === 'galaxy' && state\.galaxy !== null\)/, to: 'else if (false)' },
   // The thread.
   { name: 'a hover question before the first picture is left hanging', file: WORKER, from: /if \(message\.type === 'probe'\)\s*say\(\{ type: 'probed', id: message\.id, text: null \}\);/, to: '' },
@@ -186,8 +177,7 @@ const PLANTS = [
   { name: 'SCENES: the web scene stays in the galaxy', file: DIVE, from: "state.rung = 'cosmos';\n    state.fade = 0;\n    const seed", to: 'state.fade = 0;\n    const seed' },
   { name: 'TERRAIN: the galaxies without their grounds', file: DIVE, from: 'skySound: true, terrain: true', to: 'skySound: true' },
   // GALAXY-VIEW.md's V6: the climb lands on its dot.
-  { name: 'V6: the climb not centred', file: DIVE, from: 'onItsDot(state);\n    state.rung = ', to: 'state.rung = ' },
-  { name: 'V6: the dot never in the middle', file: DIVE, from: 'function onItsDot(state) {', to: 'function onItsDot(state) {\n    return;' },
+  { name: 'V6: the dot never in the middle', file: DIVE, from: /function placeWeb\(state, env\) \{/, to: 'function placeWeb(state, env) {\n    return;' },
   { name: 'V6: any dot taken as its own', file: DIVE, from: /matterIn\[dot\] === 1 \|\| [^;]*!== state\.seed\)/, to: 'matterIn[dot] === 1)' },
   { name: 'SCALE: an empty galaxy raises the room', file: DIVE, from: '{ bodies, dots:', to: '{ bodies: cap.room, dots:' },
   { name: 'SCALE: the room never grows', file: DIVE, from: 'cap.room = rooms.bodies;', to: '' },
@@ -201,7 +191,6 @@ const PLANTS = [
   { name: 'GALAXY-VIEW: the grains dealt in blocks, not evenly (the shuffle removed)', file: 'backdrops/cyclical/grains.js', from: 'const u = frac(i * PHI + 0.31);', to: 'const u = i / n;' },
   { name: 'GALAXY-VIEW: the portrait without its tilt', file: STRUCT, from: 'endTilt: (0, universe_1.seeded)((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI', to: 'endTilt: 0' },
   { name: 'GALAXY-VIEW: the portrait\'s end cells doubled', file: STRUCT, from: 'endCells: end.cells', to: 'endCells: end.cells * 2' },
-  { name: 'GALAXY-VIEW: the veil tail removed', file: 'backdrops/cyclical/veil.js', from: 'if (t <= exports.VEIL_TAIL_FROM)', to: 'if (true)' },
   // THE DRAG.
   { name: "DRAG: the web moves only on the cosmos's own steps", file: DIVE, from: /else if \(state\.rung === 'cosmos'\)\s*\(0, \w+\.dragCyclical\)\(state\.cosmos, env\);/, to: '' },
   { name: 'DRAG: a press held through a dive drags the web', file: DIVE, from: "state.rung === 'cosmos' ? env : { ...env, pointer: null }", to: 'env' },

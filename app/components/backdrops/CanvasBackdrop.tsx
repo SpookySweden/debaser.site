@@ -10,6 +10,7 @@ import { tellBackdropScene } from '../../lib/backdrops/scene-road';
 import { loudness } from '../../lib/backdrops/starfieldplus/music';
 import { savePicture, shotHere, shutter } from '../../lib/backdrops/starfieldplus/photo';
 import { backdropThread } from '../../lib/backdrops/threads';
+import { makeRoller } from '../../lib/backdrops/wheel';
 import { backgroundCovered, onBackdropAction, onBareBackground, pointerNow, setBackdropMeters, takePointerTrail, watchLiveValues, watchPointer, type PointerNow } from '../../lib/backdrops/runtime';
 import { subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
@@ -242,7 +243,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       }
       element.width = w;
       element.height = h;
-      state = engine.init(env, values);
+      if (state === null || still || engine.keeps !== true) state = engine.init(env, values);
       image = (context as CanvasRenderingContext2D).createImageData(w, h);
       pixels = new Uint32Array(image.data.buffer);
     };
@@ -306,9 +307,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       rest.see(null, 0);
       setProbe(null);
     };
+    // OMEGA's web and galaxies are one roll after another, so a trackpad's many small pushes make notches of a wheel first.
+    const roller = makeRoller();
     const wheelOver = (event: WheelEvent) => {
       if (!onBare(event.target) || event.deltaY === 0) return;
-      act(event.deltaY < 0 ? 'wheel-in' : 'wheel-out');
+      const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
+      for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
       unlabel();
     };
     const KEYS: Readonly<Record<string, string>> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out', Escape: 'wide' };
