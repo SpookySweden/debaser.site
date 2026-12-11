@@ -855,8 +855,8 @@ const RANK = { w: 256, h: 128, every: 0.02 };
 const RANK_BINS = 256;
 const RANKS_NONE = new Float32Array(RANK_BINS);
 const RANKS = new WeakMap<object, { bucket: number; ranks: Float32Array }>();
-let RANK_COUNT = new Float32Array(RANK.w * RANK.h);
-let RANK_ACROSS = new Float32Array(RANK.w * RANK.h);
+const RANK_COUNT = new Float32Array(RANK.w * RANK.h);
+const RANK_ACROSS =new Float32Array(RANK.w * RANK.h);
 function ranksOf(state: CyclicalState): Float32Array {
   const cycle = state.cycle;
   const bucket = Math.floor(state.rails.f / RANK.every);
