@@ -344,8 +344,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
-  OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), time
-  slowing at the ground (`terrainEase`, STARFIELD wires it next), the graphics-card gravity, `bake-client.ts`.
+  OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
+  graphics-card gravity, `bake-client.ts`.
+  SLOW DAYS (STARFIELD, 9111249c, 2026-12-11): rolling down to a planet, time slows with no step until sunrise to sunrise takes about
+  ten minutes as low as you go (`slowing` in `sim.ts`, on `timeEase`), the scale line says the true rate, and you land by day.
   HEART (STARFIELD, 2026-12-11, 4d5099af live 05:27Z): a galaxy's giant black hole (part 8 gives galaxies one) is drawn from
   anywhere in its galaxy: one bright cell in a warm glow, then a black disc, a bright rim, nested dotted rings, the sky bent
   round it (`starfieldplus/heart.ts`, `bendRim`). STARFIELDPLUS has none. Check: `check-starfieldplus-heart`.
