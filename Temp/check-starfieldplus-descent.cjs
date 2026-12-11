@@ -2096,6 +2096,79 @@ const awayD = (s, k, p) => {
   ok(bentCells.length > 100 && groundBent === 0, `under TERRAIN's camera a hole bends the sky and never the ground: ${bentCells.length} cells bent, ${groundBent} of them ground (${skyCells.size} of sky in view, ${SW * SH - skyCells.size} of ground)`);
   terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged, floor ${ladder.map((near) => (near ** 1.2).toFixed(2)).join('<')}`;
 
+  // NEAR THE GROUND (coordinator-1211, 2026-12-11): under the terrain camera AFTERGLOW and the dotted orbits and rings fade
+  // out between 1.15 and 1.1 radii, and below that are not drawn at all (TERRAIN's speed gate; nothing pops).
+  let lowLine = '';
+  {
+    const settle = () => {
+      for (let n = 0; n < 60; n += 1) {
+        draw(omega, still);
+        if (n > 0 && !baking()) return;
+        for (const seen of omega.terrain.seen.values()) T.bakeSome(seen.tiles, omega.clock, Infinity, () => 0, omega.terrain.frame);
+      }
+    };
+    const stand = (away) => {
+      omega.visit.terrain.c.lhAim = Math.log(away - 1);
+      for (let n = 0; n < 150; n += 1) engine.step(omega, still, env);
+      settle();
+      return ST.terrainAway(omega);
+    };
+    // Every colour of every cell that differs, added up.
+    const apart = (x, y) => {
+      let sum = 0;
+      for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) for (const k of [0, 8, 16]) sum += Math.abs(((x[i] >>> k) & 255) - ((y[i] >>> k) & 255));
+      return sum;
+    };
+    // The orbits (and the moons' and satellites' rings) alone: the same instant with them and without.
+    const none = valuesOf({ orbits: 0 });
+    const lines = () => apart(draw(omega, valuesOf({ orbits: 100 })), draw(omega, none));
+    const rings = () => apart(draw(omega, valuesOf({ moons: true }), true), draw(omega, valuesOf({ moons: true }), false));
+    // And how many dots of them are worked out at all (the ground hides most: that is the cost).
+    const UN = require(path.join(OUT, 'starfieldplus/universe.js'));
+    const dots = () => {
+      const was = UN.pointOnEllipse;
+      let n = 0;
+      UN.pointOnEllipse = (...args) => {
+        n += 1;
+        return was(...args);
+      };
+      draw(omega, valuesOf({ orbits: 100, moons: true, manmade: true }));
+      UN.pointOnEllipse = was;
+      return n;
+    };
+    // AFTERGLOW alone: a bright sky kept from a moment ago, and this instant's drawing laid over what is left of it.
+    const glowing = valuesOf({ afterglow: 20 });
+    const tail = () => {
+      omega.glow = new Float32Array(SW * SH * 3).fill(255);
+      omega.glowBase = null;
+      omega.glowAt = omega.clock - 4 / 60;
+      const with_ = draw(omega, glowing);
+      const kept = omega.glow !== null;
+      omega.glow = null;
+      omega.glowBase = null;
+      const plain = draw(omega, still);
+      return { apart: apart(with_, plain), kept };
+    };
+    const rows = [1.2, 1.15, 1.14, 1.13, 1.12, 1.11, 1.103, 1.0999, 1.08].map((to) => {
+      const away = stand(to);
+      // The same lines, were they never to fade.
+      const low = ST.NEAR_GROUND;
+      const was = { ...low };
+      Object.assign(low, { from: 0.5, gone: 0.4 });
+      const whole = lines();
+      Object.assign(low, was);
+      return { to, away, whole, lines: lines(), rings: rings(), dots: dots(), ...tail() };
+    });
+    const at = (to) => rows.find((row) => row.to === to);
+    ok(rows.every((row) => row.away !== null && Math.abs(row.away - row.to) < 1e-3), `NEAR THE GROUND: the camera stands where it is put (${rows.map((row) => row.away?.toFixed(3)).join(', ')})`);
+    ok(at(1.2).dots > 100 && at(1.2).apart > 1e6 && at(1.2).kept, `NEAR THE GROUND: at 1.2 radii the orbits and the glow are there (${at(1.2).dots} dots, ${at(1.2).apart})`);
+    ok([1.0999, 1.08].every((to) => at(to).dots === 0 && at(to).lines === 0 && at(to).rings === 0 && at(to).apart === 0 && !at(to).kept), `NEAR THE GROUND: at 1.1 radii and under no orbit, no ring and no glow, and none kept (${[1.0999, 1.08].map((to) => [at(to).dots, at(to).lines, at(to).rings, at(to).apart, at(to).kept].join('/')).join(', ')})`);
+    const fading = rows.slice(1, 8).map((row) => row.apart);
+    ok(fading.every((v, n) => n === 0 || v < fading[n - 1] || v === 0) && at(1.103).apart < at(1.15).apart * 0.2 && at(1.103).whole > 1000 && at(1.103).lines < at(1.103).whole * 0.25, `NEAR THE GROUND: nothing pops: the glow goes as you come down (${fading.join(', ')}), the orbits (${at(1.103).lines} of ${at(1.103).whole} at 1.103)`);
+    ok(Math.abs(at(1.2).apart - at(1.15).apart) < at(1.2).apart * 0.2, `NEAR THE GROUND: whole at 1.15 and over (${at(1.2).apart}, ${at(1.15).apart})`);
+    lowLine = rows.map((row) => `${row.to}: ${row.dots}/${row.lines}/${row.rings}/${row.apart}`).join('; ');
+  }
+
   // H3, input while it holds the view.
   const c = () => omega.visit.terrain.c;
   const vec = (v) => Array.from(v).map((x) => x.toFixed(6)).join(',');
@@ -2135,7 +2208,7 @@ const awayD = (s, k, p) => {
   ok(ST.terrainAway(omega) === null && omega.visit !== null, 'TERRAIN H2: out at CAMERA_FROM it stays the orbit\'s (no hand-over back without the wheel)');
   engine.action(omega, 'wide', still, env);
   ok(omega.visit === null, 'TERRAIN H2: then ESC leaves the visit');
-  terrainLine = `hand-over at ${handAway.toFixed(3)} radii after ${notches} notches, the pose exact, ${outline} cells of outline and ${handDiff} of colour apart from the orbit at the same moment; stages ${JSON.stringify(lowerDrawn)}; out again in ${climbSteps} steps`;
+  terrainLine = `hand-over at ${handAway.toFixed(3)} radii after ${notches} notches, the pose exact, ${outline} cells of outline and ${handDiff} of colour apart from the orbit at the same moment; stages ${JSON.stringify(lowerDrawn)}; near the ground ${lowLine}; out again in ${climbSteps} steps`;
 }
 
 // ------------------------------------------------------------------ the ESC climb remembered (features.terrain only)

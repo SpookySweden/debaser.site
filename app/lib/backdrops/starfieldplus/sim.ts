@@ -821,6 +821,19 @@ function takeHeard(state: StarState): void {
   }
 }
 
+/**
+ * Near the ground, under TERRAIN's camera, AFTERGLOW and the dotted orbits and rings go: the glow smears the ground as the
+ * view moves, the ground hides nearly all the dots, and both cost the frame. Whole from the first of these many radii out,
+ * none at the second, fading between.
+ */
+export const NEAR_GROUND = { from: 1.15, gone: 1.1 };
+
+/** How much of them is left: 1 anywhere but down by the ground under TERRAIN's camera. */
+function nearGround(state: StarState): number {
+  const away = terrainAway(state);
+  return away === null ? 1 : Math.min(1, Math.max(0, (away - NEAR_GROUND.gone) / (NEAR_GROUND.from - NEAR_GROUND.gone)));
+}
+
 export function terrainAway(state: StarState): number | null {
   const terrain = state.visit?.terrain;
   return terrain === undefined || terrain === null ? null : awayOf(terrain.c);
@@ -2241,7 +2254,7 @@ const layerWhere: Projected = { sx: 0, sy: 0, depth: 0 };
 function layerRing(pixels: Uint32Array, camera: Camera, w: number, h: number, rail: Orbit, scale: number, px: number, py: number, pz: number, depth: number, focal: number, colour: number, light: number, black: number): void {
   const onScreen = (rail.a * scale * focal) / depth;
   const shown = Math.min(1, Math.max(0, (onScreen - 3) / ORBIT_FADE));
-  if (shown <= 0.02) return;
+  if (shown <= 0.02 || light <= 0) return;
   const col = mix(black, colour, light * shown);
   const dots = Math.max(10, Math.min(140, Math.round((onScreen * 6.3) / 4)));
   for (let d = 0; d < dots; d += 1) {
@@ -2536,6 +2549,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const followedPlanet = state.visit === null ? -1 : state.visit.planet;
   // TERRAIN H2: the terrain camera, while it holds the view (`features.terrain` only).
   const terrainNow = state.visit !== null && state.visit.terrain !== undefined ? state.visit.terrain : null;
+  // Near the ground the orbits' dots and the glow go (1 everywhere else, so everything is as it was).
+  const airy = nearGround(state);
   // The PULL-BACK's bracket round the sun followed (NEVER LOST): where that sun is on the screen, NaN while it is not drawn.
   const bracket = pulledBack(state.visit, true);
   // RIPPLE: the body followed is picked a rung by where the zoom is going (its size there: `ahead` times its size now), and
@@ -2690,7 +2705,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
       const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
-      const shownFor = staged ? orbitFade(orbitOnScreen, near, fade) : 1;
+      const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
       if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
         const dots = Math.max(10, Math.min(140, Math.round((orbitOnScreen * 6.3) / 4)));
         const orbitCol = mix(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
@@ -2778,13 +2793,13 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
         // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
         if (moons) {
-          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade, black);
-          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade, black);
+          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
         }
         if (values.manmade === true) {
           const scale = planet.radius * size;
           for (const rail of railsOf(state.systems, k, p)) {
-            layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade, black);
+            layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade * airy, black);
             const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
             if (shown <= 0.02) continue;
             placeOnOrbit(rail, simTime(state), layerAt);
@@ -3100,7 +3115,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
-  keepGlow(state, values, pixels);
+  keepGlow(state, values, pixels, airy);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
   state.systemsInView = systemsInView;
@@ -3200,10 +3215,10 @@ export function glowOf(pixels: Uint32Array): Float32Array {
  * screen that draws faster than the steps) is laid on that same earlier drawing, never on itself, so a knob turned down shows
  * at once and nothing piles up.
  */
-function keepGlow(state: StarState, values: Values, pixels: Uint32Array): void {
-  const half = afterglowHalf(values);
+function keepGlow(state: StarState, values: Values, pixels: Uint32Array, part: number): void {
+  const half = afterglowHalf(values) * part;
   if (half <= 0) {
-    // AFTERGLOW 0: the drawing as it is, nothing kept (turned up again, it starts afresh).
+    // AFTERGLOW 0 (or down by the ground): the drawing as it is, nothing kept (turned up again, it starts afresh).
     state.glow = null;
     state.glowBase = null;
     return;
