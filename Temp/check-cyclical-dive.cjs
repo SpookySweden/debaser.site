@@ -245,10 +245,14 @@ const rolledOut = (state, values, env, most = 80) => {
       const probe = engine.init(keyEnv, v);
       engine.step(probe, v, keyEnv);
       const c = probe.cosmos;
-      const cam = { x: c.rails.matterX[dot] + (k % 20) * 0.0004, y: c.rails.matterY[dot] + Math.floor(k / 20) * 0.0004, z: S.ZOOM.most };
-      c.root.cam = { ...cam };
-      c.root.camTo = { ...cam };
-      if (S.dotUnder(c, centre.x, centre.y, keyEnv, O.DIVE.reach) < 0 && S.dotUnder(c, centre.x, centre.y, keyEnv, Math.min(w, h) / 2) >= 0) between = probe;
+      // (The web lies deep, so something is always near by: here there is the one alone.)
+      c.rails.matterIn.fill(1);
+      c.rails.matterIn[dot] = 0;
+      S.centreOnDot(c, dot, S.ZOOM.most);
+      c.root.cam.x += (k % 20) * 0.0004;
+      c.root.cam.y += Math.floor(k / 20) * 0.0004;
+      c.root.camTo = { ...c.root.cam };
+      if (S.dotUnder(c, centre.x, centre.y, keyEnv, O.DIVE.reach, true) < 0 && S.dotUnder(c, centre.x, centre.y, keyEnv, Math.min(w, h) / 2) >= 0) between = probe;
     }
     ok(between !== null, 'a place between dots at the deepest zoom');
     const nearest = S.dotUnder(between.cosmos, centre.x, centre.y, keyEnv, Math.min(w, h) / 2);
@@ -304,7 +308,7 @@ const rolledOut = (state, values, env, most = 80) => {
       notches += 1;
     }
     ok(fast.rung === 'galaxy' && fast.dot === aimed, `rolled in ${notches} notches off the galaxy's cell: it dived into that very galaxy (${fast.dot}, aimed at ${aimed})`);
-    ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z === S.ZOOM.most, `rolled in fast, motion off: inside at once, the web all the way in (at ${fast.cosmos.root.cam.z.toFixed(2)})`);
+    ok(fast.rung === 'galaxy' && fast.cosmos.root.cam.z === S.ZOOM.most, `rolled in fast, motion off: inside at once, the web all the way in (at ${fast.cosmos.root.cam.z})`);
     const dived = fast.dot;
     ok(O.atFarEnd(fast, v), 'and at the far end');
     engine.action(fast, 'wheel-out', v, still);

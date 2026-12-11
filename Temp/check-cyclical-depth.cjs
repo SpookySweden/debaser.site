@@ -83,7 +83,8 @@ const row = (z) => {
 };
 const d1 = row(2);
 const d4 = row(8);
-ok(d4 > d1 * 2.5, `a hole's disc grows with the zoom (${d1} cells at 2, ${d4} at 8)`);
+// (It lies deep, so it grows slower than the galaxies before it: DIVE part 3.)
+ok(d4 > d1 * 1.8, `a hole's disc grows with the zoom (${d1} cells at 2, ${d4} at 8)`);
 
 // 4. the cap
 for (const z of [16, 48]) {
