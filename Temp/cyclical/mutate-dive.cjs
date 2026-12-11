@@ -118,6 +118,7 @@ const PLANTS = [
   // Push 4, AIM (section 12).
   { name: 'AIM: the line never made', file: DIVE, from: /\(0, (\w+)\.stepAimPath\)\(state\.aimPath, galaxy, gv\);/, to: '' },
   { name: 'AIM: the line never drawn', file: DIVE, from: /\(0, (\w+)\.drawAimPath\)\(state\.aimPath, galaxy, pixels, palette, env\.w, env\.h\);/, to: '' },
+  { name: "AIM: the line stops at 1500 whatever the galaxy's span", file: AIM, from: /const edge = [^;]+;/, to: 'const edge = 1500;' },
   { name: 'AIM: the throw without THROW', file: AIM, from: /v\[0\] = grab\.vx \* sim_1\.THROW;/, to: 'v[0] = grab.vx;' },
   { name: 'AIM: the substep a whole step, not half', file: AIM, from: 'return step > 0 && Number.isFinite(step) ? step / 2 : 0;', to: 'return step > 0 && Number.isFinite(step) ? step : 0;' },
   { name: 'AIM: STARFIELDPLUS\'s own step, not the live one', file: AIM, from: /sb\.stepper === null \? powers_1\.ownStep : ap\.stepper/g, to: 'powers_1.ownStep' },

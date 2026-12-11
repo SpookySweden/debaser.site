@@ -298,6 +298,25 @@ const pullHome = (sb, systems, count, h, strength) => {
   const gone = run([0, 1000, 0], 1);
   assert.equal(gone.got.hit, -1);
   assert.ok(gone.got.points < 100 && Math.abs(gone.out[gone.got.points * 3 - 2]) > 1500, '4: a body lost out of the universe ends the path');
+  // A galaxy eight times wider (R1207-02, `edge`) keeps it eight times farther, resumed from the aim's own copy too.
+  const fly = (edge, from) => {
+    const { sb, body } = mk();
+    sb.edge = edge;
+    const aim = A.newAim(100);
+    const o = new Float64Array(300);
+    body.y = from;
+    let got = A.aimAhead(aim, sb, systems, 4, 1, P.ownStep, body, [0, 1000, 0], 0.5, 1 / 60, o, 6);
+    const mine = aim.sb.free[sb.free.indexOf(body)];
+    got = { ...A.aimAhead(aim, aim.sb, systems, 4, 1, P.ownStep, mine, [0, 1000, 0], 1, 1 / 60, o, 6) };
+    return { got, y: o[got.points * 3 - 2] };
+  };
+  assert.equal(P.EDGE, 1500);
+  const near = fly(undefined, 600);
+  const far = fly(P.EDGE * 8, 600);
+  assert.ok(near.got.points < 10 && near.y > 1500 && near.y < 1650, `4: with no span the resumed line stops at 1500 (${near.y.toFixed(0)})`);
+  assert.ok(far.got.points === 10 && far.y > 2000, `4: in a galaxy of span 8 it flies on past it (${far.y.toFixed(0)})`);
+  const out8 = fly(P.EDGE * 8, 11400);
+  assert.ok(out8.got.points < 10 && out8.y > 12000 && out8.y < 12150, `4: and stops where that galaxy's own step would lose it (${out8.y.toFixed(0)})`);
   // The first sun on the way even when the sun is pushed toward the path in the copy only.
   const { sb, body } = mk();
   sb.off[3 * 3] = 0;

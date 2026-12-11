@@ -1279,6 +1279,23 @@ const settled = (state, values, env, most = 200) => {
   ok(again(gv) === 0, 'a planet let go slowly, set on an orbit: no line');
   sb.grab.vx = 9;
   ok(again(gv) > 0, 'thrown hard, an orbit-ready planet still has its line');
+  // The line runs as far out as the galaxy's own step keeps a body: 1500, or that many times its span (R1207-02).
+  {
+    const [x0, y0, z0, edge0] = [p2.x, p2.y, p2.z, sb.edge];
+    [p2.x, p2.y, p2.z] = [0, 1450, 0];
+    [sb.grab.vx, sb.grab.vy, sb.grab.vz] = [0, 60, 0];
+    const endsAt = (edge) => {
+      sb.edge = edge;
+      state.aimPath.building = false;
+      for (let n = 0; n < 1000 && (n === 0 || state.aimPath.building); n += 1) again(gv);
+      return state.aimPath.path[state.aimPath.points * 3 - 2];
+    };
+    const near = endsAt(PW.EDGE);
+    const far = endsAt(PW.EDGE * 8);
+    ok(near > 1450 && near < 1600, `AIM: the line stops where a body is lost (${near.toFixed(0)})`);
+    ok(far > 2000, `AIM: in a wider galaxy it goes on (${far.toFixed(0)})`);
+    [p2.x, p2.y, p2.z, sb.edge] = [x0, y0, z0, edge0];
+  }
   sb.grab = null;
   ok(again(gv) === 0, 'nothing held: no line');
   AP.AIM_CLOCK.now = realClock;
