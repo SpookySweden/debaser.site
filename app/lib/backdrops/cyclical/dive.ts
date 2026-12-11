@@ -7,7 +7,8 @@ import { bandStars } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
-import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { drawFated, fatedAfter, fatedBefore, fatedHolding, fatedOmega, fatedPressAt } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
@@ -486,8 +487,10 @@ function live(galaxy: StarState, seed: number): StarState {
   const gravity = makeLiveStepper({ hearts: heartsOf(galaxy) });
   galaxy.sb.mostFree = LIVE_MOST;
   galaxy.sb.stepper = (sb, systems, count, h, strength) => {
+    fatedBefore(galaxy); // FATED (F3): a comet something touched is guided no more
     gravity(sb, systems, count, h, strength);
     crowdSub(crowd, galaxy, h);
+    fatedAfter(galaxy); // FATED (F3): a guided comet back on its path
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
   // CRASH MARKS (X1): every crash in it is written down.
@@ -816,9 +819,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
+    // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
+    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env);
     // (Not in the frame a dive makes it in: `renderOmega`.)
-    // (Nor is anything in the hand while you go in.)
-    if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' ? env : { ...env, pointer: null });
+    // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
+    if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (galaxy.visit !== null) state.at = galaxy.visit.system;
     if (galaxy.visit === null) state.arrived = -1;
@@ -887,6 +892,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   starfieldplusEngine.render(galaxy, gv, pixels, palette, env);
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
+  drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   roomWatch(state, galaxy);
 }
 
@@ -1279,7 +1285,7 @@ function lookedIds(state: OmegaState, galaxy: StarState): number[] {
 
 /** CRASH MARKS (X2): after the galaxy's step, one frame of the scratch flight that finds the crashes to come; and the held body's line's end. */
 function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: ReturnType<typeof CROWD_OF.get>): void {
-  const fore = (state.foresee ??= newForesight());
+  const fore: NonNullable<OmegaState['foresee']> = (state.foresee ??= newForesight());
   const log = CRASHES_OF.get(galaxy);
   if (log === undefined) return dropForesight(fore);
   const look = (fore.look ??= {
@@ -1400,6 +1406,8 @@ export const omegaEngine: Engine<OmegaState> = {
     state.due = null;
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
     else if (state.rung === 'galaxy' && state.galaxy !== null) {
+      // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
+      if (fatedPressAt(state.galaxy, x, y)) return;
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);

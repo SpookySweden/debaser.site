@@ -86,6 +86,9 @@ const RO = require(path.join(OUT, 'cyclical/readout.js'));
 // OMEGA-STRUCTURE part 8: HOME gets islands and a heart by default. The older sections (1 to 6, 8 to 15) hold the HOME galaxy as
 // STARFIELDPLUS's own, dot for dot: that is the proof kept behind the switch, so they run with HOME_ISLANDS off; section 7 turns it on.
 ST_STRUCT.HOME_ISLANDS.on = false;
+// FATED CRASHES (F1-F4) move a galaxy's moons and worlds on the cycle's own clock: these sections hold the skies as made, so
+// fate is off here; check-omega-fated.cjs and check-omega-fated-live.cjs hold it.
+require(path.join(OUT, 'cyclical/fated.js')).FATED.on = false;
 // Patch 10, 7 of universe 0's cycle 24 (section 7): the galaxy there on every machine.
 const PINNED_SEED = 2441969781;
 const SHIPPED = gatesNow();

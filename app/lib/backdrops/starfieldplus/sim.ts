@@ -3554,6 +3554,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
       const planet = system.planets[p];
+      // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
+      if (planet.gone === true) continue;
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
       const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
