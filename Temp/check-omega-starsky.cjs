@@ -167,6 +167,11 @@ const SEEDS = [1998, 7, 21];
   must(Math.abs(t35 - t0) < 1e-3 * t0, `outside: 0.35 of the pull-back, all there`);
   must(t5 < t0 * 0.7 && t5 > t0 * 0.3, `outside: 0.52, about half (${(t5 / t0).toFixed(2)})`);
   must(t7 === 0 && t1 === 0, `outside: 0.7 and over, none (${t7}, ${t1})`);
+  // The governor's last step: stars of a rank over `ceil` are out, the rest as they were.
+  const whole = fresh(...at, field, R), capped = fresh(...at, field, R, { ceil: 0.7 });
+  let over = 0, under = 0, changed = 0;
+  for (let n = 0; n < N; n += 1) { if (capped.rank[n] > 0.7) { if (capped.light[n] > 0) over += 1; } else { under += 1; if (capped.light[n] !== whole.light[n]) changed += 1; } }
+  must(over === 0 && changed === 0 && under > 1000 && lit(capped) < lit(whole), `ceil 0.7: no star of a rank over 0.7 is lit (${over}), the others as they were (${changed} changed of ${under}), ${lit(capped)} lit of ${lit(whole)}`);
 }
 
 /* ---- 8. pure, ranks even. */

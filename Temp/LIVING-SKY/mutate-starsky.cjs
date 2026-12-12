@@ -10,6 +10,8 @@ const CHECK = path.join(__dirname, '..', 'check-omega-starsky.cjs');
 const source = fs.readFileSync(REAL, 'utf8').replace(/\r\n/g, '\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'starsky-plant-'));
 const PLANTS = [
+  { name: 'the governor ceiling ignored', from: 'const aim = sky.rank[n] > ceil ? 0 :', to: 'const aim = false ? 0 :' },
+  { name: 'the governor ceiling cuts the wrong side', from: 'sky.rank[n] > ceil ? 0 :', to: 'sky.rank[n] < ceil ? 0 :' },
   { name: 'rank ignored (the even sky back)', from: 'rank[n] = random();', to: 'random(); rank[n] = 0.5;' },
   { name: 'stars snap (no cap on a star light)', from: 'sky.light[n] += d > FARSKY.ease ? FARSKY.ease : d < -FARSKY.ease ? -FARSKY.ease : d;', to: 'sky.light[n] = aim;' },
   { name: 'the table snaps (no ease)', from: 'sky.shownDepth[c] += dd * FARSKY.ease; easing = true; }', to: 'sky.shownDepth[c] = sky.depth[c]; easing = true; }' },
@@ -22,7 +24,7 @@ const PLANTS = [
   { name: 'a small galaxy as full of stars as a big one', from: 'const scale = (radius / FARSKY.reference) ** FARSKY.small;', to: 'const scale = 1;' },
   { name: 'depth not bent (thin lines as bright)', from: 'curve: 1.4,', to: 'curve: 1,' },
   { name: 'a new field (the galaxy ages) never re-makes the table', from: '(changed || Math.hypot(', to: '(Math.hypot(' },
-  { name: 'worked at rest', from: 'if (!made && !easing && !sky.moving && share === sky.share && fade === sky.fade) return false;', to: '' },
+  { name: 'worked at rest', from: 'if (!made && !easing && !sky.moving && share === sky.share && ceil === sky.ceil && fade === sky.fade) return false;', to: '' },
   { name: 'the line stops at 0.5R (a short view of the galaxy)', from: 'reach: 2.5,', to: 'reach: 0.5,' },
   { name: 'gain 1.6 to 4 (a crowd everywhere)', from: 'gain: 1.6,', to: 'gain: 4,' },
 ];

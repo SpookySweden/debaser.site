@@ -18,6 +18,7 @@ function load(file) {
     if (name.endsWith('/universe')) return load(path.join(BD, 'starfieldplus', 'universe.ts'));
     if (name === './layout') return load(path.join(BD, 'cyclical', 'layout.ts'));
     if (name === './phase-layer') return {};
+    if (name === './wisps') return {};
     return require(name);
   };
   new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
@@ -25,6 +26,10 @@ function load(file) {
 }
 const WISPS = load(process.env.WISPS_SRC || path.join(BD, 'starfieldplus', 'wisps.ts'));
 const STARSKY = load(process.env.STARSKY_SRC || path.join(BD, 'starfieldplus', 'starsky.ts'));
+const GASLIGHT = load(process.env.GASLIGHT_SRC || path.join(BD, 'starfieldplus', 'gaslight.ts'));
+const GASFLOW = load(process.env.GASFLOW_SRC || path.join(BD, 'starfieldplus', 'gasflow.ts'));
+const HEARTGAS = load(process.env.HEARTGAS_SRC || path.join(BD, 'starfieldplus', 'heartgas.ts'));
+const SKYDIAL = load(process.env.SKYDIAL_SRC || path.join(BD, 'starfieldplus', 'skydial.ts'));
 const FIELD = load(process.env.FIELD_SRC || path.join(BD, 'cyclical', 'field.ts'));
 const LAYOUT = load(process.env.LAYOUT_SRC ? process.env.LAYOUT_SRC : path.join(BD, 'cyclical', 'layout.ts'));
-module.exports = { WISPS, STARSKY, FIELD, LAYOUT, ROOT, BD };
+module.exports = { WISPS, STARSKY, GASLIGHT, GASFLOW, SKYDIAL, HEARTGAS, FIELD, LAYOUT, ROOT, BD };

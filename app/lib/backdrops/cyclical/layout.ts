@@ -117,7 +117,7 @@ export function spurAngle(a: Arms, s: Spur, r: number, g: number): number {
 export const LAYOUT_VERSION = 4;
 
 /** What a placed system is, in `Layout.roles`. */
-export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9 } as const;
+export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9, rich: 10 } as const;
 
 /** What the layout asks of the galaxy's field at a place (`field.ts`'s `FieldAt`, the same shape). */
 export type PlaceAt = { stars: number; gas: number; dust: number; young: number; arm: number };
@@ -179,6 +179,8 @@ export type Layout = {
   armOf: Int8Array;
   /** Per system: how lonely, 0 (crowded: the mean of its three nearest within `BY_PLACE.lonelyNear`) to 1 (`lonelyFar` or more). */
   lonely: Float32Array;
+  /** SKY (LIVING SKY part 9): how many of `systems` are the galaxy's own (the first, in rank order); the rest, role `ROLE.rich`, are the suns only the dial's RICH end shows. */
+  core: number;
 };
 
 type Pt = { x: number; y: number; z: number };
@@ -214,7 +216,7 @@ export const BALLS = { share: 0.4, least: 5, most: 9, scatter: 200 };
  * Places a galaxy. `opts.heartR` sets the heart's radius (a knot's seat, or home's 10); `opts.count` the number of systems
  * (default the kind's; never more than the input has).
  */
-export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: { heartR?: number; count?: number; field?: PlaceField } = {}): Layout {
+export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: { heartR?: number; count?: number; field?: PlaceField; rich?: number } = {}): Layout {
   const random = seeded((seed ^ 0x51ed270b) >>> 0);
   const count = Math.min(input.length, Math.max(1, Math.floor(opts.count ?? COUNTS[kind])));
   const hasHeart = kind !== 'dwarf';
@@ -688,6 +690,45 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     lonely[i] = Math.max(0, Math.min(1, (mean - BY_PLACE.lonelyNear) / (BY_PLACE.lonelyFar - BY_PLACE.lonelyNear)));
   }
 
+  // SKY (LIVING SKY part 9): the suns only the dial's RICH end shows, dealt once and last, so the first `core` are exactly as they were
+  // (the dial moves a line along the order, never a place). They go where the stars are thick (a spiral's field), clear of the holes.
+  const core = slots.length;
+  const wantMore = Math.max(0, Math.min(input.length, Math.floor(opts.rich ?? 0)) - core);
+  const more: Pt[] = [];
+  for (let fails = 0; more.length < wantMore && fails < 20000; ) {
+    const p = shape(g * (1 + Math.min(0.3, fails / 4000)));
+    const fits = Math.hypot(p.x, p.y, p.z) >= gulf && clear(p, minApart) && holes.every((h) => h === heart || Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) >= HOLE_CLEAR);
+    if (fits && (field === undefined || random() < Math.min(1, seen(p).stars / 0.1))) {
+      add(p);
+      more.push(p);
+    } else fails += 1;
+  }
+  for (let i = 0; i < more.length; i += 1) placed.push({ ...input[core + i], x: more[i].x, y: more[i].y, z: more[i].z });
+  const total = core + more.length;
+  const richRoles = new Uint8Array(total).fill(ROLE.rich);
+  richRoles.set(roles);
+  const richArm = new Int8Array(total).fill(-1);
+  richArm.set(armOf);
+  const richLonely = new Float32Array(total);
+  richLonely.set(lonely);
+  const every = slots.concat(more);
+  for (let i = core; i < total; i += 1) {
+    let a = Infinity;
+    let b = Infinity;
+    let c = Infinity;
+    for (let j = 0; j < total; j += 1) {
+      if (j === i) continue;
+      const d = (every[j].x - every[i].x) ** 2 + (every[j].y - every[i].y) ** 2 + (every[j].z - every[i].z) ** 2;
+      if (d < c) {
+        c = d;
+        if (c < b) [b, c] = [c, b];
+        if (b < a) [a, b] = [b, a];
+      }
+    }
+    const mean = Number.isFinite(c) ? (Math.sqrt(a) + Math.sqrt(b) + Math.sqrt(c)) / 3 : BY_PLACE.lonelyFar;
+    richLonely[i] = Math.max(0, Math.min(1, (mean - BY_PLACE.lonelyNear) / (BY_PLACE.lonelyFar - BY_PLACE.lonelyNear)));
+  }
+
   const radius = RADIUS[kind] * g;
-  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles, armOf, lonely };
+  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles: richRoles, armOf: richArm, lonely: richLonely, core };
 }

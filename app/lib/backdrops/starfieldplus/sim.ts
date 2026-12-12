@@ -49,6 +49,7 @@ import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
+import { coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import { wildAt } from './mix';
 import {
@@ -199,6 +200,9 @@ export type StarState = {
   starTone: Float32Array;
   /** LIVING SKY part 3 (`./starsky.ts`): which far stars are lit where the camera is, in a galaxy that has a field (null: the FAR STARS knob counts them). */
   sky: Sky | null;
+  /** LIVING SKY part 9 (`./skydial.ts`): the SKY dial as eased on the screen (-1: not yet), and the governor that sheds when a picture runs long. */
+  dial: number;
+  gov: Governor;
   /** Each sun's place on the screen last step (NaN when it was not on it), for the streaks of a warp jump. */
   lastX: Float32Array;
   lastY: Float32Array;
@@ -455,6 +459,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stars,
     starTone,
     sky: world.portrait?.skyField !== undefined ? makeSky(7, stars, FARSKY.stars) : null,
+    dial: -1,
+    gov: newGovernor(),
     lastX: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     lastY: new Float32Array(MOST_SYSTEMS).fill(Number.NaN),
     systemsInView: 0,
@@ -595,7 +601,7 @@ function flyByStep(state: StarState, values: Values, dt: number, lean: number): 
     const ahead = way * (rx * camera.fx + ry * camera.fy + rz * camera.fz);
     // Off too far above or below, the nearest repeat of it could soon be the next one up or down (300 away): let it go.
     const lost = (ahead < d * 0.2 && d > state.systems[k].reach * 3) || Math.abs(ry) > FLY_UP;
-    if (k >= count || state.sb.how[k] === GONE || ahead < 0 || lost) {
+    if (!sunOn(state, k, count) || state.sb.how[k] === GONE || ahead < 0 || lost) { // SKY
       state.flyLast = k;
       state.flyBy = -1;
       state.flyRest = FLY_REST;
@@ -642,11 +648,16 @@ function flyByStep(state: StarState, values: Values, dt: number, lean: number): 
 }
 
 /** The next system to pass: ahead, in range and in the cone, the nearest to the way the flight goes counting most. */
+/** SKY (LIVING SKY part 9): the suns shown are the first `count` (rank order) and any the dial must not hide (`sb.pins`, set by OMEGA's `skyValues`). */
+const sunTop = (state: StarState, count: number): number => Math.min(state.systems.length, Math.max(count, state.sb.pinTop + 1));
+const sunOn = (state: StarState, k: number, count: number): boolean => k < count || state.sb.pins[k] === 1;
+
 function nextFlyBy(state: StarState, count: number, way: number): number {
   const { camera } = state;
   let best = -1;
   let bestScore = Infinity;
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     if (k === state.flyLast || state.sb.how[k] === GONE) continue;
     middleOf(state, k, true, flyAt);
     const [rx, ry, rz] = [flyAt.x - camera.x, flyAt.y - camera.y, flyAt.z - camera.z];
@@ -816,7 +827,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   stepMoments(state.moments, num(values, 'moments') / 100, state.clock, state.camera, state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-  stepSandbox(sb, state.systems, count, Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random);
+  stepSandbox(sb, state.systems, sunTop(state, count), Math.round(num(values, 'planets')), simTime(state), sandboxStep, num(values, 'pull'), env.random);
 }
 
 /** A warp jump. */
@@ -1537,7 +1548,8 @@ function nearestTo(state: StarState, values: Values, x: number, y: number, z: nu
   const { camera } = state;
   let best = -1;
   let bestScore = Infinity;
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     if (skip.includes(k) || state.sb.how[k] === GONE || !test(k)) continue;
     middleOf(state, k, rush, visitAt);
     const dx = visitAt.x - x;
@@ -2153,7 +2165,8 @@ function sunUnder(state: StarState, values: Values, x: number, y: number, reach:
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   let best = -1;
   let bestGap = reach;
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     if (Number.isNaN(state.lastX[k])) continue;
     const gap = Math.hypot(state.lastX[k] - x, state.lastY[k] - y);
     if (gap < bestGap) [best, bestGap] = [k, gap];
@@ -2328,7 +2341,8 @@ export function setOnOrbit(state: StarState, values: Values, body: Free): void {
   const { sb, camera } = state;
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   let [best, cx, cy, cz, cvx, cvy, cvz, cm] = [0, 0, 0, 0, 0, 0, 0, 0];
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     if (sb.how[k] === GONE) continue;
     const system = state.systems[k];
     const x = system.x + sb.off[k * 3];
@@ -3084,7 +3098,8 @@ function rushRepeats(state: StarState, pixels: Uint32Array, count: number, far: 
   const reach2 = RUSH_FAR * RUSH_FAR;
   const across = Math.ceil((RUSH_FAR + REPEAT / 2) / REPEAT) - 1;
   const up = Math.ceil((RUSH_FAR + REPEAT_UP / 2) / REPEAT_UP) - 1;
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     if (sb.how[k] === GONE) continue;
     const system = state.systems[k];
     // The nearest repeat, from the camera.
@@ -3211,7 +3226,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const reach = portrait === null || wave <= 0 ? span : reachRatio(portrait, wave, focal, span);
   const least = systemLeast(wave);
   // (One with no sun lit yet: its gas, with no bright heart.)
-  const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+  const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY: the lit share is of the galaxy's own suns
   if (portrait !== null) state.heartKnot = gas ? 0 : knotOf(portrait, camera, wave);
   const farSys = rush || !staged ? far : STAGE_FAR * reach;
   const still = env?.still === true;
@@ -3278,14 +3293,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   if (portrait !== null && !rush) {
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
-    const gasBody = gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+    const gasBody = gasOnly(Math.round(num(values, 'systems')), coreOf(state.systems), state.age); // SKY
     const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
     // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
     else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
-    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
+    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || (k >= suns && state.sb.pins[k] !== 1) || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size));
-    const shown = gasBody ? 1 : litShare(suns, state.systems.length);
+    const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     drawBody(pixels, w, h, camera, portrait, {
       count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * close),
       stands: 1 / close,
@@ -3311,7 +3326,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // LIVING SKY part 3: in a galaxy with a field the sky says which are lit where the camera is (FAR STARS, 360 = as the field says, is then only its share).
   const { sky } = state;
   const skyField = portrait?.skyField;
-  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: num(values, 'stars') / SKY_KNOB_ONE, outside: wave, snap: still });
+  // The SKY dial (SPARSE 0 to RICH 100, 50 as designed; OMEGA's knob, so STARFIELDPLUS alone has none: 50) scales the depth, eased over half a second; the governor's last step puts the stars over rank 0.7 out.
+  const dialWanted = typeof values.sky === 'number' ? values.sky : 50;
+  state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
+  if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial), ceil: shedOf(state.gov.level).starRank, outside: wave, snap: still });
   const skyOn = sky !== null && skyField !== undefined;
   let skyDrawn = 0;
   const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
@@ -3538,7 +3556,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
   hider.r = 0;
-  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && state.visit.system < count && sb.how[state.visit.system] !== GONE) {
+  if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && sb.how[state.visit.system] !== GONE) {
     const vs = state.systems[state.visit.system];
     placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
     hider.x = vs.x + sb.off[state.visit.system * 3] + at.x;
@@ -3559,13 +3577,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
   glowOver = (portrait?.clouds?.length ?? 0) > 0 && !rush && num(values, 'nebulae') > 0;
   if (portrait?.clouds !== undefined && !rush) {
-    const colourOfSun = (k: number) => (k < 0 || k >= count || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+    const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
     drawClouds(pixels, w, h, camera, portrait.clouds, { thick: num(values, 'nebulae') / 100, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null });
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
   BLOOM_DOTS.length = 0;
-  for (let k = 0; k < count; k += 1) {
+  for (let k = 0; k < sunTop(state, count); k += 1) {
+    if (!sunOn(state, k, count)) continue; // SKY
     const system = state.systems[k];
     const how = sb.how[k];
     if (how === GONE) {
@@ -4213,6 +4232,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   state.systemsInView = systemsInView;
   state.bodiesInView = bodiesInView;
   if (holed && !still) careAfter(state.care, CARE.now() - from);
+  if (!still) stepGovernor(state.gov, CARE.now() - from, 1 / 60);
 }
 
 /**
