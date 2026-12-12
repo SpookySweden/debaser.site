@@ -68,19 +68,22 @@ console.log(`looks frozen at 2026-12-11; the def's defaults differ from CLASSIC 
 
 /* -------------------------------------------------------------- 2. every knob named, every value accepted */
 const keys = def.knobs.map((k) => k.key).sort();
+// (What is read back also carries the defaults of settings the window no longer has, NEBULAE since LIVING SKY part 2: compared
+// on the settings there are.)
+const onKnobs = (values) => Object.fromEntries(keys.map((key) => [key, values[key]]));
 for (const [name, look] of [['CLASSIC', looks.CLASSIC], ['UNSEEN', looks.UNSEEN]]) {
   assert.deepEqual(Object.keys(look).sort(), keys, `${name} names every knob of the def, and no other`);
-  assert.deepEqual(knobs.parseValues(def, look), look, `${name}: every value is one its knob accepts as it is`);
+  assert.deepEqual(onKnobs(knobs.parseValues(def, look)), look, `${name}: every value is one its knob accepts as it is`);
 }
 
 /* -------------------------------------------------------------- 3. pressing gives exactly the look */
 const wander = { ...CLASSIC, cell: 7, detail: 'low', stars: 100, mode: 'rush', glow: 10, theme: false, press: 'nova' };
 for (const look of looks.OMEGA_LOOKS) {
   const pressed = knobs.keepingLocks(def, knobs.parseValues(def, look.values), wander, []);
-  assert.deepEqual(pressed, look.values, `pressing ${look.label} gives exactly its values`);
+  assert.deepEqual(onKnobs(pressed), look.values, `pressing ${look.label} gives exactly its values`);
   assert.ok(knobs.sameValues(def, pressed, look.values), `${look.label}: and the settings then match it`);
   const kept = knobs.keepingLocks(def, knobs.parseValues(def, look.values), wander, ['stars', 'glow']);
-  assert.deepEqual({ ...kept, stars: look.values.stars, glow: look.values.glow }, look.values, `${look.label}: a locked setting stays where it was, nothing else moves`);
+  assert.deepEqual(onKnobs({ ...kept, stars: look.values.stars, glow: look.values.glow }), look.values, `${look.label}: a locked setting stays where it was, nothing else moves`);
   assert.equal(kept.stars, 100, `${look.label}: (STARS locked at 100)`);
 }
 // The window fills a look's key by this rule (OmegaSettings.tsx draws what it says).
@@ -215,11 +218,11 @@ const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: CLASSIC 
 assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4, colours: 'mix' } }], 'an entry is its name, its colour and what is not CLASSIC');
 const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.CLASSIC);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
-assert.deepEqual(back[0].values, CLASSIC, 'a saved CLASSIC reads back as CLASSIC');
-assert.deepEqual(back[1].values, UNSEEN, 'a saved UNSEEN reads back as UNSEEN');
+assert.deepEqual(onKnobs(back[0].values), CLASSIC, 'a saved CLASSIC reads back as CLASSIC');
+assert.deepEqual(onKnobs(back[1].values), UNSEEN, 'a saved UNSEEN reads back as UNSEEN');
 // ...whatever the def's defaults become (a new starting NEBULAE, DOT SIZE...): what was saved does not move.
 const moved2 = { ...def, defaults: { ...def.defaults, nebulae: 60, cell: 6, colours: 'sky' } };
-assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.CLASSIC).map((e) => e.values), [CLASSIC, UNSEEN], 'a default that moves later moves nothing saved');
+assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.CLASSIC).map((e) => onKnobs(e.values)), [CLASSIC, UNSEEN], 'a default that moves later moves nothing saved');
 // The press and the filled key: the entry's settings, locks asked of nobody.
 assert.ok(saving.matchesSaved(def, back[1], UNSEEN, []), 'filled while the settings match the entry');
 assert.ok(!saving.matchesSaved(def, back[1], { ...UNSEEN, stars: 1 }, []), 'and not once one moves');
@@ -230,7 +233,7 @@ const mended = saving.parseSaved(def, [null, 4, { n: 7, c: 'not-a-dye', v: { cel
 assert.equal(mended.length, 2, 'what is not an entry is left out');
 assert.deepEqual(mended.map((e) => e.name), ['SETTING (1)', 'SETTING (2)'], 'a name that is not words goes back to its number');
 assert.ok(mended.every((e) => saving.SAVED_DYES.some((d) => d.id === e.colour)), 'a colour that is not a dye is replaced by one');
-assert.deepEqual(mended[0].values, knobs.parseValues(def, { ...CLASSIC, cell: 99, stars: 'lots' }), 'and a value a knob does not accept is mended by the knob');
+assert.deepEqual(onKnobs(mended[0].values), onKnobs(knobs.parseValues(def, { ...CLASSIC, cell: 99, stars: 'lots' })), 'and a value a knob does not accept is mended by the knob');
 assert.equal(saving.parseSaved(def, Array.from({ length: 20 }, () => ({})), looks.CLASSIC).length, saving.SAVED_MAX, 'at most eight are read');
 // The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
 const blank = store.parseSavedBackdrops({});
