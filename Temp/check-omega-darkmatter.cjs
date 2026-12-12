@@ -439,9 +439,36 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
   assert.ok(checked > 600, `the hearts looked at (${checked}; 832 when written: the nine moments to f 0.03, eight ways)`);
   if (!process.env.DARKMATTER_OUT) console.log(`  no black cell and a lit heart, at 60 moments, wide and close, moving and calm, made and not: ${checked} hearts`);
 
-  // The pinch: the ending draws in to a point, in the old holes' own colours; the point holds through the black.
-  const spread = (f) => {
-    const s = sky(f);
+  // THE COLLAPSE'S COLOUR (Luke, 2026-12-12: "the moment it collapses is now multi coloured unlike blue in the gif, can it vary
+  // and also sometimes be yellow or orange"): one colour a cycle, by the cycle it falls into, the same on every reader; over 200
+  // cycles each within 5 points of its weight.
+  const first = sky(0.97);
+  first.draw();
+  const into = first.state.next.cycle;
+  assert.equal(into.n, N + 1, 'the pinch falls into the next cycle');
+  const dealtNow = [];
+  for (let m = 0; m < 200; m += 1) dealtNow.push(D.collapseOf({ u: into.u, n: N + 1 + m }));
+  const clocks = { date: Date.now, perf: performance.now };
+  Date.now = () => 4_102_444_800_000 + 7_777;
+  performance.now = () => 987_654.321;
+  const dealtLater = [];
+  for (let m = 0; m < 200; m += 1) dealtLater.push(D.collapseOf({ u: into.u, n: N + 1 + m }));
+  [Date.now, performance.now] = [clocks.date, clocks.perf];
+  assert.ok(
+    dealtNow.every((c, m) => c === dealtLater[m] && c === D.collapseOf({ ...into, n: N + 1 + m })),
+    'the collapse is the same colour for the same cycle on every reader (another clock, another call)',
+  );
+  const weightSum = Object.values(D.COLLAPSE).reduce((p, q) => p + q, 0);
+  for (const [name, weight] of Object.entries(D.COLLAPSE)) {
+    const share = dealtNow.filter((c) => c === name).length / 200;
+    assert.ok(Math.abs(share - weight / weightSum) <= 0.05, `the collapse is ${name} in ${(100 * share).toFixed(1)}% of 200 cycles (its weight ${(100 * weight / weightSum).toFixed(1)}%)`);
+  }
+  const nOf = (name) => N + dealtNow.indexOf(name);
+  const manyN = nOf('many');
+
+  // The pinch: the ending draws in to a point, in the old holes' own colours (a `many` cycle); the point holds through the black.
+  const spread = (f, n = manyN) => {
+    const s = sky(f, { n });
     s.draw();
     let n = 0;
     let sum = 0;
@@ -461,7 +488,23 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
   const atMiddle = new Set();
   for (let y = h / 2 - 9; y <= h / 2 + 9; y += 1) for (let x = w / 2 - 9; x <= w / 2 + 9; x += 1) if (family(knot[y * w + x]) >= 0) atMiddle.add(family(knot[y * w + x]));
   assert.ok(atMiddle.size >= 4, `the pinch's knot is banded in their colours (${atMiddle.size} families within 9 cells)`);
-  const held = sky(0.9993);
+  // A one-colour collapse: what falls in, and the knot, are in its family (blue 7, yellow 1 to 2, orange 0 to 1; twelve families).
+  const FAMILIES = { blue: [6, 7, 8], yellow: [1, 2], orange: [0, 1, 11] };
+  for (const [name, fams] of Object.entries(FAMILIES)) {
+    for (const f of [0.985, 0.992, 0.9955]) {
+      const s = spread(f, nOf(name)).s;
+      let strong = 0;
+      let inIt = 0;
+      for (const p of s.pixels) {
+        const fam = family(p);
+        if (fam < 0) continue;
+        strong += 1;
+        if (fams.includes(fam)) inIt += 1;
+      }
+      assert.ok(strong > 30 && inIt >= strong * 0.97, `a ${name} collapse at ${f}: what is coloured is ${name} (${inIt} of ${strong} strong cells)`);
+    }
+  }
+  const held = sky(0.9993, { n: manyN });
   held.draw();
   const one = Uint32Array.from(held.pixels);
   const litHeld = one.filter((p) => p !== BLACK && p !== 0).length;
