@@ -13,6 +13,7 @@ import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STIL
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
+import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
@@ -2085,6 +2086,8 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
     was.x = p.x;
     was.y = p.y;
     was.far += Math.hypot(dx, dy);
+    // MAP INTUITIVE N2: the map moved by hand: no galaxy clicked to any more.
+    if (was.far > GRIP.click) forgetGo(root);
     if (was.poke !== null && was.far > GRIP.click) {
       const made = was.poke;
       root.pokes = root.pokes.filter((poke) => poke !== made);
@@ -2096,6 +2099,8 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
   if (was !== null) {
     root.drag = null;
     if (env.still !== true && was.far > GRIP.click) root.glide = { vx: was.vx, vy: was.vy };
+    // MAP INTUITIVE N2: a quick click on a galaxy glides to it (or, again, goes in): `click-go.ts`, `goStep`.
+    goRelease(root, CYCLICAL_CLOCK.now(), was.far);
   }
   const on = root.glide;
   if (on === null) return;
@@ -2112,6 +2117,40 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
 export function letWebGo(state: CyclicalState): void {
   state.root.drag = null;
   state.root.glide = null;
+  forgetGo(state.root);
+}
+
+/**
+ * MAP INTUITIVE N2: the galaxy a click at a cell means (`click-go.ts`): the one the hover names (its drawn oval, from the smudge
+ * rung), or, further out where each is a dot, one within `GO.still` cells; -1: none.
+ */
+export function goDotAt(state: CyclicalState, x: number, y: number, env: EngineEnv): number {
+  if (panesShown(state) !== 1 || state.root.sandbox.on) return -1;
+  const named = hoverDot(state, x, y, env);
+  if (named >= 0) return named;
+  return viewAt(env.w, env.h, state.root.cam).z < ZOOM.smudgeFrom ? dotUnder(state, x, y, env, GO.still) : -1;
+}
+
+/**
+ * MAP INTUITIVE N2, each step: the map sent after the galaxy a click chose (it moves on its thread), to the middle, at least
+ * `GO.zoom` close; going in, to the deepest zoom (`dive.ts` dives once it is there). The camera's own ease is the glide.
+ */
+function goStep(state: CyclicalState, env: EngineEnv): void {
+  const root = state.root;
+  const go = goOf(root);
+  if (!go.gliding && !go.inward) return;
+  if (go.to < 0 || go.to >= state.cycle.matter.n || state.rails.matterIn[go.to] === 1 || panesShown(state) !== 1) {
+    forgetGo(root);
+    return;
+  }
+  const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
+  root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
+  root.roamed = true;
+  if (env.still === true) root.cam = { ...root.camTo };
+  const c = root.cam;
+  const t = root.camTo;
+  const per = Math.max(env.w / W, env.h / H) * t.z;
+  if (go.gliding && Math.abs(Math.log(c.z / t.z)) < 0.01 && Math.hypot(nearOn(t.x - c.x, W), nearOn(t.y - c.y, H)) * per < 0.5) go.gliding = false;
 }
 
 /**
@@ -2124,7 +2163,14 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
   const p = env.pointer;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
   dragCyclical(state, env);
-  if (k === 1 && p !== null && p.down && mode === 'friction') {
+  // MAP INTUITIVE N2: a press on a galaxy burns (or drops its hole) only once it is held past a click.
+  const held = p !== null && p.down ? goHeld(root, real, root.drag?.far ?? 0) : null;
+  if (held === 'due') {
+    const pending = goOf(root).pending;
+    if (pending !== null) pressNow(state, pending.x, pending.y, values, env);
+  }
+  goStep(state, env);
+  if (k === 1 && p !== null && p.down && mode === 'friction' && held !== 'wait') {
     const v = viewAt(env.w, env.h, root.cam);
     // (Dragging the calm web, the way the hand came lies under it no more: only what it holds burns.)
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
@@ -2136,6 +2182,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
 
 /** The camera sent `by` times closer (or further) about a cell, keeping the place under it where it is. */
 function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number, anchor: { x: number; y: number } | null = null, most: number = ZOOM.most): void {
+  // MAP INTUITIVE N2: a roll or a key takes over from a click's glide.
+  stopGo(root);
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
   // (Nearer already than the wheel goes, a galaxy going by, it is not sent back out by a roll in.)
@@ -2325,11 +2373,25 @@ export function pressCyclical(state: CyclicalState, x: number, y: number, values
   const root = state.root;
   if (panesShown(state) !== 1) return;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
-  const view = viewAt(env.w, env.h, root.cam);
   const real = CYCLICAL_CLOCK.now();
   // The hand takes hold of the web (and a gliding one stops under it).
   root.glide = null;
   root.drag = !root.sandbox.on || mode === 'look' ? { x, y, vx: 0, vy: 0, far: 0, poke: null } : null;
+  // MAP INTUITIVE N2: on a galaxy, nothing yet: a quick click glides to it, a hold presses (`steer`).
+  const dot = root.drag === null ? -1 : pressedDot(root, x, y, goDotAt(state, x, y, env));
+  if (dot >= 0) {
+    goPress(root, real, x, y, dot);
+    return;
+  }
+  pressNow(state, x, y, values, env);
+}
+
+/** POINTER's press itself (or SANDBOX's tool) at a cell: BLACK HOLE drops one, FRICTION burns. */
+function pressNow(state: CyclicalState, x: number, y: number, values: Values, env: EngineEnv): void {
+  const root = state.root;
+  const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
+  const view = viewAt(env.w, env.h, root.cam);
+  const real = CYCLICAL_CLOCK.now();
   if (mode === 'hole') {
     const at = cellToUniverse(lowView(env.w, env.h, view), x, y);
     const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };

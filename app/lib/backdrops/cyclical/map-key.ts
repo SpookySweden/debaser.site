@@ -9,7 +9,7 @@
 export type Stop = { p: number; name: string };
 
 /** One mark on the card. `ink`: a dye, or none. */
-export type KeyRow = { id: string; word: string; says: string; sample: 'kind' | 'ring' | 'hatch' | 'disc'; ink?: string; size?: number };
+export type KeyRow = { id: string; word: string; says: string; sample: 'kind' | 'ring' | 'ticks' | 'hatch' | 'disc'; ink?: string; size?: number };
 
 /** The three kinds of galaxy, by how big they are drawn. */
 export const KINDS: readonly KeyRow[] = [
@@ -21,7 +21,7 @@ export const KINDS: readonly KeyRow[] = [
 /** The marks that sit round a galaxy and in it. The ANCHOR ring and the UNCHARTED hatch are added by GALAXY MEANING M9 when the map draws them. */
 export const MARKS: readonly KeyRow[] = [
   { id: 'home', word: 'HOME', says: 'YOUR GALAXY: TWO DOTTED RINGS AND ITS NAME', sample: 'ring', size: 2 },
-  { id: 'visited', word: 'VISITED', says: 'A GALAXY YOU HAVE BEEN INSIDE: ONE FAINT DOTTED RING', sample: 'ring', size: 1 },
+  { id: 'visited', word: 'BEEN THERE', says: 'FOUR FAINT CORNER TICKS', sample: 'ticks' },
   { id: 'hole', word: 'BLACK HOLE', says: 'A DARK DISC THAT TAKES WHAT COMES NEAR', sample: 'disc' },
 ];
 
