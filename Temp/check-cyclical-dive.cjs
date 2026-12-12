@@ -34,6 +34,9 @@
  *      left out of the copy); none when nothing is held, a slow planet goes on an orbit, BACKWARDS, a stopped clock or RUSH.
  *  13. push 5, EDIT: a press on a body opens its card; a row set takes its system off its rails into the live sandbox (the sun as
  *      heavy as the card says, its planets still going round); a planet made a hole is one; RESET; an added body's own card.
+ *      BODY EDITOR F1 and F4 (13 and 13b): the camera held on the planet the visit was on through a mass edit (600 steps, the
+ *      same to a hair, still on the screen), falling back to the sun when that planet merges; FOLLOW offered off the rails and
+ *      moving the camera onto the card's body; the card reading mass back from the sky (a sun that swallowed or grew).
  *  14. push 6, SCALE: a galaxy's room for live bodies grows while the frames of a full galaxy are quick, to what they can
  *      carry, and comes back down (taking no body away) when they are not; never under LIVE_MOST; kept across dives.
  *  15. push 7, saved scenes: a galaxy saved and loaded on a sky made afresh is the same, bit for bit, and goes on the same;
@@ -107,6 +110,16 @@ const realRandom = Math.random;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const engine = O.omegaEngine;
 const SFP = ST.starfieldplusEngine;
+const GX = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+// The galaxy's own picture with its sky as OMEGA draws it (DIVE part 4: the web's galaxies; check-cyclical-websky holds them).
+const withSky = (state, draw) => {
+  GX.farSky.list = O.skyShown(state);
+  try {
+    draw();
+  } finally {
+    GX.farSky.list = null;
+  }
+};
 S.AUTO.on = false;
 
 // The cosmos at one moment of its cycle, the web well formed (a little after the middle of DARK MATTER's stretch).
@@ -140,7 +153,10 @@ function inGalaxy(env, values) {
 {
   const keys = (def) => def.knobs.map((k) => k.key);
   const ours = keys(CYCLICAL_DEF);
-  for (const key of keys(STARFIELD_PLUS_DEF)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  // (LIVING SKY: a knob the place now sets leaves OMEGA's window as its part lands; NEBULAE with part 2.)
+  const { BY_PLACE } = require(path.join(OUT, 'cyclical/def.js'));
+  ok(BY_PLACE.includes('nebulae') && !ours.includes('nebulae'), "NEBULAE is not in OMEGA's window: the place says (LIVING SKY part 2)");
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
   ok(ours.filter((k) => k === 'cell').length === 1, 'one GRID');
   ok(CYCLICAL_DEF.knobs.find((k) => k.key === 'cell').max === 6, "and it is CYCLICAL's (2 to 6 px)");
   ok(CYCLICAL_DEF.tabs[0].id === 'cycle' && new Set(CYCLICAL_DEF.tabs.map((t) => t.id)).size === CYCLICAL_DEF.tabs.length, 'CYCLE first, no tab twice');
@@ -149,8 +165,13 @@ function inGalaxy(env, values) {
   ok(CYCLICAL_DEF.actions.some((a) => a.id === 'sandbox'), 'and [ SANDBOX ]');
   const v = K.parseValues(CYCLICAL_DEF, {});
   const sfp = K.parseValues(STARFIELD_PLUS_DEF, {});
-  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
-  ok(v.cell === 3 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they did (GRID 3)");
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae' && key !== 'colours') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
+  // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
+  ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
+  // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
+  ok(v.colours === 'mix' && sfp.colours === 'rainbow', `OMEGA comes in MIX, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
+  // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
+  ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
   // SKY SOUND (R1205-18): OMEGA's own knob (STARFIELDPLUS is frozen without it), silent as it comes and under PARTY; every
   // galaxy's state has the feature, so the meters carry its readings only while the knob is up.
@@ -173,7 +194,9 @@ function inGalaxy(env, values) {
   const H = 180;
   const print = (changes, frames) => {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-    const v = omegaValues({ ...SD, dustlight: 0, ...changes });
+    // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
+    // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
@@ -278,6 +301,37 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(between.hint === null, 'for a second');
     engine.action(between, 'zoom-in', v, keyEnv);
     ok(between.rung === 'in' && between.dot === nearest, `between dots the + key dives into the dot nearest the middle (${between.dot}, ${nearest})`);
+  }
+  // The + key alone from zoom 1, as a visitor presses it (the camera's height the web's, lift 0, not the galaxy's): it reads its zoom
+  // from the galaxy its dive takes, so it dives within a few presses of the deepest zoom over the deepest galaxy, the highest and
+  // one between (coordinator-1211, 2026-12-12: read from the web's height it reached 48 over a deep galaxy still at 9 of its own,
+  // fell back there, and took 27 presses; with the arrows between presses it sank under every galaxy and never dived).
+  {
+    const keyEnv = envOf();
+    const probe = engine.init(keyEnv, v);
+    engine.step(probe, v, keyEnv);
+    const { lift } = require(path.join(OUT, 'cyclical/lift.js')).liftsOf(probe.cosmos.cycle);
+    let [low, high] = [-1, -1];
+    for (let i = 0; i < lift.length; i += 1) {
+      if (probe.cosmos.rails.matterIn[i] === 1) continue;
+      if (low < 0 || lift[i] < lift[low]) low = i;
+      if (high < 0 || lift[i] > lift[high]) high = i;
+    }
+    const most = Math.ceil(Math.log(S.ZOOM.most) / Math.log(S.ZOOM.step)) + 3;
+    for (const [name, at] of [['the deepest', low], ['the highest', high], ['one between', dot]]) {
+      const run = engine.init(keyEnv, v);
+      engine.step(run, v, keyEnv);
+      const { matterX, matterY } = run.cosmos.rails;
+      run.cosmos.root.cam = { x: matterX[at], y: matterY[at], z: 1, lift: 0 };
+      run.cosmos.root.camTo = { ...run.cosmos.root.cam };
+      let presses = 0;
+      for (; presses < 60 && run.rung === 'cosmos'; ) {
+        engine.action(run, 'zoom-in', v, keyEnv);
+        presses += 1;
+        for (let s = 0; s < 6; s += 1) engine.step(run, v, keyEnv);
+      }
+      ok(run.rung !== 'cosmos' && presses <= most, `the + key alone from zoom 1 over ${name} galaxy (lift ${lift[at].toFixed(3)}): dived in ${presses} presses (at most ${most})`);
+    }
   }
 
   engine.action(state, 'wheel-in', v, env);
@@ -491,7 +545,8 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
-    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
+    // (140 (layout.ts MIN_APART), not 220: GRAND part 1, Luke 2026-12-11 "currently it feels too orderly and spaced out": systems lie nearer, in clusters and along the arms.)
+    ok(g.span === 8 && least >= LAY.MIN_APART - 1e-6 && LAY.MIN_APART === 140, `span 8, and no two systems nearer than ${LAY.MIN_APART} (${least.toFixed(0)})`);
     ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
@@ -517,7 +572,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
   ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
   const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
-  const wanted = { dwarf: 96, spiral: 224, giant: 320 };
+  // LIVING SKY part 9: a galaxy's systems are one rank order; the first 96 / 224 / 320 are exactly as they were (the SKY dial's 50 shows those), and
+  // a dwarf and a spiral have more dealt last, for RICH (skydial.RICH_SUNS).
+  const wanted = { dwarf: 144, spiral: 320, giant: 320 };
   ok(first.systems.length === wanted[first.structure.kind], `a ${first.structure.kind} has ${wanted[first.structure.kind]} systems (${first.systems.length})`);
   ok(first.span === 8 && other.span === 8, 'a galaxy of its own is eight times the width of THE universe (span 8)');
   {
@@ -581,6 +638,9 @@ const rolledOut = (state, values, env, most = 80) => {
   };
   const state = inside();
   ok(state.rung === 'galaxy', 'inside');
+  ok(Array.isArray(state.sky) && state.sky.length > 0, '(DIVE part 4: the web is its sky)');
+  // (Its sky is the web's galaxies, not STARFIELDPLUS's painted nine: compared without it. check-cyclical-websky holds the sky.)
+  state.sky = null;
   const plain = inside().galaxy;
   // The script both play: [what, ...] - steps then a picture, actions, presses, the pointer.
   const script = [
@@ -590,8 +650,14 @@ const rolledOut = (state, values, env, most = 80) => {
     ['action', 'left'], ['action', 'zoom-in'], ['step', 60], ['press', 100, 70, false], ['step', 30],
     ['action', 'wide'], ['step', 120], ['action', 'next'], ['step', 300], ['action', 'wide'], ['step', 120],
   ];
+  // The machine's own timer, pinned in each play (as the dive meter's, 5b7d80ef): TERRAIN bakes a world's tiles and rivers a
+  // timed share a frame, so on a busy machine the two plays came close to a planet with different tiles baked (KELOS-31 at the
+  // wheel's air, 2026-12-11). Each reading is a fixed tick later than the one before, so both do the same work.
+  const realNow = performance.now;
   const play = (step, render, act, press, probe, meters, galaxy) => {
     Math.random = seeded(11);
+    let perfAt = 0;
+    Object.defineProperty(performance, 'now', { value: () => (perfAt += 0.25), configurable: true, writable: true });
     try {
       const e = envOf({ pointer: centre });
       const px = new Uint32Array(w * h);
@@ -621,6 +687,7 @@ const rolledOut = (state, values, env, most = 80) => {
       return out;
     } finally {
       Math.random = realRandom;
+      Object.defineProperty(performance, 'now', { value: realNow, configurable: true, writable: true });
     }
   };
   const words = (st, x, y) => O.probeGalaxy(st, x, y);
@@ -724,7 +791,7 @@ const rolledOut = (state, values, env, most = 80) => {
       if (state.fade > O.DIVE.unseen) {
         // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
         const own = new Uint32Array(W * H);
-        SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env);
+        withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
         let [strange, its] = [0, 0];
         for (let i = 0; i < px.length; i += 1) {
           if (px[i] === cosmosPx[i]) continue;
@@ -756,7 +823,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const cell = R_ROAD.middleCell(state.galaxy);
     ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
     const alone = new Uint32Array(W * H);
-    SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
+    withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
     ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
@@ -962,10 +1029,12 @@ const rolledOut = (state, values, env, most = 80) => {
     const want = lay(place.stage, place.age);
     const got = O.galaxyValues(state, v);
     ok(state.phase.place.stage === stage, `dot ${dot} at ${f} of the cycle: its galaxy is ${stage}, as its own rails say`);
-    ok(got.holes === want.values.holes && got.systems === want.values.systems && got.glow === want.values.glow, `and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow})`);
+    // SKY (LIVING SKY part 9): the suns shown are the phase's count, up to the galaxy's own (the dial at 50 shows its core, as it always did).
+    const core = require(path.join(OUT, 'starfieldplus/skydial.js')).coreOf(state.galaxy.systems);
+    ok(got.holes === want.values.holes && got.systems === Math.min(want.values.systems, core) && got.glow === want.values.glow,`and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow}; wanted ${want.values.holes}, ${want.values.systems}, ${want.values.glow})`);
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
     if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
-    looks.set(stage, got);
+    looks.set(stage, { ...got, systems: want.values.systems }); // the phase's own count: what is shown is that, up to a galaxy's own suns (different kinds), checked just above
     rolledOut(state, v, env);
   }
   // Young is the brightest of the lit: the most suns and glow, the fewest holes; every later stage further along.
@@ -1185,11 +1254,15 @@ const rolledOut = (state, values, env, most = 80) => {
       const out = state.galaxy.outer.p;
       if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
-      SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
+      withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
-      // (Seen from just outside, the galaxies round it show too, where it is empty.)
+      // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
+      // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)
+      const ch = (p, s) => (p >>> s) & 255;
+      const stain = (p) => ch(p, 0) <= 56 && ch(p, 8) <= 56 && ch(p, 16) <= 56;
+      const through = (i) => stain(bare[i]) && [0, 8, 16].every((s) => ch(shown[i], s) >= ch(bare[i], s));
       let over = 0;
-      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (bare[i] !== 0 || zoom !== far)) over += 1;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && ((bare[i] !== 0 && !through(i)) || zoom !== far)) over += 1;
       ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;
@@ -1539,11 +1612,15 @@ const rolledOut = (state, values, env, most = 80) => {
   const sb = galaxy.sb;
   const sys = galaxy.systems;
   // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
+  // (One with no moons: loose, a moon heavier than its planet meets it (2026-12-11: system 93, the nearest the new layout lays, lost its planet 1 to its own moon in three seconds; nothing outside pulled at it, the sandbox holds only the system's own bodies).)
   let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2 && sys[j].planets.every((p) => p.moons.length === 0)) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+  // And on until the camera is there: short of it, a system with small orbits has every planet inside its sun's pick reach. The
+  // system picked moves with the layout (2026-12-12: LAND #1 with LIVING SKY's loners picks 95, its planets 5 to 16 out).
+  for (let n = 0; n < 200 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
@@ -1588,14 +1665,53 @@ const rolledOut = (state, values, env, most = 80) => {
   }));
   ok(weightOff < 1e-9, `each planet pulls with R4's weight for its size (worst off ${weightOff.toExponential(1)})`);
   const after = engine.card(state, v, env);
-  ok(after !== null && after !== undefined && after.follow === false, 'the card is sent again at once, without FOLLOW (loose now)');
+  ok(after !== null && after !== undefined && after.follow === true, 'the card is sent again at once, FOLLOW still offered (loose now: BODY EDITOR F1)');
+  const sunM1 = sun.m;
+  const others = [...live.bound.values()].filter((f) => f !== sun);
+  const otherM = others.map((f) => f.m);
   for (let n = 0; n < 180; n += 1) engine.step(state, v, env);
+  // (BODY EDITOR F3: a heavier sun is bigger too, so an inner planet its pull now swings in close (and its moons) can fall into
+  // it: a merge, their mass the sun's. Every planet not merged so still goes round.)
   const out1 = planets.map((f) => (f.alive ? Math.hypot(f.x - sun.x, f.y - sun.y, f.z - sun.z) : Infinity));
-  const worst = Math.max(...out1.map((d, i) => d / out0[i]));
-  ok(worst < 3, `three seconds on, its planets still go round the heavier sun (farthest ${worst.toFixed(2)} x where it started)`);
+  const merged = otherM.reduce((sum, m, i) => (others[i].alive ? sum : sum + m), 0);
+  const worst = Math.max(...out1.map((d, i) => (planets[i].alive ? d / out0[i] : 0)));
+  const kept = planets.filter((f) => f.alive).length;
+  const planetsGone = planets.reduce((sum, f) => (f.alive ? sum : sum + otherM[others.indexOf(f)]), 0);
+  ok(kept >= 1 && worst < 3 && sun.m - sunM1 <= merged + 1e-9 * sun.m && sun.m - sunM1 >= planetsGone - 1e-9 * sun.m, `three seconds on, its planets still go round the heavier sun (${kept} of ${planets.length}, farthest ${worst.toFixed(2)} x where it started; the rest merged into it: the sun ${sunM1.toFixed(4)} -> ${sun.m.toFixed(4)})`);
   const cam = galaxy.camera;
   const held = Math.hypot(cam.x - sun.x - live.hold.dx, cam.y - sun.y - live.hold.dy, cam.z - sun.z - live.hold.dz);
-  ok(galaxy.visit === null && held < 1e-9, 'the visit is left (the system GONE) but the camera stays with the sun, the system in view');
+  ok(galaxy.visit === null && held < 1e-9 && live.hold.id === `s${k}`, 'the visit is left (the system GONE) but the camera stays with the sun, the system in view');
+  // BODY EDITOR F4: the card reads the sky back. A planet (not the one pressed below) put inside the sun merges into it; the
+  // sun's card then reads the sky's mass, and a heat edit leaves that mass as it is (it put the card's old mass back).
+  const cardNow = () => {
+    for (let n = 0; n < 8; n += 1) {
+      const c = engine.card(state, v, env);
+      if (c !== undefined) return c;
+    }
+    return undefined;
+  };
+  {
+    const food = [...live.bound.entries()].find(([id, f]) => /p\d+$/.test(id) && id !== `s${k}p${planetAt.p}` && f.alive)?.[1];
+    ok(food !== undefined && food.alive, 'F4: a planet of the system to feed its sun');
+    const m0 = sun.m;
+    // (Just inside the sun's edge, moving with it: slow, so it merges; set at its middle the pull there would fling it in fast
+    // enough to shatter.)
+    food.x = sun.x + (sun.r + food.r) * 0.8;
+    food.y = sun.y;
+    food.z = sun.z;
+    food.vx = sun.vx;
+    food.vy = sun.vy;
+    food.vz = sun.vz;
+    for (let n = 0; n < 10 && food.alive; n += 1) engine.step(state, v, env);
+    ok(!food.alive && sun.alive && sun.m > m0, `F4: the planet merged into the sun (${m0.toFixed(4)} -> ${sun.m.toFixed(4)})`);
+    const fed = cardNow();
+    const fedMass = fed?.card.rows.find((r) => r.key === 'mass');
+    ok(fed?.card.id === `s${k}` && Math.abs(fedMass.value - sun.m) < 1e-9 * sun.m, `F4: the sun's card reads the sky's mass (${fedMass?.value.toFixed(4)} against ${sun.m.toFixed(4)})`);
+    const kelvin = fed.card.rows.find((r) => r.key === 'kelvin');
+    const mFed = sun.m;
+    engine.action(state, EW.editAction(`s${k}`, 'kelvin', kelvin.value + 200), v, env);
+    ok(Math.abs(sun.m - mFed) < 1e-12 * mFed, `F4: a heat edit leaves the sky's mass as it is (${mFed.toFixed(4)} -> ${sun.m.toFixed(4)})`);
+  }
   // A planet made a black hole.
   engine.press(state, NaN, NaN, v, env, false);
   ok(state.edit === live, 'a press on nothing leaves the card open');
@@ -1605,6 +1721,25 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(pf !== undefined && pf.alive && !Number.isNaN(pf.sx), `the planet ${pid} is drawn as a free body`);
   engine.press(state, pf.sx, pf.sy, v, env, false);
   ok(state.edit === live && live.id === pid, 'a press on a free body of the system taken: the same card, at that body');
+  // BODY EDITOR F1: [ FOLLOW ] off the rails moves the camera onto the card's body (from the sun to the planet), looking at it.
+  const sunHold = { ...live.hold };
+  engine.action(state, EW.EDIT_FOLLOW, v, env);
+  {
+    const cam = galaxy.camera;
+    const to = { x: pf.x - cam.x, y: pf.y - cam.y, z: pf.z - cam.z };
+    const d = Math.hypot(to.x, to.y, to.z);
+    const ahead = (Math.sin(cam.yaw) * Math.cos(cam.pitch) * to.x + Math.sin(cam.pitch) * to.y + Math.cos(cam.yaw) * Math.cos(cam.pitch) * to.z) / d;
+    // As far off as a visit to the planet stands (sim.ts visitDistance: 3.5 of its radii and a little, to fit the screen).
+    const away = ((pf.r * 3.5 + 0.3) * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
+    ok(live.hold.id === pid && ahead > 1 - 1e-9 && Math.abs(d - away) < 1e-9 * away, `F1: FOLLOW holds the camera on ${pid}, ${d.toFixed(2)} off (a visit's stand), looking straight at it`);
+    for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+    const off = Math.hypot(cam.x - pf.x - live.hold.dx, cam.y - pf.y - live.hold.dy, cam.z - pf.z - live.hold.dz);
+    ok(pf.alive && off < 1e-9, 'F1: and keeps it there as it moves (60 steps)');
+    // (The camera put back on the sun's hold, where the rest of this section expects it.)
+    live.hold = sunHold;
+    engine.step(state, v, env);
+    engine.render(state, v, px, palette, env);
+  }
   engine.action(state, EW.editAction(pid, 'type', 'hole'), v, env);
   const madeHole = live.bound.get(pid);
   ok(madeHole !== undefined && madeHole.kind === PW.HOLE, `a planet made a hole is a hole in the sky (${pid})`);
@@ -1628,11 +1763,115 @@ const rolledOut = (state, values, env, most = 80) => {
   const loneMass = lone.card.rows.find((r) => r.key === 'mass');
   const m0 = added.m;
   engine.action(state, EW.editAction(state.edit.id, 'mass', loneMass.value * 2), v, env);
-  ok(Math.abs(added.m - m0 * 2) < 1e-9, `its mass doubled on its free body (${m0.toFixed(3)} -> ${added.m.toFixed(3)})`);
+  // (Its card's mass doubled: BODY EDITOR F3 makes it cbrt(2) as big, and a planet pulls with R4's weight for its mass and size.)
+  const r0 = 0.4;
+  const card0 = (m0 * 4 * r0) / (0.04 + 0.1 * r0);
+  const r2 = r0 * Math.cbrt(2);
+  const want2 = (2 * card0 * (0.04 + 0.1 * r2)) / (4 * r2);
+  ok(Math.abs(added.r - r2) < 1e-9 && Math.abs(added.m - want2) < 1e-9, `its mass doubled on its free body (pull ${m0.toFixed(3)} -> ${added.m.toFixed(3)}, size ${r0} -> ${added.r.toFixed(3)})`);
   engine.action(state, EW.EDIT_RESET, v, env);
   ok(added.alive && Math.abs(added.m - m0) < 1e-12, 'RESET puts the added body back as its card found it');
   engine.action(state, EW.EDIT_CLOSE, v, env);
   ok(state.edit === null && engine.card(state, v, env) === null && engine.card(state, v, env) === undefined, 'closed: the page is told once');
+}
+
+// 13b. BODY EDITOR (OMEGA-STRUCTURE's BODY-EDITOR.md, "THE SMALLEST FIX"; Luke: "when editing the mass of an object you loose
+// track of it and its mass doesnt seem to even really change"). F4: a sun that grew on its rails opens its card at its grown
+// mass and size. F1: a mass edit on the planet the visit is on holds the camera on that planet, not the sun: 600 steps on its
+// place against the camera is the same to a hair and it is still drawn on the screen; that planet merged into its sun, the
+// camera is held on the sun from where it stands (no jump) and kept with it.
+{
+  const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+  const LAYERS = require(path.join(OUT, 'starfieldplus/layers.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'galaxy', 'dived into a galaxy (body editor)');
+  const galaxy = state.galaxy;
+  const sb = galaxy.sb;
+  const sys = galaxy.systems;
+  // The systems nearest the galaxy's middle, with two planets or more, tried in turn: one whose outermost planet (the inner
+  // ones can fall into the grown, heavier sun) is drawn where a press finds it (one near the heart can sit behind the hole's
+  // disc, which is not there to point at).
+  const near = [];
+  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if (sys[j].planets.length >= 2) near.push(j);
+  near.sort((a, b) => Math.hypot(sys[a].x, sys[a].y, sys[a].z) - Math.hypot(sys[b].x, sys[b].y, sys[b].z));
+  const px = new Uint32Array(w * h);
+  let k = -1;
+  let p = -1;
+  let planetAt = null;
+  const tried = [];
+  for (const j of near.slice(0, 8)) {
+    const q = sys[j].planets.length - 1;
+    // The sun grew on its rails (as by a swallowing): half again as heavy.
+    sb.grown[j] = 1.5;
+    ST.goTo(galaxy, j, O.galaxyValues(state, v), q);
+    for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+    engine.render(state, v, px, palette, env);
+    for (let y = 0; y < h && planetAt === null; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const hit = ST.bodyUnder(galaxy, x, y);
+        if (hit !== null && hit[0] === j && hit[1] === q) {
+          planetAt = { x, y };
+          break;
+        }
+      }
+    }
+    tried.push(`s${j}p${q}`);
+    if (planetAt !== null && galaxy.visit?.system === j && galaxy.visit?.planet === q) {
+      [k, p] = [j, q];
+      break;
+    }
+    planetAt = null;
+    sb.grown[j] = 1;
+  }
+  const pid = `s${k}p${p}`;
+  ok(k >= 0 && planetAt !== null, `the visit is on ${pid}, drawn (tried ${tried.join(', ')})`);
+  engine.press(state, planetAt.x, planetAt.y, v, env, false);
+  const live = state.edit;
+  ok(live?.id === pid, `a press on it opens its card (${pid})`);
+  const sunCard = live.es.bodies.find((b) => b.id === `s${k}`);
+  const madeSun = LAYERS.bodiesOf(sys)[k].suns[0];
+  ok(Math.abs(sunCard.m - madeSun.mass * 1.5) < 1e-9 * madeSun.mass && Math.abs(sunCard.r - madeSun.radius * Math.cbrt(1.5)) < 1e-9, `F4: the grown sun's card says its grown mass and size (${sunCard.m.toFixed(4)} SUNS, x1.5)`);
+  // F1: the planet's mass edit; the camera held on the planet.
+  const card = engine.card(state, v, env);
+  const massRow = card.card.rows.find((r) => r.key === 'mass');
+  engine.action(state, EW.editAction(pid, 'mass', massRow.value * 1.5), v, env);
+  ok(live.taken && live.hold?.id === pid, `F1: the mass edit holds the camera on ${pid}, the planet the visit was on (held on ${live.hold?.id})`);
+  const sun = live.bound.get(`s${k}`);
+  ok(Math.abs(sun.m - madeSun.mass * 1.5) < 1e-9 * madeSun.mass, 'F4: and its sun goes into the sky as heavy as it was drawn');
+  const pf = live.bound.get(pid);
+  const cam = galaxy.camera;
+  const rel = { x: cam.x - pf.x, y: cam.y - pf.y, z: cam.z - pf.z, yaw: cam.yaw, pitch: cam.pitch };
+  const sunFrom = { x: sun.x, y: sun.y, z: sun.z };
+  for (let n = 0; n < 600; n += 1) engine.step(state, v, env);
+  const off = Math.hypot(cam.x - pf.x - rel.x, cam.y - pf.y - rel.y, cam.z - pf.z - rel.z);
+  const sunMoved = Math.hypot(sun.x - sunFrom.x, sun.y - sunFrom.y, sun.z - sunFrom.z);
+  engine.render(state, v, px, palette, env);
+  ok(pf.alive && off < 1e-9 && cam.yaw === rel.yaw && cam.pitch === rel.pitch, `F1: 600 steps on, ${pid}'s place against the camera is the same to a hair (off ${off.toExponential(1)}; the sun moved ${sunMoved.toFixed(3)}; held on ${live.hold?.id})`);
+  ok(!Number.isNaN(pf.sx) && pf.sx >= 0 && pf.sx < w && pf.sy >= 0 && pf.sy < h, `F1: and it is drawn on the screen (${pf.sx?.toFixed(1)}, ${pf.sy?.toFixed(1)})`);
+  // F1: the held planet merged into its sun (put at the sun's edge, moving with it): held on the sun, from where the camera
+  // stood against the planet's last place.
+  pf.x = sun.x + (sun.r + pf.r) * 0.8;
+  pf.y = sun.y;
+  pf.z = sun.z;
+  pf.vx = sun.vx;
+  pf.vy = sun.vy;
+  pf.vz = sun.vz;
+  const camWas = { x: pf.x + live.hold.dx, y: pf.y + live.hold.dy, z: pf.z + live.hold.dz };
+  for (let n = 0; n < 10 && pf.alive; n += 1) engine.step(state, v, env);
+  const jump = Math.hypot(cam.x - camWas.x, cam.y - camWas.y, cam.z - camWas.z);
+  const far = Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z);
+  ok(!pf.alive && live.hold?.id === `s${k}` && jump < 0.01 * far, `F1: the planet merged, the camera is held on the sun without a jump (moved ${jump.toFixed(4)}, ${far.toFixed(2)} off the sun)`);
+  const toSun = { x: cam.x - sun.x, y: cam.y - sun.y, z: cam.z - sun.z };
+  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+  ok(Math.hypot(cam.x - sun.x - toSun.x, cam.y - sun.y - toSun.y, cam.z - sun.z - toSun.z) < 1e-9, 'F1: and kept with the sun as it moves');
+  engine.action(state, EW.EDIT_CLOSE, v, env);
 }
 
 // 14. Push 6, SCALE: the room for live bodies (`sb.mostFree`) grows LIVE_STEP at a time while a full galaxy's frames keep
@@ -2011,7 +2250,8 @@ const rolledOut = (state, values, env, most = 80) => {
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
   ok(digest(built('spiral', 77).portrait.grains) !== digest(built('spiral', 78).portrait.grains), 'and another seed other grains');
-  for (const [kind, count] of [['dwarf', 3000], ['spiral', 9000], ['giant', 12000]]) {
+  // (8000, 28000 and 40000, GRAIN_COUNT: GRAND part 2, a galaxy's whole body is tens of thousands of grains, not the first 3000, 9000 and 12000.)
+  for (const [kind, count] of [['dwarf', 8000], ['spiral', 28000], ['giant', 40000]]) {
     const gr = built(kind, 91).portrait.grains;
     ok(gr.n === count && gr.x.length === count && gr.rank.length === count, `a ${kind} has ${count} grains`);
   }
@@ -2025,25 +2265,33 @@ const rolledOut = (state, values, env, most = 80) => {
     let onArm = 0;
     let nearHeart = 0;
     let past = 0;
+    // How far (radians) the grain lies from the nearest of the galaxy's own arms (layout.ts armsOf: 2 or 3 arms, each its own pitch, a barred one; GRAND part 1), not from one winding of 18 degrees.
+    const arms = LAY.armsOf('spiral', seed);
     const armLine = (i) => {
       const r = Math.hypot(gr.x[i], gr.z[i]);
-      const d = Math.atan2(gr.z[i], gr.x[i]) - Math.log(r / (400 * g)) / TAN;
-      const m = (((d % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2;
-      return Math.abs(m);
+      const a = Math.atan2(gr.z[i], gr.x[i]);
+      let best = Math.PI;
+      for (let k = 0; k < arms.arms; k += 1) {
+        const d = a - LAY.armAngle(arms, k, r, g);
+        best = Math.min(best, Math.abs((((d % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
+      }
+      return best;
     };
     for (let i = 0; i < gr.n; i += 1) {
       if (armLine(i) < 0.2) onArm += 1;
       const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
-      if (d < clear) nearHeart += 1;
+      // The clear is 11 heart radii out along the disc and 1.5 times nearer over and under it (grains.ts HEART_CLEAR, HEART_FLAT: a hole shows by the crowd round it, Luke 2026-12-11), not a sphere.
+      if (Math.hypot(gr.x[i], gr.z[i], gr.y[i] * 1.5) < clear) nearHeart += 1;
       if (d > radius + 1e-2) past += 1;
     }
-    ok(onArm / gr.n >= 0.55, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
+    // (About half: 0.45, not 0.55. The arms spread wider since GRAND part 1 (a barred or three-armed galaxy, each arm its own pitch, a lane inside each, spurs and a bulge), 52 to 57% lie within 0.2 radian of a line against 13% for grains strewn at random.)
+    ok(onArm / gr.n >= 0.45, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
     ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
     // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
     const tenth = gr.n / 10;
     let armTen = 0;
-    const lights = [0, 0, 0];
-    const lightsTen = [0, 0, 0];
+    const lights = [0, 0, 0, 0];
+    const lightsTen = [0, 0, 0, 0];
     for (let i = 0; i < gr.n; i += 1) {
       lights[gr.light[i]] += 1;
       if (i < tenth) {
@@ -2052,7 +2300,8 @@ const rolledOut = (state, values, env, most = 80) => {
       }
     }
     ok(Math.abs(armTen / tenth - onArm / gr.n) < 0.03 && lights.every((c, k) => Math.abs(lightsTen[k] / tenth - c / gr.n) < 0.03), "and the first tenth holds the whole's shares within 3 points");
-    ok(Math.abs(lights[0] / gr.n - 0.6) < 0.02 && Math.abs(lights[1] / gr.n - 0.3) < 0.02 && Math.abs(lights[2] / gr.n - 0.1) < 0.02, 'light: 60% at the first, 30% the second, 10% the third');
+    // (Four levels, 70 / 22 / 7 / 1 (grains.ts GRAIN_SHARE): GRAND part 2 added a brightest fraction of the grains and thinned the faint.)
+    ok(GR.GRAIN_SHARE.every((s, k) => Math.abs(lights[k] / gr.n - s) < 0.02), 'light: 70% at the first, 22% the second, 7% the third, 1% the fourth');
   }
   // A giant is a swarm red to gold; a dwarf's grains are blue and inside its radius.
   {
@@ -2075,7 +2324,9 @@ const rolledOut = (state, values, env, most = 80) => {
   for (let seed = 1; seed <= 50; seed += 1) {
     for (const kind of ['dwarf', 'spiral', 'giant']) {
       const b = built(kind, seed);
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
+      // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
+      const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;
@@ -2086,7 +2337,7 @@ const rolledOut = (state, values, env, most = 80) => {
   ST_STRUCT.HOME_ISLANDS.on = true;
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
-  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
+  ok(home !== null && home.portrait.grains.n === 28000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 

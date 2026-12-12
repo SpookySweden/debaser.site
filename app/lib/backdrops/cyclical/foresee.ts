@@ -35,6 +35,25 @@ export const LEAD = 3600;
 const RING = 4096;
 /** The time a frame foresight may take (ms), once it is caught up. */
 export const BUDGET_MS = 0.4;
+/**
+ * A galaxy of hundreds of systems makes one step cost a millisecond or more, over the budget: the copy then takes bigger steps,
+ * each `stride` real ones (never over STRIDE_MOST), and flies on only some frames, so its lead still grows and the cost stays near the budget.
+ */
+export const STRIDE_MOST = 12;
+export function strideFor(cost: number): number {
+  // A step over half the budget cannot be flown twice in a frame: no lead would grow. Bigger steps do.
+  return cost <= BUDGET_MS / 2 ? 1 : Math.min(STRIDE_MOST, 2 * Math.ceil(cost / BUDGET_MS));
+}
+/** A body may travel this far (units) in one of the copy's steps: past that it could jump clean through another and a crash would go unseen. */
+export const TRAVEL = 0.5;
+/** The most real steps one copy's step may cover so the fastest of the bodies flown travels no more than TRAVEL. */
+function reach(bodies: readonly Free[], dt: number): number {
+  let fast = 0;
+  for (const b of bodies) if (b.alive) fast = Math.max(fast, b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
+  // Twice the speed now: what falls inward is faster by the time it arrives.
+  const per = 2 * Math.sqrt(fast) * Math.abs(dt);
+  return per <= TRAVEL / STRIDE_MOST ? STRIDE_MOST : Math.max(1, Math.floor(TRAVEL / per));
+}
 /** Free bodies flown whole; past that the ones looked at, then the heaviest within `FLY_NEAR` of the camera. */
 export const FLY_MOST = 64;
 export const FLY_NEAR = 900;
@@ -45,6 +64,8 @@ export const TIME_MOST = 100;
 /** A signature that is off by more than this is a different world (flown whole: nothing should be off at all; partial: the left-out bodies pull a little). */
 const SAME = 1e-6;
 const SAME_ABOUT = 0.5;
+/** Big steps drift from the real ones a little (the copy and the world integrate differently): a coarse flight holds to this much, still far less than a throw or a push makes. */
+const SAME_COARSE = 5e-4;
 
 /** What the caller knows each frame (after the real galaxy's step). */
 export type Look = {
@@ -112,6 +133,10 @@ export type Foresight = {
   flown: number;
   /** A step's cost lately, ms (a slice stops when the next would go over the budget). */
   cost: number;
+  /** Real steps one of the copy's steps covers (1 unless a step is dear; see `strideFor`). */
+  stride: number;
+  /** What the step cost alone asked for when the flight began (`stride` may be less: the bodies were fast). */
+  strideCost: number;
 };
 
 export function newForesight(): Foresight {
@@ -146,10 +171,13 @@ export function newForesight(): Foresight {
     systems: [],
     random: () => 0.5,
     cost: 0,
+    stride: 1,
+    strideCost: 1,
     flown: 0,
   };
   fs.sb.onCrash = (e) => hear(fs, e);
   fs.sb.crash = lumpsCrash(() => fs.crowdOn);
+  fs.sb.skipSunCrashes = true;
   return fs;
 }
 
@@ -179,7 +207,7 @@ function hear(fs: Foresight, e: CrashEvent): void {
   c.soon = true;
   c.key = `x${rec.heavy.key}.${rec.light.key}`;
   if (fs.about) c.about = true;
-  fs.coming.push({ k: fs.k + 1, c });
+  fs.coming.push({ k: fs.k + fs.stride, c });
 }
 
 /** A signature of a sandbox: where the bodies flown are, how many of them live, the next number, the systems. */
@@ -328,16 +356,20 @@ function begin(fs: Foresight, L: Look): void {
   fs.hearts.length = L.hearts.length;
   for (let i = 0; i < L.hearts.length; i += 1) fs.hearts[i] = L.hearts[i];
   picked.length = 0;
+  fs.strideCost = strideFor(fs.cost);
+  fs.stride = Math.min(fs.strideCost, reach(s.free, fs.dt));
   put(fs, 0);
 }
 
 /** Whether the real world is where the copy was at the same step. */
 function same(fs: Foresight, L: Look): boolean {
   if (fs.dt !== L.dt || fs.count !== L.count || fs.shown !== L.shown || fs.pull !== L.pull || fs.crowdOn !== L.crowdOn) return false;
+  // The copy's signature is written every `stride` steps: between them there is nothing to hold it to.
+  if (fs.real % fs.stride !== 0) return true;
   sign(L.sb, fs.flying, L.count, sig);
   const i = fs.real % RING;
   if (sig.alive !== fs.sigAlive[i] || sig.next !== fs.sigNext[i]) return false;
-  const tol = fs.about ? SAME_ABOUT : SAME;
+  const tol = fs.about ? SAME_ABOUT : fs.stride > 1 ? SAME_COARSE : SAME;
   return Math.abs(sig.pos - fs.sigPos[i]) <= tol * Math.max(1, Math.abs(sig.pos)) && Math.abs(sig.sys - fs.sigSys[i]) <= tol * Math.max(1, Math.abs(sig.sys));
 }
 
@@ -368,19 +400,24 @@ export function stepForesight(fs: Foresight, L: Look): void {
   const stepper = L.sb.stepper === null ? ownStep : fs.stepper;
   fs.sb.stepper = stepper;
   const s = fs.sb;
-  const want = fs.real + LEAD - fs.k;
+  const stride = fs.stride;
+  // Dear steps: fly on some frames only (the copy stays ahead, the average cost stays near the budget).
+  if (stride > 1 && fs.k > fs.real + stride && fs.real % Math.max(1, Math.ceil(fs.cost / BUDGET_MS)) !== 0) return;
+  const want = Math.ceil((fs.real + LEAD - fs.k) / stride);
   const from = L.clock();
   let flown = 0;
   do {
-    const t = L.t + (fs.k + 1 - fs.real) * fs.tPer;
-    stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt, fs.pull, fs.random);
-    fs.k += 1;
+    const t = L.t + (fs.k + stride - fs.real) * fs.tPer;
+    stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride, fs.pull, fs.random);
+    fs.k += stride;
     fs.flown += 1;
     put(fs, fs.k);
     flown += 1;
   } while (flown < want && L.clock() - from + fs.cost < BUDGET_MS);
   const per = (L.clock() - from) / flown;
   fs.cost = fs.cost === 0 ? per : fs.cost * 0.8 + per * 0.2;
+  // Dearer than the flight was begun for: begin again with bigger steps.
+  if (strideFor(fs.cost) > fs.strideCost) fs.live = false;
 }
 
 /** The coming crashes as candidates, their time in the galaxy's time (`now`: its time now), those the real world has not reached yet. */

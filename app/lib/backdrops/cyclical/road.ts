@@ -1,7 +1,7 @@
 import type { Values } from '../knobs';
 import { GONE } from '../starfieldplus/powers';
 import { endPitchOf, farEnd, outwards, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { heartStep, keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -71,7 +71,8 @@ const bare = newCamera();
 /** `StarState.turn`: what is followed on the road put where it was pointed at, by the camera's own frame (a yaw and a pitch cannot near straight down). */
 export function turnCamera(galaxy: StarState): void {
   const { camera, w, h, visit, aim } = galaxy;
-  const kept = visit !== null && galaxy.portrait !== null && !galaxy.rushing && visit.planet < 0 ? keptAt(visit) : 0;
+  // (At a planet the road went to, `keptAt` gives its sun back to the cell by the planet's far zoom.)
+  const kept = visit !== null && galaxy.portrait !== null && !galaxy.rushing ? keptAt(visit) : 0;
   const turn = TURNS.get(galaxy);
   if (visit === null || visit.off === undefined || !(kept > 0)) {
     if (turn === undefined) return;
@@ -272,7 +273,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
     visit.pick = { x: at.x, y: at.y, at: now };
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
-  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / ROAD.step);
+  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? ROAD.step));
   return true;
 }
 
@@ -281,7 +282,8 @@ export function roadOut(galaxy: StarState, values: Values, flying = false): bool
   const visit = galaxy.visit;
   if (visit === null || visit.planet >= 0 || galaxy.rushing || Number.isNaN(galaxy.aim.x)) return false;
   if (!flying) stopFlight(galaxy, visit, values);
-  visit.zoom = Math.min(visit.zoom * ROAD.step, zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
+  // (At the giant hole, the heart's own notch: `heartStep`.)
+  visit.zoom = Math.min(visit.zoom * (heartStep(galaxy, visit) ?? ROAD.step), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
   return true;
 }
 

@@ -1,0 +1,59 @@
+heavy-step: remote lane: --worker-only: waiting for a worker, outside SERVER's queue (the GAMING PC: a speed-measuring step (CRASHES) has waited for the machine alone since 01:26:02Z: no new jobs until it has run; the LAPTOP: 2.2 GB memory available; another job needs 3 GB and 2 GB stays free)
+heavy-step: remote lane: the LAPTOP can take it now (the LAPTOP can take it: 0 of 2 running, 3.6 GB memory available)
+remote lane: sent 129211d + 3 changed/new file(s), 0 deleted, to the LAPTOP
+'nvidia-smi' is not recognized as an internal or external command,
+operable program or batch file.
+worker: started beside 0 other job(s) on the laptop (0 of 2 running, 3.7 GB memory available)
+worker (the laptop, lane copy STARFIELD) at 129211d: docs: STATE: the giant hole's zoom, UNSEEN in COLOURS MIX (live 027c8fc1)
+worker: running on THE LAPTOP: node -e "eval(Buffer.from('Y29uc3QgcD1KU09OLnBhcnNlKEJ1ZmZlci5mcm9tKCdleUpoY21kMklqcGJJbk5qY21sd2RITXZlbm90YUdWaGNuUXRZbTkwYUM1amFuTWlYU3dpYzJWMElqcDdJazVGV0ZSZlVGVkNURWxEWDFOVlVFRkNRVk5GWDFWU1RDSTZJaUlzSWs1RldGUmZVRlZDVEVsRFgxTlZVRUZDUVZORlgwRk9UMDVmUzBWWklqb2lJaXdpVGtWWVZGOVFWVUpNU1VOZlFWVlVTRjlDUVVOTFJVNUVJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDBaUFVsVk5YMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgxQlNUMFpKVEVWZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUTA5TlRWTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlNFbFRWRTlTV1Y5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlOVlZOSlExOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5TlJVUkpRVjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOVhRVlJEU0Y5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlNVDFKRlgwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDA1UFZFbEdTVU5CVkVsUFRsTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlIwRk5SVk5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZRVTVKVFVGVVJWOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5QlVWVkJVa2xWVFY5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlDUlVGVVFrOVlYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwSlBUMHRUWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYME5CVWtSQ1QxUmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlVGSlBSa2xNUlY5RFNFRlNRVU5VUlZKZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUTA5TlNVTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlJFOURVMTlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOU1SVUZIVlVWQ1QxUmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlRFVlVWRVZTVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlTUlVOUFRVMUZUa1JCVkVsUFRsTmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlUwVkZTVTVIWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMWRGUWw5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlYU1U1RVQxZFRYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUo5ZlE9PScsJ2Jhc2U2NCcpLnRvU3RyaW5nKCkpO2NvbnN0IGU9ey4uLnByb2Nlc3MuZW52fTtmb3IoY29uc3QgayBvZiBPYmplY3Qua2V5cyhlKSlpZigvU1VQQUJBU0V8UE9TVEdSRVN8UEdQQVNTfERBVEFCQVNFX1VSTHxTRVJWSUNFX1JPTEV8U0VDUkVUfFBBU1NXT1JEfFRPS0VOfEFQSV9LRVl8X0tFWSR8UFJJVkFURV9LRVl8QUNDRVNTX0tFWS9pLnRlc3QoaykpZVtrXT0nJztPYmplY3QuYXNzaWduKGUscC5zZXQpO2NvbnN0IHI9cmVxdWlyZSgnY2hpbGRfcHJvY2VzcycpLnNwYXduU3luYyhwcm9jZXNzLmV4ZWNQYXRoLHAuYXJndix7c3RkaW86J2luaGVyaXQnLGVudjplfSk7cHJvY2Vzcy5leGl0KHIuc3RhdHVzPT09bnVsbD8xOnIuc3RhdHVzKQ==','base64').toString())"
+'nvidia-smi' is not recognized as an internal or external command,
+operable program or batch file.
+===== zz-heart-film.cjs exit 1
+  heart [unlit dot 5822]: no giant hole to go to (a dwarf, or none drawn): not filmed
+  heart [burning dot 5642] out 5: galaxy, the heart's zoom 0.34, sunk 31.1; nothing located
+  heart [burning dot 5642] out 10: galaxy, the heart's zoom 0.56, sunk 0.0; giant hole 0.0 cells off
+  heart [burning dot 5642] out 15: galaxy, the heart's zoom 0.92, sunk 0.0; giant hole 0.0 cells off
+  heart [burning dot 5642] out 20: galaxy, the heart's zoom 1.64, sunk 0.0; giant hole 0.0 cells off
+  heart [burning dot 5642] out 25: galaxy, the heart's zoom 4.27, sunk 0.0; giant hole 0.0 cells off
+  heart [burning dot 5642] out 30: galaxy, the heart's zoom 13.04, sunk 0.0; giant hole 0.0 cells off
+  heart [burning dot 5642] out 34: cosmos; web dot 0.0 cells off
+  heart [burning dot 5642] out 35: cosmos; web dot 0.0 cells off
+  heart [young dot 5641] out 5: galaxy, the heart's zoom 0.34, sunk 31.1; nothing located
+  heart [young dot 5641] out 10: galaxy, the heart's zoom 0.56, sunk 0.0; giant hole 0.0 cells off
+  heart [young dot 5641] out 15: galaxy, the heart's zoom 0.92, sunk 0.0; giant hole 0.0 cells off
+  heart [young dot 5641] out 20: galaxy, the heart's zoom 1.64, sunk 0.0; giant hole 0.0 cells off
+  heart [young dot 5641] out 25: galaxy, the heart's zoom 4.27, sunk 0.0; giant hole 0.0 cells off
+  heart [young dot 5641] out 30: galaxy, the heart's zoom 13.04, sunk 0.0; giant hole 0.0 cells off
+  heart [young dot 5641] out 35: galaxy, the heart's zoom 39.79, sunk 0.0; nothing located
+  heart [young dot 5641] out 39: cosmos; web dot 0.0 cells off
+  heart [young dot 5641] out 40: cosmos; web dot 0.0 cells off
+OMEGA DIVE: unlit dot 5822, burning dot 5642, young dot 5641; scenarios heart; 32 s; tree C:\Users\Luke\AppData\Local\Temp\omega-heart-film-1797040706808
+FAIL JUMP: 18 times; by scenario heart 18. First: [burning] heart [burning dot 5642], roll 94, frame 1265 (cosmos, depth 47.2): 28% of the lit cells changed in one frame, the frames round it 0% (a cut; limit 12%)
+warn HUE: 3. First: [burning] heart [burning dot 5642], roll 97, frame 1284 (cosmos, depth 24.7): the picked body's hue jumped 128 degrees in one frame
+'nvidia-smi' is not recognized as an internal or external command,
+operable program or batch file.
+===== zz-heart-plant.cjs exit 1
+  heart [unlit dot 5822]: no giant hole to go to (a dwarf, or none drawn): not filmed
+  heart [burning dot 5642] out 5: galaxy, the heart's zoom 0.34, sunk 31.1; nothing located
+  heart [burning dot 5642] out 10: galaxy, the heart's zoom 0.56, sunk 0.0; giant hole 6.0 cells off
+  heart [burning dot 5642] out 15: galaxy, the heart's zoom 0.92, sunk 0.0; giant hole 6.0 cells off
+  heart [burning dot 5642] out 20: galaxy, the heart's zoom 1.64, sunk 0.0; giant hole 6.0 cells off
+  heart [burning dot 5642] out 25: galaxy, the heart's zoom 4.27, sunk 0.0; giant hole 6.0 cells off
+  heart [burning dot 5642] out 30: galaxy, the heart's zoom 13.04, sunk 0.0; giant hole 6.0 cells off
+  heart [burning dot 5642] out 34: cosmos; web dot 0.0 cells off
+  heart [burning dot 5642] out 35: cosmos; web dot 0.0 cells off
+  heart [young dot 5641] out 5: galaxy, the heart's zoom 0.34, sunk 31.1; nothing located
+  heart [young dot 5641] out 10: galaxy, the heart's zoom 0.56, sunk 0.0; giant hole 6.0 cells off
+  heart [young dot 5641] out 15: galaxy, the heart's zoom 0.92, sunk 0.0; giant hole 6.0 cells off
+  heart [young dot 5641] out 20: galaxy, the heart's zoom 1.64, sunk 0.0; giant hole 6.0 cells off
+  heart [young dot 5641] out 25: galaxy, the heart's zoom 4.27, sunk 0.0; giant hole 6.0 cells off
+  heart [young dot 5641] out 30: galaxy, the heart's zoom 13.04, sunk 0.0; giant hole 6.0 cells off
+  heart [young dot 5641] out 35: galaxy, the heart's zoom 39.79, sunk 0.0; nothing located
+  heart [young dot 5641] out 39: cosmos; web dot 0.0 cells off
+  heart [young dot 5641] out 40: cosmos; web dot 0.0 cells off
+OMEGA DIVE: unlit dot 5822, burning dot 5642, young dot 5641; scenarios heart; 32 s; tree C:\Users\Luke\AppData\Local\Temp\omega-heart-film-1797040748131
+FAIL FOLLOW: 390 times (worst 6.00: [burning] heart roll 45 frame 831, 6 cells); by scenario heart 390. First: [burning] heart [burning dot 5642], roll 40, frame 797 (galaxy, depth 1321.8): the giant hole is 6.0 cells from the pointer (it is at 126,68, the pointer at 120,68); limit 15.0
+FAIL JUMP: 18 times; by scenario heart 18. First: [burning] heart [burning dot 5642], roll 94, frame 1265 (cosmos, depth 47.2): 28% of the lit cells changed in one frame, the frames round it 0% (a cut; limit 12%)
+warn HUE: 4. First: [burning] heart [burning dot 5642], roll 90, frame 1235 (galaxy, depth 118.0): the picked body's hue jumped 138 degrees in one frame
+heavy-step: ran on the LAPTOP in 83s (exit 0); your uncommitted work was sent over
+exit 0

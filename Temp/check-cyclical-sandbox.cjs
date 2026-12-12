@@ -28,6 +28,7 @@ const path = require('node:path');
 // CYCLICAL_SANDBOX_OUT: only for the plants (Temp/cyclical/mutate-sandbox.cjs), never set by `npm run checks`.
 const OUT = process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out');
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const B = require(path.join(OUT, 'cyclical/sandbox.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));

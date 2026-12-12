@@ -116,8 +116,8 @@ export function bandStars(): Band {
   return band;
 }
 
-/** A far galaxy: its direction, how big (a sine of its half length), how flat, which way it leans, its tint. */
-type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number };
+/** A far galaxy: its direction, how big (a sine of its half length), how flat, which way it leans, its tint (`ink`: a colour of its own). */
+export type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink?: number };
 let fars: Far[] | null = null;
 
 export function farGalaxies(): Far[] {
@@ -136,6 +136,9 @@ export function farGalaxies(): Far[] {
   fars = out;
   return out;
 }
+
+/** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
+export const farSky: { list: Far[] | null } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -165,7 +168,11 @@ export type GalaxyColours = {
  * which are drawn over it). `amount` is GALAXY, 0 to 1.
  */
 export function drawGalaxy(camera: Camera, w: number, h: number, pixels: Uint32Array, amount: number, palette: Palette, colours: GalaxyColours, light = 1, distant = 1): void {
-  if (amount <= 0) return;
+  // (OMEGA, DIVE part 4: no band of its own inside a galaxy of the web, but the web's galaxies are its sky.)
+  if (amount <= 0) {
+    if (farSky.list !== null) drawFarGalaxies(camera, w, h, pixels, palette, colours, pixel(0, 0, 0), distant);
+    return;
+  }
   const black = pixel(0, 0, 0);
   const focal = camera.focal;
   const warm = colours.sky ? dye(palette, 'vellum') : colours.set(0.15);
@@ -315,7 +322,7 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
 /** The far galaxies: small tilted ovals, a dithered haze round a bright core. */
 function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Array, palette: Palette, colours: GalaxyColours, black: number, light: number): void {
   const focal = camera.focal;
-  for (const far of farGalaxies()) {
+  for (const far of farSky.list ?? farGalaxies()) {
     let { x: fx, y: fy, z: fz } = far;
     if (grand.on) {
       imageOf(fx, fy, fz);
@@ -329,7 +336,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     if (long < 1.5 || cx < -long || cx > w + long || cy < -long || cy > h + long) continue;
     const short = Math.max(1, long * far.flat);
     const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];
-    const tint = colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
+    const tint = far.ink !== undefined ? far.ink : colours.sky ? dye(palette, far.tone < 0.5 ? 'vellum' : far.tone < 0.8 ? 'light-blue' : 'salmon') : colours.set(far.tone);
     const core = mix(black, dye(palette, 'white'), 0.75 * light);
     const x0 = Math.max(0, Math.floor(cx - long)), x1 = Math.min(w - 1, Math.ceil(cx + long));
     const y0 = Math.max(0, Math.floor(cy - long)), y1 = Math.min(h - 1, Math.ceil(cy + long));

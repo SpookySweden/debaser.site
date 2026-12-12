@@ -1,6 +1,7 @@
 'use client';
 
 import type { Card, Row, RowKey } from '../../lib/backdrops/cyclical/edit-model';
+import { nudged, SLIDER_PLACES, sliderAt, sliderValue } from '../../lib/backdrops/cyclical/edit-slider';
 import { PLATE, PLATE_PRESSED, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 
@@ -22,11 +23,6 @@ export type InspectCardProps = {
   onClose?: () => void;
 };
 
-/** One step of a row, held inside its range (the same rounding the slider uses). */
-const stepped = (row: Row, by: number): number => {
-  const next = Math.min(row.max, Math.max(row.min, row.value + by * row.step));
-  return Math.round(next / row.step) * row.step;
-};
 
 function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdit'] }) {
   if (row.kind === 'worked') return null;
@@ -63,24 +59,26 @@ function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdi
       </span>
     );
   }
+  // BODY EDITOR F2: MASS and SIZE slide by their logarithm and move a tenth a press (`edit-model.ts`, `Row.log`).
+  const log = row.log === true;
   return (
     <span className="flex items-center gap-1">
-      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, stepped(row, -1))} {...explain(`LOWERS ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={row.value <= row.min} onClick={() => onEdit(row.key, nudged(row, -1))} {...explain(log ? `LOWERS ${row.label} BY A TENTH` : `LOWERS ${row.label} BY ONE STEP`, row.tip)}>
         [ - ]
       </button>
       <input
         type="range"
-        min={row.min}
-        max={row.max}
-        step={row.step}
-        value={row.value}
+        min={log ? 0 : row.min}
+        max={log ? SLIDER_PLACES : row.max}
+        step={log ? 1 : row.step}
+        value={sliderAt(row)}
         aria-label={row.label}
         aria-valuetext={`${row.text} ${row.unit}`.trim()}
         {...explain(`SETS ${row.label} BY SLIDING`, row.tip)}
-        onChange={(event) => onEdit(row.key, Number(event.target.value))}
+        onChange={(event) => onEdit(row.key, sliderValue(row, Number(event.target.value)))}
         className="h-5 w-full min-w-0 flex-1 cursor-pointer accent-bubble"
       />
-      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, stepped(row, 1))} {...explain(`RAISES ${row.label} BY ONE STEP`, row.tip)}>
+      <button type="button" className={PLATE} disabled={row.value >= row.max} onClick={() => onEdit(row.key, nudged(row, 1))} {...explain(log ? `RAISES ${row.label} BY A TENTH` : `RAISES ${row.label} BY ONE STEP`, row.tip)}>
         [ + ]
       </button>
     </span>

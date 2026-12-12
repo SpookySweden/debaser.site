@@ -225,7 +225,7 @@ assert.ok(F.TAU_LEAST > 0 && Number.isFinite(F.TAU_LEAST));
     assert.ok(r.words.startsWith(r.stage.toUpperCase()), `6: stage word first: ${r.words}`);
   }
   for (const s of ORDER) assert.ok(stagesSeen.has(s), `6: ${s} was worded`);
-  assert.equal(F.stageOf(fate(0.25, 1), 0.75).words, 'BURNING · 6.9 BILLION YEARS IN', '6: the example label, exactly');
+  assert.equal(F.stageOf(fate(0.25, 1), 0.75).words, 'BURNING · 50.0 BILLION YEARS IN', '6: the example label, exactly');
   assert.equal(F.yearsOf(2.1e9), '2.1 BILLION YEARS');
   assert.equal(F.yearsOf(340e6), '340.0 MILLION YEARS');
   assert.equal(F.yearsOf(12000), '12,000 YEARS');

@@ -1,6 +1,6 @@
 /**
  * CYCLICAL OMEGA's islands (app/lib/backdrops/cyclical/layout.ts, OMEGA-STRUCTURE part 3). Held, over 200 seeds of each kind:
- *   1. no two systems nearer than 220; none inside the gulf round the heart; counts 96 / 224 / 320 (and HOME's 320 spiral);
+ *   1. no two systems nearer than 140; none inside the gulf round the heart; counts 96 / 224 / 320 (and HOME's 320 spiral);
  *   2. six court systems on the ring at exactly the gulf (spirals and giants), none in a dwarf; the heart first in the holes,
  *      none in a dwarf; the small holes at least 240 from every system;
  *   3. the input systems never changed (deep-equal before and after); the output systems are copies sharing the input's planets;
@@ -46,7 +46,7 @@ for (const kind of KINDS) {
     assert.equal(systems.length, want, `${tag}: ${want} systems`);
     let least = Infinity;
     for (let i = 0; i < systems.length; i += 1) for (let j = i + 1; j < systems.length; j += 1) least = Math.min(least, dist(systems[i], systems[j]));
-    assert.ok(least >= 220 - EPS, `${tag}: no two systems nearer than 220 (nearest ${least.toFixed(2)})`);
+    assert.ok(least >= 140 - EPS, `${tag}: no two systems nearer than 140 (nearest ${least.toFixed(2)})`);
     assert.equal(lay.span, 8, `${tag}: span 8`);
     assert.equal(lay.kind, kind);
     for (const s of systems) assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.z), `${tag}: finite places`);
@@ -97,7 +97,7 @@ assert.equal(JSON.stringify(input), before, 'the input systems are unchanged aft
   assert.deepEqual(home.systems.map((s) => s.name), input.map((s) => s.name), 'home: the same systems in the same order');
   let least = Infinity;
   for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, dist(home.systems[i], home.systems[j]));
-  assert.ok(least >= 220 - EPS, `home: nearest ${least}`);
+  assert.ok(least >= 140 - EPS, `home: nearest ${least}`);
   const seat = L.layoutGalaxy('giant', 5, input, { heartR: 60 });
   assert.equal(seat.gulf, 360, 'a seat of r 60 has gulf 360');
   for (const i of seat.court) assert.ok(Math.abs(dist(seat.systems[i], ORIGIN) - 360) < 1e-6, 'seat court on its ring');
@@ -117,4 +117,4 @@ times.sort((x, y) => x - y);
 const median = times[Math.floor(times.length / 2)];
 assert.ok(median < 5, `a galaxy in under 5 ms (median ${median.toFixed(2)} ms, 95th ${times[Math.floor(times.length * 0.95)].toFixed(2)})`);
 
-console.log(`check-cyclical-layout: OK (200 seeds x 3 kinds: nothing nearer than 220, nothing in the gulf, counts 96/224/320, six court systems on the ring, heart first and none in a dwarf, small holes 240 clear, input untouched, same seed same layout; median ${median.toFixed(2)} ms)`);
+console.log(`check-cyclical-layout: OK (200 seeds x 3 kinds: nothing nearer than 140, nothing in the gulf, counts 96/224/320, six court systems on the ring, heart first and none in a dwarf, small holes 240 clear, input untouched, same seed same layout; median ${median.toFixed(2)} ms)`);

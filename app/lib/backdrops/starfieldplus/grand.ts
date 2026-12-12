@@ -55,6 +55,12 @@ export const NEAREST_AT = 2.9;
 /** How slow the wheel is there: the share of a notch's nearer (as a power) that the distance takes. */
 export const HEART_WHEEL = 0.5;
 /**
+ * And from how many times ARRIVE_AT's distance out it is the sky's whole notch again, growing to it smoothly from ARRIVE_AT,
+ * in and out alike (Luke, 2026-12-11: "when zooming near black holes, in a single zoom it goes from one to the other ... the
+ * zoom in here is important for scale"): no notch covers much more of the way than the one before (`heartStep`, `sim.ts`).
+ */
+export const HEART_STEP_TO = 3;
+/**
  * Come near, the view tips up off its middle: once its dark is this much of the screen's height in radius its top edge stays
  * on the screen, sinking from there to `TOP_LAST` above the middle at the nearest. So the last of it is never all black: the
  * edge curves across, its matter burning along it and the bent sky over it (Luke, 2026-12-11: "its supposed to be visible as

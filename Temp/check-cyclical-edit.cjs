@@ -19,6 +19,10 @@
  *      every key AND every slider carries a non-empty `data-explain` (EXPLAIN, rule (d));
  *   7. FRAME COST: stepState for the busiest system with one body loose, 1/60 s a call, median and 95th percentile of 600
  *      calls (printed); only a generous bound is asserted (95th under 2 ms).
+ *   8. BODY EDITOR F2 and F3 (OMEGA-STRUCTURE's BODY-EDITOR.md): MASS and SIZE are log rows (`edit-slider.ts`): the slider's
+ *      place is the value's logarithm over 1000 places and back, the card draws it so, a key press is a tenth (1 SUNS -> 1.1);
+ *      a mass edit holds density (MASS x8: SIZE x2, DENSITY unchanged), kept inside the SIZE row. (F1, F4: check-cyclical-dive
+ *      section 13; F5: check-cyclical-live-step section 10.)
  *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
  *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
  *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
@@ -327,16 +331,19 @@ const sameNumbers = (a, b, what) => {
   console.log('3f. an edit with a word the row hasn\'t, or a number that isn\'t one, changes nothing; the real ones still work');
 }
 {
-  // 3g. Density follows mass and size (planet: x2 mass doubles it, x2 size divides it by 8; a sun likewise).
+  // 3g. Density follows size (planet: x2 size divides it by 8; a sun likewise); a mass edit holds it (BODY EDITOR F3: the size
+  //     goes with the cube root of the mass; section 8), so twice the mass then the size set back is twice the density.
   const s = stateOf(7);
   for (const id of ['s7p1', 's7']) {
     const d0 = row(s, id, 'density').value;
     const m0 = row(s, id, 'mass').value;
     const r0 = row(s, id, 'radius').value;
-    close(row(E.applyEdit(s, id, 'mass', m0 * 2), id, 'density').value, d0 * 2, 1e-9, `3g. ${id}: twice the mass, twice the density`);
+    const heavier = E.applyEdit(s, id, 'mass', m0 * 2);
+    close(row(heavier, id, 'density').value, d0, 1e-9, `3g. ${id}: twice the mass, the same density (its size grows with it)`);
+    close(row(E.applyEdit(heavier, id, 'radius', r0), id, 'density').value, d0 * 2, 1e-9, `3g. ${id}: twice the mass at the same size, twice the density`);
     close(row(E.applyEdit(s, id, 'radius', r0 * 2), id, 'density').value, d0 / 8, 1e-9, `3g. ${id}: twice the size, an eighth of the density`);
   }
-  console.log('3g. density follows mass and size (x2 mass: x2; x2 size: /8) for a planet and a sun');
+  console.log('3g. density follows mass and size (x2 mass at its size: x2; x2 size: /8) for a planet and a sun; a mass edit alone holds it');
 }
 {
   // 3h. A sun made a dwarf keeps 0.6 of its mass and 0.3 of its size, white; its planets are let go; and back again.
@@ -554,6 +561,63 @@ const sameNumbers = (a, b, what) => {
     shown += card.rows.length;
   }
   console.log(`6. the card rendered for a ringed giant, a twin sun and a partner moon: ${shown} rows, every label, value, tip, slider and key, [ RESET ] and [ FOLLOW ]; no svg, img or canvas; ${explained} keys and sliders, each with its data-explain and why`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 8. BODY EDITOR F2 and F3 (OMEGA-STRUCTURE's BODY-EDITOR.md, "THE SMALLEST FIX"; Luke: "when editing the mass of an object
+//    you loose track of it and its mass doesnt seem to even really change").
+{
+  const SL = require(path.join(OUT, 'lib/backdrops/cyclical/edit-slider.js'));
+  const React = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const InspectCard = require(path.join(OUT, 'components/backdrops/InspectCard.js')).default;
+  const noop = () => {};
+  const s = stateOf(7);
+  // F2: MASS and SIZE slide by their logarithm, for a sun and a planet, worked out here (not read from the module).
+  for (const id of ['s7', 's7p1']) {
+    for (const key of ['mass', 'radius']) {
+      const r = row(s, id, key);
+      assert.equal(r.log, true, `8. F2 ${id}: ${key} is a log row`);
+      const want = Math.round((1000 * Math.log(r.value / r.min)) / Math.log(r.max / r.min));
+      assert.equal(SL.sliderAt(r), want, `8. F2 ${id}: ${key}'s slider stands at its logarithm's place (${want} of 1000)`);
+      for (const at of [0, 1, 137, 500, 999, 1000]) assert.equal(SL.sliderAt(r, SL.sliderValue(r, at)), at, `8. F2 ${id}: ${key}'s place ${at} to a value and back`);
+      close(SL.sliderValue(r, 0), r.min, 1e-12, `8. F2 ${id}: ${key}'s slider starts at the least`);
+      close(SL.sliderValue(r, 1000), r.max, 1e-12, `8. F2 ${id}: and ends at the most`);
+      const back = SL.sliderValue(r, SL.sliderAt(r));
+      assert.ok(Math.abs(back / r.value - 1) < 0.007, `8. F2 ${id}: ${key} ${r.value} to its place and back is within a hair (${back})`);
+      const next = SL.sliderValue(r, SL.sliderAt(r) + 1) / SL.sliderValue(r, SL.sliderAt(r));
+      assert.ok(next > 1 && next < 1.012, `8. F2 ${id}: one place along ${key}'s slider is a nudge (x${next.toFixed(4)}), not a leap`);
+      // The rendered slider: places 0 to 1000, standing where sliderAt says.
+      const html = renderToStaticMarkup(React.createElement(InspectCard, { card: E.cardOf(s, id), onEdit: noop, onReset: noop }));
+      const label = key === 'mass' ? 'MASS' : 'SIZE';
+      const input = (html.match(/<input\b[^>]*>/g) || []).find((el) => el.includes(`aria-label="${label}"`));
+      assert.ok(input !== undefined && input.includes('min="0"') && input.includes('max="1000"') && input.includes(`value="${want}"`), `8. F2 ${id}: ${label}'s slider drawn over 1000 places at ${want}: ${input}`);
+      assert.ok(html.includes(`LOWERS ${label} BY A TENTH`) && html.includes(`RAISES ${label} BY A TENTH`), `8. F2 ${id}: its keys say a tenth`);
+    }
+  }
+  // F2: one [ + ] from a sun of 1 gives 1.1; one [ - ] gives 1 / 1.1; a straight row still moves by its step.
+  const one = E.applyEdit(s, 's7', 'mass', 1);
+  const massRow = row(one, 's7', 'mass');
+  close(SL.nudged(massRow, 1), 1.1, 1e-12, '8. F2: one [ + ] from 1 SUNS is 1.1');
+  close(SL.nudged(massRow, -1), 1 / 1.1, 1e-12, '8. F2: one [ - ] is 1 / 1.1');
+  close(row(E.applyEdit(one, 's7', 'mass', SL.nudged(massRow, 1)), 's7', 'mass').value, 1.1, 1e-12, '8. F2: and the card then reads 1.1');
+  const kelvinRow = row(one, 's7', 'kelvin');
+  assert.ok(kelvinRow.log !== true && Math.abs(SL.nudged(kelvinRow, 1) - kelvinRow.value - kelvinRow.step) < kelvinRow.step, '8. F2: a straight row (KELVIN) still moves by its step');
+  // F3: a mass edit holds density: MASS x8 gives SIZE x2, DENSITY unchanged (a sun and a planet); a hole keeps its own size rule.
+  for (const id of ['s7', 's7p1']) {
+    const m0 = row(s, id, 'mass').value;
+    const r0 = row(s, id, 'radius').value;
+    const d0 = row(s, id, 'density').value;
+    const heavy = E.applyEdit(s, id, 'mass', m0 * 8);
+    close(row(heavy, id, 'radius').value, r0 * 2, 1e-9, `8. F3 ${id}: MASS x8 makes SIZE x2`);
+    close(row(heavy, id, 'density').value, d0, 1e-9, `8. F3 ${id}: and DENSITY unchanged`);
+    const light = E.applyEdit(s, id, 'mass', m0 / 8);
+    close(row(light, id, 'radius').value, r0 / 2, 1e-9, `8. F3 ${id}: MASS /8 makes SIZE /2`);
+  }
+  // Held inside the SIZE row's range: a sun pushed to the most mass is no bigger than the most size.
+  const huge = E.applyEdit(s, 's7', 'mass', 1000);
+  assert.ok(row(huge, 's7', 'radius').value <= row(huge, 's7', 'radius').max + 1e-9, `8. F3: the size kept inside its row (${row(huge, 's7', 'radius').value})`);
+  console.log('8. BODY EDITOR: MASS and SIZE slide by their logarithm (1000 places, there and back), a key is a tenth (1 -> 1.1 SUNS), a mass edit holds density (x8 mass: x2 size)');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -155,6 +155,18 @@ const skyInk = Array.from({ length: SKY_INKS }, tableOf);
 let inkFor = '';
 
 const put = { x: 0, y: 0, depth: 0, spread: 1, past: 0, vx: 0, vy: 0, vz: 0 };
+/**
+ * How much of the close-in look there is `far` radii off (twice the matter, the disc's streaks, the smear): all of it inside
+ * NEAR.all, none from NEAR.none (ARRIVE_AT) out, smoothly between in the distance's log, which a wheel's notches step
+ * evenly: so it comes and goes over several notches, never in one (Luke, 2026-12-11: "in a single zoom it goes from one to
+ * the other").
+ */
+const NEAR = { all: 6, none: 14 };
+function nearOf(far: number): number {
+  const k = Math.min(1, Math.max(0, Math.log(NEAR.none / far) / Math.log(NEAR.none / NEAR.all)));
+  return k * k * (3 - 2 * k);
+}
+
 /** Where the place so far along P, Q and N (the hole's radii) is seen, into `put`; false: not ahead. */
 function place(camera: Camera, w: number, h: number, p: number, q: number, n: number): boolean {
   const [x, y, z] = [p * PX + q * QX + n * NX, q * QY + n * NY, p * PZ + q * QZ + n * NZ];
@@ -301,8 +313,8 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   // Seen from far off it is all a few cells: fewer of them do.
   const detail = look.share ?? 1;
   const share = part * Math.min(1, 26 / far) * detail;
-  // Close in: twice as much.
-  const near = Math.min(1, Math.max(0, (12 - far) / 4));
+  // Close in: twice as much, and the disc's streaks (`nearOf`).
+  const near = nearOf(far);
   const dark = Math.cos(Math.min(3, grand.edge * 0.985));
   smeared(pixels, w, h, camera, near * part * Math.min(1, detail * 1.2));
 
@@ -318,9 +330,16 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
       const r = at3.r;
       if (!place(camera, w, h, at3.p, at3.q, at3.n)) continue;
       inFront = put.past <= 0;
+      // (None of it still out of the disc's plane across the dark itself.)
+      if (inFront && r > 5.5 && put.vx * grand.ex + put.vy * grand.ey + put.vz * grand.ez > dark) continue;
       const [x0, y0] = [put.x, put.y];
       if (x0 < -8 || x0 > w + 8 || y0 < -8 || y0 > h + 8) continue;
-      const light = g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
+      // From near the hole, a stream far out from it is seen far round the sky (a grain `r` radii out is `r / far` of the way round
+      // to it), and the whole view is hatched: out past the camera's own distance from the hole it fades, and is gone by one and six
+      // tenths of it (so, from 28 radii or farther, nothing changes).
+      const passing = Math.min(1, Math.max(0, (1.6 * far - r) / (0.6 * far)));
+      if (passing <= 0) continue;
+      const light = passing * g.light * Math.min(1, x * 14) * Math.min(1, (r - IN_TO) / 0.8 + 0.2) * (0.5 + 0.5 * Math.min(1, 7 / r));
       const ahead = x + 0.011 * g.long;
       along(source, Math.min(1, ahead), g.aside, g.over);
       const table = r < 7.5 ? hot : streamInk[k];

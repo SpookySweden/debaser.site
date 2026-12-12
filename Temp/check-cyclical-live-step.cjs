@@ -13,6 +13,8 @@
  *   9. a galaxy's HEART (OMEGA-STRUCTURE part 9): none changes nothing, bit for bit; a body let go 4 radii out falls in and is
  *      swallowed with sparks and a flash; one 10 radii out feels nothing; forward then back returns; a round orbit stays; the
  *      pull fades to nothing at 6 radii; it pulls no system; the hand keeps what it holds; a heart that grows is noticed.
+ *  10. BODY EDITOR F5: a free sun pulls systems within 70 however heavy (50 suns, 500 away: no speed in 60 steps); a hole of
+ *      any mass and the well from anywhere.
  * Modules are transpiled in memory (no files written); relative imports resolve against the real source folder.
  * LIVESTEP_SRC names another live-step.ts to test (the mutate script's plants). Run: node Temp/check-cyclical-live-step.cjs
  */
@@ -470,6 +472,25 @@ try {
       }
       assert.deepEqual(numbers(kept), numbers(fresh), 'a heart that grows, moves or joins is noticed at once');
     }
+  }
+
+  // 10. BODY EDITOR F5 (OMEGA-STRUCTURE's BODY-EDITOR.md): only holes and the well pull systems from across the galaxy. A free
+  //     sun edited to 50 suns leaves a system 500 away still after 60 steps (it pulled every system in the galaxy when the
+  //     test was its mass); within reach it still pulls; a light hole (5) 500 away does pull it.
+  {
+    const system = () => ({ name: 's', x: 500, y: 0, z: 0, mass: 1, radius: 1, heat: 0.5, planets: [], reach: 5 });
+    const run = (kind, m, x) => {
+      const sb = sandbox();
+      add(sb, kind, x, 0, 0, 0, 0, 0, m, 1);
+      const step = LS.makeLiveStepper();
+      const systems = [system()];
+      for (let i = 0; i < 60; i += 1) step(sb, systems, 1, H, strength);
+      return Math.hypot(sb.vel[0], sb.vel[1], sb.vel[2]);
+    };
+    assert.equal(run(SUN, 50, 0), 0, 'F5: a sun of 50 suns 500 away gives a system no speed in 60 steps');
+    assert.ok(run(SUN, 50, 450) > 0, 'F5: within reach (50 away) it pulls the system');
+    assert.ok(run(HOLE, 5, 0) > 0, 'F5: a hole of 5, 500 away, pulls the system (holes reach across the galaxy)');
+    console.log('10. F5: a 50-sun free sun pulls no system 500 away (60 steps), still pulls one 50 away; a hole of 5 reaches across');
   }
 } finally {
   disarm();

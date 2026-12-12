@@ -40,6 +40,8 @@ export type Free = {
   r: number;
   tone: number;
   heat: number;
+  /** TRUE COLOUR: the planet of a system it was (the system x 16 + the planet), so it keeps its colour; unset for one added. */
+  of?: number;
   /** Toward what pulls it hardest (unit, in the universe), for which side of a planet is lit. */
   lx: number;
   ly: number;
@@ -92,6 +94,9 @@ export type Sandbox = {
   vel: Float32Array;
   how: Uint8Array;
   grown: Float32Array;
+  /** SKY (LIVING SKY part 9): the suns the dial must not hide, drawn and stepped beyond the first `count` shown (1 each), and the highest of them (-1: none). Set by OMEGA's `skyValues`; nothing else writes them. */
+  pins: Uint8Array;
+  pinTop: number;
   /** The systems that move (pushed or flung): only these are moved and tested for collisions. */
   moving: number[];
   free: Free[];
@@ -118,6 +123,8 @@ export type Sandbox = {
   edge?: number;
   /** C7 (OMEGA-STRUCTURE, for CYCLICAL OMEGA): who decides what a crash leaves; none, this file's own rule. CLEAR keeps it. */
   crash?: Crash | null;
+  /** CRASH MARKS X2: a flight of the galaxy ahead (`cyclical/foresee.ts`) leaves out the suns meeting suns (the dear part of a step); free bodies still meet everything. Only that copy sets it. */
+  skipSunCrashes?: boolean;
   /** CRASH MARKS (X1): told of every crash (the record's writer: `cyclical/crash-log.ts`); the next free number; none by default. */
   onCrash?: ((event: CrashEvent) => void) | null;
   nextId?: number;
@@ -153,6 +160,8 @@ export function newSandbox(span = 1): Sandbox {
     vel: new Float32Array(MOST_SYSTEMS * 3),
     how: new Uint8Array(MOST_SYSTEMS),
     grown: new Float32Array(MOST_SYSTEMS).fill(1),
+    pins: new Uint8Array(MOST_SYSTEMS),
+    pinTop: -1,
     moving: [],
     free: [],
     sparks: new Float32Array(MOST_SPARKS * 8),
@@ -270,6 +279,7 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
       0,
     );
     loose.from = { k, p };
+    loose.of = k * 16 + p;
   }
 }
 
@@ -333,7 +343,7 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
     move(sb, systems, count, h, strength);
     collide(sb, systems, count, shown, t, random);
   }
-  collideSystems(sb, systems, count, shown, t, random);
+  if (sb.skipSunCrashes !== true) collideSystems(sb, systems, count, shown, t, random);
   // Gone far out of the universe: lost. The dead are cleared out, and one held that died is let go.
   const edge = sb.edge ?? EDGE;
   for (const b of sb.free) if (Math.abs(b.x) > edge || Math.abs(b.y) > edge || Math.abs(b.z) > edge) b.alive = false;

@@ -25,8 +25,12 @@ const { spawnSync } = require('node:child_process');
 
 const TOOL = path.join(__dirname, '..', 'scripts', 'omega-dive-film.cjs');
 const strip = path.join(os.tmpdir(), `omega-dive-check-${process.pid}.png`);
+// Re-pinned to the dark matter unseen (coordinator-1211, 2026-12-11): with the web's grey gone the deep web is a few lit cells, so
+// a galaxy's own twinkle is 13% of them at rest and its sky coming in 57% in a frame (red at 8e77c4e, the same with the dark matter
+// not drawn); the limits for those two are raised to what the new look is, the plants below still each caught by their own rule.
+const NEW_LOOK = ['--rest', '0.15', '--jump', '0.6'];
 const run = (extra, whole = false) => {
-  const r = spawnSync(process.execPath, [TOOL, ...(whole ? [] : ['--web']), '--dots', '1', '--scenarios', 'steady', '--strip', strip, ...extra], { encoding: 'utf8', timeout: 8 * 60_000 });
+  const r = spawnSync(process.execPath, [TOOL, ...(whole ? [] : ['--web']), '--dots', '1', '--scenarios', 'steady', '--strip', strip, ...NEW_LOOK, ...extra], { encoding: 'utf8', timeout: 8 * 60_000 });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
 let passed = 0;
