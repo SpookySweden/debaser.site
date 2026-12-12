@@ -18,6 +18,7 @@ import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
+import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
 import { phaseLayer } from './phase-layer';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
@@ -505,6 +506,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   letWebGo(cosmos);
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
+  markVisited(seed);
   if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
   if (state.rung !== 'cosmos' || state.stand?.dot !== dot || state.stand.seed !== seed) state.stand = standOf(state, dot, seed, values, env);
   // Push 3: the dot's own stage now, laid over the knobs.
@@ -876,6 +878,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     renderWeb(state, values, pixels, palette, env);
+    // MAP INTUITIVE N1: HOME's rings (or its edge line) and the rings of galaxies gone into (`map-marks.ts`).
+    drawMapMarks(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);
     return;
   }
@@ -1118,6 +1122,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     goToHeart(state.galaxy, to.system, laid);
     return;
   }
+  // MAP INTUITIVE N1: FORGET VISITS takes the galaxies' rings too (inside a galaxy it goes on to wipe its suns' as well).
+  if (action === 'forget') forgetVisited();
   if (action !== REWIND_ACTION) letHeldGo(state);
   // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION && state.rung !== 'galaxy') return;

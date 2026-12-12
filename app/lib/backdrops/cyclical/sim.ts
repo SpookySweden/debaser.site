@@ -1841,7 +1841,7 @@ export const UNIVERSE_LY = 93e9;
 
 const HOME_DOTS = new WeakMap<object, number>();
 /** The matter dot that started nearest the universe's middle: home's own, in every cycle at every DETAIL (the cycle's dots are the web's). */
-function homeDotOf(cycle: Cycle): number {
+export function homeDotOf(cycle: Cycle): number {
   const kept = HOME_DOTS.get(cycle);
   if (kept !== undefined) return kept;
   const m = cycle.matter;
@@ -2353,7 +2353,8 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
   const heart = heartSunsOf(state, dot);
-  return `GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+  // MAP INTUITIVE N1: HOME's hover says so first.
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
