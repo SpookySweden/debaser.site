@@ -467,8 +467,8 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
   const manyN = nOf('many');
 
   // The pinch: the ending draws in to a point, in the old holes' own colours (a `many` cycle); the point holds through the black.
-  const spread = (f, n = manyN) => {
-    const s = sky(f, { n });
+  const spread = (f, cycleN = manyN) => {
+    const s = sky(f, { n: cycleN });
     s.draw();
     let n = 0;
     let sum = 0;
