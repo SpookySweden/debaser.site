@@ -128,6 +128,8 @@ export type EditBody = {
   vx: number;
   vy: number;
   vz: number;
+  /** An added body's or moon's type, mass and size when it was added (a body on the rails reads its rail), for `earthsPerMassOf`. */
+  made?: { type: BodyType; m: number; r: number };
 };
 
 export type EditState = {
@@ -429,7 +431,8 @@ export type RowKey =
   | 'air'
   | 'rings'
   | 'moons'
-  | 'reach';
+  | 'reach'
+  | 'day';
 
 /** How a row is set: a slider, one of a few words, on or off, a count with add and remove, or worked out (read only). */
 export type RowKind = 'range' | 'choice' | 'switch' | 'count' | 'worked';
@@ -537,13 +540,33 @@ function aimOf(state: EditState, b: EditBody): { speed: number; heading: number;
 
 const DEG = 180 / Math.PI;
 
+/**
+ * A world's density as made, in grams a cubic centimetre, by what it is made of (2026-12-12, Luke on PHO-23 I's card: ICE read
+ * 9.93, metal's): rock the Earth's, ice Ganymede's and Callisto's, gas Jupiter's, metal iron's.
+ */
+const DENSITY_OF: Readonly<Record<string, number>> = { rock: 5.51, ice: 1.9, gas: 1.33, metal: 7.9, anomaly: 3 };
+const EARTH_DENSITY = 5.51;
+
+/**
+ * Earths per mass unit for world `b`. The simulation gives a world a mass in step with its size (`MASS_PER_RADIUS`, the pull
+ * its moons' rails are made with), so one scale for all read big worlds light and small ones dense whatever they are made of.
+ * Each world's own scale makes it, as made, as dense as its material (`DENSITY_OF`); a mass or size edit then moves its density
+ * as before. Fixed by its rail (an added body: as added), so a TYPE edit changes neither its mass nor its density.
+ */
+function earthsPerMassOf(state: EditState, b: EditBody): number {
+  const made = state.rails.find((one) => one.id === b.id) ?? b.made ?? b;
+  if (!(made.m > 0) || !(made.r > 0)) return UNITS.earthsPerMass;
+  const density = DENSITY_OF[made.type] ?? EARTH_DENSITY;
+  return ((density / EARTH_DENSITY) * (made.r * UNITS.earthsPerRadius) ** 3) / made.m;
+}
+
 /** Every row the card shows for body `id`, in real units. Empty when there is no such body. */
 export function rowsOf(state: EditState, id: string): Row[] {
   const b = find(state, id);
   if (b === undefined) return [];
   const rows: Row[] = [];
   const big = heavy(b);
-  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * UNITS.earthsPerMass;
+  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * earthsPerMassOf(state, b);
   const radiusShown = big ? b.r * UNITS.sunRadiiPerRadius : b.r * UNITS.earthsPerRadius;
   const starLike = big && b.role !== 'planet' && b.role !== 'moon';
   rows.push(
@@ -552,11 +575,11 @@ export function rowsOf(state: EditState, id: string): Row[] {
       : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
   );
   if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true));
-  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 1, 100_000, 1, true));
+  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 0.001, 100_000, 0.001, true));
   if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05, true));
   else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1, true));
   // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
-  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (5.51 * massShown) / radiusShown ** 3;
+  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (EARTH_DENSITY * massShown) / radiusShown ** 3;
   if (!isHole(b)) rows.push(worked('density', 'DENSITY', 'WORKED OUT FROM ITS MASS AND SIZE', 'G/CM3', density));
   if (isHole(b)) rows.push(worked('reach', 'REACH', 'ANYTHING CLOSER THAN THIS IS SWALLOWED', 'AU', b.r * HOLE_REACH * UNITS.auPerUnit));
   if (isSun(b)) {
@@ -568,7 +591,9 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
   }
   if (b.role === 'planet' || b.role === 'moon' || (b.role === 'added' && !big)) {
-    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS/MIN', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
+    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS AS YOU WATCH, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS A MINUTE', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
+    // Its day by the same clock as its YEAR (about 11.3 seconds a year at TIME 1), so the two read together.
+    if (b.spin !== 0) rows.push(worked('day', 'DAY', 'WORKED OUT: ONCE ROUND ITS OWN AXIS, BY THE CLOCK ITS YEAR IS COUNTED IN', 'EARTH DAYS', ((2 * Math.PI) / Math.abs(b.spin)) * UNITS.yearsPerSecond * 365.25));
     rows.push(range('axis', 'AXIS', 'HOW FAR ITS AXIS LEANS', 'DEG', b.axis * DEG, -90, 90, 1));
   }
   const aim = aimOf(state, b);
@@ -700,7 +725,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   switch (key) {
     case 'mass': {
       const was = b.m;
-      b.m = big ? number / UNITS.sunsPerMass : number / UNITS.earthsPerMass;
+      b.m = big ? number / UNITS.sunsPerMass : number / earthsPerMassOf(state, b);
       if (isHole(b)) b.r = holeRadiusOf(b.m);
       else {
         // BODY EDITOR F3: its density held, so its size goes with the cube root of its mass (the sky's own rule for a sun that
@@ -861,6 +886,7 @@ function setMoons(state: EditState, planet: EditBody, count: number): EditState 
       parent: planet.id,
       m: 0.08 * MASS_PER_RADIUS,
       r: 0.08,
+      made: { type: 'rock', m: 0.08 * MASS_PER_RADIUS, r: 0.08 },
       heat: 0,
       spin: Math.sqrt(el.mu / a ** 3),
       axis: 0,
@@ -910,6 +936,7 @@ export function addToState(state: EditState, init: AddInit): { state: EditState;
     vx: init.vx ?? 0,
     vy: init.vy ?? 0,
     vz: init.vz ?? 0,
+    made: { type: init.type, m, r },
   };
   return { state: { ...state, bodies: [...state.bodies.map((b) => ({ ...b })), body], added }, id: body.id };
 }
