@@ -134,7 +134,7 @@ console.log(`In a vault: ${vault.wild} of ${vault.told} RAINBOW (one in ${(vault
   const omega = O.omegaEngine.init(wide, ov);
   S.cyclicalEngine.step(omega.cosmos, ov, wide);
   const { cycle, rails } = omega.cosmos;
-  assert.ok(rails.f >= D.OPENING.sealed, `the vaults are sealed at this moment (${rails.f})`);
+  assert.ok(rails.f >= D.OPENING.gone, `the old holes have dissolved at this moment (${rails.f})`);
   const reach = D.vaultRing(1) / Math.max(640 / R.W, 360 / R.H);
   const short = (d, span) => d - span * Math.round(d / span);
   const sealed = D.vaultsOf(cycle).filter((v) => !(v.wakes >= 0 && rails.holeMass[v.wakes] > 0)).map((v) => D.vaultAt(v, cycle, rails));
