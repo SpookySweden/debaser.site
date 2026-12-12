@@ -2564,19 +2564,23 @@ const shareOf = (values: Values, key: string): number => {
   const v = values[key];
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
 };
-/** The near wisps of the galaxy drawn (one galaxy's at a time: a new portrait starts them again), and the clock they were stepped at. */
-const wispsHeld = { portrait: null as Portrait | null, wisps: null as Wisps | null };
+/**
+ * The near wisps of the galaxy drawn (one sky's at a time: a new portrait, or a new sky of the same galaxy, starts them again, so
+ * two skies of one galaxy never share them), and the clock they were stepped at.
+ */
+const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
 const wispClock = { at: 0 };
 const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
-function wispsFor(portrait: Portrait, seed: number): Wisps {
-  if (wispsHeld.portrait !== portrait || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, wisps: makeWisps(seed) });
+function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
+  if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed) });
   return wispsHeld.wisps as Wisps;
 }
 /**
  * LIVING SKY part 6: the novas lighting a galaxy's gas (`./gaslight.ts`: a shell over 9 s, an afterglow over a minute), and part 7's wake (`./gasflow.ts`), one
- * galaxy's at a time, and those blown since the last picture (started there, where the sun's colour is known).
+ * sky's at a time (as the wisps), and those blown since the last picture (started there, where the sun's colour is known; each
+ * with its sky, so one blown in another sky is never started in this one).
  */
-const novasHeld = { portrait: null as Portrait | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number }[] };
+const novasHeld = { portrait: null as Portrait | null, sky: null as StarState | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number; sky: StarState }[] };
 /** The shells the wisps are handed each picture (kept, so none is made a picture). */
 const wispShells: Shell[] = [];
 /** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
@@ -2584,7 +2588,7 @@ export const NOVAS_IN_GAS = novasHeld;
 function novaInGas(state: StarState, k: number): void {
   if (state.portrait?.clouds === undefined || novasHeld.blown.length >= GASLIGHT.kept) return;
   const s = state.systems[k];
-  novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k });
+  novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
 }
 
 /**
@@ -3424,14 +3428,14 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const colourOfSun = (k: number) => (k < 0 || k >= count || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
     // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
     // last start here, in their sun's colour (motion off: no shell, the afterglow at once).
-    if (novasHeld.portrait !== portrait) Object.assign(novasHeld, { portrait, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });
+    if (novasHeld.portrait !== portrait || novasHeld.sky !== state) Object.assign(novasHeld, { portrait, sky: state, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });
     const gasDt = Math.max(0, Math.min(0.25, state.t + state.heldT - novasHeld.at));
     stepNovas(novasHeld.novas, gasDt);
     // LIVING SKY part 7: the camera's last places, its wake in the gas (`./gasflow.ts`), once a picture; motion off, none.
     stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
     novasHeld.flow.moving = !still;
     novasHeld.at = state.t + state.heldT;
-    for (const b of novasHeld.blown) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+    for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
     novasHeld.blown.length = 0;
     drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: novasHeld.flow });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
@@ -3440,7 +3444,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const field = portrait.field;
       const gasNow = shareOf(values, 'gasShare');
       const clock = state.t + state.heldT;
-      const wisps = wispsFor(portrait, field.seed);
+      const wisps = wispsFor(portrait, field.seed, state);
       const heart = state.visit?.heart;
       const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
       const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };

@@ -41,7 +41,7 @@ for (const [first, ...rest] of RUNS) {
   const why = text.split('\n').filter((l) => /AssertionError|Error:|error TS|MISSED|NOT FOUND|not caught|RED/.test(l)).slice(0, 6).join(' | ');
   if (out.status !== 0) red += 1;
   console.log(`${out.status === 0 ? 'ok ' : 'RED'} ${name} (${Math.round((Date.now() - at) / 1000)}s)${out.status === 0 ? '' : ': ' + why.slice(0, 900)}`);
-  if (first.includes('mutate')) console.log(text.split('\n').filter((l) => /caught|MISSED|NOT FOUND/.test(l)).join('\n'));
+  if (first.includes('mutate')) console.log(text.split('\n').filter((l) => /caught|MISSED|NOT FOUND|MISSING|STILL GREEN|unplanted/.test(l)).join('\n'));
   else if (out.status === 0) console.log(text.split('\n').filter((l) => /^ {2}\S/.test(l)).slice(0, 14).join('\n'));
 }
 console.log(red === 0 ? 'all green' : `${red} red`);

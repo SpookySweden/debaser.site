@@ -174,7 +174,9 @@ function inGalaxy(env, values) {
   const H = 180;
   const print = (changes, frames) => {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-    const v = omegaValues({ ...SD, dustlight: 0, ...changes });
+    // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
+    // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
@@ -1195,9 +1197,13 @@ const rolledOut = (state, values, env, most = 80) => {
       engine.render(state, v, shown, palette, env);
       SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
       state.galaxy.outer.p = out;
-      // (Seen from just outside, the galaxies round it show too, where it is empty.)
+      // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
+      // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)
+      const ch = (p, s) => (p >>> s) & 255;
+      const stain = (p) => ch(p, 0) <= 56 && ch(p, 8) <= 56 && ch(p, 16) <= 56;
+      const through = (i) => stain(bare[i]) && [0, 8, 16].every((s) => ch(shown[i], s) >= ch(bare[i], s));
       let over = 0;
-      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (bare[i] !== 0 || zoom !== far)) over += 1;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && ((bare[i] !== 0 && !through(i)) || zoom !== far)) over += 1;
       ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;
