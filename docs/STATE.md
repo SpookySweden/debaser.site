@@ -362,7 +362,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   it had (`OMEGA_OLD_SAVED_BASE`, the `_sb` stamp in `store.ts`; no database change). THEME is no look's or default's: one preference, APPLY THEME TO BACKDROPS
   (PREFERENCES, directly above the themes, on as it comes, synced as `backdropTheme`, `lib/backdrops/theme-pref.ts`), is what every background's [ THEME ] reads
   and turns; RESET never changes it. A black hole bends the sky UNSEEN's way at every DOT SIZE (the lens sizes scale to GRID 4's, `lensing.ts` `unit`).
-  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`). Waiting: the SKY dial (LIVING SKY).
+  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`).
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
@@ -379,7 +379,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
-  Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
+  One SKY dial (SPARSE to RICH) thins or thickens clouds, wisps, suns and far stars; no FAR STARS or STAR SYSTEMS setting (saved values kept, unused).
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the

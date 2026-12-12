@@ -21,7 +21,7 @@
  * That nothing scrolls at 1920 x 1080 and 1366 x 768 is a real browser's to hold: scripts/drive-settings-sheet.cjs --of cyclical.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/looks.ts app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/registry.ts app/lib/backdrops/cyclical/saved-settings.ts app/lib/backdrops/store.ts app/lib/ui/themes.ts --outDir Temp/omega-looks-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/BackdropSettingsWindow.tsx app/lib/backdrops/cyclical/looks.ts app/lib/backdrops/cyclical/settings-sheet.ts app/lib/backdrops/registry.ts app/lib/backdrops/cyclical/saved-settings.ts app/lib/backdrops/store.ts app/lib/ui/themes.ts app/lib/backdrops/theme.ts --outDir Temp/omega-looks-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -125,6 +125,13 @@ pref.setApplyThemeToBackdrops(true);
 for (const each of BACKDROP_DEFS) assert.equal(store0.backdropValues(each.id).theme, true, `${each.label}: THEME reads on again with the preference`);
 assert.equal(heard, 2, 'every turn is heard (and a write that changes nothing is not)');
 assert.doesNotMatch(JSON.stringify(store0.rowObject(store0.parseSavedBackdrops({}))), /theme/, 'no background stores THEME in the account\'s row');
+// A saved STAR SYSTEMS or FAR STARS stays stored and is not used: the picture takes the default.
+const drawing = load('lib/backdrops/theme.js');
+store0.setBackdropValues('cyclical', { ...store0.backdropValues('cyclical'), systems: 20, stars: 0, sky: 70 });
+const shown = drawing.drawnValues('cyclical');
+assert.deepEqual([shown.systems, shown.stars, shown.sky], [ONE.systems, ONE.stars, 70], 'drawn at the default; SKY as set');
+assert.deepEqual([store0.backdropValues('cyclical').systems, store0.backdropValues('cyclical').stars], [20, 0], 'and what was saved is still stored');
+assert.equal(drawing.drawnValues('cyclical'), shown, 'the same object while nothing changes');
 stopHearing();
 delete global.window;
 
@@ -135,8 +142,11 @@ assert.ok(once(drawn.knobs), `no setting is on the sheet twice (${drawn.knobs.fi
 assert.ok(once(drawn.actions), 'no action is on the sheet twice');
 const widgetKeys = new Set(def.widgets.flatMap((w) => (w.kind === 'pad' ? [w.x, w.y] : [w.low, w.high])));
 for (const key of drawn.knobs) assert.ok(keys.includes(key), `the sheet row for "${key}" names a stored key the def has`);
-// THEME is the top bar's. Every other knob is a row (or in a widget the sheet draws itself).
-const missing = keys.filter((k) => k !== 'theme' && !drawn.knobs.includes(k) && !widgetKeys.has(k));
+// THEME is the top bar's. Every other knob is a row (or in a widget the sheet draws itself), but for the two that are no
+// longer settings (LIVING SKY part 9): stored still, with no row, and drawn at the default.
+assert.deepEqual([...looks.OMEGA_PINNED], ['systems', 'stars'], 'STAR SYSTEMS and FAR STARS are the two that are pinned');
+for (const key of looks.OMEGA_PINNED) assert.ok(!drawn.knobs.includes(key), `"${key}" has no row`);
+const missing = keys.filter((k) => k !== 'theme' && !looks.OMEGA_PINNED.includes(k) && !drawn.knobs.includes(k) && !widgetKeys.has(k));
 assert.deepEqual(missing, [], `every setting of the def is on the sheet: missing ${missing.join(', ')}`);
 assert.ok(!drawn.knobs.includes('theme'), 'THEME is in the top bar, not a row');
 const actionIds = def.actions.map((a) => a.id);
