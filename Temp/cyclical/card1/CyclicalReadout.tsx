@@ -1,0 +1,104 @@
+'use client';
+
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { CYCLE_MINUTES } from '../../lib/backdrops/cyclical/cycle';
+import { galaxyLines, readoutAt, whereLine } from '../../lib/backdrops/cyclical/readout';
+import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
+import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
+import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
+import { backdropValues, backdropWindowState, subscribeToBackdropScenes, subscribeToBackdropWindow } from '../../lib/backdrops/store';
+import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
+import CyclicalLabel from './CyclicalLabel';
+import CyclicalMarks from './CyclicalMarks';
+import OmegaInspect from './OmegaInspect';
+import SandboxStrip from './SandboxStrip';
+
+/**
+ * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
+ * cycle and its phase, the time into it, and ENTROPY, POTENTIAL and FRICTION as text-cell bars. Since push 4b (Luke, asked
+ * behind the windows or above them: "3b", a small corner label above them) it is a small two-line label in the bottom-left
+ * corner, over every docked window (`z-sky-label`) on the player's own black screen field, under the menus, the floating video
+ * and dialogues (the same layer number, earlier in the page), letting every click through to the window under it. At POINT B
+ * the clock reads `TIME —` and the strips hold still with the sky. Shown only while CYCLICAL OMEGA is the background and its
+ * READOUT knob is on; while OMEGA's own settings window is open it drops under the docked windows (`z-menu`), so it never
+ * lies over a knob (R1205-12). Not under 640 wide (the phone's layout comes in its own pass). Type only: nothing drawn. With
+ * PARALLEL on (push 4) the label names the main timeline (the first pane) and panes 2 to 4 each have a line at their own
+ * corner, which stays in the sky behind the windows, beside the dividers (`--pane`: how far across the screen it starts).
+ *
+ * SPEC-starfield-3's push 1: it reads SANDBOX's moment (`simNow`: the shared one on the calm background), five times a second
+ * while SANDBOX runs its own time; in SANDBOX the main timeline is alone on the screen. It also brings SANDBOX's strip and
+ * the hover label, whatever READOUT says. Under the two lines, small and dim, the time scale (Luke: "make this clear in a
+ * scale on the screen that is subtle still"): what one real second is worth now, from SANDBOX's speed (`TIME STOPPED` paused).
+ * The cosmos never eases (`NO_EASE`): easing near a surface comes with the dive.
+ */
+export default function CyclicalReadout() {
+  // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
+  const id: string = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState).id;
+  const values = useSyncExternalStore(subscribeToBackdropScenes, () => (id === 'cyclical' ? backdropValues('cyclical') : null), () => null);
+  const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
+  const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
+  const settings = useSyncExternalStore(subscribeToBackdropWindow, backdropWindowState, backdropWindowState).open;
+  const ours = id === 'cyclical' && values !== null;
+  const shown = ours && values.readout !== 'off';
+  // Five times a second while SANDBOX runs its own time or glides back (the strip puts the clock back to CALM once the glide is
+  // over); the calm background's minute clock once a second.
+  const fast = sandbox.on || sandbox.clock.glide !== null;
+  const [now, setNow] = useState<number | null>(null);
+  // The real moment of the same tick, for the time scale (render reads no clock of its own).
+  const [real, setReal] = useState(0);
+  useEffect(() => {
+    if (!shown) return;
+    const tick = () => {
+      const at = Date.now();
+      setReal(at);
+      setNow(simNow(sandboxNow().clock, at));
+    };
+    tick();
+    const timer = window.setInterval(tick, fast ? 200 : 1000);
+    return () => window.clearInterval(timer);
+  }, [shown, fast]);
+  if (!ours) return null;
+  const minutes = typeof values.minutes === 'number' ? values.minutes : CYCLE_MINUTES.default;
+  const extras = (
+    <>
+      <SandboxStrip minutes={minutes} />
+      <CyclicalLabel />
+      <CyclicalMarks />
+      <OmegaInspect />
+    </>
+  );
+  if (!shown || now === null) return extras;
+  const asked = Number(values.parallel);
+  const panes = sandbox.on ? 1 : asked === 2 || asked === 3 || asked === 4 ? asked : 1;
+  const lines = readoutAt(now, minutes, meters.some((meter) => meter.id === 'entropy') ? meters : null, panes, values.spread === 'step');
+  // Push 3: the scale in view after the phase; inside a galaxy its own stage, and its own time rate on the scale's line.
+  const inside = galaxyLines(meters);
+  // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
+  const where = whereLine(meters);
+  return (
+    <>
+      {extras}
+      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
+        <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
+        <div data-cyclical-clock="">{lines.status}</div>
+        {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
+        {where === null ? null : <div data-cyclical-where="">{where}</div>}
+        {inside.live === null ? null : <div data-cyclical-live="">{inside.live}</div>}
+        <div className="time-scale" data-time-scale="">
+          {scaleWords(inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
+        </div>
+      </div>
+      {lines.panes.slice(1).map((line, j) => (
+        <div
+          key={j}
+          className="cyclical-readout cyclical-readout-pane z-backdrop text-label max-sm:hidden"
+          aria-hidden="true"
+          data-cyclical-pane={j + 1}
+          style={{ '--pane': (j + 1) / panes } as CSSProperties}
+        >
+          {line}
+        </div>
+      ))}
+    </>
+  );
+}
