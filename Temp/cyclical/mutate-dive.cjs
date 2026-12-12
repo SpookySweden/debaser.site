@@ -175,7 +175,7 @@ const PLANTS = [
   { name: 'BODY EDITOR B1: a look edit takes the system off its rails (B2: so does a re-fit)', file: EDIT, from: 'if (edits !== null) {', to: 'if (false) {' },
   { name: 'BODY EDITOR B1: RESET leaves the look edits', file: EDIT, from: /\(0, \w+\.resetLook\)\(galaxy\.systems, live\.k\);/, to: 'void 0;' },
   { name: 'BODY EDITOR B1: AIR not reaching the sky', file: EDITS, from: 'airs.set(planet, look.air);', to: '' },
-  { name: "BODY EDITOR B1: a sun's size set with what it grew by (twice over)", file: EDIT, from: 'now.r / (sunRadiusOf', to: 'now.r * (sunRadiusOf' },
+  { name: "BODY EDITOR B1: a sun's size set with what it grew by (twice over)", file: EDIT, from: /now\.r \/ \(\(0, (\w+)\.sunRadiusOf\)/, to: 'now.r * ((0, $1.sunRadiusOf)' },
   // BODY EDITOR B2 (BODY-EDITOR.md, 'RAIL RE-FIT'; section 13d).
   { name: 'BODY EDITOR B2: a re-fitted rail not reaching the sky', file: EDITS, from: /target\[f\] = rail\[f\];/, to: 'void 0;' },
   { name: "BODY EDITOR B2: a sun's MASS not reaching the sky", file: EDITS, from: /system\.mass = look\.mass;/, to: 'void 0;' },
