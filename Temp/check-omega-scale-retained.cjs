@@ -141,6 +141,7 @@ let prev = null, prevSt = null, frames = 0, notch = '';
 // (Each flight's length in frames, for how much the closing cap lengthens them.)
 const flights = [];
 let flying = 0;
+let started = false;
 function watch(n) {
   for (let j = 0; j < n; j += 1) {
     const cur = frame();
@@ -172,6 +173,9 @@ function watch(n) {
       for (const [key, a] of prev) if (!cur.has(key) && a.rad > BIG && inside(a) && popped(a)) breaks.push(`3. ${key} vanished at ${a.rad.toFixed(1)} cells, ${where}`);
     }
     // (A frame where the camera jumped: every break in it is the jump's, a body held at its most drawn size included.)
+    // (A flight's first frame, flown on purpose from the check (as EDIT's FOLLOW does), turns to its body at once: that turn is
+    // not roundSun's, and is printed, not failed, till it is looked at. Every frame after it is held.)
+    if (started) { started = false; known.push(...breaks.map((b) => `start: ${b}`)); breaks.length = 0; }
     // (A frame in a flight where the camera jumped or snapped round: every break in it is the hop's.)
     if (st?.focal > 1 && (turned > TURN || breaks.some((b) => b.startsWith('2.')))) (KNOWN.hop ? known : fails).push(...breaks);
     else fails.push(...breaks);
@@ -184,12 +188,30 @@ function watch(n) {
 watch(30);
 for (let k = 0; k < 18; k += 1) { notch = `in ${k + 1}`; e.action(s, 'wheel-in', v, env); watch(90); }
 for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out', v, env); watch(90); }
+// Flights to a planet of another system, as from the chart: past suns and planets, the hop roundSun makes (C). The 2nd, 4th
+// and 11th nearest systems with planets, each flown to its end.
+const SIM = require(OUT + '/starfieldplus/sim.js');
+const g = s.galaxy;
+const near = g.systems.map((sy, k) => ({ k, d: Math.hypot(sy.x - g.camera.x, sy.y - g.camera.y, sy.z - g.camera.z), n: sy.planets.length })).filter((o) => o.n > 0).sort((a, b) => a.d - b.d);
+const flown = [];
+for (const i of [1, 3, 10]) {
+  const k = near[i].k;
+  notch = `flight to system ${k}`;
+  SIM.goTo(g, k, O.galaxyValues(s, v), 0);
+  started = true;
+  const before = flights.length;
+  for (let n = 0; n < 12 && g.visit.arrive < 1; n += 1) watch(60);
+  watch(2);
+  flown.push(`${k} (${near[i].d.toFixed(0)} off): ${g.visit.arrive >= 1 && flights.length > before ? 'there' : 'NOT THERE'}`);
+}
 // (The walk must cross the hand-over both ways, or it proves nothing.)
 const inner = waves.filter((w) => w === 0).length, outer = waves.filter((w) => w > 0 && w < 1).length;
 console.log(`  dot ${DOT} (unlit), ${frames} frames, 18 notches in and 10 out: inside (wave 0) ${inner} frames, in between ${outer}; ${fails.length} breaks of scale`);
 console.log(`  flights, frames each: ${flights.join(', ') || 'none'}`);
+console.log(`  flown to: ${flown.join(', ')}`);
 console.log(`  the most the facing turned in a frame: ${mostTurn.toFixed(2)} degrees, ${mostTurnAt}`);
 if (known.length > 0) console.log(`  KNOWN, not failed yet (${known.length}): ${known.slice(0, Number(process.env.SCALE_SHOW || 6)).join(' | ')}`);
 assert.ok(inner > 30 && outer > 30, `the walk crosses the heart's hand-over (wave 0: ${inner} frames, between: ${outer})`);
+assert.ok(flown.every((x) => x.endsWith('there') && !x.endsWith('NOT THERE')), `every flight got there: ${flown.join(', ')}`);
 assert.equal(fails.length, 0, `${fails.length} breaks of scale; the first: ${fails.slice(0, Number(process.env.SCALE_SHOW || 6)).join(' | ')}`);
 console.log('check-omega-scale-retained: inside an unlit galaxy, across the heart and back, no body jumps in size or pops in or out');

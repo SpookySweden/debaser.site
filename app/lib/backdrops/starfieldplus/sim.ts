@@ -1958,6 +1958,9 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
   };
   const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
   const was = at(before, flownWas);
+  // What earlier frames were held back is made up now where it may be (so a flight keeps its time when it can).
+  visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
+  owed.delete(visit);
   if (!near(was, at(visit.arrive, flownNow))) {
     let [lo, hi] = [before, visit.arrive];
     for (let n = 0; n < 14; n += 1) {
@@ -1966,13 +1969,17 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
       else hi = mid;
     }
     // (A quarter of the frame's way at the least: a flight never stops short of where it goes.)
+    const wanted = visit.arrive;
     visit.arrive = Math.max(lo, before + (visit.arrive - before) * 0.25);
+    owed.set(visit, wanted - visit.arrive);
   }
   at(visit.arrive, camera);
 }
 /** A flight's most closing on any body in a frame: the coordinator's 1.25 on the screen, less a margin for the view's own turn as it goes. */
 const CLOSING = 1.2;
 const flownWas: Vec = { x: 0, y: 0, z: 0 };
+/** How much of its way each flight to a planet was held back by CLOSING, to make up later (a new flight is a new visit). */
+const owed = new WeakMap<Visit, number>();
 const flownNow: Vec = { x: 0, y: 0, z: 0 };
 
 /** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
