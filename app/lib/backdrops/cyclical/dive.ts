@@ -29,8 +29,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, dragCyclical, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
-import { DARK, OPENING, vaultAt, vaultRing, vaultsOf } from './darkmatter';
-import { H, W } from './rails';
+import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
 
 /**
@@ -316,27 +315,13 @@ function lifeOf(cosmos: CyclicalState, dot: number, values: Values): GalaxyPhase
   return { fate: fateAt(cosmos.cycle, dot, newFate()), f: shareNow(cosmos, values), sim: momentOf(cosmos), real: CYCLICAL_CLOCK.now() };
 }
 
-/** The screen, in cells, a vault's ring is measured on: the widest view of the usual one (dark matter's `HOW.area`). */
-const VAULT_SCREEN = { w: 640, h: 360 };
 /**
  * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether dot `dot`'s galaxy lies inside one of
- * dark matter's sealed vaults now, within its ring as the widest view draws it. Its systems are then RAINBOW one in four, not
- * one in 50 (`../starfieldplus/mix.ts`). None while the vaults are not drawn (the old grey look, before they seal) nor where
- * a vault's hole has woken.
+ * dark matter's sealed vaults now. Its systems are then RAINBOW one in four, not one in 50 (`../starfieldplus/mix.ts`). Only
+ * yes or no: where the vaults are stays dark matter's own (`matterInVault`; sealed, nothing pressed knows of them).
  */
 export function dotInVault(cosmos: CyclicalState, dot: number): boolean {
-  const { cycle, rails } = cosmos;
-  if (DARK.look !== 'unseen' || rails.f < OPENING.sealed || dot < 0 || dot >= cycle.matter.n) return false;
-  const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
-  const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
-  for (const v of vaultsOf(cycle)) {
-    if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
-    const at = vaultAt(v, cycle, rails);
-    const dx = x - at.x - W * Math.round((x - at.x) / W);
-    const dy = y - at.y - H * Math.round((y - at.y) / H);
-    if (dx * dx + dy * dy < reach * reach) return true;
-  }
-  return false;
+  return matterInVault(cosmos.cycle, cosmos.rails, dot);
 }
 
 /** The galaxy's time rate: sim seconds a real second, negative running BACKWARDS (TIME's speed on GALAXY_DAY_S; slower by its `ease` near a planet's ground). */

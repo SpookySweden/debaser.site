@@ -275,6 +275,26 @@ export function vaultAt(v: Vault, cycle: Cycle, rails: RailState): { x: number; 
 /** A vault's ring, in cells, at this zoom; its black disc is `DISC` of it. */
 export const vaultRing = (z: number): number => Math.min(11, 3.6 * z ** 0.34);
 const DISC = 0.66;
+/** The screen, in cells, a vault's ring is measured on for `matterInVault`: the widest view of the usual one (`HOW.area`). */
+const VAULT_SCREEN = { w: 640, h: 360 };
+/**
+ * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether matter dot `dot` lies inside a sealed
+ * vault now, within its ring as the widest view draws it. Only yes or no leaves this file (`dive.ts`'s `dotInVault`). None
+ * while the vaults are not drawn (the old grey look, or before they seal) nor where a vault's hole has woken.
+ */
+export function matterInVault(cycle: Cycle, rails: RailState, dot: number): boolean {
+  if (DARK.look !== 'unseen' || rails.f < OPENING.sealed || dot < 0 || dot >= cycle.matter.n) return false;
+  const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
+  const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
+  for (const v of vaultsOf(cycle)) {
+    if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
+    const at = vaultAt(v, cycle, rails);
+    const dx = x - at.x - W * Math.round((x - at.x) / W);
+    const dy = y - at.y - H * Math.round((y - at.y) / H);
+    if (dx * dx + dy * dy < reach * reach) return true;
+  }
+  return false;
+}
 
 /* ---------------------------------------------------------------- the glimpse: a figure that is only there from one line */
 
