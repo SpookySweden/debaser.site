@@ -13,6 +13,7 @@
  */
 import { STILL_FROM } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
+import { CYCLICAL_SEED, hash } from './rails';
 
 export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-lock' | 'dawn' | 'event-horizon' | 'point-b' | 'shrink' | 'pinch';
 /** `line`: what is said as it begins (C2 shows it). */
@@ -91,3 +92,60 @@ function slopeOf(f: number): number {
   }
   return 0;
 }
+
+/**
+ * C6, THE SEEDS ON THE RAILS (COSMOLOGY.md; Luke, 2026-12-12: the first giants form by DIRECT collapse with no star phase).
+ * A hole of the new cycle is not there at its full mass in the frame it appears: its well LOCKS 3 to 5 million years before it
+ * is complete (`rushOf`), the gas rushes in straight to a HEAVY SEED of 10,000 to 1,000,000 suns (`seedSuns`), and from its
+ * `born` it grows by equal ratios to the figure it reads today by `SEEDS.grown`. No galaxy but HOME has a heart before 10
+ * million years. Words only: the hole's pull, swallowing and drawn size are the rails' as before.
+ */
+export const SEEDS = { rush: [3e6, 5e6] as const, lockLeast: 10e6, suns: [4, 6] as const, grown: 0.3, after: 0.05 };
+
+/** A share in [0, 1) from a hole's (or a galaxy's) id, the cycle and a salt: the same in every frame and on every machine. */
+function unitOf(id: number, n: number, salt: number): number {
+  return hash(CYCLICAL_SEED, 47, salt, id, n) / 4294967296;
+}
+
+/** How long a hole's rush takes, in years. */
+export const rushOf = (id: number, n: number): number => SEEDS.rush[0] + (SEEDS.rush[1] - SEEDS.rush[0]) * unitOf(id, n, 1);
+
+/** When a hole complete at `born` locks its well (a share of the cycle): its rush before, never under 10 million years. */
+export const lockOf = (born: number, id: number, n: number): number => fOfYears(Math.max(SEEDS.lockLeast, yearsAt(born) - rushOf(id, n)));
+
+/** The heavy seed a hole's rush makes, in suns. */
+export const seedSuns = (id: number, n: number): number => 10 ** (SEEDS.suns[0] + (SEEDS.suns[1] - SEEDS.suns[0]) * unitOf(id, n, 2));
+
+/** When a hole complete at `born` has grown to its figure: f 0.30, or a little after a hole born late. */
+export const grownAt = (born: number): number => Math.max(SEEDS.grown, born + SEEDS.after);
+
+/** Where a hole is at share `f`: no well yet, the rush (the well locked, the seed growing), growing from its seed, or grown. */
+export type SeedStage = 'none' | 'rush' | 'growing' | 'grown';
+export function seedStage(f: number, born: number, id: number, n: number): SeedStage {
+  if (f < lockOf(born, id, n)) return 'none';
+  if (f < born) return 'rush';
+  return f < grownAt(born) ? 'growing' : 'grown';
+}
+
+/**
+ * The suns a hole is said to hold at share `f`: 0 before its lock; its seed by `ease(p)^2` through the rush (`p` the share of
+ * the rush's years gone); from `born` by equal ratios from its seed to `today` (what the rails' mass says) at `grownAt`; then
+ * `today`. Never falls while `today` does not.
+ */
+export function shownSuns(f: number, born: number, id: number, n: number, today: number): number {
+  const lock = lockOf(born, id, n);
+  if (f < lock) return 0;
+  const seed = seedSuns(id, n);
+  if (f < born) {
+    const from = yearsAt(lock);
+    const p = Math.min(1, Math.max(0, (yearsAt(f) - from) / Math.max(1, yearsAt(born) - from)));
+    const e = p * p * (3 - 2 * p);
+    return seed * e * e;
+  }
+  const grown = grownAt(born);
+  if (f >= grown || !(today > 0)) return today > 0 ? today : seed;
+  return seed * (today / seed) ** ((f - born) / (grown - born));
+}
+
+/** A galaxy with a heart but no hole of the cosmos under it: when its own seed is complete (C6: "the same law off a seeded lock of their own in the same window"). */
+export const heartBornOf = (seed: number, n: number): number => 0.2126 + 0.0374 * unitOf(seed, n, 3);
