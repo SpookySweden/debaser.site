@@ -304,6 +304,7 @@ const cycle = R.makeCycle(0, 5, { detail: 'low' });
 
 // 8. The picture (push 2): the engine the page's thread runs, drawn at fixed moments of each phase.
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const E = require(path.join(OUT, 'engine.js'));
 const D = require(path.join(OUT, 'cyclical/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));

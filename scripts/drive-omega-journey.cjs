@@ -369,7 +369,7 @@ async function journey(browser, what) {
     };
     const left = new Set(Object.keys(wanted));
     for (let system = 0; system < 16 && left.size > 0; system += 1) {
-      await through(`on to system ${system + 1}`, 5000, () => key('next'));
+      await through(`on to system ${system + 1}`, 10000, () => key('next'));
       for (let n = 0; n < 5 && left.size > 0; n += 1) {
         await through('on to its next planet', 4200, () => key('follow'));
         const s = await seen();
@@ -439,7 +439,7 @@ async function journey(browser, what) {
     });
     await stop('5 part way out', null);
     }
-    await through('6 on to another system', 6000, () => key('next'));
+    await through('6 on to another system', 10000, () => key('next'));
     await stop('6 a system', null, 1500);
     await through('6 rolling in to it', 1500, async () => {
       for (let n = 0; n < 14 && (await scale()) !== 'SYSTEM'; n += 1) {
@@ -448,11 +448,11 @@ async function journey(browser, what) {
       }
     });
     await stop('6 the system, close', 'SYSTEM', 1500);
-    await through('7 to a planet', 5000, () => key('follow'));
+    await through('7 to a planet', 5500, () => key('follow'));
     if ((await scale()) !== 'PLANET') {
       // A sun with no planets: on to one with a full family.
       await key('big');
-      await sleep(6000);
+      await sleep(10000);
       await through('7 to a planet of a bigger system', 5000, () => key('follow'));
     }
     await stop('7 a planet', 'PLANET', 1500);

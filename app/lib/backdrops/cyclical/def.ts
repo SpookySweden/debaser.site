@@ -1,5 +1,5 @@
 import type { BackdropDef, Values } from '../knobs';
-import { STARFIELD_PLUS_DEF } from '../starfieldplus/def';
+import { STARFIELD_PLUS_DEF, withMix } from '../starfieldplus/def';
 import { CYCLE_MINUTES } from './cycle';
 
 /**
@@ -13,7 +13,9 @@ import { CYCLE_MINUTES } from './cycle';
 const DEFAULTS: Values = {
   minutes: CYCLE_MINUTES.default,
   detail: 'auto',
-  cell: 3,
+  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4). CLASSIC, the look, keeps the old 3
+  // (cyclical/looks.ts, frozen); UNSEEN is 4.
+  cell: 4,
   // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
   crowd: 60,
   readout: 'on',
@@ -23,6 +25,8 @@ const DEFAULTS: Values = {
   pointer: 'friction',
   // SKY SOUND (R1205-18; Luke, 2026-12-05: "Build it, off by default (Recommended)"): silent unless turned up.
   skysound: 0,
+  // COLOURS MIX (Luke, 2026-12-11: "also yes make colours mix the default"): the suns and planets as SKY, the rest as RAINBOW.
+  colours: 'mix',
 };
 
 const OWN: BackdropDef = {
@@ -151,7 +155,8 @@ const OWN: BackdropDef = {
  * shared, CYCLICAL's knobs first. They are OMEGA's own copies: a knob changed here leaves STARFIELDPLUS's as it is. A galaxy
  * reads them; the cosmos reads its own. PORTABLE: KNOBS.
  */
-export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, STARFIELD_PLUS_DEF);
+// (COLOURS MIX is OMEGA's alone: `withMix`.)
+export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));
 
 function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
   const ours = new Set(own.knobs.map((knob) => knob.key));
