@@ -2,6 +2,8 @@ import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, savedBackdropState, setBackdrop, subscribeToSavedBackdrop, wearBackdrop, type BackdropId } from '../ui/backdrop-slot';
 import { createWindowSlot } from '../ui/window-slot';
+import { CLASSIC } from './cyclical/looks';
+import { parseSaved, savedObject, SAVED_MAX, type SavedSetting } from './cyclical/saved-settings';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
@@ -24,7 +26,8 @@ import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
  * mock sign-in the "account" is this browser's storage, one entry a person.
  */
 
-export type Extras = { locks: readonly string[]; sway: Readonly<Record<string, readonly [number, number]>> };
+/** `saved`: CYCLICAL OMEGA's own SAVED SETTINGS (cyclical/saved-settings.ts); other backgrounds have none, and an OMEGA with none has the field absent. */
+export type Extras = { locks: readonly string[]; sway: Readonly<Record<string, readonly [number, number]>>; saved?: readonly SavedSetting[] };
 /** One background's settings: its knobs' values, and what is locked and swaying. */
 export type Scene = { values: Values; extras: Extras };
 type Scenes = Readonly<Record<string, Scene>>;
@@ -51,13 +54,24 @@ export const NO_EXTRAS: Extras = { locks: [], sway: {} };
 const MOVED_DEFAULTS: Readonly<Record<string, Values>> = { starfieldplus: STARFIELD_PLUS_OLD_DEFAULTS };
 const DEFAULTS_STAMP = 2;
 
+/**
+ * The backgrounds that keep a list of SAVED SETTINGS beside their knobs (`_saved`), each entry stored lean against this frozen set of
+ * values and not against the def's defaults, so a default that moves later moves nothing the person saved.
+ */
+const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: CLASSIC };
+
 /** A background's stored object read back: its values, and its locks and sways. */
 function parseScene(def: BackdropDef, raw: unknown): Scene {
   const held = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const old = MOVED_DEFAULTS[def.id];
   const before = old !== undefined && held._d !== DEFAULTS_STAMP && def.knobs.some((knob) => knob.key in held);
   // Over the registry's defaults, which carry what every background is given beside its own knobs ([ THEME ]).
-  return { values: parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw), extras: { locks: parseLocks(def, held._locks), sway: parseSway(def, held._sway) } };
+  const base = SAVED_BASES[def.id];
+  const saved = base === undefined ? [] : parseSaved(def, held._saved, base);
+  return {
+    values: parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw),
+    extras: { locks: parseLocks(def, held._locks), sway: parseSway(def, held._sway), ...(saved.length > 0 ? { saved } : {}) },
+  };
 }
 
 /**
@@ -65,11 +79,14 @@ function parseScene(def: BackdropDef, raw: unknown): Scene {
  * leaves out every value that is as the background comes (reading it back fills them in), which is how the account's row is
  * written: five backgrounds of every knob would be most of the 4 KB the database allows it.
  */
-function sceneObject(scene: Scene, lean?: BackdropDef): Record<string, unknown> {
+function sceneObject(scene: Scene, lean?: BackdropDef, keepSaved = SAVED_MAX): Record<string, unknown> {
   const stored: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(scene.values)) if (lean === undefined || lean.defaults[key] !== value) stored[key] = value;
   if (scene.extras.locks.length > 0) stored._locks = scene.extras.locks;
   if (Object.keys(scene.extras.sway).length > 0) stored._sway = scene.extras.sway;
+  // The saved settings, lean against their frozen base; as many as the account's row has room for (see `rowObject`).
+  const base = lean === undefined ? undefined : SAVED_BASES[lean.id];
+  if (lean !== undefined && base !== undefined && scene.extras.saved !== undefined && scene.extras.saved.length > 0 && keepSaved > 0) stored._saved = savedObject(scene.extras.saved.slice(0, keepSaved), lean, base);
   // Written against the new defaults (see MOVED_DEFAULTS), so it is never read against the old ones. A copy holding no knob
   // needs no stamp: it reads as the new defaults either way, and the row of somebody who moved nothing stays two words.
   if (lean !== undefined && MOVED_DEFAULTS[lean.id] !== undefined && lean.knobs.some((knob) => knob.key in stored)) stored._d = DEFAULTS_STAMP;
@@ -97,13 +114,13 @@ export const ROW_ROOM = 3400;
  * big for the table, the sways and then the locks of the backgrounds that are not on are left out, so a save is never refused.
  */
 export function rowObject(saved: SavedBackdrops): Record<string, unknown> {
-  const build = (skip: (id: string, what: '_sway' | '_locks') => boolean): Record<string, unknown> => {
+  const build = (skip: (id: string, what: '_sway' | '_locks') => boolean, keepSaved = SAVED_MAX): Record<string, unknown> => {
     const scenes: Record<string, unknown> = {};
     let top: Record<string, unknown> = {};
     for (const def of BACKDROP_DEFS) {
       const scene = saved.scenes[def.id];
       if (scene === undefined) continue;
-      const stored = sceneObject(scene, def);
+      const stored = sceneObject(scene, def, keepSaved);
       if (skip(def.id, '_sway')) delete stored._sway;
       if (skip(def.id, '_locks')) delete stored._locks;
       if (def.id === 'aquarium') top = stored;
@@ -118,7 +135,13 @@ export function rowObject(saved: SavedBackdrops): Record<string, unknown> {
     const row = build(skip);
     if (fits(row)) return row;
   }
-  return build(() => true);
+  // Still too big: the saved settings the row has no room for are left out of the ACCOUNT's copy, the last first (this browser's
+  // copy keeps them all). Nothing else is left out for them: the sways and locks went first, above.
+  for (let keep = SAVED_MAX - 1; keep >= 0; keep -= 1) {
+    const row = build(() => true, keep);
+    if (fits(row)) return row;
+  }
+  return build(() => true, 0);
 }
 
 const MOCK_KEY = 'debaser.aquarium.mock.v1';
@@ -464,6 +487,13 @@ export function setBackdropSway(id: string, key: string, marks: readonly [number
     sway[key] = [Math.min(marks[0], marks[1]), Math.max(marks[0], marks[1])];
   }
   setScene(id, { ...held, extras: { ...held.extras, sway } });
+}
+
+/** Sets a background's list of saved settings (CYCLICAL OMEGA's). */
+export function setBackdropSaved(id: string, saved: readonly SavedSetting[]): void {
+  const held = scenesSlot.state()[id];
+  if (held === undefined || SAVED_BASES[id] === undefined) return;
+  setScene(id, { ...held, extras: { ...held.extras, saved: saved.slice(0, SAVED_MAX) } });
 }
 
 // The BACKGROUND choice rides in the account's copy: pressing a background's row is a change to save like any other.
