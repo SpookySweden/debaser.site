@@ -2890,6 +2890,20 @@ const scratch = {
 const where: Projected = { sx: 0, sy: 0, depth: 0 };
 /** Where a HALO's planet is on the screen (R1201-11). */
 const haloAt: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Where `cameFrom` puts a thing as the camera saw it a step ago, from where it was then but facing as it does now. */
+const came: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/**
+ * OMEGA's streaks (grey streaks, 2026-12-12): where (x, y, z) was on the screen a step ago if the camera had faced then as it
+ * does now: its move streaks a thing, its turn does not. Put in `came` (with the hole's bend, `bentX`/`bentY`, as now);
+ * false when it was not in front then.
+ */
+function cameFrom(camera: Camera, last: Vec, x: number, y: number, z: number, w: number, h: number, bentX: number, bentY: number): boolean {
+  project(camera, x + camera.x - last.x, y + camera.y - last.y, z + camera.z - last.z, w, h, came);
+  came.sx += bentX;
+  came.sy += bentY;
+  return came.depth > NEAR_PLANE;
+}
 /** The black holes between the systems seen big enough this frame to draw their disc: where, how big, how far. */
 const holeSX = new Float32Array(MOST_HOLES);
 const holeSY = new Float32Array(MOST_HOLES);
@@ -3852,8 +3866,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.system[drawn] = k;
       drawn += 1;
       // A warp jump, or a rush: the sun streaks back along the way it came, longer with WARP.
-      if (streak > 0.05 && trail > 0.2 && !Number.isNaN(state.lastX[k])) {
-        const ex = where.sx + (state.lastX[k] - where.sx) * trail, ey = where.sy + (state.lastY[k] - where.sy) * trail;
+      // (OMEGA: back along the way the camera came, as it faces now (`cameFrom`): the view turning streaks nothing. Its last spot
+      // on the screen moved with every turn, so a turn of the view drew every sun streaking the same way, the long lines at one
+      // angle Luke saw (and rainbow dashes over the gas, each sun in its own colour).)
+      if (streak > 0.05 && trail > 0.2 && !Number.isNaN(state.lastX[k]) && (!state.features.omega || cameFrom(camera, state.lastCamera, bx, by, bz, w, h, bentX, bentY))) {
+        const [lx, ly] = state.features.omega ? [came.sx, came.sy] : [state.lastX[k], state.lastY[k]];
+        const ex = where.sx + (lx - where.sx) * trail, ey = where.sy + (ly - where.sy) * trail;
         if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 3) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, sunCol, 0.25 + streak * 0.45));
       }
       state.lastX[k] = where.sx;
@@ -4937,8 +4955,10 @@ function drawDust(state: StarState, values: Values, pixels: Uint32Array, palette
       } else tint = white;
     }
     const colour = mix(black, tint, 0.15 + bright * 0.75);
-    if (trail > 0.2 && !cameBack && !Number.isNaN(lastX)) {
-      streakEnd(where.sx, where.sy, lastX, lastY, trail, w, h);
+    if (trail > 0.2 && !cameBack && !Number.isNaN(lastX) && (!state.features.omega || cameFrom(camera, state.lastCamera, camera.x + rx, camera.y + ry, camera.z + rz, w, h, 0, 0))) {
+      // (OMEGA: back along the way the camera came, as it faces now, as a sun's streak: the view turning streaks no speck.)
+      if (state.features.omega) streakEnd(where.sx, where.sy, came.sx, came.sy, trail, w, h);
+      else streakEnd(where.sx, where.sy, lastX, lastY, trail, w, h);
       const [ex, ey] = [streakTo.x, streakTo.y];
       if (Math.abs(ex - where.sx) + Math.abs(ey - where.sy) < (w + h) / 2.5) line(pixels, w, h, where.sx, where.sy, ex, ey, 1, mix(black, colour, 0.55));
     }
