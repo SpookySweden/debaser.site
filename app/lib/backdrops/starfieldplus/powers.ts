@@ -40,6 +40,8 @@ export type Free = {
   r: number;
   tone: number;
   heat: number;
+  /** TRUE COLOUR: the planet of a system it was (the system x 16 + the planet), so it keeps its colour; unset for one added. */
+  of?: number;
   /** Toward what pulls it hardest (unit, in the universe), for which side of a planet is lit. */
   lx: number;
   ly: number;
@@ -256,7 +258,7 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
       planet.radius,
       planet.tone,
       0,
-    );
+    ).of = k * 16 + p;
   }
 }
 

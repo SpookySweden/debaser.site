@@ -1,8 +1,10 @@
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
-import { KIND_IDS, patchIndexOf, type Heart } from './places';
+import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
-import { makeGrains, type Grains } from './grains';
+import type { Cloud } from '../starfieldplus/nebulae';
+import { makeClouds } from './clouds';
+import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
 /**
@@ -19,7 +21,7 @@ import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 export const HOME_ISLANDS = { on: true };
 
 /** What a galaxy is: its kind and heart (null for a dwarf), from `places.ts`. `home` keeps all 320 of THE universe's systems. `tilt` and `size`: its dot's, as the cosmos draws it (`tiltOf`, `sizeStepOf`). */
-export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number };
+export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt?: number; size?: number; cast?: Cast };
 
 /**
  * A galaxy's portrait (GALAXY-VIEW V2): what the far view draws and where it ends, handed to `newStars` for the camera and the
@@ -28,7 +30,7 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
  * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[] };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -40,6 +42,8 @@ export type Structure = {
   court: number[];
   span: number;
   portrait: Portrait;
+  /** The part of the colour wheel its suns keep to (`castOf`, places.ts); null where none is given. */
+  cast: Cast | null;
 };
 
 /**
@@ -58,9 +62,9 @@ export function tiltOf(patch: number): number {
 }
 
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
-export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0): Portrait {
+export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains: makeGrains(kind, seed, radius, heartR) };
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius) };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
@@ -86,12 +90,13 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
   yield;
-  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size);
+  const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems);
+  const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains);
   return {
     systems: lay.systems,
     holes: lay.holes,
     span: lay.span,
-    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait },
+    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait, cast: spec.cast ?? null },
     portrait,
   };
 }
