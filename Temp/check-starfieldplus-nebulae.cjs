@@ -533,12 +533,19 @@ function blocks(pixels, w = W, h = H) {
   assert.ok(differ > 3000, `bent: ${differ} cells differ`);
   let [there, as] = [0, 0];
   for (let n = 0; n < bent.length; n += 1) if (bent[n] !== 0 && flat[n] === 0) [there, as] = [there + 1, as + (real[n] !== 0 ? 1 : 0)];
-  assert.ok(share(as, there) > 0.9, `and the sky itself is drawn with it: ${(share(as, there) * 100).toFixed(0)}% (of ${there}; ${shown.length} shown of ${world.portrait.clouds.length}, the sim drew ${real.filter((c) => c !== 0).length} cells, flat ${flat.filter((c) => c !== 0).length}, bent ${bent.filter((c) => c !== 0).length}, both with the sim ${real.filter((c, n) => c !== 0 && flat[n] !== 0).length}; the sky first ${skyWas}, now ${G.skyX.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0)})`);
+  // By the sim's own sky (the ways it worked out for this picture): the clouds the hole bends round it show, as many as unbent
+  // (a heart among its veils, those near and behind you no more taking all the time: they did, and 26 cells were left).
+  const [seenFlat, seenBent] = [flat, bent].map((p) => p.filter((c) => c !== 0).length);
+  assert.ok(skyWas > 1000, `the sim worked out its sky's ways: ${skyWas}`);
+  assert.ok(seenBent > seenFlat * 0.3 && seenBent > 10000, `the clouds behind the hole show bent round it: ${seenBent} cells, ${seenFlat} unbent`);
+  assert.ok(there > 1000 && share(as, there) > 0.9, `and the sim draws them there itself: ${(share(as, there) * 100).toFixed(0)}% of ${there}`);
 }
 
 /* ---- 11. worked out no oftener than it must be */
 {
-  const clouds = [bare(moved(LIT[0], 0, 0, 1500))];
+  // (A great one, as the first was before LIVING SKY part 2 dealt them by place: a small one is so few squares of 8 cells that
+  // its dither alone is a tenth of its light.)
+  const clouds = [bare(moved(LIT.slice(0, 8).reduce((a, c) => (c.r > a.r ? c : a)), 0, 0, 1500))];
   const at = (camera, more = {}) => {
     const pixels = new Uint32Array(W * H);
     N.drawClouds(pixels, W, H, camera, clouds, look({ keep: true, ...more }));

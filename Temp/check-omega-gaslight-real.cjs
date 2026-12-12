@@ -10,7 +10,8 @@
  *  3. A nova in a gap changes no cell till its shell reaches gas, nor by its afterglow; one in the cloud nothing past its shell or afterglow.
  *  4. Motion off: no shell (none brightened past the afterglow's 600), the afterglow only.
  *  5. A cloud a shell is in is worked afresh each picture (`keep` on): never the picture before drawn again; with none, it is.
- *  6. With no novas and no suns, the clouds are as before part 6 (`NEBULAE_SRC`'s copy from git at 5d9ed77d, when git can say).
+ *  6. With no novas and no suns, the clouds are as before part 6 (`NEBULAE_SRC`'s copy from git at 5d9ed77d, when git can say,
+ *     with the budget and the far stain's ink since laid on: `LIVING-SKY/since-before.cjs`).
  *  7. The sim: a NOVA in a galaxy with gas starts one in the gas at its sun, in a colour, at the next picture, and steps it.
  * Planted bugs: node Temp/LIVING-SKY/mutate-gaslight-real.cjs. Run: npm run checks -- --only check-omega-gaslight-real
  */
@@ -195,7 +196,8 @@ const { speed, thick } = G.GASLIGHT;
   const got = spawnSync('git', ['show', '5d9ed77d:app/lib/backdrops/starfieldplus/nebulae.ts'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
   if (got.status === 0 && !process.env.NEBULAE_SRC) {
     const to = path.join(os.tmpdir(), 'gaslight-real-before-nebulae.ts');
-    fs.writeFileSync(to, got.stdout);
+    // (With what nebulae.ts changed since on purpose laid on: `LIVING-SKY/since-before.cjs`.)
+    fs.writeFileSync(to, require('./LIVING-SKY/since-before.cjs')(got.stdout));
     const run = spawnSync(process.execPath, ['-e', "const S=require(process.argv[1]);const p=S.picture();console.log(require('node:crypto').createHash('sha1').update(Buffer.from(p.buffer)).digest('hex'))", path.join(__dirname, 'LIVING-SKY', 'gaslight-scene.cjs')], { env: { ...process.env, NEBULAE_SRC: to }, encoding: 'utf8', timeout: 120_000 });
     const now = require('node:crypto').createHash('sha1').update(Buffer.from(none.buffer)).digest('hex');
     assert.equal(run.stdout.trim(), now, 'with no novas and no suns the clouds are as before part 6');

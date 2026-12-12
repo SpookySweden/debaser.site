@@ -10,7 +10,8 @@
  *     8 s after the flight stops (the wake stepped with the camera standing off), back within 10%.
  *  3. Motion off: the picture is dot for dot as with no flow at all, and the wake is emptied.
  *  4. Only the one cloud (the one you are in or nearest) moves: every cell the flow changes is within that cloud on the screen.
- *  5. With no flow, the clouds are as before part 7 (`NEBULAE_SRC`'s copy from git at 113f9029, when git can say).
+ *  5. With no flow, the clouds are as before part 7 (`NEBULAE_SRC`'s copy from git at 113f9029, when git can say, with the
+ *     budget and the far stain's ink since laid on: `LIVING-SKY/since-before.cjs`).
  *  6. The sim: in a galaxy with gas, the wake is stepped with the camera once a picture (it holds the camera's place), and the flow
  *     handed to the clouds moves (the nearest cloud's samples are streamed).
  * Planted bugs: node Temp/LIVING-SKY/mutate-gasflow-real.cjs. Run: npm run checks -- --only check-omega-gasflow-real
@@ -167,7 +168,8 @@ const differ = (a, b) => a.reduce((n, c, i) => n + (c !== b[i] ? 1 : 0), 0);
   const got = spawnSync('git', ['show', '113f9029:app/lib/backdrops/starfieldplus/nebulae.ts'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
   if (got.status === 0 && !process.env.NEBULAE_SRC) {
     const to = path.join(os.tmpdir(), 'gasflow-real-before-nebulae.ts');
-    fs.writeFileSync(to, got.stdout);
+    // (With what nebulae.ts changed since on purpose laid on: `LIVING-SKY/since-before.cjs`.)
+    fs.writeFileSync(to, require('./LIVING-SKY/since-before.cjs')(got.stdout));
     const run = spawnSync(process.execPath, ['-e', "const S=require(process.argv[1]);const p=S.picture({clock:30});console.log(require('node:crypto').createHash('sha1').update(Buffer.from(p.buffer)).digest('hex'))", path.join(__dirname, 'LIVING-SKY', 'gaslight-scene.cjs')], { env: { ...process.env, NEBULAE_SRC: to }, encoding: 'utf8', timeout: 120_000 });
     const now = require('node:crypto').createHash('sha1').update(Buffer.from(none.buffer)).digest('hex');
     assert.equal(run.stdout.trim(), now, 'with no flow the clouds are as before part 7');

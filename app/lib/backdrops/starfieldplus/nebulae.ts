@@ -97,8 +97,9 @@ const CLEAR = 0.58;
 const FAR_PART = 0.45;
 /** The hollow a sun has blown in its cloud: how big, as a share of the cloud's size and at the most of the picture's width. */
 const HOLLOW = { size: 0.28, most: 0.19, least: 0.09, near: 2.2 };
-/** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, and its brightest there. */
-const STAIN = { light: 0.6, most: 0.26 };
+/** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, its brightest there,
+ * and how much deeper its ink is (its colour away from white, by so much again: so it is not grey). */
+const STAIN = { light: 0.6, most: 0.26, ink: 1.2 };
 /** How bright it is at the most before the planets you are at. */
 const THIN = 0.2;
 /** How dark its dark threads are, and how bright its bright ones. */
@@ -503,7 +504,7 @@ function goOn(room: number): boolean {
   return true;
 }
 
-type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number };
+type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number; area: number };
 const placed: Placed[] = [];
 
 /** From which cell to which a ball is on the screen, one way across: `side` cells off its line, `ahead` in front; null: not at all. */
@@ -516,6 +517,23 @@ function spanOf(side: number, ahead: number, reach: number, focal: number, size:
   if (turn - half > edge || turn + half < -edge) return null;
   const at = (a: number) => size / 2 + focal * Math.tan(Math.max(-edge, Math.min(edge, a)));
   return [at(turn - half), at(turn + half)];
+}
+
+/** The screen a cloud's lobes cover, across and down (null: none of them is seen), from its middle's place before the camera. */
+function lobeSpans(cloud: Cloud, right: number, up: number, ahead: number, camera: Camera, w: number, h: number): [[number, number] | null, [number, number] | null] {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let n = 0; n < cloud.lobes.length; n += 4) {
+    const [x, y, z, r] = [cloud.lobes[n], cloud.lobes[n + 1], cloud.lobes[n + 2], cloud.lobes[n + 3]];
+    const lr = right + x * camera.rx + y * camera.ry + z * camera.rz;
+    const lu = up + x * camera.ux + y * camera.uy + z * camera.uz;
+    const la = ahead + x * camera.fx + y * camera.fy + z * camera.fz;
+    if (la < -r) continue;
+    const xs = spanOf(lr, la, r, camera.focal, w);
+    const ys = spanOf(-lu, la, r, camera.focal, h);
+    if (xs === null || ys === null) continue;
+    [x0, x1, y0, y1] = [Math.min(x0, xs[0]), Math.max(x1, xs[1]), Math.min(y0, ys[0]), Math.max(y1, ys[1])];
+  }
+  return x0 === Infinity ? [null, null] : [[x0, x1], [y0, y1]];
 }
 
 /** A cloud goes when its galaxy's gas is `GOES` under its rank (as a share of the rank), fading over the `FADE` of gas before that; the least strength a cloud is drawn at; the share of its dust a galaxy always keeps. */
@@ -578,8 +596,13 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     if (ahead < -cloud.reach) continue;
     let xs = spanOf(right, ahead, cloud.reach, focal, w);
     let ys = spanOf(-up, ahead, cloud.reach, focal, h);
+    // Close to, its round outline is much of the screen, all of it within its reach: what of it is seen is where its lobes are,
+    // and none of a cloud whose lobes are all behind you (else, at a heart among its veils, those near took all the time and
+    // the clouds ahead, and those the hole bends round it, went).
+    if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(cloud, right, up, ahead, camera, w, h);
     // Behind a hole that bends the sky: how much of the bend it has (all of it, as far off as the sky), and how far that moves it.
     let bend = 0;
+    let area = NaN;
     if (look.sky !== undefined && look.sky !== null) {
       const { hole } = look.sky;
       const along = dx * hole.ex + dy * hole.ey + dz * hole.ez;
@@ -588,8 +611,14 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
       if (bend < 0.03) bend = 0;
       if (bend > 0) {
         const off = Math.acos(Math.max(-1, Math.min(1, along / Math.max(1e-6, away)))) - Math.asin(Math.min(1, cloud.reach / away));
-        if (off < hole.ring * 5 + hole.edge) [xs, ys] = [[0, w], [0, h]];
-        else if (xs !== null && ys !== null) {
+        if (off < hole.ring * 5 + hole.edge) {
+          // Its light may come from anywhere about the hole, so all the screen is looked through; but its gas is where its
+          // light lands, about as much as it covers unbent (a ring at the most twice round): so it is counted, else each such
+          // took all the time and one was drawn of the many behind a heart's hole.
+          const flat = xs === null || ys === null ? 0 : (Math.min(w, xs[1]) - Math.max(0, xs[0])) * (Math.min(h, ys[1]) - Math.max(0, ys[0]));
+          area = Math.min(w * h, Math.max((w * h) / 16, flat * 4));
+          [xs, ys] = [[0, w], [0, h]];
+        } else if (xs !== null && ys !== null) {
           const moved = ((hole.ring * hole.ring) / off) * focal * 1.5;
           [xs, ys] = [[xs[0] - moved, xs[1] + moved], [ys[0] - moved, ys[1] + moved]];
         }
@@ -599,16 +628,18 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     // Its size, whole: what is off the screen's edges counted too.
     const wide = away <= cloud.reach ? Infinity : (cloud.reach * focal) / away;
     if (wide < 1.5) continue;
-    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend });
+    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend, area });
   }
   placed.sort((a, b) => b.wide - a.wide);
   let spent = 0;
   let kept = 0;
   for (const p of placed) {
-    const cells = Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0));
+    const cells = Number.isNaN(p.area) ? Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0)) : p.area;
     // The great ones, and the middling ones once half the time is spoken for, on the broad grid.
     if (p.wide > COARSE_FROM || (p.wide > COARSE_FROM / 2 && spent + cells / (GRID * GRID) > MOST_SAMPLES / 2)) p.step = GRID * 2;
-    const cost = cells / (p.step * p.step);
+    // (Counted as it is laid: every column and row its span touches, its edges' too.)
+    const span = (from: number, to: number, size: number) => Math.max(0, Math.ceil(Math.min(size, to) / p.step) - Math.floor(Math.max(0, from) / p.step) + 1);
+    const cost = Number.isNaN(p.area) ? span(p.x0, p.x1, w) * span(p.y0, p.y1, h) : p.area / (p.step * p.step);
     if (spent + cost > MOST_SAMPLES) continue;
     spent += cost;
     placed[kept] = p;
@@ -1000,6 +1031,14 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
         g += (1 - g) * novaHere.white;
         bl += (1 - bl) * novaHere.white;
         bright *= novaHere.boost;
+      }
+      if (far > 0) {
+        // From far outside, a stain in its own ink, not grey: as bright, its colour deepened away from white.
+        const most = Math.max(r, g, bl);
+        const deepen = 1 + STAIN.ink * far;
+        r = Math.max(0, most - (most - r) * deepen);
+        g = Math.max(0, most - (most - g) * deepen);
+        bl = Math.max(0, most - (most - bl) * deepen);
       }
       red[at] = red[at] * keep + r * bright;
       green[at] = green[at] * keep + g * bright;

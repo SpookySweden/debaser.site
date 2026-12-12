@@ -27,7 +27,7 @@ const PLANTS = [
   ['nebulae', "new: over the arms' stars from far outside", ['  let shows = far;', '  let shows = 0;']],
   ['nebulae', 'new: pale from far outside', ['hue -= Math.max(0, hue - 0.4) * far;', 'if (far > 0) [r0, g0, b0, r1, g1, b1, r2, g2, b2] = [1, 1, 1, 1, 1, 1, 1, 1, 1];'], ['const [r0, g0, b0, r1', 'let [r0, g0, b0, r1']],
   ['nebulae', 'new: brighter than the arms from far outside', ['const range = TONES + 2.2 * stain', 'const range = TONES - 2 * stain']],
-  ['nebulae', 'new: gone from far outside', ['const STAIN = { light: 0.6, most: 0.26 }', 'const STAIN = { light: 0, most: 0 }']],
+  ['nebulae', 'new: gone from far outside', ['const STAIN = { light: 0.6, most: 0.26,', 'const STAIN = { light: 0, most: 0,']],
   ['nebulae', 'new: no hollow round its sun', ['if (hollow > 0 && dense > 0) {', 'if (hollow < 0 && dense > 0) {']],
   ['nebulae', "new: the hollow's edge unlit", ['edge * 0.75', '0']],
   ['nebulae', 'new: no hollow round a sun before it', ['const system = mine === null ? 0 :', 'const system = mine !== null ? 0 :']],
@@ -83,6 +83,9 @@ const PLANTS = [
   ['nebulae', 'the hole bends those before it', ['bend = past > 0 ? past / (past + hole.distance) : 0;', 'bend = 0.5;']],
   ['nebulae', "lit in the hole's dark", ['if (x === 0 && y === 0 && z === 0) shown = 0;', 'if (x === 9) shown = 0;']],
   ['sim', "the sky's bend not handed on", ['sky: grand.on ? {', 'sky: false ? {']],
+  ['nebulae', 'heart: the lobes not read close to (those near take all the time)', ['if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(', 'if (away < 0) [xs, ys] = lobeSpans(']],
+  ['nebulae', 'heart: a bent cloud costs all the screen', ['area = Math.min(w * h, Math.max((w * h) / 16, flat * 4));', 'area = w * h;']],
+  ['nebulae', 'far: a grey stain (no ink)', ['const deepen = 1 + STAIN.ink * far;', 'const deepen = 1;']],
 ];
 
 const only = process.argv[2];
