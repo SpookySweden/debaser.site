@@ -10,6 +10,7 @@
  * exactly as they were. Where the sky already draws something (a planet's size, ring, air, axis), the data says the same.
  */
 import { airOf } from './closeup';
+import { oddTurn, turnSeed } from './turns';
 import { orbitOf, seeded, tipped, UNIVERSE_SEED, type Orbit, type StarSystem } from './universe';
 
 /** What a body is. A gas world is a banded one (the sky bands every planet over 0.36); metal and anomalies are rare. */
@@ -43,10 +44,12 @@ export type Body = {
   /** How thick its air is, as a share of its radius (0: none). */
   air: number;
   rings: boolean;
-  /** How fast it turns, radians a second at TIME 1 (its day); a moon keeps one face to its planet. */
+  /** How fast it turns, radians a second at TIME 1 (its day), under 0 backwards (turns.ts); a moon keeps one face to its planet. */
   spin: number;
-  /** How far its axis leans, radians (as the sky tips its bands). */
+  /** How far its axis leans from its orbit's upright, radians, -90 to 90 degrees (past that: `spin` under 0; turns.ts). */
   axis: number;
+  /** One face always to its sun (turns.ts): it turns with its year (`spin` is the year's rate). */
+  locked?: boolean;
   /** Its orbit's half long axis round its sun (a moon: its planet's). */
   starDistance: number;
   /** An anomaly's pattern: which dither it is drawn in, one day (a pattern, never a picture). -1 for every other body. */
@@ -132,6 +135,11 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
         drawn: true,
         madeByLife: false,
       };
+      // TURNS (T2): 3 worlds in 10 lean far, lie on their side, turn backwards, or keep one face to their sun; not the five set by hand.
+      if (odd === null) {
+        const turned = oddTurn(turnSeed(k, p), turnSeed(k, p, 1), body.spin, body.axis, !gas, p < sys.planets.length / 3, planet.n);
+        Object.assign(body, { spin: turned.spin, axis: turned.axis }, turned.kind === 'locked' ? { locked: true } : {});
+      }
       bodies.push(body);
       for (const [m, moon] of planet.moons.entries()) {
         bodies.push({

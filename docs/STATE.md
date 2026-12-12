@@ -187,6 +187,9 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
+  T4 the turning kind's words on EDIT's card (only the SPIN row's words changed), T6's season and bearing proofs (the floor's day
+  is done and checked). TURNS-AND-CRASHES.md's TURNS half.
 - CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): all six pushes built; left: one of Luke's real games, then its WIP mark comes off. Push 6 POLISH live f4a4e440 (2026-12-11): title lines and dotted rows for the stray boxes, the keyboard and screen-reader fixes, a match that couldn't be kept tried again; then the card strips cropped, so none starts blank white. Push 5 live ee07f0d0 (2026-12-11): STATS, counted from
   the kept matches (`app/lib/cardbot/stats.ts`): each deck (last 20 against all), [ SHOW ] for one deck against each class, going
   first against the coin, best and worst cards from 50 games; ranked and casual count until another mode is pressed on. Proof:
@@ -390,6 +393,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   roll out (notches more than 0.08 s apart) steps out planet, sun, galaxy, a notch's pause at each; a flick still stops at the far
   zoom; stepping out from a planet keeps its sun where it is drawn and slides it back under the pointer as the roll goes out
   (DIVE.md rule 2; CYCLICAL's meter, FOLLOW 130 to 0 on the film). Check: `check-starfieldplus-omega` (sections 10, 11).
+  TURNS (STARFIELD, f7c7e781, live 2026-12-12; Luke's "3 in 10 odd (Recommended)", thinkers/OMEGA-STRUCTURE/TURNS-AND-CRASHES.md):
+  every planet turns at its own rate and way round about an axis fixed among the stars (`starfieldplus/turns.ts`); 3 worlds in 10
+  lean 30-60 degrees, lie on their side, turn backwards and slowly, or (rocky, inner) keep one face to their sun, with weather to
+  match (a side world's polar-winter night dry, a slow turner stormier); the five hand-set systems untouched; rings follow the
+  equator; EDIT's SPIN (under 0: backwards) and AXIS rows show live; the floor's day is 600 s x clamp(its day / its kind's middle,
+  0.5, 2.5), 5 to 25 minutes. Half-done: T3 moons (moons still turn as before), T4 the kind's words on EDIT's card, T6's season and
+  bearing proofs. Check: `check-starfieldplus-turns` (26 claims, 5 plants).
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
@@ -400,6 +410,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STARFIELDPLUS's menu and PARTY never offer it.
   A COLOURS someone chose stays theirs (one who had picked RAINBOW, the old default, saved nothing and moves to MIX); THEME ON with
   a theme's inks still sets DYES. Check: `check-starfieldplus-omega` (section 12).
+  MIX's RAINBOW SYSTEMS (TRUE COLOUR, d04c9019, live 2026-12-12; Luke: "one in 50 systems, rainbow and much more common inside
+  black hole vaults"): in MIX one system in 50 keeps RAINBOW suns and planets (picked by its name and mass, `starfieldplus/mix.ts`),
+  one in four in a galaxy inside one of dark matter's sealed vaults (`matterInVault`, darkmatter.ts; dive.ts only asks yes or no).
+  Check: `check-cyclical-mix` (10 plants).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.

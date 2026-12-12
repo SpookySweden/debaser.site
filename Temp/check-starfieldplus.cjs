@@ -1841,7 +1841,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   };
   // (R1201-27, 2026-12-01: re-taken where a close sun is in the view: its new surface. Every rule's sky moved the same way.)
   const OLD15 = ['6354b1c3fba9d89a', '5b2776535f9ab00d', 'f3f284687b4277cc'];
-  const OLD_SCENES = ['963cf0eb457ccc55', 'a0f67d38b023c5ac', '0c4964f53f78d95f'];
+  // (TURNS, 2026-12-11, Luke's "3 in 10 odd": re-taken, the planets in the first two now turning on their own axes.)
+  const OLD_SCENES = ['91d9f12a3a76d3cd', '0208b064ffc6bb2d', '0c4964f53f78d95f'];
   const cases = [{}, { mode: 'rush', speed: 80 }, { colours: 'rainbow', galaxy: 0, twinkle: 100 }];
   assert.deepEqual(stagesOff(() => cases.map((c) => print15({ ...c, holes: 0, flybys: 0 }))), OLD15, 'BLACK HOLES 0: the sky as before, dot for dot');
   const scenes = (changes) => [added(changes), hash(aheadOf(0, 30, changes).px), hash(aheadOf(0, 200, changes).px)];
@@ -2023,7 +2024,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     print({ ...STARFIELD_PLUS_DEF.looks.find((l) => l.id === 'rush').values, ...changes }, 1500),
     print({ mode: 'rush', steer: true, ...changes }, 900, { x: 250, y: 60, down: false }),
   ];
-  const OLD_RUSH = ['0e22e9d141376621', '934c38be0ba409c7', '6cde6a193d621cbe', '4ec61f8d381f698c'];
+  // (TURNS, 2026-12-11, Luke's "3 in 10 odd": re-taken, the planets close by turning on their own axes, fixed among the stars.)
+  const OLD_RUSH = ['0e22e9d141376621', 'bfeb3de29db9fd2c', '6cde6a193d621cbe', '4ec61f8d381f698c'];
   assert.deepEqual(stagesOff(() => rushes({ flybys: 0 })), OLD_RUSH, 'FLY-BYS 0: the rush as before, dot for dot');
   const now = stagesOff(() => rushes({}));
   for (let n = 0; n < 3; n += 1) assert.notEqual(now[n], OLD_RUSH[n], `FLY-BYS 50 changes rush ${n}`);
@@ -2175,7 +2177,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
     print({ holes: 0, ...changes }, 900),
   ];
   // (R1201-27, 2026-12-01: re-taken where a close sun is in the view: its new surface. Every rule's sky moved the same way.)
-  const OLD_SKY = ['a1c9d55a63f82314', '83a415836109e02b', '744d9d2cc432250f', 'e988956e2d0ecb35'];
+  // (TURNS, 2026-12-11, Luke's "3 in 10 odd": re-taken, the planets close by turning on their own axes, fixed among the stars.)
+  const OLD_SKY = ['c1647d0b90ce1b43', '13f557bd703fc772', 'fa05516e5fdad539', 'e988956e2d0ecb35'];
   assert.deepEqual(stagesOff(() => skies({ dustlight: 0 })), OLD_SKY, 'DUST LIGHT 0: the sky as before, dot for dot');
   assert.notEqual(stagesOff(() => skies({}))[0], OLD_SKY[0], 'DUST LIGHT 50 changes the sky at a pass');
 
@@ -2451,7 +2454,8 @@ const fresh = (values = vals(), steps = 1, env = envOf()) => {
   // and the FOLLOW. With those four switched off in a copy of the compiled code (Temp/p4-neutral.cjs) the four come back as
   // R1201-27 left them, '789582595621fac8', '4e9cdd04a789216d', '92a7a2d3a1590a27', '9eaf23e880232844', dot for dot.)
   // (2026-12-04: RUSH's re-taken once more, the eye no longer adjusting out of a visit; the neutral copy still gives the four.)
-  const OLD_MOTION = ['789582595621fac8', 'b02313ee40d5d745', 'c6595a1dabc3ae81', '4f215b0618671b41'];
+  // (TURNS, 2026-12-11, Luke's "3 in 10 odd": re-taken, the planets close by turning on their own axes, fixed among the stars.)
+  const OLD_MOTION = ['789582595621fac8', '5bec5c1ff0273915', 'f5a26d17026357b5', 'cbccce04aa8e735b'];
   assert.deepEqual(stagesOff(() => prints(0)), OLD_MOTION, 'AFTERGLOW 0: every drawing in motion as before, dot for dot');
   const at30 = stagesOff(() => prints(30));
   for (let n = 0; n < OLD_MOTION.length; n += 1) assert.notEqual(at30[n], OLD_MOTION[n], `AFTERGLOW 30 changes sequence ${n + 1}`);
