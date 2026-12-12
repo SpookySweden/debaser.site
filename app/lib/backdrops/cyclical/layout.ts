@@ -113,8 +113,10 @@ export function spurAngle(a: Arms, s: Spur, r: number, g: number): number {
  * The layout's version. A saved scene keeps things by place (bodies added in a galaxy); a layout that moves the suns bumps this,
  * and what was kept under another is let go (`scene-live.ts`). 1: the first islands. 2: arms, clusters and gaps (GRAND part 5). 3: unequal arms, wider spines, spurs.
  * 4: a spiral's suns by place (LIVING SKY part 5: knots where the field's gas and stars are richest, loners out in the dark, the rest thinned in poor stretches).
+ * 5: one bump shared by three (agreed 2026-12-12, no second): SCALE STRETCH V1 THE DEAL (`variety.ts`: pairs, triples, many
+ * moons, tight cold systems, after the layout), GALAXY-MEANING M3 (`sorts.ts` sortSystems, before the layout) and M2's seats.
  */
-export const LAYOUT_VERSION = 4;
+export const LAYOUT_VERSION = 5;
 
 /** What a placed system is, in `Layout.roles`. */
 export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9, rich: 10 } as const;
