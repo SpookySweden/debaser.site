@@ -57,6 +57,8 @@ export function newAim(most = 600): Aim {
       vel: new Float32Array(MOST_SYSTEMS * 3),
       how: new Uint8Array(MOST_SYSTEMS),
       grown: new Float32Array(MOST_SYSTEMS).fill(1),
+      pins: new Uint8Array(MOST_SYSTEMS), // SKY: the scratch copy hides nothing
+      pinTop: -1,
       moving: [],
       free: [],
       sparks: new Float32Array(0),
