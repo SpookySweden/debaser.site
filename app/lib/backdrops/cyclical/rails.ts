@@ -70,6 +70,15 @@ export const AMP = { base: 3.5 };
  * through (SPEC: "Burning peaks about a third of the way through and then dies down").
  */
 export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 };
+/**
+ * C7, THE SCARS (COSMOLOGY.md; his "each web grows along the last"): from cycle `from` on, the random part of a cycle's ripples
+ * is its own fresh field and the fields of the `ages - 1` cycles before it, weighted `keep ^ age` (the same memory the holes and
+ * the constants of nature have), set back to spread 1 before the one transform: each web shares about 0.65 of its pattern with
+ * the last (half from the fields, the rest from the old holes' bumps, which it always shared: about 0.28 alone). `from` is the first hour of 2026-12-13 at the default hour's count (`CYCLE_EPOCH`), after it went live, so the web
+ * people are in did not change under them (a reader with a shorter cycle has a higher count: theirs changes at their next load).
+ */
+export const SCARS = { from: 192, keep: 0.5, ages: 8 };
+
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
@@ -339,6 +348,18 @@ function makeRipples(u: number, n: number, spread: number, holes: Hole[]): Float
   const im = new Float64Array(count);
   const random = seeded(hash(CYCLICAL_SEED, 4, u, n));
   for (let i = 0; i < count; i += 1) re[i] = gauss(random);
+  if (n >= SCARS.from) {
+    // C7: the fields of the cycles before, each as it was made in its own cycle, fainter with age.
+    let spread2 = 1;
+    for (let age = 1; age < SCARS.ages; age += 1) {
+      const weight = SCARS.keep ** age;
+      const before = seeded(hash(CYCLICAL_SEED, 4, u, n - age));
+      for (let i = 0; i < count; i += 1) re[i] += weight * gauss(before);
+      spread2 += weight * weight;
+    }
+    const back = 1 / Math.sqrt(spread2);
+    for (let i = 0; i < count; i += 1) re[i] *= back;
+  }
   fft2(re, im, GW, GH);
   const smooth = SPECTRUM.smooth / GW;
   for (let iy = 0; iy < GH; iy += 1) {
