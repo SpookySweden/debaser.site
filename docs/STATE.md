@@ -369,6 +369,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  FATED CRASHES (CROWD ONE, live 3082ddc1 in 818eeeb, 2026-12-12; `I:\DEBASER\sessions\thinkers\OMEGA-STRUCTURE\FATED-CRASHES.md`):
+  every galaxy has a seeded list of fated events, the same for every reader: comets that strike, moons that sink, now and then a
+  world lost into its sun (HOME every kind). A red mark shows each one coming; a click on it flies there; a plain press takes a
+  comet (its card reads COMET) and stops it, and the camera stays on it. `cyclical/fated*.ts`; checks `check-omega-fated*`.
+  MAP MARKS (same push): HOME's two dotted rings carry the word HOME; a galaxy you have been in wears four faint corner ticks, not a
+  ring; N2's pointed-at bracket is longer and brighter (`map-marks.ts`, `map-words.ts`; `check-cyclical-map-rings`, `-map-go`).
+  MOON HOLD (same push): a planet taken off its rails keeps its own moons, and they are still held after a save and reload
+  (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
   Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
@@ -424,11 +432,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
   radii, never in one notch: no notch to 100 radii changes the picture by more than 1.4x. Left: the hand-over to the heart's
   knot at 110 to 190 radii (2.3x a notch, portrait.ts; after grand-land-2). Check: `check-starfieldplus-grand` section 8.
-  SCALE RETAINED (STARFIELD, 87082556 live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a galaxy with no sun
-  lit yet the giant hole's knot and its GRAND look now fade as the view rises, as a lit galaxy's do, instead of the rings
-  going in one frame. Check: `check-omega-scale-retained` (no body changes size but by the zoom, nothing pops). Left: B, the
-  snap turn rolling out from a planet (cyclical/road.ts, with CYCLICAL), and C, a hop between planets that rushes past its sun
-  (roundSun); both print as KNOWN in the check until fixed.
+  SCALE RETAINED (STARFIELD, 87082556 + 8b3f8aec live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a
+  galaxy with no sun lit yet the giant hole's knot and its GRAND look fade as the view rises, as a lit galaxy's do (A); rolling
+  out from a planet the view no longer snaps round (it turned 70 degrees in a frame; now under 10: cyclical/road.ts turnCamera,
+  with CYCLICAL's OK) (B); a flight to a planet goes round its sun as the flight to the heart does round the hole, and no body
+  on the screen comes nearer by more than 1.2x a frame (it threw the camera 11 units and 34 degrees in a frame, the sun 34 to
+  367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
+  planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
+  body at once (up to 66 degrees).
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.

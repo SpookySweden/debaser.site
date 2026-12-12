@@ -106,18 +106,19 @@ export type DeepView = { readonly s: number; readonly z: number; readonly cx: nu
 export const DEEP_DREW = { cells: 0, made: 0 };
 
 /**
- * A square of one lot's lattice, 8 by 8, worked out once: where in it each far one stands (in lattice steps), how thick the web
+ * A square of one lot's lattice, 4 by 4 (smaller ones leave less of a square off the screen to look through), worked out once: where in it each far one stands (in lattice steps), how thick the web
  * must be for it (`a`), how far its lot must have come in (`b`, the earliest first), its tone and whether it is a dash (`how`).
  * All of it is dealt from the place, so it never goes stale: a picture only moves it and asks the web (working it out each
  * picture cost 0.7 ms or more; 2026-12-12, the coordinator's budget is 0.2).
  */
-const TILE = 8;
+const TILE = 4;
 type Tile = { u: Float32Array; v: Float32Array; a: Float32Array; b: Float32Array; how: Uint8Array };
 /** By sheet, lot and place; all dropped when there are too many (a long drag), and the screen's worth worked out again. */
-const tiles = new Map<string, Tile>();
-const KEPT = 2000;
+const tiles = new Map<number, Tile>();
+const KEPT = 6000;
 function tileOf(sheet: number, lot: number, columns: number, rows: number, tx: number, ty: number): Tile {
-  const key = `${sheet}/${lot}/${columns}/${tx}/${ty}`;
+  // One number for the square (string keys, built for every square of every picture, showed in the timing).
+  const key = ((ty + 32768) * 65536 + tx + 32768) * 64 + lot * 2 + sheet;
   let tile = tiles.get(key);
   if (tile !== undefined) return tile;
   DEEP_DREW.made += 1;
@@ -148,6 +149,26 @@ function tileOf(sheet: number, lot: number, columns: number, rows: number, tx: n
   return tile;
 }
 
+/**
+ * Where on the web each column and row of the screen looks, worked out once a picture: the two squares each side of it, how far
+ * between them, and the square whose colour it takes (`richAt` for every far one was most of the drawing's cost).
+ */
+const across = { a: new Int32Array(0), b: new Int32Array(0), f: new Float64Array(0), ink: new Int32Array(0) };
+const down = { a: new Int32Array(0), b: new Int32Array(0), f: new Float64Array(0), ink: new Int32Array(0) };
+function looks(table: typeof across, cells: number, from: number, step: number, squares: number, stride: number): void {
+  if (table.a.length < cells) Object.assign(table, { a: new Int32Array(cells), b: new Int32Array(cells), f: new Float64Array(cells), ink: new Int32Array(cells) });
+  for (let n = 0; n < cells; n += 1) {
+    const q = from + n * step;
+    const u = (q - Math.floor(q)) * squares;
+    const at = u - 0.5 + squares;
+    const i = Math.floor(at);
+    table.a[n] = (i % squares) * stride;
+    table.b[n] = ((i + 1) % squares) * stride;
+    table.f[n] = at - i;
+    table.ink[n] = Math.min(squares - 1, u | 0) * stride;
+  }
+}
+
 /** The far galaxies, over the goo and under everything else. `lit` (0 to 1): how bright they are. */
 export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: DeepView, web: Web, ground: number, lit = 1): void {
   DEEP_DREW.cells = 0;
@@ -163,8 +184,14 @@ export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: D
     mean += (DEEP.least + DEEP.more * richAt(web, ux * ACROSS, uy * DOWN)) / 25;
   }
   const even = mean ** -DEEP.evened / (DEEP.least + DEEP.more);
-  // A cell's place on the web (not the sheet's): across and down it, in universes.
-  const [u0, du, v0, dv] = [(view.cx - w / 2 / s) / W, 1 / s / W, (view.cy - h / 2 / s) / H, 1 / s / H];
+  // A cell's place on the web (not the sheet's), for each column and row.
+  looks(across, w, (view.cx - w / 2 / s) / W, 1 / s / W, ACROSS, 1);
+  looks(down, h, (view.cy - h / 2 / s) / H, 1 / s / H, DOWN, ACROSS);
+  const { rich, ink: inks } = web;
+  const { a: left, b: right, f: fx, ink: inkX } = across;
+  const { a: upper, b: lower, f: fy, ink: inkY } = down;
+  const { least, more, tones } = DEEP;
+  let cells = 0;
   const top = Math.floor(Math.log2(z));
   const t = Math.log2(z) - top;
   for (let sheet = 0; sheet < DEEP.paces.length; sheet += 1) {
@@ -194,19 +221,18 @@ export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: D
             const y = Math.floor(oy + tile.v[n] * ky);
             if (y < 0 || y >= h) continue;
             // Whether it is there: the more of the web there is, the likelier; it fades in, and never blinks.
-            const qx = u0 + x * du;
-            const qy = v0 + y * dv;
-            const ux = (qx - Math.floor(qx)) * ACROSS;
-            const uy = (qy - Math.floor(qy)) * DOWN;
-            const thick = (DEEP.least + DEEP.more * richAt(web, ux, uy)) * even;
+            const [l, r, u, d] = [left[x], right[x], upper[y], lower[y]];
+            const gx = fx[x];
+            const low = rich[u + l] * (1 - gx) + rich[u + r] * gx;
+            const thick = (least + more * (low + (rich[d + l] * (1 - gx) + rich[d + r] * gx - low) * fy[y])) * even;
             const shown = Math.min(thick * 1.04 - tile.a[n], come - tile.b[n]) / 0.04;
             if (shown <= 0) continue;
             const at = y * w + x;
             const how = tile.how[n];
-            const tone = DEEP.tones[how & 3] * Math.min(1, shown) * light;
-            const ink = web.ink[Math.min(DOWN - 1, uy | 0) * ACROSS + Math.min(ACROSS - 1, ux | 0)];
+            const tone = tones[how & 3] * Math.min(1, shown) * light;
+            const ink = inks[inkY[y] + inkX[x]];
             pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], ink, tone);
-            DEEP_DREW.cells += 1;
+            cells += 1;
             if ((how & 4) === 0) continue;
             // A tilted dash.
             const [x2, y2] = [x + 1, y + (how & 8 ? 1 : -1)];
@@ -216,6 +242,7 @@ export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: D
       }
     }
   }
+  DEEP_DREW.cells = cells;
 }
 
 /** The web's thickness between its squares, 0 to 1. */

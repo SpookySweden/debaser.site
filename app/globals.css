@@ -183,6 +183,29 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   opacity: 0.6;
 }
 
+/* The naming line (COSMOLOGY.md C2): an act's line, said once as it begins, in the label's ink under its title for 12 seconds,
+   coming and going over half a second (opacity only); under reduced motion it is simply there and then gone. */
+@media (prefers-reduced-motion: no-preference) {
+  .cyclical-line {
+    animation: cyclical-line 12s linear forwards;
+  }
+}
+
+@keyframes cyclical-line {
+  0% {
+    opacity: 0;
+  }
+  4.2% {
+    opacity: 1;
+  }
+  95.8% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
 .cyclical-readout-pane {
   left: calc(var(--pane) * 100% + var(--spacing) * 3);

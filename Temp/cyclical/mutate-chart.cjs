@@ -1,0 +1,54 @@
+// GALAXY MEANING M4, THE CHART (2026-12-12): each plant breaks one rule in a copy of the check's own compile
+// (Temp/omega-chart-out: run Temp/check-omega-chart.cjs's compile line first), and the check must fail on it; with nothing
+// broken it must pass.
+//   node Temp/cyclical/mutate-chart.cjs ["<name>|<name>"]      (only the plants whose name holds one of these)
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const FROM = path.join(__dirname, '..', 'omega-chart-out');
+const TO = path.join(__dirname, 'chart-plant-out');
+const CHECK = path.join(__dirname, '..', 'check-omega-chart.cjs');
+
+const CH = 'backdrops/cyclical/chart.js';
+const PLANTS = [
+  { name: 'nothing broken' },
+  { name: 'the ball not read', from: 'if (!empty || !clearOfHoles(holes, u, v)', to: 'if (!clearOfHoles(holes, u, v)' },
+  { name: 'the ball read in space in a spiral', from: "const flat = layout.kind !== 'giant';", to: 'const flat = false;' },
+  { name: 'a lane past a small hole', from: '|| !clearOfHoles(holes, u, v) || !clearOfRough(skeleton, u, v))', to: '|| !clearOfRough(skeleton, u, v))' },
+  { name: 'a lane through the uncharted part', from: '|| !clearOfHoles(holes, u, v) || !clearOfRough(skeleton, u, v))', to: '|| !clearOfHoles(holes, u, v))' },
+  { name: 'the uncharted part read only where it is read', from: 'const rise = length / steps / 2 / exports.LANES.ease;', to: 'const rise = -1;' },
+  { name: 'a trunk through the uncharted part', from: /if \(!clearOfRough\(skeleton, systems\[a\], systems\[b\]\)\)\s*continue;/, to: '' },
+  { name: 'trunks through the suns beside the seats', from: 'const [a, b] = [seats[run[i]] ?? -1, seats[run[i + 1]] ?? -1];', to: 'const [a, b] = [((seats[run[i]] ?? -2) + 1) % n, ((seats[run[i + 1]] ?? -2) + 1) % n];' },
+  { name: 'no most a sun', from: /if \(lanesAt\[a\] <= exports\.LANES\.most && lanesAt\[b\] <= exports\.LANES\.most\)/, to: 'if (true)' },
+  { name: 'no traces', from: 'for (const t of traces)', to: 'for (const t of [])' },
+  { name: 'no lead from an island', from: /if \(bridge !== null\)\s*traces\.push/, to: 'if (false) traces.push' },
+  { name: 'no hub by its lanes', from: 'joined[k].length >= exports.LANES.hubLanes', to: 'false' },
+  { name: 'a trunk ridden as slowly as a lane', from: 'return 0.6 + (0.2 * length) / 250;', to: 'return Math.min(3.2, 1.4 + (0.5 * length) / 250);' },
+  { name: 'hops counted twice', from: 'hops[c] = hops[s] + 1;', to: 'hops[c] = hops[s] + 2;' },
+  { name: 'the route the first found, not the quickest', from: 'if (t < best[c]) {', to: 'if (best[c] === Infinity) {' },
+];
+
+const only = process.argv[2] ? process.argv[2].split('|') : null;
+const wanted = PLANTS.filter((p) => only === null || only.some((o) => p.name.includes(o)));
+let right = 0;
+for (const p of wanted) {
+  fs.rmSync(TO, { recursive: true, force: true });
+  fs.cpSync(FROM, TO, { recursive: true });
+  if (p.from) {
+    const file = path.join(TO, CH);
+    const text = fs.readFileSync(file, 'utf8');
+    const next = text.replace(p.from, () => p.to);
+    if (next === text) throw new Error(`mutate-chart: nothing to break for "${p.name}"`);
+    fs.writeFileSync(file, next);
+  }
+  const r = spawnSync(process.execPath, [CHECK, TO], { encoding: 'utf8' });
+  const failed = r.status !== 0;
+  const should = p.from !== undefined;
+  const as = failed === should;
+  if (as) right += 1;
+  const said = `${r.stdout}\n${r.stderr}`.split('\n').find((l) => l.startsWith('  - ') || /Error/.test(l)) || (r.stdout.trim().split('\n').pop() || '');
+  console.log(`${as ? 'ok  ' : 'BAD '} ${p.name}: ${should ? (failed ? said.trim().slice(0, 160) : 'the check still passed') : failed ? `it failed: ${said.trim().slice(0, 160)}` : 'passed'}`);
+}
+fs.rmSync(TO, { recursive: true, force: true });
+console.log(`mutate-chart: ${right} of ${wanted.length} as they should be`);
+process.exit(right === wanted.length ? 0 : 1);
