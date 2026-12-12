@@ -2,7 +2,8 @@ import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
 import { OMEGA_VISITS } from './omega-atlas';
-import { dotAt, dotZoom, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
+import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
+import { goingTo } from './click-go';
 import { shownScale as scaleAt } from './darkmatter';
 
 /**
@@ -22,7 +23,9 @@ export const MAP_MARKS = { on: true };
  * How far toward moon-ink from the ground: HOME's rings, a visited galaxy's ring, HOME's edge line (the coordinator, judging the
  * strip: "full moon-ink", "at full ink"; a hair short of it, so each mark keeps a colour of its own for the checks to find).
  */
-export const MARK_INK = { home: 0.98, visited: 0.45, edge: 0.96 };
+export const MARK_INK = { home: 0.98, visited: 0.45, edge: 0.96, bracket: 0.9 };
+/** MAP INTUITIVE N2's bracket: its square's half-side this many cells outside the galaxy's oval and halo; each corner's arm a share of the side (at least 2 cells). */
+export const BRACKET = { gap: 2, arm: 0.35, least: 2 };
 /** HOME's rings: the inner this many cells outside its oval, the outer this many more; a visited ring's gap. */
 export const RING = { home: 2, apart: 2, visited: 2, least: 3 };
 /** Under this zoom HOME's outer ring's dots are 2 cells across, so it reads in the far web's grain. */
@@ -173,4 +176,45 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
     }
   }
   for (const at of line) pixels[at] = edgeInk;
+}
+
+/**
+ * MAP INTUITIVE N2: a dotted bracket (four corners of a square, every other cell) round the galaxy a click would go to: the one
+ * being glided or gone in to, else the one under the pointer (not while pressed: the hand is busy). Its size is the galaxy's
+ * drawn size (its oval and halo, as the rings'). A dark edge on bright ground, as the rings'.
+ */
+export function drawGoBracket(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  const p = env.pointer;
+  let i = goingTo(state.root);
+  if (i < 0 && p !== null && !p.down) i = goDotAt(state, p.x, p.y, env);
+  if (i < 0 || state.rails.matterIn[i] === 1) return;
+  const { w, h } = env;
+  const at = dotAt(state, i, env);
+  const r = Math.round(ringRadius(state, i, BRACKET.gap));
+  const arm = Math.max(BRACKET.least, Math.round(r * 2 * BRACKET.arm));
+  const cx = Math.round(at.x);
+  const cy = Math.round(at.y);
+  const cells = new Set<number>();
+  const put = (x: number, y: number): void => {
+    if (x >= 0 && x < w && y >= 0 && y < h) cells.add(y * w + x);
+  };
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x0 = cx + sx * r;
+    const y0 = cy + sy * r;
+    for (let k = 0; k <= arm; k += 2) {
+      put(x0 - sx * k, y0);
+      put(x0, y0 - sy * k);
+    }
+  }
+  const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  const ink = mix(ground, dye(palette, 'moon-ink'), MARK_INK.bracket);
+  for (const c of cells) {
+    const x = c % w;
+    const y = (c - x) / w;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx >= 0 && nx < w && ny >= 0 && ny < h && !cells.has(ny * w + nx) && (brightness(pixels[ny * w + nx]) >= BRIGHT || brightness(pixels[c]) >= BRIGHT)) pixels[ny * w + nx] = ground;
+    }
+  }
+  for (const c of cells) pixels[c] = ink;
 }

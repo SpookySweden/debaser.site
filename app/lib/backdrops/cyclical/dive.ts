@@ -18,7 +18,8 @@ import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
-import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
+import { drawGoBracket, drawMapMarks, forgetVisited, markVisited } from './map-marks';
+import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
@@ -813,6 +814,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   // The web under the hand keeps up with it on the steps between, too.
   else if (state.rung === 'cosmos') dragCyclical(state.cosmos, env);
   if (state.rung === 'cosmos') lookAhead(state, values, env);
+  // MAP INTUITIVE N2: a clicked galaxy gone in to, as the + key goes in from there, once the web is drawn as far in as it goes.
+  if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state)) actOmega(state, 'zoom-in', values, env);
   dueStep(state, values, env);
   if (state.rung === 'cosmos') standStep(state, values, env);
   if (state.rung === 'in' && state.galaxy !== null) fromDot(state.cosmos, state.galaxy, state.dot, galaxyValues(state, values), env, true);
@@ -880,6 +883,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line) and the rings of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env);
+    // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
+    if (state.rung === 'cosmos') drawGoBracket(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);
     return;
   }
@@ -1128,6 +1133,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION && state.rung !== 'galaxy') return;
   if (state.rung === 'cosmos') {
+    // MAP INTUITIVE N2: a roll where a galaxy was clicked goes in to that galaxy (it has glided from under the pointer).
+    if (action === 'wheel-in' && wheelMeansGo(state.cosmos.root, env.pointer)) {
+      goIn(state.cosmos.root);
+      return;
+    }
     if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
       const aimed = action === 'wheel-in';
       const dot = env.still === true || drawnIn(state) ? dotFor(state, aimed, env) : -1;
