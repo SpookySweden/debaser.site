@@ -21,15 +21,17 @@ function hookFirst(text) {
   return text.slice(0, at) + hook + text.slice(at, from) + text.slice(to);
 }
 
-/** File, name, then pairs of text, each changed at its first place (or a function of the whole). */
+/** File, name, then pairs of text, each changed at its first place (or a function of the whole). (Retired 2026-12-12, their promises
+ * gone with LIVING SKY: where clouds sit, how many and which kind, now by the field (part 2: Temp/LIVING-SKY/mutate-clouds.cjs);
+ * a cloud's own colour at its heart and edge, and which suns light it (part 6: mutate-gaslight-real.cjs); "the old nine as well":
+ * a galaxy's thickness is the place's, not the knob's (part 2), so nothing here tells the old nine from the gas over a galaxy.) */
 const PLANTS = [
   ['nebulae', 'new: as bright from far outside as from within', ['const far = out <= look.radius ? 0 :', 'const far = out > 0 ? 0 :']],
   ['nebulae', "new: over the arms' stars from far outside", ['  let shows = far;', '  let shows = 0;']],
   ['nebulae', 'new: pale from far outside', ['hue -= Math.max(0, hue - 0.4) * far;', 'if (far > 0) [r0, g0, b0, r1, g1, b1, r2, g2, b2] = [1, 1, 1, 1, 1, 1, 1, 1, 1];'], ['const [r0, g0, b0, r1', 'let [r0, g0, b0, r1']],
   ['nebulae', 'new: brighter than the arms from far outside', ['const range = TONES + 2.2 * stain', 'const range = TONES - 2 * stain']],
-  ['nebulae', 'new: gone from far outside', ['const STAIN = { light: 0.6, most: 0.26 }', 'const STAIN = { light: 0, most: 0 }']],
+  ['nebulae', 'new: gone from far outside', ['const STAIN = { light: 0.6, most: 0.26,', 'const STAIN = { light: 0, most: 0,']],
   ['nebulae', 'new: no hollow round its sun', ['if (hollow > 0 && dense > 0) {', 'if (hollow < 0 && dense > 0) {']],
-  ['nebulae', "new: the hollow's edge unlit", ['edge * 0.75', '0']],
   ['nebulae', 'new: no hollow round a sun before it', ['const system = mine === null ? 0 :', 'const system = mine !== null ? 0 :']],
   ['nebulae', 'new: fog all round you', ['const CLEAR = 0.58', 'const CLEAR = 0']],
   ['nebulae', 'new: the stars drown in it', ['shows = Math.max(shows, 1 - smooth', 'Math.max(shows, 1 - smooth'], ['(1 - keep) * (1 - inside)', '(1 - keep)']],
@@ -54,17 +56,13 @@ const PLANTS = [
   ['nebulae', 'the noise off', ['const table = cloudNoise();', 'const table = new Uint8Array(SIDE ** 3 * 2).fill(128);']],
   ['clouds', 'one seed for all', ['seeded((seed ^ 0x4e6b1d73) >>> 0)', 'seeded(0x4e6b1d73)']],
   ['clouds', 'another galaxy every time', ['seeded((seed ^ 0x4e6b1d73) >>> 0)', 'seeded(Math.floor(Math.random() * 1e9))']],
-  ['clouds', 'off the arms', ['const turn = armAngle(arms, arm, r, g) + stray', 'const turn = random() * 6.28 + stray']],
-  ['clouds', 'the arms wound the other way', ['const turn = armAngle(arms, arm, r, g) + stray', 'const turn = -armAngle(arms, arm, r, g) + stray']],
-  ['clouds', 'too many of them', ['spiral: [14, 22]', 'spiral: [14, 30]']],
-  ['clouds', 'none of them dark', ["n < lit + bluish ? 'blue' : 'dark'", "'blue'"]],
   ['clouds', 'far out of the plane', ['between(-60, 60)', 'between(-200, 200)']],
   ['clouds', 'one ink a cloud', ['inks: dress.inks', 'inks: [dress.inks[0], dress.inks[0], dress.inks[0]]']],
   ['sim', 'dark clouds drawn before the body', hookFirst],
   ['nebulae', 'a dark cloud hides nothing', ['const shade = smooth(0.12, 0.42, dense)', 'const shade = 0 * smooth(0.12, 0.42, dense)']],
   ['nebulae', 'a dark cloud hides everything', ['if (through > 0.015) {', 'if (dark) blot[j * gw + i] = 1;\n      if (through > 0.015) {']],
   ['nebulae', 'budget off', ['if (spent + cost > MOST_SAMPLES) continue;', '']],
-  ['nebulae', 'the nearness of a cloud lost', ['const x = (fromX + deep * dx) * scale;', 'const x = deep * dx * scale;'], ['const right = dx * camera.rx + dy * camera.ry + dz * camera.rz;', 'const right = cloud.x * camera.rx + dy * camera.ry + dz * camera.rz;']],
+  ['nebulae', 'the nearness of a cloud lost', ['const gx = fromX + deep * dx;', 'const gx = deep * dx;'], ['const right = dx * camera.rx + dy * camera.ry + dz * camera.rz;', 'const right = cloud.x * camera.rx + dy * camera.ry + dz * camera.rz;']],
   ['nebulae', 'nothing of it all round you', ['const FAR_PART = 0.45', 'const FAR_PART = 9']],
   ['nebulae', 'as thick inside as out', ['const thin = 1 - (1 - WITHIN) * inside;', 'const thin = 1;']],
   ['nebulae', 'over the planets you are at', ['if (system > 4 && lift > THIN) {', 'if (system > 4 && lift > 9) {']],
@@ -72,17 +70,15 @@ const PLANTS = [
   ['nebulae', 'NEBULAE 0 still draws', ['if (look.thick <= 0 || ', 'if (']],
   ['nebulae', 'they stay at the far end', ["smooth(1.5, 4, size / Math.max(1, look.endCells))", '1']],
   ['sim', 'they stir with motion off', ['clock: still ? 0 : state.t + state.heldT', 'clock: state.t + state.heldT']],
-  ['sim', 'the old nine as well', ['if (portrait?.clouds === undefined || rush) drawNebulae', 'if (true) drawNebulae']],
   ['sim', 'the old nine gone', ['if (portrait?.clouds === undefined || rush) drawNebulae', 'if (false) drawNebulae']],
-  ['nebulae', "a cloud's heart its own colour", ['Math.max(glow > 0.4 ? 0.55', 'Math.max(glow > 9 ? 0.55'], ['edge * 0.75', '0']],
-  ['nebulae', "a sun's colour all through it", ['const own = Math.max(', 'const own = Math.max(0.6, ']],
-  ['nebulae', 'a sun outside it lights it', ['const reach = cloud.r * 0.8;', 'const reach = cloud.r * 1.8;']],
   ['nebulae', 'the first sun and not the brightest', ['if (bright <= most || look', 'if (best >= 0 || look']],
   ['sim', "the suns' colours not handed on", ['suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null :', 'sun: true ? null :']],
   ['nebulae', 'the hole does not bend them', ['bend = past > 0 ? past / (past + hole.distance) : 0;', 'bend = 0;']],
   ['nebulae', 'the hole bends those before it', ['bend = past > 0 ? past / (past + hole.distance) : 0;', 'bend = 0.5;']],
   ['nebulae', "lit in the hole's dark", ['if (x === 0 && y === 0 && z === 0) shown = 0;', 'if (x === 9) shown = 0;']],
   ['sim', "the sky's bend not handed on", ['sky: grand.on ? {', 'sky: false ? {']],
+  ['nebulae', 'heart: the lobes not read close to (those near take all the time)', ['if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(', 'if (away < 0) [xs, ys] = lobeSpans(']],
+  ['nebulae', 'far: a grey stain (no ink)', ['const deepen = 1 + STAIN.ink * far;', 'const deepen = 1;']],
 ];
 
 const only = process.argv[2];

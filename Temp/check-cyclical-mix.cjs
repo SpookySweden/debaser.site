@@ -39,7 +39,8 @@ assert.equal(K.parseValues(CYCLICAL_DEF, {}).colours, 'mix', 'OMEGA starts on MI
 
 /* ------------------------------------------------------------------ the sky */
 const BARE = { stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0, holes: 0, flybys: 0, drift: 0, spin: 0, twinkle: 0, afterglow: 0, dustlight: 0, crowd: 0, orbits: 0, time: 0, size: 5 };
-const values = (colours, more = {}) => K.parseValues(CYCLICAL_DEF, { ...BARE, ...more, colours });
+// (NEBULAE left OMEGA's window with LIVING SKY part 2, so parsing drops it and the sky's default would draw: set here.)
+const values = (colours, more = {}) => ({ ...K.parseValues(CYCLICAL_DEF, { ...BARE, ...more, colours }), nebulae: 0 });
 const GALAXIES = [{ name: 'HOME', seed: G.HOME_SEED }];
 for (const [kind, seed, age] of [['spiral', 90210, 0.2], ['giant', 60606, 0.9], ['dwarf', 31337, 0.6]]) {
   G.rememberGalaxy(seed, { kind, heart: PL.heartOf(kind, seed) });

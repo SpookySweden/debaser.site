@@ -22,6 +22,8 @@ import type { Shed } from '../debris';
 export const GRAIN_SHARE = 0.5;
 /** Grains a lump's other half is spread over: twelve lumps make 120. */
 export const GRAINS_PER_LUMP = 10;
+/** A body lighter than this leaves no wreckage (a lump struck again only sparks, or one crash would go on for ever). */
+export const WRECK_FROM = 0.02;
 /** The outward speed of the last fragment, in circular speeds (`debris.ts`'s DEBRIS_OUT). */
 export const RING_OUT = 1.3;
 

@@ -26,6 +26,9 @@ const PLANTS = [
   { name: "a place kept every 5 s", from: "  every: 1,", to: "  every: 5," },
   { name: "motion off keeps the wake", from: "if (!moving) {\n    w.n = 0;", to: "if (false) {\n    w.n = 0;" },
   { name: "the wake the least of the hollows, not the union", from: "if (c > clear) clear = c;", to: "if (clear === 0 || c < clear) clear = c;" },
+  { name: "the lane's edge hard (a straight ramp, not a smoothstep)", from: "const c = t * t * (3 - 2 * t);", to: "const c = t;" },
+  { name: "the lane's edge a cliff (clear to the rim)", from: "const c = t * t * (3 - 2 * t);", to: "const c = 1;" },
+  { name: "the soft edge over all the hollow (no clear middle)", from: "  full: 0.75,", to: "  full: 0," },
   { name: "Math.random in the key", from: "const a = (((time / GASFLOW.turn + key * GASFLOW.keySpread) % 1) + 1) % 1;", to: "const a = (((time / GASFLOW.turn + key * GASFLOW.keySpread + 0.01 * Math.random()) % 1) + 1) % 1;" },
 ];
 function run(src) {

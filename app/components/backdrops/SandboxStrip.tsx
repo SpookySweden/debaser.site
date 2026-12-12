@@ -28,6 +28,8 @@ import {
   watching,
   type Sandbox,
 } from '../../lib/backdrops/cyclical/sandbox';
+import { CRASHES_ACTION } from '../../lib/backdrops/cyclical/crash-log';
+import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction, onBackdropAction } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explainFrom } from '../../lib/ui/explain';
@@ -177,6 +179,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
   const speed = speedNow(clock, real);
   const round = watching(clock, real);
   const paused = clock.own && clock.paused;
+  const crashes = useSyncExternalStore(subscribeToMarks, marksNow, () => null)?.mode ?? 'smart';
   const cells = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   // How much of the window's foot the strip takes, for the EDIT card to stop above (`.omega-inspect`, globals.css): it grows
@@ -211,6 +214,9 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', REWIND_ACTION)} data-sandbox-key="rewind" data-explain={`INSIDE A GALAXY, TAKES WHAT YOU ADDED BACK ${REWIND_S} SECONDS, UP TO TWO MINUTES: CRASHES AND MERGES UNDONE`}>
           [ &lt; ]
+        </button>
+        <button type="button" className={crashes === 'off' ? PLATE_ON_BLACK : PLATE_ON_BLACK_PRESSED} onClick={() => fireBackdropAction('cyclical', CRASHES_ACTION)} data-sandbox-key="crashes" data-explain="INSIDE A GALAXY, MARKS WHERE BODIES WILL CRASH (RED) AND DID (PURPLE): SMART SHOWS MORE WHERE IT IS EMPTY AND LESS IN THE CROWDED CORE, ALL SHOWS EVERY ONE, OFF NONE">
+          [ X ] {crashes.toUpperCase()}
         </button>
         {SPEEDS.map((each, i) => (
           <button

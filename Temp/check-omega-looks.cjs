@@ -49,11 +49,11 @@ const ONE = {
   detail: 'high', cell: 4, readout: 'on', skysound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
   systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'mix',
-  nebulae: 60, sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
+  sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
   mode: 'drift', drift: 76, spin: -40, speed: 55, flybys: 50, warp: 40, reverse: false, steer: false, time: 1, backwards: false, afterglow: 10, press: 'look', pull: 50,
 };
 // What a list of saved settings written before ONE LOOK was stored lean against: OMEGA as it came on 2026-12-11 (commit db017243), CLASSIC.
-const OLD_CLASSIC = { ...ONE, theme: true, detail: 'auto', cell: 3, colours: 'rainbow', nebulae: 0 };
+const OLD_CLASSIC = { ...ONE, theme: true, detail: 'auto', cell: 3, colours: 'rainbow' };
 assert.deepEqual(looks.OMEGA_DEFAULT, ONE, 'the one default is frozen: every value as OMEGA came on 2026-12-12 (UNSEEN\'s)');
 assert.deepEqual(looks.OMEGA_OLD_SAVED_BASE, OLD_CLASSIC, 'what the old saved lists were stored against is frozen: CLASSIC as it was');
 assert.equal(looks.CLASSIC, undefined, 'CLASSIC is gone');
@@ -61,7 +61,9 @@ assert.equal(looks.UNSEEN, undefined, 'and UNSEEN is not a look any more: it is 
 assert.equal(looks.OMEGA_LOOKS, undefined, 'there is no list of looks');
 assert.equal(looks.matchesLook, undefined, 'and no rule for a pressed look');
 // The def's defaults ARE the one default (THEME, which every background is given, is the preference's and reads on).
-const { theme: defTheme, ...defDefaults } = def.defaults;
+// (What is read back also carries the defaults of settings the window no longer has, NEBULAE since LIVING SKY part 2: compared on the knobs there are.)
+const onKnobs = (values) => Object.fromEntries(def.knobs.map((k) => [k.key, values[k.key]]));
+const { theme: defTheme, ...defDefaults } = onKnobs(def.defaults);
 assert.deepEqual(defDefaults, ONE, 'CYCLICAL_DEF.defaults is the one default, setting for setting');
 assert.equal(defTheme, true, 'THEME in the def reads on (the preference is what decides; no default carries it)');
 console.log('one default frozen at 2026-12-12; the def holds it exactly');
@@ -69,7 +71,7 @@ console.log('one default frozen at 2026-12-12; the def holds it exactly');
 /* -------------------------------------------------------------- 2. every knob named, every value accepted */
 const keys = def.knobs.map((k) => k.key).sort();
 assert.deepEqual(Object.keys(looks.OMEGA_DEFAULT).sort(), keys.filter((k) => k !== 'theme'), 'the default names every knob of the def but THEME, and no other');
-assert.deepEqual(knobs.parseValues(def, { ...looks.OMEGA_DEFAULT, theme: true }), { ...looks.OMEGA_DEFAULT, theme: true }, 'every value is one its knob accepts as it is');
+assert.deepEqual(onKnobs(knobs.parseValues(def, { ...looks.OMEGA_DEFAULT, theme: true })), { ...looks.OMEGA_DEFAULT, theme: true }, 'every value is one its knob accepts as it is');
 assert.deepEqual(Object.keys(looks.OMEGA_OLD_SAVED_BASE).sort(), keys, 'the old saved base names every knob of the def');
 
 /* -------------------------------------------------------------- 3. RESET gives the default and leaves THEME alone */
@@ -245,14 +247,14 @@ assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
 // Stored lean against the one default (THEME is not an entry's setting), read back exact: the default itself is a name and a colour.
 const DEFAULT_ENTRY = { ...ONE, theme: true };
 const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: DEFAULT_ENTRY }, { name: 'B', colour: 'coral', values: CLASSIC }], def, looks.OMEGA_DEFAULT);
-assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { detail: 'auto', cell: 3, colours: 'rainbow', nebulae: 0 } }], 'an entry is its name, its colour and what is not the default (never THEME)');
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { detail: 'auto', cell: 3, colours: 'rainbow' } }], 'an entry is its name, its colour and what is not the default (never THEME)');
 const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
-assert.deepEqual(back[0].values, DEFAULT_ENTRY, 'a saved default reads back as the default');
-assert.deepEqual(back[1].values, CLASSIC, 'an entry that is the old CLASSIC reads back as it was');
+assert.deepEqual(onKnobs(back[0].values), DEFAULT_ENTRY, 'a saved default reads back as the default');
+assert.deepEqual(onKnobs(back[1].values), CLASSIC, 'an entry that is the old CLASSIC reads back as it was');
 // ...whatever the def's defaults become (a new starting NEBULAE, DOT SIZE...): what was saved does not move.
 const moved2 = { ...def, defaults: { ...def.defaults, nebulae: 30, cell: 6, colours: 'sky' } };
-assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT).map((e) => e.values), [DEFAULT_ENTRY, CLASSIC], 'a default that moves later moves nothing saved');
+assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT).map((e) => onKnobs(e.values)), [DEFAULT_ENTRY, CLASSIC], 'a default that moves later moves nothing saved');
 // The press and the filled key: the entry's settings, locks asked of nobody, THEME never asked (it is the preference's).
 assert.ok(saving.matchesSaved(def, back[1], CLASSIC, []), 'filled while the settings match the entry');
 assert.ok(saving.matchesSaved(def, back[1], { ...CLASSIC, theme: false }, []), 'whatever the theme application says');
@@ -264,7 +266,7 @@ const mended = saving.parseSaved(def, [null, 4, { n: 7, c: 'not-a-dye', v: { cel
 assert.equal(mended.length, 2, 'what is not an entry is left out');
 assert.deepEqual(mended.map((e) => e.name), ['SETTING (1)', 'SETTING (2)'], 'a name that is not words goes back to its number');
 assert.ok(mended.every((e) => saving.SAVED_DYES.some((d) => d.id === e.colour)), 'a colour that is not a dye is replaced by one');
-assert.deepEqual(mended[0].values, knobs.parseValues(def, { ...DEFAULT_ENTRY, cell: 99, stars: 'lots' }), 'and a value a knob does not accept is mended by the knob');
+assert.deepEqual(onKnobs(mended[0].values), onKnobs(knobs.parseValues(def, { ...DEFAULT_ENTRY, cell: 99, stars: 'lots' })), 'and a value a knob does not accept is mended by the knob');
 assert.equal(saving.parseSaved(def, Array.from({ length: 20 }, () => ({})), looks.OMEGA_DEFAULT).length, saving.SAVED_MAX, 'at most eight are read');
 // ONE LOOK's migration, in code, nothing in the database: a list written BEFORE it (no `_sb` stamp) was stored lean against CLASSIC
 // and every entry still loads with exactly the values it had. (A plant: entries as the old code wrote them, UNSEEN's four-and-a-bit.)
@@ -272,21 +274,24 @@ const oldList = [
   { n: 'MY CLASSIC', c: 'mint', v: {} },
   { n: 'MY UNSEEN', c: 'coral', v: { theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' } },
   { n: 'MINE', c: 'lime', v: { stars: 120, cell: 5, mode: 'rush' } },
+  // (An entry written while NEBULAE was a setting holds one: it loads without error, the value ignored, the rest as it was.)
+  { n: 'WITH CLOUDS', c: 'sky', v: { nebulae: 25, stars: 200 } },
 ];
 const oldRow = { v: 2, scenes: { cyclical: { _saved: oldList } } };
 const loaded = store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))).scenes.cyclical.extras.saved;
-assert.deepEqual(loaded.map((e) => e.name), ['MY CLASSIC', 'MY UNSEEN', 'MINE'], 'an old list loads, every entry');
-assert.deepEqual(loaded[0].values, CLASSIC, 'an old CLASSIC entry has exactly the values it had');
-assert.deepEqual(loaded[1].values, { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' }, 'an old UNSEEN entry has exactly the values it had');
-assert.deepEqual(loaded[2].values, { ...CLASSIC, stars: 120, cell: 5, mode: 'rush' }, 'and one of somebody\'s own');
+assert.deepEqual(loaded.map((e) => e.name), ['MY CLASSIC', 'MY UNSEEN', 'MINE', 'WITH CLOUDS'], 'an old list loads, every entry');
+assert.deepEqual(onKnobs(loaded[0].values), CLASSIC, 'an old CLASSIC entry has exactly the values it had');
+assert.deepEqual(onKnobs(loaded[1].values), { ...CLASSIC, theme: false, detail: 'high', cell: 4, colours: 'mix' }, 'an old UNSEEN entry has exactly the values it had');
+assert.deepEqual(onKnobs(loaded[2].values), { ...CLASSIC, stars: 120, cell: 5, mode: 'rush' }, 'and one of somebody\'s own');
+assert.deepEqual(onKnobs(loaded[3].values), { ...CLASSIC, stars: 200 }, 'and one that held a NEBULAE loads without it, the rest as it was');
 // Written again it is stamped, stored against the new base, and reads back with the same values.
 const rewritten = store.rowObject(store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))));
 assert.equal(rewritten.scenes.cyclical._sb, 2, 'a list written now carries its base stamp');
 assert.doesNotMatch(JSON.stringify(rewritten.scenes.cyclical._saved), /theme/, 'and no entry stores THEME');
 const again = store.parseSavedBackdrops(JSON.parse(JSON.stringify(rewritten))).scenes.cyclical.extras.saved;
-assert.deepEqual(again.map((e) => e.values), loaded.map((e) => ({ ...e.values })), 'read back the same after it has been rewritten');
+assert.deepEqual(again.map((e) => onKnobs(e.values)), loaded.map((e) => onKnobs(e.values)), 'read back the same after it has been rewritten');
 // The same plant read the wrong way (against the new default) would change the values: the stamp is what keeps them.
-assert.notDeepEqual(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)[0].values, CLASSIC, 'plant: without the old base an old CLASSIC entry would load as something else');
+assert.notDeepEqual(onKnobs(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)[0].values), CLASSIC, 'plant: without the old base an old CLASSIC entry would load as something else');
 // The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
 const blank = store.parseSavedBackdrops({});
 const worst = (n) => Array.from({ length: n }, (_, i) => ({ name: 'SETTING (' + (i + 1) + ')', colour: 'mint', values: Object.fromEntries(def.knobs.map((k) => [k.key, k.kind === 'range' ? k.max : k.kind === 'choice' ? k.options.at(-1).value : !CLASSIC[k.key]])) }));

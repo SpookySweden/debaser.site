@@ -10,7 +10,7 @@ import type { Values } from '../knobs';
  * starting value for NEBULAE, say) never moves what SAVED SETTINGS are stored against, and `Temp/check-omega-looks.cjs` goes red
  * if the def and this ever part (a deliberate change to the default changes both). It is OMEGA as it came on 2026-12-12: OMEGA's
  * own colours on the site's NIGROSINE ground, DETAIL HIGH, GRID 4 px, COLOURS MIX (the suns and planets as SKY, the rest as
- * RAINBOW), NEBULAE 60. THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
+ * RAINBOW). (No NEBULAE: the clouds come from the place, LIVING SKY part 2; an old entry holding one loads without it.) THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
  * background (`../theme-pref.ts`, APPLY THEME TO BACKDROPS in PREFERENCES), and no default, look or RESET carries it.
  * The dark matter is not a setting (`DARK.look = 'unseen'`, darkmatter.ts): the one there is.
  */
@@ -37,7 +37,6 @@ export const OMEGA_DEFAULT: Values = {
   moons: true,
   manmade: false,
   colours: 'mix',
-  nebulae: 60,
   sky: 50,
   stars: 360,
   galaxy: 60,
@@ -73,7 +72,6 @@ export const OMEGA_OLD_SAVED_BASE: Values = {
   detail: 'auto',
   cell: 3,
   colours: 'rainbow',
-  nebulae: 0,
 };
 
 /**
