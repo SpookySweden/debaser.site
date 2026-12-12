@@ -31,9 +31,9 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * grains. `radius`: the shape's radius as built, in the galaxy's units. The three `end` numbers are the oval the cosmos draws for
  * this galaxy at zoom 48 (the far end's size, flatness and tilt: so the two pictures agree): `endCells` the oval's long half in
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
- * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
+ * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; skyField: (age: number | undefined) => SkyField };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -69,7 +69,7 @@ export function portraitOf(kind: Kind, seed: number, radius: number, heartR: num
   const end = ovalOf(kind, size);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.)
   const skyField = (age: number | undefined): SkyField => fieldFor(kind, seed, radius, age === undefined || age < 0.25 ? 'young' : age < 0.6 ? 'burning' : age < 1 ? 'fading' : 'spent');
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius), skyField };
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius, heartR), field: fieldFor(kind, seed, radius, 'young'), skyField };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };

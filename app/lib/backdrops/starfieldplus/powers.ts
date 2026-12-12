@@ -51,7 +51,15 @@ export type Free = {
   sx: number;
   sy: number;
   sr: number;
+  /** CRASH MARKS (X1): its number, handed out by `addFree` and carried by a rewind's copy; and the planet it was set loose from. */
+  id?: number;
+  from?: { k: number; p: number };
 };
+
+/** CRASH MARKS (X1): one of the two that met: a free body, or a railed sun (`system`, `body` null) or planet. */
+export type CrashWho = { kind: number; m: number; body: Free | null; system: number; planet: number; heart?: boolean };
+/** CRASH MARKS (X1): a crash, told to `sb.onCrash` once its outcome is known. `lumps`: the free bodies the crash made. */
+export type CrashEvent = { t: number; x: number; y: number; z: number; a: CrashWho; b: CrashWho; fast: boolean; outcome: 'merged' | 'shattered' | 'swallowed' | 'blown'; lumps: Free[] };
 
 export type Flash = { x: number; y: number; z: number; age: number; size: number; heat: number };
 
@@ -115,6 +123,11 @@ export type Sandbox = {
   edge?: number;
   /** C7 (OMEGA-STRUCTURE, for CYCLICAL OMEGA): who decides what a crash leaves; none, this file's own rule. CLEAR keeps it. */
   crash?: Crash | null;
+  /** CRASH MARKS X2: a flight of the galaxy ahead (`cyclical/foresee.ts`) leaves out the suns meeting suns (the dear part of a step); free bodies still meet everything. Only that copy sets it. */
+  skipSunCrashes?: boolean;
+  /** CRASH MARKS (X1): told of every crash (the record's writer: `cyclical/crash-log.ts`); the next free number; none by default. */
+  onCrash?: ((event: CrashEvent) => void) | null;
+  nextId?: number;
 };
 
 /**
@@ -200,6 +213,7 @@ function setMoving(sb: Sandbox, k: number): void {
 /** A new free body; past the most, the oldest go (more than one when the cap was lowered since). */
 export function addFree(sb: Sandbox, kind: number, at: Vec, v: Vec, m: number, r: number, tone: number, heat: number): Free {
   const body: Free = { kind, x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, m, r, tone, heat, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+  body.id = sb.nextId = (sb.nextId ?? 1) + 1;
   sb.free.push(body);
   for (const cap = freeCap(sb); sb.free.length > cap; ) sb.free.splice(Math.max(0, sb.free.findIndex((b) => b.kind !== HOLE)), 1);
   sb.touched = true;
@@ -250,7 +264,7 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
     placeOnOrbit(planet, t + 0.01, ahead);
     const [ox, oy, oz] = [there.x, there.y, there.z];
     const out = Math.hypot(ox, oy, oz) || 1;
-    addFree(
+    const loose = addFree(
       sb,
       PLANET,
       { x: here.x + ox, y: here.y + oy, z: here.z + oz },
@@ -263,7 +277,9 @@ export function releasePlanets(sb: Sandbox, system: StarSystem, k: number, shown
       planet.radius,
       planet.tone,
       0,
-    ).of = k * 16 + p;
+    );
+    loose.from = { k, p };
+    loose.of = k * 16 + p;
   }
 }
 
@@ -327,7 +343,7 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
     move(sb, systems, count, h, strength);
     collide(sb, systems, count, shown, t, random);
   }
-  collideSystems(sb, systems, count, shown, t, random);
+  if (sb.skipSunCrashes !== true) collideSystems(sb, systems, count, shown, t, random);
   // Gone far out of the universe: lost. The dead are cleared out, and one held that died is let go.
   const edge = sb.edge ?? EDGE;
   for (const b of sb.free) if (Math.abs(b.x) > edge || Math.abs(b.y) > edge || Math.abs(b.z) > edge) b.alive = false;
@@ -427,6 +443,15 @@ export const ownStep: Stepper = (sb, systems, count, h, strength) => {
 /** Faster than this (units a second, one against the other) a collision shatters; slower, it merges. */
 const SHATTER = 22;
 
+/** CRASH MARKS (X1): the two that met, as the record keeps them (read before anything is changed); null when nobody is listening. */
+const whoFree = (sb: Sandbox, b: Free): CrashWho | null => (sb.onCrash ? { kind: b.kind, m: b.m, body: b, system: -1, planet: -1 } : null);
+const whoSun = (sb: Sandbox, systems: readonly StarSystem[], k: number): CrashWho | null => (sb.onCrash ? { kind: SUN, m: massOf(sb, systems[k], k), body: null, system: k, planet: -1 } : null);
+/** Told to `sb.onCrash`: where, who, how fast, what came of it, and the free bodies it made (those numbered above `since`). */
+function told(sb: Sandbox, t: number, at: Vec, a: CrashWho | null, b: CrashWho | null, fast: boolean, outcome: CrashEvent['outcome'], since: number): void {
+  if (!sb.onCrash || a === null || b === null) return;
+  sb.onCrash({ t, x: at.x, y: at.y, z: at.z, a, b, fast, outcome, lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
+}
+
 function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, shown: number, t: number, random: () => number): void {
   // A free body against the suns.
   for (const b of sb.free) {
@@ -443,23 +468,28 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       if (b.kind === HOLE) {
         // A black hole swallows a whole system that comes within its reach.
         if (d > b.r * 2.2 + sunR) continue;
+        const [wh, ws] = [whoFree(sb, b), whoSun(sb, systems, k)];
         b.m += massOf(sb, system, k) * 0.5;
         b.r = Math.min(4, b.r * 1.06);
         lose(sb, system, k, shown, t, false, random);
+        told(sb, t, b, wh, ws, true, 'swallowed', Infinity);
         continue;
       }
       if (d > sunR + b.r) continue;
       const fast = Math.hypot(b.vx - sb.vel[k * 3], b.vy - sb.vel[k * 3 + 1], b.vz - sb.vel[k * 3 + 2]) > SHATTER;
+      const [wb, wk, since] = [whoFree(sb, b), whoSun(sb, systems, k), sb.nextId ?? 1];
       if (b.kind === SUN && fast) {
         // A sun thrown into a sun: both blow.
         nova(sb, system, k, shown, t, random);
         novaFree(sb, b, random);
+        told(sb, t, b, wk, wb, true, 'blown', since);
       } else {
         // Swallowed by the sun: it grows a little, with a flash.
         sb.grown[k] += b.m / Math.max(0.3, system.mass);
         burst(sb, b, { x: sb.vel[k * 3], y: sb.vel[k * 3 + 1], z: sb.vel[k * 3 + 2] }, b.kind === SUN ? 160 : 30, b.kind === SUN ? 12 : 6, b.tone, random);
         flash(sb, b, b.kind === SUN ? 10 : 3, system.heat);
         b.alive = false;
+        told(sb, t, b, wk, wb, fast, 'swallowed', since);
       }
     }
   }
@@ -487,15 +517,19 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
       if (d > reach) continue;
       if (a.kind === HOLE || b.kind === HOLE) {
         const [hole, food] = a.kind === HOLE && (b.kind !== HOLE || a.m >= b.m) ? [a, b] : [b, a];
+        const [wh, wf] = [whoFree(sb, hole), whoFree(sb, food)];
         hole.m += food.m;
         burst(sb, food, { x: hole.vx, y: hole.vy, z: hole.vz }, 40, 5, food.tone, random);
         food.alive = false;
+        told(sb, t, food, wh, wf, Math.hypot(a.vx - b.vx, a.vy - b.vy, a.vz - b.vz) > SHATTER, 'swallowed', Infinity);
         continue;
       }
       const fast = Math.hypot(a.vx - b.vx, a.vy - b.vy, a.vz - b.vz) > SHATTER;
       const [big, small] = a.m >= b.m ? [a, b] : [b, a];
+      const [wg, wl, since] = [whoFree(sb, big), whoFree(sb, small), sb.nextId ?? 1];
       if (sb.crash && a.alive && sb.crash(sb, big, small, fast)) {
         handled = true;
+        told(sb, t, small, wg, wl, fast, 'shattered', since);
         continue;
       }
       if (fast) {
@@ -503,6 +537,7 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
         burst(sb, small, { x: small.vx, y: small.vy, z: small.vz }, small.kind === SUN ? 220 : 70, 14, small.tone, random);
         flash(sb, small, small.r * 5 + 2, small.heat);
         small.alive = false;
+        told(sb, t, small, wg, wl, true, 'shattered', since);
       } else {
         // They merge: the momentum kept, the mass added, the size by volume.
         const m = big.m + small.m;
@@ -513,6 +548,7 @@ function collide(sb: Sandbox, systems: readonly StarSystem[], count: number, sho
         big.r = Math.cbrt(big.r ** 3 + small.r ** 3);
         burst(sb, small, { x: big.vx, y: big.vy, z: big.vz }, 24, 4, small.tone, random);
         small.alive = false;
+        told(sb, t, small, wg, wl, false, 'merged', since);
       }
     }
   }
@@ -551,15 +587,19 @@ function collideSystems(sb: Sandbox, systems: readonly StarSystem[], count: numb
       const fast = Math.hypot(sb.vel[k * 3] - sb.vel[j * 3], sb.vel[k * 3 + 1] - sb.vel[j * 3 + 1], sb.vel[k * 3 + 2] - sb.vel[j * 3 + 2]) > SHATTER;
       const [bigK, smallK] = massOf(sb, one, k) >= massOf(sb, other, j) ? [k, j] : [j, k];
       const [big, small] = [systems[bigK], systems[smallK]];
+      const [wbig, wsmall, since] = [whoSun(sb, systems, bigK), whoSun(sb, systems, smallK), sb.nextId ?? 1];
+      const where = { x: centres[smallK * 3], y: centres[smallK * 3 + 1], z: centres[smallK * 3 + 2] };
       if (fast) {
         nova(sb, small, smallK, shown, t, random);
         sb.how[smallK] = GONE;
+        told(sb, t, where, wbig, wsmall, true, 'blown', since);
       } else {
         const [mb, ms] = [massOf(sb, big, bigK), massOf(sb, small, smallK)];
         for (let c = 0; c < 3; c += 1) sb.vel[bigK * 3 + c] = (sb.vel[bigK * 3 + c] * mb + sb.vel[smallK * 3 + c] * ms) / (mb + ms);
         sb.grown[bigK] += ms / big.mass;
         setMoving(sb, bigK);
         lose(sb, small, smallK, shown, t, true, random);
+        told(sb, t, where, wbig, wsmall, false, 'merged', since);
       }
     }
   }

@@ -4,15 +4,20 @@ import { GONE, MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers'
 import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
 import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
 import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
+import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
-import { ageStars, bodyUnder, goTo, goToHeart, newStars, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type FateBuf, type Place } from './fate';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
-import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import type { MarkOut } from '../marks';
+import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
+import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
+import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
 import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
@@ -23,6 +28,8 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
 import { phaseLayer } from './phase-layer';
+import { heartShareAt } from './cosmology';
+import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
@@ -31,7 +38,7 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -144,6 +151,17 @@ export type OmegaState = {
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
   rewind?: Rewind | null;
   liveS?: number;
+  /** CRASH MARKS (X1): which marks show (SMART by default), when they were last worked out (real ms), and what the page was last sent. */
+  crashes?: Mode;
+  marksAt?: number;
+  marksSent?: string;
+  /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
+  foresee?: Foresight & { look?: Look };
+  aimIn?: number;
+  /** CRASH MARKS (X3): the click's flight and follow (a coming crash, or an old one's place), its ghost replay (a young past one), and the marks last worked out (what a click finds its crash in). */
+  go?: Go;
+  ghost?: Ghost;
+  cands?: Candidate[];
   /** Push 4, AIM (`aim-path.ts`): where a held body flies if let go now (made at the first galaxy step, kept across dives). */
   aimPath?: AimPath | null;
   /** Push 5: the body whose EDIT card is open (D6), and that a closed card is still to be told to the page. */
@@ -313,7 +331,19 @@ const FATE_BUF = newFate();
  * dive is past its end for this dot (its fate is its cycle's).
  */
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
-  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), shareNow(cosmos, values));
+  const f = shareNow(cosmos, values);
+  HEART_OF.set(out, heartAt(cosmos, dot, f));
+  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), f);
+}
+
+/**
+ * C8 (COSMOLOGY.md): the share of its full radius each place's heart has now (`heartShareAt`, from the shared clock, never the
+ * galaxy's own time), for the phase layer. None for a place put back from a save: drawn whole, as before.
+ */
+const HEART_OF = new WeakMap<Place, number>();
+function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
+  const own = heartSeedOf(cosmos, dot);
+  return own === null ? 0 : heartShareAt(f, own.born, own.id, cosmos.cycle.n);
 }
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
@@ -337,7 +367,9 @@ function galaxyRate(values: Values): number {
 
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
-  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false }, values);
+  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values);
+  // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME, always alive, keeps it all), for its clouds.
+  if (seed !== HOME_SEED) Object.assign(out.values, gasValues(place.stage, place.age));
   return { laid: out.values as Values, age: out.age };
 }
 
@@ -414,6 +446,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   life.sim = sim;
   life.real = real;
   stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
+  HEART_OF.set(phase.place, heartAt(cosmos, state.dot, shareNow(cosmos, values)));
   const { laid, age } = layFor(phase.place, state.seed, values);
   phase.laid = laid;
   phase.own = values;
@@ -533,6 +566,9 @@ function roomWatch(state: OmegaState, galaxy: StarState): void {
  * free body pulls every other, planets too (`live-step.ts`), up to LIVE_MOST at once. Part 9: its heart pulls them too.
  * CROWD: it has a crowd of its own, whose grains awake follow each substep.
  */
+/** CRASH MARKS (X1): each galaxy's record of its crashes. */
+export const CRASHES_OF = new WeakMap<StarState, CrashLog>();
+
 function live(galaxy: StarState, seed: number): StarState {
   const crowd = newCrowd(seed);
   CROWD_OF.set(galaxy, crowd);
@@ -543,6 +579,10 @@ function live(galaxy: StarState, seed: number): StarState {
     crowdSub(crowd, galaxy, h);
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
+  // CRASH MARKS (X1): every crash in it is written down.
+  const log = newCrashLog();
+  CRASHES_OF.set(galaxy, log);
+  watchCrashes(log, galaxy.sb, galaxy.systems, () => simTime(galaxy));
   galaxy.turn = turnCamera;
   galaxy.halt = stopFlight;
   return galaxy;
@@ -877,7 +917,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
         rephase(state, values, env);
       }
     }
-    const gv = galaxyValues(state, values);
+    // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
+    const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
+    if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
     keepHearts(galaxy);
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
@@ -893,16 +935,20 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     else if (galaxy.visit.arrive >= 1) state.arrived = galaxy.visit.system;
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
+    if (state.go !== undefined || state.ghost !== undefined) goStep(state, galaxy, gv, values, env);
     if (state.held) keepHeld(state, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays.
     if (state.rung === 'galaxy' && state.rewind !== null && state.rewind !== undefined) {
       state.liveS = (state.liveS ?? 0) + 1 / 60;
+      const record = CRASHES_OF.get(galaxy);
+      if (record !== undefined) record.ls = state.liveS;
       if (rewindTick(state.rewind, galaxy.sb, state.liveS) && crowd !== undefined) crowdKeep(crowd);
     }
     if (state.rung === 'galaxy') {
       state.aimPath ??= newAimPath();
       stepAimPath(state.aimPath, galaxy, gv);
+      foreseeOmega(state, galaxy, gv, crowd);
     }
   }
   if (state.rung === 'galaxy' && pastFarEnd(state, values)) climb(state, values, env);
@@ -960,6 +1006,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
+  if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
 
@@ -1151,6 +1198,16 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     sceneIn(state, scene, values, env);
     return;
   }
+  // CRASH MARKS (X1): the strip's key: SMART, then ALL, then OFF.
+  if (action === CRASHES_ACTION) {
+    state.crashes = nextMode(state.crashes ?? 'smart');
+    return;
+  }
+  // CRASH MARKS (X3): a mark clicked.
+  if (action.startsWith(GO_ACTION)) {
+    goOmega(state, action.slice(GO_ACTION.length), values, env);
+    return;
+  }
   // Push 5: the EDIT card's keys (inside a galaxy, for the body whose card is open).
   if (action.startsWith('edit')) {
     actEdit(state, action, values);
@@ -1160,6 +1217,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
+  }
+  // Any other key of yours takes the camera back (the flight to a crash ends; a ghost goes on).
+  if (state.go !== undefined) {
+    state.go = undefined;
+    if (state.galaxy !== null) glideBack(state.galaxy);
   }
   // OMEGA-STRUCTURE part 8, TO THE HEART: fly to the giant hole itself (nothing in a dwarf, or outside a galaxy).
   if (action === TO_HEART) {
@@ -1209,7 +1271,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // Push 4: `[ < ]` takes what POWERS added back a few seconds (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION) {
     if (state.rewind === null || state.rewind === undefined) return;
+    const before = state.rewind.snaps.length;
     rewindBack(state.rewind, galaxy.sb, REWIND_S);
+    // The crashes after the moment it went back to did not happen.
+    const record = CRASHES_OF.get(galaxy);
+    if (record !== undefined) trimAfter(record, (state.liveS ?? 0) - (before - state.rewind.snaps.length) * state.rewind.every);
     const crowd = CROWD_OF.get(galaxy);
     if (crowd !== undefined) crowdBack(crowd, galaxy, REWIND_S);
     return;
@@ -1240,6 +1306,14 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     }
   } else if (INWARD.has(action) && roadIn(galaxy, gv, action === 'wheel-in' ? env.pointer : null, galaxy.clock * 1000)) return;
   starfieldplusEngine.action?.(galaxy, action, gv, env);
+  // CLEAR takes everything added away, and the crashes with it.
+  if (action === 'clear') {
+    const record = CRASHES_OF.get(galaxy);
+    if (record !== undefined) {
+      record.records.length = 0;
+      record.memory.clear();
+    }
+  }
 }
 
 /** Roman numerals for a planet's place round its sun, as the site names them (`TOVUM-29 III`). */
@@ -1355,6 +1429,221 @@ function cardOmega(state: OmegaState): unknown {
   return undefined;
 }
 
+/** What the camera looks at (X7): the system visited, the body or system whose card is open, the added body held. */
+function lookedAt(state: OmegaState, galaxy: StarState): string[] {
+  const keys: string[] = [];
+  if (galaxy.visit !== null) keys.push(systemKey(galaxy.visit.system));
+  const edit = state.edit;
+  if (edit !== null && edit !== undefined) {
+    if (edit.k >= 0) keys.push(systemKey(edit.k));
+    for (const body of edit.bound.values()) if (body.id !== undefined) keys.push(freeKey(body.id));
+  }
+  const held = state.held?.on;
+  if (held !== undefined && held.id !== undefined) keys.push(freeKey(held.id));
+  const hand = galaxy.sb.grab?.body;
+  if (hand !== null && hand !== undefined && hand.id !== undefined) keys.push(freeKey(hand.id));
+  return keys;
+}
+
+const marked: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** The numbers of the free bodies looked at. */
+function lookedIds(state: OmegaState, galaxy: StarState): number[] {
+  return lookedAt(state, galaxy).filter((k) => k.startsWith('f')).map((k) => Number(k.slice(1)));
+}
+
+/** CRASH MARKS (X2): after the galaxy's step, one frame of the scratch flight that finds the crashes to come; and the held body's line's end. */
+/** Galaxy seconds a real second now (the TIME knob, or the sim's own rate). */
+const rateOf = (galaxy: StarState, values: Values): number => (galaxy.simRate === undefined ? (values.time as number) : galaxy.simRate * 60);
+
+/** A mark clicked (X3): a coming crash, the camera flies to both and follows them in; a young past one plays again as a ghost; an old one is flown to. Motion off: nothing. */
+function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv): void {
+  const galaxy = state.galaxy;
+  if (galaxy === null || state.rung !== 'galaxy' || env.still === true) return;
+  const c = state.cands?.find((x) => x.key === key);
+  if (c === undefined) return;
+  state.ghost = undefined;
+  state.go = undefined;
+  const log = CRASHES_OF.get(galaxy);
+  const rec = c.soon || log === undefined ? undefined : log.records.find((r) => `c${r.n}` === key);
+  const ring = state.rewind;
+  if (rec !== undefined && log !== undefined && ring !== null && ring !== undefined && young(log, rec)) {
+    const snap = snapshotFor(ring.snaps, ring.last, ring.every, rec.ls, 3);
+    if (snap !== null) {
+      const gv = galaxyValues(state, values);
+      const dt = aimStep(galaxy, gv) * 2;
+      const hearts = heartsOf(galaxy);
+      state.ghost = newGhost(snap, rec, {
+        systems: galaxy.systems,
+        count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)),
+        shown: Math.round(gv.planets as number),
+        pull: gv.pull as number,
+        dt: Math.min(3 / 60, Math.max(1 / 240, dt > 0 ? dt : 1 / 120)),
+        t: rec.t,
+        edge: galaxy.sb.edge,
+        mostFree: galaxy.sb.mostFree ?? 400,
+        nextId: galaxy.sb.nextId ?? 1,
+        hearts,
+        stepper: makeLiveStepper({ hearts, quiet: true }),
+        random: () => 0.5,
+      });
+      return;
+    }
+  }
+  state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number);
+}
+
+/** After a galaxy step (X3): the ghost made on or played on, and the camera kept on its way to the crash. */
+function goStep(state: OmegaState, galaxy: StarState, gv: Values, values: Values, env: EngineEnv): void {
+  const ghost = state.ghost;
+  if (ghost !== undefined) {
+    if (ghost.state === 'making') {
+      stepGhostMaking(ghost, { systems: galaxy.systems, count: Math.min(galaxy.systems.length, Math.round(gv.systems as number)), shown: Math.round(gv.planets as number), pull: gv.pull as number, random: () => 0.5 }, 1, () => CYCLICAL_CLOCK.perf());
+    } else if (!stepGhost(ghost, 1 / 60)) state.ghost = undefined;
+    if (ghost.state === 'none') state.ghost = undefined;
+  }
+  const go = state.go;
+  if (go !== undefined && !stepGo(go, galaxy.sb, galaxy.systems, galaxy.camera, simTime(galaxy), 1 / 60, values.time as number, env.w)) {
+    state.go = undefined;
+    glideBack(galaxy);
+  } else if (go !== undefined) {
+    aimCamera(galaxy.camera);
+    galaxy.velocity = 0;
+  }
+}
+
+const ghosted: Projected = { sx: 0, sy: 0, depth: 0 };
+const ghostPoint = { x: 0, y: 0, z: 0 };
+
+/** The ghost's dots (X3): each body a single cell, faint (0.45 at most), every other cell skipped so it is dithered; no faces, no sparks. */
+function drawGhost(g: Ghost, galaxy: StarState, pixels: Uint32Array, palette: Palette, w: number, h: number): void {
+  if (g.state !== 'playing') return;
+  const strength = ghostStrength(g);
+  const white = dye(palette, 'white');
+  for (let i = 0; i < Math.min(g.bodies, GHOST_DOTS); i += 1) {
+    ghostAt(g, i, ghostPoint);
+    project(galaxy.camera, ghostPoint.x, ghostPoint.y, ghostPoint.z, w, h, ghosted);
+    if (ghosted.depth < NEAR_PLANE) continue;
+    const x = Math.floor(ghosted.sx);
+    const y = Math.floor(ghosted.sy);
+    if (x < 0 || x >= w || y < 0 || y >= h || (x + y) % 2 !== 0) continue;
+    const at = y * w + x;
+    pixels[at] = mix(pixels[at], white, strength);
+  }
+}
+
+function foreseeOmega(state: OmegaState, galaxy: StarState, gv: Values, crowd: ReturnType<typeof CROWD_OF.get>): void {
+  const fore: Foresight & { look?: Look } = (state.foresee ??= newForesight());
+  const log = CRASHES_OF.get(galaxy);
+  if (log === undefined) return dropForesight(fore);
+  const look = (fore.look ??= {
+    sb: galaxy.sb,
+    systems: galaxy.systems,
+    count: 0,
+    shown: 0,
+    pull: 0,
+    t: 0,
+    dt: 0,
+    crowdOn: false,
+    hearts: [],
+    looked: () => lookedIds(state, galaxy),
+    camera: galaxy.camera,
+    log,
+    clock: () => CYCLICAL_CLOCK.perf(),
+  });
+  look.sb = galaxy.sb;
+  look.systems = galaxy.systems;
+  look.count = Math.min(galaxy.systems.length, Math.round(gv.systems as number));
+  look.shown = Math.round(gv.planets as number);
+  look.pull = gv.pull as number;
+  look.t = simTime(galaxy);
+  look.dt = aimStep(galaxy, gv) * 2;
+  look.crowdOn = crowd?.on === true;
+  look.hearts = heartsOf(galaxy);
+  look.camera = galaxy.camera;
+  look.log = log;
+  look.rushing = galaxy.rushing;
+  stepForesight(fore, look);
+  const ap = state.aimPath;
+  state.aimIn = ap === undefined || ap === null ? undefined : ap.points * AIM_EVERY * aimStep(galaxy, gv);
+}
+
+/** The held body's line ends in a sun: a coming crash like the flight's (the same red x), at the line's last point. */
+function aimMark(state: OmegaState, galaxy: StarState, now: number): Candidate | null {
+  const ap = state.aimPath ?? null;
+  const body = ap?.body;
+  if (ap === null || body === null || body === undefined || ap.points === 0 || ap.hit < 0 || state.aimIn === undefined) return null;
+  const i = (ap.points - 1) * 3;
+  const id = body.id ?? -1;
+  return {
+    key: 'xaim',
+    soon: true,
+    weight: 0.85,
+    x: ap.path[i] + body.x - ap.from[0],
+    y: ap.path[i + 1] + body.y - ap.from[1],
+    z: ap.path[i + 2] + body.z - ap.from[2],
+    system: ap.hit,
+    who: [freeKey(id), systemKey(ap.hit)],
+    made: [],
+    t: now + state.aimIn,
+    words: ['THE BODY IN HAND', galaxy.systems[ap.hit]?.name ?? 'A SUN'],
+    fast: true,
+    outcome: 'swallowed',
+    n: 0,
+  };
+}
+
+/**
+ * CRASH MARKS (X1, X7; `Engine.marks`): what the page draws over the sky for the galaxy's crashes, each step while one is in
+ * view: where on the screen (in cells), how strong, who met, and how long ago, with the mode and the galaxy's time rate so the
+ * page can keep the hover's clock ticking between steps. Undefined: nothing new to send.
+ */
+function marksOmega(state: OmegaState): unknown {
+  const galaxy = state.galaxy;
+  const log = galaxy === null ? undefined : CRASHES_OF.get(galaxy);
+  const mode = state.crashes ?? 'smart';
+  if (galaxy === null || log === undefined || state.rung !== 'galaxy') {
+    if (state.marksSent === undefined || state.marksSent === mode + ':0') return undefined;
+    state.marksSent = mode + ':0';
+    return { mode, now: 0, rate: 1, marks: [] };
+  }
+  const real = CYCLICAL_CLOCK.perf();
+  const dt = state.marksAt === undefined ? 0 : Math.min(0.25, Math.max(0, (real - state.marksAt) / 1000));
+  state.marksAt = real;
+  const now = simTime(galaxy);
+  const crowds = new Map<number, number>();
+  const cands = log.records.map(candidateOf);
+  if (state.foresee !== undefined) cands.push(...comingOf(state.foresee, now));
+  const aimed = aimMark(state, galaxy, now);
+  if (aimed !== null) cands.push(aimed);
+  state.cands = cands;
+  const go = state.go;
+  if (go !== undefined && go.soon) for (const c of cands) if (c.key === go.key) go.t = c.t;
+  const shown = showOf(cands, {
+    mode,
+    now,
+    dt,
+    real,
+    crowd: (k) => {
+      let c = crowds.get(k);
+      if (c === undefined) crowds.set(k, (c = crowdOf(galaxy.sb, galaxy.systems, k)));
+      return c;
+    },
+    looked: lookedAt(state, galaxy),
+    memory: log.memory,
+  });
+  const marks: MarkOut[] = [];
+  for (const m of shown) {
+    project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
+    if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true });
+  }
+  const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
+  if (marks.length === 0 && state.marksSent === sent) return undefined;
+  state.marksSent = sent;
+  return { mode, now, rate: galaxy.simRate === undefined ? 1 : galaxy.simRate * 60, marks };
+}
+
 export const omegaEngine: Engine<OmegaState> = {
   keeps: true,
   id: 'cyclical',
@@ -1386,6 +1675,7 @@ export const omegaEngine: Engine<OmegaState> = {
     return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values)];
   },
   card: cardOmega,
+  marks: marksOmega,
   scene: (state) => {
     if (state.sceneDue !== true) return undefined;
     state.sceneDue = false;

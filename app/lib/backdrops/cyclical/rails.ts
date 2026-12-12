@@ -113,8 +113,11 @@ const wrapY = (y: number): number => ((y % H) + H) % H;
 const nearX = (d: number): number => d - W * Math.round(d / W);
 const nearY = (d: number): number => d - H * Math.round(d / H);
 
-/** A black hole of one cycle. `qx`, `qy` is where it sits in the ripples; `born` is when it appears (a share of the cycle). */
-export type Hole = { id: number; qx: number; qy: number; mass0: number; born: number; age: number; inherited: boolean };
+/**
+ * A black hole of one cycle. `qx`, `qy` is where it sits in the ripples; `born` is when it appears (a share of the cycle);
+ * `fall`, when what it pulls in starts to fall (its `born` before COSMOLOGY.md C6 moved that earlier: no swallow moved with it).
+ */
+export type Hole = { id: number; qx: number; qy: number; mass0: number; born: number; fall: number; age: number; inherited: boolean };
 
 type Birth = { id: number; x: number; y: number; life: number; mass0: number };
 
@@ -160,13 +163,16 @@ export function holesOf(u: number, n: number, spread: number): Hole[] {
         x += step.dx;
         y += step.dy;
       }
-      const random = seeded(hash(CYCLICAL_SEED, 6, birth.id, n));
+      const draw = seeded(hash(CYCLICAL_SEED, 6, birth.id, n))();
       out.push({
         id: birth.id,
         qx: wrapX(x),
         qy: wrapY(y),
         mass0: birth.mass0 * (1 + age),
-        born: age > 0 ? 0.22 + 0.06 * random() : 0.3 + 0.15 * random(),
+        // A carried hole is complete by 15 to 50 million years (`cosmology.ts`'s clock: f 0.2126 to 0.25), before any sun:
+        // DIRECT collapse, no star phase (COSMOLOGY.md C6). The same draw as before (0.22 + 0.06 x it), so their order holds.
+        born: age > 0 ? 0.2126 + 0.0374 * draw : 0.3 + 0.15 * draw,
+        fall: age > 0 ? 0.22 + 0.06 * draw : 0.3 + 0.15 * draw,
         age,
         inherited: age > 0,
       });
@@ -640,7 +646,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   };
   /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. */
   const when = (owner: number, distance: number, from: number, r: number): number => {
-    const start = Math.max(from, holes[owner].born + FALL);
+    const start = Math.max(from, holes[owner].fall + FALL);
     const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
     return start + (LAST_SWALLOW - start) * s;
   };
