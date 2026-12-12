@@ -96,8 +96,8 @@ function copyOfCosmos() {
 }
 
 /** HOME entered by OMEGA's own code at cycle `n`, 30% in: its dot, the galaxy (its systems) and its whole fated list. */
-function homeAt(n) {
-  clockBy = C.CYCLE_EPOCH + (n + 0.3) * CYCLE_MS - Date.now();
+function homeAt(n, share = 0.3) {
+  clockBy = C.CYCLE_EPOCH + (n + share) * CYCLE_MS - Date.now();
   const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 };
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
   const state = D.omegaEngine.init(env, v);
@@ -113,6 +113,20 @@ function homeAt(n) {
   return live === undefined ? null : { n, dot, systems: state.galaxy.systems, list: F.cappedOf(live.all, 60) };
 }
 
+/** Whether HOME's dot is free to roll into from two minutes before `at` (ms) to it: at some moments it is inside another. */
+const homeFreeAt = (at) => [120_000, 90_000, 60_000, 30_000, 0].every((before) => homeFreeOnce(at - before));
+
+function homeFreeOnce(at) {
+  clockBy = at - Date.now();
+  const env = { w: 228, h: 128, pointer: null, solids: [], random: Math.random, ground: 0 };
+  const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
+  const state = D.omegaEngine.init(env, v);
+  D.omegaEngine.step(state, v, env);
+  const { matter } = state.cosmos.cycle;
+  for (let i = 0; i < matter.n; i += 1) if (state.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) return true;
+  return false;
+}
+
 /** The three to film: a comet into a planet, a ring, a fall; each at least 12 minutes into its cycle (so a page loads before). */
 function choose() {
   const first = C.cycleAt(Date.now(), 60).n + 1;
@@ -123,7 +137,7 @@ function choose() {
     if (home === null) continue;
     for (const [kind, test] of Object.entries(want)) {
       if (found[kind] !== undefined) continue;
-      const e = home.list.find((x) => test(x) && x.at > 0.2 && x.at < 0.95);
+      const e = home.list.find((x) => test(x) && x.at > 0.2 && x.at < 0.95 && homeFreeAt(C.CYCLE_EPOCH + (n + x.at) * CYCLE_MS) && (homeAt(n, x.at - 2 / 60)?.list ?? []).some((y) => y.id === x.id));
       if (e !== undefined) found[kind] = { kind, n, event: e, target: F.targetWords(e, home.systems), at: C.CYCLE_EPOCH + (n + e.at) * CYCLE_MS };
     }
   }
@@ -159,6 +173,7 @@ function frameCost(pick) {
     const { matter } = state.cosmos.cycle;
     let dot = -1;
     for (let i = 0; i < matter.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1 && G.galaxySeed(state.cosmos.u, state.cosmos.n, matter, i) === G.HOME_SEED) dot = i;
+    if (dot < 0) throw new Error(`HOME's dot not found at ${new Date(ms).toISOString()} (cycle ${state.cosmos.n})`);
     D.dive(state, dot, v, env);
     for (let k = 0; k < 900 && state.rung !== 'galaxy'; k += 1) D.omegaEngine.step(state, v, env);
     return state;
@@ -296,6 +311,21 @@ async function film(browser, pick) {
     }
     say((await scale()) !== 'COSMOS', `into HOME: ${await words()} (${left().toFixed(0)} s before it)`);
     await page.mouse.move(WIDE / 2, TALL / 2);
+    // The page's own list, as it plays: at some moments it is not the one worked out here (HOME's galaxy as the page made it
+    // differs; a note for F1). The comet filmed is then the page's next one into a planet at least 50 s off.
+    if (pick.kind === 'comet') {
+      const w = await seen();
+      const now = Date.now() + clockBy;
+      const next = (w.list ?? [])
+        .filter((e) => e.kind === 'comet' && e.planet >= 0)
+        .map((e) => ({ e, ms: now + (e.at - w.s) * w.minutes * 60_000 }))
+        .filter((x) => x.ms - now > 50_000)
+        .sort((a, b) => a.ms - b.ms)[0];
+      if (next !== undefined && (next.e.target !== pick.target || Math.abs(next.ms - pick.at) > 2000)) {
+        console.log(`       the page's own list differs from the one worked out here: filming its next comet, ${next.e.target}, ${((next.ms - now) / 1000).toFixed(0)} s off`);
+        Object.assign(pick, { event: { ...pick.event, ...next.e }, at: next.ms, target: next.e.target });
+      } else if (next === undefined) console.log(`       the page's own list has no comet into a planet 50 s or more off (${(w.list ?? []).length} events)`);
+    }
     // (A ring's red mark is not read here: it is come into minutes early. The comet's and the fall's read theirs.)
     if (pick.kind !== 'ring') await until(45);
     const red = pick.kind === 'ring' ? { box: null, said: '', kind: '', count: 0 } : await mark();
@@ -431,13 +461,55 @@ async function film(browser, pick) {
       // 2026-12-12, "Yes, plain press": a FATED comet is taken as a sinking moon is; every other body still needs SHIFT). The
       // camera is on it from its mark's click; the hand is put a little ahead of it on its way and pressed as it arrives there.
       const got = await grab({ where: async () => on((await seen()).comet), ok: sky, shift: false, taken: async () => (await seen()).comet === null, end: 3 });
+      // "Stay on the comet" (Luke, 2026-12-12): what the drive sees about every 100 ms: the comet where it is drawn (cells), the
+      // hand (cells), the camera, whether the camera is on it.
+      const watch = async (ms, hand) => {
+        const out = [];
+        const t0 = Date.now();
+        while (Date.now() - t0 < ms) {
+          const now = await seen();
+          out.push({ t: (Date.now() - t0) / 1000, c: now.kept ?? null, hand: hand(), cam: now.cam ?? null, follow: now.follow === true });
+          await sleep(100);
+        }
+        return out;
+      };
+      // Screen speeds (cells a second) between looks both in sight, and the camera's most move from its first look.
+      const speeds = (list, get) => list.slice(1).flatMap((s, i) => (get(s) !== null && get(list[i]) !== null && s.t > list[i].t ? [Math.hypot(get(s).x - get(list[i]).x, get(s).y - get(list[i]).y) / (s.t - list[i].t)] : []));
+      const camMoved = (list) => {
+        const cams = list.map((s) => s.cam).filter((c) => c !== null);
+        return cams.length === 0 ? Infinity : Math.max(...cams.map((c) => Math.max(Math.hypot(c[0] - cams[0][0], c[1] - cams[0][1], c[2] - cams[0][2]), 1000 * Math.abs(c[3] - cams[0][3]), 1000 * Math.abs(c[4] - cams[0][4]))));
+      };
+      const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+      const words = (list) => (list.length === 0 ? 'none' : `median ${median(list).toFixed(1)}, most ${Math.max(...list).toFixed(1)}`);
       if (got !== null) {
+        let hand = { x: got.p.x / CELL, y: got.p.y / CELL };
+        const pulled = [];
         for (let k = 1; k <= 8; k += 1) {
           await page.mouse.move(got.p.x + k * 14, got.p.y - k * 10);
+          hand = { x: (got.p.x + k * 14) / CELL, y: (got.p.y - k * 10) / CELL };
           await sleep(60);
+          const now = await seen();
+          pulled.push({ t: k * 0.06, c: now.kept ?? null, hand, cam: now.cam ?? null, follow: now.follow === true });
         }
         await shot('comet-grabbed', [`a plain press (no SHIFT) on the comet ${left().toFixed(0)} s before; pulled aside, its guidance ended`]);
+        // Held 3 s with the hand still, then let go and watched 3 s.
+        const held = await watch(3000, () => hand);
         await page.mouse.up();
+        const freed = await watch(3000, () => hand);
+        await shot('comet-followed', ['"Stay on the comet": held 3 s, let go, 3 s on: the camera on it']);
+        const under = [...pulled.slice(2), ...held].filter((s) => s.c !== null).map((s) => Math.hypot(s.c.x - s.hand.x, s.c.y - s.hand.y));
+        const handPace = speeds([...pulled, ...held], (s) => s.hand);
+        const heldPace = speeds(held, (s) => s.c);
+        const freePace = speeds(freed, (s) => s.c);
+        const start = freed.find((s) => s.c !== null)?.c ?? null;
+        const wander = freed.filter((s) => s.c !== null && start !== null).map((s) => Math.hypot(s.c.x - start.x, s.c.y - start.y));
+        const inView = freed.filter((s) => s.c !== null && s.c.x > 0 && s.c.y > 0 && s.c.x < WIDE / CELL && s.c.y < TALL / CELL).length;
+        console.log(`       held: the camera moved ${camMoved([...pulled, ...held]).toExponential(1)} (units; turns in thousandths); the comet from the hand ${words(under)} cells; the hand ${words(handPace)}, the comet ${words(heldPace)} cells a second`);
+        console.log(`       let go: the camera ${freed.filter((s) => s.follow).length}/${freed.length} looks on it, the comet in view ${inView}/${freed.length}, ${words(freePace)} cells a second, at most ${wander.length === 0 ? 'n/a' : Math.max(...wander).toFixed(1)} cells from where it was let go`);
+        say(held.every((s) => s.follow) && camMoved([...pulled, ...held]) < 1e-3, `held, the camera stays put on the comet (moved ${camMoved([...pulled, ...held]).toExponential(1)}), and the hand's moves don't move the view`);
+        say(under.length >= 25 && median(under) <= 3 && Math.max(...under) <= 6, `held, the comet stays under the pointer: ${under.length} looks, ${words(under)} cells from it (the hand: ${words(handPace)} cells a second; the comet held still: ${words(heldPace)})`);
+        say(freed.filter((s) => s.follow).length >= freed.length * 0.9 && inView >= freed.length * 0.9, `let go, the camera stays on it: on ${freed.filter((s) => s.follow).length}/${freed.length} looks, in view ${inView}/${freed.length}`);
+        say(freePace.length >= 20 && median(freePace) <= 3 && wander.length > 0 && Math.max(...wander) <= 10, `let go, it keeps a steady place on the screen: ${words(freePace)} cells a second, at most ${wander.length === 0 ? 'n/a' : Math.max(...wander).toFixed(1)} cells from where it was let go`);
       }
       say(got !== null, `a plain press (no SHIFT) takes the comet, and it is turned aside: ${got !== null ? 'its guidance ended' : 'never taken'}`);
     } else if (pick.kind === 'ring') {

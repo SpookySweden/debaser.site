@@ -44,6 +44,11 @@ const PLANTS = {
   'late-reader-meets-it-beside-target': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      void COMET_LATE;'],
   'plain-press-misses-comet': [LIVE_TS, '  return Math.hypot(g.body.sx - x, g.body.sy - y) < Math.max(4, g.body.sr + 2);', '  return Math.hypot(g.body.sx - x, g.body.sy - y) < 0;'],
   'flight-not-on-comet': [LIVE_TS, ' ? null : `f${g.body.id}`;', ' ? null : null;'],
+  'follow-moves-while-held': [LIVE_TS, '    [f.vx, f.vy, f.vz] = [0, 0, 0];\n    [f.ox, f.oy, f.oz] = [f.x - b.x, f.y - b.y, f.z - b.z];\n    return;', '    [f.ox, f.oy, f.oz] = [f.x - b.x, f.y - b.y, f.z - b.z];'],
+  'follow-snaps': [LIVE_TS, '  const k = Math.min(1, (2 / FOLLOW_SETTLE) * dt);', '  const k = 1;'],
+  'follow-uncapped': [LIVE_TS, '  if (speed > most) [f.vx', '  if (speed > most * 99) [f.vx'],
+  'follow-lags': [LIVE_TS, '  f.vx += (ux + (b.x + f.ox - f.x - ux * dt) * gap - f.vx) * k;', '  f.vx += ((b.x + f.ox - f.x) * gap - f.vx) * k;'],
+  'follow-step-ahead': [LIVE_TS, '  f.vx += (ux + (b.x + f.ox - f.x - ux * dt) * gap - f.vx) * k;', '  f.vx += (ux + (b.x + f.ox - f.x) * gap - f.vx) * k;'],
   'press-takes-any-moon': [LIVE_TS, '  for (const b of live.state.bodies.values()) {\n    if (b.gone || sky.sb.how', '  for (const b of [...live.state.bodies.values(), ...live.events.filter((e) => e.kind === \'ring\').map((e) => ({ key: `${e.system}:${e.planet}:${e.moon}`, event: e, system: e.system, planet: e.planet, moon: e.moon, size: 1, gone: false }))]) {\n    if (b.gone || sky.sb.how'],
 };
 const plant = process.env.FATED_LIVE_PLANT;
@@ -218,6 +223,62 @@ for (const [rate, word] of [[0, 'TIME 0'], [1, 'TIME 1'], [-1, 'BACKWARDS'], [40
   ok(seen !== null && seen.on && !seen.off, `F3 press: a press 2 cells from the drawn comet is on it, one 10 cells off is not (${seen && `${seen.on} ${seen.off}`})`);
   ok(seen !== null && seen.key === seen.body && seen.other === null, `F3 follow: the flying comet is named by its loose body's key (${seen && seen.key}), another event's by none`);
   ok(run.struckAt !== null && !L.fatedCometAt(run.w.live, 100, 60) && L.fatedCometKey(run.w.live, run.e.id) === null, 'F3 press and follow: once it has struck there is no comet to press or follow');
+}
+// "Stay on the comet" (Luke, 2026-12-12): held, the camera does not move whatever the hand does; let go, it keeps its place
+// from the comet (so the comet keeps its place on the screen), eased up to the comet's speed with no swing past, never faster
+// than FOLLOW_MOST times the comet (plus FOLLOW_FLOOR).
+{
+  const dt = 1 / 60;
+  const pose = { x: 0, y: 0, z: -10, yaw: 0.3, pitch: -0.1 };
+  const b = { x: 0, y: 0, z: 0 };
+  const f = L.newFollow(7, pose, b);
+  let still = 0;
+  for (let i = 0; i < 180; i += 1) {
+    // The hand shakes it about (up to 3 units a frame).
+    [b.x, b.y] = [3 * Math.sin(i * 0.7), 2 * Math.cos(i * 1.3)];
+    L.followStep(f, b, true, dt);
+    still = Math.max(still, Math.hypot(f.x - pose.x, f.y - pose.y, f.z - pose.z));
+  }
+  ok(still === 0 && f.yaw === pose.yaw && f.pitch === pose.pitch, `Stay on the comet: held 3 s and shaken, the camera never moves (${still})`);
+  const off = [f.ox, f.oy, f.oz];
+  ok(Math.hypot(off[0] - (pose.x - b.x), off[1] - (pose.y - b.y), off[2] - (pose.z - b.z)) < 1e-9, 'Stay on the comet: let go, the place kept from the comet is where the hand left it');
+  // Let go, thrown at 20 units a second.
+  const v = [20, -6, 4];
+  let most = 0;
+  let worst = 0;
+  let last = Infinity;
+  let past = 0;
+  let jerk = 0;
+  let was = 0;
+  for (let i = 0; i < 300; i += 1) {
+    [b.x, b.y, b.z] = [b.x + v[0] * dt, b.y + v[1] * dt, b.z + v[2] * dt];
+    L.followStep(f, b, false, dt);
+    const gap = Math.hypot(b.x + off[0] - f.x, b.y + off[1] - f.y, b.z + off[2] - f.z);
+    const speed = Math.hypot(f.vx, f.vy, f.vz);
+    most = Math.max(most, speed);
+    jerk = Math.max(jerk, Math.abs(speed - was) / dt);
+    was = speed;
+    worst = Math.max(worst, gap);
+    if (i > 30 && gap > last + 1e-9) past += 1;
+    last = gap;
+  }
+  const end = Math.hypot(b.x + off[0] - f.x, b.y + off[1] - f.y, b.z + off[2] - f.z);
+  const vb = Math.hypot(...v);
+  ok(end < 0.01, `Stay on the comet: 5 s after the throw the camera is back at its place from the comet (${end.toFixed(4)} units off)`);
+  ok(worst < vb * 0.6, `Stay on the comet: it never falls more than ${(vb * 0.6).toFixed(1)} units behind (${worst.toFixed(2)})`);
+  ok(past === 0, `Stay on the comet: once it is catching up it never swings past and back (${past} frames widening)`);
+  ok(most <= L.FOLLOW_MOST * vb + L.FOLLOW_FLOOR + 1e-9 && most > vb, `Stay on the comet: its speed is capped (${most.toFixed(1)} <= ${(L.FOLLOW_MOST * vb + L.FOLLOW_FLOOR).toFixed(1)})`);
+  // (A snap to the comet's speed would be 60 times it a second; settled over FOLLOW_SETTLE it is 2/FOLLOW_SETTLE times.)
+  ok(jerk < vb * 12, `Stay on the comet: its speed rises smoothly from still (at most ${jerk.toFixed(0)} units a second, a second)`);
+  // A comet that has stopped with the camera 30 units off its place (a jump): the camera goes back no faster than FOLLOW_FLOOR.
+  const g = L.newFollow(8, { x: 30, y: 0, z: -10, yaw: 0, pitch: 0 }, { x: 0, y: 0, z: 0 });
+  [g.ox, g.oy, g.oz] = [0, 0, -10];
+  let quick = 0;
+  for (let i = 0; i < 120; i += 1) {
+    L.followStep(g, { x: 0, y: 0, z: 0 }, false, dt);
+    quick = Math.max(quick, Math.hypot(g.vx, g.vy, g.vz));
+  }
+  ok(quick <= L.FOLLOW_FLOOR + 1e-9 && quick > L.FOLLOW_FLOOR * 0.9, `Stay on the comet: a camera far off its place goes back at no more than ${L.FOLLOW_FLOOR} units a second over the comet's own (${quick.toFixed(2)})`);
 }
 // Stopped (1): grabbed 20 s before, let go pointing away.
 {

@@ -34,6 +34,7 @@ const PLANTS = {
   'no-cap': [path.join(OUT, 'cyclical/fated.ts'), 'if (out.length === 0 || e.at - out[out.length - 1].at >= gap) out.push(e);', 'out.push(e);'],
   'cap-not-renewed': [LIVE_TS, 'if (minutes !== live.cappedFor) [live.events', 'if (Number.isNaN(live.cappedFor)) [live.events'],
   'no-lasting-weight': [LIVE_TS, ": e.kind === 'ring' ? 0.6 : 0.8);", ": e.kind === 'ring' ? 0.3 : 0.5);"],
+  'red-by-table-weight': [LIVE_TS, '(coming ? FATED_COMING_WEIGHT : fatedWeight(e))', 'fatedWeight(e)'],
 };
 const plant = process.env.FATED_MARKS_PLANT;
 
@@ -85,6 +86,16 @@ const MINUTES = 60;
 const W = 320;
 const H = 200;
 const FATE = { ignite: 0, tau: 0.9, swallow: Number.NaN };
+// The cycle: the first from 3 whose list (as it plays at CYCLE 60) is full and has a fall (each event its own stream since
+// 2026-12-12, so the list for a cycle is not the one it was).
+const CYCLE_N = (() => {
+  const systems = U.makeUniverse(4242).slice(0, 320);
+  for (let n = 3; n < 60; n += 1) {
+    const played = F.cappedOf(F.fatedOf(4242, n, 'giant', systems, FATE), MINUTES);
+    if (played.length > 12 && played.some((e) => e.kind === 'fall')) return n;
+  }
+  return 3;
+})();
 const memoryStore = (list = []) => ({ list, load: (done) => done([...list]), save: (more) => list.push(...more) });
 
 /** A giant galaxy of 320 systems with its fate, its clock at share `s` (the galaxy's own time `t`), stepped once with nobody in sight. */
@@ -92,8 +103,8 @@ function galaxyAt(s, { t = 500, store = memoryStore(), before } = {}) {
   const systems = U.makeUniverse(4242).slice(0, 320);
   const sb = P.newSandbox();
   const sky = { systems, sb, time: () => t };
-  const events = F.fatedOf(4242, 3, 'giant', systems, FATE);
-  const live = L.newFatedLive(4242, 3, events, systems, store);
+  const events = F.fatedOf(4242, CYCLE_N, 'giant', systems, FATE);
+  const live = L.newFatedLive(4242, CYCLE_N, events, systems, store);
   before?.(live);
   L.fatedStep(live, sky, s, MINUTES, { near: () => false, pointer: null, camera: U.newCamera(), w: W, h: H, random: U.seeded(3) });
   return { systems, sb, sky, events, live, t };
@@ -179,6 +190,16 @@ const next = events0.filter((e) => e.at > S);
 {
   const e = (kind, fast) => ({ kind, fast });
   ok(L.fatedWeight(e('comet', false)) === 0.3 && Math.abs(L.fatedWeight(e('comet', true)) - 0.45) < 1e-12 && L.fatedWeight(e('ring', false)) === 0.6 && L.fatedWeight(e('fall', false)) === 0.8, 'weights: a comet 0.3 (fast 0.45), a ring 0.6, a fall 0.8 (a lasting change 0.3 more)');
+  // Every red one shows under X7 SMART, however busy its place (drive 28: a slow comet 43 s off in a system crowded 0.39 had
+  // none); a past one in the busiest place gives way, as X7's own do.
+  const X = loadTs(path.join(OUT, 'cyclical/crash-log.ts'));
+  const cand = (key, kind, soon, system) => ({ key, soon, weight: L.fatedMarkWeight(e(kind, false), soon), x: 0, y: 0, z: 0, system, who: [key, `s${system}`], made: [], t: 0, words: ['FATED', 'X'], fast: false, outcome: 'merged', n: 0 });
+  const cands = [cand('fated:a', 'comet', true, 0), cand('fated:b', 'ring', true, 1), cand('fated:c', 'comet', false, 2)]; // (X7 keeps its room of one a system in the busiest places)
+  for (const crowd of [0, 0.39, 1]) {
+    const shown = X.showOf(cands, { mode: 'smart', now: 0, dt: 1, real: 0, crowd: () => crowd, looked: [], memory: new Map() }).map((m) => m.key);
+    ok(shown.includes('fated:a') && shown.includes('fated:b'), `SMART, a place crowded ${crowd}: every red FATED mark shows (${shown.join(', ') || 'none'})`);
+    if (crowd === 1) ok(!shown.includes('fated:c'), 'and a past slow comet there gives way');
+  }
   const f = { what: 'A COMET INTO TOVUM-29 III', left: 252, stopped: -1 };
   ok(M.fatedWords(f, 0).join(' / ') === 'FATED · IN 4:12 (252 DAYS) / A COMET INTO TOVUM-29 III', `words: ${M.fatedWords(f, 0).join(' / ')}`);
   ok(M.fatedWords(f, 2)[0] === 'FATED · IN 4:10 (250 DAYS)', `ticking on: ${M.fatedWords(f, 2)[0]}`);
@@ -188,7 +209,7 @@ const next = events0.filter((e) => e.at > S);
 
 // The cap: never nearer than two minutes of the clock apart, at any CYCLE; the same for every reader at that CYCLE.
 {
-  const all = F.fatedOf(4242, 3, 'giant', U.makeUniverse(4242).slice(0, 320), FATE);
+  const all = F.fatedOf(4242, CYCLE_N, 'giant', U.makeUniverse(4242).slice(0, 320), FATE);
   for (const minutes of [10, 20, 60]) {
     const kept = F.cappedOf(all, minutes);
     const gaps = kept.slice(1).map((e, i) => (e.at - kept[i].at) * minutes);

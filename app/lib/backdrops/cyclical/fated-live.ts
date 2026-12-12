@@ -271,6 +271,47 @@ export function fatedCometKey(live: FatedLive, id: string): string | null {
   return g === null || g.ended || !g.body.alive || g.event.id !== id ? null : `f${g.body.id}`;
 }
 
+/**
+ * "Stay on the comet" (Luke, 2026-12-12): the camera on a FATED comet taken by hand. While the hand holds it the camera holds
+ * still (the comet stays under the pointer, and nothing the hand does moves the view); let go, the camera keeps where it was
+ * from the comet (so the comet keeps its place on the screen), its speed eased up to the comet's, critically damped (no
+ * swing past), never more than FOLLOW_MOST times the comet's own speed (plus FOLLOW_FLOOR units a second).
+ */
+export type Follow = { id: number; x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vy: number; vz: number; ox: number; oy: number; oz: number; bx: number; by: number; bz: number };
+/** Seconds the follow takes to settle on the comet's speed and place. */
+export const FOLLOW_SETTLE = 0.2;
+export const FOLLOW_MOST = 1.5;
+export const FOLLOW_FLOOR = 5;
+
+/** A follow begun on body `b` from the camera's pose. */
+export const newFollow = (id: number, pose: { x: number; y: number; z: number; yaw: number; pitch: number }, b: { x: number; y: number; z: number }): Follow =>
+  ({ id, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch, vx: 0, vy: 0, vz: 0, ox: pose.x - b.x, oy: pose.y - b.y, oz: pose.z - b.z, bx: b.x, by: b.y, bz: b.z });
+
+/** One step (`dt` real seconds) of a follow, the comet at `b` and `held` whether the hand has it. The look (yaw, pitch) is never turned. */
+export function followStep(f: Follow, b: { x: number; y: number; z: number }, held: boolean, dt: number): void {
+  const [ux, uy, uz] = dt > 0 ? [(b.x - f.bx) / dt, (b.y - f.by) / dt, (b.z - f.bz) / dt] : [0, 0, 0];
+  [f.bx, f.by, f.bz] = [b.x, b.y, b.z];
+  if (held) {
+    // Held: the camera stays put, and the place kept from the comet is where the hand has it now.
+    [f.vx, f.vy, f.vz] = [0, 0, 0];
+    [f.ox, f.oy, f.oz] = [f.x - b.x, f.y - b.y, f.z - b.z];
+    return;
+  }
+  // Critically damped: the speed eased toward the comet's plus the gap closed (rate 2/T, the gap at 1/(2T)); the gap as it
+  // will be after this step's move at the comet's speed, so a camera caught up sits on its place, not a step ahead of it.
+  const k = Math.min(1, (2 / FOLLOW_SETTLE) * dt);
+  const gap = 1 / (2 * FOLLOW_SETTLE);
+  f.vx += (ux + (b.x + f.ox - f.x - ux * dt) * gap - f.vx) * k;
+  f.vy += (uy + (b.y + f.oy - f.y - uy * dt) * gap - f.vy) * k;
+  f.vz += (uz + (b.z + f.oz - f.z - uz * dt) * gap - f.vz) * k;
+  const most = FOLLOW_MOST * Math.hypot(ux, uy, uz) + FOLLOW_FLOOR;
+  const speed = Math.hypot(f.vx, f.vy, f.vz);
+  if (speed > most) [f.vx, f.vy, f.vz] = [(f.vx * most) / speed, (f.vy * most) / speed, (f.vz * most) / speed];
+  f.x += f.vx * dt;
+  f.y += f.vy * dt;
+  f.z += f.vz * dt;
+}
+
 /** A place on the screen (cells), null when behind the camera. */
 type Seen = { x: number; y: number } | null;
 const seenOf = (p: Vec, camera: Camera, w: number, h: number): Seen => {
@@ -295,8 +336,7 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
     bodies.push({ id: b.event.id, key: b.key, kind: b.event.kind, at: seenOf(at, camera, w, h), parent: seenOf(centre, camera, w, h), reach, front: near < where.depth, whole: sky.sb.how[b.system] === WHOLE, size: b.size });
   }
   return {
-    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },
-    bodies,
+    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },    bodies,
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,
@@ -516,6 +556,14 @@ export type FatedMark = { event: FatedEvent; x: number; y: number; z: number; le
 
 /** How much of a crash each is (X7's weight; a lasting change counts 0.3 more): a comet 0.3 (0.45 fast), a ring 0.6, a fall 0.8. */
 export const fatedWeight = (e: FatedEvent): number => (e.kind === 'comet' ? 0.3 + (e.fast ? 0.15 : 0) : e.kind === 'ring' ? 0.6 : 0.8);
+/**
+ * A coming FATED mark's weight (2026-12-12, drive 28: a slow comet 43 s off, 0.3 in a system crowded 0.39, fell under X7
+ * SMART's floor of 0.8 x crowding and had no red mark, while the next one, 4 minutes off in a quieter place, had one; the
+ * design's red marks are every one within 10 minutes): above any floor SMART sets (0.8 at most), as the body in hand's is.
+ * A past one keeps its table weight and gives way where it is busy.
+ */
+export const FATED_COMING_WEIGHT = 0.85;
+export const fatedMarkWeight = (e: FatedEvent, coming: boolean): number => (coming ? FATED_COMING_WEIGHT : fatedWeight(e));
 
 /** Past marks kept (the latest), and how far ahead a red one shows (minutes of the clock). */
 export const MARKS_PAST = 8;

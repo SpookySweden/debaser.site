@@ -98,7 +98,8 @@ const planetKey = (k: number, p: number): string => `${k}:${p}`;
  */
 export function fatedOf(seed: number, n: number, kind: KindId, systems: readonly StarSystem[], fate: Fate, home = false): FatedEvent[] {
   if (!FATED.on || systems.length === 0) return [];
-  const random = seeded(((seed * 2654435761) ^ Math.imul(n + 1, 40503) ^ 0x5fa7ed) >>> 0);
+  const base = ((seed * 2654435761) ^ Math.imul(n + 1, 40503) ^ 0x5fa7ed) >>> 0;
+  const random = seeded(base);
   const rate = PER_CYCLE[home ? 'home' : kind];
   const stretches = stretchesOf(fate, home);
   const weighed = stretches.reduce((t, [a, b, thick]) => t + (b - a) * thick, 0);
@@ -112,6 +113,9 @@ export function fatedOf(seed: number, n: number, kind: KindId, systems: readonly
   let falls = 0;
   const free = (key: string, at: number): boolean => !taken.has(key) && Math.abs(at - (last.get(key) ?? -Infinity)) >= APART;
   for (let i = 0; i < count; i += 1) {
+    // Each event draws from its own seeded stream (F1, 2026-12-12): one event dealt differently (HOME's fading stretch is
+    // its dot's, so a reader at another DETAIL can have a fall where another has a comet) never reshuffles the rest.
+    const random = seeded((base ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
     // Where along the weighed stretches, then back to the cycle.
     let w = ((i + random()) / count) * weighed;
     let at = 0;
