@@ -2,7 +2,7 @@ import type { Values } from '../knobs';
 import { GONE } from '../starfieldplus/powers';
 import { endPitchOf, farEnd, outwards, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { heartStep, keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { aimCamera, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
+import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
  * THE ROAD (OMEGA-STRUCTURE's DIVE.md, parts 1 and 2; Luke, 2026-12-11: "you pick a spot and you really feel yourself going to
@@ -90,10 +90,10 @@ export function turnCamera(galaxy: StarState): void {
   const off = offAt(visit, away);
   // From where it is drawn now (through the camera as turned so far) to its spot as `kept` grows: put there at once, the first
   // frame `kept` was above 0 turned the view by as much as the pointer was off it (90 degrees, rolling out from a planet; Luke,
-  // 2026-12-12: "i need the scale to be entirely retained"). Behind the camera or level with it, it has no spot now: as before.
+  // 2026-12-12: "i need the scale to be entirely retained"). Behind the camera or level with it (under NEAR_PLANE, as project has it), it has no spot now: as before.
   let [wantX, wantY] = [aim.x + off.x * kept, aim.y + off.y * kept];
   const ahead = dx * camera.fx + dy * camera.fy + dz * camera.fz;
-  if (ahead > 0) {
+  if (ahead > NEAR_PLANE) {
     const nowX = w / 2 + ((dx * camera.rx + dy * camera.ry + dz * camera.rz) / ahead) * camera.focal;
     const nowY = h / 2 - ((dx * camera.ux + dy * camera.uy + dz * camera.uz) / ahead) * camera.focal;
     [wantX, wantY] = [nowX + (wantX - nowX) * kept, nowY + (wantY - nowY) * kept];
