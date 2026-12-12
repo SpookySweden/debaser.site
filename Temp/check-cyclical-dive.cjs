@@ -1747,28 +1747,43 @@ const rolledOut = (state, values, env, most = 80) => {
   const galaxy = state.galaxy;
   const sb = galaxy.sb;
   const sys = galaxy.systems;
-  let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
-  // Its outermost planet (the inner ones can fall into the grown, heavier sun).
-  const p = sys[k].planets.length - 1;
-  const pid = `s${k}p${p}`;
-  // The sun grew on its rails (as by a swallowing): half again as heavy.
-  sb.grown[k] = 1.5;
-  ST.goTo(galaxy, k, O.galaxyValues(state, v), p);
-  for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+  // The systems nearest the galaxy's middle, with two planets or more, tried in turn: one whose outermost planet (the inner
+  // ones can fall into the grown, heavier sun) is drawn where a press finds it (one near the heart can sit behind the hole's
+  // disc, which is not there to point at).
+  const near = [];
+  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if (sys[j].planets.length >= 2) near.push(j);
+  near.sort((a, b) => Math.hypot(sys[a].x, sys[a].y, sys[a].z) - Math.hypot(sys[b].x, sys[b].y, sys[b].z));
   const px = new Uint32Array(w * h);
-  engine.render(state, v, px, palette, env);
+  let k = -1;
+  let p = -1;
   let planetAt = null;
-  for (let y = 0; y < h && planetAt === null; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const hit = ST.bodyUnder(galaxy, x, y);
-      if (hit !== null && hit[0] === k && hit[1] === p) {
-        planetAt = { x, y };
-        break;
+  const tried = [];
+  for (const j of near.slice(0, 8)) {
+    const q = sys[j].planets.length - 1;
+    // The sun grew on its rails (as by a swallowing): half again as heavy.
+    sb.grown[j] = 1.5;
+    ST.goTo(galaxy, j, O.galaxyValues(state, v), q);
+    for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+    engine.render(state, v, px, palette, env);
+    for (let y = 0; y < h && planetAt === null; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const hit = ST.bodyUnder(galaxy, x, y);
+        if (hit !== null && hit[0] === j && hit[1] === q) {
+          planetAt = { x, y };
+          break;
+        }
       }
     }
+    tried.push(`s${j}p${q}`);
+    if (planetAt !== null && galaxy.visit?.system === j && galaxy.visit?.planet === q) {
+      [k, p] = [j, q];
+      break;
+    }
+    planetAt = null;
+    sb.grown[j] = 1;
   }
-  ok(galaxy.visit?.planet === p && planetAt !== null, `the visit is on ${pid}, drawn`);
+  const pid = `s${k}p${p}`;
+  ok(k >= 0 && planetAt !== null, `the visit is on ${pid}, drawn (tried ${tried.join(', ')})`);
   engine.press(state, planetAt.x, planetAt.y, v, env, false);
   const live = state.edit;
   ok(live?.id === pid, `a press on it opens its card (${pid})`);
