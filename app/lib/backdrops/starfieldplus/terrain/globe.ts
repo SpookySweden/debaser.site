@@ -154,6 +154,8 @@ export type GlobeView = {
   /** Its turn about its axis (radians) and how far the axis leans across the screen. */
   spin: number;
   tilt: number;
+  /** TURNS (turns.ts): the facing frame to the planet's own, made from its true axis and turning; in place of `spin` and `tilt`. */
+  frame?: ArrayLike<number>;
   /** Its own colour (as the sky draws it) and its sun's. */
   colour: number;
   sun: number;
@@ -863,7 +865,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const dusk = air.dusk;
 
   const { cx, cy, r } = v;
-  frameOf(v.spin, v.tilt);
+  if (v.frame !== undefined) M.set(v.frame);
+  else frameOf(v.spin, v.tilt);
   // T3d, THROUGH A CAMERA: its basis brought from the planet's frame into the facing frame (by M's transpose), so every ray
   // below is the disc's own arithmetic from wherever the camera is. The land turns with the planet for free: the basis is
   // tied to the ground, M to the planet's turn.

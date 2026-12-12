@@ -5,6 +5,7 @@ import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
+import { equatorOf, planetFrame, rollOf as poleRoll, turnBody } from './turns';
 import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
 import { sunBurn, sunEdge, type Cover } from './suns';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
@@ -19,7 +20,6 @@ import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
   CAMERA_FROM,
   awayOf,
-  globeFrame,
   cameraBasis,
   cameraClimb,
   cameraDrag,
@@ -714,15 +714,24 @@ const GROUND_DAY = 600;
  * speed is the sun's round of its sky (its own turning with its year's taken off or added), or the stars' if that is
  * quicker. Never slower than TERRAIN's own ease.
  */
-function slowing(face: TerrainView['face'], planet: Planet): number {
-  const tilt = tiltOfPlanet(planet.tone);
-  const [x0, ax, , y0, ay, , z0, az] = planetTurn(face, 0, tilt);
-  const [x1, , , y1, , , z1] = planetTurn(face, 0.01, tilt);
-  const turning = Math.sign(ax * (y0 * z1 - z0 * y1) + ay * (z0 * x1 - x0 * z1) + az * (x0 * y1 - y0 * x1)) * PLANET_SPIN;
+function slowing(face: TerrainView['face'], state: StarState, k: number, p: number): number {
+  const planet = state.systems[k].planets[p];
+  // TURNS (T6): its own turning, signed, and its own day at the floor: GROUND_DAY for a world of the middle day of its kind,
+  // longer for a slower one (to 2.5 times), shorter for a faster (to half).
+  const body = turnBody(state.systems, k, p);
+  const rate = body === undefined ? PLANET_SPIN : body.locked === true ? planet.n : Math.abs(body.spin);
+  const [x0, ax, , y0, ay, , z0, az] = [...planetTurn(face, state, k, p)];
+  const [x1, , , y1, , , z1] = planetTurn(face, state, k, p, 0.5 / Math.max(1e-4, rate));
+  const turning = Math.sign(ax * (y0 * z1 - z0 * y1) + ay * (z0 * x1 - x0 * z1) + az * (x0 * y1 - y0 * x1)) * rate;
   const year = Math.sign(ax * (planet.py * planet.qz - planet.pz * planet.qy) + ay * (planet.pz * planet.qx - planet.px * planet.qz) + az * (planet.px * planet.qy - planet.py * planet.qx)) * planet.n;
-  const day = (Math.PI * 2) / Math.max(PLANET_SPIN, Math.abs(turning - year));
-  return Math.min(1, Math.max(0, Math.log(day / GROUND_DAY) / Math.log(timeEase(1 + TERRAIN_FLOOR))));
+  const day = (Math.PI * 2) / Math.max(1e-6, Math.abs(turning - year));
+  const middle = (Math.PI * 2) / (body?.kind === 'gas' ? GAS_TURN : ROCK_TURN);
+  const floor = GROUND_DAY * Math.min(2.5, Math.max(0.5, day / middle));
+  return Math.min(1, Math.max(0, Math.log(day / floor) / Math.log(timeEase(1 + TERRAIN_FLOOR))));
 }
+/** TURNS (T6): the middle turning of a gas world and of a rocky one (bodies.ts's ranges), radians a second. */
+const GAS_TURN = 0.245;
+const ROCK_TURN = 0.09;
 
 /** R7: where the orbits are in time: `t` (as before) unless the state runs a sim rate of its own, then `simT`. */
 export const simTime = (state: StarState): number => (state.simRate === undefined ? state.t : state.simT);
@@ -895,8 +904,6 @@ const TERRAIN_KEY_NOTCHES = 2;
 
 const newBasis = (): CameraBasis => ({ px: 0, py: 0, pz: 0, rx: 1, ry: 0, rz: 0, dx: 0, dy: 1, dz: 0, fx: 0, fy: 0, fz: 1 });
 
-/** A planet's axis lean as the sky draws it (the same as the body list's `tilt`). */
-const tiltOfPlanet = (tone: number): number => (((tone * 53.3) % 1) - 0.5) * 0.9;
 
 /**
  * The planet's turn now: its frame into the sky's (row-major 3 x 3), from the held facing frame and its spin and lean as
@@ -904,8 +911,9 @@ const tiltOfPlanet = (tone: number): number => (((tone * 53.3) % 1) - 0.5) * 0.9
  */
 const PLANET_M = new Float64Array(9);
 const PLANET_TURN = new Float64Array(9);
-function planetTurn(face: TerrainView['face'], spin: number, tilt: number): Float64Array {
-  globeFrame(spin, tilt, PLANET_M);
+function planetTurn(face: TerrainView['face'], state: StarState, k: number, p: number, ahead = 0): Float64Array {
+  // TURNS (T1): the world's own axis, fixed among the stars, and how far it has turned (turns.ts), not the hand-over's lean.
+  planetFrame(PLANET_M, 0, state.systems, k, p, worldClock(state) + ahead, simTime(state) + ahead, face, PLANET_SPIN);
   // The facing frame's axes in the sky: x right, y DOWN, z away.
   const axes = [face.rx, -face.ux, face.fx, face.ry, -face.uy, face.fy, face.rz, -face.uz, face.fz];
   // sky <- facing <- planet: axes * transpose(M).
@@ -1875,15 +1883,14 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const { camera } = state;
   facingFrame(camera, target.x, target.y, target.z);
   const held = { ...face };
-  const planet = state.systems[visit.system].planets[visit.planet];
-  const m = planetTurn(held, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone));
+  const m = planetTurn(held, state, visit.system, visit.planet);
   const out = [camera.x - target.x, camera.y - target.y, camera.z - target.z];
   const length = Math.hypot(out[0], out[1], out[2]) || 1;
   const dir = toPlanet(m, out[0] / length, out[1] / length, out[2] / length);
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
-  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, planet) };
+  visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, state, visit.system, visit.planet) };
   if (visit.aside !== undefined) {
     visit.terrain.sun = sunOver(state, visit.terrain);
     visit.terrain.late = Math.max(0, angleOf(c.g, visit.terrain.sun) - DAY_ASIDE);
@@ -1903,7 +1910,7 @@ function sunOver(state: StarState, terrain: TerrainView): [number, number, numbe
   const planet = state.systems[terrain.system].planets[terrain.planet];
   placeOnOrbit(planet, simTime(state), sunward);
   const out = -Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
-  return toPlanet(planetTurn(terrain.face, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone)), sunward.x / out, sunward.y / out, sunward.z / out);
+  return toPlanet(planetTurn(terrain.face, state, terrain.system, terrain.planet), sunward.x / out, sunward.y / out, sunward.z / out);
 }
 
 /** How fast the terrain camera goes round to the day on the way down, in radians a second. */
@@ -1986,10 +1993,9 @@ function terrainUV(state: StarState, x: number, y: number): [number, number] {
 /** H2: the scene camera (stars, the other bodies, the sun) put where the terrain camera is, turned with the planet. */
 function placeFromTerrain(state: StarState, visit: Visit, terrain: TerrainView, target: Vec, radius: number): void {
   const { camera } = state;
-  const planet = state.systems[visit.system].planets[visit.planet];
   cameraBasis(terrain.c, terrain.basis);
   turnAside(terrain.basis, lookAside(state));
-  const sky = worldBasis(terrain.basis, planetTurn(terrain.face, worldClock(state) * PLANET_SPIN, tiltOfPlanet(planet.tone)), terrain.sky);
+  const sky = worldBasis(terrain.basis, planetTurn(terrain.face, state, visit.system, visit.planet), terrain.sky);
   camera.x = target.x + sky.px * radius;
   camera.y = target.y + sky.py * radius;
   camera.z = target.z + sky.pz * radius;
@@ -2717,6 +2723,9 @@ const scratch = {
   /** Close up (`./closeup.ts`): stripes on a big planet (0: patches instead), their tilt, and which one it is for its own turn. */
   bands: new Uint8Array(MOST_DRAWN),
   tilt: new Float32Array(MOST_DRAWN),
+  /** TURNS (turns.ts): a planet's own frame (9 numbers each: facing to planet, as globeFrame's) and how far it has turned. */
+  frame: new Float64Array(MOST_DRAWN * 9),
+  spun: new Float64Array(MOST_DRAWN),
   air: new Float32Array(MOST_DRAWN),
   cap: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
@@ -3681,7 +3690,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
       s.which[drawn] = k * 16 + p + 1;
       s.bands[drawn] = planet.radius > 0.36 ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
-      s.tilt[drawn] = (((planet.tone * 53.3) % 1) - 0.5) * 0.9;
+      // TURNS (T1): its own axis and turning (turns.ts), in the frame its light is in; the lean across the screen from it.
+      s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, worldClock(state), simTime(state), away < LIMB_FROM ? face : camera, PLANET_SPIN);
+      s.tilt[drawn] = poleRoll(s.frame, drawn * 9);
       s.air[drawn] = airOf(planet.radius, planet.tone);
       s.system[drawn] = k;
       s.wx[drawn] = px;
@@ -3959,6 +3970,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         ? rungOf(state.rungs, -0.5 - s.which[n] /* the half-steps between the air sky's keys */, state.clock, still, (was) => (over(was < 0 ? null : was > 0, descentOf(1 + (followedAway - 1) / ah), GROUND_FROM) ? 1 : 0))
         : null;
     const groundPart = groundRung === null ? 0 : groundRung.rung === 1 ? rippleOf(groundRung, state.clock) : groundRung.from === 1 ? 1 - rippleOf(groundRung, state.clock) : 0;
+    // TURNS (turns.ts): a planet on its rails has its own frame and turning; a moon or a loose body turns as before.
+    const own = s.kind[n] === 1 && s.system[n] >= 0;
+    const frame = own ? s.frame.subarray(n * 9, n * 9 + 9) : undefined;
+    const spun = own ? s.spun[n] : worldClock(state) * PLANET_SPIN;
     const drawPlanet = (close: boolean) => {
       if (ring >= 0 && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
@@ -3977,8 +3992,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           lx: s.lx[n],
           ly: s.ly[n],
           lz: s.lz[n],
-          spin: worldClock(state) * PLANET_SPIN,
+          spin: spun,
           tilt: s.tilt[n],
+          frame,
           colour: s.colour[n],
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, palette, terrainNow.face) : {}),
           sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n]),
@@ -3989,19 +4005,19 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
       } else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], worldClock(state) * PLANET_SPIN, s.which[n], white, s.air[n], s.cap[n]);
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame);
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
           // THE 7a SWEEP, B5: the ground first, so it still finds bandedDisc's night cells (texture first, they were recoloured
           // and the ground drew them as lit day: a flash of day on the night side through every ripple); the texture then
           // takes only the night cells the ground has not reached.
-          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: worldClock(state) * PLANET_SPIN, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
-          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], worldClock(state) * PLANET_SPIN, s.which[n], white);
+          if (groundPart > 0) groundView(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, { colour: s.colour[n], night: s.night[n], which: s.which[n], spin: spun, lx: s.lx[n], ly: s.ly[n], air: s.air[n], day: dayOf(s.lz[n]), manmade: values.manmade === true, clock: state.clock, white });
+          if (mine && groundPart < 1) nightTexture(pixels, w, h, s.sx[n], s.sy[n], r, s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white);
         }
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
-        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt);
+        if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
       if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
@@ -4279,6 +4295,8 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   const { w, h, camera } = state;
   const s = scratch;
   const planet = state.systems[s.system[n]].planets[p];
+  // TURNS (T3): round its middle, square to its axis (turns.ts).
+  const round = equatorOf(state.systems, s.system[n], p) ?? planet;
   // Close up (closeup.ts) a ring is three, a gap between them, the middle one the brightest.
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
     const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
@@ -4288,7 +4306,7 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
       const turn = (d / dots) * Math.PI * 2;
       const c = Math.cos(turn) * reach;
       const sn = Math.sin(turn) * reach;
-      project(camera, s.wx[n] + planet.px * c + planet.qx * sn, s.wy[n] + planet.py * c + planet.qy * sn, s.wz[n] + planet.pz * c + planet.qz * sn, w, h, where);
+      project(camera, s.wx[n] + round.px * c + round.qx * sn, s.wy[n] + round.py * c + round.qy * sn, s.wz[n] + round.pz * c + round.qz * sn, w, h, where);
       if (where.depth < NEAR_PLANE || (where.depth > s.depth[n]) !== behind) continue;
       const x = Math.floor(where.sx);
       const y = Math.floor(where.sy);

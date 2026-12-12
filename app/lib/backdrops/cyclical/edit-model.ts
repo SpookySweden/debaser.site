@@ -534,7 +534,7 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
   }
   if (b.role === 'planet' || b.role === 'moon' || (b.role === 'added' && !big)) {
-    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS, AT TIME 1', 'TURNS/MIN', (b.spin * 60) / (2 * Math.PI), 0, 120, 0.1));
+    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS/MIN', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
     rows.push(range('axis', 'AXIS', 'HOW FAR ITS AXIS LEANS', 'DEG', b.axis * DEG, -90, 90, 1));
   }
   const aim = aimOf(state, b);

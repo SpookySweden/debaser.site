@@ -2,6 +2,7 @@ import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, 
 import { bodiesOf } from '../starfieldplus/layers';
 import { addFree, centreOf, GONE, HOLE, PLANET, SUN, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
+import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -241,6 +242,17 @@ const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb',
  * change takes the system off its rails; after that the body's numbers go onto its free body.
  */
 export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: number | string | boolean): void {
+  // TURNS (T5, starfieldplus/turns.ts): SPIN and AXIS change only how a world turns, so it stays on its rails and turns so.
+  const rail = (key === 'spin' || key === 'axis') && !live.taken && live.k >= 0 ? /^s\d+p(\d+)$/.exec(live.id) : null;
+  if (rail !== null) {
+    const was = live.es.bodies.find((b) => b.id === live.id);
+    const now = applyEdit(live.es, live.id, key, value).bodies.find((b) => b.id === live.id);
+    if (was === undefined || now === undefined || (now.spin === was.spin && now.axis === was.axis)) return;
+    live.es = { ...live.es, bodies: live.es.bodies.map((b) => (b === was ? { ...was, spin: now.spin, axis: now.axis } : b)) };
+    live.version += 1;
+    setTurning(galaxy.systems, live.k, Number(rail[1]), now.spin, now.axis);
+    return;
+  }
   if (!live.taken) live.es = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy));
   refresh(live, galaxy);
   const before = live.es;
@@ -316,6 +328,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   live.hold = null;
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
+  resetTurning(galaxy.systems, live.k);
   live.es = reset(makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy)));
 }
 
