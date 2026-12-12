@@ -573,7 +573,12 @@ const size = 0.5 + 0.5 * V.size;
     ok(day(state, k, p) > 0.05, `${k}: ... so ten seconds on it is day still`);
     const [minutes, starry] = skyRound(state, k, p);
     // (TURNS T6, 2026-12-11: the world's own day, ten minutes for the middle day of its kind, from half that to 2.5 times.)
-    ok(minutes > 4.5 && minutes < 27 && starry > 9.5, `${k}: ... and sunrise to sunrise is its own day, 5 to 25 minutes (${minutes.toFixed(1)}; the stars go round in ${starry.toFixed(0)})`);
+    // The stars' round is its turning alone: the sun's day with its year taken off or added (a year in minutes at the ground's
+    // pace): the rates (rounds a minute) within a tenth of the sun's (the stars are measured over 20 s; with a year near the day
+    // the stars' round is long and a small error in it large).
+    const yearMinutes = (Math.PI * 2) / state.systems[k].planets[p].n / went / 60;
+    const starsAt = [1 / minutes + 1 / yearMinutes, Math.abs(1 / minutes - 1 / yearMinutes)].map((rate) => 1 / rate);
+    ok(minutes > 4.5 && minutes < 27 && starsAt.some((one) => Math.abs(1 / starry - 1 / one) < 0.1 / minutes), `${k}: ... and sunrise to sunrise is its own day, 5 to 25 minutes (${minutes.toFixed(1)}; the stars go round in ${starry.toFixed(1)}, its day with its year of ${yearMinutes.toFixed(1)} off or on: ${starsAt.map((one) => one.toFixed(1)).join(' or ')})`);
     // Back up: as fast as ever, by day, and kept so.
     ok(roll(state, 'wheel-out', 8, (one) => ST.terrainAway(one) === null), `${k}: and back up`);
     run(state, still, 2);
