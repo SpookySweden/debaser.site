@@ -172,10 +172,14 @@ const PLANTS = [
   { name: 'BODY EDITOR F4: the card not reading mass, size and heat back from the sky', file: EDIT, from: 'm: cardMassOf(f), r: f.r, heat: f.heat, ', to: '' },
   { name: "BODY EDITOR F4: a grown sun's card at its made mass", file: EDIT, from: /simTime\)\(galaxy\), grow\)/, to: 'simTime)(galaxy))' },
   // BODY EDITOR B1 (BODY-EDITOR.md, 'LOOK EDITS STAY ON THE RAILS'; section 13c).
-  { name: 'BODY EDITOR B1: a look edit takes the system off its rails', file: EDIT, from: /\(0, \w+\.setLook\)\(galaxy\.systems, live\.k, live\.id, lookOf\(galaxy, live\.k, was, now\)\)/, to: 'false' },
+  { name: 'BODY EDITOR B1: a look edit takes the system off its rails (B2: so does a re-fit)', file: EDIT, from: 'if (edits !== null) {', to: 'if (false) {' },
   { name: 'BODY EDITOR B1: RESET leaves the look edits', file: EDIT, from: /\(0, \w+\.resetLook\)\(galaxy\.systems, live\.k\);/, to: 'void 0;' },
   { name: 'BODY EDITOR B1: AIR not reaching the sky', file: EDITS, from: 'airs.set(planet, look.air);', to: '' },
   { name: "BODY EDITOR B1: a sun's size set with what it grew by (twice over)", file: EDIT, from: 'now.r / (sunRadiusOf', to: 'now.r * (sunRadiusOf' },
+  // BODY EDITOR B2 (BODY-EDITOR.md, 'RAIL RE-FIT'; section 13d).
+  { name: 'BODY EDITOR B2: a re-fitted rail not reaching the sky', file: EDITS, from: /target\[f\] = rail\[f\];/, to: 'void 0;' },
+  { name: "BODY EDITOR B2: a sun's MASS not reaching the sky", file: EDITS, from: /system\.mass = look\.mass;/, to: 'void 0;' },
+  { name: 'BODY EDITOR B2: RESET leaves a rail set after a look edit (made values kept once a thing)', file: EDITS, from: /one\.was\[f\] = record\[f\];/, to: 'void 0;' },
   { name: 'EDIT: a planet as heavy as its card, not its pull', file: EDIT, from: 'const pullOfBody = (b) => (kindOf(b) === powers_1.PLANET ? planetPull(b) : b.m);', to: 'const pullOfBody = (b) => b.m;' },
   { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
   { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },

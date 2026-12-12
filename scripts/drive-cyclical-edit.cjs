@@ -106,17 +106,16 @@ async function main() {
       await page.waitForSelector('[data-sandbox-strip]', { timeout: 10000 });
       await sleep(2500);
     };
+    // (CYCLICAL's 0ee71953: = dives one rung at a time, about 20 presses from the web into a galaxy, nothing between them.)
     const dive = async () => {
-      for (let n = 0; n < 14; n += 1) {
+      for (let n = 0; n < 20; n += 1) {
         await sky('=');
-        await sleep(80);
+        await sleep(250);
       }
       await sleep(1500);
-      for (let n = 0; n < 10 && !/SYSTEMS IN VIEW/.test(await meter()); n += 1) {
-        await sky('ArrowLeft');
-        await sleep(300);
+      for (let n = 0; n < 12 && !/SYSTEMS IN VIEW/.test(await meter()); n += 1) {
         await sky('=');
-        await sleep(1800);
+        await sleep(1200);
       }
       return meter();
     };

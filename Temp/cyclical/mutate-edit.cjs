@@ -62,6 +62,13 @@ const PLANTS = [
   // BODY EDITOR B1 (BODY-EDITOR.md, "Proofs and plants": "`loosen` for look rows").
   { file: 'model', name: 'B1: a look edit sets the body loose (loosen for look rows)', from: '  if (!isLookEdit(b, key, value)) loosen(b);', to: '  loosen(b);' },
   { file: 'model', name: 'B1: a world made a black hole kept on its rails (counted a look edit)', from: "(key === 'type' && !heavy(b) && value !== 'hole')", to: "(key === 'type' && !heavy(b))" },
+  // BODY EDITOR B2 (BODY-EDITOR.md, "Proofs and plants": "re-fit from the old mass").
+  { file: 'model', name: 'B2: re-fit from the old mass', from: '  for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, parent.m, time);', to: '  for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, c.held, time);' },
+  { file: 'model', name: "B2: a sun's MASS still sets its planets loose (no re-fit)", from: '      if (rails) refitChildren(bodies, b, state.time);', to: '      if (false) refitChildren(bodies, b, state.time);' },
+  { file: 'model', name: 'B2: a leaving path kept on a rail', from: 'if (el === null || !(el.a < Infinity) || !(el.e < 1) || el.a', to: 'if (el === null || el.a' },
+  { file: 'model', name: 'B2: a path into its sun kept on a rail', from: ' || el.a * (1 - el.e) <= parent.r + b.r) return null;', to: ') return null;' },
+  { file: 'model', name: 'B2: the rail started from the wrong moment', from: 'm0: el.mean - n * time, n };', to: 'm0: el.mean, n };' },
+  { file: 'model', name: "B2: a twin's sun re-fitted (its second sun has no rail)", from: "state.rails.filter((r) => r.role === 'sun').length === 1", to: 'true' },
   { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 

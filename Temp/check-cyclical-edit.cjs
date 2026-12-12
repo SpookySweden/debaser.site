@@ -24,8 +24,13 @@
  *      a mass edit holds density (MASS x8: SIZE x2, DENSITY unchanged), kept inside the SIZE row. (F1, F4: check-cyclical-dive
  *      section 13; F5: check-cyclical-live-step section 10.)
  *   9. BODY EDITOR B1: look edits (RINGS, AIR, SIZE, SPIN, AXIS, a world's TYPE; a sun's SURFACE, SIZE, CLASS) leave every body
- *      on its rails, exactly where the rails put it a second on, and read back; a sun's MASS, a dwarf, a world made a hole
- *      still set loose. (In the sky: check-cyclical-dive section 13c.)
+ *      on its rails, exactly where the rails put it a second on, and read back; a dwarf and a world made a hole still set
+ *      loose. (In the sky: check-cyclical-dive section 13c.)
+ *  10. BODY EDITOR B2: a sun's MASS x1.3 re-fits its planets' rails (each where it was, moving as it was, on a rail made for
+ *      the new mass; a round one at its new farthest point), nothing loose; x0.4 sets loose exactly the planets now leaving; a
+ *      twin's still sets loose; a planet's MASS re-fits its moons; DISTANCE and SPEED re-fit; into the sun or past escape:
+ *      loose; `refit` gives a rail back exactly. (Section 3 now sets a body loose with `letLoose` where it needs one loose.)
+ *      (In the sky: check-cyclical-dive section 13d.)
  *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
  *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
  *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
@@ -211,11 +216,12 @@ const measureYear = (state, id, guess) => {
   return Infinity;
 };
 {
-  // a. Loose with nothing changed: the same orbit a year on (the rails' own pull, so setting loose costs nothing).
+  // a. Loose with nothing changed: the same orbit a year on (the rails' own pull, so setting loose costs nothing). (BODY EDITOR
+  //    B2: a SPEED edit re-fits the rail; `letLoose`, B9's `[ LET LOOSE ]`, sets it loose, and the edit after keeps it so.)
   const s0 = stateOf(0);
   const speed = row(s0, 's0p0', 'speed').value;
-  const loose = E.applyEdit(s0, 's0p0', 'speed', speed);
-  assert.equal(body(loose, 's0p0').loose, true, '3a. an edit sets the body loose');
+  const loose = E.applyEdit(E.letLoose(s0, 's0p0'), 's0p0', 'speed', speed);
+  assert.equal(body(loose, 's0p0').loose, true, '3a. a body let loose stays loose through an edit');
   assert.equal(body(loose, 's0p0').orbit, null, '3a. and takes it off its rail');
   assert.equal(body(s0, 's0p0').loose, false, '3a. the state handed in is not changed');
   const year = E.yearOf(s0, body(s0, 's0p0'));
@@ -224,12 +230,13 @@ const measureYear = (state, id, guess) => {
   assert.ok(drift < 0.01, `3a. loose with nothing changed, its orbit a year on is within 1% (${(drift * 100).toFixed(3)}%)`);
   console.log(`3a. set loose unchanged: its orbit's size a year on is off by ${(drift * 100).toFixed(3)}% (bound 1%)`);
 
-  // b. A heavier sun: a shorter year, as the card says and as stepping measures.
+  // b. A heavier sun: a shorter year, as the card says and as stepping measures (BODY EDITOR B2: on its re-fitted rail; loose,
+  //    by gravity, in a twin's system below).
   const s7 = stateOf(7);
   const before = row(s7, 's7p1', 'year').value;
   const heavy = E.applyEdit(s7, 's7', 'mass', row(s7, 's7', 'mass').value * 1.5);
-  assert.equal(body(heavy, 's7').loose, true, '3b. the sun is loose');
-  assert.equal(body(heavy, 's7p1').loose, true, '3b. its planets leave their rails (made for the old mass)');
+  assert.equal(body(heavy, 's7').loose, false, '3b. B2: the sun stays on its rails');
+  assert.ok(!body(heavy, 's7p1').loose && body(heavy, 's7p1').orbit !== body(s7, 's7p1').orbit, '3b. B2: its planets keep rails, re-fitted to the new mass');
   const after = row(heavy, 's7p1', 'year').value;
   assert.ok(after < before * 0.75, `3b. a sun half as heavy again: the card's year is shorter (${before} -> ${after} YEARS)`);
   const measured = measureYear(heavy, 's7p1', after / YEARS_PER_SECOND) * YEARS_PER_SECOND;
@@ -237,6 +244,16 @@ const measureYear = (state, id, guess) => {
   const railMeasured = measureYear(s7, 's7p1', before / YEARS_PER_SECOND) * YEARS_PER_SECOND;
   close(railMeasured, before, 0.01, '3b. (on its rail the measure gives the rail\'s year)');
   console.log(`3b. sun half as heavy again (x1.5): ${body(s7, 's7p1').id}'s year ${before.toFixed(3)} -> ${after.toFixed(3)} YEARS on the card, ${measured.toFixed(3)} measured by stepping (rail measured ${railMeasured.toFixed(3)})`);
+  // The same by gravity: the twin's system (no rails re-fit there), its first sun half as heavy again, a planet loose.
+  const twinK = all.findIndex((d) => d.suns.length > 1);
+  const sT = stateOf(twinK);
+  const pT = sT.bodies.find((b) => b.role === 'planet' && b.parent === `s${twinK}`).id;
+  const beforeT = row(sT, pT, 'year').value;
+  const heavyT = E.applyEdit(sT, `s${twinK}`, 'mass', row(sT, `s${twinK}`, 'mass').value * 1.5);
+  assert.ok(body(heavyT, `s${twinK}`).loose && body(heavyT, pT).loose, `3b. a twin's sun (s${twinK}) and its planets still go loose`);
+  const afterT = row(heavyT, pT, 'year').value;
+  assert.ok(afterT < beforeT * 0.75, `3b. loose, the card's year is shorter too (${beforeT} -> ${afterT} YEARS)`);
+  console.log(`3b. the twin's s${twinK} x1.5, ${pT} loose: year ${beforeT.toFixed(3)} -> ${afterT.toFixed(3)} YEARS on the card`);
 
   // c. A faster planet: a wider orbit than its rail ever reached.
   const fast = E.applyEdit(s0, 's0p0', 'speed', speed * 1.15);
@@ -367,7 +384,8 @@ const sameNumbers = (a, b, what) => {
 {
   // 3i. stepState is additive: a hundred calls of 0.01 s end where one call of 1 s does.
   const s0 = stateOf(0);
-  const loose = E.applyEdit(s0, 's0p0', 'speed', row(s0, 's0p0', 'speed').value * 1.1);
+  const loose = E.applyEdit(E.letLoose(s0, 's0p0'), 's0p0', 'speed', row(s0, 's0p0', 'speed').value * 1.1);
+  assert.equal(body(loose, 's0p0').loose, true, '3i. (the body is loose: gravity moves it)');
   const one = E.stepState(loose, 1);
   let many = loose;
   for (let i = 0; i < 100; i += 1) many = E.stepState(many, 0.01);
@@ -416,7 +434,9 @@ const sameNumbers = (a, b, what) => {
   E.cardOf(frozen, 's3p2');
   E.edited(frozen);
   unchanged('cardOf');
-  const looseFrozen = deepFreeze(E.applyEdit(frozen, 's3p0', 'speed', 40));
+  E.letLoose(frozen, 's3p0');
+  unchanged('letLoose');
+  const looseFrozen = deepFreeze(E.applyEdit(E.letLoose(frozen, 's3p0'), 's3p0', 'speed', 40));
   const looseSnap = JSON.stringify(looseFrozen);
   deepFreeze(E.stepState(E.addToState(looseFrozen, { type: 'star', x: 20, y: 0, z: 0 }).state, 2));
   E.reset(looseFrozen);
@@ -662,12 +682,108 @@ const sameNumbers = (a, b, what) => {
   const on = E.stepState(s, 1);
   const rails = E.makeEditState(systems, all, k, T + 1);
   for (const b of rails.bodies) for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz']) close(body(on, b.id)[key], b[key], 1e-9, `9. ${b.id} ${key} a second on, on its rail`);
-  // What still sets loose: a sun's MASS (and its planets), a sun made a dwarf, a world made a black hole.
-  assert.ok(body(E.applyEdit(s0, `s${k}`, 'mass', row(s0, `s${k}`, 'mass').value * 1.3), id).loose, '9. a sun\'s MASS still sets its planets loose');
+  // What still sets loose: a sun made a dwarf, a world made a black hole. (A sun's MASS re-fits its planets' rails: B2, section 10.)
   assert.ok(body(E.applyEdit(s0, `s${k}`, 'type', 'dwarf'), `s${k}`).loose, '9. a sun made a dwarf is loose');
   assert.ok(body(E.applyEdit(s0, id, 'type', 'hole'), id).loose, '9. a world made a black hole is loose');
   assert.ok(E.isLookEdit(body(s0, id), 'rings', 'on') && !E.isLookEdit(body(s0, id), 'mass', 3) && !E.isLookEdit(body(s0, id), 'speed', 3), '9. isLookEdit: RINGS yes, MASS and SPEED no');
-  console.log(`9. BODY EDITOR B1: ${id} rings, air 5, size x2, spin, axis, type; s${k} surface, size, class: every body on its rails a second on; mass, a dwarf, a hole still loose`);
+  console.log(`9. BODY EDITOR B1: ${id} rings, air 5, size x2, spin, axis, type; s${k} surface, size, class: every body on its rails a second on; a dwarf, a hole still loose`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 10. BODY EDITOR B2 (OMEGA-STRUCTURE's BODY-EDITOR.md, "RAIL RE-FIT"; Luke's answer 1, "Real, shown first"): a sun's MASS
+// times 1.3 keeps every planet where it is and moving as it was the moment after, on a new rail made for the new mass (one
+// nearly round before stands at its new rail's farthest point), the sun and all on rails; times 0.4, the planets whose paths
+// open go loose and nothing else does; a planet's MASS re-fits its moons; DISTANCE, STRETCH and SPEED re-fit its own rail; a
+// path into its sun is let loose. The rails as the sky then draws them (in the sky: check-cyclical-dive section 13d).
+{
+  /** Every body's place and speed in `a` and `b` alike to a hair. */
+  const samePlaces = (a, b, what) => {
+    for (const p of a.bodies) for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz']) close(body(b, p.id)[key], p[key], 1e-9, `${what}: ${p.id} ${key}`);
+  };
+  /** Its rail's own pull (the rate it goes round at for its size), and where the rail puts it at `t` against its parent. */
+  const muOf = (o) => o.n * o.n * o.a ** 3;
+  const onRail = (s, id, t) => {
+    const b = body(s, id);
+    const at = railPlace(b.orbit, t);
+    const p = body(s, b.parent);
+    return len(sub({ x: p.x + at.x, y: p.y + at.y, z: p.z + at.z }, b));
+  };
+  let refits = 0;
+  for (const k of [0, 1, 4, 7]) {
+    const s0 = stateOf(k);
+    const sun = `s${k}`;
+    const m0 = body(s0, sun).m;
+    const heavy = E.applyEdit(s0, sun, 'mass', row(s0, sun, 'mass').value * 1.3);
+    samePlaces(s0, heavy, `10. ${sun} MASS x1.3, the moment after`);
+    const loose = heavy.bodies.filter((b) => b.loose).map((b) => b.id);
+    assert.deepEqual(loose, [], `10. ${sun} MASS x1.3: everything stays on rails (loose: ${loose.join(', ')})`);
+    for (const p of heavy.bodies.filter((b) => b.parent === sun)) {
+      const made = body(s0, p.id).orbit;
+      close(muOf(p.orbit), G * m0 * 1.3, 1e-9, `10. ${p.id}'s new rail is made for the new mass`);
+      close(onRail(heavy, p.id, T), 0, 1e-9, `10. ${p.id}'s new rail has it where it is now`);
+      const out = len(sub(body(heavy, p.id), body(heavy, sun)));
+      if (made.e < 0.01) close(p.orbit.a * (1 + p.orbit.e), out, 2 * made.e + 1e-9, `10. ${p.id} (nearly round before): its new rail's farthest point is where it stands`);
+      assert.ok(E.yearOf(heavy, p) < E.yearOf(s0, body(s0, p.id)), `10. ${p.id}: a heavier sun, a shorter year`);
+      refits += 1;
+    }
+    // The moons ride on, their own rails untouched.
+    for (const m of heavy.bodies.filter((b) => b.role === 'moon')) assert.equal(m.orbit, body(s0, m.id).orbit, `10. ${m.id} keeps its rail`);
+    // A second on, everything where its (new) rails put it.
+    const on = E.stepState(heavy, 1);
+    for (const p of heavy.bodies.filter((b) => b.parent === sun)) close(onRail(on, p.id, T + 1), 0, 1e-9, `10. ${p.id} a second on, on its new rail`);
+
+    // Times 0.4: the planets whose paths open (worked out here: faster than escape from the lighter sun) go loose; nothing else.
+    const light = E.applyEdit(s0, sun, 'mass', row(s0, sun, 'mass').value * 0.4);
+    samePlaces(s0, light, `10. ${sun} MASS x0.4, the moment after`);
+    for (const b of light.bodies) {
+      const was = body(s0, b.id);
+      const open = b.parent === sun && (was.vx ** 2 + was.vy ** 2 + was.vz ** 2) * len(sub(was, body(s0, sun))) >= 2 * G * m0 * 0.4;
+      assert.equal(b.loose, open, `10. ${sun} MASS x0.4: ${b.id} ${open ? 'leaving, loose' : 'on rails'}`);
+    }
+  }
+  // A twin's sun has no rail to re-fit by: its MASS still sets the planets loose.
+  const twinK = all.findIndex((d) => d.suns.length > 1);
+  const twin = E.applyEdit(stateOf(twinK), `s${twinK}`, 'mass', row(stateOf(twinK), `s${twinK}`, 'mass').value * 1.3);
+  assert.ok(twin.bodies.some((b) => b.loose), `10. a twin's (s${twinK}) MASS still sets loose`);
+
+  // A planet's MASS x3: it keeps its rail; its moons keep their places on rails made for its new mass.
+  const s0 = stateOf(0);
+  const giant = s0.bodies.find((b) => b.role === 'planet' && s0.bodies.some((m) => m.parent === b.id)).id;
+  const heavier = E.applyEdit(s0, giant, 'mass', row(s0, giant, 'mass').value * 3);
+  samePlaces(s0, heavier, `10. ${giant} MASS x3`);
+  assert.equal(body(heavier, giant).orbit, body(s0, giant).orbit, `10. ${giant} keeps its own rail`);
+  for (const m of heavier.bodies.filter((b) => b.parent === giant)) {
+    assert.equal(m.loose, false, `10. ${m.id} stays on rails`);
+    close(muOf(m.orbit), G * body(heavier, giant).m, 1e-9, `10. ${m.id}'s rail made for ${giant}'s new mass`);
+    close(onRail(heavier, m.id, T), 0, 1e-9, `10. ${m.id} where it was`);
+  }
+
+  // DISTANCE, STRETCH, SPEED: its own rail re-made, on rails; a stretch that runs it into its sun: loose.
+  const far = E.applyEdit(s0, 's0p3', 'distance', 5);
+  assert.ok(!body(far, 's0p3').loose, '10. DISTANCE 5 AU: on rails');
+  close(body(far, 's0p3').orbit.a * AU_PER_UNIT, 5, 1e-9, '10. its rail is 5 AU');
+  close(onRail(far, 's0p3', T), 0, 1e-9, '10. and has it where the card put it');
+  const fast = E.applyEdit(s0, 's0p1', 'speed', row(s0, 's0p1', 'speed').value * 1.1);
+  assert.ok(!body(fast, 's0p1').loose && body(fast, 's0p1').orbit !== body(s0, 's0p1').orbit, '10. SPEED x1.1: a new rail');
+  close(len(sub(body(fast, 's0p1'), body(s0, 's0p1'))), 0, 1e-12, '10. SPEED x1.1: where it was');
+  close(onRail(fast, 's0p1', T), 0, 1e-9, '10. SPEED x1.1: and its new rail has it there');
+  const railV = railSpeed(body(fast, 's0p1').orbit, T);
+  close(len(sub(railV, { x: body(fast, 's0p1').vx, y: body(fast, 's0p1').vy, z: body(fast, 's0p1').vz })), 0, 1e-6, '10. SPEED x1.1: moving on it at the new speed');
+  const thin = E.applyEdit(s0, 's0p0', 'stretch', row(s0, 's0p0', 'stretch').max);
+  const into = body(thin, 's0p0').loose;
+  const el = E.elementsOf(thin, body(thin, 's0p0'));
+  assert.equal(into, el.a * (1 - el.e) <= body(thin, 's0').r + body(thin, 's0p0').r, `10. STRETCH ${row(s0, 's0p0', 'stretch').max}: loose exactly when its nearest pass touches the sun`);
+  const s1 = stateOf(1);
+  const leave = E.applyEdit(s1, 's1p0', 'speed', row(s1, 's1p0', 'speed').value * 1.6);
+  assert.ok(body(leave, 's1p0').loose, '10. SPEED x1.6 on a round orbit (past escape): loose, leaving');
+
+  // refit is exact: a body on its rails re-fitted to the mass its rail was made for gets the same rail back.
+  for (const b of s0.bodies.filter((one) => one.orbit !== null)) {
+    const back = E.refit(b, body(s0, b.parent), b.held, T);
+    for (const key of ['a', 'e', 'n']) close(back[key], b.orbit[key], 1e-7, `10. refit(${b.id}) gives its rail back: ${key}`);
+    close(len(sub(railPlace(back, T), railPlace(b.orbit, T))), 0, 1e-9, `10. refit(${b.id}): the same place on it`);
+  }
+  console.log(`10. BODY EDITOR B2: ${refits} planets re-fitted to a sun x1.3 (places and speeds to 1e-9, rails for the new mass, years shorter); x0.4 lets loose only the leaving; a planet x3 re-fits its moons; DISTANCE, SPEED re-fit; STRETCH into the sun and past escape go loose; refit exact`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -684,7 +800,7 @@ const sameNumbers = (a, b, what) => {
   }
   let s = E.makeEditState(systems, all, busiest, 0);
   const planet = s.bodies.find((b) => b.role === 'planet');
-  s = E.applyEdit(s, planet.id, 'speed', row(s, planet.id, 'speed').value);
+  s = E.letLoose(s, planet.id);
   assert.equal(body(s, planet.id).loose, true, '7. one body is loose');
   for (let i = 0; i < 120; i += 1) s = E.stepState(s, 1 / 60); // warm up
   const times = [];

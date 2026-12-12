@@ -1,0 +1,151 @@
+// BODY EDITOR B2 as a picture strip (OMEGA-STRUCTURE's BODY-EDITOR.md, "RAIL RE-FIT"): a one-sun system's sun visited in an
+// OMEGA galaxy as made; its MASS x1.3, four seconds on (the planets on rails re-fitted for the heavier sun, quicker round it,
+// nothing loose); RESET at that moment (back on the made rails); its outermost planet's DISTANCE x1.5 (a wider rail, at once).
+// Four frames side by side, in the site's own dyes on the default theme's ground, 455 x 256 squares of 2.
+// On compile-dive's compile (Temp/cyclical/dive-plant-out): node Temp/cyclical/compile-dive.cjs, then
+//   node Temp/cyclical/pictures-b2.cjs <png file>
+const fs = require('node:fs');
+const path = require('node:path');
+const zlib = require('node:zlib');
+setTimeout(() => process.exit(3), 3 * 60_000).unref();
+const OUT = path.join(process.env.CYCLICAL_DIVE_OUT ?? path.join(__dirname, 'dive-plant-out'), 'backdrops');
+const O = require(path.join(OUT, 'cyclical/dive.js'));
+const S = require(path.join(OUT, 'cyclical/sim.js'));
+const C = require(path.join(OUT, 'cyclical/cycle.js'));
+const K = require(path.join(OUT, 'knobs.js'));
+const E = require(path.join(OUT, 'engine.js'));
+const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
+const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
+
+const themes = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'lib', 'ui', 'themes.ts'), 'utf8');
+const dyeHex = (camel) => {
+  const found = new RegExp(`\\n\\s*${camel}: '(#[0-9a-f]{6})'`, 'i').exec(themes);
+  if (!found) throw new Error(`no dye ${camel}`);
+  return E.pixelFromHex(found[1]);
+};
+const kebab = (camel) => camel.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const palette = {};
+for (const name of ['lightBlue', 'white', 'daffodil', 'tangerine', 'salmon', 'deepRed', 'ash', 'moonInk']) palette[kebab(name)] = dyeHex(name);
+const ground = E.mix(dyeHex('black'), dyeHex('brilliantPink'), 0.16);
+const gap = dyeHex('white');
+
+const file = process.argv[2];
+if (!file) throw new Error('usage: node Temp/cyclical/pictures-b2.cjs <png file>');
+const W = 455;
+const H = 256;
+const CELL = 2;
+const GAP = 3;
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc = (buf) => {
+  let c = 0xffffffff;
+  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const chunk = (type, data) => {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, 'latin1');
+  const tail = Buffer.alloc(4);
+  tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0);
+  return Buffer.concat([head, data, tail]);
+};
+/** The frames side by side, each cell CELL x CELL, a thin white line between. */
+const strip = (frames) => {
+  const fw = W * CELL;
+  const W2 = frames.length * fw + (frames.length - 1) * GAP;
+  const H2 = H * CELL;
+  const raw = Buffer.alloc((W2 * 3 + 1) * H2);
+  for (let y = 0; y < H2; y += 1) {
+    const at = y * (W2 * 3 + 1);
+    for (let x = 0; x < W2; x += 1) {
+      const f = Math.floor(x / (fw + GAP));
+      const fx = x - f * (fw + GAP);
+      let p = fx >= fw ? gap : frames[f][((y / CELL) | 0) * W + ((fx / CELL) | 0)];
+      if (p === 0) p = ground;
+      raw[at + 1 + x * 3] = p & 0xff;
+      raw[at + 2 + x * 3] = (p >>> 8) & 0xff;
+      raw[at + 3 + x * 3] = (p >>> 16) & 0xff;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W2, 0);
+  ihdr.writeUInt32BE(H2, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  console.log(`-> ${file}`);
+};
+
+S.AUTO.on = false;
+const LENGTH = 60 * 60_000;
+S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * LENGTH + Math.round(0.3 * LENGTH);
+const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0 });
+const env = { w: W, h: H, pointer: { x: W >> 1, y: H >> 1, down: false }, solids: [], random: Math.random, ground: 0 };
+const pixels = new Uint32Array(W * H);
+const engine = O.omegaEngine;
+const state = engine.init(env, v);
+engine.step(state, v, env);
+const m = state.cosmos.cycle.matter;
+let dot = -1;
+for (let i = Math.floor(m.n / 5); i < m.n && dot < 0; i += 1) if (state.cosmos.rails.matterIn[i] !== 1) dot = i;
+S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+engine.action(state, 'wheel-in', v, env);
+for (let k = 0; k < 300 && state.rung !== 'galaxy'; k += 1) engine.step(state, v, env);
+const galaxy = state.galaxy;
+const gv = O.galaxyValues(state, v);
+const sys = galaxy.systems;
+const frame = () => {
+  engine.step(state, v, env);
+  engine.render(state, v, pixels, palette, env);
+};
+// A one-sun system near the middle, its sun visited (the whole system in view).
+const list = require(path.join(OUT, 'starfieldplus/layers.js')).bodiesOf(sys);
+let k0 = -1;
+for (let k = 6; k < Math.min(sys.length, 200); k += 1) {
+  if (sys[k].planets.length < 3 || list[k].suns.length !== 1) continue;
+  if (k0 < 0 || Math.hypot(sys[k].x, sys[k].y, sys[k].z) < Math.hypot(sys[k0].x, sys[k0].y, sys[k0].z)) k0 = k;
+}
+ST.goTo(galaxy, k0, gv);
+for (let k = 0; k < 467; k += 1) frame();
+const frames = [Uint32Array.from(pixels)];
+const how = () => (galaxy.sb.how[k0] === PW.WHOLE ? 'WHOLE' : galaxy.sb.how[k0]);
+console.log(`s${k0}: ${sys[k0].planets.length} planets, sun ${sys[k0].mass.toFixed(3)}; visit ${JSON.stringify(galaxy.visit)}`);
+let at = null;
+for (let y = 0; y < H && at === null; y += 1) {
+  for (let x = 0; x < W; x += 1) {
+    const hit = ST.bodyUnder(galaxy, x, y);
+    if (hit !== null && hit[0] === k0 && hit[1] < 0) {
+      at = { x, y };
+      break;
+    }
+  }
+}
+if (at === null) throw new Error(`s${k0}'s sun is not drawn`);
+engine.press(state, at.x, at.y, v, env, false);
+const mass = engine.card(state, v, env).card.rows.find((r) => r.key === 'mass').value;
+engine.action(state, EW.editAction(`s${k0}`, 'mass', mass * 1.3), v, env);
+for (let k = 0; k < 240; k += 1) frame();
+frames.push(Uint32Array.from(pixels));
+console.log(`MASS x1.3, 4 s on: how ${how()}, taken ${state.edit.taken}, free ${galaxy.sb.free.length}, sun ${sys[k0].mass.toFixed(3)}; visit ${JSON.stringify(galaxy.visit)}`);
+engine.action(state, EW.EDIT_RESET, v, env);
+engine.render(state, v, pixels, palette, env);
+frames.push(Uint32Array.from(pixels));
+console.log(`RESET the same moment (where the made rails have them now): sun ${sys[k0].mass.toFixed(3)}`);
+// The outermost planet one and a half times as far out.
+const q = sys[k0].planets.length - 1;
+state.edit.id = `s${k0}p${q}`;
+state.edit.version += 1;
+const distance = engine.card(state, v, env).card.rows.find((r) => r.key === 'distance').value;
+engine.action(state, EW.editAction(`s${k0}p${q}`, 'distance', distance * 1.5), v, env);
+engine.render(state, v, pixels, palette, env);
+frames.push(Uint32Array.from(pixels));
+console.log(`s${k0}p${q} DISTANCE ${distance.toFixed(2)} -> ${(sys[k0].planets[q].a * 0.25).toFixed(2)} AU: how ${how()}, taken ${state.edit.taken}`);
+engine.action(state, EW.EDIT_RESET, v, env);
+strip(frames);

@@ -1,6 +1,6 @@
 import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import type { BodyKind } from '../starfieldplus/bodies';
-import { resetLook, setLook, type Look } from '../starfieldplus/edits';
+import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { addFree, centreOf, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
@@ -330,7 +330,27 @@ function lookOf(galaxy: StarState, k: number, was: EditBody, now: EditBody): Loo
     look.type = now.type;
     if (now.role === 'planet' && BODY_KIND[now.type] !== undefined) look.kind = BODY_KIND[now.type];
   }
+  // BODY EDITOR B2: a mass (a sun's without what it grew by swallowing, `powers.ts`'s `massOf`) and a re-fitted rail.
+  if (now.m !== was.m) look.mass = now.role === 'sun' && system !== undefined ? now.m / (massOf(galaxy.sb, system, k) / system.mass) : now.m;
+  if (now.orbit !== was.orbit && now.orbit !== null) look.rail = now.orbit;
   return look;
+}
+
+/**
+ * BODY EDITOR B1 and B2: every body edit `before` -> `next` changed, as edits on the rails (`setLook`'s), or null when one of
+ * them is a body those don't reach (a twin's second sun, an added body): then the system is taken.
+ */
+function railEdits(galaxy: StarState, k: number, before: EditState, next: EditState): [string, Look][] | null {
+  const out: [string, Look][] = [];
+  for (const now of next.bodies) {
+    const was = before.bodies.find((b) => b.id === now.id);
+    if (was === undefined) return null;
+    const look = lookOf(galaxy, k, was, now);
+    if (Object.keys(look).length === 0) continue;
+    if (!reaches(galaxy.systems, k, now.id)) return null;
+    out.push([now.id, look]);
+  }
+  return out;
 }
 
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
@@ -348,10 +368,12 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
   if (next === before) return;
   // BODY EDITOR B1: a look edit (size, heat, air, rings, a world's type, spin, axis; TURNS' T5 folded in) leaves every body on
   // its rails: set on the system in place (starfieldplus/edits.ts), the system kept WHOLE and visited, nothing set loose.
+  // BODY EDITOR B2: so does a mass or motion edit whose rails re-fit (`edit-model.ts`'s `refit`): the new rails and mass set
+  // the same way. One body the edit set loose (no rail fits) takes the system, as before.
   if (!live.taken && live.k >= 0 && next.bodies.length === before.bodies.length && next.bodies.every((b) => !b.loose)) {
-    const was = before.bodies.find((b) => b.id === live.id);
-    const now = next.bodies.find((b) => b.id === live.id);
-    if (was !== undefined && now !== undefined && setLook(galaxy.systems, live.k, live.id, lookOf(galaxy, live.k, was, now))) {
+    const edits = railEdits(galaxy, live.k, before, next);
+    if (edits !== null) {
+      for (const [id, look] of edits) setLook(galaxy.systems, live.k, id, look);
       live.es = next;
       live.version += 1;
       return;
