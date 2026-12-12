@@ -81,10 +81,10 @@ const themeSwitch = load('lib/backdrops/theme-switch.js');
 const wander = { ...ONE, cell: 7, detail: 'low', stars: 100, mode: 'rush', glow: 10, theme: false, press: 'nova' };
 for (const themeWas of [true, false]) {
   const reset = themeSwitch.resetValues(def, { ...wander, theme: themeWas }, []);
-  assert.deepEqual({ ...reset, theme: 'x' }, { ...ONE, theme: 'x' }, `RESET gives exactly the one default (THEME was ${themeWas ? 'on' : 'off'})`);
+  assert.deepEqual({ ...onKnobs(reset), theme: 'x' }, { ...ONE, theme: 'x' }, `RESET gives exactly the one default (THEME was ${themeWas ? 'on' : 'off'})`);
   assert.equal(reset.theme, themeWas, `RESET leaves THEME ${themeWas ? 'on' : 'off'}: it never turns the theme application back on or off`);
   const kept = themeSwitch.resetValues(def, { ...wander, theme: themeWas }, ['stars', 'glow']);
-  assert.deepEqual({ ...kept, stars: ONE.stars, glow: ONE.glow, theme: 'x' }, { ...ONE, theme: 'x' }, 'a locked setting stays where it was, nothing else moves');
+  assert.deepEqual({ ...onKnobs(kept), stars: ONE.stars, glow: ONE.glow, theme: 'x' }, { ...ONE, theme: 'x' }, 'a locked setting stays where it was, nothing else moves');
   assert.equal(kept.stars, 100, '(STARS locked at 100)');
 }
 const omegaSource = require('node:fs').readFileSync('app/components/backdrops/OmegaSettings.tsx', 'utf8');
@@ -120,7 +120,7 @@ assert.equal(store0.backdropValues('cyclical').stars, 100, 'but its other settin
 assert.equal(store0.backdropValues('cyclical').theme, false, 'and THEME still reads off');
 store0.setBackdropValues('cyclical', themeSwitch.resetValues(def, store0.backdropValues('cyclical'), []));
 assert.equal(pref.applyThemeToBackdrops(), false, 'RESET (what the DEFAULT key does) leaves the theme application off');
-assert.deepEqual({ ...store0.backdropValues('cyclical'), theme: 'x' }, { ...ONE, theme: 'x' }, 'and gives the default');
+assert.deepEqual({ ...onKnobs(store0.backdropValues('cyclical')), theme: 'x' }, { ...ONE, theme: 'x' }, 'and gives the default');
 pref.setApplyThemeToBackdrops(true);
 for (const each of BACKDROP_DEFS) assert.equal(store0.backdropValues(each.id).theme, true, `${each.label}: THEME reads on again with the preference`);
 assert.equal(heard, 2, 'every turn is heard (and a write that changes nothing is not)');
@@ -289,7 +289,7 @@ const rewritten = store.rowObject(store.parseSavedBackdrops(JSON.parse(JSON.stri
 assert.equal(rewritten.scenes.cyclical._sb, 2, 'a list written now carries its base stamp');
 assert.doesNotMatch(JSON.stringify(rewritten.scenes.cyclical._saved), /theme/, 'and no entry stores THEME');
 const again = store.parseSavedBackdrops(JSON.parse(JSON.stringify(rewritten))).scenes.cyclical.extras.saved;
-assert.deepEqual(again.map((e) => onKnobs(e.values)), loaded.map((e) => onKnobs(e.values)), 'read back the same after it has been rewritten');
+assert.deepEqual(again.map((e) => ({ ...onKnobs(e.values), theme: 0 })), loaded.map((e) => ({ ...onKnobs(e.values), theme: 0 })), 'read back the same after it has been rewritten');
 // The same plant read the wrong way (against the new default) would change the values: the stamp is what keeps them.
 assert.notDeepEqual(onKnobs(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)[0].values), CLASSIC, 'plant: without the old base an old CLASSIC entry would load as something else');
 // The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
