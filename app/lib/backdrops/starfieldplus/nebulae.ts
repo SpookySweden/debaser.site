@@ -504,7 +504,7 @@ function goOn(room: number): boolean {
   return true;
 }
 
-type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number; area: number };
+type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number };
 const placed: Placed[] = [];
 
 /** From which cell to which a ball is on the screen, one way across: `side` cells off its line, `ahead` in front; null: not at all. */
@@ -602,7 +602,6 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(cloud, right, up, ahead, camera, w, h);
     // Behind a hole that bends the sky: how much of the bend it has (all of it, as far off as the sky), and how far that moves it.
     let bend = 0;
-    let area = NaN;
     if (look.sky !== undefined && look.sky !== null) {
       const { hole } = look.sky;
       const along = dx * hole.ex + dy * hole.ey + dz * hole.ez;
@@ -611,14 +610,8 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
       if (bend < 0.03) bend = 0;
       if (bend > 0) {
         const off = Math.acos(Math.max(-1, Math.min(1, along / Math.max(1e-6, away)))) - Math.asin(Math.min(1, cloud.reach / away));
-        if (off < hole.ring * 5 + hole.edge) {
-          // Its light may come from anywhere about the hole, so all the screen is looked through; but its gas is where its
-          // light lands, about as much as it covers unbent (a ring at the most twice round): so it is counted, else each such
-          // took all the time and one was drawn of the many behind a heart's hole.
-          const flat = xs === null || ys === null ? 0 : (Math.min(w, xs[1]) - Math.max(0, xs[0])) * (Math.min(h, ys[1]) - Math.max(0, ys[0]));
-          area = Math.min(w * h, Math.max((w * h) / 16, flat * 4));
-          [xs, ys] = [[0, w], [0, h]];
-        } else if (xs !== null && ys !== null) {
+        if (off < hole.ring * 5 + hole.edge) [xs, ys] = [[0, w], [0, h]];
+        else if (xs !== null && ys !== null) {
           const moved = ((hole.ring * hole.ring) / off) * focal * 1.5;
           [xs, ys] = [[xs[0] - moved, xs[1] + moved], [ys[0] - moved, ys[1] + moved]];
         }
@@ -628,18 +621,18 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     // Its size, whole: what is off the screen's edges counted too.
     const wide = away <= cloud.reach ? Infinity : (cloud.reach * focal) / away;
     if (wide < 1.5) continue;
-    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend, area });
+    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend });
   }
   placed.sort((a, b) => b.wide - a.wide);
   let spent = 0;
   let kept = 0;
   for (const p of placed) {
-    const cells = Number.isNaN(p.area) ? Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0)) : p.area;
+    const cells = Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0));
     // The great ones, and the middling ones once half the time is spoken for, on the broad grid.
     if (p.wide > COARSE_FROM || (p.wide > COARSE_FROM / 2 && spent + cells / (GRID * GRID) > MOST_SAMPLES / 2)) p.step = GRID * 2;
     // (Counted as it is laid: every column and row its span touches, its edges' too.)
     const span = (from: number, to: number, size: number) => Math.max(0, Math.ceil(Math.min(size, to) / p.step) - Math.floor(Math.max(0, from) / p.step) + 1);
-    const cost = Number.isNaN(p.area) ? span(p.x0, p.x1, w) * span(p.y0, p.y1, h) : p.area / (p.step * p.step);
+    const cost = span(p.x0, p.x1, w) * span(p.y0, p.y1, h);
     if (spent + cost > MOST_SAMPLES) continue;
     spent += cost;
     placed[kept] = p;

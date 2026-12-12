@@ -275,8 +275,10 @@ function blocks(pixels, w = W, h = H) {
   };
   const ball = (z) => bare({ ...moved(LIT[0], 0, 0, z), r: 600, reach: 600, lobes: Float32Array.from([0, 0, 0, 600]), hot: { x: 0, y: 0, z: 0 } });
   const middle = mean(alone(ball(60)));
-  if (process.env.DEBUG) console.log({ middle });
-  assert.ok(middle > 5 && middle < 75, `thinner from within: ${middle.toFixed(0)}`);
+  // (Against the same ball seen from 10 outside its edge, through all of it: from within 0.24 of that; as thick within as out, 0.31.)
+  const outside = mean(alone(ball(610)));
+  if (process.env.DEBUG) console.log({ middle, outside });
+  assert.ok(middle > 5 && middle < outside * 0.28, `thinner from within: ${middle.toFixed(1)}, from just outside ${outside.toFixed(1)}`);
   // Right in its heart, all of it nearer than the clear air reaches: its far part is seen all the same.
   const heart = mean(alone({ ...ball(60), lobes: Float32Array.from([0, 0, 0, 220]) }));
   if (process.env.DEBUG) console.log({ heart });
