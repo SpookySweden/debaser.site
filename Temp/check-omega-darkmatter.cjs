@@ -8,12 +8,17 @@
  *   2. the far light: never on a lit cell nor within two of one (beside one at the widest view); never brighter than half a young
  *      galaxy; gathered to the threads, not pushed off them; a flat web moves none of it; it slides slower than the web; at the widest view the threads picked out and the voids dark; gone by where a galaxy takes over; none
  *      at POINT B, which is still;
- *   3. the vaults: a black disc where each black hole of the cycle before was, all of them once the opening has sealed; one
- *      goes when a hole of this cycle wakes there; nothing of them is pressable; the glimpse only from its line;
- *   4. the ending: everything draws in to one point, then black; the opening: the beat (black, with the ringed discs), the
- *      burst, the colours, the disc black at each heart all through it, sealed by its end; only at the turn (none at any
- *      other moment), the same for a page opened part way through it as for one that was there; made ahead of time;
- *   5. reduced motion and SANDBOX's fast speeds have neither; paused is still frame for frame;
+ *   3. the vaults (Luke's cosmology, 2026-12-12, "Follow the model"; COSMOLOGY.md C5): a place where each black hole of the
+ *      cycle before was, and none of them drawn after the dispersal, moving or calm; nothing pressable knows of them;
+ *   4. (COSMOLOGY.md C3, C4) THE RULE, "initial black holes that shouldnt be there": at 60 moments from the bounce to f 0.20,
+ *      wide and close, moving and calm, made and not made, no cell set black and every old hole's heart lit; the pinch draws
+ *      in to a point in the old holes' own colours, banded at the middle, and the point holds through the black, stepping
+ *      through them; the bounce flies them out; each a pulsing area, its rings by the clock (held still when calm); the
+ *      dispersal fills with colour of every kind and is gone by f 0.08; joined part way; made ahead; a bloom where not made;
+ *      and (Luke, 2026-12-12, WATCH at ten minutes: "expands from the corners and glitches") a page that never passed the
+ *      turn, WATCHed or scrubbed there at his settings, never shows a bare frame nor the pour all at once: the bloom gives way
+ *      over many frames, scattered, no frame jumping more than 5% of the screen;
+ *   5. reduced motion and SANDBOX's fast speeds have the opening with its rings held still, and no black; paused is still;
  *   6. a frame no slower than the grey's.
  *
  * Compiled fresh on every run:
@@ -344,35 +349,24 @@ D.OPENING.late = Infinity; // The opening is made at once here, but where its ow
   D.HOW.sparks = real.sparks;
 }
 
-// 3. The vaults.
+// 3. The vaults (Luke's cosmology, 2026-12-12: "Follow the model"; COSMOLOGY.md C5): the places stay, nothing is drawn there.
 {
-  const s = sky(0.05);
+  const s = sky(0.12);
   s.draw();
   const all = D.vaultsOf(s.state.cycle);
   const old = R.oldHolesOf(s.state.cycle.n, s.state.cycle.spread, s.state.cycle.holes);
-  assert.ok(all.length > 12 && all.length === old.length, `a vault where each black hole of the cycle before was (${all.length})`);
-  let seen = 0;
-  let black = 0;
-  let ringed = 0;
-  for (const v of all) {
-    const p = placeOf(s, v);
-    if (!p.on) continue;
-    seen += 1;
-    if (s.pixels[Math.floor(p.y) * w + Math.floor(p.x)] === BLACK) black += 1;
-    const e = D.vaultRing(1);
-    let lit = 0;
-    for (let a = 0; a < 16; a += 1) if (luma(s.pixels[Math.floor(p.y + Math.sin(a * 0.3927) * e) * w + Math.floor(p.x + Math.cos(a * 0.3927) * e)] ?? 0) > luma(ground) + 40) lit += 1;
-    if (lit >= 11) ringed += 1;
-  }
-  assert.ok(seen >= 12 && black === seen, `all of them are black, once the opening has sealed (${black} of ${seen} in view)`);
-  assert.ok(ringed >= seen * 0.8, `and ringed (${ringed} of ${seen})`);
+  assert.ok(all.length > 12 && all.length === old.length, `a place where each black hole of the cycle before was (${all.length})`);
   const woken = all.filter((v) => v.wakes >= 0);
   assert.ok(woken.length > 0 && woken.length < all.length, `some wake as holes again, some never do (${woken.length} of ${all.length})`);
-  const late = sky(0.5);
-  late.draw();
-  const awake = D.vaultsOf(late.state.cycle).filter((v) => v.wakes >= 0 && late.state.rails.holeMass[v.wakes] > 0).length;
-  const asleep = D.vaultsOf(late.state.cycle).filter((v) => !(v.wakes >= 0 && late.state.rails.holeMass[v.wakes] > 0)).length;
-  assert.ok(awake > 0 && D.DREW.vaults > 0 && D.DREW.vaults <= asleep, `one that wakes is a vault no more (${D.DREW.vaults} drawn, ${asleep} asleep, ${awake} awake)`);
+  // No sealed vault, no black disc the dark matter draws, at any moment after the dispersal, moving or calm.
+  for (const f of [0.09, 0.12, 0.2, 0.3, 0.5, 0.84]) {
+    for (const still of [false, true]) {
+      const t = sky(f, { still });
+      t.draw();
+      const black = far().filter((i) => drew.after[i] === BLACK).length;
+      assert.ok(D.DREW.vaults === 0 && black === 0, `at ${f}${still ? ', calm,' : ''} no vault is drawn (${D.DREW.vaults} drawn, ${black} cells set black)`);
+    }
+  }
 
   // Sealed: nothing that can be pressed knows of them.
   const dir = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical');
@@ -380,39 +374,9 @@ D.OPENING.late = Infinity; // The opening is made at once here, but where its ow
     if (name === 'darkmatter.ts' || !name.endsWith('.ts')) continue;
     assert.ok(!/\bvaults?(Of|At|Ring)\b/.test(fs.readFileSync(path.join(dir, name), 'utf8')), `sealed: ${name} does not know where the vaults are`);
   }
-
-  // The glimpse: lined up its specks are a small figure, held still; off its line they are spread, and far off it gone.
-  D.HOW.sparks = 0;
-  const v = D.vaultsOf(late.state.cycle).find((each) => each.wakes < 0);
-  const Z = 9;
-  const { count } = D.HOW;
-  D.HOW.count = 0;
-  const tight = (off) => {
-    const g = sky(0.5);
-    g.draw();
-    const at = D.vaultAt(v, g.state.cycle, g.state.rails);
-    // Slid across the screen until it is `off` from its line.
-    let bestDx = 0;
-    for (let dx = -280; dx <= 280; dx += 1) if (Math.abs(D.offLine(v, w / 2 + dx, h / 2, w, h) - off) < Math.abs(D.offLine(v, w / 2 + bestDx, h / 2, w, h) - off)) bestDx = dx;
-    // (Seen at the vaults' own height: the zoom is theirs.)
-    g.look({ x: at.x - bestDx / (720 * Z), y: at.y, z: Z, lift: LIFT.floor });
-    g.draw();
-    const p = placeOf(g, v);
-    const e = D.vaultRing(Z);
-    let light = 0;
-    for (const i of far()) {
-      const d = Math.hypot((i % w) + 0.5 - p.x, Math.floor(i / w) + 0.5 - p.y);
-      if (d > e * 1.3 && d < e * 4.4) light += 1;
-    }
-    return light;
-  };
-  const [lined, side] = [tight(0), tight(90)];
-  D.HOW.count = count;
-  assert.ok(lined > side * 1.35, `the galaxy that is not ours shows from its own line (${lined} specks of it in their places, ${side} from the side)`);
-  D.HOW.sparks = real.sparks;
 }
 
-// 4. The ending and the opening.
+// 4. The pinch, the bounce, the infant universe, the dispersal (COSMOLOGY.md C3, C4).
 /** How many cells are of a strong colour that no young galaxy is (theirs is blue). */
 const colourful = (pixels) => {
   let out = 0;
@@ -422,7 +386,60 @@ const colourful = (pixels) => {
   }
   return out;
 };
+/** The hue family of a strong colour (twelve), or -1. */
+const family = (p) => {
+  const [r, g, u] = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+  const [hi, lo] = [Math.max(r, g, u), Math.min(r, g, u)];
+  if (p === 0 || hi - lo < 60) return -1;
+  const hue = hi === r ? ((g - u) / (hi - lo) + 6) % 6 : hi === g ? (u - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
+  return Math.floor(hue * 2);
+};
+/** Where each old hole's place is on the screen (the opening's places do not move), as the frame just drawn saw it. */
+const placesOn = (s, edge) =>
+  R.oldHolesOf(s.state.cycle.n, s.state.cycle.spread, s.state.cycle.holes)
+    .map((hole) => ({ x: (((hole.qx * drew.view.s - drew.view.ox) % drew.view.ws) + drew.view.ws) % drew.view.ws, y: (((hole.qy * drew.view.s - drew.view.oy) % drew.view.hs) + drew.view.hs) % drew.view.hs }))
+    .filter((p) => p.x > edge && p.x < w - edge - 1 && p.y > edge && p.y < h - edge - 1);
+const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] ?? 0);
 {
+  // THE RULE (Luke, 2026-12-12: "there are initial black holes that shouldnt be there"): at 60 moments from the bounce to f
+  // 0.20, wide and close, moving and calm, the opening's picture made and not made, the dark matter sets no cell black, and
+  // once the old holes are in place each one's heart is never darker than the ring of cells one ring of light out.
+  let checked = 0;
+  for (const [zoom, z] of [['wide', 1], ['close', 4]]) {
+    for (const still of [false, true]) {
+      for (const made of [true, false]) {
+        D.OPENING.late = made ? Infinity : 0;
+        const s = sky(0, { still, n: made ? N : N + 1 });
+        if (z !== 1) {
+          s.draw();
+          const first = R.oldHolesOf(s.state.cycle.n, s.state.cycle.spread, s.state.cycle.holes)[3];
+          s.look({ x: first.qx, y: first.qy, z, lift: LIFT.floor });
+        }
+        for (let k = 0; k < 60; k += 1) {
+          const f = (0.2 * k) / 59;
+          s.at(f, made ? N : N + 1);
+          s.draw();
+          const black = far().filter((i) => drew.after[i] === BLACK).length;
+          assert.equal(black, 0, `${zoom}, ${still ? 'calm' : 'moving'}, ${made ? 'made' : 'not made'}, at ${f.toFixed(4)}: no cell set black (${black})`);
+          if (f < 0.0045 && !still) continue;
+          if (f >= 0.03) continue;
+          const r = (10.5 * drew.view.s * R.W) / 768; // one ring of light (about 10.5 squares of the pour), in cells
+          for (const p of placesOn(s, Math.ceil(r) + 2)) {
+            let sum = 0;
+            for (let a = 0; a < 24; a += 1) sum += lumaAt(s.pixels, p.x + Math.cos((a * Math.PI) / 12) * r, p.y + Math.sin((a * Math.PI) / 12) * r);
+            const heart = Math.max(lumaAt(s.pixels, p.x, p.y), lumaAt(s.pixels, p.x + 1, p.y), lumaAt(s.pixels, p.x, p.y + 1), lumaAt(s.pixels, p.x + 1, p.y + 1));
+            assert.ok(heart >= sum / 24, `${zoom}, ${still ? 'calm' : 'moving'}, ${made ? 'made' : 'not made'}, at ${f.toFixed(4)}: an old hole's heart is lit, not dark (${heart.toFixed(0)} against ${(sum / 24).toFixed(0)} a ring out)`);
+            checked += 1;
+          }
+        }
+      }
+    }
+  }
+  D.OPENING.late = Infinity;
+  assert.ok(checked > 600, `the hearts looked at (${checked}; 832 when written: the nine moments to f 0.03, eight ways)`);
+  if (!process.env.DARKMATTER_OUT) console.log(`  no black cell and a lit heart, at 60 moments, wide and close, moving and calm, made and not: ${checked} hearts`);
+
+  // The pinch: the ending draws in to a point, in the old holes' own colours; the point holds through the black.
   const spread = (f) => {
     const s = sky(f);
     s.draw();
@@ -437,59 +454,88 @@ const colourful = (pixels) => {
   };
   const [a, b, c] = [spread(0.97), spread(0.992), spread(0.9965)];
   assert.ok(a.n > 2000 && b.mean < a.mean * 0.8 && c.mean < 12 && c.n < 900, `the ending draws in to a point (from ${a.mean.toFixed(0)} cells out to ${b.mean.toFixed(0)} to ${c.mean.toFixed(0)})`);
-  const dark = spread(0.9995).s.pixels;
-  assert.ok(dark.every((p) => p === BLACK), 'then it is black');
+  const falling = new Set();
+  for (const p of b.s.pixels) if (family(p) >= 0) falling.add(family(p));
+  assert.ok(falling.size >= 6, `what falls in is in the old holes' own colours (${falling.size} of 12 families)`);
+  const knot = spread(0.9955).s.pixels;
+  const atMiddle = new Set();
+  for (let y = h / 2 - 9; y <= h / 2 + 9; y += 1) for (let x = w / 2 - 9; x <= w / 2 + 9; x += 1) if (family(knot[y * w + x]) >= 0) atMiddle.add(family(knot[y * w + x]));
+  assert.ok(atMiddle.size >= 4, `the pinch's knot is banded in their colours (${atMiddle.size} families within 9 cells)`);
+  const held = sky(0.9993);
+  held.draw();
+  const one = Uint32Array.from(held.pixels);
+  const litHeld = one.filter((p) => p !== BLACK && p !== 0).length;
+  assert.ok(litHeld >= 1 && litHeld <= 9, `the point holds through the black (${litHeld} cells lit)`);
+  let stepped = 0;
+  for (let k = 0; k < 4 && stepped === 0; k += 1) {
+    held.now += 500;
+    held.draw();
+    stepped = differ(one, held.pixels);
+  }
+  assert.ok(stepped > 0 && stepped <= 9, `and steps through the colours (${stepped} cells)`);
 
-  // The beat: black but for the rings; the discs black in them.
+  // The bounce: out of the point, knots of colour flying out to their places; then in place.
   const at = (f, o) => {
     const s = sky(f, o);
     s.draw();
     return s;
   };
-  const hearts = (s) => D.vaultsOf(s.state.cycle).map((v) => ({ x: (((v.qx * drew.view.s - drew.view.ox) % drew.view.ws) + drew.view.ws) % drew.view.ws, y: (((v.qy * drew.view.s - drew.view.oy) % drew.view.hs) + drew.view.hs) % drew.view.hs })).filter((p) => p.x > 8 && p.x < w - 9 && p.y > 8 && p.y < h - 9);
-  const beat = at(0.00075);
-  const lit = beat.pixels.reduce((sum, p) => sum + (p !== BLACK && p !== 0 ? 1 : 0), 0);
-  assert.ok(lit > 200 && lit < w * h * 0.02, `the beat before it bursts: black, with the ringed vaults picked out (${lit} cells lit)`);
-  for (const p of hearts(beat)) {
-    assert.equal(beat.pixels[Math.floor(p.y) * w + Math.floor(p.x)], BLACK, 'a vault in the beat is black');
-    let ring = 0;
-    for (let dy = -7; dy <= 7; dy += 1) for (let dx = -7; dx <= 7; dx += 1) if (luma(beat.pixels[Math.floor(p.y + dy) * w + Math.floor(p.x + dx)]) > 100) ring += 1;
-    assert.ok(ring >= 12, `and ringed with light (${ring} cells)`);
-  }
-  const burst = at(0.0016);
-  const full = at(0.0125);
-  const [c0, c1] = [colourful(burst.pixels), colourful(full.pixels)];
-  assert.ok(c0 > 2000 && c1 > 25_000 && c1 > 2 * c0, `it bursts, and fills with colour (${c0} cells, then ${c1})`);
-  const hues = new Set();
-  for (const p of full.pixels) {
-    const [r, g, u] = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
-    const [hi, lo] = [Math.max(r, g, u), Math.min(r, g, u)];
-    if (hi - lo < 60) continue;
-    const hue = hi === r ? ((g - u) / (hi - lo) + 6) % 6 : hi === g ? (u - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
-    hues.add(Math.floor(hue * 2));
-  }
-  assert.ok(hues.size >= 8, `in colours of every kind (${hues.size} of 12 sixths and halves)`);
-  for (const [f, what] of [[0.0016, 'in the burst'], [0.006, 'in the pour'], [0.0125, 'at the fullest']]) {
-    const s = at(f);
-    for (const p of hearts(s)) {
-      let black = 0;
-      let round = 0;
-      for (let dy = -9; dy <= 9; dy += 1) {
-        for (let dx = -9; dx <= 9; dx += 1) {
-          const d = Math.hypot(dx, dy);
-          const q = s.pixels[Math.floor(p.y + dy) * w + Math.floor(p.x + dx)];
-          if (d < 2) black += q === BLACK ? 1 : 0;
-          else if (d < 9 && luma(q) > 60) round += 1;
-        }
-      }
-      assert.ok(black >= 6, `${what} each vault is black at its heart (${black} cells)`);
-      assert.ok(round >= 15, `${what} with its light round it (${round} cells)`);
+  const outFrom = (s) => {
+    let n = 0;
+    let sum = 0;
+    for (let i = 0; i < w * h; i += 1) {
+      if (family(s.pixels[i]) < 0) continue;
+      n += 1;
+      sum += Math.hypot((i % w) - w / 2, Math.floor(i / w) - h / 2);
     }
+    return { n, mean: n ? sum / n : 0 };
+  };
+  const [o1, o2, o3] = [outFrom(at(0.0004)), outFrom(at(0.002)), outFrom(at(0.01))];
+  assert.ok(o1.n > 20 && o1.mean < o3.mean * 0.35 && o1.mean < o2.mean && o2.mean < o3.mean, `the bounce: the holes fly out of the point (${o1.mean.toFixed(0)}, ${o2.mean.toFixed(0)}, ${o3.mean.toFixed(0)} cells out)`);
+  // The infant universe: a pulsing area at every place, pulsing by the clock.
+  const infant = at(0.012);
+  const there = placesOn(infant, 12);
+  assert.ok(there.length >= 8 && there.every((p) => lumaAt(infant.pixels, p.x, p.y) > luma(ground) + 60), `in place, each a lit heart (${there.length} in view)`);
+  // Every old hole comes through, each its own area: its heart well above the light a ring out (none left out of the sky).
+  const ringOut = (10.5 * drew.view.s * R.W) / 768;
+  for (const p of placesOn(infant, Math.ceil(ringOut) + 2)) {
+    let sum = 0;
+    for (let a = 0; a < 24; a += 1) sum += lumaAt(infant.pixels, p.x + Math.cos((a * Math.PI) / 12) * ringOut, p.y + Math.sin((a * Math.PI) / 12) * ringOut);
+    assert.ok(lumaAt(infant.pixels, p.x, p.y) > sum / 24 + 25, `every old hole comes through: a heart at ${p.x.toFixed(0)}, ${p.y.toFixed(0)} (${lumaAt(infant.pixels, p.x, p.y).toFixed(0)} against ${(sum / 24).toFixed(0)} a ring out)`);
   }
-  const sealed = at(D.OPENING.sealed + 0.001);
-  assert.ok(colourful(sealed.pixels) < 400, `sealed, the colour is gone (${colourful(sealed.pixels)} cells)`);
-  // Only at the turn: nowhere else in the cycle is there any of it.
-  for (const f of [0.045, 0.06, 0.1, 0.3, 0.6, 0.8, 0.9, 0.95]) {
+  const pulse = sky(0.012);
+  pulse.draw();
+  const before = Uint32Array.from(pulse.pixels);
+  pulse.now += 1375;
+  pulse.draw();
+  const calmPulse = sky(0.012, { still: true });
+  calmPulse.draw();
+  const calmBefore = Uint32Array.from(calmPulse.pixels);
+  calmPulse.now += 1375;
+  calmPulse.draw();
+  // (Counted by light, not by exact colour: the floor itself eases from dusk to the ground through the infant act, by a hair a frame.)
+  const brighter = (p, q) => p.reduce((sum, c, i) => sum + (Math.abs(luma(c) - luma(q[i])) > 20 ? 1 : 0), 0);
+  const [moving, held2] = [brighter(before, pulse.pixels), brighter(calmBefore, calmPulse.pixels)];
+  assert.ok(moving > 2000 && held2 < moving * 0.3, `its rings run by the clock (${moving} cells change in half a beat), held still when calm (${held2})`);
+  // At every speed by the clock on the wall, not the cycle's (WATCH a 60-minute cycle runs x60): frame to frame it pulses as
+  // gently as at x1 (measured 2026-12-12: about 1,000 cells a frame at x60; by the cycle's clock, about 10,000).
+  const watched = sky(0.012);
+  watched.state.root.sandbox = { on: true, tool: 'look', clock: { own: true, anchorReal: watched.now, anchorSim: watched.now, speed: 60, paused: false, watch: null, glide: null } };
+  let lastWatched = Uint32Array.from(watched.draw());
+  let jolt = 0;
+  for (let k = 0; k < 8; k += 1) {
+    watched.now += 1000 / 60;
+    const next = Uint32Array.from(watched.draw());
+    jolt = Math.max(jolt, brighter(lastWatched, next));
+    lastWatched = next;
+  }
+  assert.ok(jolt < 3500, `at x60 the rings pulse by the wall clock, gently frame to frame (at most ${jolt} cells)`);
+  // The dispersal: at its fullest the colour of every kind; then gone into the unseen by f 0.08.
+  const fullest = at(0.04);
+  const hues = new Set();
+  for (const p of fullest.pixels) if (family(p) >= 0) hues.add(family(p));
+  assert.ok(colourful(fullest.pixels) > 25_000 && hues.size >= 8, `the dispersal fills with colour (${colourful(fullest.pixels)} cells, ${hues.size} of 12 families)`);
+  for (const f of [0.082, 0.1, 0.3, 0.6, 0.8, 0.9, 0.95]) {
     const s = at(f);
     const cells = f < 0.92 ? far() : [];
     let bright = 0;
@@ -499,14 +545,14 @@ const colourful = (pixels) => {
   }
   // A page opened part way through it sees what one that was there sees.
   D.HOW.sparks = 0;
-  const there = sky(0.0098);
-  there.draw();
+  const was = sky(0.0298);
+  was.draw();
   for (let k = 1; k <= 60; k += 1) {
-    there.at(0.0098 + (0.0002 * k) / 60);
-    there.draw();
+    was.at(0.0298 + (0.0002 * k) / 60);
+    was.draw();
   }
-  const joined = at(0.01);
-  assert.ok(differ(there.pixels, joined.pixels) < w * h * 0.004, `a page opened in the middle of it joins it there (${differ(there.pixels, joined.pixels)} cells off)`);
+  const joined = at(0.03);
+  assert.ok(differ(was.pixels, joined.pixels) < w * h * 0.004, `a page opened in the middle of it joins it there (${differ(was.pixels, joined.pixels)} cells off)`);
   D.HOW.sparks = real.sparks;
 
   // It is made ahead of time, a little a frame: through the zoom's last minutes it is ready before the turn.
@@ -519,11 +565,87 @@ const colourful = (pixels) => {
   // (Its name in quotes: the lane takes a dot before that word for the site's build.)
   const coming = ahead.state['next'];
   assert.ok(coming !== null && D.pourOf(coming.cycle, 0) !== null, 'the opening is ready before the turn');
-  // And a page opened in the middle of it is dark until it is, then joins.
-  const fresh = sky(0.0005);
+  // In reduced motion too (the ending is not drawn there, but its opening is still made ahead).
+  const aheadStill = sky(0.94, { still: true, n: N + 7 });
+  for (let k = 0; k < 400; k += 1) {
+    aheadStill.now += 33;
+    aheadStill.draw();
+  }
+  const comingStill = aheadStill.state['next'];
+  assert.ok(comingStill !== null && D.pourOf(comingStill.cycle, 0) !== null, 'in reduced motion, the opening is ready before the turn too');
+  // And a page opened before it is made (WATCH THE CYCLE from the bounce) is never colourless: a bloom at each place.
+  D.OPENING.late = 0;
+  const fresh = sky(0.01, { n: N + 2 });
   fresh.draw();
-  assert.ok(fresh.pixels.every((p) => p === BLACK || p === 0 || luma(p) < luma(ground) + 12), 'a page opened at the beat starts from the dark');
+  assert.ok(D.pourOf(fresh.state.cycle, 0) === null && colourful(fresh.pixels) > 1500, `not made yet, it blooms in each place's colours (${colourful(fresh.pixels)} cells)`);
   D.OPENING.late = Infinity;
+
+  // THE HANDOVER (Luke, 2026-12-12, on main, WATCH THE CYCLE at ten minutes a cycle: "the open moment ... kind of expands from
+  // the corners and glitches visually a bit"): at his settings (THEME OFF, DOT 6, ONE LIFETIME 10 MIN, FIRST HOLES FEW, COLOURS
+  // MIX), a page that never passed the turn, its opening made as the page makes it (10 ms a frame), never shows a bare frame,
+  // never a part-made pour, and never the whole made pour in one frame: no frame jumps more than 5% of the screen, and the
+  // bloom gives way over many frames, scattered (as much at the edges as in the middle, never the corners first).
+  const X = require(path.join(OUT, 'cyclical/sandbox.js'));
+  const his = { ...values, minutes: 10, cell: 6, pbh: 'narrow', colours: 'mix' };
+  const [hw, hh] = [320, 180];
+  const LEN = 600_000;
+  const jumped = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) if (Math.abs(luma(a[i]) - luma(b[i])) > 60) n += 1;
+    return n / a.length;
+  };
+  const strong = (px) => px.reduce((n, p) => n + (Math.max(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) - Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) > 40 ? 1 : 0), 0);
+  for (const [how, clockAt] of [
+    ['WATCH THE CYCLE from the open moment', (real) => X.watchCycle(X.SHARED, real, 10)],
+    ['SANDBOX scrubbed to the dispersal of the next cycle, paused', (real) => ({ own: true, anchorReal: real, anchorSim: C.CYCLE_EPOCH + 4001.03 * LEN, speed: 1, paused: true, watch: null, glide: null })],
+  ]) {
+    D.OPENING.late = 10;
+    const henv = { w: hw, h: hh, pointer: null, solids: [], random: Math.random, ground: 0, still: false };
+    let real = C.CYCLE_EPOCH + 4000.47 * LEN;
+    S.CYCLICAL_CLOCK.now = () => real;
+    const hs = S.cyclicalEngine.init(henv, his);
+    const px = new Uint32Array(hw * hh);
+    const shot = () => {
+      S.CYCLICAL_CLOCK.now = () => real;
+      S.cyclicalEngine.step(hs, his, henv);
+      px.fill(0);
+      S.cyclicalEngine.render(hs, his, px, palette, henv);
+      real += 1000 / 60;
+      return Uint32Array.from(px);
+    };
+    for (let k = 0; k < 10; k += 1) shot();
+    hs.root.sandbox = { on: true, tool: 'look', clock: clockAt(real) };
+    let was = null;
+    let worst = 0;
+    let moving = 0;
+    let [edge, middle] = [0, 0];
+    let bare = 0;
+    for (let k = 0; k < 150; k += 1) {
+      const now = shot();
+      const f = ((((X.simNow(hs.root.sandbox.clock, real - 1000 / 60) - C.CYCLE_EPOCH) / LEN) % 1) + 1) % 1;
+      if (f > D.OPENING.flight && f < D.OPENING.full && strong(now) < 300) bare += 1;
+      if (was !== null) {
+        const j = jumped(was, now);
+        worst = Math.max(worst, j);
+        if (j > 0.002) moving += 1;
+        for (let i = 0; i < now.length; i += 1) {
+          if (Math.abs(luma(was[i]) - luma(now[i])) <= 60) continue;
+          const [x, y] = [i % hw, Math.floor(i / hw)];
+          if (x < hw / 5 || x >= (hw * 4) / 5 || y < hh / 5 || y >= (hh * 4) / 5) edge += 1;
+          else middle += 1;
+        }
+      }
+      was = now;
+    }
+    D.OPENING.late = Infinity;
+    // The outer fifth all round is 64% of the screen, the middle 36%: scattered, the changes fall about so.
+    const edgeShare = edge / Math.max(1, edge + middle);
+    assert.ok(bare === 0, `${how}: never a bare frame (${bare})`);
+    assert.ok(worst <= 0.05, `${how}: no frame jumps more than 5% of the screen (worst ${(worst * 100).toFixed(1)}%)`);
+    assert.ok(moving >= 10, `${how}: the change comes over many frames (${moving})`);
+    assert.ok(edge + middle < 200 || (edgeShare > 0.4 && edgeShare < 0.85), `${how}: scattered, not the corners first (${(edgeShare * 100).toFixed(0)}% of what changed in the outer fifth)`);
+    if (!process.env.DARKMATTER_OUT) console.log(`  ${how}: worst frame ${(worst * 100).toFixed(1)}% jumped, ${moving} frames moving, ${(edgeShare * 100).toFixed(0)}% of it at the edges`);
+  }
 }
 
 // 5. Reduced motion, the fast speeds, paused.
@@ -531,17 +653,43 @@ const colourful = (pixels) => {
   const still = sky(0.9995, { still: true });
   still.draw();
   assert.ok(!still.pixels.every((p) => p === BLACK), 'reduced motion: no black');
-  const calm = sky(0.0125, { still: true });
+  // Reduced motion: the pinch's falling motes are not drawn; the zoom's own picture stays (its night left as it was).
+  const stillPinch = sky(0.985, { still: true });
+  stillPinch.draw();
+  const night = stillPinch.draw().reduce((n, p) => n + (p === 0 || p === BLACK ? 1 : 0), 0);
+  assert.ok(night > w * h * 0.5, `reduced motion: the pinch not drawn over the zoom (${night} cells of its night)`);
+  const calm = sky(0.012, { still: true });
   calm.draw();
-  assert.ok(colourful(calm.pixels) < 400, 'reduced motion: no opening');
+  assert.ok(colourful(calm.pixels) > 1500, `reduced motion: the old holes are pulsing areas, held still (${colourful(calm.pixels)} cells)`);
   const paced = (f, speed, paused) => {
     const s = sky(f);
     s.state.root.sandbox = { on: true, tool: 'look', clock: { own: true, anchorReal: s.now, anchorSim: s.now, speed, paused, watch: null, glide: null } };
     s.draw();
     return s;
   };
-  assert.ok(colourful(paced(0.0125, 1000, false).pixels) < 400, 'at x1K there is no opening (each turn would be a flash)');
-  assert.ok(colourful(paced(0.0125, 10, false).pixels) > 25_000, 'at x10 there is');
+  assert.ok(colourful(paced(0.012, 1000, false).pixels) > 1500, 'at x1K the opening is there too, held still');
+  assert.ok(colourful(paced(0.04, 10, false).pixels) > 25_000, 'at x10 it pours');
+  // SANDBOX at x1000 through the turn, the opening made as the page makes it (10 ms a frame). The whole turn is a score of frames
+  // there, too few to make the pour (40 to 90 of them), so the dispersal is the round blooms in each place's inks: in colour, never
+  // the floor alone and never a black disc (the strip for Luke, 2026-12-12: today's main showed the sealed vaults' discs there).
+  D.OPENING.late = 10;
+  const fast = sky(0.95, { n: N + 5 });
+  fast.state.root.sandbox = { on: true, tool: 'look', clock: { own: true, anchorReal: fast.now, anchorSim: fast.now, speed: 1000, paused: false, watch: null, glide: null } };
+  const inked = (px) => px.reduce((n, p) => n + (Math.max(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) - Math.min(p & 255, (p >>> 8) & 255, (p >>> 16) & 255) > 40 ? 1 : 0), 0);
+  let [poured, frames, blacks] = [Infinity, 0, 0];
+  for (let k = 0; k < 40; k += 1) {
+    fast.draw();
+    const f = (((fast.now - fast.state.root.sandbox.clock.anchorReal) * 1000 + fast.state.root.sandbox.clock.anchorSim - C.CYCLE_EPOCH) / HOUR) % 1;
+    fast.now += 1000 / 60;
+    if (f > 0.003 && f < 0.06) {
+      poured = Math.min(poured, inked(fast.pixels));
+      blacks += fast.pixels.reduce((n, p) => n + (p === BLACK ? 1 : 0), 0);
+      frames += 1;
+    }
+  }
+  D.OPENING.late = Infinity;
+  assert.ok(frames >= 8 && poured > 10_000, `at x1000 through the turn, every frame of the dispersal in colour (the least ${poured} cells, ${frames} frames)`);
+  assert.equal(blacks, 0, 'and no cell set to black there');
   const held = paced(0.4, 1, true);
   for (let k = 0; k < 24; k += 1) held.draw();
   const kept = Uint32Array.from(held.pixels);
@@ -586,4 +734,4 @@ if (!process.env.DARKMATTER_OUT) {
   pair('dragged at zoom 6', { x: 0.42, y: 0.24, z: 6 }, true);
 }
 
-console.log('check-omega-darkmatter: OK (the grey gone, the way back kept; the far light clear of every galaxy, under half a young one, gathered to the threads, none of it moved by a flat web, slower than the web, none at POINT B; the vaults black, ringed, sealed, one gone when its hole wakes, the glimpse from its line; the ending to a point and black; the opening: the beat, the burst, the colours, black at every heart, sealed, only at the turn, joined part way, made ahead; none in reduced motion or at the fast speeds; paused still; the cost)');
+console.log('check-omega-darkmatter: OK (the grey gone, the way back kept; the far light clear of every galaxy, under half a young one, gathered to the threads, none of it moved by a flat web, slower than the web, none at POINT B; no vault drawn after the dispersal; no cell set black and every old hole lit from the bounce to f 0.20, wide and close, moving and calm, made and not; the pinch in their colours, the point held; the flight out; the pulsing areas by the clock; the dispersal, gone by 0.08; joined part way, made ahead (in reduced motion too), a bloom where not made, handed over scattered and never bare; every old hole through; the rings by the wall clock at x60; calm and fast with the opening held still; no pinch in reduced motion; paused still; the cost)');
