@@ -1,24 +1,39 @@
 import { cloudNoise, type Cloud, type CloudKind } from '../starfieldplus/nebulae';
 import { seeded } from '../starfieldplus/universe';
-import { armAngle, armsOf, RADIUS, type Kind } from './layout';
+import { FIELD, fieldFor, type FieldAt } from './field';
+import { armsOf, gulfOf, type Kind } from './layout';
 
 /**
  * CYCLICAL OMEGA's nebulae (OMEGA GRAND part 3; Luke, 2026-12-11: "the nebulae needs to feel fuller"): which clouds a galaxy
  * has, where, how big, what shape and what colours. `starfieldplus/nebulae.ts` draws them. PORTABLE: pure, seeded by the
  * galaxy, no clock, no browser: one galaxy's are the same every time and no two galaxies' are alike.
  *
- * A spiral's (and HOME's) lie along its arms, on `layout.ts`'s own winding (`armAngle`): rose and ember where stars are being made,
- * blue beside the hot clusters, dark ones along the arms' inner edge, as the dust is. A dwarf has a few great ones; a giant,
- * whose gas is all but gone, two to five.
+ * LIVING SKY part 2 (LIVING-SKY.md; Luke, 2026-12-11: "nebula should be a variable controlled by the surroundings, rather than a
+ * setting"): they are dealt against the galaxy's FIELD (`field.ts`), not one after another down the arms. Candidate places, anywhere
+ * in the disc and seeded, are kept where the field is rich: lit (rose and ember) by its `gas`, dark by its `dust` (where the dust
+ * outweighs the gas: the arms' inner edge), blue by its `young` gas beside a lit one already kept. So they bunch on the rich
+ * stretches of the arms, a poor stretch has none, between the arms there are hardly any, a dwarf's lie in its smear and a
+ * giant, whose gas is all but gone, has a few faint ones at most. HOME reads its field as any spiral does.
+ *
+ * They are dealt for the galaxy young (all its gas). Each keeps the share of its gas the galaxy must still have for it to be there
+ * (`rank`), and how rich its place is (`strength`, 0.35 to 1: how thick and bright it is drawn, and how big it is): as a galaxy
+ * ages, `nebulae.ts`'s `cloudsAt` lets them go, the poorest first, and keeps its dust.
  */
 
-/** How many clouds a kind has, from the least to the most. */
-export const CLOUD_COUNT: Record<Kind, readonly [number, number]> = { dwarf: [4, 7], spiral: [14, 22], giant: [2, 5] };
+/** How many clouds a kind has, from the least to the most, of `CANDIDATES` places tried (more only while under the least). */
+export const CLOUD_COUNT: Record<Kind, readonly [number, number]> = { dwarf: [3, 7], spiral: [6, 26], giant: [0, 4] };
+export const CANDIDATES = 1000;
 /** How big a cloud is. */
 export const CLOUD_LEAST = 260;
 export const CLOUD_MOST = 900;
-/** Of every hundred clouds: this many lit, then blue, then dark (the rest). */
-export const SHARES = { lit: 0.55, blue: 0.8 };
+/**
+ * The dealing: the least gas (or dust, or young gas) a cloud's middle is in, outside a giant (whose gas is all thin, a dwarf half
+ * that); how near a lit one a blue one is; a place is kept by a seeded number under (its gas over `full`) to the power `sharp`, so
+ * they crowd the richest stretches (gas over `full` always); the field's value that is a full strength (`bright`), and the least
+ * strength; the `great` strongest are great; a giant keeps a place by `giant` times its gas (all of it thin). Within `veils` gulfs
+ * of a heart every one is a veil along its orbit.
+ */
+export const DEAL = { least: 0.2, blueNear: 300, full: 0.6, weakest: 0.35, veils: 3, great: 6, sharp: 4, bright: 0.8, giant: 0.25 };
 
 /** The colours a cloud may have, from its edge in to its heart: dyes, and turns of the colour wheel for RAINBOW. */
 type Dress = { inks: Cloud['inks']; hues: Cloud['hues'] };
@@ -39,8 +54,14 @@ const DARK: Dress = { inks: ['deep-red', 'deep-red', 'deep-red'], hues: [0.02, 0
 /** A cloud's shape: a heap, a long veil, a shell round its stars, or two wings. */
 type Form = 'heap' | 'veil' | 'shell' | 'wings';
 
-/** Galaxy `seed`'s clouds. `radius`: its radius as built. */
-export function makeClouds(kind: Kind, seed: number, radius: number): Cloud[] {
+/** One place kept: what it is, where, the share of its gas the galaxy must keep for it, how rich its place is. */
+type Kept = { what: CloudKind; x: number; y: number; z: number; rank: number; value: number; strength: number };
+
+/**
+ * Galaxy `seed`'s clouds. `radius`: its radius as built; `heartR`: its heart's radius (0: none), round which they lie along their
+ * orbits.
+ */
+export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0): Cloud[] {
   cloudNoise();
   const random = seeded((seed ^ 0x4e6b1d73) >>> 0);
   const normal = (): number => {
@@ -48,62 +69,69 @@ export function makeClouds(kind: Kind, seed: number, radius: number): Cloud[] {
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(random() * Math.PI * 2);
   };
   const between = (from: number, to: number): number => from + random() * (to - from);
-  const g = radius / RADIUS[kind];
   const arms = armsOf(kind, seed);
+  const field = fieldFor(kind, seed, radius, 'young');
+  const here: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
   const [least, most] = CLOUD_COUNT[kind];
-  const count = least + Math.floor(random() * (most - least + 1));
-  const lit = Math.round(count * SHARES.lit);
-  const bluish = Math.max(kind === 'giant' ? 0 : 1, Math.round(count * SHARES.blue) - lit);
-  const kinds: CloudKind[] = Array.from({ length: count }, (_, n) => (n < lit ? 'lit' : n < lit + bluish ? 'blue' : 'dark'));
-  for (let n = kinds.length - 1; n > 0; n -= 1) {
-    const k = Math.floor(random() * (n + 1));
-    [kinds[n], kinds[k]] = [kinds[k], kinds[n]];
-  }
-  // A dwarf's heaps are `layout.ts`'s own: its first draws, from the layout's seed.
-  const heaps = ((): Array<[number, number]> => {
-    if (kind !== 'dwarf') return [];
-    const lay = seeded((seed ^ 0x51ed270b) >>> 0);
-    if (lay() < 0.4) return [[0, 0]];
-    const turn = lay() * Math.PI * 2;
-    return [
-      [Math.cos(turn) * 340, Math.sin(turn) * 340],
-      [-Math.cos(turn) * 340, -Math.sin(turn) * 340],
-    ];
-  })();
+  // Where to look: the whole disc to where its gas ends (a dwarf's smear reaches past its radius).
+  const reach = radius * (kind === 'dwarf' ? 1.5 : FIELD.gasEdge);
+  const floor = kind === 'giant' ? 0 : kind === 'dwarf' ? DEAL.least / 2 : DEAL.least;
+  // (A giant's gas is all thin: kept by `giant` times how thick it is, not sharpened, or it would have none.)
+  const keep = (v: number): number => (kind === 'giant' ? v * DEAL.giant : (v / DEAL.full) ** DEAL.sharp);
 
-  const clouds: Cloud[] = [];
-  for (let n = 0; n < count; n += 1) {
-    const what = kinds[n];
-    let [x, y, z] = [0, 0, 0];
-    // Which way it is drawn out: along its arm.
-    let along = random() * Math.PI * 2;
-    if (kind === 'spiral') {
-      // One after another down each arm, so every stretch of it has some.
-      const arm = n % arms.arms;
-      const way = 0.3 + 0.65 * ((Math.floor(n / arms.arms) + random()) / Math.ceil(count / arms.arms));
-      const r = Math.min(0.95, way) * radius;
-      const stray = random() < 0.07 ? normal() * 0.3 : Math.max(-0.14, Math.min(0.14, normal() * 0.06));
-      // A dark one lies just inside its arm, where the dust is, before the lit ones behind it.
-      const turn = armAngle(arms, arm, r, g) + stray + (what === 'dark' ? 0.06 : 0);
-      [x, y, z] = [Math.cos(turn) * r, between(-60, 60), Math.sin(turn) * r];
-      along = turn + Math.PI / 2 - (arms.pitch * Math.PI) / 180;
-    } else if (kind === 'dwarf') {
-      const [hx, hz] = heaps[n % heaps.length];
-      const turn = random() * Math.PI * 2;
-      const r = Math.sqrt(random()) * (heaps.length === 1 ? 640 : 420) * g;
-      [x, y, z] = [hx * g + Math.cos(turn) * r, normal() * 110, hz * g + Math.sin(turn) * r];
-    } else {
-      const turn = random() * Math.PI * 2;
-      const r = radius * between(0.35, 0.85);
-      [x, y, z] = [Math.cos(turn) * r, normal() * 260, Math.sin(turn) * r];
+  const kept: Kept[] = [];
+  for (let n = 0; kept.length < most && (n < CANDIDATES || (kept.length < least && n < CANDIDATES * 4)); n += 1) {
+    const turn = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * reach;
+    const y = kind === 'spiral' ? between(-60, 60) : normal() * (kind === 'dwarf' ? 110 : 260);
+    const [x, z] = [Math.cos(turn) * r, Math.sin(turn) * r];
+    const [a, b, c] = [random(), random(), random()];
+    const { gas, dust, young } = field.at(x, y, z, here);
+    if (gas >= floor && gas > 0 && a < keep(gas)) {
+      kept.push({ what: 'lit', x, y, z, rank: 0, value: gas, strength: 0 });
+    } else if (dust >= floor && (kind !== 'spiral' || dust > gas) && dust > 0 && b < keep(dust)) {
+      kept.push({ what: 'dark', x, y, z, rank: 0, value: dust, strength: 0 });
+    } else if (young >= floor && young > 0 && c < keep(young) && kept.some((k) => k.what === 'lit' && Math.hypot(k.x - x, k.y - y, k.z - z) < DEAL.blueNear)) {
+      kept.push({ what: 'blue', x, y, z, rank: 0, value: young, strength: 0 });
     }
-    // Most are middling; the first two, and all of a dwarf's and a giant's, are great.
-    const great = kind !== 'spiral' || (what !== 'dark' && n < 6);
-    const r = great ? between(600, CLOUD_MOST) * (kind === 'dwarf' ? 0.85 : 1) : CLOUD_LEAST + (620 - CLOUD_LEAST) * random();
+  }
+  // How strong each is: half how rich its place is (the field there, from the least kept to `bright`), half how rich against the
+  // galaxy's others (so a galaxy's are never all alike, even where its gas is all much the same).
+  const values = kept.map((k) => k.value);
+  const [poorest, richest] = [Math.min(...values), Math.max(...values)];
+  for (const k of kept) {
+    const own = Math.max(0, Math.min(1, (k.value - floor) / (DEAL.bright - floor)));
+    const among = richest > poorest ? (k.value - poorest) / (richest - poorest) : 0.5;
+    k.strength = DEAL.weakest + (1 - DEAL.weakest) * (0.5 * own + 0.5 * among);
+  }
+  // As the gas runs down the poorest go first: of its lit ones (and of its blue), the strongest is the last there. The dust stays.
+  for (const what of ['lit', 'blue'] as const) {
+    const these = kept.filter((k) => k.what === what).sort((p, q) => q.strength - p.strength);
+    these.forEach((k, n) => (k.rank = (n + 0.5) / these.length));
+  }
+
+  // The strongest lit and blue ones are great (a dwarf's and a giant's all are); the rest grow with their strength.
+  const great = new Set(
+    kept
+      .filter((k) => k.what !== 'dark')
+      .sort((p, q) => q.strength - p.strength)
+      .slice(0, DEAL.great),
+  );
+  const gulf = heartR > 0 ? gulfOf(heartR) : 0;
+  const clouds: Cloud[] = [];
+  for (const k of kept) {
+    const { what, x, y, z } = k;
+    const middle = Math.hypot(x, z);
+    // Which way it is drawn out: along its arm (round its heart near one).
+    const roundHeart = gulf > 0 && middle < DEAL.veils * gulf;
+    let along = random() * Math.PI * 2;
+    if (kind === 'spiral' || roundHeart) along = Math.atan2(z, x) + Math.PI / 2 - (roundHeart ? 0 : (arms.pitch * Math.PI) / 180);
+    const big = kind !== 'spiral' || great.has(k);
+    const r = big ? between(600, CLOUD_MOST) * (kind === 'dwarf' ? 0.85 : 1) : CLOUD_LEAST + (620 - CLOUD_LEAST) * ((k.strength - DEAL.weakest) / (1 - DEAL.weakest));
     const pick = random();
-    const form: Form = what === 'dark' ? (pick < 0.6 ? 'veil' : 'heap') : pick < 0.45 ? 'heap' : pick < 0.72 ? 'veil' : pick < 0.88 ? 'shell' : 'wings';
+    const form: Form = roundHeart ? 'veil' : what === 'dark' ? (pick < 0.6 ? 'veil' : 'heap') : pick < 0.45 ? 'heap' : pick < 0.72 ? 'veil' : pick < 0.88 ? 'shell' : 'wings';
     const dress = what === 'dark' ? DARK : what === 'blue' ? BLUE[Math.floor(random() * BLUE.length)] : ROSE[Math.floor(random() * ROSE.length)];
-    clouds.push(shaped(what, form, x, y, z, r, along, dress, random, normal));
+    clouds.push({ ...shaped(what, form, x, y, z, r, along, dress, random, normal), strength: k.strength, rank: k.rank });
   }
   return clouds;
 }

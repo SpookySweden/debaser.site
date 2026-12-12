@@ -2103,6 +2103,10 @@ const awayD = (s, k, p) => {
     if (field !== 0) overField = args[2].slice();
     return out;
   };
+  // (SURFACE SKY, 2026-12-12, coordinator-1211's word: a day sky with air now hides what is behind it, so the plain fields
+  // would find no sky; the sky from below is drawn as it was for this claim, and put back after it.)
+  const COVERED = require(path.join(OUT, 'starfieldplus/terrain/index.js')).SKYCOVER;
+  if (COVERED) COVERED.on = false;
   field = E.pixel(90, 10, 10);
   draw(omega, loud);
   const overRed = overField;
@@ -2133,6 +2137,7 @@ const awayD = (s, k, p) => {
   const bentAgain = draw(omega, loud);
   LZ.bendSky = bendWas;
   GB.terrainDraw = groundWas;
+  if (COVERED) COVERED.on = true;
   omega.sb.free = omega.sb.free.filter((body) => body !== addedHole);
   const bentCells = changed(bentPic, flatPic);
   const groundBent = bentCells.filter((i) => !skyCells.has(i)).length;

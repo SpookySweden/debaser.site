@@ -366,6 +366,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
+  sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
+  Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
@@ -388,6 +391,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   The suns' glow at the heart (TERRAIN, 22941298, live 2026-12-11): a crowded row of planet dots no longer leaves dark streaks in the
   glow (it kept only six spans a row and ran the rest together), so the heart's gold no longer steps at the wave's start; the glow is
   a fifth cheaper at the heart (SERVER, 3.5 to 2.8 ms) and is about 2.5 of a heart frame's 22 ms. Check: `check-omega-suns` (88 claims).
+  SURFACE SKY (TERRAIN, 1d6d70f, live 2026-12-12; Luke: "Thin to thick", "Dithered curtains", the night "all of the variation"):
+  from the ground a sky with air covers space by its own brightness (`terrain/skycover.ts`): by day only bright bodies show through
+  (a big moon, faint), at twilight a dusk glow holds, at night the stars thin toward the horizon under deep air and the night takes
+  light and colour from a big moon or a heart; dithered aurora curtains at high latitudes by night; each world's air its own depth
+  (thin icy and dusty, deep sea and volcanic). Airless worlds as before. About +0.35 ms a ground frame. Checks: `check-starfield-terrain`
+  (COVER, NIGHT, AURORA, AIRLESS), `check-starfield-ground`; descent's "bends the sky" claim runs with it off. Pictures:
+  `I:\DEBASER\sessions\handovers\surface-sky-*.png`. Not built: a ring arc across the sky, a true eclipse.
   FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
   any roll of the wheel or drag ends a flight where it is, still following what it flew to (fab76175, live 2026-12-11). A steady
   roll out (notches more than 0.08 s apart) steps out planet, sun, galaxy, a notch's pause at each; a flick still stops at the far

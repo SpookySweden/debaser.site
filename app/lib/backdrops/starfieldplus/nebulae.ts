@@ -15,6 +15,9 @@
  */
 import { dye, mix, wheel, type DYES, type Palette } from '../engine';
 import { seeded, type Camera } from './universe';
+import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
+import { GASLIGHT as GL, lightAt, newNovaAt, newSunLight, newSunSet, novaAt, pickSuns, type Novas } from './gaslight';
+import { flowAt, newFlow, wakeClearAt, type Wake } from './gasflow';
 
 type DyeName = (typeof DYES)[number];
 
@@ -42,6 +45,10 @@ export type Cloud = {
   /** Where in the noise it is, so no two are alike, and how fine its noise is. */
   readonly at: { readonly x: number; readonly y: number; readonly z: number };
   readonly fine: number;
+  /** LIVING SKY part 2: how rich the place it lies in is, 0.35 to 1, so how thick and bright it is (none given: 1). */
+  readonly strength?: number;
+  /** How much of its young gas the galaxy must still have for it to be there (`cloudsAt`; none given: always). */
+  readonly rank?: number;
 };
 
 export type CloudLook = {
@@ -61,7 +68,7 @@ export type CloudLook = {
   endCells: number;
   /** The sun followed, and how far its planets go: the gas round it, as you see it, takes its colour, and thins before its planets. */
   sun?: { x: number; y: number; z: number; reach: number; colour: number } | null;
-  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): a lit cloud's heart takes the colour of the brightest one in it. */
+  /** The galaxy's suns, and the colour each is drawn in now (0: not shown): the four nearest a cloud light it, each round its own place in its own colour (LIVING SKY part 6); the brightest in it blows its hollow. */
   suns?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number; readonly radius: number; readonly heat: number }>;
   sunColour?: (k: number) => number;
   /**
@@ -69,6 +76,13 @@ export type CloudLook = {
    * `skyZ`, as `skyFrom` works them out; all noughts: the dark), and the hole. Clouds behind it are bent round it.
    */
   sky?: { x: Float32Array; y: Float32Array; z: Float32Array; hole: { readonly ex: number; readonly ey: number; readonly ez: number; readonly distance: number; readonly ring: number; readonly edge: number } } | null;
+  /** LIVING SKY part 6: the novas lighting the gas (`./gaslight.ts`; `sim.ts` starts and steps them). A cloud a shell is in is worked afresh each picture. */
+  novas?: Novas | null;
+  /**
+   * LIVING SKY part 7 (`./gasflow.ts`; `sim.ts` steps the wake): the cloud you are in or nearest streams slowly along its arm (by
+   * `clock`), and the camera's last places (`wake`) stay clear as its own hollow does, filling in. `moving` false (motion off): neither.
+   */
+  flow?: { wake: Wake; moving: boolean } | null;
 };
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
@@ -83,8 +97,9 @@ const CLEAR = 0.58;
 const FAR_PART = 0.45;
 /** The hollow a sun has blown in its cloud: how big, as a share of the cloud's size and at the most of the picture's width. */
 const HOLLOW = { size: 0.28, most: 0.19, least: 0.09, near: 2.2 };
-/** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, and its brightest there. */
-const STAIN = { light: 0.6, most: 0.26 };
+/** From far outside the galaxy a cloud is a stain of its own hue in the arm: how much of its light is left, its brightest there,
+ * and how much deeper its ink is (its colour away from white, by so much again: so it is not grey). */
+const STAIN = { light: 0.6, most: 0.26, ink: 1.2 };
 /** How bright it is at the most before the planets you are at. */
 const THIN = 0.2;
 /** How dark its dark threads are, and how bright its bright ones. */
@@ -232,8 +247,8 @@ const PER_LOBE = 7;
 const seenLobes = new Float64Array(16 * PER_LOBE);
 const rowLobes = new Float64Array(16 * 5);
 const NO_SKY = new Float32Array(0);
-/** What each picture did, for the checks (`cells`: those with gas in reach, lit or not). */
-export const CLOUDS_DREW = { samples: 0, clouds: 0, cells: 0, blotted: 0, kept: false };
+/** What each picture did, for the checks (`cells`: those with gas in reach, lit or not; `flowed`: samples of the streaming cloud worked out). */
+export const CLOUDS_DREW = { samples: 0, clouds: 0, cells: 0, blotted: 0, kept: false, flowed: 0 };
 
 function sized(samples: Samples, w: number, h: number): void {
   const gw = Math.ceil(w / samples.step) + 3;
@@ -293,6 +308,11 @@ const CORNER = Uint8Array.from({ length: 64 }, (_, n) => {
 
 /** A cloud's three colours, as red, green and blue from 0 to 1, for these settings. */
 const threeInks = new Float32Array(9);
+/** LIVING SKY part 6: the suns lighting the cloud being laid, their colours (red, green, blue, 0 to 1, each), and what they and the novas do at a sample. */
+const litBy = newSunSet();
+const litInks = new Float32Array(GL.most * 3);
+const sunLight = newSunLight();
+const novaHere = newNovaAt();
 function inksOf(cloud: Cloud, look: CloudLook): void {
   const { palette, colours } = look;
   for (let n = 0; n < 3; n += 1) {
@@ -345,7 +365,21 @@ function alike(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
   const k = last;
   const sky = look.sky === undefined || look.sky === null ? 0 : 1;
   const sun = look.sun === undefined || look.sun === null ? 0 : look.sun.colour;
-  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02;
+  return k.clouds === clouds && k.w === w && k.h === h && k.thick === look.thick && k.ground === look.ground && k.colours === look.colours && k.palette === look.palette && k.sky === sky && k.sun === sun && Math.abs(k.focal - camera.focal) < 0.1 && Math.abs(k.held - held) < 0.02 && !shellIn(look.novas, clouds);
+}
+
+/** Whether a nova's shell (LIVING SKY part 6) is passing through any of the clouds: then the gas is worked afresh each picture till it has gone. */
+function shellIn(novas: Novas | null | undefined, clouds: readonly Cloud[]): boolean {
+  if (novas === undefined || novas === null) return false;
+  for (const v of novas.list) {
+    if (v.age >= GL.life) continue;
+    const radius = GL.speed * v.age;
+    for (const c of clouds) {
+      const d = Math.hypot(c.x - v.x, c.y - v.y, c.z - v.z);
+      if (d < radius + GL.thick / 2 + c.reach && d > radius - GL.thick / 2 - c.reach) return true;
+    }
+  }
+  return false;
 }
 
 /** How far each little square of the gas last worked out is from where it is seen now, in cells (`movedBy`); and, for each of its samples, one over how far off its gas is. */
@@ -409,6 +443,9 @@ const making = { on: false, camera: {} as Camera, w: 0, h: 0, look: {} as CloudL
 let looked = 0;
 let allowed = Infinity;
 let lastSpent = 0;
+/** LIVING SKY part 7: the cloud that streams and keeps the wake (`begin`), and its flow at a sample. */
+let flowing: Cloud | null = null;
+const flowNow = newFlow();
 
 /** The gas begun on, as it is seen from here. */
 function begin(camera: Camera, w: number, h: number, clouds: readonly Cloud[], look: CloudLook, held: number, far: number): void {
@@ -427,6 +464,12 @@ function begin(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
   // As much as the last working out had (the first: as much as their boxes on the screen), shared out; the last of its pictures
   // has the gas to make into colours too.
   const part = Math.ceil((lastSpent > 0 ? lastSpent : all) / Math.max(0.5, SHARE.pictures - 0.5));
+  // LIVING SKY part 7: the one cloud that streams and keeps the wake, the one you are in or nearest.
+  flowing = null;
+  if (look.flow !== undefined && look.flow !== null) {
+    let best = Infinity;
+    for (const p of placed) if (p.away - p.cloud.reach < best) [best, flowing] = [p.away - p.cloud.reach, p.cloud];
+  }
   Object.assign(making, { on: true, camera: { ...camera }, w, h, look, clouds, placed: placed.slice(), cloud: 0, row: -1, part, spent: 0, held, far, shows, broad: broad >= 0 });
 }
 
@@ -439,7 +482,7 @@ function goOn(room: number): boolean {
   allowed = room;
   while (making.cloud < making.placed.length) {
     const p = making.placed[making.cloud];
-    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain, held, far, making.row);
+    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain * (p.cloud.strength ?? 1), held, far, making.row);
     if (making.row < 0) making.cloud += 1;
     if (making.row >= 0 || (looked >= allowed && making.cloud < making.placed.length)) {
       making.spent += looked;
@@ -476,12 +519,62 @@ function spanOf(side: number, ahead: number, reach: number, focal: number, size:
   return [at(turn - half), at(turn + half)];
 }
 
+/** The screen a cloud's lobes cover, across and down (null: none of them is seen), from its middle's place before the camera. */
+function lobeSpans(cloud: Cloud, right: number, up: number, ahead: number, camera: Camera, w: number, h: number): [[number, number] | null, [number, number] | null] {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let n = 0; n < cloud.lobes.length; n += 4) {
+    const [x, y, z, r] = [cloud.lobes[n], cloud.lobes[n + 1], cloud.lobes[n + 2], cloud.lobes[n + 3]];
+    const lr = right + x * camera.rx + y * camera.ry + z * camera.rz;
+    const lu = up + x * camera.ux + y * camera.uy + z * camera.uz;
+    const la = ahead + x * camera.fx + y * camera.fy + z * camera.fz;
+    if (la < -r) continue;
+    const xs = spanOf(lr, la, r, camera.focal, w);
+    const ys = spanOf(-lu, la, r, camera.focal, h);
+    if (xs === null || ys === null) continue;
+    [x0, x1, y0, y1] = [Math.min(x0, xs[0]), Math.max(x1, xs[1]), Math.min(y0, ys[0]), Math.max(y1, ys[1])];
+  }
+  return x0 === Infinity ? [null, null] : [[x0, x1], [y0, y1]];
+}
+
+/** A cloud goes when its galaxy's gas is `GOES` under its rank (as a share of the rank), fading over the `FADE` of gas before that; the least strength a cloud is drawn at; the share of its dust a galaxy always keeps. */
+const GOES = 0.15;
+const FADE = 0.2;
+const WEAKEST = 0.35;
+const DUST_KEEPS = 0.5;
+const shownNow = { from: null as readonly Cloud[] | null, gas: -1, young: -1, list: [] as readonly Cloud[] };
+/**
+ * LIVING SKY part 2: of a galaxy's clouds, those the gas it has left still holds, as strong as it leaves them. `gas` and `young`
+ * are the shares of its young gas and young blue gas left, 0 to 1 (`cyclical/field.ts`'s `gasValues`): a lit cloud is there while
+ * `gas` is at its rank, a blue one while `young` is, a dark one always (the dust outlasts the gas: never under half). Each is as
+ * strong as its place is now (its strength times the share, never under `WEAKEST`) and fades over the `FADE` of gas before it goes,
+ * so none pops. The same list while the shares are the same to a 64th, so the gas already worked out is kept.
+ */
+export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number): readonly Cloud[] {
+  const g = Math.round(Math.max(0, Math.min(1, gas)) * 64) / 64;
+  const y = Math.round(Math.max(0, Math.min(1, young)) * 64) / 64;
+  if (shownNow.from === clouds && shownNow.gas === g && shownNow.young === y) return shownNow.list;
+  if (g >= 1 && y >= 1) return clouds;
+  const list: Cloud[] = [];
+  for (const cloud of clouds) {
+    const rank = cloud.rank ?? 0;
+    const have = cloud.kind === 'blue' ? y : cloud.kind === 'dark' ? (g > 0 ? Math.max(DUST_KEEPS, g) : 0) : g;
+    const end = rank * (1 - GOES);
+    const fade = have <= 0 ? 0 : cloud.kind === 'dark' || rank <= 0 ? 1 : Math.min(1, (have - end) / (Math.min(1, end + FADE) - end));
+    if (fade <= 0) continue;
+    const strength = cloud.strength ?? 1;
+    const now = Math.max(Math.min(strength, WEAKEST), strength * have) * fade;
+    list.push(now === strength ? cloud : { ...cloud, strength: now });
+  }
+  Object.assign(shownNow, { from: clouds, gas: g, young: y, list });
+  return list;
+}
+
 /**
  * A galaxy's clouds, drawn on what is drawn so far (the far stars, the band, the body): lit ones on the empty cells, dark ones
  * over everything. Says nothing; `CLOUDS_DREW` has what it did.
  */
 export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, clouds: readonly Cloud[], look: CloudLook): void {
-  CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = 0;
+  CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = CLOUDS_DREW.flowed = 0;
   CLOUDS_DREW.kept = false;
   const { focal } = camera;
   const out = Math.hypot(camera.x, camera.y, camera.z);
@@ -503,6 +596,10 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     if (ahead < -cloud.reach) continue;
     let xs = spanOf(right, ahead, cloud.reach, focal, w);
     let ys = spanOf(-up, ahead, cloud.reach, focal, h);
+    // Close to, its round outline is much of the screen, all of it within its reach: what of it is seen is where its lobes are,
+    // and none of a cloud whose lobes are all behind you (else, at a heart among its veils, those near took all the time and
+    // the clouds ahead, and those the hole bends round it, went).
+    if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(cloud, right, up, ahead, camera, w, h);
     // Behind a hole that bends the sky: how much of the bend it has (all of it, as far off as the sky), and how far that moves it.
     let bend = 0;
     if (look.sky !== undefined && look.sky !== null) {
@@ -533,7 +630,9 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     const cells = Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0));
     // The great ones, and the middling ones once half the time is spoken for, on the broad grid.
     if (p.wide > COARSE_FROM || (p.wide > COARSE_FROM / 2 && spent + cells / (GRID * GRID) > MOST_SAMPLES / 2)) p.step = GRID * 2;
-    const cost = cells / (p.step * p.step);
+    // (Counted as it is laid: every column and row its span touches, its edges' too.)
+    const span = (from: number, to: number, size: number) => Math.max(0, Math.ceil(Math.min(size, to) / p.step) - Math.floor(Math.max(0, from) / p.step) + 1);
+    const cost = span(p.x0, p.x1, w) * span(p.y0, p.y1, h);
     if (spent + cost > MOST_SAMPLES) continue;
     spent += cost;
     placed[kept] = p;
@@ -566,6 +665,47 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
 }
 
 /** One cloud's gas laid over what is there so far, from its row `start` on (-1: its first); -1: all of it; else the row to go on from, there being no more room in this picture. */
+/** LIVING SKY part 7: a read of the flow lighter than this is left out (the other taken whole). */
+const FLOW_LEAST = 0.05;
+/** What `gasAt` read besides the gas: its great lumps, and its bright threads. */
+let gasLump = 0;
+let gasWisp = 0;
+/** The gas at (`x`, `y`, `z`), in the cloud's noise (from its middle, times its `scale`), the line of sight `through` it so much. */
+function gasAt(table: Uint8Array, x: number, y: number, z: number, ox: number, oy: number, oz: number, through: number, small: number): number {
+  // The great lumps first, read askew, so none of the noise's own lines lie along the galaxy's or the screen's.
+  const lx = 0.36 * x + 0.48 * y - 0.8 * z;
+  const ly = 0.6 * y - 0.8 * x + 0.1 * z;
+  const lz = 0.48 * x + 0.64 * y + 0.6 * z;
+  listen(table, lx + ox, ly + oy, lz + oz);
+  const lump = heardA;
+  const lane = heardB;
+  gasLump = lump;
+  gasWisp = 0;
+  const q = 1.5 * through;
+  const body = 1 - 1 / (1 + q + 0.5 * q * q);
+  let d = 0;
+  if (body * 1.6 > (1 - (0.55 * lump + 0.45)) * 1.1) {
+    // They push the small ones about, so these curl.
+    const px = lump - 0.5;
+    const py = lane - 0.5;
+    listen(table, (ly + px * 0.36) * 1.9 + oy, (lz + py * 0.36) * 1.9 + oz, (lx + (px - py) * 0.24) * 1.9 + ox);
+    const fineA = 0.5 + (heardA - 0.5) * small;
+    const grain = 0.55 * lump + 0.45 * fineA;
+    // Eaten from its edges in; then its broad lanes of dust, its dark threads and its bright ones.
+    d = body * 1.6 - (1 - grain) * 1.1;
+    if (d > 0) {
+      d *= 0.6 + 0.7 * fineA;
+      d *= 0.2 + 0.8 * smooth(0.12, 0.5, lane);
+      d *= 1 - THREADS * small * smooth(0.62, 1, 1 - Math.abs(heardB * 2 - 1));
+      const wisp = smooth(0.6, 1, 1 - Math.abs(heardA * 2 - 1)) * lump * small;
+      gasWisp = wisp;
+      d *= 1 + WISPS * wisp;
+      if (d > 1.4) d = 1.4;
+    } else d = 0;
+  }
+  return d;
+}
+
 function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: number, focal: number, camera: Camera, look: CloudLook, gain: number, held: number, far: number, start: number): number {
   const { cloud } = p;
   const { step, gw, gh, red, green, blue, pass, blot, near: nears } = samples;
@@ -616,6 +756,15 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
   const fromX = camera.x - cloud.x;
   const fromY = camera.y - cloud.y;
   const fromZ = camera.z - cloud.z;
+  // LIVING SKY part 7 (`./gasflow.ts`): the cloud you are in or nearest streams along its arm (round the galaxy's middle, in its
+  // plane) and keeps your wake; with motion off neither.
+  const flow = look.flow !== undefined && look.flow !== null && cloud === flowing && look.flow.moving ? look.flow : null;
+  const streams = flow !== null;
+  const round = Math.hypot(cloud.x, cloud.z) || 1;
+  const alongX = -cloud.z / round;
+  const alongZ = cloud.x / round;
+  const keyAt = 2 / (cloud.r * SIDE);
+  const wake = flow !== null && flow.wake.n > 0 && clear > 0 ? flow.wake : null;
 
   // Lit by the brightest sun in it, else by its newborn stars: what faces them is brighter, what is turned away falls into shade.
   const within = dark ? -1 : sunWithin(cloud, look);
@@ -640,6 +789,20 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
     sunG = ((colour >>> 8) & 255) / 255;
     sunB = ((colour >>> 16) & 255) / 255;
   }
+  // LIVING SKY part 6: the (up to four) shown suns nearest it light it, each round its own place in its own colour
+  // (`./gaslight.ts`), in place of the one brightest's colour; a dark one none. The novas, where there are any.
+  const sunColour = look.sunColour;
+  const lit = dark || look.suns === undefined || sunColour === undefined ? null : pickSuns(cloud, look.suns, (k) => sunColour(k) !== 0, litBy);
+  if (lit !== null) {
+    for (let n = 0; n < lit.n; n += 1) {
+      const colour = sunColour!(lit.k[n]);
+      litInks[n * 3] = (colour & 255) / 255;
+      litInks[n * 3 + 1] = ((colour >>> 8) & 255) / 255;
+      litInks[n * 3 + 2] = ((colour >>> 16) & 255) / 255;
+    }
+  }
+  const suns = lit !== null && lit.n > 0 ? lit : null;
+  const novas = !dark && look.novas !== undefined && look.novas !== null && look.novas.list.length > 0 ? look.novas : null;
   // The hollow a sun has blown in it, seen clear round that sun: the sun you follow's (a great one if it is in this cloud or close
   // by, else clear of its planets and no more), else the brightest's there is in it.
   let [sunX, sunY, hollow] = [0, 0, 0];
@@ -747,36 +910,34 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       if (through > 0.015) {
         worked += 1;
         deep = depths / (2 * through * dd);
-        const x = (fromX + deep * dx) * scale;
-        const y = (fromY + deep * dy) * scale;
-        const z = (fromZ + deep * dz) * scale;
-        // The great lumps first, read askew, so none of the noise's own lines lie along the galaxy's or the screen's.
-        const lx = 0.36 * x + 0.48 * y - 0.8 * z;
-        const ly = 0.6 * y - 0.8 * x + 0.1 * z;
-        const lz = 0.48 * x + 0.64 * y + 0.6 * z;
-        listen(table, lx + ox, ly + oy, lz + oz);
-        lump = heardA;
-        const lane = heardB;
-        const q = 1.5 * through;
-        const body = 1 - 1 / (1 + q + 0.5 * q * q);
-        if (body * 1.6 > (1 - (0.55 * lump + 0.45)) * 1.1) {
-          // They push the small ones about, so these curl.
-          const px = lump - 0.5;
-          const py = lane - 0.5;
-          listen(table, (ly + px * 0.36) * 1.9 + oy, (lz + py * 0.36) * 1.9 + oz, (lx + (px - py) * 0.24) * 1.9 + ox);
-          const fineA = 0.5 + (heardA - 0.5) * small;
-          const grain = 0.55 * lump + 0.45 * fineA;
-          // Eaten from its edges in; then its broad lanes of dust, its dark threads and its bright ones.
-          d = body * 1.6 - (1 - grain) * 1.1;
-          if (d > 0) {
-            d *= 0.6 + 0.7 * fineA;
-            d *= 0.2 + 0.8 * smooth(0.12, 0.5, lane);
-            d *= 1 - THREADS * small * smooth(0.62, 1, 1 - Math.abs(heardB * 2 - 1));
-            wisp = smooth(0.6, 1, 1 - Math.abs(heardA * 2 - 1)) * lump * small;
-            d *= 1 + WISPS * wisp;
-            if (d > 1.4) d = 1.4;
-          } else d = 0;
+        const gx = fromX + deep * dx;
+        const gy = fromY + deep * dy;
+        const gz = fromZ + deep * dz;
+        if (streams) {
+          CLOUDS_DREW.flowed += 1;
+          // LIVING SKY part 7: its noise read twice, each slid along the arm and starting over half a turn apart, blended so
+          // neither start shows; each sample's phase moved by a coarse noise of its place (half the cloud across), so no pulse shows.
+          listen(table, gz * keyAt + cloud.at.y, gx * keyAt + cloud.at.z, gy * keyAt + cloud.at.x);
+          const { shiftA, shiftB, weightA, weightB } = flowAt(look.clock, heardA, cloud.r, true, flowNow);
+          const [useA, useB] = [weightA >= FLOW_LEAST ? weightA : 0, weightB >= FLOW_LEAST ? weightB : 0];
+          const sum = useA + useB;
+          if (useA > 0) {
+            d += (gasAt(table, (gx - alongX * shiftA) * scale, gy * scale, (gz - alongZ * shiftA) * scale, ox, oy, oz, through, small) * useA) / sum;
+            lump += (gasLump * useA) / sum;
+            wisp += (gasWisp * useA) / sum;
+          }
+          if (useB > 0) {
+            d += (gasAt(table, (gx - alongX * shiftB) * scale, gy * scale, (gz - alongZ * shiftB) * scale, ox, oy, oz, through, small) * useB) / sum;
+            lump += (gasLump * useB) / sum;
+            wisp += (gasWisp * useB) / sum;
+          }
+        } else {
+          d = gasAt(table, gx * scale, gy * scale, gz * scale, ox, oy, oz, through, small);
+          lump = gasLump;
+          wisp = gasWisp;
         }
+        // And the camera's wake: its last places clear as its own hollow is, filling in (the union of the two).
+        if (wake !== null && d > 0) d *= 1 - wakeClearAt(wake, camera.x + deep * dx, camera.y + deep * dy, camera.z + deep * dz, clear);
       }
       let dense = d * thin;
       // Clear round its sun, ragged (its lumps stand into it), and its inner edge alight.
@@ -821,16 +982,57 @@ function layCloud(table: Uint8Array, samples: Samples, p: Placed, w: number, h: 
       let hue = clamp01(tint * 0.85 + glow * 0.4 - 0.12 + facing * 0.3);
       hue -= Math.max(0, hue - 0.4) * far;
       // Its heart, round the sun in it, in that sun's colour.
-      const own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
-      const bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
+      let own = Math.max(glow > 0.4 ? 0.55 * smooth(0.4, 1, glow) * (0.4 + 0.6 * tint) : 0, edge * 0.75) * (1 - far);
+      let bright = thick * (0.44 + 0.6 * (glow > 0.5 * inside ? glow : 0.5 * inside)) * (1 + Math.max(-0.65, Math.min(0.9, facing))) * (1 + 0.8 * edge) * light;
       const keep = 1 - Math.min(0.8, thick * 0.85);
       const k = hue < 0.5 ? hue * 2 : hue * 2 - 1;
       let r = hue < 0.5 ? r0 + (r1 - r0) * k : r1 + (r2 - r1) * k;
       let g = hue < 0.5 ? g0 + (g1 - g0) * k : g1 + (g2 - g1) * k;
       let bl = hue < 0.5 ? b0 + (b1 - b0) * k : b1 + (b2 - b1) * k;
-      r += (sunR - r) * own;
-      g += (sunG - g) * own;
-      bl += (sunB - bl) * own;
+      let [tr, tg, tb] = [sunR, sunG, sunB];
+      // (Where this sample's gas is, in the galaxy.)
+      const px = camera.x + deep * dx;
+      const py = camera.y + deep * dy;
+      const pz = camera.z + deep * dz;
+      if (suns !== null) {
+        // Each sun near it lends this sample its colour, as near as it is to that sun.
+        lightAt(suns, px, py, pz, sunLight);
+        if (sunLight.amount > 0) {
+          [tr, tg, tb] = [0, 0, 0];
+          for (let n = 0; n < suns.n; n += 1) {
+            const s = sunLight.share[n];
+            tr += s * litInks[n * 3];
+            tg += s * litInks[n * 3 + 1];
+            tb += s * litInks[n * 3 + 2];
+          }
+        }
+        own = Math.max(sunLight.amount, edge * 0.75) * (1 - far);
+      }
+      r += (tr - r) * own;
+      g += (tg - g) * own;
+      bl += (tb - bl) * own;
+      if (novas !== null) {
+        // A nova's shell brightens and whitens it as it passes; after, the gas round the star keeps the nova's colour a while.
+        novaAt(novas, px, py, pz, novaHere);
+        if (novaHere.of >= 0) {
+          const c = novas.list[novaHere.of].colour;
+          r += ((c & 255) / 255 - r) * novaHere.glow;
+          g += (((c >>> 8) & 255) / 255 - g) * novaHere.glow;
+          bl += (((c >>> 16) & 255) / 255 - bl) * novaHere.glow;
+        }
+        r += (1 - r) * novaHere.white;
+        g += (1 - g) * novaHere.white;
+        bl += (1 - bl) * novaHere.white;
+        bright *= novaHere.boost;
+      }
+      if (far > 0) {
+        // From far outside, a stain in its own ink, not grey: as bright, its colour deepened away from white.
+        const most = Math.max(r, g, bl);
+        const deepen = 1 + STAIN.ink * far;
+        r = Math.max(0, most - (most - r) * deepen);
+        g = Math.max(0, most - (most - g) * deepen);
+        bl = Math.max(0, most - (most - bl) * deepen);
+      }
       red[at] = red[at] * keep + r * bright;
       green[at] = green[at] * keep + g * bright;
       blue[at] = blue[at] * keep + bl * bright;
@@ -1078,7 +1280,7 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
   const { cloud } = p;
   const white = look.colours === 'rainbow' || look.colours === 'sky' ? dye(look.palette, 'white') : dye(look.palette, 'vellum');
   const ink = look.colours === 'rainbow' ? wheel(cloud.hues[2]) : dye(look.palette, cloud.inks[2]);
-  const light = held * Math.max(0.4, 1 - p.away / (2.4 * look.radius)) * Math.min(1, look.thick * 2);
+  const light = held * Math.max(0.4, 1 - p.away / (2.4 * look.radius)) * Math.min(1, look.thick * 2) * (cloud.strength ?? 1);
   for (let n = 0; n < cloud.stars.length; n += 4) {
     const right = p.right + cloud.stars[n] * camera.rx + cloud.stars[n + 1] * camera.ry + cloud.stars[n + 2] * camera.rz;
     const up = p.up + cloud.stars[n] * camera.ux + cloud.stars[n + 1] * camera.uy + cloud.stars[n + 2] * camera.uz;
@@ -1091,4 +1293,191 @@ function drawNewborn(pixels: Uint32Array, w: number, h: number, camera: Camera, 
     const flicker = 0.85 + 0.15 * Math.sin(look.clock * (0.8 + tone * 2) + tone * 40);
     pixels[y * w + x] = mix(look.ground, mix(ink, white, 0.35 + 0.65 * tone), (0.5 + 0.5 * tone) * flicker * light);
   }
+}
+
+/* ------------------------------------------------------------------ the near wisps (LIVING SKY part 4) */
+
+/**
+ * LIVING SKY part 2, for part 4's near wisps (`./wisps.ts`): how far a point is inside a lit or blue cloud, by that cloud's light
+ * (its strength), 0 to 1: 1 deep in a lobe of a cloud at full strength, nothing outside every lobe. The wisps hold more gas there
+ * (the field's gas, plus half of this), so they gather inside a great cloud. Dark ones hold no light.
+ */
+export function cloudLightAt(clouds: readonly Cloud[], x: number, y: number, z: number): number {
+  let most = 0;
+  for (const cloud of clouds) {
+    if (cloud.kind === 'dark') continue;
+    const dx = x - cloud.x;
+    const dy = y - cloud.y;
+    const dz = z - cloud.z;
+    const reach = cloud.reach;
+    if (dx > reach || dx < -reach || dz > reach || dz < -reach || dy > reach || dy < -reach) continue;
+    const strength = cloud.strength ?? 1;
+    if (strength <= most) continue;
+    for (let n = 0; n < cloud.lobes.length; n += 4) {
+      const r = cloud.lobes[n + 3];
+      const ex = dx - cloud.lobes[n];
+      const ey = dy - cloud.lobes[n + 1];
+      const ez = dz - cloud.lobes[n + 2];
+      const d2 = ex * ex + ey * ey + ez * ez;
+      if (d2 >= r * r) continue;
+      const deep = strength * (1 - smooth(0.55, 1, Math.sqrt(d2) / r));
+      if (deep > most) most = deep;
+    }
+  }
+  return most;
+}
+
+/** How far from a sun its light colours the wisps round it (units). */
+const WISP_SUN = 420;
+/**
+ * A wisp's ink at a point: the edge ink of the nearest lit or blue cloud (by how many of its sizes away, within three), else the
+ * colour of the nearest sun shown within `WISP_SUN`, else the galaxy's own cast (its dyes, as COLOURS has them). 0: none.
+ */
+export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: number, look: Pick<CloudLook, 'palette' | 'colours' | 'suns' | 'sunColour'>): number {
+  let best: Cloud | null = null;
+  let nearest = 3;
+  for (const cloud of clouds) {
+    if (cloud.kind === 'dark') continue;
+    const away = Math.hypot(x - cloud.x, y - cloud.y, z - cloud.z) / cloud.r;
+    if (away < nearest) [best, nearest] = [cloud, away];
+  }
+  if (best !== null) {
+    if (look.colours === 'rainbow') return mix(wheel(best.hues[0]), dye(look.palette, best.inks[0]), 0.5);
+    if (look.colours === 'warm') return dye(look.palette, 'tangerine');
+    if (look.colours === 'white') return dye(look.palette, 'ash');
+    return dye(look.palette, best.inks[0]);
+  }
+  if (look.suns !== undefined && look.sunColour !== undefined) {
+    let k = -1;
+    let near2 = WISP_SUN * WISP_SUN;
+    for (let n = 0; n < look.suns.length; n += 1) {
+      const sun = look.suns[n];
+      const dx = sun.x - x;
+      const dz = sun.z - z;
+      if (dx > WISP_SUN || dx < -WISP_SUN || dz > WISP_SUN || dz < -WISP_SUN) continue;
+      const d2 = dx * dx + (sun.y - y) * (sun.y - y) + dz * dz;
+      if (d2 < near2 && look.sunColour(n) !== 0) [k, near2] = [n, d2];
+    }
+    if (k >= 0) return look.sunColour(k);
+  }
+  return look.colours === 'white' ? dye(look.palette, 'ash') : look.colours === 'warm' ? dye(look.palette, 'coral') : dye(look.palette, 'orchid');
+}
+
+/** What the near wisps drew last: how many, and the samples worked out (never over `NEAR.mostSamples`: the wisps' own cap). */
+export const WISPS_DREW = { wisps: 0, samples: 0, cells: 0 };
+const wispLobes = new Float32Array(NEAR.lobes * 4);
+const seenWisp = new Float64Array(NEAR.lobes * 4);
+
+/**
+ * The near wisps (`./wisps.ts` moves them and says how bright each is, `light`, and its ink): each a few small lobes, how much gas
+ * a line of sight goes through them worked out exactly (their chord) and eaten by this file's own noise, a sample every
+ * `NEAR.step` cells, put down in the site's dots on the empty sky (or over fainter gas) and nowhere nearer than the gas's own.
+ * Behind the systems, over the great clouds: they are the gas nearest you.
+ */
+export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: Pick<CloudLook, 'ground' | 'clock'>): void {
+  const table = cloudNoise();
+  const { focal, rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
+  let [drawn, worked, cells] = [0, 0, 0];
+  const stir = look.clock * 0.01;
+  for (let i = 0; i < wisps.count; i += 1) {
+    const wisp = wisps.list[i];
+    if (wisp.light <= 0.0005 || wisp.ink === 0) continue;
+    if (worked >= NEAR.mostSamples) break;
+    const cx = wisp.x - camera.x;
+    const cy = wisp.y - camera.y;
+    const cz = wisp.z - camera.z;
+    const lobes = lobesOf(wisps, i, wispLobes);
+    // Its lobes as the camera sees them, and the box on the screen they cover.
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let n = 0; n < lobes; n += 1) {
+      const lx = cx + wispLobes[n * 4];
+      const ly = cy + wispLobes[n * 4 + 1];
+      const lz = cz + wispLobes[n * 4 + 2];
+      const r = wispLobes[n * 4 + 3];
+      const right = lx * rx + ly * ry + lz * rz;
+      const up = lx * ux + ly * uy + lz * uz;
+      const ahead = lx * fx + ly * fy + lz * fz;
+      seenWisp[n * 4] = right;
+      seenWisp[n * 4 + 1] = up;
+      seenWisp[n * 4 + 2] = ahead;
+      seenWisp[n * 4 + 3] = r;
+      if (ahead < r * 1.2) continue;
+      const sx = w / 2 + (right / ahead) * focal;
+      const sy = h / 2 - (up / ahead) * focal;
+      const sr = (r * focal) / Math.sqrt(Math.max(1, ahead * ahead - r * r));
+      x0 = Math.min(x0, sx - sr);
+      x1 = Math.max(x1, sx + sr);
+      y0 = Math.min(y0, sy - sr);
+      y1 = Math.max(y1, sy + sr);
+    }
+    // Every `step` cells; a wisp so near its box would overrun what is left of the samples is read coarser (it is soft), up to 4.
+    let step = NEAR.step;
+    const box = (s: number): number => (Math.min(Math.ceil(w / s) - 1, Math.floor(x1 / s)) - Math.max(0, Math.floor(x0 / s)) + 1) * (Math.min(Math.ceil(h / s) - 1, Math.floor(y1 / s)) - Math.max(0, Math.floor(y0 / s)) + 1);
+    while (step < 4 && worked + box(step) > NEAR.mostSamples) step *= 2;
+    const i0 = Math.max(0, Math.floor(x0 / step));
+    const i1 = Math.min(Math.ceil(w / step) - 1, Math.floor(x1 / step));
+    const j0 = Math.max(0, Math.floor(y0 / step));
+    const j1 = Math.min(Math.ceil(h / step) - 1, Math.floor(y1 / step));
+    if (i1 < i0 || j1 < j0) continue;
+    if (worked + (i1 - i0 + 1) * (j1 - j0 + 1) > NEAR.mostSamples) continue;
+    drawn += 1;
+    const ink = mix(look.ground, wisp.ink, 0.3 + wisp.light);
+    // Its own place in the noise, so no two are alike; the noise stands still on it.
+    const ox = (i * 0.137) % 1;
+    const oy = (i * 0.291) % 1;
+    const oz = (i * 0.413) % 1;
+    const scale = 1.6 / wisp.size;
+    const midR = cx * rx + cy * ry + cz * rz;
+    const midU = cx * ux + cy * uy + cz * uz;
+    const midA = cx * fx + cy * fy + cz * fz;
+    for (let j = j0; j <= j1; j += 1) {
+      const b = (h / 2 - (j + 0.5) * step) / focal;
+      for (let k = i0; k <= i1; k += 1) {
+        worked += 1;
+        const a = ((k + 0.5) * step - w / 2) / focal;
+        const length = Math.sqrt(a * a + b * b + 1);
+        // The chord through each lobe (as a share of the lobe's width), and where along the line it is thickest.
+        let dense = 0;
+        let [px, py, pz] = [0, 0, 0];
+        for (let n = 0; n < lobes; n += 1) {
+          const right = seenWisp[n * 4];
+          const up = seenWisp[n * 4 + 1];
+          const ahead = seenWisp[n * 4 + 2];
+          const r = seenWisp[n * 4 + 3];
+          const t = (right * a + up * b + ahead) / length;
+          if (t <= 0) continue;
+          const off2 = right * right + up * up + ahead * ahead - t * t;
+          if (off2 >= r * r) continue;
+          const chord = Math.sqrt(r * r - off2) / r;
+          if (chord > dense) {
+            dense = chord;
+            [px, py, pz] = [(a * t) / length - midR, (b * t) / length - midU, t / length - midA];
+          }
+        }
+        if (dense <= 0.05) continue;
+        // (The noise is read where the line is thickest, from the wisp's middle, in the galaxy's own axes: it stays on the wisp as you turn.)
+        const gx = px * rx + py * ux + pz * fx;
+        const gy = px * ry + py * uy + pz * fy;
+        const gz = px * rz + py * uz + pz * fz;
+        listen(table, gx * scale + ox + stir, gy * scale + oy, gz * scale + oz);
+        const gas = dense * (0.35 + 1.3 * heardA) - 0.55 + 0.4 * heardB;
+        if (gas <= 0) continue;
+        // Its dots: at most half the cells, the thinner the fewer (and fewer still the fainter it is).
+        const cover = Math.min(0.5, gas * 1.4) * (wisp.light / NEAR.light) * 255;
+        for (let y = j * step, ye = Math.min(h, y + step); y < ye; y += 1) {
+          for (let x = k * step, xe = Math.min(w, x + step); x < xe; x += 1) {
+            if (cover <= DITHER[(x & 7) | ((y & 7) << 3)]) continue;
+            const at = y * w + x;
+            const was = pixels[at];
+            if (was !== 0 && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) >= (ink & 255) + ((ink >>> 8) & 255) + ((ink >>> 16) & 255)) continue;
+            pixels[at] = ink;
+            cells += 1;
+          }
+        }
+      }
+    }
+  }
+  WISPS_DREW.wisps = drawn;
+  WISPS_DREW.samples = worked;
+  WISPS_DREW.cells = cells;
 }
