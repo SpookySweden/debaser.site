@@ -101,7 +101,7 @@ export function conditionsOf(systems: readonly StarSystem[], system: number, pla
   }
   const key = system * 16 + planet;
   const kept = made.conditions.get(key);
-  if (kept !== undefined) return kept;
+  if (kept !== undefined) return turnedNow(kept);
   const sys = systems[system];
   const orbit = sys?.planets[planet];
   const body: Body | undefined = made.bodies[system]?.bodies.find((one) => one.planet === planet && one.moon === -1);
@@ -121,6 +121,17 @@ export function conditionsOf(systems: readonly StarSystem[], system: number, pla
     c = { thick, light, spin: body.spin, axis: body.axis, gas, orbit, ground, jet: body.spin * (gas ? 2.2 : 0.8 * thick), systems, system, planet };
   }
   made.conditions.set(key, c);
+  return turnedNow(c);
+}
+
+/** TURNS T5 (EDIT, live): its turning as now, so its wind belts and bends follow SPIN and AXIS (numbers only: free). */
+function turnedNow(c: Conditions | null): Conditions | null {
+  const live = c === null ? undefined : turnBody(c.systems, c.system, c.planet);
+  if (c !== null && live !== undefined && (live.spin !== c.spin || live.axis !== c.axis)) {
+    c.spin = live.spin;
+    c.axis = live.axis;
+    c.jet = live.spin * (c.gas ? 2.2 : 0.8 * c.thick);
+  }
   return c;
 }
 
