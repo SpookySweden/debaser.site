@@ -965,8 +965,19 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const aurNight = muCam >= -0.08 ? 0 : muCam <= -0.24 ? 1 : (-0.08 - muCam) / 0.16;
   const aurLat = camLat <= 0.6 ? 0 : camLat >= 0.8 ? 1 : (camLat - 0.6) / 0.2;
   const aurIn = covered && SKYCOVER.aurora ? aurNight * aurLat * skyS * depth * (0.5 + 0.5 * ((hash32(w.seed, 0xa0a) >>> 8) / 16777216)) : 0;
-  if (covered) coverFrame(pixels, width, height, depth, aurIn);
   const dip = viaCam ? -Math.sqrt(Math.max(0, 1 - 1 / (D * D))) : 0;
+  // (What lights the night is read only off the sky over the horizon: never what the ground will cover, a sun set behind
+  // the world.)
+  if (covered) {
+    coverFrame(pixels, width, height, depth, aurIn, (x, y) => {
+      const ux = (x + 0.5 - cx) / r;
+      const vy = (y + 0.5 - cy) / r;
+      const dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
+      const dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
+      const dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
+      return ((dx * upX + dy * upY + dz * upZ) / Math.sqrt(dx * dx + dy * dy + dz * dz) - dip) / (1 - dip);
+    });
+  }
   // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
   // (Only worked out when the sky is drawn: the disc's frames and airless worlds skip it; credit review of bccd171e.)
   let skyTop = skyIn > 0 ? mix(airAt(air, muCam), air.night, 0.2) : 0;
@@ -980,7 +991,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const skyLow = skyIn > 0 ? mix(skyPlainLow, asBright(airHue, skyPlainLow), 0.4 * Math.min(1, Math.max(0, muCam * 4))) : 0;
   // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
   // an aurora lift it.)
-  const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) + 0.05 * aurIn : 0.2;
+  const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) * deepNight + 0.05 * aurIn : 0.2;
   // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
   const duskEnd = 0.21 * (0.5 + 0.5 * depth);
   const duskLit = !covered || muCam >= 0 ? 0 : muCam <= -duskEnd ? 0 : 0.5 * (1 + muCam / duskEnd) * (1 + muCam / duskEnd);

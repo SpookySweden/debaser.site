@@ -68,6 +68,8 @@ const EXT_BINS = 64;
  * and the aurora's. A share of the sky's strength.
  */
 const AIRGLOW = 0.01;
+/** How far up a cell's ray must be (0 the horizon, 1 overhead) for its light to count as the sky's: clear of the hills. */
+const SKY_READ = 0.05;
 const SCATTER = 0.5;
 const SCATTER_MOST = 0.02;
 
@@ -93,8 +95,10 @@ export const lumOf = (c: number): number => (0.3 * (c & 255) + 0.59 * ((c >>> 8)
 /**
  * At the start of a frame with a sky: what is behind it kept, its mean light and colour read off a sparse grid, the
  * dimming toward the horizon worked out for this depth, and the night's own light (`aurora`: how much of it is in, 0 to 1).
+ * `upAt` gives a cell's ray, how far up from the horizon: only the sky's cells (a little over it, clear of the hills) are
+ * read, so what the ground covers lights nothing.
  */
-export function coverFrame(pixels: Uint32Array, width: number, height: number, depth: number, aurora: number): void {
+export function coverFrame(pixels: Uint32Array, width: number, height: number, depth: number, aurora: number, upAt: (x: number, y: number) => number): void {
   if (BEHIND.length !== pixels.length) BEHIND = new Uint32Array(pixels.length);
   BEHIND.set(pixels);
   BW = width;
@@ -108,6 +112,7 @@ export function coverFrame(pixels: Uint32Array, width: number, height: number, d
   for (let y = 1; y < height; y += 4) {
     const row = y * width;
     for (let x = 1; x < width; x += 4) {
+      if (upAt(x, y) < SKY_READ) continue;
       n += 1;
       const c = pixels[row + x];
       if (c === 0) continue;
