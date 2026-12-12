@@ -177,7 +177,6 @@ export function newForesight(): Foresight {
   };
   fs.sb.onCrash = (e) => hear(fs, e);
   fs.sb.crash = lumpsCrash(() => fs.crowdOn);
-  fs.sb.skipSunCrashes = true;
   return fs;
 }
 
