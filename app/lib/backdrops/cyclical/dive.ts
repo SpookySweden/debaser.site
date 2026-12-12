@@ -10,7 +10,7 @@ import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead,
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
 import { drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
-import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
+import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
@@ -494,7 +494,10 @@ function live(galaxy: StarState, seed: number): StarState {
   const gravity = makeLiveStepper({ hearts: heartsOf(galaxy) });
   galaxy.sb.mostFree = LIVE_MOST;
   galaxy.sb.stepper = (sb, systems, count, h, strength) => {
+    // EDIT: a planet off its rails holds its own moons (`edit-live.ts`'s `holdMoons`), half a kick each side of the step.
+    holdMoons(sb, h / 2);
     gravity(sb, systems, count, h, strength);
+    holdMoons(sb, h / 2);
     crowdSub(crowd, galaxy, h);
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
