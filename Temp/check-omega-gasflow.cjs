@@ -125,10 +125,20 @@ const field = (t, keyed = true) => {
 {
   const w = F.newWake();
   F.stepWake(w, 0, 0, 0, 0.1, true);
-  const at = (secs) => { for (let i = 0; i < secs * 10; i += 1) F.stepWake(w, 10000 + i * 100, 0, 0, 0.1, true); return F.wakeClearAt(w, 150, 0, 0, 400); };
-  const c0 = F.wakeClearAt(w, 150, 0, 0, 400);
+  const at = (secs) => { for (let i = 0; i < secs * 10; i += 1) F.stepWake(w, 10000 + i * 100, 0, 0, 0.1, true); return F.wakeClearAt(w, 175, 0, 0, 400); };
+  const c0 = F.wakeClearAt(w, 175, 0, 0, 400);
   const c3 = at(3), c55 = at(2.5);
-  must(c0 > 0.9 && c3 > 0.2 && c3 < 0.6 && c55 === 0, `a place's hollow shrinks as it ages: 150 off it, clear ${c0.toFixed(2)} new, ${c3.toFixed(2)} at 3 s, ${c55.toFixed(2)} at 5.5 s`);
+  must(c0 > 0.9 && c3 > 0.2 && c3 < 0.6 && c55 === 0, `a place's hollow shrinks as it ages: 175 off it, clear ${c0.toFixed(2)} new, ${c3.toFixed(2)} at 3 s, ${c55.toFixed(2)} at 5.5 s`);
+}
+
+/* ---- 5c. the lane's edge is soft: wholly clear to three quarters of a hollow, then a smoothstep to nothing (no step, flat at both ends). */
+{
+  const w = F.newWake();
+  F.stepWake(w, 0, 0, 0, 0.1, true);
+  const c = (d) => F.wakeClearAt(w, d, 0, 0, 400);
+  const across = Array.from({ length: 101 }, (_, n) => c(n * 4));
+  const jump = Math.max(...across.slice(1).map((v, n) => Math.abs(v - across[n])));
+  must(c(290) === 1 && c(399) < 0.002 && c(302) > 0.99 && Math.abs(c(350) - 0.5) < 0.01 && jump < 0.07, `the lane's edge is soft: clear 1 at 290 of 400, ${c(302).toFixed(3)} at 302, ${c(350).toFixed(2)} at 350, ${c(399).toFixed(4)} at 399; the most from one 4 to the next ${jump.toFixed(3)}`);
 }
 
 /* ---- 6. pure. */

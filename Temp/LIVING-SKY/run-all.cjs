@@ -7,6 +7,8 @@ if (process.argv.includes('--never')) {
   require('./mutate-clouds.cjs');
   require('./mutate-gaslight-real.cjs');
   require('./mutate-gasflow-real.cjs');
+  require('./mutate-gasflow.cjs');
+  require('./mutate-wisps.cjs');
   require('./gaslight-scene.cjs');
 }
 const ROOT = path.join(__dirname, '..', '..');
@@ -26,6 +28,8 @@ const RUNS = [
   ['Temp/LIVING-SKY/mutate-clouds.cjs'],
   ['Temp/LIVING-SKY/mutate-gaslight-real.cjs'],
   ['Temp/LIVING-SKY/mutate-gasflow-real.cjs'],
+  ['Temp/LIVING-SKY/mutate-gasflow.cjs'],
+  ['Temp/LIVING-SKY/mutate-wisps.cjs'],
 ];
 let red = 0;
 for (const [first, ...rest] of RUNS) {
