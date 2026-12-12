@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { fatedWords, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
+import { fireBackdropAction } from '../../lib/backdrops/runtime';
+
+import { fatedWords, GO_ACTION, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
 
 /**
  * CYCLICAL OMEGA's crash marks (TURNS-AND-CRASHES X1; Luke, 2026-12-11: "a subtle red x in thin text or purple to represent
@@ -26,7 +28,7 @@ export default function CyclicalMarks() {
     if (m.fated !== undefined) return fatedWords(m.fated, since); // FATED CRASHES (F2): the universe's own, on the cycle's clock
     const ago = m.ago + marks.rate * since;
     const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
-    return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`];
+    return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`, 'CLICK TO SEE IT'];
   };
   return (
     <div className="crash-marks z-sky-label max-sm:hidden" data-sandbox-keep="" data-crash-marks="" data-tick={tick}>
@@ -37,6 +39,7 @@ export default function CyclicalMarks() {
           style={{ left: m.x * marks.cell, top: m.y * marks.cell, opacity: m.strength }}
           data-crash-mark={m.soon ? 'soon' : 'past'}
           data-crash-looked={m.looked ? '' : undefined}
+          onClick={() => fireBackdropAction('cyclical', GO_ACTION + m.key)}
           onPointerEnter={() => setHover(m.key)}
           onPointerLeave={() => setHover((now) => (now === m.key ? null : now))}
         >
