@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
-import { GO_ACTION, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
+import { fatedWords, GO_ACTION, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
 
 /**
  * CYCLICAL OMEGA's crash marks (TURNS-AND-CRASHES X1; Luke, 2026-12-11: "a subtle red x in thin text or purple to represent
@@ -31,6 +31,7 @@ export default function CyclicalMarks() {
   if (marks === null || marks.marks.length === 0) return null;
   const since = clock > marks.at ? (clock - marks.at) / 1000 : 0;
   const words = (m: MarkOut): string[] => {
+    if (m.fated !== undefined) return fatedWords(m.fated, since); // FATED CRASHES (F2): the universe's own, on the cycle's clock
     const ago = m.ago + marks.rate * since;
     const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
     return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`, 'CLICK TO SEE IT'];

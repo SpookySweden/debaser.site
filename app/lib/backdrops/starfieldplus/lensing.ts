@@ -23,9 +23,16 @@ const BIGGEST = 64;
 /** The biggest a black hole's disc is drawn while the sky bends round it: its ring is always round it, never under it. */
 export const BIGGEST_DISC = BIGGEST / LENS.ring;
 
+/**
+ * `unit`: how many of these cells make one cell of the grid the lens sizes below were set at (1 as they stand: GRID 4). CYCLICAL
+ * OMEGA passes 4 over its GRID (ONE LOOK, Luke, 2026-12-12: "a difference in the way black holes warp light between the two"; at GRID 3
+ * the sizes below, set in cells, were a third smaller on the screen and a hole past `BIGGEST_DISC` cells took `bendRim` where at GRID 4
+ * it took `bendSky`), so the bend is the one GRID 4 gives, whatever the GRID. STARFIELDPLUS never passes it: nothing there changes.
+ */
+
 /** How far out from its middle a hole with this ring bends the sky, in cells. */
-export function lensReach(ring: number): number {
-  return Math.min(BIGGEST, ring) * REACH;
+export function lensReach(ring: number, unit = 1): number {
+  return Math.min(BIGGEST * unit, ring) * REACH;
 }
 
 let copy = new Uint32Array(0);
@@ -34,9 +41,9 @@ let copy = new Uint32Array(0);
  * Bends the sky in `pixels` round a hole at (`cx`, `cy`) whose ring is `ring` cells across from the middle. Cells beyond the
  * screen read as empty sky. A ring under a cell does nothing.
  */
-export function bendSky(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, ring: number): void {
+export function bendSky(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, ring: number, unit = 1): void {
   if (!(ring >= 1)) return;
-  const e = Math.min(BIGGEST, ring);
+  const e = Math.min(BIGGEST * unit, ring);
   const reach = e * REACH;
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
@@ -96,10 +103,11 @@ const RIM_WIDE = BIGGEST * REACH - BIGGEST_DISC - RIM;
 const RIM_PULL = 0.95;
 
 /** How far out from its middle `bendRim` bends the sky round a disc of radius `r`, in cells. */
-export function rimReach(r: number): number {
-  if (r <= BIGGEST_DISC) return r * LENS.ring * REACH;
-  const near = BIGGEST_DISC / r;
-  return r + RIM + RIM_WIDE * near * near;
+export function rimReach(r: number, unit = 1): number {
+  const disc = BIGGEST_DISC * unit;
+  if (r <= disc) return r * LENS.ring * REACH;
+  const near = disc / r;
+  return r + (RIM + RIM_WIDE * near * near) * unit;
 }
 
 /** How much of the pull is left `f` (0 to 1) of the way through the fade. */
@@ -133,7 +141,7 @@ const SPAN_MOST = BIGGEST_DISC * 2;
  * nearest what it shows that has its own place in the pattern, which is the glow bent first and dithered after. Then, away from
  * the hole, the bend is worked out at every fourth cell of a row and shared out between: a third of a cell out at the most.
  */
-export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = []): number {
+export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither: readonly number[] = [], unit = 1): number {
   if (!(r * LENS.ring >= 1)) return 0;
   const even = dither.length > 0 && dither.length < 512;
   if (even) {
@@ -145,9 +153,9 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
       inkTable[n] = c;
     }
   }
-  const e = Math.max(Math.min(BIGGEST, r * LENS.ring), r * RIM_PULL);
+  const e = Math.max(Math.min(BIGGEST * unit, r * LENS.ring), r * RIM_PULL);
   const e2 = e * e;
-  const reach = rimReach(r);
+  const reach = rimReach(r, unit);
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
@@ -168,7 +176,7 @@ export function bendRim(pixels: Uint32Array, w: number, h: number, cx: number, c
   for (let y = by0; y <= by1; y += 1) copy.set(pixels.subarray(y * w + bx0, y * w + bx1 + 1), (y - by0) * bw);
   const spanFrom = Math.max(edge, e * SPAN_FROM);
   const span2 = spanFrom * spanFrom;
-  const spans = even && r <= SPAN_MOST;
+  const spans = even && r <= SPAN_MOST * unit;
   const fadeFrom = Math.max(r, reach * (FADE_FROM / REACH));
   const fadeSpan = reach - fadeFrom;
   const reach2 = reach * reach;

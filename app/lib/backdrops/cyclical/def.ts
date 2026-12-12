@@ -12,9 +12,10 @@ import { CYCLE_MINUTES } from './cycle';
 
 const DEFAULTS: Values = {
   minutes: CYCLE_MINUTES.default,
-  detail: 'auto',
-  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4). CLASSIC, the look, keeps the old 3
-  // (cyclical/looks.ts, frozen); UNSEEN is 4.
+  // ONE LOOK (Luke, 2026-12-12): one default, UNSEEN's, `OMEGA_DEFAULT` in cyclical/looks.ts (frozen, held equal by check-omega-looks).
+  // DETAIL HIGH (it came AUTO; AUTO is still a choice).
+  detail: 'high',
+  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4).
   cell: 4,
   // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
   crowd: 60,
