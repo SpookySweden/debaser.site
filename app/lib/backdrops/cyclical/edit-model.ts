@@ -432,10 +432,14 @@ export type RowKey =
   | 'rings'
   | 'moons'
   | 'reach'
-  | 'day';
+  | 'day'
+  | 'round';
 
-/** How a row is set: a slider, one of a few words, on or off, a count with add and remove, or worked out (read only). */
-export type RowKind = 'range' | 'choice' | 'switch' | 'count' | 'worked';
+/**
+ * How a row is set: a slider, one of a few words, on or off, a count with add and remove, worked out (read only), or one key
+ * that does one thing (BODY EDITOR B9's `[ ROUND ORBIT ]`: its word is its one option's).
+ */
+export type RowKind = 'range' | 'choice' | 'switch' | 'count' | 'worked' | 'key';
 
 export type Row = {
   key: RowKey;
@@ -479,6 +483,9 @@ const WORLD_TYPES = [
   { value: 'hole', label: 'HOLE' },
 ] as const;
 const CLASS_OPTIONS = STAR_CLASSES.map((c) => ({ value: c.value, label: c.value }));
+/** BODY EDITOR B9: the ORBIT row's one key, and the stretch under which its orbit reads ROUND. */
+const ROUND_KEY = [{ value: 'round', label: 'ROUND ORBIT' }] as const;
+const ROUND_UNDER = 0.005;
 const SWITCH = [
   { value: 'off', label: 'OFF' },
   { value: 'on', label: 'ON' },
@@ -610,6 +617,9 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(range('stretch', 'STRETCH', 'HOW STRETCHED ITS ORBIT IS: 0 A CIRCLE', '', closed ? el.e : 0.95, 0, 0.95, 0.01));
     rows.push(range('tilt', 'TILT', b.role === 'moon' ? "HOW FAR ITS ORBIT LEANS FROM ITS PLANET'S" : 'HOW FAR ITS ORBIT LEANS FROM ITS SYSTEM', 'DEG', tiltOf(state, b, el) * DEG, 0, 180, 1));
     rows.push(worked('year', b.role === 'moon' ? 'MONTH' : 'YEAR', 'WORKED OUT: ONCE ROUND; — WHEN IT IS LEAVING', 'YEARS', yearOf(state, b) * UNITS.yearsPerSecond));
+    // BODY EDITOR B9: `[ ROUND ORBIT ]`, Universe Sandbox's Auto Orbit: a circle from where it stands now.
+    const text = !closed ? 'LEAVING' : el.e < ROUND_UNDER ? 'ROUND' : 'STRETCHED';
+    rows.push({ key: 'round', label: 'ORBIT', tip: 'MAKES ITS ORBIT A CIRCLE FROM WHERE IT IS, AT THE SPEED THAT KEEPS IT THERE', unit: '', kind: 'key', value: 0, text, min: 0, max: 0, step: 0, options: ROUND_KEY });
   }
   const world = b.role === 'planet' || b.role === 'moon';
   if (world && !isHole(b) && (b.air > 0 || state.rails.find((r) => r.id === b.id)?.air)) rows.push(range('air', 'AIR', 'HOW THICK ITS AIR IS, AS A SHARE OF ITS SIZE', '%', b.air * 100, 0, 20, 0.1));
@@ -667,7 +677,7 @@ function loosenChildren(bodies: EditBody[], id: string): void {
 }
 
 /** BODY EDITOR B2: the rows that re-fit a body's rail (or its children's) instead of setting it loose. */
-const RAILS: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'speed', 'heading', 'climb', 'distance', 'stretch', 'tilt']);
+const RAILS: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'round']);
 
 /**
  * BODY EDITOR B2: whether row `key` of body `b` keeps the rails (re-fitted, `refit`): a body still on its rails, of a system with
@@ -713,6 +723,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   // A word the row doesn't have, or a number that isn't one, changes nothing (it would set the body to garbage or NaN).
   if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;
   if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;
+  if (row.kind === 'key' && value !== true && !(row.options ?? []).some((o) => o.value === value)) return state;
   if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;
   const bodies = copyBodies(state);
   const next: EditState = { ...state, bodies };
@@ -790,6 +801,22 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
       const { out, fwd, up } = frameOf(state, b, parent);
       const flat = add(scale(fwd, Math.cos(heading)), scale(out, Math.sin(heading)));
       const v = scale(add(scale(flat, Math.cos(climb)), scale(up, Math.sin(climb))), speed);
+      b.vx = parent.vx + v.x;
+      b.vy = parent.vy + v.y;
+      b.vz = parent.vz + v.z;
+      if (rails) refitOrLoosen(b, parent, parent.m, state.time);
+      break;
+    }
+    case 'round': {
+      // BODY EDITOR B9: where it stands, moving round its parent at the speed of a circle there, the way it was going round
+      // (in the plane of its motion now; with none to speak of, its system's). On its rails, the rail is that circle.
+      if (parent === undefined) break;
+      const r = sub(b, parent);
+      const away = length(r);
+      if (!(away > 0)) break;
+      let n = cross(r, { x: b.vx - parent.vx, y: b.vy - parent.vy, z: b.vz - parent.vz });
+      if (length(n) < 1e-12 * away) n = referenceNormal(state, b);
+      const v = scale(unit(cross(unit(n), r)), Math.sqrt((G * parent.m) / away));
       b.vx = parent.vx + v.x;
       b.vy = parent.vy + v.y;
       b.vz = parent.vz + v.z;
