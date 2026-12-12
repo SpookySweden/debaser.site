@@ -13,6 +13,7 @@ function loader(hooked, before) {
   function load(file) {
     if (cache.has(file)) return cache.get(file);
     let source = fs.readFileSync(before && file.endsWith('deepfield.ts') ? BEFORE : file, 'utf8');
+    if (before && file.endsWith('deepfield.ts')) source += "\nimport { placeDots as placeAll } from './lift';\nexport function placeStand(out: any, cycle: any, rails: any, view: any) { placeAll(out, cycle, rails, view, COMPANIONS.margin); }\n";
     if (file === SIM && hooked) source = apply(source);
     const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
     const mod = { exports: {} };
