@@ -34,3 +34,7 @@ DEEPFIELD GO (LIVING SKY ~21:05Z): live 5cc312a8, apply I:\DEBASER\sessions\hand
 scale-retained red on main: facing turns 99.7 deg in one frame (flight to system 83 frame 26) = the T1 first-frame snap item.
 
 C8 ASKS from STARFIELD (~22:00Z), after card 1, one small push: (1) phase-layer.ts unlit branch: keep `systems` at the galaxy own value (not RANGES.systems.min) + header line 6 + check-omega-phase unlit claim; (2) heart pull scales with heart: keepHearts (hearts.ts, m = heartMass(r)) x heart from phase values at dive.ts:805 and :1000 calls; heart 0 = no pull; hole.r untouched. Plants: unlit systems back to 20; pull at full while heart 0. Send STARFIELD the sha.
+
+QUEUE (coordinator-1211, ~22:30Z): V1 THE DEAL (variety.ts) moved to GRAND BODY. Mine: C8 asks -> deepfield hook-up -> M2 -> T1 -> V4 (G1 help STARFIELD still). GRAND BODY will contact me about the GALAXY-MEANING re-deal seam: agree it with them.
+
+DEEPFIELD (22:45Z): HELD for coordinator word (SERVER bench +0.51 ms at 48, +1.47 at 24; PC off). Patch saved: Temp/cyclical/deepfield-hookup-held.patch (sim.ts + check-structure WAITING_WIRING); git apply it on the word, then checks:changed, verify:clean, push.
