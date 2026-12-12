@@ -188,8 +188,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 
 ## Half-done
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
-  T4 the turning kind's words on EDIT's card (only the SPIN row's words changed), T6's season and bearing proofs (the floor's day
-  is done and checked). TURNS-AND-CRASHES.md's TURNS half.
+  T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
+  T5 below). TURNS-AND-CRASHES.md's TURNS half.
 - CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): all six pushes built; left: one of Luke's real games, then its WIP mark comes off. Push 6 POLISH live f4a4e440 (2026-12-11): title lines and dotted rows for the stray boxes, the keyboard and screen-reader fixes, a match that couldn't be kept tried again; then the card strips cropped, so none starts blank white. Push 5 live ee07f0d0 (2026-12-11): STATS, counted from
   the kept matches (`app/lib/cardbot/stats.ts`): each deck (last 20 against all), [ SHOW ] for one deck against each class, going
   first against the coin, best and worst cards from 50 games; ranked and casual count until another mode is pressed on. Proof:
@@ -410,6 +410,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   equator; EDIT's SPIN (under 0: backwards) and AXIS rows show live; the floor's day is 600 s x clamp(its day / its kind's middle,
   0.5, 2.5), 5 to 25 minutes. Half-done: T3 moons (moons still turn as before), T4 the kind's words on EDIT's card, T6's season and
   bearing proofs. Check: `check-starfieldplus-turns` (26 claims, 5 plants).
+  TURNS T6 ON THE GROUND (TERRAIN, d98e6e9, live 2026-12-12): the weather's sun is the drawn sun (climate.ts sunOf reads turns.ts's
+  frame: its day, its way round, its season), so the dawn and afternoon cloud sit on the right side; the floor's day proved in
+  OMEGA (41 s and 123 s days take 350 s and 1055 s). Check: `check-starfield-turns-ground` (12 claims, 4 plants).
+  TURNS T5 EDIT LIVE (TERRAIN's half, 2026-12-12): half a second after SPIN or AXIS is let go the globe's climate and biomes are
+  made again in the baker's slices (the ice caps and wind belts move; RESET gives back the very world), the weather's belts follow
+  the live turning, and an AXIS drag is never drawn from a set taken at rest. Check: `check-starfield-turns-edit` (15 claims, 5 plants).
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
