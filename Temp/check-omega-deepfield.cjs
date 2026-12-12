@@ -102,6 +102,21 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   must(kept > 0.97, `1. a moment later, the same far field (${(kept * 100).toFixed(1)}% of its cells still there)`);
   must(one.some((p, i) => p !== moved[i]), '1. another place is another field');
   must(lit(far(v, D.newWeb())) === 0, '1. with no web read, nothing');
+  // The far ones' squares are worked out once and reused. After a long way round (more squares than are kept), this module's
+  // picture must be the one a module that has drawn nothing else makes (a reader coming back another day).
+  for (const [k, z] of [8, 16, 64, 160, 16, 64].entries()) for (let n = 0; n < 12; n += 1) far(view(z, 0.07 + n * 0.083, 0.03 + k * 0.071), webs[1]);
+  const used = far(v, webs[1]);
+  cache.delete(DEEPFIELD);
+  const fresh = load(DEEPFIELD);
+  cache.set(DEEPFIELD, D);
+  const again = new Uint32Array(w * h);
+  fresh.drawDeepField(again, w, h, v, webs[1], 0);
+  const off = used.reduce((n, p, i) => n + (p !== again[i] ? 1 : 0), 0);
+  must(off === 0, `1. after a long way round, the same far field as a first visit (${off} cells differ)`);
+  far(v, webs[1]);
+  must(D.DEEP_DREW.made === 0, `1. a picture of the same place works nothing out again (${D.DEEP_DREW.made} squares)`);
+  far(view(16, v.cx + 2 / v.s, v.cy), webs[1]);
+  must(D.DEEP_DREW.made <= 30, `1. a small drag works out only the new edge (${D.DEEP_DREW.made} squares)`);
 }
 
 /* ---- 2. how many. */
