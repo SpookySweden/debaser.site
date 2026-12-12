@@ -17,6 +17,7 @@ const CHECK = path.join(ROOT, 'Temp', 'check-cyclical-edit.cjs');
 const FILES = {
   model: { src: path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'edit-model.ts'), out: path.join('lib', 'backdrops', 'cyclical', 'edit-model.js') },
   card: { src: path.join(ROOT, 'app', 'components', 'backdrops', 'InspectCard.tsx'), out: path.join('components', 'backdrops', 'InspectCard.js') },
+  slider: { src: path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'edit-slider.ts'), out: path.join('lib', 'backdrops', 'cyclical', 'edit-slider.js') },
 };
 // The files are CRLF on Windows: plant against LF text.
 const source = Object.fromEntries(Object.entries(FILES).map(([key, f]) => [key, fs.readFileSync(f.src, 'utf8').replace(/\r\n/g, '\n')]));
@@ -34,7 +35,7 @@ const PLANTS = [
   { file: 'model', name: 'RESET not bringing a removed moon back', from: RESET_BODIES, to: 'bodies: placeAll(state.rails.filter((r) => state.bodies.some((b) => b.id === r.id)).map((b) => ({ ...b })), state.time) };' },
   { file: 'model', name: 'RESET keeping the count of added bodies', from: 'rails: state.rails, added: 0, bodies', to: 'rails: state.rails, added: state.added, bodies' },
   // New: what an edit does.
-  { file: 'model', name: "a sun's mass edit not loosening its planets", from: 'if (isHole(b)) b.r = holeRadiusOf(b.m);\n      loosenChildren(bodies, b.id);', to: 'if (isHole(b)) b.r = holeRadiusOf(b.m);' },
+  { file: 'model', name: "a sun's mass edit not loosening its planets", from: 'b.r * Math.cbrt(b.m / was)));\n      }\n      loosenChildren(bodies, b.id);', to: 'b.r * Math.cbrt(b.m / was)));\n      }' },
   { file: 'model', name: 'a choice row accepting a word it has not got', from: "if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;", to: '' },
   { file: 'model', name: 'a switch row accepting any word', from: "if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;", to: '' },
   { file: 'model', name: 'a slider row accepting NaN or a word (the body goes to NaN)', from: "if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;", to: '' },
@@ -53,7 +54,12 @@ const PLANTS = [
   { file: 'card', name: 'the card drawing an svg', from: '<div data-inspect-line="">{card.line}</div>', to: '<div data-inspect-line="">{card.line}<svg width="4" height="4" /></div>' },
   { file: 'card', name: '[ RESET ] missing its data-explain', from: "{...explain('PUTS EVERY BODY BACK ON ITS RAILS', 'EVERY EDIT IN THIS SYSTEM IS UNDONE, ADDED BODIES GO')}", to: '' },
   { file: 'card', name: 'a slider missing its data-explain', from: '{...explain(`SETS ${row.label} BY SLIDING`, row.tip)}', to: '' },
-  { file: 'card', name: "a key's data-explain empty", from: "explain(`LOWERS ${row.label} BY ONE STEP`, row.tip)", to: "explain('', row.tip)" },
+  { file: 'card', name: "a key's data-explain empty", from: "`LOWERS ${row.label} BY ONE STEP`, row.tip)", to: "'', row.tip)" },
+  // BODY EDITOR F2 and F3 (OMEGA-STRUCTURE's BODY-EDITOR.md, "THE SMALLEST FIX").
+  { file: 'model', name: 'F2: a sun\'s MASS on the straight-line slider again (not a log row)', from: "'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true)", to: "'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05)" },
+  { file: 'slider', name: 'F2: a key press on a log row moving it by its step, not a tenth', from: 'by > 0 ? row.value * NUDGE : row.value / NUDGE', to: 'row.value + by * row.step' },
+  { file: 'slider', name: 'F2: the log slider read back on a straight line', from: 'row.min * (row.max / row.min) ** share', to: 'row.min + (row.max - row.min) * share' },
+  { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 
 /** The copy of the compile with `file` replaced by `text` (transpiled the way the check's tsc line compiles it). */

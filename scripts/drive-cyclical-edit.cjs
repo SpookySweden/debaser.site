@@ -7,12 +7,13 @@
  * On a local dev server on mock data only (it signs nobody in; nothing may reach the live database):
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
  *      inside the window, every key of it reachable; [ + ] on MASS changes the number; [ RESET ], [ CLOSE ];
- *   2. follows a planet and presses it: its card, the same;
+ *   2. follows a planet and presses it: its card, the same; and (BODY EDITOR F1) the planet still lit where it was pressed
+ *      five seconds after its mass edit (the camera held on it, not on its sun);
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
  * What is put back, bit for bit, is Temp/check-cyclical-dive.cjs's section 15; here: the page and the sky's thread do it.
- * It stops itself after 8 minutes.
+ * The clock is put 30% into the next cycle, so the web is formed whatever the hour. It stops itself after 8 minutes.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -49,10 +50,25 @@ async function main() {
         // No storage: the run fails on what it expects next.
       }
     });
+    // The page and the sky's thread see the clock at 30% into the next cycle (drive-cyclical's `webbed`): the dive needs the web
+    // formed, and the real clock in PRIMORDIAL BLACK HOLES (minutes 1 to 5 of every hour) has no galaxy to dive into.
+    const EPOCH = Date.UTC(2026, 11, 5, 0, 0, 0);
+    const HOUR = 60 * 60_000;
+    const webbed = EPOCH + (Math.floor((Date.now() - EPOCH) / HOUR) + 1.3) * HOUR;
+    const shift = (at) => {
+      const real = Date.now.bind(Date);
+      const by = at - real();
+      Date.now = () => real() + by;
+    };
+    await context.addInitScript(shift, webbed);
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
+    page.on('worker', (worker) => worker.evaluate(shift, webbed).catch(() => {}));
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
+    // (Said only if the way in fails: what the page and the sky's thread complained of.)
+    const said = [];
+    page.on('console', (message) => message.type() === 'error' && said.push(message.text()));
     const shot = async (name) => {
       if (shots !== null) await page.screenshot({ path: path.join(shots, `${name}.png`) });
     };
@@ -102,7 +118,7 @@ async function main() {
         await sky('=');
         await sleep(1800);
       }
-      assert.ok(/SYSTEMS IN VIEW/.test(await meter()), 'the = key dives into a galaxy');
+      return meter();
     };
 
     // The card open now: its id, its rows, and whether all of it can be seen and pressed.
@@ -126,7 +142,7 @@ async function main() {
         await page.mouse.click(W / 2 + x, H / 2 + y);
         await sleep(250);
         const open = await card();
-        if (open !== null && wanted(open.id)) return open;
+        if (open !== null && wanted(open.id)) return { ...open, at: { x: W / 2 + x, y: H / 2 + y } };
       }
       return null;
     };
@@ -138,6 +154,15 @@ async function main() {
       // Playwright's own test of a key: in sight (scrolled to if need be) and nothing over it.
       for (const key of ['[ RESET ]', '[ CLOSE ]']) await page.locator('[data-inspect-card] button', { hasText: key }).click({ trial: true, timeout: 5000 });
       for (const key of open.rows) await page.locator(`[data-inspect-row="${key}"]`).scrollIntoViewIfNeeded();
+    };
+    /** How many cells are lit (not the dark sky) in an 80-cell box round `at`, from a screenshot of it. */
+    const lit = async (at) => {
+      const sharp = require('sharp');
+      const box = { x: Math.max(0, at.x - 40), y: Math.max(0, at.y - 40), width: 80, height: 80 };
+      const { data, info } = await sharp(await page.screenshot({ clip: box })).raw().toBuffer({ resolveWithObject: true });
+      let n = 0;
+      for (let i = 0; i < data.length; i += info.channels) if (data[i] + data[i + 1] + data[i + 2] > 150) n += 1;
+      return n;
     };
     const heavier = async (what) => {
       const before = await rowText('mass');
@@ -153,7 +178,14 @@ async function main() {
     };
 
     await goto();
-    await dive();
+    const dived = await dive();
+    if (!/SYSTEMS IN VIEW/.test(dived)) {
+      // The sky bare (SANDBOX's own rule puts every window away): what the = key had to dive into.
+      await page.evaluate(() => document.documentElement.setAttribute('data-sandbox', ''));
+      await sleep(1500);
+      await shot('dive-missed');
+    }
+    assert.ok(/SYSTEMS IN VIEW/.test(dived), `the = key dives into a galaxy (${dived.slice(0, 100)}; ${await title()}; page errors: ${errors.join(' | ').slice(0, 400) || 'none'}; console: ${said.join(' | ').slice(0, 600) || 'none'})`);
     await knob('nearest');
     await sleep(5000);
     await shut();
@@ -185,8 +217,15 @@ async function main() {
     console.log(`      ${planet.id}: ${planet.line} (${planet.rows.join(', ')})`);
     await shot('card-1');
     await whole(planet, 'the first card');
+    // BODY EDITOR F1: the planet stays where it was pressed through its mass edit and after (the camera held on it, not its sun).
+    const litBefore = await lit(planet.at);
     const one = await heavier('the first card');
     await shot('card-1-heavier');
+    await sleep(5000);
+    const litLater = await lit(planet.at);
+    await shot('card-1-later');
+    assert.ok(litBefore >= 12 && litLater >= litBefore * 0.4, `the planet stays where it was pressed through its mass edit (lit cells round it: ${litBefore} before, ${litLater} five seconds after)`);
+    console.log(`  ok  the planet stays in view through its mass edit (lit cells round where it was pressed: ${litBefore} before, ${litLater} five seconds after)`);
     assert.deepEqual(errors, [], 'no page errors (the card)');
     console.log(`  ok  a body's card in a real browser: ${planet.id}, ${planet.rows.length} rows, ${one}`);
 
