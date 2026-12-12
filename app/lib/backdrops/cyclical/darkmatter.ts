@@ -12,13 +12,15 @@ import { advance, H, newState, oldHolesOf, W, type Cycle, type HolePlaces, type 
  *    and drawn out by the slope of the goo's own density in front of it (as a lens does): gathered to the threads' ridges,
  *    drawn into short arcs along them and round the knots, a little brighter there. In the voids it is a few plain specks.
  * 2. SPARKS: a trickle of ordinary matter running along the hidden threads into the galaxies, taking its galaxy's colour.
- * 3. VAULTS: where each black hole of the cycle before was (`oldHolesOf`), until a hole of this cycle wakes there, a black disc
- *    with a hair-thin ring of bent far light. Sealed: nothing comes out of one and it is never pressed (Luke's rundown, 2026-12-11).
- *    The far specks round one are noise, but from one line of sight they fall into place as a tiny galaxy.
- * 4. THE ENDING and THE OPENING, at the turn of the cycle: everything left falls into one point, the point goes out, black;
- *    then every vault, a black disc picked out by the light bent round it, opens at once, in colours of its own, the disc still
- *    black at its heart (Luke, 2026-12-11, of the first clip: "i cant see any bloack holes in the gif but i love it"); and the
- *    colour runs back round the discs, and they seal.
+ * 3. VAULTS: where each black hole of the cycle before was (`oldHolesOf`). Luke's cosmology (2026-12-12, COSMOLOGY.md, "Follow
+ *    the model"; "in the current version i see there are initial black holes that shouldnt be there"): the old holes dissolve
+ *    entirely, so no vault is drawn after the dispersal; its ring comes back only as the WELL at phase-lock (`WELLS`, part C5,
+ *    not built yet). The places stay: the web is thicker there, and MIX's rainbow systems gather there.
+ * 4. THE PINCH, THE BOUNCE, THE INFANT UNIVERSE, THE DISPERSAL, at the turn of the cycle (COSMOLOGY.md C3, C4): the old
+ *    universe's holes fall into one point in their own colours, the point holds through the black, bursts, and they fly out to
+ *    their places as knots of colour; each is a pulsing area of its own inks, a pale heart with rings of light running out of
+ *    it (by the clock, so it pulses at every speed); at the dispersal they pour out along the threads this universe will grow
+ *    and thin into the unseen. No black disc anywhere, at any moment.
  *
  * The far light is never brighter than half a young galaxy, a vault's ring never brighter than one, and neither comes within
  * two cells of one (one cell at the widest view). Dots only (the art rule).
@@ -272,6 +274,12 @@ export function vaultsOf(cycle: Cycle): Vault[] {
 export function vaultAt(v: Vault, cycle: Cycle, rails: RailState): { x: number; y: number } {
   return { x: fold(rails.gooX[v.dot] + v.qx - cycle.goo.qx[v.dot], W), y: fold(rails.gooY[v.dot] + v.qy - cycle.goo.qy[v.dot], H) };
 }
+/**
+ * Whether vaults are drawn at all. Off: Luke's model has the old holes dissolve entirely ("Follow the model", 2026-12-12), and
+ * the ring returns only as the WELL at phase-lock, a carried hole's moment before it is born (COSMOLOGY.md C5 and C6, after
+ * Luke has seen the opening). Until then nothing is drawn where a hole was.
+ */
+export const WELLS = { on: false };
 /** A vault's ring, in cells, at this zoom; its black disc is `DISC` of it. */
 export const vaultRing = (z: number): number => Math.min(11, 3.6 * z ** 0.34);
 const DISC = 0.66;
@@ -280,10 +288,11 @@ const VAULT_SCREEN = { w: 640, h: 360 };
 /**
  * COLOURS MIX (Luke, 2026-12-11: "much more common inside black hole vaults"): whether matter dot `dot` lies inside a sealed
  * vault now, within its ring as the widest view draws it. Only yes or no leaves this file (`dive.ts`'s `dotInVault`). None
- * while the vaults are not drawn (the old grey look, or before they seal) nor where a vault's hole has woken.
+ * in the old grey look, before the dispersal is gone, nor where a vault's hole has woken. (Since COSMOLOGY's C5 no vault is
+ * drawn there; the place is still the old hole's.)
  */
 export function matterInVault(cycle: Cycle, rails: RailState, dot: number): boolean {
-  if (DARK.look !== 'unseen' || rails.f < OPENING.sealed || dot < 0 || dot >= cycle.matter.n) return false;
+  if (DARK.look !== 'unseen' || rails.f < OPENING.gone || dot < 0 || dot >= cycle.matter.n) return false;
   const reach = vaultRing(1) / Math.max(VAULT_SCREEN.w / W, VAULT_SCREEN.h / H);
   const [x, y] = [rails.matterX[dot], rails.matterY[dot]];
   for (const v of vaultsOf(cycle)) {
@@ -382,15 +391,15 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   DREW.specks = DREW.sparks = DREW.vaults = 0;
   if (DARK.look === 'goo') return;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
-  if (!still) {
-    if (rails.f < OPENING.sealed) drawOpening(pixels, w, h, view, cycle, rails, palette, ground);
-    else POURS.delete(cycle);
-  }
+  // The opening, calm too (its rings held still): never the bare black of the sealed vaults. With THEME off its floor is the
+  // gif's nigrosine, going to what lies behind as it thins.
+  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, groundGiven === 0 ? dye(palette, 'nigrosine') : groundGiven, ground, clock, still);
+  else POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);
   // The holes take the dust with the matter, so its effects go with it: none is left at POINT B.
   const there = Math.sqrt(field.outside);
-  const come = ease((rails.f - OPENING.dust) / 0.014);
+  const come = ease((rails.f - OPENING.dust) / OPENING.comes);
   const near = view.seen ?? view.z;
   let own = OWNS.get(cycle);
   if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
@@ -411,7 +420,7 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   seen.length = 0;
   // (Its pull is whole while its ring shuts: what it bends does not move as it goes.)
   const e = vaultRing(view.z);
-  for (const v of vaultsOf(cycle)) {
+  for (const v of WELLS.on ? vaultsOf(cycle) : []) {
     if (v.wakes >= 0 && rails.holeMass[v.wakes] > 0) continue;
     const at = vaultAt(v, cycle, rails);
     const x = fold(at.x * view.s - view.ox + view.ws / 2 - w / 2, view.ws) - view.ws / 2 + w / 2;
@@ -423,7 +432,7 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
     drawFar(own.far, pixels, w, h, view, field, rails.f, inks, light);
     drawThreads(own.threads, pixels, w, h, view, field, rails.f, inks, light);
   }
-  if (still || rails.f >= OPENING.sealed) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
+  if (WELLS.on) for (const one of seen) vault(pixels, w, h, one, view, inks, ringed * come, ringed, ground);
   if (!still && light > 0.02) sparks(own.sparks, pixels, w, h, view, cycle, rails, field, inks, ground, clock, sparkInk);
 }
 
@@ -1012,101 +1021,145 @@ function toward(a: number, b: number, t: number): number {
   const g = ((a & 0xff00) * (256 - t) + (b & 0xff00) * t) / 256;
   return (0xff000000 | (rb & 0xff00ff) | (g & 0xff00)) >>> 0;
 }
-/** The end of the cycle, over the zoom's last picture: what is lit falls into the middle, turning, becomes one point, goes out. */
-export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean): void {
+/** The zoom's last picture, as `sim.ts`'s `drawSmall` lays it: cells a unit of the universe (it repeats every `W` and `H` of them), the universe's point at the middle of the screen, and the clock (ms, for the held point's steps). */
+export type SmallView = { s: number; cx: number; cy: number; clock: number };
+/** The motes, at most (COSMOLOGY.md C3 said 4800; 1600 keeps the pinch inside its budget): beyond it, every second copy of a hole, or third... */
+const MOTES = 1600;
+/** How many colour bands the pinch's knot shows at most, and how fast the held point steps through the colours (ms a step). */
+const KNOT = { bands: 7, step: 500 };
+/**
+ * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
+ * as a mote in its own colours, falls into the middle, turning; the middle is a hot knot banded in the colours that have come
+ * in; then one point, which holds through the black, stepping through the holes' colours, until the bounce.
+ */
+export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number, palette: Palette, groundGiven: number, next: (Cycle & HolePlaces) | null, still: boolean, small: SmallView | null = null): void {
+  // The opening's picture is made through the last minutes of the zoom, a little a frame, so the turn costs nothing. Calm (SANDBOX
+  // at x1000 crosses the zoom in a score of frames) makes it a frame's budget at a time, so its dispersal comes in colour too.
+  if (next !== null) pourOf(next, still ? OPENING.late : OPENING.spare);
   // Reduced motion, or SANDBOX's time so fast that it would flash: no fall and no black, the zoom's picture until the new universe.
   if (still) return;
-  // The opening's picture is made through the last minutes of the zoom, a little a frame, so the turn costs nothing.
-  if (next !== null) pourOf(next, OPENING.spare);
   if (f < ENDING.from) return;
-  if (f >= ENDING.out) {
+  const holes = next === null ? null : placesOf(next);
+  const full = holes === null ? [] : holes.inks.map((k) => dye(palette, INTENTS[k][0]));
+  const white = dye(palette, 'white');
+  const [mx, my] = [w / 2, h / 2];
+  const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
+  if (p >= 1) {
+    // The held point: all of it, kept, in one. Its four round it step through the holes' colours.
     pixels.fill(BLACK);
+    const at = Math.floor(my) * w + Math.floor(mx);
+    pixels[at] = white;
+    const ink = full.length === 0 ? white : full[Math.floor((small?.clock ?? 0) / KNOT.step) % full.length];
+    for (const i of [at - 1, at + 1, at - w, at + w]) if (i >= 0 && i < pixels.length) pixels[i] = ink;
     return;
   }
   const ground = groundGiven === 0 ? BLACK : groundGiven;
-  const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
   const floor = mix(ground, BLACK, ease(p * 1.15));
-  const white = dye(palette, 'white');
-  const blue = dye(palette, 'light-blue');
-  const [mx, my] = [w / 2, h / 2];
-  if (p < 1) {
-    fallingOn(w, h);
-    if (lastCells.length !== w * h) {
-      lastCells = new Int32Array(w * h);
-      lastInks = new Uint32Array(w * h);
-    }
-    let n = 0;
-    const dim = luma(ground) + 10;
-    for (let i = 0; i < pixels.length; i += 1) {
-      const had = pixels[i];
-      if (had === 0 || luma(had) < dim) continue;
-      lastCells[n] = i;
-      lastInks[n] = had;
-      n += 1;
-    }
-    pixels.fill(floor);
-    const into = ease(p * 1.5);
-    // How much a light turns, by how far out it is.
-    const wound = Float32Array.from({ length: Math.ceil(mx + my) + 1 }, (_, r) => (1.5 * Math.log(1 + mx / (r + 24)) * 1024) / (Math.PI * 2));
-    const tints = new Uint32Array(STEPS + 1);
-    const much = new Int32Array(STEPS + 1);
-    for (let k = 0; k <= STEPS; k += 1) {
-      const q = k / STEPS;
-      tints[k] = q > 0.6 ? mix(blue, white, (q - 0.6) / 0.4) : blue;
-      much[k] = Math.round(256 * Math.min(0.85, q * 1.3));
-    }
-    for (let k = 0; k < n; k += 1) {
-      const i = lastCells[k];
-      const x0 = i % w;
-      const wide = x0 + 0.5 - mx;
-      const tall = (i - x0) / w + 0.5 - my;
-      const round = 1 + into * falling.round[i];
-      const dx = wide * round;
-      const dy = tall * round;
-      const r = Math.sqrt(wide * wide + tall * tall);
-      // Each sets out at its own moment and falls faster as it nears; the nearer, the more it turns.
-      const start = falling.start[i];
-      const gone = (p - start) / (0.985 - start);
-      const luck = (3 * 1024 * falling.luck[i]) / (Math.PI * 2);
-      for (let tail = gone <= 0 ? 0 : n > 30_000 ? 2 : 3; tail >= 0; tail -= 1) {
-        const at = gone - tail * 0.014;
-        const q = at < 0 ? 0 : at > 1 ? 1 : at;
-        const step = (q * STEPS) | 0;
-        const fall = FALL[step];
-        const turn = (q * (wound[(r * fall) | 0] + luck * q)) | 0;
-        const c = SINE[(turn + 256) & 1023];
-        const s = SINE[turn & 1023];
-        const x = Math.floor(mx + (dx * c - dy * s) * fall);
-        const y = Math.floor(my + (dx * s + dy * c) * fall);
-        if (x < 0 || x >= w || y < 0 || y >= h) continue;
-        const ink = toward(lastInks[k], tints[step], much[step]);
-        pixels[y * w + x] = tail === 0 ? ink : toward(floor, ink, 141 - 38 * tail);
+  fallingOn(w, h);
+  if (lastCells.length !== w * h) {
+    lastCells = new Int32Array(w * h);
+    lastInks = new Uint32Array(w * h);
+  }
+  let n = 0;
+  const dim = luma(ground) + 10;
+  for (let i = 0; i < pixels.length; i += 1) {
+    const had = pixels[i];
+    if (had === 0 || luma(had) < dim) continue;
+    lastCells[n] = i;
+    lastInks[n] = had;
+    n += 1;
+  }
+  // The old holes, each copy of each where the small universe shows it: a mote in its own colour.
+  if (holes !== null && small !== null && small.s > 0) {
+    const [tw, th] = [W * small.s, H * small.s];
+    const copies = Math.ceil(w / tw + 1) * Math.ceil(h / th + 1);
+    const every = Math.max(1, Math.ceil((holes.places.length * copies) / MOTES));
+    for (let k = 0; k < holes.places.length; k += 1) {
+      const x0 = fold(mx + (holes.places[k].x - small.cx) * small.s, tw);
+      const y0 = fold(my + (holes.places[k].y - small.cy) * small.s, th);
+      let copy = 0;
+      for (let y = y0; y < h; y += th) {
+        for (let x = x0; x < w; x += tw) {
+          copy += 1;
+          if (copy % every !== 0 || n >= lastCells.length) continue;
+          lastCells[n] = Math.floor(y) * w + Math.floor(x);
+          lastInks[n] = full[k];
+          n += 1;
+        }
       }
     }
-  } else pixels.fill(BLACK);
-  // The middle, brighter as more of it is in; at the last, one point.
-  const size = p < 1 ? 0.6 + 2.6 * ease((p - 0.5) / 0.4) * (1 - ease((p - 0.9) / 0.1)) : 0.8;
-  const out = p < 1 ? 1 : 1 - ease(((f - ENDING.point) / (ENDING.out - ENDING.point)) * 1.6 - 0.6);
+  }
+  pixels.fill(floor);
+  const into = ease(p * 1.5);
+  // How much a light turns, by how far out it is.
+  const wound = Float32Array.from({ length: Math.ceil(mx + my) + 1 }, (_, r) => (1.5 * Math.log(1 + mx / (r + 24)) * 1024) / (Math.PI * 2));
+  // Each keeps its own colour almost all the way in: paler from 0.8 of the way, white at the last.
+  const much = new Int32Array(STEPS + 1);
+  for (let k = 0; k <= STEPS; k += 1) {
+    const q = k / STEPS;
+    much[k] = Math.round(256 * (q < 0.8 ? 0 : q < 0.95 ? 0.5 * ((q - 0.8) / 0.15) : 0.5 + 0.4 * ((q - 0.95) / 0.05)));
+  }
+  let arrived = 0;
+  for (let k = 0; k < n; k += 1) {
+    const i = lastCells[k];
+    const x0 = i % w;
+    const wide = x0 + 0.5 - mx;
+    const tall = (i - x0) / w + 0.5 - my;
+    const round = 1 + into * falling.round[i];
+    const dx = wide * round;
+    const dy = tall * round;
+    const r = Math.sqrt(wide * wide + tall * tall);
+    // Each sets out at its own moment and falls faster as it nears; the nearer, the more it turns.
+    const start = falling.start[i];
+    const gone = (p - start) / (0.985 - start);
+    if (gone >= 1) arrived += 1;
+    const luck = (3 * 1024 * falling.luck[i]) / (Math.PI * 2);
+    for (let tail = gone <= 0 ? 0 : n > 30_000 ? 2 : 3; tail >= 0; tail -= 1) {
+      const at = gone - tail * 0.014;
+      const q = at < 0 ? 0 : at > 1 ? 1 : at;
+      const step = (q * STEPS) | 0;
+      const fall = FALL[step];
+      const turn = (q * (wound[(r * fall) | 0] + luck * q)) | 0;
+      const c = SINE[(turn + 256) & 1023];
+      const s = SINE[turn & 1023];
+      const x = Math.floor(mx + (dx * c - dy * s) * fall);
+      const y = Math.floor(my + (dx * s + dy * c) * fall);
+      if (x < 0 || x >= w || y < 0 || y >= h) continue;
+      const ink = much[step] === 0 ? lastInks[k] : toward(lastInks[k], white, much[step]);
+      pixels[y * w + x] = tail === 0 ? ink : toward(floor, ink, 141 - 38 * tail);
+    }
+  }
+  // The knot at the middle: a white core, a band for each colour come in, turning, brighter and tighter; at the last one point.
   if (p > 0.3) {
-    for (let y = Math.floor(my - 6); y <= my + 6; y += 1) {
-      for (let x = Math.floor(mx - 6); x <= mx + 6; x += 1) {
+    const share = n === 0 ? 0 : arrived / n;
+    const size = Math.max(0.8, (2 + 7 * ease(share)) * ease((p - 0.3) / 0.2) * (1 - ease((p - 0.9) / 0.1)));
+    const bands = Math.min(KNOT.bands, full.length, Math.max(1, Math.round(share * KNOT.bands)));
+    const turnBy = Math.floor((small?.clock ?? 0) / KNOT.step);
+    const core = Math.max(0.8, size * 0.3);
+    for (let y = Math.floor(my - size - 1); y <= my + size + 1; y += 1) {
+      for (let x = Math.floor(mx - size - 1); x <= mx + size + 1; x += 1) {
         if (x < 0 || y < 0 || x >= w || y >= h) continue;
         const d = Math.sqrt((x + 0.5 - mx) ** 2 + (y + 0.5 - my) ** 2);
-        if (d <= size) pixels[y * w + x] = mix(BLACK, white, out);
-        else if (p < 1 && d <= size * 2 && (x + y) % 2 === 0) pixels[y * w + x] = mix(pixels[y * w + x], blue, 0.5);
+        if (d <= core) pixels[y * w + x] = white;
+        else if (d <= size && full.length > 0 && (d < size * 0.6 || (x + y) % 2 === 0)) {
+          const band = Math.floor(((d - core) / Math.max(1, size - core)) * bands);
+          pixels[y * w + x] = full[(band + turnBy) % full.length];
+        }
       }
     }
   }
 }
 
-/* ---------------------------------------------------------------- the opening: every vault and all the dust, at once */
+/* ---------------------------------------------------------------- the opening: the old holes come through, pulse, and dissolve */
 
 /**
- * Shares of the cycle: the beat before it bursts (three seconds of an hour's cycle), the pour (a minute of an hour's cycle), where the far light and the vaults start to show, where the last
- * of the opening has sealed back to dark; when the web it shows is. Then the ms a frame its making may take: ahead of time, and
- * for a page opened part way through it.
+ * Shares of the cycle (COSMOLOGY.md C4; at the default hour): the flight out of the point (to 0:14), the infant universe, the
+ * dispersal's pour (from 1:12), its fullest (3:00), gone into the unseen (4:48); where the far light and the sparks start to come
+ * (from `dust`, over `comes`); when the web it shows is. The rings' beat in ms (one ring every 2.75 s, at every speed). Then the
+ * ms a frame its making may take: ahead of time, and for a page opened part way through it; and the frames a bloom takes to
+ * give way to it once made (`HANDOVER`: frames, not the clock, so a page paused or scrubbed there still finishes it).
  */
-export const OPENING = { beat: 0.0008, pour: 0.0167, dust: 0.034, sealed: 0.042, web: 0.5, spare: 1.5, late: 10 };
+export const OPENING = { flight: 0.004, pour: 0.02, full: 0.05, gone: 0.08, dust: 0.05, comes: 0.03, web: 0.5, rings: 2750, spare: 1.5, late: 10, handover: 36 };
 const PW = 768;
 const PH = 384;
 /** Where the light comes from, whose colours each has, which place each square's light is from, how far along it comes (in squares), how bright the web is there. */
@@ -1190,7 +1243,14 @@ export function pourOf(cycle: Cycle & HolePlaces, ms: number): Pour | null {
   return kept.pour;
 }
 
-function* pouring(cycle: Cycle & HolePlaces): Generator<void, Pour> {
+const PLACES = new WeakMap<object, { places: { x: number; y: number }[]; inks: number[] }>();
+/**
+ * Where the old holes come through (`oldHolesOf`'s own order) and each one's colours (an index into `INTENTS`): dealt at once,
+ * so the pinch, the flight and a bloom have them before the pour is made, and a hole goes in the colour it comes out.
+ */
+export function placesOf(cycle: Cycle & HolePlaces): { places: { x: number; y: number }[]; inks: number[] } {
+  const kept = PLACES.get(cycle);
+  if (kept !== undefined) return kept;
   const places = oldHolesOf(cycle.n, cycle.spread, cycle.holes).map((hole) => ({ x: hole.qx, y: hole.qy }));
   const near = (a: { x: number; y: number }, b: { x: number; y: number }): number => {
     const dx = Math.abs(a.x - b.x);
@@ -1212,6 +1272,13 @@ function* pouring(cycle: Cycle & HolePlaces): Generator<void, Pour> {
     }
     inks.push(best);
   }
+  const out = { places, inks };
+  PLACES.set(cycle, out);
+  return out;
+}
+
+function* pouring(cycle: Cycle & HolePlaces): Generator<void, Pour> {
+  const { places, inks } = placesOf(cycle);
   yield;
   // The web this universe will grow into, drawn in the light of its own opening: the dust where it will lie at `OPENING.web`,
   // a slice of it at a time (a moment it is not at yet, so that each slice is placed).
@@ -1306,48 +1373,88 @@ let acrossAt = new Int32Array(0);
 let luckOf = new Uint32Array(0);
 let ditherOf = new Float32Array(0);
 
-/** Where on the screen a vault is as it opens: from its place, to where the web has carried it by the time it is sealed (`shut` 1). */
-function openAt(v: Vault, cycle: Cycle, rails: RailState, view: DarkView, w: number, h: number, shut: number): [number, number] {
-  const at = vaultAt(v, cycle, rails);
-  const x = v.qx + (fold(at.x - v.qx + W / 2, W) - W / 2) * shut;
-  const y = v.qy + (fold(at.y - v.qy + H / 2, H) - H / 2) * shut;
+/** Where on the screen a place of the universe is (the opening's places do not move: the new universe has not stirred yet). */
+function screenOf(x: number, y: number, view: DarkView, w: number, h: number): [number, number] {
   return [fold(x * view.s - view.ox + view.ws / 2 - w / 2, view.ws) - view.ws / 2 + w / 2, fold(y * view.s - view.oy + view.hs / 2 - h / 2, view.hs) - view.hs / 2 + h / 2];
 }
 
-/** The opening, over the new universe's first faint matter. Nothing once it has sealed. */
-function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number): void {
+/** Which step of its inks each cell of a bloom has reached this frame (where the pour is not made yet). */
+let bloomStep = new Uint8Array(0);
+/** The frame as it was before the opening, and the bloom drawn over it, while a bloom hands over to the pour. */
+let handBefore = new Uint32Array(0);
+let handBloom = new Uint32Array(0);
+/**
+ * Luke, 2026-12-12 (on main, WATCH THE CYCLE at ten minutes a cycle): "the open moment ... kind of expands from the corners
+ * and glitches visually a bit". A page that never passed the turn (WATCH from the open moment; a page opened in it) has no
+ * picture made: main showed the bare floor (black with THEME off), then the whole pour at once, already far out. Now the round
+ * bloom holds until it is made, and then gives way to it cell by scattered cell over `OPENING.handover` frames, never all at
+ * once. Per cycle: whether a bloom was shown, and the frames drawn since the pour was first there after it.
+ */
+/**
+ * The borders between two places' colours: as they were (`blur` off), or scattered a few cells either side so that none is a
+ * straight line (on). Luke chooses (coordinator, 2026-12-12: "a dithered blend across the borders between close places").
+ */
+export const SEAMS = { blur: false };
+const HANDOVER = new WeakMap<object, { bloomed: boolean; since: number }>();
+
+/** A plain round bloom of each place's inks by straight distance (the pour not made yet), so that it is never colourless. */
+function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, places: { x: number; y: number }[], ramp: Uint32Array, lit: Float32Array, spread: number, floor: number): void {
+  const reach = lit.length;
+  for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
+  if (bloomStep.length !== w * h) bloomStep = new Uint8Array(w * h);
+  else bloomStep.fill(0);
+  const per = (view.s * W) / PW;
+  const out = Math.min(260, spread * 4 * per + 6);
+  for (let k = 0; k < places.length; k += 1) {
+    const [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+    if (px < -out || px > w + out || py < -out || py > h + out) continue;
+    for (let cy = Math.max(0, Math.floor(py - out)); cy <= Math.min(h - 1, Math.ceil(py + out)); cy += 1) {
+      for (let cx = Math.max(0, Math.floor(px - out)); cx <= Math.min(w - 1, Math.ceil(px + out)); cx += 1) {
+        const d = Math.sqrt((cx + 0.5 - px) ** 2 + (cy + 0.5 - py) ** 2) / per;
+        const v = lit[d < reach ? d | 0 : reach - 1];
+        const n = v * 4 + ditherOf[cy * w + cx];
+        const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
+        const c = cy * w + cx;
+        if (step === 0 || step <= bloomStep[c]) continue;
+        bloomStep[c] = step;
+        pixels[c] = ramp[k * 5 + step];
+      }
+    }
+  }
+}
+
+/**
+ * THE BOUNCE, THE INFANT UNIVERSE and THE DISPERSAL (COSMOLOGY.md C3's flight out and C4), over the new universe's first faint
+ * matter: the old holes burst out of the point to their places, each a bright knot of its own colours; in place, each is a
+ * pulsing area, a pale heart with rings of light running out of it, swelling as it begins to dissolve; at the dispersal they
+ * pour out along the threads this universe will grow, their hearts fading into their colour; then the colour thins, the voids
+ * first and the knots last, into the unseen. No black anywhere: an old hole is the goo it is turning into. `ground`: the floor
+ * (with THEME off the gif's nigrosine), `rest`: what the floor goes to as the colour thins. `clock`: ms, the rings' beat.
+ * `calm` (reduced motion, SANDBOX too fast to follow): no flight, the rings held still. Nothing from `OPENING.gone` on.
+ */
+function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): void {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
-  // First the beat: only the vaults, by the first light bent round each. Then the pour.
-  const t = Math.max(0, (f - OPENING.beat) / (OPENING.pour - OPENING.beat));
-  const floor = mix(BLACK, ground, ease((t - 0.1) / 0.5));
-  if (pour === null || pour.places.length === 0) {
-    // Not made yet (a page opened in the middle of it): the dark it opens out of.
-    for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 || t < 0.05) pixels[i] = floor;
-    return;
-  }
-  const sealing = clamp01((f - OPENING.pour) / (OPENING.sealed - OPENING.pour));
-  const front = 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
-  const power = ease(t / 0.3) * (1 - 0.25 * sealing);
-  // Its last light is round the vaults themselves.
-  const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - sealing) + 0.45 * ease(sealing * 2) * (1 - ease((sealing - 0.6) / 0.4));
+  const { places, inks } = placesOf(cycle);
+  const flight = calm ? 1 : clamp01(f / OPENING.flight);
+  const infant = clamp01((f - OPENING.flight) / (OPENING.pour - OPENING.flight));
+  const t = clamp01((f - OPENING.pour) / (OPENING.full - OPENING.pour));
+  const thin = clamp01((f - OPENING.full) / (OPENING.gone - OPENING.full));
   const white = dye(palette, 'white');
   const deep = dye(palette, 'royal-blue');
-  // Each place's inks: the ground, then its four.
-  const ramp = new Uint32Array(pour.places.length * 5);
-  for (let k = 0; k < pour.places.length; k += 1) {
-    const [full, bright, pale] = INTENTS[pour.inks[k]];
-    const own = dye(palette, full);
-    ramp[k * 5] = 0;
+  // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
+  const dusk = mix(ground, deep, 0.35);
+  const floor = flight < 1 ? mix(dusk, white, 0.25 * (1 - ease(flight))) : mix(mix(dusk, ground, ease(infant)), rest, ease(thin));
+  // Each place's inks: none, then its four, the palest its heart.
+  const ramp = new Uint32Array(places.length * 5);
+  for (let k = 0; k < places.length; k += 1) {
+    const [fullInk, bright, pale] = INTENTS[inks[k]];
+    const own = dye(palette, fullInk);
     ramp[k * 5 + 1] = mix(ground, mix(deep, own, 0.3), 0.5);
     ramp[k * 5 + 2] = mix(deep, own, 0.62);
     ramp[k * 5 + 3] = mix(own, dye(palette, bright), 0.45);
     ramp[k * 5 + 4] = mix(dye(palette, bright), dye(palette, pale), 0.6);
   }
-  if (acrossAt.length !== w) acrossAt = new Int32Array(w);
-  for (let x = 0; x < w; x += 1) acrossAt[x] = Math.floor(fold((view.cx + (x + 0.5 - w / 2) / view.s) / W, 1) * PW) % PW;
-  // What each distance gives, looked up: the light near its place, the light running out, the front's edge.
-  const reach = 512;
   if (luckOf.length !== w * h) {
     luckOf = new Uint32Array(w * h);
     ditherOf = new Float32Array(w * h);
@@ -1359,93 +1466,127 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       }
     }
   }
-  const flow = 26 * (t <= 1 ? t : 2 - t);
+  // The rings' beat by the clock (one every `RINGS_MS`), so that it pulses at every speed; calm, held still.
+  const flow = calm ? 0 : ((clock / OPENING.rings) * Math.PI * 2) / 5;
+  const beat = Math.sin(flow * 5);
+  const [mx, my] = [w / 2, h / 2];
+
+  if (flight < 1) {
+    // THE BOUNCE: out of the point, along the turning paths the pinch went in by, run backwards; each a knot of its own colours.
+    for (let i = 0; i < pixels.length; i += 1) pixels[i] = floor;
+    for (let k = 0; k < places.length; k += 1) {
+      const [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+      for (let tail = 3; tail >= 0; tail -= 1) {
+        const u = clamp01(ease(flight) - tail * 0.05);
+        const q = 1 - u;
+        const fall = FALL[(q * STEPS) | 0];
+        const [dx, dy] = [px - mx, py - my];
+        const turn = q * 1.5 * Math.log(1 + mx / (Math.sqrt(dx * dx + dy * dy) * fall + 24));
+        const [c, s] = [Math.cos(turn), Math.sin(turn)];
+        const x = mx + (dx * c - dy * s) * fall;
+        const y = my + (dx * s + dy * c) * fall;
+        const size = tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat);
+        for (let cy = Math.floor(y - size); cy <= y + size; cy += 1) {
+          for (let cx = Math.floor(x - size); cx <= x + size; cx += 1) {
+            if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+            const d = Math.sqrt((cx + 0.5 - x) ** 2 + (cy + 0.5 - y) ** 2);
+            if (d > size) continue;
+            pixels[cy * w + cx] = ramp[k * 5 + (tail > 0 ? 2 : d < size * 0.5 ? 4 : 3)];
+          }
+        }
+      }
+    }
+    return;
+  }
+
+  // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
+  // squares), its heart the palest ink while it lasts; the heat going as it pours.
+  const reach = 512;
+  const spread = 6 + 7 * ease(infant);
+  const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
+  const heart = (1 + 0.25 * beat) * (1 - ease(t / 0.6)) * (1 - thin);
   const lit = new Float32Array(reach);
   const lift = new Float32Array(reach);
   const rims = new Float32Array(reach);
+  const power = ease(t / 0.3) * (1 - 0.25 * thin);
   for (let d = 0; d < reach; d += 1) {
-    // It streams out of each heart, and as it seals it runs back in.
-    lit[d] = heat * Math.exp(-d / 13) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30));
+    lit[d] = heat * Math.exp(-d / spread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
     const wave = Math.sin(d * 0.085 - flow);
-    lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - sealing));
+    lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - thin));
     rims[d] = Math.exp(-d / 12) * (1 - ease(t / 0.9));
   }
+  // The bloom's own light: it keeps its colour, widening, while the pour would be pouring, and thins with it (the strip, 2026-12-12:
+  // on the pour's falling heat a page scrubbed to 02:30 showed the bloom all but gone).
+  const bloomSpread = spread + 9 * ease(t);
+  const bloomLit = new Float32Array(reach);
+  for (let d = 0; d < reach; d += 1) bloomLit[d] = (1.35 - 0.35 * ease(t)) * (1 - ease(thin)) * Math.exp(-d / bloomSpread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
   const over = new Uint32Array(ramp.length);
-  for (let k = 0; k < ramp.length; k += 1) over[k] = k % 5 === 0 ? 0 : k % 5 < 3 ? mix(ramp[k], white, 0.35 * (1 - sealing)) : ramp[k];
+  for (let k = 0; k < ramp.length; k += 1) over[k] = k % 5 === 0 ? 0 : k % 5 < 3 ? mix(ramp[k], white, 0.35 * (1 - thin)) : ramp[k];
+
+  // Not made yet (a page opened in the middle of it, or WATCH THE CYCLE from the bounce): the bloom; once made, the bloom gives
+  // way to it over `OPENING.handover` frames, scattered cell by cell (never the whole picture in one frame).
+  let hand = HANDOVER.get(cycle);
+  if (hand === undefined) HANDOVER.set(cycle, (hand = { bloomed: false, since: -1 }));
+  if (pour === null || pour.places.length === 0) {
+    hand.bloomed = true;
+    drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+    return;
+  }
+  if (hand.bloomed && hand.since < OPENING.handover) hand.since += 1;
+  const arrive = hand.since < 0 ? 1 : clamp01(hand.since / OPENING.handover);
+  if (arrive < 1) {
+    if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+    handBefore.set(pixels);
+    drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+    handBloom.set(pixels);
+    pixels.set(handBefore);
+  }
+
+  if (acrossAt.length !== w) acrossAt = new Int32Array(w);
+  for (let x = 0; x < w; x += 1) acrossAt[x] = Math.floor(fold((view.cx + (x + 0.5 - w / 2) / view.s) / W, 1) * PW) % PW;
+  // SEAMS.blur (for Luke to choose, off as it was): the borders between places scattered over about three cells either side.
+  const blurred = SEAMS.blur;
+  const jitter = Math.max(0.5, PW / (view.s * W));
+  const front = 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
   for (let y = 0; y < h; y += 1) {
-    const row = (Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH) * PW;
+    const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;
+    const row = across * PW;
     for (let x = 0; x < w; x += 1) {
       const c = y * w + x;
-      const g = row + acrossAt[x];
-      const far = pour.far[g];
-      const age = t <= 0 ? -1 : front - far;
-      const had = pixels[c];
-      if (age < 0) {
-        pixels[c] = t < 0.6 || had === 0 ? floor : had;
-        continue;
+      let g = row + acrossAt[x];
+      if (blurred && pour.blend[g] > 0) {
+        // Near a border between two places, looked up a few cells off, by this cell's own luck: a scatter, not a line.
+        const own = luckOf[c];
+        const gx = Math.round(acrossAt[x] + (((own >>> 8) & 7) - 3.5) * jitter);
+        const gy = Math.round(across + (((own >>> 12) & 7) - 3.5) * jitter);
+        g = (((gy % PH) + PH) % PH) * PW + (((gx % PW) + PW) % PW);
       }
+      const far = pour.far[g];
+      const had = pixels[c];
       const luck = luckOf[c];
       const level = pour.level[g];
-      // Sealing: the far ends and the voids first, then in along the threads, and round the vaults the last, each point in its own time.
-      if (sealing > 0 && 0.28 * ((luck & 4095) / 4096) + 0.24 * level + (far < 120 ? 0.48 * (1 - far / 120) : 0) < sealing * 1.02) {
+      // Thinning: the voids first, then along the threads, the knots last, each point in its own time. Nothing winds back.
+      if (thin > 0 && 0.5 * ((luck & 4095) / 4096) + 0.5 * level < thin * 1.02) {
         if (had === 0) pixels[c] = floor;
         continue;
       }
       const d = far < reach ? far | 0 : reach - 1;
-      const rim = age < reach ? rims[age | 0] : 0;
-      const edge = age < 16 ? age / 16 : 1;
-      const v = edge * (level * lift[d] + rim * (0.16 + 0.5 * level) + lit[d]);
-      const n = v * 4 + ditherOf[c];
-      const step = n < 0 ? 0 : n > 4 ? 4 : n | 0;
-      const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
-      const ink = had !== 0 ? over[whose * 5 + step] : ramp[whose * 5 + step];
-      if (ink !== 0) pixels[c] = ink;
-      else if (had === 0) pixels[c] = floor;
-    }
-  }
-  // The vaults themselves: black, at the heart of each, with the light bent round it in a ring: a first arc of it that closes
-  // right round in the beat before it bursts, wide and bright through the pour, tightening and going dark as it seals.
-  const beat = clamp01(f / OPENING.beat);
-  const shut = ease(sealing);
-  const e = vaultRing(view.z);
-  const wide = e * (1.2 + 0.5 * (1 - ease(beat * 1.1)) + 0.9 * ease(t * 12) * (1 - ease(t / 0.4)) + 0.5 * ease(sealing * 4) * (1 - ease((sealing - 0.3) / 0.7)) - 0.2 * shut);
-  const sealed = inksOf(palette, ground, HOW.light);
-  const all = vaultsOf(cycle);
-  // As it seals, its last colour winds back in round it (first, so that none of it lies over another's disc).
-  const strength = ease((sealing - 0.2) / 0.4) * (1 - ease((sealing - 0.85) / 0.15));
-  const out = wide + 2 + 17 * (1 - ease((sealing - 0.35) / 0.65));
-  for (let k = strength > 0 ? 0 : all.length; k < all.length; k += 1) {
-    const [x, y] = openAt(all[k], cycle, rails, view, w, h, shut);
-    const arms = 2 + (all[k].seed & 1);
-    for (let cy = Math.max(0, Math.floor(y - out)); cy <= Math.min(h - 1, Math.ceil(y + out)); cy += 1) {
-      for (let cx = Math.max(0, Math.floor(x - out)); cx <= Math.min(w - 1, Math.ceil(x + out)); cx += 1) {
-        const dx = cx + 0.5 - x;
-        const dy = cy + 0.5 - y;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= out) continue;
-        const v = strength * 0.85 * (1 - d / out) * (0.75 + 0.55 * Math.sin(Math.atan2(dy, dx) * arms + d * 0.42 - flow * 3 + (all[k].seed & 7)));
-        const step = Math.min(4, Math.floor(v * 4 + ditherOf[cy * w + cx]));
-        const i = cy * w + cx;
-        if (step > 0 && (pixels[i] === floor || pixels[i] === 0 || step > 1)) pixels[i] = ramp[k * 5 + step];
+      const age = t <= 0 ? -1 : front - far;
+      let v = lit[d];
+      if (age >= 0) {
+        const rim = age < reach ? rims[age | 0] : 0;
+        const edge = age < 16 ? age / 16 : 1;
+        v += edge * (level * lift[d] + rim * (0.16 + 0.5 * level));
       }
+      const n = v * 4 + ditherOf[c];
+      const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
+      if (step === 0) {
+        if (had === 0) pixels[c] = floor;
+        continue;
+      }
+      const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
+      pixels[c] = had !== 0 ? over[whose * 5 + step] : ramp[whose * 5 + step];
     }
   }
-  for (let k = 0; k < all.length; k += 1) {
-    const [x, y] = openAt(all[k], cycle, rails, view, w, h, shut);
-    if (x < -40 || x > w + 40 || y < -40 || y > h + 40) continue;
-    blackDisc(pixels, w, h, x, y, wide - 0.9 + shut * (e * DISC - wide + 0.9));
-    const steps = Math.ceil(wide * 9);
-    const from = ((all[k].seed & 1023) / 1024) * Math.PI * 2;
-    const dyeAt = ((all[k].seed >>> 6) % FAR_DYES.length) * TONES;
-    const bright = mix(BLACK, ramp[k * 5 + 4], ease(beat));
-    for (let q = 0; q < steps; q += 1) {
-      const turn = q / steps - 0.5;
-      if (Math.abs(turn) * 2 > ease(beat * 1.25)) continue;
-      const a = from + turn * Math.PI * 2;
-      const cx = Math.floor(x + Math.cos(a) * wide);
-      const cy = Math.floor(y + Math.sin(a) * wide);
-      if (cx < 0 || cx >= w || cy < 0 || cy >= h) continue;
-      pixels[cy * w + cx] = mix(bright, sealed.ring[dyeAt + TONES - 1], shut);
-    }
-  }
+  if (arrive < 1) for (let c = 0; c < pixels.length; c += 1) if (((luckOf[c] >>> 4) & 4095) / 4096 >= arrive) pixels[c] = handBloom[c];
 }

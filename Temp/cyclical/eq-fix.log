@@ -1,0 +1,6 @@
+  hand-over at 455 x 256 cells: median 2.04 ms, 95th 3.94 ms, worst 20.48 ms
+  SPEED NOT HELD (CYCLICAL_SPEED=off)
+  landing at 455 x 256: median 2.76 ms, 95th 6.69 ms
+  the court at 455 x 256: median 19.45 ms, 95th 34.23 ms
+  the pull-back's end at 455 x 256: median 11.04 ms, 95th 21.37 ms
+check-cyclical-dive: ok (473 held)
