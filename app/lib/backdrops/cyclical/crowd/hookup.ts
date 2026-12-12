@@ -9,7 +9,7 @@ import { originsOf, placeRows } from './paths';
 import { COMET, makeCrowd } from './seed';
 import { addPuller, newPullers, WRECK, type Pullers } from './types';
 import { alphaOf, CELLS_FROM, CELLS_FULL, newRoom, newSystem, sortThresholds, stepWave, targetLevel, type WaveRoom, type WaveSystem } from './wave';
-import { GRAINS_PER_LUMP, wreckage } from './wreckage';
+import { GRAINS_PER_LUMP, WRECK_FROM, wreckage } from './wreckage';
 
 /**
  * CROWD's hook-up (OMEGA-STRUCTURE CROWD.md, C8; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe
@@ -39,8 +39,6 @@ const STRENGTH_LIGHT = 1;
 const SPREAD = 0.14;
 /** A system visited (framed some 57 cells out from its sun) is full: the wave's cells count for this many times as much. */
 const FULLER = 1.6;
-/** A body lighter than this leaves no wreckage (a lump struck again only sparks, or one crash would go on for ever). */
-const WRECK_FROM = 0.02;
 /** A step this long (motion off) makes the whole picture at once. */
 const WHOLE_STEP = 1;
 

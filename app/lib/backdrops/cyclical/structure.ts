@@ -1,8 +1,11 @@
+import { RICH_SUNS, setCore } from '../starfieldplus/skydial';
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
-import { layoutGalaxy, LY_PER_UNIT, SPAN, type Kind } from './layout';
+import { layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { fieldFor } from './field';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import type { Cloud } from '../starfieldplus/nebulae';
+import type { SkyField } from '../starfieldplus/starsky';
 import { makeClouds } from './clouds';
 import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
@@ -28,9 +31,9 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * grains. `radius`: the shape's radius as built, in the galaxy's units. The three `end` numbers are the oval the cosmos draws for
  * this galaxy at zoom 48 (the far end's size, flatness and tilt: so the two pictures agree): `endCells` the oval's long half in
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
- * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart.
+ * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[] };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -64,7 +67,9 @@ export function tiltOf(patch: number): number {
 /** Galaxy `seed`'s portrait: the radius as built, the oval's end numbers (`tilt`: its dot's; by the seed where no dot is known; a round one has none), the grains. */
 export function portraitOf(kind: Kind, seed: number, radius: number, heartR: number, tilt = seeded((seed ^ 0x7a3c19d5) >>> 0)() * Math.PI, size = 0, grains = makeGrains(kind, seed, radius, heartR)): Portrait {
   const end = ovalOf(kind, size);
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius) };
+  // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.)
+  const skyField = (age: number | undefined): SkyField => fieldFor(kind, seed, radius, age === undefined || age < 0.25 ? 'young' : age < 0.6 ? 'burning' : age < 1 ? 'fading' : 'spent');
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius, heartR), field: fieldFor(kind, seed, radius, 'young'), skyField };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
@@ -88,9 +93,12 @@ export function finishBuild(steps: Building): Built {
 /** Galaxy `seed` made a system at a time, then its layout, then its portrait (`galaxies.ts` makes one ahead over frames). */
 export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
-  const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined });
+  // A spiral's suns follow its field (LIVING SKY part 5): knots where the arm is rich, loners out in the dark.
+  const field = spec.kind === 'spiral' ? fieldFor('spiral', seed, RADIUS.spiral, 'young') : undefined;
+  const lay = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind] });
+  setCore(lay.systems, lay.core); // SKY: the first `core` are the galaxy's own
   yield;
-  const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems);
+  const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
   const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains);
   return {
     systems: lay.systems,

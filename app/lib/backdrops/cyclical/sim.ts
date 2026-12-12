@@ -4,6 +4,7 @@ import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
+import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
@@ -1844,7 +1845,7 @@ export const UNIVERSE_LY = 93e9;
 
 const HOME_DOTS = new WeakMap<object, number>();
 /** The matter dot that started nearest the universe's middle: home's own, in every cycle at every DETAIL (the cycle's dots are the web's). */
-function homeDotOf(cycle: Cycle): number {
+export function homeDotOf(cycle: Cycle): number {
   const kept = HOME_DOTS.get(cycle);
   if (kept !== undefined) return kept;
   const m = cycle.matter;
@@ -2373,8 +2374,40 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
+  // MAP INTUITIVE N1: HOME's hover says so first.
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}`;
+}
+
+/**
+ * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
+ * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
+ * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
+ */
+export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
+  const cycle = state.cycle;
+  const q = cycle.matter;
+  const places = placesOf(cycle);
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  if (KIND_IDS[places.kind[patch]] === 'dwarf') return null;
+  const seat = places.seat[patch];
+  const id = seat >= 0 ? cycle.holes[seat].id : galaxySeed(state.u, state.n, q, dot);
+  return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
+}
+
+function heartLine(state: CyclicalState, dot: number, home: boolean): string {
   const heart = heartSunsOf(state, dot);
-  return `GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+  if (home) return `HEART ${heartWords(heart)}`;
+  const own = heartSeedOf(state, dot);
+  if (own === null) return 'NO HEART';
+  const { id, born } = own;
+  const cycle = state.cycle;
+  const f = state.rails.f;
+  const stage = seedStage(f, born, id, cycle.n);
+  if (stage === 'none') return 'NO HEART YET';
+  const suns = shownSuns(f, born, id, cycle.n, heart);
+  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
+  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
@@ -2417,7 +2450,17 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
         : (counted < list.length && list[counted] - t < KNOT.near) || (counted > 0 && t - list[counted - 1] < KNOT.near)
           ? 'SWALLOWING'
           : 'QUIET';
-    return `BLACK HOLE · ${sunsOf(rails.holeMass[best])} · ${doing}`;
+    // C6: never its full mass in the frame it appears: its seed, growing by f 0.30 to what the rails hold.
+    const hole = cycle.holes[best];
+    const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
+    const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}`;
+  }
+  // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    const hole = cycle.holes[k];
+    if (rails.holeMass[k] > 0 || seedStage(rails.f, hole.born, hole.id, cycle.n) !== 'rush') continue;
+    if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(seedSuns(hole.id, cycle.n))}`;
   }
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.

@@ -1,0 +1,176 @@
+import { dye, mix, pixel, type EngineEnv, type Palette } from '../engine';
+import type { AtlasStore } from '../starfieldplus/atlas';
+import { galaxySeed, HOME_SEED } from './galaxies';
+import { OMEGA_VISITS } from './omega-atlas';
+import { dotAt, dotZoom, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
+import { shownScale as scaleAt } from './darkmatter';
+
+/**
+ * MAP INTUITIVE N1, HOME AND BEEN-THERE RINGS (Luke, 2026-12-12: "Build all five"; MAP-INTUITIVE.md N1), drawn over the web
+ * after its own picture (`dive.ts`'s `renderOmega` calls `drawMapMarks`):
+ * - HOME (the dot that started nearest the universe's middle, the one the corner's `HOME ... LY` measures to) wears two
+ *   dotted rings at every zoom, round the oval the web draws it with;
+ * - HOME off the screen: a short dotted line at the screen's edge points to it (its distance is the corner's words);
+ * - a galaxy you have been inside wears one faint dotted ring (the ring a visited sun wears inside a galaxy), until the cycle
+ *   turns (its seed with it) or FORGET VISITS. The seeds are kept in this browser (`OMEGA_VISITS`), read once.
+ * Dotted rings and a dotted line: tile marks in the theme's moon-ink, not drawings (art.md).
+ */
+
+/** Off: no marks over the web (for checks that hold OMEGA's web picture dot for dot against CYCLICAL's own). */
+export const MAP_MARKS = { on: true };
+/**
+ * How far toward moon-ink from the ground: HOME's rings, a visited galaxy's ring, HOME's edge line (the coordinator, judging the
+ * strip: "full moon-ink", "at full ink"; a hair short of it, so each mark keeps a colour of its own for the checks to find).
+ */
+export const MARK_INK = { home: 0.98, visited: 0.45, edge: 0.96 };
+/** HOME's rings: the inner this many cells outside its oval, the outer this many more; a visited ring's gap. */
+export const RING = { home: 2, apart: 2, visited: 2, least: 3 };
+/** Under this zoom HOME's outer ring's dots are 2 cells across, so it reads in the far web's grain. */
+export const BOLD_UNDER = 8;
+/** Ground this bright (0 to 255) under or beside a ring's dot gets a dark edge of the background's ink round the dot. */
+export const BRIGHT = 96;
+/** HOME's edge line: cells in from the edge it starts at, and how long it is. */
+export const EDGE = { inset: 2, long: 27 };
+
+/** The galaxies gone into (their seeds), as this browser remembers them. */
+export const VISITS: { seeds: Set<number>; loaded: boolean; version: number; store: AtlasStore | null } = { seeds: new Set(), loaded: false, version: 0, store: null };
+
+function loadVisits(): void {
+  if (VISITS.loaded) return;
+  VISITS.loaded = true;
+  VISITS.store = OMEGA_VISITS.of();
+  VISITS.store?.load((list) => {
+    for (const seed of list) VISITS.seeds.add(seed);
+    VISITS.version += 1;
+  });
+}
+
+/** Galaxy `seed` gone into (`dive.ts`'s `dive`): it wears the visited ring from now on. HOME has its own two. */
+export function markVisited(seed: number): void {
+  loadVisits();
+  if (seed === HOME_SEED || VISITS.seeds.has(seed)) return;
+  VISITS.seeds.add(seed);
+  VISITS.version += 1;
+  VISITS.store?.save([seed]);
+}
+
+/** FORGET VISITS: no galaxy is ringed any more (HOME's two stay). */
+export function forgetVisited(): void {
+  loadVisits();
+  VISITS.seeds.clear();
+  VISITS.version += 1;
+  VISITS.store?.save([], true);
+}
+
+/** The dots of a cycle that are visited galaxies, worked out again only when the cycle or the visits change. */
+const visitedDots = new WeakMap<object, { version: number; dots: number[] }>();
+export function visitedDotsOf(state: CyclicalState): number[] {
+  const m = state.cycle.matter;
+  const kept = visitedDots.get(state.cycle);
+  if (kept !== undefined && kept.version === VISITS.version) return kept.dots;
+  const dots: number[] = [];
+  if (VISITS.seeds.size > 0) for (let i = 0; i < m.n; i += 1) if (VISITS.seeds.has(galaxySeed(state.u, state.n, m, i))) dots.push(i);
+  visitedDots.set(state.cycle, { version: VISITS.version, dots });
+  return dots;
+}
+
+/** How bright a pixel is, 0 to 255. */
+const brightness = (v: number): number => 0.3 * (v & 255) + 0.59 * ((v >>> 8) & 255) + 0.11 * ((v >>> 16) & 255);
+
+/**
+ * A dotted ring round (cx, cy): STARFIELDPLUS's sun ring (`dottedRing`), every dot a cell (`size` 2: a 2 by 2 block). Where the
+ * ground round a dot is bright, the cells beside it (not another dot) are set to `dark`, so the ring reads on a bright galaxy.
+ */
+function ring(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, colour: number, dark: number, size = 1): Set<number> {
+  const dots = Math.max(12, Math.min(400, Math.round(r * 3.1)));
+  const cells = new Set<number>();
+  const half = (size - 1) / 2;
+  for (let d = 0; d < dots; d += 1) {
+    const a = (d / dots) * Math.PI * 2;
+    const x0 = Math.floor(cx + Math.cos(a) * r - half);
+    const y0 = Math.floor(cy + Math.sin(a) * r - half);
+    for (let y = y0; y < y0 + size; y += 1) for (let x = x0; x < x0 + size; x += 1) if (x >= 0 && x < w && y >= 0 && y < h) cells.add(y * w + x);
+  }
+  for (const at of cells) {
+    const x = at % w;
+    const y = (at - x) / w;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+      const near = ny * w + nx;
+      if (!cells.has(near) && (brightness(pixels[near]) >= BRIGHT || brightness(pixels[at]) >= BRIGHT)) pixels[near] = dark;
+    }
+  }
+  for (const at of cells) pixels[at] = colour;
+  return cells;
+}
+
+/** The radius a ring round dot `i` sits at outside its drawn oval and the halo round it (`gap` cells out), never under RING.least. */
+export function ringRadius(state: CyclicalState, i: number, gap: number): number {
+  return Math.max(RING.least, webOvalOf(state, i, dotZoom(state, i)).half * SMUDGE.halo + gap);
+}
+
+/**
+ * Where HOME's edge line is when HOME is off the screen (null while it is on it): the cell at the edge it starts at, and its
+ * direction toward HOME (a unit step); the line runs EDGE.long cells back from there into the screen.
+ */
+export function homeEdge(state: CyclicalState, env: EngineEnv): { x: number; y: number; ux: number; uy: number } | null {
+  const { w, h } = env;
+  const p = dotAt(state, homeDotOf(state.cycle), env);
+  if (p.x >= 0 && p.x < w && p.y >= 0 && p.y < h) return null;
+  const cx = w / 2;
+  const cy = h / 2;
+  const dx = p.x - cx;
+  const dy = p.y - cy;
+  const d = Math.hypot(dx, dy) || 1;
+  const [ux, uy] = [dx / d, dy / d];
+  // Along the line from the middle, to where it meets the screen's edge less the inset.
+  const reachX = ux === 0 ? Infinity : (cx - EDGE.inset) / Math.abs(ux);
+  const reachY = uy === 0 ? Infinity : (cy - EDGE.inset) / Math.abs(uy);
+  const t = Math.min(reachX, reachY);
+  return { x: cx + ux * t, y: cy + uy * t, ux, uy };
+}
+
+/** The rings and the edge line over the web as drawn: one universe on the screen at full size only, as the corner's HOME is. */
+export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
+  loadVisits();
+  const { w, h } = env;
+  const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  const ink = dye(palette, 'moon-ink');
+  const visitedInk = mix(ground, ink, MARK_INK.visited);
+  for (const i of visitedDotsOf(state)) {
+    if (state.rails.matterIn[i] === 1) continue;
+    const p = dotAt(state, i, env);
+    const r = ringRadius(state, i, RING.visited);
+    if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) continue;
+    ring(pixels, w, h, p.x, p.y, r, visitedInk, ground);
+  }
+  const home = homeDotOf(state.cycle);
+  const edge = homeEdge(state, env);
+  if (edge === null) {
+    const p = dotAt(state, home, env);
+    const homeInk = mix(ground, ink, MARK_INK.home);
+    const r = ringRadius(state, home, RING.home);
+    // The outer ring first, bolder far out; the inner over it; then the outer's dots again (the inner's dark edge may touch them).
+    const outer = ring(pixels, w, h, p.x, p.y, r + RING.apart, homeInk, ground, dotZoom(state, home) < BOLD_UNDER ? 2 : 1);
+    ring(pixels, w, h, p.x, p.y, r, homeInk, ground);
+    for (const at of outer) pixels[at] = homeInk;
+    return;
+  }
+  // Every other cell back from the edge, toward the middle: a dotted line pointing out at HOME, a dark edge on bright ground.
+  const edgeInk = mix(ground, ink, MARK_INK.edge);
+  const line = new Set<number>();
+  for (let k = 0; k < EDGE.long; k += 2) {
+    const x = Math.floor(edge.x - edge.ux * k);
+    const y = Math.floor(edge.y - edge.uy * k);
+    if (x >= 0 && x < w && y >= 0 && y < h) line.add(y * w + x);
+  }
+  for (const at of line) {
+    const x = at % w;
+    const y = (at - x) / w;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx >= 0 && nx < w && ny >= 0 && ny < h && !line.has(ny * w + nx) && brightness(pixels[ny * w + nx]) >= BRIGHT) pixels[ny * w + nx] = ground;
+    }
+  }
+  for (const at of line) pixels[at] = edgeInk;
+}

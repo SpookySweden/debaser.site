@@ -441,8 +441,11 @@ function around(px, cx, cy, from, to) {
   for (let n = 0; n < 200; n += 1) engine.step(state, V, env, 1 / 60);
   ok(near > 1000, `GALAXY: in a system it glows (${near} cells)`);
   ok(state.outer.p > 0.55, `GALAXY: (the check did fly out: ${state.outer.p})`);
+  // The far stars come up over the first pictures of a new spot (LIVING SKY part 3, a step a picture): let them arrive, or the
+  // two pictures differ by the stars still coming, bloom or no bloom (2026-12-12: 138 cells cold, 0 once arrived).
+  for (let n = 0; n < 60; n += 1) shot(true);
   const far = unlike(shot(true), shot(false));
-  ok(far === 0, `GALAXY: from outside, as it was, dot for dot (${far} cells differ)`);
+  ok(far === 0,`GALAXY: from outside, as it was, dot for dot (${far} cells differ)`);
 }
 
 

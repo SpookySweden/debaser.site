@@ -33,6 +33,14 @@ export const STAGES: readonly Stage[] = ['unlit', 'young', 'burning', 'fading', 
 export const KEY_HOLES = 'holes';
 export const KEY_SYSTEMS = 'systems';
 export const KEY_GLOW = 'glow';
+/**
+ * C8 (COSMOLOGY.md, inside an unlit galaxy), laid over for STARFIELD's drawing: `starless` (true while `unlit`: no sun, planet,
+ * ring or moon; a clump for each system) and `heart` (0 to 1: the share of its full radius the heart is drawn, lensed and pulls
+ * at; `cosmology.ts`'s `heartShareAt` from the shared clock; 1 when none is given). The neutral answer (HOME, junk) has neither:
+ * read a missing `starless` as false and a missing `heart` as 1.
+ */
+export const KEY_STARLESS = 'starless';
+export const KEY_HEART = 'heart';
 
 /** Each knob's own range and step, copied from def.ts (BLACK HOLES 0..100 by 5, SYSTEMS 20..320 by 10, GLOW 0..100 by 5), with its default (the stand-in when the reader's own has none). */
 export type Range = { min: number; max: number; step: number; dflt: number };
@@ -84,7 +92,7 @@ const BAND: Readonly<Record<'young' | 'burning' | 'fading' | 'spent', readonly [
 };
 
 
-export type PhaseAt = { stage: Stage; age: number; home: boolean; pointB: boolean };
+export type PhaseAt = { stage: Stage; age: number; home: boolean; pointB: boolean; heart?: number };
 export type PhaseOut = { values: Record<string, unknown>; age: number | undefined; stepped: boolean };
 export type PhaseOpts = { homeFollows?: boolean };
 export type Weights = { hot: number; dwarf: number; holeGrowth: number };
@@ -140,6 +148,9 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
   const base = own ?? {};
   const age = ageFor(at.stage, at.age);
   const values: Record<string, unknown> = { ...base };
+  // (HOME comes here only when it follows like any galaxy, `homeFollows`: as it is drawn, it is neutral, so never starless.)
+  values[KEY_STARLESS] = at.stage === 'unlit';
+  values[KEY_HEART] = typeof at.heart !== 'number' || !Number.isFinite(at.heart) ? 1 : clamp01(at.heart);
   if (at.stage === 'unlit') {
     // the darkest look: dark-matter threads with no stars yet; no grown holes
     values[KEY_HOLES] = RANGES.holes.min;
