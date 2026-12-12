@@ -746,11 +746,14 @@ const sameNumbers = (a, b, what) => {
   const twin = E.applyEdit(stateOf(twinK), `s${twinK}`, 'mass', row(stateOf(twinK), `s${twinK}`, 'mass').value * 1.3);
   assert.ok(twin.bodies.some((b) => b.loose), `10. a twin's (s${twinK}) MASS still sets loose`);
 
-  // A planet's MASS x3: it keeps its rail; its moons keep their places on rails made for its new mass.
+  // A planet's MASS x1.3: it keeps its rail; its moons keep their places on rails made for its new mass. (x3: a moon at the
+  // same place and speed falls to a fifth of how far out it is, into the planet: let loose, the planet still on its rail.)
   const s0 = stateOf(0);
   const giant = s0.bodies.find((b) => b.role === 'planet' && s0.bodies.some((m) => m.parent === b.id)).id;
-  const heavier = E.applyEdit(s0, giant, 'mass', row(s0, giant, 'mass').value * 3);
-  samePlaces(s0, heavier, `10. ${giant} MASS x3`);
+  const crushed = E.applyEdit(s0, giant, 'mass', row(s0, giant, 'mass').value * 3);
+  assert.ok(!body(crushed, giant).loose && crushed.bodies.some((b) => b.parent === giant && b.loose), `10. ${giant} MASS x3: its moons fall into it (loose), it keeps its rail`);
+  const heavier = E.applyEdit(s0, giant, 'mass', row(s0, giant, 'mass').value * 1.3);
+  samePlaces(s0, heavier, `10. ${giant} MASS x1.3`);
   assert.equal(body(heavier, giant).orbit, body(s0, giant).orbit, `10. ${giant} keeps its own rail`);
   for (const m of heavier.bodies.filter((b) => b.parent === giant)) {
     assert.equal(m.loose, false, `10. ${m.id} stays on rails`);
@@ -783,7 +786,7 @@ const sameNumbers = (a, b, what) => {
     for (const key of ['a', 'e', 'n']) close(back[key], b.orbit[key], 1e-7, `10. refit(${b.id}) gives its rail back: ${key}`);
     close(len(sub(railPlace(back, T), railPlace(b.orbit, T))), 0, 1e-9, `10. refit(${b.id}): the same place on it`);
   }
-  console.log(`10. BODY EDITOR B2: ${refits} planets re-fitted to a sun x1.3 (places and speeds to 1e-9, rails for the new mass, years shorter); x0.4 lets loose only the leaving; a planet x3 re-fits its moons; DISTANCE, SPEED re-fit; STRETCH into the sun and past escape go loose; refit exact`);
+  console.log(`10. BODY EDITOR B2: ${refits} planets re-fitted to a sun x1.3 (places and speeds to 1e-9, rails for the new mass, years shorter); x0.4 lets loose only the leaving; a planet x1.3 re-fits its moons, x3 drops them into it; DISTANCE, SPEED re-fit; STRETCH into the sun and past escape go loose; refit exact`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

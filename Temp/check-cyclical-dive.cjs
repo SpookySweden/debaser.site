@@ -1836,8 +1836,8 @@ const rolledOut = (state, values, env, most = 80) => {
   // on it; its SPEED past what the grown sun holds sets it loose, which takes the system: the camera then held on the planet.)
   const card = engine.card(state, v, env);
   const massRow = card.card.rows.find((r) => r.key === 'mass');
-  engine.action(state, EW.editAction(pid, 'mass', massRow.value * 1.5), v, env);
-  ok(!live.taken && galaxy.visit?.system === k && galaxy.visit?.planet === p, `B2: ${pid}'s MASS x1.5 keeps it on its rails, the visit on it`);
+  engine.action(state, EW.editAction(pid, 'mass', massRow.value * 1.3), v, env);
+  ok(!live.taken && galaxy.visit?.system === k && galaxy.visit?.planet === p, `B2: ${pid}'s MASS x1.3 keeps it on its rails, the visit on it`);
   const speedRow = engine.card(state, v, env).card.rows.find((r) => r.key === 'speed');
   ok(speedRow.value * 2.5 <= speedRow.max, `B2: two and a half times its speed is inside the SPEED row (${speedRow.value.toFixed(1)} KM/S)`);
   engine.action(state, EW.editAction(pid, 'speed', speedRow.value * 2.5), v, env);
