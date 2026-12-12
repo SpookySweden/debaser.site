@@ -12,7 +12,8 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 const DB = 'debaser-cyclical';
 const TABLE = 'atlas';
 
-function open(then: (table: IDBObjectStore | null, done: () => void) => void, write: boolean): void {
+/** OMEGA's database at version 1, its one table (`atlas`); also HOME ARRIVAL's pick (`home-store.ts`, under its own key). */
+export function open(then: (table: IDBObjectStore | null, done: () => void) => void, write: boolean): void {
   try {
     const request = indexedDB.open(DB, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(TABLE);
