@@ -24,7 +24,8 @@
  * gets the conditions rule alone (`ruleGrid`: the cloud the conditions give, straight, no stepping). It all runs where the sky
  * runs: on its background thread (push 2). Gated by `WEATHER.on` (as AIR.on): off, nothing here happens.
  */
-import { makeBodies, type Body, type SystemBodies } from './bodies';
+import type { Body } from './bodies';
+import { bodiesOf } from './layers';
 import { groundAt } from './closeup';
 import { planetFrame, turnBody, type Facing } from './turns';
 import { placeOnOrbit, type Planet, type StarSystem, type Vec } from './universe';
@@ -86,25 +87,30 @@ export type Climate = {
   sunNorth: number;
 };
 
-/** The groundwork's data and each planet's conditions, made once per universe. */
-const bodiesFor = new WeakMap<readonly StarSystem[], { bodies: SystemBodies[]; conditions: Map<number, Conditions | null> }>();
+/**
+ * Each planet's conditions, made once per universe, with what they were made from (BODY EDITOR, caches: its air, kind and
+ * distance out, its sun's heat), so an EDIT on the rails that changes one of those makes them again.
+ */
+type Kept = { c: Conditions | null; air: number; kind: string; starDistance: number; heat: number };
+const conditionsFor = new WeakMap<readonly StarSystem[], Map<number, Kept>>();
 
 /** Below this on the patch map is sea (the sky draws its dark patches under 0.46). */
 const SEA = 0.42;
 
-/** A planet's own conditions (null for one with no air, or none such). Made once and kept. */
+/**
+ * A planet's own conditions (null for one with no air, or none such). Made once and kept, and made again when an EDIT on the
+ * rails changes its air, its kind, its distance out or its sun's heat (read from the sky's own body list, `layers.ts`'s, the
+ * one EDIT writes). Its turning follows live (`turnedNow`).
+ */
 export function conditionsOf(systems: readonly StarSystem[], system: number, planet: number): Conditions | null {
-  let made = bodiesFor.get(systems);
-  if (made === undefined) {
-    made = { bodies: makeBodies(systems), conditions: new Map() };
-    bodiesFor.set(systems, made);
-  }
+  let made = conditionsFor.get(systems);
+  if (made === undefined) conditionsFor.set(systems, (made = new Map()));
   const key = system * 16 + planet;
-  const kept = made.conditions.get(key);
-  if (kept !== undefined) return turnedNow(kept);
   const sys = systems[system];
+  const body: Body | undefined = bodiesOf(systems)[system]?.bodies.find((one) => one.planet === planet && one.moon === -1);
+  const kept = made.get(key);
+  if (kept !== undefined && (body === undefined || (kept.air === body.air && kept.kind === body.kind && kept.starDistance === body.starDistance && kept.heat === sys?.heat))) return turnedNow(kept.c);
   const orbit = sys?.planets[planet];
-  const body: Body | undefined = made.bodies[system]?.bodies.find((one) => one.planet === planet && one.moon === -1);
   let c: Conditions | null = null;
   if (orbit !== undefined && body !== undefined && body.air > 0) {
     const gas = body.kind === 'gas';
@@ -120,7 +126,7 @@ export function conditionsOf(systems: readonly StarSystem[], system: number, pla
     }
     c = { thick, light, spin: body.spin, axis: body.axis, gas, orbit, ground, jet: body.spin * (gas ? 2.2 : 0.8 * thick), systems, system, planet };
   }
-  made.conditions.set(key, c);
+  made.set(key, { c, air: body?.air ?? 0, kind: body?.kind ?? '', starDistance: body?.starDistance ?? 0, heat: sys?.heat ?? 0 });
   return turnedNow(c);
 }
 
@@ -439,8 +445,12 @@ export function stepWeather(weather: Weather, systems: readonly StarSystem[], sy
   for (let p = 0; p < planets; p += 1) if (p !== followed) order.push(p);
   for (const p of order) {
     const c = conditionsOf(systems, system, p);
-    if (c === null) continue;
     const key = system * 16 + p;
+    // (BODY EDITOR, caches: a world an EDIT left with no air has no weather; its grid goes.)
+    if (c === null) {
+      weather.grids.delete(key);
+      continue;
+    }
     const offset = offsetOf(p);
     const due = tickAt(time, offset);
     let grid = weather.grids.get(key);

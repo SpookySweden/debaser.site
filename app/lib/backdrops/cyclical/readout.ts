@@ -1,4 +1,5 @@
-import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt, phaseAt } from './cycle';
+import { actAt, ageWords, yearsAt } from './cosmology';
+import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt } from './cycle';
 import { STAGES, wordsOf } from './fate';
 
 /**
@@ -18,16 +19,18 @@ export const STRIPS = [
 ] as const;
 
 export type ReadoutLines = {
-  /** `CYCLICAL OMEGA · CYCLE 7 · FRICTION`: the main timeline's (the first pane's, with PARALLEL on). */
+  /** `CYCLICAL OMEGA · CYCLE 7 · COSMIC DAWN`: the main timeline's act (the first pane's, with PARALLEL on; COSMOLOGY.md C2). */
   title: string;
   /** `TIME 34:12` into the cycle; `TIME —` while the universe holds still (POINT B, and the zoom after it). */
   clock: string;
   /** Each strip as a label and a text-cell bar, `■■■··`; empty cells until the sky's thread has said its numbers. */
   strips: { id: string; label: string; short: string; bar: string; value: number | null }[];
-  /** The label's second line (push 4b): the clock and the three strips by their first letters, `TIME 34:12 · E ■■··· P ■■■·· F ■····`. */
+  /** `AGE 13.1 MILLION YEARS`: the universe's age on the slow clock (`cosmology.ts`), held from POINT B. */
+  age: string;
+  /** The label's second line (push 4b; the age since C2): `TIME 34:12 · AGE 9.0 BILLION YEARS · E ■■··· P ■■■·· F ■····`. */
   status: string;
   /**
-   * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · FRICTION`, first pane first. The first pane is the main
+   * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · COSMIC DAWN`, first pane first. The first pane is the main
    * timeline, which the label's title already names, so the page draws panes 2 to 4 only, in the sky at their corners.
    * Empty when PARALLEL is off.
    */
@@ -63,26 +66,27 @@ export function readoutAt(
   inStep = false,
 ): ReadoutLines {
   const { n, f } = cycleAt(nowMs, minutes);
-  const phase = phaseAt(f);
   const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
   const still = f >= STILL_FROM;
   // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
   const clock = still ? 'TIME —' : `TIME ${clockOf(nowMs - CYCLE_EPOCH - n * length)}`;
+  const age = `AGE ${ageWords(yearsAt(f))}`;
   const strips = STRIPS.map(({ id, label, short }) => {
     const meter = meters?.find((m) => m.id === id);
     const value = meter === undefined ? null : meter.value;
     return { id, label, short, bar: strip(value), value };
   });
   return {
-    title: `CYCLICAL OMEGA · CYCLE ${n} · ${phase.word}`,
+    title: `CYCLICAL OMEGA · CYCLE ${n} · ${actAt(f).name}`,
     clock,
+    age,
     strips,
-    status: `${clock} · ${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    status: `${clock} · ${age} · ${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
     panes:
       panes > 1
         ? Array.from({ length: panes }, (_, i) => {
             const pane = cycleAt(nowMs, minutes, inStep ? 0 : i / panes);
-            return `CYCLE ${pane.n} · ${phaseAt(pane.f).word}`;
+            return `CYCLE ${pane.n} · ${actAt(pane.f).name}`;
           })
         : [],
   };

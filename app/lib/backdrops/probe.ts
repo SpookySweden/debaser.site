@@ -81,7 +81,9 @@ export function labelSpot(at: { x: number; y: number }, size: { w: number; h: nu
   const right = at.x + LABEL_GAP;
   const left = at.x - LABEL_GAP - size.w;
   const first = below + size.h > screen.floor - LABEL_EDGE ? above : below;
-  const tries = [keep(right, first), keep(left, first), keep(right, above), keep(left, above)];
+  // Near the right edge it flips to the pointer's left, whole, in place of sliding in to touch the edge (a two-line hover is long).
+  const overflows = right + size.w > screen.w - LABEL_EDGE;
+  const tries = overflows ? [keep(left, first), keep(right, first), keep(left, above), keep(right, above)] : [keep(right, first), keep(left, first), keep(right, above), keep(left, above)];
   for (const box of boxes) tries.push(keep(right, box.y0 - LABEL_EDGE - size.h), keep(box.x1 + LABEL_EDGE, first), keep(box.x0 - LABEL_EDGE - size.w, first), keep(right, box.y1 + LABEL_EDGE));
   const covered = (p: { x: number; y: number }) => boxes.some((box) => p.x < box.x1 && p.x + size.w > box.x0 && p.y < box.y1 && p.y + size.h > box.y0);
   const over = (p: { x: number; y: number }) => at.x >= p.x && at.x <= p.x + size.w && at.y >= p.y && at.y <= p.y + size.h;

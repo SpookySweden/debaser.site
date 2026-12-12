@@ -458,7 +458,7 @@ async function browserDrive(base) {
             label: shown('[data-cyclical-readout]'),
             // The dock's row, tucked or not: shown means any of its keys still visible (SANDBOX puts it away with the windows).
             dock: [...document.querySelectorAll('[data-dock], [data-dock] *')].some((el) => getComputedStyle(el).visibility === 'visible'),
-            // The seven phases' words, whole: no cell's text wider or taller than its cell (Luke's words, never cut).
+            // The ten acts' words (C2; the seven phases before), whole: no cell's text wider or taller than its cell (Luke's words, never cut).
             clipped: [...document.querySelectorAll('[data-sandbox-phase]')].filter((cell) => cell.scrollWidth > cell.clientWidth || cell.scrollHeight > cell.clientHeight).map((cell) => cell.textContent),
             dockWhy: (() => {
               const row = document.querySelector('[data-dock]');
@@ -534,7 +534,7 @@ async function browserDrive(base) {
       if (keepShots) {
         // The pictures for the coordinator, scrubbed to the middle of EVENT HORIZON (the OPEN MOMENT is an even field): SANDBOX,
         // then zoomed to KNOT with the label beside the pointer.
-        await page.locator('[data-sandbox-phase="horizon"]').click();
+        await page.locator('[data-sandbox-phase="event-horizon"]').click();
         await page.mouse.move(700, 330);
         await sleep(1500);
         await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox.png') });
@@ -805,38 +805,48 @@ async function browserDrive(base) {
       while (Date.now() < end) {
         const text = await page.evaluate(() => document.querySelector('[data-cyclical-readout]')?.innerText ?? null);
         if (text !== null) {
-          // Push 4b: two lines, the title, then `TIME 22:54 · E ■■■·· P ■■··· F ■■■■·`.
-          const [title, status = ''] = text.split('\n');
-          const [time, strips = ''] = status.split(' · ');
+          // Push 4b: two lines, the title, then `TIME 22:54 · AGE 2.2 BILLION YEARS · E ■■■·· P ■■··· F ■■■■·` (the age since
+          // COSMOLOGY.md C2). A naming line, while one is said, sits between them (`data-cyclical-line`): read past it.
+          const rows = text.split('\n');
+          const title = rows[0];
+          const status = rows.find((row) => row.startsWith('TIME ')) ?? '';
+          const [time, , strips = ''] = status.split(' · ');
           const found = /^CYCLICAL OMEGA · CYCLE (\d+) · (.+)$/.exec(title);
           assert.ok(found, `the readout's title line reads as the SPEC's (${title})`);
           seen.push({ n: Number(found[1]), word: found[2], time, strips });
-          // With --shots: the whole screen once in FRICTION and once well into POINT B, readout and all.
-          const shot = { FRICTION: 'cyclical-readout-friction', 'POINT B': 'cyclical-readout-pointb' }[found[2]];
+          // With --shots: the whole screen once in COSMIC DAWN (FRICTION before C2) and once well into POINT B, readout and all.
+          const shot = { 'COSMIC DAWN': 'cyclical-readout-friction', 'POINT B': 'cyclical-readout-pointb' }[found[2]];
           if (keepShots && shot !== undefined && seen.filter((s) => s.word === found[2]).length === 6) await page.screenshot({ path: path.join(SHOTS, `${shot}.png`) });
           if (zoomCost === null && found[2] === 'THAT IS THIS AND THIS IS THAT') zoomCost = await cost(page, 2);
         }
         await sleep(250);
       }
-      const words = C.PHASES.map((p) => p.word);
+      // COSMOLOGY.md C2: the title names his acts. At this speed the readout's own tick (a second) is 40 seconds of the cycle, so
+      // an act shorter than two of them (THE BIG BOUNCE, INFANT UNIVERSE) may pass between two readings: it may be skipped, never
+      // put out of order.
+      const K = require(path.join(OUT, 'cyclical', 'cosmology.js'));
+      const words = K.ACT_SPANS.map((a) => a.name);
+      const brief = new Set(K.ACT_SPANS.filter((a) => ((a.to - a.from) * length) / FAST < 2000).map((a) => a.name));
       const order = seen.map((s) => s.word).filter((w, i, all) => i === 0 || all[i - 1] !== w);
-      console.log(`      fast clock (${FAST}x): ${seen.length} readings; phases in turn: ${order.join(' > ')}`);
-      for (const word of words) assert.ok(order.includes(word), `the readout named ${word} as it passed`);
+      console.log(`      fast clock (${FAST}x): ${seen.length} readings; acts in turn: ${order.join(' > ')}`);
+      for (const word of words) if (!brief.has(word)) assert.ok(order.includes(word), `the readout named ${word} as it passed`);
       for (let i = 1; i < order.length; i += 1) {
-        const a = words.indexOf(order[i - 1]);
+        let a = words.indexOf(order[i - 1]);
         const b = words.indexOf(order[i]);
-        assert.ok(b === (a + 1) % words.length, `the phases come in order (${order[i - 1]} then ${order[i]})`);
+        assert.ok(a >= 0 && b >= 0, `the title names an act (${order[i - 1]}, ${order[i]})`);
+        for (a = (a + 1) % words.length; a !== b && brief.has(words[a]); a = (a + 1) % words.length);
+        assert.ok(a === b, `the acts come in order, only a brief one skipped (${order[i - 1]} then ${order[i]})`);
       }
       const cycles = [...new Set(seen.map((s) => s.n))];
       assert.ok(cycles.length === 2 && cycles[1] === cycles[0] + 1, `the cycle counts on by one at the turn (${cycles.join(' then ')})`);
-      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT'];
+      const stillWords = ['POINT B', 'THAT IS THIS AND THIS IS THAT', 'THE PINCH'];
       for (const s of seen) assert.equal(s.time === 'TIME —', stillWords.includes(s.word), `the clock ${stillWords.includes(s.word) ? 'stops' : 'runs'} in ${s.word} (${s.time})`);
       // The strips come from the sky's meters (twice a second); a reading or two into POINT B may still carry the last of EVENT HORIZON.
       const atB = seen.filter((s) => s.word === 'POINT B').slice(3);
       assert.ok(atB.length >= 3, `POINT B read long enough to judge its strips (${atB.length} readings)`);
       assert.ok(atB.every((s) => s.strips === atB[0].strips), `at POINT B the strips hold still (${atB[0].strips})`);
       assert.ok(/^E ·{5} /.test(atB[0].strips), `at POINT B ENTROPY is empty (${atB[0].strips})`);
-      pass(`a whole cycle at ${FAST}x: every phase in his words, in order; CYCLE ${cycles[0]} to ${cycles[1]}; TIME — from POINT B to the turn; the strips still at POINT B`);
+      pass(`a whole cycle at ${FAST}x: every act in his words, in order; CYCLE ${cycles[0]} to ${cycles[1]}; TIME — from POINT B to the turn; the strips still at POINT B`);
       console.log(`      the zoom: ${zoomCost.fps.toFixed(1)} frames a second; main thread busy ${zoomCost.busy.toFixed(0)} ms a second`);
       assert.ok(zoomCost.fps >= 30, `at least 30 frames a second through the zoom (${zoomCost.fps.toFixed(1)})`);
       pass(`${zoomCost.fps.toFixed(1)} frames a second through the zoom`);

@@ -10,7 +10,8 @@ import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
-import { fateAt, newFate, newPlace, STAGES, stageIntoBuf, type FateBuf, type Place } from './fate';
+import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
@@ -18,7 +19,7 @@ import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
 import { comingOf, dropForesight, newForesight, stepForesight, type Foresight, type Look } from './foresee';
-import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
+import { cardLive, editLive, followLive, glideBack, heldBody, holdCamera, holdMoons, letCameraGo, openEdit, resetLive, standFrom, type EditLive } from './edit-live';
 import { EDIT_CLOSE, EDIT_FOLLOW, EDIT_RESET, readEditAction } from './edit-words';
 import { CROWD_OF, crowdAfter, crowdBack, crowdBefore, crowdCrash, crowdDots, crowdKeep, crowdSub, crowdTie, newCrowd } from './crowd/hookup';
 import { heartsOf, keepHearts } from './hearts';
@@ -26,7 +27,8 @@ import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
-import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
+import { drawGoBracket, drawMapMarks, forgetVisited, markVisited } from './map-marks';
+import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt } from './cosmology';
 import { gasValues } from './field';
@@ -642,15 +644,20 @@ function live(galaxy: StarState, seed: number): StarState {
   const gravity = makeLiveStepper({ hearts: heartsOf(galaxy) });
   galaxy.sb.mostFree = LIVE_MOST;
   galaxy.sb.stepper = (sb, systems, count, h, strength) => {
+    fatedBefore(galaxy); // FATED (F3): a comet something touched is guided no more
+    // EDIT: a planet off its rails holds its own moons (`edit-live.ts`'s `holdMoons`), half a kick each side of the step.
+    holdMoons(sb, h / 2);
     gravity(sb, systems, count, h, strength);
+    holdMoons(sb, h / 2);
     crowdSub(crowd, galaxy, h);
+    fatedAfter(galaxy); // FATED (F3): a guided comet back on its path
   };
   galaxy.sb.crash = crowdCrash(crowd, galaxy);
   // CRASH MARKS (X1): every crash in it is written down.
   const log = newCrashLog();
   CRASHES_OF.set(galaxy, log);
   watchCrashes(log, galaxy.sb, galaxy.systems, () => simTime(galaxy));
-  galaxy.turn = turnCamera;
+  galaxy.turn = fatedTurn(turnCamera); // FATED ("Stay on the comet"): a followed comet's camera put back before the hand moves it
   galaxy.halt = stopFlight;
   return galaxy;
 }
@@ -971,6 +978,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   state.cosmos.root.ease = WEB_EASE;
   if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
   if (state.rung === 'cosmos') lookAhead(state, values, env);
+  // MAP INTUITIVE N2: a clicked galaxy gone in to, as the + key goes in from there, once the web is drawn as far in as it goes.
+  if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state)) actOmega(state, 'zoom-in', values, env);
   dueStep(state, values, env);
   if (state.rung === 'cosmos') standStep(state, values, env);
   if (state.rung === 'in' && state.galaxy !== null) fromDot(state.cosmos, state.galaxy, state.dot, galaxyValues(state, values), env, true);
@@ -994,9 +1003,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
+    // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
+    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     // (Not in the frame a dive makes it in: `renderOmega`.)
-    // (Nor is anything in the hand while you go in.)
-    if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' ? env : { ...env, pointer: null });
+    // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
+    if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (galaxy.visit !== null) state.at = galaxy.visit.system;
     if (galaxy.visit === null) state.arrived = -1;
@@ -1004,6 +1015,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // Push 5: the system being edited stays in view (its card open).
     if (state.edit !== null && state.edit !== undefined && state.rung === 'galaxy') holdCamera(state.edit, galaxy);
     if (state.go !== undefined || state.ghost !== undefined) goStep(state, galaxy, gv, values, env);
+    // FATED ("Stay on the comet"): a comet taken by hand followed on; a flight to a mark takes the camera from it.
+    if (state.go !== undefined || state.rung !== 'galaxy') fatedFollowEnd(galaxy);
+    else if (fatedFollowStep(galaxy)) glideBack(galaxy);
     if (state.held) keepHeld(state, galaxy);
     // Push 4: a snapshot of the sandbox once a second, the untouched galaxy too (so a rewind can take the first body back);
     // untouched, it is a few small arrays.
@@ -1044,6 +1058,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     renderWeb(state, values, pixels, palette, env);
     // MAP INTUITIVE N1: HOME's rings (or its edge line) and the rings of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env);
+    // MAP INTUITIVE N2: the bracket round the galaxy a click would go to (or is going to).
+    if (state.rung === 'cosmos') drawGoBracket(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);
     return;
   }
@@ -1074,6 +1090,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   }
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
+  drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
@@ -1287,7 +1304,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   // Any other key of yours takes the camera back (the flight to a crash ends; a ghost goes on).
-  if (state.go !== undefined) {
+  if (state.go !== undefined || (state.galaxy !== null && fatedFollowEnd(state.galaxy))) { // FATED: a followed comet too
     state.go = undefined;
     if (state.galaxy !== null) glideBack(state.galaxy);
   }
@@ -1308,6 +1325,11 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION && state.rung !== 'galaxy') return;
   if (state.rung === 'cosmos') {
+    // MAP INTUITIVE N2: a roll where a galaxy was clicked goes in to that galaxy (it has glided from under the pointer).
+    if (action === 'wheel-in' && wheelMeansGo(state.cosmos.root, env.pointer)) {
+      goIn(state.cosmos.root);
+      return;
+    }
     if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
       const aimed = action === 'wheel-in';
       const dot = env.still === true || drawnIn(state) ? dotFor(state, aimed, env) : -1;
@@ -1561,6 +1583,7 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
     }
   }
   state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number);
+  if (key.startsWith('fated:')) state.go.easing = false; // FATED (F2): fate keeps the CYCLE's clock, so TIME is left alone
 }
 
 /** After a galaxy step (X3): the ghost made on or played on, and the camera kept on its way to the crash. */
@@ -1686,9 +1709,16 @@ function marksOmega(state: OmegaState): unknown {
   if (state.foresee !== undefined) cands.push(...comingOf(state.foresee, now));
   const aimed = aimMark(state, galaxy, now);
   if (aimed !== null) cands.push(aimed);
+  cands.push(...fatedCandidates(galaxy, now, galaxy.simRate === undefined ? 1 : galaxy.simRate * 60, real)); // FATED (F2): the galaxy's own crashes
   state.cands = cands;
   const go = state.go;
   if (go !== undefined && go.soon) for (const c of cands) if (c.key === go.key) go.t = c.t;
+  // FATED (Luke's (b), 2026-12-12): a FATED mark's flight follows its comet once it flies, glided over to it from where it is.
+  const fatedGo = go?.key.startsWith('fated:') === true ? cands.find((c) => c.key === go?.key) : undefined;
+  if (go !== undefined && fatedGo !== undefined && fatedGo.who[0] !== go.who[0]) {
+    const cam = galaxy.camera;
+    [go.who, go.age, go.from] = [fatedGo.who, 0, { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch }];
+  }
   const shown = showOf(cands, {
     mode,
     now,
@@ -1706,7 +1736,7 @@ function marksOmega(state: OmegaState): unknown {
   for (const m of shown) {
     project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedOut(m.key) });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;
@@ -1730,10 +1760,19 @@ export const omegaEngine: Engine<OmegaState> = {
     state.due = null;
     if (state.rung === 'cosmos') cyclicalEngine.press?.(state.cosmos, x, y, values, env, move);
     else if (state.rung === 'galaxy' && state.galaxy !== null) {
+      // FATED (F4): a press on a sinking moon or world holds it, and goes no further.
+      if (fatedPressAt(state.galaxy, x, y)) return;
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
-      starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
+      // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would, and the camera stays on it ("Stay
+      // on the comet": a flight to a mark ends there); any other press ends that.
+      const comet = fatedCometPress(state.galaxy, x, y) || fatedFollowAt(state.galaxy, x, y);
+      if (comet) {
+        state.go = undefined;
+        fatedFollowTake(state.galaxy);
+      } else if (fatedFollowEnd(state.galaxy)) glideBack(state.galaxy);
+      starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move === true || comet);
     }
   },
   probe: (state, x, y, values, env) => {

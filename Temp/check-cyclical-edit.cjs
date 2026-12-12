@@ -677,19 +677,22 @@ const sameNumbers = (a, b, what) => {
   assert.ok(id !== null, '9. a gas world with AIR and RINGS rows');
   const s0 = E.makeEditState(systems, all, k, T);
   const r0 = row(s0, id, 'radius').value;
+  // TYPE first: a world made of something else changes its size (9b), so SIZE is set after it and reads back.
+  // RINGS before it: a rock world without rings has no RINGS row to read back.
   let s = E.applyEdit(s0, id, 'rings', !body(s0, id).rings);
+  if (!body(s, id).rings) s = E.applyEdit(s, id, 'rings', true);
+  s = E.applyEdit(s, id, 'type', 'rock');
   s = E.applyEdit(s, id, 'air', 5);
   s = E.applyEdit(s, id, 'radius', r0 * 2);
   s = E.applyEdit(s, id, 'spin', 7);
   s = E.applyEdit(s, id, 'axis', 40);
-  s = E.applyEdit(s, id, 'type', 'rock');
   s = E.applyEdit(s, `s${k}`, 'kelvin', 9000);
   s = E.applyEdit(s, `s${k}`, 'radius', row(s0, `s${k}`, 'radius').value * 1.5);
   s = E.applyEdit(s, `s${k}`, 'class', 'B');
   const loose = s.bodies.filter((b) => b.loose).map((b) => b.id);
   assert.deepEqual(loose, [], `9. look edits leave every body on its rails (loose: ${loose.join(', ')})`);
   assert.equal(E.cardOf(s, id).line.split(' · ').pop(), 'ON RAILS', '9. the card says ON RAILS');
-  assert.equal(row(s, id, 'rings').text, body(s0, id).rings ? 'OFF' : 'ON', '9. RINGS reads back');
+  assert.equal(row(s, id, 'rings').text, 'ON', '9. RINGS reads back');
   close(row(s, id, 'air').value, 5, 1e-9, '9. AIR reads back');
   close(row(s, id, 'radius').value, r0 * 2, 1e-9, '9. SIZE reads back');
   close(row(s, id, 'spin').value, 7, 1e-9, '9. SPIN reads back');
@@ -705,6 +708,32 @@ const sameNumbers = (a, b, what) => {
   assert.ok(body(E.applyEdit(s0, id, 'type', 'hole'), id).loose, '9. a world made a black hole is loose');
   assert.ok(E.isLookEdit(body(s0, id), 'rings', 'on') && !E.isLookEdit(body(s0, id), 'mass', 3) && !E.isLookEdit(body(s0, id), 'speed', 3), '9. isLookEdit: RINGS yes, MASS and SPEED no');
   console.log(`9. BODY EDITOR B1: ${id} rings, air 5, size x2, spin, axis, type; s${k} surface, size, class: every body on its rails a second on; a dwarf, a hole still loose`);
+
+  // 9b. A TYPE edit (2026-12-12: ICE to METAL read the same density): the world keeps its MASS (its pull on its moons, so the
+  // moons stay on their rails), takes the new material's DENSITY, and its SIZE goes with the cube root of the two densities.
+  const MATERIAL = { rock: 5.51, ice: 1.9, gas: 1.33, metal: 7.9, anomaly: 3 };
+  let tried = 0;
+  for (let j = 0; j < systems.length && tried < 6; j += 1) {
+    const sj = E.makeEditState(systems, all, j, T);
+    const world = sj.bodies.find((b) => (b.role === 'planet' || b.role === 'moon') && b.type === (tried % 2 === 0 ? 'ice' : 'gas'));
+    if (world === undefined) continue;
+    const to = tried % 2 === 0 ? 'metal' : 'rock';
+    const m0 = row(sj, world.id, 'mass').value;
+    const size0 = row(sj, world.id, 'radius').value;
+    const made = E.applyEdit(sj, world.id, 'type', to);
+    close(row(made, world.id, 'mass').value, m0, 1e-9, `9b. ${world.id} ${world.type} to ${to}: MASS kept`);
+    close(row(made, world.id, 'density').value, MATERIAL[to], 1e-9, `9b. ${world.id} ${world.type} to ${to}: DENSITY the new material's`);
+    close(row(made, world.id, 'radius').value, size0 * Math.cbrt(MATERIAL[world.type] / MATERIAL[to]), 1e-9, `9b. ${world.id}: SIZE by the cube root`);
+    const loose = made.bodies.filter((b) => b.loose).map((b) => b.id);
+    assert.deepEqual(loose, [], `9b. ${world.id}: everything stays on its rails (loose: ${loose.join(', ')})`);
+    // And back: the world as made, number for number.
+    const back = E.applyEdit(made, world.id, 'type', world.type);
+    close(row(back, world.id, 'radius').value, size0, 1e-9, `9b. ${world.id}: made ${world.type} again, its size as made`);
+    close(row(back, world.id, 'density').value, MATERIAL[world.type], 1e-9, `9b. ${world.id}: and its density`);
+    tried += 1;
+  }
+  assert.equal(tried, 6, '9b. six worlds tried');
+  console.log('9b. a TYPE edit: MASS kept, DENSITY the new material\'s, SIZE by the cube root, on its rails, and back exactly (ice to metal, gas to rock, six worlds)');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
