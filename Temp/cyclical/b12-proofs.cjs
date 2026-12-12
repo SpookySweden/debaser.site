@@ -20,4 +20,9 @@ if (which === 'edit') {
   run('npm run checks -- --only check-cyclical-dive', { CYCLICAL_SPEED: 'off' });
   run('npm run checks -- --only check-cyclical-true-colour');
   run('node Temp/cyclical/mutate-dive.cjs', { CYCLICAL_SPEED: 'off', MUTATE_ONLY: 'BODY EDITOR B' });
-} else throw new Error('usage: node Temp/cyclical/b12-proofs.cjs edit|dive');
+} else if (which === 'plants') {
+  // The plants alone (the lane keeps a script that starts commands on SERVER; the checks themselves go to a worker as
+  // `npm run checks -- --only` runs).
+  run('node Temp/cyclical/mutate-edit.cjs');
+  run('node Temp/cyclical/mutate-dive.cjs', { CYCLICAL_SPEED: 'off', MUTATE_ONLY: 'BODY EDITOR B' });
+} else throw new Error('usage: node Temp/cyclical/b12-proofs.cjs edit|dive|plants');
