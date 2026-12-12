@@ -43,6 +43,9 @@ const EDITS = 'backdrops/starfieldplus/edits.js';
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
 const PLANTS = [
+  // Card 1, the speed selector: RUNNING is measured from the world's own time, not copied from what was asked.
+  { name: 'card 1: RUNNING copied from ASKED', file: DIVE, from: 'const pace = (moved * 1000) / (real - was);', to: 'const pace = clock.pace;' },
+  { name: 'card 1: FRAME never measured', file: DIVE, from: 'PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost :', to: 'PACE_METER.frameMs = 0 * cost; void 0 ||' },
   // Luke's rules for 2a (the coordinator, R1206-08: "red first: gates toggled globally, atlas written to STARFIELDPLUS's store,
   // a hand-over that cuts").
   { name: 'a dive turns a STARFIELDPLUS switch off for everyone', file: DIVE, from: 'state.galaxy = galaxy;', to: `${NEED}('../starfieldplus/layers').LAYERS.on = false;\n    state.galaxy = galaxy;` },

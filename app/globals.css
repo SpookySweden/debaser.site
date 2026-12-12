@@ -314,6 +314,69 @@ html[data-sandbox] .cyclical-readout-label {
   flex: 1 1 0;
 }
 
+/* Card 1, THE SPEED SELECTOR: ASKED's slider (powers of ten of world time a second) with LIVE's tick where the shared pace is;
+   RUNNING in amber when the machine falls short; FRAME's little bar against twice the budget, filled to the frame's share. */
+.sandbox-speed {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sandbox-pace {
+  width: calc(var(--spacing) * 48);
+  accent-color: var(--color-ink-bar);
+  cursor: ew-resize;
+}
+
+.sandbox-live-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: var(--border-width-line) dotted var(--color-ink-bar);
+  pointer-events: none;
+}
+
+/* Card 1: the changing words hold their room (13, 21 and 29 letters), so nothing on the strip moves as they change. */
+.sandbox-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.sandbox-asked {
+  min-width: calc(var(--spacing) * 26);
+}
+
+.sandbox-running {
+  min-width: calc(var(--spacing) * 42);
+}
+
+.sandbox-behind {
+  min-width: calc(var(--spacing) * 58);
+}
+
+.sandbox-short {
+  color: var(--dye-amber);
+}
+
+.sandbox-frame-bar {
+  display: inline-block;
+  width: calc(var(--spacing) * 8);
+  height: var(--spacing);
+  margin-left: var(--spacing);
+  border: var(--border-width-line) solid var(--color-ink-bar);
+  vertical-align: middle;
+}
+
+.sandbox-frame-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--color-ink-bar);
+}
+
+.sandbox-frame-bar[data-over='true'] > span {
+  background: var(--dye-amber);
+}
+
 /* CYCLICAL OMEGA's EDIT card: from under the dock's row to just above SANDBOX's strip (`--sandbox-room`, SandboxStrip.tsx). */
 .omega-inspect {
   max-height: calc(100vh - var(--spacing) * 14 - var(--sandbox-room, calc(var(--spacing) * 12)));
