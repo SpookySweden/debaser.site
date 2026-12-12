@@ -1,0 +1,29 @@
+heavy-step: --force-server: SERVER runs this step, the remote lane skipped (written in the ledger)
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: the site's own build is running (process 20592, since 15:14:20Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 20592, since 15:14:20Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN))
+heavy-step: waiting, MIX is running: npm run checks:changed
+heavy-step: CYCLICAL runs in SERVER's SECOND LANE beside the turn: node Temp/cyclical/main-rolls.cjs HEAD
+exit 1
+17357 rolls, 125384 frames (167 times in, 167 out, 719 frames on the way in; 2125 pictures, 178 with a galaxy from its own sky, 67 rests), out from a planet, open flight, a system
+1 kinds of frame broken
+FAIL 1. how far in you are jumped going in: 2 frames. The first: seed 10, after window resized, wheel-out x14 every 4, wheel-in x14 every 2, wheel-out x24 every 2, wheel-out x4 every 2, wheel-out x24 every 1, wheel-in x23 every 1 (rung galaxy, 127.577 in, web zoom 104.3, galaxy zoom 271.2)

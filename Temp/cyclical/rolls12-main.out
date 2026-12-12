@@ -1,0 +1,22 @@
+heavy-step: --force-server: SERVER runs this step, the remote lane skipped (written in the ledger)
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: the site's own build is running (process 3804, since 15:35:19Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: second lane: not yet (the second lane is in use (STARFIELD))
+heavy-step: waiting, STARFIELD is running: node scripts/omega-dive-film.cjs --scenarios glide,tab,esc --strip Temp/filmB0.png
+heavy-step: second lane: not yet (the second lane is in use (STARFIELD))
+heavy-step: waiting, STARFIELD is running: node scripts/omega-dive-film.cjs --scenarios glide,tab,esc --strip Temp/filmB0.png
+heavy-step: CYCLICAL has the turn, running: node Temp/cyclical/main-rolls.cjs af827957
+exit 0
+17357 rolls, 125396 frames (165 times in, 165 out, 701 frames on the way in; 2107 pictures, 176 with a galaxy from its own sky, 64 rests), out from a planet, open flight, a system
+7/7 checks passed
