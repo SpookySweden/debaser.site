@@ -32,6 +32,7 @@ import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, paletteOf } from './palette';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
+import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -490,6 +491,8 @@ let sSx = new Float32Array(0);
 let sSy = new Float32Array(0);
 /** The cloud deck overhead along each sample's ray (as sCloud); NO_DECK where the ray meets ground. */
 let sDeck = new Float32Array(0);
+/** SURFACE SKY: the aurora's strength at each sample this frame. */
+let AUR = new Float32Array(0);
 /**
  * T3d: the longest cloud-shadow step read through a camera, in samples. Close in, the disc's step (0.035 radii along the
  * ground) spans much of the screen and would copy far clouds as straight-edged blocks; past this it is left out (T7's
@@ -947,22 +950,42 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // sun's height over it, the horizon's dip below level, and the sky's colours at the top and the horizon for this sun.
   const skyT = viaCam ? (SKY_FROM - (D - 1)) / (SKY_FROM - SKY_FULL) : 0;
   const skyS = skyT <= 0 ? 0 : skyT >= 1 ? 1 : skyT * skyT * skyT * (skyT * (skyT * 6 - 15) + 10);
-  const skyIn = thick > 0 && air.height > 0 ? skyS * (0.5 + 0.5 * thick) : 0;
+  // SURFACE SKY: the air's depth from below is each world's own (skycover.ts), and what shows through the sky is what is
+  // brighter than it (`covered`); off, the sky as it was.
+  const depth = SKYCOVER.on ? airDepth(w) : 0;
+  const skyIn = thick > 0 && air.height > 0 ? skyS * (SKYCOVER.on ? depthStrength(depth) : 0.5 + 0.5 * thick) : 0;
+  const covered = SKYCOVER.on && skyIn > 0 && viaCam;
   const upX = viaCam ? CE[0] / D : 0;
   const upY = viaCam ? CE[1] / D : 0;
   const upZ = viaCam ? CE[2] / D : 0;
   const muCam = upX * Lx + upY * Ly + upZ * Lz;
+  // SURFACE SKY: the aurora's share: at night, under a sky, from a camera near enough a pole to see its ring, as strong as
+  // this world's are.
+  const camLat = covered ? Math.asin(Math.min(1, Math.abs(M[3] * upX + M[4] * upY + M[5] * upZ))) : 0;
+  const aurNight = muCam >= -0.08 ? 0 : muCam <= -0.24 ? 1 : (-0.08 - muCam) / 0.16;
+  const aurLat = camLat <= 0.6 ? 0 : camLat >= 0.8 ? 1 : (camLat - 0.6) / 0.2;
+  const aurIn = covered && SKYCOVER.aurora ? aurNight * aurLat * skyS * depth * (0.5 + 0.5 * ((hash32(w.seed, 0xa0a) >>> 8) / 16777216)) : 0;
+  if (covered) coverFrame(pixels, width, height, depth, aurIn);
   const dip = viaCam ? -Math.sqrt(Math.max(0, 1 - 1 / (D * D))) : 0;
   // (Deeper overhead, toward the night's air; a pale haze at the horizon, the scattered light lifted toward white.)
   // (Only worked out when the sky is drawn: the disc's frames and airless worlds skip it; credit review of bccd171e.)
-  const skyTop = skyIn > 0 ? mix(airAt(air, muCam), air.night, 0.2) : 0;
+  let skyTop = skyIn > 0 ? mix(airAt(air, muCam), air.night, 0.2) : 0;
   // (GRAND part 6: the dusk's red goes out of it as the sun goes on down, so the galaxy rises over a clear dark horizon.)
   const deepNight = muCam >= -0.06 ? 0 : muCam <= -0.22 ? 1 : (-0.06 - muCam) / 0.16;
+  // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
+  if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
   const airHue = air.sky[airBin(muCam)];
   const skyPlainLow = skyIn > 0 ? mix(mix(mix(airAt(air, muCam), air.sky[airBin(muCam)], 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight) : 0;
   const skyLow = skyIn > 0 ? mix(skyPlainLow, asBright(airHue, skyPlainLow), 0.4 * Math.min(1, Math.max(0, muCam * 4))) : 0;
-  const skyLit = skyIn > 0 ? 0.2 + 0.8 * lightAt(air, muCam) : 0;
+  // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
+  // an aurora lift it.)
+  const nightLift = covered ? 0.06 + 0.14 * depth + Math.min(0.1, COVER.scatter * 2) + 0.05 * aurIn : 0.2;
+  // (SURFACE SKY: and after sunset the whole sky keeps a dusk glow, longer under deeper air, so twilight hides the faint.)
+  const duskEnd = 0.21 * (0.5 + 0.5 * depth);
+  const duskLit = !covered || muCam >= 0 ? 0 : muCam <= -duskEnd ? 0 : 0.5 * (1 + muCam / duskEnd) * (1 + muCam / duskEnd);
+  const dayLit = Math.max(lightAt(air, muCam), duskLit);
+  const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   const twilight = thick * Math.max(0, 1 - Math.abs(muCam) / 0.3);
   if (skyIn > 0) SKY_INK.fill(0);
   // GRAND part 6: how much of the ground's haze is in, and how far off the horizon is (radii).
@@ -1522,7 +1545,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const sunY = now.sunDisc?.y ?? 0;
   // (Its glow in the air round it, so many cells out, and how strong: none once it is well down.)
   const sunOut = sunR > 0 ? sunR + 24 + Math.min(sunR, 60) : 0;
-  const sunGlow = sunR > 0 ? 0.6 * Math.min(1, Math.max(0, (muCam + 0.16) / 0.2)) : 0;
+  // (SURFACE SKY: from under the air its glow is a pale glare, half as strong: no blotches of the sun's own colour in the clouds' gaps.)
+  const sunGlow = sunR > 0 ? (covered ? 0.3 : 0.6) * Math.min(1, Math.max(0, (muCam + 0.16) / 0.2)) : 0;
   const sunInk = mix(v.sun, white, 0.3);
   const sunPale = mix(v.sun, white, 0.75);
   // (A ringed sun has a dark gap inside its ring: space, so the air's light fills it like the rest of the sky.)
@@ -1552,7 +1576,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const disc = dd < sunR * sunR && Math.max(under & 255, (under >>> 8) & 255, (under >>> 16) & 255) > sunDark;
     if (disc) {
       const q = dd / (sunR * sunR);
-      k = skyLit * (0.35 + 0.45 * q * q * q);
+      // (SURFACE SKY: from under deep enough air the disc is the sky's glare, its own pattern washed out by day.)
+      k = skyLit * (covered ? 0.6 + 0.2 * depth + 0.2 * q * q * q : 0.35 + 0.45 * q * q * q);
     } else {
       skyCell(i, bayer, up, sd, -1);
       const g = 1 - Math.max(0, Math.sqrt(dd) - sunR) / (sunOut - sunR);
@@ -1561,10 +1586,13 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     const step = (k * 6 + bayer) | 0;
     if (step <= 0) return;
-    pixels[i] = sunMix(pixels[i], step, disc);
+    pixels[i] = sunMix(pixels[i], step, disc || covered);
   };
   /** T4 SKY: how strong the sky is this near the horizon (`low`) and toward the sun. */
   const skyK = (low: number, toSun: number): number => skyIn * (skyLit * (0.55 + 0.45 * low) + skyPale * low + twilight * toSun * 1.2);
+  /** SURFACE SKY: how bright the sky is against what is behind it (its strength with no night floor, the night's own light). */
+  const dayLight = covered ? dayLit : 0;
+  const skyVis = (low: number, toSun: number): number => skyIn * (dayLight * (0.55 + 0.45 * low) + skyPale * low + twilight * toSun * 1.2 + COVER.nightGlow * (0.3 + 0.7 * low));
   /** The sky's colour at step `f` (1 to SKY_STEPS) of its strength, mixed once a frame each. */
   const skyInk = (low: number, toSun: number, f: number): number => {
     const warm = twilight * toSun * 1.6;
@@ -1590,13 +1618,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const toSun = sd > 0 ? sd * sd * low : 0;
     const kS = skyK(low, toSun);
     if (kS < kR) return false;
-    if (pixels[i] !== 0 && kS < SKY_UNDER + (SKY_OVER - SKY_UNDER) * bayer) return true;
+    if (covered) {
+      if (pixels[i] !== 0 && showsThrough(i, pixels[i], skyVis(low, toSun), extOf(a), bayer)) return true;
+    } else if (pixels[i] !== 0 && kS < SKY_UNDER + (SKY_OVER - SKY_UNDER) * bayer) return true;
     const f = Math.min(SKY_STEPS, Math.floor(kS * SKY_STEPS + bayer));
     // From inside the air the sky is the backdrop: a faint (night) sky leaves black, never a bare cell (the page showed
     // through as brown corners in STARFIELD's OMEGA frame at 1.008 radii); dithered in as the sky fades in, so coming
     // down from SKY_FROM there is no step to a black field (credit review of 241a19e).
     if (f <= 0) {
-      if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
+      if ((pixels[i] === 0 || covered) && bayer < skyS) pixels[i] = black;
       return true;
     }
     pixels[i] = skyInk(low, toSun, f);
@@ -1662,7 +1692,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const step = (k + BAYER4[(x & 3) + row]) | 0;
           const c = pixels[i];
           if (step <= 0 || c === 0) continue;
-          pixels[i] = sunMix(c, step, false);
+          pixels[i] = sunMix(c, step, covered);
         }
       }
     }
@@ -1672,7 +1702,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const low = (1 - a) * (1 - a) * (1 - a);
     const toSun = sd > 0 ? sd * sd * low : 0;
     const kS = skyK(low, toSun);
-    const under = kS >= SKY_OVER;
+    const under = !covered && kS >= SKY_OVER;
+    const vis = covered ? skyVis(low, toSun) : 0;
+    const ext = covered ? extOf(a) : 1;
     const least = (kS - SKY_UNDER) / (SKY_OVER - SKY_UNDER);
     const dither = BAYER4;
     const steps = kS * SKY_STEPS;
@@ -1693,10 +1725,67 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       let i = y * width + xs;
       for (let x = xs; x <= xe; x += 1, i += 1) {
         const bayer = dither[(x & 3) + row];
-        if (!under && bayer >= least && pixels[i] !== 0) continue;
+        if (covered) {
+          if (pixels[i] !== 0 && showsThrough(i, pixels[i], vis, ext, bayer)) continue;
+        } else if (!under && bayer >= least && pixels[i] !== 0) continue;
         if (bayer >= up1) pixels[i] = c1;
         else if (c0 !== 0) pixels[i] = c0;
-        else if (pixels[i] === 0 && bayer < skyS) pixels[i] = black;
+        else if ((pixels[i] === 0 || covered) && bayer < skyS) pixels[i] = black;
+      }
+    }
+  };
+  // SURFACE SKY: the aurora at each sample, worked out when a block first wants it (NaN: not yet).
+  if (aurIn > 0) {
+    if (AUR.length < GW * GH) AUR = new Float32Array(GW * GH);
+    AUR.fill(NaN, 0, GW * GH);
+    auroraInks(asBright(air.sky[AIR_BINS - 1], mix(white, black, 0.15)), white, black);
+  }
+  const auroraOf = (s: number): number => {
+    const was = AUR[s];
+    if (was === was) return was;
+    const gi = s % GW;
+    const gj = (s / GW) | 0;
+    const ux = (x0 + gi * SN + 0.5 - cx) / r;
+    const vy = (y0 + gj * SN + 0.5 - cy) / r;
+    let dx = CE[9] + (ux * CE[3] + vy * CE[6]) * camK;
+    let dy = CE[10] + (ux * CE[4] + vy * CE[7]) * camK;
+    let dz = CE[11] + (ux * CE[5] + vy * CE[8]) * camK;
+    const n = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+    dx *= n;
+    dy *= n;
+    dz *= n;
+    const a = (dx * upX + dy * upY + dz * upZ - dip) / (1 - dip);
+    let k = auroraUp(a);
+    if (k > 0) {
+      // Where the ray meets the aurora's shell, in the planet's frame.
+      const b = CE[0] * dx + CE[1] * dy + CE[2] * dz;
+      const c = D * D - (1 + AURORA_H) * (1 + AURORA_H);
+      const t = -b + Math.sqrt(Math.max(0, b * b - c));
+      const px = CE[0] + dx * t;
+      const py = CE[1] + dy * t;
+      const pz = CE[2] + dz * t;
+      k *= aurIn * auroraAt(M[0] * px + M[1] * py + M[2] * pz, M[3] * px + M[4] * py + M[5] * pz, M[6] * px + M[7] * py + M[8] * pz, v.clock, w.seed);
+    }
+    AUR[s] = k;
+    return k;
+  };
+  /** SURFACE SKY: the aurora's cells over a block of sky already drawn, its four samples' strengths blended. */
+  const auroraBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
+    const a00 = auroraOf(s00);
+    const a10 = auroraOf(s00 + 1);
+    const a01 = auroraOf(s00 + GW);
+    const a11 = auroraOf(s00 + GW + 1);
+    if (a00 + a10 + a01 + a11 < 0.05) return;
+    for (let y = ys; y <= ye; y += 1) {
+      const fv = (y - ys) / SN;
+      let k = (a00 + (a01 - a00) * fv) * 4;
+      const dk = ((a10 + (a11 - a10) * fv) * 4 - k) / SN;
+      const row = (y & 3) << 2;
+      let i = y * width + xs;
+      for (let x = xs; x <= xe; x += 1, k += dk, i += 1) {
+        const n = k + BAYER4[(x & 3) + row];
+        if (n < 1) continue;
+        pixels[i] = AURORA_INK[n >= 4 ? 3 : (n | 0) - 1];
       }
     }
   };
@@ -2262,6 +2351,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const up = (sMu[s00] + sMu[s10] + sMu[s01] + sMu[s11]) * 0.25;
           // (All cloud: the sky behind it is not drawn.)
           if (deckIn <= 0 || sDeck[s00] < DECK_SOLID || sDeck[s10] < DECK_SOLID || sDeck[s01] < DECK_SOLID || sDeck[s11] < DECK_SOLID) skyBlock(xs, xe, ys, ye, up, (sTv[s00] + sTv[s10] + sTv[s01] + sTv[s11]) * 0.25);
+          if (aurIn > 0) auroraBlock(xs, xe, ys, ye, s00);
           if (deckIn > 0) deckBlock(xs, xe, ys, ye, s00, up);
         }
         continue;

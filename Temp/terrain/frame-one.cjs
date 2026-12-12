@@ -23,6 +23,8 @@ const OUT = require('node:fs').existsSync(path.join(given, 'backdrops')) ? path.
 const heights = args.map(Number).filter((n) => n > 1);
 const ST = require(path.join(OUT, 'starfieldplus/sim.js'));
 const T = require(path.join(OUT, 'starfieldplus/terrain/index.js'));
+// SURFACE SKY's cost: --nocover draws the sky from below as it was before it.
+if (args.includes('--nocover') && T.SKYCOVER) T.SKYCOVER.on = false;
 const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const E = require(path.join(OUT, 'engine.js'));
