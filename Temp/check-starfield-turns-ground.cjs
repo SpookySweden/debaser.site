@@ -13,7 +13,8 @@ const assert = require('node:assert');
 const ts = require('typescript');
 
 const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
-const PLANT = process.env.T6_PLANT || '';
+// (Or --plant=<name>: heavy-step carries no env var to the gaming PC, where T6_PLANT would run unplanted and pass.)
+const PLANT = process.argv.find((a) => a.startsWith('--plant='))?.slice(8) || process.env.T6_PLANT || '';
 const QUICK = process.argv.includes('--quick');
 // The plants, as changes to the sources read.
 const PLANTS = {
@@ -57,6 +58,12 @@ const ok = (condition, message) => {
   else failed.push(message);
 };
 const lines = [];
+// AIMED: every plant still finds its place, once, in today's source (a plant whose text was rewritten under it would test
+// nothing, and only a planted run would say so).
+for (const [name, [file, from]] of Object.entries(PLANTS)) {
+  const found = fs.readFileSync(path.join(APP, file), 'utf8').replace(/\r\n/g, '\n').split(from).length - 1;
+  ok(found === 1, `AIMED: the plant ${name} finds its place in ${file} once (found ${found})`);
+}
 const DEG = 180 / Math.PI;
 const TAU = Math.PI * 2;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
