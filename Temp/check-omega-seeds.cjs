@@ -11,10 +11,14 @@
  *      f 0.30 (`grownAt`), never the full figure in the frame it is born;
  *   5. what it pulls in falls from the time it did before C6 (`fall`, the same draw), so no swallow moved: every dot's
  *      `swallow` is at or after its owner's `fall + FALL` and some are within a hair of it;
- *   6. a galaxy's own heart (no hole of the cosmos under it) is complete in the same window.
+ *   6. a galaxy's own heart (no hole of the cosmos under it) is complete in the same window;
+ *   7. C8, inside an unlit galaxy: the share of its heart drawn (`heartShareAt`) is 0 until its well locks, 0.12 when it is
+ *      born, 1 when grown (by f 0.30 for a carried hole), and never falls;
+ *   8. C8: the phase layer says `starless` for an unlit galaxy and for no other stage, never for HOME (whose answer stays the
+ *      reader's own), and passes the heart's share on (1 when none is given).
  *
  * Compiled fresh on every run:
- *   npx tsc app/lib/backdrops/cyclical/cosmology.ts app/lib/backdrops/cyclical/rails.ts --outDir Temp/omega-seeds-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/cyclical/cosmology.ts app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/phase-layer.ts --outDir Temp/omega-seeds-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -22,6 +26,7 @@ const path = require('node:path');
 const OUT = process.env.SEEDS_OUT || path.join(__dirname, 'omega-seeds-out');
 const K = require(path.join(OUT, 'cyclical/cosmology.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
+const P = require(path.join(OUT, 'cyclical/phase-layer.js'));
 
 let held = 0;
 const hold = (ok, what) => {
@@ -67,6 +72,18 @@ for (const u of [0, 3]) {
         hold(K.shownSuns(born, born, id, n, today) < 0.5 * today, `4. ${Math.round(K.shownSuns(born, born, id, n, today))} suns said the frame it is born, of its ${Math.round(today)}`);
         hold(K.shownSuns(K.grownAt(born), born, id, n, today) === today, `4. not the rails' own figure by f ${K.grownAt(born).toFixed(3)}`);
         hold(K.grownAt(born) === Math.max(0.3, born + 0.05), `4. grown at ${K.grownAt(born)}`);
+        // 7.
+        let share = -1;
+        for (let k = 0; k <= 2000; k += 1) {
+          const f = 0.18 + (0.16 * k) / 2000;
+          const now = K.heartShareAt(f, born, id, n);
+          if (f < lock) hold(now === 0, `7. a heart drawn at ${now} before its well locks (f ${f.toFixed(4)}, lock ${lock.toFixed(4)})`);
+          hold(now >= share - 1e-12 && now <= 1, `7. the heart drawn fell or passed whole: ${share} to ${now} at f ${f.toFixed(4)}`);
+          share = now;
+        }
+        hold(Math.abs(K.heartShareAt(born, born, id, n) - 0.12) < 1e-9, `7. the heart drawn at ${K.heartShareAt(born, born, id, n)} when it is born, not 0.12`);
+        hold(K.heartShareAt(K.grownAt(born), born, id, n) === 1, '7. the heart not whole when it is grown');
+        if (hole.inherited) hold(K.heartShareAt(0.3, born, id, n) === 1, '7. a carried hole\'s heart not whole by f 0.30');
       }
       // 6.
       for (let s = 0; s < 20; s += 1) {
@@ -74,6 +91,21 @@ for (const u of [0, 3]) {
         const years = K.yearsAt(born);
         hold(years >= 15 * MY - 1e4 && years <= 50 * MY + 1, `6. a galaxy's own heart complete at ${(years / MY).toFixed(2)} million years (15 to 50)`);
       }
+    }
+  }
+}
+
+// 8.
+{
+  const own = { holes: 50, systems: 160, glow: 50, stars: 600, galaxy: 50, nebulae: 50 };
+  for (const stage of P.STAGES) {
+    for (const pointB of [false, true]) {
+      const out = P.phaseLayer({ stage, age: 0.3, home: false, pointB, heart: 0.4 }, own).values;
+      hold(out.starless === (stage === 'unlit'), `8. starless ${out.starless} at ${stage}`);
+      hold(out.heart === 0.4, `8. the heart\'s share not passed on at ${stage}: ${out.heart}`);
+      hold(P.phaseLayer({ stage, age: 0.3, home: false, pointB }, own).values.heart === 1, `8. no share given, not 1 at ${stage}`);
+      const home = P.phaseLayer({ stage, age: 0.3, home: true, pointB, heart: 0 }, own).values;
+      hold(home.starless !== true && home.heart === undefined, `8. HOME starless (${home.starless}) or given a heart (${home.heart}) at ${stage}`);
     }
   }
 }

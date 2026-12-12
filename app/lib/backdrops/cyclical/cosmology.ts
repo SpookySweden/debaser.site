@@ -149,3 +149,16 @@ export function shownSuns(f: number, born: number, id: number, n: number, today:
 
 /** A galaxy with a heart but no hole of the cosmos under it: when its own seed is complete (C6: "the same law off a seeded lock of their own in the same window"). */
 export const heartBornOf = (seed: number, n: number): number => 0.2126 + 0.0374 * unitOf(seed, n, 3);
+
+/**
+ * C8 (COSMOLOGY.md, inside an unlit galaxy): the share of its full radius a galaxy's heart is drawn, lensed and pulls at, now:
+ * 0 until its well locks, growing to `HEART_SEED` through the rush (by years), to 1 by `grownAt` (f 0.30), never falling.
+ */
+export const HEART_SEED = 0.12;
+export function heartShareAt(f: number, born: number, id: number, n: number): number {
+  const lock = lockOf(born, id, n);
+  if (!(f >= lock)) return 0;
+  if (f < born) return HEART_SEED * Math.min(1, (yearsAt(f) - yearsAt(lock)) / Math.max(1, yearsAt(born) - yearsAt(lock)));
+  const grown = grownAt(born);
+  return f >= grown ? 1 : HEART_SEED + ((1 - HEART_SEED) * (f - born)) / (grown - born);
+}

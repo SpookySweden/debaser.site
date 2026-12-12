@@ -2381,18 +2381,26 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
  * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
  * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
  * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
  */
-function heartLine(state: CyclicalState, dot: number, home: boolean): string {
-  const heart = heartSunsOf(state, dot);
-  if (home) return `HEART ${heartWords(heart)}`;
+export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
   const cycle = state.cycle;
   const q = cycle.matter;
   const places = placesOf(cycle);
   const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
-  if (KIND_IDS[places.kind[patch]] === 'dwarf') return 'NO HEART';
+  if (KIND_IDS[places.kind[patch]] === 'dwarf') return null;
   const seat = places.seat[patch];
   const id = seat >= 0 ? cycle.holes[seat].id : galaxySeed(state.u, state.n, q, dot);
-  const born = seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n);
+  return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
+}
+
+function heartLine(state: CyclicalState, dot: number, home: boolean): string {
+  const heart = heartSunsOf(state, dot);
+  if (home) return `HEART ${heartWords(heart)}`;
+  const own = heartSeedOf(state, dot);
+  if (own === null) return 'NO HEART';
+  const { id, born } = own;
+  const cycle = state.cycle;
   const f = state.rails.f;
   const stage = seedStage(f, born, id, cycle.n);
   if (stage === 'none') return 'NO HEART YET';

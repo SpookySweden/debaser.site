@@ -15,7 +15,7 @@ const tsc = (files, out, rootDir) => {
   if (r.status !== 0) console.log(`tsc: ${(r.stdout + r.stderr).slice(0, 800)}`);
 };
 tsc([path.join(root, 'src/app/lib/backdrops/cyclical/rails.ts')], path.join(root, 'before'), path.join(root, 'src/app/lib'));
-tsc(['app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cosmology.ts'], path.join(root, 'after'), 'app/lib');
+tsc(['app/lib/backdrops/cyclical/rails.ts', 'app/lib/backdrops/cyclical/cosmology.ts', 'app/lib/backdrops/cyclical/phase-layer.ts'], path.join(root, 'after'), 'app/lib');
 const A = require(path.join(root, 'before/backdrops/cyclical/rails.js'));
 const B = require(path.join(root, 'after/backdrops/cyclical/rails.js'));
 let differ = 0;

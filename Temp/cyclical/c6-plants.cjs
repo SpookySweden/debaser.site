@@ -12,6 +12,10 @@ const PLANTS = [
   ['its full mass the frame it is born', ['cosmology.js', 'grown: 0.3, after: 0.05', 'grown: 0, after: 0']],
   ['a well locking at 8 million years', ['cosmology.js', 'rush: [3e6, 5e6], lockLeast: 10e6', 'rush: [7e6, 9e6], lockLeast: 8e6']],
   ['what a hole pulls in falling from its new born (swallows moved)', ['rails.js', 'fall: age > 0 ? 0.22 + 0.06 * draw', 'fall: age > 0 ? 0.2126 + 0.0374 * draw']],
+  // C8.
+  ['the full-size heart before its well locks', ['cosmology.js', (s) => s.replace(/(function heartShareAt[\s\S]*?)return 0;/, '$1return 1;')]],
+  ['HOME made starless', ['phase-layer.js', 'values: { ...(own ?? {}) }, age: undefined', 'values: { ...(own ?? {}), starless: true }, age: undefined']],
+  ['a lit stage said starless', ['phase-layer.js', "values[exports.KEY_STARLESS] = at.stage === 'unlit';", "values[exports.KEY_STARLESS] = at.stage !== 'burning';"]],
 ];
 let wrong = 0;
 for (const [name, plant] of PLANTS) {
@@ -21,8 +25,9 @@ for (const [name, plant] of PLANTS) {
   if (plant !== null) {
     const file = path.join(dir, 'cyclical', plant[0]);
     const s = fs.readFileSync(file, 'utf8');
-    if (s.split(plant[1]).length !== 2) throw new Error(`plant not found once: ${plant[1]}`);
-    fs.writeFileSync(file, s.replace(plant[1], plant[2]));
+    const planted = typeof plant[1] === 'function' ? plant[1](s) : s.split(plant[1]).length === 2 ? s.replace(plant[1], plant[2]) : null;
+    if (planted === null || planted === s) throw new Error(`plant not made: ${name}`);
+    fs.writeFileSync(file, planted);
   }
   const r = spawnSync(process.execPath, ['Temp/check-omega-seeds.cjs'], { encoding: 'utf8', env: { ...process.env, SEEDS_OUT: dir } });
   const said = (r.stdout + r.stderr).split('\n').find((l) => /AssertionError|check-omega-seeds: ok/.test(l)) ?? '?';
