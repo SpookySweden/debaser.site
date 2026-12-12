@@ -36,6 +36,8 @@ export type Portrait = {
   readonly grains: PortraitGrains;
   /** Its nebulae (`./nebulae.ts`), in place of STARFIELDPLUS's nine. */
   readonly clouds?: readonly import('./nebulae').Cloud[];
+  /** Its field for the far stars (`./starsky.ts`, LIVING SKY part 3), at the stage an age is at; none: the old FAR STARS knob. */
+  readonly skyField?: (age: number | undefined) => import('./starsky').SkyField;
 };
 
 /** Where the wave of grains starts and ends; where the camera starts to rise, is up, and has settled (at 1). */

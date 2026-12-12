@@ -47,7 +47,7 @@ export type ToBackdropThread =
  */
 export type FromBackdropThread =
   /** `card`: the EDIT card (`Engine.card`), only when there is something new to show. */
-  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown }
+  | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null };
@@ -137,7 +137,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         env.trail = undefined;
       }
       draw();
-      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state) });
+      say({ type: 'drawn', meters: message.meters ? (engine.meters?.(state, values, env) ?? []) : null, card: engine.card?.(state, values, env), scene: engine.scene?.(state), marks: engine.marks?.(state, values, env) });
     } else if (message.type === 'action') {
       shot = message.shot ?? null;
       try {
