@@ -1,6 +1,6 @@
 // R12 PORTRAIT's kit (GALAXY-VIEW.md V4): a galaxy with a portrait, put at any point of the roll out, for the check
 // (Temp/check-starfieldplus-portrait.cjs) and the strip (Temp/omega-crowd/portrait-strip.cjs): CYCLICAL's own layout and grains.
-// PORTRAIT_SRC / SIM_SRC / GALAXY_SRC / DIVE_SRC / GRAINS_SRC / HEART_SRC / STRUCTURE_SRC / VEIL_SRC name other sources of those files (the planted bugs).
+// PORTRAIT_SRC / SIM_SRC / GALAXY_SRC / DIVE_SRC / GRAINS_SRC / HEART_SRC / STRUCTURE_SRC / VEIL_SRC / BODY_SRC / JETS_SRC name other sources of those files (the planted bugs).
 const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
@@ -17,6 +17,10 @@ const SWAP = {
   [path.join(APP, 'cyclical', 'structure.ts')]: process.env.STRUCTURE_SRC,
   [path.join(APP, 'starfieldplus', 'heart.ts')]: process.env.HEART_SRC,
   [path.join(APP, 'cyclical', 'veil.ts')]: process.env.VEIL_SRC,
+  [path.join(APP, 'starfieldplus', 'body.ts')]: process.env.BODY_SRC,
+  [path.join(APP, 'starfieldplus', 'jets.ts')]: process.env.JETS_SRC,
+  [path.join(APP, 'starfieldplus', 'nebulae.ts')]: process.env.NEBULAE_SRC,
+  [path.join(APP, 'cyclical', 'clouds.ts')]: process.env.CLOUDS_SRC,
 };
 // As Temp/cyclical/ts-load.cjs, with the swaps followed wherever a file is imported from.
 const cache = new Map();

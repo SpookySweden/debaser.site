@@ -1,7 +1,9 @@
 import { STAGES, type Place, type Stage } from './fate';
 import type { SavedBody } from './scenes';
+import { LAYOUT_VERSION } from './layout';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/sim';
+import { MOST_SYSTEMS } from '../starfieldplus/universe';
 
 /**
  * CYCLICAL OMEGA's saved scenes, the sky's half (SPEC-starfield-3 push 7, "Saving"; `scenes.ts` keeps them in the browser):
@@ -26,6 +28,12 @@ export type SavedGalaxy = {
   /** The systems pushed, flung, blown up or grown: [which, off x y z, speed x y z, how, grown]. */
   systems: number[][];
   moving: number[];
+  /**
+   * The layout the galaxy's suns stood in when this was saved (`LAYOUT_VERSION`, layout.ts). What a scene keeps by place (the
+   * bodies added, the camera held on one) is let go when the layout has moved the suns since; one with no number was saved
+   * under the first layout.
+   */
+  layout: number;
 };
 
 /** A scene's `sky`: where the web's camera is, and the galaxy when the scene is in one. */
@@ -44,7 +52,7 @@ export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: Save
   let at = -1;
   for (const f of sb.free) {
     if (!f.alive) continue;
-    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat };
+    const body = { kind: f.kind, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, m: f.m, r: f.r, tone: f.tone, heat: f.heat, ...(f.of === undefined ? {} : { tag: f.of }) };
     if (!Object.values(body).every(isNum)) continue;
     if (f === find) at = bodies.length;
     bodies.push(body);
@@ -72,6 +80,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
     hold,
     systems,
     moving: sb.moving.slice(),
+    layout: LAYOUT_VERSION,
   };
 }
 
@@ -102,6 +111,7 @@ function readGalaxy(raw: unknown): SavedGalaxy | null {
     hold: hold !== null && whole(hold.body, 0, MOST_FREE_EVER) ? hold : null,
     systems: Array.isArray(raw.systems) ? raw.systems.filter((row): row is number[] => Array.isArray(row) && row.length === 9 && row.every(isNum)) : [],
     moving: Array.isArray(raw.moving) ? raw.moving.filter(isNum) : [],
+    layout: whole(raw.layout, 1, Infinity) ? raw.layout : 1,
   };
 }
 
@@ -116,7 +126,7 @@ function readBody(raw: unknown): Free | null {
   if (!isPlain(raw)) return null;
   const b = numbers(raw, ['kind', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'm', 'r']);
   if (b === null || !whole(b.kind, 0, HOLE + 1) || b.m <= 0 || b.r <= 0) return null;
-  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
+  return { ...b, tone: isNum(raw.tone) ? raw.tone : 0, heat: isNum(raw.heat) ? raw.heat : 0, ...(whole(raw.tag, 0, MOST_SYSTEMS * 16) ? { of: raw.tag } : {}), lx: 0, ly: 1, lz: 0, alive: true, sx: Number.NaN, sy: Number.NaN, sr: 0 };
 }
 
 /**
@@ -142,7 +152,10 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
     sb.grown[k] = row[8];
   }
   sb.moving = saved.moving.filter((k, i) => whole(k, 0, count) && saved.moving.indexOf(k) === i);
-  const list = Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER).map(readBody) : [];
+  // Bodies added stood among suns in other places if the layout has moved them since: let go, cleanly (the suns pushed or
+  // blown up are kept by their number, so they are still right; the camera held on a body goes with the bodies).
+  const stranded = saved.layout !== LAYOUT_VERSION;
+  const list = !stranded && Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER).map(readBody) : [];
   sb.free = list.filter((body): body is Free => body !== null);
   sb.mostFree = Math.max(sb.mostFree, sb.free.length);
   sb.touched = sb.free.length > 0 || saved.systems.length > 0;
