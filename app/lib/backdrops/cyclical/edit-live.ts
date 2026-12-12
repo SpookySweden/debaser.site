@@ -2,6 +2,7 @@ import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, 
 import { bodiesOf } from '../starfieldplus/layers';
 import { addFree, centreOf, GONE, HOLE, PLANET, SUN, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
+import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -153,10 +154,15 @@ function refresh(live: EditLive, galaxy: StarState): void {
   live.es = { ...live.es, bodies };
 }
 
-/** The tone a body of system `k` is drawn in: a planet's own, a moon its planet's, a sun the middle. */
+/** The tone a body of system `k` is drawn in, the one the sky drew it in on its rails (renderStars): a sun's, a planet's, a moon's. */
 function toneOf(galaxy: StarState, k: number, b: EditBody): number {
-  const p = /p(\d+)/.exec(b.id);
-  return p === null ? 0.5 : (galaxy.systems[k]?.planets[Number(p[1])]?.tone ?? 0.5);
+  const system = galaxy.systems[k];
+  const [, p, m] = /^s\d+(?:p(\d+))?(?:m(\d+))?/.exec(b.id) ?? [];
+  if (system === undefined) return 0.5;
+  if (p === undefined) return (system.heat * 7.3) % 1;
+  const planet = system.planets[Number(p)];
+  const moon = m === undefined ? undefined : planet?.moons[Number(m)];
+  return moon !== undefined ? moon.tone * 0.3 + 0.55 : (planet?.tone ?? 0.5);
 }
 
 const here: Vec = { x: 0, y: 0, z: 0 };
@@ -230,7 +236,10 @@ export function glideBack(galaxy: StarState): void {
 }
 
 function put(live: EditLive, galaxy: StarState, b: EditBody, at: Vec, v: Vec): void {
-  live.bound.set(b.id, addFree(galaxy.sb, kindOf(b), at, v, pullOfBody(b), b.r, toneOf(galaxy, live.k, b), b.heat));
+  const f = addFree(galaxy.sb, kindOf(b), at, v, pullOfBody(b), b.r, toneOf(galaxy, live.k, b), b.heat);
+  const p = /^s\d+p(\d+)$/.exec(b.id);
+  if (p !== null && live.k >= 0) f.of = live.k * 16 + Number(p[1]);
+  live.bound.set(b.id, f);
 }
 
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
@@ -241,6 +250,17 @@ const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb',
  * change takes the system off its rails; after that the body's numbers go onto its free body.
  */
 export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: number | string | boolean): void {
+  // TURNS (T5, starfieldplus/turns.ts): SPIN and AXIS change only how a world turns, so it stays on its rails and turns so.
+  const rail = (key === 'spin' || key === 'axis') && !live.taken && live.k >= 0 ? /^s\d+p(\d+)$/.exec(live.id) : null;
+  if (rail !== null) {
+    const was = live.es.bodies.find((b) => b.id === live.id);
+    const now = applyEdit(live.es, live.id, key, value).bodies.find((b) => b.id === live.id);
+    if (was === undefined || now === undefined || (now.spin === was.spin && now.axis === was.axis)) return;
+    live.es = { ...live.es, bodies: live.es.bodies.map((b) => (b === was ? { ...was, spin: now.spin, axis: now.axis } : b)) };
+    live.version += 1;
+    setTurning(galaxy.systems, live.k, Number(rail[1]), now.spin, now.axis);
+    return;
+  }
   if (!live.taken) live.es = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy));
   refresh(live, galaxy);
   const before = live.es;
@@ -316,6 +336,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   live.hold = null;
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
+  resetTurning(galaxy.systems, live.k);
   live.es = reset(makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy)));
 }
 

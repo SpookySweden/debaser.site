@@ -59,7 +59,8 @@ function sourceRoot() {
     const tarFile = path.join(dir, 'lib.tar');
     const made = spawnSync('git', ['archive', '--format=tar', '-o', tarFile, commit, 'app/lib'], { cwd: REPO, encoding: 'utf8' });
     if (made.status !== 0) throw new Error(`git archive ${commit}: ${made.stderr}`);
-    const out = spawnSync('tar', ['-xf', tarFile, '-C', dir], { encoding: 'utf8' });
+    // (Relative to the folder it fills: Git Bash's tar reads "C:" in a path as another machine.)
+    const out = spawnSync('tar', ['-xf', path.relative(dir, tarFile).replace(/\\/g, '/')], { cwd: dir, encoding: 'utf8' });
     if (out.status !== 0) throw new Error(`tar: ${out.stderr}`);
     process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
     return dir;
@@ -95,6 +96,15 @@ const E = loadTs(path.join(OUT, 'engine.ts'));
 const VEIL = fs.existsSync(path.join(OUT, 'cyclical/veil.ts')) ? loadTs(path.join(OUT, 'cyclical/veil.ts')) : { mixVeil: () => 0 };
 const { CYCLICAL_DEF } = loadTs(path.join(OUT, 'cyclical/def.ts'));
 S.AUTO.on = false;
+// The machine's own timer, pinned: the dive's work ahead, its rooms, STARFIELDPLUS's care and the aim's path all read one, and a
+// busy machine would film a different dive. Each reading is a fixed tick later than the one before, so the same work is done
+// whatever else the machine is doing.
+const PERF_TICK = 0.25;
+let perfAt = 0;
+const perf = () => (perfAt += PERF_TICK);
+S.CYCLICAL_CLOCK.perf = perf;
+loadTs(path.join(OUT, 'starfieldplus/grand.ts')).CARE.now = perf;
+if (fs.existsSync(path.join(OUT, 'cyclical/aim-path.ts'))) loadTs(path.join(OUT, 'cyclical/aim-path.ts')).AIM_CLOCK.now = perf;
 const engine = O.omegaEngine;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const values = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
@@ -325,6 +335,8 @@ function frame(run, extra = {}) {
     roll: run.rollCount,
     sinceRoll: run.frame - run.lastRoll,
     rung: state.rung,
+    // (Whether the web was stepped this frame: OMEGA steps it every second frame, outside a galaxy. Undefined on older trees.)
+    webStep: typeof state.odd === 'boolean' ? state.rung !== 'galaxy' && state.odd : undefined,
     fade: state.fade,
     web: seen.web,
     galaxy: seen.galaxy,
@@ -590,8 +602,11 @@ function judge(run, fails, warns) {
   let lastHue = null;
   const pictures = [];
   run.frames.forEach((r, k) => {
-    // (The galaxy drawn from its own sky on the web twinkles between the web's own pictures: not one of them.)
-    if (r.changedCells > 0 && !(r.stand > 0 && r.changed < 0.01) && !r.first && !r.skipJump) pictures.push(k);
+    // (The galaxy drawn from its own sky on the web twinkles between the web's own pictures: not one of them. On the web, its
+    // pictures are the frames it was stepped on: with the grey gone a galaxy's twinkle changes a tenth of the few lit cells
+    // between them, and those frames would make a roll's first picture look like a cut against the still ones.)
+    const between = r.rung !== 'galaxy' && r.webStep === false;
+    if (r.changedCells > 0 && !between && !(r.stand > 0 && r.changed < 0.01) && !r.first && !r.skipJump) pictures.push(k);
   });
   for (const rec of run.frames) {
     // CLOCK: a hand-over run by steps

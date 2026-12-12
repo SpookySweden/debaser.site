@@ -140,6 +140,54 @@ export function placeAt(places: Places, qx: number, qy: number): { index: number
   return { index, place: PLACE_IDS[places.place[index]], kind: KIND_IDS[places.kind[index]], seat: places.seat[index], home: places.home[index] === 1 };
 }
 
+/**
+ * A galaxy's CAST (OMEGA GRAND part 9): the part of the colour wheel its suns keep to. `at` is the wheel's place (0 to 1,
+ * wrapping) of the middle of its colours, `wide` the arc's width as a fraction of the wheel (HOME's is the whole wheel).
+ * Nearby galaxies' casts are near each other, so the web has provinces of colour.
+ */
+export type Cast = { at: number; wide: number };
+
+/** Provinces across the cosmos's width (and its height, in the same size: H is half of W). */
+export const CAST_PROVINCES = 6;
+/** How far a galaxy's own cast may stray from its province's, either way (fraction of the wheel). */
+export const CAST_STRAY = 0.08;
+/** Where gold and red sit on the wheel: a giant's cast is pulled halfway there. */
+export const CAST_GOLD = 0.1;
+/** The cast's widths by kind. */
+export const CAST_WIDE: Record<KindId, number> = { dwarf: 0.2, spiral: 0.35, giant: 0.25 };
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** The seeded smooth field over the cosmos, 0 to 1: value noise on a periodic lattice, `CAST_PROVINCES` across. */
+export function provinceAt(x: number, y: number): number {
+  const cols = CAST_PROVINCES;
+  const rows = Math.round(CAST_PROVINCES * (H / W));
+  const gx = ((((x / W) % 1) + 1) % 1) * cols;
+  const gy = ((((y / H) % 1) + 1) % 1) * rows;
+  const x0 = Math.floor(gx);
+  const y0 = Math.floor(gy);
+  const fx = smooth(gx - x0);
+  const fy = smooth(gy - y0);
+  const v = (c: number, r: number): number => hash(CYCLICAL_SEED, 41, ((c % cols) + cols) % cols, ((r % rows) + rows) % rows) / 4294967296;
+  const top = v(x0, y0) * (1 - fx) + v(x0 + 1, y0) * fx;
+  const bottom = v(x0, y0 + 1) * (1 - fx) + v(x0 + 1, y0 + 1) * fx;
+  return top * (1 - fy) + bottom * fy;
+}
+
+/** The cast of the galaxy in patch `patch` (`patchIndexOf`), of kind `kind`; `home`: the whole wheel. */
+export function castOf(kind: KindId, patch: number, home = false): Cast {
+  if (home) return { at: 0.5, wide: 1 };
+  const at = patchMiddle(patch % PATCHES_HIGH[0], Math.floor(patch / PATCHES_HIGH[0]));
+  const stray = (hash(CYCLICAL_SEED, 42, patch) / 4294967296 - 0.5) * 2 * CAST_STRAY;
+  let wheel = provinceAt(at.x, at.y) + stray;
+  // A giant's colours are pulled halfway toward gold and red, by the short way round the wheel.
+  if (kind === 'giant') {
+    const d = CAST_GOLD - wheel;
+    wheel += (d - Math.round(d)) * 0.5;
+  }
+  return { at: ((wheel % 1) + 1) % 1, wide: CAST_WIDE[kind] };
+}
+
 /** A cosmos hole's mass in suns, per unit of its mass (the figures run 0.3 to 40 billion and more). */
 export const SUNS_PER_MASS = 1_000_000_000;
 

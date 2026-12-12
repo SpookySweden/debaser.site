@@ -104,6 +104,16 @@ const realRandom = Math.random;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const engine = O.omegaEngine;
 const SFP = ST.starfieldplusEngine;
+const GX = require(path.join(OUT, 'starfieldplus/galaxy.js'));
+// The galaxy's own picture with its sky as OMEGA draws it (DIVE part 4: the web's galaxies; check-cyclical-websky holds them).
+const withSky = (state, draw) => {
+  GX.farSky.list = O.skyShown(state);
+  try {
+    draw();
+  } finally {
+    GX.farSky.list = null;
+  }
+};
 S.AUTO.on = false;
 
 // The cosmos at one moment of its cycle, the web well formed (a little after the middle of DARK MATTER's stretch).
@@ -146,8 +156,13 @@ function inGalaxy(env, values) {
   ok(CYCLICAL_DEF.actions.some((a) => a.id === 'sandbox'), 'and [ SANDBOX ]');
   const v = K.parseValues(CYCLICAL_DEF, {});
   const sfp = K.parseValues(STARFIELD_PLUS_DEF, {});
-  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
-  ok(v.cell === 3 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they did (GRID 3)");
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae' && key !== 'colours') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
+  // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
+  ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
+  // (COLOURS: OMEGA comes in its own MIX, Luke, 2026-12-11: "also yes make colours mix the default"; STARFIELDPLUS as it came.)
+  ok(v.colours === 'mix' && sfp.colours === 'rainbow', `OMEGA comes in MIX, STARFIELDPLUS in RAINBOW (${v.colours}, ${sfp.colours})`);
+  // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
+  ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
   // SKY SOUND (R1205-18): OMEGA's own knob (STARFIELDPLUS is frozen without it), silent as it comes and under PARTY; every
   // galaxy's state has the feature, so the meters carry its readings only while the knob is up.
@@ -488,7 +503,8 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
-    ok(g.span === 8 && least >= 220 - 1e-6, `span 8, and no two systems nearer than 220 (${least.toFixed(0)})`);
+    // (140 (layout.ts MIN_APART), not 220: GRAND part 1, Luke 2026-12-11 "currently it feels too orderly and spaced out": systems lie nearer, in clusters and along the arms.)
+    ok(g.span === 8 && least >= LAY.MIN_APART - 1e-6 && LAY.MIN_APART === 140, `span 8, and no two systems nearer than ${LAY.MIN_APART} (${least.toFixed(0)})`);
     ok(st !== undefined && st.kind === 'spiral' && st.heart.r === 10 && st.heart.suns === 4_000_000, 'a spiral with a 4-million-sun heart of radius 10');
     ok(g.holesBorn[0].giant === true && g.holesBorn[0].r === 10 && g.holesBorn[0].x === 0 && g.holesBorn.length === 12, 'its heart first among its holes, marked giant');
     ok(OA.OMEGA_ATLAS.of('home') !== undefined && G.isHomePatch(95, 47) === true || G.isHomePatch(94, 47) || G.isHomePatch(94, 46) || G.isHomePatch(95, 46), 'home is a patch or two of the HIGH lattice');
@@ -578,17 +594,26 @@ const rolledOut = (state, values, env, most = 80) => {
   };
   const state = inside();
   ok(state.rung === 'galaxy', 'inside');
+  ok(Array.isArray(state.sky) && state.sky.length > 0, '(DIVE part 4: the web is its sky)');
+  // (Its sky is the web's galaxies, not STARFIELDPLUS's painted nine: compared without it. check-cyclical-websky holds the sky.)
+  state.sky = null;
   const plain = inside().galaxy;
   // The script both play: [what, ...] - steps then a picture, actions, presses, the pointer.
   const script = [
-    ['step', 30], ['action', 'nearest'], ['step', 400], ['pressBody'], ['step', 200], ['action', 'follow'], ['step', 300],
+    ['step', 30], ['action', 'nearest'], ['step', 600], ['pressBody'], ['step', 200], ['action', 'follow'], ['step', 300],
     ['pointer', { x: 60, y: 40, down: false }], ['step', 40], ['probe', 60, 40],
     ['action', 'wheel-in'], ['action', 'wheel-in'], ['action', 'wheel-in'], ['step', 200],
     ['action', 'left'], ['action', 'zoom-in'], ['step', 60], ['press', 100, 70, false], ['step', 30],
     ['action', 'wide'], ['step', 120], ['action', 'next'], ['step', 300], ['action', 'wide'], ['step', 120],
   ];
+  // The machine's own timer, pinned in each play (as the dive meter's, 5b7d80ef): TERRAIN bakes a world's tiles and rivers a
+  // timed share a frame, so on a busy machine the two plays came close to a planet with different tiles baked (KELOS-31 at the
+  // wheel's air, 2026-12-11). Each reading is a fixed tick later than the one before, so both do the same work.
+  const realNow = performance.now;
   const play = (step, render, act, press, probe, meters, galaxy) => {
     Math.random = seeded(11);
+    let perfAt = 0;
+    Object.defineProperty(performance, 'now', { value: () => (perfAt += 0.25), configurable: true, writable: true });
     try {
       const e = envOf({ pointer: centre });
       const px = new Uint32Array(w * h);
@@ -618,6 +643,7 @@ const rolledOut = (state, values, env, most = 80) => {
       return out;
     } finally {
       Math.random = realRandom;
+      Object.defineProperty(performance, 'now', { value: realNow, configurable: true, writable: true });
     }
   };
   const words = (st, x, y) => O.probeGalaxy(st, x, y);
@@ -721,7 +747,7 @@ const rolledOut = (state, values, env, most = 80) => {
       if (state.fade > O.DIVE.unseen) {
         // Then the galaxy comes in from its own sky, on the web, its oval going as it comes.
         const own = new Uint32Array(W * H);
-        SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env);
+        withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), own, palette, env));
         let [strange, its] = [0, 0];
         for (let i = 0; i < px.length; i += 1) {
           if (px[i] === cosmosPx[i]) continue;
@@ -753,7 +779,7 @@ const rolledOut = (state, values, env, most = 80) => {
     const cell = R_ROAD.middleCell(state.galaxy);
     ok(Math.hypot(cell.x - dotCell.x, cell.y - dotCell.y) <= 2, `the galaxy where its dot was (${cell.x.toFixed(1)}, ${cell.y.toFixed(1)}; ${dotCell.x.toFixed(1)}, ${dotCell.y.toFixed(1)})`);
     const alone = new Uint32Array(W * H);
-    SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env);
+    withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), alone, palette, env));
     const others = new Uint32Array(W * H);
     S.renderNeighbours(state.cosmos, others, palette, env, S.camForDot(state.cosmos, state.dot, O.depthOf(state, v), cell.x, cell.y, env), state.dot);
     ok(comes > 0.75, `the galaxy drawn from its own sky by then (${comes.toFixed(2)})`);
@@ -1182,11 +1208,13 @@ const rolledOut = (state, values, env, most = 80) => {
       const out = state.galaxy.outer.p;
       if (zoom !== far) state.galaxy.outer.p = 0.5;
       engine.render(state, v, shown, palette, env);
-      SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env);
+      withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
       // (Seen from just outside, the galaxies round it show too, where it is empty.)
       let over = 0;
-      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (bare[i] !== 0 || zoom !== far)) over += 1;
+      // (A nebula's faint stain, no channel over 56 (dive.ts STAIN, GRAND part 3), does not claim its cell: a neighbour galaxy shows through it, by design: 7 such cells at the far end, 2026-12-11.)
+      const stain = (c) => (c & 255) <= 56 && ((c >>> 8) & 255) <= 56 && ((c >>> 16) & 255) <= 56;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (zoom !== far || (bare[i] !== 0 && !stain(bare[i])))) over += 1;
       ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;
@@ -1536,8 +1564,9 @@ const rolledOut = (state, values, env, most = 80) => {
   const sb = galaxy.sb;
   const sys = galaxy.systems;
   // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
+  // (One with no moons: loose, a moon heavier than its planet meets it (2026-12-11: system 93, the nearest the new layout lays, lost its planet 1 to its own moon in three seconds; nothing outside pulled at it, the sandbox holds only the system's own bodies).)
   let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2) k = j;
+  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2 && sys[j].planets.every((p) => p.moons.length === 0)) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
@@ -1756,7 +1785,8 @@ const rolledOut = (state, values, env, most = 80) => {
   let k = 0;
   for (let j = 1; j < Math.min(g.systems.length, 150); j += 1) if (g.systems[j].planets.length > g.systems[k].planets.length) k = j;
   ST.goTo(g, k, O.galaxyValues(one, v), 1);
-  for (let n = 0; n < 300; n += 1) engine.step(one, v, env);
+  // (As long as it was, and on till the flight is in: a far one takes up to 9 s, GRAND 7.)
+  for (let n = 0; n < 900 && (n < 300 || g.visit.arrive < 1); n += 1) engine.step(one, v, env);
   const c = g.systems[k];
   for (let n = 0; n < 24; n += 1) PW.addFree(sb, n % 3, { x: c.x + 9 + n * 3, y: c.y + n, z: c.z - n * 2 }, { x: 0.3, y: 0.1 * n, z: -0.2 }, 0.1 + n * 0.02, 0.3, n / 24, 0.2);
   // One system flung, one gone, one dead, one grown.
@@ -1805,7 +1835,7 @@ const rolledOut = (state, values, env, most = 80) => {
   // An edited system: the camera stays on its sun, until a touch.
   const ed = into(dot);
   ST.goTo(ed.galaxy, k, O.galaxyValues(ed, v));
-  for (let n = 0; n < 400; n += 1) engine.step(ed, v, env);
+  for (let n = 0; n < 900 && (n < 400 || ed.galaxy.visit.arrive < 1); n += 1) engine.step(ed, v, env);
   engine.render(ed, v, px1, palette, env);
   let sunAt = null;
   for (let y = 0; y < h && sunAt === null; y += 1) for (let x = 0; x < w && sunAt === null; x += 1) {
@@ -1927,7 +1957,7 @@ const rolledOut = (state, values, env, most = 80) => {
   // At a planet: AU.
   const withPlanets = spiral.galaxy.systems.findIndex((s, i) => i >= 6 && s.planets.length > 0);
   ST.goTo(spiral.galaxy, withPlanets, O.galaxyValues(spiral, v));
-  for (let n = 0; n < 300; n += 1) engine.step(spiral, v, env);
+  for (let n = 0; n < 900 && (n < 300 || spiral.galaxy.visit.arrive < 1); n += 1) engine.step(spiral, v, env);
   {
     const sun = spiral.galaxy.systems[withPlanets];
     const [from, next] = [meterOf(spiral, 'heart-ly'), meterOf(spiral, 'next-ly')];
@@ -2007,7 +2037,8 @@ const rolledOut = (state, values, env, most = 80) => {
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
   ok(digest(built('spiral', 77).portrait.grains) !== digest(built('spiral', 78).portrait.grains), 'and another seed other grains');
-  for (const [kind, count] of [['dwarf', 3000], ['spiral', 9000], ['giant', 12000]]) {
+  // (8000, 28000 and 40000, GRAIN_COUNT: GRAND part 2, a galaxy's whole body is tens of thousands of grains, not the first 3000, 9000 and 12000.)
+  for (const [kind, count] of [['dwarf', 8000], ['spiral', 28000], ['giant', 40000]]) {
     const gr = built(kind, 91).portrait.grains;
     ok(gr.n === count && gr.x.length === count && gr.rank.length === count, `a ${kind} has ${count} grains`);
   }
@@ -2021,25 +2052,33 @@ const rolledOut = (state, values, env, most = 80) => {
     let onArm = 0;
     let nearHeart = 0;
     let past = 0;
+    // How far (radians) the grain lies from the nearest of the galaxy's own arms (layout.ts armsOf: 2 or 3 arms, each its own pitch, a barred one; GRAND part 1), not from one winding of 18 degrees.
+    const arms = LAY.armsOf('spiral', seed);
     const armLine = (i) => {
       const r = Math.hypot(gr.x[i], gr.z[i]);
-      const d = Math.atan2(gr.z[i], gr.x[i]) - Math.log(r / (400 * g)) / TAN;
-      const m = (((d % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2;
-      return Math.abs(m);
+      const a = Math.atan2(gr.z[i], gr.x[i]);
+      let best = Math.PI;
+      for (let k = 0; k < arms.arms; k += 1) {
+        const d = a - LAY.armAngle(arms, k, r, g);
+        best = Math.min(best, Math.abs((((d % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
+      }
+      return best;
     };
     for (let i = 0; i < gr.n; i += 1) {
       if (armLine(i) < 0.2) onArm += 1;
       const d = Math.hypot(gr.x[i], gr.y[i], gr.z[i]);
-      if (d < clear) nearHeart += 1;
+      // The clear is 11 heart radii out along the disc and 1.5 times nearer over and under it (grains.ts HEART_CLEAR, HEART_FLAT: a hole shows by the crowd round it, Luke 2026-12-11), not a sphere.
+      if (Math.hypot(gr.x[i], gr.z[i], gr.y[i] * 1.5) < clear) nearHeart += 1;
       if (d > radius + 1e-2) past += 1;
     }
-    ok(onArm / gr.n >= 0.55, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
+    // (About half: 0.45, not 0.55. The arms spread wider since GRAND part 1 (a barred or three-armed galaxy, each arm its own pitch, a lane inside each, spurs and a bulge), 52 to 57% lie within 0.2 radian of a line against 13% for grains strewn at random.)
+    ok(onArm / gr.n >= 0.45, `V1: a spiral's grains (seed ${seed}): ${((onArm / gr.n) * 100).toFixed(0)}% within 0.2 of an arm's line`);
     ok(nearHeart === 0 && past === 0, 'none within 3 heart radii and none past the radius');
     // The first tenth is an even sample: the arm share and the light shares within 3 points of the whole's.
     const tenth = gr.n / 10;
     let armTen = 0;
-    const lights = [0, 0, 0];
-    const lightsTen = [0, 0, 0];
+    const lights = [0, 0, 0, 0];
+    const lightsTen = [0, 0, 0, 0];
     for (let i = 0; i < gr.n; i += 1) {
       lights[gr.light[i]] += 1;
       if (i < tenth) {
@@ -2048,7 +2087,8 @@ const rolledOut = (state, values, env, most = 80) => {
       }
     }
     ok(Math.abs(armTen / tenth - onArm / gr.n) < 0.03 && lights.every((c, k) => Math.abs(lightsTen[k] / tenth - c / gr.n) < 0.03), "and the first tenth holds the whole's shares within 3 points");
-    ok(Math.abs(lights[0] / gr.n - 0.6) < 0.02 && Math.abs(lights[1] / gr.n - 0.3) < 0.02 && Math.abs(lights[2] / gr.n - 0.1) < 0.02, 'light: 60% at the first, 30% the second, 10% the third');
+    // (Four levels, 70 / 22 / 7 / 1 (grains.ts GRAIN_SHARE): GRAND part 2 added a brightest fraction of the grains and thinned the faint.)
+    ok(GR.GRAIN_SHARE.every((s, k) => Math.abs(lights[k] / gr.n - s) < 0.02), 'light: 70% at the first, 22% the second, 7% the third, 1% the fourth');
   }
   // A giant is a swarm red to gold; a dwarf's grains are blue and inside its radius.
   {
@@ -2082,7 +2122,7 @@ const rolledOut = (state, values, env, most = 80) => {
   ST_STRUCT.HOME_ISLANDS.on = true;
   const home = ST_STRUCT.homeBuilt({ r: 10, suns: 4e6 });
   ST_STRUCT.HOME_ISLANDS.on = false;
-  ok(home !== null && home.portrait.grains.n === 9000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
+  ok(home !== null && home.portrait.grains.n === 28000 && home.portrait.endCells === ST_STRUCT.ovalOf('spiral').cells, "HOME has a portrait (a spiral's grains)");
   ok(ST.newStars(200, 120).portrait === null, "and STARFIELDPLUS's own sky has none");
 }
 
