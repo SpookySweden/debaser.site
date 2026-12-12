@@ -4,7 +4,7 @@
  * Held:
  *   1. the colour rows ARE the map's own ramp (`RAMP` in sim.ts, read from its text): same stops in the same order, same dyes,
  *      FRESH first and SPENT last, the middle ones a percent that falls;
- *   2. the three kinds and the marks the map draws today (HOME, VISITED, BLACK HOLE) are on the card, each with a word and
+ *   2. the three kinds and the marks the map draws today (HOME, BEEN THERE, BLACK HOLE) are on the card, each with a word and
  *      what it says; no row for an anchor ring or the uncharted hatch until the map draws them (M9: this check then takes the
  *      rows in);
  *   3. every word is unique and every colour a dye the site has (engine.ts DYES);
@@ -43,6 +43,9 @@ const mids = colours.slice(1, -1).map((row) => Number(row.word.match(/^(\d+)% LE
 assert.ok(mids.every((n, i) => Number.isFinite(n) && (i === 0 || n < mids[i - 1])), `the middle rows fall: ${mids.join(', ')}`);
 // 2.
 for (const id of ['dwarf', 'spiral', 'giant', 'home', 'visited', 'hole']) assert.ok(all.some((row) => row.id === id && row.word && row.says), `the card has ${id}`);
+const visited = all.find((row) => row.id === 'visited');
+assert.ok(visited.sample === 'ticks' && visited.word === 'BEEN THERE' && /FOUR FAINT CORNER TICKS/.test(visited.says), 'BEEN THERE is four faint corner ticks (map-home), not a ring');
+assert.ok(all.find((row) => row.id === 'home').says.includes('AND ITS NAME'), "HOME's row says its name");
 assert.ok(!all.some((row) => row.id === 'anchor' || row.id === 'uncharted'), 'no row for a mark the map does not draw yet');
 // 3.
 assert.equal(new Set(all.map((row) => row.word)).size, all.length, 'every word once');
