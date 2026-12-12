@@ -118,6 +118,8 @@ export type Sandbox = {
   edge?: number;
   /** C7 (OMEGA-STRUCTURE, for CYCLICAL OMEGA): who decides what a crash leaves; none, this file's own rule. CLEAR keeps it. */
   crash?: Crash | null;
+  /** CRASH MARKS X2: a flight of the galaxy ahead (`cyclical/foresee.ts`) leaves out the suns meeting suns (the dear part of a step); free bodies still meet everything. Only that copy sets it. */
+  skipSunCrashes?: boolean;
   /** CRASH MARKS (X1): told of every crash (the record's writer: `cyclical/crash-log.ts`); the next free number; none by default. */
   onCrash?: ((event: CrashEvent) => void) | null;
   nextId?: number;
@@ -333,7 +335,7 @@ export function stepSandbox(sb: Sandbox, systems: readonly StarSystem[], count: 
     move(sb, systems, count, h, strength);
     collide(sb, systems, count, shown, t, random);
   }
-  collideSystems(sb, systems, count, shown, t, random);
+  if (sb.skipSunCrashes !== true) collideSystems(sb, systems, count, shown, t, random);
   // Gone far out of the universe: lost. The dead are cleared out, and one held that died is let go.
   const edge = sb.edge ?? EDGE;
   for (const b of sb.free) if (Math.abs(b.x) > edge || Math.abs(b.y) > edge || Math.abs(b.z) > edge) b.alive = false;

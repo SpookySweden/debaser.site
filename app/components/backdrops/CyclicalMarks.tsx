@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
 import { GO_ACTION, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
@@ -16,14 +16,20 @@ export default function CyclicalMarks() {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
   const [hover, setHover] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // The page's clock (ms) as of the last tick: read in an event or an effect, never while drawing.
+  const [clock, setClock] = useState(0);
+  const down = useRef<{ x: number; y: number; t: number } | null>(null);
   // The hover's clock runs on: five times a second while one is read.
   useEffect(() => {
     if (hover === null) return;
-    const timer = window.setInterval(() => setTick((n) => n + 1), 200);
+    const timer = window.setInterval(() => {
+      setTick((n) => n + 1);
+      setClock(performance.now());
+    }, 200);
     return () => window.clearInterval(timer);
   }, [hover]);
   if (marks === null || marks.marks.length === 0) return null;
-  const since = (performance.now() - marks.at) / 1000;
+  const since = clock > marks.at ? (clock - marks.at) / 1000 : 0;
   const words = (m: MarkOut): string[] => {
     const ago = m.ago + marks.rate * since;
     const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
@@ -38,8 +44,19 @@ export default function CyclicalMarks() {
           style={{ left: m.x * marks.cell, top: m.y * marks.cell, opacity: m.strength }}
           data-crash-mark={m.soon ? 'soon' : 'past'}
           data-crash-looked={m.looked ? '' : undefined}
-          onClick={() => fireBackdropAction('cyclical', GO_ACTION + m.key)}
-          onPointerEnter={() => setHover(m.key)}
+          onPointerDown={(event) => {
+            down.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+          }}
+          onClick={(event) => {
+            // Only a plain click (under 4 px of movement and 300 ms) belongs to the mark; a drag or a hold was meant for the body under it.
+            const d = down.current;
+            if (d === null || Math.hypot(event.clientX - d.x, event.clientY - d.y) > 4 || event.timeStamp - d.t > 300) return;
+            fireBackdropAction('cyclical', GO_ACTION + m.key);
+          }}
+          onPointerEnter={() => {
+            setClock(performance.now());
+            setHover(m.key);
+          }}
           onPointerLeave={() => setHover((now) => (now === m.key ? null : now))}
         >
           ×

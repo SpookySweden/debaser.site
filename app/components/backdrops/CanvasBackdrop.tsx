@@ -264,8 +264,10 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const onBare = (target: EventTarget | null) =>
       stage ? target instanceof Element && target.closest('[data-backdrop-press]') !== null && target.closest('[data-backdrop-solid]') === null : onBareBackground(target);
     const noSelect = (event: Event) => event.preventDefault();
+    // A crash mark (CyclicalMarks) takes hover and a plain click only: a press on it, and the wheel over it, go on to the sky (a drag holds the body under the mark).
+    const onMark = (target: EventTarget | null) => target instanceof Element && target.closest('[data-crash-marks]') !== null;
     const press = (event: PointerEvent) => {
-      if (event.button !== 0 || !onBare(event.target)) return;
+      if (event.button !== 0 || (!onBare(event.target) && !onMark(event.target))) return;
       held = true;
       // A star held and dragged must not paint a text selection across whatever it passes (STARFIELD's PRESS A STAR).
       // Nor may CYCLICAL OMEGA's web, dragged.
@@ -312,7 +314,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     // OMEGA's web and galaxies are one roll after another, so a trackpad's many small pushes make notches of a wheel first.
     const roller = makeRoller();
     const wheelOver = (event: WheelEvent) => {
-      if (!onBare(event.target) || event.deltaY === 0) return;
+      // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
+      const overMark = onMark(event.target);
+      if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       for (let n = Math.abs(notches); n > 0; n -= 1) act(notches < 0 ? 'wheel-in' : 'wheel-out');
       unlabel();

@@ -7,7 +7,10 @@
  *   3. a chain (a shattering, then a second crash at the remnant): both are marked before the first happens;
  *   4. 200 free bodies: a frame's foresight costs under 0.5 ms and the marks say ABOUT;
  *   5. the red mark's place and the purple record's differ by under half a unit (with 1);
- *   6. with 200 loose bodies the followed body's coming crash is still marked, and exact.
+ *   6. with 200 loose bodies the followed body's coming crash is still marked, and exact;
+ *   7. coarse foresight (a dear step: twelve real steps at once) over the same 20 throws finds the same crashes, within three seconds
+ *      of the true time, with no red for a crash that did not happen, and a red that turns out wrong goes away rather than turn purple;
+ *   8. at 320 systems the foresight's frame averages at or under 0.4 ms, no single frame over 2 ms.
  * Plants (FORESEE_PLANT=name, or --plants): the copy given a different step, the epoch never raised, the copy's crash outcome
  * left out: each must fail the proof named for it.
  * Run: node Temp/check-omega-foresee.cjs [--plants]
@@ -23,11 +26,15 @@ const ts = require('typescript');
 
 const OUT = path.join(__dirname, '..', 'app', 'lib', 'backdrops');
 const PLANTS = {
-  'other-step': ['stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt,', 'stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * 1.1,'],
+  'other-step': ['stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride,', 'stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride * 1.1,'],
+  'about-late': ['out.push({ ...c, t: now + (k - fs.real) * fs.tPer });', 'out.push({ ...c, t: now + (k - fs.real + (c.about ? 20 : 0)) * fs.tPer });'],
+  'stride-dt-unscaled': ['stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride,', 'stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt,'],
   'epoch-never': ['if (fs.real > fs.k || !same(fs, L)) fs.live = false;', 'if (fs.real > fs.k) fs.live = false;'],
   'no-outcome': ['fs.sb.crash = lumpsCrash(() => fs.crowdOn);', 'fs.sb.crash = null;'],
 };
 const plant = process.env.FORESEE_PLANT;
+// FORESEE_NOTIME=1 leaves the timing lines out (for working on a loaded machine); the real run never sets it.
+const NOTIME = process.env.FORESEE_NOTIME === "1";
 
 if (process.argv.includes('--plants')) {
   let bad = 0;
@@ -94,17 +101,22 @@ function world(opts = {}) {
   CL.watchCrashes(log, sb, systems, () => w.t);
   return w;
 }
+// Every section but the two that time foresight reads a clock that makes each step cheap, so what they hold does not depend on how fast the machine is.
+let cheapT = 0;
+const cheap = () => (cheapT += 0.001);
 function frame(w, clock) {
   w.t += DT;
   w.frame += 1;
-  P.stepSandbox(w.sb, systems, COUNT, SHOWN, w.t, DT, PULL, rand);
+  const sys = w.systems || systems;
+  const cnt = w.count || COUNT;
+  P.stepSandbox(w.sb, sys, cnt, SHOWN, w.t, DT, PULL, rand);
   // The harness's own garbage (the real step, the prediction map) is swept before the call when asked, so the call times only
   // what foresight itself causes: a sweep the harness brought on is the harness's, not the flight's.
   if (w.sweep) sweep({ type: 'minor' });
   const t0 = performance.now();
   F.stepForesight(w.fs, {
-    sb: w.sb, systems, count: COUNT, shown: SHOWN, pull: PULL, t: w.t, dt: DT * 1, crowdOn: w.on, hearts: [], looked: () => w.looked,
-    camera: { x: BASE.x, y: BASE.y, z: BASE.z }, log: w.log, clock: clock || (() => performance.now()),
+    sb: w.sb, systems: sys, count: cnt, shown: SHOWN, pull: PULL, t: w.t, dt: DT * 1, crowdOn: w.on, hearts: [], looked: () => w.looked,
+    camera: { x: BASE.x, y: BASE.y, z: BASE.z }, log: w.log, clock: clock || (w.timed ? () => performance.now() : cheap),
   });
   w.ms.push(performance.now() - t0);
   // The newest prediction of each coming crash: which frame it falls in, where.
@@ -222,15 +234,16 @@ const hasCrash = (w, key) => w.log.records.find((r) => `x${r.heavy.key}.${r.ligh
   w.sb.touched = true;
   w.looked = [b.id];
   w.sweep = true;
+  w.timed = true;
   ok(w.sb.free.length === 200, '4a 200 free bodies');
   run(w, 300);
   const sorted = w.ms.slice(20).sort((p, q) => p - q);
   const cost = sorted[Math.floor(sorted.length / 2)];
   const top = sorted[Math.floor(sorted.length * 0.9)];
-  ok(cost < 0.5 && top < 0.5, `4b a frame's foresight costs ${cost.toFixed(3)} ms in the middle, ${top.toFixed(3)} at the 95th (under 0.5)`);
+  ok(NOTIME || (cost < 0.5 && top < 0.5), `4b a frame's foresight costs ${cost.toFixed(3)} ms in the middle, ${top.toFixed(3)} at the 95th (under 0.5)`);
   const slow = w.ms.slice(20).filter((x) => x > 2).length;
   console.log(`   ${slow} frames of ${w.ms.length - 20} over 2 ms, the slowest ${Math.max(...w.ms.slice(20)).toFixed(2)} ms; median ${cost.toFixed(2)}, 90th ${top.toFixed(2)}; ${w.fs.flown} steps flown`);
-  ok(slow <= 2, `4e no more than two frames of 280 over 2 ms (${slow})`);
+  ok(NOTIME || slow <= 2, `4e no more than two frames of 280 over 2 ms (${slow})`);
   const first = [...w.preds.values()][0];
   ok(first !== undefined && first.about, '4c its marks say ABOUT');
   ok(w.fs.about && w.fs.flyingN <= F.FLY_MOST, `4d the flight was partial (${w.fs.flyingN} of 200 flown)`);
@@ -239,7 +252,83 @@ const hasCrash = (w, key) => w.log.records.find((r) => `x${r.heavy.key}.${r.ligh
   const key = r && `x${r.heavy.key}.${r.light.key}`;
   const p = key && w.preds.get(key);
   ok(r !== undefined && p !== undefined, '6a the followed body\'s coming crash was marked');
-  ok(Math.abs(p.frame - Math.round((r.t - 100) / DT)) <= 1 && Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z) < 0.5, `6b and exact: ${p.frame - Math.round((r.t - 100) / DT)} frames, ${Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z).toFixed(3)} units`);
+  ok(Math.abs(p.frame - Math.round((r.t - 100) / DT)) <= Math.max(1, w.fs.stride) && Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z) < 0.5, `6b and exact: ${p.frame - Math.round((r.t - 100) / DT)} frames, ${Math.hypot(p.x - r.x, p.y - r.y, p.z - r.z).toFixed(3)} units`);
+}
+
+// ---- 7: coarse foresight against the true crashes ----
+// A clock that makes every step look dear (1 ms and 3 ms: what a galaxy of 320 systems costs), so the flight takes big steps.
+for (const each of [0.5, 1.5]) {
+  let tick = 0;
+  const dear = () => (tick += each);
+  let seed = 7;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  let crashes = 0;
+  let missed = 0;
+  let worst = 0;
+  let falseMarks = 0;
+  let stride = 0;
+  let wrongStayed = 0;
+  for (let n = 0; n < 20; n += 1) {
+    const w = world();
+    P.addFree(w.sb, P.PLANET, at(0, 0, 0), still, 1, 0.3, 0.5, 0);
+    const dist = 8 + rnd() * 12;
+    const aim = rnd() * 0.6 * dist;
+    const speed = 3 + rnd() * 4;
+    const dx = dist;
+    const len = Math.hypot(dx, aim);
+    P.addFree(w.sb, P.PLANET, at(dx, aim, 0), { x: (-dx / len) * speed, y: (-aim / len) * speed, z: 0 }, 0.2, 0.2, 0.5, 0);
+    w.sb.touched = true;
+    let lead = 0;
+    for (let i = 0; i < 900; i += 1) {
+      frame(w, dear);
+      lead = Math.max(lead, w.fs.k - w.fs.real);
+    }
+    w.maxLead = lead;
+    stride = Math.max(stride, w.fs.stride);
+    for (const r of w.log.records) {
+      crashes += 1;
+      const key = `x${r.heavy.key}.${r.light.key}`;
+      const pr = w.preds.get(key);
+      if (pr === undefined) {
+        missed += 1;
+        console.log(`   missed (step ${each * 2} ms): the crash fell at frame ${Math.round((r.t - 100) / DT)}, stride ${w.fs.stride}, flights ${w.fs.epoch}, the most ahead ${w.maxLead} steps`);
+        continue;
+      }
+      worst =Math.max(worst, Math.abs(pr.frame - Math.round((r.t - 100) / DT)));
+    }
+    for (const [key, pr] of w.preds) if (pr.frame < 880 && !hasCrash(w, key)) falseMarks += 1;
+    // What is still on the list after the world has moved on holds only crashes still to come: nothing wrong is left to turn purple.
+    for (const c of F.comingOf(w.fs, w.t)) if (hasCrash(w, c.key)) wrongStayed += 1;
+  }
+  ok(stride >= 4, `7a (step ${each * 2} ms) the dear flights took big steps (stride ${stride})`);
+  ok(crashes >= 6, `7b (step ${each * 2} ms) the same throws make crashes (${crashes})`);
+  ok(missed === 0, `7c (step ${each * 2} ms) coarse foresight found every crash (${missed} of ${crashes} missed)`);
+  ok(worst <= 180, `7d (step ${each * 2} ms) its time within three seconds of the true one (worst ${worst} frames)`);
+  ok(falseMarks === 0, `7e (step ${each * 2} ms) no red for a crash that did not happen (${falseMarks})`);
+  ok(wrongStayed === 0, `7f (step ${each * 2} ms) no coming mark stays once its crash has happened (${wrongStayed})`);
+}
+
+// ---- 8: the budget at 320 systems ----
+{
+  const big = ST.newStars(320, 120);
+  ok(big.systems.length >= 320, `8a a sky of 320 systems (${big.systems.length})`);
+  const w = world();
+  w.systems = big.systems;
+  w.count = 320;
+  w.timed = true;
+  P.addFree(w.sb, P.HOLE, at(0, 0, 0), still, 20, 0.5, 0.5, 0);
+  P.addFree(w.sb, P.PLANET, at(80, 0, 0), { x: 0, y: 0.3, z: 0 }, 0.2, 0.2, 0.5, 0);
+  w.sb.touched = true;
+  w.sweep = true;
+  run(w, 600);
+  const ms = w.ms.slice(60);
+  const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
+  const slow = ms.filter((x) => x > 2).length;
+  const slowest = Math.max(...ms);
+  console.log(`   320 systems: mean ${mean.toFixed(3)} ms a frame, slowest ${slowest.toFixed(2)} ms, ${slow} over 2 ms; stride ${w.fs.stride} (asked ${w.fs.strideCost}), a step costs ${w.fs.cost.toFixed(3)} ms, flights ${w.fs.epoch}, lead ${w.fs.k - w.fs.real} steps`);
+  ok(NOTIME || mean <= 0.4, `8b the average frame of foresight at 320 systems is ${mean.toFixed(3)} ms (at most 0.4)`);
+  ok(NOTIME || slow === 0, `8c no single frame over 2 ms (${slow}; the slowest ${slowest.toFixed(2)})`);
+  ok(w.fs.k - w.fs.real > 60, `8d and the copy got ahead of the real world (${w.fs.k - w.fs.real} steps)`);
 }
 
 console.log(`ok: ${held} things held`);
