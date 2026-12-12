@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-setTimeout(() => process.exit(3), 15 * 60_000).unref();
+setTimeout(() => process.exit(3), 60 * 60_000).unref();
 const FROM = path.join(__dirname, '..', 'omega-darkmatter-out');
 const TO = path.join(__dirname, 'darkmatter-plant-out');
 const CHECK = path.join(__dirname, '..', 'check-omega-darkmatter.cjs');
@@ -26,28 +26,30 @@ const PLANTS = [
   { name: 'a roll step all at once', file: DM, from: 'SETTLES.by);', to: '1);' },
   { name: 'a frame drawn twice steps twice', file: DM, from: 'if (at !== own.at)', to: 'if (true)' },
   { name: 'the far light all at once where it is no longer drawn', file: DM, from: 'if (light < FADES && (dealt(', to: 'if (light < 0 && (dealt(' },
-  { name: 'the lens shuts with the ring', file: DM, from: 'not move as it goes.)\n    const e = (0, exports.vaultRing)(view.z);', to: 'not move as it goes.)\n    const e = (0, exports.vaultRing)(view.z) * Math.min(1, ringed * 4);' },
   { name: 'the widest view not gathered', file: DM, from: '(-0.25 + 1.75 * pull -', to: '(0.4 -' },
   { name: 'the far light goes on into a galaxy', file: DM, from: 'const THINS = { from: 12, to: 36 }', to: 'const THINS = { from: 12, to: 460 }' },
-  { name: 'the vaults go on into a galaxy', file: DM, from: 'const SHUTS = { from: 14, to: 30 }', to: 'const SHUTS = { from: 14, to: 460 }' },
   { name: 'the widest far light beside a galaxy', file: DM, from: /\(pixels\[i - 1\] !== 0 && mark\[i - 1\] === 0\)/g, to: 'false' },
   { name: 'the far light stays at POINT B', file: DM, from: 'Math.sqrt(field.outside)', to: '1' },
   { name: 'the sparks run while it is paused', file: SIM, from: 'momentOf(state) / Math.max(1, speed)', to: 'CYCLICAL_CLOCK_REAL++ * 400', also: ['"use strict";', '"use strict"; let CYCLICAL_CLOCK_REAL = 0;'] },
-  { name: 'a vault is not black', file: DM, from: 'blackDisc(pixels, w, h, x, y, e * DISC);', to: '' },
-  { name: 'a vault has no ring', file: DM, from: 'Math.floor(tone * ring * TONES))]);', to: 'Math.floor(tone * 0.1 * TONES))]);' },
-  { name: 'a vault stays where a hole wakes', file: DM, from: 'v.wakes >= 0 && rails.holeMass[v.wakes] > 0', to: 'false' },
-  { name: 'no galaxy in the vault', file: DM, from: /if \(view\.z < GLIMPSE\.from\)/, to: 'if (true)' },
-  { name: 'the galaxy in the vault shows from everywhere', file: DM, from: /const slipped = [^;]*;/, to: 'const slipped = 0;', also: [/const fade = [^;]*;/, 'const fade = 1;'] },
-  { name: 'no black at the end', file: DM, from: /if \(f >= exports\.ENDING\.out\) \{\s*pixels\.fill\(BLACK\);/, to: 'if (f >= exports.ENDING.out) {' },
+  // COSMOLOGY.md C3, C4, C5 (2026-12-12): the vaults are not drawn, the opening never black, the old holes in their colours.
+  { name: 'the sealed vaults drawn', file: DM, from: 'WELLS = { on: false }', to: 'WELLS = { on: true }' },
+  { name: 'a black disc at every heart', file: DM, from: '(d < 5 ? 1.1 * heart : 0)', to: '(d < 4 ? -9 : 0)' },
+  { name: 'today\'s opening floor: black at the bounce', file: DM, from: /const floor = flight < 1 \? \(0, engine_1\.mix\)\(dusk, white, [^:]*:/, to: 'const floor = flight < 1 ? BLACK :' },
+  { name: 'the not-made path shows the floor alone', file: DM, from: 'if (step === 0 || step <= bloomStep[c])', to: 'if (true)' },
+  { name: 'one old hole missing from the infant sky', file: DM, from: '.map((hole) => ({ x: hole.qx, y: hole.qy }));', to: '.map((hole) => ({ x: hole.qx, y: hole.qy })).filter((_, k) => k !== 1);' },
+  { name: 'the rings by the cycle clock', file: DM, from: '((clock / exports.OPENING.rings)', to: '((rails.f * 3.6e6 / exports.OPENING.rings)' },
+  { name: 'the calm rings run', file: DM, from: 'const flow = calm ? 0 :', to: 'const flow = false ? 0 :' },
+  { name: 'the opening in reduced motion: none', file: DM, from: /if \(rails\.f < exports\.OPENING\.gone\)\s*drawOpening\(/, to: 'if (!still && rails.f < exports.OPENING.gone) drawOpening(' },
+  { name: 'the colour stays too long', file: DM, from: 'gone: 0.08', to: 'gone: 0.12' },
+  { name: 'the holes appear in place with no flight', file: DM, from: 'const flight = calm ? 1 :', to: 'const flight = true ? 1 :' },
+  { name: 'the motes and the knot in white', file: DM, from: /const full = holes === null \? \[\] : holes\.inks\.map\(\(k\) => [^;]*;/, to: 'const full = holes === null ? [] : holes.inks.map(() => (0, engine_1.dye)(palette, \'white\'));' },
+  { name: 'the point goes out', file: DM, from: 'pixels[at] = white;', to: '', also: [/pixels\[i\] = ink;\s*return;/, 'return;'] },
   { name: 'the end does not draw in', file: DM, from: 'const fall = FALL[step];', to: 'const fall = 1;' },
-  { name: 'the beat is missed', file: DM, from: 'beat: 0.0008', to: 'beat: 0.00001' },
-  { name: 'no black at the heart of a burst', file: DM, from: /blackDisc\(pixels, w, h, x, y, wide - 0\.9[^;]*;/, to: '' },
-  { name: 'the opening never seals', file: DM, from: 'sealed: 0.042', to: 'sealed: 0.12' },
   { name: 'the opening comes in one colour', file: DM, from: 'inks.push(best);', to: 'inks.push(0);' },
-  { name: 'the opening in reduced motion', file: DM, from: /if \(!still\) \{\s*if \(rails\.f < exports\.OPENING\.sealed\)/, to: 'if (true) { if (rails.f < exports.OPENING.sealed)' },
   { name: 'the ending in reduced motion', file: DM, from: /if \(still\)\s*return;/, to: '' },
-  { name: 'the opening at x1K', file: SIM, from: 'speed > 100', to: 'speed > 1e9' },
-  { name: 'the opening is not made ahead', file: DM, from: /if \(next !== null\)\s*pourOf\(next, exports\.OPENING\.spare\);/, to: '' },
+  { name: 'the pour pops in whole', file: DM, from: 'handover: 36', to: 'handover: 1' },
+  { name: 'calm makes nothing ahead', file: DM, from: /if \(next !== null\)\s*pourOf\(next, still/, to: 'if (next !== null && !still) pourOf(next, still' },
+  { name: 'the opening is not made ahead', file: DM, from: /if \(next !== null\)\s*pourOf\(next, still \? exports\.OPENING\.late : exports\.OPENING\.spare\);/, to: '' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
