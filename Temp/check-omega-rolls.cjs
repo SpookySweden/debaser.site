@@ -39,6 +39,9 @@ for (const [of, what] of [[S.cyclicalEngine, 'web'], [ST.starfieldplusEngine, 'g
   };
 }
 const R = require(path.join(OUT, 'cyclical/road.js'));
+// MAP INTUITIVE N1: HOME's rings, the been-there rings and the edge line are drawn over the web by design, so rule 4 ("the
+// picture is the web's alone") would read them as foreign. They are off here; check-cyclical-map-rings owns them.
+require(path.join(OUT, 'cyclical/map-marks.js')).MAP_MARKS.on = false;
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

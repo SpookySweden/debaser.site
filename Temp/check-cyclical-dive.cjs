@@ -569,7 +569,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
   ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
   const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
-  const wanted = { dwarf: 96, spiral: 224, giant: 320 };
+  // LIVING SKY part 9: a galaxy's systems are one rank order; the first 96 / 224 / 320 are exactly as they were (the SKY dial's 50 shows those), and
+  // a dwarf and a spiral have more dealt last, for RICH (skydial.RICH_SUNS).
+  const wanted = { dwarf: 144, spiral: 320, giant: 320 };
   ok(first.systems.length === wanted[first.structure.kind], `a ${first.structure.kind} has ${wanted[first.structure.kind]} systems (${first.systems.length})`);
   ok(first.span === 8 && other.span === 8, 'a galaxy of its own is eight times the width of THE universe (span 8)');
   {
@@ -1024,10 +1026,12 @@ const rolledOut = (state, values, env, most = 80) => {
     const want = lay(place.stage, place.age);
     const got = O.galaxyValues(state, v);
     ok(state.phase.place.stage === stage, `dot ${dot} at ${f} of the cycle: its galaxy is ${stage}, as its own rails say`);
-    ok(got.holes === want.values.holes && got.systems === want.values.systems && got.glow === want.values.glow, `and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow})`);
+    // SKY (LIVING SKY part 9): the suns shown are the phase's count, up to the galaxy's own (the dial at 50 shows its core, as it always did).
+    const core = require(path.join(OUT, 'starfieldplus/skydial.js')).coreOf(state.galaxy.systems);
+    ok(got.holes === want.values.holes && got.systems === Math.min(want.values.systems, core) && got.glow === want.values.glow,`and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow}; wanted ${want.values.holes}, ${want.values.systems}, ${want.values.glow})`);
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
     if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
-    looks.set(stage, got);
+    looks.set(stage, { ...got, systems: want.values.systems }); // the phase's own count: what is shown is that, up to a galaxy's own suns (different kinds), checked just above
     rolledOut(state, v, env);
   }
   // Young is the brightest of the lit: the most suns and glow, the fewest holes; every later stage further along.
@@ -1609,6 +1613,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+  // And on until the camera is there: short of it, a system with small orbits has every planet inside its sun's pick reach. The
+  // system picked moves with the layout (2026-12-12: LAND #1 with LIVING SKY's loners picks 95, its planets 5 to 16 out).
+  for (let n = 0; n < 200 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
@@ -2535,7 +2542,9 @@ const rolledOut = (state, values, env, most = 80) => {
   for (let seed = 1; seed <= 50; seed += 1) {
     for (const kind of ['dwarf', 'spiral', 'giant']) {
       const b = built(kind, seed);
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
+      // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
+      const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;
