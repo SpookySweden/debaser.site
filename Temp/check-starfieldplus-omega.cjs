@@ -563,7 +563,8 @@ const size = 0.5 + 0.5 * V.size;
     run(state, still, 60 * 10);
     ok(day(state, k, p) > 0.05, `${k}: ... so ten seconds on it is day still`);
     const [minutes, starry] = skyRound(state, k, p);
-    ok(minutes > 7.5 && minutes < 13 && starry > 9.5, `${k}: ... and sunrise to sunrise is about ten minutes (${minutes.toFixed(1)}; the stars go round in ${starry.toFixed(0)})`);
+    // (TURNS T6, 2026-12-11: the world's own day, ten minutes for the middle day of its kind, from half that to 2.5 times.)
+    ok(minutes > 4.5 && minutes < 27 && starry > 9.5, `${k}: ... and sunrise to sunrise is its own day, 5 to 25 minutes (${minutes.toFixed(1)}; the stars go round in ${starry.toFixed(0)})`);
     // Back up: as fast as ever, by day, and kept so.
     ok(roll(state, 'wheel-out', 8, (one) => ST.terrainAway(one) === null), `${k}: and back up`);
     run(state, still, 2);
