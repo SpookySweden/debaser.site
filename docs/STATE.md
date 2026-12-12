@@ -405,6 +405,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
   radii, never in one notch: no notch to 100 radii changes the picture by more than 1.4x. Left: the hand-over to the heart's
   knot at 110 to 190 radii (2.3x a notch, portrait.ts; after grand-land-2). Check: `check-starfieldplus-grand` section 8.
+  SCALE RETAINED (STARFIELD, 87082556 live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a galaxy with no sun
+  lit yet the giant hole's knot and its GRAND look now fade as the view rises, as a lit galaxy's do, instead of the rings
+  going in one frame. Check: `check-omega-scale-retained` (no body changes size but by the zoom, nothing pops). Left: B, the
+  snap turn rolling out from a planet (cyclical/road.ts, with CYCLICAL), and C, a hop between planets that rushes past its sun
+  (roundSun); both print as KNOWN in the check until fixed.
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.
