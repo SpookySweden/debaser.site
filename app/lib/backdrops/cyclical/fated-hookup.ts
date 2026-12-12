@@ -6,7 +6,7 @@ import { CROWD_OF } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, targetWords, whatWords } from './fated';
-import { fallen, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, fatedStep, fatedWeight, heldRail, newFatedLive, redOn, type FatedLive, type FatedSky, type MarksClock } from './fated-live';
+import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, fatedStep, fatedWeight, heldRail, newFatedLive, redOn, type FatedLive, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { STRUCTURE_OF } from './structure';
 
@@ -37,7 +37,7 @@ export const fatedAfter = (galaxy: StarState): void => fatedGuide(FATED_OF.get(g
  * One step of a galaxy's fate: `seed` and `n` its galaxy and cycle, `fate` its dot's (null: a galaxy put in by hand, which has
  * none), `share` the cosmos's moment as a share of its cycle, `home` whether it is HOME.
  */
-export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv): void {
+export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fate | null, home: boolean, share: number, minutes: number, values: Values, env: EngineEnv, going: string | null = null): void {
   if (fate === null) return;
   let live = FATED_OF.get(galaxy);
   if (live === undefined || live.seed !== seed || live.n !== n) {
@@ -49,10 +49,13 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
     FATED_OF.set(galaxy, live);
   }
   const near = CROWD_OF.get(galaxy)?.near;
-  fatedStep(live, fatedSky(galaxy), share, minutes, { near: (k) => near?.has(k) === true, pointer: env.pointer, camera: galaxy.camera, w: galaxy.w, h: galaxy.h, random: env.random });
+  // `going`: the key of the mark X3's flight is on. A FATED mark's flight shows its system, though CROWD looks before the
+  // flight puts the camera there: that system is near (Luke's (b), 2026-12-12).
+  const shown = going === null ? -1 : (live.events.find((e) => `fated:${e.id}` === going)?.system ?? -1);
+  fatedStep(live, fatedSky(galaxy), share, minutes, { near: (k) => k === shown || near?.has(k) === true, pointer: env.pointer, camera: galaxy.camera, w: galaxy.w, h: galaxy.h, random: env.random });
   // F5's drive window: only when the local drive has set it in the sky's thread (absent on the served site).
   const seen = (globalThis as Record<string, unknown>).__debaserFatedSeen;
-  if (typeof seen === 'object' && seen !== null) Object.assign(seen, fatedSeen(live, fatedSky(galaxy), galaxy.camera, galaxy.w, galaxy.h), { visit: galaxy.visit === null ? null : { system: galaxy.visit.system, planet: galaxy.visit.planet } });
+  if (typeof seen === 'object' && seen !== null) Object.assign(seen, fatedSeen(live, fatedSky(galaxy), galaxy.camera, galaxy.w, galaxy.h), { visit: galaxy.visit === null ? null : { system: galaxy.visit.system, planet: galaxy.visit.planet }, near: near === undefined ? [] : [...near.keys()], flown: [...live.flown] });
   // Standing on a world that has fallen into its sun: the visit goes to its sun, as a visit to a destroyed body ends.
   const visit = galaxy.visit;
   if (visit !== null && visit.planet >= 0 && fallen(live, visit.system, visit.planet)) goTo(galaxy, visit.system, values);
@@ -62,6 +65,12 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
 export function fatedPressAt(galaxy: StarState, x: number, y: number): boolean {
   const live = FATED_OF.get(galaxy);
   return live !== undefined && fatedPress(live, fatedSky(galaxy), x, y, galaxy.camera, galaxy.w, galaxy.h);
+}
+
+/** A press on the flying FATED comet: it is taken as a SHIFT press takes a body (Luke, 2026-12-12, "Yes, plain press"). Not on the terrain camera. */
+export function fatedCometPress(galaxy: StarState, x: number, y: number): boolean {
+  const live = FATED_OF.get(galaxy);
+  return live !== undefined && (galaxy.visit?.terrain ?? null) === null && fatedCometAt(live, x, y);
 }
 
 /** Whether a sinking body is in the hand (the galaxy's own step then gets no pointer). */
@@ -93,7 +102,10 @@ export function fatedCandidates(galaxy: StarState, now: number, rate: number, re
     const e = m.event;
     const key = `fated:${e.id}`;
     WORDS.set(key, { what: whatWords(e, sky.systems, m.left <= 0), left: m.left, stopped: m.stopped });
-    out.push({ key, soon: m.left > 0, weight: fatedWeight(e), x: m.x, y: m.y, z: m.z, system: e.system, who: [key, systemKey(e.system)], made: [], t: now + m.left * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
+    // A comet flying on its path is named by its loose body's key, twice, so X3's flight follows the comet itself in, held
+    // still on the screen (Luke's (b), 2026-12-12; midway to its sun it swung round the screen as it came).
+    const comet = fatedCometKey(live, e.id);
+    out.push({ key, soon: m.left > 0, weight: fatedWeight(e), x: m.x, y: m.y, z: m.z, system: e.system, who: comet === null ? [key, systemKey(e.system)] : [comet, comet], made: [], t: now + m.left * rate, words: ['FATED', targetWords(e, sky.systems)], fast: e.fast, outcome: e.kind === 'comet' ? (e.planet < 0 ? 'swallowed' : e.fast ? 'shattered' : 'merged') : e.kind === 'ring' ? 'shattered' : 'swallowed', n: 0 });
   }
   return out;
 }

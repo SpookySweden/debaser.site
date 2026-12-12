@@ -42,6 +42,8 @@ const PLANTS = {
   'loose-not-spared': [LIVE_TS, "live.yours.get(e.id) === true ? STOPPED.spared : STOPPED.stopped", 'STOPPED.stopped'],
   'late-reader-never-meets-it': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      live.flown.add(e.id);'],
   'late-reader-meets-it-beside-target': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      void COMET_LATE;'],
+  'plain-press-misses-comet': [LIVE_TS, '  return Math.hypot(g.body.sx - x, g.body.sy - y) < Math.max(4, g.body.sr + 2);', '  return Math.hypot(g.body.sx - x, g.body.sy - y) < 0;'],
+  'flight-not-on-comet': [LIVE_TS, ' ? null : `f${g.body.id}`;', ' ? null : null;'],
   'press-takes-any-moon': [LIVE_TS, '  for (const b of live.state.bodies.values()) {\n    if (b.gone || sky.sb.how', '  for (const b of [...live.state.bodies.values(), ...live.events.filter((e) => e.kind === \'ring\').map((e) => ({ key: `${e.system}:${e.planet}:${e.moon}`, event: e, system: e.system, planet: e.planet, moon: e.moon, size: 1, gone: false }))]) {\n    if (b.gone || sky.sb.how'],
 };
 const plant = process.env.FATED_LIVE_PLANT;
@@ -200,6 +202,22 @@ for (const [rate, word] of [[0, 'TIME 0'], [1, 'TIME 1'], [-1, 'BACKWARDS'], [40
   ok(tooLate.added === 0 && tooLate.struckAt === null, `F3: come near 5 s before, no comet appears beside its target (${tooLate.added})`);
   const slow = cometRun({ extra: { fast: false } });
   ok(slow.struckAt !== null && slow.w.hooked === 0, 'F3: a slow hit plays its flash without the lumps');
+}
+// Luke, 2026-12-12: a plain press takes a FATED comet (where the sandbox drew it, with a SHIFT press's reach), and X3's flight
+// follows it (its loose body's key while it flies on its path; none for another event, none once it has struck).
+{
+  let seen = null;
+  const run = cometRun({
+    during: (w, s) => {
+      const g = w.live.guided;
+      if (seen !== null || !g || (AT - s) * MINUTES * 60 > 20) return;
+      [g.body.sx, g.body.sy, g.body.sr] = [100, 60, 1];
+      seen = { on: L.fatedCometAt(w.live, 102, 61), off: L.fatedCometAt(w.live, 110, 60), key: L.fatedCometKey(w.live, g.event.id), body: `f${g.body.id}`, other: L.fatedCometKey(w.live, 'x') };
+    },
+  });
+  ok(seen !== null && seen.on && !seen.off, `F3 press: a press 2 cells from the drawn comet is on it, one 10 cells off is not (${seen && `${seen.on} ${seen.off}`})`);
+  ok(seen !== null && seen.key === seen.body && seen.other === null, `F3 follow: the flying comet is named by its loose body's key (${seen && seen.key}), another event's by none`);
+  ok(run.struckAt !== null && !L.fatedCometAt(run.w.live, 100, 60) && L.fatedCometKey(run.w.live, run.e.id) === null, 'F3 press and follow: once it has struck there is no comet to press or follow');
 }
 // Stopped (1): grabbed 20 s before, let go pointing away.
 {

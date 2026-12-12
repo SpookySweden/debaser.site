@@ -254,6 +254,23 @@ export function fatedPress(live: FatedLive, sky: FatedSky, x: number, y: number,
   return true;
 }
 
+/**
+ * Whether a press at (`x`, `y`) lands on the guided comet as the sandbox last drew it, within the reach a SHIFT press has
+ * (`freeUnder`'s). Luke, 2026-12-12, "Yes, plain press": a plain press takes a FATED comet, as it takes a sinking moon or
+ * world; every other body still needs SHIFT, and a press on empty sky still pans.
+ */
+export function fatedCometAt(live: FatedLive, x: number, y: number): boolean {
+  const g = live.guided;
+  if (g === null || g.ended || !g.body.alive || Number.isNaN(g.body.sx)) return false;
+  return Math.hypot(g.body.sx - x, g.body.sy - y) < Math.max(4, g.body.sr + 2);
+}
+
+/** The guided comet's key as CRASH MARKS names a loose body (`f<id>`), while event `id` flies on its path; null otherwise. */
+export function fatedCometKey(live: FatedLive, id: string): string | null {
+  const g = live.guided;
+  return g === null || g.ended || !g.body.alive || g.event.id !== id ? null : `f${g.body.id}`;
+}
+
 /** A place on the screen (cells), null when behind the camera. */
 type Seen = { x: number; y: number } | null;
 const seenOf = (p: Vec, camera: Camera, w: number, h: number): Seen => {

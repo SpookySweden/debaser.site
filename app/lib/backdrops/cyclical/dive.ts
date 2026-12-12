@@ -8,7 +8,7 @@ import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusE
 import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
-import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedHolding, fatedOmega, fatedOut, fatedPressAt } from './fated-hookup';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedHolding, fatedOmega, fatedOut, fatedPressAt } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { HOME_HEART } from './places';
@@ -827,7 +827,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       crowdBefore(crowd, galaxy, gv, heartsOf(galaxy));
     }
     // FATED (F1, F3, F4): the galaxy's own crashes, on the cosmos's moment, before its step.
-    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env);
+    if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
@@ -1471,6 +1471,12 @@ function marksOmega(state: OmegaState): unknown {
   state.cands = cands;
   const go = state.go;
   if (go !== undefined && go.soon) for (const c of cands) if (c.key === go.key) go.t = c.t;
+  // FATED (Luke's (b), 2026-12-12): a FATED mark's flight follows its comet once it flies, glided over to it from where it is.
+  const fatedGo = go?.key.startsWith('fated:') === true ? cands.find((c) => c.key === go?.key) : undefined;
+  if (go !== undefined && fatedGo !== undefined && fatedGo.who[0] !== go.who[0]) {
+    const cam = galaxy.camera;
+    [go.who, go.age, go.from] = [fatedGo.who, 0, { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch }];
+  }
   const shown = showOf(cands, {
     mode,
     now,
@@ -1514,7 +1520,13 @@ export const omegaEngine: Engine<OmegaState> = {
       // Push 5 (D6): a press on a body opens its EDIT card; the press still does what it did (POWERS takes hold, a click follows).
       state.edit = openEdit(state.galaxy, x, y, state.edit ?? null);
       letHeldGo(state);
-      starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move);
+      // FATED (Luke, 2026-12-12): a plain press on the flying comet takes it as SHIFT would; a flight to its mark ends there.
+      const comet = fatedCometPress(state.galaxy, x, y);
+      if (comet && state.go?.key.startsWith('fated:') === true) {
+        state.go = undefined;
+        glideBack(state.galaxy);
+      }
+      starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move === true || comet);
     }
   },
   probe: (state, x, y, values, env) => {

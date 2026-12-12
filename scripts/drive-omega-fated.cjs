@@ -301,6 +301,39 @@ async function film(browser, pick) {
     const red = pick.kind === 'ring' ? { box: null, said: '', kind: '', count: 0 } : await mark();
     if (pick.kind !== 'ring') say(red.kind === 'soon' && /^FATED · IN 0:[34]\d/.test(red.said), `a red mark at the far view, its words: ${red.said || `none of the ${red.count} marks`}`);
     if (pick.kind !== 'ring') await shot('far-red', [red.said]);
+    // Where a press reaches the sky: clear of the edges, the readout and the dock and player bar along the bottom. A comet's
+    // place: where the sandbox last drew it (which its grab reads), failing that where the drive window projects it.
+    const sky = (p) => p !== null && p.x > 140 / CELL && p.x < WIDE / CELL - 20 && p.y > 20 && p.y < 820 / CELL;
+    const on = (c) => (c === null ? null : (c.drawn ?? c.at));
+    // Luke, 2026-12-12 (b): the comet's red mark clicked (X3): the camera flies to it and follows the comet in once it flies.
+    // Its run on the screen measured from then: two looks 80 ms apart, about four times a second, from 36 to 22 s before.
+    if (pick.kind === 'comet') {
+      say(red.box !== null, 'the red mark clicked');
+      if (red.box !== null) await page.mouse.click(red.box.x + red.box.width / 2, red.box.y + red.box.height / 2);
+      await page.mouse.move(60, TALL / 2);
+      await until(36);
+      const pace = [];
+      let looks = 0;
+      while (left() > 22) {
+        looks += 1;
+        const now = await seen();
+        // (What the drive sees each few looks: its system near or not, the comet flown or not, where it is on the screen.)
+        if (looks % 8 === 1) console.log(`       ${left().toFixed(1)} s: ${await scale()}, its system ${(now.near ?? []).includes(pick.event.system) ? 'near' : 'NOT near'}, ${(now.flown ?? []).includes(pick.event.id) ? 'flown' : 'not flown'}, the comet ${now.comet === null ? 'none' : JSON.stringify(on(now.comet))}`);
+        const a = on(now.comet);
+        const t0 = Date.now();
+        await sleep(80);
+        const b = on((await seen()).comet);
+        const t1 = Date.now();
+        if (sky(a) && sky(b)) pace.push((Math.hypot(b.x - a.x, b.y - a.y) * 1000) / (t1 - t0));
+        await sleep(170);
+      }
+      pace.sort((x, y) => x - y);
+      const at = (q) => (pace.length === 0 ? Infinity : pace[Math.min(pace.length - 1, Math.floor(q * pace.length))]);
+      const paceWords = `${pace.length} of ${looks} looks in sight: median ${at(0.5).toFixed(1)}, 95th ${at(0.95).toFixed(1)}, most ${(pace[pace.length - 1] ?? Infinity).toFixed(1)} cells a second (a cell ${CELL} px)`;
+      say(pace.length >= looks * 0.8, `after the click the camera holds the comet in sight as it comes: ${pace.length} of ${looks} looks`);
+      say(at(0.5) <= 15 && at(0.95) <= 30, `and it crosses the screen slowly enough to take by hand: ${paceWords}`);
+      await shot('mark-clicked', [`its red mark clicked: the camera follows the comet in; ${paceWords}`]);
+    }
     // Close: the wheel rolled in over the mark's body until it is landed on (the road lands on what is under the pointer).
     // A mark takes the wheel and the press over it (CanvasBackdrop's `onBare`; reported to CRASH MARKS), so while the hand
     // works here the marks are hidden from the pointer (visibility only: their places are still read), shown again after.
@@ -325,7 +358,8 @@ async function film(browser, pick) {
     const e = pick.event;
     let rolls = 0;
     let past = 0;
-    for (; rolls < 90; rolls += 1) {
+    // (Not for the comet: it is come to by its mark's click, above.)
+    for (; pick.kind !== 'comet' && rolls < 90; rolls += 1) {
       const now = await seen();
       const b = now.bodies.find((x) => x.id === e.id) ?? null;
       const visit = now.visit ?? null;
@@ -347,10 +381,12 @@ async function film(browser, pick) {
       await page.mouse.wheel(0, -100);
       await sleep(320);
     }
-    await sleep(1500);
-    const b0 = await body();
-    console.log(`       rolled in ${rolls} times: ${await scale()}${b0 === null ? '' : `, its system ${b0.whole ? 'whole' : 'NOT whole'}, ${b0.at === null || b0.parent === null ? '-' : Math.round(Math.hypot(b0.at.x - b0.parent.x, b0.at.y - b0.parent.y) * CELL)} px from what it circles`}`);
-    await shot('close-before', [await words()]);
+    if (pick.kind !== 'comet') {
+      await sleep(1500);
+      const b0 = await body();
+      console.log(`       rolled in ${rolls} times: ${await scale()}${b0 === null ? '' : `, its system ${b0.whole ? 'whole' : 'NOT whole'}, ${b0.at === null || b0.parent === null ? '-' : Math.round(Math.hypot(b0.at.x - b0.parent.x, b0.at.y - b0.parent.y) * CELL)} px from what it circles`}`);
+      await shot('close-before', [await words()]);
+    }
     // The hand on a moving body: two looks 80 ms apart give its run on the screen, the hand is put where it will be after the
     // press's own delay (unknown, and slower on SERVER's software drawing: a few delays tried in turn), pressed, and `taken`
     // asked. A miss is let go and tried again (on to `end` seconds before). Too fast (over 150 cells a second): waited out.
@@ -391,41 +427,19 @@ async function film(browser, pick) {
       return null;
     };
     if (pick.kind === 'comet') {
-      // The comet caught by the hand as it comes (the sandbox's own grab), dragged aside, let go. Close in it crosses the
-      // screen in a second or two, so the hand is put a little ahead of it on its way and pressed as it arrives there (not
-      // rolled back out to slow it: out in the PULL-BACK a missed press is a click on nothing, which leaves the visit). Only
-      // where a press reaches the sky: clear of the edges, the readout and the dock and player bar along the bottom.
-      const sky = (p) => p !== null && p.x > 140 / CELL && p.x < WIDE / CELL - 20 && p.y > 20 && p.y < 820 / CELL;
-      // Stood by the planet the comet comes in past the camera, hundreds of cells a second (the first runs); from its
-      // system it crosses a few: the roll stepped back out to the system (the visit kept), and on out until it is in sight.
-      for (let k = 0; k < 12; k += 1) {
-        const now = await seen();
-        if ((await scale()) !== 'PLANET' && sky(now.comet === null ? null : (now.comet.drawn ?? now.comet.at))) break;
-        await page.mouse.move(WIDE / 2, TALL / 3);
-        await page.mouse.wheel(0, 100);
-        await sleep(400);
-        const v = (await seen()).visit;
-        if (v === null || v.system !== pick.event.system) {
-          await page.mouse.wheel(0, -100);
-          await sleep(400);
-          break;
-        }
-      }
-      console.log(`       stepped back out to ${await scale()}, ${left().toFixed(0)} s before`);
-      // (Where the sandbox last drew it, which its grab reads; its place in space as the drive window projects it, failing that.)
-      const on = (c) => (c === null ? null : (c.drawn ?? c.at));
-      // With SHIFT, as any body is moved (Luke, 2026-11-30: a plain press pans; STARFIELDPLUS's `pressSky`).
-      const got = await grab({ where: async () => on((await seen()).comet), ok: sky, shift: true, taken: async () => (await seen()).comet === null, end: 3 });
+      // The comet caught by the hand as it comes (the sandbox's own grab), dragged aside, let go: a PLAIN press (Luke,
+      // 2026-12-12, "Yes, plain press": a FATED comet is taken as a sinking moon is; every other body still needs SHIFT). The
+      // camera is on it from its mark's click; the hand is put a little ahead of it on its way and pressed as it arrives there.
+      const got = await grab({ where: async () => on((await seen()).comet), ok: sky, shift: false, taken: async () => (await seen()).comet === null, end: 3 });
       if (got !== null) {
         for (let k = 1; k <= 8; k += 1) {
           await page.mouse.move(got.p.x + k * 14, got.p.y - k * 10);
           await sleep(60);
         }
-        await shot('comet-grabbed', [`SHIFT and the hand on the comet ${left().toFixed(0)} s before; pulled aside, its guidance ended`]);
+        await shot('comet-grabbed', [`a plain press (no SHIFT) on the comet ${left().toFixed(0)} s before; pulled aside, its guidance ended`]);
         await page.mouse.up();
-        await page.keyboard.up('Shift');
       }
-      say(got !== null, `the comet caught and turned aside: ${got !== null ? 'its guidance ended' : 'never caught'}`);
+      say(got !== null, `a plain press (no SHIFT) takes the comet, and it is turned aside: ${got !== null ? 'its guidance ended' : 'never taken'}`);
     } else if (pick.kind === 'ring') {
       // The sinking moon taken by the hand and pulled back out past its old orbit, then let go.
       // Pressed when the moon is clear of its planet's disc and before it (its orbit seen from the side passes behind).
