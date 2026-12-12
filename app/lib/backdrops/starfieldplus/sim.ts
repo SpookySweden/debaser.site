@@ -45,6 +45,7 @@ import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
+import { wildAt } from './mix';
 import {
   aimCamera,
   makeHoles,
@@ -3140,8 +3141,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const fromSet = (tone: number) => (set === null ? wheel(tone) : set[Math.floor(tone * set.length) % set.length]);
   // R3: an aged galaxy's suns are cooler (undefined age: 1, the heat as it always was).
   const cool = 1 - AGE_COOL * (state.age ?? 0);
-  const sunColour = (heat: number, tone: number) => (bodies === 'sky' ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
-  const planetColour = (tone: number) => (bodies === 'sky' ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
+  // MIX's RAINBOW SYSTEMS (`./mix.ts`): one system in 50 keeps rainbow suns and planets. A sun or planet is asked with its
+  // system's number `k`; without one it is SKY's.
+  const skyFor = (k: number | undefined) => bodies === 'sky' && !(picked === 'mix' && k !== undefined && k >= 0 && k < state.systems.length && wildAt(state, state.systems[k]));
+  const sunColour = (heat: number, tone: number, k?: number) => (skyFor(k) ? dye(palette, SUN_HEAT[Math.min(SUN_HEAT.length - 1, Math.floor(heat * cool * SUN_HEAT.length))]) : fromSet(tone));
+  const planetColour = (tone: number, k?: number) => (skyFor(k) ? dye(palette, PLANET_DYES[Math.floor(tone * PLANET_DYES.length) % PLANET_DYES.length]) : fromSet(tone));
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
   const orbitsShown = num(values, 'orbits') / 100;
@@ -3217,7 +3221,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const look = { camera, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
-    setSources(state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1), hole.x, hole.y, hole.z, radiiOff(dark, 1));
+    setSources(state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
     drawAround(pixels, w, h, look, true, ink);
     drawGrand(pixels, w, h, look, ink);
     drawAround(pixels, w, h, look, false, ink);
@@ -3494,11 +3498,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
       [bentX, bentY] = [bent.x - where.sx, bent.y - where.sy];
       [where.sx, where.sy] = [bent.x, bent.y];
-      if (how !== DWARF) sunArcs(pixels, w, h, camera, bx, by, bz, bent.x, bent.y, bent.spread, sunColour(system.heat, (system.heat * 7.3) % 1), black, gas ? emberOf(k < EMBERS, wave) : 1);
+      if (how !== DWARF) sunArcs(pixels, w, h, camera, bx, by, bz, bent.x, bent.y, bent.spread, sunColour(system.heat, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
     }
     // THE BLOOM: its sun's colour, as the glow of its whole system, whether or not the sun itself is in view (and where a hole bends it to).
     const [aside, above] = [(bentX * depth) / focal, (-bentY * depth) / focal];
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6), system.radius, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6), system.radius, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
     // Behind the camera and not reaching round it, or too far: not drawn.
     if (depth < -system.reach || depth > farSys) {
@@ -3520,7 +3524,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const near = depth <= far;
     if (near && sunInFront && where.sx >= 0 && where.sx < w && where.sy >= 0 && where.sy < h) systemsInView += 1;
     // A sun that went nova is a small white dead one, with nothing left going round it.
-    const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
+    const sunCol = how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k);
     // Far off: a sun is one dot, its planets too small to tell apart; past the old reach, fading on to a distant star's floor.
     const lit = gas ? emberOf(k < EMBERS || k === visiting, wave) : 1;
     const fade = lit * Math.max(least, near ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (depth - far * 0.5) / (far * 0.5))) : farFade(depth / reach));
@@ -3531,7 +3535,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (spark > 0 && how !== DWARF) {
       let biggest = -1;
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
-      signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
+      signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
     }
     const centre = spark > 0 ? mix(sunCol, signature, spark) : sunCol;
     if (!near) {
@@ -3577,7 +3581,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         const gap = Math.hypot(dx, dy);
         if (gap < 1e-6) continue;
         if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
-        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(planet.tone), HALO_LIGHT * fade * halo));
+        farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(planet.tone, k), HALO_LIGHT * fade * halo));
       }
     }
     if (near && sunInFront && drawn < MOST_DRAWN) {
@@ -3661,7 +3665,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const tx = -at.x, ty = -at.y, tz = -at.z;
       const length = Math.hypot(tx, ty, tz) || 1;
       // THE BLOOM: what its sun shines on takes a little of the sun's own colour (never its night).
-      const hue = planetColour(planet.tone);
+      const hue = planetColour(planet.tone, k);
       const col = blooming ? mix(hue, sunCol, SUN_TINT) : hue;
       s.kind[drawn] = 1;
       s.sx[drawn] = where.sx;
@@ -3738,7 +3742,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         if (where.depth < NEAR_PLANE) continue;
         where.sx += bentX;
         where.sy += bentY;
-        const mcol = planetColour(moon.tone * 0.3 + 0.55);
+        const mcol = planetColour(moon.tone * 0.3 + 0.55, k);
         const mx = -(at.x + moonAt.x), my = -(at.y + moonAt.y), mz = -(at.z + moonAt.z);
         const ml = Math.hypot(mx, my, mz) || 1;
         s.kind[drawn] = 2;
@@ -3766,10 +3770,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   if (rush && staged) rushRepeats(state, pixels, count, far, farGround, twinkle, still, (k) => {
     const system = state.systems[k];
-    const sunCol = sb.how[k] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1);
+    const sunCol = sb.how[k] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k);
     let biggest = -1;
     for (let p = 0; p < Math.min(most, system.planets.length); p += 1) if (biggest < 0 || system.planets[p].radius > system.planets[biggest].radius) biggest = p;
-    return sb.how[k] === DWARF ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone));
+    return sb.how[k] === DWARF ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
   });
 
   // What was added (POWERS): suns, planets and black holes, in among the rest.
@@ -3999,7 +4003,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           frame,
           colour: s.colour[n],
           ...(terraHere && terrainNow !== null ? nightLightOf(state, system, palette, terrainNow.face) : {}),
-          sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1),
+          sun: state.sb.how[s.system[n]] === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, s.system[n]),
           airHeight: s.air[n],
           palette,
           clock: state.clock,
@@ -4022,7 +4026,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
       } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
-      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1));
+      if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
       if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
@@ -4104,7 +4108,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   keepGlow(state, values, pixels, airy);
   showFar(farCells, pixels);
-  drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
+  drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
   // never keeps it.
   if (blooming) {

@@ -410,6 +410,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   STARFIELDPLUS's menu and PARTY never offer it.
   A COLOURS someone chose stays theirs (one who had picked RAINBOW, the old default, saved nothing and moves to MIX); THEME ON with
   a theme's inks still sets DYES. Check: `check-starfieldplus-omega` (section 12).
+  MIX's RAINBOW SYSTEMS (TRUE COLOUR, d04c9019, live 2026-12-12; Luke: "one in 50 systems, rainbow and much more common inside
+  black hole vaults"): in MIX one system in 50 keeps RAINBOW suns and planets (picked by its name and mass, `starfieldplus/mix.ts`),
+  one in four in a galaxy inside one of dark matter's sealed vaults (`matterInVault`, darkmatter.ts; dive.ts only asks yes or no).
+  Check: `check-cyclical-mix` (10 plants).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
