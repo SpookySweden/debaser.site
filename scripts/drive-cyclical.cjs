@@ -486,12 +486,13 @@ async function browserDrive(base) {
       assert.ok(now.on && now.strip && !now.frame && !now.settings, `[ SANDBOX ]: the windows put away, the strip shown (${JSON.stringify(now)})`);
       assert.deepEqual(now.clipped, [], `every phase's words read whole in its cell (${JSON.stringify(now.clipped)})`);
       assert.ok(now.label && !now.dock, `the corner label stays, the dock's row goes with the windows (${JSON.stringify(now)})`);
-      assert.equal(now.speed, 'x1', 'from the moment shown, on your own clock at x1');
+      assert.equal(now.speed, '1 HOUR/S', 'from the moment shown, on your own clock at 1 HOUR/S (card 1)');
       await page.locator('[data-sandbox-key="pause"]').click();
       await sleep(300);
       assert.equal((await seen()).paused, 'true', '[ || ] pauses');
       await page.locator('[data-sandbox-key="pause"]').click();
-      await page.locator('[data-sandbox-key="x1K"]').click();
+      const liveAt = Number(await page.locator('[data-sandbox-pace]').getAttribute('data-live-at'));
+      await page.locator('[data-sandbox-pace]').fill(String(liveAt + 3));
       await sleep(300);
       now = await seen();
       assert.ok(now.paused === 'false' && now.speed === 'x1K', `[ > ] runs on, x1K sets the speed (${JSON.stringify(now)})`);
