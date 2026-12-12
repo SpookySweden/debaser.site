@@ -4,7 +4,7 @@ import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
-import { heartBornOf, seedStage, shownSuns } from './cosmology';
+import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
@@ -2397,7 +2397,7 @@ function heartLine(state: CyclicalState, dot: number, home: boolean): string {
   const stage = seedStage(f, born, id, cycle.n);
   if (stage === 'none') return 'NO HEART YET';
   const suns = shownSuns(f, born, id, cycle.n, heart);
-  if (stage === 'rush') return `HEAVY SEED ${heartWords(suns)}`;
+  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
   return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
 }
 
@@ -2451,7 +2451,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   for (let k = 0; k < cycle.holes.length; k += 1) {
     const hole = cycle.holes[k];
     if (rails.holeMass[k] > 0 || seedStage(rails.f, hole.born, hole.id, cycle.n) !== 'rush') continue;
-    if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(shownSuns(rails.f, hole.born, hole.id, cycle.n, 0))}`;
+    if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(seedSuns(hole.id, cycle.n))}`;
   }
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
