@@ -1,7 +1,7 @@
 /*
  * GETTING ABOUT IN OMEGA (CYCLICAL OMEGA's galaxies, `features.omega`; 2026-12-11, what the whole-journey drive found): the
  * wheel stays with the planet followed all the way down; STARFIELDPLUS, frozen, is as it was.
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-omega-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/universe.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-omega-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  * Alone (`node Temp/check-starfieldplus-omega.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder.
  */
 const path = require('node:path');
@@ -15,6 +15,7 @@ const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
 const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 const GR = require(path.join(OUT, 'starfieldplus/grand.js'));
+const CD = require(path.join(OUT, 'cyclical/def.js'));
 /** Every lit dot's distance from the middle of a picture. */
 function* tonesIn2(px, w, h) {
   for (let i = 0; i < px.length; i += 1) if (px[i] !== E.pixel(0, 0, 0)) yield [Math.hypot((i % w) + 0.5 - w / 2, Math.floor(i / w) + 0.5 - h / 2)];
@@ -1090,6 +1091,53 @@ const size = 0.5 + 0.5 * V.size;
   // STARFIELDPLUS, frozen, as it was: steady rolls wait at the planet for a pause.
   const kept = out(frozen, 7, 80);
   ok(kept.went === 'planet', `STARFIELDPLUS, frozen: steady rolls stay at the planet (${kept.went})`);
+}
+
+/* ---- 12. COLOURS MIX (OMEGA's own default; Luke, 2026-12-11: "also yes make colours mix the default"): the suns and planets as
+ * SKY has them, everything else (the galaxy's band and grains, nebulae, far stars, moments, sparks) as RAINBOW */
+{
+  const care = GR.CARE.on;
+  GR.CARE.on = false;
+  const still = envAt(W / 2, H / 2);
+  /** The same galaxy, looked at the same way, drawn in `colours` with `more` over V. */
+  const drawn = (colours, more) => {
+    const values = { ...V, ...more, colours };
+    const state = omega();
+    run(state, still, 30, values);
+    return Uint32Array.from(pixels);
+  };
+  const same = (a, b, where = () => true) => {
+    let [alike, of] = [0, 0];
+    for (let i = 0; i < a.length; i += 1) if (where(i)) [alike, of] = [alike + (a[i] === b[i] ? 1 : 0), of + 1];
+    return { alike, of };
+  };
+  // Only the suns and planets (nothing behind them): MIX is SKY's picture, dot for dot, and not RAINBOW's.
+  const bare = { stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0 };
+  const [bodySky, bodyMix, bodyRainbow] = ['sky', 'mix', 'rainbow'].map((c) => drawn(c, bare));
+  // (Nothing drawn: 0, or black.)
+  const empty = (p) => p === 0 || p === E.pixel(0, 0, 0);
+  const lit = bodySky.filter((p) => !empty(p)).length;
+  const asSky = same(bodyMix, bodySky);
+  const asRainbow = same(bodyMix, bodyRainbow);
+  ok(lit > 200 && asSky.alike === asSky.of, `MIX: the suns and planets as SKY has them (${asSky.of - asSky.alike} dots of ${lit} lit differ)`);
+  ok(asRainbow.alike < asRainbow.of - 100, `MIX: and not as RAINBOW has them (${asRainbow.of - asRainbow.alike} dots differ)`);
+  // The sky behind (band, grains, nebulae, far stars) where no sun or planet is drawn: RAINBOW's, dot for dot.
+  const full = { stars: 400, galaxy: 80, nebulae: 60 };
+  const [fullSky, fullMix, fullRainbow] = ['sky', 'mix', 'rainbow'].map((c) => drawn(c, full));
+  const behind = (i) => empty(bodySky[i]) && empty(bodyRainbow[i]);
+  const skyBehind = same(fullMix, fullRainbow, behind);
+  const differ = same(fullSky, fullRainbow, behind);
+  ok(differ.of - differ.alike > 500, `(SKY and RAINBOW draw the sky behind differently: ${differ.of - differ.alike} dots)`);
+  ok(skyBehind.alike === skyBehind.of, `MIX: the sky behind as RAINBOW has it (${skyBehind.of - skyBehind.alike} of ${skyBehind.of} dots differ)`);
+  // OMEGA comes in MIX (CYCLICAL's knobs over STARFIELDPLUS's); STARFIELDPLUS, frozen, as it came (RAINBOW; SKY before POP).
+  ok(CD.CYCLICAL_DEF.defaults.colours === 'mix', `OMEGA comes in MIX (${CD.CYCLICAL_DEF.defaults.colours})`);
+  ok(D.STARFIELD_PLUS_DEF.defaults.colours === 'rainbow' && D.STARFIELD_PLUS_OLD_DEFAULTS.colours === 'sky', 'STARFIELDPLUS comes as it came');
+  // MIX is OMEGA's alone: frozen STARFIELDPLUS's menu (and so its PARTY) never offers it, and a MIX handed to it is not kept.
+  const menu = (def) => def.knobs.find((knob) => knob.key === 'colours').options.map((option) => option.value).join(' ');
+  ok(menu(CD.CYCLICAL_DEF) === 'sky white dyes warm rainbow mix' && menu(D.STARFIELD_PLUS_DEF) === 'sky white dyes warm rainbow', `MIX in OMEGA's COLOURS only (${menu(CD.CYCLICAL_DEF)} | ${menu(D.STARFIELD_PLUS_DEF)})`);
+  ok(K.parseValues(D.STARFIELD_PLUS_DEF, { colours: 'mix' }).colours === 'rainbow', 'STARFIELDPLUS given MIX keeps its own');
+  ok(K.parseValues(CD.CYCLICAL_DEF, { colours: 'mix' }).colours === 'mix' && K.parseValues(CD.CYCLICAL_DEF, { colours: 'sky' }).colours === 'sky', 'MIX is kept when chosen, and a COLOURS chosen before stays');
+  GR.CARE.on = care;
 }
 
 if (bad.length > 0) {

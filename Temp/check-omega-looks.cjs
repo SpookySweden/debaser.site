@@ -6,7 +6,7 @@
  *
  * Held here:
  *   1. the looks are FROZEN: CLASSIC and UNSEEN are written out in this file too, so a changed default or a slipped value in
- *      looks.ts goes red here (a deliberate change to a look changes both); UNSEEN is CLASSIC but for THEME off, DETAIL HIGH, GRID 4;
+ *      looks.ts goes red here (a deliberate change to a look changes both); UNSEEN is CLASSIC but for THEME off, DETAIL HIGH, GRID 4, COLOURS MIX;
  *   2. every knob of the def is named in both looks and every value is one the knob accepts as it is (parseValues gives it back);
  *   3. pressing a look gives exactly its values (a locked setting stays where it is), and the window draws the pressed look filled
  *      only while the settings match it;
@@ -52,13 +52,14 @@ const CLASSIC = {
   nebulae: 0, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
   mode: 'drift', drift: 76, spin: -40, speed: 55, flybys: 50, warp: 40, reverse: false, steer: false, time: 1, backwards: false, afterglow: 10, press: 'look', pull: 50,
 };
-const UNSEEN = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60 };
+// COLOURS MIX in UNSEEN only (Luke, 2026-12-11: "also yes make colours mix the default"; coordinator-1211, 2026-12-12: CLASSIC keeps RAINBOW).
+const UNSEEN = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' };
 assert.deepEqual(looks.CLASSIC, CLASSIC, 'CLASSIC is frozen: every value as OMEGA came on 2026-12-11');
-assert.deepEqual(looks.UNSEEN, UNSEEN, 'UNSEEN is frozen: CLASSIC but THEME off, DETAIL high, GRID 4, NEBULAE 60');
+assert.deepEqual(looks.UNSEEN, UNSEEN, 'UNSEEN is frozen: CLASSIC but THEME off, DETAIL high, GRID 4, NEBULAE 60, COLOURS MIX');
 assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.id), ['unseen', 'classic'], 'the top bar offers UNSEEN, then CLASSIC');
 assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.label), ['UNSEEN', 'CLASSIC'], 'in those words');
 const differs = Object.keys(UNSEEN).filter((k) => UNSEEN[k] !== CLASSIC[k]).sort();
-assert.deepEqual(differs, ['cell', 'detail', 'nebulae', 'theme'], 'the two looks differ in exactly THEME, DETAIL, GRID and NEBULAE (the grand clouds stay on by default)');
+assert.deepEqual(differs, ['cell', 'colours', 'detail', 'nebulae', 'theme'], 'the two looks differ in exactly THEME, DETAIL, GRID, NEBULAE (the grand clouds stay on by default) and COLOURS');
 // DOT SIZE comes at 4 for someone with nothing saved (Luke, 2026-12-11) while CLASSIC keeps the 3 it was: the looks do not follow the def.
 assert.equal(def.defaults.cell, 4, 'OMEGA comes with GRID 4 for someone with nothing saved');
 // What moved in the def since the looks were frozen is news, not a failure: the looks stay.
@@ -209,9 +210,9 @@ assert.equal(saving.randomDye(() => 0), saving.SAVED_DYES[0].id, 'and the bottom
 assert.equal(saving.cleanName('  my  quiet sky ', 3), 'MY QUIET SKY');
 assert.equal(saving.cleanName('   ', 3), 'SETTING (3)');
 assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
-// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its three.
+// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its four.
 const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: CLASSIC }, { name: 'B', colour: 'coral', values: UNSEEN }], def, looks.CLASSIC);
-assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4 } }], 'an entry is its name, its colour and what is not CLASSIC');
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4, colours: 'mix' } }], 'an entry is its name, its colour and what is not CLASSIC');
 const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.CLASSIC);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
 assert.deepEqual(back[0].values, CLASSIC, 'a saved CLASSIC reads back as CLASSIC');

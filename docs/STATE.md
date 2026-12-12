@@ -351,6 +351,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ~5 s black, and every vault opens in its own colours for about a minute, then seals (`darkmatter.ts`, `DARK.look = 'goo'` brings the grey
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
+  OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
+  a top bar (PICK A LOOK UNSEEN / CLASSIC, THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
+  setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
+  account row as `_saved`, no database change (`cyclical/saved-settings.ts`, `OmegaSaved.tsx`). Looks frozen in `cyclical/looks.ts`; DOT SIZE comes at 4.
+  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in BOTH looks (`check-omega-looks`). Waiting: the SKY dial
+  (LIVING SKY); UNSEEN comes in COLOURS MIX, CLASSIC in RAINBOW (027c8fc1); UNSEEN is not yet the default for new visitors (coordinator's call).
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
@@ -380,8 +386,20 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   glow (it kept only six spans a row and ran the rest together), so the heart's gold no longer steps at the wave's start; the glow is
   a fifth cheaper at the heart (SERVER, 3.5 to 2.8 ms) and is about 2.5 of a heart frame's 22 ms. Check: `check-omega-suns` (88 claims).
   FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
-  any roll of the wheel or drag ends a flight where it is, still following what it flew to. The wheel's own moves are as they were.
-  Check: `check-starfieldplus-omega` (section 10).
+  any roll of the wheel or drag ends a flight where it is, still following what it flew to (fab76175, live 2026-12-11). A steady
+  roll out (notches more than 0.08 s apart) steps out planet, sun, galaxy, a notch's pause at each; a flick still stops at the far
+  zoom; stepping out from a planet keeps its sun where it is drawn and slides it back under the pointer as the roll goes out
+  (DIVE.md rule 2; CYCLICAL's meter, FOLLOW 130 to 0 on the film). Check: `check-starfieldplus-omega` (sections 10, 11).
+  THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
+  galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
+  ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
+  radii, never in one notch: no notch to 100 radii changes the picture by more than 1.4x. Left: the hand-over to the heart's
+  knot at 110 to 190 radii (2.3x a notch, portrait.ts; after grand-land-2). Check: `check-starfieldplus-grand` section 8.
+  COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
+  SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
+  STARFIELDPLUS's menu and PARTY never offer it.
+  A COLOURS someone chose stays theirs (one who had picked RAINBOW, the old default, saved nothing and moves to MIX); THEME ON with
+  a theme's inks still sets DYES. Check: `check-starfieldplus-omega` (section 12).
   SUNS (TERRAIN, 2026-12-11, Luke: "Yes, put them live (Recommended)"): in OMEGA a sun is a solid ball of marble, each its own
   (`starfieldplus/suns.ts`), and its colour blooms over its system and the sky round it (`starfieldplus/bloom.ts`). No flames.
   STARFIELDPLUS for visitors keeps its own. Check: `check-omega-suns`.
