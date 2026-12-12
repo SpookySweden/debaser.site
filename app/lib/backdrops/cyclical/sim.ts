@@ -2177,6 +2177,10 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
       }
     }
   }
+  // None that near, but the pointer on a galaxy the hover names (inside its drawn oval: Luke, 2026-12-12, a giant he pointed at
+  // "just goes black and points to another nearby galaxy"): that one, held where it is drawn, not slid to the pointer.
+  const named = best < 0 && !hole ? hoverDot(state, px, py, env) : -1;
+  if (named >= 0) best = named;
   // (Over the flat map a height changes nothing yet.)
   if (best >= 0) focusDot(state, best);
   else if (!hole) {
@@ -2184,8 +2188,20 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
     const lift = webLiftAt(state.cycle, rails, ux, uy);
     if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
   }
-  root.aim = { dot: best, px, py, at: now, dx: 0, dy: 0 };
+  const off = named >= 0 ? dotAt(state, named, env, root.camTo) : null;
+  root.aim = { dot: best, px, py, at: now, dx: off === null ? 0 : off.x - px, dy: off === null ? 0 : off.y - py };
   return aimedAt(state, env);
+}
+
+/**
+ * The galaxy the hover names at a cell (`probeCyclical`), or -1: from the smudge rung, the one whose drawn oval the cell is in
+ * (on the deep web) or within a smudge's reach of it. A roll that starts there goes to that same galaxy (`aimOf`).
+ */
+export function hoverDot(state: CyclicalState, x: number, y: number, env: EngineEnv): number {
+  const view = viewAt(env.w, env.h, state.root.cam);
+  if (view.z < ZOOM.smudgeFrom) return -1;
+  const deep = isDeep(state.root.cam);
+  return dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);
 }
 
 /** Whether a cell is on one of the cosmos's black holes. */
@@ -2385,8 +2401,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
   if (view.z >= ZOOM.smudgeFrom) {
-    const deep = isDeep(state.root.cam);
-    const dot = dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);
+    const dot = hoverDot(state, x, y, env);
     if (dot >= 0) return galaxyLine(state, dot);
     // As far in as the web goes with nothing there: the nearest, where a roll shows the way to (`dive.ts`).
     const next = view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;

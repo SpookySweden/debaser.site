@@ -2726,6 +2726,8 @@ let drawnLast = 0;
  */
 const farPick = { k: new Int32Array(MOST_SYSTEMS), sx: new Float32Array(MOST_SYSTEMS), sy: new Float32Array(MOST_SYSTEMS), n: 0 };
 export const FAR_PICK = 3;
+/** Where the giant hole was drawn last, in cells (NaN when it was not): read only, for the dive film's HEART scenario. */
+export const heartAt = { x: NaN, y: NaN };
 /** The far stars the last picture drew, as [system, x, y] (for the check). */
 export function farStarsDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
@@ -3390,6 +3392,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // THE HEART (R1207-02): a giant hole is drawn from anywhere in its galaxy, whatever BLACK HOLES says (that only decides
   // whether it bends the sky). Listed with the holes that bend, first, so an orbit's dots in front of it are drawn over it.
   let heartsSeen = 0;
+  heartAt.x = NaN;
+  heartAt.y = NaN;
   for (const hole of state.holes) {
     if (hole.giant !== true || heartsSeen >= MOST_HEARTS) continue;
     if (hole === grandHole) {
@@ -3398,6 +3402,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       grandLens = g.reach;
       if (grandLens < Infinity && (!g.front || g.hx < -grandLens || g.hx > w + grandLens || g.hy < -grandLens || g.hy > h + grandLens)) continue;
       grand.drawn = true;
+      heartAt.x = g.hx;
+      heartAt.y = g.hy;
       lensX.push(g.hx);
       lensY.push(g.hy);
       lensRing.push(Infinity);
