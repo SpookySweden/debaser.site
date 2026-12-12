@@ -328,6 +328,32 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   }
   D.drawDeepField = real.field;
   D.drawAllCompanions = real.companions;
+
+  // The listed dots (placeStand) draw what a placing of every dot draws: a long drag, a roll in and out, a jump elsewhere.
+  const full = L.newLifted();
+  const listed = L.newLifted();
+  const lit = (stand) => {
+    const px = new Uint32Array(w * h);
+    D.drawAllCompanions(px, w, h, stand, (i, zoom) => S.smudgeRadius(zoom, traits[i]) * S.longOf(zoom), () => palette.white, 0);
+    return px;
+  };
+  let [compared, cellsLit, unlike] = [0, 0, 0];
+  let [x, y] = [rails.matterX[stoodAt[0]], rails.matterY[stoodAt[0]]];
+  for (let n = 0; n < 240; n += 1) {
+    if (n === 180) [x, y] = [rails.matterX[stoodAt[3]], rails.matterY[stoodAt[3]]];
+    const z = n < 90 ? 40 : n < 130 ? 40 - (n - 90) * 0.6 : 16 + (n - 130) * 0.4;
+    x += n < 90 ? 6 / z : 1 / z;
+    const view = { w, h, x, y, height: L.heightOf(z, 0), seen: z };
+    D.placeStand(listed, cycle, rails, view);
+    L.placeDots(full, cycle, rails, view, D.COMPANIONS.margin);
+    const [a, b] = [lit(listed), lit(full)];
+    for (let i = 0; i < a.length; i += 1) {
+      if (b[i] !== 0) cellsLit += 1;
+      if (a[i] !== b[i]) unlike += 1;
+    }
+    compared += 1;
+  }
+  must(cellsLit > 500 && unlike === 0, `4. the listed dots draw the same companions as every dot placed (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
   must(tally.field > 100 && tally.companions > 5, `8. the hooked-up engine draws both (${tally.field} field cells and ${tally.companions} companion cells tried, clear of every galaxy)`);
   must(picked.field === 0 && picked.companions === 0, `8. none of them picks anything (${picked.field} field, ${picked.companions} companion cells named a galaxy)`);
   console.log(`  tried ${tally.field} field and ${tally.companions} companion cells; ${picked.field + picked.companions} picked`);

@@ -2,7 +2,7 @@
  * OMEGA GRAND part 4's one hook-up in cyclical/sim.ts (CYCLICAL's to make): `apply(source)` returns sim.ts with it in. The check
  * uses it to test the hooked engine; if sim.ts already imports './deepfield' it is returned as it is.
  */
-const IMPORT = "import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, readWeb, webOf } from './deepfield';\n";
+const IMPORT = "import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';\n";
 
 const PLACED = 'const placed = newLifted();';
 const PLACED_NEW = 'const placed = newLifted();\n/** The galaxies placed again, far past the edges, for their companions (GRAND part 4). */\nconst farPlaced = newLifted();';
@@ -17,7 +17,7 @@ const BLOCK = `  // OMEGA GRAND part 4: the far galaxies behind the web and each
     // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
     if (view.z > COMPANIONS.from / 2) {
       const traits = traitsOf(cycle);
-      placeDots(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen), COMPANIONS.margin);
+      placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen));
       drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
     }
   }

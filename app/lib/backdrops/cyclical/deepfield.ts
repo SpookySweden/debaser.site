@@ -1,5 +1,6 @@
 import { mix } from '../engine';
-import { H, W } from './rails';
+import { H, W, type Cycle, type RailState } from './rails';
+import { baseOf, placeDots, type Lifted, type LiftView } from './lift';
 
 /**
  * CYCLICAL OMEGA's deep field (OMEGA GRAND part 4; Luke, 2026-12-11: "the scale of everything needs to feel much greater"):
@@ -258,7 +259,29 @@ export function drawCompanions(pixels: Uint32Array, w: number, h: number, z: num
   return cells;
 }
 
-/** The galaxies as `lift.ts` places them (`placeDots`, with `COMPANIONS.margin` past the edges). */
+/**
+ * The galaxies that may have a companion in view, listed again after `every` pictures, or once the view has gone far, sunk or
+ * risen (they move slowly): looking through all of them each picture cost 0.2 ms. The list takes in more than is asked
+ * (`wider` of the margin, from `sooner` of the zoom), so none is missing between listings.
+ */
+export const LIST = { every: 30, wider: 1.5, sooner: 0.7 } as const;
+const near = { cycle: null as Cycle | null, w: 0, age: 0, x: 0, y: 0, height: 1, n: 0, dot: new Int32Array(0) };
+
+/** `placeDots` for the companions: the galaxies seen at a zoom that has them, `COMPANIONS.margin` past the edges, from the list. */
+export function placeStand(out: Lifted, cycle: Cycle, rails: RailState, view: LiftView): void {
+  const cells = baseOf(view.w, view.h) / view.height;
+  const moved = Math.hypot(fold(view.x - near.x + W / 2, W) - W / 2, fold(view.y - near.y + H / 2, H) - H / 2) * cells;
+  near.age += 1;
+  if (near.cycle !== cycle || near.w !== view.w || near.age >= LIST.every || moved > COMPANIONS.margin / 4 || Math.abs(view.height / near.height - 1) > 0.08) {
+    placeDots(out, cycle, rails, view, COMPANIONS.margin * LIST.wider, COMPANIONS.from * LIST.sooner);
+    if (near.dot.length < out.dot.length) near.dot = new Int32Array(out.dot.length);
+    near.dot.set(out.dot.subarray(0, out.n));
+    Object.assign(near, { cycle, w: view.w, age: 0, x: view.x, y: view.y, height: view.height, n: out.n });
+  }
+  placeDots(out, cycle, rails, view, COMPANIONS.margin, COMPANIONS.from, near);
+}
+
+/** The galaxies as `lift.ts` places them (`placeStand`: `placeDots` with `COMPANIONS.margin` past the edges). */
 export type Stand = { readonly n: number; readonly dot: ArrayLike<number>; readonly x: ArrayLike<number>; readonly y: ArrayLike<number>; readonly zoom: ArrayLike<number>; readonly light: ArrayLike<number> };
 
 /**

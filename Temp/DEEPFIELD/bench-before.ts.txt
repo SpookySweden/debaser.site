@@ -1,0 +1,224 @@
+import { mix } from '../engine';
+import { H, W } from './rails';
+
+/**
+ * CYCLICAL OMEGA's deep field (OMEGA GRAND part 4; Luke, 2026-12-11: "the scale of everything needs to feel much greater"):
+ * behind the galaxies of the web, the far ones. From zoom 2, single faint cells, thick along the web's threads and thin in its
+ * voids, as many on the screen at every zoom: each doubling of it fades a finer lot in as the coarser one spreads off the edges.
+ * They lie in two sheets that move slower than the web as you drag, so the web has depth. From zoom 24 each galaxy has a few
+ * companions, small smudges about it. None of them can be visited, aimed at or pointed at: this file draws, and answers nothing.
+ *
+ * PORTABLE: pure but for the buffer given and the `Web` kept between frames; seeded, so one place is the same every visit.
+ */
+
+/** From which zoom they show, and when they are all there; about how many on the screen; how fast each sheet moves. */
+export const DEEP = { from: 2, full: 4, count: 1400, paces: [0.85, 0.7] as readonly number[], least: 0.3, more: 1.4, tones: [0.18, 0.28, 0.42] as readonly number[], dashes: 40, evened: 0.7 };
+/** Companions: from which zoom (and when they are all there), how many, how many of its galaxy's own radii off. */
+export const COMPANIONS = { from: 24, full: 30, least: 2, most: 7, near: 3, far: 8, tones: [0.3, 0.5] as readonly number[], /** How far past the screen's edges a galaxy may stand and a companion of it still show. */ margin: 1200 };
+
+/** How thick the web is, square by square, and its colour there: what the far ones' thickness and colour follow. */
+export type Web = { key: string; across: number; down: number; rich: Float32Array; ink: Uint32Array; /** The share of the web the holes have not had, its root: the far ones go out with it. */ light: number };
+const [ACROSS, DOWN] = [96, 48];
+export const newWeb = (): Web => ({ key: '', across: ACROSS, down: DOWN, rich: new Float32Array(ACROSS * DOWN), ink: new Uint32Array(ACROSS * DOWN), light: 0 });
+
+const webs = new WeakMap<object, Web>();
+/** The `Web` kept for one cycle (each of PARALLEL's panes has its own). */
+export function webOf(cycle: object): Web {
+  let web = webs.get(cycle);
+  if (web === undefined) webs.set(cycle, (web = newWeb()));
+  return web;
+}
+
+/** The web's galaxies now: where each is, whether a hole has it, and the colour it is drawn in. */
+export type Dots = { n: number; x: ArrayLike<number>; y: ArrayLike<number>; gone: ArrayLike<number>; colour: (dot: number) => number };
+
+/**
+ * The web read again, when `key` says it has changed (say, the cycle's number and its moment to a four-hundredth). `cast`: the
+ * colour of the province a place is in, if there are provinces; the far ones are half it.
+ */
+export function readWeb(web: Web, key: string, dots: Dots, cast?: (x: number, y: number) => number): void {
+  if (web.key === key) return;
+  web.key = key;
+  const size = ACROSS * DOWN;
+  let count = new Float32Array(size);
+  const [red, green, blue, seen] = [new Float32Array(size), new Float32Array(size), new Float32Array(size), new Float32Array(size)];
+  let [allRed, allGreen, allBlue, all] = [0, 0, 0, 0];
+  for (let n = 0; n < dots.n; n += 1) {
+    if (dots.gone[n] === 1) continue;
+    const at = Math.min(DOWN - 1, Math.max(0, Math.floor((dots.y[n] / H) * DOWN))) * ACROSS + Math.min(ACROSS - 1, Math.max(0, Math.floor((dots.x[n] / W) * ACROSS)));
+    const colour = dots.colour(n);
+    count[at] += 1;
+    seen[at] += 1;
+    red[at] += colour & 255;
+    green[at] += (colour >>> 8) & 255;
+    blue[at] += (colour >>> 16) & 255;
+    allRed += colour & 255;
+    allGreen += (colour >>> 8) & 255;
+    allBlue += (colour >>> 16) & 255;
+    all += 1;
+  }
+  // Smoothed (the universe goes round, both ways), then each square by how many are thinner: half of the web is under a half.
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = new Float32Array(size);
+    for (let y = 0; y < DOWN; y += 1) {
+      for (let x = 0; x < ACROSS; x += 1) {
+        const [before, after] = pass % 2 === 0 ? [y * ACROSS + ((x + ACROSS - 1) % ACROSS), y * ACROSS + ((x + 1) % ACROSS)] : [((y + DOWN - 1) % DOWN) * ACROSS + x, ((y + 1) % DOWN) * ACROSS + x];
+        next[y * ACROSS + x] = (count[before] + 2 * count[y * ACROSS + x] + count[after]) / 4;
+      }
+    }
+    count = next;
+  }
+  let most = 0;
+  for (let at = 0; at < size; at += 1) if (count[at] > most) most = count[at];
+  const ranks = new Float32Array(513);
+  for (let at = 0; at < size; at += 1) ranks[Math.floor((512 * count[at]) / (most || 1))] += 1 / size;
+  for (let n = 0, under = 0; n <= 512; n += 1) {
+    const here = ranks[n];
+    ranks[n] = under + here / 2;
+    under += here;
+  }
+  for (let at = 0; at < size; at += 1) web.rich[at] = ranks[Math.floor((512 * count[at]) / (most || 1))];
+  web.light = dots.n === 0 ? 0 : Math.sqrt(all / dots.n);
+  for (let at = 0; at < size; at += 1) {
+    const [r, g, b, n] = seen[at] > 0 ? [red[at], green[at], blue[at], seen[at]] : [allRed, allGreen, allBlue, Math.max(1, all)];
+    const own = (0xff000000 | (Math.round(b / n) << 16) | (Math.round(g / n) << 8) | Math.round(r / n)) >>> 0;
+    web.ink[at] = cast === undefined ? own : mix(own, cast((((at % ACROSS) + 0.5) / ACROSS) * W, ((Math.floor(at / ACROSS) + 0.5) / DOWN) * H), 0.5);
+  }
+}
+
+/** Thirty-two bits for a place in a sheet. */
+function dealt(a: number, b: number, c: number): number {
+  let v = Math.imul(a ^ 0x2f8a5c31, 0x9e3779b1) ^ Math.imul(b + 0x3c6ef372, 0x85ebca6b) ^ Math.imul(c + 0x1b873593, 0xc2b2ae35);
+  v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d);
+  v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
+  return (v ^ (v >>> 15)) >>> 0;
+}
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const fold = (v: number, span: number): number => v - span * Math.floor(v / span);
+/** How many columns of the first lot's lattice cross the universe (half as many rows): this many make `DEEP.count` on a wide screen. */
+const COLUMNS = 85 * Math.sqrt(DEEP.count / 1400);
+
+/** A view of the cosmos, as `sim.ts`'s `View` has it: cells a unit, the zoom, and the screen's middle. */
+export type DeepView = { readonly s: number; readonly z: number; readonly cx: number; readonly cy: number };
+
+/** What the last drawing did, for the checks. */
+export const DEEP_DREW = { cells: 0 };
+
+/** The far galaxies, over the goo and under everything else. `lit` (0 to 1): how bright they are. */
+export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: DeepView, web: Web, ground: number, lit = 1): void {
+  DEEP_DREW.cells = 0;
+  const { s, z } = view;
+  const light = lit * web.light;
+  const there = clamp01((z - DEEP.from) / (DEEP.full - DEEP.from));
+  if (there <= 0 || light <= 0 || web.key === '') return;
+  // In the thick of the web there are more and in a void fewer, but not so many or so few that the screen is full or bare.
+  let mean = 0;
+  for (let n = 0; n < 25; n += 1) {
+    const [ux, uy] = [fold((view.cx + (((n % 5) - 2) * w) / 5 / s) / W, 1), fold((view.cy + ((Math.floor(n / 5) - 2) * h) / 5 / s) / H, 1)];
+    mean += (DEEP.least + DEEP.more * richAt(web, ux * ACROSS, uy * DOWN)) / 25;
+  }
+  const even = mean ** -DEEP.evened / (DEEP.least + DEEP.more);
+  const top = Math.floor(Math.log2(z));
+  const t = Math.log2(z) - top;
+  for (let sheet = 0; sheet < DEEP.paces.length; sheet += 1) {
+    const pace = DEEP.paces[sheet];
+    // A sheet is the universe at `pace` of its size, and goes round as it does: so it moves at `pace` of the view's movement.
+    const [sw, sh] = [W * pace, H * pace];
+    const [x0, y0] = [view.cx * pace - w / 2 / s, view.cy * pace - h / 2 / s];
+    for (let lot = 0; lot <= top; lot += 1) {
+      // The newest lot comes in as the others thin out, so that there are always as many.
+      const share = lot === top ? (4 ** t - 1) / 3 : 1;
+      const columns = Math.round(pace * COLUMNS * 2 ** lot);
+      const rows = Math.round((pace * COLUMNS * 2 ** lot) / 2);
+      const [px, py] = [sw / columns, sh / rows];
+      const [c1, r1] = [Math.floor((x0 + w / s) / px), Math.floor((y0 + h / s) / py)];
+      for (let row = Math.floor(y0 / py); row <= r1; row += 1) {
+        const ownRow = fold(row, rows);
+        for (let column = Math.floor(x0 / px); column <= c1; column += 1) {
+          const seed = dealt(fold(column, columns), ownRow, lot * 2 + sheet);
+          const x = Math.floor(((column + (seed & 255) / 256) * px - x0) * s);
+          const y = Math.floor(((row + ((seed >>> 8) & 255) / 256) * py - y0) * s);
+          if (x < 0 || x >= w || y < 0 || y >= h) continue;
+          const more = dealt(seed, lot, 7);
+          // Whether it is there: the more of the web there is, the likelier; it fades in, and never blinks.
+          const ux = fold((view.cx + (x - w / 2) / s) / W, 1) * ACROSS;
+          const uy = fold((view.cy + (y - h / 2) / s) / H, 1) * DOWN;
+          const thick = (DEEP.least + DEEP.more * richAt(web, ux, uy)) * even;
+          const shown = Math.min(thick * 1.04 - (more & 1023) / 1024, share * there * 1.04 - ((more >>> 10) & 1023) / 1024) / 0.04;
+          if (shown <= 0) continue;
+          const at = y * w + x;
+          const tone = DEEP.tones[(more >>> 20) % 3] * Math.min(1, shown) * light;
+          const ink = web.ink[Math.min(DOWN - 1, uy | 0) * ACROSS + Math.min(ACROSS - 1, ux | 0)];
+          pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], ink, tone);
+          DEEP_DREW.cells += 1;
+          if ((seed >>> 16) % DEEP.dashes !== 0) continue;
+          // One in forty is a tilted dash.
+          const [x2, y2] = [x + 1, y + ((seed >>> 30) & 1 ? 1 : -1)];
+          if (x2 < w && y2 >= 0 && y2 < h) pixels[y2 * w + x2] = mix(pixels[y2 * w + x2] === 0 ? ground : pixels[y2 * w + x2], ink, tone);
+        }
+      }
+    }
+  }
+}
+
+/** The web's thickness between its squares, 0 to 1. */
+function richAt(web: Web, ux: number, uy: number): number {
+  const [x, y] = [ux - 0.5 + ACROSS, uy - 0.5 + DOWN];
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  const [fx, fy] = [x - ix, y - iy];
+  const [a, b, c, d] = [ix % ACROSS, (ix + 1) % ACROSS, (iy % DOWN) * ACROSS, ((iy + 1) % DOWN) * ACROSS];
+  const low = web.rich[c + a] * (1 - fx) + web.rich[c + b] * fx;
+  return low + (web.rich[d + a] * (1 - fx) + web.rich[d + b] * fx - low) * fy;
+}
+
+/**
+ * One galaxy's companions, before the galaxies are drawn: where it is on the screen, how long its oval is (its long half, in
+ * cells), a number of its own (its place in the web's list) and the colour it is drawn in.
+ */
+export function drawCompanions(pixels: Uint32Array, w: number, h: number, z: number, x: number, y: number, r: number, own: number, colour: number, ground: number, light = 1): number {
+  const there = clamp01((z - COMPANIONS.from) / (COMPANIONS.full - COMPANIONS.from)) * light;
+  if (there <= 0) return 0;
+  const how = COMPANIONS.least + (dealt(own, 1, 99) % (COMPANIONS.most - COMPANIONS.least + 1));
+  let cells = 0;
+  for (let n = 0; n < how; n += 1) {
+    const seed = dealt(own, n, 41);
+    const turn = ((seed & 1023) / 1024) * Math.PI * 2;
+    // The nearer ones the likelier.
+    const k = ((seed >>> 10) & 1023) / 1024;
+    const off = r * (COMPANIONS.near + (COMPANIONS.far - COMPANIONS.near) * k * k);
+    const cx = Math.floor(x + Math.cos(turn) * off);
+    const cy = Math.floor(y + Math.sin(turn) * off * 0.8);
+    // Two, three or four cells of it: a bright one, and what is round it.
+    const size = 2 + ((seed >>> 20) % 3);
+    const side = (seed >>> 24) & 1 ? 1 : -1;
+    for (let m = 0; m < size; m += 1) {
+      const px = cx + (m === 1 || m === 3 ? 1 : 0);
+      const py = cy + (m >= 2 ? side : 0);
+      if (px < 0 || px >= w || py < 0 || py >= h) continue;
+      pixels[py * w + px] = mix(pixels[py * w + px] === 0 ? ground : pixels[py * w + px], colour, COMPANIONS.tones[m === 0 ? 1 : 0] * there);
+      cells += 1;
+    }
+  }
+  return cells;
+}
+
+/** The galaxies as `lift.ts` places them (`placeDots`, with `COMPANIONS.margin` past the edges). */
+export type Stand = { readonly n: number; readonly dot: ArrayLike<number>; readonly x: ArrayLike<number>; readonly y: ArrayLike<number>; readonly zoom: ArrayLike<number>; readonly light: ArrayLike<number> };
+
+/**
+ * Every standing galaxy's companions, before the galaxies are drawn (each galaxy covers its own): from the deep web's placing, so
+ * each is as far in as its galaxy stands and as faded. `size(dot, zoom)` is a galaxy's long half in cells, `colour(dot)` its ink.
+ */
+export function drawAllCompanions(pixels: Uint32Array, w: number, h: number, stand: Stand, size: (dot: number, zoom: number) => number, colour: (dot: number) => number, ground: number, skip = -1): number {
+  let cells = 0;
+  for (let n = 0; n < stand.n; n += 1) {
+    const [dot, zoom, x, y] = [stand.dot[n], stand.zoom[n], stand.x[n], stand.y[n]];
+    const light = Math.min(1, stand.light[n]);
+    if (dot === skip || zoom <= COMPANIONS.from || light <= 0) continue;
+    const r = size(dot, zoom);
+    const reach = r * COMPANIONS.far + 4;
+    if (x < -reach || x >= w + reach || y < -reach || y >= h + reach) continue;
+    cells += drawCompanions(pixels, w, h, zoom, x, y, r, dot, colour(dot), ground, light);
+  }
+  return cells;
+}
