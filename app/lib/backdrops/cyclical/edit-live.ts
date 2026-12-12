@@ -430,7 +430,7 @@ function railEdits(galaxy: StarState, k: number, before: EditState, next: EditSt
 }
 
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
-const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year']);
+const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year', 'round']);
 
 /**
  * Row `key` of the open body set to `value` (the card's own words; `applyEdit` refuses a value the row hasn't got). The first

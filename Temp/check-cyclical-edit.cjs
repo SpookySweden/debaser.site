@@ -583,6 +583,7 @@ const sameNumbers = (a, b, what) => {
     for (const r of card.rows.filter((one) => one.kind === 'choice' || one.kind === 'switch')) {
       for (const [i, option] of r.options.entries()) assert.ok(html.includes(`aria-pressed="${i === r.value}"`) && html.includes(`[ ${option.label} ]`), `6. ${id}: ${r.label} key ${option.label}`);
     }
+    for (const r of card.rows.filter((one) => one.kind === 'key')) assert.ok(html.includes(`>[ ${r.options[0].label} ]<`), `6. ${id}: ${r.label}'s key [ ${r.options[0].label} ]`);
     if (card.rows.some((r) => r.key === 'moons')) assert.ok(html.includes('[ - MOON ]') && html.includes('[ + MOON ]'), `6. ${id}: the moon keys`);
     assert.ok(html.includes('>[ RESET ]<'), `6. ${id}: the RESET key`);
     assert.ok(html.includes('>[ FOLLOW ]<'), `6. ${id}: the FOLLOW key when asked for`);
@@ -834,6 +835,62 @@ const sameNumbers = (a, b, what) => {
     close(len(sub(railPlace(back, T), railPlace(b.orbit, T))), 0, 1e-9, `10. refit(${b.id}): the same place on it`);
   }
   console.log(`10. BODY EDITOR B2: ${refits} planets re-fitted to a sun x1.3 (places and speeds to 1e-9, rails for the new mass, years shorter); x0.4 lets loose only the leaving; a planet x1.3 re-fits its moons, x3 drops them into it; DISTANCE, SPEED re-fit; STRETCH into the sun and past escape go loose; refit exact`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 11. BODY EDITOR B9, `[ ROUND ORBIT ]` (OMEGA-STRUCTURE's BODY-EDITOR.md, MOTION; Universe Sandbox's Auto Orbit): a body
+// stays where it stands and goes round its parent at the speed of a circle there, the way it was going; on its rails, its rail
+// is that circle (STRETCH 0, DISTANCE where it stands, YEAR Kepler's), everything else untouched; a loose body is set going
+// round at that speed and stays loose; a body going round nothing has no ORBIT row.
+{
+  let rounded = 0;
+  for (const k of [0, 1, 4, 7, 12]) {
+    const s0 = stateOf(k);
+    for (const b of s0.bodies.filter((one) => (one.role === 'planet' || one.role === 'moon') && !one.loose && one.orbit !== null && row(s0, one.id, 'stretch').value > 0.02)) {
+      const id = b.id;
+      assert.equal(row(s0, id, 'round').text, 'STRETCHED', `11. ${id} reads STRETCHED (stretch ${row(s0, id, 'stretch').value})`);
+      const s = E.applyEdit(s0, id, 'round', 'round');
+      const now = body(s, id);
+      const parent = body(s, now.parent);
+      const r = sub(now, parent);
+      const v = sub({ x: now.vx, y: now.vy, z: now.vz }, { x: parent.vx, y: parent.vy, z: parent.vz });
+      const was = sub({ x: b.vx, y: b.vy, z: b.vz }, { x: body(s0, b.parent).vx, y: body(s0, b.parent).vy, z: body(s0, b.parent).vz });
+      for (const key of ['x', 'y', 'z']) close(now[key], b[key], 1e-9, `11. ${id}: where it stood (${key})`);
+      close(len(v), Math.sqrt((G * parent.m) / len(r)), 1e-9, `11. ${id}: the speed of a circle there`);
+      close((r.x * v.x + r.y * v.y + r.z * v.z) / (len(r) * len(v)), 0, 1e-9, `11. ${id}: moving square to its parent`);
+      assert.ok(v.x * was.x + v.y * was.y + v.z * was.z > 0, `11. ${id}: the way it was going round`);
+      assert.ok(!now.loose && now.orbit !== null, `11. ${id}: still on its rails`);
+      close(row(s, id, 'stretch').value, 0, 1e-6, `11. ${id}: STRETCH 0`);
+      close(row(s, id, 'distance').value, len(r) * AU_PER_UNIT, 1e-6, `11. ${id}: DISTANCE where it stands`);
+      assert.equal(row(s, id, 'round').text, 'ROUND', `11. ${id} reads ROUND`);
+      const loose = s.bodies.filter((one) => one.loose).map((one) => one.id);
+      assert.deepEqual(loose, [], `11. ${id}: nothing set loose (${loose.join(', ')})`);
+      // A second on: on its new rail, and every other body where its rail puts it.
+      const on = E.stepState(s, 1);
+      const rails = E.stepState(s0, 1);
+      close(len(sub(body(on, id), body(on, now.parent))), len(r), 1e-6, `11. ${id}: a second on, as far out`);
+      for (const other of rails.bodies) if (other.id !== id && other.parent !== id) for (const key of ['x', 'y', 'z']) close(body(on, other.id)[key], other[key], 1e-9, `11. ${id} rounded: ${other.id} ${key} on its rail`);
+      rounded += 1;
+    }
+  }
+  assert.ok(rounded >= 5, `11. at least five stretched bodies rounded (${rounded})`);
+  // A loose body: set going round at a circle's speed, still loose; gravity keeps it about as far out for a while.
+  const s0 = stateOf(0);
+  const free = E.letLoose(s0, 's0p2');
+  const set = E.applyEdit(free, 's0p2', 'round', true);
+  const f = body(set, 's0p2');
+  const sun = body(set, f.parent);
+  const r0 = len(sub(f, sun));
+  close(len(sub({ x: f.vx, y: f.vy, z: f.vz }, { x: sun.vx, y: sun.vy, z: sun.vz })), Math.sqrt((G * sun.m) / r0), 1e-9, '11. a loose body: the speed of a circle there');
+  assert.ok(f.loose, '11. and it stays loose');
+  const later = E.stepState(set, 3);
+  const r3 = len(sub(body(later, 's0p2'), body(later, f.parent)));
+  assert.ok(Math.abs(r3 / r0 - 1) < 0.05, `11. a loose body rounded: as far out 3 s on, within 5% (${(r3 / r0).toFixed(4)})`);
+  // Nothing to go round: no ORBIT row, and the word is refused.
+  assert.equal(row(s0, 's0', 'round'), undefined, '11. a sun going round nothing has no ORBIT row');
+  assert.equal(E.applyEdit(s0, 's0', 'round', 'round'), s0, '11. ROUND ORBIT on it changes nothing');
+  assert.equal(E.applyEdit(s0, 's0p2', 'round', 'square'), s0, '11. a word the key has not got changes nothing');
+  console.log(`11. BODY EDITOR B9: ${rounded} stretched bodies made round where they stood (a circle's speed, square to the parent, the way they went), on rails, STRETCH 0, the rest on theirs; a loose one set round stays loose and as far out; nothing to go round, no key`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
