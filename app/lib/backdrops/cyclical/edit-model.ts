@@ -551,7 +551,8 @@ const EARTH_DENSITY = 5.51;
  * Earths per mass unit for world `b`. The simulation gives a world a mass in step with its size (`MASS_PER_RADIUS`, the pull
  * its moons' rails are made with), so one scale for all read big worlds light and small ones dense whatever they are made of.
  * Each world's own scale makes it, as made, as dense as its material (`DENSITY_OF`); a mass or size edit then moves its density
- * as before. Fixed by its rail (an added body: as added), so a TYPE edit changes neither its mass nor its density.
+ * as before. Fixed by its rail (an added body: as added); a TYPE edit keeps the mass and moves the size so the density is the
+ * new material's.
  */
 function earthsPerMassOf(state: EditState, b: EditBody): number {
   const made = state.rails.find((one) => one.id === b.id) ?? b.made ?? b;
@@ -762,9 +763,21 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
     case 'rings':
       b.rings = value === true || value === 'on' || value === 1;
       break;
-    case 'type':
+    case 'type': {
+      const from = b.type;
       setType(bodies, b, String(value));
+      // A world made of something else keeps its mass (its pull on its moons, so it stays a look edit on the rails) and takes
+      // the new material's density: its size goes with the cube root of the densities, kept inside the SIZE row as a MASS
+      // edit's is (2026-12-12: ICE to METAL read the same density).
+      const dFrom = DENSITY_OF[from];
+      const dTo = DENSITY_OF[b.type];
+      if (b.type !== from && dFrom !== undefined && dTo !== undefined) {
+        const size = rowsOf(state, id).find((r) => r.key === 'radius');
+        const r = b.r * Math.cbrt(dFrom / dTo);
+        b.r = size === undefined ? r : Math.min(Math.max(size.max / UNITS.earthsPerRadius, b.r), Math.max(Math.min(size.min / UNITS.earthsPerRadius, b.r), r));
+      }
       break;
+    }
     case 'speed':
     case 'heading':
     case 'climb': {

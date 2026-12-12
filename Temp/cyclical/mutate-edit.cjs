@@ -75,6 +75,9 @@ const PLANTS = [
   { file: 'model', name: "DENSITY: a world's MASS edit set on the old scale", from: 'number / earthsPerMassOf(state, b);', to: 'number / UNITS.earthsPerMass;' },
   { file: 'model', name: "SPIN: its unit back to 'TURNS/MIN'", from: "'TURNS A MINUTE'", to: "'TURNS/MIN'" },
   { file: 'model', name: 'SPIN: no DAY row', from: "    if (b.spin !== 0) rows.push(worked('day',", to: "    if (false) rows.push(worked('day'," },
+  { file: 'model', name: 'TYPE: a new material leaving the size alone (the density stuck)', from: '      if (b.type !== from && dFrom !== undefined && dTo !== undefined) {', to: '      if (false) {' },
+  { file: 'model', name: 'TYPE: the cube root the wrong way round', from: 'const r = b.r * Math.cbrt(dFrom / dTo);', to: 'const r = b.r * Math.cbrt(dTo / dFrom);' },
+  { file: 'model', name: 'TYPE: the mass moved instead of the size', from: 'const r = b.r * Math.cbrt(dFrom / dTo);', to: 'b.m *= dTo / dFrom;\n        const r = b.r;' },
   { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 
