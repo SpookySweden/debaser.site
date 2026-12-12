@@ -1,0 +1,148 @@
+/**
+ * CYCLICAL OMEGA, card 1: THE SPEED SELECTOR's clock (`sandbox.ts`; I:\DEBASER\sessions\thinkers\GANE\LIFE-LAYER.md §14.1 and
+ * §14.5 card 1). Pure: nothing drawn. (RUNNING measured inside a galaxy: check-cyclical-dive, "card 1".)
+ *
+ * Held here:
+ *   1. 10 real minutes at 1 HOUR/S advance exactly 600 world hours (to 1e-6) at any moment of the cycle, late in it too, with
+ *      a pause and a scrub-free restart between (the fine part: an hour is far below the step today's sim clock can hold);
+ *   2. SANDBOX's one way in (`openSlow`) is your own clock at 1 HOUR/S, anchored at the live moment, and the shared clock
+ *      (the site's background) is left as it was;
+ *   3. the rungs: 1 HOUR/S up to 1 MYR/S in order, each with its words, LIVE's pace moving with the acts;
+ *   4. the moment shown never runs back, and goes the right way: the universe's age grows by the world time run (to a part in
+ *      1e6 where the moment can hold it), through POINT B's stillness at x1 and on into the next cycle;
+ *   5. the other keys keep or leave the pace as they should (a LIVE multiple leaves it, pause and the scrub keep it), and the
+ *      sky reads the clock back whole.
+ *
+ * Compiled fresh on every run:
+ *   npx tsc app/lib/backdrops/cyclical/sandbox.ts --outDir Temp/cyclical-pace-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const OUT = process.env.PACE_OUT || path.join(__dirname, 'cyclical-pace-out');
+const B = require(path.join(OUT, 'cyclical/sandbox.js'));
+const C = require(path.join(OUT, 'cyclical/cycle.js'));
+const K = require(path.join(OUT, 'cyclical/cosmology.js'));
+const { YEAR_S } = require(path.join(OUT, 'shared/time-scale.js'));
+
+const MINUTES = 60;
+const LENGTH = MINUTES * 60_000;
+/** Real time (and the shared moment) at share `f` of cycle 300. */
+const momentOf = (f) => C.CYCLE_EPOCH + 300 * LENGTH + Math.round(f * LENGTH);
+const fOf = (sim) => {
+  const t = (sim - C.CYCLE_EPOCH) / LENGTH;
+  return t - Math.floor(t);
+};
+const ok = (cond, what) => {
+  assert.ok(cond, what);
+  console.log(`ok - ${what}`);
+};
+
+// 1. Exactly 600 world hours in 10 real minutes, wherever in the cycle.
+{
+  const worst = [];
+  for (const f of [0.001, 0.05, 0.3, 0.6, 0.84, 0.9]) {
+    const real = momentOf(f);
+    const open = B.openSlow(B.SHARED, real, MINUTES);
+    const hours = B.worldSince(open, real + 600_000) / 3600;
+    // Paused for a while half way, then on again: the same 600 hours of running.
+    const held = B.togglePause(open, real + 300_000);
+    const again = B.togglePause(held, real + 900_000);
+    const after = B.worldSince(again, real + 1_200_000) / 3600;
+    worst.push(Math.max(Math.abs(hours - 600), Math.abs(after - 600)));
+  }
+  ok(Math.max(...worst) < 1e-6, `10 real minutes at 1 HOUR/S are 600 world hours at every moment tried, late too (out by at most ${Math.max(...worst).toExponential(1)} h)`);
+  // And the moment alone could not have counted them: late in the cycle an hour is below its step.
+  const late = momentOf(0.6);
+  const step = late * Number.EPSILON;
+  const hourOfSim = (3600 / (K.rateAt(0.6) * YEAR_S)) * LENGTH;
+  ok(hourOfSim < step, `(late in the cycle an hour of world time is ${hourOfSim.toExponential(1)} ms of the sim clock, under its step of ${step.toExponential(1)} ms)`);
+}
+
+// 2. The one way in.
+{
+  const real = momentOf(0.62);
+  const open = B.openSlow(B.SHARED, real, MINUTES);
+  ok(open.own && !open.paused && open.pace === B.HOUR_S && open.pace === B.START_PACE, 'SANDBOX opens on your own clock at 1 HOUR/S');
+  ok(B.simNow(open, real) === real && B.worldSince(open, real) === 0, 'anchored at the live moment');
+  ok(B.paceWords(B.askedPace(open, real + 5000, MINUTES)) === '1 HOUR/S' && B.cosmosRate(open, real + 5000, MINUTES) === B.HOUR_S, 'and says 1 HOUR/S');
+  ok(B.simNow(B.SHARED, real + 60_000) === real + 60_000 && B.SHARED.pace === 0 && !B.SHARED.own, 'the shared clock (the background everywhere else) runs on as it was');
+  ok(B.behindWords(open, real + 60_000, MINUTES).endsWith('BEHIND'), `a minute on, the bar says how far behind LIVE you are (${B.behindWords(open, real + 60_000, MINUTES)})`);
+  ok(B.behindWords(B.SHARED, real, MINUTES) === 'LIVE', 'and on the shared clock, LIVE');
+  // Opened partway through a glide back, it opens where the glide has got to.
+  const glide = B.backToNow({ ...open, anchorSim: real - 60_000 }, real, MINUTES);
+  const mid = B.openSlow(glide, real + 1000, MINUTES);
+  ok(mid.anchorSim === B.simNow(glide, real + 1000), 'opened during a glide back, from where the glide is');
+}
+
+// 3. The rungs.
+{
+  const words = B.PACES.map((rung) => rung.word);
+  ok(JSON.stringify(words) === JSON.stringify(['1 HOUR/S', '1 DAY/S', '1 WEEK/S', '1 YEAR/S', '10 YEARS/S', '100 YEARS/S', '1,000 YEARS/S', '1 MYR/S']), `the rungs below LIVE: ${words.join(', ')}`);
+  ok(B.PACES.every((rung, n) => n === 0 || rung.pace > B.PACES[n - 1].pace) && B.PACES.every((rung) => B.paceWords(rung.pace) === rung.word), 'in order, each saying its own words');
+  ok(B.paceWords(2.5 * B.DAY_S) === '2.5 DAYS/S' && B.paceWords(40 * YEAR_S) === '40 YEARS/S', 'and the paces between say theirs');
+  const early = B.livePace(momentOf(0.01), MINUTES);
+  const dawn = B.livePace(momentOf(0.5), MINUTES);
+  ok(early > 0 && dawn > early * 1000, `LIVE's pace moves with the acts (${B.paceWords(early)} early, ${B.paceWords(dawn)} after dawn)`);
+  ok(B.livePace(momentOf(0.9), MINUTES) === 0, "and through POINT B's stillness it is still");
+}
+
+// 4. The moment never runs back, and moves the universe's age as far as the world time run.
+{
+  const yearsOf = (sim) => K.yearsAt(fOf(sim));
+  for (const [f, pace] of [[0.03, B.HOUR_S], [0.15, 1000 * YEAR_S], [0.5, 1e6 * YEAR_S]]) {
+    const real = momentOf(f);
+    const clock = B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, pace, MINUTES);
+    let last = B.simNow(clock, real);
+    let back = 0;
+    for (let s = 1; s <= 60; s += 1) {
+      const now = B.simNow(clock, real + s * 1000);
+      if (now < last) back += 1;
+      last = now;
+    }
+    const ran = (B.worldSince(clock, real + 60_000) / YEAR_S);
+    const aged = yearsOf(last) - yearsOf(B.simNow(clock, real));
+    // Where the moment's step can hold the minute's world time, the age moved by it to a part in 1e6.
+    const holds = ran / K.rateAt(f) * LENGTH > 1e3 * last * Number.EPSILON;
+    ok(back === 0 && (!holds || Math.abs(aged / ran - 1) < 1e-6), `at ${B.paceWords(pace)} from ${f}: never back, ${holds ? `aged ${aged.toPrecision(7)} years for ${ran.toPrecision(7)} run` : 'the minute below the moment\'s step (the fine part carries it)'}`);
+  }
+  // Through POINT B: at 1 MYR/S from just before it, the stillness runs at x1 to the cycle's end, then the next cycle's start.
+  // (10 s before it at that pace: a tenth of a thousandth of the cycle.)
+  const real = momentOf(C.STILL_FROM - 1e-4);
+  const fast = B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, 1e6 * YEAR_S, MINUTES);
+  let last = B.simNow(fast, real);
+  let back = 0;
+  let still = 0;
+  const end = C.CYCLE_EPOCH + 301 * LENGTH;
+  for (let s = 1; s <= 900; s += 1) {
+    const now = B.simNow(fast, real + s * 1000);
+    if (now < last) back += 1;
+    if (fOf(now) >= C.STILL_FROM && now < end && Math.abs(now - last - 1000) < 1e-3) still += 1;
+    last = now;
+  }
+  const into = fOf(last);
+  const crossed = fOf(B.simNow(fast, real)) < C.STILL_FROM && fOf(B.simNow(fast, real + 20_000)) >= C.STILL_FROM;
+  ok(crossed && back === 0 && still > 0 && last > end && into > 0 && into < C.STILL_FROM, `through POINT B at x1 (${still} s of stillness), then on from the next cycle's start (f ${into.toFixed(4)} after 15 minutes)`);
+}
+
+// 5. The other keys.
+{
+  const real = momentOf(0.4);
+  const open = B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, B.DAY_S, MINUTES);
+  const live = B.setSpeed(open, real + 10_000, 1);
+  ok(live.pace === 0 && live.speed === 1 && B.simNow(live, real + 11_000) - B.simNow(live, real + 10_000) === 1000, 'LIVE leaves the pace: x1 of the shared clock, from where you were');
+  const back = B.setPace(live, real + 20_000, B.HOUR_S, MINUTES);
+  ok(back.pace === B.HOUR_S && B.worldSince(back, real + 21_000) === 3600, 'and a rung takes you back to a pace, from there');
+  const scrubbed = B.scrubTo(open, real + 5000, momentOf(0.2));
+  ok(scrubbed.pace === B.DAY_S && B.simNow(scrubbed, real + 5000) === momentOf(0.2) && B.worldSince(scrubbed, real + 6000) === B.DAY_S, 'a scrub keeps the pace, counting again from the moment chosen');
+  const held = B.togglePause(open, real + 7000);
+  ok(held.paused && B.worldSince(held, real + 99_000) === 7 * B.DAY_S && B.simNow(held, real + 99_000) === B.simNow(held, real + 8000), 'paused, the pace clock holds its count and its moment');
+  const sandbox = { on: true, clock: open, tool: 'look' };
+  ok(JSON.stringify(B.readSandboxAction(B.sandboxAction(sandbox))) === JSON.stringify(sandbox), 'the sky reads a pace clock back whole');
+  const odd = B.readSandboxAction(B.sandboxAction({ ...sandbox, clock: { ...open, pace: 1e40, world: -5 } }));
+  ok(odd.clock.pace === B.PACES[B.PACES.length - 1].pace && odd.clock.world === 0, 'and a strange one is made safe');
+  // Long at a pace, the count starts again from the moment shown (the fine part then matters to nobody).
+  const long = B.togglePause(B.setPace(B.openSlow(B.SHARED, real, MINUTES), real, 1e6 * YEAR_S, MINUTES), real + 60_000);
+  ok(long.world === 0 && long.anchorSim === B.simNow(long, real + 60_000), 'after a long run the count starts again from the moment it shows');
+}
+console.log('check-cyclical-pace: all held');

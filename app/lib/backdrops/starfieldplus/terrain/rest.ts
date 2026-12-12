@@ -21,7 +21,19 @@ export type Rest = {
   of: number;
   /** The frames left of a fast move (0 not one): the big screens' samples a little farther apart meanwhile (globe.ts). */
   fast: number;
+  /** TURNS T5: the world's north axis on the screen (its frame's second row) last frame and in the set's view, or null. */
+  axis: number[] | null;
+  setAxis: number[] | null;
 };
+
+/**
+ * TURNS T5 (EDIT, live): how far the world's own axis moved between two frames, in cells. Its own turning leaves the axis
+ * be, so a still world at rest stays at rest; an AXIS dragged (or the facing turned) is a move, and the frame is drawn
+ * whole, never a set taken at one lean and drawn at another.
+ */
+const axisOf = (v: GlobeView): number[] | null => (v.frame === undefined ? null : [v.frame[3], v.frame[4], v.frame[5]]);
+const leaned = (a: number[] | null, b: number[] | null, r: number): number =>
+  a === null || b === null ? (a === b ? 0 : Infinity) : Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * r;
 
 /** The most frames a set is taken over, and how far (in cells) the land may move under the view meanwhile. */
 export const REST_FRAMES = 4;
@@ -61,26 +73,30 @@ export function restStep(ts: TerrainState, seen: object, v: GlobeView, width: nu
   const r = ts.rest;
   const gap = r === undefined ? 0 : v.clock - r.last.clock;
   const same = r !== undefined && r.seen === seen && r.width === width && r.height === height && gap > 0 && gap <= REST_GAP;
-  const moved = same ? apart(r.last, v) : Infinity;
-  if (!same || moved > (v.camera === undefined ? STILL_FRAME : SLOW_FRAME) || apart(r.view, v) > (v.camera === undefined ? STILL_SET : SLOW_SET)) {
+  const axis = axisOf(v);
+  const moved = same ? apart(r.last, v) + leaned(r.axis, axis, v.r) : Infinity;
+  if (!same || moved > (v.camera === undefined ? STILL_FRAME : SLOW_FRAME) || apart(r.view, v) + leaned(r.setAxis, axis, v.r) > (v.camera === undefined ? STILL_SET : SLOW_SET)) {
     const view = held(v);
-    ts.rest = { seen, width, height, view, last: view, still: 0, phase: -1, of: 1, fast: !same ? 0 : moved > FAST ? FAST_FOR : Math.max(0, r.fast - 1) };
+    ts.rest = { seen, width, height, view, last: view, still: 0, phase: -1, of: 1, fast: !same ? 0 : moved > FAST ? FAST_FOR : Math.max(0, r.fast - 1), axis, setAxis: axis };
     return null;
   }
   r.fast = 0;
   const turn = v.camera === undefined ? Math.abs(v.spin - r.last.spin) * v.r : 0;
   r.last = held(v);
+  r.axis = axis;
   r.still += 1;
   // (Another's samples in hand: whole.)
   if (!mine || r.phase < 0 || r.phase + 1 >= r.of) {
     const of = v.camera !== undefined ? REST_FRAMES : Math.min(REST_FRAMES, Math.floor(REST_CELLS / Math.max(1e-6, turn)));
     if (r.still < 3 || of < 2 || !mine) {
       r.view = r.last;
+      r.setAxis = axis;
       r.phase = -1;
       return null;
     }
     // (Where the disc lies to the cell stays as it was: the set drawn and the one taken are laid on the same cells.)
     r.view = { ...r.last, cx: r.view.cx, cy: r.view.cy, r: r.view.r };
+    r.setAxis = axis;
     r.phase = 0;
     r.of = of;
   } else r.phase += 1;
