@@ -1,0 +1,8 @@
+// Puts a new STATE line on top of the STARFIELD-2 hand-over (the = key fault, 2026-12-12).
+const fs = require('fs');
+const f = 'I:/DEBASER/sessions/handovers/starfield-2-handover.md';
+const line =
+  "STATE: working (2026-12-12 ~07:00Z): coordinator-1211 sent GRAND BODY's fault: the = key at the deepest zoom never dives (real browser). CAUSE (sent to coordinator): a code fault, not headless. The + key zoomed about the middle at the web's height (sim.ts actCyclical 'zoom-in' only zoomAbout); since DIVE part 3 (95af889f) 48 is measured from that height, so the press that should dive re-read the zoom from the middle galaxy's (focusDot in aimDot), 48 -> 9.4, no dive; with arrows between presses the camera sank under every galaxy, and the half-screen reach left only the hint (Luke's 12-12 'goes black and points to another nearby galaxy'). Repro Temp/cyclical/eq-repro.cjs (--nopan --wheel --pointer --rounds --trace). FIX UNCOMMITTED on top of 469469b5: sim.ts zoom-in from the smudge rung focuses on the galaxy nearest the middle and zooms about its own cell (held where drawn); keyReach(env) = half the screen's diagonal for the key's pick (sim.ts and dive.ts dotFor). Plain = presses dive on the 19th (was 28), the drive's arrow pattern dives (was never). New dive-check claim (Temp/check-cyclical-dive.cjs after 'between dots the + key dives'): + alone from zoom 1 over the deepest, highest and one-between galaxy dives within ceil(log 48/log 1.25)+3 presses; fix + plant run Temp/cyclical/eq-fix-run.cjs -> eq-fix.log, eq-plant.log. NEXT: commit, push with the 60 Hz web after STARFIELD's light-void sha (rebase onto bde7c7e2+).\n";
+const old = fs.readFileSync(f, 'utf8');
+fs.writeFileSync(f, line + old);
+console.log('ok');

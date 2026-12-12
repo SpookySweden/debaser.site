@@ -289,6 +289,37 @@ const rolledOut = (state, values, env, most = 80) => {
     engine.action(between, 'zoom-in', v, keyEnv);
     ok(between.rung === 'in' && between.dot === nearest, `between dots the + key dives into the dot nearest the middle (${between.dot}, ${nearest})`);
   }
+  // The + key alone from zoom 1, as a visitor presses it (the camera's height the web's, lift 0, not the galaxy's): it reads its zoom
+  // from the galaxy its dive takes, so it dives within a few presses of the deepest zoom over the deepest galaxy, the highest and
+  // one between (coordinator-1211, 2026-12-12: read from the web's height it reached 48 over a deep galaxy still at 9 of its own,
+  // fell back there, and took 27 presses; with the arrows between presses it sank under every galaxy and never dived).
+  {
+    const keyEnv = envOf();
+    const probe = engine.init(keyEnv, v);
+    engine.step(probe, v, keyEnv);
+    const { lift } = require(path.join(OUT, 'cyclical/lift.js')).liftsOf(probe.cosmos.cycle);
+    let [low, high] = [-1, -1];
+    for (let i = 0; i < lift.length; i += 1) {
+      if (probe.cosmos.rails.matterIn[i] === 1) continue;
+      if (low < 0 || lift[i] < lift[low]) low = i;
+      if (high < 0 || lift[i] > lift[high]) high = i;
+    }
+    const most = Math.ceil(Math.log(S.ZOOM.most) / Math.log(S.ZOOM.step)) + 3;
+    for (const [name, at] of [['the deepest', low], ['the highest', high], ['one between', dot]]) {
+      const run = engine.init(keyEnv, v);
+      engine.step(run, v, keyEnv);
+      const { matterX, matterY } = run.cosmos.rails;
+      run.cosmos.root.cam = { x: matterX[at], y: matterY[at], z: 1, lift: 0 };
+      run.cosmos.root.camTo = { ...run.cosmos.root.cam };
+      let presses = 0;
+      for (; presses < 60 && run.rung === 'cosmos'; ) {
+        engine.action(run, 'zoom-in', v, keyEnv);
+        presses += 1;
+        for (let s = 0; s < 6; s += 1) engine.step(run, v, keyEnv);
+      }
+      ok(run.rung !== 'cosmos' && presses <= most, `the + key alone from zoom 1 over ${name} galaxy (lift ${lift[at].toFixed(3)}): dived in ${presses} presses (at most ${most})`);
+    }
+  }
 
   engine.action(state, 'wheel-in', v, env);
   ok(state.rung === 'in' && state.galaxy !== null && state.dot === under, 'over a dot at the deepest zoom the wheel dives into it');

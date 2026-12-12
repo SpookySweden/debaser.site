@@ -2147,6 +2147,12 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
  * whole roll, until the pointer moves more than `AIM.moved` cells or the roll stops for `AIM.hold` ms.
  */
 export const AIM = { reach: 2, moved: 2, hold: 1000 };
+/**
+ * How far from the middle the + key takes a galaxy (cells): any on the screen (to its corners), the nearest the middle. At half a screen, once the
+ * view had come down past the galaxies over a deep one, the few left could all be farther: the key only pointed at one (Luke,
+ * 2026-12-12: "points to another nearby galaxy"; coordinator-1211: the key "never dives").
+ */
+export const keyReach = (env: { readonly w: number; readonly h: number }): number => Math.hypot(env.w, env.h) / 2;
 function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, start: boolean): { x: number; y: number } | null {
   const root = state.root;
   const rails = state.rails;
@@ -2276,7 +2282,18 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
     zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'));
   }
-  else if (action === 'zoom-in') zoomAbout(root, env, ZOOM.step, mid.x, mid.y);
+  else if (action === 'zoom-in') {
+    // The + key has nothing to aim with: from the smudge rung it goes to the galaxy its dive takes (the nearest the middle,
+    // `dotFor`), its zoom read from that galaxy and the galaxy held where it is drawn (as the wheel's aim holds one), so the
+    // deepest zoom it reaches is that galaxy's own and the next press dives. Zoomed about the middle from the web's height, it
+    // reached 48 over a deep galaxy still at 9 of its own, the one first nearest having slid away, and that press fell back
+    // there (coordinator-1211, 2026-12-12: the key "never dives").
+    const middle = viewAt(env.w, env.h, root.cam).z >= ZOOM.smudgeFrom ? dotUnder(state, mid.x, mid.y, env, keyReach(env), true) : -1;
+    if (middle >= 0 && focusDot(state, middle)) {
+      const at = dotAt(state, middle, env, root.camTo);
+      zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] });
+    } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y);
+  }
   else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y);
   else if (action === 'left') step(-0.1, 0);
   else if (action === 'right') step(0.1, 0);
