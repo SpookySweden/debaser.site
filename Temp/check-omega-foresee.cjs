@@ -31,7 +31,10 @@ const PLANTS = {
   'stride-dt-unscaled': ['stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt * stride,', 'stepSandbox(s, L.systems, fs.count, fs.shown, t, fs.dt,'],
   'epoch-never': ['if (fs.real > fs.k || !same(fs, L)) fs.live = false;', 'if (fs.real > fs.k) fs.live = false;'],
   'no-outcome': ['fs.sb.crash = lumpsCrash(() => fs.crowdOn);', 'fs.sb.crash = null;'],
+  // The heart's swallow is told by the quiet copy too (live-step.ts); this plant is on that file, so foresight.ts is loaded as it is.
+  'heart-quiet': null,
 };
+const PLANT_LS = { 'heart-quiet': ['        sb.onCrash?.({ t: Number.NaN, x: b.x, y: b.y, z: b.z, a: { kind: HOLE, m: heart.m', '        if (!quiet) sb.onCrash?.({ t: Number.NaN, x: b.x, y: b.y, z: b.z, a: { kind: HOLE, m: heart.m'] };
 const plant = process.env.FORESEE_PLANT;
 // FORESEE_NOTIME=1 leaves the timing lines out (for working on a loaded machine); the real run never sets it.
 const NOTIME = process.env.FORESEE_NOTIME === "1";
@@ -69,7 +72,7 @@ function loadTs(file, edit) {
 }
 const P = loadTs(path.join(OUT, 'starfieldplus/powers.ts'));
 const ST = loadTs(path.join(OUT, 'starfieldplus/sim.ts'));
-const LS = loadTs(path.join(OUT, 'cyclical/live-step.ts'));
+const LS = loadTs(path.join(OUT, 'cyclical/live-step.ts'), plant ? PLANT_LS[plant] : undefined);
 const CL = loadTs(path.join(OUT, 'cyclical/crash-log.ts'));
 const F = loadTs(path.join(OUT, 'cyclical/foresee.ts'), plant ? PLANTS[plant] : undefined);
 
@@ -93,10 +96,10 @@ const rand = () => 0.5;
 /** A real world: the sandbox with the live stepper, its log, the foresight, and one frame as the engine runs it. */
 function world(opts = {}) {
   const sb = P.newSandbox();
-  sb.stepper = LS.makeLiveStepper({ hearts: [] });
+  sb.stepper = LS.makeLiveStepper({ hearts: opts.hearts || [] });
   sb.mostFree = 400;
   const log = CL.newCrashLog();
-  const w = { sb, log, fs: F.newForesight(), t: 100, frame: 0, looked: [], on: opts.on === true, ms: [], sweep: false, preds: new Map() };
+  const w = { hearts: opts.hearts || [], sb, log, fs: F.newForesight(), t: 100, frame: 0, looked: [], on: opts.on === true, ms: [], sweep: false, preds: new Map() };
   if (w.on) sb.crash = F.lumpsCrash(() => true);
   CL.watchCrashes(log, sb, systems, () => w.t);
   return w;
@@ -115,7 +118,7 @@ function frame(w, clock) {
   if (w.sweep) sweep({ type: 'minor' });
   const t0 = performance.now();
   F.stepForesight(w.fs, {
-    sb: w.sb, systems: sys, count: cnt, shown: SHOWN, pull: PULL, t: w.t, dt: DT * 1, crowdOn: w.on, hearts: [], looked: () => w.looked,
+    sb: w.sb, systems: sys, count: cnt, shown: SHOWN, pull: PULL, t: w.t, dt: DT * 1, crowdOn: w.on, hearts: w.hearts, looked: () => w.looked,
     camera: { x: BASE.x, y: BASE.y, z: BASE.z }, log: w.log, clock: clock || (w.timed ? () => performance.now() : cheap),
   });
   w.ms.push(performance.now() - t0);
@@ -329,6 +332,30 @@ for (const each of [0.5, 1.5]) {
   ok(NOTIME || mean <= 0.4, `8b the average frame of foresight at 320 systems is ${mean.toFixed(3)} ms (at most 0.4)`);
   ok(NOTIME || slow === 0, `8c no single frame over 2 ms (${slow}; the slowest ${slowest.toFixed(2)})`);
   ok(w.fs.k - w.fs.real > 60, `8d and the copy got ahead of the real world (${w.fs.k - w.fs.real} steps)`);
+}
+
+// ---- 9: the heart's swallow is foreseen (a planet falling into the galaxy's heart) ----
+{
+  const heart = { x: BASE.x, y: BASE.y, z: BASE.z, m: 400, r: 5 };
+  const w = world({ hearts: [heart] });
+  P.addFree(w.sb, P.PLANET, at(30, 0, 0), { x: -1.5, y: 0, z: 0 }, 0.2, 0.2, 0.5, 0);
+  w.sb.touched = true;
+  run(w, 1500);
+  const swallows = w.log.records.filter((r) => r.heavy.key === CL.HEART_KEY || r.light.key === CL.HEART_KEY);
+  ok(swallows.length >= 1, `9a the planet is swallowed by the heart (${swallows.length} swallow(s) in the log)`);
+  let missed = 0;
+  let worst = 0;
+  for (const r of swallows) {
+    const key = `x${r.heavy.key}.${r.light.key}`;
+    const pr = w.preds.get(key);
+    if (pr === undefined) {
+      missed += 1;
+      continue;
+    }
+    worst = Math.max(worst, Math.abs(pr.frame - Math.round((r.t - 100) / DT)));
+  }
+  ok(missed === 0, `9b the swallow was marked before it happened (${missed} of ${swallows.length} missed)`);
+  ok(worst <= 1, `9c its time within one step (worst ${worst} frames)`);
 }
 
 console.log(`ok: ${held} things held`);
