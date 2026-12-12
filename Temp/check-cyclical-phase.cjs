@@ -1,7 +1,7 @@
 /**
  * CYCLICAL OMEGA's phase layer (app/lib/backdrops/cyclical/phase-layer.ts, SPEC-starfield-3.md "The phase layer"), held:
  *   1. home is neutral in every stage and at POINT B (deep-equal to own, age undefined, stepped true); homeFollows flips that;
- *   2. unlit is the DARK end (systems min, glow 0, holes min, age undefined); young is the brightest, BRIGHTER than the reader's
+ *   2. unlit is the DARK end (systems its own for C8's blueprint, glow 0, holes min, age undefined); young is the brightest, BRIGHTER than the reader's
  *      own (push 3b: a newborn's systems and glow at their tops, holes fewer), back to the reader's own where the lift runs out
  *      (LIFT_TO); from young on, monotone: holes up, systems, glow, far stars, band and nebulae down, through young -> burning
  *      -> fading -> spent; spent is ash (below the reader's own, holes above it); fading, spent and swallowed in SKY colours;
@@ -92,13 +92,14 @@ for (const own0 of OWNS) {
 for (const own0 of OWNS) {
   const rows = ALL.map((stage) => P.phaseLayer(at(stage), own0).values);
   const num = (v, k) => (typeof v[k] === 'number' ? v[k] : NaN);
-  // unlit is the DARK end: systems min, glow 0, holes min, whatever the reader's own (and no brighter than any other stage)
+  // unlit is the DARK end: systems its own (C8: a dim clump where each sun will be), glow 0, holes min, whatever the reader's own (and no brighter than any other stage)
   const dark = rows[0];
   assert.equal(dark.holes, R.holes.min, 'unlit: holes at the knob minimum (no grown holes)');
-  assert.equal(dark.systems, R.systems.min, 'unlit: systems at the knob minimum');
+  assert.equal(dark.systems, Math.min(R.systems.max, Math.max(R.systems.min, typeof own0.systems === 'number' ? own0.systems : P.RANGES.systems.dflt)), 'unlit: systems the galaxy\'s own (C8 draws every clump), not cut to the minimum');
+  assert.equal(dark.starless, true, 'unlit: starless (the clumps are drawn without suns)');
   assert.equal(dark.glow, R.glow.min, 'unlit: glow at 0');
   for (let i = 1; i < rows.length; i += 1) {
-    assert.ok(num(rows[i], 'systems') >= num(dark, 'systems') && num(rows[i], 'glow') >= num(dark, 'glow') && num(rows[i], 'holes') >= num(dark, 'holes'), `unlit is the dark end (${ALL[i]})`);
+    assert.ok(num(rows[i], 'glow') >= num(dark, 'glow') && num(rows[i], 'holes') >= num(dark, 'holes'), `unlit is the dark end (${ALL[i]})`);
   }
   // young is the brightest, brighter than the reader's own: a newborn's systems and glow at their tops, every dimming knob at
   // least the reader's own, holes no more than the reader's own; the lift is gone where it runs out (LIFT_TO): the reader's own

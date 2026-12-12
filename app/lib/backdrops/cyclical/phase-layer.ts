@@ -3,7 +3,7 @@
  * dive lands in, turned into values laid over the reader's own knob values (as the store's EASED layer lays its values), plus
  * the `age` for STARFIELD's `ageStars` (R3) and whether the galaxy is stepped at all.
  *
- *   `unlit` is the DARK end (SPEC-starfield-3.md: dark-matter threads with no stars yet): systems at the knob's minimum, glow 0,
+ *   `unlit` is the DARK end (SPEC-starfield-3.md: dark-matter threads with no stars yet): systems its own (C8 blueprint), glow 0,
  *   holes at the knob's minimum, few far stars, no band, no nebulae, age undefined (OMEGA's veil, `veil.ts`, shows the cosmos's
  *   own web there). Push 3b (coordinator-1206, 2026-12-07: "the stages are too faint"): `young` is the BRIGHTEST, brighter
  *   than the reader's own: SYSTEMS, GLOW, FAR STARS, the GALAXY band and NEBULAE lifted toward their tops, holes fewer; the lift
@@ -154,7 +154,8 @@ export function phaseLayer(at: PhaseAt, own: Record<string, unknown>, opts?: Pha
   if (at.stage === 'unlit') {
     // the darkest look: dark-matter threads with no stars yet; no grown holes
     values[KEY_HOLES] = RANGES.holes.min;
-    values[KEY_SYSTEMS] = RANGES.systems.min;
+    // `systems` stays the galaxy's own: STARFIELD's C8 blueprint draws a dim clump where each sun will be, so every one shows.
+    values[KEY_SYSTEMS] = laid(KEY_SYSTEMS, ownOf(base, KEY_SYSTEMS));
     values[KEY_GLOW] = RANGES.glow.min;
     for (const key of [KEY_STARS, KEY_BAND, KEY_NEBULAE] as const) values[key] = laid(key, ALL_RANGES[key].min + (ownOf(base, key) - ALL_RANGES[key].min) * DARK[key]);
     return { values, age, stepped: at.pointB !== true };

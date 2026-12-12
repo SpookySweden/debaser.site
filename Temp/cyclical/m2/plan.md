@@ -32,3 +32,5 @@ DEEPFIELD (LIVING SKY 20:5xZ): deepfield.ts on main 5befc80b; DO NOT apply the h
 
 DEEPFIELD GO (LIVING SKY ~21:05Z): live 5cc312a8, apply I:\DEBASER\sessions\handovers\omega-grand-deepfield-hookup.patch (calls placeStand) + take deepfield.ts off WAITING_WIRING in Temp/check-structure.cjs. Their cost: field 0.11-0.17 ms; whole picture +0.20-0.22 ms at 16-48 (coordinator wanted < 0.2: time my own frame at 48 with/without and say). AFTER card 1 push (drive running; no file edits under a live dev server).
 scale-retained red on main: facing turns 99.7 deg in one frame (flight to system 83 frame 26) = the T1 first-frame snap item.
+
+C8 ASKS from STARFIELD (~22:00Z), after card 1, one small push: (1) phase-layer.ts unlit branch: keep `systems` at the galaxy own value (not RANGES.systems.min) + header line 6 + check-omega-phase unlit claim; (2) heart pull scales with heart: keepHearts (hearts.ts, m = heartMass(r)) x heart from phase values at dive.ts:805 and :1000 calls; heart 0 = no pull; hole.r untouched. Plants: unlit systems back to 20; pull at full while heart 0. Send STARFIELD the sha.
