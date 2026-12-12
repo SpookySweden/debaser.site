@@ -166,7 +166,8 @@ ok(I >= 0, `a galaxy to click (${I})`);
   const ys = on.map((c) => c[1]);
   const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
   const half = (Math.max(...xs) - Math.min(...xs)) / 2;
-  const r = Math.round(MM.ringRadius(cosmos, I, MM.BRACKET.gap));
+  // (Its drawn size, or twice its shortest arm for a small one: each side's middle open.)
+  const r = Math.max(Math.round(MM.ringRadius(cosmos, I, MM.BRACKET.gap)), 2 * MM.BRACKET.least);
   ok(on.length >= 12 && Math.hypot(mid.x - at.x, mid.y - at.y) <= 1.5 && Math.abs(half - r) <= 1, `pointing at it: a bracket of ${on.length} dots, centred ${Math.hypot(mid.x - at.x, mid.y - at.y).toFixed(2)} cells from it, half-side ${half} (its drawn size ${r})`);
   // A cell no galaxy is meant at.
   let empty = null;

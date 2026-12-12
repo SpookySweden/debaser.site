@@ -32,7 +32,7 @@ const PLANTS = {
   // The edge line as short as the first strip's.
   'edge-line-short': ['exports.EDGE = { inset: 2, long: 27 };', 'exports.EDGE = { inset: 2, long: 9 };'],
   // A visited galaxy wearing a ring again, its ticks kept (it read as a second HOME).
-  'visited-ring': ['corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, Math.max(exports.TICK.least, Math.round(r * 2 * exports.TICK.arm)), visitedInk, ground);', 'ring(pixels, w, h, p.x, p.y, r, visitedInk, ground); corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, Math.max(exports.TICK.least, Math.round(r * 2 * exports.TICK.arm)), visitedInk, ground);'],
+  'visited-ring': ['corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, exports.TICK.arm, visitedInk, ground);', 'ring(pixels, w, h, p.x, p.y, r, visitedInk, ground); corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, exports.TICK.arm, visitedInk, ground);'],
   // HOME's rings without its word.
   'no-home-word': ['if (word !== null)', 'if (word === 0)'],
   'edge-line-from-middle': ['const x = Math.floor(edge.x - edge.ux * k);\n        const y = Math.floor(edge.y - edge.uy * k);', 'const x = Math.floor(w / 2 + edge.uy * k);\n        const y = Math.floor(h / 2 + edge.ux * k);'],
@@ -226,7 +226,7 @@ for (let i = 0; i < n; i += 1) {
 /** A visited galaxy's mark: how many of its four corners are ticked, and how many cells of its ink lie on a ring's sides. */
 const markAround = (i) => {
   const p = S.dotAt(cosmos, i, env);
-  const r = Math.round(MM.ringRadius(cosmos, i, MM.RING.visited));
+  const r = Math.max(MM.TICK.side, Math.round(MM.ringRadius(cosmos, i, MM.RING.visited)));
   const [cx, cy] = [Math.round(p.x), Math.round(p.y)];
   const ink = inks().visited;
   const at = (x, y) => x >= 0 && x < w && y >= 0 && y < h && px[y * w + x] === ink;

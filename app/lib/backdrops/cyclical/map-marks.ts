@@ -27,17 +27,21 @@ export const MAP_MARKS = { on: true };
  * How far toward moon-ink from the ground: HOME's rings, a visited galaxy's ring, HOME's edge line (the coordinator, judging the
  * strip: "full moon-ink", "at full ink"; a hair short of it, so each mark keeps a colour of its own for the checks to find).
  */
-export const MARK_INK = { home: 0.98, visited: 0.45, edge: 0.96, bracket: 0.9 };
-/** MAP INTUITIVE N2's bracket: its square's half-side this many cells outside the galaxy's oval and halo; each corner's arm a share of the side (at least 2 cells). */
-export const BRACKET = { gap: 2, arm: 0.35, least: 2 };
+export const MARK_INK = { home: 0.98, visited: 0.7, edge: 0.96, bracket: 0.9 };
+/** MAP INTUITIVE N2's bracket: its square's half-side this many cells outside the galaxy's oval and halo; each corner's arm a share of the side (at least 8 cells, 5 dots: longer than a visited galaxy's ticks); the square at least twice that across, so each side's middle stays open. */
+export const BRACKET = { gap: 2, arm: 0.35, least: 8 };
 /** HOME's rings: the inner this many cells outside its oval, the outer this many more; a visited ring's gap. */
 export const RING = { home: 2, apart: 2, visited: 2, least: 3 };
 /** Under this zoom HOME's outer ring's dots are 2 cells across, so it reads in the far web's grain. */
 export const BOLD_UNDER = 8;
 /** Ground this bright (0 to 255) under or beside a ring's dot gets a dark edge of the background's ink round the dot. */
 export const BRIGHT = 96;
-/** A visited galaxy's corner ticks: each arm this share of the square's side (at least `least` cells, every other cell lit). */
-export const TICK = { arm: 0.12, least: 2 };
+/**
+ * A visited galaxy's corner ticks: each arm this many cells, every other one lit (4 dots), at any size: shorter than N2's
+ * bracket's (at least BRACKET.least, 5 dots) and dimmer (the coordinator, 2026-12-12: "I can't find the visited ticks at all
+ * at 0.45 ink in that busy ground ... raise the ticks to about 0.7 ink; make the arms 4-5 dots long").
+ */
+export const TICK = { arm: 6, side: 12 };
 /** HOME's word: what it says, and its gap in cells from the outer ring. */
 export const HOME_WORD = { text: 'HOME', gap: 2 };
 /** HOME's edge line: cells in from the edge it starts at, and how long it is. */
@@ -152,9 +156,10 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
   for (const i of visitedDotsOf(state)) {
     if (state.rails.matterIn[i] === 1) continue;
     const p = dotAt(state, i, env);
-    const r = Math.round(ringRadius(state, i, RING.visited));
+    // (Its square at least twice an arm across the half-side, so the middle of each side stays open: a bracket, not a box.)
+    const r = Math.max(TICK.side, Math.round(ringRadius(state, i, RING.visited)));
     if (p.x < -r || p.y < -r || p.x > w + r || p.y > h + r) continue;
-    corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, Math.max(TICK.least, Math.round(r * 2 * TICK.arm)), visitedInk, ground);
+    corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, TICK.arm, visitedInk, ground);
   }
   const home = homeDotOf(state.cycle);
   const edge = homeEdge(state, env);
@@ -201,8 +206,9 @@ export function drawGoBracket(state: CyclicalState, pixels: Uint32Array, palette
   if (i < 0 || state.rails.matterIn[i] === 1) return;
   const { w, h } = env;
   const at = dotAt(state, i, env);
-  const r = Math.round(ringRadius(state, i, BRACKET.gap));
-  const arm = Math.max(BRACKET.least, Math.round(r * 2 * BRACKET.arm));
+  const r0 = Math.round(ringRadius(state, i, BRACKET.gap));
+  const arm = Math.max(BRACKET.least, Math.round(r0 * 2 * BRACKET.arm));
+  const r = Math.max(r0, 2 * BRACKET.least);
   const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   corners(pixels, w, h, Math.round(at.x), Math.round(at.y), r, arm, mix(ground, dye(palette, 'moon-ink'), MARK_INK.bracket), ground);
 }
