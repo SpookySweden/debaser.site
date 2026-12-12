@@ -4,6 +4,7 @@ import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHO
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
 import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
+import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /**
  * CYCLICAL OMEGA's EDIT inside a galaxy (SPEC-starfield-3 push 5, Luke's D6: "make sure that like in universe sandbox 2 you
@@ -72,70 +73,64 @@ const cardMassOf = (f: Free, moon = false): number => (f.kind !== PLANET ? f.m :
  * it (a moon going the planet's way stays only inside about half), so one drifted off and one fell in. Now, each substep,
  * a moon is pulled toward its own planet by the rest of the card's mass (card mass less sky weight), half before the sky's
  * own step and half after (`dive.ts`'s stepper), so the moons keep the speed and the place they had on their rails. Only
- * moons feel the extra; the planet pulls everything else, and is pulled back, by its sky weight. Each system taken off its
- * rails is listed under its sandbox until its `[ RESET ]`.
+ * moons feel the extra; the planet pulls everything else, and is pulled back, by its sky weight. Each moon of a system taken
+ * off its rails is linked to its planet and its system (`moon-links.ts`) until its `[ RESET ]` takes it away; a saved scene
+ * keeps the links, so a loaded one holds its moons the same.
  */
-const HOLDING = new WeakMap<Sandbox, Set<EditLive>>();
 /** Softening of the hold's pull (live-step's own, 0.05): a moon passing through its planet is not flung. */
 const HOLD_SOFT2 = 0.05 * 0.05;
 
 export function holdMoons(sb: Sandbox, h: number): void {
-  const lives = HOLDING.get(sb);
-  if (lives === undefined) return;
-  for (const live of lives) {
-    if (!live.taken) continue;
-    for (const b of live.es.bodies) {
-      if (b.role !== 'moon' || !b.parent) continue;
-      const f = live.bound.get(b.id);
-      const pf = live.bound.get(b.parent);
-      if (f === undefined || pf === undefined || !f.alive || !pf.alive || pf.kind !== PLANET || f.kind !== PLANET) continue;
-      if (sb.grab !== null && sb.grab.body === f) continue;
-      const extra = cardMassOf(pf) - pf.m;
-      if (!(extra > 0)) continue;
-      const dx = pf.x - f.x;
-      const dy = pf.y - f.y;
-      const dz = pf.z - f.z;
-      const r2 = dx * dx + dy * dy + dz * dz + HOLD_SOFT2;
-      const a = ((G * extra) / (r2 * Math.sqrt(r2))) * h;
-      f.vx += dx * a;
-      f.vy += dy * a;
-      f.vz += dz * a;
-      // Moons of one planet do not pull each other (as on their rails): against the hold, their own weights are a pull of 6%
-      // at a pass, enough to stretch their rounds until two meet (system 93's met at step 58). The sky's pull between them
-      // (live-step's, softened the same) is taken back here.
-      for (const s of live.es.bodies) {
-        if (s === b || s.role !== 'moon' || s.parent !== b.parent) continue;
-        const g = live.bound.get(s.id);
-        if (g === undefined || !g.alive) continue;
-        const sx = g.x - f.x;
-        const sy = g.y - f.y;
-        const sz = g.z - f.z;
-        const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
-        const back = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
-        f.vx -= sx * back;
-        f.vy -= sy * back;
-        f.vz -= sz * back;
-      }
-      // Nor does their system's sun pull a moon off its planet: what the sun pulls a moon more or less than it pulls the
-      // planet (its stretch) is taken back, so the planet and its moons go round the sun as one, as on their rails. Without it
-      // a planet on a stretched path, nearing its sun (system 93's from 6.8 to 3.9), loses its outer moon to its own pull.
-      for (const s of live.es.bodies) {
-        const g = live.bound.get(s.id);
-        if (g === undefined || !g.alive || g.kind !== SUN) continue;
-        const sx = g.x - f.x;
-        const sy = g.y - f.y;
-        const sz = g.z - f.z;
-        const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
-        const onMoon = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
-        const px = g.x - pf.x;
-        const py = g.y - pf.y;
-        const pz = g.z - pf.z;
-        const p2 = px * px + py * py + pz * pz + HOLD_SOFT2;
-        const onPlanet = ((G * g.m) / (p2 * Math.sqrt(p2))) * h;
-        f.vx -= sx * onMoon - px * onPlanet;
-        f.vy -= sy * onMoon - py * onPlanet;
-        f.vz -= sz * onMoon - pz * onPlanet;
-      }
+  const moons = heldMoons(sb);
+  if (moons === undefined) return;
+  for (const f of moons) {
+    const link = moonLinkOf(f);
+    if (link === undefined) continue;
+    const pf = link.planet;
+    if (!f.alive || !pf.alive || pf.kind !== PLANET || f.kind !== PLANET) continue;
+    if (sb.grab !== null && sb.grab.body === f) continue;
+    const extra = cardMassOf(pf) - pf.m;
+    if (!(extra > 0)) continue;
+    const dx = pf.x - f.x;
+    const dy = pf.y - f.y;
+    const dz = pf.z - f.z;
+    const r2 = dx * dx + dy * dy + dz * dz + HOLD_SOFT2;
+    const a = ((G * extra) / (r2 * Math.sqrt(r2))) * h;
+    f.vx += dx * a;
+    f.vy += dy * a;
+    f.vz += dz * a;
+    // Moons of one planet do not pull each other (as on their rails): against the hold, their own weights are a pull of 6%
+    // at a pass, enough to stretch their rounds until two meet (system 93's met at step 58). The sky's pull between them
+    // (live-step's, softened the same) is taken back here.
+    for (const g of link.system) {
+      if (g === f || !g.alive || moonLinkOf(g)?.planet !== pf) continue;
+      const sx = g.x - f.x;
+      const sy = g.y - f.y;
+      const sz = g.z - f.z;
+      const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
+      const back = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
+      f.vx -= sx * back;
+      f.vy -= sy * back;
+      f.vz -= sz * back;
+    }
+    // Nor does their system's sun pull a moon off its planet: what the sun pulls a moon more or less than it pulls the
+    // planet (its stretch) is taken back, so the planet and its moons go round the sun as one, as on their rails. Without it
+    // a planet on a stretched path, nearing its sun (system 93's from 6.8 to 3.9), loses its outer moon to its own pull.
+    for (const g of link.system) {
+      if (!g.alive || g.kind !== SUN) continue;
+      const sx = g.x - f.x;
+      const sy = g.y - f.y;
+      const sz = g.z - f.z;
+      const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
+      const onMoon = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
+      const px = g.x - pf.x;
+      const py = g.y - pf.y;
+      const pz = g.z - pf.z;
+      const p2 = px * px + py * py + pz * pz + HOLD_SOFT2;
+      const onPlanet = ((G * g.m) / (p2 * Math.sqrt(p2))) * h;
+      f.vx -= sx * onMoon - px * onPlanet;
+      f.vy -= sy * onMoon - py * onPlanet;
+      f.vz -= sz * onMoon - pz * onPlanet;
     }
   }
 }
@@ -280,7 +275,12 @@ function take(live: EditLive, galaxy: StarState): void {
   sb.touched = true;
   for (const b of live.es.bodies) put(live, galaxy, b, { x: here.x + b.x, y: here.y + b.y, z: here.z + b.z }, { x: vx + b.vx, y: vy + b.vy, z: vz + b.vz });
   // A moon keeps its speed round its planet: its planet holds it with the moon-holding mass it was made for (`holdMoons`).
-  HOLDING.set(sb, (HOLDING.get(sb) ?? new Set()).add(live));
+  const bodies = [...live.bound.values()];
+  for (const b of live.es.bodies) {
+    const f = b.role === 'moon' && b.parent ? live.bound.get(b.id) : undefined;
+    const planet = b.parent ? live.bound.get(b.parent) : undefined;
+    if (f !== undefined && planet !== undefined) linkMoon(sb, f, { planet, system: bodies, k });
+  }
   live.taken = true;
   // BODY EDITOR F1: the camera held on the planet the visit was on (it was drawn up close), else on the sun.
   const visit = galaxy.visit;
@@ -469,7 +469,6 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   }
   for (const f of live.bound.values()) f.alive = false;
   live.bound.clear();
-  HOLDING.get(sb)?.delete(live);
   live.hold = null;
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;

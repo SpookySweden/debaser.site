@@ -34,9 +34,9 @@ const PLANTS = {
   // A planet's own moons felt with its sky weight alone (as before 2026-12-12's hold).
   'no-moon-hold': ['if (!(extra > 0))', 'if (extra === extra)'],
   // Sister moons pulling each other in the sky again (they met at step 58 with the sun x1.5).
-  'sisters-pull': ["s === b || s.role !== 'moon' || s.parent !== b.parent", 's === s'],
+  'sisters-pull': ['g === f || !g.alive ||', 'g === g || !g.alive ||'],
   // The sun's stretch left on the moons (system 93's outer moon lost at step 570 as its planet neared the sun).
-  'sun-stretch': ['g === undefined || !g.alive || g.kind !== powers_1.SUN', 'g === g'],
+  'sun-stretch': ['!g.alive || g.kind !== powers_1.SUN', 'g === g'],
 };
 if (process.argv.includes('--plants')) {
   let bad = 0;

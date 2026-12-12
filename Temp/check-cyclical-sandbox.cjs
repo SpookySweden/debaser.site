@@ -566,6 +566,10 @@ function straight(sim, v = low) {
     const real = quietAfter(base + 0.33 * LENGTH);
     const s = sky(real, { ...low, pointer: 'hole' });
     S.cyclicalEngine.press(s.state, 100, 70, s.v, s.e);
+    // MAP INTUITIVE N2: a press on a galaxy waits to be told from a click; held past it (GO.quick), the hole drops.
+    s.e.pointer = { x: 100, y: 70, down: true };
+    frame(s, real + 400);
+    s.e.pointer = null;
     frame(s, real + 1000);
     assert.match(S.cyclicalEngine.probe(s.state, 100, 70, s.v, s.e), /^BLACK HOLE · YOURS · [\d.,]+ (MILLION |BILLION )?SUNS · GROWING$/, 'your own hole is named yours');
   }
