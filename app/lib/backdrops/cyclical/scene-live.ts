@@ -4,6 +4,7 @@ import { LAYOUT_VERSION } from './layout';
 import { DWARF, HOLE, MOST_FREE_EVER, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import type { StarState } from '../starfieldplus/sim';
 import { MOST_SYSTEMS } from '../starfieldplus/universe';
+import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /**
  * CYCLICAL OMEGA's saved scenes, the sky's half (SPEC-starfield-3 push 7, "Saving"; `scenes.ts` keeps them in the browser):
@@ -49,6 +50,7 @@ const whole = (n: unknown, least: number, below: number): n is number => isNum(n
 /** What was added, as it stands (the dead, and anything with no place, left out), and where `find` is among it (-1: not there). */
 export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: SavedBody[]; at: number } {
   const bodies: SavedBody[] = [];
+  const index = new Map<Free, number>();
   let at = -1;
   for (const f of sb.free) {
     if (!f.alive) continue;
@@ -56,6 +58,22 @@ export function bodiesOut(sb: Sandbox, find: Free | null = null): { bodies: Save
     if (!Object.values(body).every(isNum)) continue;
     if (f === find) at = bodies.length;
     bodies.push(body);
+    index.set(f, bodies.length - 1);
+  }
+  // MOON HOLD: a held moon keeps its planet (`moonOf`, its place in this list) and its system (`held`, on each body of it).
+  const moons = heldMoons(sb);
+  if (moons !== undefined) {
+    for (const f of moons) {
+      const link = moonLinkOf(f);
+      const i = index.get(f);
+      const planet = link === undefined ? undefined : index.get(link.planet);
+      if (link === undefined || i === undefined || planet === undefined) continue;
+      bodies[i].moonOf = planet;
+      for (const g of link.system) {
+        const j = index.get(g);
+        if (j !== undefined) bodies[j].held = link.k;
+      }
+    }
   }
   return { bodies, at };
 }
@@ -155,8 +173,18 @@ export function putBack(galaxy: StarState, saved: SavedGalaxy, bodies: unknown):
   // Bodies added stood among suns in other places if the layout has moved them since: let go, cleanly (the suns pushed or
   // blown up are kept by their number, so they are still right; the camera held on a body goes with the bodies).
   const stranded = saved.layout !== LAYOUT_VERSION;
-  const list = !stranded && Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER).map(readBody) : [];
+  const raws: unknown[] = !stranded && Array.isArray(bodies) ? bodies.slice(0, MOST_FREE_EVER) : [];
+  const list = raws.map(readBody);
   sb.free = list.filter((body): body is Free => body !== null);
+  // MOON HOLD: the moons saved held by their planet are held again (`moonOf` the planet's place, `held` the system).
+  raws.forEach((raw, i) => {
+    const moon = list[i];
+    if (moon === null || !isPlain(raw) || !whole(raw.moonOf, 0, list.length) || !whole(raw.held, 0, count)) return;
+    const planet = list[raw.moonOf];
+    if (planet === null || planet === moon) return;
+    const system = list.filter((f, j): f is Free => f !== null && isPlain(raws[j]) && (raws[j] as Record<string, unknown>).held === raw.held);
+    linkMoon(sb, moon, { planet, system, k: raw.held });
+  });
   sb.mostFree = Math.max(sb.mostFree, sb.free.length);
   sb.touched = sb.free.length > 0 || saved.systems.length > 0;
   return saved.hold === null ? null : (list[saved.hold.body] ?? null);

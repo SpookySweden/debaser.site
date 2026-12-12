@@ -52,6 +52,8 @@ export type Planet = Orbit & {
   /** A ring round it (dotted), on the big ones now and then. */
   ring: boolean;
   moons: Moon[];
+  /** FATED CRASHES (CYCLICAL OMEGA's, F4): fallen into its sun, not drawn or picked; never set in STARFIELDPLUS's own sky. */
+  gone?: boolean;
 };
 
 export type StarSystem = {

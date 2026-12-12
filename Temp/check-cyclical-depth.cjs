@@ -37,7 +37,8 @@ const [w, h] = [456, 256];
 const hex = (v) => E.pixelFromHex(v);
 const palette = { 'light-blue': hex('#8ecae6'), white: hex('#ffffff'), daffodil: hex('#ffe135'), tangerine: hex('#f28500'), salmon: hex('#fa8072'), 'deep-red': hex('#8b0000'), ash: hex('#9a9a9a'), 'moon-ink': hex('#c8d0e0') };
 const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0 };
-const values = { minutes: 60, detail: 'high', cell: 3, parallel: 'off', spread: 'spread' };
+// (GRID 4: UNSEEN's, the one default since ONE LOOK; the sim's lens sizes are GRID 4's cells, scaled for any other GRID, so the cell budgets below are counted at 4.)
+const values = { minutes: 60, detail: 'high', cell: 4, parallel: 'off', spread: 'spread' };
 const start = C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round(0.5 * 3_600_000);
 S.CYCLICAL_CLOCK.now = () => start;
 const state = S.cyclicalEngine.init(env, values);
