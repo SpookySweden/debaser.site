@@ -78,6 +78,9 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
   // A trunk into it is cut as well.
   const t = make([[0, 0], [300, 0], [0, 600]], { rough: inside, seats: [0, 1, 2], anchors: [0], trunks: [[0, 1, 2]] });
   ok(lineOf(t.chart, 1, 2) < 0, 'rough: a trunk stops at the uncharted part');
+  // A trunk across it, both its seats charted: cut too.
+  const across = make([[0, 0], [800, 0]], { rough: (x, y) => (y < 200 ? clamp01(0.5 + (40 - Math.abs(x - 400)) / 120) : 0), seats: [0, 1], anchors: [0], trunks: [[0, 1]] });
+  ok(across.chart.tier[1] !== TIER.uncharted && lineOf(across.chart, 0, 1) < 0, 'rough: a trunk across the uncharted part is cut, its two seats charted');
 }
 {
   // The small holes: within 120 of the line (from the hole's edge) no lane; the heart is not a small hole.
@@ -95,6 +98,9 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
   const hers = [];
   for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] === LINE.lane && (chart.a[i] === 0 || chart.b[i] === 0)) hers.push(chart.a[i] + chart.b[i]);
   ok(hers.sort().join() === '1,2,3,4,5', `most: the middle keeps its five nearest lanes (${hers.sort().join()})`);
+  // The middle not a seat: four lanes or more make it a HUB all the same.
+  const notSeat = make(ring, { seats: [1] });
+  ok(notSeat.chart.tier[0] === TIER.hub, `tiers: a sun with four lanes or more is a HUB, seat or not (${notSeat.chart.tier[0]})`);
 }
 {
   // Traces and the remote: a lone sun 700 from the web gets one trace to the nearest; one 1,500 away gets nothing.
