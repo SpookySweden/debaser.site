@@ -603,8 +603,14 @@ const rolledOut = (state, values, env, most = 80) => {
     ['action', 'left'], ['action', 'zoom-in'], ['step', 60], ['press', 100, 70, false], ['step', 30],
     ['action', 'wide'], ['step', 120], ['action', 'next'], ['step', 300], ['action', 'wide'], ['step', 120],
   ];
+  // The machine's own timer, pinned in each play (as the dive meter's, 5b7d80ef): TERRAIN bakes a world's tiles and rivers a
+  // timed share a frame, so on a busy machine the two plays came close to a planet with different tiles baked (KELOS-31 at the
+  // wheel's air, 2026-12-11). Each reading is a fixed tick later than the one before, so both do the same work.
+  const realNow = performance.now;
   const play = (step, render, act, press, probe, meters, galaxy) => {
     Math.random = seeded(11);
+    let perfAt = 0;
+    Object.defineProperty(performance, 'now', { value: () => (perfAt += 0.25), configurable: true, writable: true });
     try {
       const e = envOf({ pointer: centre });
       const px = new Uint32Array(w * h);
@@ -634,6 +640,7 @@ const rolledOut = (state, values, env, most = 80) => {
       return out;
     } finally {
       Math.random = realRandom;
+      Object.defineProperty(performance, 'now', { value: realNow, configurable: true, writable: true });
     }
   };
   const words = (st, x, y) => O.probeGalaxy(st, x, y);
