@@ -575,7 +575,7 @@ export function rowsOf(state: EditState, id: string): Row[] {
       : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
   );
   if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true));
-  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 0.001, 100_000, 0.001, true));
+  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 0.05, 5000, 0.05, true));
   if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05, true));
   else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1, true));
   // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
