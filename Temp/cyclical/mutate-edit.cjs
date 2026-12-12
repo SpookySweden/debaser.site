@@ -35,7 +35,7 @@ const PLANTS = [
   { file: 'model', name: 'RESET not bringing a removed moon back', from: RESET_BODIES, to: 'bodies: placeAll(state.rails.filter((r) => state.bodies.some((b) => b.id === r.id)).map((b) => ({ ...b })), state.time) };' },
   { file: 'model', name: 'RESET keeping the count of added bodies', from: 'rails: state.rails, added: 0, bodies', to: 'rails: state.rails, added: state.added, bodies' },
   // New: what an edit does.
-  { file: 'model', name: "a sun's mass edit not loosening its planets", from: 'b.r * Math.cbrt(b.m / was)));\n      }\n      loosenChildren(bodies, b.id);', to: 'b.r * Math.cbrt(b.m / was)));\n      }' },
+  { file: 'model', name: "a sun's mass edit not loosening its planets (B2: where they cannot be re-fitted, a twin's)", from: '      else loosenChildren(bodies, b.id);', to: '' },
   { file: 'model', name: 'a choice row accepting a word it has not got', from: "if (row.kind === 'choice' && !(row.options ?? []).some((o) => o.value === value)) return state;", to: '' },
   { file: 'model', name: 'a switch row accepting any word', from: "if (row.kind === 'switch' && typeof value !== 'boolean' && value !== 'on' && value !== 'off' && value !== 1 && value !== 0) return state;", to: '' },
   { file: 'model', name: 'a slider row accepting NaN or a word (the body goes to NaN)', from: "if ((row.kind === 'range' || row.kind === 'count') && (typeof value !== 'number' || Number.isNaN(value))) return state;", to: '' },
@@ -60,12 +60,12 @@ const PLANTS = [
   { file: 'slider', name: 'F2: a key press on a log row moving it by its step, not a tenth', from: 'by > 0 ? row.value * NUDGE : row.value / NUDGE', to: 'row.value + by * row.step' },
   { file: 'slider', name: 'F2: the log slider read back on a straight line', from: 'row.min * (row.max / row.min) ** share', to: 'row.min + (row.max - row.min) * share' },
   // BODY EDITOR B1 (BODY-EDITOR.md, "Proofs and plants": "`loosen` for look rows").
-  { file: 'model', name: 'B1: a look edit sets the body loose (loosen for look rows)', from: '  if (!isLookEdit(b, key, value)) loosen(b);', to: '  loosen(b);' },
+  { file: 'model', name: 'B1: a look edit sets the body loose (loosen for look rows)', from: '  if (!isLookEdit(b, key, value) && !rails) loosen(b);', to: '  if (!rails) loosen(b);' },
   { file: 'model', name: 'B1: a world made a black hole kept on its rails (counted a look edit)', from: "(key === 'type' && !heavy(b) && value !== 'hole')", to: "(key === 'type' && !heavy(b))" },
   // BODY EDITOR B2 (BODY-EDITOR.md, "Proofs and plants": "re-fit from the old mass").
   { file: 'model', name: 'B2: re-fit from the old mass', from: '  for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, parent.m, time);', to: '  for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, c.held, time);' },
   { file: 'model', name: "B2: a sun's MASS still sets its planets loose (no re-fit)", from: '      if (rails) refitChildren(bodies, b, state.time);', to: '      if (false) refitChildren(bodies, b, state.time);' },
-  { file: 'model', name: 'B2: a leaving path kept on a rail', from: 'if (el === null || !(el.a < Infinity) || !(el.e < 1) || el.a', to: 'if (el === null || el.a' },
+  { file: 'model', name: 'B2: a leaving path kept on a rail', from: 'if (el === null || !(el.a < Infinity) || !(el.e < 1) || el.a * (1 - el.e) <= parent.r + b.r)', to: 'if (el === null || (el.a < Infinity && el.a * (1 - el.e) <= parent.r + b.r))' },
   { file: 'model', name: 'B2: a path into its sun kept on a rail', from: ' || el.a * (1 - el.e) <= parent.r + b.r) return null;', to: ') return null;' },
   { file: 'model', name: 'B2: the rail started from the wrong moment', from: 'm0: el.mean - n * time, n };', to: 'm0: el.mean, n };' },
   { file: 'model', name: "B2: a twin's sun re-fitted (its second sun has no rail)", from: "state.rails.filter((r) => r.role === 'sun').length === 1", to: 'true' },
