@@ -125,7 +125,8 @@ for (const name of E.DYES) assert.ok(typeof palette[name] === 'number', `the dye
 /* ------------------------------------------------------------------ the sky, with one body in it */
 const BARE = { stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0, holes: 0, flybys: 0, drift: 0, spin: 0, twinkle: 0, afterglow: 0, dustlight: 0, crowd: 0, orbits: 0, moons: false, time: 0, size: 5 };
 const env = (ground = 0) => ({ w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground, still: true });
-const values = (changes) => K.parseValues(CYCLICAL_DEF, { ...BARE, ...changes });
+// (NEBULAE left OMEGA's window with LIVING SKY part 2, so parsing drops it and the sky's default would draw: set here.)
+const values = (changes) => ({ ...K.parseValues(CYCLICAL_DEF, { ...BARE, ...changes }), nebulae: 0 });
 
 /**
  * System `k` of galaxy `seed`, alone: every other gone, and of its planets only `only` near (-1: none). With a planet, its sun

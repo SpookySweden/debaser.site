@@ -150,7 +150,10 @@ function inGalaxy(env, values) {
 {
   const keys = (def) => def.knobs.map((k) => k.key);
   const ours = keys(CYCLICAL_DEF);
-  for (const key of keys(STARFIELD_PLUS_DEF)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  // (LIVING SKY: a knob the place now sets leaves OMEGA's window as its part lands; NEBULAE with part 2.)
+  const { BY_PLACE } = require(path.join(OUT, 'cyclical/def.js'));
+  ok(BY_PLACE.includes('nebulae') && !ours.includes('nebulae'), "NEBULAE is not in OMEGA's window: the place says (LIVING SKY part 2)");
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
   ok(ours.filter((k) => k === 'cell').length === 1, 'one GRID');
   ok(CYCLICAL_DEF.knobs.find((k) => k.key === 'cell').max === 6, "and it is CYCLICAL's (2 to 6 px)");
   ok(CYCLICAL_DEF.tabs[0].id === 'cycle' && new Set(CYCLICAL_DEF.tabs.map((t) => t.id)).size === CYCLICAL_DEF.tabs.length, 'CYCLE first, no tab twice');
@@ -188,7 +191,9 @@ function inGalaxy(env, values) {
   const H = 180;
   const print = (changes, frames) => {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-    const v = omegaValues({ ...SD, dustlight: 0, ...changes });
+    // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
+    // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
@@ -564,7 +569,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
   ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
   const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
-  const wanted = { dwarf: 96, spiral: 224, giant: 320 };
+  // LIVING SKY part 9: a galaxy's systems are one rank order; the first 96 / 224 / 320 are exactly as they were (the SKY dial's 50 shows those), and
+  // a dwarf and a spiral have more dealt last, for RICH (skydial.RICH_SUNS).
+  const wanted = { dwarf: 144, spiral: 320, giant: 320 };
   ok(first.systems.length === wanted[first.structure.kind], `a ${first.structure.kind} has ${wanted[first.structure.kind]} systems (${first.systems.length})`);
   ok(first.span === 8 && other.span === 8, 'a galaxy of its own is eight times the width of THE universe (span 8)');
   {
@@ -1019,10 +1026,12 @@ const rolledOut = (state, values, env, most = 80) => {
     const want = lay(place.stage, place.age);
     const got = O.galaxyValues(state, v);
     ok(state.phase.place.stage === stage, `dot ${dot} at ${f} of the cycle: its galaxy is ${stage}, as its own rails say`);
-    ok(got.holes === want.values.holes && got.systems === want.values.systems && got.glow === want.values.glow, `and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow})`);
+    // SKY (LIVING SKY part 9): the suns shown are the phase's count, up to the galaxy's own (the dial at 50 shows its core, as it always did).
+    const core = require(path.join(OUT, 'starfieldplus/skydial.js')).coreOf(state.galaxy.systems);
+    ok(got.holes === want.values.holes && got.systems === Math.min(want.values.systems, core) && got.glow === want.values.glow,`and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow}; wanted ${want.values.holes}, ${want.values.systems}, ${want.values.glow})`);
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
     if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
-    looks.set(stage, got);
+    looks.set(stage, { ...got, systems: want.values.systems }); // the phase's own count: what is shown is that, up to a galaxy's own suns (different kinds), checked just above
     rolledOut(state, v, env);
   }
   // Young is the brightest of the lit: the most suns and glow, the fewest holes; every later stage further along.
@@ -1244,11 +1253,13 @@ const rolledOut = (state, values, env, most = 80) => {
       engine.render(state, v, shown, palette, env);
       withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
-      // (Seen from just outside, the galaxies round it show too, where it is empty.)
+      // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
+      // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)
+      const ch = (p, s) => (p >>> s) & 255;
+      const stain = (p) => ch(p, 0) <= 56 && ch(p, 8) <= 56 && ch(p, 16) <= 56;
+      const through = (i) => stain(bare[i]) && [0, 8, 16].every((s) => ch(shown[i], s) >= ch(bare[i], s));
       let over = 0;
-      // (A nebula's faint stain, no channel over 56 (dive.ts STAIN, GRAND part 3), does not claim its cell: a neighbour galaxy shows through it, by design: 7 such cells at the far end, 2026-12-11.)
-      const stain = (c) => (c & 255) <= 56 && ((c >>> 8) & 255) <= 56 && ((c >>> 16) & 255) <= 56;
-      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (zoom !== far || (bare[i] !== 0 && !stain(bare[i])))) over += 1;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && ((bare[i] !== 0 && !through(i)) || zoom !== far)) over += 1;
       ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;
@@ -1604,6 +1615,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+  // And on until the camera is there: short of it, a system with small orbits has every planet inside its sun's pick reach. The
+  // system picked moves with the layout (2026-12-12: LAND #1 with LIVING SKY's loners picks 95, its planets 5 to 16 out).
+  for (let n = 0; n < 200 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
@@ -2307,7 +2321,9 @@ const rolledOut = (state, values, env, most = 80) => {
   for (let seed = 1; seed <= 50; seed += 1) {
     for (const kind of ['dwarf', 'spiral', 'giant']) {
       const b = built(kind, seed);
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r });
+      // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
+      const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;

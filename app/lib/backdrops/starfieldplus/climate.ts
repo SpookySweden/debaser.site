@@ -5,8 +5,9 @@
  * and longitude over its ground): heat, wind, moisture, cloud and storm. Nothing in it is random; only the planet's own
  * conditions drive it (`conditionsOf`, from the groundwork in `bodies.ts`):
  * - its sunlight: its sun's heat and its distance from it (nearer in on a stretched orbit: more light);
- * - its day and night sides: the ground turns under the sun once a planet day (`DAY_TURN`, the turn the sky draws its ground
- *   at), so the sunny side warms and the night side cools; the season moves the sun north and south by its axis over its year;
+ * - its day and night sides: the ground turns under the sun once its own day (TURNS T6: its own turning and lean from
+ *   `turns.ts`, as the globe draws it; `DAY_TURN` only for a world past the list), so the sunny side warms and the night side
+ *   cools; the season moves the sun north and south as its true axis leans toward and away from its sun over its year;
  * - its air: thicker air holds the day's heat longer (milder nights), carries heat and water farther and makes more cloud;
  *   thin air makes wisps; no air, no weather at all;
  * - its spin: the faster it turns, the harder the winds bend (Coriolis), so fast spinners get many thin bands and slow ones
@@ -25,6 +26,7 @@
  */
 import { makeBodies, type Body, type SystemBodies } from './bodies';
 import { groundAt } from './closeup';
+import { planetFrame, turnBody, type Facing } from './turns';
 import { placeOnOrbit, type Planet, type StarSystem, type Vec } from './universe';
 
 /** The gate: off, no climate is kept and no cloud is drawn (the pinned pictures predate it). */
@@ -36,7 +38,7 @@ export const LON = 32;
 export const CELLS = LAT * LON;
 /** One step of the weather: this many seconds of the sky's clock. */
 export const CLIMATE_DT = 0.1;
-/** The ground turns under its sun this fast (radians a second of the clock): the turn the sky draws a planet's ground at. */
+/** A world with no body of its own (past the list) turns under its sun this fast (radians a second of the clock). */
 export const DAY_TURN = 0.08;
 /** Steps a new grid runs from the conditions rule before it is shown. */
 export const WARM = 1000;
@@ -64,6 +66,10 @@ export type Conditions = {
   ground: Float32Array;
   /** How fast its jets carry the weather round (radians a second at the strongest), from its spin: banded on gas worlds. */
   jet: number;
+  /** Which world it is (TURNS T6): its sun over its ground comes from its own turning (`turns.ts`), read live. */
+  systems: readonly StarSystem[];
+  system: number;
+  planet: number;
 };
 
 export type Climate = {
@@ -112,7 +118,7 @@ export function conditionsOf(systems: readonly StarSystem[], system: number, pla
         ground[j * LON + i] = gas ? 1 : groundAt(key + 1, (i + 0.5) * D_LON + Math.PI / 2, -Math.PI / 2 + ((j + 0.5) * Math.PI) / LAT) < SEA ? 1 : 0.3;
       }
     }
-    c = { thick, light, spin: body.spin, axis: body.axis, gas, orbit, ground, jet: body.spin * (gas ? 2.2 : 0.8 * thick) };
+    c = { thick, light, spin: body.spin, axis: body.axis, gas, orbit, ground, jet: body.spin * (gas ? 2.2 : 0.8 * thick), systems, system, planet };
   }
   made.conditions.set(key, c);
   return c;
@@ -159,15 +165,32 @@ const DAMP = 0.75;
 const HOLD = 0.8;
 
 const where: Vec = { x: 0, y: 0, z: 0 };
-/** The sun over the ground at clock `time`: its longitude, latitude, and the light's strength there (its distance now). */
-function sunOf(c: Conditions, time: number): [number, number, number] {
-  const turn = Math.PI * 2;
-  const at = (((DAY_TURN * time) % turn) + turn) % turn;
+/** The universe's own frame as a facing frame (x right, y down, z away): the frame `planetFrame` hands back is then the world's. */
+const FACE: Facing = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
+const FRAME = new Float64Array(9);
+/**
+ * The sun over the ground at clock `time`: its longitude, latitude, the light's strength there (its distance now), and which
+ * way it goes round over the ground (1 toward greater longitudes, -1 toward smaller). TURNS T6: read from the world's own
+ * turning (`turns.ts`, as the globe draws its ground and its sun), so each world's weather keeps its own day, its own way round,
+ * and its season from where its axis truly leans; a world keeping one face to its sun keeps its sun where it is.
+ */
+function sunOf(c: Conditions, time: number): [number, number, number, number] {
   // The year keeps the same clock: where the planet is on its orbit gives its season and how near its sun it is.
   placeOnOrbit(c.orbit, time, where);
   const away = Math.hypot(where.x, where.y, where.z) || c.orbit.a;
-  const year = c.orbit.m0 + c.orbit.n * time;
-  return [at, c.axis * Math.sin(year), c.light * (c.orbit.a / away) ** 2];
+  planetFrame(FRAME, 0, c.systems, c.system, c.planet, time, time, FACE, DAY_TURN);
+  // Toward its sun, in the facing frame (y down), then on the ground's own axes.
+  const [sx, sy, sz] = [-where.x / away, where.y / away, -where.z / away];
+  const x = FRAME[0] * sx + FRAME[1] * sy + FRAME[2] * sz;
+  const y = FRAME[3] * sx + FRAME[4] * sy + FRAME[5] * sz;
+  const z = FRAME[6] * sx + FRAME[7] * sy + FRAME[8] * sz;
+  const at = Math.atan2(z, x);
+  const north = Math.asin(y < -1 ? -1 : y > 1 ? 1 : y);
+  // The ground turning past its sun carries the sun the other way over it: a world turning faster than it goes round sees it
+  // go toward smaller longitudes.
+  const body = turnBody(c.systems, c.system, c.planet);
+  const way = body === undefined ? -1 : body.locked === true ? 1 : body.spin > c.orbit.n ? -1 : 1;
+  return [at < 0 ? at + Math.PI * 2 : at, north, c.light * (c.orbit.a / away) ** 2, way];
 }
 
 /**
@@ -175,11 +198,12 @@ function sunOf(c: Conditions, time: number): [number, number, number] {
  * warm belt under the sun in the afternoon (wet air rising), the storm belts a spin makes; less round a cold far planet, thin
  * where the air is thin.
  */
-function ruleCloud(c: Conditions, j: number, i: number, sunAt: number, sunNorth: number, light: number): number {
+function ruleCloud(c: Conditions, j: number, i: number, sunAt: number, sunNorth: number, light: number, way: number): number {
   const lat = -Math.PI / 2 + ((j + 0.5) * Math.PI) / LAT;
   const lon = (i + 0.5) * D_LON;
-  // Positive: the ground has had the sun (afternoon, evening); negative: it is coming (night's end, morning).
-  const fromSun = Math.atan2(Math.sin(sunAt - lon), Math.cos(sunAt - lon));
+  // Positive: the ground has had the sun (afternoon, evening); negative: it is coming (night's end, morning). The sun goes
+  // round `way` (TURNS T6: on most worlds toward smaller longitudes, the ground turning past it).
+  const fromSun = way * Math.atan2(Math.sin(sunAt - lon), Math.cos(sunAt - lon));
   const belt = Math.exp(-(((lat - sunNorth) / 0.3) ** 2)) * Math.max(0, Math.cos(fromSun - 0.6));
   const night = Math.max(0, -Math.cos(fromSun + 0.5)) * 0.8;
   const bends = 1 + c.spin * 9;
@@ -191,7 +215,7 @@ function ruleCloud(c: Conditions, j: number, i: number, sunAt: number, sunNorth:
 /** A grid of the conditions rule alone at clock `time` (no stepping): what a planet without a full climate shows. */
 export function ruleGrid(c: Conditions, time: number, into?: Climate): Climate {
   const grid = into ?? blank();
-  const [sunAt, sunNorth, light] = sunOf(c, time);
+  const [sunAt, sunNorth, light, way] = sunOf(c, time);
   grid.sunAt = sunAt;
   grid.sunNorth = sunNorth;
   for (let j = 0; j < LAT; j += 1) {
@@ -204,7 +228,7 @@ export function ruleGrid(c: Conditions, time: number, into?: Climate): Climate {
       grid.east[k] = 0;
       grid.north[k] = 0;
       grid.wet[k] = holds(heat) * 0.8;
-      grid.cloud[k] = ruleCloud(c, j, i, sunAt, sunNorth, light);
+      grid.cloud[k] = ruleCloud(c, j, i, sunAt, sunNorth, light, way);
       grid.storm[k] = 0;
     }
   }

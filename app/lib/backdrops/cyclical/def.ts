@@ -20,6 +20,8 @@ const DEFAULTS: Values = {
   crowd: 60,
   // NEBULAE (OMEGA GRAND part 3; Luke, 2026-12-11: "the nebulae needs to feel fuller"): each galaxy's own clouds.
   nebulae: 60,
+  // SKY (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): SPARSE 0 to RICH 100, 50 as designed.
+  sky: 50,
   readout: 'on',
   parallel: 'off',
   spread: 'spread',
@@ -126,6 +128,8 @@ const OWN: BackdropDef = {
     },
     { kind: 'range', key: 'cell', tab: 'look', label: 'GRID', tip: 'HOW BIG A SQUARE OF THE SKY IS ON THE SCREEN', min: 2, max: 6, step: 1, unit: 'px' },
     { kind: 'range', key: 'crowd', tab: 'look', label: 'CROWD', tip: 'HOW FULL EACH SYSTEM IS OF SMALL BODIES AS YOU COME IN: BELTS, CLUMPS, RINGS AND COMETS, WHICH WHAT YOU THROW THROUGH THEM SCATTERS. 0: NONE', min: 0, max: 100, step: 5, unit: '%', party: [20, 100] },
+    // THE SKY DIAL (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): how much sky there is, never where: the far stars' depth, the wisps, the clouds and the suns each deal their things once with a rank and this moves only the line on it (`starfieldplus/skydial.ts`). PARTY holds it at the middle.
+    { kind: 'range', key: 'sky', tab: 'look', label: 'SKY', tip: 'HOW MUCH SKY THERE IS, FROM SPARSE (LEFT) TO RICH (RIGHT): FAR STARS, WISPS OF GAS, CLOUDS AND SUNS TOGETHER. IT NEVER MOVES ANYTHING, ONLY HOW MUCH SHOWS', min: 0, max: 100, step: 5, unit: '%', party: [50, 50] },
     // SKY SOUND (R1205-18, STARFIELD's, OMEGA only: STARFIELDPLUS is frozen): wind, storm and thunder down in a planet's air, from
     // its own weather (the galaxy states' `features.skySound`, dive.ts). 0 is silent; PARTY never turns it up.
     { kind: 'range', key: 'skysound', tab: 'look', label: 'SKY SOUND', tip: 'DOWN IN A PLANET’S AIR, ITS WIND, ITS STORMS AND THUNDER AFTER EACH FLASH, FROM ITS OWN WEATHER, AS LOUD AS THIS. SILENT IN SPACE AND IN CALM AIR. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },
@@ -151,17 +155,24 @@ const OWN: BackdropDef = {
 };
 
 /**
+ * STARFIELDPLUS's knobs that are not in OMEGA's window: LIVING SKY (Luke, 2026-12-11: "nebula should be a variable controlled
+ * by the surroundings, rather than a setting"), each as its part lands. NEBULAE: the clouds come from the place (part 2). A
+ * value saved in a reader's settings is ignored, not deleted. (Before `CYCLICAL_DEF`: it is read making it.)
+ */
+export const BY_PLACE: readonly string[] = ['nebulae'];
+
+/**
  * Push 2a (SPEC-starfield-3; Luke, 2026-12-06: "i want it to retain the planets and stars and the controls we have there too"):
  * OMEGA's window holds every STARFIELDPLUS knob and key beside its own, by import (STARFIELDPLUS's own def, never copied), under
  * one GRID, CYCLICAL's (the cosmos and the galaxy are drawn on the one grid). CYCLE first, then STARFIELDPLUS's tabs; LOOK is
  * shared, CYCLICAL's knobs first. They are OMEGA's own copies: a knob changed here leaves STARFIELDPLUS's as it is. A galaxy
- * reads them; the cosmos reads its own. PORTABLE: KNOBS.
+ * reads them; the cosmos reads its own. PORTABLE: KNOBS. (Bar those the place now sets: `BY_PLACE`, above.)
  */
 // (COLOURS MIX is OMEGA's alone: `withMix`.)
 export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));
 
 function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
-  const ours = new Set(own.knobs.map((knob) => knob.key));
+  const ours = new Set([...own.knobs.map((knob) => knob.key), ...BY_PLACE]);
   const theirs = galaxy.tabs.map((tab) => own.tabs.find((o) => o.id === tab.id) ?? tab);
   const defaults: Values = { ...galaxy.defaults, ...own.defaults };
   return {

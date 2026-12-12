@@ -78,6 +78,11 @@ export type Engine<State> = {
    */
   card?: (state: State, values: Values, env: EngineEnv) => unknown;
   /**
+   * The crash marks the page draws over the sky (CYCLICAL OMEGA, TURNS-AND-CRASHES X1): asked after every step, sent with the
+   * step's reply. Undefined: nothing new to send. Plain data (it crosses to the page by copy); positions are in cells.
+   */
+  marks?: (state: State, values: Values, env: EngineEnv) => unknown;
+  /**
    * What the world holds, for the page to save (CYCLICAL OMEGA's scenes, SPEC-starfield-3 push 7): asked after every step, sent
    * with the step's reply. Undefined: nobody asked. Plain data.
    */
