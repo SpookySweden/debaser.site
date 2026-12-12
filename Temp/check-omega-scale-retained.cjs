@@ -59,7 +59,7 @@ const OUT = path.join(OUT_DIR, 'backdrops');
 const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.js'), C = require(OUT + '/cyclical/cycle.js'), K = require(OUT + '/knobs.js');
 const E = require(OUT + '/engine.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
-const { CLASSIC } = require(OUT + '/cyclical/looks.js');
+const { OMEGA_DEFAULT: CLASSIC } = require(OUT + '/cyclical/looks.js'); // the one default now (ONE LOOK); LUKE below overrides every setting that differed from the old CLASSIC
 S.AUTO.on = false;
 
 const [W, H] = [240, 135];

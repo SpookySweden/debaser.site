@@ -116,9 +116,13 @@ export function meansOf(w: World): Means {
   return m;
 }
 
-/** T7 SPEED: `meansOf` made in small steps (a few rows of the grid each), for a world made a slice a frame. */
-export function* meansSteps(w: World): Generator<undefined, void> {
-  if (!mean.has(w)) mean.set(w, yield* bakeSteps(w));
+/**
+ * T7 SPEED: `meansOf` made in small steps (a few rows of the grid each), for a world made a slice a frame. TURNS T5: a world
+ * whose turning was edited is the same ground, so it may be given the heights its first climate was made from (`heights`,
+ * a Means' `height`): its climate is then made in well under a slice.
+ */
+export function* meansSteps(w: World, heights?: Float32Array): Generator<undefined, void> {
+  if (!mean.has(w)) mean.set(w, yield* bakeSteps(w, heights));
 }
 
 /** The year's mean sunshine at latitude sine `s`, about 1 on average (the second Legendre term; its size from the axis). */
@@ -140,7 +144,7 @@ export function bakeMeans(w: World): Means {
   }
 }
 
-function* bakeSteps(w: World): Generator<undefined, Means> {
+function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Means> {
   const cells = MEAN_LAT * MEAN_LON;
   const heat = new Float32Array(cells);
   const wet = new Float32Array(cells);
@@ -168,7 +172,7 @@ function* bakeSteps(w: World): Generator<undefined, Means> {
     for (let i = 0; i < MEAN_LON; i += 1) {
       const lon = ((i + 0.5) / MEAN_LON) * Math.PI * 2;
       const k = j * MEAN_LON + i;
-      const h = sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
+      const h = heights !== undefined ? heights[k] : sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
       height[k] = h;
       sea[k] = w.hasSea && h < 0 ? 1 : 0;
       heat[k] = t;
@@ -182,6 +186,7 @@ function* bakeSteps(w: World): Generator<undefined, Means> {
   const RISE_LEAST = 0.04;
   const dryWorld = w.hasSea ? 1 : 0.15;
   for (let j = 0; j < MEAN_LAT; j += 1) {
+    if ((j & 7) === 7) yield;
     const lat = -90 + ((j + 0.5) * 180) / MEAN_LAT;
     // Rising air (the equator, the fronts between belts two and three) rains more; sinking air (about 30, the poles) less.
     const rising = 0.5 + 0.5 * Math.cos((Math.abs(lat) * Math.PI) / belt);
@@ -215,6 +220,7 @@ function* bakeSteps(w: World): Generator<undefined, Means> {
   // Soften across the rows a little (wind is not only east and west), seas left at 1.
   const blurred = Float32Array.from(wet);
   for (let pass = 0; pass < 2; pass += 1) {
+    yield;
     for (let j = 0; j < MEAN_LAT; j += 1) {
       for (let i = 0; i < MEAN_LON; i += 1) {
         const k = j * MEAN_LON + i;

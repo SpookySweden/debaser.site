@@ -358,8 +358,8 @@ if (!MEASURE) {
       if (hit !== null && hit.k === k) live = EL.openEdit(sky, x, y, null);
     }
     assert.ok(live !== null, `system ${k} is there to press`);
-    const before = live.es.bodies.find((b) => b.id === live.id);
-    EL.editLive(live, sky, 'radius', before.r * 30);
+    // (BODY EDITOR B1 and B2: a SIZE or MASS edit stays on the rails; a sun made a dwarf, a world made a black hole, takes it.)
+    EL.editLive(live, sky, 'type', /p[0-9]+/.test(live.id) ? 'hole' : 'dwarf');
     assert.ok(live.taken, 'the edit takes the system');
     for (const [id, f] of live.bound) {
       const [, p, m] = /^s[0-9]+b?(?:p([0-9]+))?(?:m([0-9]+))?$/.exec(id) ?? [];
