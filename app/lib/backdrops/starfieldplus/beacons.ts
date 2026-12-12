@@ -1,0 +1,112 @@
+/**
+ * SCALE STRETCH L1, THE BEACONS (OMEGA-STRUCTURE's SCALE-STRETCH.md sections 17.2 and 20, card 4; Luke, 2026-12-12: "the
+ * gear but also implementations that make it better for us ... we need some layers on top that cooperate with the lods
+ * too"). Pure numbers, not wired yet: the tiers' weights and the GLARE's cross, for the sky to read once G0's rulers
+ * (`stretch.ts`) land.
+ *
+ * Three new tiers on the far stages' ladder (`stages.ts`), each handed over by the stages' own kind of cross-fade (smooth in
+ * size on the screen, each system's own small offset, so nothing pops and a crowd does not switch together):
+ * - GLARE, a sun while you fall toward it: still one cell, but its cross of light lengthens and brightens with every roll,
+ *   by its own light (a hot giant's long, a cool dwarf's short) and how near you are. It fills the stretch the STARS ratio
+ *   adds between the SPARK and the HALO; with STARS at 1 (today) it is never shown and the ladder is today's exactly.
+ * - BEACON, a world or moon too small to draw: one cell in its own ink, never fainter than `BEACON_FLOOR`, so nothing
+ *   vanishes when small. It hands over to the DISC as the world grows on the screen.
+ * - MOON HALO, a world's moons as cells round it: in as their orbits open on the screen, as a system's HALO comes in.
+ * Every weight is smooth in size on the screen: there is no switch to flicker.
+ */
+import { offsetOf, SPARK_AT, sparkWeight } from './stages';
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+/** Smooth 0 to 1 across [a, b] (zero slope at both ends, so a hand-over has no corner either). */
+const ease = (a: number, b: number, v: number): number => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/** A sun's look, the weights of its tiers by its system's size on the screen: they always sum to 1. */
+export type SunTiers = { spark: number; glare: number; open: number };
+
+/**
+ * The weights of a sun's tiers at reach `r` (cells) on the screen, system `k`, with the system drawn `stars` times smaller in
+ * the galaxy (SCALE-STRETCH's STARS ratio; 1 today). OPEN is the HALO and WHOLE (`stages.ts`'s `haloWeight` and the planets).
+ * The SPARK hands over to the GLARE where the system would have opened without the gulf (its reach times `stars` at the
+ * stages' middle), and the GLARE to the HALO where the stages always open it.
+ */
+export function sunTiers(r: number, k: number, stars = 1): SunTiers {
+  const before = sparkWeight(r, k);
+  const spark = stars <= 1 ? before : sparkWeight(r * stars, k);
+  return { spark, glare: before - spark, open: 1 - before };
+}
+
+/**
+ * How far through the fall a sun is (0: where its GLARE starts, 1: where it opens), in rolls, the same at any STARS: the
+ * share of the gulf's logarithm crossed.
+ */
+export function fallOf(r: number, k: number, stars: number): number {
+  if (stars <= 1) return 1;
+  const middle = SPARK_AT * (1 + offsetOf(k));
+  return clamp01(Math.log((r * stars) / middle) / Math.log(stars));
+}
+
+/** The Sun's surface, for a sun's light. */
+const SUN_KELVIN = 5772;
+/** A sun's light in Suns from its size in the Sun's and its surface in kelvin. */
+export const lightOfSun = (radius: number, kelvin: number): number => radius * radius * (kelvin / SUN_KELVIN) ** 4;
+
+/** The GLARE's cross: each arm `ARM_LEAST` cells at the start of a fall for the faintest sun, up to `ARM_MOST`. */
+export const ARM_LEAST = 1;
+export const ARM_MOST = 7;
+/** The span of light the arms tell apart: a hundredth of the Sun's to ten thousand Suns (a cool dwarf to a hot giant). */
+const LIGHT_LEAST = 0.01;
+const LIGHT_MOST = 10_000;
+/** How bright the GLARE's cell is at the start of the fall and where the sun opens (of its colour). */
+export const GLARE_LIGHT_FROM = 0.45;
+export const GLARE_LIGHT_TO = 1;
+
+/** A sun's glare now: the length of each arm of its cross in cells, and the light of its cell and arms (of its colour). */
+export type Glare = { arm: number; light: number };
+
+/**
+ * The GLARE of a sun of `radius` (the Sun's) at `kelvin`, `fall` of the way through the fall (`fallOf`). By its light, never
+ * its disc: two suns of equal light have equal glare whatever their sizes. Longer and brighter with every roll nearer.
+ */
+export function glareOf(radius: number, kelvin: number, fall: number): Glare {
+  const light = lightOfSun(radius, kelvin);
+  // The faintest sun still has a little cross to grow, so every sun's glare lengthens as you near it.
+  const own = 0.1 + 0.9 * clamp01(Math.log(light / LIGHT_LEAST) / Math.log(LIGHT_MOST / LIGHT_LEAST));
+  const near = clamp01(fall);
+  return {
+    arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),
+    light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),
+  };
+}
+
+/** A world's or moon's look: one cell in its own ink (BEACON) or its drawn disc (DISC); they sum to 1. */
+export type WorldTiers = { beacon: number; disc: number };
+
+/** The BEACON hands over to the DISC across this radius on the screen (cells), each world's middle its own. */
+export const DISC_FROM = 0.5;
+export const DISC_FULL = 1.5;
+/** A BEACON's cell is never fainter than this (of the world's ink), however small the world is on the screen. */
+export const BEACON_FLOOR = 0.55;
+
+/** The weights of world `id`'s tiers at radius `rho` (cells) on the screen. */
+export function worldTiers(rho: number, id: number): WorldTiers {
+  const shift = 1 + offsetOf(id) * 0.5;
+  const disc = ease(DISC_FROM * shift, DISC_FULL * shift, rho);
+  return { beacon: 1 - disc, disc };
+}
+
+/** The light of a BEACON's cell (of the world's ink) at radius `rho` on the screen: whole at a cell, never under the floor. */
+export function beaconLight(rho: number): number {
+  return BEACON_FLOOR + (1 - BEACON_FLOOR) * clamp01(rho / DISC_FROM);
+}
+
+/**
+ * How much of a world's MOON HALO shows, its moons' orbits `reach` cells across on the screen, world `id`: none while they
+ * sit inside its BEACON, all of it once they open, as a system's HALO comes in (`stages.ts`).
+ */
+export function moonHaloWeight(reach: number, id: number): number {
+  const middle = SPARK_AT * (1 + offsetOf(id));
+  return ease(middle * 0.8, middle * 1.2, reach);
+}
