@@ -27,7 +27,7 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, dragCyclical, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -238,6 +238,8 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
 
 /** How long (ms) the galaxies are made ahead for in one frame. */
 export const AHEAD_MS = 4;
+/** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
+export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
 export const WARM = { most: 8, drawn: 0 };
@@ -734,7 +736,7 @@ const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= ZOOM.
 function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
   const at = aimCell(aimed, env);
   const held = aimHeld(state.cosmos, at.x, at.y);
-  return held >= 0 ? held : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : Math.min(env.w, env.h) / 2, true);
+  return held >= 0 ? held : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : keyReach(env), true);
 }
 
 /** The cell a roll (`aimed`) or the + key goes in at. */
@@ -807,9 +809,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
   // (Going in or out, the hand has nothing to hold: a press held through a dive doesn't drag the web off under it.)
-  if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
-  // The web under the hand keeps up with it on the steps between, too.
-  else if (state.rung === 'cosmos') dragCyclical(state.cosmos, env);
+  // GRAND part 4: the web steps every frame (60 Hz; it was every second one, and past zoom 48 a galaxy is big enough that each
+  // stepped frame moved a fifth of the picture at once), its camera easing half as far a step so it arrives as fast as before.
+  state.cosmos.root.ease = WEB_EASE;
+  if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
   if (state.rung === 'cosmos') lookAhead(state, values, env);
   dueStep(state, values, env);
   if (state.rung === 'cosmos') standStep(state, values, env);

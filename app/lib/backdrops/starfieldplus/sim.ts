@@ -3207,7 +3207,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const least = systemLeast(wave);
   // (One with no sun lit yet: its gas, with no bright heart.)
   const gas = portrait !== null && wave > 0 && gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
-  if (portrait !== null) state.heartKnot = gas ? 0 : knotOf(portrait, camera, wave);
+  // (Its knot goes as the view rises, as the GRAND look of its hole does below: put out at once, the heart dropped from 14.9
+  // cells to 3.4 and its rings went in one frame. Luke, 2026-12-12: "i need the scale to be entirely retained".)
+  if (portrait !== null) state.heartKnot = knotOf(portrait, camera, wave) * (gas ? 1 - wave : 1);
   const farSys = rush || !staged ? far : STAGE_FAR * reach;
   const still = env?.still === true;
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
@@ -3228,7 +3230,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let grandHole: Hole | null = null;
   let mainHole: Hole | null = null;
   let mainSize = 0;
-  if (grandly(state) && !gas && wave < 1) {
+  // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
+  if (grandly(state) && wave < 1) {
     for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
       mainHole = grandHole;
@@ -3464,7 +3467,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       }
     };
     let plain = 0;
-    const loose = grandly(state) && !gas && wave < 1;
+    const loose = grandly(state) && wave < 1;
     for (let k = 0; k < state.holes.length; k += 1) {
       const hole = state.holes[k];
       if (hole.giant === true) continue;
