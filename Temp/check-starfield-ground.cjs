@@ -122,6 +122,10 @@ function claims(root) {
   };
 
   /* ---------------------------------------------------------------- the far ground runs off into haze */
+  // (SURFACE SKY, 2026-12-12: the sky from below goes by each world's own depth of air, a thin one darker; the haze is
+  // measured against a deep sky, as it was made, and the thin skies are check-starfield-terrain's COVER and NIGHT.)
+  const SC = T.SKYCOVER;
+  if (SC) SC.depth = 1;
   const plain = load0(root);
   ok(plain !== null, `the haze can be switched off in a copy (farHaze in globe.js)`);
   for (const kind of ['temperate', 'desert', 'airless']) {
@@ -147,6 +151,9 @@ function claims(root) {
   }
 
   /* ---------------------------------------------------------------- what is behind the sky */
+  // (With SURFACE SKY's gate off, the rule as it was: anything behind shows by night. With it on, what shows goes by its
+  // brightness against the sky's (a mark this dark never would): check-starfield-terrain's COVER, NIGHT and AURORA.)
+  if (SC) (SC.on = false), (SC.depth = null);
   {
     const SKY = (pix, ground) => {
       let kept = 0;
@@ -178,6 +185,7 @@ function claims(root) {
     const airless = through(40, worlds.airless, 0, groundOf(worlds.airless));
     ok(airless > 0.98, `an airless world's sky is all of what is behind it, at noon too (${(airless * 100).toFixed(0)}%)`);
   }
+  if (SC) SC.on = true;
 
   /* ---------------------------------------------------------------- its own sun through the air */
   {

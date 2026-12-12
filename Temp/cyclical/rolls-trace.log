@@ -1,0 +1,61 @@
+steady roll at dot 16813 pointer 130.8,85.3
+0 cam z 1.12 lift -0.1200 to 1.25 liftTo -0.1200 | dot at 130.8,85.3 zoom 1.12 | under 16813 zoom 1.12 | due - hint - glide - rung cosmos
+1 cam z 1.33 lift -0.1200 to 1.56 liftTo -0.1200 | dot at 130.8,85.3 zoom 1.33 | under 16813 zoom 1.33 | due - hint - glide - rung cosmos
+2 cam z 1.62 lift -0.1200 to 1.95 liftTo -0.1200 | dot at 130.8,85.3 zoom 1.62 | under 16813 zoom 1.62 | due - hint - glide - rung cosmos
+3 cam z 1.99 lift -0.1200 to 2.44 liftTo -0.1200 | dot at 130.8,85.3 zoom 1.99 | under 16813 zoom 1.99 | due - hint - glide - rung cosmos
+4 cam z 2.48 lift -0.1200 to 3.05 liftTo -0.1200 | dot at 131.1,85.7 zoom 2.53 | under 5405 zoom 2.49 | due - hint - glide - rung cosmos
+5 cam z 3.09 lift -0.1200 to 3.81 liftTo -0.1200 | dot at 132.3,87.7 zoom 3.49 | under 5405 zoom 3.18 | due - hint - glide - rung cosmos
+6 cam z 3.85 lift -0.1200 to 4.77 liftTo -0.1200 | dot at 137.1,95.6 zoom 6.06 | under 5405 zoom 4.26 | due - hint - glide - rung cosmos
+7 cam z 4.81 lift -0.1200 to 5.96 liftTo -0.1200 | dot at 140.5,101.0 zoom 9.02 | under 5405 zoom 5.48 | due - hint - glide - rung cosmos
+8 cam z 6.01 lift -0.1200 to 7.45 liftTo -0.1200 | dot at 146.3,110.4 zoom 14.41 | under 5405 zoom 7.09 | due - hint - glide - rung cosmos
+9 cam z 7.52 lift -0.1200 to 9.31 liftTo -0.1200 | dot at 160.6,133.5 zoom 27.64 | under 5405 zoom 9.27 | due - hint - glide - rung cosmos
+10 cam z 9.40 lift -0.1200 to 11.64 liftTo -0.1200 | dot at 243.4,267.3 zoom 104.33 | under 5405 zoom 12.31 | due - hint - glide - rung cosmos
+11 cam z 11.74 lift -0.1200 to 14.55 liftTo -0.1200 | dot at 131.2,85.6 zoom 11.74 | under 5405 zoom 16.67 | due - hint - glide - rung cosmos
+12 cam z 14.68 lift -0.1200 to 18.19 liftTo -0.1200 | dot at 131.3,85.6 zoom 14.68 | under 5405 zoom 23.28 | due - hint - glide - rung cosmos
+13 cam z 18.35 lift -0.1200 to 22.74 liftTo -0.1200 | dot at 131.5,85.8 zoom 18.35 | under 5405 zoom 34.10 | due - hint - glide - rung cosmos
+14 cam z 22.94 lift -0.1200 to 28.42 liftTo -0.1200 | dot at 131.7,85.9 zoom 22.94 | under 5405 zoom 54.26 | due - hint - glide - rung cosmos
+15 cam z 28.67 lift -0.1200 to 35.53 liftTo -0.1200 | dot at 131.9,86.1 zoom 28.67 | under -1 | due - hint - glide - rung cosmos
+16 cam z 35.84 lift -0.1200 to 44.41 liftTo -0.1200 | dot at 132.2,86.3 zoom 35.84 | under -1 | due - hint - glide - rung cosmos
+17 cam z 41.60 lift -0.1200 to 48.00 liftTo -0.1200 | dot at 132.5,86.5 zoom 41.60 | under -1 | due - hint - glide - rung cosmos
+18 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.7 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+19 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.7 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+20 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+21 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+22 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+23 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+24 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+25 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+26 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+27 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+28 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+29 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+30 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+31 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+32 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+33 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+34 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.6 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+35 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+36 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+37 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+38 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+39 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+40 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+41 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+42 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+43 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+44 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+45 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+46 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+47 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+48 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.5 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+49 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+50 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+51 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+52 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+53 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+54 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+55 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+56 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+57 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+58 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos
+59 cam z 48.42 lift -0.1200 to 48.42 liftTo -0.1200 | dot at 132.8,86.4 zoom 48.42 | under -1 | due - hint - glide - rung cosmos

@@ -1,0 +1,23 @@
+node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: the + key alone from zoom 1 over the deepest galaxy (lift -0.119): dived in 27 presses (at most 21)
+    at ok (C:\DRIVES\G\debaser.site\.claude\worktrees\cyclical-omega\Temp\check-cyclical-dive.cjs:95:10)
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\cyclical-omega\Temp\check-cyclical-dive.cjs:320:7)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.21.0
