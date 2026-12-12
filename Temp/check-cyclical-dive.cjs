@@ -89,6 +89,9 @@ const RO = require(path.join(OUT, 'cyclical/readout.js'));
 // OMEGA-STRUCTURE part 8: HOME gets islands and a heart by default. The older sections (1 to 6, 8 to 15) hold the HOME galaxy as
 // STARFIELDPLUS's own, dot for dot: that is the proof kept behind the switch, so they run with HOME_ISLANDS off; section 7 turns it on.
 ST_STRUCT.HOME_ISLANDS.on = false;
+// FATED CRASHES (F1-F4) move a galaxy's moons and worlds on the cycle's own clock: these sections hold the skies as made, so
+// fate is off here; check-omega-fated.cjs and check-omega-fated-live.cjs hold it.
+require(path.join(OUT, 'cyclical/fated.js')).FATED.on = false;
 // Patch 10, 7 of universe 0's cycle 24 (section 7): the galaxy there on every machine.
 const PINNED_SEED = 2441969781;
 const SHIPPED = gatesNow();
@@ -150,7 +153,10 @@ function inGalaxy(env, values) {
 {
   const keys = (def) => def.knobs.map((k) => k.key);
   const ours = keys(CYCLICAL_DEF);
-  for (const key of keys(STARFIELD_PLUS_DEF)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
+  // (LIVING SKY: a knob the place now sets leaves OMEGA's window as its part lands; NEBULAE with part 2.)
+  const { BY_PLACE } = require(path.join(OUT, 'cyclical/def.js'));
+  ok(BY_PLACE.includes('nebulae') && !ours.includes('nebulae'), "NEBULAE is not in OMEGA's window: the place says (LIVING SKY part 2)");
+  for (const key of keys(STARFIELD_PLUS_DEF)) if (!BY_PLACE.includes(key)) ok(ours.includes(key), `STARFIELDPLUS's ${key} is in OMEGA's window`);
   ok(ours.filter((k) => k === 'cell').length === 1, 'one GRID');
   ok(CYCLICAL_DEF.knobs.find((k) => k.key === 'cell').max === 6, "and it is CYCLICAL's (2 to 6 px)");
   ok(CYCLICAL_DEF.tabs[0].id === 'cycle' && new Set(CYCLICAL_DEF.tabs.map((t) => t.id)).size === CYCLICAL_DEF.tabs.length, 'CYCLE first, no tab twice');
@@ -188,7 +194,9 @@ function inGalaxy(env, values) {
   const H = 180;
   const print = (changes, frames) => {
     const env = { w: W, h: H, pointer: null, solids: [{ x0: 100, y0: 20, x1: 220, y1: 160 }], random: () => 0.5 };
-    const v = omegaValues({ ...SD, dustlight: 0, ...changes });
+    // (STARFIELDPLUS's NEBULAE laid straight on: OMEGA's window has no NEBULAE since LIVING SKY part 2, so a reader's is never
+    // read in and OMEGA's own 60 would stand; this galaxy has no portrait, so its old nine draw by that number.)
+    const v = { ...omegaValues({ ...SD, dustlight: 0, ...changes }), nebulae: SD.nebulae };
     const state = inGalaxy(env, v);
     for (let n = 0; n < frames; n += 1) engine.step(state, v, env);
     const px = new Uint32Array(W * H);
@@ -1248,11 +1256,13 @@ const rolledOut = (state, values, env, most = 80) => {
       engine.render(state, v, shown, palette, env);
       withSky(state, () => SFP.render(state.galaxy, O.galaxyValues(state, v), bare, palette, env));
       state.galaxy.outer.p = out;
-      // (Seen from just outside, the galaxies round it show too, where it is empty.)
+      // (Seen from just outside, the galaxies round it show too, where it is empty, and through a nebula's faint stain as the
+      // brighter of the two in each colour: dive.ts drawAround, its STAIN of 56. A star, a grain or a lit cloud is never covered.)
+      const ch = (p, s) => (p >>> s) & 255;
+      const stain = (p) => ch(p, 0) <= 56 && ch(p, 8) <= 56 && ch(p, 16) <= 56;
+      const through = (i) => stain(bare[i]) && [0, 8, 16].every((s) => ch(shown[i], s) >= ch(bare[i], s));
       let over = 0;
-      // (A nebula's faint stain, no channel over 56 (dive.ts STAIN, GRAND part 3), does not claim its cell: a neighbour galaxy shows through it, by design: 7 such cells at the far end, 2026-12-11.)
-      const stain = (c) => (c & 255) <= 56 && ((c >>> 8) & 255) <= 56 && ((c >>> 16) & 255) <= 56;
-      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && (zoom !== far || (bare[i] !== 0 && !stain(bare[i])))) over += 1;
+      for (let i = 0; i < bare.length; i += 1) if (shown[i] !== bare[i] && ((bare[i] !== 0 && !through(i)) || zoom !== far)) over += 1;
       ok(over === 0, `the picture is the galaxy's alone (${stage}, zoom ${zoom.toFixed(0)}; ${over} cells not)`);
     }
     state.galaxy.visit.zoom = far;

@@ -81,6 +81,42 @@ export const STAGE_YOUNG: Readonly<Record<Stage, number>> = { unlit: 0, young: 1
 /** Dust outlasts the stage: never under this share of its young self. */
 export const DUST_KEEPS = 0.5;
 
+/**
+ * LIVING SKY part 2: how much of its young gas, and of its young (blue) gas, a galaxy has along its life, eased from stage to
+ * stage through `STAGE_GAS` and `STAGE_YOUNG` (each held at the middle of its stage's age band), so no cloud pops at a stage's
+ * turn. Points: [age, share], the age as `fate.ts` gives it (young to 0.25, burning to 0.6, fading to 1, spent 1).
+ */
+const GAS_LINE: ReadonlyArray<readonly [number, number]> = [[0, 1], [0.125, 1], [0.425, STAGE_GAS.burning], [0.8, STAGE_GAS.fading], [1, STAGE_GAS.spent]];
+const YOUNG_LINE: ReadonlyArray<readonly [number, number]> = [[0, 1], [0.125, 1], [0.425, STAGE_YOUNG.burning], [0.6, STAGE_YOUNG.fading], [1, 0]];
+const along = (line: ReadonlyArray<readonly [number, number]>, p: number): number => {
+  for (let n = 1; n < line.length; n += 1) {
+    const [p1, s1] = line[n];
+    if (p <= p1) {
+      const [p0, s0] = line[n - 1];
+      return s0 + (s1 - s0) * clamp01((p - p0) / Math.max(1e-9, p1 - p0));
+    }
+  }
+  return line[line.length - 1][1];
+};
+/** The gas and young gas left at this stage and `age` (0 to 1 along the lit life; an odd number reads as its stage's start). */
+export function gasShares(stage: Stage, age: number): { gas: number; young: number } {
+  if (stage === 'unlit') return { gas: STAGE_GAS.unlit, young: STAGE_YOUNG.unlit };
+  if (stage === 'swallowed') return { gas: STAGE_GAS.swallowed, young: STAGE_YOUNG.swallowed };
+  const start = stage === 'burning' ? 0.25 : stage === 'fading' ? 0.6 : stage === 'spent' ? 1 : 0;
+  const p = Number.isFinite(age) ? clamp01(age) : start;
+  return { gas: along(GAS_LINE, p), young: along(YOUNG_LINE, p) };
+}
+/**
+ * The same as values the galaxy's knobs carry to STARFIELDPLUS's drawing (`gasShare`, `youngShare`; not knobs: no row shows
+ * them, and a galaxy with none has all its gas). `nebulae.ts`'s `cloudsAt` reads them.
+ */
+export function gasValues(stage: Stage, age: number): { gasShare: number; youngShare: number } {
+  // (An unlit galaxy has all its gas, but no sun yet to light it: no cloud is seen, as the phase layer has it.)
+  if (stage === 'unlit') return { gasShare: 0, youngShare: 0 };
+  const { gas, young } = gasShares(stage, age);
+  return { gasShare: gas, youngShare: young };
+}
+
 /** How close a sun is to be counted in the readout's `N SUNS NEAR` (units). */
 export const SUNS_NEAR_WITHIN = 700;
 
