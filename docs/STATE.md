@@ -440,6 +440,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
   planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
   body at once (up to 66 degrees).
+  RED since a main merge on 12-12 (not from STARFIELD's commits: b373af5b's sim.ts gives the same): the flight to system 83
+  turns the facing 99.7 degrees at its frame 26; STARFIELD fixes it with M1.
+  GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
+  OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
+  nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: .
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.
