@@ -154,10 +154,15 @@ function refresh(live: EditLive, galaxy: StarState): void {
   live.es = { ...live.es, bodies };
 }
 
-/** The tone a body of system `k` is drawn in: a planet's own, a moon its planet's, a sun the middle. */
+/** The tone a body of system `k` is drawn in, the one the sky drew it in on its rails (renderStars): a sun's, a planet's, a moon's. */
 function toneOf(galaxy: StarState, k: number, b: EditBody): number {
-  const p = /p(\d+)/.exec(b.id);
-  return p === null ? 0.5 : (galaxy.systems[k]?.planets[Number(p[1])]?.tone ?? 0.5);
+  const system = galaxy.systems[k];
+  const [, p, m] = /^s\d+(?:p(\d+))?(?:m(\d+))?/.exec(b.id) ?? [];
+  if (system === undefined) return 0.5;
+  if (p === undefined) return (system.heat * 7.3) % 1;
+  const planet = system.planets[Number(p)];
+  const moon = m === undefined ? undefined : planet?.moons[Number(m)];
+  return moon !== undefined ? moon.tone * 0.3 + 0.55 : (planet?.tone ?? 0.5);
 }
 
 const here: Vec = { x: 0, y: 0, z: 0 };
@@ -231,7 +236,10 @@ export function glideBack(galaxy: StarState): void {
 }
 
 function put(live: EditLive, galaxy: StarState, b: EditBody, at: Vec, v: Vec): void {
-  live.bound.set(b.id, addFree(galaxy.sb, kindOf(b), at, v, pullOfBody(b), b.r, toneOf(galaxy, live.k, b), b.heat));
+  const f = addFree(galaxy.sb, kindOf(b), at, v, pullOfBody(b), b.r, toneOf(galaxy, live.k, b), b.heat);
+  const p = /^s\d+p(\d+)$/.exec(b.id);
+  if (p !== null && live.k >= 0) f.of = live.k * 16 + Number(p[1]);
+  live.bound.set(b.id, f);
 }
 
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */

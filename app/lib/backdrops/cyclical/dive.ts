@@ -974,8 +974,24 @@ function drawAround(state: OmegaState, values: Values, pixels: Uint32Array, pale
   around.fill(0);
   renderNeighbours(cosmos, around, palette, env, camForDot(cosmos, state.dot, webZoom(galaxy, galaxyValues(state, values), ZOOM.most), at.x, at.y, env), state.dot);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 && around[i] !== 0) pixels[i] = light >= 1 ? around[i] : mix(ground, around[i], light);
+  for (let i = 0; i < pixels.length; i += 1) {
+    if (around[i] === 0) continue;
+    const there = pixels[i];
+    const shown = light >= 1 ? around[i] : mix(ground, around[i], light);
+    if (there === 0) {
+      pixels[i] = shown;
+      continue;
+    }
+    // A nebula's faint stain does not claim the cell (GRAND part 3): the neighbour shows through it, the brighter of the two
+    // in each colour. A star, a grain or a lit cloud (brighter than a stain) is never covered.
+    if ((there & 255) <= STAIN && ((there >>> 8) & 255) <= STAIN && ((there >>> 16) & 255) <= STAIN) {
+      pixels[i] = pixel(Math.max(there & 255, shown & 255), Math.max((there >>> 8) & 255, (shown >>> 8) & 255), Math.max((there >>> 16) & 255, (shown >>> 16) & 255));
+    }
+  }
 }
+
+/** The most any colour of a cell may hold for the cell to count as only a nebula's stain, so a neighbour galaxy shows through (`drawAround`). */
+const STAIN = 56;
 
 /** What the sky holds, for the page to save (push 7): the galaxy in view with what was added to it, or the cosmos's web. */
 export function sceneOut(state: OmegaState): ScenePart {
