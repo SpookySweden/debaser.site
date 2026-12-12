@@ -1,0 +1,3 @@
+OMEGA: the + key dives: it goes to the galaxy nearest the middle, its zoom read from that galaxy and the galaxy held where it is drawn (as the wheel's aim), and takes one anywhere on the screen (GRAND BODY's drive: "= never dives"; Luke: "goes black and points to another nearby galaxy"); dive check holds it from zoom 1 over the deepest, highest and one between
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
