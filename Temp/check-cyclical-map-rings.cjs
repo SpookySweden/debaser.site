@@ -23,6 +23,12 @@ const PLANTS = {
   // The visited ring by the dot's number in place of its galaxy's seed.
   'visited-by-dot-number': ['VISITS.seeds.has((0, galaxies_1.galaxySeed)(state.u, state.n, m, i))', 'VISITS.seeds.has(i)'],
   // The edge line drawn from the middle outward (pointing nowhere in particular).
+  // No dark edge on bright ground.
+  'no-dark-edge': ['exports.BRIGHT = 96;', 'exports.BRIGHT = 1e9;'],
+  // The outer ring as thin as the inner, far out.
+  'outer-ring-thin': ['exports.BOLD_UNDER = 8;', 'exports.BOLD_UNDER = 0;'],
+  // The edge line as short as the first strip's.
+  'edge-line-short': ['exports.EDGE = { inset: 2, long: 27 };', 'exports.EDGE = { inset: 2, long: 9 };'],
   'edge-line-from-middle': ['const x = Math.floor(edge.x - edge.ux * k);\n        const y = Math.floor(edge.y - edge.uy * k);', 'const x = Math.floor(w / 2 + edge.uy * k);\n        const y = Math.floor(h / 2 + edge.ux * k);'],
 };
 if (process.argv.includes('--plants')) {
@@ -63,6 +69,7 @@ require(path.join(OUT, 'cyclical/structure.js')).HOME_ISLANDS.on = false;
 
 let passed = 0;
 const ok = (condition, message) => {
+  if (process.env.MAP_SAY) console.log(message);
   assert.ok(condition, message);
   passed += 1;
 };
@@ -120,6 +127,31 @@ for (const z of [1, 3, 16, 48]) {
   // Two rings of dots round it, whole on the screen here: at least 2 x 12 dots (fewer where they fall on one cell).
   const least = Math.min(2 * 12, Math.round(2 * Math.PI * r));
   ok(rings.n >= least && Math.hypot(rings.x - at.x, rings.y - at.y) <= 1, `zoom ${z}: HOME wears its two rings (${rings.n} dots, radius ${r.toFixed(1)}), centred ${Math.hypot(rings.x - at.x, rings.y - at.y).toFixed(2)} cells from its dot`);
+  // Far out (the coordinator, on the strip: "I can barely find HOME's rings in the noise"): the outer ring's dots are 2 by 2.
+  const ink = inks().home;
+  // The outer ring's cells (beyond the inner ring by more than a cell) against the dots it has: 2 by 2 dots give 2 or more each.
+  const outerR = r + MM.RING.apart;
+  const outerDots = Math.max(12, Math.min(400, Math.round(outerR * 3.1)));
+  let outerCells = 0;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[y * w + x] === ink && Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) > r + 1) outerCells += 1;
+  if (z <= 3) ok(outerCells >= 2 * outerDots, `zoom ${z}: HOME's outer ring is bold, its dots 2 cells across (${outerCells} cells for ${outerDots} dots)`);
+  // On bright ground (the marks drawn over a screen of near-white): no cell beside a ring dot, not a dot itself, is left bright.
+  const ground = cosmos.ground === 0 ? E.pixel(0, 0, 0) : cosmos.ground;
+  px.fill(E.pixel(240, 240, 240));
+  MM.drawMapMarks(cosmos, px, palette, env);
+  let edged = 0;
+  let open = 0;
+  for (let y = 1; y + 1 < h; y += 1) {
+    for (let x = 1; x + 1 < w; x += 1) {
+      if (px[y * w + x] !== ink) continue;
+      for (const near of [y * w + x - 1, y * w + x + 1, (y - 1) * w + x, (y + 1) * w + x]) {
+        if (px[near] === ink) continue;
+        if (px[near] === ground) edged += 1;
+        else open += 1;
+      }
+    }
+  }
+  ok(edged > 0 && open === 0, `zoom ${z}: on bright ground every one of HOME's ring dots has a dark edge (${edged} dark cells beside them, ${open} bright)`);
 }
 
 // 2. The hover.
@@ -140,7 +172,8 @@ for (const [fx, fy] of [[1.9, 0.5], [-0.8, -0.6], [0.3, 1.7]]) {
   const got = Math.atan2(line.y - h / 2, line.x - w / 2);
   const off = Math.abs(((got - want + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * (180 / Math.PI);
   const edgeGap = Math.min(line.x, w - line.x, line.y, h - line.y);
-  ok(cellsOf(inks().home).n === 0 && line.n >= 3 && off <= 3 && edgeGap <= MM.EDGE.inset + MM.EDGE.long, `HOME off the screen (${p.x.toFixed(0)}, ${p.y.toFixed(0)}): no rings, an edge line of ${line.n} dots ${edgeGap.toFixed(1)} cells from the edge, ${off.toFixed(2)} degrees off HOME's bearing`);
+  // About 3 times the first strip's 5 dots ("about 3x longer, at full ink").
+  ok(cellsOf(inks().home).n === 0 && line.n >= 12 && off <= 3 && edgeGap <= MM.EDGE.inset + MM.EDGE.long, `HOME off the screen (${p.x.toFixed(0)}, ${p.y.toFixed(0)}): no rings, an edge line of ${line.n} dots ${edgeGap.toFixed(1)} cells from the edge, ${off.toFixed(2)} degrees off HOME's bearing`);
 }
 
 // 4. A galaxy gone into, and left.
