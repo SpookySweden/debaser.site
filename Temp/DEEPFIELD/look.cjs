@@ -146,3 +146,13 @@ const out = process.argv[2] || path.join(ROOT, 'Temp', 'DEEPFIELD');
   const frames = [24, 32, 48].flatMap((z) => [false, true].map((on) => ({ label: `${on ? 'with companions' : 'today'}: home, zoom ${z}`, pixels: look(hx, hy, z, on) })));
   sheet(path.join(out, 'deepfield-companions.png'), 2, frames);
 }
+/* 4. The middle of the picture, three times as large, so the single cells can be judged. */
+{
+  const near = (pixels) => {
+    const out = new Uint32Array(w * h);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) out[y * w + x] = pixels[(90 + Math.floor(y / 3)) * w + 160 + Math.floor(x / 3)];
+    return out;
+  };
+  const frames = [16, 48].flatMap((z) => [false, true].map((on) => ({ label: `${on ? 'with' : 'today'}: zoom ${z}, 3x`, pixels: near(look(hx, hy, z, on)) })));
+  sheet(path.join(out, 'deepfield-close.png'), 2, frames);
+}
