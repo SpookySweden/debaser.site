@@ -20,7 +20,7 @@ export const KINDS: readonly KeyRow[] = [
 
 /** The marks that sit round a galaxy and in it. The ANCHOR ring and the UNCHARTED hatch are added by GALAXY MEANING M9 when the map draws them. */
 export const MARKS: readonly KeyRow[] = [
-  { id: 'home', word: 'HOME', says: 'YOUR GALAXY: TWO DOTTED RINGS', sample: 'ring', size: 2 },
+  { id: 'home', word: 'HOME', says: 'YOUR GALAXY: TWO DOTTED RINGS AND ITS NAME', sample: 'ring', size: 2 },
   { id: 'visited', word: 'VISITED', says: 'A GALAXY YOU HAVE BEEN INSIDE: ONE FAINT DOTTED RING', sample: 'ring', size: 1 },
   { id: 'hole', word: 'BLACK HOLE', says: 'A DARK DISC THAT TAKES WHAT COMES NEAR', sample: 'disc' },
 ];
