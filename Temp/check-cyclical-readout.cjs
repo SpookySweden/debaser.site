@@ -6,7 +6,9 @@
  *      READOUT OFF, draws nothing;
  *   3. shown, it is the title line, the clock and the three strips, word for word what readout.ts says for that moment,
  *      at the CYCLE length the knob sets (the SPEC's default when the knob has none), with empty bars until the sky has
- *      sent its numbers; type only, hidden from screen readers, in the backdrop's layer and the site's small type.
+ *      sent its numbers; type only, hidden from screen readers, in the backdrop's layer and the site's small type;
+ *   4. COSMOLOGY.md C2: the title names the act, the clock line carries the age, and a line being said shows under the title
+ *      (only with READOUT on), in its own fading class; the fade is opacity only, and none under reduced motion.
  *
  * Compiled fresh on every run:
  *   npx tsc app/components/backdrops/CyclicalReadout.tsx --rootDir app --outDir Temp/cyclical-readout --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
@@ -20,7 +22,8 @@ const path = require('node:path');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-const OUT = path.join(__dirname, 'cyclical-readout');
+// CYCLICAL_READOUT_OUT: only for the plants (Temp/cyclical/mutate-cosmology.cjs), never set by `npm run checks`.
+const OUT = process.env.CYCLICAL_READOUT_OUT || path.join(__dirname, 'cyclical-readout');
 
 /** A module replaced before anything requires it (as Temp/check-owed-renders.cjs does). */
 function stub(file, exports) {
@@ -28,7 +31,7 @@ function stub(file, exports) {
   require.cache[resolved] = { id: resolved, filename: resolved, loaded: true, exports: { __esModule: true, ...exports } };
 }
 
-const world = { id: 'cyclical', values: { readout: 'on', minutes: 60 }, meters: [], settings: false };
+const world = { id: 'cyclical', values: { readout: 'on', minutes: 60 }, meters: [], settings: false, said: undefined };
 const noop = () => () => {};
 stub('lib/ui/backdrop-slot.js', { backdropState: () => ({ id: world.id }), subscribeToBackdrop: noop });
 stub('lib/backdrops/store.js', { backdropValues: (id) => (id === 'cyclical' ? world.values : {}), subscribeToBackdropScenes: noop, backdropWindowState: () => ({ open: world.settings }), subscribeToBackdropWindow: noop });
@@ -37,13 +40,14 @@ stub('lib/backdrops/runtime.js', { backdropMeters: () => world.meters, serverMet
 // The real readout.ts and cycle.ts, from the same compile: what the component must say.
 const O = require(path.join(OUT, 'lib/backdrops/cyclical/readout.js'));
 const C = require(path.join(OUT, 'lib/backdrops/cyclical/cycle.js'));
-const CyclicalReadout = require('./cyclical-readout/components/backdrops/CyclicalReadout.js').default;
+const CyclicalReadout = require(path.join(OUT, 'components/backdrops/CyclicalReadout.js')).default;
 
 /** Renders it as a browser has it once the clock is set: `now` already NOW, each store read through its own value. */
 function shown(NOW) {
   const realState = React.useState;
   const realStore = React.useSyncExternalStore;
-  React.useState = (initial) => (initial === null ? [NOW, () => {}] : realState(initial));
+  // The clock starts null; the naming line starts undefined (`world.said`: a line being said).
+  React.useState = (initial) => (initial === null ? [NOW, () => {}] : initial === undefined && world.said !== undefined ? [world.said, () => {}] : realState(initial));
   React.useSyncExternalStore = (subscribe, getSnapshot) => getSnapshot();
   try {
     return renderToStaticMarkup(React.createElement(CyclicalReadout));
@@ -71,7 +75,7 @@ world.values = { readout: 'on', minutes: 60 };
 world.meters = [{ id: 'entropy', value: 37, history: [] }, { id: 'potential', value: 100, history: [] }, { id: 'friction', value: 4, history: [] }];
 const html = shown(NOW);
 const lines = O.readoutAt(NOW, 60, world.meters);
-assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · FRICTION$/, `the moment is FRICTION (${lines.title})`);
+assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
 // screen field, hidden under 640 wide.
 const LABEL = '<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">';
@@ -80,7 +84,8 @@ assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the win
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
 const SCALE = (words) => `<div class="time-scale" data-time-scale="">${words}</div>`;
 assert.equal(html, `${LABEL}<div data-cyclical-title="">${esc(lines.title)}</div><div data-cyclical-clock="">${esc(lines.status)}</div>${SCALE('1 S = 28 MILLION YEARS')}</div>`, 'two lines, the title, then the clock and the strips, and the time scale under them');
-assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, then E, P and F as five-cell bars lit to their values (${lines.status})`);
+assert.match(lines.age, /^AGE 8\.\d BILLION YEARS$/, `a third of the way round, the universe is 8 billion years old on the slow clock (${lines.age})`);
+assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the second line: the clock, the age, then E, P and F as five-cell bars lit to their values (${lines.status})`);
 assert.ok(!/<(svg|img|canvas)/.test(html), 'type only: nothing drawn');
 // R1205-12: while OMEGA's own settings window is open the label drops under the docked windows, and nothing else changes.
 world.settings = true;
@@ -144,7 +149,26 @@ assert.ok(early.includes('E ····· P ····· F ·····'), 'no meters y
 // At POINT B the clock stops.
 world.values = { readout: 'on', minutes: 60 };
 const atB = C.CYCLE_EPOCH + 24 * 60 * 60_000 + Math.round(0.88 * 60 * 60_000);
-assert.ok(shown(atB).includes('<div data-cyclical-clock="">TIME — · E '), 'at POINT B: TIME —');
+const ageB = O.readoutAt(atB, 60, null).age;
+assert.ok(shown(atB).includes(`<div data-cyclical-clock="">TIME — · ${ageB} · E `), `at POINT B: TIME —, the age held (${ageB})`);
+assert.equal(O.readoutAt(atB + 0.05 * 60 * 60_000, 60, null).age, ageB, 'the age stands still from POINT B');
+
+// COSMOLOGY.md C2: a line being said, under the title, in its own fading class; nothing with READOUT off.
+{
+  world.said = { line: 'COSMIC DAWN: THE FIRST SUNS LIGHT. FRICTION BEGINS', at: 1 };
+  const saying = shown(NOW);
+  const title = `<div data-cyclical-title="">${esc(O.readoutAt(NOW, 60, null).title)}</div>`;
+  assert.ok(saying.includes(`${title}<div class="cyclical-line" data-cyclical-line="">${esc(world.said.line)}</div><div data-cyclical-clock=`), 'the line being said, straight under the title, above the clock');
+  world.values = { readout: 'off', minutes: 60 };
+  assert.equal(shown(NOW), '', 'READOUT OFF: no line either');
+  world.values = { readout: 'on', minutes: 60 };
+  world.said = undefined;
+  assert.ok(!shown(NOW).includes('data-cyclical-line'), 'nothing being said: no line');
+  const fade = /@media \(prefers-reduced-motion: no-preference\) \{\s*\.cyclical-line \{[^}]*\}/.exec(css)?.[0] ?? '';
+  assert.match(fade, /animation: cyclical-line 12s/, 'the line fades only where motion is welcome, over its 12 seconds');
+  const frames = /@keyframes cyclical-line \{[\s\S]*?\n\}/.exec(css)?.[0] ?? '';
+  assert.ok(frames.includes('opacity') && !/transform|width|height|top|left/.test(frames), 'opacity only');
+}
 
 // Push 4: with PARALLEL on, the label names the main timeline (the first pane) and panes 2 to 4 each have their own line at
 // their own corner, in the sky (`z-backdrop`, behind the windows: coordinator-1206, push 4b: only the one label comes above).
@@ -224,4 +248,4 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   assert.ok(!shown(NOW).includes('data-cyclical-where'), 'no readings for the scale: no line drawn');
 }
 
-console.log('check-cyclical-readout: OK (distance line: every line of the table from fixed readings, the unit steps, none without its readings, under the clock inside the label; first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');
+console.log('check-cyclical-readout: OK (C2: the act in the title, the age on the clock line, the line said under the title, none with READOUT off, fading by opacity and only with motion welcome; distance line: every line of the table from fixed readings, the unit steps, none without its readings, under the clock inside the label; first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');
