@@ -66,8 +66,8 @@ export const CLASSIC: Values = {
 };
 
 // COLOURS MIX in UNSEEN only (Luke, 2026-12-11: "also yes make colours mix the default"; coordinator-1211: CLASSIC keeps RAINBOW,
-// today's look).
-export const UNSEEN: Values = { ...CLASSIC, theme: false, detail: 'high', cell: 4, colours: 'mix' };
+// today's look). NEBULAE 60 so GRAND's clouds are on by default (CLASSIC keeps 0).
+export const UNSEEN: Values = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' };
 
 export type OmegaLook = { id: 'unseen' | 'classic'; label: string; tip: string; values: Values };
 
