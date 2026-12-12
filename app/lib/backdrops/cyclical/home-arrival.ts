@@ -1,7 +1,8 @@
 import { greenAt, habitability, HABIT, LIFE_YEARS, lifeAt, type WorldFacts } from '../../life/where';
 import { UNIVERSE_SEED } from '../starfieldplus/universe';
 import { ACTS, actAt, ageWords, fOfYears, yearsAt } from './cosmology';
-import { FACE, LETTER, wordWidth } from './map-words';
+import { dye, mix, type Palette } from '../engine';
+import { FACE, LETTER, wordCells, wordWidth } from './map-words';
 import { heartWords, KIND_IDS } from './places';
 
 /**
@@ -26,9 +27,10 @@ export type HomeLine = { text: string; from: string };
  *   home        1 while the galaxy in view is HOME
  *   home-arms   its spiral's arms (`layout.ts`'s armsOf); 0 for a galaxy with none
  *   home-suns   the suns charted (its systems that show)
- *   heart-grown its heart's share of what it will be, 0 to 1 (`cosmology.ts`'s heartShareAt)
+ *   heart-grown its heart's share of what it will be, 0 to 1 (`cosmology.ts`'s heartShareAt; not sent yet: no GROWING/GROWN)
+ *   visit-system, visit-planet  the world flown to (PLANET scale), -1 for none: the one MAKE THIS HOME? offers
  */
-export const HOME_READINGS = { home: 'home', arms: 'home-arms', suns: 'home-suns', grown: 'heart-grown' } as const;
+export const HOME_READINGS = { home: 'home', arms: 'home-arms', suns: 'home-suns', grown: 'heart-grown', system: 'visit-system', planet: 'visit-planet' } as const;
 
 /** HOME's seed, shown and never slid (Q16, Luke 2026-12-12: "the slider moves the timeline only, and the seed is shown"). */
 export const SEED_LINE = `SEED ${UNIVERSE_SEED} · THE SAME HOME EVERY UNIVERSE`;
@@ -41,6 +43,13 @@ const KIND_WORDS = ['DWARF', 'SPIRAL', 'GIANT'] as const;
 function reading(meters: readonly HomeReading[], id: string): number | null {
   const value = meters.find((meter) => meter.id === id)?.value;
   return value === undefined || !Number.isFinite(value) ? null : value;
+}
+
+/** The world flown to (a planet at PLANET scale), or null. */
+export function visitedWorld(meters: readonly HomeReading[]): { system: number; planet: number } | null {
+  const system = reading(meters, HOME_READINGS.system);
+  const planet = reading(meters, HOME_READINGS.planet);
+  return system === null || planet === null || system < 0 || planet < 0 ? null : { system: Math.round(system), planet: Math.round(planet) };
 }
 
 /** Whether the galaxy in view is HOME (its reading). */
@@ -167,18 +176,18 @@ export function cleanName(raw: string): string {
 
 /**
  * The name's colours (§15.1 step 9: "the seven Ink hues and the theme's moon-ink, all theme tokens, nothing hand-picked"):
- * each Ink hue (SURVIVAL red ... DEVOTION violet, the game's) as the site's nearest dye, by the dye's name (`--dye-<name>`,
- * themes.ts), and moon-ink. The 8th, moon-ink, is the one a name starts in.
+ * each Ink hue (SURVIVAL red ... DEVOTION violet, the game's) as the site's nearest dye, by the sky palette's name for it
+ * (engine.ts's DYES, `--dye-<name>`), and moon-ink. The 8th, moon-ink, is the one a name starts in.
  */
 export const SWATCHES = [
   { id: 'survival', dye: 'rose' },
   { id: 'bonds', dye: 'tangerine' },
   { id: 'will', dye: 'daffodil' },
   { id: 'care', dye: 'emerald' },
-  { id: 'voice', dye: 'lightBlue' },
-  { id: 'insight', dye: 'royalBlue' },
+  { id: 'voice', dye: 'light-blue' },
+  { id: 'insight', dye: 'royal-blue' },
   { id: 'devotion', dye: 'orchid' },
-  { id: 'moon', dye: 'moonInk' },
+  { id: 'moon', dye: 'moon-ink' },
 ] as const;
 export const SWATCH_START = SWATCHES.length - 1;
 
@@ -201,6 +210,52 @@ export function labelBox(name: string, sx: number, sy: number, r: number, w: num
   const x = Math.round(Math.min(Math.max(0, sx - boxW / 2), Math.max(0, w - boxW)));
   const y = Math.round(Math.min(Math.max(0, sy - r - LABEL.gap - boxH), Math.max(0, h - boxH)));
   return { x, y, w: boxW, h: boxH, textX: x + LABEL.pad, textY: y + LABEL.pad };
+}
+
+/**
+ * The label drawn into the sky's cells (the sky is drawn on its own thread, so a page label could not follow the planet):
+ * at SYSTEM and PLANET scale the name on its backing, half the panel colour over what is there, in the chosen dye; at GALAXY
+ * scale one cell of its colour on the planet. `at`: the planet on the screen (null: not on it). Type and a backing only
+ * (art.md: letters are type).
+ */
+export function drawHomeLabel(pixels: Uint32Array, palette: Palette, w: number, h: number, at: { sx: number; sy: number; r: number } | null, name: string, colour: number, scale: number): void {
+  if (at === null) return;
+  const ink = dye(palette, (SWATCHES[colour] ?? SWATCHES[SWATCH_START]).dye);
+  if (scale < LABEL_FROM_SCALE) {
+    const [x, y] = [Math.round(at.sx), Math.round(at.sy)];
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = ink;
+    return;
+  }
+  const box = labelBox(name, at.sx, at.sy, at.r, w, h);
+  if (box === null) return;
+  const panel = dye(palette, 'black');
+  for (let y = box.y; y < Math.min(h, box.y + box.h); y += 1) for (let x = box.x; x < Math.min(w, box.x + box.w); x += 1) pixels[y * w + x] = mix(pixels[y * w + x], panel, LABEL.backing);
+  for (const cell of wordCells(name, box.textX, box.textY, w, h)) pixels[cell] = ink;
+}
+
+/** What the sky is told of the home (the page keeps it, `home-store.ts`): the world, its name and colour; null for none. */
+export type HomeSky = { system: number; planet: number; name: string; colour: number };
+
+const HOME_ACTION = 'home-pick ';
+
+/** The action that tells the sky the home (null: none picked). */
+export function homeAction(home: HomeSky | null): string {
+  return `${HOME_ACTION}${home === null ? 'none' : JSON.stringify({ system: home.system, planet: home.planet, name: home.name, colour: home.colour })}`;
+}
+
+/** The home an action tells (null: none), or undefined when the action is not one. A broken one reads as none. */
+export function readHomeAction(action: string): HomeSky | null | undefined {
+  if (!action.startsWith(HOME_ACTION)) return undefined;
+  const rest = action.slice(HOME_ACTION.length);
+  if (rest === 'none') return null;
+  try {
+    const raw = JSON.parse(rest) as Record<string, unknown>;
+    const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+    if (!whole(raw.system) || !whole(raw.planet) || !whole(raw.colour) || typeof raw.name !== 'string') return null;
+    return { system: raw.system, planet: raw.planet, name: cleanName(raw.name), colour: Math.min(raw.colour, SWATCHES.length - 1) };
+  } catch {
+    return null;
+  }
 }
 
 /** N1 HOME's word on the map once a home is named (map-marks.ts): `HOME · <NAME>`. */

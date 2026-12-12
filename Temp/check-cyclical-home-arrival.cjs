@@ -18,6 +18,7 @@ const CO = loadTs(path.join(ROOT, 'backdrops', 'cyclical', 'cosmology.ts'));
 const PL = loadTs(path.join(ROOT, 'backdrops', 'cyclical', 'places.ts'));
 const LW = loadTs(path.join(ROOT, 'life', 'where.ts'));
 const MW = loadTs(path.join(ROOT, 'backdrops', 'cyclical', 'map-words.ts'));
+const EN = loadTs(path.join(ROOT, 'backdrops', 'engine.ts'));
 
 let passed = 0;
 const fails = [];
@@ -128,9 +129,37 @@ const ok = (cond, what) => {
   ok(HA.labelBox('', 10, 10, 2, 100, 100) === null, '4: no name, no label');
   ok(HA.homeWord('EARTH') === 'HOME · EARTH' && HA.homeWord('') === 'HOME', '4: N1 says HOME · <NAME>');
   ok(HA.SWATCHES.length === 8 && HA.SWATCHES[HA.SWATCH_START].dye === 'moonInk', '4: seven hues and moon-ink, moon-ink first');
-  const themes = fs.readFileSync(path.join(ROOT, 'ui', 'themes.ts'), 'utf8');
-  const dyes = themes.slice(themes.indexOf('export const DYES'), themes.indexOf('};', themes.indexOf('export const DYES')));
-  ok(HA.SWATCHES.every((s) => new RegExp(`\\b${s.dye}:`).test(dyes)), '4: every swatch is a site dye (themes.ts), none hand-picked');
+  ok(HA.SWATCHES.every((s) => EN.DYES.includes(s.dye)), '4: every swatch is one of the sky palette\'s dyes (engine.ts), none hand-picked');
+  // Drawn: the backing is the panel colour at half over what was there (not solid), the letters in the chosen dye, at SYSTEM
+  // scale; at GALAXY scale one cell of its colour on the planet and no backing.
+  const [w, h] = [120, 60];
+  const grey = EN.pixel(200, 200, 200);
+  const palette = Object.fromEntries(EN.DYES.map((name, k) => [name, EN.pixel(k * 9, 255 - k * 9, 40 + k)]));
+  palette.black = EN.pixel(0, 0, 0);
+  const pixels = new Uint32Array(w * h).fill(grey);
+  HA.drawHomeLabel(pixels, palette, w, h, { sx: 60, sy: 40, r: 4 }, 'EARTH', 3, 2);
+  const b = HA.labelBox('EARTH', 60, 40, 4, w, h);
+  const letters = MW.wordCells('EARTH', b.textX, b.textY, w, h);
+  const ink = palette[HA.SWATCHES[3].dye];
+  let backing = 0;
+  let solid = 0;
+  let wrongInk = 0;
+  for (let y = b.y; y < b.y + b.h; y += 1)
+    for (let x = b.x; x < b.x + b.w; x += 1) {
+      const cell = y * w + x;
+      if (letters.has(cell)) wrongInk += pixels[cell] === ink ? 0 : 1;
+      else if (pixels[cell] === EN.mix(grey, palette.black, 0.5)) backing += 1;
+      else solid += 1;
+    }
+  ok(backing > 0 && solid === 0, `4: the backing is half the panel colour over the sky (${backing} half, ${solid} other)`);
+  ok(wrongInk === 0 && letters.size > 0, `4: the name in its chosen dye (${wrongInk} of ${letters.size} letters wrong)`);
+  ok(pixels.filter((p) => p !== grey).length === b.w * b.h, '4: nothing drawn outside the label');
+  const far = new Uint32Array(w * h).fill(grey);
+  HA.drawHomeLabel(far, palette, w, h, { sx: 60, sy: 40, r: 1 }, 'EARTH', 3, 1);
+  ok(far.filter((p) => p !== grey).length === 1 && far[40 * w + 60] === ink, '4: at GALAXY scale a dot of its colour');
+  const none = new Uint32Array(w * h).fill(grey);
+  HA.drawHomeLabel(none, palette, w, h, null, 'EARTH', 3, 3);
+  ok(none.every((p) => p === grey), '4: off the screen, nothing');
 }
 
 // 5. The store and a re-dealt sky: it round-trips, a broken entry reads as none, and a changed layout offers the pick back
