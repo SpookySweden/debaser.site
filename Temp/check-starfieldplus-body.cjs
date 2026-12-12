@@ -142,7 +142,8 @@ const home = spiral.systems.reduce((best, s) => (Math.abs(Math.hypot(s.x, s.z) -
 
 /* ---- 3. depth */
 {
-  const camera = cameraAt(home.x, home.y, home.z, [0, 0, 1]);
+  // (Toward the heart: the one way there are sure to be some near and some far.)
+  const camera = cameraAt(home.x, home.y, home.z, [-home.x, 0, -home.z]);
   const moved = { ...camera, x: camera.x + 200 * camera.rx, z: camera.z + 200 * camera.rz };
   const shifts = { near: [], far: [] };
   for (let n = 0; n < body.n; n += 1) {

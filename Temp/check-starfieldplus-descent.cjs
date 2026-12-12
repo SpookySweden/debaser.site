@@ -46,6 +46,9 @@ const path = require('node:path');
 const given = path.resolve(process.argv[2] ?? path.join(__dirname, 'starfieldplus-descent-out'));
 const OUT = fs.existsSync(path.join(given, 'backdrops', 'starfieldplus', 'bodies.js')) ? path.join(given, 'backdrops') : given;
 const B = require(path.join(OUT, 'starfieldplus/bodies.js'));
+const T = require(path.join(OUT, 'starfieldplus/turns.js'));
+// (The same, by a name the weather's block can see past its own `T`, the clock.)
+const TU = T;
 const U = require(path.join(OUT, 'starfieldplus/universe.js'));
 const C = require(path.join(OUT, 'starfieldplus/closeup.js'));
 const D = require(path.join(OUT, 'starfieldplus/def.js'));
@@ -102,10 +105,12 @@ for (const [k, entry] of all.entries()) {
     ok(body.radius === planet.radius && body.rings === planet.ring, `${body.id}: its size and ring as drawn`);
     ok(body.air === C.airOf(planet.radius, planet.tone), `${body.id}: its air as ATMOSPHERES draws it (${body.air})`);
     // sim.ts: s.tilt = ((tone * 53.3) % 1 - 0.5) * 0.9, s.bands = radius > 0.36 ? ... : 0 (banded is a gas world).
-    ok(body.axis === (((planet.tone * 53.3) % 1) - 0.5) * 0.9, `${body.id}: its axis tipped as drawn`);
+    // (TURNS, 2026-12-11, Luke's "3 in 10 odd": the other 3 in 10 lean, lie down or turn as turns.ts's table says.)
+    ok(T.turnSeed(k, body.planet) >= T.TURN_SHARES.plain || body.axis === (((planet.tone * 53.3) % 1) - 0.5) * 0.9, `${body.id}: its axis tipped as drawn`);
     ok(planet.radius > 0.36 ? body.kind === 'gas' : body.kind === 'rocky' || body.kind === 'metal', `${body.id}: banded worlds are gas, the small ones rocky or metal (${body.kind})`);
     ok(Math.abs(body.starDistance - planet.a) < 1e-12, `${body.id}: its distance from its sun is its orbit's`);
-    ok(body.spin > 0 && body.spin < 1, `${body.id}: it turns (${body.spin.toFixed(3)} a second)`);
+    // (TURNS: a backwards world turns under 0, slowly.)
+    ok(body.spin !== 0 && Math.abs(body.spin) < 1, `${body.id}: it turns (${body.spin.toFixed(3)} a second)`);
   }
   for (const body of entry.bodies) {
     if (body.layer !== 'moons' || !body.drawn) continue;
@@ -176,7 +181,8 @@ ok(JSON.stringify(again) === JSON.stringify(all), 'the same data from the same s
 ok(JSON.stringify(JSON.parse(JSON.stringify(all))) === JSON.stringify(all), 'plain data (numbers, words, lists): it goes into a file and back unchanged, for a system editor later');
 ok(B.BODY_SEED !== U.UNIVERSE_SEED && B.BODY_SEED !== U.UNIVERSE_SEED + 7, 'a seed stream of its own (the systems and the black holes keep theirs)');
 const digest = crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16);
-const PINNED = 'e83dec5831fe8231';
+// (TURNS, 2026-12-11, Luke's "3 in 10 odd": re-taken, 3 worlds in 10 turning and leaning their own way, some `locked`.)
+const PINNED = '79470fe6d7c9d650';
 ok(digest === PINNED, `the groundwork's print is pinned (${digest})`);
 
 // ================================================================== PUSH 3: THE ORBIT LAYERS
@@ -664,7 +670,7 @@ let weatherLine = '';
   ok(CL.WEATHER.on === true, 'the weather is on for everyone (only the checks turn it off, to hold the older pinned pictures)');
   const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'climate.ts'), 'utf8');
   ok(!/Math\.random|\brandom\s*\(|Date\.now|performance\.now|crypto/.test(source), 'nothing random and no wall clock in the climate: only the planet and the sky\'s clock');
-  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)(?:, state\.features\.omega \? STEPS_A_FRAME_OMEGA : undefined)?\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /spin: worldClock\(state\) \* PLANET_SPIN/.test(sim), 'the sky steps the weather on its own steady clock (the one the ground turns by; TIME and BACKWARDS do not speed or turn it back), with the system visited');
+  ok(/stepWeather\(state\.weather, state\.systems, [^;]*worldClock\(state\)(?:, state\.features\.omega \? STEPS_A_FRAME_OMEGA : undefined)?\)/.test(sim) && /const worldClock = \(state: StarState\): number => state\.clock - state\.heldClock;/.test(sim) && /planetFrame\(s\.frame, drawn \* 9, state\.systems, k, p, worldClock\(state\)/.test(sim) /* TURNS: each world turns by that clock (turns.ts) */, 'the sky steps the weather on its own steady clock (the one the ground turns by; TIME and BACKWARDS do not speed or turn it back), with the system visited');
 
   // Air or none: a planet with air has conditions, one without (the metal world among them) has none, so no weather.
   let airy = 0;
@@ -761,6 +767,9 @@ let weatherLine = '';
   };
   let towersByDay = 0;
   let cloudsByNight = 0;
+  let nearEquator = 0;
+  let polarWet = 0;
+  const polarWinters = [];
   let thinner = 0;
   const hot = [];
   const cold = [];
@@ -768,20 +777,44 @@ let weatherLine = '';
     const g = runTo(c, T, T);
     // Storms boil up where the sun warms the ground (wet air rising), not on the night side.
     if (mean(g.storm, (i) => litOf(g, i) > 0.3) > mean(g.storm, (i) => litOf(g, i) < -0.3)) towersByDay += 1;
-    // By night the air cools faster than it dries: cloud there.
-    if (mean(g.cloud, (i) => litOf(g, i) < -0.3) > 0.03) cloudsByNight += 1;
+    // By night the air cools faster than it dries: cloud there. (TURNS, 2026-12-11, Luke's "3 in 10 odd": a world on its side
+    // with its sun far north or south has a long polar winter for its night side, cold and dry: ice, not cloud. Those count
+    // apart, below.)
+    const nightCloud = mean(g.cloud, (i) => litOf(g, i) < -0.3);
+    if (Math.abs(g.sunNorth) < 0.5) {
+      nearEquator += 1;
+      if (nightCloud > 0.03) cloudsByNight += 1;
+    } else polarWinters.push(`s${k}p${p} sun ${((g.sunNorth * 180) / Math.PI).toFixed(0)} night ${nightCloud.toFixed(3)} day ${mean(g.cloud, (i) => litOf(g, i) > 0.3).toFixed(3)}`);
+    if (Math.abs(g.sunNorth) >= 0.5 && !(nightCloud < mean(g.cloud, (i) => litOf(g, i) > 0.3))) polarWet += 1;
     // Thinner air, thinner cloud: the same planet with a fifth of the air.
     const thin = { ...c, thick: c.thick * 0.2 };
-    if (mean(runTo(thin, T, T).cloud) < mean(g.cloud) * 0.85) thinner += 1;
-    let storms = 0;
-    for (const v of g.storm) if (v > 0.2) storms += 1;
-    (c.light > 1 ? hot : c.light < 0.4 ? cold : []).push(storms);
+    // (TURNS: a world on its side, its sun far north or south, still thinner, by less: much of it is in all-day or all-night.)
+    if (mean(runTo(thin, T, T).cloud) < mean(g.cloud) * (Math.abs(g.sunNorth) < 0.5 ? 0.85 : 0.95)) thinner += 1;
   }
+  // Livelier near the sun, the turning held alike: worlds TURNS left as they were (T2 "plain"), two gas and two rocky each side,
+  // taken in order. (A slow turner is stormier at any light, below: comparing it would measure its turning, not its sun.)
+  const stormsOf = (c) => {
+    let storms = 0;
+    for (const v of runTo(c, T, T).storm) if (v > 0.2) storms += 1;
+    return storms;
+  };
+  for (let k = 0; k < 60 && (hot.length < 4 || cold.length < 4); k += 1) for (const p of systems[k].planets.keys()) {
+    const c = CL.conditionsOf(systems, k, p);
+    if (c === null || TU.turnKindOf(TU.turnBody(systems, k, p)) !== 'plain') continue;
+    const side = c.light > 1 ? hot : c.light < 0.4 ? cold : null;
+    if (side !== null && side.length < 4 && (side.length % 2 === 0) === c.gas) side.push(stormsOf(c));
+  }
+  // The weather to match a slow turner (TURNS T2, Luke's "3 in 10 odd"): its winds bend less, so they meet more: more storm
+  // cells than the same world turning ten times faster.
+  const slow = picks.filter(({ k, p }) => TU.turnKindOf(TU.turnBody(systems, k, p)) === 'backwards');
+  const stormier = slow.map(({ k, p, c }) => `s${k}p${p} ${stormsOf(c)} turning ${c.spin.toFixed(3)}, ${stormsOf({ ...c, spin: -c.spin * 10, jet: -c.jet * 10 })} turning ten times faster`);
+  ok(slow.length > 0 && slow.every(({ c }) => stormsOf(c) > stormsOf({ ...c, spin: -c.spin * 10, jet: -c.jet * 10 })), `a slow backwards turner's winds bend less and meet more: stormier than turning ten times faster (${stormier.join('; ')})`);
   ok(towersByDay === picks.length, `storms boil up on the day side, where the sun warms wet air, on every planet tried (${towersByDay}/${picks.length})`);
-  ok(cloudsByNight === picks.length, `cloud gathers on the night side, where the air cools, on every planet tried (${cloudsByNight}/${picks.length})`);
+  ok(nearEquator >= 8 && cloudsByNight === nearEquator, `cloud gathers on the night side, where the air cools, on every planet tried whose sun stands near its equator (${cloudsByNight}/${nearEquator} of ${picks.length})`);
+  ok(polarWet === 0, `a world whose sun stands far north or south: its long polar night is drier than its day side (ice, not cloud) (${polarWinters.join('; ') || 'none among these ten'})`);
   ok(thinner === picks.length, `the same planet with a fifth of the air has thinner cloud (${thinner}/${picks.length})`);
   const avg = (xs) => xs.reduce((x, y) => x + y, 0) / xs.length;
-  ok(hot.length > 0 && cold.length > 0 && avg(hot) > avg(cold) * 1.5, `livelier near the sun: ${avg(hot).toFixed(0)} storm cells on the hot planets tried, ${avg(cold).toFixed(0)} on the cold`);
+  ok(hot.length > 0 && cold.length > 0 && avg(hot) > avg(cold) * 1.5, `livelier near the sun: ${avg(hot).toFixed(0)} storm cells on the hot planets tried, ${avg(cold).toFixed(0)} on the cold (turning as they always did)`);
   // The rule alone (for planets drawn close outside the system visited): also only the planet and the clock.
   {
     const { c } = picks[1];
@@ -2052,13 +2085,6 @@ const awayD = (s, k, p) => {
   // and taken away after. Drawn bent, with every bend off (a ring of 0 bends nothing), and bent again (the control).
   const GB = require(path.join(OUT, 'starfieldplus/terrain/globe.js'));
   const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
-  const holeAt = PW.underScreen(omega.camera, omega.w, omega.h, omega.w / 2, omega.h * 0.2, 2, { x: 0, y: 0, z: 0 });
-  const addedHole = PW.addFree(omega.sb, PW.HOLE, holeAt, { x: 0, y: 0, z: 0 }, 1, 0.5, 0, 0);
-  const bentPic = draw(omega, loud);
-  LZ.LENS.ring = 0;
-  const flatPic = draw(omega, loud);
-  LZ.LENS.ring = ringWas;
-  const bentAgain = draw(omega, loud);
   // What TERRAIN lets the sky be seen through: its drawing laid over two plain fields; the cells that differ are sky, the
   // rest ground (and sky too bright to see past). And the order things are drawn in, the bends and TERRAIN.
   const bendWas = LZ.bendSky;
@@ -2077,8 +2103,6 @@ const awayD = (s, k, p) => {
     if (field !== 0) overField = args[2].slice();
     return out;
   };
-  draw(omega, loud);
-  const terraOrder = drawnOrder.slice();
   field = E.pixel(90, 10, 10);
   draw(omega, loud);
   const overRed = overField;
@@ -2086,6 +2110,27 @@ const awayD = (s, k, p) => {
   draw(omega, loud);
   const skyCells = new Set(changed(overRed, overField));
   field = 0;
+  // The hole goes under the sky in view, at the sky cell nearest the middle of it. (TURNS, 2026-12-11: the world turns its own
+  // way now, so the descent lands elsewhere, under a hill, with the sky a strip along the top; a fixed spot a fifth of the way
+  // down put the hole behind the hill, bending 36 cells. Where the sky is, it bends what the check means it to.)
+  let [sumX, sumY] = [0, 0];
+  for (const i of skyCells) [sumX, sumY] = [sumX + (i % SW), sumY + Math.floor(i / SW)];
+  const [midX, midY] = [sumX / Math.max(1, skyCells.size), sumY / Math.max(1, skyCells.size)];
+  let skyMid = 0;
+  let nearest = Infinity;
+  for (const i of skyCells) {
+    const d = (i % SW - midX) ** 2 + (Math.floor(i / SW) - midY) ** 2;
+    if (d < nearest) [skyMid, nearest] = [i, d];
+  }
+  const holeAt = PW.underScreen(omega.camera, omega.w, omega.h, ((skyMid % SW) + 0.5) * (omega.w / SW), (Math.floor(skyMid / SW) + 0.5) * (omega.h / SH), 2, { x: 0, y: 0, z: 0 });
+  const addedHole = PW.addFree(omega.sb, PW.HOLE, holeAt, { x: 0, y: 0, z: 0 }, 1, 0.5, 0, 0);
+  drawnOrder = [];
+  const bentPic = draw(omega, loud);
+  const terraOrder = drawnOrder.slice();
+  LZ.LENS.ring = 0;
+  const flatPic = draw(omega, loud);
+  LZ.LENS.ring = ringWas;
+  const bentAgain = draw(omega, loud);
   LZ.bendSky = bendWas;
   GB.terrainDraw = groundWas;
   omega.sb.free = omega.sb.free.filter((body) => body !== addedHole);
@@ -2093,7 +2138,8 @@ const awayD = (s, k, p) => {
   const groundBent = bentCells.filter((i) => !skyCells.has(i)).length;
   ok(terraOrder.includes('bend') && terraOrder.lastIndexOf('bend') < terraOrder.indexOf('ground'), `under TERRAIN's camera a hole bends the sky before the ground is drawn (${terraOrder.join(', ')})`);
   ok(changed(bentPic, bentAgain).length === 0, `under TERRAIN's camera, the ground settled after ${settleDraws} draws: the same frame twice (${changed(bentPic, bentAgain).length} cells differ)`);
-  ok(bentCells.length > 100 && groundBent === 0, `under TERRAIN's camera a hole bends the sky and never the ground: ${bentCells.length} cells bent, ${groundBent} of them ground (${skyCells.size} of sky in view, ${SW * SH - skyCells.size} of ground)`);
+  // (TURNS: with only a strip of plain sky in view, a bend has little to move: 100 cells, or a hundredth of the sky in view.)
+  ok(bentCells.length > Math.min(100, skyCells.size / 100) && groundBent === 0, `under TERRAIN's camera a hole bends the sky and never the ground: ${bentCells.length} cells bent, ${groundBent} of them ground (${skyCells.size} of sky in view, ${SW * SH - skyCells.size} of ground; the hole under the sky's cell ${skyMid % SW},${Math.floor(skyMid / SW)})`);
   terraSoundLine = `heard in ${terraHeard}/60 frames under the terrain camera, frame unchanged, floor ${ladder.map((near) => (near ** 1.2).toFixed(2)).join('<')}`;
 
   // NEAR THE GROUND (coordinator-1211, 2026-12-11): under the terrain camera AFTERGLOW and the dotted orbits and rings fade

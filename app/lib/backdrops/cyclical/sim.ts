@@ -6,9 +6,10 @@ import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, h
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, scaleAt, STILL_FROM } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
-import { CALM, gliding, readSandboxAction, simNow, type Sandbox } from './sandbox';
+import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
+import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
@@ -561,7 +562,8 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
     return;
   }
   state.small.rails = null;
-  if (countGoo(state, env.w, env.h, view)) return;
+  // DARK MATTER unseen: the goo is not drawn, so it is not counted.
+  if (DARK.look !== 'goo' || countGoo(state, env.w, env.h, view)) return;
   if (state.rails.movedParts > 0) countSlice(state, view, env.w, env.h, state.rails.movedPart, state.rails.movedParts);
 }
 
@@ -1081,7 +1083,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
     for (let x = 0; x < tw; x += 1) pre[to + x + 1] = pre[to + x] + count[from + x];
   }
 
-  if (small.outside === 0) out.fill(0);
+  if (small.outside === 0 || DARK.look !== 'goo') out.fill(0);
   else {
     // Each screen column's span of the grid: the squares it covers, [e0, e1), and one more each side for the smoothing.
     if (small.cols.length !== 4 * w) small.cols = new Int32Array(4 * w);
@@ -1737,10 +1739,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // Smaller than full size: the zoom into the next cycle (and, through its last frames, the next cycle showing through the
   // dust square by square), or the new cycle spreading back out.
   const sigma = scaleAt(rails.f);
+  // DARK MATTER's ending and opening: not in reduced motion, nor at SANDBOX's speeds where each turn would be a flash.
+  const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
+  const calm = env.still === true || speed > 100;
   if (sigma < 1) {
     drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
-    if (rails.f >= DISSOLVE_FROM && next !== null) {
+    if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm);
+    else if (rails.f >= DISSOLVE_FROM && next !== null) {
       if (state.other.length !== w * h) state.other = new Uint32Array(w * h);
       const other = state.other;
       drawSmall(state, state.smallNext, next.cycle, next.rails, sigma, other, w, h, cam);
@@ -1751,8 +1757,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     return;
   }
 
-  countGoo(state, w, h, low);
-  if (low.g > 1) drawCoarse(state, low, w, h);
+  if (DARK.look === 'goo') countGoo(state, w, h, low);
+  if (DARK.look !== 'goo') {
+    Object.assign(state, { countKey: '', countW: w, countH: h });
+    pixels.fill(0);
+  } else if (low.g > 1) drawCoarse(state, low, w, h);
   else if (state.gooStale) {
     drawGoo(state, w, h, s, 0, h, state.density, state.gooLayer, low.bx, low.by);
     state.gooStale = false;
@@ -1773,9 +1782,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       state.gooBack = shown;
     }
   }
-  pixels.set(state.gooLayer);
+  if (DARK.look === 'goo') pixels.set(state.gooLayer);
 
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
+  // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
 
   // The black holes: the biggest few bend what is behind them, then every hole is a black disc with a faint glow of light
   // round it, so that at POINT B, with the goo and the matter all taken, the holes are what is left to see (Luke: "The holes
@@ -2166,6 +2177,10 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
       }
     }
   }
+  // None that near, but the pointer on a galaxy the hover names (inside its drawn oval: Luke, 2026-12-12, a giant he pointed at
+  // "just goes black and points to another nearby galaxy"): that one, held where it is drawn, not slid to the pointer.
+  const named = best < 0 && !hole ? hoverDot(state, px, py, env) : -1;
+  if (named >= 0) best = named;
   // (Over the flat map a height changes nothing yet.)
   if (best >= 0) focusDot(state, best);
   else if (!hole) {
@@ -2173,8 +2188,20 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
     const lift = webLiftAt(state.cycle, rails, ux, uy);
     if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
   }
-  root.aim = { dot: best, px, py, at: now, dx: 0, dy: 0 };
+  const off = named >= 0 ? dotAt(state, named, env, root.camTo) : null;
+  root.aim = { dot: best, px, py, at: now, dx: off === null ? 0 : off.x - px, dy: off === null ? 0 : off.y - py };
   return aimedAt(state, env);
+}
+
+/**
+ * The galaxy the hover names at a cell (`probeCyclical`), or -1: from the smudge rung, the one whose drawn oval the cell is in
+ * (on the deep web) or within a smudge's reach of it. A roll that starts there goes to that same galaxy (`aimOf`).
+ */
+export function hoverDot(state: CyclicalState, x: number, y: number, env: EngineEnv): number {
+  const view = viewAt(env.w, env.h, state.root.cam);
+  if (view.z < ZOOM.smudgeFrom) return -1;
+  const deep = isDeep(state.root.cam);
+  return dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);
 }
 
 /** Whether a cell is on one of the cosmos's black holes. */
@@ -2374,8 +2401,7 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.
   if (view.z >= ZOOM.smudgeFrom) {
-    const deep = isDeep(state.root.cam);
-    const dot = dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);
+    const dot = hoverDot(state, x, y, env);
     if (dot >= 0) return galaxyLine(state, dot);
     // As far in as the web goes with nothing there: the nearest, where a roll shows the way to (`dive.ts`).
     const next = view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;
@@ -2497,6 +2523,19 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
 
 /** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
 export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), liftsOf(state.cycle).lift[i]) || cam.z;
+
+/** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
+export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
+
+/** Dot `i`'s oval as the web draws it at `zoom` (`shapeAt`): its long half in cells, its short half against that, its tilt. */
+export const webOvalOf = (state: CyclicalState, i: number, zoom: number): { half: number; flat: number; lean: number } => {
+  const z = Math.min(zoom, ZOOM.most);
+  const trait = traitsOf(state.cycle)[i];
+  const r = smudgeRadius(z, trait) * (zoom > ZOOM.most ? zoom / ZOOM.most : 1);
+  // Only a spiral is long and flat; a giant and a dwarf are round.
+  const long = (trait & 3) === 1 ? longOf(z) : 1;
+  return { half: r * long, flat: (trait & 3) === 1 ? SMUDGE.flat / long : 1, lean: (((trait >> 3) & 31) * Math.PI) / 32 };
+};
 
 /** How long dot `i`'s oval is drawn at `zoom`, against the web's deepest. */
 export function sizeAt(state: CyclicalState, i: number, zoom: number): number {

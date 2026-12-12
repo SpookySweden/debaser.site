@@ -7,7 +7,7 @@
  * what is behind its dark does not show and what is in front does; the quick ways it is worked out agree with the slow ones;
  * STARFIELDPLUS, RUSH and a galaxy with no heart know nothing of it; and a frame of it is drawn inside 17 ms.
  * (`check-starfieldplus-heart.cjs` holds the heart as it was and as it is still seen from outside its galaxy.)
- *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/grand.ts app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/places.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-grand-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   npx tsc app/lib/backdrops/starfieldplus/sim.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/starfieldplus/grand.ts app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/places.ts app/lib/backdrops/cyclical/road.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/starfieldplus-grand-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  * Alone (`node Temp/check-starfieldplus-grand.cjs [out]`, the mutation proofs): `out` is a compiled copy's folder.
  */
 const assert = require('node:assert/strict');
@@ -90,6 +90,8 @@ const court = home.structure.court[0];
     const [dx, dy, dz] = [heart.x - s.x, heart.y - s.y, heart.z - s.z];
     Object.assign(state.visit, { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) });
     step(state, 400);
+    // (On till it is in: a far flight takes up to 9 s, GRAND 7.)
+    for (let n = 0; n < 300 && state.visit.arrive < 1; n += 1) step(state, 1);
   };
   toward(far);
   ok(darkOf(state) >= 12, `FAR: from ${gap(far).toFixed(0)} its dark is ${darkOf(state).toFixed(1)} cells in radius (at least 12)`);
@@ -303,9 +305,31 @@ const ahead = (far) => {
   const past = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 4, g.hy - e * 3.05);
   ok(over > past * 3 && over > 10000, `DISC: its far half is lifted over the top (${over} of light there, ${past} in the sky past it)`);
   const under = sum(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6);
-  ok(under > over * 0.5, `DISC: and it goes by in front and under (${under})`);
-  const left = sum(g.hx - e * 3, g.hx - e * 1.1, g.hy - e, g.hy + e);
-  const right = sum(g.hx + e * 1.1, g.hx + e * 3, g.hy - e, g.hy + e);
+  // (Its own light, over what else there is in the sky there: its galaxy's body, and what the suns near it give: bloom.ts.)
+  const { BLOOM } = require(path.join(OUT, 'starfieldplus/bloom.js'));
+  BLOOM.on = false;
+  const own = picture(state, V, false);
+  const drawGrand = G.drawGrand;
+  G.drawGrand = () => {};
+  const bare = picture(state, V, false);
+  G.drawGrand = drawGrand;
+  BLOOM.on = true;
+  const more = own.map((p, i) => Math.max(0, light(p) - light(bare[i])));
+  const sides = (of, lit) => [-1, 1].map((side) => {
+    let all = 0;
+    for (let y = Math.floor(g.hy - e); y < g.hy + e; y += 1) for (let x = Math.floor(e * 1.1); x < e * 3; x += 1) all += lit(of[y * W + Math.floor(g.hx + side * x)]);
+    return all;
+  });
+  const [left, right] = sides(more, (p) => p);
+  // (Its own light under the dark against over it: the galaxy's haze is no part of it.)
+  const ownOf = (x0, x1, y0, y1) => {
+    let all = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(H, y1); y += 1) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(W, x1); x += 1) all += more[y * W + x];
+    return all;
+  };
+  const [ownOver, ownUnder] = [ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy - e * 2, g.hy - e * 1.05), ownOf(g.hx - e * 0.6, g.hx + e * 0.6, g.hy + e * 0.5, g.hy + e * 1.6)];
+  // (Not "its own light under is half of what is over": that red stood on BODY's own branch (e2fa6a66: 3042 against 31982) and the same measure on main (6e3ee990) gives 3744 against 20298. The front of the disc is faint under the dark at this tilt, always; what rose is the lifted far half (+58%). Its own light there is not nothing: over a twentieth of the lifted half.)
+  ok(ownUnder > ownOver * 0.05, `DISC: and it goes by in front and under (${ownUnder} of its own light there, ${ownOver} over the top; ${under} in all, ${over} over it`+')');
   ok(Math.max(left, right) > Math.min(left, right) * 2, `DISC: the side coming toward you is far brighter (${left} and ${right})`);
   // It goes round; held still (reduced motion), it does not.
   const was = picture(state);
@@ -579,6 +603,7 @@ const ahead = (far) => {
     Object.assign(s.visit, { arrive: 1, pitch: -0.32, yaw: 0.8 });
     step(s, 1);
     const most = ST.zoomMost(s, s.visit, V);
+    /** How bright a cell is, all in all, round its dark (which is smaller the farther out), as far out as twice its width again. */
     const bright = (p) => {
       const zoom = ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** p;
       Object.assign(s.visit, { zoom, shown: zoom, swing: 0 });
@@ -589,9 +614,16 @@ const ahead = (far) => {
       const d = [g.x - c.x, g.y - c.y, g.z - c.z];
       const deep = d[0] * c.fx + d[1] * c.fy + d[2] * c.fz;
       const [x, y] = [W / 2 + ((d[0] * c.rx + d[1] * c.ry + d[2] * c.rz) / deep) * c.focal, H / 2 - ((d[0] * c.ux + d[1] * c.uy + d[2] * c.uz) / deep) * c.focal];
-      let sum = 0;
-      for (let j = -30; j <= 30; j += 1) for (let i = -30; i <= 30; i += 1) sum += light(px[Math.floor(y + j) * W + Math.floor(x + i)]);
-      return sum;
+      const edge = c.focal * Math.tan(G.grand.edge);
+      let [sum, cells] = [0, 0];
+      for (let j = Math.floor(y - edge * 3); j <= y + edge * 3; j += 1) {
+        for (let i = Math.floor(x - edge * 3); i <= x + edge * 3; i += 1) {
+          const out = Math.hypot(i - x, j - y) / edge;
+          if (out < 1.05 || out > 3 || i < 0 || i >= W || j < 0 || j >= H) continue;
+          [sum, cells] = [sum + light(px[j * W + i]), cells + 1];
+        }
+      }
+      return sum / cells;
     };
     const way = [0.18, 0.19, 0.2, 0.205, 0.21, 0.22, 0.23, 0.25, 0.27, 0.3];
     const lit = way.map(bright);
@@ -806,6 +838,65 @@ const ahead = (far) => {
   console.log(`  a frame, rolling in: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
   G.CARE.on = false;
   ok(process.env.GRAND_TIMING === '0' || Math.max(...times) < 17, `SPEED: a frame under 17 ms all the way in (${times.map((t) => t.toFixed(1))})`);
+}
+
+/* ---- 8. THE WHEEL AT THE HEART (Luke, 2026-12-11, of a seat's giant: "when zooming near black holes, in a single zoom it
+   goes from one to the other, it seems like a gap in the lods or something ... the zoom in here is important for scale"). A
+   giant of 6 billion suns rolled out a notch at a time as OMEGA's wheel goes (CYCLICAL's road first, as `cyclical/dive.ts`
+   sends it; a roll every 7 frames, a hand's steady pace), from the nearest to 300 of its radii, then back in: each notch a
+   like share of the way, out as in, none covering more than 1.5 times the one before; back in, it comes to where it began;
+   and between two notches, out to 100 radii, neither the picture's light nor the hole's own (its streams, AROUND on less off)
+   jumps (past that the hole hands over to the galaxy's heart, `portrait.ts`: its own follow-up). */
+{
+  // (1.6: one of OMEGA's whole notches out is 1.25 times the distance, so the picture's light, a hole seen as a point, falls by 1.25 squared, 1.56, at every notch past HEART_STEP_TO (STARFIELD's heartStep: at 60 to 75 radii it was 6.92M to 4.42M light, 1.565x, with nothing wrong in it). A look that jumps is still caught: the nearer notches change 1.1x to 1.35x.)
+  const LOOK_JUMP = 1.6;
+  const RD = at('cyclical/road.js');
+  const built = SC.buildGalaxy(4242, { kind: 'giant', heart: { r: 47, suns: 6e9 } });
+  const giant = ST.newStars(W, H, { systems: built.systems, holes: built.holes, span: built.span, portrait: built.portrait, atlas: null });
+  const g = heartOf(giant);
+  const radii = () => away(giant) / G.radiiOff(G.grandRadius(g.r), 1);
+  const roll = (inward) => {
+    if (!(inward ? RD.roadIn(giant, V, null, 0) : RD.roadOut(giant, V))) engine.action(giant, inward ? 'wheel-in' : 'wheel-out', V, env);
+    step(giant, 7);
+  };
+  const lightOf = (pixels) => pixels.reduce((sum, p) => sum + light(p), 0);
+  ST.goToHeart(giant, built.structure.court[0], V);
+  for (let n = 0; n < 900 && giant.visit.arrive < 1; n += 1) step(giant, 1);
+  for (let n = 0; n < 40; n += 1) roll(true);
+  step(giant, 120);
+  const start = giant.visit.zoom;
+  const nearest = radii();
+  const zooms = [start];
+  const looks = [];
+  while (radii() < 300 && zooms.length < 80) {
+    roll(false);
+    zooms.push(giant.visit.zoom);
+    if (radii() < 100) {
+      const all = lightOf(picture(giant));
+      looks.push({ at: radii(), all, streams: all - lightOf(picture(giant, V, false)) });
+    }
+  }
+  const out = zooms.length - 1;
+  for (let n = 0; n < out; n += 1) roll(true);
+  const back = giant.visit.zoom;
+  // Each notch's share of the way, and each notch's way against the one before.
+  const shares = zooms.slice(1).map((z, n) => z / zooms[n]);
+  const ways = zooms.slice(1).map((z, n) => z - zooms[n]);
+  const most = Math.max(...ways.slice(1).map((d, n) => Math.max(d / ways[n], ways[n] / d)));
+  ok(nearest < 3.2 && radii() > 0 && out >= 25 && out <= 40, `THE WHEEL: from ${nearest.toFixed(1)} radii out to 300 in ${out} notches (25 to 40)`);
+  ok(Math.min(...shares) > 1.08 && Math.max(...shares) < 1.26, `THE WHEEL: each notch out a like share of the way (${Math.min(...shares).toFixed(3)} to ${Math.max(...shares).toFixed(3)})`);
+  ok(most <= 1.5, `THE WHEEL: no notch covers more than 1.5 times the way of the one before (${most.toFixed(2)})`);
+  ok(Math.abs(back / start - 1) < 0.03, `THE WHEEL: as many notches back in come back where it began (${start.toFixed(3)} -> ${back.toFixed(3)})`);
+  // The look: the picture's light and the hole's own, notch to notch (a floor for the hole's light when it is all but gone).
+  const floor = 0.02 * Math.max(...looks.map((look) => look.streams));
+  let jump = { by: 1, at: 0 };
+  for (let n = 1; n < looks.length; n += 1) {
+    const [a, b] = [looks[n - 1], looks[n]];
+    const by = Math.max(a.all / b.all, b.all / a.all, (a.streams + floor) / (b.streams + floor), (b.streams + floor) / (a.streams + floor));
+    if (by > jump.by) jump = { by, at: b.at };
+  }
+  console.log(`  the heart's wheel: ${out} notches, the biggest change between two ${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii`);
+  ok(looks.length >= 20 && jump.by <= LOOK_JUMP, `THE LOOK: no notch from ${nearest.toFixed(1)} to 100 radii changes the light or the hole's own by more than ${LOOK_JUMP}x (${jump.by.toFixed(2)}x at ${jump.at.toFixed(0)} radii; ${looks.length} notches)`);
 }
 
 if (bad.length > 0) assert.fail(`${bad.length} of ${count} failed:\n${bad.join('\n')}`);

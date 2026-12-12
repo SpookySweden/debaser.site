@@ -14,6 +14,8 @@
  * orange to yellow is 45 to 50 at its worst and is Luke's own "yellow to white" kind of change, blue to green or red to
  * purple is 80 and more. A colour paler than `GREY` has no hue to speak of (white, grey, ash) and matches anything: that is
  * what paling is. Reads are averaged over the body's lit cells, at full brightness, so dimming and shading count for nothing.
+ * A planet's close-up (sea, land and cloud together) counts only where its blend is clearly coloured (`CLEAR`), and every
+ * planet is read at THE FOUR TURNS (`EXTRAS`: turned a further quarter at a time), so the side it shows can't decide it.
  *
  * `node Temp/check-cyclical-true-colour.cjs --measure` prints every break's table and fails nothing.
  *
@@ -46,11 +48,43 @@ const GL = at('starfieldplus/terrain/globe.js');
 const E = at('engine.js');
 const { CYCLICAL_DEF } = at('cyclical/def.js');
 const { DYES } = require(path.join(ROOT, 'ui/themes.js'));
+// THE FOUR TURNS: the sky asks TURNS for each planet's frame (sim.ts reads `planetFrame` off the module each time); here it is
+// turned a further `extra` round the planet's own axis (its frame's middle row): longitude 0 (the first row) toward the third,
+// the third made square to both again. Only the frame paints the colours read here (closeup.ts and the terrain take it in place
+// of `spin`). (Not in code from before TURNS: one turn, as it was.)
+const TU = (() => { try { return at('starfieldplus/turns.js'); } catch { return null; } })();
+let extra = 0;
+if (TU !== null && typeof TU.planetFrame === 'function') {
+  const frameOf = TU.planetFrame;
+  TU.planetFrame = (out, i, ...rest) => {
+    const turned = frameOf(out, i, ...rest);
+    if (extra === 0) return turned;
+    const [c, s] = [Math.cos(extra), Math.sin(extra)];
+    for (let n = 0; n < 3; n += 1) out[i + n] = out[i + n] * c + out[i + 6 + n] * s;
+    out[i + 6] = out[i + 1] * out[i + 5] - out[i + 2] * out[i + 4];
+    out[i + 7] = out[i + 2] * out[i + 3] - out[i] * out[i + 5];
+    out[i + 8] = out[i] * out[i + 4] - out[i + 1] * out[i + 3];
+    return turned + extra;
+  };
+}
 
 const MEASURE = process.argv.includes('--measure');
 const MOST_TURN = 48;
 const GREY = 0.07;
-/** The least of a close-up's coloured cells that are its colour from afar: a fifth, about what a blue world's forests are. */
+/**
+ * A planet close up or met from orbit shows its sea, its land and its clouds together, and their blend is nearly grey: its hue
+ * counts only where the blend is clearly coloured. (coordinator-1211, 2026-12-12: "a planet showing its green continent close up
+ * is right, not a fault". Under TURNS a world turns its own side to the camera: a blue world's blend over its green continent
+ * read 144/0.07 against its 264/0.18 from afar, and every such close-up read 0.07 to 0.09, where its far dot reads 0.15 to 0.19.)
+ * A real flip is a clearly coloured close-up of another colour (the code from before TRUE COLOUR: a pink dot, a green world).
+ */
+const CLEAR = 0.1;
+/** THE FOUR TURNS: every planet turned a further quarter at a time (radians), so the side it shows the camera can't decide it. */
+const EXTRAS = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+/**
+ * The least of a close-up's coloured cells that are its colour from afar: a fifth, about what a blue world's forests are. All
+ * round: the mean of a planet's least at THE FOUR TURNS (one side alone may be its continent).
+ */
 const LEAST_SHARE = 0.2;
 const W = 176;
 const H = 112;
@@ -199,10 +233,12 @@ function planetStages(galaxy, k, p, v, e) {
   return out;
 }
 
-/** The two stages of a body whose hues are farthest apart. */
-function worstOf(stages) {
+/** The two stages of a body whose hues are farthest apart (`planet`: its close-ups count only clearly coloured, `CLEAR`). */
+function worstOf(stages, planet = false) {
+  const counts = (s) => !planet || !/ (close|orbit) /.test(s.stage) || (s.q !== null && s.q.c >= CLEAR);
   let worst = { turn: 0, a: stages[0], b: stages[0] };
   for (let i = 0; i < stages.length; i += 1) for (let j = 0; j < i; j += 1) {
+    if (!counts(stages[i]) || !counts(stages[j])) continue;
     const t = turn(stages[i].q, stages[j].q);
     if (t > worst.turn) worst = { turn: t, a: stages[j], b: stages[i] };
   }
@@ -250,39 +286,57 @@ let bodies = 0;
 let reads = 0;
 const breaks = [];
 const shares = [];
-for (const look of LOOKS) {
-  const v = values({ colours: look.colours });
-  const e = env(look.ground);
-  for (const galaxy of GALAXIES) {
-    const counts = { sun: [0, 0, 0], planet: [0, 0, 0] };
-    const take = (what, name, stages) => {
-      const worst = worstOf(stages);
-      const shows = what === 'planet' ? shareOf(stages) : null;
-      if (shows !== null) shares.push({ name: `${look.name}, ${galaxy.name}, ${name}`, ...shows });
-      bodies += 1;
-      reads += stages.length;
-      counts[what][0] += 1;
-      counts[what][1] += worst.turn > MOST_TURN ? 1 : 0;
-      counts[what][2] = Math.max(counts[what][2], worst.turn);
-      if (worst.turn > MOST_TURN) breaks.push({ what, name: `${look.name}, ${galaxy.name}, ${name}`, ...worst });
-    };
-    const sky = O.galaxyOf(galaxy.seed, e, galaxy.age);
-    const some = sky.systems.map((_, k) => k).filter((k) => sky.systems[k].planets.length > 0 && sky.sb.how[k] === 0).slice(0, look.colours === 'rainbow' ? 8 : 5);
-    for (const k of some) {
-      take('sun', `sun ${k}`, sunStages(galaxy, k, v, e));
-      sky.systems[k].planets.slice(0, 2).forEach((_, p) => take('planet', `planet ${k}.${p} (${sky.systems[k].planets[p].radius > 0.36 ? 'gas' : GL.terrainWorld(sky.terrain, sky.systems, k, p)?.kind})`, planetStages(galaxy, k, p, v, e)));
+// (Each planet at THE FOUR TURNS; the suns, which TURNS doesn't touch, at the first. Code from before TURNS: the first alone.)
+for (const more of TU !== null && typeof TU.planetFrame === 'function' ? EXTRAS : [0]) {
+  extra = more;
+  const turned = more === 0 ? '' : `, turned ${Math.round((more * 180) / Math.PI)} more`;
+  for (const look of LOOKS) {
+    const v = values({ colours: look.colours });
+    const e = env(look.ground);
+    for (const galaxy of GALAXIES) {
+      const counts = { sun: [0, 0, 0], planet: [0, 0, 0] };
+      const take = (what, name, stages) => {
+        const worst = worstOf(stages, what === 'planet');
+        const shows = what === 'planet' ? shareOf(stages) : null;
+        if (shows !== null) shares.push({ name: `${look.name}, ${galaxy.name}, ${name}`, turned, ...shows });
+        bodies += 1;
+        reads += stages.length;
+        counts[what][0] += 1;
+        counts[what][1] += worst.turn > MOST_TURN ? 1 : 0;
+        counts[what][2] = Math.max(counts[what][2], worst.turn);
+        if (worst.turn > MOST_TURN) breaks.push({ what, name: `${look.name}, ${galaxy.name}, ${name}${turned}`, ...worst });
+      };
+      const sky = O.galaxyOf(galaxy.seed, e, galaxy.age);
+      const some = sky.systems.map((_, k) => k).filter((k) => sky.systems[k].planets.length > 0 && sky.sb.how[k] === 0).slice(0, look.colours === 'rainbow' ? 8 : 5);
+      for (const k of some) {
+        if (more === 0) take('sun', `sun ${k}`, sunStages(galaxy, k, v, e));
+        sky.systems[k].planets.slice(0, 2).forEach((_, p) => take('planet', `planet ${k}.${p} (${sky.systems[k].planets[p].radius > 0.36 ? 'gas' : GL.terrainWorld(sky.terrain, sky.systems, k, p)?.kind})`, planetStages(galaxy, k, p, v, e)));
+      }
+      console.log(`  ${look.name.padEnd(20)} ${galaxy.name.padEnd(7)}${more === 0 ? ` suns ${counts.sun[1]} of ${counts.sun[0]} broken (worst ${counts.sun[2].toFixed(0)}),` : turned.slice(1).padEnd(17)} planets ${counts.planet[1]} of ${counts.planet[0]} (worst ${counts.planet[2].toFixed(0)})`);
     }
-    console.log(`  ${look.name.padEnd(20)} ${galaxy.name.padEnd(7)} suns ${counts.sun[1]} of ${counts.sun[0]} broken (worst ${counts.sun[2].toFixed(0)}), planets ${counts.planet[1]} of ${counts.planet[0]} (worst ${counts.planet[2].toFixed(0)})`);
   }
 }
+extra = 0;
 breaks.sort((a, b) => b.turn - a.turn);
 for (const b of breaks.slice(0, MEASURE ? 80 : 12)) console.log(`    ${b.turn.toFixed(0)} degrees: ${b.name}: ${b.a.stage} ${words(b.a.q)} -> ${b.b.stage} ${words(b.b.q)}`);
 console.log(`  ${bodies} bodies at ${reads} stages, ${breaks.length} turn more than ${MOST_TURN} degrees of hue`);
-shares.sort((a, b) => a.share - b.share);
-for (const s of shares.slice(0, MEASURE ? 60 : 12)) console.log(`    ${(s.share * 100).toFixed(0)}% of ${s.name} at ${s.stage} is its colour from afar (${Math.round((s.ink.h + 360) % 360)})`);
+// What a planet is from afar against what it is all round: its least share at each of THE FOUR TURNS, their mean. (One side
+// alone can be its continent: 7% of a blue temperate world's side turned 180 more is its sea, 52% of the side it showed.)
+const round = new Map();
+for (const s of shares) {
+  if (!round.has(s.name)) round.set(s.name, []);
+  round.get(s.name).push(s);
+}
+const planets = [...round].map(([name, sides]) => {
+  const least = sides.reduce((a, b) => (b.share < a.share ? b : a));
+  return { name, share: sides.reduce((sum, s) => sum + s.share, 0) / sides.length, sides: sides.length, least };
+});
+planets.sort((a, b) => a.share - b.share);
+for (const s of planets.slice(0, MEASURE ? 60 : 12))
+  console.log(`    ${(s.share * 100).toFixed(0)}% of ${s.name}${s.sides > 1 ? ` all round (${s.sides} sides; least ${(s.least.share * 100).toFixed(0)}%${s.least.turned})` : ''} at ${s.least.stage} is its colour from afar (${Math.round((s.least.ink.h + 360) % 360)})`);
 if (!MEASURE) {
   assert.equal(breaks.length, 0, 'every sun and planet keeps its colour at every distance');
-  assert.ok(shares.length > 40 && shares[0].share >= LEAST_SHARE, 'what a planet is from afar is a fair share of what it is close up');
+  assert.ok(planets.length > 40 && planets[0].share >= LEAST_SHARE, 'what a planet is from afar is a fair share of what it is close up');
 }
 
 /* ------------------------------------------------------------------ off its rails: set loose, or taken by EDIT */
