@@ -1,6 +1,8 @@
 import { RICH_SUNS, setCore } from '../starfieldplus/skydial';
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
-import { layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { COUNTS, heartRadius, layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { skeletonOf } from './skeleton';
+import { seatPlaces } from './seats';
 import { fieldFor } from './field';
 import { dealVariety } from './variety';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
@@ -96,7 +98,12 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   // A spiral's suns follow its field (LIVING SKY part 5): knots where the arm is rich, loners out in the dark.
   const field = spec.kind === 'spiral' ? fieldFor('spiral', seed, RADIUS.spiral, 'young') : undefined;
-  const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind] });
+  // GALAXY MEANING M2: the skeleton (from the kind, seed and heart alone), and the sun that sits on each of its seats (fixed list places).
+  const heartR = spec.kind === 'dwarf' ? 0 : (spec.heart?.r ?? heartRadius(spec.kind, seed));
+  const skeleton = skeletonOf(spec.kind, seed, RADIUS[spec.kind], heartR);
+  const count = spec.home === true ? input.length : Math.min(input.length, COUNTS[spec.kind]);
+  const seated = { skeleton, places: seatPlaces(skeleton, count) };
+  const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
   // SCALE STRETCH V1: the galaxy's born variety (pairs, triples, many moons, tight cold systems), dealt on the placed copies:
   // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). A piece of its own (about 1 to
   // 6 ms a galaxy), so a galaxy made ahead over frames doesn't add it to the layout's frame.
