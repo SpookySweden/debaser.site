@@ -159,7 +159,8 @@ function inGalaxy(env, values) {
   for (const key of keys(STARFIELD_PLUS_DEF)) if (key !== 'cell' && key !== 'nebulae') assert.deepEqual(v[key], sfp[key], `OMEGA's ${key} comes as STARFIELDPLUS's does`);
   // (NEBULAE is OMEGA's own, 60 where STARFIELDPLUS's is 0: OMEGA GRAND part 3, Luke 2026-12-11 "the nebulae needs to feel fuller" (def.ts).)
   ok(v.nebulae === 60 && sfp.nebulae === 0, "NEBULAE comes at OMEGA's own 60, STARFIELDPLUS's at 0");
-  ok(v.cell === 3 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they did (GRID 3)");
+  // Updated on purpose 2026-12-11 (OMEGA SETTINGS; Luke: DOT SIZE comes at 4 for someone with nothing saved): GRID 4, as it came was 3.
+  ok(v.cell === 4 && v.minutes === K.parseValues(CYCLICAL_DEF, {}).minutes, "CYCLICAL's own come as they do (GRID 4)");
   ok(CYCLICAL_DEF.looks[0].id === 'cycle', 'the CYCLE look first');
   // SKY SOUND (R1205-18): OMEGA's own knob (STARFIELDPLUS is frozen without it), silent as it comes and under PARTY; every
   // galaxy's state has the feature, so the meters carry its readings only while the knob is up.

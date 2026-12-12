@@ -1,5 +1,9 @@
 // check-cyclical-websky (DIVE part 4): inside a galaxy, the web's galaxies are its sky. Claims: 160 in it; at the hand-over each
 // one on screen is where the web drew it (within 1 cell); some passed on the way in are behind; the sky is gone on leaving.
+/*
+ * Shares check-cyclical-dive's compiled folder; built with:
+ *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/starfieldplus/def.ts app/lib/backdrops/backdrop.worker.ts app/lib/backdrops/knobs.ts app/lib/backdrops/engine.ts --outDir Temp/cyclical-dive-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ */
 const assert = require('node:assert/strict');
 const OUT = process.cwd() + '/Temp/cyclical-dive-out/backdrops';
 const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.js'), C = require(OUT + '/cyclical/cycle.js'), K = require(OUT + '/knobs.js');
@@ -68,8 +72,87 @@ if (keep) {
   const gd = S.dotAt(s.cosmos, s.dot, env, webCam);
   console.log('the galaxy itself on the web at', gd.x.toFixed(0), gd.y.toFixed(0));
 }
+if (keep) {
+  // (1, the rest) Each on screen as long, as flat and as tilted as the web drew it (within 15% and 10 degrees), unless the
+  // budget made it smaller.
+  const c = s.galaxy.camera;
+  const longs = keep.map((g) => (g.size * c.focal) / Math.max(0.05, g.x * c.fx + g.y * c.fy + g.z * c.fz));
+  let checked = 0;
+  keep.forEach((g, k) => {
+    const depth = g.x * c.fx + g.y * c.fy + g.z * c.fz;
+    if (depth < 0.2) return;
+    const web = S.dotAt(s.cosmos, g.dot, env, webCam);
+    if (web.x < 0 || web.x >= W || web.y < 0 || web.y >= H) return;
+    const own = S.webOvalOf(s.cosmos, g.dot, S.dotZoom(s.cosmos, g.dot, webCam));
+    const half = Math.max(0.6, own.half);
+    const budgeted = half > 3 && longs[k] < half * 0.85 && Math.abs(longs[k] - 3) < 0.45;
+    if (!budgeted) assert.ok(Math.abs(longs[k] - half) <= half * 0.15, `dot ${g.dot} as long as the web drew it: ${longs[k].toFixed(2)} and ${half.toFixed(2)}`);
+    assert.ok(Math.abs(g.flat - own.flat) <= 0.05, `dot ${g.dot} as flat: ${g.flat.toFixed(2)} and ${own.flat.toFixed(2)}`);
+    const turn = Math.abs(((g.lean - own.lean + Math.PI * 1.5) % Math.PI) - Math.PI / 2);
+    assert.ok(own.flat > 0.95 || turn <= (10 * Math.PI) / 180, `dot ${g.dot} tilted as the web drew it: ${((turn * 180) / Math.PI).toFixed(1)} degrees`);
+    checked += 1;
+  });
+  assert.ok(checked >= 3, 'some measured: ' + checked);
+  // (4) The budget: ovals over 3 cells at the hand-over, 24 at most.
+  // (Each as long as it is seen looking straight at it, all 160.)
+  const big = keep.filter((g) => g.size * c.focal > 3.05).length;
+  assert.ok(big <= 24, 'ovals over 3 cells: ' + big);
+  // (3) None drawn over a cell of the galaxy's, and light 0.6: each oval, alone, no brighter than half its web ink (its core
+  // cell aside), seen from just outside where the sky is whole.
+  const outer = s.galaxy.outer.p;
+  s.galaxy.outer.p = 0.5;
+  const draw = (list) => { s.sky = list; const p = new Uint32Array(W * H); e.render(s, v, p, {}, env); return p; };
+  const bare = draw([]);
+  const whole = draw(keep);
+  let over = 0;
+  for (let i = 0; i < bare.length; i += 1) if (bare[i] !== 0 && whole[i] !== bare[i]) over += 1;
+  assert.ok(over === 0, 'none drawn over a cell of the galaxy\'s: ' + over);
+  s.sky = keep;
+  s.galaxy.outer.p = outer;
+  console.log('measured', checked, 'over 3 cells', big, 'cells over the galaxy', over);
+}
 for (let k = 0; k < 17; k += 1) e.action(s, 'left', v, env);
 for (let k = 0; k < 90; k += 1) run();
+if (keep) {
+  // Light 0.6, turned round where more of the sky is in view: each oval alone no brighter than half its web ink (its core aside),
+  // and none over a cell of the galaxy's.
+  const c = s.galaxy.camera;
+  const outer = s.galaxy.outer.p;
+  s.galaxy.outer.p = 0.5;
+  const draw = (list) => { s.sky = list; const p = new Uint32Array(W * H); e.render(s, v, p, {}, env); return p; };
+  const bare = draw([]);
+  const whole = draw(keep);
+  let over = 0;
+  for (let i = 0; i < bare.length; i += 1) if (bare[i] !== 0 && whole[i] !== bare[i]) over += 1;
+  assert.ok(over === 0, 'turned: none drawn over a cell of the galaxy\'s: ' + over);
+  const top = (p) => Math.max(p & 255, (p >> 8) & 255, (p >> 16) & 255);
+  // (Few of the 160 are in any one view: the six biggest are each set in view, each in its own place, to be measured.)
+  const spots = [[-0.45, 0.2], [0.45, 0.2], [-0.45, -0.2], [0.45, -0.2], [-0.2, 0.3], [0.2, -0.3]];
+  const placed = [...keep].sort((a, b) => b.size - a.size).slice(0, 6).map((g0, n) => {
+    const [a, b] = spots[n];
+    const d = [c.fx + a * c.rx + b * c.ux, c.fy + a * c.ry + b * c.uy, c.fz + a * c.rz + b * c.uz];
+    const l = Math.hypot(d[0], d[1], d[2]);
+    const g = { ...g0, x: d[0] / l, y: d[1] / l, z: d[2] / l };
+    const depth = 1 / l;
+    return { g, x: W / 2 + ((a / l) / depth) * c.focal, y: H / 2 - ((b / l) / depth) * c.focal, long: (g.size * c.focal) / depth };
+  });
+  let lit = 0;
+  for (const { g, x: cx, y: cy, long } of placed.slice(0, 6)) {
+    const one = draw([g]);
+    const ink = top(S.webInkOf(s.cosmos, g.dot));
+    for (let i = 0; i < one.length; i += 1) {
+      if (one[i] === bare[i]) continue;
+      const [x, y] = [i % W, Math.floor(i / W)];
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < Math.max(1.5, long * 0.25)) continue;
+      lit += 1;
+      assert.ok(top(one[i]) <= ink * 0.5 + 2, `dot ${g.dot} at light 0.6: a cell ${top(one[i])} against its ink ${ink}`);
+    }
+  }
+  assert.ok(lit > 20, 'the ovals drawn: ' + lit + ' (' + placed.length + ' in view)');
+  console.log('turned round:', placed.length, 'in view, longest', placed.slice(0, 4).map((p) => p.long.toFixed(1)).join(' '), 'oval cells measured', lit, 'over the galaxy', over);
+  s.sky = keep;
+  s.galaxy.outer.p = outer;
+}
 shots.push(px.slice());
 const [PW, PH] = [W * 2 + 2, H * 2 + 2];
 const rgb = Buffer.alloc(PW * PH * 3, 90);
