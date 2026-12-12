@@ -4,6 +4,9 @@ import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
+import { secondLine, skeletonFor } from './words';
+import { visitedSeeds } from './map-marks';
+import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
@@ -57,7 +60,7 @@ export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { densi
  * what `bendSky` could reach); when it lands, one line wires it: `RIM.bend = bendRim` (it returns the cells it moved).
  * `budget`: the most cells those bends may move in a frame, in screens (biggest hole first).
  */
-export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
+export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither?: readonly number[], unit?: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
 
 /**
  * POINTER's pokes (SPEC-starfield-2's push 5, folded into SPEC-3's push 1): FRICTION, stirring, makes the matter under it burn
@@ -195,7 +198,7 @@ const RIM_DYE = 'tangerine';
 const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
-const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
+export const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
   { p: 1, name: 'light-blue' },
   { p: 0.8, name: 'white' },
   { p: 0.6, name: 'daffodil' },
@@ -1207,7 +1210,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
       const x0 = fold((rails.holeX[k] - cam.x) * ss + w / 2, pw);
       const y0 = fold((rails.holeY[k] - cam.y) * ss + h / 2, ph);
       for (let cy = y0 - ph * Math.ceil(ring / ph); cy < h + ring; cy += ph) {
-        for (let cx = x0 - pw * Math.ceil(ring / pw); cx < w + ring; cx += pw) bendSky(out, w, h, cx, cy, ring);
+        for (let cx = x0 - pw * Math.ceil(ring / pw); cx < w + ring; cx += pw) bendSky(out, w, h, cx, cy, ring, lensUnit);
       }
     }
   }
@@ -1245,7 +1248,14 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   }
 }
 
+/**
+ * ONE LOOK (Luke, 2026-12-12): a black hole bends the sky the one way UNSEEN's GRID 4 does, whatever the GRID. The lens's sizes
+ * (`lensing.ts`) are set in cells; this is how many of the GRID's cells make one of GRID 4's, so a finer GRID does not shrink the bend
+ * or send a great hole through `bendRim` where GRID 4 uses `bendSky`.
+ */
+let lensUnit = 1;
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, values?: Values): void {
+  if (values) lensUnit = 4 / Math.max(1, num(values, 'cell', 4));
   // The realm's pulse is read once for the frame, so it lands on the same frame in every pane. Under reduced motion there is
   // none (coordinator-1206): the one still frame (`env.still`) would otherwise keep a pulse caught in it until the next knob.
   // It stays on the real clock whatever SANDBOX's time does (coordinator-1206: no flicker sixty times a minute at x1M).
@@ -1805,14 +1815,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
     const r = discOf(rails.holeMass[k], s, h);
-    const great = r > BIGGEST_DISC;
+    const great = r > BIGGEST_DISC * lensUnit;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
-    const reach = great ? r + lensReach(Infinity) : ring;
+    const reach = great ? r + lensReach(Infinity, lensUnit) : ring;
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) {
       for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) {
-        if (!great) bendSky(pixels, w, h, cx, cy, ring);
-        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r);
+        if (!great) bendSky(pixels, w, h, cx, cy, ring, lensUnit);
+        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r, undefined, lensUnit);
       }
     }
   }
@@ -2373,9 +2383,43 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
-  const heart = heartSunsOf(state, dot);
   // MAP INTUITIVE N1: HOME's hover says so first.
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+  // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
+  const seed = galaxySeed(state.u, state.n, q, dot);
+  const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}`;
+}
+
+/**
+ * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
+ * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
+ * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
+ */
+export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
+  const cycle = state.cycle;
+  const q = cycle.matter;
+  const places = placesOf(cycle);
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  if (KIND_IDS[places.kind[patch]] === 'dwarf') return null;
+  const seat = places.seat[patch];
+  const id = seat >= 0 ? cycle.holes[seat].id : galaxySeed(state.u, state.n, q, dot);
+  return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
+}
+
+function heartLine(state: CyclicalState, dot: number, home: boolean): string {
+  const heart = heartSunsOf(state, dot);
+  if (home) return `HEART ${heartWords(heart)}`;
+  const own = heartSeedOf(state, dot);
+  if (own === null) return 'NO HEART';
+  const { id, born } = own;
+  const cycle = state.cycle;
+  const f = state.rails.f;
+  const stage = seedStage(f, born, id, cycle.n);
+  if (stage === 'none') return 'NO HEART YET';
+  const suns = shownSuns(f, born, id, cycle.n, heart);
+  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
+  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
@@ -2418,7 +2462,17 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
         : (counted < list.length && list[counted] - t < KNOT.near) || (counted > 0 && t - list[counted - 1] < KNOT.near)
           ? 'SWALLOWING'
           : 'QUIET';
-    return `BLACK HOLE · ${sunsOf(rails.holeMass[best])} · ${doing}`;
+    // C6: never its full mass in the frame it appears: its seed, growing by f 0.30 to what the rails hold.
+    const hole = cycle.holes[best];
+    const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
+    const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}`;
+  }
+  // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    const hole = cycle.holes[k];
+    if (rails.holeMass[k] > 0 || seedStage(rails.f, hole.born, hole.id, cycle.n) !== 'rush') continue;
+    if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(seedSuns(hole.id, cycle.n))}`;
   }
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.

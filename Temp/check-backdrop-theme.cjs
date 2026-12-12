@@ -63,14 +63,21 @@ for (const def of DEFS) {
 assert.equal(registry.backdropDef('tile'), null, 'TILE has no settings, so no switch: it is drawn in the theme`s own colours already');
 
 /* ------------------------------------------------------------------ 2. saved lean */
+// ONE LOOK (Luke, 2026-12-12): THEME is no background's own setting any more: one preference, APPLY THEME TO BACKDROPS (theme-pref.ts),
+// is what every background's THEME reads. Nothing about THEME is stored per background, on this browser or in the account's row.
+const pref = load('lib/backdrops/theme-pref.js');
+assert.equal(pref.applyThemeToBackdrops(), true, 'the preference is on as it comes');
 store.setBackdropValues('fluid', { ...store.backdropValues('fluid'), theme: false });
-assert.equal(JSON.parse(stored.get('debaser.site.backdrop.fluid.v1')).theme, false, 'switched off, this browser keeps it off');
+assert.equal(store.backdropValues('fluid').theme, true, 'a write of THEME off to one background moves nothing: it reads the preference');
+const kept = stored.get('debaser.site.backdrop.fluid.v1');
+assert.ok(kept === undefined || JSON.parse(kept).theme === undefined, 'and this browser keeps no THEME for it');
+pref.setApplyThemeToBackdrops(false);
+for (const def of DEFS) assert.equal(store.backdropValues(def.id).theme, false, `${def.label}: the preference off, THEME reads off`);
 const scenes = Object.fromEntries(DEFS.map((def) => [def.id, { values: def.defaults, extras: { locks: [], sway: {} } }]));
-assert.deepEqual(store.rowObject({ scenes, backdrop: 'fluid' }), { v: 2, backdrop: 'fluid' }, 'on (as it comes) is not written into the account`s row');
+assert.deepEqual(store.rowObject({ scenes, backdrop: 'fluid' }), { v: 2, backdrop: 'fluid' }, 'the account`s row holds no THEME');
 const offRow = store.rowObject({ scenes: { ...scenes, sand: { values: { ...scenes.sand.values, theme: false }, extras: { locks: [], sway: {} } } }, backdrop: 'sand' });
-assert.deepEqual(offRow.scenes, { sand: { theme: false } }, 'off is, and only that');
-assert.equal(store.parseSavedBackdrops(JSON.parse(JSON.stringify(offRow))).scenes.sand.values.theme, false, 'and reads back off on another machine');
-store.setBackdropValues('fluid', { ...store.backdropValues('fluid'), theme: true });
+assert.doesNotMatch(JSON.stringify(offRow), /theme/, 'not even from a background that says off');
+pref.setApplyThemeToBackdrops(true);
 
 /* ------------------------------------------------------------------ 3. a tune for every theme, each its own */
 assert.deepEqual(Object.keys(T.THEME_TUNES).sort(), [...IDS].sort(), 'every site theme has a tune, and no tune is for a theme that is gone');
@@ -132,11 +139,11 @@ assert.ok(heard > 0, 'a new site theme wakes the background');
 const volt = T.drawnValues('starfield');
 assert.notEqual(volt, nigrosine, 'and it is drawn anew');
 assert.ok(volt.speed > nigrosine.speed, `VOLT flies faster than NIGROSINE (${volt.speed} against ${nigrosine.speed})`);
-store.setBackdropValues('starfield', { ...store.backdropValues('starfield'), theme: false });
+pref.setApplyThemeToBackdrops(false);
 assert.equal(T.drawnValues('starfield'), store.backdropValues('starfield'), 'switched off, the background is drawn from the reader`s own settings');
 themeSlot.setTheme('tigerbread-crumb');
 assert.equal(T.drawnValues('starfield'), store.backdropValues('starfield'), 'and stays so whatever theme comes next');
-store.setBackdropValues('starfield', { ...store.backdropValues('starfield'), theme: true });
+pref.setApplyThemeToBackdrops(true);
 stop();
 
 /* ------------------------------------------------------------------ 6. the window */

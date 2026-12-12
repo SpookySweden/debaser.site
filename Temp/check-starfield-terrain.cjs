@@ -218,6 +218,9 @@ function claims(L) {
     if (condition) passed += 1;
     else failed[name] = failed[name] ?? detail;
   };
+  // A planted fault can leave a later part nothing to measure (a seed ignored: no temperate world). That part stops, and
+  // the stop is a failed claim of its own (CRASHED, with where), so the run goes on and reports what it had found.
+  try {
 
   const systems = U.makeUniverse();
   const all = B.makeBodies(systems);
@@ -2763,6 +2766,10 @@ function claims(L) {
     if (Number.isNaN(budgetMs)) budgetMs = took[7];
     claim('BUDGET', budgetMs < 30, `a settled ORBIT LOW frame at 1366 took ${budgetMs.toFixed(1)} ms (median of 15)`);
   }
+  } catch (e) {
+    const at = String(e?.stack ?? '').split('\n').find((line) => line.includes('check-starfield-terrain')) ?? '';
+    failed.CRASHED = `${e?.message ?? e} ${at.trim()}`;
+  }
   return { failed, passed };
 }
 let budgetMs = NaN;
@@ -2914,8 +2921,9 @@ const MUTATIONS = [
   { name: 'fog seen from orbit (FOG_FP a radian)', file: 'globe.js', from: /exports\.FOG_FP = 0\.0012;/, to: 'exports.FOG_FP = 1;', red: ['FOG'] },
   { name: 'the fog steps in (no fade with the footprint)', file: 'globe.js', from: /const near = fp <= exports\.FOG_FP \? 1 : 2 - fp \/ exports\.FOG_FP;/, to: 'const near = fp <= exports.FOG_FP ? 1 : 0;', red: ['FOG'] },
   // T7 LOOK: the ground close in.
-  { name: 'steep faces left as they are from above (no bare rock)', file: 'globe.js', from: /biome = cliff;/, to: '', red: ['CLIFF'] },
-  { name: 'no starlight on the slopes (the night one flat tone)', file: 'globe.js', from: /= n === 0 \|\| palette_1\.GLOWS/, to: '= n >= 0 || palette_1.GLOWS', red: ['STARLIT'] },
+  // (The steepness itself: close in the crisp pass draws the rock from it too, so dropping only `biome = cliff` hid nothing there.)
+  { name: 'steep faces never bare rock (near or from above)', file: 'globe.js', from: /let steep = \(ROCK_FROM - up\) \/ ROCK_SPAN/, to: 'let steep = -9', red: ['CLIFF'] },
+  { name: 'no starlight on the slopes (the night one flat tone)', file: 'globe.js', from: /: n === 0\s*\? nightPal\[b\]/, to: ': true ? nightPal[b]', red: ['STARLIT'] },
   // T7 CLOUDS: the deck overhead.
   { name: 'no clouds overhead', file: 'globe.js', from: /const deck = deckIn > 0 . v.weather : null;/, to: 'const deck = null;', red: ['DECK'] },
   { name: 'clouds overhead from above the deck', file: 'globe.js', from: /const DECK = 0.022;/, to: 'const DECK = 0.06;', red: ['DECK'] },
@@ -2980,12 +2988,22 @@ function copyDir(from, to) {
 }
 
 const green = claims(load(ROOT_OUT));
+// AIMED: every planted fault still finds its line, once, in today's code (a plant whose line was rewritten under it tests
+// nothing, and only a --mutants run, which the daily runs never make, would say so; GRAND part 6 left plant 63 so).
+const unaimed = MUTATIONS.map((m, n) => {
+  const text = fs.readFileSync(path.join(ROOT_OUT, 'backdrops', 'starfieldplus', 'terrain', m.file), 'utf8');
+  const hits = text.match(new RegExp(m.from.source, 'g'))?.length ?? 0;
+  return (m.from.global ? hits >= 1 : hits === 1) ? null : `plant ${n + 1} "${m.name}" (${m.file}, found ${hits} times)`;
+}).filter((x) => x !== null);
+if (unaimed.length > 0) green.failed.AIMED = `${unaimed.length} planted fault(s) no longer find their line, so test nothing: ${unaimed.join('; ')}`;
+else green.passed += 1;
 for (const [name, detail] of Object.entries(green.failed)) console.log(`  RED ${name}: ${detail}`);
 assert.equal(Object.keys(green.failed).length, 0, `check-starfield-terrain: ${Object.keys(green.failed).join(', ')} failed`);
 console.log(`check-starfield-terrain: ${green.passed} claims passed (SAME GALAXY DISTINCT WATER BELTS POLES SHADOW LAPSE CRATERS LOD ORBIT SLOPE SEAMLESS PALETTE; T2 GLOBE (${globeSeen.map((g) => `${(g.share * 100).toFixed(1)}%, ${g.inland} inland`).join(" and ")}) FIRST FACES RIPPLE BUDGET (a settled ORBIT LOW frame at 1366: ${budgetMs.toFixed(1)} ms here); T3 TERMINATOR (warmth from mu ${terminatorSeen[0]?.warmLow.toFixed(3)} to ${terminatorSeen[0]?.warmTop.toFixed(3)}, ${terminatorSeen[0]?.band} band cells) CONTRAST (highlands ${contrastSeen[0]?.maria.toFixed(2)} times maria, colour spread ${contrastSeen[0]?.vividLeast.toFixed(1)}) RELIEF (sunlit highlands ${reliefSeen[0]?.toFixed(2)}) TIME (worst step ${((Math.exp(timeSeen[0]?.worst ?? 0) - 1) * 100).toFixed(2)}%) CAMERA (${cameraSeen[0]?.heldTried} holds exact, ${cameraSeen[0]?.dragCut} of ${cameraSeen[0]?.dragMoves} drag moves cut, ${cameraSeen[0]?.horizonSeen} frames below SKY with the horizon on screen, worst turn ${cameraSeen[0]?.worstTurn.toFixed(3)} rad, move ${cameraSeen[0]?.worstMove.toFixed(1)} heights, height ${cameraSeen[0]?.worstHeight.toFixed(3)}, ${cameraSeen[0]?.crossed} pole crossings); T3d CAMVIEW (the disc's view drawn ${camviewSeen[0]?.same.map((s) => (s * 100).toFixed(2) + '%').join(' and ')} the same through a camera; low, ground ${((camviewSeen[0]?.ground ?? 0) * 100).toFixed(1)}% of the screen, ${camviewSeen[0]?.holes} holes, ${camviewSeen[0]?.drawnClear} of ${camviewSeen[0]?.clear} clear cells drawn); T4 SKY (by day ${((skySeen[0]?.covered ?? 0) * 100).toFixed(1)}% of ${skySeen[0]?.open} open cells, the horizon ${skySeen[0]?.haze.toFixed(2)} times lighter, at night ${((skySeen[0]?.kept ?? 0) * 100).toFixed(1)}% of the stars kept, above SKY ${skySeen[0]?.highCovered} covered, worst step ${((skySeen[0]?.step ?? 0) * 100).toFixed(1)}% of the rise); T4b DUNES (${((dunesSeen[0]?.share ?? 0) * 100).toFixed(1)}% of desert land, ${dunesSeen[0]?.tallest.toFixed(3)} tall close in, worst step ${dunesSeen[0]?.step.toFixed(4)}, slope ${((dunesSeen[0]?.fd ?? 0) * 100).toFixed(1)}% exact) TRANSVERSE (east ${dunesSeen[0]?.ratio.toFixed(1)} times north, slip face ${dunesSeen[0]?.slip.toFixed(2)} times) KINDAIR; T5 RIVERS (${riversSeen[0]?.waterOnLand} land samples water, ${riversSeen[0]?.carved} carved, ${riversSeen[0]?.lakeSamples} on lakes all flat, ${riversSeen[0]?.iceFrozen} frozen on ice, ${riversSeen[0]?.greened} banks greened, sliced settled in ${riversSeen[0]?.frames} frames) COASTMATCH (sea flat ${((coastSeen[0]?.flat ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.sea}, level ground where the sphere meets it ${((coastSeen[0]?.same ?? 0) * 100).toFixed(1)}% of ${coastSeen[0]?.level}, ${coastSeen[0]?.hidden} sea samples hidden by hills, ${((coastSeen[0]?.raised ?? 0) * 100).toFixed(1)}% raised) LODSEAM (worst step ${((lodseamSeen[0]?.ratio ?? 0) * 100).toFixed(0)}% of a level's difference, ${lodseamSeen[0]?.tried} points) FOG (${fogSeen[0]?.morning} of ${fogSeen[0]?.ground} ground cells at morning; ${fogSeen[0]?.noon} at noon, ${fogSeen[0]?.night} at night, ${fogSeen[0]?.dry} over a desert, ${fogSeen[0]?.orbit} from 1.4))`);
 
 if (MUTANTS) {
   let survived = 0;
+  let ran = 0;
   // TERM_ONLY="a|b": only the planted faults whose names hold one of these (a re-run of the few just changed).
   const onlyArg = argv.find((a) => a.startsWith('--only='));
   const onlyText = onlyArg ? onlyArg.slice(7) : process.env.TERM_ONLY;
@@ -2995,12 +3013,18 @@ if (MUTANTS) {
   MUTATIONS.forEach((m, n) => {
     if (only && !only.some((s) => m.name.includes(s))) return;
     if (n + 1 < plants[0] || n + 1 > plants[1]) return;
+    ran += 1;
     const copy = path.join(__dirname, 'starfield-terrain-mutants', String(n));
     copyDir(ROOT_OUT, copy);
     const file = path.join(copy, 'backdrops', 'starfieldplus', 'terrain', m.file);
     const text = fs.readFileSync(file, 'utf8');
     const hits = text.match(new RegExp(m.from.source, 'g'))?.length ?? 0;
-    if (m.from.global ? hits < 1 : hits !== 1) throw new Error(`mutant "${m.name}": its line was found ${hits} times in ${m.file} (want once)`);
+    if (m.from.global ? hits < 1 : hits !== 1) {
+      // (Its line was changed under it: the plant tests nothing until it is aimed again. Counted, not a stop.)
+      console.log(`  mutant ${n + 1} "${m.name}": LINE GONE (found ${hits} times in ${m.file}, want once)`);
+      survived += 1;
+      return;
+    }
     fs.writeFileSync(file, text.replace(m.from, m.to));
     const { failed } = claims(load(copy));
     const caught = m.red.every((name) => name in failed);
@@ -3009,5 +3033,5 @@ if (MUTANTS) {
   });
   fs.rmSync(path.join(__dirname, 'starfield-terrain-mutants'), { recursive: true, force: true });
   assert.equal(survived, 0, `${survived} planted fault(s) survived`);
-  console.log(`check-starfield-terrain: all ${MUTATIONS.length} planted faults caught`);
+  console.log(`check-starfield-terrain: ${ran === MUTATIONS.length ? `all ${ran}` : `${ran} of ${MUTATIONS.length}`} planted faults run, all caught`);
 }

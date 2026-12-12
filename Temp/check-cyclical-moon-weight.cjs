@@ -120,8 +120,12 @@ engine.press(state, sunAt.x, sunAt.y, values, env, false);
 const first = engine.card(state, values, env);
 const massRow = first.card.rows.find((r) => r.key === 'mass');
 engine.action(state, EW.editAction(`s${k}`, 'mass', massRow.value * 1.5), values, env);
+// (BODY EDITOR B2: a sun's MASS re-fits its planets' rails, the system kept on them; made a dwarf and a star again, the same
+// moment, it lets them go, as heavy as the MASS edit made it.)
+engine.action(state, EW.editAction(`s${k}`, 'type', 'dwarf'), values, env);
+engine.action(state, EW.editAction(`s${k}`, 'type', 'star'), values, env);
 const live = state.edit;
-ok(live.taken && live.bound.size === live.es.bodies.length, `the mass edit takes system ${k} off its rails (${live.bound.size} bodies)`);
+ok(live.taken && live.bound.size === live.es.bodies.length, `the mass edit, then a dwarf, takes system ${k} off its rails (${live.bound.size} bodies)`);
 
 // 1. At the take.
 const moons = live.es.bodies.filter((b) => b.role === 'moon');
