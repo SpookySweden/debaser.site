@@ -1,5 +1,6 @@
 import { mix } from '../engine';
-import { H, W } from './rails';
+import { H, W, type Cycle, type RailState } from './rails';
+import { baseOf, placeDots, type Lifted, type LiftView } from './lift';
 
 /**
  * CYCLICAL OMEGA's deep field (OMEGA GRAND part 4; Luke, 2026-12-11: "the scale of everything needs to feel much greater"):
@@ -101,12 +102,56 @@ const COLUMNS = 85 * Math.sqrt(DEEP.count / 1400);
 /** A view of the cosmos, as `sim.ts`'s `View` has it: cells a unit, the zoom, and the screen's middle. */
 export type DeepView = { readonly s: number; readonly z: number; readonly cx: number; readonly cy: number };
 
-/** What the last drawing did, for the checks. */
-export const DEEP_DREW = { cells: 0 };
+/** What the last drawing did, for the checks: cells lit, and squares of the lattice it had to work out. */
+export const DEEP_DREW = { cells: 0, made: 0 };
+
+/**
+ * A square of one lot's lattice, 8 by 8, worked out once: where in it each far one stands (in lattice steps), how thick the web
+ * must be for it (`a`), how far its lot must have come in (`b`, the earliest first), its tone and whether it is a dash (`how`).
+ * All of it is dealt from the place, so it never goes stale: a picture only moves it and asks the web (working it out each
+ * picture cost 0.7 ms or more; 2026-12-12, the coordinator's budget is 0.2).
+ */
+const TILE = 8;
+type Tile = { u: Float32Array; v: Float32Array; a: Float32Array; b: Float32Array; how: Uint8Array };
+/** By sheet, lot and place; all dropped when there are too many (a long drag), and the screen's worth worked out again. */
+const tiles = new Map<string, Tile>();
+const KEPT = 2000;
+function tileOf(sheet: number, lot: number, columns: number, rows: number, tx: number, ty: number): Tile {
+  const key = `${sheet}/${lot}/${columns}/${tx}/${ty}`;
+  let tile = tiles.get(key);
+  if (tile !== undefined) return tile;
+  DEEP_DREW.made += 1;
+  const size = TILE * TILE;
+  const order = new Float64Array(size);
+  const dealtHere = new Uint32Array(size * 2);
+  for (let n = 0; n < size; n += 1) {
+    const seed = dealt(fold(tx * TILE + (n % TILE), columns), fold(ty * TILE + Math.floor(n / TILE), rows), lot * 2 + sheet);
+    const more = dealt(seed, lot, 7);
+    dealtHere[2 * n] = seed;
+    dealtHere[2 * n + 1] = more;
+    order[n] = ((more >>> 10) & 1023) * size + n;
+  }
+  order.sort();
+  tile = { u: new Float32Array(size), v: new Float32Array(size), a: new Float32Array(size), b: new Float32Array(size), how: new Uint8Array(size) };
+  for (let k = 0; k < size; k += 1) {
+    const n = order[k] % size;
+    const [seed, more] = [dealtHere[2 * n], dealtHere[2 * n + 1]];
+    tile.u[k] = (n % TILE) + (seed & 255) / 256;
+    tile.v[k] = Math.floor(n / TILE) + ((seed >>> 8) & 255) / 256;
+    tile.a[k] = (more & 1023) / 1024;
+    tile.b[k] = ((more >>> 10) & 1023) / 1024;
+    // The tone (0 to 2); 4: one in forty, a tilted dash; 8: which way it tilts.
+    tile.how[k] = ((more >>> 20) % 3) | ((seed >>> 16) % DEEP.dashes === 0 ? 4 : 0) | ((seed >>> 30) & 1 ? 8 : 0);
+  }
+  if (tiles.size >= KEPT) tiles.clear();
+  tiles.set(key, tile);
+  return tile;
+}
 
 /** The far galaxies, over the goo and under everything else. `lit` (0 to 1): how bright they are. */
 export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: DeepView, web: Web, ground: number, lit = 1): void {
   DEEP_DREW.cells = 0;
+  DEEP_DREW.made = 0;
   const { s, z } = view;
   const light = lit * web.light;
   const there = clamp01((z - DEEP.from) / (DEEP.full - DEEP.from));
@@ -118,6 +163,8 @@ export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: D
     mean += (DEEP.least + DEEP.more * richAt(web, ux * ACROSS, uy * DOWN)) / 25;
   }
   const even = mean ** -DEEP.evened / (DEEP.least + DEEP.more);
+  // A cell's place on the web (not the sheet's): across and down it, in universes.
+  const [u0, du, v0, dv] = [(view.cx - w / 2 / s) / W, 1 / s / W, (view.cy - h / 2 / s) / H, 1 / s / H];
   const top = Math.floor(Math.log2(z));
   const t = Math.log2(z) - top;
   for (let sheet = 0; sheet < DEEP.paces.length; sheet += 1) {
@@ -127,34 +174,44 @@ export function drawDeepField(pixels: Uint32Array, w: number, h: number, view: D
     const [x0, y0] = [view.cx * pace - w / 2 / s, view.cy * pace - h / 2 / s];
     for (let lot = 0; lot <= top; lot += 1) {
       // The newest lot comes in as the others thin out, so that there are always as many.
-      const share = lot === top ? (4 ** t - 1) / 3 : 1;
+      const come = (lot === top ? (4 ** t - 1) / 3 : 1) * there * 1.04;
+      if (come <= 0) continue;
       const columns = Math.round(pace * COLUMNS * 2 ** lot);
       const rows = Math.round((pace * COLUMNS * 2 ** lot) / 2);
       const [px, py] = [sw / columns, sh / rows];
-      const [c1, r1] = [Math.floor((x0 + w / s) / px), Math.floor((y0 + h / s) / py)];
-      for (let row = Math.floor(y0 / py); row <= r1; row += 1) {
-        const ownRow = fold(row, rows);
-        for (let column = Math.floor(x0 / px); column <= c1; column += 1) {
-          const seed = dealt(fold(column, columns), ownRow, lot * 2 + sheet);
-          const x = Math.floor(((column + (seed & 255) / 256) * px - x0) * s);
-          const y = Math.floor(((row + ((seed >>> 8) & 255) / 256) * py - y0) * s);
-          if (x < 0 || x >= w || y < 0 || y >= h) continue;
-          const more = dealt(seed, lot, 7);
-          // Whether it is there: the more of the web there is, the likelier; it fades in, and never blinks.
-          const ux = fold((view.cx + (x - w / 2) / s) / W, 1) * ACROSS;
-          const uy = fold((view.cy + (y - h / 2) / s) / H, 1) * DOWN;
-          const thick = (DEEP.least + DEEP.more * richAt(web, ux, uy)) * even;
-          const shown = Math.min(thick * 1.04 - (more & 1023) / 1024, share * there * 1.04 - ((more >>> 10) & 1023) / 1024) / 0.04;
-          if (shown <= 0) continue;
-          const at = y * w + x;
-          const tone = DEEP.tones[(more >>> 20) % 3] * Math.min(1, shown) * light;
-          const ink = web.ink[Math.min(DOWN - 1, uy | 0) * ACROSS + Math.min(ACROSS - 1, ux | 0)];
-          pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], ink, tone);
-          DEEP_DREW.cells += 1;
-          if ((seed >>> 16) % DEEP.dashes !== 0) continue;
-          // One in forty is a tilted dash.
-          const [x2, y2] = [x + 1, y + ((seed >>> 30) & 1 ? 1 : -1)];
-          if (x2 < w && y2 >= 0 && y2 < h) pixels[y2 * w + x2] = mix(pixels[y2 * w + x2] === 0 ? ground : pixels[y2 * w + x2], ink, tone);
+      const [kx, ky] = [px * s, py * s];
+      // The squares of the lattice the screen is over.
+      const [tx0, tx1] = [Math.floor(x0 / px / TILE), Math.floor((x0 + w / s) / px / TILE)];
+      const [ty0, ty1] = [Math.floor(y0 / py / TILE), Math.floor((y0 + h / s) / py / TILE)];
+      for (let ty = ty0; ty <= ty1; ty += 1) {
+        const oy = (ty * TILE * py - y0) * s;
+        for (let tx = tx0; tx <= tx1; tx += 1) {
+          const ox = (tx * TILE * px - x0) * s;
+          const tile = tileOf(sheet, lot, columns, rows, tx, ty);
+          for (let n = 0; n < TILE * TILE && tile.b[n] < come; n += 1) {
+            const x = Math.floor(ox + tile.u[n] * kx);
+            if (x < 0 || x >= w) continue;
+            const y = Math.floor(oy + tile.v[n] * ky);
+            if (y < 0 || y >= h) continue;
+            // Whether it is there: the more of the web there is, the likelier; it fades in, and never blinks.
+            const qx = u0 + x * du;
+            const qy = v0 + y * dv;
+            const ux = (qx - Math.floor(qx)) * ACROSS;
+            const uy = (qy - Math.floor(qy)) * DOWN;
+            const thick = (DEEP.least + DEEP.more * richAt(web, ux, uy)) * even;
+            const shown = Math.min(thick * 1.04 - tile.a[n], come - tile.b[n]) / 0.04;
+            if (shown <= 0) continue;
+            const at = y * w + x;
+            const how = tile.how[n];
+            const tone = DEEP.tones[how & 3] * Math.min(1, shown) * light;
+            const ink = web.ink[Math.min(DOWN - 1, uy | 0) * ACROSS + Math.min(ACROSS - 1, ux | 0)];
+            pixels[at] = mix(pixels[at] === 0 ? ground : pixels[at], ink, tone);
+            DEEP_DREW.cells += 1;
+            if ((how & 4) === 0) continue;
+            // A tilted dash.
+            const [x2, y2] = [x + 1, y + (how & 8 ? 1 : -1)];
+            if (x2 < w && y2 >= 0 && y2 < h) pixels[y2 * w + x2] = mix(pixels[y2 * w + x2] === 0 ? ground : pixels[y2 * w + x2], ink, tone);
+          }
         }
       }
     }
@@ -202,7 +259,29 @@ export function drawCompanions(pixels: Uint32Array, w: number, h: number, z: num
   return cells;
 }
 
-/** The galaxies as `lift.ts` places them (`placeDots`, with `COMPANIONS.margin` past the edges). */
+/**
+ * The galaxies that may have a companion in view, listed again after `every` pictures, or once the view has gone far, sunk or
+ * risen (they move slowly): looking through all of them each picture cost 0.2 ms. The list takes in more than is asked
+ * (`wider` of the margin, from `sooner` of the zoom), so none is missing between listings.
+ */
+export const LIST = { every: 30, wider: 1.5, sooner: 0.7 } as const;
+const near = { cycle: null as Cycle | null, w: 0, age: 0, x: 0, y: 0, height: 1, n: 0, dot: new Int32Array(0) };
+
+/** `placeDots` for the companions: the galaxies seen at a zoom that has them, `COMPANIONS.margin` past the edges, from the list. */
+export function placeStand(out: Lifted, cycle: Cycle, rails: RailState, view: LiftView): void {
+  const cells = baseOf(view.w, view.h) / view.height;
+  const moved = Math.hypot(fold(view.x - near.x + W / 2, W) - W / 2, fold(view.y - near.y + H / 2, H) - H / 2) * cells;
+  near.age += 1;
+  if (near.cycle !== cycle || near.w !== view.w || near.age >= LIST.every || moved > COMPANIONS.margin / 4 || Math.abs(view.height / near.height - 1) > 0.08) {
+    placeDots(out, cycle, rails, view, COMPANIONS.margin * LIST.wider, COMPANIONS.from * LIST.sooner);
+    if (near.dot.length < out.dot.length) near.dot = new Int32Array(out.dot.length);
+    near.dot.set(out.dot.subarray(0, out.n));
+    Object.assign(near, { cycle, w: view.w, age: 0, x: view.x, y: view.y, height: view.height, n: out.n });
+  }
+  placeDots(out, cycle, rails, view, COMPANIONS.margin, COMPANIONS.from, near);
+}
+
+/** The galaxies as `lift.ts` places them (`placeStand`: `placeDots` with `COMPANIONS.margin` past the edges). */
 export type Stand = { readonly n: number; readonly dot: ArrayLike<number>; readonly x: ArrayLike<number>; readonly y: ArrayLike<number>; readonly zoom: ArrayLike<number>; readonly light: ArrayLike<number> };
 
 /**
