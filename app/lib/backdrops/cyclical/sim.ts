@@ -196,7 +196,7 @@ const GLOW_LEAST = 2.5;
 const RING_WIDTH = GLOW_SPAN * BIGGEST_DISC;
 const RIM_WARM = 4;
 const RIM_DYE = 'tangerine';
-const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH));
+const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH * lensUnit));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
 export const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
@@ -1329,7 +1329,7 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
 function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number): void {
   const tones = GOO_TONES.length;
   const span = ringOf(r);
-  const warm = r > BIGGEST_DISC && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
+  const warm = r > BIGGEST_DISC * lensUnit && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
   const out = r + span;
   const x0 = Math.max(0, Math.floor(cx - out));
   const x1 = Math.min(w - 1, Math.ceil(cx + out));

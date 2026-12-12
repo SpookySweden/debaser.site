@@ -615,9 +615,11 @@ function straight(sim, v = low) {
   const realPerf = S.CYCLICAL_CLOCK.perf;
   // The made-up clock runs on across runs, as the page's does; a run may be a sky started again (a new grid).
   let p = 0;
+  // (DETAIL comes as HIGH since ONE LOOK, 2026-12-12; AUTO's ladder is what this section tests, so it is asked for.)
+  const AUTO_VALUES = { ...values, detail: 'auto' };
   S.CYCLICAL_CLOCK.perf = () => p;
   const real = base + 0.4 * LENGTH;
-  const run = (cost, seconds, v = values, s = sky(real, v)) => {
+  const run = (cost, seconds, v = AUTO_VALUES, s = sky(real, v)) => {
     // Frames every 33 ms, or back to back when one costs more than that; `seconds` of the made-up clock.
     for (const end = p + seconds * 1000; p < end; ) {
       p += Math.max(1, 33 - cost);
@@ -636,34 +638,34 @@ function straight(sim, v = low) {
     S.resetAuto();
     let s = run(12, 4);
     assert.equal(S.AUTO.level, 0, 'nothing is decided before its first five seconds are up');
-    s = run(12, 2, values, s);
+    s = run(12, 2, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'slow frames over the first five seconds step it down one');
-    s = run(12, 1 / 30, values, s);
+    s = run(12, 1 / 30, AUTO_VALUES, s);
     assert.equal(s.state.detail, 'medium', 'to MEDIUM');
     assert.equal(S.cyclicalMeters(s.state).find((m) => m.id === 'detail').value, 2, 'and the DETAIL meter says so');
     s = run(12, 1);
     assert.equal(S.AUTO.level, 1, 'a sky started again (a new grid) keeps the step');
-    s = run(12, 6, values, s);
+    s = run(12, 6, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 2, 'still slow, the next window steps it again');
-    s = run(12, 1 / 30, values, s);
+    s = run(12, 1 / 30, AUTO_VALUES, s);
     assert.equal(s.state.detail, 'low', 'to LOW');
-    run(40, 140, values, s);
+    run(40, 140, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 2, 'and no further (the 4-pixel grid is the page\'s)');
-    run(1, 50, values, s);
+    run(1, 50, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 2, 'fast frames climb nothing before a quiet minute');
-    run(1, 25, values, s);
+    run(1, 25, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'a quiet minute climbs it back one (D9 (b))');
-    s = run(1, 1 / 30, values, s);
+    s = run(1, 1 / 30, AUTO_VALUES, s);
     assert.equal(s.state.detail, 'medium', 'to MEDIUM');
-    run(1, 70, values, s);
+    run(1, 70, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 0, 'and another, back to HIGH');
     S.resetAuto();
     s = run(12, 6);
     assert.equal(S.AUTO.level, 1, 'one step down again');
-    run(6, 200, values, s);
+    run(6, 200, AUTO_VALUES, s);
     assert.equal(S.AUTO.level, 1, 'frames in the dead band (0.6 to 1 of the bound) never climb it back: no flapping');
     S.resetAuto();
-    run(30, 7, { ...values, detail: 'high' });
+    run(30, 7, { ...AUTO_VALUES, detail: 'high' });
     assert.equal(S.AUTO.level, 0, 'a DETAIL chosen by hand is never stepped');
     // A machine slow enough to need it: three frames a second, a handful in the first five seconds, still steps down.
     S.resetAuto();
@@ -671,9 +673,9 @@ function straight(sim, v = low) {
     assert.equal(S.AUTO.level, 1, 'at three frames a second it steps down too');
     // SANDBOX at x1M moves the whole sky each frame: not the calm background's cost, so never counted.
     S.resetAuto();
-    const box = sky(real, values);
+    const box = sky(real, AUTO_VALUES);
     S.cyclicalEngine.action(box.state, B.sandboxAction({ on: true, clock: B.setSpeed(B.CALM.clock, real, 1_000_000), tool: 'look' }), box.v, box.e);
-    run(30, 7, values, box);
+    run(30, 7, AUTO_VALUES, box);
     assert.equal(S.AUTO.level, 0, 'slow frames in SANDBOX are not counted (one visit never steps the calm sky down)');
   } finally {
     S.AUTO.on = false;

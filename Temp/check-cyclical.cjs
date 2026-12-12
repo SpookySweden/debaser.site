@@ -369,7 +369,7 @@ S.AUTO.on = false;
   assert.equal(values.minutes, 60, 'CYCLE comes as an hour (his "About an hour")');
   const cycleKnob = D.CYCLICAL_DEF.knobs.find((knob) => knob.key === 'minutes');
   assert.ok(cycleKnob.min === C.CYCLE_MINUTES.least && cycleKnob.max === C.CYCLE_MINUTES.most, 'CYCLE runs over the clock\'s own range');
-  assert.equal(values.detail, 'auto', 'DETAIL comes as AUTO');
+  assert.equal(values.detail, 'high', 'DETAIL comes as HIGH (ONE LOOK, 2026-12-12: the one default; AUTO is still a choice)');
 
   const PHASE_MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88 };
   const shots = {};

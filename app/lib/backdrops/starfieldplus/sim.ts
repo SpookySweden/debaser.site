@@ -1826,7 +1826,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
-    else if (visit.planet >= 0) roundSun(state, visit, values, camera, target, fx, fy, fz, distance, k);
+    else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
@@ -1904,21 +1904,84 @@ function heartFlight(camera: Camera, from: Pose, target: Vec, fx: number, fy: nu
   camera.z = target.z + (z / length) * far;
 }
 
-/** A flight to a planet goes round its sun, never through it or up against it. */
-function roundSun(state: StarState, visit: Visit, values: Values, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number, k: number): void {
+/**
+ * A flight to a planet goes round its sun, never through it or up against it: as TO THE HEART's does round the hole, nearer
+ * its sun by the same share every moment (from where it set off to where it ends), turning round it at a steady rate from
+ * the side it set off on to the side it ends on. (It was the straight line, pushed out onto a ball round the sun where it
+ * came too near: where the line ran close to the sun's middle the push threw the camera across the ball, 11 units and 34
+ * degrees in a frame, the sun 34 to 367 cells. Luke, 2026-12-12: "i need the scale to be entirely retained".)
+ */
+function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
   const system = state.systems[visit.system];
   const off = state.sb.off;
   const [sx, sy, sz] = [system.x + off[visit.system * 3] + visit.ox, system.y + off[visit.system * 3 + 1] + visit.oy, system.z + off[visit.system * 3 + 2] + visit.oz];
   const { from } = visit;
-  const end = Math.hypot(target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz);
-  const start = Math.hypot(from.x - sx, from.y - sy, from.z - sz);
-  const clear = Math.min(system.radius * (0.5 + 0.5 * num(values, 'size')) * 4, start + (end - start) * k);
-  const [x, y, z] = [camera.x - sx, camera.y - sy, camera.z - sz];
-  const away = Math.hypot(x, y, z);
-  if (away >= clear || away < 1e-3) return;
-  const push = clear / away;
-  [camera.x, camera.y, camera.z] = [sx + x * push, sy + y * push, sz + z * push];
+  const [ax, ay, az] = [from.x - sx, from.y - sy, from.z - sz];
+  const [ex, ey, ez] = [target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz];
+  const start = Math.hypot(ax, ay, az);
+  const end = Math.hypot(ex, ey, ez);
+  if (start < 1e-3 || end < 1e-3) return;
+  const [ux, uy, uz] = [ax / start, ay / start, az / start];
+  const cos = Math.max(-1, Math.min(1, (ux * ex + uy * ey + uz * ez) / end));
+  // The way round: toward where it ends, square to where it set off (any square way when the two are opposite).
+  let [px, py, pz] = [ex / end - ux * cos, ey / end - uy * cos, ez / end - uz * cos];
+  let side = Math.hypot(px, py, pz);
+  if (side < 1e-6) {
+    [px, py, pz] = Math.abs(uy) < 0.9 ? [-uz, 0, ux] : [0, uz, -uy];
+    side = Math.hypot(px, py, pz);
+  }
+  const angle = Math.acos(cos);
+  const at = (a: number, out: Vec): Vec => {
+    const k = ease(a);
+    const far = Math.exp(Math.log(start) * (1 - k) + Math.log(end) * k);
+    const [c, s] = [Math.cos(angle * k) * far, (Math.sin(angle * k) * far) / side];
+    [out.x, out.y, out.z] = [sx + ux * c + px * s, sy + uy * c + py * s, sz + uz * c + pz * s];
+    return out;
+  };
+  // And no frame of it brings the sun or a planet of the system nearer by more than CLOSING: where one would, the flight is
+  // held back (to the most it may go) that frame. (The hop past a planet: 4.27 to 3.38 away in a frame.)
+  // (Nearer as it is drawn: by its depth along the view (the way the camera looked last frame), for one off to the side grows
+  // as its depth closes, passed by; one behind or level with the camera, by how far it is.)
+  const time = simTime(state);
+  const [lx, ly, lz] = [camera.fx, camera.fy, camera.fz];
+  const nearer = (p: Vec, q: Vec, bx: number, by: number, bz: number): boolean => {
+    const [was, now] = [(bx - p.x) * lx + (by - p.y) * ly + (bz - p.z) * lz, (bx - q.x) * lx + (by - q.y) * ly + (bz - q.z) * lz];
+    if (was > NEAR_PLANE && now * CLOSING < was) return true;
+    return Math.hypot(q.x - bx, q.y - by, q.z - bz) * CLOSING < Math.hypot(p.x - bx, p.y - by, p.z - bz);
+  };
+  const near = (p: Vec, q: Vec): boolean => {
+    if (nearer(p, q, sx, sy, sz)) return false;
+    for (const planet of system.planets) {
+      placeOnOrbit(planet, time, orbitAt);
+      if (nearer(p, q, sx + orbitAt.x, sy + orbitAt.y, sz + orbitAt.z)) return false;
+    }
+    return true;
+  };
+  const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  const was = at(before, flownWas);
+  // What earlier frames were held back is made up now where it may be (so a flight keeps its time when it can).
+  visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
+  owed.delete(visit);
+  if (!near(was, at(visit.arrive, flownNow))) {
+    let [lo, hi] = [before, visit.arrive];
+    for (let n = 0; n < 14; n += 1) {
+      const mid = (lo + hi) / 2;
+      if (near(was, at(mid, flownNow))) lo = mid;
+      else hi = mid;
+    }
+    // (A quarter of the frame's way at the least: a flight never stops short of where it goes.)
+    const wanted = visit.arrive;
+    visit.arrive = Math.max(lo, before + (visit.arrive - before) * 0.25);
+    owed.set(visit, wanted - visit.arrive);
+  }
+  at(visit.arrive, camera);
 }
+/** A flight's most closing on any body in a frame: the coordinator's 1.25 on the screen, less a margin for the view's own turn as it goes. */
+const CLOSING = 1.2;
+const flownWas: Vec = { x: 0, y: 0, z: 0 };
+/** How much of its way each flight to a planet was held back by CLOSING, to make up later (a new flight is a new visit). */
+const owed = new WeakMap<Visit, number>();
+const flownNow: Vec = { x: 0, y: 0, z: 0 };
 
 /** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
 function handOver(state: StarState, visit: Visit, target: Vec, radius: number, distance: number): void {
