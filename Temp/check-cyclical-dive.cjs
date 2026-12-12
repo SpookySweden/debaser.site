@@ -516,7 +516,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ok(first.seed === seedOf(a) && first.systems !== universe && !sameAs(first.systems, universe), `dot ${a} holds a galaxy of its own (seed ${first.seed}), not the HOME galaxy`);
   ok(other.seed !== first.seed && !sameAs(other.systems, first.systems), `dot ${b} another (seed ${other.seed})`);
   const UV = require(path.join(OUT, 'starfieldplus/universe.js'));
-  const wanted = { dwarf: 96, spiral: 224, giant: 320 };
+  // LIVING SKY part 9: a galaxy's systems are one rank order; the first 96 / 224 / 320 are exactly as they were (the SKY dial's 50 shows those), and
+  // a dwarf and a spiral have more dealt last, for RICH (skydial.RICH_SUNS).
+  const wanted = { dwarf: 144, spiral: 320, giant: 320 };
   ok(first.systems.length === wanted[first.structure.kind], `a ${first.structure.kind} has ${wanted[first.structure.kind]} systems (${first.systems.length})`);
   ok(first.span === 8 && other.span === 8, 'a galaxy of its own is eight times the width of THE universe (span 8)');
   {
@@ -961,10 +963,12 @@ const rolledOut = (state, values, env, most = 80) => {
     const want = lay(place.stage, place.age);
     const got = O.galaxyValues(state, v);
     ok(state.phase.place.stage === stage, `dot ${dot} at ${f} of the cycle: its galaxy is ${stage}, as its own rails say`);
-    ok(got.holes === want.values.holes && got.systems === want.values.systems && got.glow === want.values.glow, `and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow})`);
+    // SKY (LIVING SKY part 9): the suns shown are the phase's count, up to the galaxy's own (the dial at 50 shows its core, as it always did).
+    const core = require(path.join(OUT, 'starfieldplus/skydial.js')).coreOf(state.galaxy.systems);
+    ok(got.holes === want.values.holes && got.systems === Math.min(want.values.systems, core) && got.glow === want.values.glow,`and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow}; wanted ${want.values.holes}, ${want.values.systems}, ${want.values.glow})`);
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
     if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
-    looks.set(stage, got);
+    looks.set(stage, { ...got, systems: want.values.systems }); // the phase's own count: what is shown is that, up to a galaxy's own suns (different kinds), checked just above
     rolledOut(state, v, env);
   }
   // Young is the brightest of the lit: the most suns and glow, the fewest holes; every later stage further along.
