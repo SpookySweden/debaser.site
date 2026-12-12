@@ -45,7 +45,7 @@ import {
 import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, roadPitch, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } from './nebulae';
 import { makeWisps, nearGas, stepWisps, type Wisps } from './wisps';
-import { GASLIGHT, newNovas, startNova, stepNovas } from './gaslight';
+import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
@@ -2577,6 +2577,8 @@ function wispsFor(portrait: Portrait, seed: number): Wisps {
  * galaxy's at a time, and those blown since the last picture (started there, where the sun's colour is known).
  */
 const novasHeld = { portrait: null as Portrait | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number }[] };
+/** The shells the wisps are handed each picture (kept, so none is made a picture). */
+const wispShells: Shell[] = [];
 /** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
 export const NOVAS_IN_GAS = novasHeld;
 function novaInGas(state: StarState, k: number): void {
@@ -3451,6 +3453,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
         inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
         ...(nearHeart ? { most: 24 } : {}),
+        // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.
+        shells: shellsOf(novasHeld.novas, wispShells),
       });
       wispClock.at = clock;
       drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock });
