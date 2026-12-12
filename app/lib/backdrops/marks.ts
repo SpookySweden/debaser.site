@@ -25,7 +25,72 @@ export type MarkOut = {
   about?: boolean;
   /** FATED CRASHES (F2): the universe's own crash, on the cycle's clock (real seconds until it; past, negative), what it is, and how this reader stopped it (0 stopped, 1 spared, -1 not). */
   fated?: { what: string; left: number; stopped: number };
+  /** X4: the system the crash was in, and how many records that system holds in all (shown or not), for the far view's `×7`. */
+  sys?: number;
+  all?: number;
+  /** X4's web: a galaxy a great hole takes (or took) within two minutes of the real clock: real seconds until it (past, negative), the years of the cycle's story, the knot and the kind of galaxy. */
+  web?: { left: number; years: number; knot: string; kind: string };
 };
+
+const LARGE: readonly [number, string][] = [[1e9, 'BILLION'], [1e6, 'MILLION'], [1e3, 'THOUSAND']];
+
+/** A span of years in words: `310 MILLION YEARS`. */
+export function yearsWords(years: number): string {
+  const y = Math.abs(years);
+  for (const [size, word] of LARGE) if (y >= size) return `${Math.round(y / size)} ${word} YEARS`;
+  return `${Math.round(y)} YEARS`;
+}
+
+/** A web mark's words, `since` real seconds after it came: `IN 1:07 (310 MILLION YEARS)`, then whose hole and what it takes. */
+export function webWords(w: NonNullable<MarkOut['web']>, since: number): string[] {
+  const left = w.left - since;
+  const s = Math.max(0, Math.floor(Math.abs(left)));
+  const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const span = yearsWords(w.years * (left / (w.left === 0 ? 1 : w.left)));
+  return [left > 0 ? `IN ${clock} (${span})` : `${clock} AGO (${span})`, `${w.knot} ${left > 0 ? 'TAKES' : 'TOOK'} A ${w.kind}`, 'CLICK TO DIVE THERE'];
+}
+
+/** X4: marks nearer than this many screen pixels to each other join into one `×N` in the far views. */
+export const JOIN_PX = 6;
+
+export type Joined = {
+  /** The one that stands for the group: a coming one before a past one, then the strongest. Hover and click read it. */
+  head: MarkOut;
+  /** All the marks of the systems in the group, shown or not (one for a lone mark). */
+  count: number;
+  /** How many marks were drawn into it (1 when it stands alone). */
+  joined: number;
+  soon: boolean;
+};
+
+/**
+ * X4, FROM FAR OFF: marks nearer than `JOIN_PX` screen pixels to each other join into one `×` with a count (`×3`), red if any of
+ * them is coming. The count is of every record in the systems joined, shown or not. A mark alone stays as it is. Strongest first,
+ * so the same marks always join the same way.
+ */
+export function joinMarks(marks: readonly MarkOut[], cell: number): Joined[] {
+  const reach = JOIN_PX / Math.max(1, cell);
+  const order = [...marks].sort((p, q) => Number(q.soon) - Number(p.soon) || q.strength - p.strength || (p.key < q.key ? -1 : 1));
+  const groups: { head: MarkOut; list: MarkOut[] }[] = [];
+  for (const m of order) {
+    const home = groups.find((g) => Math.hypot(g.head.x - m.x, g.head.y - m.y) < reach);
+    if (home === undefined) groups.push({ head: m, list: [m] });
+    else home.list.push(m);
+  }
+  return groups.map(({ head, list }) => {
+    const seen = new Set<number>();
+    let count = 0;
+    for (const m of list) {
+      if (m.sys === undefined || m.all === undefined) count += 1;
+      else if (!seen.has(m.sys)) {
+        seen.add(m.sys);
+        count += Math.max(1, m.all);
+      }
+    }
+    if (list.length === 1 && list[0].sys !== undefined) count = list[0].all ?? 1;
+    return { head, count: Math.max(count, list.length), joined: list.length, soon: list.some((m) => m.soon) };
+  });
+}
 
 /** A FATED mark's words, `since` real seconds after it came: `FATED · IN 4:12 (252 DAYS)` (the readout's 1 S = 1 DAY), then what it is. */
 export function fatedWords(f: NonNullable<MarkOut['fated']>, since: number): string[] {

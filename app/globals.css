@@ -223,6 +223,13 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
 }
 
+/* X4: the count joined marks carry (×3), written after the x and not changing where it sits. */
+.crash-mark-count {
+  position: absolute;
+  left: 100%;
+  white-space: nowrap;
+}
+
 .crash-mark-soon {
   color: var(--dye-light-red);
 }
