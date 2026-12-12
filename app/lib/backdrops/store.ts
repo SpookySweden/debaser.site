@@ -2,10 +2,12 @@ import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, savedBackdropState, setBackdrop, subscribeToSavedBackdrop, wearBackdrop, type BackdropId } from '../ui/backdrop-slot';
 import { createWindowSlot } from '../ui/window-slot';
-import { CLASSIC } from './cyclical/looks';
+import { OMEGA_DEFAULT, OMEGA_OLD_DEFAULTS, OMEGA_OLD_SAVED_BASE } from './cyclical/looks';
 import { parseSaved, savedObject, SAVED_MAX, type SavedSetting } from './cyclical/saved-settings';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
+import { applyThemeToBackdrops, subscribeToApplyTheme } from './theme-pref';
+import { THEME_KEY } from './theme-switch';
 import { STARFIELD_PLUS_OLD_DEFAULTS } from './starfieldplus/def';
 
 /**
@@ -51,14 +53,20 @@ export const NO_EXTRAS: Extras = { locks: [], sway: {} };
  * knobs (nothing moved, or nothing saved) starts on the new defaults. The limit: somebody who chose exactly the old defaults
  * saved nothing, so they move to POP too.
  */
-const MOVED_DEFAULTS: Readonly<Record<string, Values>> = { starfieldplus: STARFIELD_PLUS_OLD_DEFAULTS };
+// CYCLICAL OMEGA (ONE LOOK, Luke, 2026-12-12: one default, UNSEEN's): DETAIL now comes HIGH where it came AUTO. Somebody who had moved
+// anything keeps the DETAIL they had; somebody who had moved nothing starts on the one default.
+const MOVED_DEFAULTS: Readonly<Record<string, Values>> = { starfieldplus: STARFIELD_PLUS_OLD_DEFAULTS, cyclical: OMEGA_OLD_DEFAULTS };
 const DEFAULTS_STAMP = 2;
 
 /**
  * The backgrounds that keep a list of SAVED SETTINGS beside their knobs (`_saved`), each entry stored lean against this frozen set of
  * values and not against the def's defaults, so a default that moves later moves nothing the person saved.
+ * ONE LOOK (2026-12-12): the frozen set is now the one default. A list written before it (no `_sb` stamp) was stored lean against
+ * CLASSIC, and is read against that: every entry loads with exactly the values it had. A list written since carries `_sb: 2`.
  */
-const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: CLASSIC };
+const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_DEFAULT };
+const LEGACY_SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_OLD_SAVED_BASE };
+const SAVED_BASE_STAMP = 2;
 
 /** A background's stored object read back: its values, and its locks and sways. */
 function parseScene(def: BackdropDef, raw: unknown): Scene {
@@ -66,10 +74,13 @@ function parseScene(def: BackdropDef, raw: unknown): Scene {
   const old = MOVED_DEFAULTS[def.id];
   const before = old !== undefined && held._d !== DEFAULTS_STAMP && def.knobs.some((knob) => knob.key in held);
   // Over the registry's defaults, which carry what every background is given beside its own knobs ([ THEME ]).
-  const base = SAVED_BASES[def.id];
+  const base = held._sb === SAVED_BASE_STAMP ? SAVED_BASES[def.id] : (LEGACY_SAVED_BASES[def.id] ?? SAVED_BASES[def.id]);
   const saved = base === undefined ? [] : parseSaved(def, held._saved, base);
+  const parsed = parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw);
+  // THEME is the one preference's now (`./theme-pref.ts`), whatever a stored copy says: it reads as the default, so "untouched" holds.
+  const values = parsed[THEME_KEY] === def.defaults[THEME_KEY] ? parsed : { ...parsed, [THEME_KEY]: def.defaults[THEME_KEY] };
   return {
-    values: parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw),
+    values,
     extras: { locks: parseLocks(def, held._locks), sway: parseSway(def, held._sway), ...(saved.length > 0 ? { saved } : {}) },
   };
 }
@@ -81,12 +92,16 @@ function parseScene(def: BackdropDef, raw: unknown): Scene {
  */
 function sceneObject(scene: Scene, lean?: BackdropDef, keepSaved = SAVED_MAX): Record<string, unknown> {
   const stored: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(scene.values)) if (lean === undefined || lean.defaults[key] !== value) stored[key] = value;
+  // THEME is never stored with a background: it is the one preference's (`./theme-pref.ts`).
+  for (const [key, value] of Object.entries(scene.values)) if (key !== THEME_KEY && (lean === undefined || lean.defaults[key] !== value)) stored[key] = value;
   if (scene.extras.locks.length > 0) stored._locks = scene.extras.locks;
   if (Object.keys(scene.extras.sway).length > 0) stored._sway = scene.extras.sway;
   // The saved settings, lean against their frozen base; as many as the account's row has room for (see `rowObject`).
   const base = lean === undefined ? undefined : SAVED_BASES[lean.id];
-  if (lean !== undefined && base !== undefined && scene.extras.saved !== undefined && scene.extras.saved.length > 0 && keepSaved > 0) stored._saved = savedObject(scene.extras.saved.slice(0, keepSaved), lean, base);
+  if (lean !== undefined && base !== undefined && scene.extras.saved !== undefined && scene.extras.saved.length > 0 && keepSaved > 0) {
+    stored._saved = savedObject(scene.extras.saved.slice(0, keepSaved), lean, base);
+    stored._sb = SAVED_BASE_STAMP;
+  }
   // Written against the new defaults (see MOVED_DEFAULTS), so it is never read against the old ones. A copy holding no knob
   // needs no stamp: it reads as the new defaults either way, and the row of somebody who moved nothing stays two words.
   if (lean !== undefined && MOVED_DEFAULTS[lean.id] !== undefined && lean.knobs.some((knob) => knob.key in stored)) stored._d = DEFAULTS_STAMP;
@@ -263,14 +278,34 @@ const failedSlot = createWindowSlot<boolean>(false);
 let wornScene: { id: string; values: Values } | null = null;
 const wornSceneListeners = new Set<() => void>();
 
-/** Hears a knob change, or worn knobs going on or off. */
+/** Hears a knob change, or worn knobs going on or off, or APPLY THEME TO BACKDROPS turned over. */
 export function subscribeToBackdropScenes(listener: () => void): () => void {
   const unsubscribe = scenesSlot.subscribe(listener);
+  const stopTheme = subscribeToApplyTheme(listener);
   wornSceneListeners.add(listener);
   return () => {
     unsubscribe();
+    stopTheme();
     wornSceneListeners.delete(listener);
   };
+}
+
+/**
+ * APPLY THEME TO BACKDROPS (ONE LOOK, `./theme-pref.ts`): every background's `[ THEME ]` is the one preference, whatever a stored,
+ * worn or eased copy says. The same object back while it already says so; otherwise one copy kept per set of values and answer, so
+ * "the same object until a knob changes" still holds.
+ */
+const THEMED = new WeakMap<Values, Values>();
+const UNTHEMED = new WeakMap<Values, Values>();
+function withApplyTheme(values: Values): Values {
+  const on = applyThemeToBackdrops();
+  if (values[THEME_KEY] === on) return values;
+  const cache = on ? THEMED : UNTHEMED;
+  const kept = cache.get(values);
+  if (kept !== undefined) return kept;
+  const next = { ...values, [THEME_KEY]: on };
+  cache.set(values, next);
+  return next;
 }
 
 /** Wears one background's knobs without saving them (checked by the caller, `../profile/look.ts`); `null` takes them off. */
@@ -307,7 +342,7 @@ function easedKnobs(id: string): Values | null {
 /** Whether the reader's own knobs for a background are its defaults: nobody has moved one. */
 export function backdropUntouched(id: string): boolean {
   const def = backdropDef(id);
-  return def !== null && sameValues(def, savedBackdropValues(id), def.defaults);
+  return def !== null && sameValues(def, scenesSlot.state()[id]?.values ?? def.defaults, def.defaults);
 }
 
 /** Whether a profile's knobs are being worn now. */
@@ -315,12 +350,12 @@ export const backdropKnobsWorn = (): boolean => wornScene !== null;
 
 /** A background's settings as drawn: worn knobs ahead of eased ones ahead of the reader's own. The same object until one of its knobs changes. */
 export function backdropValues(id: string): Values {
-  return wornKnobs(id) ?? easedKnobs(id) ?? savedBackdropValues(id);
+  return withApplyTheme(wornKnobs(id) ?? easedKnobs(id) ?? scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {});
 }
 
 /** The reader's own settings for a background, whatever is worn: what is saved, and what the LOOK tab copies. */
 export function savedBackdropValues(id: string): Values {
-  return scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {};
+  return withApplyTheme(scenesSlot.state()[id]?.values ?? backdropDef(id)?.defaults ?? {});
 }
 
 /** What is locked and what sways, for a background. */
@@ -461,7 +496,10 @@ export function setBackdropValues(id: string, asked: Values): void {
   // Turned while a profile's knobs were worn: only the knobs the reader changed become their own, never the owner's rest.
   // The same for a slow machine's eased knobs (step 5): the eased ones never become the reader's by another knob's turn.
   const worn = wornKnobs(id) ?? easedKnobs(id);
-  const next = worn === null || held === undefined ? asked : { ...held.values, ...Object.fromEntries(Object.entries(asked).filter(([key, value]) => worn[key] !== value)) };
+  const changed = worn === null || held === undefined ? asked : { ...held.values, ...Object.fromEntries(Object.entries(asked).filter(([key, value]) => worn[key] !== value)) };
+  // THEME is never a background's own (ONE LOOK): whatever a look, a saved setting, RESET or a pasted scene says of it is not kept;
+  // the `[ THEME ]` keys turn the one preference (`./theme-pref.ts`).
+  const next = held === undefined || changed[THEME_KEY] === held.values[THEME_KEY] ? changed : { ...changed, [THEME_KEY]: held.values[THEME_KEY] };
   if (def === null || held === undefined || sameValues(def, next, held.values)) return;
   setScene(id, { ...held, values: next });
 }

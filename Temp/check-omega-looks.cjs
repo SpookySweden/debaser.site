@@ -1,15 +1,14 @@
 /**
  * OMEGA SETTINGS (Luke, 2026-12-11: "the settings regarding the gif you showed me, and whatever the current defaults are, have
  * thosed saved as a clear top bar option, along with the theme application button"; "Yes, build it"): CYCLICAL OMEGA's settings
- * window. `app/lib/backdrops/cyclical/looks.ts` (the two looks, frozen), `settings-sheet.ts` (what the three columns hold, plain
+ * window. `app/lib/backdrops/cyclical/looks.ts` (the one default, frozen; ONE LOOK, 2026-12-12: CLASSIC and the look keys are gone), `settings-sheet.ts` (what the three columns hold, plain
  * data), `app/components/backdrops/OmegaSettings.tsx` (draws it), `BackdropSettingsWindow.tsx` (chooses it).
  *
  * Held here:
- *   1. the looks are FROZEN: CLASSIC and UNSEEN are written out in this file too, so a changed default or a slipped value in
- *      looks.ts goes red here (a deliberate change to a look changes both); UNSEEN is CLASSIC but for THEME off, DETAIL HIGH, GRID 4, COLOURS MIX;
- *   2. every knob of the def is named in both looks and every value is one the knob accepts as it is (parseValues gives it back);
- *   3. pressing a look gives exactly its values (a locked setting stays where it is), and the window draws the pressed look filled
- *      only while the settings match it;
+ *   1. the ONE DEFAULT is FROZEN (UNSEEN's values, written out in this file too; THEME is not in it) and the def's defaults are exactly it;
+ *   2. every knob of the def but THEME is named in it and every value is one the knob accepts as it is;
+ *   3. RESET gives exactly the default, leaves THEME as it was, and APPLY THEME TO BACKDROPS (theme-pref.ts) is the one preference every
+ *      background's THEME reads: RESET, a look or a saved setting never turn it back on; no background stores it;
  *   4. the new labels move no stored key: every knob of the def is on the sheet exactly once (THEME in the top bar) and every
  *      action once, and no row names a key the def lacks;
  *   5. every row has its sentence for the help strip, short enough for one line (the drive holds each is whole in the real strip);
@@ -43,56 +42,89 @@ const { BackdropKnobs } = load('components/BackdropSettingsWindow.js');
 const def = BACKDROP_DEFS.find((d) => d.id === 'cyclical');
 assert.ok(def, 'CYCLICAL OMEGA is registered');
 
-/* -------------------------------------------------------------- 1. the looks are frozen */
-// Written out here on purpose: OMEGA as it came on 2026-12-11 (commit db017243). Not read from the def.
-const CLASSIC = {
-  theme: true, detail: 'auto', cell: 3, readout: 'on', skysound: 0, music: 50,
+/* -------------------------------------------------------------- 1. one default, frozen */
+// ONE LOOK (Luke, 2026-12-12): there is one default, UNSEEN's: written out here on purpose, not read from the def or from looks.ts.
+// THEME is not in it: whether the backgrounds wear the site's theme is one preference (theme-pref.ts), not part of a look or a default.
+const ONE = {
+  detail: 'high', cell: 4, readout: 'on', skysound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
-  systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'rainbow',
-  nebulae: 0, sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
+  systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'mix',
+  nebulae: 60, sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
   mode: 'drift', drift: 76, spin: -40, speed: 55, flybys: 50, warp: 40, reverse: false, steer: false, time: 1, backwards: false, afterglow: 10, press: 'look', pull: 50,
 };
-// COLOURS MIX in UNSEEN only (Luke, 2026-12-11: "also yes make colours mix the default"; coordinator-1211, 2026-12-12: CLASSIC keeps RAINBOW).
-const UNSEEN = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' };
-assert.deepEqual(looks.CLASSIC, CLASSIC, 'CLASSIC is frozen: every value as OMEGA came on 2026-12-11');
-assert.deepEqual(looks.UNSEEN, UNSEEN, 'UNSEEN is frozen: CLASSIC but THEME off, DETAIL high, GRID 4, NEBULAE 60, COLOURS MIX');
-assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.id), ['unseen', 'classic'], 'the top bar offers UNSEEN, then CLASSIC');
-assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.label), ['UNSEEN', 'CLASSIC'], 'in those words');
-const differs = Object.keys(UNSEEN).filter((k) => UNSEEN[k] !== CLASSIC[k]).sort();
-assert.deepEqual(differs, ['cell', 'colours', 'detail', 'nebulae', 'theme'], 'the two looks differ in exactly THEME, DETAIL, GRID, NEBULAE (the grand clouds stay on by default) and COLOURS');
-// DOT SIZE comes at 4 for someone with nothing saved (Luke, 2026-12-11) while CLASSIC keeps the 3 it was: the looks do not follow the def.
-assert.equal(def.defaults.cell, 4, 'OMEGA comes with GRID 4 for someone with nothing saved');
-// What moved in the def since the looks were frozen is news, not a failure: the looks stay.
-const moved = Object.keys(CLASSIC).filter((k) => def.defaults[k] !== CLASSIC[k]);
-console.log(`looks frozen at 2026-12-11; the def's defaults differ from CLASSIC in: ${moved.length === 0 ? 'nothing' : moved.map((k) => `${k} (${CLASSIC[k]} -> ${def.defaults[k]})`).join(', ')}`);
+// What a list of saved settings written before ONE LOOK was stored lean against: OMEGA as it came on 2026-12-11 (commit db017243), CLASSIC.
+const OLD_CLASSIC = { ...ONE, theme: true, detail: 'auto', cell: 3, colours: 'rainbow', nebulae: 0 };
+assert.deepEqual(looks.OMEGA_DEFAULT, ONE, 'the one default is frozen: every value as OMEGA came on 2026-12-12 (UNSEEN\'s)');
+assert.deepEqual(looks.OMEGA_OLD_SAVED_BASE, OLD_CLASSIC, 'what the old saved lists were stored against is frozen: CLASSIC as it was');
+assert.equal(looks.CLASSIC, undefined, 'CLASSIC is gone');
+assert.equal(looks.UNSEEN, undefined, 'and UNSEEN is not a look any more: it is the default');
+assert.equal(looks.OMEGA_LOOKS, undefined, 'there is no list of looks');
+assert.equal(looks.matchesLook, undefined, 'and no rule for a pressed look');
+// The def's defaults ARE the one default (THEME, which every background is given, is the preference's and reads on).
+const { theme: defTheme, ...defDefaults } = def.defaults;
+assert.deepEqual(defDefaults, ONE, 'CYCLICAL_DEF.defaults is the one default, setting for setting');
+assert.equal(defTheme, true, 'THEME in the def reads on (the preference is what decides; no default carries it)');
+console.log('one default frozen at 2026-12-12; the def holds it exactly');
 
 /* -------------------------------------------------------------- 2. every knob named, every value accepted */
 const keys = def.knobs.map((k) => k.key).sort();
-for (const [name, look] of [['CLASSIC', looks.CLASSIC], ['UNSEEN', looks.UNSEEN]]) {
-  assert.deepEqual(Object.keys(look).sort(), keys, `${name} names every knob of the def, and no other`);
-  assert.deepEqual(knobs.parseValues(def, look), look, `${name}: every value is one its knob accepts as it is`);
-}
+assert.deepEqual(Object.keys(looks.OMEGA_DEFAULT).sort(), keys.filter((k) => k !== 'theme'), 'the default names every knob of the def but THEME, and no other');
+assert.deepEqual(knobs.parseValues(def, { ...looks.OMEGA_DEFAULT, theme: true }), { ...looks.OMEGA_DEFAULT, theme: true }, 'every value is one its knob accepts as it is');
+assert.deepEqual(Object.keys(looks.OMEGA_OLD_SAVED_BASE).sort(), keys, 'the old saved base names every knob of the def');
 
-/* -------------------------------------------------------------- 3. pressing gives exactly the look */
-const wander = { ...CLASSIC, cell: 7, detail: 'low', stars: 100, mode: 'rush', glow: 10, theme: false, press: 'nova' };
-for (const look of looks.OMEGA_LOOKS) {
-  const pressed = knobs.keepingLocks(def, knobs.parseValues(def, look.values), wander, []);
-  assert.deepEqual(pressed, look.values, `pressing ${look.label} gives exactly its values`);
-  assert.ok(knobs.sameValues(def, pressed, look.values), `${look.label}: and the settings then match it`);
-  const kept = knobs.keepingLocks(def, knobs.parseValues(def, look.values), wander, ['stars', 'glow']);
-  assert.deepEqual({ ...kept, stars: look.values.stars, glow: look.values.glow }, look.values, `${look.label}: a locked setting stays where it was, nothing else moves`);
-  assert.equal(kept.stars, 100, `${look.label}: (STARS locked at 100)`);
+/* -------------------------------------------------------------- 3. RESET gives the default and leaves THEME alone */
+const CLASSIC = OLD_CLASSIC;
+const UNSEEN = { ...ONE, theme: false };
+const themeSwitch = load('lib/backdrops/theme-switch.js');
+const wander = { ...ONE, cell: 7, detail: 'low', stars: 100, mode: 'rush', glow: 10, theme: false, press: 'nova' };
+for (const themeWas of [true, false]) {
+  const reset = themeSwitch.resetValues(def, { ...wander, theme: themeWas }, []);
+  assert.deepEqual({ ...reset, theme: 'x' }, { ...ONE, theme: 'x' }, `RESET gives exactly the one default (THEME was ${themeWas ? 'on' : 'off'})`);
+  assert.equal(reset.theme, themeWas, `RESET leaves THEME ${themeWas ? 'on' : 'off'}: it never turns the theme application back on or off`);
+  const kept = themeSwitch.resetValues(def, { ...wander, theme: themeWas }, ['stars', 'glow']);
+  assert.deepEqual({ ...kept, stars: ONE.stars, glow: ONE.glow, theme: 'x' }, { ...ONE, theme: 'x' }, 'a locked setting stays where it was, nothing else moves');
+  assert.equal(kept.stars, 100, '(STARS locked at 100)');
 }
-// The window fills a look's key by this rule (OmegaSettings.tsx draws what it says).
-const pressedLooks = (values, locks = []) => looks.OMEGA_LOOKS.filter((l) => looks.matchesLook(def, l, values, locks)).map((l) => l.id);
-assert.deepEqual(pressedLooks(UNSEEN), ['unseen'], 'with the settings of UNSEEN, UNSEEN is filled and CLASSIC is not');
-assert.deepEqual(pressedLooks(CLASSIC), ['classic'], 'with the settings of CLASSIC, CLASSIC is filled and UNSEEN is not');
-assert.deepEqual(pressedLooks({ ...CLASSIC, stars: 100 }), [], 'moved one setting off a look, neither is filled');
-assert.deepEqual(pressedLooks({ ...UNSEEN, cell: 3 }), [], 'moved GRID back, UNSEEN is no longer filled');
-assert.deepEqual(pressedLooks({ ...UNSEEN, stars: 100 }, ['stars']), ['unseen'], 'a locked setting is not held against a look');
 const omegaSource = require('node:fs').readFileSync('app/components/backdrops/OmegaSettings.tsx', 'utf8');
-assert.ok(omegaSource.includes('matchesLook(panel.def, look, panel.values, panel.locks)'), 'and the window fills the key by that rule');
-assert.ok(omegaSource.includes('setBackdropValues(id, keepingLocks(def, parseValues(def, look.values), panel.values, panel.locks))'), 'and a press writes the look through that rule, locks kept');
+assert.doesNotMatch(omegaSource, /OMEGA_LOOKS|matchesLook|data-backdrop-look="(unseen|classic)"|CLASSIC/, 'the top bar has no look keys');
+assert.ok(omegaSource.includes('setApplyThemeToBackdrops(!themeOn)'), 'and its [ THEME ] turns the one preference');
+
+/* -------------------------------------------------------------- 3b. APPLY THEME TO BACKDROPS: the one preference */
+const memory = new Map();
+const stubWindow = { localStorage: { getItem: (k) => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => void memory.set(k, String(v)), removeItem: (k) => void memory.delete(k) }, addEventListener() {}, removeEventListener() {} };
+const pref = load('lib/backdrops/theme-pref.js');
+const bus = load('lib/settings/settings-bus.js');
+assert.equal(bus.SYNCED_KEYS.backdropTheme, pref.APPLY_THEME_KEY, 'the preference is a synced setting under its own key');
+assert.equal(pref.applyThemeToBackdrops(), true, 'on as it comes (no browser: the server reads it on)');
+global.window = stubWindow;
+assert.equal(pref.applyThemeToBackdrops(), true, 'on as it comes in a browser with nothing stored');
+assert.equal(pref.applyThemeFrom('junk'), true, 'a junk stored value is on');
+let heard = 0;
+const stopHearing = pref.subscribeToApplyTheme(() => { heard += 1; });
+pref.setApplyThemeToBackdrops(false);
+assert.equal(pref.applyThemeToBackdrops(), false, 'turned off');
+assert.equal(memory.get(pref.APPLY_THEME_KEY), 'off', 'stored as the account syncs it');
+assert.equal(heard, 1, 'and the listeners hear it once');
+// Every background's THEME reads it, whatever a stored copy says; the object is the same until something changes.
+const store0 = load('lib/backdrops/store.js');
+for (const each of BACKDROP_DEFS) {
+  assert.equal(store0.backdropValues(each.id).theme, false, `${each.label}: THEME reads the preference (off)`);
+  assert.equal(store0.backdropValues(each.id), store0.backdropValues(each.id), `${each.label}: the same object while nothing changes`);
+}
+// A look, a saved setting or RESET that carries THEME never moves it; only the preference does.
+store0.setBackdropValues('cyclical', { ...store0.backdropValues('cyclical'), theme: true, stars: 100 });
+assert.equal(pref.applyThemeToBackdrops(), false, 'a settings write that says THEME on does not turn the preference on');
+assert.equal(store0.backdropValues('cyclical').stars, 100, 'but its other settings are kept');
+assert.equal(store0.backdropValues('cyclical').theme, false, 'and THEME still reads off');
+store0.setBackdropValues('cyclical', themeSwitch.resetValues(def, store0.backdropValues('cyclical'), []));
+assert.equal(pref.applyThemeToBackdrops(), false, 'RESET (what the DEFAULT key does) leaves the theme application off');
+assert.deepEqual({ ...store0.backdropValues('cyclical'), theme: 'x' }, { ...ONE, theme: 'x' }, 'and gives the default');
+pref.setApplyThemeToBackdrops(true);
+for (const each of BACKDROP_DEFS) assert.equal(store0.backdropValues(each.id).theme, true, `${each.label}: THEME reads on again with the preference`);
+assert.equal(heard, 2, 'every turn is heard (and a write that changes nothing is not)');
+assert.doesNotMatch(JSON.stringify(store0.rowObject(store0.parseSavedBackdrops({}))), /theme/, 'no background stores THEME in the account\'s row');
+stopHearing();
+delete global.window;
 
 /* -------------------------------------------------------------- 4. no stored key moved */
 const drawn = sheet.sheetKeys();
@@ -210,28 +242,51 @@ assert.equal(saving.randomDye(() => 0), saving.SAVED_DYES[0].id, 'and the bottom
 assert.equal(saving.cleanName('  my  quiet sky ', 3), 'MY QUIET SKY');
 assert.equal(saving.cleanName('   ', 3), 'SETTING (3)');
 assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
-// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its four.
-const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: CLASSIC }, { name: 'B', colour: 'coral', values: UNSEEN }], def, looks.CLASSIC);
-assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4, colours: 'mix' } }], 'an entry is its name, its colour and what is not CLASSIC');
-const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.CLASSIC);
+// Stored lean against the one default (THEME is not an entry's setting), read back exact: the default itself is a name and a colour.
+const DEFAULT_ENTRY = { ...ONE, theme: true };
+const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: DEFAULT_ENTRY }, { name: 'B', colour: 'coral', values: CLASSIC }], def, looks.OMEGA_DEFAULT);
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { detail: 'auto', cell: 3, colours: 'rainbow', nebulae: 0 } }], 'an entry is its name, its colour and what is not the default (never THEME)');
+const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
-assert.deepEqual(back[0].values, CLASSIC, 'a saved CLASSIC reads back as CLASSIC');
-assert.deepEqual(back[1].values, UNSEEN, 'a saved UNSEEN reads back as UNSEEN');
+assert.deepEqual(back[0].values, DEFAULT_ENTRY, 'a saved default reads back as the default');
+assert.deepEqual(back[1].values, CLASSIC, 'an entry that is the old CLASSIC reads back as it was');
 // ...whatever the def's defaults become (a new starting NEBULAE, DOT SIZE...): what was saved does not move.
-const moved2 = { ...def, defaults: { ...def.defaults, nebulae: 60, cell: 6, colours: 'sky' } };
-assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.CLASSIC).map((e) => e.values), [CLASSIC, UNSEEN], 'a default that moves later moves nothing saved');
-// The press and the filled key: the entry's settings, locks asked of nobody.
-assert.ok(saving.matchesSaved(def, back[1], UNSEEN, []), 'filled while the settings match the entry');
-assert.ok(!saving.matchesSaved(def, back[1], { ...UNSEEN, stars: 1 }, []), 'and not once one moves');
-assert.ok(saving.matchesSaved(def, back[1], { ...UNSEEN, stars: 1 }, ['stars']), 'a locked setting is not asked');
+const moved2 = { ...def, defaults: { ...def.defaults, nebulae: 30, cell: 6, colours: 'sky' } };
+assert.deepEqual(saving.parseSaved(moved2, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT).map((e) => e.values), [DEFAULT_ENTRY, CLASSIC], 'a default that moves later moves nothing saved');
+// The press and the filled key: the entry's settings, locks asked of nobody, THEME never asked (it is the preference's).
+assert.ok(saving.matchesSaved(def, back[1], CLASSIC, []), 'filled while the settings match the entry');
+assert.ok(saving.matchesSaved(def, back[1], { ...CLASSIC, theme: false }, []), 'whatever the theme application says');
+assert.ok(!saving.matchesSaved(def, back[1], { ...CLASSIC, stars: 1 }, []), 'and not once one moves');
+assert.ok(saving.matchesSaved(def, back[1], { ...CLASSIC, stars: 1 }, ['stars']), 'a locked setting is not asked');
 // Damaged entries are mended or left out, never trusted.
-assert.deepEqual(saving.parseSaved(def, 'x', looks.CLASSIC), [], 'not a list: nothing');
-const mended = saving.parseSaved(def, [null, 4, { n: 7, c: 'not-a-dye', v: { cell: 99, stars: 'lots', nothing: 1 } }, { v: [] }], looks.CLASSIC);
+assert.deepEqual(saving.parseSaved(def, 'x', looks.OMEGA_DEFAULT), [], 'not a list: nothing');
+const mended = saving.parseSaved(def, [null, 4, { n: 7, c: 'not-a-dye', v: { cell: 99, stars: 'lots', nothing: 1 } }, { v: [] }], looks.OMEGA_DEFAULT);
 assert.equal(mended.length, 2, 'what is not an entry is left out');
 assert.deepEqual(mended.map((e) => e.name), ['SETTING (1)', 'SETTING (2)'], 'a name that is not words goes back to its number');
 assert.ok(mended.every((e) => saving.SAVED_DYES.some((d) => d.id === e.colour)), 'a colour that is not a dye is replaced by one');
-assert.deepEqual(mended[0].values, knobs.parseValues(def, { ...CLASSIC, cell: 99, stars: 'lots' }), 'and a value a knob does not accept is mended by the knob');
-assert.equal(saving.parseSaved(def, Array.from({ length: 20 }, () => ({})), looks.CLASSIC).length, saving.SAVED_MAX, 'at most eight are read');
+assert.deepEqual(mended[0].values, knobs.parseValues(def, { ...DEFAULT_ENTRY, cell: 99, stars: 'lots' }), 'and a value a knob does not accept is mended by the knob');
+assert.equal(saving.parseSaved(def, Array.from({ length: 20 }, () => ({})), looks.OMEGA_DEFAULT).length, saving.SAVED_MAX, 'at most eight are read');
+// ONE LOOK's migration, in code, nothing in the database: a list written BEFORE it (no `_sb` stamp) was stored lean against CLASSIC
+// and every entry still loads with exactly the values it had. (A plant: entries as the old code wrote them, UNSEEN's four-and-a-bit.)
+const oldList = [
+  { n: 'MY CLASSIC', c: 'mint', v: {} },
+  { n: 'MY UNSEEN', c: 'coral', v: { theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' } },
+  { n: 'MINE', c: 'lime', v: { stars: 120, cell: 5, mode: 'rush' } },
+];
+const oldRow = { v: 2, scenes: { cyclical: { _saved: oldList } } };
+const loaded = store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))).scenes.cyclical.extras.saved;
+assert.deepEqual(loaded.map((e) => e.name), ['MY CLASSIC', 'MY UNSEEN', 'MINE'], 'an old list loads, every entry');
+assert.deepEqual(loaded[0].values, CLASSIC, 'an old CLASSIC entry has exactly the values it had');
+assert.deepEqual(loaded[1].values, { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' }, 'an old UNSEEN entry has exactly the values it had');
+assert.deepEqual(loaded[2].values, { ...CLASSIC, stars: 120, cell: 5, mode: 'rush' }, 'and one of somebody\'s own');
+// Written again it is stamped, stored against the new base, and reads back with the same values.
+const rewritten = store.rowObject(store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))));
+assert.equal(rewritten.scenes.cyclical._sb, 2, 'a list written now carries its base stamp');
+assert.doesNotMatch(JSON.stringify(rewritten.scenes.cyclical._saved), /theme/, 'and no entry stores THEME');
+const again = store.parseSavedBackdrops(JSON.parse(JSON.stringify(rewritten))).scenes.cyclical.extras.saved;
+assert.deepEqual(again.map((e) => e.values), loaded.map((e) => ({ ...e.values })), 'read back the same after it has been rewritten');
+// The same plant read the wrong way (against the new default) would change the values: the stamp is what keeps them.
+assert.notDeepEqual(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)[0].values, CLASSIC, 'plant: without the old base an old CLASSIC entry would load as something else');
 // The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
 const blank = store.parseSavedBackdrops({});
 const worst = (n) => Array.from({ length: n }, (_, i) => ({ name: 'SETTING (' + (i + 1) + ')', colour: 'mint', values: Object.fromEntries(def.knobs.map((k) => [k.key, k.kind === 'range' ? k.max : k.kind === 'choice' ? k.options.at(-1).value : !CLASSIC[k.key]])) }));
@@ -258,4 +313,4 @@ assert.doesNotMatch(savedUi, /#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(/, 'no colour writt
 assert.doesNotMatch(savedUi, /<svg|<canvas|background-image/i, 'and nothing drawn');
 assert.ok(savedUi.includes('<ConfirmKey'), 'DELETE asks first');
 
-console.log(`omega looks: UNSEEN and CLASSIC frozen over ${keys.length} settings; pressing gives exactly them; ${rows} rows each with a help sentence; every key kept once.`);
+console.log(`omega looks: the one default frozen over ${keys.length} settings (THEME is the preference's); RESET gives exactly it; ${rows} rows each with a help sentence; every key kept once.`);

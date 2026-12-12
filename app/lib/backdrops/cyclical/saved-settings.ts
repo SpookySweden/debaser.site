@@ -1,4 +1,5 @@
 import { parseValues, type BackdropDef, type Values } from '../knobs';
+import { THEME_KEY } from '../theme-switch';
 
 /**
  * CYCLICAL OMEGA's SAVED SETTINGS (Luke, 2026-12-11: "a default button and a save settings button next to it with an arrow which
@@ -9,8 +10,9 @@ import { parseValues, type BackdropDef, type Values } from '../knobs';
  * settings (`store.ts`: in this browser, and in the signed-in person's one `user_aquarium` row, beside `_locks` and `_sway`, as
  * `_saved`), so nothing in the database changes: it is the same row, and the row's size limit is kept (see `rowObject`).
  *
- * Stored LEAN against CLASSIC, the frozen look (`looks.ts`), never against the def's defaults: an entry is what was saved, and a
- * default that moves later (a new starting NEBULAE, say) moves nothing in it. A copy of CLASSIC stores as a name and a colour.
+ * Stored LEAN against the frozen default (`looks.ts`, `OMEGA_DEFAULT`), never against the def's defaults: an entry is what was saved, and a
+ * default that moves later (a new starting NEBULAE, say) moves nothing in it. A copy of the default stores as a name and a colour.
+ * (Before ONE LOOK, 2026-12-12, the frozen set was CLASSIC: `store.ts` still reads a list written then against it.)
  * Plain data and rules, no browser; `Temp/check-omega-looks.cjs` holds them.
  */
 
@@ -66,13 +68,13 @@ export function addSaved(list: readonly SavedSetting[], values: Values, random: 
 
 /** The same rule as a look's: pressed (filled) while every setting that is not locked is the entry's. */
 export const matchesSaved = (def: BackdropDef, entry: SavedSetting, values: Values, locks: readonly string[]): boolean =>
-  def.knobs.every((knob) => locks.includes(knob.key) || values[knob.key] === entry.values[knob.key]);
+  def.knobs.every((knob) => knob.key === THEME_KEY || locks.includes(knob.key) || values[knob.key] === entry.values[knob.key]);
 
-/** The list as it is stored: each entry's name, colour and the settings that are not CLASSIC's (`base`). */
+/** The list as it is stored: each entry's name, colour and the settings that are not the frozen `base`'s. THEME is not a setting of an entry. */
 export function savedObject(list: readonly SavedSetting[], def: BackdropDef, base: Values): { n: string; c: string; v: Record<string, unknown> }[] {
   return list.slice(0, SAVED_MAX).map((entry) => {
     const v: Record<string, unknown> = {};
-    for (const knob of def.knobs) if (entry.values[knob.key] !== base[knob.key]) v[knob.key] = entry.values[knob.key];
+    for (const knob of def.knobs) if (knob.key !== THEME_KEY && entry.values[knob.key] !== base[knob.key]) v[knob.key] = entry.values[knob.key];
     return { n: entry.name, c: entry.colour, v };
   });
 }

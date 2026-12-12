@@ -1,27 +1,23 @@
-import type { BackdropDef, Values } from '../knobs';
+import type { Values } from '../knobs';
 
 /**
- * CYCLICAL OMEGA's two ready-made looks, at the top of its settings window (OMEGA SETTINGS, Luke, 2026-12-11: "the settings
- * regarding the gif you showed me, and whatever the current defaults are, have thosed saved as a clear top bar option").
+ * CYCLICAL OMEGA's ONE DEFAULT (ONE LOOK, Luke, 2026-12-12: "are we designing for the unseen or classic look, i feel its messy to
+ * have multiple defaults its not really what i intended ... we need one default and the themes being on is a separate default
+ * setting in preferances above the themes"; his answers: the one default is UNSEEN, CLASSIC is removed entirely). Until then the
+ * top bar had two ready-made looks, UNSEEN and CLASSIC; now there is one, and `CYCLICAL_DEF.defaults` is it.
  *
- * FROZEN. Each look is every setting written out in full, never read from `CYCLICAL_DEF.defaults`, so a later change of a
- * default (a new starting value for NEBULAE, say) never moves what the key gives. `Temp/check-omega-looks.cjs` holds that every
- * knob is named here and every value is one the knob accepts. Nothing here is a stored key: pressing a look writes the same
- * settings a hand moving each slider would.
- *
- * CLASSIC is OMEGA as it came on 2026-12-11 (commit db017243, before the grand changes): THEME on, the grid at 3 px, DETAIL on AUTO.
- * UNSEEN is the dark-matter gif's look: OMEGA's own colours on the site's NIGROSINE ground (THEME off), DETAIL HIGH, GRID 4 px,
- * COLOURS MIX (the suns and planets as SKY, the rest as RAINBOW; 2026-12-12).
- * The dark matter is not a setting, so it is in both: it landed on main (0527c5b3, 2026-12-11) as `DARK.look = 'unseen'`, the one look
- * there is, and the grey goo went with it (Luke chose to drop the grey). UNSEEN and CLASSIC both show it; `Temp/check-omega-looks.cjs`
- * holds that `DARK.look` is still 'unseen' (it would be red if the goo came back as the look).
+ * FROZEN. Every setting written out in full, never read from `CYCLICAL_DEF.defaults`, so a later change of a default (a new
+ * starting value for NEBULAE, say) never moves what SAVED SETTINGS are stored against, and `Temp/check-omega-looks.cjs` goes red
+ * if the def and this ever part (a deliberate change to the default changes both). It is OMEGA as it came on 2026-12-12: OMEGA's
+ * own colours on the site's NIGROSINE ground, DETAIL HIGH, GRID 4 px, COLOURS MIX (the suns and planets as SKY, the rest as
+ * RAINBOW), NEBULAE 60. THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
+ * background (`../theme-pref.ts`, APPLY THEME TO BACKDROPS in PREFERENCES), and no default, look or RESET carries it.
+ * The dark matter is not a setting (`DARK.look = 'unseen'`, darkmatter.ts): the one there is.
  */
-
-export const CLASSIC: Values = {
+export const OMEGA_DEFAULT: Values = {
   // How it is drawn.
-  theme: true,
-  detail: 'auto',
-  cell: 3,
+  detail: 'high',
+  cell: 4,
   readout: 'on',
   skysound: 0,
   music: 50,
@@ -40,8 +36,8 @@ export const CLASSIC: Values = {
   orbits: 35,
   moons: true,
   manmade: false,
-  colours: 'rainbow',
-  nebulae: 0,
+  colours: 'mix',
+  nebulae: 60,
   sky: 50,
   stars: 360,
   galaxy: 60,
@@ -66,18 +62,22 @@ export const CLASSIC: Values = {
   pull: 50,
 };
 
-// COLOURS MIX in UNSEEN only (Luke, 2026-12-11: "also yes make colours mix the default"; coordinator-1211: CLASSIC keeps RAINBOW,
-// today's look). NEBULAE 60 so GRAND's clouds are on by default (CLASSIC keeps 0).
-export const UNSEEN: Values = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' };
+/**
+ * What a list of SAVED SETTINGS written before ONE LOOK was stored lean against: CLASSIC, OMEGA as it came on 2026-12-11 (commit
+ * db017243), kept only so that every such entry still loads with exactly the values it had (`store.ts` reads a list with no
+ * `_sb` stamp against this). Not a look any more: nothing offers it.
+ */
+export const OMEGA_OLD_SAVED_BASE: Values = {
+  ...OMEGA_DEFAULT,
+  theme: true,
+  detail: 'auto',
+  cell: 3,
+  colours: 'rainbow',
+  nebulae: 0,
+};
 
-export type OmegaLook = { id: 'unseen' | 'classic'; label: string; tip: string; values: Values };
-
-/** A look is pressed (filled) while every setting that is not locked is the look's: locked ones are where the reader put them. */
-export const matchesLook = (def: BackdropDef, look: OmegaLook, values: Values, locks: readonly string[]): boolean =>
-  def.knobs.every((knob) => locks.includes(knob.key) || values[knob.key] === look.values[knob.key]);
-
-/** In the order the top bar shows them. */
-export const OMEGA_LOOKS: readonly OmegaLook[] = [
-  { id: 'unseen', label: 'UNSEEN', tip: 'THE LOOK OF THE DARK-MATTER FILM: OMEGA IN ITS OWN COLOURS ON THE SITE’S DARK GROUND, FINER DETAIL, A BIGGER DOT', values: UNSEEN },
-  { id: 'classic', label: 'CLASSIC', tip: 'OMEGA AS IT CAME BEFORE: MATCHED TO THE SITE’S COLOURS, DETAIL LEFT TO THE COMPUTER', values: CLASSIC },
-];
+/**
+ * What the one default differs by from the defaults a copy written before ONE LOOK was read against: DETAIL came AUTO, now HIGH.
+ * A stored copy holding any setting keeps its DETAIL as it was (`store.ts`, `MOVED_DEFAULTS`); one holding none starts on HIGH.
+ */
+export const OMEGA_OLD_DEFAULTS: Values = { detail: 'auto' };
