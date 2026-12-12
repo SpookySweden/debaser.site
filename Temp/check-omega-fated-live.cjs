@@ -3,7 +3,7 @@
  * check's own (STARFIELDPLUS's `stepSandbox` with its own stepper, wrapped in the two FATED lines as `dive.ts` wraps OMEGA's):
  *   F3. a comet: with TIME 0, 1 and BACKWARDS it is within reach of its target at its moment and strikes then (a planet and a
  *       sun); out of sight no body is added; a fast hit on a planet goes to the galaxy's crash hook (CROWD's lumps); a second
- *       reader with an empty store sees it strike. Stopped, each its own run: (1) grabbed and let go pointing away: no strike,
+ *       reader with an empty store sees it strike; taken by hand, its EDIT card is named COMET. Stopped, each its own run: (1) grabbed and let go pointing away: no strike,
  *       `YOU STOPPED IT` kept, and a state made afresh with the same store reads the same; (2) a planet-sized body set in its
  *       path: they crash where they meet, the target is not struck; (3) the WELL near it, and a NOVA's push: guided no more;
  *       (4) its target's system pushed 200 units mid-flight: it flies on straight and misses.
@@ -43,6 +43,7 @@ const PLANTS = {
   'late-reader-never-meets-it': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      live.flown.add(e.id);'],
   'late-reader-meets-it-beside-target': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      void COMET_LATE;'],
   'plain-press-misses-comet': [LIVE_TS, '  return Math.hypot(g.body.sx - x, g.body.sy - y) < Math.max(4, g.body.sr + 2);', '  return Math.hypot(g.body.sx - x, g.body.sy - y) < 0;'],
+  'comet-card-unnamed': [LIVE_TS, '    FATED_COMETS.add(body);\n', ''],
   'flight-not-on-comet': [LIVE_TS, ' ? null : `f${g.body.id}`;', ' ? null : null;'],
   'follow-moves-while-held': [LIVE_TS, '    [f.vx, f.vy, f.vz] = [0, 0, 0];\n    [f.ox, f.oy, f.oz] = [f.x - b.x, f.y - b.y, f.z - b.z];\n    return;', '    [f.ox, f.oy, f.oz] = [f.x - b.x, f.y - b.y, f.z - b.z];'],
   'follow-snaps': [LIVE_TS, '  const k = Math.min(1, (2 / FOLLOW_SETTLE) * dt);', '  const k = 1;'],
@@ -217,10 +218,19 @@ for (const [rate, word] of [[0, 'TIME 0'], [1, 'TIME 1'], [-1, 'BACKWARDS'], [40
       const g = w.live.guided;
       if (seen !== null || !g || (AT - s) * MINUTES * 60 > 20) return;
       [g.body.sx, g.body.sy, g.body.sr] = [100, 60, 1];
-      seen = { on: L.fatedCometAt(w.live, 102, 61), off: L.fatedCometAt(w.live, 110, 60), key: L.fatedCometKey(w.live, g.event.id), body: `f${g.body.id}`, other: L.fatedCometKey(w.live, 'x') };
+      // Its EDIT card (the coordinator's fix (a), 2026-12-12): COMET, not ADDED PLANET 1; a planet POWERS added keeps its own.
+      const E = loadTs(path.join(OUT, 'cyclical/edit-live.ts'));
+      const card = E.cardLive(E.openEdit({ sb: w.sb }, 101, 60, null), { sb: w.sb });
+      const other = P.addFree(w.sb, P.PLANET, { x: 9e4, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0.06, 0.3, 0.5, 0);
+      [other.sx, other.sy, other.sr] = [200, 150, 1];
+      const added = E.cardLive(E.openEdit({ sb: w.sb }, 200, 150, null), { sb: w.sb });
+      other.alive = false;
+      w.sb.free.splice(w.sb.free.indexOf(other), 1);
+      seen = { card: card?.card.name, added: added?.card.name, on: L.fatedCometAt(w.live, 102, 61), off: L.fatedCometAt(w.live, 110, 60), key: L.fatedCometKey(w.live, g.event.id), body: `f${g.body.id}`, other: L.fatedCometKey(w.live, 'x') };
     },
   });
   ok(seen !== null && seen.on && !seen.off, `F3 press: a press 2 cells from the drawn comet is on it, one 10 cells off is not (${seen && `${seen.on} ${seen.off}`})`);
+  ok(seen !== null && seen.card === 'COMET' && /^ADDED PLANET \d+$/.test(seen.added), `F3 card: a taken comet's EDIT card is named COMET (${seen && seen.card}), a planet POWERS added keeps ADDED PLANET (${seen && seen.added})`);
   ok(seen !== null && seen.key === seen.body && seen.other === null, `F3 follow: the flying comet is named by its loose body's key (${seen && seen.key}), another event's by none`);
   ok(run.struckAt !== null && !L.fatedCometAt(run.w.live, 100, 60) && L.fatedCometKey(run.w.live, run.e.id) === null, 'F3 press and follow: once it has struck there is no comet to press or follow');
 }

@@ -1,5 +1,6 @@
 import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import { bodiesOf } from '../starfieldplus/layers';
+import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, GONE, HOLE, PLANET, SUN, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
@@ -98,7 +99,10 @@ function lone(f: Free): EditLive {
   // The card's mass from the free body's pull (the inverse of `planetPull` for a planet).
   const m = f.kind === PLANET ? (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r) : f.m;
   const empty: EditState = { system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 };
-  const { state, id } = addToState(empty, { type, x: 0, y: 0, z: 0, vx: f.vx, vy: f.vy, vz: f.vz, m, r: f.r, heat: f.heat });
+  const added = addToState(empty, { type, x: 0, y: 0, z: 0, vx: f.vx, vy: f.vy, vz: f.vz, m, r: f.r, heat: f.heat });
+  const id = added.id;
+  // FATED CRASHES (fix (a), 2026-12-12): a FATED comet taken by hand is named COMET on its card, not ADDED PLANET 1.
+  const state = FATED_COMETS.has(f) ? { ...added.state, name: 'COMET', bodies: added.state.bodies.map((b) => (b.id === id ? { ...b, name: 'COMET' } : b)) } : added.state;
   return {
     k: -1,
     id,

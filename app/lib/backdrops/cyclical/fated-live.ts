@@ -35,6 +35,8 @@ export const COMET_FROM = 1.5;
 export const STRIKE = { fast: 30, slow: 8 };
 /** The comet as a body: its mass (over CROWD's WRECK_FROM, so a fast hit leaves lumps), size and colour. */
 export const COMET = { m: 0.03, r: 0.08, tone: 0.62 };
+/** Every body a FATED comet became (EDIT names its card COMET, not ADDED PLANET: the coordinator's fix (a), 2026-12-12). */
+export const FATED_COMETS = new WeakSet<Free>();
 /** The WELL ends a comet's guidance within this far of it. */
 export const WELL_REACH = 60;
 /** How much a guided comet's speed may differ from what its path set before something has pushed it (units a second). */
@@ -497,6 +499,7 @@ function cometStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, o
     }
     live.flown.add(e.id);
     const body = addFree(sb, PLANET, target, { x: 0, y: 0, z: 0 }, COMET.m, COMET.r, COMET.tone, 0);
+    FATED_COMETS.add(body);
     const k = e.system;
     const next: Guided = { event: e, body, reach: COMET_FROM * Math.max(4, systems[k].reach), v: [0, 0, 0], off: [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]], ended: false, struck: false };
     live.guided = next;
