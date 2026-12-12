@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
-import { fatedWords, GO_ACTION, marksNow, spanWords, subscribeToMarks, type MarkOut } from '../../lib/backdrops/marks';
+import { fatedWords, GO_ACTION, joinMarks, marksNow, spanWords, subscribeToMarks, webWords, type MarkOut } from '../../lib/backdrops/marks';
 
 /**
  * CYCLICAL OMEGA's crash marks (TURNS-AND-CRASHES X1; Luke, 2026-12-11: "a subtle red x in thin text or purple to represent
@@ -31,19 +31,22 @@ export default function CyclicalMarks() {
   if (marks === null || marks.marks.length === 0) return null;
   const since = clock > marks.at ? (clock - marks.at) / 1000 : 0;
   const words = (m: MarkOut): string[] => {
+    if (m.web !== undefined) return webWords(m.web, since); // X4's web: a galaxy a great hole takes, on the real clock
     if (m.fated !== undefined) return fatedWords(m.fated, since); // FATED CRASHES (F2): the universe's own, on the cycle's clock
     const ago = m.ago + marks.rate * since;
     const when = m.soon ? `IN ${m.about === true ? 'ABOUT ' : ''}${spanWords(Math.max(0, -ago))}` : `${spanWords(ago)} AGO`;
     return [`CRASH ${when}`, `${m.words[0]} INTO ${m.words[1]}`, `${m.fast ? 'FAST' : 'SLOW'} · ${m.outcome.toUpperCase()}${m.made > 0 ? ` · ${m.made} LUMPS` : ''}`, 'CLICK TO SEE IT'];
   };
+  const joined = joinMarks(marks.marks, marks.cell);
   return (
     <div className="crash-marks z-sky-label max-sm:hidden" data-sandbox-keep="" data-crash-marks="" data-tick={tick}>
-      {marks.marks.map((m) => (
+      {joined.map(({ head: m, count, joined: n, soon }) => (
         <span
           key={m.key}
-          className={`crash-mark ${m.soon ? 'crash-mark-soon' : 'crash-mark-past'}`}
+          className={`crash-mark ${soon ? 'crash-mark-soon' : 'crash-mark-past'}`}
           style={{ left: m.x * marks.cell, top: m.y * marks.cell, opacity: m.strength }}
-          data-crash-mark={m.soon ? 'soon' : 'past'}
+          data-crash-mark={soon ? 'soon' : 'past'}
+          data-crash-count={n > 1 || count > 1 ? count : undefined}
           data-explain={m.soon ? 'A CRASH ABOUT TO HAPPEN: HOVER FOR THE COUNTDOWN AND THE TWO BODIES, CLICK TO FLY IN AND WATCH IT' : 'A CRASH THAT HAPPENED: HOVER FOR HOW LONG AGO AND THE TWO BODIES, CLICK TO SEE IT AGAIN OR FLY TO THE PLACE'}
           data-crash-looked={m.looked ? '' : undefined}
           onPointerDown={(event) => {
@@ -61,10 +64,10 @@ export default function CyclicalMarks() {
           }}
           onPointerLeave={() => setHover((now) => (now === m.key ? null : now))}
         >
-          ×
+          ×{count > 1 ? <span className="crash-mark-count">{count}</span> : null}
           {hover === m.key ? (
             <span className="crash-mark-words" data-crash-words="">
-              {words(m).join('\n')}
+              {[...(count > 1 ? [`${count} CRASHES HERE, THE STRONGEST FIRST:`] : []), ...words(m)].join('\n')}
             </span>
           ) : null}
         </span>

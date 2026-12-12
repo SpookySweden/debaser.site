@@ -240,7 +240,8 @@ async function browserDrive(base) {
       const seen = await whole(page, 'cyclical-1366');
       const here = drawnHere(grid.w, grid.h);
       console.log(`      ${phase.word}: ${seen.count} squares lit on the screen of ${seen.cells}; ${here} drawn here at ${grid.w} x ${grid.h}`);
-      assert.equal(grid.cell, 3, 'the grid is 3 pixels a square (GRID\'s default)');
+      // GRID 4 for someone with nothing saved (Luke, 2026-12-11: DOT SIZE comes at 4; cyclical/def.ts).
+      assert.equal(grid.cell, 4, 'the grid is 4 pixels a square (GRID\'s default)');
       assert.ok(seen.count >= here * 0.25 && seen.count <= here * 1.1 + 50, `the screen shows this moment's picture (${seen.count} lit against ${here} drawn here)`);
       pass(`the screen shows this moment's picture: ${seen.count} squares lit, ${here} in the engine's own`);
 
@@ -486,15 +487,24 @@ async function browserDrive(base) {
       assert.ok(now.on && now.strip && !now.frame && !now.settings, `[ SANDBOX ]: the windows put away, the strip shown (${JSON.stringify(now)})`);
       assert.deepEqual(now.clipped, [], `every phase's words read whole in its cell (${JSON.stringify(now.clipped)})`);
       assert.ok(now.label && !now.dock, `the corner label stays, the dock's row goes with the windows (${JSON.stringify(now)})`);
-      assert.equal(now.speed, 'x1', 'from the moment shown, on your own clock at x1');
+      assert.equal(now.speed, '1 HOUR/S', 'from the moment shown, on your own clock at 1 HOUR/S (card 1)');
+      if (keepShots) {
+        await sleep(2000);
+        await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox-pace.png') });
+      }
       await page.locator('[data-sandbox-key="pause"]').click();
       await sleep(300);
       assert.equal((await seen()).paused, 'true', '[ || ] pauses');
       await page.locator('[data-sandbox-key="pause"]').click();
-      await page.locator('[data-sandbox-key="x1K"]').click();
+      const liveAt = Number(await page.locator('[data-sandbox-pace]').getAttribute('data-live-at'));
+      await page.locator('[data-sandbox-pace]').fill((liveAt + 3).toFixed(4));
       await sleep(300);
       now = await seen();
       assert.ok(now.paused === 'false' && now.speed === 'x1K', `[ > ] runs on, x1K sets the speed (${JSON.stringify(now)})`);
+      if (keepShots) {
+        await sleep(2000);
+        await page.screenshot({ path: path.join(SHOTS, 'cyclical-sandbox-x1k.png') });
+      }
       await page.locator('[data-sandbox-key="watch"]').click();
       await sleep(400);
       now = await seen();
