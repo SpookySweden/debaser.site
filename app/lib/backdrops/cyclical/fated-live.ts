@@ -327,7 +327,7 @@ const seenOf = (p: Vec, camera: Camera, w: number, h: number): Seen => {
  */
 export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: number, h: number): Record<string, unknown> {
   const g = live.guided;
-  const bodies = [];
+  const bodies: Record<string, unknown>[] = []; // typed: the checks compiled without --strict read a bare [] as never[]
   for (const b of live.state.bodies.values()) {
     if (b.gone || !placeOf(sky, b, at, centre)) continue;
     project(camera, at.x, at.y, at.z, w, h, where);
