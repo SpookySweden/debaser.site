@@ -24,6 +24,8 @@ const assert = require('node:assert');
 setTimeout(() => process.exit(3), 4 * 60_000).unref();
 const kit = require('./omega-crowd/portrait-kit.cjs');
 const { E, L, ST } = kit;
+// This check tests the clouds' shape and light, not the colour pick: OMEGA's default COLOURS is now 'mix' (suns SKY), so pin 'rainbow' here.
+{ const values = kit.VALUES; kit.VALUES = (changes = {}) => values({ colours: 'rainbow', ...changes }); }
 const N = kit.of('starfieldplus', 'nebulae.ts');
 const C = kit.of('cyclical', 'clouds.ts');
 // (THE BLOOM lights the empty sky between the gas's dots: it has a check of its own.)
