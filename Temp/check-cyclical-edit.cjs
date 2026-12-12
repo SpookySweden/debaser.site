@@ -146,9 +146,16 @@ for (const [k, id] of TEN) {
   assert.ok(b !== undefined, `2. ${id} is in bodies.ts`);
   const orbit = railOf(k, b);
   close(got('radius').value, b.radius * EARTHS_PER_RADIUS, 1e-12, `2. ${id} size in EARTHS`);
-  close(got('mass').value, b.radius * 4 * EARTHS_PER_MASS, 1e-12, `2. ${id} mass in EARTHS (the mass its moons' rails are made with)`);
-  close(got('density').value, (5.51 * b.radius * 4 * EARTHS_PER_MASS) / (b.radius * EARTHS_PER_RADIUS) ** 3, 1e-9, `2. ${id} density`);
+  // 2026-12-12 (Luke, PHO-23 I's card: ICE read 9.93): a world as made is as dense as what it is made of, its mass in EARTHS
+  // the Earth's density's share of that times its size cubed.
+  const material = { ROCK: 5.51, ICE: 1.9, GAS: 1.33, METAL: 7.9, ANOMALY: 3 }[got('type').text];
+  assert.ok(material !== undefined, `2. ${id} has a material (${got('type').text})`);
+  close(got('density').value, material, 1e-9, `2. ${id} density ${got('type').text} as made, g/cm3`);
+  close(got('mass').value, (material / 5.51) * (b.radius * EARTHS_PER_RADIUS) ** 3, 1e-9, `2. ${id} mass in EARTHS, its size and material's`);
   close(got('spin').value, (b.spin * 60) / (2 * Math.PI), 1e-12, `2. ${id} spin in turns a minute`);
+  assert.equal(got('spin').unit, 'TURNS A MINUTE', `2. ${id} spin's unit in words`);
+  if (b.spin !== 0) close(got('day').value, ((2 * Math.PI) / Math.abs(b.spin)) * YEARS_PER_SECOND * 365.25, 1e-9, `2. ${id} day in EARTH DAYS by its year's clock`);
+  if (b.spin !== 0) assert.equal(got('day').unit, 'EARTH DAYS', `2. ${id} day's unit`);
   close(got('axis').value, (b.axis * 180) / Math.PI, 1e-12, `2. ${id} axis in degrees`);
   if (b.air > 0) close(got('air').value, b.air * 100, 1e-12, `2. ${id} air as a share of its size`);
   if (b.rings) assert.equal(got('rings').text, 'ON', `2. ${id} rings`);
@@ -504,10 +511,20 @@ const sameNumbers = (a, b, what) => {
 // 5. Every row stays in range.
 {
   let rows = 0;
+  const DENSE = { ROCK: [4, 6], ICE: [1, 2.5], GAS: [0.5, 2], METAL: [7, 9], ANOMALY: [1, 9] };
+  const seenType = {};
   for (let k = 0; k < systems.length; k += 1) {
     const s = E.makeEditState(systems, all, k, k * 3.7);
     for (const b of s.bodies) {
-      for (const r of E.rowsOf(s, b.id)) {
+      // 2026-12-12 (Luke, PHO-23 I's card: ICE read 9.93): every world as made is as dense as what it is made of.
+      const rs = E.rowsOf(s, b.id);
+      const type = rs.find((r) => r.key === 'type')?.text;
+      const density = rs.find((r) => r.key === 'density')?.value;
+      if (DENSE[type] !== undefined && density !== undefined) {
+        assert.ok(density >= DENSE[type][0] && density <= DENSE[type][1], `5. system ${k} ${b.id}: ${type} at ${density.toFixed(2)} g/cm3, real ${type} is ${DENSE[type].join(' to ')}`);
+        seenType[type] = (seenType[type] ?? 0) + 1;
+      }
+      for (const r of rs) {
         rows += 1;
         if (r.kind === 'worked') {
           assert.ok(Number.isFinite(r.value), `5. system ${k} ${b.id} ${r.key} is a number (${r.value})`);
@@ -532,7 +549,8 @@ const sameNumbers = (a, b, what) => {
       }
     }
   }
-  console.log(`5. every row in range: ${rows} rows of every body in all ${systems.length} systems on their rails; ${pushed} edits pushed past both ends held inside`);
+  for (const type of ['ROCK', 'ICE', 'GAS']) assert.ok((seenType[type] ?? 0) > 10, `5. ${type} worlds among those read (${seenType[type] ?? 0})`);
+  console.log(`5. every row in range: ${rows} rows of every body in all ${systems.length} systems on their rails; ${pushed} edits pushed past both ends held inside; every world as dense as its material (${Object.entries(seenType).map(([t, n]) => `${n} ${t}`).join(', ')})`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

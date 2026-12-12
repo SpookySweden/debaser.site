@@ -22,7 +22,7 @@ const E = require(OUT + '/engine.js');
 const L = require(OUT + '/cyclical/lift.js');
 const WS = require(OUT + '/cyclical/websky.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
-const { CLASSIC } = require(OUT + '/cyclical/looks.js');
+const { OMEGA_DEFAULT: CLASSIC } = require(OUT + '/cyclical/looks.js'); // the one default now (ONE LOOK); LUKE below overrides every setting that differed from the old CLASSIC
 S.AUTO.on = false;
 
 const [W, H] = [240, 135];

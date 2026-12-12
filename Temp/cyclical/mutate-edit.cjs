@@ -69,6 +69,12 @@ const PLANTS = [
   { file: 'model', name: 'B2: a path into its sun kept on a rail', from: ' || el.a * (1 - el.e) <= parent.r + b.r) return null;', to: ') return null;' },
   { file: 'model', name: 'B2: the rail started from the wrong moment', from: 'm0: el.mean - n * time, n };', to: 'm0: el.mean, n };' },
   { file: 'model', name: "B2: a twin's sun re-fitted (its second sun has no rail)", from: "state.rails.filter((r) => r.role === 'sun').length === 1", to: 'true' },
+  // 2026-12-12 (Luke, PHO-23 I's card: ICE read 9.93 g/cm3).
+  { file: 'model', name: 'DENSITY: one mass scale for every world (ICE 9.93 back)', from: '  const made = state.rails.find((one) => one.id === b.id) ?? b.made ?? b;\n', to: '  return UNITS.earthsPerMass;\n  const made = state.rails.find((one) => one.id === b.id) ?? b.made ?? b;\n' },
+  { file: 'model', name: 'DENSITY: ice as dense as rock', from: 'ice: 1.9,', to: 'ice: 5.51,' },
+  { file: 'model', name: "DENSITY: a world's MASS edit set on the old scale", from: 'number / earthsPerMassOf(state, b);', to: 'number / UNITS.earthsPerMass;' },
+  { file: 'model', name: "SPIN: its unit back to 'TURNS/MIN'", from: "'TURNS A MINUTE'", to: "'TURNS/MIN'" },
+  { file: 'model', name: 'SPIN: no DAY row', from: "    if (b.spin !== 0) rows.push(worked('day',", to: "    if (false) rows.push(worked('day'," },
   { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 

@@ -174,9 +174,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
 
 /** The top bar's own keys and what the foot says for them. */
 export const BAR_HELP = {
-  unseen: 'The look of the dark-matter film: OMEGA in its own colours on the site’s dark ground.',
-  classic: 'OMEGA as it came before: matched to the site’s colours, detail left to the computer.',
-  theme: 'Matches OMEGA to the site’s theme: its colours, light and mood, following the theme when it changes.',
+  theme: 'Matches every background to the site’s theme: colours, light and mood. The same switch as in PREFERENCES.',
   reset: 'Every setting back to how OMEGA comes. Locked settings and THEME stay as they are.',
   save: 'Keeps every setting as it is now in your list, to come back to. It is named SETTING and its number.',
   saved: 'Your saved settings: press one to put it on; its pencil names it, colours its words or deletes it.',
@@ -184,7 +182,7 @@ export const BAR_HELP = {
   sandbox: 'The time is yours: pause, speed up, drag along the cycle. The windows step aside; ESC brings them back.',
   photo: 'Save a picture of the sky as it is now, without the windows, to your downloads. Nothing is sent anywhere.',
   ghost: 'Records your pointer for ten seconds, then loops it while your own is still, so the sky is still played with.',
-  morph: 'Slides every setting from where it is to the look named beside it. Locked settings stay.',
+  morph: 'Slides every setting from where it is to the default. Locked settings stay.',
   hint: 'Point at any setting to read what it does here; the keys on the right sway, randomise or lock it.',
 } as const;
 
