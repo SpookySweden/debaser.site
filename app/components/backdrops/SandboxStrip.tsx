@@ -384,10 +384,10 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
         />
         <span className="sandbox-live-tick" style={{ left: share(Math.log10(live)) }} data-sandbox-live-tick="" />
       </span>
-      <span className="text-ink-bar" data-sandbox-speed="">
+      <span className="sandbox-word sandbox-asked text-ink-bar" data-sandbox-speed="">
         {word}
       </span>
-      <span className={short ? 'sandbox-short' : 'text-ink-bar'} data-sandbox-running="" data-short={short ? 'true' : 'false'} data-explain="THE WORLD TIME THE MACHINE ACTUALLY MANAGES EACH SECOND. AMBER WHEN IT FALLS SHORT OF WHAT YOU ASKED">
+      <span className={`sandbox-word sandbox-running ${short ? 'sandbox-short' : 'text-ink-bar'}`} data-sandbox-running="" data-short={short ? 'true' : 'false'} data-explain="THE WORLD TIME THE MACHINE ACTUALLY MANAGES EACH SECOND. AMBER WHEN IT FALLS SHORT OF WHAT YOU ASKED">
         RUNNING {paused ? 'PAUSED' : paceWords(running)}
       </span>
       <span className="text-ink-bar" data-sandbox-frame="" data-explain={`WHAT EACH PICTURE TAKES TO MAKE, AGAINST THE ${BUDGET_MS} MS THE SKY AIMS TO STAY UNDER`}>
@@ -396,8 +396,9 @@ function SpeedBar({ sandbox, real, minutes, round }: { sandbox: Sandbox; real: n
           <span style={{ width: `${Math.min(100, ((frame ?? 0) / (2 * BUDGET_MS)) * 100).toFixed(0)}%` }} />
         </span>
       </span>
-      <span className="text-ink-bar" data-sandbox-behind="">
-        {behindWords(clock, real, minutes)}
+      <span className="sandbox-word sandbox-behind text-ink-bar" data-sandbox-behind="">
+        {/* Says what it is behind: LIVE, the slider's tick. */}
+        {behindWords(clock, real, minutes).replace(/ BEHIND$/, ' BEHIND LIVE').replace(/ AHEAD$/, ' AHEAD OF LIVE')}
       </span>
     </>
   );

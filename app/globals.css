@@ -313,6 +313,24 @@ html[data-sandbox] .cyclical-readout-label {
   pointer-events: none;
 }
 
+/* Card 1: the changing words hold their room (13, 21 and 29 letters), so nothing on the strip moves as they change. */
+.sandbox-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.sandbox-asked {
+  min-width: calc(var(--spacing) * 26);
+}
+
+.sandbox-running {
+  min-width: calc(var(--spacing) * 42);
+}
+
+.sandbox-behind {
+  min-width: calc(var(--spacing) * 58);
+}
+
 .sandbox-short {
   color: var(--dye-amber);
 }

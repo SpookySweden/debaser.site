@@ -295,6 +295,8 @@ export function speedWord(speed: number): string {
 export function paceWords(pace: number): string {
   if (!(pace > 0)) return 'STILL';
   const units: readonly [number, string, string][] = [
+    [1e12 * YEAR_S, 'TYR/S', 'TYR/S'],
+    [1e9 * YEAR_S, 'BYR/S', 'BYR/S'],
     [1e6 * YEAR_S, 'MYR/S', 'MYR/S'],
     [YEAR_S, 'YEAR/S', 'YEARS/S'],
     [WEEK_S, 'WEEK/S', 'WEEKS/S'],
