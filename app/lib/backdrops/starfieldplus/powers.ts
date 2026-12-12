@@ -94,6 +94,9 @@ export type Sandbox = {
   vel: Float32Array;
   how: Uint8Array;
   grown: Float32Array;
+  /** SKY (LIVING SKY part 9): the suns the dial must not hide, drawn and stepped beyond the first `count` shown (1 each), and the highest of them (-1: none). Set by OMEGA's `skyValues`; nothing else writes them. */
+  pins: Uint8Array;
+  pinTop: number;
   /** The systems that move (pushed or flung): only these are moved and tested for collisions. */
   moving: number[];
   free: Free[];
@@ -157,6 +160,8 @@ export function newSandbox(span = 1): Sandbox {
     vel: new Float32Array(MOST_SYSTEMS * 3),
     how: new Uint8Array(MOST_SYSTEMS),
     grown: new Float32Array(MOST_SYSTEMS).fill(1),
+    pins: new Uint8Array(MOST_SYSTEMS),
+    pinTop: -1,
     moving: [],
     free: [],
     sparks: new Float32Array(MOST_SPARKS * 8),

@@ -1,6 +1,9 @@
 import { dye, mix, pixel, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
-import { GONE, MOST_FREE_EVER, type Free } from '../starfieldplus/powers';
+import { GONE, MOST_FREE_EVER, WHOLE, type Free } from '../starfieldplus/powers';
+import { ODD_SYSTEMS } from '../starfieldplus/bodies'; // SKY
+import { MOST_SYSTEMS } from '../starfieldplus/universe'; // SKY
+import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
@@ -362,7 +365,43 @@ export function galaxyValues(state: OmegaState, values: Values): Values {
     phase.laid = layFor(phase.place, state.seed, values).laid;
     phase.own = values;
   }
-  return phase.laid;
+  return skyValues(state.galaxy, state.seed, phase.laid); // SKY
+}
+
+/**
+ * SKY (LIVING SKY part 9): the galaxy's `systems` once the dial has its say over the phase's (`sunsShown`, `skydial.ts`): the suns
+ * shown are the first N of its rank order, so the dial moves a line and nothing moves. The dial is the sim's eased one (half a
+ * second to cross), so turning it sweeps suns in or out. Never fewer than HOME's five, the system in or followed, or one pushed,
+ * dwarfed or gone. The result is kept (one object) until the dial or a pin moves; `laid` itself is never written.
+ */
+const SKY_OF = new WeakMap<Values, { dial: number; pin: number; galaxy: StarState; values: Values }>();
+const HOME_FIVE = ODD_SYSTEMS.map((one) => one.system);
+const PIN_NOW = new Uint8Array(MOST_SYSTEMS);
+/** The suns the dial must not hide, as a set in `sb.pins` (written only when it changes); returns a number that changes when the set does. */
+function skyPin(galaxy: StarState, seed: number): number {
+  const { sb } = galaxy;
+  const top = pinsFor(PIN_NOW, galaxy.systems.length, galaxy.visit === null ? -1 : galaxy.visit.system, seed === HOME_SEED ? HOME_FIVE : [], sb.how, WHOLE, sb.moving);
+  let same = top === sb.pinTop;
+  for (let k = 0; same && k <= top; k += 1) if (PIN_NOW[k] !== sb.pins[k]) same = false;
+  if (!same) {
+    sb.pins.set(PIN_NOW);
+    sb.pinTop = top;
+    PIN_KEY.set(galaxy, (PIN_KEY.get(galaxy) ?? 0) + 1);
+  }
+  return PIN_KEY.get(galaxy) ?? 0;
+}
+const PIN_KEY = new WeakMap<StarState, number>();
+export function skyValues(galaxy: StarState | null, seed: number, laid: Values): Values {
+  const structure = galaxy === null ? undefined : STRUCTURE_OF.get(galaxy);
+  if (galaxy === null || structure === undefined) return laid;
+  const dial = galaxy.dial >= 0 ? galaxy.dial : typeof laid.sky === 'number' ? laid.sky : 50;
+  const pin = skyPin(galaxy, seed);
+  const kept = SKY_OF.get(laid);
+  if (kept !== undefined && kept.dial === dial && kept.pin === pin && kept.galaxy === galaxy) return kept.values;
+  const asked = typeof laid.systems === 'number' ? laid.systems : galaxy.systems.length;
+  const values = { ...laid, systems: sunsShown(structure.kind, coreOf(galaxy.systems), galaxy.systems.length, Math.round(asked), dial) };
+  SKY_OF.set(laid, { dial, pin, galaxy, values });
+  return values;
 }
 
 /**
@@ -670,9 +709,10 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (stand.own !== values) Object.assign(stand, { own: values, laid: layFor(stand.place, stand.seed, values).laid });
   stand.steps += 1;
-  fromDot(cosmos, stand.galaxy, stand.dot, stand.laid, env, false);
+  const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
+  fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
   keepHearts(stand.galaxy);
-  starfieldplusEngine.step(stand.galaxy, stand.laid, { ...env, pointer: null });
+  starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
 
 /**
@@ -969,7 +1009,7 @@ function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palet
     stood = new Uint32Array(pixels.length);
     spots = Float32Array.from(stood, (_, n) => ((Math.imul(n + 1, 2654435761) ^ Math.imul(n + 7, 1597334677)) >>> 0) / 4294967296);
   }
-  starfieldplusEngine.render(stand.galaxy, stand.laid, stood, palette, env);
+  starfieldplusEngine.render(stand.galaxy, skyValues(stand.galaxy, stand.seed, stand.laid), stood, palette, env); // SKY
   for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share) pixels[n] = stood[n];
 }
 
