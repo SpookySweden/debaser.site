@@ -155,17 +155,24 @@ const OWN: BackdropDef = {
 };
 
 /**
+ * STARFIELDPLUS's knobs that are not in OMEGA's window: LIVING SKY (Luke, 2026-12-11: "nebula should be a variable controlled
+ * by the surroundings, rather than a setting"), each as its part lands. NEBULAE: the clouds come from the place (part 2). A
+ * value saved in a reader's settings is ignored, not deleted. (Before `CYCLICAL_DEF`: it is read making it.)
+ */
+export const BY_PLACE: readonly string[] = ['nebulae'];
+
+/**
  * Push 2a (SPEC-starfield-3; Luke, 2026-12-06: "i want it to retain the planets and stars and the controls we have there too"):
  * OMEGA's window holds every STARFIELDPLUS knob and key beside its own, by import (STARFIELDPLUS's own def, never copied), under
  * one GRID, CYCLICAL's (the cosmos and the galaxy are drawn on the one grid). CYCLE first, then STARFIELDPLUS's tabs; LOOK is
  * shared, CYCLICAL's knobs first. They are OMEGA's own copies: a knob changed here leaves STARFIELDPLUS's as it is. A galaxy
- * reads them; the cosmos reads its own. PORTABLE: KNOBS.
+ * reads them; the cosmos reads its own. PORTABLE: KNOBS. (Bar those the place now sets: `BY_PLACE`, above.)
  */
 // (COLOURS MIX is OMEGA's alone: `withMix`.)
 export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));
 
 function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
-  const ours = new Set(own.knobs.map((knob) => knob.key));
+  const ours = new Set([...own.knobs.map((knob) => knob.key), ...BY_PLACE]);
   const theirs = galaxy.tabs.map((tab) => own.tabs.find((o) => o.id === tab.id) ?? tab);
   const defaults: Values = { ...galaxy.defaults, ...own.defaults };
   return {

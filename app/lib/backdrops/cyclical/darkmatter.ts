@@ -1028,6 +1028,38 @@ const MOTES = 1600;
 /** How many colour bands the pinch's knot shows at most, and how fast the held point steps through the colours (ms a step). */
 const KNOT = { bands: 7, step: 500 };
 /**
+ * THE COLLAPSE'S COLOUR (Luke, 2026-12-12: "the moment it collapses is now multi coloured unlike blue in the gif, can it vary
+ * and also sometimes be yellow or orange"): the pinch, its knot and the held point take one colour a cycle, dealt by the cycle
+ * it falls into: blue as in the gif most often, yellow or orange sometimes, now and then every old hole's own colours (`many`),
+ * by these weights. Every run of as many cycles as the weights add to holds each colour by its weight, in an order dealt by
+ * the run, so the shares hold over any stretch and the same cycle is the same colour on every reader.
+ */
+export const COLLAPSE = { blue: 4, yellow: 2, orange: 2, many: 1 };
+export type Collapse = keyof typeof COLLAPSE;
+/** Each single colour as its deep ink and its pale one (a light keeps how bright it was, in that colour). */
+const COLLAPSE_INKS: Record<Exclude<Collapse, 'many'>, readonly [DyeName, DyeName]> = { blue: ['royal-blue', 'light-blue'], yellow: ['daffodil', 'vellum'], orange: ['tangerine', 'coral'] };
+/** The colour the collapse into `cycle` takes. */
+export function collapseOf(cycle: { u: number; n: number }): Collapse {
+  const run: Collapse[] = [];
+  for (const name of Object.keys(COLLAPSE) as Collapse[]) for (let k = 0; k < COLLAPSE[name]; k += 1) run.push(name);
+  const size = run.length;
+  const block = Math.floor(cycle.n / size);
+  for (let i = size - 1; i > 0; i -= 1) {
+    const j = dealt(cycle.u, block, 0x5c0 + i) % (i + 1);
+    [run[i], run[j]] = [run[j], run[i]];
+  }
+  return run[cycle.n - block * size];
+}
+/** A light in the collapse's one colour, by how bright it is (0 to 255): black to the deep ink, then to the pale one. */
+function collapseRamp(palette: Palette, tint: Exclude<Collapse, 'many'>): Uint32Array {
+  if (rampKept.palette === palette && rampKept.tint === tint) return rampKept.ramp;
+  const [deep, pale] = COLLAPSE_INKS[tint].map((name) => dye(palette, name));
+  const ramp = Uint32Array.from({ length: 256 }, (_, l) => (l < 128 ? toward(BLACK, deep, l * 2) : toward(deep, pale, (l - 128) * 2)));
+  rampKept = { palette, tint, ramp };
+  return ramp;
+}
+let rampKept: { palette: Palette | null; tint: Collapse; ramp: Uint32Array } = { palette: null, tint: 'many', ramp: new Uint32Array(0) };
+/**
  * THE PINCH (COSMOLOGY.md C3): the end of the cycle, over the zoom's last picture. What is lit, and every copy of every old hole
  * as a mote in its own colours, falls into the middle, turning; the middle is a hot knot banded in the colours that have come
  * in; then one point, which holds through the black, stepping through the holes' colours, until the bounce.
@@ -1040,7 +1072,11 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
   if (still) return;
   if (f < ENDING.from) return;
   const holes = next === null ? null : placesOf(next);
-  const full = holes === null ? [] : holes.inks.map((k) => dye(palette, INTENTS[k][0]));
+  // The collapse's colour: one for the cycle (each light as bright as it was, in it; the motes and the knot in three of its
+  // shades), or every old hole's own.
+  const tint = next === null ? 'many' : collapseOf(next);
+  const ramp = tint === 'many' ? null : collapseRamp(palette, tint);
+  const full = holes === null ? [] : holes.inks.map((k, i) => (ramp === null ? dye(palette, INTENTS[k][0]) : ramp[[150, 200, 250][i % 3]]));
   const white = dye(palette, 'white');
   const [mx, my] = [w / 2, h / 2];
   const p = clamp01((f - ENDING.from) / (ENDING.point - ENDING.from));
@@ -1064,9 +1100,11 @@ export function drawEnding(pixels: Uint32Array, w: number, h: number, f: number,
   const dim = luma(ground) + 10;
   for (let i = 0; i < pixels.length; i += 1) {
     const had = pixels[i];
-    if (had === 0 || luma(had) < dim) continue;
+    if (had === 0) continue;
+    const bright = luma(had);
+    if (bright < dim) continue;
     lastCells[n] = i;
-    lastInks[n] = had;
+    lastInks[n] = ramp === null ? had : ramp[bright > 255 ? 255 : bright | 0];
     n += 1;
   }
   // The old holes, each copy of each where the small universe shows it: a mote in its own colour.

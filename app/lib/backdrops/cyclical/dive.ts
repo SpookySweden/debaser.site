@@ -28,6 +28,8 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
 import { phaseLayer } from './phase-layer';
+import { heartShareAt } from './cosmology';
+import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
 import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
@@ -36,7 +38,7 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -329,7 +331,19 @@ const FATE_BUF = newFate();
  * dive is past its end for this dot (its fate is its cycle's).
  */
 export function dotPlace(cosmos: CyclicalState, dot: number, values: Values, out: Place = newPlace()): Place {
-  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), shareNow(cosmos, values));
+  const f = shareNow(cosmos, values);
+  HEART_OF.set(out, heartAt(cosmos, dot, f));
+  return stageIntoBuf(out, fateAt(cosmos.cycle, dot, FATE_BUF), f);
+}
+
+/**
+ * C8 (COSMOLOGY.md): the share of its full radius each place's heart has now (`heartShareAt`, from the shared clock, never the
+ * galaxy's own time), for the phase layer. None for a place put back from a save: drawn whole, as before.
+ */
+const HEART_OF = new WeakMap<Place, number>();
+function heartAt(cosmos: CyclicalState, dot: number, f: number): number {
+  const own = heartSeedOf(cosmos, dot);
+  return own === null ? 0 : heartShareAt(f, own.born, own.id, cosmos.cycle.n);
 }
 
 /** Dot `dot`'s life as the galaxy takes it up at a dive (`rephase` moves it on). */
@@ -353,7 +367,9 @@ function galaxyRate(values: Values): number {
 
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
-  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false }, values);
+  const out = phaseLayer({ stage: place.stage, age: place.age, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values);
+  // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME, always alive, keeps it all), for its clouds.
+  if (seed !== HOME_SEED) Object.assign(out.values, gasValues(place.stage, place.age));
   return { laid: out.values as Values, age: out.age };
 }
 
@@ -430,6 +446,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   life.sim = sim;
   life.real = real;
   stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
+  HEART_OF.set(phase.place, heartAt(cosmos, state.dot, shareNow(cosmos, values)));
   const { laid, age } = layFor(phase.place, state.seed, values);
   phase.laid = laid;
   phase.own = values;

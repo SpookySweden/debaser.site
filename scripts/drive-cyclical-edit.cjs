@@ -8,7 +8,7 @@
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
  *      inside the window, every key of it reachable; [ + ] on MASS changes the number; [ RESET ], [ CLOSE ];
  *   2. follows a planet and presses it: its card, the same; and (BODY EDITOR F1) the planet still lit where it was pressed
- *      five seconds after its mass edit (the camera held on it, not on its sun);
+ *      five seconds after its mass edit (BODY EDITOR B2: the edit keeps it on a re-fitted rail, the visit following it);
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
@@ -106,17 +106,16 @@ async function main() {
       await page.waitForSelector('[data-sandbox-strip]', { timeout: 10000 });
       await sleep(2500);
     };
+    // (CYCLICAL's 0ee71953: = dives one rung at a time, about 20 presses from the web into a galaxy, nothing between them.)
     const dive = async () => {
-      for (let n = 0; n < 14; n += 1) {
+      for (let n = 0; n < 20; n += 1) {
         await sky('=');
-        await sleep(80);
+        await sleep(250);
       }
       await sleep(1500);
-      for (let n = 0; n < 10 && !/SYSTEMS IN VIEW/.test(await meter()); n += 1) {
-        await sky('ArrowLeft');
-        await sleep(300);
+      for (let n = 0; n < 12 && !/SYSTEMS IN VIEW/.test(await meter()); n += 1) {
         await sky('=');
-        await sleep(1800);
+        await sleep(1200);
       }
       return meter();
     };
