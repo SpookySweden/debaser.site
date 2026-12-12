@@ -207,6 +207,50 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 }
 
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
+/* SCALE-STRETCH M2, THE RULER: a dotted strip down the right edge, a tick per factor of ten from 120,000 LY to 300 M, the
+   families named beside it, and a marker where the view's width is. Never takes a click. */
+.cyclical-ruler {
+  position: fixed;
+  right: calc(var(--spacing) * 3);
+  top: calc(var(--spacing) * 16);
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 28);
+  width: calc(var(--spacing) * 36);
+  border-right: var(--border-width-line) dotted var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cyclical-ruler-tick {
+  position: absolute;
+  right: 0;
+  top: calc(var(--at) * 100%);
+  width: calc(var(--spacing) * 2);
+  border-top: var(--border-width-line) dotted var(--color-ink-bar);
+}
+
+.cyclical-ruler-name {
+  position: absolute;
+  right: calc(var(--spacing) * 4);
+  top: calc(var(--at) * 100%);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  color: var(--color-ink-bar);
+  opacity: 0.55;
+}
+
+.cyclical-ruler-here {
+  opacity: 1;
+}
+
+.cyclical-ruler-mark {
+  position: absolute;
+  right: 0;
+  top: calc(var(--at) * 100%);
+  width: calc(var(--spacing) * 3);
+  border-top: var(--border-width-thick) solid var(--color-ink-bar);
+  transform: translateY(-50%);
+}
+
 .cyclical-readout-pane {
   left: calc(var(--pane) * 100% + var(--spacing) * 3);
 }
