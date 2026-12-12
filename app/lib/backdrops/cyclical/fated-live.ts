@@ -27,6 +27,8 @@ export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number 
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;
+/** A reader come near later than this share of its flight no longer meets the comet (it would appear beside its target). */
+export const COMET_LATE = 0.75;
 /** It comes in from this many of its system's reaches out. */
 export const COMET_FROM = 1.5;
 /** Its speed at the strike (units a second): fast, slow. */
@@ -252,6 +254,38 @@ export function fatedPress(live: FatedLive, sky: FatedSky, x: number, y: number,
   return true;
 }
 
+/** A place on the screen (cells), null when behind the camera. */
+type Seen = { x: number; y: number } | null;
+const seenOf = (p: Vec, camera: Camera, w: number, h: number): Seen => {
+  project(camera, p.x, p.y, p.z, w, h, where);
+  return where.depth <= 0 ? null : { x: where.sx, y: where.sy };
+};
+
+/**
+ * F5's drive window (as STARFIELDPLUS's `__debaserDriveSeen`): where the guided comet and the sinking bodies are on the screen,
+ * which are held and stopped. Only the local drive asks for it; nothing shipped does.
+ */
+export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: number, h: number): Record<string, unknown> {
+  const g = live.guided;
+  const bodies = [];
+  for (const b of live.state.bodies.values()) {
+    if (b.gone || !placeOf(sky, b, at, centre)) continue;
+    project(camera, at.x, at.y, at.z, w, h, where);
+    const near = where.depth;
+    project(camera, centre.x, centre.y, centre.z, w, h, where);
+    // A moon's planet: its radius on the screen (cells), and whether the moon is before it.
+    const reach = b.moon >= 0 && where.depth > 0 ? (sky.systems[b.system].planets[b.planet].radius * camera.focal) / where.depth : 0;
+    bodies.push({ id: b.event.id, key: b.key, kind: b.event.kind, at: seenOf(at, camera, w, h), parent: seenOf(centre, camera, w, h), reach, front: near < where.depth, whole: sky.sb.how[b.system] === WHOLE, size: b.size });
+  }
+  return {
+    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },
+    bodies,
+    held: live.hold === null ? null : live.hold.event.id,
+    stopped: [...live.stopped.entries()],
+    s: live.s,
+  };
+}
+
 /** While held, the orbit's size follows the hand (the hand's distance from the parent in the orbit's plane over the orbit's own size); let go, it is stopped or sinks on. */
 function holdStep(live: FatedLive, sky: FatedSky, opts: StepOpts): void {
   const hold = live.hold;
@@ -397,11 +431,14 @@ function cometStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, o
     if (e.kind !== 'comet' || live.flown.has(e.id) || live.stopped.has(e.id)) continue;
     const u = flightOf(e, s, minutes);
     if (u < 0 || u >= 1) continue;
+    // Nobody there yet, its system not on its rails in this sky, or the sandbox full (its room taken by the reader's own
+    // bodies): not flown now, but a reader who comes near in the first COMET_LATE of its flight still meets it on its path
+    // (F5's drive: rolled in after the red mark, at 30 s, the comet had been missed for good). Later: the shared record stands.
+    if (!opts.near(e.system) || sb.how[e.system] !== WHOLE || targetOf(sky, e, target) < 0 || sb.free.length >= freeCap(sb)) {
+      if (u >= COMET_LATE) live.flown.add(e.id);
+      continue;
+    }
     live.flown.add(e.id);
-    // Nobody there, or its system not on its rails in this sky: nothing plays, the shared record stands.
-    if (!opts.near(e.system) || sb.how[e.system] !== WHOLE || targetOf(sky, e, target) < 0) continue;
-    // The sandbox full (its room taken by the reader's own bodies): this one is not flown, the shared record stands.
-    if (sb.free.length >= freeCap(sb)) continue;
     const body = addFree(sb, PLANET, target, { x: 0, y: 0, z: 0 }, COMET.m, COMET.r, COMET.tone, 0);
     const k = e.system;
     const next: Guided = { event: e, body, reach: COMET_FROM * Math.max(4, systems[k].reach), v: [0, 0, 0], off: [sb.off[k * 3], sb.off[k * 3 + 1], sb.off[k * 3 + 2]], ended: false, struck: false };

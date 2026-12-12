@@ -6,7 +6,7 @@ import { CROWD_OF } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, targetWords, whatWords } from './fated';
-import { fallen, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedPress, fatedStep, fatedWeight, heldRail, newFatedLive, redOn, type FatedLive, type FatedSky, type MarksClock } from './fated-live';
+import { fallen, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, fatedStep, fatedWeight, heldRail, newFatedLive, redOn, type FatedLive, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { STRUCTURE_OF } from './structure';
 
@@ -50,6 +50,9 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
   }
   const near = CROWD_OF.get(galaxy)?.near;
   fatedStep(live, fatedSky(galaxy), share, minutes, { near: (k) => near?.has(k) === true, pointer: env.pointer, camera: galaxy.camera, w: galaxy.w, h: galaxy.h, random: env.random });
+  // F5's drive window: only when the local drive has set it in the sky's thread (absent on the served site).
+  const seen = (globalThis as Record<string, unknown>).__debaserFatedSeen;
+  if (typeof seen === 'object' && seen !== null) Object.assign(seen, fatedSeen(live, fatedSky(galaxy), galaxy.camera, galaxy.w, galaxy.h), { visit: galaxy.visit === null ? null : { system: galaxy.visit.system, planet: galaxy.visit.planet } });
   // Standing on a world that has fallen into its sun: the visit goes to its sun, as a visit to a destroyed body ends.
   const visit = galaxy.visit;
   if (visit !== null && visit.planet >= 0 && fallen(live, visit.system, visit.planet)) goTo(galaxy, visit.system, values);

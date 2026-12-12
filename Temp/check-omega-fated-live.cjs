@@ -40,6 +40,8 @@ const PLANTS = {
   'let-go-jumps-to-curve': [LIVE_TS, "    else live.after.set(b.event.id, { from: live.s, size: hold.size });", '    else live.after.delete(b.event.id);'],
   'held-sinks-on': [LIVE_TS, '  if (live.hold?.key === b.key) return live.hold.size;', '  if (live.hold?.key === b.key && false) return live.hold.size;'],
   'loose-not-spared': [LIVE_TS, "live.yours.get(e.id) === true ? STOPPED.spared : STOPPED.stopped", 'STOPPED.stopped'],
+  'late-reader-never-meets-it': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      live.flown.add(e.id);'],
+  'late-reader-meets-it-beside-target': [LIVE_TS, '      if (u >= COMET_LATE) live.flown.add(e.id);', '      void COMET_LATE;'],
   'press-takes-any-moon': [LIVE_TS, '  for (const b of live.state.bodies.values()) {\n    if (b.gone || sky.sb.how', '  for (const b of [...live.state.bodies.values(), ...live.events.filter((e) => e.kind === \'ring\').map((e) => ({ key: `${e.system}:${e.planet}:${e.moon}`, event: e, system: e.system, planet: e.planet, moon: e.moon, size: 1, gone: false }))]) {\n    if (b.gone || sky.sb.how'],
 };
 const plant = process.env.FATED_LIVE_PLANT;
@@ -157,7 +159,7 @@ function cometRun({ planet = 1, rate = 1, near = true, store, during, extra } = 
   let lastFrom = null;
   for (let s = S0; s < AT + 5 / (MINUTES * 60); s += DS) {
     const before = w.sb.free.length;
-    frame(w, s, { near: () => near, before: () => during?.(w, s) });
+    frame(w, s, { near: () => (typeof near === 'function' ? near(s) : near), before: () => during?.(w, s) });
     if (w.sb.free.length > before && added === 0) added = w.sb.free.length - before;
     const g = w.live.guided;
     if (g !== null && s < AT && AT - s < DS * 1.5) {
@@ -189,6 +191,13 @@ for (const [rate, word] of [[0, 'TIME 0'], [1, 'TIME 1'], [-1, 'BACKWARDS'], [40
 {
   const run = cometRun({ near: false });
   ok(run.added === 0 && run.struckAt === null, 'F3: out of sight no body is added and nothing plays');
+  // A reader come near during its flight (F5's drive: rolled in after the red mark) meets it on its path; one come near in
+  // its last quarter does not (it would appear beside its target).
+  const from = (secs) => (s) => AT - s <= secs / (MINUTES * 60);
+  const late = cometRun({ near: from(20) });
+  ok(late.added === 1 && late.struckAt !== null && Math.abs(late.struckAt - AT) <= DS * 1.01, `F3: come near 20 s before, the comet is met on its path and strikes at its moment (${late.added}, ${late.struckAt === null ? 'never' : 'struck'})`);
+  const tooLate = cometRun({ near: from(5) });
+  ok(tooLate.added === 0 && tooLate.struckAt === null, `F3: come near 5 s before, no comet appears beside its target (${tooLate.added})`);
   const slow = cometRun({ extra: { fast: false } });
   ok(slow.struckAt !== null && slow.w.hooked === 0, 'F3: a slow hit plays its flash without the lumps');
 }
