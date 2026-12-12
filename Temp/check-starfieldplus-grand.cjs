@@ -848,7 +848,8 @@ const ahead = (far) => {
    and between two notches, out to 100 radii, neither the picture's light nor the hole's own (its streams, AROUND on less off)
    jumps (past that the hole hands over to the galaxy's heart, `portrait.ts`: its own follow-up). */
 {
-  const LOOK_JUMP = 1.5;
+  // (1.6: one of OMEGA's whole notches out is 1.25 times the distance, so the picture's light, a hole seen as a point, falls by 1.25 squared, 1.56, at every notch past HEART_STEP_TO (STARFIELD's heartStep: at 60 to 75 radii it was 6.92M to 4.42M light, 1.565x, with nothing wrong in it). A look that jumps is still caught: the nearer notches change 1.1x to 1.35x.)
+  const LOOK_JUMP = 1.6;
   const RD = at('cyclical/road.js');
   const built = SC.buildGalaxy(4242, { kind: 'giant', heart: { r: 47, suns: 6e9 } });
   const giant = ST.newStars(W, H, { systems: built.systems, holes: built.holes, span: built.span, portrait: built.portrait, atlas: null });
