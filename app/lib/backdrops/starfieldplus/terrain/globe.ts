@@ -21,7 +21,8 @@
  * for the followed rocky world close up); everything it keeps lives in a `TerrainState` the StarState holds.
  */
 import { mix, pixel, type Palette } from '../../engine';
-import { makeBodies, type SystemBodies } from '../bodies';
+import type { Body, Sun, SystemBodies } from '../bodies';
+import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
 import { BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome';
@@ -83,7 +84,18 @@ export type TerrainState = {
   retune?: { key: string; steps: Generator<undefined, void> };
   firstWorlds?: Map<string, World>;
   timeNow?: () => number;
+  /**
+   * BODY EDITOR (caches): what each world was made from (its body's kind, air, size and distance out, its sun's heat), and a
+   * look seen changed and when (resting till RETURN_REST, as a turning does), so an EDIT on the rails makes its ground again.
+   */
+  madeFrom?: Map<string, MadeFrom>;
+  relook?: Map<string, MadeFrom & { at: number }>;
 };
+
+/** What a world's ground is made from that EDIT can change on the rails (its turning aside: TURNS T5's `turned`). */
+type MadeFrom = { kind: Body['kind']; air: number; radius: number; starDistance: number; heat: number };
+const madeFromOf = (body: Body, sun: Pick<Sun, 'heat'> | undefined): MadeFrom => ({ kind: body.kind, air: body.air, radius: body.radius, starDistance: body.starDistance, heat: sun?.heat ?? 0 });
+const sameMade = (a: MadeFrom, b: MadeFrom): boolean => a.kind === b.kind && a.air === b.air && a.radius === b.radius && a.starDistance === b.starDistance && a.heat === b.heat;
 
 export function makeTerrainState(): TerrainState {
   return { seen: new Map(), bodies: null, worlds: new Map(), frame: 0 };
@@ -96,14 +108,57 @@ export function makeTerrainState(): TerrainState {
 export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, moon = -1): World | null {
   const key = `${system}:${planet}:${moon}`;
   const known = ts.worlds.get(key);
-  if (known !== undefined) return known === null || moon !== -1 ? known : turned(ts, key, known, systems, system, planet);
+  if (known !== undefined) {
+    if (moon !== -1) return known;
+    if (relooked(ts, key, known, systems, system, planet)) return terrainWorld(ts, systems, system, planet, moon);
+    return known === null ? null : turned(ts, key, known, systems, system, planet);
+  }
   if ((ts.sliced ?? IN_BROWSER) && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
-  if (ts.bodies === null) ts.bodies = makeBodies(systems);
+  // (The sky's own body list, the one EDIT writes on the rails: `layers.ts`, `edits.ts`.)
+  if (ts.bodies === null) ts.bodies = bodiesOf(systems);
   const sys = ts.bodies[system];
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  if (body !== undefined) (ts.madeFrom ??= new Map()).set(key, madeFromOf(body, sys.suns[0]));
   const world = body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : makeWorld(body, sys.suns[0]);
   ts.worlds.set(key, world);
   return world;
+}
+
+/**
+ * BODY EDITOR (caches): whether planet `planet`'s world was let go because an EDIT on the rails changed what its ground is
+ * made from (a world's TYPE, AIR, SIZE, its DISTANCE out, its sun's SURFACE): once that has rested RETURN_REST, the world, its
+ * tiles and its kept first world are dropped, and the caller makes it again from the body as it is now (a slice a frame in a
+ * browser; a gas giant made rock gets ground, a rock made gas loses it). Unchanged (a turning alone, or a RESET back to as
+ * made), nothing is let go and TURNS T5's `turned` carries on as before.
+ */
+function relooked(ts: TerrainState, key: string, w: World | null, systems: readonly StarSystem[], system: number, planet: number): boolean {
+  const was = ts.madeFrom?.get(key);
+  const sys = (ts.bodies ?? bodiesOf(systems))[system];
+  const body = sys?.bodies.find((b) => b.planet === planet && b.moon === -1);
+  if (was === undefined || body === undefined) return false;
+  const now = madeFromOf(body, sys.suns[0]);
+  const waiting = ts.relook?.get(key);
+  if (sameMade(now, was)) {
+    if (waiting !== undefined) ts.relook?.delete(key);
+    return false;
+  }
+  const at = (ts.timeNow ?? now0)();
+  if (waiting === undefined || !sameMade(now, waiting)) {
+    (ts.relook ??= new Map()).set(key, { ...now, at });
+    return false;
+  }
+  if (at - waiting.at < RETURN_REST) return false;
+  ts.relook?.delete(key);
+  ts.worlds.delete(key);
+  ts.madeFrom?.delete(key);
+  ts.firstWorlds?.delete(key);
+  ts.turning?.delete(key);
+  if (ts.retune?.key === key) ts.retune = undefined;
+  if (w !== null) {
+    ts.seen.delete(w.key);
+    ts.made?.delete(w.key);
+  }
+  return true;
 }
 
 /** TURNS T5 (EDIT, live): how long a world's turning must rest after its last change before its climate is made again (ms). */
@@ -195,11 +250,12 @@ function madeSome(ts: TerrainState, key: string, systems: readonly StarSystem[],
 
 function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, moon: number): Generator<undefined, World | null> {
   if (ts.bodies === null) {
-    ts.bodies = makeBodies(systems);
+    ts.bodies = bodiesOf(systems);
     yield;
   }
   const sys = ts.bodies[system];
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
+  if (body !== undefined) (ts.madeFrom ??= new Map()).set(`${system}:${planet}:${moon}`, madeFromOf(body, sys.suns[0]));
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
   const world = yield* worldSteps(body, sys.suns[0]);
   yield* meansSteps(world);

@@ -10,7 +10,8 @@
  * forests together give it a teal of its own. Never the mean of everything: blue sea and tan sand make a grey of neither.
  */
 import { mix, pixel, type Palette } from '../engine';
-import { makeBodies } from './bodies';
+import { LOOK } from './edits';
+import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME } from './terrain/biome';
 import { hash32, stream } from './terrain/noise';
@@ -38,7 +39,8 @@ const blue = (c: number): number => (c >>> 16) & 255;
 
 /** What kind of world planet `p` of system `k` is (`terrain/planet.ts`'s own roll, without making the world). */
 export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number): WorldKind {
-  ts.bodies ??= makeBodies(systems);
+  // (The sky's own body list, the one EDIT writes on the rails: `layers.ts`, `edits.ts`.)
+  ts.bodies ??= bodiesOf(systems);
   const sys = ts.bodies[k];
   const body = sys?.bodies.find((b) => b.planet === p && b.moon === -1);
   if (body === undefined) return 'gas';
@@ -74,15 +76,24 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   return pixel(at(r), at(g), at(b));
 }
 
-type Kept = { kind: WorldKind; palette: Palette | null; own: number; sun: number; ink: number };
+type Kept = { kind: WorldKind; look: number; palette: Palette | null; own: number; sun: number; ink: number };
 const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();
 
-/** The colour planet `p` of system `k` is drawn in from afar: worked out once, and again only when the inks change. */
+/**
+ * The colour planet `p` of system `k` is drawn in from afar: worked out once, and again only when the inks change, or (BODY
+ * EDITOR, caches) when an EDIT on the rails may have changed its kind (a world's TYPE or AIR, its distance out, its sun's
+ * heat: `edits.ts`'s LOOK.version moved).
+ */
 export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number, palette: Palette, own: number, sun: number): number {
   let kept = KEPT.get(ts);
   if (kept === undefined) KEPT.set(ts, (kept = new Map()));
   let known = kept.get(k * 16 + p);
-  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), palette: null, own: 0, sun: 0, ink: 0 }));
+  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), look: LOOK.version, palette: null, own: 0, sun: 0, ink: 0 }));
+  if (known.look !== LOOK.version) {
+    const kind = worldKindOf(ts, systems, k, p);
+    known.look = LOOK.version;
+    if (kind !== known.kind) Object.assign(known, { kind, palette: null });
+  }
   if (known.palette !== palette || known.own !== own || known.sun !== sun) Object.assign(known, { palette, own, sun, ink: faceInk(known.kind, palette, own, sun) });
   return known.ink;
 }

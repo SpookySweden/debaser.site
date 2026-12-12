@@ -33,7 +33,7 @@ import { phaseLayer } from './phase-layer';
 import { heartShareAt } from './cosmology';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
-import { cycleMs, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow } from './sandbox';
+import { cycleMs, HOUR_S, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldSince, type SimClock } from './sandbox';
 import { bodiesOut, galaxyOut, putBack, readSky, type SavedHold, type ScenePart } from './scene-live';
 import { readSceneAction, SCENE_SAVE } from './scene-words';
 import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind';
@@ -109,7 +109,7 @@ export const LIFE_PACE_YEARS = 13.8e9;
  * `life`: the dot's fate as the dive found it, the share of the cycle the galaxy is at, and the cosmos's and the real moment
  * that share was last brought on (`rephase`); null for a galaxy whose dot is gone.
  */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; life: { fate: FateBuf; f: number; sim: number; real: number } | null };
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: { fate: FateBuf; f: number; sim: number; real: number } | null };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy';
 
@@ -377,12 +377,77 @@ function layFor(place: Place, seed: number, values: Values): { laid: Values; age
 }
 
 /** The knob values the galaxy runs on: the reader's own with its phase laid over (as they are with no phase). */
+/**
+ * Card 1, THE SPEED SELECTOR (LIFE-LAYER.md §14.1): on a pace clock the galaxy's bodies go at the asked pace, today's motion
+ * at TIME 1 being 1 HOUR/S (until card 2 gives each world its own day and year), up to TIME's top (`TIME_MOST`, the most its
+ * step takes): asked for more, RUNNING says how far short it falls. Not paused, not on LIVE's multiples: TIME as it is set.
+ */
+export const TIME_MOST = 3;
+function paceTime(clock: SimClock): number | undefined {
+  if (!clock.own || !(clock.pace > 0) || clock.paused) return undefined;
+  return Math.min(TIME_MOST, clock.pace / HOUR_S);
+}
+/** The values with TIME at the pace's (one object for each values and TIME, so what is kept by them stays kept). */
+const PACED = new WeakMap<Values, { time: number; values: Values }>();
+function paced(values: Values, time: number | undefined): Values {
+  if (time === undefined) return values;
+  const kept = PACED.get(values);
+  if (kept !== undefined && kept.time === time) return kept.values;
+  const out = { ...values, time };
+  PACED.set(values, { time, values: out });
+  return out;
+}
+
+/**
+ * Card 1's RUNNING and FRAME, measured: the world time a pace clock actually advanced a real second (inside a galaxy, its
+ * bodies' own time, an hour for each second of it at TIME 1; on the web, the clock's, as the rails cost the same at any
+ * pace), and what a frame takes from its first step to its picture (ms, eased), in SANDBOX too, where AUTO's governor counts
+ * nothing. Both eased over about half a second.
+ */
+const PACE_METER = { from: -1, frameMs: 0, real: -1, world: 0, running: -1, inside: false };
+function frameDone(state: OmegaState): void {
+  const now = CYCLICAL_CLOCK.perf();
+  if (PACE_METER.from >= 0) {
+    const cost = now - PACE_METER.from;
+    PACE_METER.frameMs = PACE_METER.frameMs === 0 ? cost : PACE_METER.frameMs + (cost - PACE_METER.frameMs) * 0.1;
+  }
+  PACE_METER.from = -1;
+  const clock = state.cosmos.root.sandbox.clock;
+  if (!clock.own || !(clock.pace > 0)) {
+    PACE_METER.real = -1;
+    PACE_METER.running = -1;
+    return;
+  }
+  const galaxy = state.rung === 'galaxy' ? state.galaxy : null;
+  const world = galaxy !== null ? simTime(galaxy) * HOUR_S : worldSince(clock, CYCLICAL_CLOCK.now());
+  // Gone in or out: the other time is counted, from the next frame.
+  if (PACE_METER.inside !== (galaxy !== null)) PACE_METER.real = -1;
+  PACE_METER.inside = galaxy !== null;
+  const real = CYCLICAL_CLOCK.now();
+  const was = PACE_METER.real;
+  const moved = world - PACE_METER.world;
+  PACE_METER.real = real;
+  PACE_METER.world = world;
+  // (The first frame, or one after the rung changed which time is counted: nothing to say yet.)
+  if (was < 0 || real - was <= 0 || real - was > 1000 || moved < 0) return;
+  const pace = (moved * 1000) / (real - was);
+  PACE_METER.running = PACE_METER.running < 0 ? pace : PACE_METER.running + (pace - PACE_METER.running) * 0.1;
+}
+/** RUNNING (world seconds a real second; only on a pace clock) and FRAME (ms) for the selector, quiet (the readout's). */
+function paceReadings(): Reading[] {
+  const out: Reading[] = [{ id: 'frame-ms', label: 'FRAME', value: PACE_METER.frameMs, most: 16, quiet: true }];
+  if (PACE_METER.running >= 0) out.push({ id: 'pace-running', label: 'RUNNING', value: PACE_METER.running, most: 1, quiet: true });
+  return out;
+}
+
 export function galaxyValues(state: OmegaState, values: Values): Values {
   const phase = state.phase;
-  if (phase === null || phase === undefined) return values;
-  if (phase.own !== values) {
-    phase.laid = layFor(phase.place, state.seed, values).laid;
+  if (phase === null || phase === undefined) return paced(values, paceTime(state.cosmos.root.sandbox.clock));
+  const time = paceTime(state.cosmos.root.sandbox.clock);
+  if (phase.own !== values || phase.time !== time) {
+    phase.laid = layFor(phase.place, state.seed, paced(values, time)).laid;
     phase.own = values;
+    phase.time = time;
   }
   return skyValues(state.galaxy, state.seed, phase.laid); // SKY
 }
@@ -450,9 +515,11 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv): void {
   life.real = real;
   stageIntoBuf(phase.place, life.fate, life.f >= 1 ? Infinity : Math.max(0, life.f));
   HEART_OF.set(phase.place, heartAt(cosmos, state.dot, shareNow(cosmos, values)));
-  const { laid, age } = layFor(phase.place, state.seed, values);
+  const time = paceTime(cosmos.root.sandbox.clock);
+  const { laid, age } = layFor(phase.place, state.seed, paced(values, time));
   phase.laid = laid;
   phase.own = values;
+  phase.time = time;
   const older = age === undefined || phase.age === undefined ? age !== phase.age : Math.abs(age - phase.age) >= AGE_STEP;
   if (older || phase.place.stage !== before) {
     phase.age = age;
@@ -901,6 +968,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
 }
 
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
+  if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
   // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
   if (state.rung !== 'galaxy') state.workFrom = -1;
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
@@ -1398,7 +1466,9 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (light !== undefined) out.push({ id: 'galaxy-grains', label: 'GRAINS', value: light.count, most: Math.max(1, light.room), quiet: true });
   // SANDBOX's time sped up: the cosmos's own rate is the one on the screen, and the one the galaxy ages at (`rephase`).
   const sped = speedNow(state.cosmos.root.sandbox.clock, CYCLICAL_CLOCK.now()) > 1;
-  if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
+  const time = paceTime(state.cosmos.root.sandbox.clock);
+  if (time !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: time * HOUR_S * (galaxy?.ease ?? 1), most: TIME_MOST * HOUR_S, quiet: true });
+  else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
 }
 
@@ -1717,7 +1787,10 @@ export const omegaEngine: Engine<OmegaState> = {
   rate: () => 60,
   init: (env, values) => ({ cosmos: cyclicalEngine.init(env, values), galaxy: null, rung: 'cosmos', fade: 0, dot: -1, seed: -1, odd: false, under: null }),
   step: stepOmega,
-  render: renderOmega,
+  render: (state, values, pixels, palette, env) => {
+    renderOmega(state, values, pixels, palette, env);
+    frameDone(state);
+  },
   action: actOmega,
   press: (state, x, y, values, env, move) => {
     state.due = null;
@@ -1744,10 +1817,10 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
-    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state)];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), ...paceReadings()];
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     const bars = cosmos.filter((each) => STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
-    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values)];
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), ...paceReadings()];
   },
   card: cardOmega,
   marks: marksOmega,
