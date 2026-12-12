@@ -20,8 +20,8 @@ export const GASFLOW = {
   every: 1,
   kept: 6,
   life: 6,
-  /** Inside this share of an old place's hollow the air is wholly clear; it thins to the hollow's edge. */
-  full: 0.375,
+  /** Inside this share of an old place's hollow the air is wholly clear; over the rest (its outer quarter) it thins smoothly to the hollow's edge, so the lane has a soft edge, not a hard one. */
+  full: 0.75,
 } as const;
 
 /** What `flowAt` answers: how far along `along` (in units) to shift each read of the noise, and how much of each to take (they sum to 1). */
@@ -105,7 +105,7 @@ export function stepWake(w: Wake, x: number, y: number, z: number, dt: number, m
 
 /**
  * How clear the wake leaves the air at (`px`, `py`, `pz`), 0 to 1: the union (the greatest) of the kept places' hollows, each of
- * radius `radius` x (1 - age / life): wholly clear inside `full` of that, thinning to nothing at its edge. `radius` is the hollow
+ * radius `radius` x (1 - age / life): wholly clear inside `full` of that, thinning smoothly (a smoothstep) to nothing at its edge. `radius` is the hollow
  * the camera makes round itself (the caller's own `CLEAR` one).
  */
 export function wakeClearAt(w: Wake, px: number, py: number, pz: number, radius: number): number {
@@ -115,7 +115,8 @@ export function wakeClearAt(w: Wake, px: number, py: number, pz: number, radius:
     if (r <= 0) continue;
     const d = Math.hypot(px - w.x[i], py - w.y[i], pz - w.z[i]);
     if (d >= r) continue;
-    const c = Math.min(1, (1 - d / r) / (1 - GASFLOW.full));
+    const t = Math.min(1, (1 - d / r) / (1 - GASFLOW.full));
+    const c = t * t * (3 - 2 * t);
     if (c > clear) clear = c;
   }
   return clear;

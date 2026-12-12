@@ -363,5 +363,32 @@ const galaxy = (seed) => {
   must(asked > 0 && w.list.some((p) => p.light > 0 && p.ink === 7), 'the ink was not asked for, or not kept on the wisp');
 }
 
+/* ---- 9. a nova's shell (`shells`, LIVING SKY part 6): a wisp it crosses is brighter and carried outward; one it is not near is as it
+   was; none handed in is the same as an empty list. Two of the same seed, side by side, the camera still. */
+{
+  const camera = cam(0, 0, 0, 0, 1);
+  const settle = (w) => { for (let k = 0; k < 10; k += 1) W.stepWisps(w, { camera, dt: 0.1, ...SCREEN, motion: true, gasAt: () => 1 }); return w; };
+  const [a, b, c] = [settle(W.makeWisps(1998)), settle(W.makeWisps(1998)), settle(W.makeWisps(1998))];
+  const i = a.list.findIndex((p) => p.light > 0.05);
+  const p = a.list[i];
+  const shells = [{ x: p.x - 300, y: p.y, z: p.z, radius: 300, thick: 180 }];
+  const [x0b, x0a] = [b.list[i].x, a.list[i].x];
+  for (let k = 0; k < 5; k += 1) {
+    W.stepWisps(a, { camera, dt: 0.1, ...SCREEN, motion: true, gasAt: () => 1 });
+    W.stepWisps(b, { camera, dt: 0.1, ...SCREEN, motion: true, gasAt: () => 1, shells });
+    W.stepWisps(c, { camera, dt: 0.1, ...SCREEN, motion: true, gasAt: () => 1, shells: [] });
+  }
+  const off = (q) => Math.abs(Math.hypot(q.x - shells[0].x, q.y - shells[0].y, q.z - shells[0].z) - 300);
+  const brighter = b.list[i].light / Math.max(1e-9, a.list[i].light);
+  const carried = (b.list[i].x - x0b) - (a.list[i].x - x0a);
+  must(i >= 0 && brighter > 1.6 && brighter <= W.WISPS.shellBoost + 1e-6, `a shell crossing a wisp brightens it: ${brighter.toFixed(2)} times`);
+  must(carried > 5, `and carries it outward: ${carried.toFixed(1)} units further from the star in 0.5 s`);
+  let far = 0, same = 0;
+  for (let n = 0; n < a.count; n += 1) if (a.list[n].light > 0.01 && off(a.list[n]) > 200) { far += 1; if (Math.abs(b.list[n].light - a.list[n].light) < 1e-9 && b.list[n].x === a.list[n].x) same += 1; }
+  must(far > 10 && same === far, `a wisp no shell is near is as it was: ${same} of ${far}`);
+  must(c.list.every((q, n) => q.light === a.list[n].light && q.x === a.list[n].x), 'no shells handed in is the same as an empty list');
+  facts.push(`a shell brightens a wisp ${brighter.toFixed(2)} times and carries it ${carried.toFixed(1)} out in 0.5 s`);
+}
+
 if (fail > 0) { console.error(`check-omega-wisps: ${fail} failed`); process.exit(1); }
 console.log('check-omega-wisps: held (' + facts.join('; ') + ')');

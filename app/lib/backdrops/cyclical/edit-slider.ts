@@ -8,7 +8,7 @@ import type { Row } from './edit-model';
  * logarithm and a key press moves it a tenth of itself. Numbers only, no sky code, so the page's card can use it.
  */
 
-/** A log row's slider runs over this many places, end to end (MASS from 1 to 100,000 Earths: about 1% a place). */
+/** A log row's slider runs over this many places, end to end (a world's MASS from 0.05 to 5,000 Earths: about 1% a place). */
 export const SLIDER_PLACES = 1000;
 /** ...and one `[ - ]` or `[ + ]` on it divides or multiplies by this. */
 export const NUDGE = 1.1;

@@ -188,8 +188,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 
 ## Half-done
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
-  T4 the turning kind's words on EDIT's card (only the SPIN row's words changed), T6's season and bearing proofs (the floor's day
-  is done and checked). TURNS-AND-CRASHES.md's TURNS half.
+  T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
+  T5 below). TURNS-AND-CRASHES.md's TURNS half.
 - CARDBOT (R1206-03, `SPEC-cardbot.md`, pushes 0-6): all six pushes built; left: one of Luke's real games, then its WIP mark comes off. Push 6 POLISH live f4a4e440 (2026-12-11): title lines and dotted rows for the stray boxes, the keyboard and screen-reader fixes, a match that couldn't be kept tried again; then the card strips cropped, so none starts blank white. Push 5 live ee07f0d0 (2026-12-11): STATS, counted from
   the kept matches (`app/lib/cardbot/stats.ts`): each deck (last 20 against all), [ SHOW ] for one deck against each class, going
   first against the coin, best and worst cards from 50 games; ranked and casual count until another mode is pressed on. Proof:
@@ -355,17 +355,23 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
-  a top bar (PICK A LOOK UNSEEN / CLASSIC, THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
+  a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
-  account row as `_saved`, no database change (`cyclical/saved-settings.ts`, `OmegaSaved.tsx`). Looks frozen in `cyclical/looks.ts`; DOT SIZE comes at 4.
-  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in BOTH looks (`check-omega-looks`). Waiting: the SKY dial
-  (LIVING SKY); UNSEEN comes in COLOURS MIX, CLASSIC in RAINBOW (027c8fc1); UNSEEN is not yet the default for new visitors (coordinator's call).
+  account row as `_saved`, no database change (`cyclical/saved-settings.ts`, `OmegaSaved.tsx`). ONE LOOK (2026-12-12, Luke: one default, not two): OMEGA has ONE default, UNSEEN's (DETAIL HIGH, DOT SIZE 4, COLOURS MIX), frozen as `OMEGA_DEFAULT` in
+  `cyclical/looks.ts` and equal to the def's defaults; CLASSIC and the look keys are gone, and a saved list written before it still loads with exactly the values
+  it had (`OMEGA_OLD_SAVED_BASE`, the `_sb` stamp in `store.ts`; no database change). THEME is no look's or default's: one preference, APPLY THEME TO BACKDROPS
+  (PREFERENCES, directly above the themes, on as it comes, synced as `backdropTheme`, `lib/backdrops/theme-pref.ts`), is what every background's [ THEME ] reads
+  and turns; RESET never changes it. A black hole bends the sky UNSEEN's way at every DOT SIZE (the lens sizes scale to GRID 4's, `lensing.ts` `unit`).
+  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`). Waiting: the SKY dial (LIVING SKY).
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
+  sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
+  Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
@@ -407,6 +413,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   equator; EDIT's SPIN (under 0: backwards) and AXIS rows show live; the floor's day is 600 s x clamp(its day / its kind's middle,
   0.5, 2.5), 5 to 25 minutes. Half-done: T3 moons (moons still turn as before), T4 the kind's words on EDIT's card, T6's season and
   bearing proofs. Check: `check-starfieldplus-turns` (26 claims, 5 plants).
+  TURNS T6 ON THE GROUND (TERRAIN, d98e6e9, live 2026-12-12): the weather's sun is the drawn sun (climate.ts sunOf reads turns.ts's
+  frame: its day, its way round, its season), so the dawn and afternoon cloud sit on the right side; the floor's day proved in
+  OMEGA (41 s and 123 s days take 350 s and 1055 s). Check: `check-starfield-turns-ground` (12 claims, 4 plants).
+  TURNS T5 EDIT LIVE (TERRAIN's half, 2026-12-12): half a second after SPIN or AXIS is let go the globe's climate and biomes are
+  made again in the baker's slices (the ice caps and wind belts move; RESET gives back the very world), the weather's belts follow
+  the live turning, and an AXIS drag is never drawn from a set taken at rest. Check: `check-starfield-turns-edit` (15 claims, 5 plants).
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14

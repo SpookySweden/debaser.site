@@ -12,9 +12,10 @@ import { CYCLE_MINUTES } from './cycle';
 
 const DEFAULTS: Values = {
   minutes: CYCLE_MINUTES.default,
-  detail: 'auto',
-  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4). CLASSIC, the look, keeps the old 3
-  // (cyclical/looks.ts, frozen); UNSEEN is 4.
+  // ONE LOOK (Luke, 2026-12-12): one default, UNSEEN's, `OMEGA_DEFAULT` in cyclical/looks.ts (frozen, held equal by check-omega-looks).
+  // DETAIL HIGH (it came AUTO; AUTO is still a choice).
+  detail: 'high',
+  // GRID 4 for someone with nothing saved (Luke, 2026-12-11, via coordinator-1211: DOT SIZE comes at 4).
   cell: 4,
   // CROWD (OMEGA-STRUCTURE; Luke, 2026-12-11: "I'm sure we can accommodate for a fuller universe considering this").
   crowd: 60,
@@ -155,17 +156,24 @@ const OWN: BackdropDef = {
 };
 
 /**
+ * STARFIELDPLUS's knobs that are not in OMEGA's window: LIVING SKY (Luke, 2026-12-11: "nebula should be a variable controlled
+ * by the surroundings, rather than a setting"), each as its part lands. NEBULAE: the clouds come from the place (part 2). A
+ * value saved in a reader's settings is ignored, not deleted. (Before `CYCLICAL_DEF`: it is read making it.)
+ */
+export const BY_PLACE: readonly string[] = ['nebulae'];
+
+/**
  * Push 2a (SPEC-starfield-3; Luke, 2026-12-06: "i want it to retain the planets and stars and the controls we have there too"):
  * OMEGA's window holds every STARFIELDPLUS knob and key beside its own, by import (STARFIELDPLUS's own def, never copied), under
  * one GRID, CYCLICAL's (the cosmos and the galaxy are drawn on the one grid). CYCLE first, then STARFIELDPLUS's tabs; LOOK is
  * shared, CYCLICAL's knobs first. They are OMEGA's own copies: a knob changed here leaves STARFIELDPLUS's as it is. A galaxy
- * reads them; the cosmos reads its own. PORTABLE: KNOBS.
+ * reads them; the cosmos reads its own. PORTABLE: KNOBS. (Bar those the place now sets: `BY_PLACE`, above.)
  */
 // (COLOURS MIX is OMEGA's alone: `withMix`.)
 export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));
 
 function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
-  const ours = new Set(own.knobs.map((knob) => knob.key));
+  const ours = new Set([...own.knobs.map((knob) => knob.key), ...BY_PLACE]);
   const theirs = galaxy.tabs.map((tab) => own.tabs.find((o) => o.id === tab.id) ?? tab);
   const defaults: Values = { ...galaxy.defaults, ...own.defaults };
   return {

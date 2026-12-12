@@ -42,6 +42,9 @@ export const WISPS = {
   stirPush: 0.4,
   stirDies: 4,
   stirHome: 12,
+  /** A nova's shell crossing a wisp (`StepInput.shells`): its light times up to `shellBoost` (a triangle across the shell's thickness), and it is carried outward at up to `shellPush` units a second (the stir's push: it dies and the spring brings it home). */
+  shellBoost: 2.2,
+  shellPush: 40,
   /** The margin over its rank over which a place's wisp comes in (light 0 to full), and how fast a wisp's presence may change (a whole 1 in this many seconds). */
   floor: 0.06,
   gain: 3,
@@ -279,7 +282,28 @@ export type StepInput = {
   share?: number;
   /** False: the camera's path does not stir them (they still drift). For the check's control; omit for true. */
   stir?: boolean;
+  /** The novas' shells now (LIVING SKY part 6, `gaslight.ts`'s `shellsOf`): one crossing a wisp brightens it and carries it outward. Omit for none. */
+  shells?: readonly WispShell[];
 };
+
+/** A nova's shell as the wisps read it: its star, how far it has gone and how thick it is (the same shape as `gaslight.ts`'s `Shell`). */
+export type WispShell = { x: number; y: number; z: number; radius: number; thick: number };
+
+/** How much of a shell is at (`x`, `y`, `z`), 0 to 1 (a triangle across its thickness; several: the most), and which way it goes there (into `out`). */
+function shellAt(shells: readonly WispShell[] | undefined, x: number, y: number, z: number, out: Float64Array): number {
+  let most = 0;
+  if (shells === undefined) return 0;
+  for (const s of shells) {
+    const d = Math.hypot(x - s.x, y - s.y, z - s.z);
+    const on = 1 - Math.abs(d - s.radius) / (s.thick / 2);
+    if (on <= most) continue;
+    most = on;
+    if (d > 1e-3) [out[0], out[1], out[2]] = [(x - s.x) / d, (y - s.y) / d, (z - s.z) / d];
+    else [out[0], out[1], out[2]] = [0, 1, 0];
+  }
+  return most;
+}
+const OUTWARD = new Float64Array(3);
 
 /**
  * The gas a PLACE sees: the caller's gas at the place and at four points `WISPS.blur` round it (the most of the five). An arm is
@@ -368,6 +392,9 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
           w.push[i * 3 + 2] = uz * target;
         }
       }
+      // A shell crossing it carries it outward (no less than it is pushed already).
+      const carried = WISPS.shellPush * shellAt(input.shells, qx, qy, qz, OUTWARD);
+      if (carried > Math.hypot(w.push[i * 3], w.push[i * 3 + 1], w.push[i * 3 + 2])) for (let k = 0; k < 3; k += 1) w.push[i * 3 + k] = OUTWARD[k] * carried;
       for (let k = 0; k < 3; k += 1) {
         w.stir[i * 3 + k] += w.push[i * 3 + k] * step;
         w.push[i * 3 + k] *= die;
@@ -416,7 +443,7 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
       spent += c;
     }
     // Its light: the presence, and its two geometric fades (these are worked from where it is: no lag, so it never shows a wall).
-    wisp.light = WISPS.light * w.presence[i] * fadeOf(wisp, camera);
+    wisp.light = WISPS.light * w.presence[i] * fadeOf(wisp, camera) * (1 + (WISPS.shellBoost - 1) * shellAt(input.shells, wisp.x, wisp.y, wisp.z, OUTWARD));
     if (!allowed && wisp.light > 0.0005) fading += 1;
     if (wisp.light > 0.0005 && inkAt !== undefined) wisp.ink = inkAt(wisp.x, wisp.y, wisp.z);
   }

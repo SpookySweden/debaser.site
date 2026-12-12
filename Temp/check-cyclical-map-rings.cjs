@@ -4,8 +4,10 @@
  *   1. at zooms 1, 3, 16 and 48, HOME (set off the screen's middle) wears its two dotted rings, centred within 1 cell of its dot;
  *   2. HOME's hover starts `HOME · `; another galaxy's does not;
  *   3. HOME off the screen: a short dotted line at the screen's edge points to it, its bearing within 3 degrees of HOME's;
- *   4. a galaxy gone into and left wears one faint dotted ring; one never gone into has none; the ring is still there once
- *      the browser's record is read again (a reload); FORGET VISITS takes it away.
+ *   1b. HOME's word beside its rings, cell for cell (Luke on the live map: "like ive got two home galaxies");
+ *   4. a galaxy gone into and left wears four faint dotted corner ticks, and it is not a ring (no tick on its sides); one
+ *      never gone into has none; they are still there once the browser's record is read again (a reload); FORGET VISITS
+ *      takes them away.
  * Plants (--plants), on the compiled map-marks.js: each must fail.
  *
  * Compiled fresh on every run:
@@ -29,6 +31,10 @@ const PLANTS = {
   'outer-ring-thin': ['exports.BOLD_UNDER = 8;', 'exports.BOLD_UNDER = 0;'],
   // The edge line as short as the first strip's.
   'edge-line-short': ['exports.EDGE = { inset: 2, long: 27 };', 'exports.EDGE = { inset: 2, long: 9 };'],
+  // A visited galaxy wearing a ring again, its ticks kept (it read as a second HOME).
+  'visited-ring': ['corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, exports.TICK.arm, visitedInk, ground);', 'ring(pixels, w, h, p.x, p.y, r, visitedInk, ground); corners(pixels, w, h, Math.round(p.x), Math.round(p.y), r, exports.TICK.arm, visitedInk, ground);'],
+  // HOME's rings without its word.
+  'no-home-word': ['if (word !== null)', 'if (word === 0)'],
   'edge-line-from-middle': ['const x = Math.floor(edge.x - edge.ux * k);\n        const y = Math.floor(edge.y - edge.uy * k);', 'const x = Math.floor(w / 2 + edge.uy * k);\n        const y = Math.floor(h / 2 + edge.ux * k);'],
 };
 if (process.argv.includes('--plants')) {
@@ -60,6 +66,7 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const G = require(path.join(OUT, 'cyclical/galaxies.js'));
 const MM = require(path.join(OUT, 'cyclical/map-marks.js'));
+const W = require(path.join(OUT, 'cyclical/map-words.js'));
 const OA = require(path.join(OUT, 'cyclical/omega-atlas.js'));
 const { CYCLICAL_DEF } = require(path.join(OUT, 'cyclical/def.js'));
 const K = require(path.join(OUT, 'knobs.js'));
@@ -108,12 +115,12 @@ function view(i, z, x, y) {
   cosmos.root.camTo = { ...cam };
   engine.render(state, values, px, palette, env);
 }
-/** The cells of one colour: how many, and their middle. */
-function cellsOf(colour) {
+/** The cells of one colour (less those in `skip`): how many, and their middle. */
+function cellsOf(colour, skip = new Set()) {
   let n = 0;
   let sx = 0;
   let sy = 0;
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[y * w + x] === colour) [n, sx, sy] = [n + 1, sx + x + 0.5, sy + y + 0.5];
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[y * w + x] === colour && !skip.has(y * w + x)) [n, sx, sy] = [n + 1, sx + x + 0.5, sy + y + 0.5];
   return { n, x: sx / Math.max(1, n), y: sy / Math.max(1, n) };
 }
 
@@ -123,7 +130,9 @@ for (const z of [1, 3, 16, 48]) {
   view(home, z, Math.round(w * 0.36), Math.round(h * 0.42));
   const at = S.dotAt(cosmos, home, env);
   const r = MM.ringRadius(cosmos, home, MM.RING.home);
-  const rings = cellsOf(inks().home);
+  // (Less HOME's word, in the same ink: claim 1b.)
+  const wordAt = MM.homeWordAt(cosmos, env);
+  const rings = cellsOf(inks().home, wordAt === null ? new Set() : W.wordCells(MM.HOME_WORD.text, wordAt.x, wordAt.y, w, h));
   // Two rings of dots round it, whole on the screen here: at least 2 x 12 dots (fewer where they fall on one cell).
   const least = Math.min(2 * 12, Math.round(2 * Math.PI * r));
   ok(rings.n >= least && Math.hypot(rings.x - at.x, rings.y - at.y) <= 1, `zoom ${z}: HOME wears its two rings (${rings.n} dots, radius ${r.toFixed(1)}), centred ${Math.hypot(rings.x - at.x, rings.y - at.y).toFixed(2)} cells from its dot`);
@@ -133,7 +142,21 @@ for (const z of [1, 3, 16, 48]) {
   const outerR = r + MM.RING.apart;
   const outerDots = Math.max(12, Math.min(400, Math.round(outerR * 3.1)));
   let outerCells = 0;
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[y * w + x] === ink && Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) > r + 1) outerCells += 1;
+  const wordSkip = wordAt === null ? new Set() : W.wordCells(MM.HOME_WORD.text, wordAt.x, wordAt.y, w, h);
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (px[y * w + x] === ink && !wordSkip.has(y * w + x) && Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) > r + 1) outerCells += 1;
+  // HOME's word beside the rings: the cells of its letters lit in HOME's ink, and nothing else of that ink in its box.
+  const word = MM.homeWordAt(cosmos, env);
+  const want = W.wordCells(MM.HOME_WORD.text, word?.x ?? 0, word?.y ?? 0, w, h);
+  let lit = 0;
+  let stray = 0;
+  for (let y = word?.y ?? 0; y < (word?.y ?? 0) + W.LETTER.h; y += 1) {
+    for (let x = word?.x ?? 0; x < (word?.x ?? 0) + W.wordWidth(MM.HOME_WORD.text); x += 1) {
+      if (x < 0 || x >= w || y < 0 || y >= h) continue;
+      if (want.has(y * w + x)) lit += px[y * w + x] === ink ? 1 : 0;
+      else stray += px[y * w + x] === ink ? 1 : 0;
+    }
+  }
+  ok(word !== null && want.size >= 30 && lit === want.size && stray === 0 && word.x > at.x, `zoom ${z}: HOME's word beside its rings, every one of its ${want.size} cells lit (${lit}), none stray (${stray}), ${((word?.x ?? 0) - at.x).toFixed(1)} cells right of its dot`);
   if (z <= 3) ok(outerCells >= 2 * outerDots, `zoom ${z}: HOME's outer ring is bold, its dots 2 cells across (${outerCells} cells for ${outerDots} dots)`);
   // On bright ground (the marks drawn over a screen of near-white): no cell beside a ring dot, not a dot itself, is left bright.
   const ground = cosmos.ground === 0 ? E.pixel(0, 0, 0) : cosmos.ground;
@@ -200,33 +223,42 @@ for (let i = 0; i < n; i += 1) {
   // (Far enough that the visited ring is off the screen when this one is drawn: 0.02 is 80 cells at zoom 16.)
   if (dd > 0.02 && dd < nearD) [near, nearD] = [i, dd];
 }
-const ringAround = (i) => {
+/** A visited galaxy's mark: how many of its four corners are ticked, and how many cells of its ink lie on a ring's sides. */
+const markAround = (i) => {
   const p = S.dotAt(cosmos, i, env);
-  const r = MM.ringRadius(cosmos, i, MM.RING.visited);
-  // The cells of the visited ink within a cell and a half of the ring, against the dots a ring that size has.
-  let on = 0;
+  const r = Math.max(MM.TICK.side, Math.round(MM.ringRadius(cosmos, i, MM.RING.visited)));
+  const [cx, cy] = [Math.round(p.x), Math.round(p.y)];
   const ink = inks().visited;
-  for (let y = Math.max(0, Math.floor(p.y - r - 2)); y < Math.min(h, p.y + r + 2); y += 1) {
-    for (let x = Math.max(0, Math.floor(p.x - r - 2)); x < Math.min(w, p.x + r + 2); x += 1) {
-      if (px[y * w + x] === ink && Math.abs(Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) - r) <= 1.5) on += 1;
+  const at = (x, y) => x >= 0 && x < w && y >= 0 && y < h && px[y * w + x] === ink;
+  let corners = 0;
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (at(cx + sx * r, cy + sy * r)) corners += 1;
+  // A ring's sides: within 1.5 cells of radius r, within 25 degrees of straight right, left, up or down.
+  let sides = 0;
+  for (let y = Math.max(0, cy - r - 2); y < Math.min(h, cy + r + 3); y += 1) {
+    for (let x = Math.max(0, cx - r - 2); x < Math.min(w, cx + r + 3); x += 1) {
+      if (px[y * w + x] !== ink) continue;
+      const d = Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y);
+      const a = Math.abs(Math.atan2(y + 0.5 - p.y, x + 0.5 - p.x)) % (Math.PI / 2);
+      if (Math.abs(d - r) <= 1.5 && Math.min(a, Math.PI / 2 - a) <= (25 * Math.PI) / 180) sides += 1;
     }
   }
-  return on / Math.max(12, Math.round(r * 3.1));
+  return { corners, sides, r };
 };
 view(dot, 16, Math.round(w * 0.4), Math.round(h * 0.5));
-const ringed = ringAround(dot);
-ok(ringed >= 0.6, `the galaxy gone into wears its ring (${(ringed * 100).toFixed(0)}% of a ring's dots)`);
+const marked = markAround(dot);
+ok(marked.corners === 4, `the galaxy gone into wears its four corner ticks (${marked.corners} of 4, half-side ${marked.r})`);
+ok(marked.sides === 0, `a visited mark is not a ring: no cell of it on a ring's sides (${marked.sides})`);
 view(near, 16, Math.round(w * 0.6), Math.round(h * 0.5));
-const plain = ringAround(near);
-ok(plain <= 0.1, `a galaxy never gone into wears none (${(plain * 100).toFixed(0)}%)`);
+const plain = markAround(near);
+ok(plain.corners === 0 && plain.sides === 0, `a galaxy never gone into wears none (${plain.corners} corners, ${plain.sides} side cells)`);
 // A reload: the record read again from the browser's store.
 MM.VISITS.seeds.clear();
 MM.VISITS.loaded = false;
 MM.VISITS.version += 1;
 view(dot, 16, Math.round(w * 0.4), Math.round(h * 0.5));
-ok(ringAround(dot) >= 0.6 && kept.includes(seed), `after a reload it still wears it (the store keeps ${kept.length} seed(s))`);
+ok(markAround(dot).corners === 4 && kept.includes(seed), `after a reload it still wears them (the store keeps ${kept.length} seed(s))`);
 engine.action(state, 'forget', values, env);
 view(dot, 16, Math.round(w * 0.4), Math.round(h * 0.5));
-ok(ringAround(dot) <= 0.1 && kept.length === 0, `FORGET VISITS takes it away (${(ringAround(dot) * 100).toFixed(0)}%; the store keeps ${kept.length})`);
+ok(markAround(dot).corners === 0 && kept.length === 0, `FORGET VISITS takes them away (${markAround(dot).corners} corners; the store keeps ${kept.length})`);
 
 console.log(`MAP RINGS: ${passed} claims held`);

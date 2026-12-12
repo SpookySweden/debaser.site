@@ -4,8 +4,9 @@ import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
+import { bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
 import { equatorOf, planetFrame, rollOf as poleRoll, turnBody } from './turns';
+import { skyAir } from './edits';
 import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
 import { sunBurn, sunEdge, type Cover } from './suns';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
@@ -42,8 +43,11 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait, roadPitch } from './portrait';
-import { drawClouds } from './nebulae';
+import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, roadPitch, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
+import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } from './nebulae';
+import { makeWisps, nearGas, stepWisps, type Wisps } from './wisps';
+import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
+import { newWake, stepWake } from './gasflow';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
@@ -412,7 +416,7 @@ function driveSeen(state: StarState): void {
     // How much the camera is over the planet's day side (1 under the sun, -1 under midnight): the drive comes down by day.
     day: visit === null || visit.planet < 0 ? null : dayFrom(state, visit),
     // Its air (0: none, so nothing for SKY SOUND to hear there).
-    air: visit === null || visit.planet < 0 ? 0 : airOf(state.systems[visit.system].planets[visit.planet].radius, state.systems[visit.system].planets[visit.planet].tone),
+    air: visit === null || visit.planet < 0 ? 0 : skyAir(state.systems[visit.system].planets[visit.planet]),
     // SKY SOUND's hearing as it is, before the meters round it to whole percent.
     hear: { near: state.heard.near, wind: state.hear.wind, storm: state.hear.storm, flashes: state.hear.flashes },
     steps: ((seen as { steps?: number }).steps ?? 0) + 1,
@@ -1593,7 +1597,10 @@ export function actOn(state: StarState, action: string, values: Values, env?: En
     case 'nova': {
       // The sun you are at, or the nearest one ahead, blows apart.
       const k = visit !== null && sb.how[visit.system] === WHOLE ? visit.system : nearestTo(state, values, camera.x, camera.y, camera.z, [], (n) => sb.how[n] === WHOLE);
-      if (k >= 0) nova(sb, state.systems[k], k, most, simTime(state), random);
+      if (k >= 0) {
+        nova(sb, state.systems[k], k, most, simTime(state), random);
+        novaInGas(state, k);
+      }
       return;
     }
     case 'hole': {
@@ -1819,7 +1826,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   camera.z = from.z + (target.z - fz * distance - from.z) * k;
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
-    else if (visit.planet >= 0) roundSun(state, visit, values, camera, target, fx, fy, fz, distance, k);
+    else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
@@ -1897,21 +1904,84 @@ function heartFlight(camera: Camera, from: Pose, target: Vec, fx: number, fy: nu
   camera.z = target.z + (z / length) * far;
 }
 
-/** A flight to a planet goes round its sun, never through it or up against it. */
-function roundSun(state: StarState, visit: Visit, values: Values, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number, k: number): void {
+/**
+ * A flight to a planet goes round its sun, never through it or up against it: as TO THE HEART's does round the hole, nearer
+ * its sun by the same share every moment (from where it set off to where it ends), turning round it at a steady rate from
+ * the side it set off on to the side it ends on. (It was the straight line, pushed out onto a ball round the sun where it
+ * came too near: where the line ran close to the sun's middle the push threw the camera across the ball, 11 units and 34
+ * degrees in a frame, the sun 34 to 367 cells. Luke, 2026-12-12: "i need the scale to be entirely retained".)
+ */
+function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
   const system = state.systems[visit.system];
   const off = state.sb.off;
   const [sx, sy, sz] = [system.x + off[visit.system * 3] + visit.ox, system.y + off[visit.system * 3 + 1] + visit.oy, system.z + off[visit.system * 3 + 2] + visit.oz];
   const { from } = visit;
-  const end = Math.hypot(target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz);
-  const start = Math.hypot(from.x - sx, from.y - sy, from.z - sz);
-  const clear = Math.min(system.radius * (0.5 + 0.5 * num(values, 'size')) * 4, start + (end - start) * k);
-  const [x, y, z] = [camera.x - sx, camera.y - sy, camera.z - sz];
-  const away = Math.hypot(x, y, z);
-  if (away >= clear || away < 1e-3) return;
-  const push = clear / away;
-  [camera.x, camera.y, camera.z] = [sx + x * push, sy + y * push, sz + z * push];
+  const [ax, ay, az] = [from.x - sx, from.y - sy, from.z - sz];
+  const [ex, ey, ez] = [target.x - fx * distance - sx, target.y - fy * distance - sy, target.z - fz * distance - sz];
+  const start = Math.hypot(ax, ay, az);
+  const end = Math.hypot(ex, ey, ez);
+  if (start < 1e-3 || end < 1e-3) return;
+  const [ux, uy, uz] = [ax / start, ay / start, az / start];
+  const cos = Math.max(-1, Math.min(1, (ux * ex + uy * ey + uz * ez) / end));
+  // The way round: toward where it ends, square to where it set off (any square way when the two are opposite).
+  let [px, py, pz] = [ex / end - ux * cos, ey / end - uy * cos, ez / end - uz * cos];
+  let side = Math.hypot(px, py, pz);
+  if (side < 1e-6) {
+    [px, py, pz] = Math.abs(uy) < 0.9 ? [-uz, 0, ux] : [0, uz, -uy];
+    side = Math.hypot(px, py, pz);
+  }
+  const angle = Math.acos(cos);
+  const at = (a: number, out: Vec): Vec => {
+    const k = ease(a);
+    const far = Math.exp(Math.log(start) * (1 - k) + Math.log(end) * k);
+    const [c, s] = [Math.cos(angle * k) * far, (Math.sin(angle * k) * far) / side];
+    [out.x, out.y, out.z] = [sx + ux * c + px * s, sy + uy * c + py * s, sz + uz * c + pz * s];
+    return out;
+  };
+  // And no frame of it brings the sun or a planet of the system nearer by more than CLOSING: where one would, the flight is
+  // held back (to the most it may go) that frame. (The hop past a planet: 4.27 to 3.38 away in a frame.)
+  // (Nearer as it is drawn: by its depth along the view (the way the camera looked last frame), for one off to the side grows
+  // as its depth closes, passed by; one behind or level with the camera, by how far it is.)
+  const time = simTime(state);
+  const [lx, ly, lz] = [camera.fx, camera.fy, camera.fz];
+  const nearer = (p: Vec, q: Vec, bx: number, by: number, bz: number): boolean => {
+    const [was, now] = [(bx - p.x) * lx + (by - p.y) * ly + (bz - p.z) * lz, (bx - q.x) * lx + (by - q.y) * ly + (bz - q.z) * lz];
+    if (was > NEAR_PLANE && now * CLOSING < was) return true;
+    return Math.hypot(q.x - bx, q.y - by, q.z - bz) * CLOSING < Math.hypot(p.x - bx, p.y - by, p.z - bz);
+  };
+  const near = (p: Vec, q: Vec): boolean => {
+    if (nearer(p, q, sx, sy, sz)) return false;
+    for (const planet of system.planets) {
+      placeOnOrbit(planet, time, orbitAt);
+      if (nearer(p, q, sx + orbitAt.x, sy + orbitAt.y, sz + orbitAt.z)) return false;
+    }
+    return true;
+  };
+  const before = Math.max(0, visit.arrive - 1 / 60 / visit.seconds);
+  const was = at(before, flownWas);
+  // What earlier frames were held back is made up now where it may be (so a flight keeps its time when it can).
+  visit.arrive = Math.min(1, visit.arrive + (owed.get(visit) ?? 0));
+  owed.delete(visit);
+  if (!near(was, at(visit.arrive, flownNow))) {
+    let [lo, hi] = [before, visit.arrive];
+    for (let n = 0; n < 14; n += 1) {
+      const mid = (lo + hi) / 2;
+      if (near(was, at(mid, flownNow))) lo = mid;
+      else hi = mid;
+    }
+    // (A quarter of the frame's way at the least: a flight never stops short of where it goes.)
+    const wanted = visit.arrive;
+    visit.arrive = Math.max(lo, before + (visit.arrive - before) * 0.25);
+    owed.set(visit, wanted - visit.arrive);
+  }
+  at(visit.arrive, camera);
 }
+/** A flight's most closing on any body in a frame: the coordinator's 1.25 on the screen, less a margin for the view's own turn as it goes. */
+const CLOSING = 1.2;
+const flownWas: Vec = { x: 0, y: 0, z: 0 };
+/** How much of its way each flight to a planet was held back by CLOSING, to make up later (a new flight is a new visit). */
+const owed = new WeakMap<Visit, number>();
+const flownNow: Vec = { x: 0, y: 0, z: 0 };
 
 /** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. */
 function handOver(state: StarState, visit: Visit, target: Vec, radius: number, distance: number): void {
@@ -2237,6 +2307,7 @@ function pressPower(state: StarState, x: number, y: number, values: Values, powe
     if (k < 0) return power === 'nova';
     if (power === 'nova') {
       nova(sb, state.systems[k], k, Math.round(num(values, 'planets')), simTime(state), random);
+      novaInGas(state, k);
       return true;
     }
     // The system you are at stays where it is: the view is held to it (a press on its sun looks at it again).
@@ -2666,6 +2737,39 @@ function dot(pixels: Uint32Array, w: number, h: number, x: number, y: number, si
   }
 }
 
+
+/** LIVING SKY: a galaxy with no clouds; a share of its gas its knob values carry (`gasShare`, `youngShare`: CYCLICAL's), 1 with none. */
+const NO_CLOUDS: readonly Cloud[] = [];
+const shareOf = (values: Values, key: string): number => {
+  const v = values[key];
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+};
+/**
+ * The near wisps of the galaxy drawn (one sky's at a time: a new portrait, or a new sky of the same galaxy, starts them again, so
+ * two skies of one galaxy never share them), and the clock they were stepped at.
+ */
+const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
+const wispClock = { at: 0 };
+const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
+  if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed) });
+  return wispsHeld.wisps as Wisps;
+}
+/**
+ * LIVING SKY part 6: the novas lighting a galaxy's gas (`./gaslight.ts`: a shell over 9 s, an afterglow over a minute), and part 7's wake (`./gasflow.ts`), one
+ * sky's at a time (as the wisps), and those blown since the last picture (started there, where the sun's colour is known; each
+ * with its sky, so one blown in another sky is never started in this one).
+ */
+const novasHeld = { portrait: null as Portrait | null, sky: null as StarState | null, novas: newNovas(), at: 0, flow: { wake: newWake(), moving: false }, blown: [] as { x: number; y: number; z: number; k: number; sky: StarState }[] };
+/** The shells the wisps are handed each picture (kept, so none is made a picture). */
+const wispShells: Shell[] = [];
+/** (Read by `Temp/check-omega-gaslight-real.cjs`.) */
+export const NOVAS_IN_GAS = novasHeld;
+function novaInGas(state: StarState, k: number): void {
+  if (state.portrait?.clouds === undefined || novasHeld.blown.length >= GASLIGHT.kept) return;
+  const s = state.systems[k];
+  novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
+}
 
 /**
  * Whether a sun's glow falls on what is behind it too (OMEGA, where a galaxy has nebulae of its own: a sun in one lights the gas
@@ -3271,7 +3375,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
       grand.on &&= Math.round(num(values, 'holes')) > 0;
-      if (grand.on && (galaxy > 0 || num(values, 'nebulae') > 0)) skyFrom(camera, w, h);
+      if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
   const from = CARE.now();
@@ -3578,10 +3682,48 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   }
   const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
-  glowOver = (portrait?.clouds?.length ?? 0) > 0 && !rush && num(values, 'nebulae') > 0;
+  // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
+  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'));
+  glowOver = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
-    drawClouds(pixels, w, h, camera, portrait.clouds, { thick: num(values, 'nebulae') / 100, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null });
+    // LIVING SKY part 6: the novas in the gas step once a picture (a new galaxy starts them afresh), and those blown since the
+    // last start here, in their sun's colour (motion off: no shell, the afterglow at once).
+    if (novasHeld.portrait !== portrait || novasHeld.sky !== state) Object.assign(novasHeld, { portrait, sky: state, novas: newNovas(), at: state.t + state.heldT, flow: { wake: newWake(), moving: false } });
+    const gasDt = Math.max(0, Math.min(0.25, state.t + state.heldT - novasHeld.at));
+    stepNovas(novasHeld.novas, gasDt);
+    // LIVING SKY part 7: the camera's last places, its wake in the gas (`./gasflow.ts`), once a picture; motion off, none.
+    stepWake(novasHeld.flow.wake, camera.x, camera.y, camera.z, gasDt, !still);
+    novasHeld.flow.moving = !still;
+    novasHeld.at = state.t + state.heldT;
+    for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
+    novasHeld.blown.length = 0;
+    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: novasHeld.flow });
+    // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
+    // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
+    if (portrait.field !== undefined) {
+      const field = portrait.field;
+      const gasNow = shareOf(values, 'gasShare');
+      const clock = state.t + state.heldT;
+      const wisps = wispsFor(portrait, field.seed, state);
+      const heart = state.visit?.heart;
+      const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * grandRadius(heart.r);
+      const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
+      stepWisps(wisps, {
+        camera,
+        dt: wisps.last === null ? 0 : clock - wispClock.at,
+        width: w,
+        height: h,
+        motion: !still,
+        gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
+        inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
+        ...(nearHeart ? { most: 24 } : {}),
+        // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.
+        shells: shellsOf(novasHeld.novas, wispShells),
+      });
+      wispClock.at = clock;
+      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock });
+    }
   }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
@@ -3723,6 +3865,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const planets = Math.min(most, system.planets.length);
     for (let p = 0; p < planets; p += 1) {
       const planet = system.planets[p];
+      // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
+      if (planet.gone === true) continue;
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
       const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
@@ -3812,7 +3956,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // TURNS (T1): its own axis and turning (turns.ts), in the frame its light is in; the lean across the screen from it.
       s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, worldClock(state), simTime(state), away < LIMB_FROM ? face : camera, PLANET_SPIN);
       s.tilt[drawn] = poleRoll(s.frame, drawn * 9);
-      s.air[drawn] = airOf(planet.radius, planet.tone);
+      s.air[drawn] = skyAir(planet);
       s.system[drawn] = k;
       s.wx[drawn] = px;
       s.wy[drawn] = py;
@@ -4557,7 +4701,8 @@ const SHADES = 64;
 const shades = new Uint32Array(SHADES);
 
 function drawNebulae(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, rush: boolean): void {
-  const thick = num(values, 'nebulae') / 100;
+  // (OMEGA's galaxies, in RUSH: as thick as the gas the place has left, the knob's old 60 at the most: no knob there, LIVING SKY.)
+  const thick = state.portrait?.clouds !== undefined ? 0.6 * shareOf(values, 'gasShare') : num(values, 'nebulae') / 100;
   if (thick <= 0) return;
   const { w, h, camera } = state;
   const black = pixel(0, 0, 0);

@@ -28,6 +28,10 @@ const PLANTS = [
   { name: 'places read without their blur (an arm holds two)', from: 'return (x, y, z) => Math.max(gasAt(x, y, z), gasAt(x + b, y, z), gasAt(x - b, y, z), gasAt(x, y, z + b), gasAt(x, y, z - b));', to: 'return (x, y, z) => gasAt(x, y, z);' },
   { name: 'ranks dealt by luck, not in strata', from: 'rank[i] = (i + random()) / n;', to: 'rank[i] = random();' },
   { name: 'Math.random in the places', from: 'const random = seeded((seed ^ 0x57150b3d) >>> 0);', to: 'const random = Math.random;' },
+  { name: 'a shell does not brighten', from: 'shellBoost: 2.2,', to: 'shellBoost: 1,' },
+  { name: 'a shell does not carry', from: 'shellPush: 40,', to: 'shellPush: 0,' },
+  { name: 'a shell carries inward', from: 'w.push[i * 3 + k] = OUTWARD[k] * carried;', to: 'w.push[i * 3 + k] = -OUTWARD[k] * carried;' },
+  { name: 'a shell everywhere (no triangle)', from: 'const on = 1 - Math.abs(d - s.radius) / (s.thick / 2);', to: 'const on = 1;' },
 ];
 const run = (src) => spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, WISPS_SRC: src } });
 const copy = path.join(dir, 'wisps.ts');

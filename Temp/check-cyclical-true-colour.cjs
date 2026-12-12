@@ -125,7 +125,8 @@ for (const name of E.DYES) assert.ok(typeof palette[name] === 'number', `the dye
 /* ------------------------------------------------------------------ the sky, with one body in it */
 const BARE = { stars: 0, galaxy: 0, nebulae: 0, moments: 0, dust: 0, holes: 0, flybys: 0, drift: 0, spin: 0, twinkle: 0, afterglow: 0, dustlight: 0, crowd: 0, orbits: 0, moons: false, time: 0, size: 5 };
 const env = (ground = 0) => ({ w: W, h: H, pointer: null, solids: [], random: () => 0.5, ground, still: true });
-const values = (changes) => K.parseValues(CYCLICAL_DEF, { ...BARE, ...changes });
+// (NEBULAE left OMEGA's window with LIVING SKY part 2, so parsing drops it and the sky's default would draw: set here.)
+const values = (changes) => ({ ...K.parseValues(CYCLICAL_DEF, { ...BARE, ...changes }), nebulae: 0 });
 
 /**
  * System `k` of galaxy `seed`, alone: every other gone, and of its planets only `only` near (-1: none). With a planet, its sun
@@ -357,8 +358,8 @@ if (!MEASURE) {
       if (hit !== null && hit.k === k) live = EL.openEdit(sky, x, y, null);
     }
     assert.ok(live !== null, `system ${k} is there to press`);
-    const before = live.es.bodies.find((b) => b.id === live.id);
-    EL.editLive(live, sky, 'radius', before.r * 30);
+    // (BODY EDITOR B1 and B2: a SIZE or MASS edit stays on the rails; a sun made a dwarf, a world made a black hole, takes it.)
+    EL.editLive(live, sky, 'type', /p[0-9]+/.test(live.id) ? 'hole' : 'dwarf');
     assert.ok(live.taken, 'the edit takes the system');
     for (const [id, f] of live.bound) {
       const [, p, m] = /^s[0-9]+b?(?:p([0-9]+))?(?:m([0-9]+))?$/.exec(id) ?? [];
