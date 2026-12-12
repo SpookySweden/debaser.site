@@ -1132,6 +1132,10 @@ const size = 0.5 + 0.5 * V.size;
   // OMEGA comes in MIX (CYCLICAL's knobs over STARFIELDPLUS's); STARFIELDPLUS, frozen, as it came (RAINBOW; SKY before POP).
   ok(CD.CYCLICAL_DEF.defaults.colours === 'mix', `OMEGA comes in MIX (${CD.CYCLICAL_DEF.defaults.colours})`);
   ok(D.STARFIELD_PLUS_DEF.defaults.colours === 'rainbow' && D.STARFIELD_PLUS_OLD_DEFAULTS.colours === 'sky', 'STARFIELDPLUS comes as it came');
+  // MIX is OMEGA's alone: frozen STARFIELDPLUS's menu (and so its PARTY) never offers it, and a MIX handed to it is not kept.
+  const menu = (def) => def.knobs.find((knob) => knob.key === 'colours').options.map((option) => option.value).join(' ');
+  ok(menu(CD.CYCLICAL_DEF) === 'sky white dyes warm rainbow mix' && menu(D.STARFIELD_PLUS_DEF) === 'sky white dyes warm rainbow', `MIX in OMEGA's COLOURS only (${menu(CD.CYCLICAL_DEF)} | ${menu(D.STARFIELD_PLUS_DEF)})`);
+  ok(K.parseValues(D.STARFIELD_PLUS_DEF, { colours: 'mix' }).colours === 'rainbow', 'STARFIELDPLUS given MIX keeps its own');
   ok(K.parseValues(CD.CYCLICAL_DEF, { colours: 'mix' }).colours === 'mix' && K.parseValues(CD.CYCLICAL_DEF, { colours: 'sky' }).colours === 'sky', 'MIX is kept when chosen, and a COLOURS chosen before stays');
   GR.CARE.on = care;
 }
