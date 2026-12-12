@@ -210,7 +210,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   const mostRow = store.rowObject(most);
   assert.ok(JSON.stringify(mostRow).length <= store.ROW_ROOM && store.ROW_ROOM < 3600, `even then the row is kept inside the table's limit (${JSON.stringify(mostRow).length} characters)`);
   const trimmed = store.parseSavedBackdrops(JSON.parse(JSON.stringify(mostRow)));
-  for (const def of defs) assert.ok(K.sameValues(def, trimmed.scenes[def.id].values, most.scenes[def.id].values), `${def.label}: by shedding sways and locks, never a knob's value`);
+  for (const def of defs) assert.ok(K.sameValues(def, { ...trimmed.scenes[def.id].values, theme: true }, { ...most.scenes[def.id].values, theme: true }), `${def.label}: by shedding sways and locks, never a knob's value`);
   assert.ok(Object.keys(trimmed.scenes.fluid.extras.sway).length > 0, 'and the background that is on is the last to lose its own');
 
   // A knob changed while the account is still being read: that background keeps what was just set, the others are the account's.
@@ -248,7 +248,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) store.setBackdropValues(def.id, K.withValue(def, def.defaults, ...offDefault(def)));
   const browserCopy = (def) => JSON.parse(stored.get(def.id === 'aquarium' ? 'debaser.site.aquarium.v1' : `debaser.site.backdrop.${def.id}.v1`));
-  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' ? { _d: 2 } : {}) }, `${def.label}: this browser keeps only the knob that was moved (R1201-31)`);
+  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' || def.id === 'cyclical' ? { _d: 2 } : {}) }, `${def.label}: this browser keeps only the knob that was moved (R1201-31)`);
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: a moved knob comes back after a reload`);
   await store.setBackdropAccount('person-d');
@@ -258,7 +258,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   store = fresh('lib/backdrops/store.js');
   await store.setBackdropAccount('person-d');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after signing in on another machine`);
-  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' ? { _d: 2 } : {}) }, `${def.label}: whose browser copy, written at sign-in, is lean too`);
+  for (const def of defs) assert.deepEqual(browserCopy(def), { ...Object.fromEntries([offDefault(def)]), ...(def.id === 'starfieldplus' || def.id === 'cyclical' ? { _d: 2 } : {}) }, `${def.label}: whose browser copy, written at sign-in, is lean too`);
   store = fresh('lib/backdrops/store.js');
   for (const def of defs) assert.equal(store.backdropValues(def.id)[offDefault(def)[0]], offDefault(def)[1], `${def.label}: and after a reload there`);
 

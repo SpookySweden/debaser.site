@@ -262,6 +262,9 @@ const ahead = (far) => {
 
 /* ---- 3. THE BEND AND THE DISC, in the picture */
 {
+  // (The galaxy's clouds are round the hole too, and its dust lies over the disc: left out here, put back after.)
+  const withClouds = state.portrait;
+  state.portrait = { ...withClouds, clouds: [], field: undefined };
   ST.goToHeart(state, court, V);
   step(state, 700);
   // (The hole and its disc alone, with nothing round them: section 5 has those.)
@@ -387,6 +390,7 @@ const ahead = (far) => {
     ok(wrong <= shown * 0.03 + 4, `QUICK at ${state.visit.zoom.toFixed(2)}: as bright as drawn cell by cell (${wrong} of ${shown} blocks not)`);
     ok(lost <= 36, `QUICK at ${state.visit.zoom.toFixed(2)}: covers what it should (${lost} of 3600 blocks not)`);
   }
+  state.portrait = withClouds;
 }
 
 /* ---- 4. IN FRONT AND BEHIND */
@@ -476,7 +480,10 @@ const ahead = (far) => {
   const wide = cells(now, 3, 7);
   ok(wide.lit > 800, `SURROUNDED: and on out from it (${wide.lit} cells)`);
   const [back, front] = [cells(draw(100, true)).lit, cells(draw(100, false)).lit];
-  ok(back > 8000 && front > 1000, `SURROUNDED: behind it and in front of it (${back} and ${front} cells)`);
+  // (8000 behind was pinned before 86832001 (2026-12-11 20:40Z) thinned the streams far out from the hole as seen from near it,
+  // on purpose (the pick-sheet view 10 radii off was hatched all over). From the court that leaves 6783 behind; with its fade taken
+  // out, 8000 holds again (STARFIELD, 2026-12-12). Pinned under what it draws now.)
+  ok(back > 6000 && front > 1000, `SURROUNDED: behind it and in front of it (${back} and ${front} cells)`);
   ok(cells(draw(100, true), 0, 0.9).lit === 0 && cells(draw(100, false), 0, 0.9).lit > 20, 'SURROUNDED: none behind it shows through the dark, some go across in front');
   ok(differ(now, draw(100.5)) > 12000, `SURROUNDED: it all goes round (${differ(now, draw(100.5))} cells in half a second)`);
   // The streams wind in, never out, faster the nearer, and end in the disc.

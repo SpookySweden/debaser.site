@@ -4,12 +4,16 @@ import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
+import { secondLine, skeletonFor } from './words';
+import { visitedSeeds } from './map-marks';
+import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
+import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 /**
  * CYCLICAL OMEGA's picture (SPEC-starfield-2.md, push 2): the rails (`./rails.ts`) moved on by the real clock and drawn. The
@@ -57,7 +61,7 @@ export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { densi
  * what `bendSky` could reach); when it lands, one line wires it: `RIM.bend = bendRim` (it returns the cells it moved).
  * `budget`: the most cells those bends may move in a frame, in screens (biggest hole first).
  */
-export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
+export const RIM: { bend: ((pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, dither?: readonly number[], unit?: number) => number) | null; budget: number } = { bend: bendRim, budget: 1.5 };
 
 /**
  * POINTER's pokes (SPEC-starfield-2's push 5, folded into SPEC-3's push 1): FRICTION, stirring, makes the matter under it burn
@@ -192,10 +196,10 @@ const GLOW_LEAST = 2.5;
 const RING_WIDTH = GLOW_SPAN * BIGGEST_DISC;
 const RIM_WARM = 4;
 const RIM_DYE = 'tangerine';
-const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH));
+const ringOf = (r: number): number => Math.max(GLOW_LEAST, Math.min(r * GLOW_SPAN, RING_WIDTH * lensUnit));
 
 /** Matter's colour by what it has left (A2, "wood more than ash"): fresh, then gold, red, and ash. From the site's dyes. */
-const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
+export const RAMP: readonly { p: number; name: Parameters<typeof dye>[1] }[] = [
   { p: 1, name: 'light-blue' },
   { p: 0.8, name: 'white' },
   { p: 0.6, name: 'daffodil' },
@@ -303,6 +307,8 @@ export type CyclicalState = {
 /** See `CyclicalState.root`. */
 export type Root = {
   sandbox: Sandbox;
+  /** The share of the way the camera eases a step; unset, `ZOOM.ease`. OMEGA steps the web every frame and eases half as far each time. */
+  ease?: number;
   /** The camera as drawn, and where it is easing to. */
   cam: Cam;
   camTo: Cam;
@@ -1205,7 +1211,7 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
       const x0 = fold((rails.holeX[k] - cam.x) * ss + w / 2, pw);
       const y0 = fold((rails.holeY[k] - cam.y) * ss + h / 2, ph);
       for (let cy = y0 - ph * Math.ceil(ring / ph); cy < h + ring; cy += ph) {
-        for (let cx = x0 - pw * Math.ceil(ring / pw); cx < w + ring; cx += pw) bendSky(out, w, h, cx, cy, ring);
+        for (let cx = x0 - pw * Math.ceil(ring / pw); cx < w + ring; cx += pw) bendSky(out, w, h, cx, cy, ring, lensUnit);
       }
     }
   }
@@ -1243,7 +1249,14 @@ function drawSmall(state: CyclicalState, small: Small, cycle: Cycle & HolePlaces
   }
 }
 
+/**
+ * ONE LOOK (Luke, 2026-12-12): a black hole bends the sky the one way UNSEEN's GRID 4 does, whatever the GRID. The lens's sizes
+ * (`lensing.ts`) are set in cells; this is how many of the GRID's cells make one of GRID 4's, so a finer GRID does not shrink the bend
+ * or send a great hole through `bendRim` where GRID 4 uses `bendSky`.
+ */
+let lensUnit = 1;
 export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, values?: Values): void {
+  if (values) lensUnit = 4 / Math.max(1, num(values, 'cell', 4));
   // The realm's pulse is read once for the frame, so it lands on the same frame in every pane. Under reduced motion there is
   // none (coordinator-1206): the one still frame (`env.still`) would otherwise keep a pulse caught in it until the next knob.
   // It stays on the real clock whatever SANDBOX's time does (coordinator-1206: no flicker sixty times a minute at x1M).
@@ -1316,7 +1329,7 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
 function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number): void {
   const tones = GOO_TONES.length;
   const span = ringOf(r);
-  const warm = r > BIGGEST_DISC && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
+  const warm = r > BIGGEST_DISC * lensUnit && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
   const out = r + span;
   const x0 = Math.max(0, Math.floor(cx - out));
   const x1 = Math.min(w - 1, Math.ceil(cx + out));
@@ -1745,7 +1758,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (sigma < 1) {
     drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;
-    if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm);
+    // (COSMOLOGY's pinch: where the small universe shows each old hole, and the clock, `drawEnding`'s `SmallView`.)
+    if (DARK.look !== 'goo') drawEnding(pixels, w, h, rails.f, palette, state.ground, next?.cycle ?? null, calm, { s: viewOf(w, h).s * sigma * cam.z, cx: cam.x, cy: cam.y, clock: momentOf(state) / Math.max(1, speed) });
     else if (rails.f >= DISSOLVE_FROM && next !== null) {
       if (state.other.length !== w * h) state.other = new Uint32Array(w * h);
       const other = state.other;
@@ -1802,14 +1816,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   let rimLeft = RIM.budget * w * h;
   for (const k of lensed) {
     const r = discOf(rails.holeMass[k], s, h);
-    const great = r > BIGGEST_DISC;
+    const great = r > BIGGEST_DISC * lensUnit;
     if (great && (RIM.bend === null || rimLeft <= 0)) continue;
     const ring = r * RING;
-    const reach = great ? r + lensReach(Infinity) : ring;
+    const reach = great ? r + lensReach(Infinity, lensUnit) : ring;
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) {
       for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) {
-        if (!great) bendSky(pixels, w, h, cx, cy, ring);
-        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r);
+        if (!great) bendSky(pixels, w, h, cx, cy, ring, lensUnit);
+        else if (RIM.bend !== null && rimLeft > 0) rimLeft -= RIM.bend(pixels, w, h, cx, cy, r, undefined, lensUnit);
       }
     }
   }
@@ -1841,7 +1855,7 @@ export const UNIVERSE_LY = 93e9;
 
 const HOME_DOTS = new WeakMap<object, number>();
 /** The matter dot that started nearest the universe's middle: home's own, in every cycle at every DETAIL (the cycle's dots are the web's). */
-function homeDotOf(cycle: Cycle): number {
+export function homeDotOf(cycle: Cycle): number {
   const kept = HOME_DOTS.get(cycle);
   if (kept !== undefined) return kept;
   const m = cycle.matter;
@@ -1993,7 +2007,8 @@ function heatUp(root: Root, real: number): void {
 
 /** The camera eased toward where it was sent (`camTo`): a share of the way each step, the zoom on its logarithm. */
 function easeCam(root: Root): void {
-  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ZOOM.ease);
+  const ease = root.ease ?? ZOOM.ease;
+  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ease);
   const c = root.cam;
   // (Where it is sent is read from the same galaxy it is, whoever sent it: `focusOn` changes the two together.)
   const t = (root.camTo.lift ?? 0) === (c.lift ?? 0) ? root.camTo : (root.camTo = { ...root.camTo, lift: c.lift });
@@ -2006,9 +2021,9 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  const z = Math.exp(lz + (lt - lz) * ZOOM.ease);
+  const z = Math.exp(lz + (lt - lz) * ease);
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
-  const k = Math.abs(lt - lz) < 1e-3 ? ZOOM.ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
+  const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
 }
 
@@ -2071,6 +2086,8 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
     was.x = p.x;
     was.y = p.y;
     was.far += Math.hypot(dx, dy);
+    // MAP INTUITIVE N2: the map moved by hand: no galaxy clicked to any more.
+    if (was.far > GRIP.click) forgetGo(root);
     if (was.poke !== null && was.far > GRIP.click) {
       const made = was.poke;
       root.pokes = root.pokes.filter((poke) => poke !== made);
@@ -2082,6 +2099,8 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
   if (was !== null) {
     root.drag = null;
     if (env.still !== true && was.far > GRIP.click) root.glide = { vx: was.vx, vy: was.vy };
+    // MAP INTUITIVE N2: a quick click on a galaxy glides to it (or, again, goes in): `click-go.ts`, `goStep`.
+    goRelease(root, CYCLICAL_CLOCK.now(), was.far);
   }
   const on = root.glide;
   if (on === null) return;
@@ -2098,6 +2117,40 @@ export function dragCyclical(state: CyclicalState, env: EngineEnv): void {
 export function letWebGo(state: CyclicalState): void {
   state.root.drag = null;
   state.root.glide = null;
+  forgetGo(state.root);
+}
+
+/**
+ * MAP INTUITIVE N2: the galaxy a click at a cell means (`click-go.ts`): the one the hover names (its drawn oval, from the smudge
+ * rung), or, further out where each is a dot, one within `GO.still` cells; -1: none.
+ */
+export function goDotAt(state: CyclicalState, x: number, y: number, env: EngineEnv): number {
+  if (panesShown(state) !== 1 || state.root.sandbox.on) return -1;
+  const named = hoverDot(state, x, y, env);
+  if (named >= 0) return named;
+  return viewAt(env.w, env.h, state.root.cam).z < ZOOM.smudgeFrom ? dotUnder(state, x, y, env, GO.still) : -1;
+}
+
+/**
+ * MAP INTUITIVE N2, each step: the map sent after the galaxy a click chose (it moves on its thread), to the middle, at least
+ * `GO.zoom` close; going in, to the deepest zoom (`dive.ts` dives once it is there). The camera's own ease is the glide.
+ */
+function goStep(state: CyclicalState, env: EngineEnv): void {
+  const root = state.root;
+  const go = goOf(root);
+  if (!go.gliding && !go.inward) return;
+  if (go.to < 0 || go.to >= state.cycle.matter.n || state.rails.matterIn[go.to] === 1 || panesShown(state) !== 1) {
+    forgetGo(root);
+    return;
+  }
+  const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
+  root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
+  root.roamed = true;
+  if (env.still === true) root.cam = { ...root.camTo };
+  const c = root.cam;
+  const t = root.camTo;
+  const per = Math.max(env.w / W, env.h / H) * t.z;
+  if (go.gliding && Math.abs(Math.log(c.z / t.z)) < 0.01 && Math.hypot(nearOn(t.x - c.x, W), nearOn(t.y - c.y, H)) * per < 0.5) go.gliding = false;
 }
 
 /**
@@ -2110,7 +2163,14 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
   const p = env.pointer;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
   dragCyclical(state, env);
-  if (k === 1 && p !== null && p.down && mode === 'friction') {
+  // MAP INTUITIVE N2: a press on a galaxy burns (or drops its hole) only once it is held past a click.
+  const held = p !== null && p.down ? goHeld(root, real, root.drag?.far ?? 0) : null;
+  if (held === 'due') {
+    const pending = goOf(root).pending;
+    if (pending !== null) pressNow(state, pending.x, pending.y, values, env);
+  }
+  goStep(state, env);
+  if (k === 1 && p !== null && p.down && mode === 'friction' && held !== 'wait') {
     const v = viewAt(env.w, env.h, root.cam);
     // (Dragging the calm web, the way the hand came lies under it no more: only what it holds burns.)
     if (root.sandbox.on) for (const point of env.trail ?? []) stir(root, v, point.x, point.y, real);
@@ -2122,6 +2182,8 @@ function steer(state: CyclicalState, values: Values, env: EngineEnv, k: number):
 
 /** The camera sent `by` times closer (or further) about a cell, keeping the place under it where it is. */
 function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: number, anchor: { x: number; y: number } | null = null, most: number = ZOOM.most): void {
+  // MAP INTUITIVE N2: a roll or a key takes over from a click's glide.
+  stopGo(root);
   const base = Math.max(env.w / W, env.h / H);
   const t = root.camTo;
   // (Nearer already than the wheel goes, a galaxy going by, it is not sent back out by a roll in.)
@@ -2144,6 +2206,12 @@ function zoomAbout(root: Root, env: EngineEnv, by: number, px: number, py: numbe
  * whole roll, until the pointer moves more than `AIM.moved` cells or the roll stops for `AIM.hold` ms.
  */
 export const AIM = { reach: 2, moved: 2, hold: 1000 };
+/**
+ * How far from the middle the + key takes a galaxy (cells): any on the screen (to its corners), the nearest the middle. At half a screen, once the
+ * view had come down past the galaxies over a deep one, the few left could all be farther: the key only pointed at one (Luke,
+ * 2026-12-12: "points to another nearby galaxy"; coordinator-1211: the key "never dives").
+ */
+export const keyReach = (env: { readonly w: number; readonly h: number }): number => Math.hypot(env.w, env.h) / 2;
 function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, start: boolean): { x: number; y: number } | null {
   const root = state.root;
   const rails = state.rails;
@@ -2273,7 +2341,18 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
     zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'));
   }
-  else if (action === 'zoom-in') zoomAbout(root, env, ZOOM.step, mid.x, mid.y);
+  else if (action === 'zoom-in') {
+    // The + key has nothing to aim with: from the smudge rung it goes to the galaxy its dive takes (the nearest the middle,
+    // `dotFor`), its zoom read from that galaxy and the galaxy held where it is drawn (as the wheel's aim holds one), so the
+    // deepest zoom it reaches is that galaxy's own and the next press dives. Zoomed about the middle from the web's height, it
+    // reached 48 over a deep galaxy still at 9 of its own, the one first nearest having slid away, and that press fell back
+    // there (coordinator-1211, 2026-12-12: the key "never dives").
+    const middle = viewAt(env.w, env.h, root.cam).z >= ZOOM.smudgeFrom ? dotUnder(state, mid.x, mid.y, env, keyReach(env), true) : -1;
+    if (middle >= 0 && focusDot(state, middle)) {
+      const at = dotAt(state, middle, env, root.camTo);
+      zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] });
+    } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y);
+  }
   else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y);
   else if (action === 'left') step(-0.1, 0);
   else if (action === 'right') step(0.1, 0);
@@ -2294,11 +2373,25 @@ export function pressCyclical(state: CyclicalState, x: number, y: number, values
   const root = state.root;
   if (panesShown(state) !== 1) return;
   const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
-  const view = viewAt(env.w, env.h, root.cam);
   const real = CYCLICAL_CLOCK.now();
   // The hand takes hold of the web (and a gliding one stops under it).
   root.glide = null;
   root.drag = !root.sandbox.on || mode === 'look' ? { x, y, vx: 0, vy: 0, far: 0, poke: null } : null;
+  // MAP INTUITIVE N2: on a galaxy, nothing yet: a quick click glides to it, a hold presses (`steer`).
+  const dot = root.drag === null ? -1 : pressedDot(root, x, y, goDotAt(state, x, y, env));
+  if (dot >= 0) {
+    goPress(root, real, x, y, dot);
+    return;
+  }
+  pressNow(state, x, y, values, env);
+}
+
+/** POINTER's press itself (or SANDBOX's tool) at a cell: BLACK HOLE drops one, FRICTION burns. */
+function pressNow(state: CyclicalState, x: number, y: number, values: Values, env: EngineEnv): void {
+  const root = state.root;
+  const mode = root.sandbox.on ? root.sandbox.tool : pointerOf(values);
+  const view = viewAt(env.w, env.h, root.cam);
+  const real = CYCLICAL_CLOCK.now();
   if (mode === 'hole') {
     const at = cellToUniverse(lowView(env.w, env.h, view), x, y);
     const poke: Poke = { kind: 'hole', x: at.x, y: at.y, at: real };
@@ -2352,8 +2445,43 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
+  // MAP INTUITIVE N1: HOME's hover says so first.
+  // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
+  const seed = galaxySeed(state.u, state.n, q, dot);
+  const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}`;
+}
+
+/**
+ * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
+ * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
+ * goes by its cosmos hole; any other heart by a seeded lock of its own in the same window. HOME's is always whole; a dwarf has none.
+ * `heartSeedOf`: whose seed a galaxy's heart is and when it is complete (null for a dwarf); C8's phase layer reads it too.
+ */
+export function heartSeedOf(state: CyclicalState, dot: number): { id: number; born: number } | null {
+  const cycle = state.cycle;
+  const q = cycle.matter;
+  const places = placesOf(cycle);
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  if (KIND_IDS[places.kind[patch]] === 'dwarf') return null;
+  const seat = places.seat[patch];
+  const id = seat >= 0 ? cycle.holes[seat].id : galaxySeed(state.u, state.n, q, dot);
+  return { id, born: seat >= 0 ? cycle.holes[seat].born : heartBornOf(id, cycle.n) };
+}
+
+function heartLine(state: CyclicalState, dot: number, home: boolean): string {
   const heart = heartSunsOf(state, dot);
-  return `GALAXY · ${kind} · ${place}${stage} · ${heart > 0 ? `HEART ${heartWords(heart)}` : 'NO HEART'}`;
+  if (home) return `HEART ${heartWords(heart)}`;
+  const own = heartSeedOf(state, dot);
+  if (own === null) return 'NO HEART';
+  const { id, born } = own;
+  const cycle = state.cycle;
+  const f = state.rails.f;
+  const stage = seedStage(f, born, id, cycle.n);
+  if (stage === 'none') return 'NO HEART YET';
+  const suns = shownSuns(f, born, id, cycle.n, heart);
+  if (stage === 'rush') return `HEAVY SEED ${heartWords(seedSuns(id, cycle.n))}`;
+  return suns > 0 ? `HEART ${heartWords(suns)}` : 'NO HEART';
 }
 
 export function probeCyclical(state: CyclicalState, x: number, y: number, env: EngineEnv): string | null {
@@ -2396,7 +2524,17 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
         : (counted < list.length && list[counted] - t < KNOT.near) || (counted > 0 && t - list[counted - 1] < KNOT.near)
           ? 'SWALLOWING'
           : 'QUIET';
-    return `BLACK HOLE · ${sunsOf(rails.holeMass[best])} · ${doing}`;
+    // C6: never its full mass in the frame it appears: its seed, growing by f 0.30 to what the rails hold.
+    const hole = cycle.holes[best];
+    const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
+    const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}`;
+  }
+  // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
+  for (let k = 0; k < cycle.holes.length; k += 1) {
+    const hole = cycle.holes[k];
+    if (rails.holeMass[k] > 0 || seedStage(rails.f, hole.born, hole.id, cycle.n) !== 'rush') continue;
+    if (cells(rails.holeX[k], rails.holeY[k]) <= 2.5) return `THE WELL · GAS RUSHING IN · HEAVY SEED ${heartWords(seedSuns(hole.id, cycle.n))}`;
   }
   // From the smudge rung a galaxy under the pointer is named (OMEGA-STRUCTURE part 7): its kind, its place in the web, how it
   // burns and its heart.

@@ -16,7 +16,8 @@ import type { Values } from '../knobs';
  */
 
 export type Row =
-  | { type: 'range'; key: string; label: string; help: string; when?: (values: Values) => boolean }
+  /** `ends`: the words the value reads at the knob's lowest and highest (SKY: SPARSE and RICH); between them it is the number. */
+  | { type: 'range'; key: string; label: string; help: string; ends?: readonly [string, string]; when?: (values: Values) => boolean }
   | { type: 'choice'; key: string; label: string; help: string; names?: Readonly<Record<string, string>>; stack?: true; when?: (values: Values) => boolean }
   | { type: 'switch'; key: string; label: string; help: string; when?: (values: Values) => boolean }
   | { type: 'actions'; items: readonly { id: string; label: string; help: string }[] };
@@ -58,7 +59,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'ITS LIFE',
             rows: [
               { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
-              { type: 'choice', key: 'pbh', label: 'FIRST HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'How many black holes the first moments make and how much they differ. More: an earlier, clumpier web.' },
+              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'How many black holes each universe hands to the next, and how much they differ. More: more pulsing areas at the bounce, more wells, a clumpier web.' },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
             ],
@@ -91,11 +92,12 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             ],
           },
           {
-            // LIVING SKY (coordinator-1211, Luke 2026-12-11): ONE SKY dial, SPARSE to RICH, will replace NEBULAE, FAR STARS and STAR SYSTEMS
-            // (the last is in STARS AND PLANETS above). It is one row here; the three stay, their keys unchanged, until it lands.
+            // LIVING SKY (coordinator-1211, Luke 2026-12-11): ONE SKY dial, SPARSE to RICH, will replace FAR STARS and STAR SYSTEMS
+            // (the last is in STARS AND PLANETS above); they stay, their keys unchanged, until it lands. NEBULAE is gone: the clouds
+            // come from the place.
             label: 'THE SKY BEHIND',
             rows: [
-              { type: 'range', key: 'nebulae', label: 'NEBULAE', help: 'Great faint clouds of colour among the stars. Higher is thicker, 0 is none.' },
+              { type: 'range', key: 'sky', label: 'SKY', ends: ['SPARSE', 'RICH'], help: 'How much sky there is, from sparse (left) to rich (right): far stars, gas, clouds and suns. It moves nothing.' },
               { type: 'range', key: 'stars', label: 'FAR STARS', help: 'How many faint stars fill the sky behind.' },
               { type: 'range', key: 'galaxy', label: 'MILKY WAY', help: 'The band of stars round the sky, far galaxies and stars in their colours. 0 hides it.' },
               { type: 'range', key: 'glow', label: 'SUN GLOW', help: 'How far each sun’s light spreads round it.' },
@@ -172,9 +174,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
 
 /** The top bar's own keys and what the foot says for them. */
 export const BAR_HELP = {
-  unseen: 'The look of the dark-matter film: OMEGA in its own colours on the site’s dark ground.',
-  classic: 'OMEGA as it came before: matched to the site’s colours, detail left to the computer.',
-  theme: 'Matches OMEGA to the site’s theme: its colours, light and mood, following the theme when it changes.',
+  theme: 'Matches every background to the site’s theme: colours, light and mood. The same switch as in PREFERENCES.',
   reset: 'Every setting back to how OMEGA comes. Locked settings and THEME stay as they are.',
   save: 'Keeps every setting as it is now in your list, to come back to. It is named SETTING and its number.',
   saved: 'Your saved settings: press one to put it on; its pencil names it, colours its words or deletes it.',
@@ -182,7 +182,7 @@ export const BAR_HELP = {
   sandbox: 'The time is yours: pause, speed up, drag along the cycle. The windows step aside; ESC brings them back.',
   photo: 'Save a picture of the sky as it is now, without the windows, to your downloads. Nothing is sent anywhere.',
   ghost: 'Records your pointer for ten seconds, then loops it while your own is still, so the sky is still played with.',
-  morph: 'Slides every setting from where it is to the look named beside it. Locked settings stay.',
+  morph: 'Slides every setting from where it is to the default. Locked settings stay.',
   hint: 'Point at any setting to read what it does here; the keys on the right sway, randomise or lock it.',
 } as const;
 

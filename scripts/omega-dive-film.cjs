@@ -335,8 +335,9 @@ function frame(run, extra = {}) {
     roll: run.rollCount,
     sinceRoll: run.frame - run.lastRoll,
     rung: state.rung,
-    // (Whether the web was stepped this frame: OMEGA steps it every second frame, outside a galaxy. Undefined on older trees.)
-    webStep: typeof state.odd === 'boolean' ? state.rung !== 'galaxy' && state.odd : undefined,
+    // (Whether the web was stepped this frame: OMEGA steps it every frame outside a galaxy since GRAND part 4 (`WEB_EASE` there),
+    // every second frame before. Undefined on older trees still.)
+    webStep: typeof state.odd === 'boolean' ? state.rung !== 'galaxy' && (O.WEB_EASE !== undefined || state.odd) : undefined,
     fade: state.fade,
     web: seen.web,
     galaxy: seen.galaxy,

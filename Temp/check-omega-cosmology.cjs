@@ -1,0 +1,146 @@
+/**
+ * CYCLICAL OMEGA's cosmology, C1: the map and the clock (`app/lib/backdrops/cyclical/cosmology.ts`; thinkers/OMEGA-STRUCTURE/
+ * COSMOLOGY.md; Luke, 2026-12-12: "Slow opening", "Your diagram's"). Pure: nothing drawn.
+ *
+ * Held here:
+ *   1. the age never falls, meets every anchor (1,000 years at f 0.02, 380,000 at 0.08, 10 million at 0.20, 50 million at
+ *      0.25), is continuous at every join, and stands still from POINT B;
+ *   2. `fOfYears` undoes `yearsAt` to 1e-9 over 10,000 points;
+ *   3. from dawn on it is OMEGA's own clock: for 2,000 ignitions (all at or after `IGNITE.from`) the years between two moments
+ *      are `fate.ts`'s, to the year; the slow clock ends exactly where the first sun can light;
+ *   4. `rateAt` is the slope (14 years a second at the bounce of an hour's cycle);
+ *   5. the acts cover the cycle in order, his diagram's names, no line over 64 characters;
+ *   6. C2, the naming line: an act's line is said once as it begins while the page watches (`lineAt`), never on a reload, a
+ *      scrub or a step back, and across the turn the bounce's; the readout's title names the act (not the old phase word) and
+ *      its clock line carries the age; SANDBOX's strip is the ten acts end to end.
+ *
+ * Compiled fresh on every run:
+ *   npx tsc app/lib/backdrops/cyclical/cosmology.ts app/lib/backdrops/cyclical/rails.ts app/lib/backdrops/cyclical/readout.ts --outDir Temp/omega-cosmology-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const OUT = process.env.COSMOLOGY_OUT || path.join(__dirname, 'omega-cosmology-out');
+const K = require(path.join(OUT, 'cyclical/cosmology.js'));
+const { YEARS_PER_CYCLE } = require(path.join(OUT, 'cyclical/fate.js'));
+const { IGNITE } = require(path.join(OUT, 'cyclical/rails.js'));
+const { STILL_FROM } = require(path.join(OUT, 'cyclical/cycle.js'));
+
+// 1. The age.
+{
+  let was = -1;
+  for (let k = 0; k <= 100_000; k += 1) {
+    const f = k / 100_000;
+    const y = K.yearsAt(f);
+    assert.ok(y >= was, `the age never falls (at ${f}: ${y} after ${was})`);
+    was = y;
+  }
+  for (const [f, years] of [[0, 0], [0.02, 1_000], [0.08, 380_000], [0.2, 10e6], [0.25, 50e6]]) {
+    assert.ok(Math.abs(K.yearsAt(f) - years) <= years * 1e-9 + 1e-9, `at f ${f} the universe is ${years} years old (${K.yearsAt(f)})`);
+    if (f > 0) assert.ok(Math.abs(K.yearsAt(f - 1e-9) - K.yearsAt(f + 1e-9)) < years * 1e-5, `and it is continuous there (${K.yearsAt(f - 1e-9)} against ${K.yearsAt(f + 1e-9)})`);
+  }
+  assert.equal(K.yearsAt(0.9), K.yearsAt(STILL_FROM), 'from POINT B the clock stands still');
+  assert.ok(Math.abs(K.yearsAt(STILL_FROM) - 60.05e9) < 1e6, `POINT B is 60 billion years in (${K.yearsAt(STILL_FROM)})`);
+}
+
+// 2. Its inverse.
+{
+  let worst = 0;
+  for (let k = 0; k < 10_000; k += 1) {
+    const f = (k / 10_000) * STILL_FROM;
+    worst = Math.max(worst, Math.abs(K.fOfYears(K.yearsAt(f)) - f));
+  }
+  assert.ok(worst < 1e-9, `fOfYears(yearsAt(f)) is f (worst ${worst})`);
+}
+
+// 3. From dawn on, OMEGA's own clock: the years a sun has burned are fate.ts's.
+{
+  assert.equal(K.AGES[K.AGES.length - 1][0], IGNITE.from, 'the slow clock ends where the first sun can light');
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let k = 0; k < 2000; k += 1) {
+    const lit = IGNITE.from + rand() * (STILL_FROM - IGNITE.from);
+    const f = lit + rand() * (STILL_FROM - lit);
+    const fate = (f - lit) * YEARS_PER_CYCLE;
+    assert.ok(Math.abs(K.yearsAt(f) - K.yearsAt(lit) - fate) < 1, `a sun lit at ${lit}, seen at ${f}: ${fate} years, as fate.ts says`);
+  }
+}
+
+// 4. The rate.
+{
+  for (let k = 1; k < 2000; k += 1) {
+    const f = (k / 2000) * STILL_FROM;
+    const d = 1e-7;
+    const slope = (K.yearsAt(f + d) - K.yearsAt(f - d)) / (2 * d);
+    if ([0.02, 0.08, 0.2, 0.25].some((j) => Math.abs(j - f) < 2 * d)) continue;
+    assert.ok(Math.abs(K.rateAt(f) - slope) <= slope * 1e-4 + 1e-6, `the rate at ${f} is the slope (${K.rateAt(f)} against ${slope})`);
+  }
+  const atBounce = K.rateAt(0) / 3600;
+  assert.ok(atBounce > 13 && atBounce < 15, `at the bounce of an hour's cycle, ${atBounce.toFixed(1)} years a second`);
+  assert.equal(K.rateAt(0.3), YEARS_PER_CYCLE, 'after dawn, a cycle a cycle');
+  assert.equal(K.rateAt(0.9), 0, 'from POINT B, none');
+}
+
+// 5. The acts.
+{
+  const want = ['THE BIG BOUNCE', 'INFANT UNIVERSE', 'DISPERSAL', 'THE DARK AGES'];
+  assert.deepEqual(K.ACTS.slice(0, 4).map((a) => a.name), want, "his diagram's names, in order");
+  assert.equal(K.ACTS[0].from, 0, 'the acts start at the bounce');
+  for (let k = 1; k < K.ACTS.length; k += 1) assert.ok(K.ACTS[k].from > K.ACTS[k - 1].from && K.ACTS[k].from < 1, `in order (${K.ACTS[k].id})`);
+  for (const act of K.ACTS) assert.ok(act.line.length <= 64 && act.line.startsWith(act.name), `${act.id}'s line is its own and short (${act.line.length})`);
+  assert.equal(K.actAt(0.01).id, 'infant');
+  assert.equal(K.actAt(0.05).id, 'dispersal');
+  assert.equal(K.actAt(0.999).id, 'pinch');
+  assert.equal(new Set(K.ACTS.map((a) => a.id)).size, K.ACTS.length, 'no act twice');
+  for (const id of ['bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn', 'event-horizon', 'point-b', 'shrink', 'pinch']) assert.ok(K.ACTS.some((a) => a.id === id), `${id} is there`);
+}
+
+// 6. C2, the naming line.
+{
+  const O = require(path.join(OUT, 'cyclical/readout.js'));
+  const { CYCLE_EPOCH } = require(path.join(OUT, 'cyclical/cycle.js'));
+  // Watched at x1 on an hour's cycle, a tick a second, from 54:00 of one cycle round to 30:00 of the next: each act's line
+  // once, in order, as it begins, and nothing else.
+  const said = [];
+  let was = null;
+  for (let s = 54 * 60; s <= 3600 + 30 * 60; s += 1) {
+    const now = { n: 7 + Math.floor(s / 3600), f: (s % 3600) / 3600 };
+    const line = K.lineAt(was, now);
+    if (line !== null) said.push([s, line]);
+    was = now;
+  }
+  const want = ['shrink', 'pinch', 'bounce', 'infant', 'dispersal', 'dark-ages', 'phase-lock', 'dawn'].map((id) => K.ACTS.find((a) => a.id === id));
+  assert.deepEqual(said.map(([, line]) => line), want.map((a) => a.line), `watched through the turn, each act's line once, in order (${said.map(([s]) => s).join(', ')})`);
+  for (const [k, [s]] of said.entries()) {
+    const from = (want[k].from * 3600) % 3600;
+    assert.ok(s % 3600 >= from - 1e-6 && s % 3600 < from + 1, `${want[k].id}'s line the second it begins (at ${s % 3600} s, the act from ${from.toFixed(1)})`);
+  }
+  assert.equal(K.lineAt(null, { n: 7, f: 0.2501 }), null, 'a page opened just after an act began says nothing (a reload)');
+  assert.equal(K.lineAt({ n: 7, f: 0.1 }, { n: 7, f: 0.2501 }), null, 'a scrub across an act says nothing');
+  assert.equal(K.lineAt({ n: 7, f: 0.2499 }, { n: 7, f: 0.2491 }), null, 'a step back says nothing');
+  assert.equal(K.lineAt({ n: 7, f: 0.2499 }, { n: 7, f: 0.2501 }), K.actAt(0.25).line, 'a step over the start: the line');
+  assert.equal(K.lineAt({ n: 7, f: 0.2499 }, { n: 7, f: 0.2499 + K.LINES.jump }), null, `a step of ${K.LINES.jump} of a cycle is a scrub`);
+  assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 8, f: 0.0005 }), K.ACTS[0].line, 'across the turn: the bounce');
+  assert.equal(K.lineAt({ n: 7, f: 0.9995 }, { n: 9, f: 0.0005 }), null, 'a whole cycle skipped: a scrub');
+  assert.deepEqual([K.LINES.shown, K.LINES.fade], [12_000, 500], 'shown 12 seconds, half a second in and out');
+  // The words: the act in the title, the age on the clock line.
+  const at = (f) => O.readoutAt(CYCLE_EPOCH + 30 * 3_600_000 + Math.round(f * 3_600_000), 60, null);
+  for (const act of K.ACTS) {
+    const mid = act.from + 0.0005;
+    assert.ok(at(mid).title.endsWith(` · ${act.name}`), `the title names ${act.id} (${at(mid).title})`);
+  }
+  assert.equal(at(0.9).age, at(0.86).age, 'the age held from POINT B');
+  assert.ok(at(0.5).status.includes(` · ${at(0.5).age} · `), 'the age on the clock line');
+  assert.deepEqual([at(0.03).age, at(0.3333).age, at(0.5123).age], ['AGE 2,690 YEARS', 'AGE 8.4 BILLION YEARS', 'AGE 26.3 BILLION YEARS'], 'the age in words, three figures');
+  assert.equal(K.ageWords(0), '0 YEARS');
+  assert.equal(K.ageWords(1), '1 YEAR');
+  assert.equal(K.ageWords(999_700), '1.0 MILLION YEARS', 'no "1,000,000 YEARS"');
+  assert.equal(K.ageWords(999_700_000), '1.0 BILLION YEARS', 'no "1000.0 MILLION YEARS"');
+  // SANDBOX's strip: the acts end to end.
+  assert.equal(K.ACT_SPANS.length, K.ACTS.length, 'a span an act');
+  assert.equal(K.ACT_SPANS[0].from, 0);
+  assert.equal(K.ACT_SPANS[K.ACT_SPANS.length - 1].to, 1, 'the last to the turn');
+  for (let k = 1; k < K.ACT_SPANS.length; k += 1) assert.equal(K.ACT_SPANS[k].from, K.ACT_SPANS[k - 1].to, `no gap before ${K.ACT_SPANS[k].id}`);
+}
+
+console.log('check-omega-cosmology: OK (C2: each act\'s line once as it begins, none on a reload, a scrub or a step back, the bounce across the turn; the act in the title, the age on the clock line; the strip the ten acts end to end; the age never falls, meets every anchor, continuous, still from POINT B; its inverse; from dawn fate.ts\'s years to the year; the rate its slope, 14 years a second at the bounce; the acts in order, his names, every line short)');

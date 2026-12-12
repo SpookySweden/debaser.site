@@ -132,8 +132,10 @@ if (keep) {
     const [a, b] = spots[n];
     const d = [c.fx + a * c.rx + b * c.ux, c.fy + a * c.ry + b * c.uy, c.fz + a * c.rz + b * c.uz];
     const l = Math.hypot(d[0], d[1], d[2]);
-    const g = { ...g0, x: d[0] / l, y: d[1] / l, z: d[2] / l };
     const depth = 1 / l;
+    // (Each at least 30 cells long, so cells outside its core are near enough to it to be bright when the light is wrong: the
+    // capped sky's own are about 4 cells, all faint edge.)
+    const g = { ...g0, x: d[0] / l, y: d[1] / l, z: d[2] / l, size: Math.max(g0.size, (30 * depth) / c.focal) };
     return { g, x: W / 2 + ((a / l) / depth) * c.focal, y: H / 2 - ((b / l) / depth) * c.focal, long: (g.size * c.focal) / depth };
   });
   let lit = 0;
@@ -148,7 +150,8 @@ if (keep) {
       assert.ok(top(one[i]) <= ink * 0.5 + 2, `dot ${g.dot} at light 0.6: a cell ${top(one[i])} against its ink ${ink}`);
     }
   }
-  assert.ok(lit > 20, 'the ovals drawn: ' + lit + ' (' + placed.length + ' in view)');
+  // (Since LIFT.gone caps the sky at the web's own sizes (Luke's light void, 12-12), the ovals here are about 4 cells long: each placed one must still give a cell outside its core to test.)
+  assert.ok(lit >= placed.length, 'the ovals drawn: ' + lit + ' (' + placed.length + ' in view)');
   console.log('turned round:', placed.length, 'in view, longest', placed.slice(0, 4).map((p) => p.long.toFixed(1)).join(' '), 'oval cells measured', lit, 'over the galaxy', over);
   s.sky = keep;
   s.galaxy.outer.p = outer;

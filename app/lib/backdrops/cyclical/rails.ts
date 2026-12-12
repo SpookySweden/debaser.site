@@ -70,6 +70,15 @@ export const AMP = { base: 3.5 };
  * through (SPEC: "Burning peaks about a third of the way through and then dies down").
  */
 export const IGNITE = { from: 0.25, knot: 0.03, sheet: 0.08, void: 0.3, voidSpread: 0.12 };
+/**
+ * C7, THE SCARS (COSMOLOGY.md; his "each web grows along the last"): from cycle `from` on, the random part of a cycle's ripples
+ * is its own fresh field and the fields of the `ages - 1` cycles before it, weighted `keep ^ age` (the same memory the holes and
+ * the constants of nature have), set back to spread 1 before the one transform: each web shares about 0.65 of its pattern with
+ * the last (half from the fields, the rest from the old holes' bumps, which it always shared: about 0.28 alone). `from` is the first hour of 2026-12-13 at the default hour's count (`CYCLE_EPOCH`), after it went live, so the web
+ * people are in did not change under them (a reader with a shorter cycle has a higher count: theirs changes at their next load).
+ */
+export const SCARS = { from: 192, keep: 0.5, ages: 8 };
+
 /** The bump each black hole puts in the next cycle's ripples: height (in the ripples' own spread) and width. */
 export const BUMP = { height: 2.4, width: 0.018 };
 /** How much small-scale ripple a wide PBH SPREAD adds. */
@@ -113,8 +122,11 @@ const wrapY = (y: number): number => ((y % H) + H) % H;
 const nearX = (d: number): number => d - W * Math.round(d / W);
 const nearY = (d: number): number => d - H * Math.round(d / H);
 
-/** A black hole of one cycle. `qx`, `qy` is where it sits in the ripples; `born` is when it appears (a share of the cycle). */
-export type Hole = { id: number; qx: number; qy: number; mass0: number; born: number; age: number; inherited: boolean };
+/**
+ * A black hole of one cycle. `qx`, `qy` is where it sits in the ripples; `born` is when it appears (a share of the cycle);
+ * `fall`, when what it pulls in starts to fall (its `born` before COSMOLOGY.md C6 moved that earlier: no swallow moved with it).
+ */
+export type Hole = { id: number; qx: number; qy: number; mass0: number; born: number; fall: number; age: number; inherited: boolean };
 
 type Birth = { id: number; x: number; y: number; life: number; mass0: number };
 
@@ -160,13 +172,16 @@ export function holesOf(u: number, n: number, spread: number): Hole[] {
         x += step.dx;
         y += step.dy;
       }
-      const random = seeded(hash(CYCLICAL_SEED, 6, birth.id, n));
+      const draw = seeded(hash(CYCLICAL_SEED, 6, birth.id, n))();
       out.push({
         id: birth.id,
         qx: wrapX(x),
         qy: wrapY(y),
         mass0: birth.mass0 * (1 + age),
-        born: age > 0 ? 0.22 + 0.06 * random() : 0.3 + 0.15 * random(),
+        // A carried hole is complete by 15 to 50 million years (`cosmology.ts`'s clock: f 0.2126 to 0.25), before any sun:
+        // DIRECT collapse, no star phase (COSMOLOGY.md C6). The same draw as before (0.22 + 0.06 x it), so their order holds.
+        born: age > 0 ? 0.2126 + 0.0374 * draw : 0.3 + 0.15 * draw,
+        fall: age > 0 ? 0.22 + 0.06 * draw : 0.3 + 0.15 * draw,
         age,
         inherited: age > 0,
       });
@@ -333,6 +348,18 @@ function makeRipples(u: number, n: number, spread: number, holes: Hole[]): Float
   const im = new Float64Array(count);
   const random = seeded(hash(CYCLICAL_SEED, 4, u, n));
   for (let i = 0; i < count; i += 1) re[i] = gauss(random);
+  if (n >= SCARS.from) {
+    // C7: the fields of the cycles before, each as it was made in its own cycle, fainter with age.
+    let spread2 = 1;
+    for (let age = 1; age < SCARS.ages; age += 1) {
+      const weight = SCARS.keep ** age;
+      const before = seeded(hash(CYCLICAL_SEED, 4, u, n - age));
+      for (let i = 0; i < count; i += 1) re[i] += weight * gauss(before);
+      spread2 += weight * weight;
+    }
+    const back = 1 / Math.sqrt(spread2);
+    for (let i = 0; i < count; i += 1) re[i] *= back;
+  }
   fft2(re, im, GW, GH);
   const smooth = SPECTRUM.smooth / GW;
   for (let iy = 0; iy < GH; iy += 1) {
@@ -640,7 +667,7 @@ export function makeCycle(u: number, n: number, options: CycleOptions = {}): Cyc
   };
   /** When a dot this far from its hole is taken: near ones first, the last just before POINT B. */
   const when = (owner: number, distance: number, from: number, r: number): number => {
-    const start = Math.max(from, holes[owner].born + FALL);
+    const start = Math.max(from, holes[owner].fall + FALL);
     const s = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, distance / spacing), 0.6) * (0.75 + 0.25 * r));
     return start + (LAST_SWALLOW - start) * s;
   };

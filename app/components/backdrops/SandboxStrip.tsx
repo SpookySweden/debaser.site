@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { CYCLE_EPOCH, PHASES } from '../../lib/backdrops/cyclical/cycle';
+import { ACT_SPANS } from '../../lib/backdrops/cyclical/cosmology';
+import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
 import {
   backToNow,
   CALM,
@@ -28,16 +29,19 @@ import {
   watching,
   type Sandbox,
 } from '../../lib/backdrops/cyclical/sandbox';
+import { CRASHES_ACTION } from '../../lib/backdrops/cyclical/crash-log';
+import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction, onBackdropAction } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explainFrom } from '../../lib/ui/explain';
 import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import SceneShelf from './SceneShelf';
+import MapKey from './MapKey';
 
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
  * settings window's [ SANDBOX ] key tucks every window away (HIDE WINDOW's mark, and `html[data-sandbox]` for the rest) and
- * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the seven phases to drag
+ * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the ten acts to drag
  * along, `[ NOW ]`, WATCH THE CYCLE), so is what a press does (the tools), and `[ SCENES ]` opens what you saved
  * (`SceneShelf.tsx`). ESC shuts the scenes, then puts the tool back to LOOK, then leaves; the
  * dock's OS button (which brings the windows back) leaves too. Leaving glides the universe back to the shared moment
@@ -170,6 +174,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
 const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next });
 
 function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
+  const [key, setKey] = useState(false);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
   const length = cycleMs(minutes);
@@ -177,6 +182,7 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
   const speed = speedNow(clock, real);
   const round = watching(clock, real);
   const paused = clock.own && clock.paused;
+  const crashes = useSyncExternalStore(subscribeToMarks, marksNow, () => null)?.mode ?? 'smart';
   const cells = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   // How much of the window's foot the strip takes, for the EDIT card to stop above (`.omega-inspect`, globals.css): it grows
@@ -196,9 +202,9 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
   const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = cells.current?.getBoundingClientRect();
     if (box === undefined || box.width <= 0) return;
-    const across = Math.max(0, Math.min(PHASES.length - 1e-6, ((event.clientX - box.left) / box.width) * PHASES.length));
-    const phase = PHASES[Math.floor(across)];
-    const at = phase.from + (phase.to - phase.from) * (across - Math.floor(across));
+    const across = Math.max(0, Math.min(ACT_SPANS.length - 1e-6, ((event.clientX - box.left) / box.width) * ACT_SPANS.length));
+    const act = ACT_SPANS[Math.floor(across)];
+    const at = act.from + (act.to - act.from) * (across - Math.floor(across));
     const now = sandboxNow();
     change({ clock: scrubTo(now.clock, Date.now(), momentAt(now.clock, Date.now(), minutes, at)) });
   };
@@ -211,6 +217,9 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={() => fireBackdropAction('cyclical', REWIND_ACTION)} data-sandbox-key="rewind" data-explain={`INSIDE A GALAXY, TAKES WHAT YOU ADDED BACK ${REWIND_S} SECONDS, UP TO TWO MINUTES: CRASHES AND MERGES UNDONE`}>
           [ &lt; ]
+        </button>
+        <button type="button" className={crashes === 'off' ? PLATE_ON_BLACK : PLATE_ON_BLACK_PRESSED} onClick={() => fireBackdropAction('cyclical', CRASHES_ACTION)} data-sandbox-key="crashes" data-explain="INSIDE A GALAXY, MARKS WHERE BODIES WILL CRASH (RED) AND DID (PURPLE): SMART SHOWS MORE WHERE IT IS EMPTY AND LESS IN THE CROWDED CORE, ALL SHOWS EVERY ONE, OFF NONE">
+          [ X ] {crashes.toUpperCase()}
         </button>
         {SPEEDS.map((each, i) => (
           <button
@@ -258,11 +267,15 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         <button type="button" className={shelf ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => onShelf(!shelf)} aria-expanded={shelf} data-sandbox-key="scenes" data-explain="SAVES THE UNIVERSE AS IT IS NOW UNDER A NAME, AND BRINGS BACK THE ONES YOU SAVED BEFORE">
           [ SCENES ]
         </button>
+        <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE RINGS">
+          [ KEY ]
+        </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave" data-explain="CLOSES SANDBOX: THE UNIVERSE GLIDES BACK TO THE SHARED MOMENT AND YOUR WINDOWS COME BACK">
           [ LEAVE ]
         </button>
       </div>
       {shelf && <SceneShelf />}
+      {key && <MapKey />}
       <div
         ref={cells}
         className="sandbox-cycle"
@@ -275,12 +288,13 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event);
         }}
       >
-        {PHASES.map((phase) => {
-          const here = f >= phase.from && f < phase.to;
+        {/* COSMOLOGY.md C2: cut by his acts (ten), each the same width whatever its length, as the phases were. */}
+        {ACT_SPANS.map((act) => {
+          const here = f >= act.from && f < act.to;
           return (
-            <span key={phase.id} className={here ? 'sandbox-phase sandbox-phase-here' : 'sandbox-phase'} data-sandbox-phase={phase.id}>
-              {phase.word}
-              {here && <span className="sandbox-mark" style={{ width: `${((f - phase.from) / (phase.to - phase.from)) * 100}%` }} />}
+            <span key={act.id} className={here ? 'sandbox-phase sandbox-phase-here' : 'sandbox-phase'} data-sandbox-phase={act.id}>
+              {act.name}
+              {here && <span className="sandbox-mark" style={{ width: `${((f - act.from) / (act.to - act.from)) * 100}%` }} />}
             </span>
           );
         })}

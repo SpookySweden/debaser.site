@@ -183,6 +183,29 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   opacity: 0.6;
 }
 
+/* The naming line (COSMOLOGY.md C2): an act's line, said once as it begins, in the label's ink under its title for 12 seconds,
+   coming and going over half a second (opacity only); under reduced motion it is simply there and then gone. */
+@media (prefers-reduced-motion: no-preference) {
+  .cyclical-line {
+    animation: cyclical-line 12s linear forwards;
+  }
+}
+
+@keyframes cyclical-line {
+  0% {
+    opacity: 0;
+  }
+  4.2% {
+    opacity: 1;
+  }
+  95.8% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
 .cyclical-readout-pane {
   left: calc(var(--pane) * 100% + var(--spacing) * 3);
@@ -199,6 +222,46 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   white-space: pre;
   color: var(--color-ink-bar);
   text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+/* CRASH MARKS (CyclicalMarks.tsx, TURNS-AND-CRASHES X1): a thin x where a crash will happen (red) or happened (purple), in the
+   site's own dyes, over the sky; only the mark itself takes the pointer, so the sky under it still answers. */
+.crash-marks {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.crash-mark {
+  position: absolute;
+  width: calc(var(--spacing) * 4);
+  height: calc(var(--spacing) * 4);
+  margin: calc(var(--spacing) * -2) 0 0 calc(var(--spacing) * -2);
+  text-align: center;
+  line-height: calc(var(--spacing) * 4);
+  font-weight: 100;
+  cursor: pointer;
+  pointer-events: auto;
+  text-shadow: var(--border-width-line) var(--border-width-line) 0 var(--dye-black);
+}
+
+.crash-mark-soon {
+  color: var(--dye-light-red);
+}
+
+.crash-mark-past {
+  color: var(--dye-orchid);
+}
+
+.crash-mark-words {
+  position: absolute;
+  left: calc(var(--spacing) * 4);
+  top: 0;
+  white-space: pre;
+  text-align: left;
+  line-height: normal;
+  color: var(--color-ink-bar);
 }
 
 /* SANDBOX (SandboxStrip.tsx, SPEC-starfield-3 push 1): every window tucked away, as the gate does (LoadingGate.tsx), with HIDE

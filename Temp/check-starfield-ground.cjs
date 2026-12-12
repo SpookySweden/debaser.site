@@ -122,6 +122,10 @@ function claims(root) {
   };
 
   /* ---------------------------------------------------------------- the far ground runs off into haze */
+  // (SURFACE SKY, 2026-12-12: the sky from below goes by each world's own depth of air, a thin one darker; the haze is
+  // measured against a deep sky, as it was made, and the thin skies are check-starfield-terrain's COVER and NIGHT.)
+  const SC = T.SKYCOVER;
+  if (SC) SC.depth = 1;
   const plain = load0(root);
   ok(plain !== null, `the haze can be switched off in a copy (farHaze in globe.js)`);
   for (const kind of ['temperate', 'desert', 'airless']) {
@@ -147,6 +151,9 @@ function claims(root) {
   }
 
   /* ---------------------------------------------------------------- what is behind the sky */
+  // (With SURFACE SKY's gate off, the rule as it was: anything behind shows by night. With it on, what shows goes by its
+  // brightness against the sky's (a mark this dark never would): check-starfield-terrain's COVER, NIGHT and AURORA.)
+  if (SC) (SC.on = false), (SC.depth = null);
   {
     const SKY = (pix, ground) => {
       let kept = 0;
@@ -178,6 +185,7 @@ function claims(root) {
     const airless = through(40, worlds.airless, 0, groundOf(worlds.airless));
     ok(airless > 0.98, `an airless world's sky is all of what is behind it, at noon too (${(airless * 100).toFixed(0)}%)`);
   }
+  if (SC) SC.on = true;
 
   /* ---------------------------------------------------------------- its own sun through the air */
   {
@@ -333,6 +341,14 @@ const FAULTS = [
 ];
 
 const green = claims(OUT);
+// AIMED: every planted fault still finds its line, once, in today's globe (a fault whose line was rewritten tests nothing,
+// and only a --mutants run, which the daily runs never make, would say so).
+const globeNow = fs.readFileSync(path.join(OUT, 'backdrops', 'starfieldplus', 'terrain', 'globe.js'), 'utf8');
+for (const [name, from] of FAULTS) {
+  const found = typeof from === 'string' ? globeNow.split(from).length - 1 : (globeNow.match(new RegExp(from.source, 'g')) ?? []).length;
+  if (found === 1) green.count += 1;
+  else green.failed.push(`AIMED: the fault "${name}" finds its line in globe.js once (found ${found})`);
+}
 for (const what of green.failed) console.log(`  RED ${what}`);
 assert.equal(green.failed.length, 0, `check-starfield-ground: ${green.failed.length} of ${green.count} failed`);
 console.log(`check-starfield-ground: ${green.count} claims held`);

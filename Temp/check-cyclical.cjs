@@ -369,7 +369,7 @@ S.AUTO.on = false;
   assert.equal(values.minutes, 60, 'CYCLE comes as an hour (his "About an hour")');
   const cycleKnob = D.CYCLICAL_DEF.knobs.find((knob) => knob.key === 'minutes');
   assert.ok(cycleKnob.min === C.CYCLE_MINUTES.least && cycleKnob.max === C.CYCLE_MINUTES.most, 'CYCLE runs over the clock\'s own range');
-  assert.equal(values.detail, 'auto', 'DETAIL comes as AUTO');
+  assert.equal(values.detail, 'high', 'DETAIL comes as HIGH (ONE LOOK, 2026-12-12: the one default; AUTO is still a choice)');
 
   const PHASE_MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88 };
   const shots = {};
@@ -564,31 +564,35 @@ S.AUTO.on = false;
     assert.ok(differ(fresh, first) < cells * 0.002, `and the next cycle reached through the zoom is the one drawn straight (${differ(fresh, first)} squares apart)`);
   }
 
-  // 10. The corner readout's words (push 3; SPEC "The phase readout"): `CYCLICAL OMEGA · CYCLE n · <phase>` in his words for
-  // every phase, the time into the cycle, `TIME —` from POINT B to the turn, and the three strips as text-cell bars.
+  // 10. The corner readout's words (push 3; SPEC "The phase readout"; COSMOLOGY.md C2 since 2026-12-12): `CYCLICAL OMEGA ·
+  // CYCLE n · <act>` in his words for every act, the time into the cycle, `TIME —` from POINT B to the turn, the universe's age,
+  // and the three strips as text-cell bars.
   {
     const O = require(path.join(OUT, 'cyclical/readout.js'));
     assert.equal(values.readout, 'on', 'READOUT comes on');
     const knob = D.CYCLICAL_DEF.knobs.find((k) => k.key === 'readout');
     assert.deepEqual(knob.options.map((o) => o.value), ['on', 'off'], 'READOUT is ON or OFF');
     const meters = [{ id: 'entropy', value: 37 }, { id: 'potential', value: 100 }, { id: 'friction', value: 4 }, { id: 'cycle', value: 24 }];
-    const WORDS = { open: 'OPEN MOMENT', pbh: 'PRIMORDIAL BLACK HOLES', dark: 'DARK MATTER', friction: 'FRICTION', horizon: 'EVENT HORIZON', pointb: 'POINT B', rescale: 'THAT IS THIS AND THIS IS THAT' };
-    const MOMENTS = { open: 0.01, pbh: 0.05, dark: 0.15, friction: 0.33, horizon: 0.7, pointb: 0.88, rescale: 0.95 };
+    const WORDS = { bounce: 'THE BIG BOUNCE', infant: 'INFANT UNIVERSE', dispersal: 'DISPERSAL', 'dark-ages': 'THE DARK AGES', 'phase-lock': 'PHASE-LOCK', dawn: 'COSMIC DAWN', 'event-horizon': 'EVENT HORIZON', 'point-b': 'POINT B', shrink: 'THAT IS THIS AND THIS IS THAT', pinch: 'THE PINCH' };
+    const MOMENTS = { bounce: 0.002, infant: 0.01, dispersal: 0.05, 'dark-ages': 0.15, 'phase-lock': 0.22, dawn: 0.33, 'event-horizon': 0.7, 'point-b': 0.88, shrink: 0.95, pinch: 0.99 };
     for (const [id, f] of Object.entries(MOMENTS)) {
       const lines = O.readoutAt(base + f * minutes * 60_000, minutes, meters);
-      assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the phase in his words`);
+      assert.equal(lines.title, `CYCLICAL OMEGA · CYCLE 24 · ${WORDS[id]}`, `${id}: the title line names the cycle and the act in his words`);
       const still = f >= C.STILL_FROM;
       assert.equal(lines.clock === 'TIME —', still, `${id}: the clock ${still ? 'stops' : 'runs'} (${lines.clock})`);
     }
     assert.equal(O.readoutAt(base + (19 * 60 + 48) * 1000, minutes, null).clock, 'TIME 19:48', 'the clock is the time into the cycle');
     assert.equal(O.readoutAt(base + (99 * 60 + 5) * 1000, 120, null).clock, 'TIME 1:39:05', 'past the hour it counts hours (CYCLE goes to three)');
-    assert.equal(O.readoutAt(base + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 24 · OPEN MOMENT', 'the cycle counts from the clock');
-    assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · OPEN MOMENT', 'and one more after the turn');
+    assert.equal(O.readoutAt(base + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 24 · THE BIG BOUNCE', 'the cycle counts from the clock');
+    assert.equal(O.readoutAt(base + 60 * 60_000 + 1, 60, null).title, 'CYCLICAL OMEGA · CYCLE 25 · THE BIG BOUNCE', 'and one more after the turn');
     const lines = O.readoutAt(base + 0.33 * minutes * 60_000, minutes, meters);
     assert.deepEqual(lines.strips.map((s) => s.label), ['ENTROPY', 'POTENTIAL', 'FRICTION'], 'the three strips, in the SPEC\'s order');
     // Push 4b (the corner label): five text cells, by their first letters, on the label's second line after the clock.
     assert.deepEqual(lines.strips.map((s) => s.bar), ['■■···', '■■■■■', '·····'], 'each a bar of five text cells, its value of 100 lit');
-    assert.equal(lines.status, `${lines.clock} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, then E, P and F (${lines.status})`);
+    assert.equal(lines.status, `${lines.clock} · ${lines.age} · E ■■··· P ■■■■■ F ·····`, `the label's second line: the clock, the age, then E, P and F (${lines.status})`);
+    assert.equal(O.readoutAt(base + 0.0001 * minutes * 60_000, minutes, null).age, 'AGE 4 YEARS', 'the age a third of a second after the bounce, on the slow clock (whole years, rounded down)');
+    assert.equal(O.readoutAt(base + 0.08 * minutes * 60_000, minutes, null).age, 'AGE 380,000 YEARS', 'the last light at 0.08');
+    assert.equal(O.readoutAt(base + 0.25 * minutes * 60_000, minutes, null).age, 'AGE 50.0 MILLION YEARS', 'the first sun at 0.25');
     assert.ok(O.readoutAt(base, minutes, null).strips.every((s) => s.bar === '·····' && s.value === null), 'before the sky says its numbers, the strips are empty');
     // The engine's own meters feed them: at POINT B ENTROPY is 0 and the strips hold still (the sky holds still).
     const held = [0.86, 0.88, 0.91].map((f) => S.cyclicalMeters(picture(f).state));
@@ -643,7 +647,8 @@ S.AUTO.on = false;
         // The readout places each pane where the sky does.
         const lines = O.readoutAt(now, minutes, null, k, spread === 'step');
         assert.equal(lines.title, `CYCLICAL OMEGA · ${lines.panes[0]}`, `PARALLEL ${k}: the label's title names the main timeline, the first pane (push 4b)`);
-        assert.deepEqual(lines.panes, panes.map((pane) => `CYCLE ${pane.n} · ${C.phaseAt(pane.rails.f).word}`), `PARALLEL ${k} ${spread}: each pane's readout line names its own cycle and phase`);
+        const K = require(path.join(OUT, 'cyclical/cosmology.js'));
+        assert.deepEqual(lines.panes, panes.map((pane) => `CYCLE ${pane.n} · ${K.actAt(pane.rails.f).name}`), `PARALLEL ${k} ${spread}: each pane's readout line names its own cycle and act`);
       }
     }
     assert.deepEqual(O.readoutAt(now, minutes, null).panes, [], 'OFF: no pane lines');

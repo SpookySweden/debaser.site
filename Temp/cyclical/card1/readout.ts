@@ -1,0 +1,212 @@
+import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt, phaseAt } from './cycle';
+import { STAGES, wordsOf } from './fate';
+
+/**
+ * CYCLICAL OMEGA's corner readout, in words (SPEC-starfield-2.md, "The phase readout", Luke's "CYCLICAL OMEGA + phase
+ * readout"): the title line, the clock and the three strips, worked out here so the check reads exactly what the page shows.
+ * Type only: no emblem, mark or glyph (a `cyclical-omega-mark` slot waits for his drawing if he ever wants one).
+ */
+
+/** How many cells a strip has (5 since push 4b, the corner label: Luke's "3b", a small corner label above the windows). */
+export const STRIP_CELLS = 5;
+
+/** The strips, in the SPEC's order: the background's own meters by id (0 to 100, from the sky's thread). */
+export const STRIPS = [
+  { id: 'entropy', label: 'ENTROPY', short: 'E' },
+  { id: 'potential', label: 'POTENTIAL', short: 'P' },
+  { id: 'friction', label: 'FRICTION', short: 'F' },
+] as const;
+
+export type ReadoutLines = {
+  /** `CYCLICAL OMEGA · CYCLE 7 · FRICTION`: the main timeline's (the first pane's, with PARALLEL on). */
+  title: string;
+  /** `TIME 34:12` into the cycle; `TIME —` while the universe holds still (POINT B, and the zoom after it). */
+  clock: string;
+  /** Each strip as a label and a text-cell bar, `■■■··`; empty cells until the sky's thread has said its numbers. */
+  strips: { id: string; label: string; short: string; bar: string; value: number | null }[];
+  /** The label's second line (push 4b): the clock and the three strips by their first letters, `TIME 34:12 · E ■■··· P ■■■·· F ■····`. */
+  status: string;
+  /**
+   * With PARALLEL on (push 4), each pane's own line, `CYCLE 7 · FRICTION`, first pane first. The first pane is the main
+   * timeline, which the label's title already names, so the page draws panes 2 to 4 only, in the sky at their corners.
+   * Empty when PARALLEL is off.
+   */
+  panes: string[];
+};
+
+/** A text-cell bar of `cells`, `value` of 100 lit (the site's own `■` and `·`, as the room visualiser's level meter). */
+export function strip(value: number | null, cells = STRIP_CELLS): string {
+  const lit = value === null ? 0 : Math.min(cells, Math.max(0, Math.round((value / 100) * cells)));
+  return '■'.repeat(lit) + '·'.repeat(cells - lit);
+}
+
+/** Minutes and seconds (hours too past the hour: CYCLE goes to 3 hours). */
+function clockOf(ms: number): string {
+  const all = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(all / 3600);
+  const m = Math.floor((all % 3600) / 60);
+  const s = all % 60;
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
+}
+
+/**
+ * The readout at this real time for a cycle of `minutes`, from the meters the sky last published (`null` before any). The
+ * cycle and its phase come from the real clock, as the sky's own do, so the words never wait on the thread. `panes` and
+ * `inStep`: PARALLEL and SPREAD, placing each pane where the sky does (pane i is i/panes of a cycle ahead, unless in step).
+ */
+export function readoutAt(
+  nowMs: number,
+  minutes: number,
+  meters: readonly { id: string; value: number }[] | null,
+  panes = 1,
+  inStep = false,
+): ReadoutLines {
+  const { n, f } = cycleAt(nowMs, minutes);
+  const phase = phaseAt(f);
+  const length = Math.max(CYCLE_MINUTES.least, Math.min(CYCLE_MINUTES.most, minutes)) * 60_000;
+  const still = f >= STILL_FROM;
+  // From whole milliseconds, not `f` (19:48 times a fraction came out 19:47.999 and read 19:47).
+  const clock = still ? 'TIME —' : `TIME ${clockOf(nowMs - CYCLE_EPOCH - n * length)}`;
+  const strips = STRIPS.map(({ id, label, short }) => {
+    const meter = meters?.find((m) => m.id === id);
+    const value = meter === undefined ? null : meter.value;
+    return { id, label, short, bar: strip(value), value };
+  });
+  return {
+    title: `CYCLICAL OMEGA · CYCLE ${n} · ${phase.word}`,
+    clock,
+    strips,
+    status: `${clock} · ${strips.map((s) => `${s.short} ${s.bar}`).join(' ')}`,
+    panes:
+      panes > 1
+        ? Array.from({ length: panes }, (_, i) => {
+            const pane = cycleAt(nowMs, minutes, inStep ? 0 : i / panes);
+            return `CYCLE ${pane.n} · ${phaseAt(pane.f).word}`;
+          })
+        : [],
+  };
+}
+
+/** The scales the readout names after the phase (push 3), as OMEGA's quiet `scale` reading's value (dive.ts `scaleOf`). */
+export const SCALES = ['COSMOS', 'GALAXY', 'SYSTEM', 'PLANET'] as const;
+
+/**
+ * What OMEGA's quiet readings (dive.ts, push 3) add to the readout: the scale in view, named after the phase in the title; inside
+ * a galaxy that is not home, the dot's own stage in words (`THIS GALAXY · BURNING · 2.1 BILLION YEARS IN`: why it looks as it
+ * does, which is not the shared phase); and the galaxy's time rate for the time scale's line (null: the cosmos's).
+ */
+export function galaxyLines(meters: readonly { id: string; value: number }[]): { scale: string | null; galaxy: string | null; rate: number | null; live: string | null } {
+  const of = (id: string) => meters.find((meter) => meter.id === id)?.value;
+  const scale = of('scale');
+  const stage = of('galaxy-stage');
+  const rate = of('galaxy-rate');
+  const live = of('galaxy-live');
+  const named = stage === undefined ? undefined : STAGES[stage];
+  // CROWD: the grains flying under real gravity, beside the bodies.
+  const grains = Math.round(of('galaxy-grains') ?? 0);
+  const bodies = Math.round(live ?? 0);
+  const counts = [bodies > 0 ? `${bodies} ${bodies === 1 ? 'BODY' : 'BODIES'}` : '', grains > 0 ? `${grains.toLocaleString('en-US')} ${grains === 1 ? 'GRAIN' : 'GRAINS'}` : ''].filter((words) => words !== '');
+  return {
+    scale: scale === undefined ? null : (SCALES[scale] ?? null),
+    galaxy: named === undefined ? null : `THIS GALAXY · ${wordsOf({ stage: named, age: of('galaxy-age') ?? 0, years: of('galaxy-years') ?? 0 })}`,
+    rate: rate === undefined ? null : rate,
+    // Push 4: `[ LIVE ]` with the count, once POWERS has added something for the live gravity to move.
+    live: counts.length === 0 ? null : `[ LIVE ] ${counts.join(' · ')}`,
+  };
+}
+
+/**
+ * The distance line (OMEGA-STRUCTURE part 5, Luke's "3a": a distance readout so you know where you are): one line that says
+ * where you are and how far, in light-years and AU, from quiet readings by id. It knows no engine: whoever publishes the
+ * readings (the cosmos's sim and each galaxy's dive wrapper) fills these ids, and a line missing a reading it needs is not
+ * drawn (`null`), never guessed:
+ *   scale        0 to 3, COSMOS GALAXY SYSTEM PLANET (`SCALES`)
+ *   view-ly      COSMOS: the width of the view, in light-years
+ *   place        COSMOS: the place of the view's middle, 0 VOID, 1 THREAD, 2 KNOT; `knot` its number (the hover label's)
+ *   home-ly      COSMOS: how far home is, in light-years; `home-in-view` above 0 while it is in the view
+ *   kind         inside a galaxy: 0 DWARF, 1 SPIRAL, 2 GIANT
+ *   galaxy-ly    GALAXY: the galaxy's width in light-years; `heart-suns` its heart's mass in suns (0: none)
+ *   heart-ly     SYSTEM and PLANET: light-years from the heart (0: at it; a dwarf's: from the middle); `next-ly` to the next sun
+ *   sun-au       PLANET: AU from its sun
+ */
+export const KINDS = ['DWARF', 'SPIRAL', 'GIANT'] as const;
+export const PLACES = ['VOID', 'THREAD', 'KNOT'] as const;
+
+/** `n` in a unit: one decimal under 10 (`4.0`, `1.9`), whole numbers from 10 (`93`, `12`). */
+function figure(n: number): string {
+  return n < 9.95 ? n.toFixed(1) : String(Math.round(n));
+}
+
+/** Two significant figures with commas, from 1,000 (`26,000`, `6,900`); whole numbers under that (`300`). */
+function grouped(n: number): string {
+  if (n < 1000) return String(Math.round(n));
+  const step = 10 ** (Math.floor(Math.log10(n)) - 1);
+  return (Math.round(n / step) * step).toLocaleString('en-US');
+}
+
+/** A distance in light-years: `300 LY`, `26,000 LY`, `4.0 MILLION LY`, `93 BILLION LY`. */
+export function lyWords(ly: number): string {
+  if (ly >= 1e9) return `${figure(ly / 1e9)} BILLION LY`;
+  if (ly >= 999_500) return `${figure(ly / 1e6)} MILLION LY`;
+  return `${grouped(ly)} LY`;
+}
+
+/** A mass in suns: `900 SUNS`, `400 THOUSAND SUNS`, `4.0 MILLION SUNS`, `1.0 BILLION SUNS`. */
+export function sunsWords(suns: number): string {
+  if (suns >= 1e9) return `${figure(suns / 1e9)} BILLION SUNS`;
+  if (suns >= 1e6) return `${figure(suns / 1e6)} MILLION SUNS`;
+  if (suns >= 1e3) return `${figure(suns / 1e3)} THOUSAND SUNS`;
+  return `${Math.round(suns)} SUNS`;
+}
+
+/** A distance in AU: `0.45 AU`, `1.3 AU`, `26 AU`. */
+export function auWords(au: number): string {
+  return `${au < 1 ? au.toFixed(2) : figure(au)} AU`;
+}
+
+/** The line for the scale in view, or null when a reading it needs has not come. */
+export function whereLine(meters: readonly { id: string; value: number }[]): string | null {
+  const of = (id: string): number | null => {
+    const value = meters.find((meter) => meter.id === id)?.value;
+    return value === undefined || !Number.isFinite(value) ? null : value;
+  };
+  const scale = of('scale');
+  if (scale === null) return null;
+  const kindOf = of('kind');
+  const kind = kindOf === null ? null : (KINDS[kindOf] ?? null);
+  if (scale === 0) {
+    const view = of('view-ly');
+    if (view === null || !(view > 0)) return null;
+    const parts = [`VIEW ${lyWords(view)} ACROSS`];
+    const placeOf = of('place');
+    const place = placeOf === null ? null : (PLACES[placeOf] ?? null);
+    if (place !== null) {
+      const knot = of('knot');
+      parts.push(place === 'VOID' ? 'IN A VOID' : place === 'THREAD' ? 'ON A THREAD' : knot === null ? 'IN A KNOT' : `IN KNOT ${Math.round(knot)}`);
+    }
+    const home = of('home-ly');
+    if ((of('home-in-view') ?? 0) > 0) parts.push('HOME IN VIEW');
+    else if (home !== null) parts.push(`HOME ${lyWords(home)}`);
+    return parts.join(' · ');
+  }
+  if (scale === 1) {
+    const across = of('galaxy-ly');
+    const heart = of('heart-suns');
+    if (kind === null || across === null || heart === null) return null;
+    return `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
+  }
+  if (scale === 2 || scale === 3) {
+    const heart = of('heart-ly');
+    const from = heart === null || kind === null ? null : heart === 0 ? 'AT THE HEART' : `${lyWords(heart)} FROM ${kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'}`;
+    if (scale === 3) {
+      const au = of('sun-au');
+      if (au === null || !(au >= 0)) return null;
+      return from === null ? `${auWords(au)} FROM ITS SUN` : `${auWords(au)} FROM ITS SUN · ${from}`;
+    }
+    if (from === null) return null;
+    const next = of('next-ly');
+    return next === null ? from : `${from} · NEXT SUN ${lyWords(next)}`;
+  }
+  return null;
+}
