@@ -355,11 +355,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
-  a top bar (PICK A LOOK UNSEEN / CLASSIC, THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
+  a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
-  account row as `_saved`, no database change (`cyclical/saved-settings.ts`, `OmegaSaved.tsx`). Looks frozen in `cyclical/looks.ts`; DOT SIZE comes at 4.
-  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in BOTH looks (`check-omega-looks`). Waiting: the SKY dial
-  (LIVING SKY); UNSEEN comes in COLOURS MIX, CLASSIC in RAINBOW (027c8fc1); UNSEEN is not yet the default for new visitors (coordinator's call).
+  account row as `_saved`, no database change (`cyclical/saved-settings.ts`, `OmegaSaved.tsx`). ONE LOOK (2026-12-12, Luke: one default, not two): OMEGA has ONE default, UNSEEN's (DETAIL HIGH, DOT SIZE 4, COLOURS MIX), frozen as `OMEGA_DEFAULT` in
+  `cyclical/looks.ts` and equal to the def's defaults; CLASSIC and the look keys are gone, and a saved list written before it still loads with exactly the values
+  it had (`OMEGA_OLD_SAVED_BASE`, the `_sb` stamp in `store.ts`; no database change). THEME is no look's or default's: one preference, APPLY THEME TO BACKDROPS
+  (PREFERENCES, directly above the themes, on as it comes, synced as `backdropTheme`, `lib/backdrops/theme-pref.ts`), is what every background's [ THEME ] reads
+  and turns; RESET never changes it. A black hole bends the sky UNSEEN's way at every DOT SIZE (the lens sizes scale to GRID 4's, `lensing.ts` `unit`).
+  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`). Waiting: the SKY dial (LIVING SKY).
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36

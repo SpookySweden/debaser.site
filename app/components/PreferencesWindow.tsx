@@ -37,6 +37,7 @@ import { setAutoplayChoice, useAutoplayChoice } from '../lib/profile/use-profile
 const PREFERENCES_ID = 'preferences';
 import { backdropDef } from '../lib/backdrops/registry';
 import { openBackdropWindow } from '../lib/backdrops/store';
+import { applyThemeToBackdrops, setApplyThemeToBackdrops, subscribeToApplyTheme } from '../lib/backdrops/theme-pref';
 import { BACKDROPS, backdropState, setBackdrop, subscribeToBackdrop } from '../lib/ui/backdrop-slot';
 import {
   CONSTITUTIONS,
@@ -233,6 +234,32 @@ function ExplainChoice() {
         </button>
       </p>
     </section>
+  );
+}
+
+/**
+ * APPLY THEME TO BACKDROPS (ONE LOOK, Luke, 2026-12-12: "the themes being on is a separate default setting in preferances above
+ * the themes ... when resetting to default dont turn the theme application back on"): the one switch every background's `[ THEME ]`
+ * reads and writes. On to begin with; saved to the account (`../lib/backdrops/theme-pref.ts`). No RESET touches it.
+ */
+function ApplyThemeChoice() {
+  const on = useSyncExternalStore(subscribeToApplyTheme, applyThemeToBackdrops, () => true);
+  return (
+    <p className="p-2 pb-0" data-preferences-apply-theme={on ? 'on' : 'off'}>
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={() => setApplyThemeToBackdrops(!on)}
+        className={on ? PLATE_PRESSED : PLATE}
+        title="THE BACKGROUNDS WEAR THE SITE'S THEME: ITS COLOURS, LIGHT AND MOOD. OFF: THEY KEEP THEIR OWN"
+        {...explain(
+          on ? 'Turns off the theme on every background: they keep their own colours, light and mood.' : "Puts the site's theme on every background: its colours, light and mood, following the theme when it changes.",
+          'One switch for all the backgrounds, the same as the THEME key in each background’s settings. Resetting a background never changes it. Saved to your account, so it follows you to your other computers.',
+        )}
+      >
+        [ APPLY THEME TO BACKDROPS: {on ? 'ON' : 'OFF'} ]
+      </button>
+    </p>
   );
 }
 
@@ -509,6 +536,9 @@ export default function PreferencesWindow() {
         <div className={TITLE_BAR_INACTIVE}>
           <span>THEME</span>
         </div>
+
+        {/* ONE LOOK (Luke, 2026-12-12): whether the backgrounds wear the theme is one preference, here, directly above the themes. */}
+        <ApplyThemeChoice />
 
         <div className="space-y-1 p-2">
           <ThemeList id={id as ThemeId} />

@@ -2,12 +2,12 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { firstSway, keepingLocks, morphValues, parseValues, partyValues, rolledValue, sameValues, shownValue, withValue, type BackdropDef, type ChoiceKnob, type Knob, type RangeKnob, type Values } from '../../lib/backdrops/knobs';
-import { matchesLook, OMEGA_LOOKS, type OmegaLook } from '../../lib/backdrops/cyclical/looks';
 import type { SavedSetting } from '../../lib/backdrops/cyclical/saved-settings';
 import { BAR_HELP, OMEGA_COLUMNS, type Row } from '../../lib/backdrops/cyclical/settings-sheet';
 import { GHOST_SECONDS, fireBackdropAction, ghostState, serverGhostState, startGhost, stopGhost, subscribeToGhost } from '../../lib/backdrops/runtime';
 import { setBackdropLock, setBackdropSway, setBackdropValues } from '../../lib/backdrops/store';
 import { THEME_KEY } from '../../lib/backdrops/theme';
+import { setApplyThemeToBackdrops } from '../../lib/backdrops/theme-pref';
 import { resetValues } from '../../lib/backdrops/theme-switch';
 import { themeById } from '../../lib/ui/themes';
 import { TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
@@ -285,43 +285,31 @@ function FootKeys({ panel, watched }: { panel: OmegaPanel; watched: Watched | nu
   );
 }
 
-/** MORPH: a slider from the settings as they were when it was first moved to the look named beside it. */
+/** MORPH: a slider from the settings as they were when it was first moved to the default (the one look there is). */
 function Morph({ panel, watch }: { panel: OmegaPanel; watch: Watch }) {
   const { def } = panel;
-  const [target, setTarget] = useState<string>(OMEGA_LOOKS[0].id);
   const [held, setHeld] = useState<{ from: Values; last: Values; t: number } | null>(null);
   const run = held !== null && held.last === panel.values ? held : null;
-  const look = OMEGA_LOOKS.find((each) => each.id === target) ?? OMEGA_LOOKS[0];
   const t = run?.t ?? 0;
   const watched: Watched = { label: 'MORPH TO', help: BAR_HELP.morph, knobs: [] };
   return (
     <Line watched={watched} watch={watch} className="flex items-center gap-1">
-      <button
-        type="button"
-        title="WHICH LOOK TO MORPH TO: PRESS FOR THE OTHER"
-        onClick={() => {
-          setHeld(null);
-          setTarget(OMEGA_LOOKS[(OMEGA_LOOKS.findIndex((each) => each.id === look.id) + 1) % OMEGA_LOOKS.length].id);
-        }}
-        className={KEY}
-        data-backdrop-morph-target={look.id}
-        {...explain('Picks which look the MORPH slider slides towards; each press moves to the other look.', 'Then drag the slider beside it: every unlocked setting slides from where it is to that look.')}
-      >
-        [ TO {look.label} ]
-      </button>
+      <span className="text-label text-ink" data-backdrop-morph-target="default" {...explain('The MORPH slider slides towards the default.', 'Drag the slider beside it: every unlocked setting slides from where it is to the default.')}>
+        TO DEFAULT
+      </span>
       <input
         type="range"
         min={0}
         max={100}
         step={1}
         value={Math.round(t * 100)}
-        aria-label={`Morph to ${look.label}`}
+        aria-label="Morph to the default"
         aria-valuetext={`${Math.round(t * 100)}%`}
         onChange={(event) => {
           const from = run?.from ?? panel.values;
           const part = Number(event.target.value) / 100;
           // `[ THEME ]` stays as the reader has it through a morph: a switch would flip half way and flash the colours.
-          const next = keepingLocks(def, morphValues(def, from, look.values, part), panel.values, [...panel.locks, THEME_KEY]);
+          const next = keepingLocks(def, morphValues(def, from, def.defaults, part), panel.values, [...panel.locks, THEME_KEY]);
           if (sameValues(def, next, panel.values)) setHeld({ from, last: panel.values, t: part });
           else {
             setHeld({ from, last: next, t: part });
@@ -367,7 +355,7 @@ function BarGroup({ label, children, className = '' }: { label: string; children
 }
 
 /**
- * The top bar. PICK A LOOK: UNSEEN and CLASSIC, each filled while the settings still match it (a locked setting is not asked).
+ * The top bar. (ONE LOOK, 2026-12-12: there is one default, so no look keys; DEFAULT, below, is it.)
  * MATCH THE SITE'S COLOURS: the `[ THEME ]` toggle, unchanged in what it does. YOUR SETTINGS: DEFAULT (what RESET was), SAVE and the
  * list of saved settings (OmegaSaved.tsx). SURPRISE ME: PARTY. TAKE CONTROL: SANDBOX and PHOTO.
  */
@@ -382,37 +370,16 @@ function Bar({ panel, theme, watch, active }: { panel: OmegaPanel; theme: string
   const photo = def.actions.find((action) => action.id === 'photo');
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-ink pb-2" data-omega-bar="">
-      <BarGroup label="PICK A LOOK">
-        {OMEGA_LOOKS.map((look) => {
-          const pressed = matchesLook(panel.def, look, panel.values, panel.locks);
-          return (
-            <span key={look.id} onMouseEnter={() => watch(bar(look.label, BAR_HELP[look.id]))} onFocus={() => watch(bar(look.label, BAR_HELP[look.id]))}>
-              <button
-                type="button"
-                aria-pressed={pressed}
-                title={look.tip}
-                // Every setting to the look's frozen values; the settings that are locked stay as they are.
-                onClick={() => setBackdropValues(id, keepingLocks(def, parseValues(def, look.values), panel.values, panel.locks))}
-                className={pressed ? KEY_ON : KEY}
-                data-backdrop-look={look.id}
-                {...explain(`Sets every unlocked setting to the ready-made ${look.label} look.`, look.tip)}
-              >
-                [ {look.label} ]
-              </button>
-            </span>
-          );
-        })}
-      </BarGroup>
       <BarGroup label="MATCH THE SITE’S COLOURS">
         <span className="flex items-center gap-1.5" data-backdrop-theme={themeOn ? 'on' : 'off'} onMouseEnter={() => watch(bar('THEME', BAR_HELP.theme))} onFocus={() => watch(bar('THEME', BAR_HELP.theme))}>
           <button
             type="button"
             aria-pressed={themeOn}
             title="THE BACKGROUND MATCHED TO THE SITE'S THEME: ITS COLOURS, LIGHT AND MOOD, FOLLOWING THE THEME WHEN IT CHANGES. OFF: YOUR OWN SETTINGS"
-            onClick={() => setBackdropValues(id, withValue(def, panel.values, THEME_KEY, !themeOn))}
+            onClick={() => setApplyThemeToBackdrops(!themeOn)}
             className={themeOn ? KEY_ON : KEY}
             data-backdrop-knob={THEME_KEY}
-            {...explain(themeOn ? 'Turns THEME off: the background goes back to your own settings for it.' : "Turns THEME on: the background takes the site theme's colours, light and mood, and follows the theme when it changes.", 'While THEME is on, the settings it sets are greyed; RESET and PARTY leave it as it is.')}
+            {...explain(themeOn ? 'Turns THEME off for every background: they go back to their own settings.' : "Turns THEME on for every background: they take the site theme's colours, light and mood, and follow the theme when it changes.", 'The same switch as APPLY THEME TO BACKDROPS in PREFERENCES. DEFAULT, PARTY and the saved settings leave it as it is.')}
           >
             [ THEME: {themeOn ? 'ON' : 'OFF'} ]
           </button>
