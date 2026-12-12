@@ -369,6 +369,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  FATED CRASHES (CROWD ONE, live 3082ddc1 in 818eeeb, 2026-12-12; `I:\DEBASER\sessions\thinkers\OMEGA-STRUCTURE\FATED-CRASHES.md`):
+  every galaxy has a seeded list of fated events, the same for every reader: comets that strike, moons that sink, now and then a
+  world lost into its sun (HOME every kind). A red mark shows each one coming; a click on it flies there; a plain press takes a
+  comet (its card reads COMET) and stops it, and the camera stays on it. `cyclical/fated*.ts`; checks `check-omega-fated*`.
+  MAP MARKS (same push): HOME's two dotted rings carry the word HOME; a galaxy you have been in wears four faint corner ticks, not a
+  ring; N2's pointed-at bracket is longer and brighter (`map-marks.ts`, `map-words.ts`; `check-cyclical-map-rings`, `-map-go`).
+  MOON HOLD (same push): a planet taken off its rails keeps its own moons, and they are still held after a save and reload
+  (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
   Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
