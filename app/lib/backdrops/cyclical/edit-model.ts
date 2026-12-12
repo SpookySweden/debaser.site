@@ -163,14 +163,18 @@ function railOf(sys: StarSystem, b: Body): Orbit | null {
  * The system `k` as the edit card sees it, at simulation time `time`: `systems` from `makeUniverse`, `all` from `makeBodies`
  * on the same systems. Every body on its rails.
  */
-export function makeEditState(systems: readonly StarSystem[], all: readonly SystemBodies[], k: number, time = 0): EditState {
+/**
+ * `grow` (BODY EDITOR F4): the sky's sun against the system's own, as factors on mass and size (a sun that swallowed is
+ * heavier, `powers.ts`'s `massOf` and `sunRadiusOf`); none: the system as made.
+ */
+export function makeEditState(systems: readonly StarSystem[], all: readonly SystemBodies[], k: number, time = 0, grow?: { m: number; r: number }): EditState {
   const sys = systems[k];
   const data = all[k];
   if (sys === undefined || data === undefined) throw new Error(`no system ${k}`);
   const rails: EditBody[] = [];
   const blank = { heat: 0, spin: 0, axis: 0, air: 0, rings: false, orbit: null, held: 0, loose: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   data.suns.forEach((sun: Sun, j: number) => {
-    rails.push({ ...blank, id: sun.id, name: j === 0 ? data.name : `${data.name} B`, role: 'sun', type: 'star', parent: null, m: sun.mass, r: sun.radius, heat: sun.heat, x: j === 0 ? 0 : data.separation });
+    rails.push({ ...blank, id: sun.id, name: j === 0 ? data.name : `${data.name} B`, role: 'sun', type: 'star', parent: null, m: sun.mass * (grow?.m ?? 1), r: sun.radius * (grow?.r ?? 1), heat: sun.heat, x: j === 0 ? 0 : data.separation });
   });
   for (const b of data.bodies) {
     if (b.madeByLife) continue;
@@ -420,6 +424,11 @@ export type Row = {
   max: number;
   step: number;
   options?: readonly { value: string; label: string }[];
+  /**
+   * BODY EDITOR F2: a range over many powers of ten (MASS, SIZE), slid by its logarithm and nudged by a tenth of itself
+   * (`edit-slider.ts`), so the slider moves smoothly from tiny to huge and one key press is a visible nudge.
+   */
+  log?: boolean;
 };
 
 export type Card = { id: string; name: string; line: string; loose: boolean; rows: Row[] };
@@ -462,7 +471,7 @@ export function figure(value: number): string {
   return part === undefined ? grouped : `${grouped}.${part}`;
 }
 
-const range = (key: RowKey, label: string, tip: string, unit: string, value: number, min: number, max: number, step: number): Row => ({
+const range = (key: RowKey, label: string, tip: string, unit: string, value: number, min: number, max: number, step: number, log = false): Row => ({
   key,
   label,
   tip,
@@ -473,6 +482,7 @@ const range = (key: RowKey, label: string, tip: string, unit: string, value: num
   min,
   max,
   step,
+  ...(log ? { log: true } : {}),
 });
 const worked = (key: RowKey, label: string, tip: string, unit: string, value: number): Row => ({ key, label, tip, unit, kind: 'worked', value, text: figure(value), min: -Infinity, max: Infinity, step: 0 });
 const choice = (key: RowKey, label: string, tip: string, options: readonly { value: string; label: string }[], at: string): Row => {
@@ -517,10 +527,10 @@ export function rowsOf(state: EditState, id: string): Row[] {
       ? choice('type', 'TYPE', 'WHAT IT IS: A BURNING STAR, A DEAD WHITE DWARF, OR A BLACK HOLE THAT SWALLOWS', SUN_TYPES, b.type)
       : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
   );
-  if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05));
-  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 1, 100_000, 1));
-  if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05));
-  else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1));
+  if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true));
+  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 1, 100_000, 1, true));
+  if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05, true));
+  else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1, true));
   // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
   const density = big ? (1.41 * massShown) / radiusShown ** 3 : (5.51 * massShown) / radiusShown ** 3;
   if (!isHole(b)) rows.push(worked('density', 'DENSITY', 'WORKED OUT FROM ITS MASS AND SIZE', 'G/CM3', density));
@@ -617,8 +627,16 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   loosen(b);
   switch (key) {
     case 'mass': {
+      const was = b.m;
       b.m = big ? number / UNITS.sunsPerMass : number / UNITS.earthsPerMass;
       if (isHole(b)) b.r = holeRadiusOf(b.m);
+      else {
+        // BODY EDITOR F3: its density held, so its size goes with the cube root of its mass (the sky's own rule for a sun that
+        // swallows, `powers.ts`'s `sunRadiusOf`), not taken past the SIZE row's range (one already past it is not pulled in).
+        const size = rowsOf(state, id).find((r) => r.key === 'radius');
+        const per = big ? UNITS.sunRadiiPerRadius : UNITS.earthsPerRadius;
+        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));
+      }
       loosenChildren(bodies, b.id);
       break;
     }
