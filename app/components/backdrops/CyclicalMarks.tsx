@@ -43,6 +43,7 @@ export default function CyclicalMarks() {
           className={`crash-mark ${m.soon ? 'crash-mark-soon' : 'crash-mark-past'}`}
           style={{ left: m.x * marks.cell, top: m.y * marks.cell, opacity: m.strength }}
           data-crash-mark={m.soon ? 'soon' : 'past'}
+          data-explain={m.soon ? 'A CRASH ABOUT TO HAPPEN: HOVER FOR THE COUNTDOWN AND THE TWO BODIES, CLICK TO FLY IN AND WATCH IT' : 'A CRASH THAT HAPPENED: HOVER FOR HOW LONG AGO AND THE TWO BODIES, CLICK TO SEE IT AGAIN OR FLY TO THE PLACE'}
           data-crash-looked={m.looked ? '' : undefined}
           onPointerDown={(event) => {
             down.current = { x: event.clientX, y: event.clientY, t: event.timeStamp };

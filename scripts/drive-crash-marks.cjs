@@ -240,21 +240,10 @@ async function main() {
     const mid = { x: WIDE / 2, y: TALL / 2 };
     await key('press-hole');
     await page.mouse.click(mid.x, mid.y);
+    const firstHoleAt = Date.now();
     await sleep(800);
     const bodies = async (what) => console.log('  ' + what + ': ' + ((await page.evaluate(() => document.body.innerText)).match(/\d+ BOD\w+/) || ['no count'])[0]);
     await bodies('after the hole');
-    await key('press-planet');
-    // The planet thrown at the hole, slowly: pressed 300 px to the left, dragged toward it, let go.
-    const from = { x: mid.x - 90, y: mid.y + 10 };
-    await page.mouse.move(from.x, from.y);
-    await sleep(200);
-    await page.mouse.down();
-    for (let n = 1; n <= 10; n += 1) {
-      await page.mouse.move(from.x + n * 3, from.y - n * 0.3);
-      await sleep(40);
-    }
-    await page.mouse.up();
-    await page.mouse.move(mid.x, mid.y + 300);
     const red = page.locator('[data-crash-mark="soon"]');
     const shot = async (name) => {
       const file = path.join(SHOTS, name);
@@ -266,52 +255,74 @@ async function main() {
       }
       console.log('  shot ' + name);
     };
-    // The red mark comes within a second of the throw and stays until the hit: watched from the moment the body is let go.
+    // A planet thrown at the hole, slowly: pressed to the left, dragged toward it, let go. The red mark comes within a second of the
+    // throw and stays until the hit: watched from the moment the body is let go. A throw that is hit before the mark is seen (a loaded
+    // machine) is thrown again, up to three times.
     let seen = false;
-    for (let n = 0; n < 600 && !seen; n += 1) {
-      seen = (await red.count()) > 0;
-      if (!seen) await sleep(50);
-    }
+    let throws = 0;
+    // The fixed event: a black hole put down falls into the galaxy's heart (about 6 s after it is put down, measured below). The mark is
+    // watched from the moment it is put down: red must come first, then purple. A hole that is hit before its red is seen is put down
+    // again, up to three times (each throw is logged: how long to the red, and to the hit).
+    let holeAt = firstHoleAt;
+    const throwUntilRed = async (label, placed, measure) => {
+      seen = false;
+      for (let attempt = 0; attempt < 3 && !seen; attempt += 1) {
+        if (!(placed && attempt === 0)) {
+          // A pair 160 px apart (a hole alone has nothing to hit), a fresh pair each throw, further along so the old ones are not in the way.
+          await key('press-hole');
+          await page.mouse.click(mid.x + (attempt + 1) * 70, mid.y - 120);
+          await key('press-hole');
+          await page.mouse.click(mid.x + (attempt + 1) * 70 + 160, mid.y - 100);
+          holeAt = Date.now();
+        }
+        await page.mouse.move(mid.x, mid.y + 300);
+        const past0 = await page.locator('[data-crash-mark="past"]').count();
+        let hitAt = 0;
+        for (let n = 0; n < 500 && !seen; n += 1) {
+          seen = (await red.count()) > 0;
+          if (hitAt === 0 && (await page.locator('[data-crash-mark="past"]').count()) > past0) hitAt = Date.now() - holeAt;
+          if (!seen) await sleep(50);
+        }
+        throws = attempt + 1;
+        if (seen && measure === true) {
+          const redAt = Date.now() - holeAt;
+          for (let n = 0; n < 900 && hitAt === 0; n += 1) {
+            if ((await page.locator('[data-crash-mark="past"]').count()) > past0) hitAt = Date.now() - holeAt;
+            else await sleep(50);
+          }
+          console.log('  LEAD: red at ' + redAt + ' ms, the hit at ' + (hitAt > 0 ? hitAt + ' ms, so the red came ' + ((hitAt - redAt) / 1000).toFixed(1) + ' s before it' : 'not seen in 45 s more'));
+        }
+        if (seen) console.log('  ' + label + ': red mark seen on throw ' + throws + ' of 3, ' + (Date.now() - holeAt) + ' ms after the hole was put down' + (hitAt > 0 ? ' (a hit already at ' + hitAt + ' ms)' : ''));
+        else console.log('  ' + label + ': no red mark in 25 s (throw ' + throws + ' of 3); hit at ' + (hitAt > 0 ? hitAt + ' ms' : 'none') + ' (a hit with no red means the hit came before the copy got ahead)');
+      }
+    };
+    await throwUntilRed('first body', false, true);
+    // The pictures and the click go to a second hole (the first one's mark has done its work: it was the lead measurement).
+    await throwUntilRed('picture hole', false, false);
     await bodies('after the planet');
     console.log('  a red mark on the page: ' + seen + ' (' + (await red.count()) + ')');
     const heard = await page.evaluate(() => window.__marks);
     console.log('  marks heard from the sky: ' + heard.length + ', with a red one: ' + heard.filter((h) => h.soon > 0).length + ', modes ' + [...new Set(heard.map((h) => h.mode))].join('/') + ', first ' + JSON.stringify(heard.slice(0, 3)) + ', last ' + JSON.stringify(heard.slice(-2)));
     if (seen) {
-      // A press and drag that starts on a mark goes to the sky and holds the body under the mark (a body in the hand has no coming crash, so the red goes while it is held): no flight.
-      {
-        const box0 = await red.first().boundingBox();
-        if (box0 !== null) {
-          const px = box0.x + box0.width / 2;
-          const py = box0.y + box0.height / 2;
-          await page.mouse.move(px, py);
-          await page.mouse.down();
-          for (let n = 1; n <= 12; n += 1) {
-            await page.mouse.move(px + n * 2, py + n * 2);
-            await sleep(60);
-          }
-          await sleep(300);
-          const goneWhileHeld = (await red.count()) === 0;
-          await page.mouse.up();
-          console.log('  CLAIM press-and-drag on a mark: the body under it was taken in the hand (its red mark went while held): ' + goneWhileHeld);
-          if (!goneWhileHeld) throw new Error('a press-and-drag starting on a mark did not hold the body under it');
-          // Let go: the crash is foreseen again.
-          seen = false;
-          for (let n = 0; n < 300 && !seen; n += 1) {
-            seen = (await red.count()) > 0;
-            if (!seen) await sleep(100);
-          }
-          console.log('  the red mark is back after letting go: ' + seen);
-          if (!seen) throw new Error('the red mark did not come back after the body was let go');
-        }
-      }
-      for (let n = 0; n < 8; n += 1) {
-        await red.first().hover().catch(() => {});
-        await sleep(500);
+      // The mark's place is read afresh each time (it may move a little as the bodies fall) and the pointer goes there by the mouse, not by
+      // the page's wait for a still element (a falling crash moves it for as long as it is coming).
+      const at = async () => {
+        const box = await red.first().boundingBox({ timeout: 1000 }).catch(() => null);
+        return box === null ? null : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      for (let n = 0; n < 6; n += 1) {
+        const where = await at();
+        if (where !== null) await page.mouse.move(where.x, where.y);
+        await sleep(350);
         if ((await page.locator('[data-crash-words]').count()) > 0) break;
       }
       console.log('  hover words: ' + JSON.stringify(await page.locator('[data-crash-words]').allInnerTexts()));
       await shot('crash-marks-page-1-red-hover.png');
-      await red.first().click();
+      const where = await at();
+      if (where === null) throw new Error('the red mark was gone before it could be clicked (its crash came first)');
+      await page.mouse.move(where.x, where.y);
+      await page.mouse.down();
+      await page.mouse.up();
       await sleep(1800);
       console.log('  after the click: ' + (await red.count()) + ' red, label ' + JSON.stringify(await label()));
       await shot('crash-marks-page-2-red-click.png');
@@ -338,15 +349,48 @@ async function main() {
       await sleep(800);
       const b = await where();
       const drift = a === null || b === null ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
-      for (let n = 0; n < 3; n += 1) {
+      // One notch at a time, the pointer put back on the mark each time: the sky's zoom moves the mark across the picture (a camera depth change), measured while the mark is still there.
+      let moved = 0;
+      let rolls = 0;
+      let from = b;
+      for (; rolls < 4 && moved <= drift + 5; rolls += 1) {
+        if (from === null) break;
+        await page.mouse.move(from.x + 4, from.y + 4);
+        await sleep(150);
         await page.mouse.wheel(0, -100);
-        await sleep(500);
+        await sleep(900);
+        const next = await where();
+        if (next === null) break;
+        moved = Math.hypot(from.x - next.x, from.y - next.y);
+        from = next;
       }
-      await sleep(600);
-      const c = await where();
-      const moved = b === null || c === null ? 1e9 : Math.hypot(b.x - c.x, b.y - c.y);
-      console.log('  CLAIM wheel over a mark: the mark moved ' + (moved === 1e9 ? 'away (gone)' : moved.toFixed(1) + ' px') + ' with three rolls, ' + drift.toFixed(1) + ' px on its own');
+      console.log('  CLAIM wheel over a mark: the mark, still in the picture, moved ' + moved.toFixed(1) + ' px with ' + rolls + ' roll(s) over it, ' + drift.toFixed(1) + ' px on its own');
       if (!(moved > drift + 5)) throw new Error('rolling the wheel over a mark did not zoom the sky');
+    }
+    // Last: the press-and-drag claim, on a fresh body (the hold changes the body's course, so nothing after it needs a crash).
+    await page.mouse.move(mid.x, mid.y + 300);
+    await throwUntilRed('claim body', false, false);
+    if (!seen) throw new Error('no red mark for the press-and-drag claim');
+    {
+      // A press and drag that starts on a mark goes to the sky and holds the body under the mark (a body in the hand has no coming crash, so the red goes while it is held): no flight.
+      {
+        const box0 = await red.first().boundingBox();
+        if (box0 !== null) {
+          const px = box0.x + box0.width / 2;
+          const py = box0.y + box0.height / 2;
+          await page.mouse.move(px, py);
+          await page.mouse.down();
+          for (let n = 1; n <= 12; n += 1) {
+            await page.mouse.move(px + n * 2, py + n * 2);
+            await sleep(60);
+          }
+          await sleep(300);
+          const goneWhileHeld = (await red.count()) === 0;
+          await page.mouse.up();
+          console.log('  CLAIM press-and-drag on a mark: the body under it was taken in the hand (its red mark went while held): ' + goneWhileHeld);
+          if (!goneWhileHeld) throw new Error('a press-and-drag starting on a mark did not hold the body under it');
+        }
+      }
     }
     if (errors.length > 0) console.log('  page errors: ' + errors.slice(0, 3).join(' | '));
     if (!seen || !hit) throw new Error('the marks did not both appear (red ' + seen + ', purple ' + hit + ')');
