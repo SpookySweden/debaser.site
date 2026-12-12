@@ -38,6 +38,10 @@ const PLANTS = [
   { name: 'the not-made path shows the floor alone', file: DM, from: 'if (step === 0 || step <= bloomStep[c])', to: 'if (true)' },
   { name: 'one old hole missing from the infant sky', file: DM, from: '.map((hole) => ({ x: hole.qx, y: hole.qy }));', to: '.map((hole) => ({ x: hole.qx, y: hole.qy })).filter((_, k) => k !== 1);' },
   { name: 'the rings by the cycle clock', file: DM, from: '((clock / exports.OPENING.rings)', to: '((rails.f * 3.6e6 / exports.OPENING.rings)' },
+  // The collapse's colour (Luke, 2026-12-12: "can it vary and also sometimes be yellow or orange"): dealt by the cycle.
+  { name: 'the collapse one colour always', file: DM, from: 'return run[cycle.n - block * size];', to: "return 'blue';" },
+  { name: 'the collapse colour from the wall clock', file: DM, from: 'return run[cycle.n - block * size];', to: 'return run[Math.floor(Date.now() / 1000) % size];' },
+  { name: 'the collapse tint ignored', file: DM, from: "const ramp = tint === 'many' ? null", to: 'const ramp = true ? null' },
   { name: 'the calm rings run', file: DM, from: 'const flow = calm ? 0 :', to: 'const flow = false ? 0 :' },
   { name: 'the opening in reduced motion: none', file: DM, from: /if \(rails\.f < exports\.OPENING\.gone\)\s*drawOpening\(/, to: 'if (!still && rails.f < exports.OPENING.gone) drawOpening(' },
   { name: 'the colour stays too long', file: DM, from: 'gone: 0.08', to: 'gone: 0.12' },
