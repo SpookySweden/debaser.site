@@ -113,7 +113,7 @@ for (let k = 6; k < Math.min(sys.length, 200); k += 1) {
   if (k0 < 0 || Math.hypot(sys[k].x, sys[k].y, sys[k].z) < Math.hypot(sys[k0].x, sys[k0].y, sys[k0].z)) k0 = k;
 }
 ST.goTo(galaxy, k0, gv);
-for (let k = 0; k < 467; k += 1) frame();
+for (let k = 0; k < 1200 && (k < 467 || (galaxy.visit?.arrive ?? 1) < 1); k += 1) frame();
 const frames = [Uint32Array.from(pixels)];
 const how = () => (galaxy.sb.how[k0] === PW.WHOLE ? 'WHOLE' : galaxy.sb.how[k0]);
 console.log(`s${k0}: ${sys[k0].planets.length} planets, sun ${sys[k0].mass.toFixed(3)}; visit ${JSON.stringify(galaxy.visit)}`);

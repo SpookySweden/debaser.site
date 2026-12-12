@@ -113,7 +113,8 @@ for (let k = 6; k < Math.min(sys.length, 200); k += 1) {
   if (p >= 0 && (k0 < 0 || Math.hypot(sys[k].x, sys[k].y, sys[k].z) < Math.hypot(sys[k0].x, sys[k0].y, sys[k0].z))) [k0, p0] = [k, p];
 }
 ST.goTo(galaxy, k0, gv, p0);
-for (let k = 0; k < 400; k += 1) frame();
+// Until the flight there has arrived (it is longer since LAND #1's layout).
+for (let k = 0; k < 1200 && (k < 400 || (galaxy.visit?.arrive ?? 1) < 1); k += 1) frame();
 const frames = [Uint32Array.from(pixels)];
 const pid = `s${k0}p${p0}`;
 const planet = sys[k0].planets[p0];
