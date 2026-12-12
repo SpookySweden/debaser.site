@@ -158,6 +158,8 @@ const CAMVIEW_OFF = 2;
 /** SKY: the share of open-sky cells covered by day (and of stars kept at night); how much lighter the sky is at the horizon than overhead; the largest step in its strength between two heights 0.0025 radii apart, as a share of the whole. */
 const SKY_COVER = 0.95;
 const SKY_HAZE = 1.15;
+/** SURFACE SKY: the share of the faintest stars (light 0.04) kept high up at night under any depth of air (its own glow hides a few). */
+const SKY_KEPT = 0.85;
 const SKY_STEP = 0.12;
 /** DUNES: the share of a desert world's land that is sand sea; the largest step coming down, a share of the dunes' height. TRANSVERSE: east over north; the slip face over the windward slope. */
 const DUNE_SHARE = 0.1;
@@ -1349,12 +1351,15 @@ function claims(L) {
     let open = 0;
     let covered = 0;
     let kept = 0;
+    let openHigh = 0;
+    let keptHigh = 0;
     let nightLit = 0;
     const lifts = [];
     for (let i = 0; i < lowOpen.length; i += 1) {
       if (Number.isNaN(lowOpen[i])) continue;
       open += 1;
       if (dayPix[i] !== STAR && dayPix[i] !== 0) covered += 1;
+      if (lowOpen[i] > 0.35) (openHigh += 1), nightPix[i] === STAR && (keptHigh += 1);
       if (nightPix[i] === STAR) kept += 1;
       else nightLit = Math.max(nightLit, lit(nightPix[i]));
       if (dayPix[i] !== STAR && dayPix[i] !== 0) lifts.push([lowOpen[i], lit(dayPix[i])]);
@@ -1389,9 +1394,146 @@ function claims(L) {
     if (process.env.TERM_DEBUG) console.log('SKY', skySeen[0], 'horizon', nearHorizon.toFixed(1), 'overhead', overhead.toFixed(1), 'rise', rise.map((x) => x.toFixed(0)).join(' '));
     claim('SKY', open > 3000 && covered >= open * SKY_COVER, `at 1.01 radii by day the sky covered ${covered} of ${open} open-sky cells (wanted ${SKY_COVER * 100}%, the stars beneath it included)`);
     claim('SKY', nearHorizon >= overhead * SKY_HAZE, `the sky at the horizon is ${nearHorizon.toFixed(1)} light, overhead ${overhead.toFixed(1)} (wanted the horizon ${SKY_HAZE} times lighter)`);
-    claim('SKY', kept >= open * SKY_COVER && nightLit < 40, `at night ${kept} of ${open} stars kept (wanted ${SKY_COVER * 100}%), the brightest sky cell ${nightLit.toFixed(1)} light (wanted under 40)`);
+    // (SURFACE SKY: the field's stars are faint, light 0.04: from the ground under air they show high up, not low, where the
+    // air dims them below its own glow; so the share kept is of the sky over 0.35 up.)
+    claim('SKY', keptHigh >= openHigh * SKY_KEPT && openHigh > 1000 && nightLit < 40, `at night ${keptHigh} of ${openHigh} stars high up kept (wanted ${SKY_KEPT * 100}%), the brightest sky cell ${nightLit.toFixed(1)} light (wanted under 40)`);
     claim('SKY', highOpenN > 3000 && highCovered === 0, `at 1.2 radii (above SKY) ${highCovered} of ${highOpenN} stars clear of the air were covered`);
     claim('SKY', whole > 40 && worst <= whole * SKY_STEP, `coming down the sky rose by ${whole.toFixed(1)} with a worst step of ${worst.toFixed(1)} (wanted at most ${SKY_STEP * 100}% of the rise)`);
+
+    // SURFACE SKY (skycover.ts; Luke, 2026-12-12: "when looking up from the surface you shouldnt see all of space on some
+    // planets that have clouds, i can understand how on some, or on the night side of some planets, like how you might in the
+    // arctic"): from the ground what is behind the sky shows where it is brighter than the sky in front of it. Over a field of
+    // stars of mixed light and a moon (a disc, a body), at a level camera 1.01 radii out, each air depth forced through
+    // SKYCOVER.depth, the sun overhead (day), at -4 degrees (dusk) or under the feet (night):
+    //   COVER  by day under deep air (0.75) no star shows and the moon shows dithered (pale), more of it under thin air;
+    //          at dusk under deep air the faint stars are gone (the sky's dusk glow) and some are back by full night
+    //   NIGHT  at night the stars show overhead (over 90% of those as bright as the middle of the field), fewer near the
+    //          horizon than overhead under deep air, and thin air keeps more near the horizon than deep air
+    //   AURORA curtains at night near a pole, none by day there, none at night near the equator
+    //   AIRLESS a world with no air draws the same with SKYCOVER on and off
+    if (T.SKYCOVER) {
+      const SC = T.SKYCOVER;
+      const rig = (upP) => {
+        const u = un(...upP);
+        const fw = un(...cross(u, [0, 0, 1]));
+        const dn = [-u[0], -u[1], -u[2]];
+        const rt = cross(dn, fw);
+        const cam = (D) => ({ px: u[0] * D, py: u[1] * D, pz: u[2] * D, rx: rt[0], ry: rt[1], rz: rt[2], dx: dn[0], dy: dn[1], dz: dn[2], fx: fw[0], fy: fw[1], fz: fw[2] });
+        const lifts = new Float32Array(W * H).fill(NaN);
+        for (let y = 0; y < H; y += 1) {
+          for (let x = 0; x < W; x += 1) {
+            const uu = (x + 0.5 - W / 2) / R;
+            const ww = (y + 0.5 - H / 2) / R;
+            const [rx, ry, rz] = un(fw[0] + (uu * rt[0] + ww * dn[0]) * k, fw[1] + (uu * rt[1] + ww * dn[1]) * k, fw[2] + (uu * rt[2] + ww * dn[2]) * k);
+            const lift = rx * u[0] + ry * u[1] + rz * u[2];
+            if (lift > 0.02) lifts[y * W + x] = lift;
+          }
+        }
+        // (`el` the sun's height; a negative `back` puts it behind the camera.)
+        const sunOf = (el, back = 1) => sunAt(un(u[0] * Math.sin(el) + back * fw[0] * Math.cos(el), u[1] * Math.sin(el) + back * fw[1] * Math.cos(el), u[2] * Math.sin(el) + back * fw[2] * Math.cos(el)));
+        return { cam, lifts, sunOf };
+      };
+      // The field behind: a star every few cells, its light from 0.05 to 0.6 by a hash; the moon a disc of light 0.85.
+      const MOON = { x: W / 2, y: 14, r: 8 };
+      const field = new Uint32Array(W * H);
+      const starLight = new Float32Array(W * H);
+      for (let y = 0; y < H; y += 1) {
+        for (let x = 0; x < W; x += 1) {
+          const i = y * W + x;
+          if ((x - MOON.x) ** 2 + (y - MOON.y) ** 2 < MOON.r * MOON.r) {
+            field[i] = 0xffd8d8d8;
+            continue;
+          }
+          if ((x * 7 + y * 13) % 11 !== 0) continue;
+          const h = (Math.imul(i + 1, 0x9e3779b1) >>> 8) / 16777216;
+          const l = 0.05 + 0.55 * h;
+          const c = Math.round(l * 255);
+          field[i] = 0xff000000 | (c << 16) | (c << 8) | c;
+          starLight[i] = l;
+        }
+      }
+      const drawOver = (world, upP, D, el, depth, aurora = true, back = 1) => {
+        const g = rig(upP);
+        const was = { depth: SC.depth, aurora: SC.aurora };
+        SC.depth = depth;
+        SC.aurora = aurora;
+        const sun = g.sunOf(el, back);
+        const v = view({ cx: W / 2, cy: H / 2, r: R, spin, tilt, airHeight: AIR, fovHalf: FOV, camera: g.cam(D), ...sun });
+        const s = T.makeTerrainState();
+        const pix = new Uint32Array(W * H);
+        for (let n = 0; n < 60; n += 1) {
+          pix.fill(0);
+          const st = T.terrainDraw(s, world, pix, W, H, { ...v, clock: 100 + n });
+          if (st.wanted === 0 && st.baked === 0) break;
+        }
+        pix.set(field);
+        T.terrainDraw(s, world, pix, W, H, { ...v, clock: 400 });
+        SC.depth = was.depth;
+        SC.aurora = was.aurora;
+        return { pix, lifts: g.lifts };
+      };
+      const EQ = [0.3, 0.5, 0.81];
+      // What of the field shows: stars by height and light, the moon's cells.
+      const tally = ({ pix, lifts }) => {
+        const out = { day: 0, mid: 0, midShown: 0, highMid: 0, highShown: 0, lowMid: 0, lowShown: 0, moon: 0, moonShown: 0, brightShown: 0 };
+        for (let i = 0; i < pix.length; i += 1) {
+          if (Number.isNaN(lifts[i]) || field[i] === 0) continue;
+          const shown = pix[i] === field[i];
+          if (starLight[i] === 0) {
+            out.moon += 1;
+            if (shown) out.moonShown += 1;
+            continue;
+          }
+          if (shown && starLight[i] > 0.45) out.brightShown += 1;
+          if (shown) out.day += 1;
+          if (starLight[i] < 0.25 || starLight[i] > 0.45) continue;
+          out.mid += 1;
+          if (shown) out.midShown += 1;
+          if (lifts[i] > 0.35) (out.highMid += 1), shown && (out.highShown += 1);
+          if (lifts[i] < 0.12) (out.lowMid += 1), shown && (out.lowShown += 1);
+        }
+        return out;
+      };
+      const deepDay = tally(drawOver(temperate, EQ, 1.01, 1.2, 0.75));
+      const thinDay = tally(drawOver(temperate, EQ, 1.01, 1.2, 0.3));
+      // (Dusk with the sun behind the camera: the sky away from the sunset, not its arch.)
+      const deepDusk = tally(drawOver(temperate, EQ, 1.01, -0.07, 1, true, -1));
+      const deepNight = tally(drawOver(temperate, EQ, 1.01, -1.2, 1));
+      const thinNight = tally(drawOver(temperate, EQ, 1.01, -1.2, 0.3));
+      if (process.env.TERM_DEBUG) console.log('SKYCOVER', JSON.stringify({ deepDay, thinDay, deepDusk, deepNight, thinNight }));
+      const share = (a, b) => a / Math.max(1, b);
+      claim('COVER', deepDay.day === 0 && deepDay.moon > 100 && share(deepDay.moonShown, deepDay.moon) > 0.15 && share(deepDay.moonShown, deepDay.moon) < 0.85, `by day under deep air ${deepDay.day} stars showed (wanted none) and ${deepDay.moonShown} of the moon's ${deepDay.moon} cells (wanted a dithered share, 15% to 85%)`);
+      claim('COVER', thinDay.moonShown > deepDay.moonShown, `by day the moon showed ${thinDay.moonShown} cells under thin air, ${deepDay.moonShown} under deep (wanted more under thin)`);
+      claim('COVER', share(deepDusk.midShown, deepDusk.mid) < 0.5 * share(deepNight.midShown, deepNight.mid), `at dusk under deep air ${(share(deepDusk.midShown, deepDusk.mid) * 100).toFixed(1)}% of the middling stars showed, by full night ${(share(deepNight.midShown, deepNight.mid) * 100).toFixed(1)}% (wanted dusk under half of night's)`);
+      claim('NIGHT', deepNight.highMid > 100 && share(deepNight.highShown, deepNight.highMid) >= 0.9, `at night under deep air ${deepNight.highShown} of ${deepNight.highMid} middling stars high up showed (wanted 90%)`);
+      claim('NIGHT', deepNight.lowMid > 30 && share(deepNight.lowShown, deepNight.lowMid) < 0.85 * share(deepNight.highShown, deepNight.highMid), `at night under deep air ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% of the middling stars near the horizon showed, ${(share(deepNight.highShown, deepNight.highMid) * 100).toFixed(1)}% high up (wanted fewer low)`);
+      claim('NIGHT', share(thinNight.lowShown, thinNight.lowMid) > share(deepNight.lowShown, deepNight.lowMid), `near the horizon at night thin air kept ${(share(thinNight.lowShown, thinNight.lowMid) * 100).toFixed(1)}%, deep ${(share(deepNight.lowShown, deepNight.lowMid) * 100).toFixed(1)}% (wanted thin more)`);
+      // AURORA: the frames with the aurora on and off, cell by cell.
+      const auroraCells = (upP, el) => {
+        const a = drawOver(temperate, upP, 1.01, el, 1, true).pix;
+        const b = drawOver(temperate, upP, 1.01, el, 1, false).pix;
+        let n = 0;
+        for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+        return n;
+      };
+      const POLE = [0.34, 0.94, 0];
+      const poleNight = auroraCells(POLE, -1.2);
+      const poleDay = auroraCells(POLE, 1.2);
+      const equatorNight = auroraCells([1, 0, 0.2], -1.2);
+      if (process.env.TERM_DEBUG) console.log('AURORA', poleNight, poleDay, equatorNight);
+      claim('AURORA', poleNight > 200 && poleDay === 0 && equatorNight === 0, `aurora cells: ${poleNight} at night near the pole (wanted over 200), ${poleDay} there by day, ${equatorNight} at night near the equator (wanted none)`);
+      // AIRLESS: no sky, so nothing of SKYCOVER's.
+      const airless = worldsOf(['airless'], 1)[0];
+      const offOn = [false, true].map((on) => {
+        SC.on = on;
+        const { pix } = drawOver(airless, EQ, 1.01, -1.2, 1);
+        SC.on = true;
+        return pix;
+      });
+      let differ = 0;
+      for (let i = 0; i < offOn[0].length; i += 1) if (offOn[0][i] !== offOn[1][i]) differ += 1;
+      claim('AIRLESS', airless !== undefined && differ === 0, `an airless world drew ${differ} cells differently with SKYCOVER on and off`);
+    } else claim('COVER', false, 'terrain/index exports no SKYCOVER');
   }
   {
     // T4b DUNES (SPEC T4; coordinator-1206: "Dunes: build them yourself"): sand seas where the climate is dry and hot, as
@@ -2739,11 +2881,12 @@ const MUTATIONS = [
   { name: 'ground met behind the camera', file: 'globe.js', from: /if \(disc >= 0 && -b - Math\.sqrt\(disc\) > 0\) \{/, to: 'if (disc >= 0) {', red: ['CAMVIEW'] },
   // T4: the sky from below (begun far above SKY; never over the stars; the gradient flipped; the sun overhead always; a step).
   { name: 'the sky begun a radius up (far above SKY)', file: 'globe.js', from: /exports\.SKY_FROM = 0\.1;/, to: 'exports.SKY_FROM = 1;', red: ['SKY'] },
-  { name: 'the sky never drawn over the stars', file: 'globe.js', from: /const SKY_OVER = 0\.3;/, to: 'const SKY_OVER = 99;', red: ['SKY'] },
+  // (SURFACE SKY: from the ground what shows through is skycover.js's rule; SKY_OVER is the sky's only with SKYCOVER off.)
+  { name: 'the sky never drawn over the stars', file: 'skycover.js', from: /if \(l > need\)/, to: 'if (l >= 0)', red: ['SKY'] },
   { name: 'the gradient flipped (lightest overhead)', file: 'globe.js', from: /const low = \(1 - a\) \* \(1 - a\) \* \(1 - a\);/g, to: 'const low = a * a * a;', red: ['SKY'] },
   { name: "the sky lit as by day whatever the sun's height", file: 'globe.js', from: /const muCam = upX \* Lx \+ upY \* Ly \+ upZ \* Lz;/, to: 'const muCam = 1;', red: ['SKY'] },
   { name: 'the sky switched on in one step (no smootherstep)', file: 'globe.js', from: /const skyS = skyT <= 0 \? 0 : skyT >= 1 \? 1 : skyT \* skyT \* skyT \* \(skyT \* \(skyT \* 6 - 15\) \+ 10\);/, to: 'const skyS = skyT >= 0.5 ? 1 : 0;', red: ['SKY'] },
-  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/g, to: 'false)', red: ['SKY'] },
+  { name: 'the night sky from below leaves bare cells (the page shows through)', file: 'globe.js', from: /\(pixels\[i\] === 0 \|\| covered\) && bayer < skyS\)/g, to: 'false)', red: ['SKY'] },
   // T5: rivers and lakes (never baked in again after the rivers; no valleys; lakes not flat; never frozen).
   { name: 'the tiles never baked again once the rivers are done (they stay dry)', file: 'tiles.js', from: /wt\.stale = all;/, to: '', red: ['RIVERS'] },
   { name: 'no valleys (the carve ignored)', file: 'tiles.js', from: /if \(RO\.carve > 0\)\s*t\.height\[k\] -= RO\.carve;/, to: '', red: ['RIVERS'] },
@@ -2757,7 +2900,7 @@ const MUTATIONS = [
   { name: 'the dunes step in (no fade)', file: 'dunes.js', from: /return k <= 1 \? 1 : k >= 2 \? 0 : 2 - k;/, to: 'return k < 1.5 ? 1 : 0;', red: ['DUNES'] },
   { name: 'the crests along the wind (latitude for longitude)', file: 'dunes.js', from: /const phase = F \* \(lon \+ oblique \* lat\)/, to: 'const phase = F * (lat + oblique * lon)', red: ['TRANSVERSE'] },
   { name: 'dunes up to the poles (no polar fade)', file: 'dunes.js', from: /const polar = smooth\(0\.25, 0\.5, cosLat\);/, to: 'const polar = 1;', red: ['DUNES'] },
-  { name: 'the night backdrop black all at once (not dithered in with the sky)', file: 'globe.js', from: /pixels\[i\] === 0 && bayer < skyS\)/g, to: 'pixels[i] === 0 && skyS > 0)', red: ['SKY'] },
+  { name: 'the night backdrop black all at once (not dithered in with the sky)', file: 'globe.js', from: /\(pixels\[i\] === 0 \|\| covered\) && bayer < skyS\)/g, to: '(pixels[i] === 0 || covered) && skyS > 0)', red: ['SKY'] },
   { name: 'sand everywhere', file: 'dunes.js', from: /return dry \* hot \* low \* flat \* shore;/, to: 'return 1;', red: ['DUNES'] },
   { name: 'symmetric dunes (no slip face)', file: 'dunes.js', from: /exports\.DUNE_STOSS = 0\.75;/, to: 'exports.DUNE_STOSS = 0.5;', red: ['TRANSVERSE'] },
   { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
@@ -2821,6 +2964,14 @@ const MUTATIONS = [
   { name: "a lake's shore cut off along the river grid's lines", file: 'rivers.js', from: /mask \+ wobble \* 4 \* mask \* \(1 - mask\)/, to: 'mask + wobble', red: ['COASTS'] },
   { name: "a cloud cut off along the climate grid's lines", file: 'globe.js', from: / - out \* out \* 1.4;/, to: ';', red: ['COASTS'] },
   { name: 'small craters left on worlds with air', file: 'planet.js', from: /const CRATER_WORN = 40;/, to: 'const CRATER_WORN = 1e9;', red: ['SAME'] },
+  // SURFACE SKY: what shows through the sky from the ground.
+  { name: 'all of space through the sky by day (nothing outshone)', file: 'skycover.js', from: /const need = bright \* \(0\.6 \+ 0\.8 \* bayer\);/, to: 'const need = -1;', red: ['COVER'] },
+  { name: 'no dimming toward the horizon', file: 'skycover.js', from: /EXT_OF\[k\] = Math\.exp\(/, to: 'EXT_OF[k] = 1 || Math.exp(', red: ['NIGHT'] },
+  { name: 'no dusk glow (the stars out at once after sunset)', file: 'globe.js', from: /const dayLit = Math\.max\(lightAt\(air, muCam\), duskLit\);/, to: 'const dayLit = lightAt(air, muCam);', red: ['COVER'] },
+  { name: 'the moon weighed as a star (never by day)', file: 'skycover.js', from: /const BIG = 4;/, to: 'const BIG = 1;', red: ['COVER'] },
+  { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
+  { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
+  { name: 'the aurora at every latitude', file: 'globe.js', from: /const aurLat = camLat <= 0\.6 \? 0/, to: 'const aurLat = false ? 0', red: ['AURORA'] },
 ];
 
 function copyDir(from, to) {

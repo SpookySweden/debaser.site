@@ -39,6 +39,9 @@ for (const [of, what] of [[S.cyclicalEngine, 'web'], [ST.starfieldplusEngine, 'g
   };
 }
 const R = require(path.join(OUT, 'cyclical/road.js'));
+// MAP INTUITIVE N1: HOME's rings, the been-there rings and the edge line are drawn over the web by design, so rule 4 ("the
+// picture is the web's alone") would read them as foreign. They are off here; check-cyclical-map-rings owns them.
+require(path.join(OUT, 'cyclical/map-marks.js')).MAP_MARKS.on = false;
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -222,7 +225,10 @@ for (let seed = 1; seed <= SEEDS; seed += 1) {
       const spot = [];
       const [idx, sx, sy] = [new Int32Array(256), new Float32Array(256), new Float32Array(256)];
       const n = S.dotsNear(state.cosmos, env.w / 2, env.h / 2, env, 50, idx, sx, sy);
-      for (let k = 0; k < n; k += 1) if (sx[k] > 8 && sx[k] < env.w - 8 && sy[k] > 8 && sy[k] < env.h - 8) spot.push(k);
+      // (Not one on a black hole's disc: there the hover names the hole and a roll goes to the hole, to the end, by design:
+      // d2e681a0, "rolled in on a black hole, it grows to the end". Seed 1 pointed at a galaxy on one and flew past it.)
+      const onHole = (x, y) => (S.probeCyclical(state.cosmos, x, y, env) ?? '').startsWith('BLACK HOLE');
+      for (let k = 0; k < n; k += 1) if (sx[k] > 8 && sx[k] < env.w - 8 && sy[k] > 8 && sy[k] < env.h - 8 && !onHole(sx[k], sy[k])) spot.push(k);
       if (spot.length === 0 || state.rung !== 'cosmos') continue;
       const k = spot[some(0, spot.length - 1)];
       Object.assign(env.pointer, { x: sx[k], y: sy[k] });

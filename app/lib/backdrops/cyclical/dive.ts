@@ -21,6 +21,7 @@ import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
+import { drawMapMarks, forgetVisited, markVisited } from './map-marks';
 import { phaseLayer } from './phase-layer';
 import { gasValues } from './field';
 import { SCALES, STRIPS } from './readout';
@@ -31,7 +32,7 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, dragCyclical, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -242,6 +243,8 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
 
 /** How long (ms) the galaxies are made ahead for in one frame. */
 export const AHEAD_MS = 4;
+/** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
+export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
 export const WARM = { most: 8, drawn: 0 };
@@ -447,6 +450,13 @@ export function scaleOf(state: OmegaState): number {
 
 /** THE one number: how far in you are, as the web's own zoom (1 the whole cosmos, ZOOM.most the web's deepest; past it, in a galaxy). */
 export function depthOf(state: OmegaState, values: Values): number {
+  // Going in (`in`, the last `DIVE.unseen` steps): from the web's zoom to the zoom its dot is drawn at, which the galaxy then
+  // goes on from. Rolled in on a dot the camera is lifted (`lift.ts`), so that dot is drawn nearer than the web's zoom says (a
+  // quarter deeper at a fast roll: seed 10 of check-omega-rolls went 80 to 128 in one step at the hand-over, 2026-12-12).
+  if (state.rung === 'in' && state.galaxy !== null && state.dot >= 0) {
+    const seen = seenZoom(state.cosmos);
+    return seen * (dotZoom(state.cosmos, state.dot) / seen) ** Math.min(1, state.fade / DIVE.unseen);
+  }
   if (state.rung !== 'galaxy' || state.galaxy === null) return seenZoom(state.cosmos);
   return webZoom(state.galaxy, galaxyValues(state, values), ZOOM.most);
 }
@@ -547,6 +557,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   letWebGo(cosmos);
   const seed = galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot);
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
+  markVisited(seed);
   if (state.seed >= 0 && state.seed !== seed) leaveGalaxy(state.seed);
   if (state.rung !== 'cosmos' || state.stand?.dot !== dot || state.stand.seed !== seed) state.stand = standOf(state, dot, seed, values, env);
   // Push 3: the dot's own stage now, laid over the knobs.
@@ -777,7 +788,7 @@ const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= ZOOM.
 function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
   const at = aimCell(aimed, env);
   const held = aimHeld(state.cosmos, at.x, at.y);
-  return held >= 0 ? held : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : Math.min(env.w, env.h) / 2, true);
+  return held >= 0 ? held : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : keyReach(env), true);
 }
 
 /** The cell a roll (`aimed`) or the + key goes in at. */
@@ -850,9 +861,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
   // (Going in or out, the hand has nothing to hold: a press held through a dive doesn't drag the web off under it.)
-  if (state.rung !== 'galaxy' && state.odd) cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
-  // The web under the hand keeps up with it on the steps between, too.
-  else if (state.rung === 'cosmos') dragCyclical(state.cosmos, env);
+  // GRAND part 4: the web steps every frame (60 Hz; it was every second one, and past zoom 48 a galaxy is big enough that each
+  // stepped frame moved a fifth of the picture at once), its camera easing half as far a step so it arrives as fast as before.
+  state.cosmos.root.ease = WEB_EASE;
+  if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
   if (state.rung === 'cosmos') lookAhead(state, values, env);
   dueStep(state, values, env);
   if (state.rung === 'cosmos') standStep(state, values, env);
@@ -919,6 +931,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     renderWeb(state, values, pixels, palette, env);
+    // MAP INTUITIVE N1: HOME's rings (or its edge line) and the rings of galaxies gone into (`map-marks.ts`).
+    drawMapMarks(state.cosmos, pixels, palette, env);
     drawHint(state, pixels, palette, env);
     return;
   }
@@ -1161,6 +1175,8 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     goToHeart(state.galaxy, to.system, laid);
     return;
   }
+  // MAP INTUITIVE N1: FORGET VISITS takes the galaxies' rings too (inside a galaxy it goes on to wipe its suns' as well).
+  if (action === 'forget') forgetVisited();
   if (action !== REWIND_ACTION) letHeldGo(state);
   // Push 4: the rewind key works inside a galaxy only (the cosmos rewinds by its own TIME bar).
   if (action === REWIND_ACTION && state.rung !== 'galaxy') return;
