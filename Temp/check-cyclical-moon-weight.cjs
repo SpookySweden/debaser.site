@@ -188,7 +188,11 @@ for (const factor of [1.001, 1.5]) {
   engine.press(s2, sunAt.x, sunAt.y, values, env, false);
   const row = engine.card(s2, values, env).card.rows.find((r) => r.key === 'mass');
   engine.action(s2, EW.editAction(`s${k}`, 'mass', row.value * factor), values, env);
+  // (BODY EDITOR B2, as in section 1: a MASS edit keeps the system on its rails; a dwarf and a star again lets it go.)
+  engine.action(s2, EW.editAction(`s${k}`, 'type', 'dwarf'), values, env);
+  engine.action(s2, EW.editAction(`s${k}`, 'type', 'star'), values, env);
   const l2 = s2.edit;
+  assert.ok(l2.taken && l2.bound.size === l2.es.bodies.length, `x${factor}: the mass edit, then a dwarf, takes system ${k} off its rails`);
   const held = l2.es.bodies.filter((b) => b.role === 'moon');
   const fOf = (id) => l2.bound.get(id);
   const start = new Map(held.map((b) => [b.id, Math.hypot(fOf(b.id).x - fOf(b.parent).x, fOf(b.id).y - fOf(b.parent).y, fOf(b.id).z - fOf(b.parent).z)]));
