@@ -303,6 +303,8 @@ export type CyclicalState = {
 /** See `CyclicalState.root`. */
 export type Root = {
   sandbox: Sandbox;
+  /** The share of the way the camera eases a step; unset, `ZOOM.ease`. OMEGA steps the web every frame and eases half as far each time. */
+  ease?: number;
   /** The camera as drawn, and where it is easing to. */
   cam: Cam;
   camTo: Cam;
@@ -1993,7 +1995,8 @@ function heatUp(root: Root, real: number): void {
 
 /** The camera eased toward where it was sent (`camTo`): a share of the way each step, the zoom on its logarithm. */
 function easeCam(root: Root): void {
-  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ZOOM.ease);
+  const ease = root.ease ?? ZOOM.ease;
+  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ease);
   const c = root.cam;
   // (Where it is sent is read from the same galaxy it is, whoever sent it: `focusOn` changes the two together.)
   const t = (root.camTo.lift ?? 0) === (c.lift ?? 0) ? root.camTo : (root.camTo = { ...root.camTo, lift: c.lift });
@@ -2006,9 +2009,9 @@ function easeCam(root: Root): void {
     root.cam = { ...t };
     return;
   }
-  const z = Math.exp(lz + (lt - lz) * ZOOM.ease);
+  const z = Math.exp(lz + (lt - lz) * ease);
   // Zoomed about a place, that place stays on its cell all the way there, not only at the end.
-  const k = Math.abs(lt - lz) < 1e-3 ? ZOOM.ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
+  const k = Math.abs(lt - lz) < 1e-3 ? ease : (t.z * (z - c.z)) / (z * (t.z - c.z));
   root.cam = { x: fold(c.x + dx * k, W), y: fold(c.y + dy * k, H), z, lift: c.lift };
 }
 
