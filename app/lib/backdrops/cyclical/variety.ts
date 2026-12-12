@@ -10,8 +10,8 @@ import type { Moon, Orbit, Planet, StarSystem, Vec } from '../starfieldplus/univ
  * own, now and then a triple); some giants have ten moons or more; half the cold suns have tight little systems with years days
  * long, and some of those a world in its warm band (one face to its sun: its life is the twilight ring).
  *
- * PORTABLE: pure and seeded, no clock, no browser. Nothing hooked up yet: one call in `structure.ts` `buildSteps`, right after
- * `layoutGalaxy`, on the placed copies (CYCLICAL's terms, 2026-12-12): the same order, the same x/y/z, the same count; a
+ * PORTABLE: pure and seeded, no clock, no browser. One call, in `structure.ts` `buildSteps`, right after `layoutGalaxy` (and
+ * so after M3's `sortSystems`, which comes before the layout), on the placed copies (CYCLICAL's terms, 2026-12-12): the same order, the same x/y/z, the same count; a
  * companion sits round its system and never moves it; deterministic from the seed alone; the odd places untouched; a galaxy
  * with no core (`count` 0) gets nothing. A system's whole reach, companions and their worlds with it, stays inside half the way
  * to its nearest neighbour, so the layout's spacing holds. Companion mass is in no heart's pull and no crowd until V2 says so.
