@@ -41,7 +41,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -1554,7 +1554,12 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
   // X4's web: a mark on a galaxy the holes take: dive to it, as the wheel does (the same aim).
   if (state.rung === 'cosmos' && key.startsWith('w')) {
     const dot = Number(key.slice(1));
-    if (Number.isInteger(dot) && dot >= 0 && env.still !== true) aimDot(state.cosmos, dot, env, { x: env.w / 2, y: env.h / 2 });
+    const cos = state.cosmos;
+    if (Number.isInteger(dot) && dot >= 0 && dot < cos.cycle.matter.n && env.still !== true && focusDot(cos, dot)) {
+      // The camera glides to the galaxy, centred, in as far as the web goes without going into it (the wheel does the rest).
+      cos.root.camTo = camForDot(cos, dot, Math.min(ZOOM.most * 0.99, 48), Math.round(env.w / 2), Math.round(env.h / 2), env);
+      cos.root.aim = null;
+    }
     return;
   }
   const galaxy = state.galaxy;

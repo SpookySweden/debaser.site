@@ -24,7 +24,8 @@ const arg = (name, fallback) => {
 };
 const BASE = arg('--base', null);
 const FILM = false;
-const SHARE = 0.3;
+let SHARE = 0.3;
+const WEB = process.argv.includes('--web');
 if (BASE === null) {
   console.error('drive-crash-marks: run it as `node Temp/run-mock-drive.cjs scripts/drive-crash-marks.cjs`');
   process.exit(2);
@@ -59,7 +60,7 @@ const wrap = (d, size) => d - Math.round(d / size) * size;
 
 // The moment: the next cycle, `SHARE` of the way through, so the web is formed wherever the real hour happens to be. Both
 // the page (its thread too) and the copy here run on that clock.
-const clockBy = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1 + SHARE) * 60 * 60_000 - Date.now();
+let clockBy = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1 + SHARE) * 60 * 60_000 - Date.now();
 S.CYCLICAL_CLOCK.now = () => Date.now() + clockBy;
 const shiftClock = (by) => {
   const real = Date.now.bind(Date);
@@ -128,8 +129,24 @@ function copyOfCosmos() {
     const life = D.dotPlace(state, best.i, VALUES);
     return { where: () => dotAt(best.i), dot: best.i, words: `dot ${best.i}: a ${spec.kind}, ${what === 'home' ? 'HOME' : `${life.stage}, age ${life.age.toFixed(2)}`}, heart ${spec.heart === null ? 'none' : Math.round(spec.heart.r)}` };
   };
+  /** X4's web: the dot nearest HOME that a great hole takes between 0.35 and 0.8 of the cycle, and when (a share of the cycle). */
+  const webPick = () => {
+    still();
+    const home = find('home').dot;
+    const { swallow } = state.cycle;
+    let best = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < matter.n; i += 1) {
+      if (i === home || !(swallow[i] > 0.35 && swallow[i] < 0.8)) continue;
+      const d = Math.hypot(wrap(state.rails.matterX[i] - state.rails.matterX[home], 1), wrap(state.rails.matterY[i] - state.rails.matterY[home], 0.5));
+      if (d < bestD) [best, bestD] = [i, d];
+    }
+    return { dot: best, share: swallow[best] };
+  };
   return {
     find,
+    webPick,
+    dotWhere: (i) => dotAt(i),
     still,
     z: () => state.root.camTo.z,
     nearest: (p) => S.dotUnder(state, p.x, p.y, env, D.DIVE.reach),
@@ -145,6 +162,16 @@ const target = copyOfCosmos().find('home');
 if (target === null) throw new Error('no home galaxy on the screen');
 const cosmos = copyOfCosmos();
 const home = cosmos.find('home');
+// X4's web: the clock put 200 s before a hole takes a galaxy near HOME (the red shows from 120 s), the view zoomed over that galaxy.
+let webDot = -1;
+if (WEB) {
+  const pick = copyOfCosmos().webPick();
+  webDot = pick.dot;
+  SHARE = pick.share - 200 / 3600;
+  clockBy = C.CYCLE_EPOCH + (C.cycleAt(Date.now(), 60).n + 1 + SHARE) * 60 * 60_000 - Date.now();
+  console.log('  web: galaxy ' + webDot + ' is taken at ' + pick.share.toFixed(4) + ' of the cycle; the clock starts 200 s before');
+}
+const cosmosWeb = WEB ? copyOfCosmos() : null;
 
 async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-first-run', '--hide-scrollbars', '--use-angle=swiftshader'] });
@@ -194,6 +221,55 @@ async function main() {
       if (p !== null) await point(p);
       await page.mouse.wheel(0, inward ? -100 : 100);
     };
+    if (WEB) {
+      while (cosmosWeb.z() < 8) {
+        cosmosWeb.still();
+        const p = cosmosWeb.dotWhere(webDot);
+        await roll(true, p);
+        cosmosWeb.roll(p, 'wheel-in');
+        await sleep(60);
+      }
+      await page.mouse.move(WIDE / 2, TALL / 2);
+      const soon = page.locator('[data-crash-mark="soon"]');
+      let red = 0;
+      for (let n = 0; n < 240 && red === 0; n += 1) {
+        red = await soon.count();
+        if (red === 0) await sleep(500);
+      }
+      console.log('  red marks on the web: ' + red);
+      if (red === 0) throw new Error('no red mark on the web');
+      await soon.first().hover();
+      await sleep(700);
+      const words = await page.locator('[data-crash-words]').allInnerTexts();
+      console.log('  red hover words: ' + JSON.stringify(words));
+      console.log("  CLAIM web red words: IN m:ss (years), whose hole takes what: " + /IN \d+:\d\d \(\d+ (MILLION|BILLION|THOUSAND)? ?YEARS\)[\s\S]*TAKES A/.test(words.join(' ')));
+      await page.screenshot({ path: path.join(SHOTS, 'crash-marks-web-1-red.png') });
+      // The hole takes it: a purple one where it went in.
+      const past = page.locator('[data-crash-mark="past"]');
+      let purple = 0;
+      for (let n = 0; n < 400 && purple === 0; n += 1) {
+        purple = await past.count();
+        if (purple === 0) await sleep(500);
+      }
+      console.log('  purple marks on the web: ' + purple);
+      if (purple === 0) throw new Error('no purple mark on the web after the hit');
+      await past.first().hover();
+      await sleep(700);
+      console.log('  purple hover words: ' + JSON.stringify(await page.locator('[data-crash-words]').allInnerTexts()));
+      await page.screenshot({ path: path.join(SHOTS, 'crash-marks-web-2-purple.png') });
+      // A click dives toward it: the view changes.
+      const before = JSON.stringify(await label());
+      const box = await past.first().boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await sleep(4000);
+      const after = JSON.stringify(await label());
+      const across = (t) => { const m = /VIEW ([d.]+) (w+) LY/.exec(t); return m === null ? NaN : Number(m[1]) * ({ MILLION: 1e6, BILLION: 1e9, THOUSAND: 1e3 }[m[2]] ?? 1); };
+      const dived = across(after) < across(before);
+      console.log('  CLAIM web click dives (the view across gets narrower): ' + dived + ' (' + before + ' -> ' + after + ')');
+      if (errors.length > 0) console.log('  page errors: ' + errors.slice(0, 3).join(' | '));
+      if (!dived) throw new Error('a click on a web mark did not dive toward its galaxy');
+      return;
+    }
     // In over HOME to the deepest zoom, then into it.
     while (cosmos.z() < 48 * 0.999 && cosmos.z() < S.ZOOM.most * 0.999) {
       cosmos.still();
