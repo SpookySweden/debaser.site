@@ -75,7 +75,7 @@ const RATIO = 1.25;
 // snap turn rolling out from a planet (cyclical/road.ts turnCamera, by keptAt) and a hop between planets past its sun (roundSun).
 // hop: a frame in a flight (a visit's arrive under 1) where the camera jumped or its facing turned over TURN: a hop between
 // planets past its sun (roundSun, C). Out of a flight the facing is held (B: road.ts turnCamera from where the body is drawn).
-const KNOWN = { hop: true };
+const KNOWN = { hop: false };
 const TURN = Number(process.env.SCALE_TURN || 10);
 let mostTurn = 0, mostTurnAt = '';
 const CAMERA = Number(process.env.SCALE_CAMERA || 1.25);
@@ -138,6 +138,9 @@ const fails = [];
 const known = [];
 const waves = [];
 let prev = null, prevSt = null, frames = 0, notch = '';
+// (Each flight's length in frames, for how much the closing cap lengthens them.)
+const flights = [];
+let flying = 0;
 function watch(n) {
   for (let j = 0; j < n; j += 1) {
     const cur = frame();
@@ -174,6 +177,8 @@ function watch(n) {
     else fails.push(...breaks);
     prev = cur;
     if (st) prevSt = st;
+    if (st?.focal > 1) flying += 1;
+    else if (flying > 0) { flights.push(`${flying} (${notch})`); flying = 0; }
   }
 }
 watch(30);
@@ -182,6 +187,7 @@ for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out
 // (The walk must cross the hand-over both ways, or it proves nothing.)
 const inner = waves.filter((w) => w === 0).length, outer = waves.filter((w) => w > 0 && w < 1).length;
 console.log(`  dot ${DOT} (unlit), ${frames} frames, 18 notches in and 10 out: inside (wave 0) ${inner} frames, in between ${outer}; ${fails.length} breaks of scale`);
+console.log(`  flights, frames each: ${flights.join(', ') || 'none'}`);
 console.log(`  the most the facing turned in a frame: ${mostTurn.toFixed(2)} degrees, ${mostTurnAt}`);
 if (known.length > 0) console.log(`  KNOWN, not failed yet (${known.length}): ${known.slice(0, Number(process.env.SCALE_SHOW || 6)).join(' | ')}`);
 assert.ok(inner > 30 && outer > 30, `the walk crosses the heart's hand-over (wave 0: ${inner} frames, between: ${outer})`);
