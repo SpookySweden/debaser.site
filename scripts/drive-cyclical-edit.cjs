@@ -8,7 +8,7 @@
  *   1. dives into a galaxy, flies to the nearest sun, goes into SANDBOX and presses the sun: its card opens, every row whole
  *      inside the window, every key of it reachable; [ + ] on MASS changes the number; [ RESET ], [ CLOSE ];
  *   2. follows a planet and presses it: its card, the same; and (BODY EDITOR F1) the planet still lit where it was pressed
- *      five seconds after its mass edit (the camera held on it, not on its sun);
+ *      five seconds after its mass edit (BODY EDITOR B2: the edit keeps it on a re-fitted rail, the visit following it);
  *   3. [ SCENES ]: a name and [ SAVE ], the scene listed; ESC shuts the row before it leaves SANDBOX; after the page is loaded
  *      afresh the scene is still there and [ LOAD ] puts the galaxy back (the label's title is inside a galaxy again);
  *      [ DELETE ] asks once more, then it is gone.
