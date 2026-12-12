@@ -162,8 +162,11 @@ export function refocus(z: number, lift: number, to: number): number | null {
 export type Lifted = { n: number; dot: Int32Array; x: Float32Array; y: Float32Array; zoom: Float32Array; light: Float32Array };
 export const newLifted = (): Lifted => ({ n: 0, dot: new Int32Array(0), x: new Float32Array(0), y: new Float32Array(0), zoom: new Float32Array(0), light: new Float32Array(0) });
 
-/** Every galaxy in view, `margin` cells past the edges counted (at zoom 2 and over; under it each may be in view twice: the old way). */
-export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: LiftView, margin: number): void {
+/**
+ * Every galaxy in view, `margin` cells past the edges counted (at zoom 2 and over; under it each may be in view twice: the old way).
+ * `over`: only these dots are looked at (its first `n`, in their order); `least`: only galaxies seen at a zoom above it.
+ */
+export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: LiftView, margin: number, least = 0, over?: { readonly dot: Int32Array; readonly n: number }): void {
   const { lift } = liftsOf(cycle);
   const count = lift.length;
   if (out.dot.length < count) {
@@ -178,10 +181,12 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
   const open = openAt(height);
   const { matterX, matterY, matterIn } = rails;
   let n = 0;
-  for (let i = 0; i < count; i += 1) {
+  const many = over === undefined ? count : over.n;
+  for (let k = 0; k < many; k += 1) {
+    const i = over === undefined ? k : over.dot[k];
     if (matterIn[i] === 1) continue;
     const off = height - open * lift[i];
-    if (off * LIFT.gone <= 1) continue;
+    if (off * LIFT.gone <= 1 || off * least >= 1) continue;
     const zoom = 1 / off;
     let dx = matterX[i] - view.x;
     if (dx > W / 2) dx -= W;

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { CYCLE_MINUTES } from '../../lib/backdrops/cyclical/cycle';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { LINES, lineAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
+import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import { galaxyLines, readoutAt, whereLine } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
@@ -30,6 +31,10 @@ import SandboxStrip from './SandboxStrip';
  * the hover label, whatever READOUT says. Under the two lines, small and dim, the time scale (Luke: "make this clear in a
  * scale on the screen that is subtle still"): what one real second is worth now, from SANDBOX's speed (`TIME STOPPED` paused).
  * The cosmos never eases (`NO_EASE`): easing near a surface comes with the dive.
+ *
+ * COSMOLOGY.md C2, the naming line: the title names the act (`cosmology.ts`'s `ACTS`), the clock line carries the universe's
+ * age, and as an act begins while the page watches, its line shows under the title for 12 seconds (`LINES`), once; a page
+ * opened part way through an act, a scrub along SANDBOX's strip or READOUT off says nothing (`lineAt`).
  */
 export default function CyclicalReadout() {
   // Read as a plain name: this file is typechecked before 'cyclical' joins the list of backgrounds (the hookup is its own commit).
@@ -46,19 +51,36 @@ export default function CyclicalReadout() {
   const [now, setNow] = useState<number | null>(null);
   // The real moment of the same tick, for the time scale (render reads no clock of its own).
   const [real, setReal] = useState(0);
+  const minutes = ours && typeof values.minutes === 'number' ? values.minutes : CYCLE_MINUTES.default;
+  // The naming line: the act's line being said, and when it began (real time); the moment the last tick saw (null: none yet).
+  // Undefined, not null, when nothing is said: the readout's check tells its first paint by the clock's null.
+  const [said, setSaid] = useState<{ line: string; at: number } | undefined>(undefined);
+  const seen = useRef<Moment | null>(null);
   useEffect(() => {
-    if (!shown) return;
+    if (!shown) {
+      seen.current = null;
+      return;
+    }
     const tick = () => {
       const at = Date.now();
+      const sim = simNow(sandboxNow().clock, at);
       setReal(at);
-      setNow(simNow(sandboxNow().clock, at));
+      setNow(sim);
+      const moment = cycleAt(sim, minutes);
+      const line = lineAt(seen.current, moment);
+      seen.current = moment;
+      if (line !== null) setSaid({ line, at });
+      else setSaid((was) => (was !== undefined && at - was.at >= LINES.shown ? undefined : was));
     };
     tick();
     const timer = window.setInterval(tick, fast ? 200 : 1000);
-    return () => window.clearInterval(timer);
-  }, [shown, fast]);
+    return () => {
+      window.clearInterval(timer);
+      seen.current = null;
+      setSaid(undefined);
+    };
+  }, [shown, fast, minutes]);
   if (!ours) return null;
-  const minutes = typeof values.minutes === 'number' ? values.minutes : CYCLE_MINUTES.default;
   const extras = (
     <>
       <SandboxStrip minutes={minutes} />
@@ -80,6 +102,11 @@ export default function CyclicalReadout() {
       {extras}
       <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
+        {said === undefined ? null : (
+          <div key={said.at} className="cyclical-line" data-cyclical-line="">
+            {said.line}
+          </div>
+        )}
         <div data-cyclical-clock="">{lines.status}</div>
         {inside.galaxy === null ? null : <div data-cyclical-galaxy="">{inside.galaxy}</div>}
         {where === null ? null : <div data-cyclical-where="">{where}</div>}

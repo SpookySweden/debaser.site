@@ -432,11 +432,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
   radii, never in one notch: no notch to 100 radii changes the picture by more than 1.4x. Left: the hand-over to the heart's
   knot at 110 to 190 radii (2.3x a notch, portrait.ts; after grand-land-2). Check: `check-starfieldplus-grand` section 8.
-  SCALE RETAINED (STARFIELD, 87082556 live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a galaxy with no sun
-  lit yet the giant hole's knot and its GRAND look now fade as the view rises, as a lit galaxy's do, instead of the rings
-  going in one frame. Check: `check-omega-scale-retained` (no body changes size but by the zoom, nothing pops). Left: B, the
-  snap turn rolling out from a planet (cyclical/road.ts, with CYCLICAL), and C, a hop between planets that rushes past its sun
-  (roundSun); both print as KNOWN in the check until fixed.
+  SCALE RETAINED (STARFIELD, 87082556 + 8b3f8aec live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a
+  galaxy with no sun lit yet the giant hole's knot and its GRAND look fade as the view rises, as a lit galaxy's do (A); rolling
+  out from a planet the view no longer snaps round (it turned 70 degrees in a frame; now under 10: cyclical/road.ts turnCamera,
+  with CYCLICAL's OK) (B); a flight to a planet goes round its sun as the flight to the heart does round the hole, and no body
+  on the screen comes nearer by more than 1.2x a frame (it threw the camera 11 units and 34 degrees in a frame, the sun 34 to
+  367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
+  planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
+  body at once (up to 66 degrees).
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.

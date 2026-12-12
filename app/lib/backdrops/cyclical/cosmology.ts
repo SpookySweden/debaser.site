@@ -8,8 +8,8 @@
  * 0.25) it covers his first 50 million years; from there on it is OMEGA's own, a cycle's worth of `YEARS_PER_CYCLE`, so every
  * "years in" a sun or galaxy reads (`fate.ts`, all at or after `IGNITE.from` 0.25) is as it was. It stops at POINT B.
  *
- * Pure: nothing is kept, nothing is drawn. Nothing reads it a frame yet (the naming line, C2, waits on Luke's look at the
- * pictures).
+ * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
+ * age beside the time, an act's line once as it begins; SANDBOX's strip is cut by the acts.
  */
 import { STILL_FROM } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
@@ -161,4 +161,43 @@ export function heartShareAt(f: number, born: number, id: number, n: number): nu
   if (f < born) return HEART_SEED * Math.min(1, (yearsAt(f) - yearsAt(lock)) / Math.max(1, yearsAt(born) - yearsAt(lock)));
   const grown = grownAt(born);
   return f >= grown ? 1 : HEART_SEED + ((1 - HEART_SEED) * (f - born)) / (grown - born);
+}
+
+/** The acts as SANDBOX's strip draws them, each to the next one's start (the last to the cycle's end). */
+export const ACT_SPANS: readonly (Act & { to: number })[] = ACTS.map((act, k) => ({ ...act, to: k + 1 < ACTS.length ? ACTS[k + 1].from : 1 }));
+
+/**
+ * THE NAMING LINE (C2; COSMOLOGY.md (3)): an act's line is said once as it begins, while the page watches it begin. `shown` ms
+ * in the corner, `fade` ms in and out (none with reduced motion). `jump`: a step of a cycle's share this big or bigger is a
+ * scrub (SANDBOX's strip, a reload, a sky started again): nothing is said, the title alone names the act.
+ */
+export const LINES = { shown: 12_000, fade: 500, jump: 0.01 };
+
+/** A moment: the cycle and the share of it. */
+export type Moment = { n: number; f: number };
+
+/**
+ * The line to say on going from `before` to `after` (`before` null: the page has just opened, or the readout was off): the
+ * line of the act begun in between, or null (no act begun, a scrub, a step back, a reload).
+ */
+export function lineAt(before: Moment | null, after: Moment): string | null {
+  if (before === null) return null;
+  const step = after.n - before.n + (after.f - before.f);
+  if (!(step > 0) || step >= LINES.jump) return null;
+  const now = actAt(after.f);
+  return after.n !== before.n || actAt(before.f).id !== now.id ? now.line : null;
+}
+
+/** Three significant figures at most, with commas below a million: `1,000`, `380,000`, `13.1 MILLION`, `60.0 BILLION`. */
+export function ageWords(years: number): string {
+  const y = Math.max(0, years);
+  if (y >= 1e9) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
+  if (y >= 999_500_000) return `${(y / 1e9).toFixed(1)} BILLION YEARS`;
+  if (y >= 999_500) return `${(y / 1e6).toFixed(1)} MILLION YEARS`;
+  if (y >= 1e3) {
+    const step = 10 ** (Math.floor(Math.log10(y)) - 2);
+    return `${(Math.round(y / step) * step).toLocaleString('en-US')} YEARS`;
+  }
+  const whole = Math.floor(y);
+  return `${whole} ${whole === 1 ? 'YEAR' : 'YEARS'}`;
 }
