@@ -407,6 +407,13 @@ export function scaleOf(state: OmegaState): number {
 
 /** THE one number: how far in you are, as the web's own zoom (1 the whole cosmos, ZOOM.most the web's deepest; past it, in a galaxy). */
 export function depthOf(state: OmegaState, values: Values): number {
+  // Going in (`in`, the last `DIVE.unseen` steps): from the web's zoom to the zoom its dot is drawn at, which the galaxy then
+  // goes on from. Rolled in on a dot the camera is lifted (`lift.ts`), so that dot is drawn nearer than the web's zoom says (a
+  // quarter deeper at a fast roll: seed 10 of check-omega-rolls went 80 to 128 in one step at the hand-over, 2026-12-12).
+  if (state.rung === 'in' && state.galaxy !== null && state.dot >= 0) {
+    const seen = seenZoom(state.cosmos);
+    return seen * (dotZoom(state.cosmos, state.dot) / seen) ** Math.min(1, state.fade / DIVE.unseen);
+  }
   if (state.rung !== 'galaxy' || state.galaxy === null) return seenZoom(state.cosmos);
   return webZoom(state.galaxy, galaxyValues(state, values), ZOOM.most);
 }
