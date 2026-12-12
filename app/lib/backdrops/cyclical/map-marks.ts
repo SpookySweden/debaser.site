@@ -3,7 +3,7 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 import { galaxySeed, HOME_SEED } from './galaxies';
 import { OMEGA_VISITS } from './omega-atlas';
 import { dotAt, dotZoom, goDotAt, homeDotOf, panesShown, SMUDGE, webOvalOf, type CyclicalState } from './sim';
-import { goingTo } from './click-go';
+import { clickedTo } from './click-go';
 import { shownScale as scaleAt } from './darkmatter';
 
 /**
@@ -180,13 +180,13 @@ export function drawMapMarks(state: CyclicalState, pixels: Uint32Array, palette:
 
 /**
  * MAP INTUITIVE N2: a dotted bracket (four corners of a square, every other cell) round the galaxy a click would go to: the one
- * being glided or gone in to, else the one under the pointer (not while pressed: the hand is busy). Its size is the galaxy's
+ * the last click chose (gliding, there, or going in), else the one under the pointer (not while pressed: the hand is busy). Its size is the galaxy's
  * drawn size (its oval and halo, as the rings'). A dark edge on bright ground, as the rings'.
  */
 export function drawGoBracket(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   if (!MAP_MARKS.on || panesShown(state) !== 1 || scaleAt(state.rails.f) < 1) return;
   const p = env.pointer;
-  let i = goingTo(state.root);
+  let i = clickedTo(state.root);
   if (i < 0 && p !== null && !p.down) i = goDotAt(state, p.x, p.y, env);
   if (i < 0 || state.rails.matterIn[i] === 1) return;
   const { w, h } = env;

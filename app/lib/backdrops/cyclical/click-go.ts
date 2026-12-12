@@ -130,11 +130,14 @@ export function goIn(root: object): void {
 /** Whether the map is on its way in to a clicked galaxy (`dive.ts` dives once it is drawn as far in as it goes). */
 export const goingIn = (root: object): boolean => goOf(root).inward;
 
-/** The galaxy the map is gliding or going to (-1: none): it wears the bracket while it goes. */
+/** The galaxy the map is gliding or going to (-1: none). */
 export const goingTo = (root: object): number => {
   const go = goOf(root);
   return go.gliding || go.inward ? go.to : -1;
 };
+
+/** The galaxy the last click chose, until the map is moved by hand, dived or sent home (-1: none): it keeps the bracket, so a second click or a roll is seen to mean it. */
+export const clickedTo = (root: object): number => goOf(root).to;
 
 /** Whether a roll at the pointer means the clicked galaxy (the pointer still where the click was). */
 export function wheelMeansGo(root: object, pointer: { x: number; y: number } | null): boolean {
