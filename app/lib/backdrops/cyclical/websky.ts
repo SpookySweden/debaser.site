@@ -1,5 +1,5 @@
 import { mix, pixel } from '../engine';
-import { baseOf, liftsOf, openAt } from './lift';
+import { LIFT, baseOf, liftsOf, openAt } from './lift';
 import { H, W, hash, type Cycle, type RailState } from './rails';
 
 /**
@@ -97,7 +97,9 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
     const wy = (across * camera.ry - down * camera.uy + ahead * camera.fy) / length;
     const wz = (across * camera.rz - down * camera.uz + ahead * camera.fz) / length;
     // Its size, flatness and tilt as the web drew it from there: `half` cells at its own zoom, at its depth along the view.
-    const zoom = z > 0 ? 1 / z : 0;
+    // (No bigger than the web ever draws one, as it goes by at `LIFT.gone`: one level with the web's camera at the dive was 1 / z
+    // = 100,000 and its core filled the screen; Luke, 2026-12-12: "the void goes light".)
+    const zoom = z > 0 ? Math.min(1 / z, LIFT.gone) : 0;
     const oval = zoom > 0 ? ovalOf(i, zoom) : { half: WEBSKY.least, flat: 1, lean: 0 };
     const half = Math.max(WEBSKY.least, oval.half);
     const depth = Math.max(Math.abs(ahead) / length, 0.05);
