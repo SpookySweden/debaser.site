@@ -344,7 +344,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
 
   // Tiers.
   for (let k = 0; k < n; k += 1) {
-    const any = chart.first[k + 1] > chart.first[k];
+    const lined = chart.first[k + 1] > chart.first[k];
     chart.tier[k] = !ok(k)
       ? TIER.uncharted
       : isSeat[k] === 2
@@ -353,7 +353,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
           ? TIER.hub
           : reached[k] === 1 && laned(k)
             ? TIER.place
-            : any
+            : lined
               ? TIER.outlier
               : TIER.remote;
   }
