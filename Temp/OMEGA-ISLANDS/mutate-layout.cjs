@@ -7,11 +7,11 @@ const { spawnSync } = require('node:child_process');
 setTimeout(() => process.exit(3), 10 * 60_000).unref();
 const REAL = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'cyclical', 'layout.ts');
 const CHECK = path.join(__dirname, '..', 'check-cyclical-layout.cjs');
-const source = fs.readFileSync(REAL, 'utf8');
+const source = fs.readFileSync(REAL, 'utf8').replace(/\r\n/g, '\n');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'layout-plant-'));
 const PLANTS = [
-  { name: 'min apart 150', from: 'export const MIN_APART = 220;', to: 'export const MIN_APART = 150;' },
-  { name: 'gulf ignored for systems', from: 'if (Math.hypot(p.x, p.y, p.z) >= gulf && nearest(p) >= MIN_APART)', to: 'if (nearest(p) >= MIN_APART)' },
+  { name: 'min apart 100', from: 'export const MIN_APART = 140;', to: 'export const MIN_APART = 100;' },
+  { name: 'gulf ignored for systems', from: 'if (Math.hypot(p.x, p.y, p.z) >= gulf && clear(p, need)) {', to: 'if (clear(p, need)) {' },
   { name: 'gulf too small (3r)', from: 'Math.max(6 * r, 240)', to: 'Math.max(3 * r, 100)' },
   { name: 'court off the ring (1.1x)', from: 'const c = Math.cos(a) * gulf;\n      const s = Math.sin(a) * gulf;', to: 'const c = Math.cos(a) * gulf * 1.1;\n      const s = Math.sin(a) * gulf * 1.1;' },
   { name: 'five court systems', from: 'export const COURT = 6;', to: 'export const COURT = 5;' },
