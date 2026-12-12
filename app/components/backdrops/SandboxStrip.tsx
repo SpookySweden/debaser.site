@@ -33,6 +33,7 @@ import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
 import { explainFrom } from '../../lib/ui/explain';
 import { setSiteHidden, siteHidden, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import SceneShelf from './SceneShelf';
+import MapKey from './MapKey';
 
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
@@ -170,6 +171,7 @@ export default function SandboxStrip({ minutes }: { minutes: number }) {
 const change = (next: Partial<Sandbox>) => setSandbox({ ...sandboxNow(), ...next });
 
 function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: Sandbox; real: number; minutes: number; shelf: boolean; onShelf: (open: boolean) => void; onLeave: () => void }) {
+  const [key, setKey] = useState(false);
   const clock = sandbox.clock;
   const sim = simNow(clock, real);
   const length = cycleMs(minutes);
@@ -258,11 +260,15 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
         <button type="button" className={shelf ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => onShelf(!shelf)} aria-expanded={shelf} data-sandbox-key="scenes" data-explain="SAVES THE UNIVERSE AS IT IS NOW UNDER A NAME, AND BRINGS BACK THE ONES YOU SAVED BEFORE">
           [ SCENES ]
         </button>
+        <button type="button" className={key ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} onClick={() => setKey(!key)} aria-expanded={key} data-sandbox-key="key" data-explain="A KEY TO THE MAP'S MARKS: THE THREE KINDS, THE COLOURS FROM FRESH TO SPENT, AND THE RINGS">
+          [ KEY ]
+        </button>
         <button type="button" className={PLATE_ON_BLACK} onClick={onLeave} data-sandbox-key="leave" data-explain="CLOSES SANDBOX: THE UNIVERSE GLIDES BACK TO THE SHARED MOMENT AND YOUR WINDOWS COME BACK">
           [ LEAVE ]
         </button>
       </div>
       {shelf && <SceneShelf />}
+      {key && <MapKey />}
       <div
         ref={cells}
         className="sandbox-cycle"
