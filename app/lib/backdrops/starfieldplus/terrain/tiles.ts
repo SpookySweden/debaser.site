@@ -419,6 +419,21 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
   return t;
 }
 
+/**
+ * Every tile baked so far waits in `stale` to be baked again, coarsest first, in `bakeSome`'s slices: when the rivers are
+ * done (T5), and when the world's turning was edited and its climate made again (TURNS T5, globe.ts `retuned`).
+ */
+export function bakeAgain(wt: WorldTiles): void {
+  const all: Tile[] = [];
+  const walk = (t: Tile) => {
+    if (!t.asked) all.push(t);
+    for (const c of t.children) if (c !== null) walk(c);
+  };
+  for (const r of wt.roots) walk(r);
+  all.sort((p, q) => p.level - q.level);
+  wt.stale = all;
+}
+
 /** A wish whose parent has not been drawn for this many frames is dropped (the camera moved on). */
 const STALE_FRAMES = 30;
 
@@ -430,16 +445,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
   // T5: the rivers take half this budget until done (the tiles the rest); then every tile baked dry waits to be baked again.
   if (!wt.rivers.baked && ms > 0) {
     ms /= 2;
-    if (bakeRiversSome(wt.rivers, ms)) {
-      const all: Tile[] = [];
-      const walk = (t: Tile) => {
-        if (!t.asked) all.push(t);
-        for (const c of t.children) if (c !== null) walk(c);
-      };
-      for (const r of wt.roots) walk(r);
-      all.sort((p, q) => p.level - q.level);
-      wt.stale = all;
-    }
+    if (bakeRiversSome(wt.rivers, ms)) bakeAgain(wt);
   }
   if (wt.wanted.length === 0 && wt.stale.length === 0) return 0;
   // Coarsest first (a coarse tile covers more of the screen), then the most recently used.

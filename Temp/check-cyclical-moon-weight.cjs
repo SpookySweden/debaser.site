@@ -13,7 +13,9 @@
  *   1. the system nearest the middle with a planet of two or more moons, taken off its rails by a mass edit on its sun: every
  *      moon lighter than its planet in the sky, and its moons together lighter too;
  *   2. 240 steps (4 s) on: no moon ever heavier than its planet while both are there, and every planet with moons still there;
- *   3. the card reads each moon's mass back as it was set (a moon is not read as a planet).
+ *   3. the card reads each moon's mass back as it was set (a moon is not read as a planet);
+ *   4. a planet holds its own moons (`holdMoons`): system 93's two moons stay round their planet for 2,000 steps, with the sun
+ *      as it was and at x1.5.
  * Plants (--plants): each must fail.
  *
  * Compiled fresh on every run:
@@ -29,6 +31,12 @@ const BUILT = path.join(__dirname, 'cyclical-moon-weight-out');
 const PLANTS = {
   'moon-weighs-as-planet': ["b.role === 'moon' ? b.m * MOON_PULL : planetPull(b)", 'planetPull(b)'],
   'moon-read-as-planet': ["cardMassOf(f, b.role === 'moon')", 'cardMassOf(f)'],
+  // A planet's own moons felt with its sky weight alone (as before 2026-12-12's hold).
+  'no-moon-hold': ['if (!(extra > 0))', 'if (extra === extra)'],
+  // Sister moons pulling each other in the sky again (they met at step 58 with the sun x1.5).
+  'sisters-pull': ['g === f || !g.alive ||', 'g === g || !g.alive ||'],
+  // The sun's stretch left on the moons (system 93's outer moon lost at step 570 as its planet neared the sun).
+  'sun-stretch': ['!g.alive || g.kind !== powers_1.SUN', 'g === g'],
 };
 if (process.argv.includes('--plants')) {
   let bad = 0;
@@ -63,12 +71,14 @@ const K = require(path.join(OUT, 'knobs.js'));
 require(path.join(OUT, 'starfieldplus/grand.js')).CARE.on = false;
 const E = require(path.join(OUT, 'engine.js'));
 const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
 require(path.join(OUT, 'cyclical/structure.js')).HOME_ISLANDS.on = false;
 
 let passed = 0;
 const ok = (condition, message) => {
   assert.ok(condition, message);
   passed += 1;
+  if (process.env.MOON_SAY === '1') console.log(`ok: ${message}`);
 };
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const engine = O.omegaEngine;
@@ -120,8 +130,12 @@ engine.press(state, sunAt.x, sunAt.y, values, env, false);
 const first = engine.card(state, values, env);
 const massRow = first.card.rows.find((r) => r.key === 'mass');
 engine.action(state, EW.editAction(`s${k}`, 'mass', massRow.value * 1.5), values, env);
+// (BODY EDITOR B2: a sun's MASS re-fits its planets' rails, the system kept on them; made a dwarf and a star again, the same
+// moment, it lets them go, as heavy as the MASS edit made it.)
+engine.action(state, EW.editAction(`s${k}`, 'type', 'dwarf'), values, env);
+engine.action(state, EW.editAction(`s${k}`, 'type', 'star'), values, env);
 const live = state.edit;
-ok(live.taken && live.bound.size === live.es.bodies.length, `the mass edit takes system ${k} off its rails (${live.bound.size} bodies)`);
+ok(live.taken && live.bound.size === live.es.bodies.length, `the mass edit, then a dwarf, takes system ${k} off its rails (${live.bound.size} bodies)`);
 
 // 1. At the take.
 const moons = live.es.bodies.filter((b) => b.role === 'moon');
@@ -151,5 +165,72 @@ ok(lost.length === 0, `4 s on, every planet with moons is still there (${lost.le
 // 3. The card reads a moon's mass back as set (every moon still there that has swallowed nothing).
 const read = live.es.bodies.filter((b) => b.role === 'moon' && live.bound.get(b.id)?.alive && live.bound.get(b.id).m === pullAt.get(b.id));
 ok(read.length >= 1 && read.every((b) => Math.abs(b.m - cardM.get(b.id)) < 1e-9 * cardM.get(b.id)), `the card reads each moon's mass back as set (${read.map((b) => `${b.id} ${b.m.toFixed(4)} was ${cardM.get(b.id).toFixed(4)}`).join(', ')})`);
+
+// 4. A planet holds its own moons (the coordinator, 2026-12-12, option 1): system 93's moons m0 and m1 sat at 0.62 and 0.81
+// of the planet's Hill radius in the sky (one drifted off, one fell in at about step 100). For 2,000 steps (33 s), with the
+// sun as it was (x1.001, the least edit that takes the system) and at x1.5, each stays round its planet: bound to it (its
+// speed against the planet under what would carry it away from the planet's moon-holding mass), never farther than three times
+// where it started, and never swallowed by its own planet or its sister moon. (A planet passing close may stretch a moon's
+// round, as it would; it stays round.)
+// (The planets of a system off its rails cross each other's paths in the live sky, as they did before; a moon taken by
+// ANOTHER planet passing ends its watch there and is named, and so does a crash of its own planet with another body: at x1.5
+// system 93's p1 is struck by a sister planet at step 1409 and leaps, as a crash should. Each moon is watched at least
+// 1,000 steps.)
+for (const factor of [1.001, 1.5]) {
+  const s2 = engine.init(env, values);
+  engine.step(s2, values, env);
+  S.centreOnDot(s2.cosmos, dot, S.ZOOM.most);
+  engine.action(s2, 'wheel-in', values, env);
+  for (let i = 0; i < 900 && (s2.rung === 'in' || (s2.due ?? null) !== null); i += 1) engine.step(s2, values, env);
+  ST.goTo(s2.galaxy, k, O.galaxyValues(s2, values));
+  for (let i = 0; i < 467; i += 1) engine.step(s2, values, env);
+  engine.render(s2, values, px, palette, env);
+  engine.press(s2, sunAt.x, sunAt.y, values, env, false);
+  const row = engine.card(s2, values, env).card.rows.find((r) => r.key === 'mass');
+  engine.action(s2, EW.editAction(`s${k}`, 'mass', row.value * factor), values, env);
+  // (BODY EDITOR B2, as in section 1: a MASS edit keeps the system on its rails; a dwarf and a star again lets it go.)
+  engine.action(s2, EW.editAction(`s${k}`, 'type', 'dwarf'), values, env);
+  engine.action(s2, EW.editAction(`s${k}`, 'type', 'star'), values, env);
+  const l2 = s2.edit;
+  assert.ok(l2.taken && l2.bound.size === l2.es.bodies.length, `x${factor}: the mass edit, then a dwarf, takes system ${k} off its rails`);
+  const held = l2.es.bodies.filter((b) => b.role === 'moon');
+  const fOf = (id) => l2.bound.get(id);
+  const start = new Map(held.map((b) => [b.id, Math.hypot(fOf(b.id).x - fOf(b.parent).x, fOf(b.id).y - fOf(b.parent).y, fOf(b.id).z - fOf(b.parent).z)]));
+  const watched = new Map(held.map((b) => [b.id, 2000]));
+  const planetMass = new Map(held.map((b) => [b.id, fOf(b.parent).m]));
+  const ended = [];
+  let strayed = null;
+  for (let i = 0; i < 2000 && strayed === null; i += 1) {
+    const before = new Map(s2.galaxy.sb.free.map((f) => [f, f.m]));
+    engine.step(s2, values, env);
+    for (const b of held) {
+      if (watched.get(b.id) < 2000) continue;
+      const f = fOf(b.id);
+      const pf = fOf(b.parent);
+      if (!f.alive) {
+        // Who took it: the body that grew this step.
+        const taker = [...before].find(([g, m]) => g.alive && g.m > m)?.[0];
+        const own = taker === pf || held.some((o) => o !== b && fOf(o.id) === taker);
+        if (own || taker === undefined) strayed = `${b.id} taken by ${taker === pf ? 'its planet' : taker === undefined ? 'nothing seen' : 'its sister moon'} at step ${i + 1}`;
+        else {
+          watched.set(b.id, i + 1);
+          ended.push(`${b.id} taken by another planet passing at step ${i + 1}`);
+        }
+        continue;
+      }
+      if (!pf.alive || pf.m > planetMass.get(b.id) * 1.01) {
+        watched.set(b.id, i + 1);
+        ended.push(`${b.id}'s planet ${pf.alive ? 'struck by another body' : 'taken'} at step ${i + 1}`);
+        continue;
+      }
+      const d = Math.hypot(f.x - pf.x, f.y - pf.y, f.z - pf.z);
+      const v2 = (f.vx - pf.vx) ** 2 + (f.vy - pf.vy) ** 2 + (f.vz - pf.vz) ** 2;
+      const hold = l2.es.bodies.find((o) => o.id === b.parent).m;
+      if (v2 / 2 >= (PW.G * hold) / d || d > 3 * start.get(b.id)) strayed = `${b.id} ${d > 3 * start.get(b.id) ? `at ${(d / start.get(b.id)).toFixed(2)} of where it started` : 'no longer bound to its planet'}, step ${i + 1}`;
+    }
+  }
+  const least = Math.min(...watched.values());
+  ok(l2.taken && held.length >= 2 && strayed === null && least >= 1000, `sun x${factor}: the moons ${held.map((b) => b.id).join(', ')} stay round their planet (${strayed ?? 'none strayed'}; watched ${[...watched.values()].join(' and ')} steps${ended.length > 0 ? `; ${ended.join(', ')}` : ''})`);
+}
 
 console.log(`MOON WEIGHT: ${passed} claims held`);

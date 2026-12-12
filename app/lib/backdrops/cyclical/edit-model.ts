@@ -1,4 +1,5 @@
 import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
+import { lookMass, lookType } from '../starfieldplus/edits';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
 import { addBody, newWorld, substep, type World } from './nbody';
@@ -127,6 +128,8 @@ export type EditBody = {
   vx: number;
   vy: number;
   vz: number;
+  /** An added body's or moon's type, mass and size when it was added (a body on the rails reads its rail), for `earthsPerMassOf`. */
+  made?: { type: BodyType; m: number; r: number };
 };
 
 export type EditState = {
@@ -145,13 +148,19 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
 const typeOfBody = (b: Body): BodyType => {
+  // (BODY EDITOR B1: a TYPE set on its rails, as the card's word.)
+  const set = lookType(b);
+  if (set !== undefined) return set as BodyType;
   if (b.kind === 'gas') return 'gas';
   if (b.kind === 'metal') return 'metal';
   if (b.kind === 'anomaly') return 'anomaly';
   return 'rock';
 };
 
-/** The rail of a body as the sky has it: a planet's is the universe's, a drawn moon's the universe's moon, a data-only moon its own. */
+/** A world's mass on the card: as an edit on its rails set it (BODY EDITOR B2), else the mass a world of its size holds its moons with. */
+const worldMass = (b: Body): number => lookMass(b) ?? b.radius * MASS_PER_RADIUS;
+
+/** The rail of a body as the sky has it:a planet's is the universe's, a drawn moon's the universe's moon, a data-only moon its own. */
 function railOf(sys: StarSystem, b: Body): Orbit | null {
   const planet = sys.planets[b.planet];
   if (planet === undefined) return null;
@@ -180,7 +189,6 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
     if (b.madeByLife) continue;
     const orbit = railOf(sys, b);
     if (orbit === null) continue;
-    const planet = sys.planets[b.planet];
     const planetName = `${data.name} ${ROMAN[b.planet] ?? b.planet + 1}`;
     rails.push({
       ...blank,
@@ -189,21 +197,21 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
       role: b.moon < 0 ? 'planet' : 'moon',
       type: typeOfBody(b),
       parent: b.parent,
-      m: b.radius * MASS_PER_RADIUS,
+      m: worldMass(b),
       r: b.radius,
       spin: b.spin,
       axis: b.axis,
       air: b.air,
       rings: b.rings,
       orbit,
-      held: b.moon < 0 ? sys.mass : planet.radius * MASS_PER_RADIUS,
+      held: b.moon < 0 ? sys.mass : worldMass(data.bodies.find((one) => one.planet === b.planet && one.moon < 0) ?? b),
     });
   }
   // Rock or ice by how warm it is at its orbit's distance from its suns (`bodies.ts` calls every moon a moon; a cold rocky body
   // is ice), so the type is the same whatever the moment.
   const suns = rails.filter((b) => b.role === 'sun');
   for (const b of rails) {
-    if (b.type !== 'rock') continue;
+    if (b.type !== 'rock' || data.bodies.some((one) => one.id === b.id && lookType(one) !== undefined)) continue;
     const out = (b.role === 'moon' ? rails.find((p) => p.id === b.parent)?.orbit?.a : b.orbit?.a) ?? 0;
     if (warmthAt(suns, out) < ICE_BELOW) b.type = 'ice';
   }
@@ -310,6 +318,11 @@ export function elementsOf(state: EditState, b: EditBody): Elements | null {
     const mean = (((o.m0 + o.n * state.time) % turn) + turn * 1.5) % turn - Math.PI;
     return { a: o.a, e: o.e, p: { x: o.px, y: o.py, z: o.pz }, q: { x: o.qx, y: o.qy, z: o.qz }, mean, mu: (o.n * o.n * o.a ** 3) };
   }
+  return elementsFrom(b, parent, mu, () => referenceNormal(state, b));
+}
+
+/** The orbit body `b` makes round `parent` from its place and speed against it now, under a pull of `mu` (two bodies). */
+function elementsFrom(b: EditBody, parent: EditBody, mu: number, upright: () => Vec): Elements | null {
   const r = sub(b, parent);
   const v = sub(velocityOf(b), velocityOf(parent));
   const dist = length(r);
@@ -319,7 +332,7 @@ export function elementsOf(state: EditState, b: EditBody): Elements | null {
   const e = length(eVec);
   const energy = dot(v, v) / 2 - mu / dist;
   const a = energy < 0 ? -mu / (2 * energy) : Infinity;
-  const hn = length(h) === 0 ? referenceNormal(state, b) : unit(h);
+  const hn = length(h) === 0 ? upright() : unit(h);
   const p = e > 1e-9 ? scale(eVec, 1 / e) : scale(r, 1 / dist);
   const q = cross(hn, p);
   let mean = 0;
@@ -330,6 +343,19 @@ export function elementsOf(state: EditState, b: EditBody): Elements | null {
     mean = big - e * Math.sin(big);
   }
   return { a, e, p, q, mean, mu };
+}
+
+/**
+ * BODY EDITOR B2 (OMEGA-STRUCTURE's BODY-EDITOR.md, "RAIL RE-FIT"; Luke's answer 1, "Real, shown first"): the rail body `b`
+ * makes, from its place and speed now, round `parent` weighing `mass`, at simulation time `time`: the ellipse it would fly in
+ * gravity, so at `time` it is exactly where it was and moving exactly as it was. Null when it cannot keep one: its path is open
+ * (it is leaving for good), or its nearest pass would touch what it goes round.
+ */
+export function refit(b: EditBody, parent: EditBody, mass: number, time: number): Orbit | null {
+  const el = elementsFrom(b, parent, G * mass, () => ({ x: 0, y: 1, z: 0 }));
+  if (el === null || !(el.a < Infinity) || !(el.e < 1) || el.a * (1 - el.e) <= parent.r + b.r) return null;
+  const n = Math.sqrt(el.mu / el.a ** 3);
+  return { a: el.a, e: el.e, px: el.p.x, py: el.p.y, pz: el.p.z, qx: el.q.x, qy: el.q.y, qz: el.q.z, m0: el.mean - n * time, n };
 }
 
 /** Place and speed (relative to the parent) on an orbit given by its elements. */
@@ -405,7 +431,8 @@ export type RowKey =
   | 'air'
   | 'rings'
   | 'moons'
-  | 'reach';
+  | 'reach'
+  | 'day';
 
 /** How a row is set: a slider, one of a few words, on or off, a count with add and remove, or worked out (read only). */
 export type RowKind = 'range' | 'choice' | 'switch' | 'count' | 'worked';
@@ -513,13 +540,34 @@ function aimOf(state: EditState, b: EditBody): { speed: number; heading: number;
 
 const DEG = 180 / Math.PI;
 
+/**
+ * A world's density as made, in grams a cubic centimetre, by what it is made of (2026-12-12, Luke on PHO-23 I's card: ICE read
+ * 9.93, metal's): rock the Earth's, ice Ganymede's and Callisto's, gas Jupiter's, metal iron's.
+ */
+const DENSITY_OF: Readonly<Record<string, number>> = { rock: 5.51, ice: 1.9, gas: 1.33, metal: 7.9, anomaly: 3 };
+const EARTH_DENSITY = 5.51;
+
+/**
+ * Earths per mass unit for world `b`. The simulation gives a world a mass in step with its size (`MASS_PER_RADIUS`, the pull
+ * its moons' rails are made with), so one scale for all read big worlds light and small ones dense whatever they are made of.
+ * Each world's own scale makes it, as made, as dense as its material (`DENSITY_OF`); a mass or size edit then moves its density
+ * as before. Fixed by its rail (an added body: as added); a TYPE edit keeps the mass and moves the size so the density is the
+ * new material's.
+ */
+function earthsPerMassOf(state: EditState, b: EditBody): number {
+  const made = state.rails.find((one) => one.id === b.id) ?? b.made ?? b;
+  if (!(made.m > 0) || !(made.r > 0)) return UNITS.earthsPerMass;
+  const density = DENSITY_OF[made.type] ?? EARTH_DENSITY;
+  return ((density / EARTH_DENSITY) * (made.r * UNITS.earthsPerRadius) ** 3) / made.m;
+}
+
 /** Every row the card shows for body `id`, in real units. Empty when there is no such body. */
 export function rowsOf(state: EditState, id: string): Row[] {
   const b = find(state, id);
   if (b === undefined) return [];
   const rows: Row[] = [];
   const big = heavy(b);
-  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * UNITS.earthsPerMass;
+  const massShown = big ? b.m * UNITS.sunsPerMass : b.m * earthsPerMassOf(state, b);
   const radiusShown = big ? b.r * UNITS.sunRadiiPerRadius : b.r * UNITS.earthsPerRadius;
   const starLike = big && b.role !== 'planet' && b.role !== 'moon';
   rows.push(
@@ -528,11 +576,11 @@ export function rowsOf(state: EditState, id: string): Row[] {
       : choice('type', 'TYPE', 'WHAT IT IS MADE OF; A BLACK HOLE SWALLOWS WHAT COMES NEAR', WORLD_TYPES, b.type),
   );
   if (big) rows.push(range('mass', 'MASS', isHole(b) ? 'HOW HARD IT PULLS; IT ONLY GROWS AS IT SWALLOWS' : 'HOW HARD IT PULLS: HEAVIER, ITS PLANETS GO ROUND FASTER', 'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true));
-  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 1, 100_000, 1, true));
+  else rows.push(range('mass', 'MASS', 'HOW HARD IT HOLDS ITS MOONS', 'EARTHS', massShown, 0.05, 5000, 0.05, true));
   if (big) rows.push(range('radius', 'SIZE', isHole(b) ? 'HOW BIG ITS BLACK DISC IS' : 'HOW BIG IT IS ACROSS', "SUN'S", radiusShown, 0.1, 20, 0.05, true));
   else rows.push(range('radius', 'SIZE', 'HOW BIG IT IS ACROSS', 'EARTHS', radiusShown, 0.2, 30, 0.1, true));
   // Density from the two, in grams a cubic centimetre (the Sun's is 1.41, the Earth's 5.51).
-  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (5.51 * massShown) / radiusShown ** 3;
+  const density = big ? (1.41 * massShown) / radiusShown ** 3 : (EARTH_DENSITY * massShown) / radiusShown ** 3;
   if (!isHole(b)) rows.push(worked('density', 'DENSITY', 'WORKED OUT FROM ITS MASS AND SIZE', 'G/CM3', density));
   if (isHole(b)) rows.push(worked('reach', 'REACH', 'ANYTHING CLOSER THAN THIS IS SWALLOWED', 'AU', b.r * HOLE_REACH * UNITS.auPerUnit));
   if (isSun(b)) {
@@ -544,7 +592,9 @@ export function rowsOf(state: EditState, id: string): Row[] {
     rows.push(worked('warmth', 'SURFACE', 'WORKED OUT FROM ITS SUNS AND HOW FAR IT IS', 'K', warmthOf(state, b)));
   }
   if (b.role === 'planet' || b.role === 'moon' || (b.role === 'added' && !big)) {
-    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS/MIN', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
+    rows.push(range('spin', 'SPIN', 'HOW FAST IT TURNS AS YOU WATCH, AT TIME 1 (UNDER 0: BACKWARDS)', 'TURNS A MINUTE', (b.spin * 60) / (2 * Math.PI), -120, 120, 0.1));
+    // Its day by the same clock as its YEAR (about 11.3 seconds a year at TIME 1), so the two read together.
+    if (b.spin !== 0) rows.push(worked('day', 'DAY', 'WORKED OUT: ONCE ROUND ITS OWN AXIS, BY THE CLOCK ITS YEAR IS COUNTED IN', 'EARTH DAYS', ((2 * Math.PI) / Math.abs(b.spin)) * UNITS.yearsPerSecond * 365.25));
     rows.push(range('axis', 'AXIS', 'HOW FAR ITS AXIS LEANS', 'DEG', b.axis * DEG, -90, 90, 1));
   }
   const aim = aimOf(state, b);
@@ -600,14 +650,61 @@ function loosen(b: EditBody): void {
   b.orbit = null;
 }
 
+/** BODY EDITOR B1: the rows that change only how a body looks. */
+const LOOKS: ReadonlySet<RowKey> = new Set<RowKey>(['radius', 'kelvin', 'class', 'spin', 'axis', 'air', 'rings']);
+
+/**
+ * BODY EDITOR B1 (OMEGA-STRUCTURE's BODY-EDITOR.md, "LOOK EDITS STAY ON THE RAILS"): whether row `key` set to `value` only
+ * changes how body `b` looks (its size, heat, air, rings, spin, axis, or a world's TYPE other than a black hole), so the body
+ * keeps its rails (the sky sets it in place: `starfieldplus/edits.ts`). Its mass, its motion, a sun's TYPE and a world made a
+ * black hole set it loose.
+ */
+export const isLookEdit = (b: EditBody, key: RowKey, value: number | string | boolean): boolean => LOOKS.has(key) || (key === 'type' && !heavy(b) && value !== 'hole');
+
 /** Everything going round `id` leaves its rails (they were made for the mass it had). */
 function loosenChildren(bodies: EditBody[], id: string): void {
   for (const c of bodies) if (c.parent === id && !c.loose) loosen(c);
 }
 
+/** BODY EDITOR B2: the rows that re-fit a body's rail (or its children's) instead of setting it loose. */
+const RAILS: ReadonlySet<RowKey> = new Set<RowKey>(['mass', 'speed', 'heading', 'climb', 'distance', 'stretch', 'tilt']);
+
+/**
+ * BODY EDITOR B2: whether row `key` of body `b` keeps the rails (re-fitted, `refit`): a body still on its rails, of a system with
+ * one sun (a twin's second sun has no rail), a sun or world (not a black hole). The rest set it loose, as before.
+ */
+const keepsRails = (state: EditState, b: EditBody, key: RowKey): boolean =>
+  RAILS.has(key) && !b.loose && !isHole(b) && b.role !== 'added' && state.rails.filter((r) => r.role === 'sun').length === 1;
+
+/** BODY EDITOR B2: body `b` given the rail it makes now round `parent` (weighing `mass`), or set loose when it can make none. */
+function refitOrLoosen(b: EditBody, parent: EditBody, mass: number, time: number): void {
+  const orbit = refit(b, parent, mass, time);
+  if (orbit === null) loosen(b);
+  else {
+    b.orbit = orbit;
+    b.held = mass;
+  }
+}
+
+/** BODY EDITOR B2: everything still on its rails round `parent` re-fitted to its mass now (each keeps its place and speed). */
+function refitChildren(bodies: EditBody[], parent: EditBody, time: number): void {
+  for (const c of bodies) if (c.parent === parent.id && !c.loose) refitOrLoosen(c, parent, parent.m, time);
+}
+
+/** `[ LET LOOSE ]` (BODY EDITOR B2's fifth reason; its key comes with B9): body `id` off its rails, where it is, moving as it was. */
+export function letLoose(state: EditState, id: string): EditState {
+  const bodies = copyBodies(state);
+  const b = bodies.find((one) => one.id === id);
+  if (b === undefined || b.loose || b.orbit === null) return state;
+  loosen(b);
+  return { ...state, bodies };
+}
+
 /**
  * Sets row `key` of body `id` to `value` (in the row's shown unit; a choice by its word, a switch true/false, the moons by
- * their count) and returns the new state with the body loose. The value is held inside the row's range. Unknown body or a
+ * their count) and returns the new state with the body loose (a look edit, `isLookEdit`: still on its rails; BODY EDITOR B2, a
+ * mass or motion edit of a body on its rails, `keepsRails`: its rail, or its children's, re-fitted, loose only where no rail
+ * fits). The value is held inside the row's range. Unknown body or a
  * row the body doesn't have: the state comes back as it was.
  */
 export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
@@ -624,11 +721,12 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
   const big = heavy(b);
   if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
-  loosen(b);
+  const rails = keepsRails(state, b, key);
+  if (!isLookEdit(b, key, value) && !rails) loosen(b);
   switch (key) {
     case 'mass': {
       const was = b.m;
-      b.m = big ? number / UNITS.sunsPerMass : number / UNITS.earthsPerMass;
+      b.m = big ? number / UNITS.sunsPerMass : number / earthsPerMassOf(state, b);
       if (isHole(b)) b.r = holeRadiusOf(b.m);
       else {
         // BODY EDITOR F3: its density held, so its size goes with the cube root of its mass (the sky's own rule for a sun that
@@ -637,7 +735,9 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
         const per = big ? UNITS.sunRadiiPerRadius : UNITS.earthsPerRadius;
         if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));
       }
-      loosenChildren(bodies, b.id);
+      // BODY EDITOR B2: what goes round it keeps its place and speed, on the rail that makes round the new mass.
+      if (rails) refitChildren(bodies, b, state.time);
+      else loosenChildren(bodies, b.id);
       break;
     }
     case 'radius':
@@ -663,9 +763,21 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
     case 'rings':
       b.rings = value === true || value === 'on' || value === 1;
       break;
-    case 'type':
+    case 'type': {
+      const from = b.type;
       setType(bodies, b, String(value));
+      // A world made of something else keeps its mass (its pull on its moons, so it stays a look edit on the rails) and takes
+      // the new material's density: its size goes with the cube root of the densities, kept inside the SIZE row as a MASS
+      // edit's is (2026-12-12: ICE to METAL read the same density).
+      const dFrom = DENSITY_OF[from];
+      const dTo = DENSITY_OF[b.type];
+      if (b.type !== from && dFrom !== undefined && dTo !== undefined) {
+        const size = rowsOf(state, id).find((r) => r.key === 'radius');
+        const r = b.r * Math.cbrt(dFrom / dTo);
+        b.r = size === undefined ? r : Math.min(Math.max(size.max / UNITS.earthsPerRadius, b.r), Math.max(Math.min(size.min / UNITS.earthsPerRadius, b.r), r));
+      }
       break;
+    }
     case 'speed':
     case 'heading':
     case 'climb': {
@@ -681,6 +793,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
       b.vx = parent.vx + v.x;
       b.vy = parent.vy + v.y;
       b.vz = parent.vz + v.z;
+      if (rails) refitOrLoosen(b, parent, parent.m, state.time);
       break;
     }
     case 'distance':
@@ -714,6 +827,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
       b.vx = parent.vx + v.x;
       b.vy = parent.vy + v.y;
       b.vz = parent.vz + v.z;
+      if (rails) refitOrLoosen(b, parent, parent.m, state.time);
       break;
     }
     default:
@@ -785,6 +899,7 @@ function setMoons(state: EditState, planet: EditBody, count: number): EditState 
       parent: planet.id,
       m: 0.08 * MASS_PER_RADIUS,
       r: 0.08,
+      made: { type: 'rock', m: 0.08 * MASS_PER_RADIUS, r: 0.08 },
       heat: 0,
       spin: Math.sqrt(el.mu / a ** 3),
       axis: 0,
@@ -834,6 +949,7 @@ export function addToState(state: EditState, init: AddInit): { state: EditState;
     vx: init.vx ?? 0,
     vy: init.vy ?? 0,
     vz: init.vz ?? 0,
+    made: { type: init.type, m, r },
   };
   return { state: { ...state, bodies: [...state.bodies.map((b) => ({ ...b })), body], added }, id: body.id };
 }

@@ -24,7 +24,7 @@ import { mix, pixel, type Palette } from '../../engine';
 import { makeBodies, type SystemBodies } from '../bodies';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
-import { BIOME, BIOMES, isSea, lightsCanBe, meansSteps } from './biome';
+import { BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
@@ -34,7 +34,8 @@ import { GLOWS, TONES, paletteOf } from './palette';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, faceOf, finest, makeWorldTiles, readTile, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { turnBody } from '../turns';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -74,6 +75,14 @@ export type TerrainState = {
   made?: Map<string, WorldTiles>;
   /** T5: draw no rivers or lakes (the checks that hold the sea and land to planet.ts's). */
   riversOff?: boolean;
+  /**
+   * TURNS T5 (EDIT, live): a turning seen changed and when (resting till RETURN_REST), the climate being made again for one,
+   * each world as the universe made it (for RESET), and the clock (milliseconds) the rest is measured by (the checks' own).
+   */
+  turning?: Map<string, { spin: number; axis: number; at: number }>;
+  retune?: { key: string; steps: Generator<undefined, void> };
+  firstWorlds?: Map<string, World>;
+  timeNow?: () => number;
 };
 
 export function makeTerrainState(): TerrainState {
@@ -87,7 +96,7 @@ export function makeTerrainState(): TerrainState {
 export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], system: number, planet: number, moon = -1): World | null {
   const key = `${system}:${planet}:${moon}`;
   const known = ts.worlds.get(key);
-  if (known !== undefined) return known;
+  if (known !== undefined) return known === null || moon !== -1 ? known : turned(ts, key, known, systems, system, planet);
   if ((ts.sliced ?? IN_BROWSER) && ts.riversAtOnce !== true && ts.riversOff !== true) return madeSome(ts, key, systems, system, planet, moon);
   if (ts.bodies === null) ts.bodies = makeBodies(systems);
   const sys = ts.bodies[system];
@@ -95,6 +104,67 @@ export function terrainWorld(ts: TerrainState, systems: readonly StarSystem[], s
   const world = body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : makeWorld(body, sys.suns[0]);
   ts.worlds.set(key, world);
   return world;
+}
+
+/** TURNS T5 (EDIT, live): how long a world's turning must rest after its last change before its climate is made again (ms). */
+export const RETURN_REST = 500;
+
+/**
+ * TURNS T5: the world as its turning now is. EDIT's SPIN and AXIS write the live body (turns.ts `setTurning`); the picture
+ * leans and turns with it at once (T1's frame), and once it has rested RETURN_REST its climate and biomes are made again
+ * (`retuned`, in the baker's slices: terrainDraw's `turnSome`), so the ice caps and wind belts move to suit. Until then,
+ * and while that runs, the world it had.
+ */
+function turned(ts: TerrainState, key: string, w: World, systems: readonly StarSystem[], system: number, planet: number): World {
+  const body = turnBody(systems, system, planet);
+  if (body === undefined) return w;
+  const waiting = ts.turning?.get(key);
+  if (body.spin === w.spin && body.axis === w.axis) {
+    // (A drag that came back where it started.)
+    if (waiting !== undefined) ts.turning?.delete(key);
+    return w;
+  }
+  const at = (ts.timeNow ?? now0)();
+  if (waiting === undefined || waiting.spin !== body.spin || waiting.axis !== body.axis) {
+    (ts.turning ??= new Map()).set(key, { spin: body.spin, axis: body.axis, at });
+    return w;
+  }
+  if (at - waiting.at < RETURN_REST || ts.retune !== undefined) return w;
+  ts.turning?.delete(key);
+  ts.retune = { key, steps: retuned(ts, key, w, body.spin, body.axis) };
+  return w;
+}
+
+/**
+ * ...its climate means made for the new turning, a few rows a slice (biome.ts), then the world swapped in and every tile
+ * baked so far baked again in bakeSome's slices (keeping when it was born: the ice and green move, the ground stays).
+ * Back to the turning it was made with (RESET), it is that very world again, its means kept: back to the bit.
+ */
+function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: number): Generator<undefined, void> {
+  const first = (ts.firstWorlds ??= new Map()).get(key) ?? w;
+  ts.firstWorlds.set(key, first);
+  const next = first.spin === spin && first.axis === axis ? first : { ...first, spin, axis };
+  // (The same ground: its first climate's heights, so no slice measures them again.)
+  yield* meansSteps(next, next === first ? undefined : meansOf(first).height);
+  ts.worlds.set(key, next);
+  for (const wt of [ts.seen.get(next.key)?.tiles, ts.made?.get(next.key)]) {
+    if (wt === undefined) continue;
+    wt.world = next;
+    bakeAgain(wt);
+  }
+}
+
+/** TURNS T5: a frame's share of the re-made climate, at most `ms` (the baker's slice). Returns the milliseconds spent. */
+function turnSome(ts: TerrainState, ms: number, now: () => number): number {
+  if (ts.retune === undefined) return 0;
+  const from = now();
+  do {
+    if (ts.retune.steps.next().done === true) {
+      ts.retune = undefined;
+      break;
+    }
+  } while (now() - from < ms);
+  return now() - from;
 }
 
 /** T7 SPEED: a frame's share of making a new world (milliseconds), and how soon it may be asked for another. */
@@ -847,7 +917,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     detailRows(w, detail, seen.detailed, to);
     seen.detailed = to;
   }
-  const baked = warming ? 0 : bakeSome(wt, now.clock, now.bakeMs ?? BAKE_MS, now.now ?? now0, frame);
+  // (TURNS T5: a re-made climate takes its slice of the baking first.)
+  const turning = warming ? 0 : turnSome(ts, now.bakeMs ?? BAKE_MS, now.now ?? now0);
+  const baked = warming ? 0 : bakeSome(wt, now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
   const rest = restStep(ts, seen, now, width, height, whose === ts);
   const v = rest === null ? now : rest.view;
