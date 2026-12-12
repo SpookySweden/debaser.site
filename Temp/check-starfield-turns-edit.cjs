@@ -14,7 +14,8 @@ const ts = require(require.resolve('typescript', { paths: [process.cwd(), __dirn
 
 const LIB = path.join(__dirname, '..', 'app', 'lib');
 const APP = path.join(LIB, 'backdrops', 'starfieldplus');
-const PLANT = process.env.T5_PLANT || '';
+// (Or --plant=<name>: heavy-step carries no env var to the gaming PC, where T5_PLANT would run unplanted and pass.)
+const PLANT = process.argv.find((a) => a.startsWith('--plant='))?.slice(8) || process.env.T5_PLANT || '';
 const PLANTS = {
   every: ['terrain/globe.ts', 'export const RETURN_REST = 500;', 'export const RETURN_REST = 0;'],
   stay: ['terrain/globe.ts', '    wt.world = next;\n    bakeAgain(wt);', '    wt.world = next;'],
@@ -61,6 +62,12 @@ const ok = (condition, message) => {
   else failed.push(message);
 };
 const lines = [];
+// AIMED: every plant still finds its place, once, in today's source (a plant whose text was rewritten under it would test
+// nothing, and only a planted run would say so).
+for (const [name, [file, from]] of Object.entries(PLANTS)) {
+  const found = fs.readFileSync(path.join(APP, file), 'utf8').replace(/\r\n/g, '\n').split(from).length - 1;
+  ok(found === 1, `AIMED: the plant ${name} finds its place in ${file} once (found ${found})`);
+}
 const DEG = 180 / Math.PI;
 
 const systems = U.makeUniverse();
