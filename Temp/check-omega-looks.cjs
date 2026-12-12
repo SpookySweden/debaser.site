@@ -49,17 +49,17 @@ const CLASSIC = {
   theme: true, detail: 'auto', cell: 3, readout: 'on', skysound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
   systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'rainbow',
-  nebulae: 0, sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
+  sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
   mode: 'drift', drift: 76, spin: -40, speed: 55, flybys: 50, warp: 40, reverse: false, steer: false, time: 1, backwards: false, afterglow: 10, press: 'look', pull: 50,
 };
 // COLOURS MIX in UNSEEN only (Luke, 2026-12-11: "also yes make colours mix the default"; coordinator-1211, 2026-12-12: CLASSIC keeps RAINBOW).
-const UNSEEN = { ...CLASSIC, theme: false, detail: 'high', cell: 4, nebulae: 60, colours: 'mix' };
+const UNSEEN = { ...CLASSIC, theme: false, detail: 'high', cell: 4, colours: 'mix' };
 assert.deepEqual(looks.CLASSIC, CLASSIC, 'CLASSIC is frozen: every value as OMEGA came on 2026-12-11');
-assert.deepEqual(looks.UNSEEN, UNSEEN, 'UNSEEN is frozen: CLASSIC but THEME off, DETAIL high, GRID 4, NEBULAE 60, COLOURS MIX');
+assert.deepEqual(looks.UNSEEN, UNSEEN, 'UNSEEN is frozen: CLASSIC but THEME off, DETAIL high, GRID 4, COLOURS MIX');
 assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.id), ['unseen', 'classic'], 'the top bar offers UNSEEN, then CLASSIC');
 assert.deepEqual(looks.OMEGA_LOOKS.map((l) => l.label), ['UNSEEN', 'CLASSIC'], 'in those words');
 const differs = Object.keys(UNSEEN).filter((k) => UNSEEN[k] !== CLASSIC[k]).sort();
-assert.deepEqual(differs, ['cell', 'colours', 'detail', 'nebulae', 'theme'], 'the two looks differ in exactly THEME, DETAIL, GRID, NEBULAE (the grand clouds stay on by default) and COLOURS');
+assert.deepEqual(differs, ['cell', 'colours', 'detail', 'theme'], 'the two looks differ in exactly THEME, DETAIL, GRID and COLOURS');
 // DOT SIZE comes at 4 for someone with nothing saved (Luke, 2026-12-11) while CLASSIC keeps the 3 it was: the looks do not follow the def.
 assert.equal(def.defaults.cell, 4, 'OMEGA comes with GRID 4 for someone with nothing saved');
 // What moved in the def since the looks were frozen is news, not a failure: the looks stay.

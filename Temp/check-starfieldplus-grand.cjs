@@ -262,6 +262,9 @@ const ahead = (far) => {
 
 /* ---- 3. THE BEND AND THE DISC, in the picture */
 {
+  // (The galaxy's clouds are round the hole too, and its dust lies over the disc: left out here, put back after.)
+  const withClouds = state.portrait;
+  state.portrait = { ...withClouds, clouds: [], field: undefined };
   ST.goToHeart(state, court, V);
   step(state, 700);
   // (The hole and its disc alone, with nothing round them: section 5 has those.)
@@ -387,6 +390,7 @@ const ahead = (far) => {
     ok(wrong <= shown * 0.03 + 4, `QUICK at ${state.visit.zoom.toFixed(2)}: as bright as drawn cell by cell (${wrong} of ${shown} blocks not)`);
     ok(lost <= 36, `QUICK at ${state.visit.zoom.toFixed(2)}: covers what it should (${lost} of 3600 blocks not)`);
   }
+  state.portrait = withClouds;
 }
 
 /* ---- 4. IN FRONT AND BEHIND */

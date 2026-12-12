@@ -132,11 +132,13 @@ const facts = [];
     for (let n = 0; n < none.length; n += 1) if (none[n] !== all[n]) apart += 1;
     assert.equal(apart, 0, `OMEGA: the old NEBULAE at 0 and at 100, dot for dot the same (p ${p}): ${apart} cells apart`);
   }
+  // The pin is the last commit before part 2 was merged (6f3103d2: lander-2's own changes to the sky are in it). A change to
+  // STARFIELDPLUS's own sky made on purpose moves the pin to the commit before it.
   const frames = path.join(__dirname, 'LIVING-SKY', 'sfp-frames.cjs');
   const run = (env) => spawnSync(process.execPath, [frames], { env: { ...process.env, ...env }, encoding: 'utf8', timeout: 120_000 }).stdout.trim();
   const before = {};
   for (const [name, file] of [['SIM_SRC', 'sim.ts'], ['NEBULAE_SRC', 'nebulae.ts']]) {
-    const got = spawnSync('git', ['show', `2e41e4b8:app/lib/backdrops/starfieldplus/${file}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
+    const got = spawnSync('git', ['show', `6f3103d2:app/lib/backdrops/starfieldplus/${file}`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20 });
     if (got.status !== 0) break;
     const to = path.join(os.tmpdir(), `omega-clouds-before-${file}`);
     fs.writeFileSync(to, got.stdout);
@@ -146,7 +148,7 @@ const facts = [];
     const [now, then] = [run({}), run(before)];
     assert.ok(/^[0-9a-f]{40}$/.test(now), `STARFIELDPLUS's pictures made: ${now}`);
     assert.equal(now, then, "STARFIELDPLUS's own sky dot for dot as before LIVING SKY part 2");
-    facts.push(`STARFIELDPLUS: the same as at 2e41e4b8 (${now.slice(0, 8)})`);
+    facts.push(`STARFIELDPLUS: the same as at 6f3103d2 (${now.slice(0, 8)})`);
   } else facts.push('STARFIELDPLUS: NOT compared (git could not give the sources before part 2 here)');
 }
 
