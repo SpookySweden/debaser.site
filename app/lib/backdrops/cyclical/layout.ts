@@ -112,11 +112,45 @@ export function spurAngle(a: Arms, s: Spur, r: number, g: number): number {
 /**
  * The layout's version. A saved scene keeps things by place (bodies added in a galaxy); a layout that moves the suns bumps this,
  * and what was kept under another is let go (`scene-live.ts`). 1: the first islands. 2: arms, clusters and gaps (GRAND part 5). 3: unequal arms, wider spines, spurs.
+ * 4: a spiral's suns by place (LIVING SKY part 5: knots where the field's gas and stars are richest, loners out in the dark, the rest thinned in poor stretches).
  */
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 
 /** What a placed system is, in `Layout.roles`. */
-export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8 } as const;
+export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9, rich: 10 } as const;
+
+/** What the layout asks of the galaxy's field at a place (`field.ts`'s `FieldAt`, the same shape). */
+export type PlaceAt = { stars: number; gas: number; dust: number; young: number; arm: number };
+/** The one thing a spiral's layout needs of its field: `fieldFor(kind, seed, RADIUS[kind], 'young')`, handed in (the field reads this file, so this file cannot read it). */
+export type PlaceField = { at(x: number, y: number, z: number, out?: PlaceAt): PlaceAt };
+
+/**
+ * A spiral's suns by place (LIVING SKY part 5), all used only when `layoutGalaxy` is given a field (`opts.field`): a knot's centre is the
+ * richest (gas times stars) of `clusterTries` places that would do; a spine sun is kept with the chance `spineKeeps` plus the arm's own
+ * gas over `spineGas` (twelve tries, then taken anyway), so a poor stretch is thinned (not emptied: the knots have taken the room in the
+ * rich ones); the least apart grows from 140 at the heart to `apartMost` at the rim as the stars thin (`140 / sqrt(stars)`, stars held
+ * to at least `starsLeast`; for the spine and spurs only, and `apartMost` is 150 not the design's 440: 224 suns kept 440 apart at the
+ * rim need a galaxy twice as wide, 160 costs 9%, 150 costs 2%); the knots stay packed by design;
+ * 7% are loners between the arms and 3% (3 to 9) are OUT, in the dark: `farRing` of the radius from the middle in the plane, or
+ * `farHigh` over or under it, `farApart` from every sun where room is found (down to `farFloor`). `lonely` is read off the three nearest.
+ */
+export const BY_PLACE = {
+  clusterTries: 8,
+  spineKeeps: 0,
+  spineGas: 0.8,
+  apartMost: 150,
+  starsLeast: 0.1,
+  betweenShare: 0.07,
+  farShare: 0.03,
+  farLeast: 3,
+  farMost: 9,
+  farRing: [1.15, 1.8],
+  farHigh: [1100, 1500],
+  farApart: 1100,
+  farFloor: 700,
+  lonelyNear: 250,
+  lonelyFar: 1750,
+};
 
 /** A heart: an ordinary hole with the mark R9 reads. */
 export type HeartHole = Hole & { giant: true };
@@ -143,6 +177,10 @@ export type Layout = {
   /** Per system (the order of `systems`): what it is (`ROLE`) and which arm it is on (-1: none). */
   roles: Uint8Array;
   armOf: Int8Array;
+  /** Per system: how lonely, 0 (crowded: the mean of its three nearest within `BY_PLACE.lonelyNear`) to 1 (`lonelyFar` or more). */
+  lonely: Float32Array;
+  /** SKY (LIVING SKY part 9): how many of `systems` are the galaxy's own (the first, in rank order); the rest, role `ROLE.rich`, are the suns only the dial's RICH end shows. */
+  core: number;
 };
 
 type Pt = { x: number; y: number; z: number };
@@ -178,7 +216,7 @@ export const BALLS = { share: 0.4, least: 5, most: 9, scatter: 200 };
  * Places a galaxy. `opts.heartR` sets the heart's radius (a knot's seat, or home's 10); `opts.count` the number of systems
  * (default the kind's; never more than the input has).
  */
-export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: { heartR?: number; count?: number } = {}): Layout {
+export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: { heartR?: number; count?: number; field?: PlaceField; rich?: number } = {}): Layout {
   const random = seeded((seed ^ 0x51ed270b) >>> 0);
   const count = Math.min(input.length, Math.max(1, Math.floor(opts.count ?? COUNTS[kind])));
   const hasHeart = kind !== 'dwarf';
@@ -343,15 +381,21 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
   // The rest: each placed nearer than `minApart` to none and inside the gulf not at all. Where the shape is too full for the
   // count it grows a few percent and carries on; a knot's members widen their scatter instead.
   let g = 1;
+  // The field (LIVING SKY part 5), read at the shape's scale 1: a place at scale `g` is looked up as it was dealt.
+  const field = kind === 'spiral' ? opts.field : undefined;
+  const scratch: PlaceAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
+  const seen = (p: Pt): PlaceAt => (field as PlaceField).at(p.x / g, p.y / g, p.z / g, scratch);
+  /** How many times `minApart` a new sun at `p` keeps from the others: 1 where the stars are thick, up to `apartMost / 140` where they thin. */
+  const apartScale = (p: Pt): number => (field === undefined ? 1 : Math.min(BY_PLACE.apartMost / MIN_APART, 1 / Math.sqrt(Math.max(BY_PLACE.starsLeast, seen(p).stars))));
   type Other = { p: Pt; role: number; arm: number };
   const others: Other[] = [];
   /** Tries `make(fails)` until a place fits; `make` may use the number of fails so far to reach wider. */
-  const place = (make: (fails: number) => Pt, role: number, arm: number, apart = minApart, grows = true, floor = minApart): void => {
+  const place = (make: (fails: number) => Pt, role: number, arm: number, apart = minApart, grows = true, floor = minApart, byStars = false): void => {
     let fails = 0;
     for (;;) {
       // A loner that finds no room this alone settles for less, a little at a time, down to as near as any system may be.
-      const need = Math.max(floor, apart * (1 - fails / 900));
       const p = make(fails);
+      const need = Math.max(floor, apart * (1 - fails / 900)) * (byStars ? apartScale(p) : 1);
       if (Math.hypot(p.x, p.y, p.z) >= gulf && clear(p, need)) {
         add(p);
         others.push({ p, role, arm });
@@ -390,12 +434,14 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
 
   const left = count - court.length;
   if (kind === 'spiral') {
-    const nSpineAll = Math.round(left * SHARES.spine);
-    const nSpur = arms.spurs.length > 0 ? Math.round(nSpineAll * SHARES.spur) : 0;
-    const nSpine = nSpineAll - nSpur;
     const nCluster = Math.round(left * SHARES.cluster);
     const nBulge = Math.round(left * SHARES.bulge);
-    const nLoner = left - nSpineAll - nCluster - nBulge;
+    // With a field: 7% loners between the arms and 3% (3 to 9) OUT in the dark; the spines take what is left of the old 12%.
+    const nFar = field === undefined ? 0 : Math.min(BY_PLACE.farMost, Math.max(BY_PLACE.farLeast, Math.round(left * BY_PLACE.farShare)));
+    const nSpineAll = field === undefined ? Math.round(left * SHARES.spine) : left - nCluster - nBulge - nFar - Math.round(left * BY_PLACE.betweenShare);
+    const nSpur = arms.spurs.length > 0 ? Math.round(nSpineAll * SHARES.spur) : 0;
+    const nSpine = nSpineAll - nSpur;
+    const nLoner = left - nSpineAll - nCluster - nBulge - nFar;
     const spanOf = (k: number): number => outOf(k, 1) - armIn(1);
     // Each arm broken once or whole (with two or more arms, never all alike).
     const broken = Array.from({ length: arms.arms }, () => random() < SPINE.broken);
@@ -432,7 +478,11 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     for (const n of sizes) {
       const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(n));
       let best: (typeof centres)[number] | null = null;
-      for (let tries = 0; tries < 400 && best === null; tries += 1) {
+      // With a field the richest (gas times stars) of `clusterTries` places that would do; without, the first.
+      let bestRich = -1;
+      let kept = 0;
+      const wanted = field === undefined ? 1 : BY_PLACE.clusterTries;
+      for (let tries = 0; tries < 400 && kept < wanted; tries += 1) {
         const k = Math.floor(random() * arms.arms);
         const r = armIn(1) + spanOf(k) * (0.06 + 0.94 * random() ** 1.15);
         if (inGap(k, r, 250)) continue;
@@ -442,7 +492,14 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
         if (tries < 80 && centres.some((c) => Math.hypot(c.p.x - p.x, c.p.y - p.y, c.p.z - p.z) < CLUSTER.apart + 10 * Math.sqrt(n * c.n))) continue;
         const d = direction(p, k);
         const lean = normal() * CLUSTER.lean;
-        best = { p, arm: k, dir: { x: d.x * Math.cos(lean) - d.z * Math.sin(lean), z: d.x * Math.sin(lean) + d.z * Math.cos(lean) }, n, r };
+        // How rich the stretch of arm is, read on the arm's own line (the knot's sideways stray is its own, not the arm's).
+        const line = field === undefined ? null : seen({ x: r * Math.cos(armAngle(arms, k, r, 1)), y: 0, z: r * Math.sin(armAngle(arms, k, r, 1)) });
+        const rich = line === null ? 0 : line.gas * line.stars;
+        kept += 1;
+        if (best === null || rich > bestRich) {
+          bestRich = rich;
+          best = { p, arm: k, dir: { x: d.x * Math.cos(lean) - d.z * Math.sin(lean), z: d.x * Math.sin(lean) + d.z * Math.cos(lean) }, n, r };
+        }
       }
       if (best !== null) centres.push(best);
     }
@@ -465,18 +522,28 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       const k = pickArm();
       place(
         (fails) => {
-          let r = armIn(g) + spanOf(k) * g * random() ** SPINE.thin;
-          while (inGap(k, r / g)) r = armIn(g) + spanOf(k) * g * random() ** SPINE.thin;
-          const t = (r / g - armIn(1)) / spanOf(k);
-          // The band swells and pinches along the arm; the suns spread through it (half evenly across, half toward the middle).
-          const sigma = SPINE.width * (1 - SPINE.taper * t) * (0.35 + 1.1 * rough(k, r)) * (1 + fails / 120);
-          const z = random() < 0.55 ? random() * 2 - 1 : Math.max(-1, Math.min(1, normal() / 1.8));
-          const off = z * sigma * 1.4;
-          const a = armAngle(arms, k, r, g) + off / r;
-          return { x: r * Math.cos(a), y: Math.max(-200, Math.min(200, normal() * 80)) * g, z: r * Math.sin(a) };
+          for (let again = 0; ; again += 1) {
+            let r = armIn(g) + spanOf(k) * g * random() ** SPINE.thin;
+            while (inGap(k, r / g)) r = armIn(g) + spanOf(k) * g * random() ** SPINE.thin;
+            const t = (r / g - armIn(1)) / spanOf(k);
+            // The band swells and pinches along the arm; the suns spread through it (half evenly across, half toward the middle).
+            const sigma = SPINE.width * (1 - SPINE.taper * t) * (0.35 + 1.1 * rough(k, r)) * (1 + fails / 120);
+            const z = random() < 0.55 ? random() * 2 - 1 : Math.max(-1, Math.min(1, normal() / 1.8));
+            const off = z * sigma * 1.4;
+            const a = armAngle(arms, k, r, g) + off / r;
+            const p = { x: r * Math.cos(a), y: Math.max(-200, Math.min(200, normal() * 80)) * g, z: r * Math.sin(a) };
+            // With a field a poor stretch of the arm (its gas on the arm's own line, not at the sun's sideways stray) keeps only some of its suns (a few tries, then it is taken anyway).
+            if (field === undefined || again >= 12) return p;
+            const line = seen({ x: r * Math.cos(armAngle(arms, k, r, g)), y: 0, z: r * Math.sin(armAngle(arms, k, r, g)) });
+            if (random() < BY_PLACE.spineKeeps + (1 - BY_PLACE.spineKeeps) * Math.min(1, line.gas / BY_PLACE.spineGas)) return p;
+          }
         },
         ROLE.spine,
         k,
+        minApart,
+        true,
+        minApart,
+        true,
       );
     }
     // Spurs: short branches peeling off an arm's outer edge, fading outward; some with a knot at the root.
@@ -496,6 +563,10 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
           },
           ROLE.spur,
           s.arm,
+          minApart,
+          true,
+          minApart,
+          true,
         );
       }
     });
@@ -510,6 +581,26 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
         LONER_APART,
         false,
         LONER_LEAST,
+      );
+    }
+    // Loners OUT (with a field): out past the rim in the plane, or high over (or under) the disc, nothing near.
+    for (let m = 0; m < nFar; m += 1) {
+      place(
+        () => {
+          const turn = random() * Math.PI * 2;
+          if (random() < 0.5) {
+            const r = RADIUS.spiral * g * (BY_PLACE.farRing[0] + (BY_PLACE.farRing[1] - BY_PLACE.farRing[0]) * random());
+            return { x: r * Math.cos(turn), y: normal() * 120 * g, z: r * Math.sin(turn) };
+          }
+          const h = (BY_PLACE.farHigh[0] + (BY_PLACE.farHigh[1] - BY_PLACE.farHigh[0]) * random()) * (random() < 0.5 ? -1 : 1) * g;
+          const r = RADIUS.spiral * g * 0.9 * Math.sqrt(random());
+          return { x: r * Math.cos(turn), y: h, z: r * Math.sin(turn) };
+        },
+        ROLE.far,
+        -1,
+        BY_PLACE.farApart,
+        false,
+        BY_PLACE.farFloor,
       );
     }
   } else if (kind === 'giant') {
@@ -576,6 +667,68 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     holes.push({ x: at.x, y: at.y, z: at.z, r });
   }
 
+  // How lonely each is: the mean distance to its three nearest, 250 giving 0 and 1,750 giving 1.
+  const lonely = new Float32Array(slots.length);
+  for (let i = 0; i < slots.length; i += 1) {
+    let a = Infinity;
+    let b = Infinity;
+    let c = Infinity;
+    const px = slots[i].x;
+    const py = slots[i].y;
+    const pz = slots[i].z;
+    // Squared distances (a plain loop: `Math.hypot` is slow in this many), the three smallest kept in order.
+    for (let j = 0; j < slots.length; j += 1) {
+      if (j === i) continue;
+      const d = (slots[j].x - px) ** 2 + (slots[j].y - py) ** 2 + (slots[j].z - pz) ** 2;
+      if (d < c) {
+        c = d;
+        if (c < b) [b, c] = [c, b];
+        if (b < a) [a, b] = [b, a];
+      }
+    }
+    const mean = Number.isFinite(c) ? (Math.sqrt(a) + Math.sqrt(b) + Math.sqrt(c)) / 3 : BY_PLACE.lonelyFar;
+    lonely[i] = Math.max(0, Math.min(1, (mean - BY_PLACE.lonelyNear) / (BY_PLACE.lonelyFar - BY_PLACE.lonelyNear)));
+  }
+
+  // SKY (LIVING SKY part 9): the suns only the dial's RICH end shows, dealt once and last, so the first `core` are exactly as they were
+  // (the dial moves a line along the order, never a place). They go where the stars are thick (a spiral's field), clear of the holes.
+  const core = slots.length;
+  const wantMore = Math.max(0, Math.min(input.length, Math.floor(opts.rich ?? 0)) - core);
+  const more: Pt[] = [];
+  for (let fails = 0; more.length < wantMore && fails < 20000; ) {
+    const p = shape(g * (1 + Math.min(0.3, fails / 4000)));
+    const fits = Math.hypot(p.x, p.y, p.z) >= gulf && clear(p, minApart) && holes.every((h) => h === heart || Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z) >= HOLE_CLEAR);
+    if (fits && (field === undefined || random() < Math.min(1, seen(p).stars / 0.1))) {
+      add(p);
+      more.push(p);
+    } else fails += 1;
+  }
+  for (let i = 0; i < more.length; i += 1) placed.push({ ...input[core + i], x: more[i].x, y: more[i].y, z: more[i].z });
+  const total = core + more.length;
+  const richRoles = new Uint8Array(total).fill(ROLE.rich);
+  richRoles.set(roles);
+  const richArm = new Int8Array(total).fill(-1);
+  richArm.set(armOf);
+  const richLonely = new Float32Array(total);
+  richLonely.set(lonely);
+  const every = slots.concat(more);
+  for (let i = core; i < total; i += 1) {
+    let a = Infinity;
+    let b = Infinity;
+    let c = Infinity;
+    for (let j = 0; j < total; j += 1) {
+      if (j === i) continue;
+      const d = (every[j].x - every[i].x) ** 2 + (every[j].y - every[i].y) ** 2 + (every[j].z - every[i].z) ** 2;
+      if (d < c) {
+        c = d;
+        if (c < b) [b, c] = [c, b];
+        if (b < a) [a, b] = [b, a];
+      }
+    }
+    const mean = Number.isFinite(c) ? (Math.sqrt(a) + Math.sqrt(b) + Math.sqrt(c)) / 3 : BY_PLACE.lonelyFar;
+    richLonely[i] = Math.max(0, Math.min(1, (mean - BY_PLACE.lonelyNear) / (BY_PLACE.lonelyFar - BY_PLACE.lonelyNear)));
+  }
+
   const radius = RADIUS[kind] * g;
-  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles, armOf };
+  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles: richRoles, armOf: richArm, lonely: richLonely, core };
 }

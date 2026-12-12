@@ -61,6 +61,11 @@ export function omegaStore(key: string): AtlasStore {
   };
 }
 
+/** MAP INTUITIVE N1: the galaxies gone into (their seeds), under `visited` in the same database; none in Node. Swappable for the checks. */
+export const OMEGA_VISITS: { of: () => AtlasStore | null } = {
+  of: () => (typeof indexedDB === 'undefined' ? null : omegaStore('visited')),
+};
+
 /** The atlas the dive hands the galaxy kept under `key`: in this browser's OMEGA database, none in Node. Swappable for the checks. */
 export const OMEGA_ATLAS: { of: (key: string) => AtlasStore | null } = {
   of: (key) => (typeof indexedDB === 'undefined' ? null : omegaStore(key)),
