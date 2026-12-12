@@ -1,6 +1,6 @@
 import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import { bodiesOf } from '../starfieldplus/layers';
-import { addFree, centreOf, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
+import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
 import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
@@ -15,7 +15,8 @@ import { aimCamera, type Vec } from '../starfieldplus/universe';
  * planet takes a wider path, a body made a hole swallows. Later edits set the edited body's numbers on its free body.
  * `[ RESET ]` takes the free bodies away and puts the system back on its rails. Planets pull with R4's planet weight (`0.04
  * + 0.1 r`, scaled by the card's mass against its own), so a world never outweighs its sun in the live sky as the card's
- * moon-holding mass would; a moon's speed round its planet is scaled to that lighter pull, so it keeps going round.
+ * moon-holding mass would; its own moons it holds with that moon-holding mass (`holdMoons`), so they keep going round as on
+ * their rails.
  */
 
 /** The card the page shows, with whether `[ FOLLOW ]` is offered (a body of a system, on its rails or off them). */
@@ -62,6 +63,82 @@ const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET ? b.m : b.role
 const alive = (sb: Sandbox, f: Free | undefined): f is Free => f !== undefined && f.alive && sb.free.includes(f);
 /** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight). */
 const cardMassOf = (f: Free, moon = false): number => (f.kind !== PLANET ? f.m : moon ? f.m / MOON_PULL : (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r));
+
+/**
+ * A planet holds its own moons (the coordinator, 2026-12-12, option 1: "A planet holds its own moons with its moon-holding mass
+ * and pulls everything else with R4's"). The moons were laid round their planet for its card mass (4 a unit of radius: 1.52 for
+ * system 93's planet of 0.38, heavier than its sun's 1.157); in the sky it weighs R4's 0.078, and the space round it where
+ * its pull beats the sun's (its Hill radius) was too small for where they are: system 93's two moons sat at 0.62 and 0.81 of
+ * it (a moon going the planet's way stays only inside about half), so one drifted off and one fell in. Now, each substep,
+ * a moon is pulled toward its own planet by the rest of the card's mass (card mass less sky weight), half before the sky's
+ * own step and half after (`dive.ts`'s stepper), so the moons keep the speed and the place they had on their rails. Only
+ * moons feel the extra; the planet pulls everything else, and is pulled back, by its sky weight. Each system taken off its
+ * rails is listed under its sandbox until its `[ RESET ]`.
+ */
+const HOLDING = new WeakMap<Sandbox, Set<EditLive>>();
+/** Softening of the hold's pull (live-step's own, 0.05): a moon passing through its planet is not flung. */
+const HOLD_SOFT2 = 0.05 * 0.05;
+
+export function holdMoons(sb: Sandbox, h: number): void {
+  const lives = HOLDING.get(sb);
+  if (lives === undefined) return;
+  for (const live of lives) {
+    if (!live.taken) continue;
+    for (const b of live.es.bodies) {
+      if (b.role !== 'moon' || !b.parent) continue;
+      const f = live.bound.get(b.id);
+      const pf = live.bound.get(b.parent);
+      if (f === undefined || pf === undefined || !f.alive || !pf.alive || pf.kind !== PLANET || f.kind !== PLANET) continue;
+      if (sb.grab !== null && sb.grab.body === f) continue;
+      const extra = cardMassOf(pf) - pf.m;
+      if (!(extra > 0)) continue;
+      const dx = pf.x - f.x;
+      const dy = pf.y - f.y;
+      const dz = pf.z - f.z;
+      const r2 = dx * dx + dy * dy + dz * dz + HOLD_SOFT2;
+      const a = ((G * extra) / (r2 * Math.sqrt(r2))) * h;
+      f.vx += dx * a;
+      f.vy += dy * a;
+      f.vz += dz * a;
+      // Moons of one planet do not pull each other (as on their rails): against the hold, their own weights are a pull of 6%
+      // at a pass, enough to stretch their rounds until two meet (system 93's met at step 58). The sky's pull between them
+      // (live-step's, softened the same) is taken back here.
+      for (const s of live.es.bodies) {
+        if (s === b || s.role !== 'moon' || s.parent !== b.parent) continue;
+        const g = live.bound.get(s.id);
+        if (g === undefined || !g.alive) continue;
+        const sx = g.x - f.x;
+        const sy = g.y - f.y;
+        const sz = g.z - f.z;
+        const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
+        const back = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
+        f.vx -= sx * back;
+        f.vy -= sy * back;
+        f.vz -= sz * back;
+      }
+      // Nor does their system's sun pull a moon off its planet: what the sun pulls a moon more or less than it pulls the
+      // planet (its stretch) is taken back, so the planet and its moons go round the sun as one, as on their rails. Without it
+      // a planet on a stretched path, nearing its sun (system 93's from 6.8 to 3.9), loses its outer moon to its own pull.
+      for (const s of live.es.bodies) {
+        const g = live.bound.get(s.id);
+        if (g === undefined || !g.alive || g.kind !== SUN) continue;
+        const sx = g.x - f.x;
+        const sy = g.y - f.y;
+        const sz = g.z - f.z;
+        const s2 = sx * sx + sy * sy + sz * sz + HOLD_SOFT2;
+        const onMoon = ((G * g.m) / (s2 * Math.sqrt(s2))) * h;
+        const px = g.x - pf.x;
+        const py = g.y - pf.y;
+        const pz = g.z - pf.z;
+        const p2 = px * px + py * py + pz * pz + HOLD_SOFT2;
+        const onPlanet = ((G * g.m) / (p2 * Math.sqrt(p2))) * h;
+        f.vx -= sx * onMoon - px * onPlanet;
+        f.vy -= sy * onMoon - py * onPlanet;
+        f.vz -= sz * onMoon - pz * onPlanet;
+      }
+    }
+  }
+}
 
 /**
  * System `k`'s card as the sky has it now: its sun as heavy and as big as the sandbox makes it (BODY EDITOR F4: a sun that
@@ -202,19 +279,8 @@ function take(live: EditLive, galaxy: StarState): void {
   sb.vel[k * 3] = sb.vel[k * 3 + 1] = sb.vel[k * 3 + 2] = 0;
   sb.touched = true;
   for (const b of live.es.bodies) put(live, galaxy, b, { x: here.x + b.x, y: here.y + b.y, z: here.z + b.z }, { x: vx + b.vx, y: vy + b.vy, z: vz + b.vz });
-  // A moon's speed round its planet was made for the planet's moon-holding mass; scaled to the lighter pull the planet has
-  // in the sky (speed goes as the root of the mass), it keeps going round.
-  for (const b of live.es.bodies) {
-    if (b.role !== 'moon' || b.parent === null) continue;
-    const parent = live.es.bodies.find((one) => one.id === b.parent);
-    const f = live.bound.get(b.id);
-    const pf = parent === undefined ? undefined : live.bound.get(parent.id);
-    if (parent === undefined || f === undefined || pf === undefined) continue;
-    const s = Math.sqrt(pullOfBody(parent) / parent.m);
-    f.vx = pf.vx + (b.vx - parent.vx) * s;
-    f.vy = pf.vy + (b.vy - parent.vy) * s;
-    f.vz = pf.vz + (b.vz - parent.vz) * s;
-  }
+  // A moon keeps its speed round its planet: its planet holds it with the moon-holding mass it was made for (`holdMoons`).
+  HOLDING.set(sb, (HOLDING.get(sb) ?? new Set()).add(live));
   live.taken = true;
   // BODY EDITOR F1: the camera held on the planet the visit was on (it was drawn up close), else on the sun.
   const visit = galaxy.visit;
@@ -403,6 +469,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   }
   for (const f of live.bound.values()) f.alive = false;
   live.bound.clear();
+  HOLDING.get(sb)?.delete(live);
   live.hold = null;
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
