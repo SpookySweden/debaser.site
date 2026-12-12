@@ -34,17 +34,47 @@ export function webOf(cycle: object): Web {
 export type Dots = { n: number; x: ArrayLike<number>; y: ArrayLike<number>; gone: ArrayLike<number>; colour: (dot: number) => number };
 
 /**
+ * A reading of the web under way, its buffers kept with the `Web`: a slice of it a picture, so a picture never carries the
+ * whole (all at once it was 2.4 ms every 18 s: a hitch; 2026-12-12). `stage` 0: counting galaxies, from `at`; 1: smoothing
+ * the counts; 2: each square's rank and colour, and the web is the new one.
+ */
+export const READ = { galaxies: 2000 } as const;
+type Reading = { busy: boolean; key: string; stage: number; at: number; count: Float32Array; next: Float32Array; seen: Float32Array; red: Float32Array; green: Float32Array; blue: Float32Array; all: number[]; ranks: Float32Array };
+const readings = new WeakMap<Web, Reading>();
+const SQUARES = ACROSS * DOWN;
+const blank = (): Float32Array => new Float32Array(SQUARES);
+const newReading = (): Reading => ({ busy: false, key: '', stage: 0, at: 0, count: blank(), next: blank(), seen: blank(), red: blank(), green: blank(), blue: blank(), all: [0, 0, 0, 0], ranks: new Float32Array(513) });
+
+/**
  * The web read again, when `key` says it has changed (say, the cycle's number and its moment to a four-hundredth). `cast`: the
- * colour of the province a place is in, if there are provinces; the far ones are half it.
+ * colour of the province a place is in, if there are provinces; the far ones are half it. The first reading is whole (there
+ * is nothing to show until it is done); after it each call does one slice, and the web stays as it was until the last.
  */
 export function readWeb(web: Web, key: string, dots: Dots, cast?: (x: number, y: number) => number): void {
-  if (web.key === key) return;
-  web.key = key;
-  const size = ACROSS * DOWN;
-  let count = new Float32Array(size);
-  const [red, green, blue, seen] = [new Float32Array(size), new Float32Array(size), new Float32Array(size), new Float32Array(size)];
-  let [allRed, allGreen, allBlue, all] = [0, 0, 0, 0];
-  for (let n = 0; n < dots.n; n += 1) {
+  let reading = readings.get(web);
+  if (reading === undefined) readings.set(web, (reading = newReading()));
+  if (!reading.busy) {
+    if (web.key === key) return;
+    Object.assign(reading, { busy: true, key, stage: 0, at: 0 });
+    reading.count.fill(0);
+    reading.seen.fill(0);
+    reading.red.fill(0);
+    reading.green.fill(0);
+    reading.blue.fill(0);
+    reading.all.fill(0);
+    reading.ranks.fill(0);
+  }
+  do {
+    if (reading.stage === 0) countDots(reading, dots);
+    else if (reading.stage === 1) smoothCounts(reading);
+    else finish(web, reading, dots, cast);
+  } while (reading.busy && web.key === '');
+}
+
+function countDots(reading: Reading, dots: Dots): void {
+  const { count, seen, red, green, blue, all } = reading;
+  const end = Math.min(dots.n, reading.at + READ.galaxies);
+  for (let n = reading.at; n < end; n += 1) {
     if (dots.gone[n] === 1) continue;
     const at = Math.min(DOWN - 1, Math.max(0, Math.floor((dots.y[n] / H) * DOWN))) * ACROSS + Math.min(ACROSS - 1, Math.max(0, Math.floor((dots.x[n] / W) * ACROSS)));
     const colour = dots.colour(n);
@@ -53,38 +83,54 @@ export function readWeb(web: Web, key: string, dots: Dots, cast?: (x: number, y:
     red[at] += colour & 255;
     green[at] += (colour >>> 8) & 255;
     blue[at] += (colour >>> 16) & 255;
-    allRed += colour & 255;
-    allGreen += (colour >>> 8) & 255;
-    allBlue += (colour >>> 16) & 255;
-    all += 1;
+    all[0] += colour & 255;
+    all[1] += (colour >>> 8) & 255;
+    all[2] += (colour >>> 16) & 255;
+    all[3] += 1;
   }
-  // Smoothed (the universe goes round, both ways), then each square by how many are thinner: half of the web is under a half.
+  reading.at = end;
+  if (end >= dots.n) reading.stage = 1;
+}
+
+/** Smoothed four times, across and down by turns (the universe goes round, both ways). */
+function smoothCounts(reading: Reading): void {
+  let [from, to] = [reading.count, reading.next];
   for (let pass = 0; pass < 4; pass += 1) {
-    const next = new Float32Array(size);
-    for (let y = 0; y < DOWN; y += 1) {
-      for (let x = 0; x < ACROSS; x += 1) {
-        const [before, after] = pass % 2 === 0 ? [y * ACROSS + ((x + ACROSS - 1) % ACROSS), y * ACROSS + ((x + 1) % ACROSS)] : [((y + DOWN - 1) % DOWN) * ACROSS + x, ((y + 1) % DOWN) * ACROSS + x];
-        next[y * ACROSS + x] = (count[before] + 2 * count[y * ACROSS + x] + count[after]) / 4;
+    if (pass % 2 === 0) {
+      for (let row = 0; row < SQUARES; row += ACROSS) {
+        for (let x = 0; x < ACROSS; x += 1) to[row + x] = (from[row + (x === 0 ? ACROSS - 1 : x - 1)] + 2 * from[row + x] + from[row + (x === ACROSS - 1 ? 0 : x + 1)]) / 4;
       }
+    } else {
+      for (let at = 0; at < SQUARES; at += 1) to[at] = (from[(at + SQUARES - ACROSS) % SQUARES] + 2 * from[at] + from[(at + ACROSS) % SQUARES]) / 4;
     }
-    count = next;
+    const was = from;
+    from = to;
+    to = was;
   }
+  reading.stage = 2;
+}
+
+/** Each square by how many are thinner (half of the web is under a half), and its colour. */
+function finish(web: Web, reading: Reading, dots: Dots, cast?: (x: number, y: number) => number): void {
+  const { count, seen, red, green, blue, all, ranks } = reading;
   let most = 0;
-  for (let at = 0; at < size; at += 1) if (count[at] > most) most = count[at];
-  const ranks = new Float32Array(513);
-  for (let at = 0; at < size; at += 1) ranks[Math.floor((512 * count[at]) / (most || 1))] += 1 / size;
+  for (let at = 0; at < SQUARES; at += 1) if (count[at] > most) most = count[at];
+  for (let at = 0; at < SQUARES; at += 1) ranks[Math.floor((512 * count[at]) / (most || 1))] += 1 / SQUARES;
   for (let n = 0, under = 0; n <= 512; n += 1) {
     const here = ranks[n];
     ranks[n] = under + here / 2;
     under += here;
   }
-  for (let at = 0; at < size; at += 1) web.rich[at] = ranks[Math.floor((512 * count[at]) / (most || 1))];
-  web.light = dots.n === 0 ? 0 : Math.sqrt(all / dots.n);
-  for (let at = 0; at < size; at += 1) {
-    const [r, g, b, n] = seen[at] > 0 ? [red[at], green[at], blue[at], seen[at]] : [allRed, allGreen, allBlue, Math.max(1, all)];
-    const own = (0xff000000 | (Math.round(b / n) << 16) | (Math.round(g / n) << 8) | Math.round(r / n)) >>> 0;
+  for (let at = 0; at < SQUARES; at += 1) web.rich[at] = ranks[Math.floor((512 * count[at]) / (most || 1))];
+  web.light = dots.n === 0 ? 0 : Math.sqrt(all[3] / dots.n);
+  for (let at = 0; at < SQUARES; at += 1) {
+    const some = seen[at] > 0;
+    const n = some ? seen[at] : Math.max(1, all[3]);
+    const own = (0xff000000 | (Math.round((some ? blue[at] : all[2]) / n) << 16) | (Math.round((some ? green[at] : all[1]) / n) << 8) | Math.round((some ? red[at] : all[0]) / n)) >>> 0;
     web.ink[at] = cast === undefined ? own : mix(own, cast((((at % ACROSS) + 0.5) / ACROSS) * W, ((Math.floor(at / ACROSS) + 0.5) / DOWN) * H), 0.5);
   }
+  web.key = reading.key;
+  reading.busy = false;
 }
 
 /** Thirty-two bits for a place in a sheet. */
