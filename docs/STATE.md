@@ -388,6 +388,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   The suns' glow at the heart (TERRAIN, 22941298, live 2026-12-11): a crowded row of planet dots no longer leaves dark streaks in the
   glow (it kept only six spans a row and ran the rest together), so the heart's gold no longer steps at the wave's start; the glow is
   a fifth cheaper at the heart (SERVER, 3.5 to 2.8 ms) and is about 2.5 of a heart frame's 22 ms. Check: `check-omega-suns` (88 claims).
+  SURFACE SKY (TERRAIN, 1d6d70f, live 2026-12-12; Luke: "Thin to thick", "Dithered curtains", the night "all of the variation"):
+  from the ground a sky with air covers space by its own brightness (`terrain/skycover.ts`): by day only bright bodies show through
+  (a big moon, faint), at twilight a dusk glow holds, at night the stars thin toward the horizon under deep air and the night takes
+  light and colour from a big moon or a heart; dithered aurora curtains at high latitudes by night; each world's air its own depth
+  (thin icy and dusty, deep sea and volcanic). Airless worlds as before. About +0.35 ms a ground frame. Checks: `check-starfield-terrain`
+  (COVER, NIGHT, AURORA, AIRLESS), `check-starfield-ground`; descent's "bends the sky" claim runs with it off. Pictures:
+  `I:\DEBASER\sessions\handovers\surface-sky-*.png`. Not built: a ring arc across the sky, a true eclipse.
   FLIGHTS (STARFIELD, GRAND.md part 7): in OMEGA a click flies by distance (to another system 4 s and up to 9, within one 2.5 to 4);
   any roll of the wheel or drag ends a flight where it is, still following what it flew to (fab76175, live 2026-12-11). A steady
   roll out (notches more than 0.08 s apart) steps out planet, sun, galaxy, a notch's pause at each; a flick still stops at the far
@@ -405,6 +412,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
   radii, never in one notch: no notch to 100 radii changes the picture by more than 1.4x. Left: the hand-over to the heart's
   knot at 110 to 190 radii (2.3x a notch, portrait.ts; after grand-land-2). Check: `check-starfieldplus-grand` section 8.
+  SCALE RETAINED (STARFIELD, 87082556 live 2026-12-12; Luke: "i need the scale to be entirely retained"): in a galaxy with no sun
+  lit yet the giant hole's knot and its GRAND look now fade as the view rises, as a lit galaxy's do, instead of the rings
+  going in one frame. Check: `check-omega-scale-retained` (no body changes size but by the zoom, nothing pops). Left: B, the
+  snap turn rolling out from a planet (cyclical/road.ts, with CYCLICAL), and C, a hop between planets that rushes past its sun
+  (roundSun); both print as KNOWN in the check until fixed.
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.
