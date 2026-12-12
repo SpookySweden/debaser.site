@@ -40,7 +40,8 @@ import { newRewind, rewindBack, rewindTick, type Rewind } from './sandbox-rewind
 import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { webMarksOf } from './web-crash-marks';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -802,9 +803,12 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   stand.steps += 1;
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
-  keepHearts(stand.galaxy);
+  keepHearts(stand.galaxy, heartOf(standLaid));
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
+
+/** The phase layer's KEY_HEART in these values (1 when the galaxy has no phase: HOME, or neutral). */
+const heartOf = (values: Record<string, unknown>): number => (typeof values.heart === 'number' ? values.heart : 1);
 
 /**
  * A galaxy's camera set where it is drawn just as the web draws its dot, at the same cell and the same size (how far that is
@@ -997,7 +1001,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
     if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
-    keepHearts(galaxy);
+    keepHearts(galaxy, heartOf(gv));
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
@@ -1550,6 +1554,17 @@ const rateOf = (galaxy: StarState, values: Values): number => (galaxy.simRate ==
 
 /** A mark clicked (X3): a coming crash, the camera flies to both and follows them in; a young past one plays again as a ghost; an old one is flown to. Motion off: nothing. */
 function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv): void {
+  // X4's web: a mark on a galaxy the holes take: dive to it, as the wheel does (the same aim).
+  if (state.rung === 'cosmos' && key.startsWith('w')) {
+    const dot = Number(key.slice(1));
+    const cos = state.cosmos;
+    if (Number.isInteger(dot) && dot >= 0 && dot < cos.cycle.matter.n && env.still !== true && focusDot(cos, dot)) {
+      // The camera glides to the galaxy, centred, in as far as the web goes without going into it (the wheel does the rest).
+      cos.root.camTo = camForDot(cos, dot, Math.min(ZOOM.most * 0.99, 48), Math.round(env.w / 2), Math.round(env.h / 2), env);
+      cos.root.aim = null;
+    }
+    return;
+  }
   const galaxy = state.galaxy;
   if (galaxy === null || state.rung !== 'galaxy' || env.still === true) return;
   const c = state.cands?.find((x) => x.key === key);
@@ -1691,10 +1706,11 @@ function aimMark(state: OmegaState, galaxy: StarState, now: number): Candidate |
  * view: where on the screen (in cells), how strong, who met, and how long ago, with the mode and the galaxy's time rate so the
  * page can keep the hover's clock ticking between steps. Undefined: nothing new to send.
  */
-function marksOmega(state: OmegaState): unknown {
+function marksOmega(state: OmegaState, values: Values, env: EngineEnv): unknown {
   const galaxy = state.galaxy;
   const log = galaxy === null ? undefined : CRASHES_OF.get(galaxy);
   const mode = state.crashes ?? 'smart';
+  if (state.rung === 'cosmos') return marksWeb(state, mode, values, env);
   if (galaxy === null || log === undefined || state.rung !== 'galaxy') {
     if (state.marksSent === undefined || state.marksSent === mode + ':0') return undefined;
     state.marksSent = mode + ':0';
@@ -1732,16 +1748,44 @@ function marksOmega(state: OmegaState): unknown {
     looked: lookedAt(state, galaxy),
     memory: log.memory,
   });
+  const inSystem = new Map<number, number>();
+  for (const c of cands) inSystem.set(c.system, (inSystem.get(c.system) ?? 0) + 1);
   const marks: MarkOut[] = [];
   for (const m of shown) {
     project(galaxy.camera, m.x, m.y, m.z, galaxy.w, galaxy.h, marked);
     if (marked.depth < NEAR_PLANE || marked.sx < -8 || marked.sx > galaxy.w + 8 || marked.sy < -8 || marked.sy > galaxy.h + 8) continue;
-    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedOut(m.key) });
+    marks.push({ key: m.key, x: marked.sx, y: marked.sy, soon: m.soon, strength: m.strength, looked: m.looked, ago: now - m.t, words: m.words, fast: m.fast, outcome: m.outcome, made: m.made.length, about: m.about === true, fated: fatedOut(m.key), sys: m.system, all: inSystem.get(m.system) ?? 1 });
   }
   const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
   if (marks.length === 0 && state.marksSent === sent) return undefined;
   state.marksSent = sent;
   return { mode, now, rate: galaxy.simRate === undefined ? 1 : galaxy.simRate * 60, marks };
+}
+
+/**
+ * X4's web: the galaxies a great hole takes within two minutes of the real clock (red), or took (purple), each at its dot. Sent
+ * only while there are some (or once, empty, when the last has gone), like the galaxy's.
+ */
+function marksWeb(state: OmegaState, mode: Mode, values: Values, env: EngineEnv): unknown {
+  const found = mode === 'off' ? [] : webMarksOf(state.cosmos, env, minutesOf(values));
+  const marks: MarkOut[] = found.map((m) => ({
+    key: 'w' + m.dot,
+    x: m.x,
+    y: m.y,
+    soon: m.left > 0,
+    strength: m.left > 0 ? 0.7 : 0.55,
+    looked: false,
+    ago: -m.left,
+    words: [m.knot, m.kind],
+    fast: false,
+    outcome: 'swallowed',
+    made: 0,
+    web: { left: m.left, years: m.years, knot: m.knot, kind: m.kind },
+  }));
+  const sent = mode + ':' + (marks.length > 0 ? 1 : 0);
+  if (marks.length === 0 && (state.marksSent === undefined || state.marksSent === sent)) return undefined;
+  state.marksSent = sent;
+  return { mode, now: 0, rate: 1, marks };
 }
 
 export const omegaEngine: Engine<OmegaState> = {

@@ -2452,6 +2452,15 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}`;
 }
 
+/** X4's web marks: whose hole a galaxy falls to (`KNOT 41'S HOLE`) and what kind of galaxy it is (`SPIRAL`). */
+export function swallowWords(state: CyclicalState, dot: number): { knot: string; kind: string } {
+  const cycle = state.cycle;
+  const places = placesOf(cycle);
+  const q = cycle.matter;
+  const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
+  return { knot: `KNOT ${knotNumber(cycle, patch)}'S HOLE`, kind: KIND_IDS[places.kind[patch]].toUpperCase() };
+}
+
 /**
  * C6 (COSMOLOGY.md, the seeds on the rails): a galaxy's heart in words at this moment of the cycle: `NO HEART YET` before its
  * well locks, `HEAVY SEED 12,000 SUNS` through the rush, then its heart growing from that seed to its figure by f 0.30. A seat's
