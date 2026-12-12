@@ -4,8 +4,9 @@ import { line } from '../starfield/sim';
 import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
-import { airOf, bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
+import { bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
 import { equatorOf, planetFrame, rollOf as poleRoll, turnBody } from './turns';
+import { skyAir } from './edits';
 import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
 import { sunBurn, sunEdge, type Cover } from './suns';
 import { conditionsOf, makeWeather, ready, ruleGrid, stepWeather, LAT, LON, STEPS_A_FRAME_OMEGA, WEATHER, type Climate, type Weather } from './climate';
@@ -403,7 +404,7 @@ function driveSeen(state: StarState): void {
     // How much the camera is over the planet's day side (1 under the sun, -1 under midnight): the drive comes down by day.
     day: visit === null || visit.planet < 0 ? null : dayFrom(state, visit),
     // Its air (0: none, so nothing for SKY SOUND to hear there).
-    air: visit === null || visit.planet < 0 ? 0 : airOf(state.systems[visit.system].planets[visit.planet].radius, state.systems[visit.system].planets[visit.planet].tone),
+    air: visit === null || visit.planet < 0 ? 0 : skyAir(state.systems[visit.system].planets[visit.planet]),
     // SKY SOUND's hearing as it is, before the meters round it to whole percent.
     hear: { near: state.heard.near, wind: state.hear.wind, storm: state.hear.storm, flashes: state.hear.flashes },
     steps: ((seen as { steps?: number }).steps ?? 0) + 1,
@@ -3771,7 +3772,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       // TURNS (T1): its own axis and turning (turns.ts), in the frame its light is in; the lean across the screen from it.
       s.spun[drawn] = planetFrame(s.frame, drawn * 9, state.systems, k, p, worldClock(state), simTime(state), away < LIMB_FROM ? face : camera, PLANET_SPIN);
       s.tilt[drawn] = poleRoll(s.frame, drawn * 9);
-      s.air[drawn] = airOf(planet.radius, planet.tone);
+      s.air[drawn] = skyAir(planet);
       s.system[drawn] = k;
       s.wx[drawn] = px;
       s.wy[drawn] = py;

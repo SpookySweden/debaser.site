@@ -23,6 +23,9 @@
  *      place is the value's logarithm over 1000 places and back, the card draws it so, a key press is a tenth (1 SUNS -> 1.1);
  *      a mass edit holds density (MASS x8: SIZE x2, DENSITY unchanged), kept inside the SIZE row. (F1, F4: check-cyclical-dive
  *      section 13; F5: check-cyclical-live-step section 10.)
+ *   9. BODY EDITOR B1: look edits (RINGS, AIR, SIZE, SPIN, AXIS, a world's TYPE; a sun's SURFACE, SIZE, CLASS) leave every body
+ *      on its rails, exactly where the rails put it a second on, and read back; a sun's MASS, a dwarf, a world made a hole
+ *      still set loose. (In the sky: check-cyclical-dive section 13c.)
  *   Also held (3f-3j, 4b, 4c): an edit with a word the row hasn't, or a number that isn't one, changes nothing; density
  *   follows mass and size; a sun made a dwarf keeps 0.6 of its mass and 0.3 of its size; many small steps are one big step;
  *   no input state is ever changed (frozen ones go in); RESET takes away an added body and brings back a removed moon;
@@ -327,7 +330,7 @@ const sameNumbers = (a, b, what) => {
   same(E.applyEdit(s, 'nobody', 'mass', 5), 'a body that is not there');
   assert.equal(body(E.applyEdit(s, 's0p3', 'type', 'ice'), 's0p3').type, 'ice', '3f. but a word the row has works');
   assert.equal(body(E.applyEdit(s, 's0p3', 'rings', 'off'), 's0p3').rings, false, '3f. and so does "off"');
-  assert.equal(body(E.applyEdit(s, 's0', 'class', 'B'), 's0').loose, true, '3f. and a real class');
+  assert.equal(row(E.applyEdit(s, 's0', 'class', 'B'), 's0', 'class').text, 'B', '3f. and a real class');
   console.log('3f. an edit with a word the row hasn\'t, or a number that isn\'t one, changes nothing; the real ones still work');
 }
 {
@@ -618,6 +621,53 @@ const sameNumbers = (a, b, what) => {
   const huge = E.applyEdit(s, 's7', 'mass', 1000);
   assert.ok(row(huge, 's7', 'radius').value <= row(huge, 's7', 'radius').max + 1e-9, `8. F3: the size kept inside its row (${row(huge, 's7', 'radius').value})`);
   console.log('8. BODY EDITOR: MASS and SIZE slide by their logarithm (1000 places, there and back), a key is a tenth (1 -> 1.1 SUNS), a mass edit holds density (x8 mass: x2 size)');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 9. BODY EDITOR B1 (OMEGA-STRUCTURE's BODY-EDITOR.md, "LOOK EDITS STAY ON THE RAILS"): RINGS on, AIR 5 and SIZE times 2 on a
+// gas world, SPIN, AXIS and a world's TYPE, a sun's SURFACE, CLASS and SIZE: every body stays on its rails, exactly where the
+// rails put it a second on, and the rows read the new values back; a sun's MASS, a sun made a dwarf and a world made a black
+// hole still set loose. (In the sky, the system kept WHOLE and the sky's own numbers: check-cyclical-dive section 13c.)
+{
+  let k = -1;
+  let id = null;
+  for (let j = 0; j < systems.length && id === null; j += 1) {
+    const s = E.makeEditState(systems, all, j, T);
+    const gas = s.bodies.find((b) => b.role === 'planet' && b.type === 'gas' && row(s, b.id, 'air') !== undefined && row(s, b.id, 'rings') !== undefined);
+    if (gas !== undefined) [k, id] = [j, gas.id];
+  }
+  assert.ok(id !== null, '9. a gas world with AIR and RINGS rows');
+  const s0 = E.makeEditState(systems, all, k, T);
+  const r0 = row(s0, id, 'radius').value;
+  let s = E.applyEdit(s0, id, 'rings', !body(s0, id).rings);
+  s = E.applyEdit(s, id, 'air', 5);
+  s = E.applyEdit(s, id, 'radius', r0 * 2);
+  s = E.applyEdit(s, id, 'spin', 7);
+  s = E.applyEdit(s, id, 'axis', 40);
+  s = E.applyEdit(s, id, 'type', 'rock');
+  s = E.applyEdit(s, `s${k}`, 'kelvin', 9000);
+  s = E.applyEdit(s, `s${k}`, 'radius', row(s0, `s${k}`, 'radius').value * 1.5);
+  s = E.applyEdit(s, `s${k}`, 'class', 'B');
+  const loose = s.bodies.filter((b) => b.loose).map((b) => b.id);
+  assert.deepEqual(loose, [], `9. look edits leave every body on its rails (loose: ${loose.join(', ')})`);
+  assert.equal(E.cardOf(s, id).line.split(' · ').pop(), 'ON RAILS', '9. the card says ON RAILS');
+  assert.equal(row(s, id, 'rings').text, body(s0, id).rings ? 'OFF' : 'ON', '9. RINGS reads back');
+  close(row(s, id, 'air').value, 5, 1e-9, '9. AIR reads back');
+  close(row(s, id, 'radius').value, r0 * 2, 1e-9, '9. SIZE reads back');
+  close(row(s, id, 'spin').value, 7, 1e-9, '9. SPIN reads back');
+  close(row(s, id, 'axis').value, 40, 1e-9, '9. AXIS reads back');
+  assert.equal(body(s, id).type, 'rock', '9. TYPE reads back');
+  assert.equal(row(s, `s${k}`, 'class').text, 'B', '9. a sun\'s CLASS reads back');
+  // A second on, every body where its rail puts it (the edited ones too): stepping follows the rails exactly.
+  const on = E.stepState(s, 1);
+  const rails = E.makeEditState(systems, all, k, T + 1);
+  for (const b of rails.bodies) for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz']) close(body(on, b.id)[key], b[key], 1e-9, `9. ${b.id} ${key} a second on, on its rail`);
+  // What still sets loose: a sun's MASS (and its planets), a sun made a dwarf, a world made a black hole.
+  assert.ok(body(E.applyEdit(s0, `s${k}`, 'mass', row(s0, `s${k}`, 'mass').value * 1.3), id).loose, '9. a sun\'s MASS still sets its planets loose');
+  assert.ok(body(E.applyEdit(s0, `s${k}`, 'type', 'dwarf'), `s${k}`).loose, '9. a sun made a dwarf is loose');
+  assert.ok(body(E.applyEdit(s0, id, 'type', 'hole'), id).loose, '9. a world made a black hole is loose');
+  assert.ok(E.isLookEdit(body(s0, id), 'rings', 'on') && !E.isLookEdit(body(s0, id), 'mass', 3) && !E.isLookEdit(body(s0, id), 'speed', 3), '9. isLookEdit: RINGS yes, MASS and SPEED no');
+  console.log(`9. BODY EDITOR B1: ${id} rings, air 5, size x2, spin, axis, type; s${k} surface, size, class: every body on its rails a second on; mass, a dwarf, a hole still loose`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

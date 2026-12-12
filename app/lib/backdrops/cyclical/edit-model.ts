@@ -1,4 +1,5 @@
 import type { Body, Sun, SystemBodies } from '../starfieldplus/bodies';
+import { lookType } from '../starfieldplus/edits';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
 import { addBody, newWorld, substep, type World } from './nbody';
@@ -145,6 +146,9 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
 const typeOfBody = (b: Body): BodyType => {
+  // (BODY EDITOR B1: a TYPE set on its rails, as the card's word.)
+  const set = lookType(b);
+  if (set !== undefined) return set as BodyType;
   if (b.kind === 'gas') return 'gas';
   if (b.kind === 'metal') return 'metal';
   if (b.kind === 'anomaly') return 'anomaly';
@@ -203,7 +207,7 @@ export function makeEditState(systems: readonly StarSystem[], all: readonly Syst
   // is ice), so the type is the same whatever the moment.
   const suns = rails.filter((b) => b.role === 'sun');
   for (const b of rails) {
-    if (b.type !== 'rock') continue;
+    if (b.type !== 'rock' || data.bodies.some((one) => one.id === b.id && lookType(one) !== undefined)) continue;
     const out = (b.role === 'moon' ? rails.find((p) => p.id === b.parent)?.orbit?.a : b.orbit?.a) ?? 0;
     if (warmthAt(suns, out) < ICE_BELOW) b.type = 'ice';
   }
@@ -600,6 +604,17 @@ function loosen(b: EditBody): void {
   b.orbit = null;
 }
 
+/** BODY EDITOR B1: the rows that change only how a body looks. */
+const LOOKS: ReadonlySet<RowKey> = new Set<RowKey>(['radius', 'kelvin', 'class', 'spin', 'axis', 'air', 'rings']);
+
+/**
+ * BODY EDITOR B1 (OMEGA-STRUCTURE's BODY-EDITOR.md, "LOOK EDITS STAY ON THE RAILS"): whether row `key` set to `value` only
+ * changes how body `b` looks (its size, heat, air, rings, spin, axis, or a world's TYPE other than a black hole), so the body
+ * keeps its rails (the sky sets it in place: `starfieldplus/edits.ts`). Its mass, its motion, a sun's TYPE and a world made a
+ * black hole set it loose.
+ */
+export const isLookEdit = (b: EditBody, key: RowKey, value: number | string | boolean): boolean => LOOKS.has(key) || (key === 'type' && !heavy(b) && value !== 'hole');
+
 /** Everything going round `id` leaves its rails (they were made for the mass it had). */
 function loosenChildren(bodies: EditBody[], id: string): void {
   for (const c of bodies) if (c.parent === id && !c.loose) loosen(c);
@@ -607,7 +622,7 @@ function loosenChildren(bodies: EditBody[], id: string): void {
 
 /**
  * Sets row `key` of body `id` to `value` (in the row's shown unit; a choice by its word, a switch true/false, the moons by
- * their count) and returns the new state with the body loose. The value is held inside the row's range. Unknown body or a
+ * their count) and returns the new state with the body loose (a look edit, `isLookEdit`: still on its rails). The value is held inside the row's range. Unknown body or a
  * row the body doesn't have: the state comes back as it was.
  */
 export function applyEdit(state: EditState, id: string, key: RowKey, value: number | string | boolean): EditState {
@@ -624,7 +639,7 @@ export function applyEdit(state: EditState, id: string, key: RowKey, value: numb
   const number = typeof value === 'number' ? clamp(value, row) : Number.NaN;
   const big = heavy(b);
   if (key === 'moons') return setMoons(next, b, Math.round(clamp(Number(value), row)));
-  loosen(b);
+  if (!isLookEdit(b, key, value)) loosen(b);
   switch (key) {
     case 'mass': {
       const was = b.m;

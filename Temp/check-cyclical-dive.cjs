@@ -37,6 +37,8 @@
  *      BODY EDITOR F1 and F4 (13 and 13b): the camera held on the planet the visit was on through a mass edit (600 steps, the
  *      same to a hair, still on the screen), falling back to the sun when that planet merges; FOLLOW offered off the rails and
  *      moving the camera onto the card's body; the card reading mass back from the sky (a sun that swallowed or grew).
+ *      BODY EDITOR B1 (13c): RINGS, AIR and SIZE on a gas world and a sun's SURFACE and SIZE keep the system WHOLE and visited
+ *      with no free body added, the sky's own numbers read back (drawn twice as big at once), RESET puts every made value back.
  *  14. push 6, SCALE: a galaxy's room for live bodies grows while the frames of a full galaxy are quick, to what they can
  *      carry, and comes back down (taking no body away) when they are not; never under LIVE_MOST; kept across dives.
  *  15. push 7, saved scenes: a galaxy saved and loaded on a sky made afresh is the same, bit for bit, and goes on the same;
@@ -1823,6 +1825,116 @@ const rolledOut = (state, values, env, most = 80) => {
   const toSun = { x: cam.x - sun.x, y: cam.y - sun.y, z: cam.z - sun.z };
   for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
   ok(Math.hypot(cam.x - sun.x - toSun.x, cam.y - sun.y - toSun.y, cam.z - sun.z - toSun.z) < 1e-9, 'F1: and kept with the sun as it moves');
+  engine.action(state, EW.EDIT_CLOSE, v, env);
+}
+
+// 13c. BODY EDITOR B1 (OMEGA-STRUCTURE's BODY-EDITOR.md, "LOOK EDITS STAY ON THE RAILS"; its proof): RINGS on, AIR 5 and SIZE
+// times 2 on a gas world of the system visited, then its sun's SURFACE and SIZE: the system is still WHOLE and visited, no free
+// body was added, the card is on its rails, and the sky's own numbers read back so (the world's `ring`, its air, its size, drawn
+// twice as big the same moment; the sun's heat and size); RESET gives every made value back.
+{
+  const PW = require(path.join(OUT, 'starfieldplus/powers.js'));
+  const EW = require(path.join(OUT, 'cyclical/edit-words.js'));
+  const ED = require(path.join(OUT, 'starfieldplus/edits.js'));
+  const CU = require(path.join(OUT, 'starfieldplus/closeup.js'));
+  const LAYERS = require(path.join(OUT, 'starfieldplus/layers.js'));
+  const v = omegaValues({});
+  const env = envOf({ pointer: centre });
+  const state = engine.init(env, v);
+  engine.step(state, v, env);
+  const dot = aDot(state.cosmos);
+  S.centreOnDot(state.cosmos, dot, S.ZOOM.most);
+  engine.action(state, 'wheel-in', v, env);
+  settled(state, v, env);
+  ok(state.rung === 'galaxy', 'dived into a galaxy (B1)');
+  const galaxy = state.galaxy;
+  const sb = galaxy.sb;
+  const sys = galaxy.systems;
+  // The systems nearest the middle with a gas world, visited in turn until one of its gas worlds is drawn where a press finds it.
+  const near = [];
+  for (let j = 6; j < Math.min(sys.length, 200); j += 1) if (sys[j].planets.some((pl) => pl.radius > 0.36)) near.push(j);
+  near.sort((a, b) => Math.hypot(sys[a].x, sys[a].y, sys[a].z) - Math.hypot(sys[b].x, sys[b].y, sys[b].z));
+  const px = new Uint32Array(w * h);
+  let k = -1;
+  let at = null;
+  const tried = [];
+  for (const j of near.slice(0, 8)) {
+    // (Its sun grew on its rails, as by a swallowing: a size edit sets the made size, the sky multiplies the growth back in.)
+    sb.grown[j] = 1.5;
+    ST.goTo(galaxy, j, O.galaxyValues(state, v));
+    for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+    engine.render(state, v, px, palette, env);
+    for (let y = 0; y < h && at === null; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const hit = ST.bodyUnder(galaxy, x, y);
+        if (hit !== null && hit[0] === j && hit[1] >= 0 && sys[j].planets[hit[1]].radius > 0.36) {
+          at = { x, y, p: hit[1] };
+          break;
+        }
+      }
+    }
+    tried.push(`s${j}`);
+    if (at !== null && galaxy.visit?.system === j) {
+      k = j;
+      break;
+    }
+    at = null;
+    sb.grown[j] = 1;
+  }
+  ok(k >= 0, `a gas world of the system visited is drawn (tried ${tried.join(', ')})`);
+  const pid = `s${k}p${at.p}`;
+  const planet = sys[k].planets[at.p];
+  const made = { radius: planet.radius, ring: planet.ring, air: ED.skyAir(planet), sunR: sys[k].radius, heat: sys[k].heat };
+  ok(made.air === CU.airOf(planet.radius, planet.tone), 'B1: untouched, the sky draws its own air');
+  engine.press(state, at.x, at.y, v, env, false);
+  const live = state.edit;
+  ok(live?.id === pid, `a press opens ${pid}'s card`);
+  engine.card(state, v, env);
+  const freeBefore = sb.free.length;
+  const drawnBefore = galaxy.pickR[at.p];
+  const size0 = live.es.bodies.find((b) => b.id === pid).r * 12.5;
+  ok(size0 * 2 <= 30, `B1: twice its size is inside the SIZE row (${size0.toFixed(2)} EARTHS)`);
+  engine.action(state, EW.editAction(pid, 'rings', made.ring ? 'off' : 'on'), v, env);
+  engine.action(state, EW.editAction(pid, 'air', 5), v, env);
+  engine.action(state, EW.editAction(pid, 'radius', size0 * 2), v, env);
+  engine.render(state, v, px, palette, env);
+  const drawnAfter = galaxy.pickR[at.p];
+  ok(sb.how[k] === PW.WHOLE && !live.taken && sb.free.length === freeBefore && live.bound.size === 0, `B1: RINGS, AIR and SIZE: the system still WHOLE, nothing set loose (free bodies ${freeBefore} -> ${sb.free.length})`);
+  ok(galaxy.visit?.system === k, 'B1: and still visited');
+  ok(planet.ring === !made.ring && Math.abs(ED.skyAir(planet) - 0.05) < 1e-12 && Math.abs(planet.radius - made.radius * 2) < 1e-9, `B1: the sky's own numbers read back (ring ${planet.ring}, air ${ED.skyAir(planet)}, size ${made.radius.toFixed(4)} -> ${planet.radius.toFixed(4)})`);
+  const listed = LAYERS.bodiesOf(sys)[k].bodies.find((b) => b.id === pid);
+  ok(listed.rings === planet.ring && Math.abs(listed.air - 0.05) < 1e-12 && listed.radius === planet.radius, 'B1: and the body list the card reads');
+  ok(Math.abs(drawnAfter / drawnBefore - 2) < 1e-6, `B1: drawn twice as big the same moment (${drawnBefore.toFixed(2)} -> ${drawnAfter.toFixed(2)} cells)`);
+  const card = engine.card(state, v, env);
+  ok(card?.card.loose === false && card.card.line.endsWith('ON RAILS'), `B1: the card on its rails (${card?.card.line})`);
+  // A sun's SURFACE and SIZE: on its rails too.
+  let sunAt = null;
+  for (let y = 0; y < h && sunAt === null; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const hit = ST.bodyUnder(galaxy, x, y);
+      if (hit !== null && hit[0] === k && hit[1] < 0) {
+        sunAt = { x, y };
+        break;
+      }
+    }
+  }
+  ok(sunAt !== null, `system ${k}'s sun is drawn`);
+  engine.press(state, sunAt.x, sunAt.y, v, env, false);
+  ok(state.edit === live && live.id === `s${k}`, 'a press on the sun: the same card, at the sun');
+  const sunCard = engine.card(state, v, env);
+  const sunR = sunCard.card.rows.find((r) => r.key === 'radius');
+  engine.action(state, EW.editAction(`s${k}`, 'kelvin', 9000), v, env);
+  engine.action(state, EW.editAction(`s${k}`, 'radius', sunR.value * 1.5), v, env);
+  ok(sb.how[k] === PW.WHOLE && !live.taken && sb.free.length === freeBefore, 'B1: a sun\'s SURFACE and SIZE: still WHOLE, nothing loose');
+  const heat9000 = Math.min(1, Math.log(9000 / 3200) / Math.log(4.4));
+  ok(Math.abs(sys[k].radius - made.sunR * 1.5) < 1e-9 * made.sunR && Math.abs(sys[k].heat - heat9000) < 1e-9 && Math.abs(LAYERS.bodiesOf(sys)[k].suns[0].heat - sys[k].heat) < 1e-12, `B1: the sun's size and heat in the sky (${made.sunR.toFixed(3)} -> ${sys[k].radius.toFixed(3)}, heat ${made.heat.toFixed(3)} -> ${sys[k].heat.toFixed(3)})`);
+  for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
+  ok(sb.how[k] === PW.WHOLE && galaxy.visit?.system === k, 'B1: a second on, still WHOLE and visited');
+  // RESET: every made value back.
+  engine.action(state, EW.EDIT_RESET, v, env);
+  ok(planet.ring === made.ring && planet.radius === made.radius && ED.skyAir(planet) === made.air && sys[k].radius === made.sunR && sys[k].heat === made.heat, 'B1: RESET gives every made value back (ring, air, size; the sun\'s size and heat)');
+  const back = LAYERS.bodiesOf(sys)[k].bodies.find((b) => b.id === pid);
+  ok(back.radius === made.radius && back.rings === made.ring && LAYERS.bodiesOf(sys)[k].suns[0].heat === made.heat, 'B1: and in the body list');
   engine.action(state, EW.EDIT_CLOSE, v, env);
 }
 

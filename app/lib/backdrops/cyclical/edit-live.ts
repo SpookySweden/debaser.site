@@ -1,8 +1,9 @@
 import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
+import type { BodyKind } from '../starfieldplus/bodies';
+import { resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { addFree, centreOf, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
-import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -13,7 +14,9 @@ import { aimCamera, type Vec } from '../starfieldplus/universe';
  * `releasePlanets`): the system marked GONE without a spark, and its suns, planets and moons put in as free bodies where they
  * are, moving as they were, so live gravity (`live-step.ts`) moves them from then on: a heavier sun pulls harder, a faster
  * planet takes a wider path, a body made a hole swallows. Later edits set the edited body's numbers on its free body.
- * `[ RESET ]` takes the free bodies away and puts the system back on its rails. Planets pull with R4's planet weight (`0.04
+ * BODY EDITOR B1: an edit that only changes how a body looks (`isLookEdit`) never takes the system: it is set on the rails in
+ * place (`starfieldplus/edits.ts`). `[ RESET ]` takes the free bodies away and puts the system back on its rails, every look as
+ * made. Planets pull with R4's planet weight (`0.04
  * + 0.1 r`, scaled by the card's mass against its own), so a world never outweighs its sun in the live sky as the card's
  * moon-holding mass would; a moon's speed round its planet is scaled to that lighter pull, so it keeps going round.
  */
@@ -306,6 +309,30 @@ function put(live: EditLive, galaxy: StarState, b: EditBody, at: Vec, v: Vec): v
   live.bound.set(b.id, f);
 }
 
+/** The card's world types as the body list has them (ice is a cold rock there). */
+const BODY_KIND: Record<string, BodyKind> = { rock: 'rocky', ice: 'rocky', gas: 'gas', metal: 'metal', anomaly: 'anomaly' };
+
+/**
+ * BODY EDITOR B1: what a look edit changed on body `was` (now `now`), in the sky's own numbers: only what differs, so a row left
+ * alone stays the sky's (a world's air follows its size until AIR is set). A sun's size without what it grew by swallowing
+ * (the sky multiplies that back in: `powers.ts`'s `sunRadiusOf`).
+ */
+function lookOf(galaxy: StarState, k: number, was: EditBody, now: EditBody): Look {
+  const look: Look = {};
+  const system = galaxy.systems[k];
+  if (now.r !== was.r) look.radius = now.role === 'sun' && system !== undefined ? now.r / (sunRadiusOf(galaxy.sb, system, k) / system.radius) : now.r;
+  if (now.heat !== was.heat) look.heat = now.heat;
+  if (now.air !== was.air) look.air = now.air;
+  if (now.rings !== was.rings) look.rings = now.rings;
+  if (now.spin !== was.spin) look.spin = now.spin;
+  if (now.axis !== was.axis) look.axis = now.axis;
+  if (now.type !== was.type) {
+    look.type = now.type;
+    if (now.role === 'planet' && BODY_KIND[now.type] !== undefined) look.kind = BODY_KIND[now.type];
+  }
+  return look;
+}
+
 /** Keys that move a body (its speed, heading or orbit): its free body is set where the card puts it, against its parent. */
 const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb', 'distance', 'stretch', 'tilt', 'year']);
 
@@ -314,22 +341,22 @@ const MOVES: ReadonlySet<RowKey> = new Set<RowKey>(['speed', 'heading', 'climb',
  * change takes the system off its rails; after that the body's numbers go onto its free body.
  */
 export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: number | string | boolean): void {
-  // TURNS (T5, starfieldplus/turns.ts): SPIN and AXIS change only how a world turns, so it stays on its rails and turns so.
-  const rail = (key === 'spin' || key === 'axis') && !live.taken && live.k >= 0 ? /^s\d+p(\d+)$/.exec(live.id) : null;
-  if (rail !== null) {
-    const was = live.es.bodies.find((b) => b.id === live.id);
-    const now = applyEdit(live.es, live.id, key, value).bodies.find((b) => b.id === live.id);
-    if (was === undefined || now === undefined || (now.spin === was.spin && now.axis === was.axis)) return;
-    live.es = { ...live.es, bodies: live.es.bodies.map((b) => (b === was ? { ...was, spin: now.spin, axis: now.axis } : b)) };
-    live.version += 1;
-    setTurning(galaxy.systems, live.k, Number(rail[1]), now.spin, now.axis);
-    return;
-  }
   if (!live.taken) live.es = skyState(galaxy, live.k);
   refresh(live, galaxy);
   const before = live.es;
   const next = applyEdit(before, live.id, key, value);
   if (next === before) return;
+  // BODY EDITOR B1: a look edit (size, heat, air, rings, a world's type, spin, axis; TURNS' T5 folded in) leaves every body on
+  // its rails: set on the system in place (starfieldplus/edits.ts), the system kept WHOLE and visited, nothing set loose.
+  if (!live.taken && live.k >= 0 && next.bodies.length === before.bodies.length && next.bodies.every((b) => !b.loose)) {
+    const was = before.bodies.find((b) => b.id === live.id);
+    const now = next.bodies.find((b) => b.id === live.id);
+    if (was !== undefined && now !== undefined && setLook(galaxy.systems, live.k, live.id, lookOf(galaxy, live.k, was, now))) {
+      live.es = next;
+      live.version += 1;
+      return;
+    }
+  }
   live.es = next;
   live.version += 1;
   if (!live.taken) {
@@ -400,7 +427,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   live.hold = null;
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
-  resetTurning(galaxy.systems, live.k);
+  resetLook(galaxy.systems, live.k);
   live.es = reset(skyState(galaxy, live.k));
 }
 

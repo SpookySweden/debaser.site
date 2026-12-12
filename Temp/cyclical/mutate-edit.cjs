@@ -59,6 +59,9 @@ const PLANTS = [
   { file: 'model', name: 'F2: a sun\'s MASS on the straight-line slider again (not a log row)', from: "'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05, true)", to: "'SUNS', massShown, isHole(b) ? 0.5 : 0.05, 1000, 0.05)" },
   { file: 'slider', name: 'F2: a key press on a log row moving it by its step, not a tenth', from: 'by > 0 ? row.value * NUDGE : row.value / NUDGE', to: 'row.value + by * row.step' },
   { file: 'slider', name: 'F2: the log slider read back on a straight line', from: 'row.min * (row.max / row.min) ** share', to: 'row.min + (row.max - row.min) * share' },
+  // BODY EDITOR B1 (BODY-EDITOR.md, "Proofs and plants": "`loosen` for look rows").
+  { file: 'model', name: 'B1: a look edit sets the body loose (loosen for look rows)', from: '  if (!isLookEdit(b, key, value)) loosen(b);', to: '  loosen(b);' },
+  { file: 'model', name: 'B1: a world made a black hole kept on its rails (counted a look edit)', from: "(key === 'type' && !heavy(b) && value !== 'hole')", to: "(key === 'type' && !heavy(b))" },
   { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 

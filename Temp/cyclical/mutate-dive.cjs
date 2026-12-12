@@ -38,6 +38,7 @@ const GALAXIES = 'backdrops/cyclical/galaxies.js';
 const AIM = 'backdrops/cyclical/aim-path.js';
 const EDIT = 'backdrops/cyclical/edit-live.js';
 const STRUCT = 'backdrops/cyclical/structure.js';
+const EDITS = 'backdrops/starfieldplus/edits.js';
 // The word `require`, in parts: a plant's text is code for the compile, not this script's own (heavy-step reads those).
 const NEED = ['req', 'uire'].join('');
 // Each plant: the file, then `from` (a string, or a RegExp) and `to`.
@@ -170,6 +171,11 @@ const PLANTS = [
   { name: 'BODY EDITOR F1: the held planet gone, the camera left (no fall back to the sun)', file: EDIT, from: /if \(on === null && hold\.id !== /, to: 'if (false && hold.id !== ' },
   { name: 'BODY EDITOR F4: the card not reading mass, size and heat back from the sky', file: EDIT, from: 'm: cardMassOf(f), r: f.r, heat: f.heat, ', to: '' },
   { name: "BODY EDITOR F4: a grown sun's card at its made mass", file: EDIT, from: /simTime\)\(galaxy\), grow\)/, to: 'simTime)(galaxy))' },
+  // BODY EDITOR B1 (BODY-EDITOR.md, 'LOOK EDITS STAY ON THE RAILS'; section 13c).
+  { name: 'BODY EDITOR B1: a look edit takes the system off its rails', file: EDIT, from: /\(0, \w+\.setLook\)\(galaxy\.systems, live\.k, live\.id, lookOf\(galaxy, live\.k, was, now\)\)/, to: 'false' },
+  { name: 'BODY EDITOR B1: RESET leaves the look edits', file: EDIT, from: /\(0, \w+\.resetLook\)\(galaxy\.systems, live\.k\);/, to: 'void 0;' },
+  { name: 'BODY EDITOR B1: AIR not reaching the sky', file: EDITS, from: 'airs.set(planet, look.air);', to: '' },
+  { name: "BODY EDITOR B1: a sun's size set with what it grew by (twice over)", file: EDIT, from: 'now.r / (sunRadiusOf', to: 'now.r * (sunRadiusOf' },
   { name: 'EDIT: a planet as heavy as its card, not its pull', file: EDIT, from: 'const pullOfBody = (b) => (kindOf(b) === powers_1.PLANET ? planetPull(b) : b.m);', to: 'const pullOfBody = (b) => b.m;' },
   { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
   { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },
