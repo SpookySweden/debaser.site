@@ -39,7 +39,7 @@ const PLANTS = [
   P('the heat never rises', 'g.heat[k] = smooth(2 * edge, edge, rho);', 'g.heat[k] = 0;'),
   P('not deterministic (Math.random)', 'g.phi[k] = hash01(k * 31 + 7, g.cycle[k]) * Math.PI * 2;', 'g.phi[k] = Math.random() * Math.PI * 2;'),
   P('the disc\'s edge of 9 radii, not 13', 'discOut: 13,', 'discOut: 9,'),
-  P('the inward share 0.005 (it never gets there)', 'inward: 0.05,', 'inward: 0.005,'),
+  P('the inward share 0.05, the old number (one a 14 s, so one a second fails)', 'inward: 0.8,', 'inward: 0.05,'),
 ];
 const run = (src) => {
   fs.writeFileSync(file, src);

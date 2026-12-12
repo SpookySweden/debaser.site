@@ -7,8 +7,8 @@
  *     in its plane (up to the height share, settling as it falls), its run 2 to 6 whole cells (longer the nearer, 2 at the
  *     reach, 6 at the edge), hotter the nearer (0 at 2 edges out, 1 at the edge), its way a unit vector round and a little in.
  *  2. Those that go down into the disc are dealt again at the reach (within a tenth of it), and over a long film they keep
- *     doing so (a measured rate; NOTE the design's "at least one a second" cannot hold at the Numbers' 0.05 inward: it is checked
- *     against the rate those numbers give, and said so in the report).
+ *     doing so, at least one a second (the design's proof (2); its Numbers' 0.05 inward gives one a 14 s, so the inward share is 0.8,
+ *     the coordinator's word 2026-12-12).
  *  3. Takes and cap: at most 24 drawn however many wisps; the nearest lit ones within three gulfs first; `stillOff` is exactly the
  *     lit wisps within the reach (not the unlit, not the farther); `share` sheds them together (half the share, half the streamers;
  *     none at 0); with no wisp lit, none drawn and nothing breaks.
@@ -30,7 +30,7 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
   must(grand.includes('const DARK = Math.sqrt(27) / 2;') && grand.includes('5.6 * r'), 'grand.ts: the dark disc is sqrt(27)/2 radii and 5.6 x the heart');
   must(grand.includes('look.clock * 1.1 * (DISC_IN / r) ** 1.5'), "grand.ts: the grains' turn is 1.1 x (2.7 / r) ^ 1.5");
   must(H.HEARTGAS.discIn === 2.7 && H.HEARTGAS.discOut === 13 && H.HEARTGAS.spin === 1.1 && H.HEARTGAS.darkOf === 5.6 && near(H.HEARTGAS.dark, Math.sqrt(27) / 2), 'heartgas.ts holds the same numbers');
-  must(H.HEARTGAS.most === 24 && H.HEARTGAS.reach === 3 && H.HEARTGAS.inward === 0.05 && H.HEARTGAS.runLeast === 2 && H.HEARTGAS.runMost === 6 && H.HEARTGAS.waitOver === 25, 'the design numbers: 24, 3 gulfs, 0.05, 2 to 6 cells, 25 ms');
+  must(H.HEARTGAS.most === 24 && H.HEARTGAS.reach === 3 && H.HEARTGAS.inward === 0.8 && H.HEARTGAS.runLeast === 2 && H.HEARTGAS.runMost === 6 && H.HEARTGAS.waitOver === 25, 'the design numbers: 24, 3 gulfs, 0.05, 2 to 6 cells, 25 ms');
 }
 
 const heart = { x: 1000, y: 0, z: -500, r: 10 };
@@ -127,12 +127,13 @@ for (const way of [1, -1]) {
   const e1 = (() => { const a = Math.abs(normal[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; return nrm(cross(a, normal)); })();
   const w = { x: heart.x + e1[0] * (edge + 1), y: heart.y + e1[1] * (edge + 1), z: heart.z + e1[2] * (edge + 1), size: 100, light: 0.3, ink: 1 };
   const g = H.newHeartGas(1);
-  let inside = 0;
+  let inside = 0, dealtAt = -1;
   for (let s = 0; s < 600; s += 1) {
     H.stepHeartGas(g, input([w]));
     if (g.id[0] >= 0 && g.light[0] > 0 && g.rho[0] <= edge) inside += 1;
+    if (g.fallen === 1 && dealtAt < 0) dealtAt = g.rho[0]; // where it was dealt again, the frame it went down (it falls on from there)
   }
-  must(inside === 0 && g.fallen >= 1 && g.rho[0] > 0.85 * reach, `one at the edge goes down into the disc (${g.fallen}), is never drawn inside it (${inside}) and is dealt again at the reach (${g.rho[0].toFixed(0)})`);
+  must(inside === 0 && g.fallen >= 1 && dealtAt > 0.85 * reach, `one at the edge goes down into the disc (${g.fallen}), is never drawn inside it (${inside}) and is dealt again at the reach (${dealtAt.toFixed(0)})`);
 }
 
 /* ---- 2. into the disc and dealt again at the reach. */
@@ -152,8 +153,8 @@ for (const way of [1, -1]) {
   must(g.fallen === g.fallen && g.fallen > 40, `over ${T} s some go down into the disc and are dealt again (${g.fallen})`);
   must(dealt > 0 && farthest <= reach + 1e-3 && nearest >= 0.9 * reach - 1e-3, `a place dealt again is at the reach, in at most a tenth: ${nearest.toFixed(0)} to ${farthest.toFixed(0)} of ${reach}`);
   const rate = g.fallen / T;
-  must(rate >= 0.04, `one goes down into the disc about every ${(1 / rate).toFixed(0)} s (at 0.05 inward; the design says one a second)`);
-  console.log(`  disc crossings: ${g.fallen} in ${T} s (one every ${(1 / rate).toFixed(1)} s); the design's "one a second" needs inward ~1`);
+  must(rate >= 1, `at least one a second goes down into the disc's edge (the design's proof (2): ${rate.toFixed(2)} a second at 0.8 inward)`);
+  console.log(`  disc crossings: ${g.fallen} in ${T} s (${rate.toFixed(2)} a second)`);
 }
 
 /* ---- 3. takes, cap, still, share. */

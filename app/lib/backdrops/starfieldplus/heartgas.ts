@@ -26,8 +26,12 @@ export const HEARTGAS = {
   darkOf: 5.6,
   discIn: 2.7,
   discOut: 13,
-  /** The share of its own speed a streamer also falls inward. */
-  inward: 0.05,
+  /**
+   * The share of its own speed a streamer also falls inward. The design's Numbers said 0.05, and its proof "at least one a second crosses the
+   * disc's edge"; the two cannot both hold (0.05 is one a 14 s with 24 streamers); the coordinator chose the proof (2026-12-12), so 0.8: a plunging
+   * orbit, about 1.1 a second.
+   */
+  inward: 0.8,
   /** A run is this many cells long at three gulfs, this many at the disc's edge. */
   runLeast: 2,
   runMost: 6,
