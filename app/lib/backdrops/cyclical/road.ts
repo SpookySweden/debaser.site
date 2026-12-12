@@ -88,7 +88,17 @@ export function turnCamera(galaxy: StarState): void {
   const away = Math.hypot(dx, dy, dz);
   if (!(away > 0)) return;
   const off = offAt(visit, away);
-  turnFrom(camera, rayOf(camera, w, h, aim.x + off.x * kept, aim.y + off.y * kept), { x: dx / away, y: dy / away, z: dz / away });
+  // From where it is drawn now (through the camera as turned so far) to its spot as `kept` grows: put there at once, the first
+  // frame `kept` was above 0 turned the view by as much as the pointer was off it (90 degrees, rolling out from a planet; Luke,
+  // 2026-12-12: "i need the scale to be entirely retained"). Behind the camera or level with it, it has no spot now: as before.
+  let [wantX, wantY] = [aim.x + off.x * kept, aim.y + off.y * kept];
+  const ahead = dx * camera.fx + dy * camera.fy + dz * camera.fz;
+  if (ahead > 0) {
+    const nowX = w / 2 + ((dx * camera.rx + dy * camera.ry + dz * camera.rz) / ahead) * camera.focal;
+    const nowY = h / 2 - ((dx * camera.ux + dy * camera.uy + dz * camera.uz) / ahead) * camera.focal;
+    [wantX, wantY] = [nowX + (wantX - nowX) * kept, nowY + (wantY - nowY) * kept];
+  }
+  turnFrom(camera, rayOf(camera, w, h, wantX, wantY), { x: dx / away, y: dy / away, z: dz / away });
   // The one turn the two make: kept for when the road ends.
   const trace = (['r', 'u', 'f'] as const).reduce((sum, k) => sum + camera[`${k}x`] * bare[`${k}x`] + camera[`${k}y`] * bare[`${k}y`] + camera[`${k}z`] * bare[`${k}z`], 0);
   const angle = Math.acos(Math.max(-1, Math.min(1, (trace - 1) / 2)));

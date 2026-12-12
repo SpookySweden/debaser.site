@@ -12,6 +12,7 @@
 // each notch, the clock running. Claims, frame to frame, for every body:
 //   1. one on the screen keeps its own size: its drawn radius x its depth / focal changes by no more than RATIO a frame;
 //   2. the camera does not jump: nothing on the screen comes nearer or goes farther by more than CAMERA in one frame;
+//   4. the camera does not snap round: its facing turns at most TURN degrees in one frame (the walk only rolls the wheel);
 //   3. none over 6 cells appears or vanishes with all of it on the screen (a galaxy of the sky fading in from black is there
 //      once its colour shows).
 // (A notch eases over many frames: an honest zoom never passes RATIO in one frame. A body coming in or going out at the edge,
@@ -42,7 +43,7 @@ function probe(file, list) {
   fs.writeFileSync(f, lines.join('\n'));
 }
 probe('sim.ts', [
-  { anchor: 'let mainSize = 0;', text: `  ${B}('state', 'st', wave, gas ? 1 : 0, 0, 0);` },
+  { anchor: 'let mainSize = 0;', text: `  ${B}('state', 'st', wave, gas ? 1 : 0, camera.fx, camera.fy, camera.fz, state.visit !== null && state.visit.arrive < 1 ? 2 : 1);` },
   { anchor: '    holed = true;', text: `    ${B}('whole', hole.giant === true ? 'giant' : 'h' + state.holes.indexOf(hole), ((camera.focal * dark) / Math.max(1e-6, grand.distance)) * part, part, grand.hx, grand.hy, grand.distance, camera.focal);` },
   { anchor: 'const r = s.rad[n];', nth: 0, text: `      ${B}('sun', 's' + s.which[n], r, 0, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
   { anchor: 'if (s.kind[n] === 4) {', text: `      ${B}('heart', 'heart', Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot), state.heartKnot, s.sx[n], s.sy[n], s.depth[n], camera.focal);` },
@@ -72,7 +73,11 @@ const T0 = C.CYCLE_EPOCH + 1086 * 600000 + 170000;
 const RATIO = 1.25;
 // Claims not yet held (coordinator, 2026-12-12: each lands as its own push; until then printed, not failed). camera: the
 // snap turn rolling out from a planet (cyclical/road.ts turnCamera, by keptAt) and a hop between planets past its sun (roundSun).
-const KNOWN = { camera: true };
+// hop: a frame in a flight (a visit's arrive under 1) where the camera jumped or its facing turned over TURN: a hop between
+// planets past its sun (roundSun, C). Out of a flight the facing is held (B: road.ts turnCamera from where the body is drawn).
+const KNOWN = { hop: true };
+const TURN = Number(process.env.SCALE_TURN || 10);
+let mostTurn = 0, mostTurnAt = '';
 const CAMERA = Number(process.env.SCALE_CAMERA || 1.25);
 const jump = (a, b) => Math.max(Math.abs(a), Math.abs(b)) / Math.max(1e-9, Math.min(Math.abs(a), Math.abs(b)));
 const BIG = 6;
@@ -132,7 +137,7 @@ const inside = (b) => b.sx - b.rad > 0 && b.sx + b.rad < W && b.sy - b.rad > 0 &
 const fails = [];
 const known = [];
 const waves = [];
-let prev = null, frames = 0, notch = '';
+let prev = null, prevSt = null, frames = 0, notch = '';
 function watch(n) {
   for (let j = 0; j < n; j += 1) {
     const cur = frame();
@@ -141,8 +146,15 @@ function watch(n) {
     cur.delete('state:st');
     if (st) waves.push(st.rad);
     const breaks = [];
+    let turned = 0;
     if (prev) {
       const where = `${notch} frame ${j} (wave ${(st?.rad ?? -1).toFixed(3)})`;
+      if (st && prevSt) {
+        const dot = st.sx * prevSt.sx + st.sy * prevSt.sy + st.depth * prevSt.depth;
+        turned = (Math.acos(Math.max(-1, Math.min(1, dot))) * 180) / Math.PI;
+        if (turned > mostTurn) [mostTurn, mostTurnAt] = [turned, where];
+        if (turned > TURN) breaks.push(`4. the camera's facing turned ${turned.toFixed(1)} degrees in one frame, ${st.focal > 1 ? 'in a flight' : 'out of a flight'}, ${where}`);
+      }
       for (const [key, b] of cur) {
         const a = prev.get(key);
         if (!a) {
@@ -157,9 +169,11 @@ function watch(n) {
       for (const [key, a] of prev) if (!cur.has(key) && a.rad > BIG && inside(a) && popped(a)) breaks.push(`3. ${key} vanished at ${a.rad.toFixed(1)} cells, ${where}`);
     }
     // (A frame where the camera jumped: every break in it is the jump's, a body held at its most drawn size included.)
-    if (breaks.some((b) => b.startsWith('2.'))) (KNOWN.camera ? known : fails).push(...breaks);
+    // (A frame in a flight where the camera jumped or snapped round: every break in it is the hop's.)
+    if (st?.focal > 1 && (turned > TURN || breaks.some((b) => b.startsWith('2.')))) (KNOWN.hop ? known : fails).push(...breaks);
     else fails.push(...breaks);
     prev = cur;
+    if (st) prevSt = st;
   }
 }
 watch(30);
@@ -168,6 +182,7 @@ for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out
 // (The walk must cross the hand-over both ways, or it proves nothing.)
 const inner = waves.filter((w) => w === 0).length, outer = waves.filter((w) => w > 0 && w < 1).length;
 console.log(`  dot ${DOT} (unlit), ${frames} frames, 18 notches in and 10 out: inside (wave 0) ${inner} frames, in between ${outer}; ${fails.length} breaks of scale`);
+console.log(`  the most the facing turned in a frame: ${mostTurn.toFixed(2)} degrees, ${mostTurnAt}`);
 if (known.length > 0) console.log(`  KNOWN, not failed yet (${known.length}): ${known.slice(0, Number(process.env.SCALE_SHOW || 6)).join(' | ')}`);
 assert.ok(inner > 30 && outer > 30, `the walk crosses the heart's hand-over (wave 0: ${inner} frames, between: ${outer})`);
 assert.equal(fails.length, 0, `${fails.length} breaks of scale; the first: ${fails.slice(0, Number(process.env.SCALE_SHOW || 6)).join(' | ')}`);
