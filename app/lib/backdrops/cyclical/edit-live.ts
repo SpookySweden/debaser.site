@@ -1,6 +1,6 @@
 import { applyEdit, addToState, cardOf, edited, makeEditState, MASS_PER_RADIUS, reset, type Card, type EditBody, type EditState, type RowKey } from './edit-model';
 import { bodiesOf } from '../starfieldplus/layers';
-import { addFree, centreOf, GONE, HOLE, PLANET, SUN, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
+import { addFree, centreOf, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
 import { resetTurning, setTurning } from '../starfieldplus/turns';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
@@ -18,7 +18,7 @@ import { aimCamera, type Vec } from '../starfieldplus/universe';
  * moon-holding mass would; a moon's speed round its planet is scaled to that lighter pull, so it keeps going round.
  */
 
-/** The card the page shows, with whether `[ FOLLOW ]` is offered (a body still on its rails, which the camera can follow). */
+/** The card the page shows, with whether `[ FOLLOW ]` is offered (a body of a system, on its rails or off them). */
 export type EditCard = { card: Card; follow: boolean };
 
 export type EditLive = {
@@ -37,10 +37,12 @@ export type EditLive = {
   sent: number;
   since: number;
   /**
-   * Where the camera sat against the system's sun when it was taken, and how it looked: held there while the card is open
+   * Where the camera sat against a body of the system when it was taken, and how it looked: held there while the card is open
    * (STARFIELDPLUS leaves a visit whose system is GONE, and the camera would fly off), so the system edited stays in view.
+   * BODY EDITOR F1: the body (`id`) is the planet the visit was on, else the sun, so a planet's mass edit keeps that planet
+   * where it was on the screen; `[ FOLLOW ]` moves it to the card's body. Gone (swallowed), it falls back to the sun.
    */
-  hold?: { dx: number; dy: number; dz: number; yaw: number; pitch: number } | null;
+  hold?: { id: string; dx: number; dy: number; dz: number; yaw: number; pitch: number } | null;
 };
 
 /** Steps between cards sent while the bodies move freely (their numbers change every step; ten a second is plenty). */
@@ -52,6 +54,18 @@ const kindOf = (b: EditBody): number => KIND_OF[b.type] ?? PLANET;
 const planetPull = (b: EditBody): number => (b.m * (0.04 + 0.1 * b.r)) / (MASS_PER_RADIUS * b.r);
 const pullOfBody = (b: EditBody): number => (kindOf(b) === PLANET ? planetPull(b) : b.m);
 const alive = (sb: Sandbox, f: Free | undefined): f is Free => f !== undefined && f.alive && sb.free.includes(f);
+/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`). */
+const cardMassOf = (f: Free): number => (f.kind === PLANET ? (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r) : f.m);
+
+/**
+ * System `k`'s card as the sky has it now: its sun as heavy and as big as the sandbox makes it (BODY EDITOR F4: a sun that
+ * swallowed is heavier, `powers.ts`'s `massOf` and `sunRadiusOf`), so the card's first edit starts from what is drawn.
+ */
+function skyState(galaxy: StarState, k: number): EditState {
+  const system = galaxy.systems[k];
+  const grow = system === undefined ? undefined : { m: massOf(galaxy.sb, system, k) / system.mass, r: sunRadiusOf(galaxy.sb, system, k) / system.radius };
+  return makeEditState(galaxy.systems, bodiesOf(galaxy.systems), k, simTime(galaxy), grow);
+}
 
 /** What a press at a cell picks: a free body POWERS added (drawn there), else a sun or planet of a system. */
 export function pickAt(galaxy: StarState, x: number, y: number): { free: Free } | { k: number; id: string } | null {
@@ -81,7 +95,7 @@ export function openEdit(galaxy: StarState, x: number, y: number, open: EditLive
     return lone(picked.free);
   }
   if (open !== null && open.k === picked.k && !open.taken) return at(open, picked.id);
-  const es = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), picked.k, simTime(galaxy));
+  const es = skyState(galaxy, picked.k);
   if (cardOf(es, picked.id) === null) return open;
   return { k: picked.k, id: picked.id, es, taken: false, bound: new Map(), was: null, version: 1, sent: 0, since: 0 };
 }
@@ -97,7 +111,7 @@ function at(open: EditLive, id: string): EditLive {
 function lone(f: Free): EditLive {
   const type = f.kind === HOLE ? 'hole' : f.kind === SUN ? 'star' : 'rock';
   // The card's mass from the free body's pull (the inverse of `planetPull` for a planet).
-  const m = f.kind === PLANET ? (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r) : f.m;
+  const m = cardMassOf(f);
   const empty: EditState = { system: -1, name: 'ADDED', time: 0, bodies: [], rails: [], added: 0 };
   const { state, id } = addToState(empty, { type, x: 0, y: 0, z: 0, vx: f.vx, vy: f.vy, vz: f.vz, m, r: f.r, heat: f.heat });
   return {
@@ -131,7 +145,11 @@ function frame(live: EditLive, galaxy: StarState): boolean {
   return true;
 }
 
-/** The card's bodies brought up to where their free bodies are now (those swallowed or gone dropped): loose, as they are. */
+/**
+ * The card's bodies brought up to where their free bodies are now (those swallowed or gone dropped): loose, as they are, and
+ * (BODY EDITOR F4) as heavy, as big and as hot as the sky has them, so a sun that swallowed a planet reads heavier and the
+ * next edit starts from there rather than putting back the mass the card had.
+ */
 function refresh(live: EditLive, galaxy: StarState): void {
   if (!live.taken) return;
   const sb = galaxy.sb;
@@ -149,7 +167,7 @@ function refresh(live: EditLive, galaxy: StarState): void {
     }
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
-    bodies.push({ ...b, loose: true, orbit: null, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
   live.es = { ...live.es, bodies };
 }
@@ -192,18 +210,64 @@ function take(live: EditLive, galaxy: StarState): void {
     f.vz = pf.vz + (b.vz - parent.vz) * s;
   }
   live.taken = true;
-  const sun = live.bound.get(`s${k}`);
-  const cam = galaxy.camera;
-  live.hold = sun === undefined ? null : { dx: cam.x - sun.x, dy: cam.y - sun.y, dz: cam.z - sun.z, yaw: cam.yaw, pitch: cam.pitch };
+  // BODY EDITOR F1: the camera held on the planet the visit was on (it was drawn up close), else on the sun.
+  const visit = galaxy.visit;
+  const on = visit !== null && visit.system === k && visit.planet >= 0 && live.bound.has(`s${k}p${visit.planet}`) ? `s${k}p${visit.planet}` : `s${k}`;
+  live.hold = holdOn(galaxy, on, live.bound.get(on));
 }
 
-/** The camera kept where it sat against the taken system's sun, looking as it did (after each step of the sky). */
+/** The camera's place and look against free body `f` (named `id`) as it stands now, or null with no body. */
+function holdOn(galaxy: StarState, id: string, f: Free | undefined): EditLive['hold'] {
+  const cam = galaxy.camera;
+  return f === undefined ? null : { id, dx: cam.x - f.x, dy: cam.y - f.y, dz: cam.z - f.z, yaw: cam.yaw, pitch: cam.pitch };
+}
+
+/** The body the camera is held on now (`hold.id`'s free body), or null. */
+export function heldBody(live: EditLive, galaxy: StarState): Free | null {
+  const f = live.hold ? live.bound.get(live.hold.id) : undefined;
+  return alive(galaxy.sb, f) ? f : null;
+}
+
+/**
+ * The camera kept where it sat against the held body, looking as it did (after each step of the sky). A held planet swallowed
+ * or merged: held on the sun from where the camera stood against that planet's last place (BODY EDITOR F1), so the view does
+ * not jump.
+ */
 export function holdCamera(live: EditLive, galaxy: StarState): void {
   const hold = live.hold;
   if (hold === null || hold === undefined || !live.taken || live.k < 0) return;
-  const sun = live.bound.get(`s${live.k}`);
-  if (!alive(galaxy.sb, sun)) return;
-  standFrom(galaxy, sun, hold);
+  let on = heldBody(live, galaxy);
+  if (on === null && hold.id !== `s${live.k}`) {
+    const sun = live.bound.get(`s${live.k}`);
+    if (alive(galaxy.sb, sun)) {
+      // Where the camera stood against the body where it was last (the sky's own flight has moved the camera since), now
+      // against the sun.
+      const gone = live.bound.get(hold.id);
+      const cam = galaxy.camera;
+      const at = gone === undefined ? cam : { x: gone.x + hold.dx, y: gone.y + hold.dy, z: gone.z + hold.dz };
+      live.hold = { id: `s${live.k}`, dx: at.x - sun.x, dy: at.y - sun.y, dz: at.z - sun.z, yaw: hold.yaw, pitch: hold.pitch };
+      on = sun;
+    }
+  }
+  if (on === null || !live.hold) return;
+  standFrom(galaxy, on, live.hold);
+}
+
+/**
+ * `[ FOLLOW ]` on a system off its rails (BODY EDITOR F1): the camera moved in on the card's body, looking the way it looks,
+ * as far off as a visit to it stands (a planet and its near space, or a sun's whole system), and held there.
+ */
+export function followLive(live: EditLive, galaxy: StarState): void {
+  if (!live.taken || live.k < 0) return;
+  const f = live.bound.get(live.id);
+  const system = galaxy.systems[live.k];
+  if (!alive(galaxy.sb, f) || system === undefined) return;
+  const cam = galaxy.camera;
+  const extent = /p\d+/.test(live.id) ? f.r * 3.5 + 0.3 : system.reach * 1.1 + f.r * 2;
+  const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
+  const ahead = { x: Math.sin(cam.yaw) * Math.cos(cam.pitch), y: Math.sin(cam.pitch), z: Math.cos(cam.yaw) * Math.cos(cam.pitch) };
+  live.hold = { id: live.id, dx: -ahead.x * away, dy: -ahead.y * away, dz: -ahead.z * away, yaw: cam.yaw, pitch: cam.pitch };
+  standFrom(galaxy, f, live.hold);
 }
 
 /** The camera put `hold` away from `at`, looking its way. */
@@ -261,7 +325,7 @@ export function editLive(live: EditLive, galaxy: StarState, key: RowKey, value: 
     setTurning(galaxy.systems, live.k, Number(rail[1]), now.spin, now.axis);
     return;
   }
-  if (!live.taken) live.es = makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy));
+  if (!live.taken) live.es = skyState(galaxy, live.k);
   refresh(live, galaxy);
   const before = live.es;
   const next = applyEdit(before, live.id, key, value);
@@ -337,7 +401,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
   resetTurning(galaxy.systems, live.k);
-  live.es = reset(makeEditState(galaxy.systems, bodiesOf(galaxy.systems), live.k, simTime(galaxy)));
+  live.es = reset(skyState(galaxy, live.k));
 }
 
 /**
@@ -351,7 +415,8 @@ export function cardLive(live: EditLive, galaxy: StarState): EditCard | null | u
   live.sent = live.version;
   live.since = 0;
   const card = cardOf(live.es, live.id);
-  return card === null ? null : { card, follow: !live.taken && live.k >= 0 };
+  // `[ FOLLOW ]` stays once the system is loose (BODY EDITOR F1): it moves the camera onto the card's body.
+  return card === null ? null : { card, follow: live.k >= 0 };
 }
 
 /** Whether anything on the card differs from its rails (for the check). */

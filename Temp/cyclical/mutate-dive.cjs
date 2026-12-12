@@ -163,6 +163,13 @@ const PLANTS = [
   { name: 'EDIT: a change not sent to the page', file: EDIT, from: /live\.es = next;\s*live\.version \+= 1;/, to: 'live.es = next;' },
   { name: 'EDIT: a word for another body taken', file: DIVE, from: 'if (word !== null && word.id === live.id)', to: 'if (word !== null)' },
   { name: 'EDIT: an edit\'s mass never reaches its free body', file: EDIT, from: 'f.m = pullOfBody(b);', to: '' },
+  // BODY EDITOR F1 and F4 (OMEGA-STRUCTURE's BODY-EDITOR.md, "THE SMALLEST FIX").
+  { name: 'BODY EDITOR F1: the camera held on the sun, not the planet the visit was on', file: EDIT, from: /const on = visit !== null[^;]*;/, to: 'const on = `s${k}`;' },
+  { name: 'BODY EDITOR F1: FOLLOW does nothing off the rails', file: DIVE, from: /else\s*\(0, \w+\.followLive\)\(live, galaxy\);/, to: '' },
+  { name: 'BODY EDITOR F1: FOLLOW not offered off the rails', file: EDIT, from: 'follow: live.k >= 0 }', to: 'follow: !live.taken && live.k >= 0 }' },
+  { name: 'BODY EDITOR F1: the held planet gone, the camera left (no fall back to the sun)', file: EDIT, from: /if \(on === null && hold\.id !== /, to: 'if (false && hold.id !== ' },
+  { name: 'BODY EDITOR F4: the card not reading mass, size and heat back from the sky', file: EDIT, from: 'm: cardMassOf(f), r: f.r, heat: f.heat, ', to: '' },
+  { name: "BODY EDITOR F4: a grown sun's card at its made mass", file: EDIT, from: /simTime\)\(galaxy\), grow\)/, to: 'simTime)(galaxy))' },
   { name: 'EDIT: a planet as heavy as its card, not its pull', file: EDIT, from: 'const pullOfBody = (b) => (kindOf(b) === powers_1.PLANET ? planetPull(b) : b.m);', to: 'const pullOfBody = (b) => b.m;' },
   { name: 'EDIT: the camera not held', file: DIVE, from: '(0, edit_live_1.holdCamera)(state.edit, galaxy);', to: 'void 0;' },
   { name: 'EDIT: RESET does not visit again', file: DIVE, from: '(0, sim_1.goTo)(galaxy, live.k, galaxyValues(state, values), -1);', to: 'void 0;' },
