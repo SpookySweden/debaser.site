@@ -11,7 +11,8 @@ import { allPairs, clearWorld, newWorld, type Forces, type World } from './nbody
  *   followed by -h returns where it began. Each call is one substep of `h`; the pull at its start is worked out afresh
  *   (collisions, adds and the hand may have changed anything since the last call), so a call costs two all-pairs passes.
  * - A HOLE pulls with its mass times `strength` (as ownStep); the gravity well is a fixed puller (45 x strength), never moved.
- * - The systems part is ownStep's: suns pull free bodies within 90; free suns (within 70), holes and the well pull systems;
+ * - The systems part is ownStep's: suns pull free bodies within 90; free suns (within 70, however heavy: BODY EDITOR F5, where
+ *   ownStep lets anything of 10 or more reach across), holes and the well (from anywhere) pull systems;
  *   the moving systems drift. Systems are moved first, then the free bodies step through the field as it stands.
  * - A grabbed body is never moved (it still pulls the others); a grabbed system is not moved either.
  * - Free bodies' light (lx/ly/lz) points toward the hardest pull of a light (a system's sun, a free sun), as ownStep sets it.
@@ -71,6 +72,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
   let listLen = new Int32Array(0);
   let pool = new Int32Array(0); // the candidate lists, one after another
   let pulls = new Float64Array(4 * 8); // moving pullers for systems: x, y, z, m
+  let far = new Uint8Array(8); // ...and whether each pulls across the galaxy (a hole, the well: 1) or within SYS_REACH (a sun: 0)
   const wellAt = { x: 0, y: 0, z: 0 };
   // What the last call's closing pull stood for: if the next call finds exactly this, that pull is the opening pull (half the cost).
   let seen = new Float64Array(64 * 5); // x, y, z, m, kind per body
@@ -461,6 +463,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
     const grabbedSystem = sb.grab !== null && sb.grab.what === 'system' ? sb.grab.index : -1;
     const need4 = (free.length + 1) * 4;
     if (pulls.length < need4) pulls = new Float64Array(need4 * 2);
+    if (far.length < free.length + 1) far = new Uint8Array((free.length + 1) * 2);
     for (let i = 0; i < free.length; i += 1) {
       const b = free[i];
       if (!b.alive || b.kind === PLANET) continue; // planets do not pull systems
@@ -468,6 +471,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       pulls[np * 4 + 1] = b.y;
       pulls[np * 4 + 2] = b.z;
       pulls[np * 4 + 3] = b.m * (b.kind === HOLE ? strength : 1);
+      far[np] = b.kind === HOLE ? 1 : 0;
       np += 1;
     }
     if (sb.well !== null) {
@@ -478,6 +482,7 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
       pulls[np * 4 + 1] = wellAt.y;
       pulls[np * 4 + 2] = wellAt.z;
       pulls[np * 4 + 3] = 45 * strength;
+      far[np] = 1;
       np += 1;
     }
     if (np > 0) {
@@ -497,7 +502,8 @@ export function makeLiveStepper(opts: LiveStepOptions = {}): Stepper {
           const dy = pulls[p * 4 + 1] - cy;
           const dz = pulls[p * 4 + 2] - cz;
           const r2 = dx * dx + dy * dy + dz * dz + 1;
-          if (pm < 10 && r2 > SYS_REACH * SYS_REACH) continue;
+          // BODY EDITOR F5: by its kind, not its mass (a sun edited to 50 suns pulled every system in the galaxy).
+          if (far[p] === 0 && r2 > SYS_REACH * SYS_REACH) continue;
           const a = (G * pm) / (r2 * Math.sqrt(r2));
           sb.vel[k * 3] += dx * a * h;
           sb.vel[k * 3 + 1] += dy * a * h;

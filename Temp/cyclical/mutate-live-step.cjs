@@ -70,7 +70,10 @@ const PLANTS = [
   { name: 'HEARTS: the hand loses what it holds', edits: [['if (!b.alive || (sb.grab !== null && sb.grab.body === b)) continue;\n        const dx = b.x - heart.x;', 'if (!b.alive) continue;\n        const dx = b.x - heart.x;']] },
   { name: 'HEARTS: the rim is the heart\'s middle', edits: [['> heart.r * heart.r) continue;', '> 1) continue;']] },
   { name: "HEARTS: a heart's mass goes with its radius, not the cube", edits: [['(0.55 * r * r * r) / G', '(0.55 * r * 100) / G']] },
-  { name: 'HEARTS: pulls systems too', edits: [['    if (sb.well !== null) {\n      wellAt.x', '    for (const heart of hearts) pulls.set([heart.x, heart.y, heart.z, heart.m], 4 * np++);\n    if (sb.well !== null) {\n      wellAt.x']] },
+  { name: 'HEARTS: pulls systems too', edits: [['    if (sb.well !== null) {\n      wellAt.x', '    for (const heart of hearts) { if (far.length <= np) far = new Uint8Array(np * 2 + 2); pulls.set([heart.x, heart.y, heart.z, heart.m], 4 * np); far[np++] = 1; }\n    if (sb.well !== null) {\n      wellAt.x']] },
+  // BODY EDITOR F5: only holes and the well pull systems from across the galaxy.
+  { name: 'F5: a heavy sun pulls systems from anywhere again (pm < 10, by mass)', edits: [['if (far[p] === 0 && r2 > SYS_REACH * SYS_REACH) continue;', 'if (pm < 10 && r2 > SYS_REACH * SYS_REACH) continue;']] },
+  { name: 'F5: a hole pulls systems only within reach', edits: [["far[np] = b.kind === HOLE ? 1 : 0;", 'far[np] = 0;']] },
   { name: 'the moving systems do not drift', edits: [['      sb.off[k * 3] += sb.vel[k * 3] * h;\n', '']] },
 ];
 
