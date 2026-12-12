@@ -210,9 +210,9 @@ assert.equal(saving.randomDye(() => 0), saving.SAVED_DYES[0].id, 'and the bottom
 assert.equal(saving.cleanName('  my  quiet sky ', 3), 'MY QUIET SKY');
 assert.equal(saving.cleanName('   ', 3), 'SETTING (3)');
 assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
-// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its three.
+// Stored lean against CLASSIC, read back exact: CLASSIC itself is a name and a colour, UNSEEN its four.
 const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: CLASSIC }, { name: 'B', colour: 'coral', values: UNSEEN }], def, looks.CLASSIC);
-assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4 } }], 'an entry is its name, its colour and what is not CLASSIC');
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { theme: false, detail: 'high', cell: 4, colours: 'mix' } }], 'an entry is its name, its colour and what is not CLASSIC');
 const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.CLASSIC);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
 assert.deepEqual(back[0].values, CLASSIC, 'a saved CLASSIC reads back as CLASSIC');
