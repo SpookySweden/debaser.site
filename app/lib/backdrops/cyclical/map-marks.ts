@@ -45,6 +45,12 @@ function loadVisits(): void {
   });
 }
 
+/** The seeds gone into, loading them on the first ask (the hover's VISITED, `words.ts`). */
+export function visitedSeeds(): ReadonlySet<number> {
+  loadVisits();
+  return VISITS.seeds;
+}
+
 /** Galaxy `seed` gone into (`dive.ts`'s `dive`): it wears the visited ring from now on. HOME has its own two. */
 export function markVisited(seed: number): void {
   loadVisits();

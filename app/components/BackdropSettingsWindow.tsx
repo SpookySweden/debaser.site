@@ -63,6 +63,7 @@ import {
 } from '../lib/backdrops/store';
 import { THEME_KEY, currentThemeId, subscribeToTheme, themeSet, themedValues } from '../lib/backdrops/theme';
 import { resetValues } from '../lib/backdrops/theme-switch';
+import { setApplyThemeToBackdrops } from '../lib/backdrops/theme-pref';
 import { TOUCH_KEY } from '../lib/backdrops/starfield/touch';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, setBackdrop, subscribeToBackdrop } from '../lib/ui/backdrop-slot';
 import { themeById } from '../lib/ui/themes';
@@ -348,7 +349,7 @@ function ThemeRow({ def, values, theme }: { def: BackdropDef; values: Values; th
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-label text-ink" data-backdrop-theme={on ? 'on' : 'off'}>
       {/* Stops the press reaching the title line, where a press starts a drag of the window. */}
-      <button type="button" aria-pressed={on} title={THEME_TIP} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={() => setBackdropValues(def.id, withValue(def, values, THEME_KEY, !on))} className={on ? PLATE_PRESSED : PLATE} data-backdrop-knob={THEME_KEY} {...explain(on ? 'Turns THEME off: the background goes back to your own settings for it.' : "Turns THEME on: the background takes the site theme's colours, light and mood, and follows the theme when it changes.", 'While THEME is on, the knobs it sets are greyed; RESET, PARTY and the looks leave it as it is.')}>
+      <button type="button" aria-pressed={on} title={THEME_TIP} onPointerDown={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()} onClick={() => setApplyThemeToBackdrops(!on)} className={on ? PLATE_PRESSED : PLATE} data-backdrop-knob={THEME_KEY} {...explain(on ? 'Turns THEME off for every background: they go back to their own settings.' : "Turns THEME on for every background: they take the site theme's colours, light and mood, and follow the theme when it changes.", 'The same switch as APPLY THEME TO BACKDROPS in PREFERENCES. While THEME is on, the knobs it sets are greyed; RESET, PARTY and the looks leave it as it is.')}>
         {/* It says which way it is, as a toggle (Luke, 2026-11-17: "a toggle separate to the "reset" button"). */}
         [ THEME: {on ? 'ON' : 'OFF'} ]
       </button>

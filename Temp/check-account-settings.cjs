@@ -192,6 +192,8 @@ function loadSync() {
     profileLook: 'app/lib/profile/look.ts',
     // PROFILE PAGES push 4 (2026-12-05, Luke: "Owner off, visitor on (Recommended)"): PLAY PROFILE SONGS WHEN I VISIT.
     profileAutoplay: 'app/lib/profile/autoplay.ts',
+    // ONE LOOK (2026-12-12, Luke): APPLY THEME TO BACKDROPS, above the themes in PREFERENCES.
+    backdropTheme: 'app/lib/backdrops/theme-pref.ts',
   };
   const usedBy = { forumPlace: 'app/components/ForumBoard.tsx', forumSort: 'app/components/ForumBoard.tsx', profileLook: 'app/lib/profile/borrowed-look.ts', profileAutoplay: 'app/lib/profile/use-profile-autoplay.ts' };
   // Retired switches: still carried (an account's saved value loads and saves untouched), read by nothing.
