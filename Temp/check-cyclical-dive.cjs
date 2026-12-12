@@ -1577,6 +1577,9 @@ const rolledOut = (state, values, env, most = 80) => {
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);
+  // And on until the camera is there: short of it, a system with small orbits has every planet inside its sun's pick reach. The
+  // system picked moves with the layout (2026-12-12: LAND #1 with LIVING SKY's loners picks 95, its planets 5 to 16 out).
+  for (let n = 0; n < 200 && galaxy.visit.arrive < 1; n += 1) engine.step(state, v, env);
   const px = new Uint32Array(w * h);
   engine.render(state, v, px, palette, env);
   // Where the sun and a planet of the system are drawn: the cells bodyUnder names them at.
