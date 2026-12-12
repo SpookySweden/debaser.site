@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
-import { CYCLE_EPOCH, PHASES } from '../../lib/backdrops/cyclical/cycle';
+import { ACT_SPANS } from '../../lib/backdrops/cyclical/cosmology';
+import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
 import {
   backToNow,
   CALM,
@@ -39,7 +40,7 @@ import SceneShelf from './SceneShelf';
 /**
  * CYCLICAL OMEGA's SANDBOX (SPEC-starfield-3.md, push 1; Luke, 2026-12-06: "scale it up to be like universe sandbox 2"). The
  * settings window's [ SANDBOX ] key tucks every window away (HIDE WINDOW's mark, and `html[data-sandbox]` for the rest) and
- * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the seven phases to drag
+ * puts this strip along the bottom, over the dock's row: the time is yours (`[ || ]`, the speed ladder, the ten acts to drag
  * along, `[ NOW ]`, WATCH THE CYCLE), so is what a press does (the tools), and `[ SCENES ]` opens what you saved
  * (`SceneShelf.tsx`). ESC shuts the scenes, then puts the tool back to LOOK, then leaves; the
  * dock's OS button (which brings the windows back) leaves too. Leaving glides the universe back to the shared moment
@@ -199,9 +200,9 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
   const scrub = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = cells.current?.getBoundingClientRect();
     if (box === undefined || box.width <= 0) return;
-    const across = Math.max(0, Math.min(PHASES.length - 1e-6, ((event.clientX - box.left) / box.width) * PHASES.length));
-    const phase = PHASES[Math.floor(across)];
-    const at = phase.from + (phase.to - phase.from) * (across - Math.floor(across));
+    const across = Math.max(0, Math.min(ACT_SPANS.length - 1e-6, ((event.clientX - box.left) / box.width) * ACT_SPANS.length));
+    const act = ACT_SPANS[Math.floor(across)];
+    const at = act.from + (act.to - act.from) * (across - Math.floor(across));
     const now = sandboxNow();
     change({ clock: scrubTo(now.clock, Date.now(), momentAt(now.clock, Date.now(), minutes, at)) });
   };
@@ -281,12 +282,13 @@ function Strip({ sandbox, real, minutes, shelf, onShelf, onLeave }: { sandbox: S
           if (event.currentTarget.hasPointerCapture(event.pointerId)) scrub(event);
         }}
       >
-        {PHASES.map((phase) => {
-          const here = f >= phase.from && f < phase.to;
+        {/* COSMOLOGY.md C2: cut by his acts (ten), each the same width whatever its length, as the phases were. */}
+        {ACT_SPANS.map((act) => {
+          const here = f >= act.from && f < act.to;
           return (
-            <span key={phase.id} className={here ? 'sandbox-phase sandbox-phase-here' : 'sandbox-phase'} data-sandbox-phase={phase.id}>
-              {phase.word}
-              {here && <span className="sandbox-mark" style={{ width: `${((f - phase.from) / (phase.to - phase.from)) * 100}%` }} />}
+            <span key={act.id} className={here ? 'sandbox-phase sandbox-phase-here' : 'sandbox-phase'} data-sandbox-phase={act.id}>
+              {act.name}
+              {here && <span className="sandbox-mark" style={{ width: `${((f - act.from) / (act.to - act.from)) * 100}%` }} />}
             </span>
           );
         })}
