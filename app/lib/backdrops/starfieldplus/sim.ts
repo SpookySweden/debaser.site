@@ -42,7 +42,7 @@ import {
   type TerrainCamera,
   type TerrainState,
 } from './terrain';
-import { aimOf, drawGrains, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, GAS_INK, gasOnly, grainCount, GRAIN_AGE, GRAIN_HUES, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait, roadPitch } from './portrait';
+import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait, roadPitch } from './portrait';
 import { drawClouds } from './nebulae';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
@@ -3258,9 +3258,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // THE GALAXY'S BODY (OMEGA GRAND parts 2 and 9, `./body.ts`): its other suns, in place of the band.
     const suns = Math.min(state.systems.length, Math.round(num(values, 'systems')));
     const gasBody = gasOnly(Math.round(num(values, 'systems')), state.systems.length, state.age);
+    const band = (heat: number, tone: number) => (picked === 'mix' ? fromSet(tone) : sunColour(heat, tone));
     if (gasBody) grainInks.fill(dye(palette, GAS_DYE));
-    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(sunColour(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), sunColour(n / 256, farHue(n / 256)), wave);
-    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1);
+    // (A galaxy's body is its band, not its suns: in MIX, every colour, as V4's grains had it.)
+    else for (let n = 0; n < 256; n += 1) grainInks[n] = mix(mix(band(n / 256, grainHue(n / 256)), white, grainWhite(n / 256)), band(n / 256, farHue(n / 256)), wave);
+    for (let k = 0; k < state.systems.length; k += 1) bodySuns[k] = gasBody || k >= suns || state.sb.how[k] === GONE ? 0 : state.sb.how[k] === DWARF ? white : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k);
     const close = closeShare(followedRadii(state, size));
     const shown = gasBody ? 1 : litShare(suns, state.systems.length);
     drawBody(pixels, w, h, camera, portrait, {
@@ -3514,15 +3516,6 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     // what is past its horizon goes down before that. (By its middle's depth, a moon was drawn over the sea.)
     hider.horizon = terrainNow === null ? 0 : Math.sqrt(Math.max(0, off * off - hider.r * hider.r));
     if (terrainNow !== null) hider.depth = off;
-  }
-  if (portrait !== null && wave > 0) {
-    if (gas) drawGrains(portrait, camera, w, h, pixels, farCells, grainCount(portrait, camera, 1), wave, state.outer.sun, 1, GAS_GATHER * settled(state.outer.p), farGround, white, grainInks.fill(dye(palette, GAS_DYE)), GAS_INK);
-    else {
-      // (A galaxy's grains are its band, not its suns: in MIX, every colour.)
-      for (let n = 0; n < 256; n += 1) grainInks[n] = picked === 'mix' ? fromSet(GRAIN_HUES * (n / 256)) : sunColour(n / 256, GRAIN_HUES * (n / 256));
-      const grains = grainCount(portrait, camera, litShare(count, state.systems.length));
-      drawGrains(portrait, camera, w, h, pixels, farCells, grains, wave, state.outer.sun, 1 - GRAIN_AGE * (state.age ?? 0), settled(state.outer.p), farGround, white, grainInks);
-    }
   }
   const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
