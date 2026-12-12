@@ -52,10 +52,16 @@ const KIND_OF: Record<string, number> = { hole: HOLE, star: SUN, dwarf: SUN };
 const kindOf = (b: EditBody): number => KIND_OF[b.type] ?? PLANET;
 /** R4's planet weight (`releasePlanets`: 0.04 + 0.1 r), times the card's mass against the mass a planet of that size holds. */
 const planetPull = (b: EditBody): number => (b.m * (0.04 + 0.1 * b.r)) / (MASS_PER_RADIUS * b.r);
-const pullOfBody = (b: EditBody): number => (kindOf(b) === PLANET ? planetPull(b) : b.m);
+/**
+ * A moon's weight (2026-12-12): R4's without its floor, `0.1 r` at the card's mass for its size. With the floor a moon of 0.09
+ * weighed 0.049 against its planet's 0.078 (system 93: its two moons met, the pair outweighed the planet and swallowed it in
+ * three seconds); without it a moon is always lighter than its planet while its card mass is (0.1 r < 0.04 + 0.1 R for r < R).
+ */
+const MOON_PULL = 0.1 / MASS_PER_RADIUS;
+const pullOfBody = (b: EditBody): number => (kindOf(b) !== PLANET ? b.m : b.role === 'moon' ? b.m * MOON_PULL : planetPull(b));
 const alive = (sb: Sandbox, f: Free | undefined): f is Free => f !== undefined && f.alive && sb.free.includes(f);
-/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`). */
-const cardMassOf = (f: Free): number => (f.kind === PLANET ? (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r) : f.m);
+/** BODY EDITOR F4: the card's mass for a free body (a planet's through the inverse of `planetPull`; a moon's, of its weight). */
+const cardMassOf = (f: Free, moon = false): number => (f.kind !== PLANET ? f.m : moon ? f.m / MOON_PULL : (f.m * MASS_PER_RADIUS * f.r) / (0.04 + 0.1 * f.r));
 
 /**
  * System `k`'s card as the sky has it now: its sun as heavy and as big as the sandbox makes it (BODY EDITOR F4: a sun that
@@ -167,7 +173,7 @@ function refresh(live: EditLive, galaxy: StarState): void {
     }
     // A lone body keeps its own speed (the frame moves with it, so its speed against the frame would read 0).
     const still = live.k < 0;
-    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
+    bodies.push({ ...b, loose: true, orbit: null, m: cardMassOf(f, b.role === 'moon'), r: f.r, heat: f.heat, x: f.x - origin.x, y: f.y - origin.y, z: f.z - origin.z, vx: still ? f.vx : f.vx - originV.x, vy: still ? f.vy : f.vy - originV.y, vz: still ? f.vz : f.vz - originV.z });
   }
   live.es = { ...live.es, bodies };
 }
