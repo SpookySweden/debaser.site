@@ -19,7 +19,9 @@ const PLANTS = [
   { name: 'a wrong dye', from: 'ink: stop.name,', to: "ink: 'lime'," },
   { name: 'FRESH not first', from: "word: i === 0 ? 'FRESH'", to: "word: i === 1 ? 'FRESH'" },
   { name: 'the giant forgotten', from: "  { id: 'giant', word: 'GIANT', says: 'THE BIGGEST, WITH A HEAVY HEART', sample: 'kind', size: 3 },\n", to: '' },
-  { name: 'VISITED forgotten', from: "  { id: 'visited', word: 'VISITED',", to: "  { id: 'visited-x', word: 'VISITED'," },
+  { name: 'BEEN THERE forgotten', from: "{ id: 'visited', word: 'BEEN THERE',", to: "{ id: 'visited-x', word: 'BEEN THERE'," },
+  { name: 'BEEN THERE back to a ring', from: "says: 'FOUR FAINT CORNER TICKS', sample: 'ticks'", to: "says: 'FOUR FAINT CORNER TICKS', sample: 'ring'" },
+  { name: "HOME's name forgotten", from: ' AND ITS NAME', to: '' },
   { name: 'a mark the map does not draw (anchor)', from: "  { id: 'hole',", to: "  { id: 'anchor', word: 'ANCHOR', says: 'x', sample: 'ring' },\n  { id: 'hole'," },
   { name: 'a word twice', from: "word: 'SPIRAL'", to: "word: 'DWARF'" },
 ];

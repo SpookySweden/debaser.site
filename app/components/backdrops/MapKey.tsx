@@ -20,6 +20,19 @@ function Sample({ row }: { row: KeyRow }) {
       </span>
     );
   }
+  if (row.sample === 'ticks') {
+    // Four short faint dotted corner ticks: a bracket, not a ring (`map-marks.ts` TICK).
+    const tick = { width: 6, height: 6, opacity: 0.6, borderColor: ink } as const;
+    const corner = 'absolute border-dotted';
+    return (
+      <span className="relative inline-block" style={{ width: 22, height: 22 }} aria-hidden="true">
+        <span className={`${corner} left-0.5 top-0.5 border-l-line border-t-line`} style={tick} />
+        <span className={`${corner} right-0.5 top-0.5 border-r-line border-t-line`} style={tick} />
+        <span className={`${corner} bottom-0.5 left-0.5 border-b-line border-l-line`} style={tick} />
+        <span className={`${corner} bottom-0.5 right-0.5 border-b-line border-r-line`} style={tick} />
+      </span>
+    );
+  }
   if (row.sample === 'hatch') {
     return <span className="inline-block" style={{ width: 22, height: 14, backgroundImage: `repeating-linear-gradient(45deg, ${ink} 0 1px, transparent 1px 4px)` }} aria-hidden="true" />;
   }

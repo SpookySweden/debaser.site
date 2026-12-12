@@ -33,9 +33,14 @@ const PLANTS = {
   'no-outcome': ['fs.sb.crash = lumpsCrash(() => fs.crowdOn);', 'fs.sb.crash = null;'],
   // The heart's swallow is told by the quiet copy too (live-step.ts); this plant is on that file, so foresight.ts is loaded as it is.
   'heart-quiet': null,
+  // Suns meeting suns left out of the copy again (what foresight did before): section 10 must catch it.
+  'suns-skipped': ['fs.sb.onCrash = (e) => hear(fs, e);', 'fs.sb.onCrash = (e) => hear(fs, e);\n  fs.sb.skipSunCrashes = true;'],
 };
 const PLANT_LS = { 'heart-quiet': ['        sb.onCrash?.({ t: Number.NaN, x: b.x, y: b.y, z: b.z, a: { kind: HOLE, m: heart.m', '        if (!quiet) sb.onCrash?.({ t: Number.NaN, x: b.x, y: b.y, z: b.z, a: { kind: HOLE, m: heart.m'] };
-const plant = process.env.FORESEE_PLANT;
+// The plant also comes as `--plant=name`: the heavy-step lane does not carry FORESEE_PLANT to a worker (a worker run said
+// "45 held" on the plant for that reason, 2026-12-12), but it does carry the command line.
+const plantArg = process.argv.find((a) => a.startsWith('--plant='));
+const plant = plantArg ? plantArg.slice(8) : process.env.FORESEE_PLANT;
 // FORESEE_NOTIME=1 leaves the timing lines out (for working on a loaded machine); the real run never sets it.
 const NOTIME = process.env.FORESEE_NOTIME === "1";
 
@@ -76,6 +81,7 @@ const LS = loadTs(path.join(OUT, 'cyclical/live-step.ts'), plant ? PLANT_LS[plan
 const CL = loadTs(path.join(OUT, 'cyclical/crash-log.ts'));
 const F = loadTs(path.join(OUT, 'cyclical/foresee.ts'), plant ? PLANTS[plant] : undefined);
 
+if (plant) console.log(`   plant: ${plant}`);
 let held = 0;
 const ok = (cond, what) => {
   assert.ok(cond, what);
@@ -186,7 +192,6 @@ const hasCrash = (w, key) => w.log.records.find((r) => `x${r.heavy.key}.${r.ligh
   ok(F.comingOf(w.fs, w.t).every((c) => c.key !== before[0].key), '2b a throw (a changed speed) takes the old mark off the list within two frames');
   // Back on course, then taken in the hand.
   b.vx = 4;
-  run(w, 5);
   w.sb.grab = { what: 'free', index: 0, body: b };
   frame(w);
   ok(F.comingOf(w.fs, w.t).length === 0, '2c a body in the hand: no marks');
@@ -356,6 +361,79 @@ for (const each of [0.5, 1.5]) {
   }
   ok(missed === 0, `9b the swallow was marked before it happened (${missed} of ${swallows.length} missed)`);
   ok(worst <= 1, `9c its time within one step (worst ${worst} frames)`);
+}
+
+// ---- 10: suns meeting suns are foreseen, and a galaxy with many moving suns still fits the budget ----
+{
+  const big = ST.newStars(320, 120);
+  const sys = big.systems;
+  // The nearest pair of systems: they are sent at each other, to meet in about ten seconds.
+  let pair = null;
+  for (let i = 0; i < 320; i += 1) {
+    for (let j = i + 1; j < 320; j += 1) {
+      const d = Math.hypot(sys[i].x - sys[j].x, sys[i].y - sys[j].y, sys[i].z - sys[j].z);
+      if (pair === null || d < pair[2]) pair = [i, j, d];
+    }
+  }
+  ok(pair !== null, '10a a pair of suns close enough to throw at each other');
+  const w = world();
+  w.systems = sys;
+  w.count = 320;
+  const [a, b, d] = pair;
+  const gap = Math.max(0.1, d - (sys[a].radius + sys[b].radius) * 1.4);
+  const sp = gap / 20;
+  console.log(`   the pair: ${d.toFixed(2)} apart, gap ${gap.toFixed(2)}, each at ${sp.toFixed(3)}`);
+  for (const [k, sign, o] of [[a, 1, b], [b, 1, a]]) {
+    w.sb.vel[k * 3] = (sign * (sys[o].x - sys[k].x) / d) * sp;
+    w.sb.vel[k * 3 + 1] = (sign * (sys[o].y - sys[k].y) / d) * sp;
+    w.sb.vel[k * 3 + 2] = (sign * (sys[o].z - sys[k].z) / d) * sp;
+    w.sb.moving.push(k);
+  }
+  // The steppers do their work when there is a free body to move: a small one far from everything keeps them going.
+  P.addFree(w.sb, P.PLANET, at(300, 300, 300), still, 0.01, 0.1, 0.5, 0);
+  w.sb.touched = true;
+  run(w, 900);
+  console.log(`   after 900 frames: the pair ${Math.hypot(sys[a].x + w.sb.off[a * 3] - sys[b].x - w.sb.off[b * 3], sys[a].y + w.sb.off[a * 3 + 1] - sys[b].y - w.sb.off[b * 3 + 1], sys[a].z + w.sb.off[a * 3 + 2] - sys[b].z - w.sb.off[b * 3 + 2]).toFixed(2)} apart, how ${w.sb.how[a]}/${w.sb.how[b]}, vel ${w.sb.vel[a * 3].toFixed(3)}, records ${w.log.records.length}`);
+  console.log(`   the copy leaves sun crashes out: ${w.fs.sb.skipSunCrashes === true}`);
+  const sunCrashes = w.log.records.filter((r) => /^s\d+$/.test(r.heavy.key) && /^s\d+$/.test(r.light.key));
+  ok(sunCrashes.length >= 1, `10b the two suns meet (${sunCrashes.length} sun-on-sun crash(es) in the log)`);
+  let missed = 0;
+  let worst = 0;
+  for (const r of sunCrashes) {
+    const pr = w.preds.get(`x${r.heavy.key}.${r.light.key}`);
+    if (pr === undefined) {
+      missed += 1;
+      continue;
+    }
+    worst = Math.max(worst, Math.abs(pr.frame - Math.round((r.t - 100) / DT)));
+  }
+  ok(missed === 0, `10c the sun-on-sun crash was marked before it happened (${missed} of ${sunCrashes.length} missed)`);
+  ok(worst <= 1, `10d its time within one step (worst ${worst} frames)`);
+}
+{
+  // Many suns on the move (a crowd pulled toward a heart): the budget holds.
+  const big = ST.newStars(320, 120);
+  const w = world();
+  w.systems = big.systems;
+  w.count = 320;
+  w.timed = true;
+  for (let k = 0; k < 250; k += 1) {
+    w.sb.vel[k * 3] = ((k % 7) - 3) * 0.004;
+    w.sb.vel[k * 3 + 1] = ((k % 5) - 2) * 0.004;
+    w.sb.vel[k * 3 + 2] = ((k % 3) - 1) * 0.004;
+    w.sb.moving.push(k);
+  }
+  P.addFree(w.sb, P.PLANET, at(0, 0, 0), still, 0.2, 0.2, 0.5, 0);
+  w.sb.touched = true;
+  w.sweep = true;
+  run(w, 600);
+  const ms = w.ms.slice(60);
+  const mean = ms.reduce((x, y) => x + y, 0) / ms.length;
+  const slow = ms.filter((x) => x > 2).length;
+  console.log(`   250 moving suns of 320: mean ${mean.toFixed(3)} ms a frame, slowest ${Math.max(...ms).toFixed(2)} ms, ${slow} over 2 ms; stride ${w.fs.stride}, a step costs ${w.fs.cost.toFixed(3)} ms, lead ${w.fs.k - w.fs.real} steps`);
+  ok(NOTIME || mean <= 0.4, `10e the average frame of foresight with 250 moving suns is ${mean.toFixed(3)} ms (at most 0.4)`);
+  ok(NOTIME || slow === 0, `10f no single frame over 2 ms (${slow})`);
+  ok(w.fs.k - w.fs.real > 60, `10g the copy got ahead of the real world (${w.fs.k - w.fs.real} steps)`);
 }
 
 console.log(`ok: ${held} things held`);
