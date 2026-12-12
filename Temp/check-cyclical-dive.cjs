@@ -1038,7 +1038,8 @@ const rolledOut = (state, values, env, most = 80) => {
     const core = require(path.join(OUT, 'starfieldplus/skydial.js')).coreOf(state.galaxy.systems);
     ok(got.holes === want.values.holes && got.systems === Math.min(want.values.systems, core) && got.glow === want.values.glow,`and runs on the phase layer's knobs for ${stage} (holes ${got.holes}, systems ${got.systems}, glow ${got.glow}; wanted ${want.values.holes}, ${want.values.systems}, ${want.values.glow})`);
     ok(state.galaxy.age === want.age, `and R3 aged it ${want.age === undefined ? 'not at all' : want.age.toFixed(2)}`);
-    if (stage === 'unlit') ok(got.systems === 20 && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, 'an unlit dot: a dark galaxy, no stars yet');
+    // (STARFIELD's C8, 2026-12-12: unlit keeps the galaxy's own SYSTEMS, drawn starless as a dim clump where each sun will be.)
+    if (stage === 'unlit') ok(got.starless === true && got.systems === Math.min(want.values.systems, core) && got.holes === 0 && got.glow === 0 && state.galaxy.age === undefined, `an unlit dot: a dark galaxy, no stars yet (starless, systems ${got.systems} its own)`);
     looks.set(stage, { ...got, systems: want.values.systems }); // the phase's own count: what is shown is that, up to a galaxy's own suns (different kinds), checked just above
     rolledOut(state, v, env);
   }
