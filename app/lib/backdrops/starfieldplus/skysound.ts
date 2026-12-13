@@ -14,7 +14,7 @@
 export type SkyLevels = { wind: number; storm: number };
 
 /** Seconds of noise made once and looped (long enough that its repeat isn't heard under the filters). */
-const NOISE_SECONDS = 4;
+export const NOISE_SECONDS = 4;
 /** The wind's band: its middle at no wind and at full wind (Hz). */
 const WIND_LOW = 260;
 const WIND_HIGH = 900;
@@ -38,7 +38,7 @@ const THUNDER_AT_ONCE = 3;
 
 let noise: AudioBuffer | null = null;
 
-function noiseFor(context: BaseAudioContext): AudioBuffer {
+export function noiseFor(context: BaseAudioContext): AudioBuffer {
   if (noise !== null && noise.sampleRate === context.sampleRate) return noise;
   const length = Math.floor(context.sampleRate * NOISE_SECONDS);
   const buffer = context.createBuffer(1, length, context.sampleRate);
