@@ -28,11 +28,11 @@ export const BLAZE_AT = 20;
 /** One cell of sky between the disc and any light of the hole's. */
 export const CLEAR = 1;
 /** The ring's flatness (its short axis over its long), and its reach in discs outward at the first and last step. */
-export const FLAT = 0.32;
+export const FLAT = 0.4;
 export const RING_OUT: readonly [number, number] = [1.7, 2.9];
 /** The glare's reach in discs, and the longest a jet goes in discs. */
 export const GLARE_REACH = 4;
-export const JET_LONGEST = 12;
+export const JET_LONGEST = 6;
 
 export const QUIET = 0;
 export const FEEDING = 1;
@@ -138,75 +138,87 @@ export type HoleInks = { white: number; meal: number; floor: number };
  * A hole's light, drawn over its disc's own drawing (`drawHole`): `r` the disc's radius in cells at (`cx`, `cy`); `phase` a slow count that
  * carries the jets' knots outward (from the cycle's share, so it is the same for everyone). Nothing is drawn within CLEAR of the disc,
  * and a quiet hole draws nothing at all.
+ *
+ * The ring is a thin tilted band of fine grains (never solid), uneven along its length, brighter and whiter on the side coming toward
+ * you (a Doppler lean). A blazing hole's ring is hotter and denser, with a dithered glare of the meal falling off to about four discs.
  */
 export function drawHoleLight(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: HoleLook, ink: HoleInks, id: number, phase: number): void {
   if (look.state === QUIET || !(r >= 0.5)) return;
   const blazing = look.state === BLAZING;
-  const inner = r + CLEAR + 1;
-  const out = r * (RING_OUT[0] + ((RING_OUT[1] - RING_OUT[0]) * (look.level - 1)) / 3) + 2;
+  const inner = (r + CLEAR + 2) / FLAT;
+  const out = inner + Math.max(4, r * (0.25 + 0.1 * look.level));
   const cos = Math.cos(look.tilt);
   const sin = Math.sin(look.tilt);
-  const gain = 0.5 + 0.17 * look.level;
+  const dens = Math.min(0.95, (0.3 + 0.14 * look.level) * (blazing ? 1.25 : 1) * (r < 6 ? 3.5 : 1));
   const clear2 = (r + CLEAR) * (r + CLEAR);
   const reach = blazing ? Math.max(out, r * GLARE_REACH) : out;
   const x0 = Math.max(0, Math.floor(cx - reach));
   const x1 = Math.min(w - 1, Math.ceil(cx + reach));
   const y0 = Math.max(0, Math.floor(cy - reach));
   const y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  const BUCKETS = 24;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     for (let x = x0; x <= x1; x += 1) {
       const dx = x + 0.5 - cx;
       const d2 = dx * dx + dy * dy;
       if (d2 <= clear2) continue;
-      const bayer = BAYER[((y & 3) << 2) + (x & 3)];
       const u = dx * cos + dy * sin;
       const v = (dy * cos - dx * sin) / FLAT;
       const rho = Math.sqrt(u * u + v * v);
       const here = pixels[y * w + x] === 0 ? ink.floor : pixels[y * w + x];
       if (rho >= inner && rho <= out) {
-        // the ring: white on its inner edge, the colour of the meal outward, thinning to nothing at the rim
         const along = (rho - inner) / Math.max(out - inner, 1);
-        const body = Math.pow(1 - along, blazing ? 0.6 : 0.9) * gain;
-        if (body > bayer) {
-          const to = blazing ? 0.45 : 1;
-          pixels[y * w + x] = mix(ink.white, ink.meal, smooth(along * 1.3) * to);
+        const lean = 0.5 + (0.5 * v) / rho;
+        const spot = ((Math.atan2(v, u) / (2 * Math.PI) + 1) % 1) * BUCKETS;
+        const a = Math.floor(spot);
+        const blend = spot - a;
+        const uneven = 0.5 + 0.5 * (luck(id * 13, a) * (1 - blend) + luck(id * 13, (a + 1) % BUCKETS) * blend);
+        const keep = dens * uneven * (0.4 + 0.6 * lean) * Math.pow(1 - along, 1.2);
+        if (luck(x * 7919 + id, y) < keep) {
+          const hot = (blazing ? 0.55 : 0.35) * (1 - along) + 0.4 * lean * lean;
+          pixels[y * w + x] = mix(ink.meal, ink.white, Math.min(1, hot));
           continue;
         }
       }
       if (blazing) {
-        // the glare: the meal's colour laid faintly over the web and the sky, out to about four discs
-        const d = Math.sqrt(d2);
-        const k = 1 - d / (r * GLARE_REACH);
-        if (k > 0 && k * k * 0.55 > bayer) pixels[y * w + x] = mix(here, ink.meal, 0.5 * k);
+        const k = 1 - Math.sqrt(d2) / (r * GLARE_REACH);
+        if (k > 0 && k * k * 0.4 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(here, ink.meal, 0.3 * k);
       }
     }
   }
   if (blazing) drawJets(pixels, w, h, cx, cy, r, look, ink, id, phase);
 }
 
-/** Two jets out of the ring's plane: dotted, knotted and uneven, thinning to nothing before they look like a pole. */
+/**
+ * Two jets out along the ring's short axis (square to its tilt): knotted and uneven, blobs with gaps between, slightly widening, thinning
+ * and fading with distance, 3 to 6 discs long, starting clear of the disc.
+ */
 function drawJets(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, look: HoleLook, ink: HoleInks, id: number, phase: number): void {
-  const length = r * JET_LONGEST * (0.55 + 0.45 * ((look.level - 1) / 3));
-  const ax = Math.sin(look.tilt);
-  const ay = -Math.cos(look.tilt);
+  const length = r * (3 + (3 * (look.level - 1)) / 3);
+  const ax = -Math.sin(look.tilt);
+  const ay = Math.cos(look.tilt);
   const start = r + CLEAR + 2;
-  const knot = Math.max(5, r * 1.7);
+  const seg = Math.max(3, r * 0.7);
   for (const side of [-1, 1]) {
-    for (let i = start; i < start + length; i += 1) {
-      const u = (i - start) / length;
-      const shifted = i - phase * 0.35 * side;
-      const bright = (((shifted % knot) + knot) % knot) < Math.max(1.5, knot * 0.16);
-      const keep = bright || luck(id * 7 + side, i) < 0.55 * (1 - u * 0.9);
-      if (!keep) continue;
-      const wob = (luck(id + side * 3, i >> 2) - 0.5) * 2.2 * u * Math.min(r, 6);
-      const width = Math.max(1, Math.round(r * 0.16 * (1 - u)));
-      const colour = mix(ink.white, ink.meal, u * 0.85);
-      for (let q = -((width - 1) >> 1); q <= width >> 1; q += 1) {
-        const px = Math.round(cx + ax * i * side - ay * (wob + q));
-        const py = Math.round(cy + ay * i * side + ax * (wob + q));
+    for (let i = 0; i < length; i += 1) {
+      const u = i / length;
+      const along = start + i;
+      const shifted = i - phase * 0.35 * side + 1000 * seg;
+      const k = Math.floor(shifted / seg);
+      const inKnot = luck(id * 7 + side, k) < 0.6;
+      if (!inKnot) continue;
+      const within = (shifted - k * seg) / seg;
+      const swell = Math.sin(Math.PI * within);
+      const half = (0.8 + r * 0.16 * (0.4 + u)) * (0.4 + 0.6 * swell);
+      const wob = (luck(id + side * 3, k) - 0.5) * 1.6 * u * Math.min(r, 6) * 0.5;
+      for (let q = -Math.ceil(half); q <= Math.ceil(half); q += 1) {
+        const fall = 1 - Math.abs(q) / (half + 1);
+        if (luck(along * 31 + q * 17 + side, id) > (1 - u) * fall * 1.15) continue;
+        const px = Math.round(cx + ax * along * side - ay * (wob + q));
+        const py = Math.round(cy + ay * along * side + ax * (wob + q));
         if (px < 0 || py < 0 || px >= w || py >= h) continue;
-        pixels[py * w + px] = bright ? ink.white : colour;
+        pixels[py * w + px] = mix(ink.white, ink.meal, Math.min(1, 0.2 + u * 0.8));
       }
     }
   }

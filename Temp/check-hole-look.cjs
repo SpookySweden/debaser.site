@@ -116,14 +116,14 @@ let nearWrong = 0;
 for (let i = 0; i < ring.px.length; i += 1) {
   if (ring.px[i] === SENT) continue;
   const d = Math.hypot((i % W) + 0.5 - 110, Math.floor(i / W) + 0.5 - 110);
-  if (d < 20 * 2.3) continue;
+  if (d < 20 * 1.5) continue;
   if (d1(ring.px[i], MEAL) < d1(ring.px[i], WRONG)) nearMeal += 1;
   else nearWrong += 1;
 }
 must(nearMeal > 20 && nearMeal > nearWrong * 3, `6: the outer ring is not the meal's colour (${nearMeal} near the meal, ${nearWrong} near the wrong one)`);
 const feedingReach = draw(1, 4, 0.7, 12).farthest;
 const blazingReach = draw(2, 4, 0.7, 12).farthest;
-must(blazingReach > feedingReach + 12 * 4, `6: no jets: a blazing hole reaches ${blazingReach.toFixed(0)} cells against feeding's ${feedingReach.toFixed(0)}`);
+must(blazingReach > feedingReach + 12 * 2, `6: no jets: a blazing hole reaches ${blazingReach.toFixed(0)} cells against feeding's ${feedingReach.toFixed(0)}`);
 facts.push(`6: ring grows ${counts.join(' < ')} pixels over four steps; outer ring ${nearMeal} pixels the meal's colour against ${nearWrong} the wrong one; feeding reaches ${feedingReach.toFixed(0)} cells, blazing (jets) ${blazingReach.toFixed(0)}`);
 
 const times = [];

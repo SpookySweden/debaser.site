@@ -50,19 +50,20 @@ for (let k = 0; k < cycle.holes.length; k += 1) {
   }
 }
 if (best === null) throw new Error('no hole with all three states');
-const holes = [best.quiet, best.feed, best.blaze];
-const names = ['QUIET', 'FEEDING', 'BLAZING'];
+const holes = [best.quiet, best.feed, best.blaze, best.blaze];
+const zooms = [40, 40, 40, Number(process.env.MID || 14)];
+const names = ['QUIET', 'FEEDING', 'BLAZING', 'BLAZING MID ZOOM'];
 const k = best.k;
 console.log('hole', k, holes.map((x, i) => `${names[i]} f ${x.f.toFixed(3)} taken ${x.look.taken} level ${x.look.level}`).join(' | '));
 
 const frames = [];
 let tick = 0;
-for (let i = 0; i < 3; i += 1) {
+for (let i = 0; i < 4; i += 1) {
   const f = holes[i].f;
   const at = C.CYCLE_EPOCH + Math.round((n + f) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => at;
   state.offset = 0;
-  const zoom = Number(process.env.ZOOM || 40);
+  const zoom = zooms[i];
   for (let j = 0; j < 4; j += 1) {
     S.CYCLICAL_CLOCK.now = () => at + (tick += 1) * 33;
     S.cyclicalEngine.step(state, values, env);
@@ -73,12 +74,13 @@ for (let i = 0; i < 3; i += 1) {
     S.cyclicalEngine.render(state, values, pixels, palette, env);
   }
   frames.push(pixels.slice());
+  console.log('HOVER', names[i], '=>', S.probeCyclical(state, w / 2, h / 2, env));
   console.log(names[i], 'rails f', state.rails.f.toFixed(3));
 }
 
 // A PNG of the three side by side
 const gap = 6;
-const W = w * 3 + gap * 2;
+const W = w * 4 + gap * 3;
 const raw = Buffer.alloc((W * 4 + 1) * h);
 for (let y = 0; y < h; y += 1) {
   raw[y * (W * 4 + 1)] = 0;
@@ -86,7 +88,7 @@ for (let y = 0; y < h; y += 1) {
     const col = Math.floor(x / (w + gap));
     const lx = x - col * (w + gap);
     let p = 0xff202020;
-    if (col < 3 && lx < w) p = frames[col][y * w + lx] >>> 0;
+    if (col < 4 && lx < w) p = frames[col][y * w + lx] >>> 0;
     const o = y * (W * 4 + 1) + 1 + x * 4;
     raw[o] = p & 255;
     raw[o + 1] = (p >>> 8) & 255;

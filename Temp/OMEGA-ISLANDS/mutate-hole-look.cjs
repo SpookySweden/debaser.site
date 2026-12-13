@@ -13,7 +13,7 @@ const plants = [
   ['a quiet hole with a ring', 'if (look.state === QUIET || !(r >= 0.5)) return;', 'if (!(r >= 0.5)) return;'],
   ['light inside the clear gap', 'const clear2 = (r + CLEAR) * (r + CLEAR);', 'const clear2 = r * r * 0.5;'],
   ['a ring after POINT B', 'if (f >= STILL_FROM || f < LIT_FROM) return QUIET_LOOK;', 'if (f < LIT_FROM) return QUIET_LOOK;'],
-  ['a ring in the colour of the wrong meal', 'mix(ink.white, ink.meal, smooth(along * 1.3) * to)', 'mix(ink.white, (ink.meal ^ 0x00ffffff) >>> 0, smooth(along * 1.3) * to)'],
+  ['a ring in the colour of the wrong meal', 'mix(ink.meal, ink.white, Math.min(1, hot))', 'mix((ink.meal ^ 0x00ffffff) >>> 0, ink.white, Math.min(1, hot))'],
   ['no jets when blazing', 'if (blazing) drawJets(', 'if (false) drawJets('],
 ];
 let missed = 0;

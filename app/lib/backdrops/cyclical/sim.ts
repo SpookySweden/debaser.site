@@ -1832,7 +1832,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const look = holeLookOf(cycle, k, rails.t, rails.f);
     if (look.state === 0) continue;
     looks.set(k, look);
-    if (fed < FED_LENSES && !lensed.includes(k)) {
+    if (fed < FED_LENSES && !lensed.includes(k) && discOf(rails.holeMass[k], s, h) <= BIGGEST_DISC * lensUnit) {
       lensed.push(k);
       fed += 1;
     }
@@ -2571,7 +2571,8 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
               : 'QUIET';
     const eating = look.state !== 0 ? ` · EATING ${look.taken} ${look.galaxies === look.taken ? (look.taken === 1 ? 'GALAXY' : 'GALAXIES') : 'THINGS'}` : '';
     const next = nextTakeIn(cycle, best, t);
-    const nextWords = look.state !== 0 && next !== Infinity ? ` · NEXT IN ${Math.max(1, Math.round(next * state.minutes)) } MIN` : '';
+    const nextSec = next * state.minutes * 60;
+    const nextWords = look.state !== 0 && next !== Infinity ? ` · NEXT IN ${nextSec < 90 ? `${Math.max(1, Math.round(nextSec))} SEC` : `${Math.round(nextSec / 60)} MIN`}` : '';
     // C6: never its full mass in the frame it appears: its seed, growing by f 0.30 to what the rails hold.
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
