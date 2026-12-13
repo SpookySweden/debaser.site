@@ -1,7 +1,9 @@
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { addFree, burst, centreOf, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
-import { cappedOf, fatedState, sinkShare, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import type { Shed } from './debris';
+import { cappedOf, fatedState, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLive } from './spike-play';
 
 /**
  * FATED CRASHES, F3 and F4 (OMEGA-STRUCTURE FATED-CRASHES.md), live in a galaxy: the comets play, and the lasting ones (a moon
@@ -35,6 +37,8 @@ export const COMET_FROM = 1.5;
 export const STRIKE = { fast: 30, slow: 8 };
 /** The comet as a body: its mass (over CROWD's WRECK_FROM, so a fast hit leaves lumps), size and colour. */
 export const COMET = { m: 0.03, r: 0.08, tone: 0.62 };
+/** V4c: a spike's comet as the strike meets its moon (always fast). */
+const SPIKE_COMET = { m: COMET.m, r: COMET.r, speed: STRIKE.fast };
 /** Every body a FATED comet became (EDIT names its card COMET, not ADDED PLANET: the coordinator's fix (a), 2026-12-12). */
 export const FATED_COMETS = new WeakSet<Free>();
 /** The WELL ends a comet's guidance within this far of it. */
@@ -84,13 +88,15 @@ export type FatedLive = {
   moons: Map<Planet, Moon[]>;
   ring: Map<Planet, boolean>;
   state: FatedState;
+  /** V4c: the spikes being played for this reader (their lumps on rails), by event id. */
+  spikes: Map<string, SpikeLive>;
 };
 
 const indexOf = (e: FatedEvent): number => Number(e.id.split('.')[2]);
 
 /** A galaxy's live fate, with the reader's store of what they stopped (loaded now; `null`: none kept). */
 export function newFatedLive(seed: number, n: number, events: FatedEvent[], systems: readonly StarSystem[], store: AtlasStore | null): FatedLive {
-  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() } };
+  const live: FatedLive = { seed, n, events, all: events, cappedFor: Number.NaN, stopped: new Map(), store, s: Number.NaN, minutes: 60, met: new Set(), yours: new Map(), after: new Map(), hold: null, guided: null, flown: new Set(), struck: new Set(), rail: new Map(), moons: new Map(), ring: new Map(), state: { bodies: new Map(), rings: new Set() }, spikes: new Map() };
   for (const e of events) {
     const planet = systems[e.system]?.planets[e.planet];
     if (e.kind === 'comet' || planet === undefined) continue;
@@ -124,6 +130,8 @@ export type StepOpts = {
   w: number;
   h: number;
   random: () => number;
+  /** V4c: a spike's crash as `shed` made it, at the struck moon, for the galaxy's grains (CROWD's wreckage); absent: none. */
+  wreck?: (left: Shed) => void;
 };
 
 const at: Vec = { x: 0, y: 0, z: 0 };
@@ -141,12 +149,12 @@ export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: nu
   const { sb, systems } = sky;
   // Dragged back: what had not happened yet is to come again (what was stopped stays stopped).
   if (s < last) {
-    for (const e of live.events) if (e.at > s) [live.met, live.flown, live.struck].forEach((set) => set.delete(e.id));
+    for (const e of live.events) if (e.at > s) [live.met, live.flown, live.struck, live.spikes].forEach((set) => set.delete(e.id));
     live.after.clear();
   }
   // The lasting ones: whose they are when their sinking begins, and their moment met.
   for (const e of live.events) {
-    if (e.kind === 'comet') continue;
+    if (e.kind === 'comet' || e.kind === 'spike') continue;
     const whole = sb.how[e.system] === WHOLE;
     const from = e.at - sinkShare(e, minutes);
     if (s >= from && !live.yours.has(e.id)) live.yours.set(e.id, Number.isNaN(last) || last < from ? !whole : false);
@@ -164,6 +172,41 @@ export function fatedStep(live: FatedLive, sky: FatedSky, s: number, minutes: nu
   holdStep(live, sky, opts);
   writeRails(live, systems);
   cometStep(live, sky, s, minutes, opts);
+  // (After the comets: at its moment the struck moon is still on its rail for the strike, then it is lumps.)
+  writeSpikes(live, sky, s, minutes, opts.random);
+}
+
+/**
+ * V4c: every spike from its moment on, unless this reader stopped it (held its comet off): the struck moon gone, its lumps on
+ * their rails and ending as `spikeLumps` says (`spike-play.ts`), from the list alone, whether or not this reader saw the
+ * comet. A lump that falls onto the world sparks there when the clock goes over its end.
+ */
+function writeSpikes(live: FatedLive, sky: FatedSky, s: number, minutes: number, random: () => number): void {
+  const t = sky.time();
+  for (const e of live.events) {
+    if (e.kind !== 'spike' || e.at > s || live.stopped.has(e.id)) continue;
+    const system = sky.systems[e.system];
+    const planet = system?.planets[e.planet];
+    const struck = planet === undefined ? undefined : (live.moons.get(planet) ?? planet.moons)[e.moon];
+    if (planet === undefined || struck === undefined) continue;
+    const u = spikeU(e, s, minutes);
+    let sp = live.spikes.get(e.id);
+    if (sp === undefined) live.spikes.set(e.id, (sp = newSpikeLive(e, planet, struck, SPIKE_COMET, t)));
+    const last = sp.u;
+    spikeWrite(planet, struck, e, sp, u, t);
+    sp.u = u;
+    if (Number.isNaN(last) || u - last > 0.05 || sky.sb.how[e.system] !== WHOLE) continue;
+    for (const i of fellBetween(sp, last, u)) {
+      centreOf(sky.sb, system, e.system, centre);
+      placeOnOrbit(planet, t, at);
+      const [x, y, z] = [centre.x + at.x, centre.y + at.y, centre.z + at.z];
+      placeOnOrbit(sp.moons[i], t, at);
+      const d = Math.hypot(at.x, at.y, at.z) || 1;
+      const ground = { x: x + (at.x / d) * planet.radius, y: y + (at.y / d) * planet.radius, z: z + (at.z / d) * planet.radius };
+      burst(sky.sb, ground, { x: 0, y: 0, z: 0 }, 16, 3, sp.rails[i].tone, random);
+      flash(sky.sb, ground, planet.radius * 1.5 + 0.5, 0.5);
+    }
+  }
 }
 
 /** Every body fate touches back on its rail as made (before the next cycle's fate takes the galaxy over). */
@@ -314,6 +357,16 @@ export function followStep(f: Follow, b: { x: number; y: number; z: number }, he
   f.z += f.vz * dt;
 }
 
+/** V4c (`spikeMoonsNow`, for L1's MOON HALO): planet `p` of system `k`'s moons now as the list has them, or null when no spike is being played on it. */
+export function spikeMoonsOf(live: FatedLive, planet: Planet, k: number, p: number): number | null {
+  for (const [id, sp] of live.spikes) {
+    const e = live.events.find((x) => x.id === id);
+    if (e === undefined || e.system !== k || e.planet !== p || live.stopped.has(id) || !(sp.u >= 0)) continue;
+    return spikeMoons(e, (live.moons.get(planet) ?? planet.moons).length, sp.u);
+  }
+  return null;
+}
+
 /** A place on the screen (cells), null when behind the camera. */
 type Seen = { x: number; y: number } | null;
 const seenOf = (p: Vec, camera: Camera, w: number, h: number): Seen => {
@@ -342,6 +395,15 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,
+    // V4c: each spiked world on the screen, its moons now and how far through its spike (the strip's drive clicks it to follow it).
+    spikes: live.events.filter((e) => e.kind === 'spike').map((e) => {
+      const planet = sky.systems[e.system]?.planets[e.planet];
+      if (planet === undefined) return { id: e.id, at: null, moons: 0, u: Number.NaN };
+      centreOf(sky.sb, sky.systems[e.system], e.system, centre);
+      placeOnOrbit(planet, sky.time(), at);
+      [at.x, at.y, at.z] = [centre.x + at.x, centre.y + at.y, centre.z + at.z];
+      return { id: e.id, at: seenOf(at, camera, w, h), moons: planet.moons.length, u: spikeU(e, live.s, live.minutes), stopped: live.stopped.has(e.id) };
+    }),
   };
 }
 
@@ -415,7 +477,12 @@ function targetOf(sky: FatedSky, e: FatedEvent, out: Vec): number {
   if (planet === undefined || planet.gone === true) return -1;
   placeOnOrbit(planet, sky.time(), at);
   [out.x, out.y, out.z] = [out.x + at.x, out.y + at.y, out.z + at.z];
-  return planet.radius;
+  // V4c: a spike's comet is aimed at its moon (on its rail as made until the strike).
+  const moon = e.kind === 'spike' ? planet.moons[e.moon] : undefined;
+  if (moon === undefined) return planet.radius;
+  placeOnOrbit(moon, sky.time(), at);
+  [out.x, out.y, out.z] = [out.x + at.x, out.y + at.y, out.z + at.z];
+  return moon.radius;
 }
 
 /** How far into its flight a comet is (0 at its start, 1 at its moment). */
@@ -478,7 +545,8 @@ function cometStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, o
     if (!g.ended && !g.struck && touched(sky, g)) g.ended = true;
     if (s >= g.event.at) {
       if (!g.ended && !g.struck) {
-        strike(sky, g, opts.random);
+        if (g.event.kind === 'spike') strikeMoon(sky, g, opts);
+        else strike(sky, g, opts.random);
         live.struck.add(g.event.id);
       }
       else if (g.ended) stop(live, g.event, STOPPED.stopped);
@@ -487,7 +555,7 @@ function cometStep(live: FatedLive, sky: FatedSky, s: number, minutes: number, o
   }
   if (live.guided !== null) return;
   for (const e of live.events) {
-    if (e.kind !== 'comet' || live.flown.has(e.id) || live.stopped.has(e.id)) continue;
+    if ((e.kind !== 'comet' && e.kind !== 'spike') || live.flown.has(e.id) || live.stopped.has(e.id)) continue;
     const u = flightOf(e, s, minutes);
     if (u < 0 || u >= 1) continue;
     // Nobody there yet, its system not on its rails in this sky, or the sandbox full (its room taken by the reader's own
@@ -550,6 +618,33 @@ function strike(sky: FatedSky, g: Guided, random: () => number): void {
     body.alive = false;
   }
   sb.onCrash?.({ t: sky.time(), x: body.x, y: body.y, z: body.z, a: who, b: comet, fast: e.fast, outcome: e.fast ? 'shattered' : 'merged', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
+}
+
+/**
+ * V4c: a spike's strike. The moon breaks as `shed` breaks it (`spikeShed`, the comet spent in it): the lumps the spike keeps
+ * go on their rails (`writeSpikes`, from the list), the rest are thrown clear as loose bodies where there is room, and the
+ * crash's grains go to the galaxy's wreckage (CROWD's, through `opts.wreck`).
+ */
+function strikeMoon(sky: FatedSky, g: Guided, opts: StepOpts): void {
+  const { sb } = sky;
+  const e = g.event;
+  const r = targetOf(sky, e, target);
+  g.struck = true;
+  const body = g.body;
+  if (r < 0 || !body.alive) return;
+  const moon = sky.systems[e.system].planets[e.planet].moons[e.moon];
+  const since = sb.nextId ?? 1;
+  const left = spikeShed(e, moon, SPIKE_COMET, target);
+  for (const f of left.fragments.slice(e.lumps ?? 0)) {
+    if (sb.free.length >= freeCap(sb)) break;
+    addFree(sb, PLANET, f, { x: f.vx ?? 0, y: f.vy ?? 0, z: f.vz ?? 0 }, f.m, f.r ?? 0.03, moon.tone, 0);
+  }
+  opts.wreck?.(left);
+  burst(sb, target, { x: 0, y: 0, z: 0 }, 70, 14, moon.tone, opts.random);
+  flash(sb, target, moon.radius * 5 + 2, 0.6);
+  body.alive = false;
+  const who = { kind: PLANET, m: SPIKE_COMET.m, body: null, system: e.system, planet: e.planet };
+  sb.onCrash?.({ t: sky.time(), x: target.x, y: target.y, z: target.z, a: who, b: { kind: PLANET, m: body.m, body, system: -1, planet: -1 }, fast: true, outcome: 'shattered', lumps: sb.free.filter((f) => (f.id ?? 0) > since) });
 }
 
 // ---- F2: the marks ----

@@ -1422,8 +1422,9 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
   // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's
-  // leftover turn on it, which the road adds again on top).
-  if (state.features.omega && was !== null && was.looked !== undefined) {
+  // leftover turn on it, which the road adds again on top). Not from the ground: the terrain camera held the view there, and
+  // `looked` is where the orbit last looked (the first frame then turns from the camera as drawn, `visitStep`).
+  if (state.features.omega && was !== null && was.looked !== undefined && (was.terrain === undefined || was.terrain === null)) {
     state.visit.looked = [was.looked[0], was.looked[1], was.looked[2]];
     state.visit.behind = true;
   }

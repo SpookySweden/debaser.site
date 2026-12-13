@@ -451,12 +451,18 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   with CYCLICAL's OK) (B); a flight to a planet goes round its sun as the flight to the heart does round the hole, and no body
   on the screen comes nearer by more than 1.2x a frame (it threw the camera 11 units and 34 degrees in a frame, the sun 34 to
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
-  planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
-  body at once (up to 66 degrees).
+  planets of other systems).
   M1's first fix (STARFIELD, 90b91246 live 2026-12-13 in c8d65de1): in OMEGA a flight's view turns at most 6 degrees a frame
   (it turned 89 to 97 degrees in a frame passing the planet flown to close by, sideways) and eases on after arrival till caught
   up; the path and the flight's time are as they were. The check now flies the 15 nearest systems with planets (the old code: 5
-  breaks; the fix: none of turning). Green again with C8 part 1 (below); KNOWN, printed: a flight's first frame (up to 85 degrees).
+  breaks; the fix: none of turning).
+  SCALE M1 CLEAN MOVEMENT (STARFIELD, 53127298 live 2026-12-13 in ab8c7808; SCALE-STRETCH card 1): in OMEGA the zoom follows the
+  wheel by one easing with no bounce (the 4% spring stays in plain STARFIELDPLUS) and moves at most 1.2x a frame however hard
+  the wheel is flung; every flight's view, its first frame too, turns at most 2.4 degrees a frame (it turned up to 85 at once),
+  from where the last visit itself looked (flown off from the ground, from the ground camera: it snapped 64.7 degrees;
+  check-starfieldplus-omega claims it). With less motion asked for (env.still) both are there at once.
+  `check-omega-scale-retained` has no KNOWN lines: claims 5 (no overshoot) and 6 (1.2x a frame), a fling of 8 rolls, every
+  first frame held (most turn 2.52 degrees). Plants: the old code 34 breaks; the cap off 6.
   M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
   and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
   GALAXY MEANING M2 THE SEATS (ARMS, 37714a35 live 2026-12-13): a galaxy's layout puts a sun on every seat of its skeleton (fixed list places, `seats.ts`), charted by visiting, rogue holes by cause, knots on seats; LAYOUT_VERSION 5 (shared with V1/M3). Checks: check-omega-seats, check-structure, check-omega-layout. sortSystems (M3) not hooked up yet.
@@ -479,6 +485,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
   V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (17 claims, 11 plants).
   BRIEF is per kind since 88c1fb9 ({ pass, caught, spike }; one switched on never moves another's slots).
+  V4c THE SPIKE (CROWD ONE, 6739c13 live 2026-12-13; BRIEF.spike on): about once a cycle a comet strikes a world's moon; it
+  breaks into a swarm (ten or more moons on the aimed one, each lump at most half the moon's size), which falls, is thrown,
+  merges or stays over the spike's minutes, ending 0-2 moons up, a faint ring 1 in 4; the hover says `10 MOONS · 8 OF THEM
+  WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
+  (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
+  ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28
