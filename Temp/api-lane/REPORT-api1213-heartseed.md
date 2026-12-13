@@ -35,7 +35,7 @@ Branch `claude/api1213-heartseed`; not pushed (no word to).
 
 ## Not proved / choices
 - Tested on a synthetic wisp list (70 lit, 30 far, static), not on real `stepWisps` output; the wisps move in the real thing, and a streamer's own place is independent of its wisp once held, so I expect no difference, but it is untested live.
-- tsc and eslint were NOT confirmed: both were asked through heavy-step but sat in its queue behind other lanes for over 30 min (one earlier attempt was killed at its time limit, a second tsc was still queued when I stopped, output empty). The file is plain TypeScript using only heartgas.ts exports (`edgeOf`, `hash01`, `newHeartGas`, `stepHeartGas`, types), and the check transpiled and ran it, but a type error is not ruled out. Run `npx tsc --noEmit -p .` and `npx eslint app/lib/backdrops/starfieldplus/heartseed.ts` before wiring.
+- tsc: PASSED (heavy-step, gaming PC, `npx tsc --noEmit -p .`, exit 0, 57 s). eslint on heartseed.ts was NOT run (it sat in the queue; run `npx eslint app/lib/backdrops/starfieldplus/heartseed.ts` before wiring).
 - Choice: the long run (premise) is heartgas from an empty start, 800 s at 30 fps, sampled after 200 s. A static list means slots never swap wisps; with a drifting list a veil whose wisp goes dark fades and is retaken (that is heartgas's own behaviour, not the seed's).
 - Beyond the head: `rate` (C8) is accepted via params but does not change the distribution (it only scales time, so the shape is the same); the fall rate after seeding scales with it as for a long run.
 - Question for the owning lane: which seed to pass (galaxy seed suggested).
