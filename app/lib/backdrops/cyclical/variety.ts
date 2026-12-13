@@ -57,11 +57,25 @@ export const ROOM_MARGIN = 2;
 /**
  * New moons sit at most this share of the gap to the neighbouring orbits out, or `MOON_REACH` of the world's radii where that
  * is more (the universe's worlds crowd each other, and its own moons already reach about four radii out; Jupiter's big four go
- * out to 26), and at least `MOON_GAP` apart.
+ * out to 26), never past `HILL_SHARE` of its Hill radius, and at least `MOON_GAP` apart.
  */
 export const MOON_ROOM = 0.8;
 export const MOON_REACH = 5.5;
-export const MOON_GAP = 0.1;
+export const MOON_GAP = 0.15;
+/** A world dealt ten or more packs them closer, down to this (its moons smaller to match, MOON_SIZE_OF_GAP). */
+export const PACKED_GAP = 0.1;
+/** A packed moon is at most this share of its gap across, so sister moons never touch (the live sky, 2026-12-13: 9 of 278
+ * packed moons met a sister or fell in over 5,000 steps when gaps of 0.1 held moons up to 0.1 across). */
+export const MOON_SIZE_OF_GAP = 0.3;
+/**
+ * A new moon keeps inside this share of its world's Hill radius (where the world's pull beats its sun's), taken at the world's
+ * nearest pass with the sky's own masses (a world 0.04 + 0.1 of its radius, as the sandbox's; its sun's, or a close pair's two).
+ * Prograde moons hold to about half of it. The live sky, 2026-12-13: V1's packed giants had moons out to 2.2 Hill radii, and
+ * about one in seven of them fell away to the sun within 5,000 steps of the system taken off its rails.
+ */
+export const HILL_SHARE = 0.5;
+/** A big giant whose Hill room holds ten moons takes ten this often (the wide ones are few: about one a spiral otherwise). */
+export const PREFER_MANY = 0.5;
 /** The odd places (as `sorts.ts` and `starfieldplus/bodies.ts`): never dealt. */
 export const ODD_PLACES: readonly number[] = [0, 3, 7, 14, 29];
 
@@ -139,33 +153,41 @@ function moonsWanted(radius: number, u: number): number {
   return Math.min(MOONS.big[1], MOONS.big[0] + Math.floor((MOONS.big[1] - MOONS.big[0] + 1) * u ** MOONS.bigBend));
 }
 
+/** Where a world's pull beats its sun's (at its nearest pass), with the sky's masses (see HILL_SHARE). */
+export function hillOf(p: Orbit & { radius: number }, sunMass: number): number {
+  return nearOf(p) * Math.cbrt((0.04 + 0.1 * p.radius) / (3 * sunMass));
+}
+
 /** How far out from planet `k` of `planets` (round a sun of radius `sunR`) new moons may go: a share of the gap to its neighbours' orbits. */
-function moonRoomOf(planets: readonly Planet[], k: number, sunR: number): number {
+function moonRoomOf(planets: readonly Planet[], k: number, sunR: number, sunMass: number): number {
   const p = planets[k];
   const inner = k > 0 ? nearOf(p) - farOf(planets[k - 1]) : nearOf(p) - sunR * SUN_CLEAR;
   const outer = k + 1 < planets.length ? nearOf(planets[k + 1]) - farOf(p) : nearOf(p) * 0.5;
-  return Math.max(MOON_ROOM * Math.min(inner, outer), MOON_REACH * p.radius);
+  return Math.min(Math.max(MOON_ROOM * Math.min(inner, outer), MOON_REACH * p.radius), HILL_SHARE * hillOf(p, sunMass));
 }
+
+/** Whether `MANY` moons fit in `room` round `p`, packed at PACKED_GAP past its own (as `withMoons` lays them). */
+const fitsMany = (p: Planet, room: number): boolean => (p.moons.length > 0 ? p.moons[p.moons.length - 1].a : p.radius * 2.2 + 0.05) + Math.max(0, MANY - p.moons.length) * PACKED_GAP <= room;
 
 /**
  * Planet `k`'s moons dealt to `want`: its own kept in order (the farthest let go first), new ones outward from the last, each
  * `gap` further (at least MOON_GAP), never past its room. `force`: the gap shrinks to fit `want` if it can. The planet is a copy.
  */
-function withMoons(planets: VariedPlanet[], k: number, sunR: number, want: number, random: () => number, force = false): VariedPlanet {
+function withMoons(planets: VariedPlanet[], k: number, sunR: number, sunMass: number, want: number, random: () => number, force = false): VariedPlanet {
   const p = planets[k];
   if (want === p.moons.length) return p;
   if (want < p.moons.length) return { ...p, moons: p.moons.slice(0, want) };
-  const room = moonRoomOf(planets, k, sunR);
+  const room = moonRoomOf(planets, k, sunR, sunMass);
   const first = p.radius * 2.2 + 0.35;
   let a = p.moons.length > 0 ? p.moons[p.moons.length - 1].a : first - 0.3;
   const toAdd = want - p.moons.length;
-  let gap = force ? Math.max(MOON_GAP, Math.min(0.3, (room - a) / toAdd)) : 0;
+  let gap = force ? Math.max(PACKED_GAP, Math.min(0.3, (room - a) / toAdd)) : 0;
   const moons: Moon[] = p.moons.slice();
   const normal = normalOf(p);
   for (let m = 0; m < toAdd; m += 1) {
     // Closer together where the room is short (never under MOON_GAP), so a big giant's many moons fit.
     const step = force ? gap : Math.max(MOON_GAP, Math.min(0.22 + random() * 0.1, (room - a) / (toAdd - m)));
-    const radius = 0.04 + random() * 0.06;
+    const radius = Math.min(0.04 + random() * 0.06, step * MOON_SIZE_OF_GAP);
     const tone = random();
     const tip = random;
     if (a + step > room) break;
@@ -173,6 +195,8 @@ function withMoons(planets: VariedPlanet[], k: number, sunR: number, want: numbe
     moons.push({ ...orbitOf(a, 0, tipped(normal, 0.25, tip), p.radius * 4, tip), radius, tone });
     gap = step;
   }
+  // Packed and still short of `want`: laid as usual instead (packing is only for a world that takes ten).
+  if (force && moons.length < want) return withMoons(planets, k, sunR, sunMass, want, random, false);
   return moons.length === p.moons.length ? p : { ...p, moons };
 }
 
@@ -280,8 +304,9 @@ function build(sys: StarSystem, place: number, d: Decision, room: number, seed: 
   let many = -1;
   const sunR = sys.radius;
   for (let k = 0; k < planets.length; k += 1) {
-    const want = moonsWanted(planets[k].radius, random());
-    planets[k] = withMoons(planets, k, sunR, want, random, want >= MANY);
+    const rolled = moonsWanted(planets[k].radius, random());
+    const want = planets[k].radius > BIG && random() < PREFER_MANY && fitsMany(planets[k], moonRoomOf(planets, k, sunR, mass)) ? Math.max(rolled, MANY) : rolled;
+    planets[k] = withMoons(planets, k, sunR, mass, want, random, want >= MANY);
     if (planets[k].moons.length >= MANY && many < 0) many = k;
   }
   const reach = Math.max(reachOf(sys.radius, planets), ...companions.map((c) => c.apart * (1 + c.orbit.e) + c.planets.reduce((far, p) => Math.max(far, farOf(p)), c.radius)));
@@ -290,6 +315,9 @@ function build(sys: StarSystem, place: number, d: Decision, room: number, seed: 
     dealt: { pairing: d.pairing, tight: false, warm: -1, many },
   };
 }
+
+/** The mass a system's own worlds go round: its sun, and a close pair's second. */
+const orbitMassOf = (sys: VariedSystem): number => sys.mass + (sys.companions ?? []).reduce((m, c) => m + (c.role === 'close' ? c.mass : 0), 0);
 
 /** Deals the galaxy's variety. A few milliseconds a galaxy. */
 export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal {
@@ -356,7 +384,7 @@ export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal 
       if (dealt[place].tight) continue;
       sys.planets.forEach((p, k) => {
         if (p.radius <= ROCKY) return;
-        const room = moonRoomOf(sys.planets, k, sys.radius);
+        const room = moonRoomOf(sys.planets, k, sys.radius, orbitMassOf(sys));
         if (best === null || room > best.room) best = { place, k, room };
       });
     }
@@ -364,7 +392,7 @@ export function dealVariety(input: readonly StarSystem[], opts: DealOpts): Deal 
       const { place, k } = best as { place: number; k: number };
       const sys = systems[place];
       const planets = sys.planets.slice();
-      planets[k] = withMoons(planets, k, sys.radius, MANY, placeStream(opts.seed, place, FLOORS), true);
+      planets[k] = withMoons(planets, k, sys.radius, orbitMassOf(sys), MANY, placeStream(opts.seed, place, FLOORS), true);
       if (planets[k].moons.length >= MANY) {
         systems[place] = { ...sys, planets };
         dealt[place] = { ...dealt[place], many: k };

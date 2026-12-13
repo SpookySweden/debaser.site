@@ -2,7 +2,7 @@
  * SCALE STRETCH V1, THE DEAL'S VARIETY (app/lib/backdrops/cyclical/variety.ts; the thinker's SCALE-STRETCH.md sections 19 and 20).
  * Pure, so the module is transpiled in memory, on the layout's own placed copies (layout.ts, no field). Held:
  *   1. the rates per spiral of 224, the mean over 50 seeded spirals within TOLERANCE of the design's: about 9 close pairs, 19 wide,
- *      4 triples, 8 worlds with ten moons or more, 45 tight cold systems, 18 of them with a warm world;
+ *      4 triples, 3 worlds with ten moons or more (was 8: re-pinned below), 45 tight cold systems, 18 of them with a warm world;
  *   2. the floors in every galaxy with a core (50 spirals, 20 dwarfs, 20 giants): 2 close pairs, 1 world of ten moons, 3 warm worlds;
  *   3. CYCLICAL's terms: the same count, order, names and x/y/z; the odd places (and the systems past `count`) the input's own
  *      objects; a galaxy with no core gets nothing; the input never written to; the same seed the same deal, another seed another;
@@ -17,11 +17,13 @@
  *      floor) and its year under one of ours (the universe's cold suns are heavy: about 85 to 360 days; GALAXY-MEANING M3's red
  *      dwarfs, sorted before the layout, make them shorter); a warm world in the warm band, `locked`; a tight system without one
  *      has no world in the band;
- *   9. moons by size: a small world at most 1, a small giant at most 3, a big giant at most 12;
+ *   9. moons by size: a small world at most 1, a small giant at most 3, a big giant at most 12; each moon the deal lays at
+ *      least MOON_GAP past its sister and no more than MOON_SIZE_OF_GAP of that gap across;
  *  10. under 15 ms a galaxy of 320 (best of three medians; a galaxy is dealt once a visit, as it is made).
  * Plants (`--plant=<name>`, a command-line flag so a run on the gaming PC plants too): floor (the close-pair floor removed), between
  * (a pair with a world between the suns), years (moved worlds keep their old year), warm (a warm world not locked), room (no room
- * kept), odd (the odd places dealt), input (the input's planets written to), many (the ten-moon floor removed).
+ * kept), odd (the odd places dealt), input (the input's planets written to), many (the ten-moon floor removed), packed (packed
+ * moons as wide as their gap), hill (no Hill cap on the moons' room).
  * Run: node Temp/check-omega-variety.cjs [--plant=<name>]
  */
 const assert = require('node:assert/strict');
@@ -42,6 +44,8 @@ const PLANTS = {
   odd: ['const fixed = new Set(opts.fixed ?? ODD_PLACES);', 'const fixed = new Set(opts.fixed ?? []);'],
   input: ['let planets: VariedPlanet[] = sys.planets.slice();', 'let planets: VariedPlanet[] = sys.planets as VariedPlanet[];'],
   many: ['if (dealt.filter((d) => d.many >= 0).length < FLOOR.many) {', 'if (false) {'],
+  packed: ['const radius = Math.min(0.04 + random() * 0.06, step * MOON_SIZE_OF_GAP);', 'const radius = 0.04 + random() * 0.06;'],
+  hill: [', HILL_SHARE * hillOf(p, sunMass));', ', Infinity);'],
 };
 if (PLANT !== '' && PLANTS[PLANT] === undefined) throw new Error(`no plant ${PLANT}`);
 
@@ -78,7 +82,9 @@ const lines = [];
 const firstYears = [];
 
 // The design's rates per spiral of 224 (SCALE-STRETCH 19.2), and how far the mean over 50 may sit from them.
-const DESIGN = { close: 9, wide: 19, triple: 4, many: 8, tight: 45, warm: 18 };
+// many: 8 to 3 (the coordinator, 2026-12-13: moons stay inside half their world's Hill radius, so only the giants with wide
+// Hill spheres hold ten; Luke's ask was 'a planet with 10 moons' as brief, emergent variety, not eight a spiral).
+const DESIGN = { close: 9, wide: 19, triple: 4, many: 3, tight: 45, warm: 18 };
 const TOLERANCE = 0.35;
 const YEARS_PER_SECOND = (0.25 ** 1.5 * U.KEPLER) / (2 * Math.PI);
 const daysOf = (n) => ((2 * Math.PI) / n) * YEARS_PER_SECOND * 365.25;
@@ -138,7 +144,22 @@ function judge(kind, seed) {
       if (!was.planets.includes(p)) ok(close(p.n, yearOf(goesRound, p.a)) || (p.a === was.planets[k]?.a && p.n === was.planets[k]?.n && pair === undefined), `7. ${where} p${k}: its year for ${goesRound.toFixed(2)} suns at ${p.a.toFixed(2)} (${p.n.toFixed(4)} against ${yearOf(goesRound, p.a).toFixed(4)})`);
       // 9. Moons by size.
       const most = p.radius <= V.ROCKY ? V.MOONS.small[1] : p.radius <= V.BIG ? V.MOONS.giant[1] : V.MOONS.big[1];
-      ok(p.moons.length <= most || p.moons.length >= V.MANY, `9. ${where} p${k}: ${p.moons.length} moons for a world of ${p.radius.toFixed(2)} (at most ${most})`);
+      // 9b. Sister moons the deal laid keep apart: each new moon's round at least MOON_GAP past the one inside it, and it no more
+      // than MOON_SIZE_OF_GAP of that gap across (packed moons met in the live sky when gaps of 0.1 held moons 0.1 across).
+      const theirs = new Set(was.planets.flatMap((o) => o.moons));
+      const kept = p.moons.filter((m) => theirs.has(m)).length;
+      // (A world of ten or more packs them down to PACKED_GAP.)
+      const least = p.moons.length >= V.MANY ? V.PACKED_GAP : V.MOON_GAP;
+      for (let m = Math.max(1, kept); m < p.moons.length; m += 1) {
+        const gap = p.moons[m].a - p.moons[m - 1].a;
+        ok(gap >= least - 1e-9 && p.moons[m].radius <= gap * V.MOON_SIZE_OF_GAP + 1e-9, `9b. ${where} p${k}m${m}: ${gap.toFixed(3)} past its sister, ${p.moons[m].radius.toFixed(3)} across`);
+      }
+      // 9c. And inside HILL_SHARE of the world's Hill radius (moons past it fell to the sun in the live sky, 2026-12-13).
+      for (let m = kept; m < p.moons.length; m += 1) {
+        const hill = V.hillOf(p, goesRound);
+        ok(p.moons[m].a * (1 + p.moons[m].e) <= V.HILL_SHARE * hill + 1e-9, `9c. ${where} p${k}m${m}: ${p.moons[m].a.toFixed(2)} out, inside ${V.HILL_SHARE} of its Hill radius ${hill.toFixed(2)}`);
+      }
+      ok(p.moons.length <= most || p.moons.length >= V.MANY,`9. ${where} p${k}: ${p.moons.length} moons for a world of ${p.radius.toFixed(2)} (at most ${most})`);
     }
     if (wide !== undefined) {
       const nearest = wide.apart * (1 - wide.orbit.e);

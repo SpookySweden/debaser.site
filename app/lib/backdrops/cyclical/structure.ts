@@ -105,10 +105,11 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const seated = { skeleton, places: seatPlaces(skeleton, count) };
   const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
   // SCALE STRETCH V1: the galaxy's born variety (pairs, triples, many moons, tight cold systems), dealt on the placed copies:
-  // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). A piece of its own (about 1 to
-  // 6 ms a galaxy), so a galaxy made ahead over frames doesn't add it to the layout's frame.
+  // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). HOME is not dealt: it is THE
+  // universe's own systems, worlds and all, the same with its islands on or off (the coordinator, 2026-12-13). A piece of its
+  // own (about 1 to 6 ms a galaxy), so a galaxy made ahead over frames doesn't add it to the layout's frame.
   yield;
-  const lay = { ...placed, systems: dealVariety(placed.systems, { seed, count: placed.core }).systems };
+  const lay = spec.home === true ? placed : { ...placed, systems: dealVariety(placed.systems, { seed, count: placed.core }).systems };
   setCore(lay.systems, lay.core); // SKY: the first `core` are the galaxy's own
   yield;
   const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));

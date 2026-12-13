@@ -387,7 +387,10 @@ for (const kind of ['spiral', 'giant']) {
   // (Of this heart; the giant hole, GRAND, that is there until it comes is check-starfieldplus-grand's.)
   const { GRAND } = kit.of('starfieldplus', 'grand.ts');
   GRAND.on = false;
-  const [inside, just] = [round(0.199), round(0.205)];
+  // (Read either side of the wave's start, 0.2, and no farther: since LIVING SKY the near wisps and clouds drift in front of
+  // the middle, so the reading moves by 0.02 to 0.04 over any camera step of 0.006, wave or none; 0.199 and 0.205 read that
+  // drift, not the gold. A gold that comes at once still jumps here, at the first cell of the wave.)
+  const [inside, just] = [round(0.1999), round(0.2001)];
   GRAND.on = true;
   assert.ok(Math.abs(just - inside) < 0.02, `its gold comes up with the wave (${inside.toFixed(3)}, then ${just.toFixed(3)})`);
 }

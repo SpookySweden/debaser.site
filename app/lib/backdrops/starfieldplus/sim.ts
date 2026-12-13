@@ -885,6 +885,10 @@ export type Visit = {
   spot?: Vec;
   off?: { x: number; y: number };
   turned?: number;
+  /** M1: the view is still catching up with where the flight looks (it turned no more than MOST_TURN a frame). */
+  behind?: boolean;
+  /** M1: the way the flight looked last frame (before the road's own turn on top). */
+  looked?: [number, number, number];
   twist?: number;
   /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
   trail?: { x: number; y: number; away: number }[];
@@ -1863,11 +1867,40 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
     projectNear(camera, target.x, target.y, target.z, state.w, state.h, aimAt);
     if (aimAt.depth > NEAR_LEAST && (Math.abs(aimAt.sx - wantX) >= 0.5 || Math.abs(aimAt.sy - wantY) >= 0.5)) aimExactly(camera, target, wantX, wantY, state.w, state.h);
   }
+  // M1 (SCALE-STRETCH): in OMEGA a flight's view turns no more than MOST_TURN a frame, and once there it eases on till it has
+  // caught up. Passing the planet it flew to close by, sideways, it swung 72 degrees in a frame and the corrections made 104.
+  if (state.features.omega && (k < 1 || visit.behind === true)) {
+    const was = visit.looked;
+    visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
+    visit.looked = [camera.fx, camera.fy, camera.fz];
+  }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
   // just where the orbit put it (this frame drawn through it already).
   if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) handOver(state, visit, target, radius, distance);
   // How fast the camera moves, for the dust and the streaks.
   state.velocity = Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60;
+}
+
+/** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
+const MOST_TURN = (6 * Math.PI) / 180;
+/** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */
+function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number): boolean {
+  const angle = Math.acos(Math.max(-1, Math.min(1, camera.fx * lastFx + camera.fy * lastFy + camera.fz * lastFz)));
+  if (!(angle > MOST_TURN)) return false;
+  // (Turned right round: held where it looked, till the next frame says which way.)
+  if (Math.sin(angle) < 1e-6) {
+    camera.yaw = Math.atan2(lastFx, lastFz);
+    camera.pitch = Math.asin(Math.max(-1, Math.min(1, lastFy)));
+    aimCamera(camera);
+    return true;
+  }
+  // Along the great circle from the last facing toward this one, MOST_TURN of the way.
+  const [a, b] = [Math.sin(angle - MOST_TURN) / Math.sin(angle), Math.sin(MOST_TURN) / Math.sin(angle)];
+  const [x, y, z] = [lastFx * a + camera.fx * b, lastFy * a + camera.fy * b, lastFz * a + camera.fz * b];
+  camera.yaw = Math.atan2(x, z);
+  camera.pitch = Math.asin(Math.max(-1, Math.min(1, y / Math.hypot(x, y, z))));
+  aimCamera(camera);
+  return true;
 }
 
 /** OMEGA's road: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
