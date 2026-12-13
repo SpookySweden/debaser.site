@@ -62,6 +62,14 @@ export const OMEGA_DEFAULT: Values = {
 };
 
 /**
+ * No longer settings (LIVING SKY part 9; Luke, 2026-12-11: "systems shouldnt be decided by a slider anymore"): OMEGA's window has
+ * no row for them and the picture always takes the default (a galaxy's whole list of suns, the far stars' whole). The keys are
+ * still stored: a reader's saved value is kept, and not used.
+ */
+export const OMEGA_PINNED = ['systems', 'stars'] as const;
+export const omegaPinned = (values: Values): Values => ({ ...values, ...Object.fromEntries(OMEGA_PINNED.map((key) => [key, OMEGA_DEFAULT[key]])) });
+
+/**
  * What a list of SAVED SETTINGS written before ONE LOOK was stored lean against: CLASSIC, OMEGA as it came on 2026-12-11 (commit
  * db017243), kept only so that every such entry still loads with exactly the values it had (`store.ts` reads a list with no
  * `_sb` stamp against this). Not a look any more: nothing offers it.
