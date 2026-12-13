@@ -192,7 +192,7 @@ D.OPENING.late = Infinity; // The opening is made at once here, but where its ow
     assert.equal(far().length, 0, 'at zoom 47: no far light, no vault');
   }
 
-  // The web moves on a notch every 400th of a cycle (9 seconds of an hour's), and the far light after it: a little a frame, no tick.
+  // The web moves on a notch every 400th of a cycle (9 seconds of an hour's), and the far light after it: a little a frame, no tick. (At the widest view (zoom 1) the laid threads glide into the next set, speck by speck, so more cells move a frame, never a swap of most: under 0.4.)
   D.HOW.sparks = 0;
   for (const z of [1, 24]) {
     const s = sky(0.4, { cam: { x: 0.42, y: 0.24, z } });
@@ -213,7 +213,7 @@ D.OPENING.late = Infinity; // The opening is made at once here, but where its ow
       s.now += 100;
     }
     if (!process.env.DARKMATTER_OUT) console.log(`  the far light through two notches of the web, zoom ${z}: ${(worst * 100).toFixed(1)}% of it changes in the worst frame, ${(all * 100).toFixed(0)}% in all`);
-    assert.ok(worst < 0.1 && all > 0.1, `zoom ${z}: the far light goes on with the web a little a frame (${(worst * 100).toFixed(1)}% in the worst)`);
+    assert.ok(worst < (z === 1 ? 0.4 : 0.1) && all > 0.1, `zoom ${z}: the far light goes on with the web a little a frame (${(worst * 100).toFixed(1)}% in the worst)`);
   }
   D.HOW.sparks = real.sparks;
 

@@ -135,6 +135,12 @@ const next = events0.filter((e) => e.at > S);
     const planet = g.systems[e.system].planets[e.planet];
     const body = e.planet >= 0 && planet.gone !== true ? U.placeOnOrbit(planet, g.t, { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
     const at = { x: c.x + body.x, y: c.y + body.y, z: c.z + body.z };
+    // (V4c: a SPIKE's comet is aimed at its moon, so its mark is on that moon.)
+    const moon = e.kind === 'spike' && e.planet >= 0 && planet.gone !== true ? planet.moons[e.moon] : undefined;
+    if (moon !== undefined) {
+      const m = U.placeOnOrbit(moon, g.t, { x: 0, y: 0, z: 0 });
+      [at.x, at.y, at.z] = [at.x + m.x, at.y + m.y, at.z + m.z];
+    }
     const camera = { ...U.newCamera(), x: at.x, y: at.y + 2, z: at.z - 40 };
     U.aimCamera(camera);
     const [p, q] = [U.project(camera, m.x, m.y, m.z, W, H, { sx: 0, sy: 0, depth: 0 }), U.project(camera, at.x, at.y, at.z, W, H, { sx: 0, sy: 0, depth: 0 })];

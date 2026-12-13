@@ -4,10 +4,12 @@
  *
  * One flight through a spiral galaxy as the site draws it at GRID 4 (480 x 270 cells), in plain node (no browser, no server),
  * through the engine's own TypeScript: from a lone sun's distance at 1.4 radii, in to the rim, to a gap between arms, into an
- * arm's rich stretch, and on to the heart's court. Every second it prints what the sky holds where the camera is: lit far stars
- * in view, wisps, clouds, suns near and in view, the place words and the picture's time. It passes when each count differs by at
- * least 3 times between its richest and poorest stop, no count jumps by more than a tenth of its range in one picture, and the
- * 95th picture is under 25 ms at every stop. A layer not switched on in this tree is said so and not judged.
+ * arm's rich stretch, and on to the heart's court. Every second it prints what the sky holds where the camera is, and the place
+ * words and the picture's time. Richness is counted over the whole sky, never only the way you happen to face: lit far stars,
+ * places holding a wisp, and clouds and suns within 0.3 of the radius. It passes when each differs by at least 3 times between
+ * its richest and poorest stop; an arm holds more of each than a gap; NOTHING POPS (each wisp and cloud is followed
+ * from one picture to the next: none comes or goes all at once, the screen's edge apart, and the same suns are shown all along);
+ * and the 95th picture is under 25 ms at every stop. A layer not switched on in this tree is said so and not judged.
  *
  *   node scripts/drive-omega-sky.cjs [strip.png]      (default: Temp/omega-sky-flight.png)
  *   --age 0..1      the cycle's stage (default 0: young)
@@ -86,7 +88,10 @@ const on = (r, a) => [r * R * Math.cos(a), r * R * Math.sin(a)];
 const angles = Array.from({ length: 360 }, (_, n) => (n * Math.PI) / 180);
 const around = (a) => [-6, -3, 0, 3, 6].reduce((t, d) => t + gasAt(...on(0.55, a + (d * Math.PI) / 180)), 0);
 const rich = angles.reduce((best, a) => (around(a) > around(best) ? a : best), 0);
-const thin = angles.filter((a) => Math.abs(Math.atan2(Math.sin(a - rich), Math.cos(a - rich))) < 1.6).reduce((best, a) => (around(a) < around(best) ? a : best), rich + 0.8);
+// The gap is where the wisps see least: the gas and the great clouds' light round a point, as they read them (`nearGas`).
+const W = from('starfieldplus/wisps');
+const seenGas = W.nearGas((x, y, z) => field.at(x, y, z, scratch).gas + 0.5 * N.cloudLightAt(portrait.clouds, x, y, z));
+const thin = angles.filter((a) => Math.abs(Math.atan2(Math.sin(a - rich), Math.cos(a - rich))) < 1.6).reduce((best, a) => (seenGas(on(0.6, a)[0], 0, on(0.6, a)[1]) < seenGas(on(0.6, best)[0], 0, on(0.6, best)[1]) ? a : best), rich + 0.8);
 const STOPS = [
   { name: 'FAR OUT', at: on(1.4, thin) },
   { name: 'THE RIM', at: on(1.0, thin) },
@@ -107,6 +112,7 @@ const project = (dx, dy, dz) => {
   return x >= 0 && x < w && y >= 0 && y < h;
 };
 const pixels = new Uint32Array(w * h);
+const EVERY_CLOUD = portrait.clouds.concat(portrait.moreClouds?.() ?? []);
 // The clouds on screen: of the galaxy's own list at this age and dial, those whose round reaches into the view. (Not
 // CLOUDS_DREW.clouds: that is the clouds worked out in one picture, and a picture that keeps the last gas works out none.)
 function cloudsOnScreen() {
@@ -122,6 +128,8 @@ function cloudsOnScreen() {
   }
   return seen;
 }
+// The clouds round you (within 0.3 of the radius, as the suns are counted): what a place holds, whatever you face.
+const cloudsNear = (x, z) => N.cloudsAt(portrait.clouds, 1, 1, SD.cloudsFactor(SKY_DIAL), portrait.moreClouds).filter((c) => Math.hypot(c.x - x, c.y, c.z - z) < 0.3 * R).length;
 function picture(x, z, yaw) {
   camera.x = x;
   camera.y = 0;
@@ -136,31 +144,69 @@ function picture(x, z, yaw) {
   ST.starfieldplusEngine.render(sky, laid, pixels, palette, env);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   let stars = 0;
-  if (sky.sky !== null) {
-    for (let n = 0; n < sky.stars.length / 3; n += 1) if (SKY.lightOf(sky.sky, n) > 0.05 && project(sky.stars[n * 3], sky.stars[n * 3 + 1], sky.stars[n * 3 + 2])) stars += 1;
-  }
+  if (sky.sky !== null) for (let n = 0; n < sky.stars.length / 3; n += 1) if (SKY.lightOf(sky.sky, n) > 0.05) stars += 1;
   const count = Math.round(laid.systems);
   let suns = 0;
   for (let k = 0; k < sky.systems.length; k += 1) {
     if (k >= count && sky.sb.pins[k] !== 1) continue;
     const s = sky.systems[k];
-    const [dx, dy, dz] = [s.x - x, s.y, s.z - z];
-    if (Math.hypot(dx, dy, dz) < 0.3 * R && project(dx, dy, dz)) suns += 1;
+    if (Math.hypot(s.x - x, s.y, s.z - z) < 0.3 * R) suns += 1;
   }
-  return { ms, stars, suns, clouds: cloudsOnScreen(), wisps: N.WISPS_DREW?.wisps ?? null, words: F.placeWords(field, x, 0, z, F.sunsNear(sky.systems, x, 0, z)) };
+  // Each wisp and cloud as this picture has it, for the next one to be held against. (A cloud's middle: on the screen or not.)
+  const wisps = { light: N.WISP_EACH.light.slice(), edge: N.WISP_EACH.edge.slice() };
+  const clouds = new Map(N.cloudsShown().map((p) => [p.cloud.lobes, p.show]));
+  const middles = new Set();
+  for (const c of EVERY_CLOUD) if (project(c.x - x, c.y, c.z - z)) middles.add(c.lobes);
+  return { ms, stars, suns, count, clouds: cloudsNear(x, z), onScreen: cloudsOnScreen(), wisps: N.WISPS_DREW.held, each: { wisps, clouds, middles }, words: F.placeWords(field, x, 0, z, F.sunsNear(sky.systems, x, 0, z)) };
+}
+
+/* ------------------------------------------------------------------ what pops */
+/** The least light a wisp must add to the screen for its coming or going to be seen (in dots of white on black). */
+const SEEN = 15;
+/** How much of a cloud may come or go in one picture. */
+const STEP = 0.25;
+/** The wisps and clouds that came or went all at once between two pictures. */
+function pops(a, b) {
+  const found = [];
+  for (let i = 0; i < a.wisps.light.length; i += 1) {
+    const [big, small] = [Math.max(a.wisps.light[i], b.wisps.light[i]), Math.min(a.wisps.light[i], b.wisps.light[i])];
+    if (big >= SEEN && small < big * 0.2 && a.wisps.edge[i] === 0 && b.wisps.edge[i] === 0) found.push(`wisp ${i} ${Math.round(a.wisps.light[i])} to ${Math.round(b.wisps.light[i])}`);
+  }
+  for (const key of new Set([...a.clouds.keys(), ...b.clouds.keys()])) {
+    const [was, now] = [a.clouds.get(key), b.clouds.get(key)];
+    // (One in neither picture's list on one side is off the screen, unless its middle is on it both times.)
+    if ((was === undefined || now === undefined) && !(a.middles.has(key) && b.middles.has(key))) continue;
+    if (Math.abs((now ?? 0) - (was ?? 0)) > STEP) found.push(`cloud ${(was ?? 0).toFixed(2)} to ${(now ?? 0).toFixed(2)}`);
+  }
+  return found;
 }
 
 /* ------------------------------------------------------------------ the flight */
 const frames = [];
+let before = null;
+const flown = (m) => {
+  const found = before === null ? [] : pops(before, m.each);
+  before = m.each;
+  delete m.each;
+  return found;
+};
 const shots = [];
-const shot = (label, m) => shots.push({ label: `${label}: ${m.stars} stars, ${m.wisps ?? '-'} wisps, ${m.clouds} clouds, ${m.suns} suns`, pixels: pixels.slice() });
+const shot = (label, m) => shots.push({ label: `${label}: ${m.stars} stars, ${m.wisps ?? '-'} wisps, ${m.clouds} clouds near, ${m.suns} suns`, pixels: pixels.slice() });
 const yawTo = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
 let yaw = yawTo(STOPS[0].at, STOPS[1].at);
-for (let k = 0; k < 3 * FPS; k += 1) picture(...STOPS[0].at, yaw);
+for (let k = 0; k < 3 * FPS; k += 1) flown(picture(...STOPS[0].at, yaw));
 STOPS.forEach((stop, i) => {
   const next = STOPS[i + 1];
+  // At a stop you turn to the heart over the first second, so every stop's picture looks the same way through the galaxy (an
+  // arm seen outward, past its own dust, is black however much it holds; what it holds is counted round you, not by the view).
+  const arrived = yaw;
+  const inward = yawTo(stop.at, [0, 0]);
+  const swing = Math.atan2(Math.sin(inward - arrived), Math.cos(inward - arrived));
   for (let k = 0; k < HOLD * FPS; k += 1) {
+    const share = Math.min(1, (k + 1) / FPS);
+    yaw = arrived + swing * share * share * (3 - 2 * share);
     const m = picture(...stop.at, yaw);
+    m.pops = flown(m);
     frames.push({ ...m, stop: i, held: k >= FPS });
     if (k === HOLD * FPS - 1) shot(stop.name, m);
   }
@@ -174,6 +220,7 @@ STOPS.forEach((stop, i) => {
     // Turned toward the way over the first second.
     yaw = start + turn * Math.min(1, k / FPS);
     const m = picture(stop.at[0] + (next.at[0] - stop.at[0]) * eased, stop.at[1] + (next.at[1] - stop.at[1]) * eased, yaw);
+    m.pops = flown(m);
     frames.push({ ...m, stop: null, held: false });
     if (k === Math.floor((LEG * FPS) / 2)) shot(`TO ${next.name}`, m);
   }
@@ -183,7 +230,7 @@ STOPS.forEach((stop, i) => {
 console.log(`galaxy ${seed} (spiral, radius ${Math.round(R)}), age ${AGE}, SKY ${SKY_DIAL}, ${frames.length} pictures at ${FPS} a second`);
 for (let k = 0; k < frames.length; k += FPS) {
   const m = frames[k];
-  console.log(`  ${String(k / FPS).padStart(3)} s  stars ${String(m.stars).padStart(5)}  wisps ${String(m.wisps ?? '-').padStart(3)}  clouds ${String(m.clouds).padStart(3)}  suns ${String(m.suns).padStart(3)}  ${m.ms.toFixed(1).padStart(5)} ms  ${[].concat(m.words).join(' / ')}`);
+  console.log(`  ${String(k / FPS).padStart(3)} s  stars ${String(m.stars).padStart(5)}  wisps ${String(m.wisps ?? '-').padStart(3)}  clouds ${String(m.clouds).padStart(3)} near (${m.onScreen} on screen)  suns ${String(m.suns).padStart(3)}  ${m.ms.toFixed(1).padStart(5)} ms  ${[].concat(m.words).join(' / ')}`);
 }
 let failed = 0;
 const must = (ok, what) => {
@@ -191,20 +238,25 @@ const must = (ok, what) => {
   if (!ok) failed += 1;
 };
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+const NAMES = { stars: 'lit far stars', wisps: 'places holding a wisp', clouds: 'clouds near', suns: 'suns near' };
 for (const key of ['stars', 'wisps', 'clouds', 'suns']) {
-  if (frames[0][key] === null) {
-    console.log(`not  ${key}: not switched on in this tree, not judged`);
-    continue;
-  }
   const stops = STOPS.map((_, i) => mean(frames.filter((f) => f.stop === i && f.held).map((f) => f[key])));
   const [most, least] = [Math.max(...stops), Math.min(...stops)];
-  must(most > 0 && most >= 3 * Math.max(1, least), `${key}: the richest stop has 3 times the poorest (${STOPS.map((s, i) => `${s.name} ${Math.round(stops[i])}`).join(', ')})`);
-  const top = Math.max(...frames.map((f) => f[key]));
-  let jump = 0;
-  for (let k = 1; k < frames.length; k += 1) jump = Math.max(jump, Math.abs(frames[k][key] - frames[k - 1][key]));
-  // (A tenth of its range, or one thing: a count of a few cannot step by less than one.)
-  must(jump <= Math.max(1, top / 10), `${key}: no jump over a tenth in one picture (most ${jump} of ${top})`);
+  must(most > 0 && most >= 3 * Math.max(1, least), `${NAMES[key]}: the richest stop has 3 times the poorest (${STOPS.map((s, i) => `${s.name} ${Math.round(stops[i])}`).join(', ')})`);
+  const at = (name) => stops[STOPS.findIndex((s) => s.name === name)];
+  must(at('AN ARM') > at('A GAP'), `${NAMES[key]}: more in an arm than in a gap (${Math.round(at('AN ARM'))} to ${Math.round(at('A GAP'))})`);
 }
+const popped = frames.flatMap((f, k) => (f.pops ?? []).map((what) => `picture ${k}: ${what}`));
+for (const kind of ['wisp', 'cloud']) {
+  const these = popped.filter((p) => p.includes(`: ${kind} `));
+  must(these.length === 0, `no ${kind} pops in or out (${these.length}${these.length > 0 ? `: ${these.slice(0, 4).join('; ')}` : ''})`);
+}
+const shown = [...new Set(frames.map((f) => f.count))];
+must(shown.length === 1, `the same suns all the flight, so none pops (${shown.join(', ')} shown)`);
+let jump = 0;
+for (let k = 1; k < frames.length; k += 1) jump = Math.max(jump, Math.abs(frames[k].stars - frames[k - 1].stars));
+const top = Math.max(...frames.map((f) => f.stars));
+must(jump <= top / 10, `lit far stars: no jump over a tenth in one picture (most ${jump} of ${top})`);
 STOPS.forEach((stop, i) => {
   const times = frames.filter((f) => f.stop === i).map((f) => f.ms).sort((a, b) => a - b);
   const p95 = times[Math.floor(times.length * 0.95)];

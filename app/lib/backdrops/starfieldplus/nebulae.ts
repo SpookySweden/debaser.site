@@ -87,6 +87,8 @@ export type CloudLook = {
   flow?: { wake: Wake; moving: boolean } | null;
   /** The governor's share of `MOST_SAMPLES` (`skydial.ts` `shedOf`); omit for all. */
   samples?: number;
+  /** LIVING SKY: a cloud the samples have no room for goes out, and comes back, over `CLOUD_FADE` seconds, not in one picture (OMEGA's). */
+  fade?: boolean;
 };
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
@@ -486,7 +488,7 @@ function goOn(room: number): boolean {
   allowed = room;
   while (making.cloud < making.placed.length) {
     const p = making.placed[making.cloud];
-    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain * (p.cloud.strength ?? 1), held, far, making.row);
+    making.row = layCloud(table, p.step === GRID ? fineGas : broadGas, p, w, h, camera.focal, camera, look, gain * (p.cloud.strength ?? 1) * p.show, held, far, making.row);
     if (making.row < 0) making.cloud += 1;
     if (making.row >= 0 || (looked >= allowed && making.cloud < making.placed.length)) {
       making.spent += looked;
@@ -508,8 +510,18 @@ function goOn(room: number): boolean {
   return true;
 }
 
-type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number };
+type Placed = { cloud: Cloud; right: number; up: number; ahead: number; away: number; x0: number; x1: number; y0: number; y1: number; wide: number; step: number; bend: number; show: number };
 const placed: Placed[] = [];
+
+/** How long a cloud takes to go out or come in when the samples run out or come free (seconds), and how much bigger another must be to take its room. */
+const CLOUD_FADE = 1.5;
+const HOLD = 1.25;
+/** How much of each cloud is shown (0 to 1; by its lobes, which every copy of it shares), which had room last, and where and when that was. */
+const SHOWN = new WeakMap<object, number>();
+const ROOM = new WeakSet<object>();
+const shownAt = { clock: 0, x: 0, y: 0, z: 0 };
+/** The clouds the last picture had on the screen, and how much of each (`show`): read by the flight's meter. */
+export const cloudsShown = (): ReadonlyArray<{ readonly cloud: Cloud; readonly show: number; readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number }> => placed;
 
 /** From which cell to which a ball is on the screen, one way across: `side` cells off its line, `ahead` in front; null: not at all. */
 function spanOf(side: number, ahead: number, reach: number, focal: number, size: number): [number, number] | null {
@@ -633,10 +645,17 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     // Its size, whole: what is off the screen's edges counted too.
     const wide = away <= cloud.reach ? Infinity : (cloud.reach * focal) / away;
     if (wide < 1.5) continue;
-    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend });
+    placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend, show: 1 });
   }
-  // The galaxy's own first, so turning the SKY dial up never takes one away; then the biggest.
-  placed.sort((a, b) => Number(a.cloud.extra === true) - Number(b.cloud.extra === true) || b.wide - a.wide);
+  // The galaxy's own first, so turning the SKY dial up never takes one away; then the biggest (with a fade, one that had room
+  // keeps it till another is well bigger, so two of a size do not take it from each other picture by picture).
+  const fade = look.fade === true;
+  const size_ = (p: Placed): number => p.wide * (fade && ROOM.has(p.cloud.lobes) ? HOLD : 1);
+  placed.sort((a, b) => Number(a.cloud.extra === true) - Number(b.cloud.extra === true) || size_(b) - size_(a));
+  // What there is to fade from: the picture just before. None for a still picture, after a gap, or where the camera has jumped.
+  const dt = look.clock - shownAt.clock;
+  const onward = fade && dt > 0 && dt < 0.5 && Math.hypot(camera.x - shownAt.x, camera.y - shownAt.y, camera.z - shownAt.z) < look.radius * 0.05;
+  if (fade) Object.assign(shownAt, { clock: look.clock, x: camera.x, y: camera.y, z: camera.z });
   const most = MOST_SAMPLES * (look.samples ?? 1);
   let spent = 0;
   let kept = 0;
@@ -647,8 +666,17 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     // (Counted as it is laid: every column and row its span touches, its edges' too.)
     const span = (from: number, to: number, size: number) => Math.max(0, Math.ceil(Math.min(size, to) / p.step) - Math.floor(Math.max(0, from) / p.step) + 1);
     const cost = span(p.x0, p.x1, w) * span(p.y0, p.y1, h);
-    if (spent + cost > most) continue;
-    spent += cost;
+    const room = spent + cost <= most;
+    if (room) spent += cost;
+    if (fade) {
+      const was = onward ? SHOWN.get(p.cloud.lobes) : undefined;
+      p.show = was === undefined ? Number(room) : room ? Math.min(1, was + dt / CLOUD_FADE) : Math.max(0, was - dt / CLOUD_FADE);
+      SHOWN.set(p.cloud.lobes, p.show);
+      if (room) ROOM.add(p.cloud.lobes);
+      else ROOM.delete(p.cloud.lobes);
+    } else p.show = Number(room);
+    // (One with no room that is still going out is drawn over the samples for that moment.)
+    if (p.show <= 0) continue;
     placed[kept] = p;
     kept += 1;
   }
@@ -675,7 +703,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     }
   }
   blit(pixels, w, h, look.ground, moved === 'moved');
-  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain));
+  for (const p of placed) if (p.cloud.stars.length > 0 && p.bend === 0) drawNewborn(pixels, w, h, camera, p, look, held * (1 - stain) * p.show);
 }
 
 /** One cloud's gas laid over what is there so far, from its row `start` on (-1: its first); -1: all of it; else the row to go on from, there being no more room in this picture. */
@@ -1377,8 +1405,12 @@ export function wispInk(clouds: readonly Cloud[], x: number, y: number, z: numbe
   return look.colours === 'white' ? dye(look.palette, 'ash') : look.colours === 'warm' ? dye(look.palette, 'coral') : dye(look.palette, 'orchid');
 }
 
-/** What the near wisps drew last: how many, and the samples worked out (never over `NEAR.mostSamples`: the wisps' own cap). */
-export const WISPS_DREW = { wisps: 0, samples: 0, cells: 0 };
+/** What the near wisps drew last: how many, and the samples worked out (`NEAR.mostSamples`, but for a few read coarse over it). */
+export const WISPS_DREW = { wisps: 0, samples: 0, cells: 0, held: 0 };
+/** And each of them (by its place): the light it adds to the screen (1: one dot of white on black), and whether it reaches the edge. */
+export const WISP_EACH = { light: new Float32Array(NEAR.most), edge: new Uint8Array(NEAR.most) };
+/** The light under which a wisp's ink is still coming up from the ground. */
+const FIRST_LIGHT = 0.05;
 const wispLobes = new Float32Array(NEAR.lobes * 4);
 const seenWisp = new Float64Array(NEAR.lobes * 4);
 
@@ -1393,10 +1425,10 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
   const { focal, rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
   let [drawn, worked, cells] = [0, 0, 0];
   const stir = look.clock * 0.01;
+  WISP_EACH.light.fill(0);
   for (let i = 0; i < wisps.count; i += 1) {
     const wisp = wisps.list[i];
     if (wisp.light <= 0.0005 || wisp.ink === 0) continue;
-    if (worked >= NEAR.mostSamples) break;
     const cx = wisp.x - camera.x;
     const cy = wisp.y - camera.y;
     const cz = wisp.z - camera.z;
@@ -1424,18 +1456,24 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
       y0 = Math.min(y0, sy - sr);
       y1 = Math.max(y1, sy + sr);
     }
-    // Every `step` cells; a wisp so near its box would overrun what is left of the samples is read coarser (it is soft), up to 4.
+    // Every `step` cells; a wisp so near its box would overrun what is left of the samples is read coarser (it is soft), up to 8.
+    // Never left out, though it still overruns: the stepper holds the cap by fading wisps, and one skipped for a picture blinks.
     let step = NEAR.step;
     const box = (s: number): number => (Math.min(Math.ceil(w / s) - 1, Math.floor(x1 / s)) - Math.max(0, Math.floor(x0 / s)) + 1) * (Math.min(Math.ceil(h / s) - 1, Math.floor(y1 / s)) - Math.max(0, Math.floor(y0 / s)) + 1);
-    while (step < 4 && worked + box(step) > NEAR.mostSamples) step *= 2;
+    while (step < 8 && worked + box(step) > NEAR.mostSamples) step *= 2;
     const i0 = Math.max(0, Math.floor(x0 / step));
     const i1 = Math.min(Math.ceil(w / step) - 1, Math.floor(x1 / step));
     const j0 = Math.max(0, Math.floor(y0 / step));
     const j1 = Math.min(Math.ceil(h / step) - 1, Math.floor(y1 / step));
     if (i1 < i0 || j1 < j0) continue;
-    if (worked + (i1 - i0 + 1) * (j1 - j0 + 1) > NEAR.mostSamples) continue;
     drawn += 1;
-    const ink = mix(look.ground, wisp.ink, 0.3 + wisp.light);
+    // Its ink comes up from the empty sky's colour as its light does: the dither's first dots come all at once, so they come unseen.
+    const bright = (0.3 + wisp.light) * smooth(0, FIRST_LIGHT, wisp.light);
+    const ink = mix(look.ground, wisp.ink, bright);
+    const inkSum = (ink & 255) + ((ink >>> 8) & 255) + ((ink >>> 16) & 255);
+    const groundSum = (look.ground & 255) + ((look.ground >>> 8) & 255) + ((look.ground >>> 16) & 255);
+    let added = 0;
+    WISP_EACH.edge[i] = Number(x0 < 1 || y0 < 1 || x1 > w - 1 || y1 > h - 1);
     // Its own place in the noise, so no two are alike; the noise stands still on it.
     const ox = (i * 0.137) % 1;
     const oy = (i * 0.291) % 1;
@@ -1483,14 +1521,18 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
             if (cover <= DITHER[(x & 7) | ((y & 7) << 3)]) continue;
             const at = y * w + x;
             const was = pixels[at];
-            if (was !== 0 && (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255) >= (ink & 255) + ((ink >>> 8) & 255) + ((ink >>> 16) & 255)) continue;
+            const under = (was & 255) + ((was >>> 8) & 255) + ((was >>> 16) & 255);
+            if (was !== 0 && under >= inkSum) continue;
             pixels[at] = ink;
             cells += 1;
+            added += inkSum - (was === 0 ? groundSum : under);
           }
         }
       }
     }
+    WISP_EACH.light[i] = added / 765;
   }
+  WISPS_DREW.held = wisps.held;
   WISPS_DREW.wisps = drawn;
   WISPS_DREW.samples = worked;
   WISPS_DREW.cells = cells;

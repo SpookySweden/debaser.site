@@ -112,7 +112,7 @@ for (let i = 0; i < m.n && line === null; i += 7) {
   if (state.rails.matterIn[i] === 1) continue;
   line = S.galaxyLine(state, i);
 }
-ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (IN A VOID|ON A THREAD|IN A KNOT) · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+$/.test(line), `hover words: ${line}`);
+ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?$/.test(line), `hover words: ${line}`);
 
 // 7. the cap on behaviour: a tight cap, a view crowded enough, and no more shaped cells than the cap lets
 {
