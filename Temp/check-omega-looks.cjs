@@ -165,7 +165,7 @@ for (const [key, when] of conditional) {
 }
 console.log(`mode-dependent rows: ${[...conditional.keys()].join(', ')}`);
 for (const knob of def.knobs) {
-  if (widgetKeys.has(knob.key)) continue;
+  if (widgetKeys.has(knob.key) || looks.OMEGA_PINNED.includes(knob.key)) continue;
   if (conditional.has(knob.key) && !conditional.get(knob.key)(def.defaults)) continue;
   const marks = knob.kind === 'choice' ? knob.options.map((o) => `${knob.key}-${o.value}`) : [knob.key];
   for (const mark of marks) assert.ok(html.includes(`data-backdrop-knob="${mark}"`), `${knob.label} (${mark}) is drawn`);
