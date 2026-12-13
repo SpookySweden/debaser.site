@@ -67,22 +67,26 @@ const cam = (x, y, z) => ({ x, y, z, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, f
   assert.deepEqual(lit(w), r, 'and RICH again is the same set');
   // A place once asked for stays asked for all the way up.
   for (let p = 48; p < 144; p += 1) for (let i = 0; i < 144; i += 1) assert.ok(!WI.placeIn(i, p, 144) || WI.placeIn(i, p + 1, 144), `place ${i} drops out between ${p} and ${p + 1}`);
-  // A big screen, where the samples run out: RICH still keeps every wisp of 50, and those turned down fade even with no room.
+  // A big screen in thick gas, where the 96 alone spend the samples: RICH still keeps every wisp of 50, and those turned down
+  // fade even with no room for them.
   {
-    const big = (w, places) => {
-      for (let k = 0; k < 30; k += 1) step(w, places, { width: W, height: H });
-      return w;
-    };
-    const [mid, rich] = [big(WI.makeWisps(1998, 144), 96), big(WI.makeWisps(1998, 144), 144)];
-    assert.ok(rich.samples > WI.WISPS.mostSamples * 0.95, `the samples do run out here (${rich.samples})`);
+    const thick = { width: W, height: H, gasAt: () => 1 };
+    const big = (places) => settle(WI.makeWisps(1998, 144), places, thick);
+    const [mid, rich] = [big(96), big(144)];
+    assert.ok(mid.samples > WI.WISPS.mostSamples * 0.95, `the 96 alone spend the samples here (${mid.samples})`);
     assert.ok([...lit(mid)].every((i) => lit(rich).has(i)), 'RICH keeps every one of 50 when there is not room for all');
+    const counts = [lit(mid).size, lit(rich).size];
     let drop = 0;
+    let full = 0;
     for (let k = 0; k < 20; k += 1) {
       const before = rich.list.map((x) => x.light);
-      step(rich, 48, { width: W, height: H });
-      rich.list.forEach((x, i) => (drop = WI.placeIn(i, 48, 144) ? drop : Math.max(drop, before[i] - x.light)));
+      // (A `most` under the 96: the places are all taken before a turned-down one is reached, so it has no room for certain.)
+      step(rich, 96, { ...thick, most: 20 });
+      full = Math.max(full, rich.fading);
+      rich.list.forEach((x, i) => (drop = WI.placeIn(i, 96, 144) ? drop : Math.max(drop, before[i] - x.light)));
     }
-    assert.ok(drop > 0 && drop <= pace * 1.5, `those turned down fade, room or none (at most ${drop.toFixed(3)} a step)`);
+    facts.push(`thick gas on a big screen: ${counts[0]} lit at 50, ${counts[1]} at RICH; turned down with no room, ${full} still fading`);
+    assert.ok(full > 0 && drop > 0 && drop <= pace * 1.5, `those turned down fade, room or none (at most ${drop.toFixed(3)} a step)`);
   }
   // The governor's share.
   const half = lit(settle(WI.makeWisps(1998, 144), 96, { gasAt: () => 1, share: 0.5 }));
@@ -113,6 +117,7 @@ const clouds = world.portrait.clouds;
   assert.deepEqual(r.slice(0, n), [...clouds], 'RICH keeps every one of its own untouched');
   const [down, up] = [where(at(0.8)), where(at(1.15))];
   assert.ok(where(s).every((p) => down.includes(p)) && up.every((p) => where(r).includes(p)), 'each set inside the next');
+  assert.ok(Math.abs(at(1.15).length - n * 1.15) <= 1.5, `half way up, half of the extra ones (${at(1.15).length} of ${n})`);
   const edge = at((n - 2.5) / n);
   const last = edge[edge.length - 1];
   const same = clouds.find((c) => c.x === last.x && c.z === last.z);
