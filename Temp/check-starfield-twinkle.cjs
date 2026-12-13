@@ -11,8 +11,8 @@
  *   6. the mean is 1: per star over 1,200 s, and over 10,000 stars at each of 20 moments, at gas 1 and 0.4;
  *   7. odd inputs: NaN / +-Infinity gas, time; hashes negative, fractional, NaN, huge: a finite number, 1 where there is no gas or
  *      no time; no NaN at gas 0 or at a gas of 1e-300;
- *   8. nothing allocated per call: no typed array built over 300,000 calls, and the heap does not grow by more than 8 MB over
- *      3,000,000 calls; the same input twice gives the same answer; no clock, no random in the source;
+ *   8. nothing allocated per call: no typed array built over 300,000 calls, and over 3,000,000 calls the heap grows by under 8 MB
+ *      and the heap is cleaned up at most 8 times (the sampling itself makes a few; a per-call allocation makes dozens); the same input twice gives the same answer; no clock, no random in the source;
  *   9. speed: ns per call over 10,000 stars is printed; a very loose ceiling (2,000 ns) only catches something gone badly wrong.
  * TWINKLE_SRC names another source (Temp/starfield/mutate-twinkle.cjs's plants). Run: node Temp/check-starfield-twinkle.cjs
  */
@@ -196,9 +196,19 @@ const fmt = (x) => x.toFixed(4);
   if (typeof globalThis.gc === 'function') globalThis.gc();
   const h0 = process.memoryUsage().heapUsed;
   let sink = 0;
-  for (let i = 0; i < 3_000_000; i += 1) sink += twinkleOf(0.3 + (i % 7) * 0.1, i, i * 0.016);
+  let collections = 0;
+  let last = process.memoryUsage().heapUsed;
+  for (let i = 0; i < 3_000_000; i += 1) {
+    sink += twinkleOf(0.3 + (i % 7) * 0.1, i, i * 0.016);
+    if (i % 2000 === 0) {
+      const now = process.memoryUsage().heapUsed;
+      if (now < last - 262144) collections += 1; // the heap shrank: the collector ran
+      last = now;
+    }
+  }
   const grown = (process.memoryUsage().heapUsed - h0) / 1048576;
   assert.ok(grown < 8, `the heap grew ${grown.toFixed(1)} MB over 3,000,000 calls (limit 8; sink ${sink > 0})`);
+  assert.ok(collections <= 8, `the heap was cleaned up ${collections} times over 3,000,000 calls (a call that builds nothing makes none)`);
   for (let i = 0; i < 1000; i += 1) assert.ok(Object.is(twinkleOf(0.6, i, i * 0.3), twinkleOf(0.6, i, i * 0.3)), 'same input, same answer');
 }
 
