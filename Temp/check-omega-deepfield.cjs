@@ -359,6 +359,40 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
   console.log(`  tried ${tally.field} field and ${tally.companions} companion cells; ${picked.field + picked.companions} picked`);
 }
 
+/* ---- 9. the web read again a slice a picture: nothing of it changes until the last, then it is what a whole reading gives. */
+{
+  const n = 9000;
+  const dots = (shift) => ({ n, x: Float32Array.from({ length: n }, (_, i) => (((i * 0.6180339887) % 1) ** 2 + shift) % 1), y: Float32Array.from({ length: n }, (_, i) => ((i * 0.3819660113) % 1) * 0.5), gone: new Uint8Array(n), colour: (i) => (i % 3 === 0 ? palette.white : palette['deep-red']) });
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const whole = (key, of) => {
+    const web = D.newWeb();
+    D.readWeb(web, key, of);
+    return web;
+  };
+  const web = D.newWeb();
+  D.readWeb(web, 'a', dots(0));
+  must(web.key === 'a', '9. the first reading is whole');
+  for (const [key, shift] of [['b', 0.3], ['c', 0.55]]) {
+    const [was, rich, ink] = [web.key, web.rich.slice(), web.ink.slice()];
+    const next = dots(shift);
+    let asked = 0;
+    const counting = { ...next, colour: (i) => ((asked += 1), next.colour(i)) };
+    let [calls, most, early] = [0, 0, 0];
+    while (web.key === was && calls < 100) {
+      const before = asked;
+      D.readWeb(web, key, counting);
+      calls += 1;
+      most = Math.max(most, asked - before);
+      if (web.key === was && !(same(web.rich, rich) && same(web.ink, ink))) early += 1;
+    }
+    const full = whole(key, next);
+    must(calls > 3 && most <= D.READ.galaxies, `9. a slice a picture (${calls} pictures, at most ${most} galaxies in one)`);
+    must(early === 0, `9. the web is as it was until the last slice (${early} pictures changed it)`);
+    must(web.key === key && same(web.rich, full.rich) && same(web.ink, full.ink) && web.light === full.light, '9. then it is what a whole reading gives');
+    must(!same(full.rich, rich), '9. (and that is not what it was)');
+  }
+}
+
 /* ---- cost. */
 {
   const t0 = process.hrtime.bigint();

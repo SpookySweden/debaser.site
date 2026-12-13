@@ -69,7 +69,14 @@ const { D, L, S, state, palette } = hooked;
 const web = D.newWeb();
 const read = (key) => D.readWeb(web, key, { n: state.cycle.matter.n, x: state.rails.matterX, y: state.rails.matterY, gone: state.rails.matterIn, colour: () => palette.white });
 read('a');
-console.log('dots', state.cycle.matter.n, 'readWeb (every 18 s)', ms((k) => read('k' + k), 60).toFixed(3), 'ms');
+// The reading is a slice a call now: the mean of a call, and the worst of them.
+let worst = 0;
+for (let k = 0; k < 600; k += 1) {
+  const t0 = process.hrtime.bigint();
+  read('w' + Math.floor(k / 20));
+  if (k > 300) worst = Math.max(worst, Number(process.hrtime.bigint() - t0) / 1e6);
+}
+console.log('dots', state.cycle.matter.n, 'readWeb, a call: mean', ms((k) => read('k' + Math.floor(k / 20)), 240).toFixed(3), 'worst', worst.toFixed(3), 'ms');
 const oldWeb = old.D.newWeb();
 old.D.readWeb(oldWeb, 'a', { n: state.cycle.matter.n, x: state.rails.matterX, y: state.rails.matterY, gone: state.rails.matterIn, colour: () => palette.white });
 const view = (z, cx, cy) => ({ s: Math.max(w, h / 0.5) * z, z, cx, cy });
