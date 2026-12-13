@@ -67,8 +67,8 @@ export type Meeting = {
 /** What the finder saw, beside the meetings: pairs that left reach with both live, pairs that could not fit. */
 export type Meetings = { meetings: readonly Meeting[]; flybys: number; unfit: number };
 
-const WEIGHT = [SURROUND.weights.dwarf, SURROUND.weights.spiral, SURROUND.weights.giant];
 const near = (d: number, span: number): number => (d > span / 2 ? d - span : d < -span / 2 ? d + span : d);
+const WEIGHT = [SURROUND.weights.dwarf, SURROUND.weights.spiral, SURROUND.weights.giant];
 
 type Open = { i: number; j: number; start: number; tally: Tally; place: number; major: boolean; fit: boolean };
 
@@ -102,24 +102,30 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
   const first = Math.ceil(GREAT.from * GREAT.steps);
   const last = Math.floor(GREAT.until * GREAT.steps);
 
-  // Pairs within reach, kept by the lower galaxy: `start[i]..start[i+1]` of `with`. Two of them, this step's and the last's.
+  // Pairs within reach, kept by the lower galaxy: `start[i]..start[i+1]` of `with` . Two of them, this step's and the
+  // last's; the pairs are found in any order first (`pairLo`, `pairHi`), then sorted by their lower galaxy.
   let capacity = 1 << 16;
+  let pairLo = new Int32Array(capacity);
+  let pairHi = new Int32Array(capacity);
   let curStart = new Int32Array(n + 1);
   let prevStart = new Int32Array(n + 1);
   let curWith = new Int32Array(capacity);
   let prevWith = new Int32Array(capacity);
-  let curDist = new Float64Array(capacity);
+  const fillAt = new Int32Array(n);
+  const stamp = new Int32Array(n);
+  let tick = 0;
   let havePrev = false;
 
-  // The grid: cells cut so a cell is never narrower than the comoving reach (at the widest, and at the smallest width a
-  // step has), a galaxy in `cellOf`, the cells' contents in one array in cell order.
+  // The grid: cells cut so a cell is never narrower than the comoving reach, the galaxies in one array in cell order
+  // (`sid`, with their places beside them in `sx`, `sy`, so a cell's galaxies are read side by side).
   const widest = widthMax(first, last);
   const mostCells = Math.max(1, Math.floor(W / (reachTrue / widest))) * Math.max(1, Math.floor(H / (reachTrue / widest)));
   const cellStart = new Int32Array(mostCells + 2);
   const cellOf = new Int32Array(n);
-  const inCell = new Int32Array(n);
+  const sid = new Int32Array(n);
+  const sx = new Float64Array(n);
+  const sy = new Float64Array(n);
 
-  const seen = new Int32Array(9);
   const open = new Map<number, Open>();
   const busy = new Uint8Array(n);
   const done: Meeting[] = [];
@@ -139,73 +145,109 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     const p = patchesAt(cycle, rails, f);
     const width = widthAt(f);
     const cellSize = reachTrue / width;
-    const gc = Math.max(1, Math.floor(W / cellSize));
-    const gr = Math.max(1, Math.floor(H / cellSize));
+    let gc = Math.max(1, Math.floor(W / cellSize));
+    let gr = Math.max(1, Math.floor(H / cellSize));
+    if (gc < 3 || gr < 3) {
+      gc = 1;
+      gr = 1;
+    }
     const cells = gc * gr;
+    const perX = gc / W;
+    const perY = gr / H;
     cellStart.fill(0, 0, cells + 2);
     for (let a = 0; a < n; a += 1) {
       if (p.gone[a] === 1) {
         cellOf[a] = -1;
         continue;
       }
-      const cx = Math.floor((((p.x[a] % W) + W) % W) / (W / gc)) % gc;
-      const cy = Math.floor((((p.y[a] % H) + H) % H) / (H / gr)) % gr;
+      // Positions are wrapped into [0, W) by `patchesAt` (a float32 that rounds up to W is the last cell's edge).
+      const cx = Math.min(gc - 1, Math.floor(p.x[a] * perX));
+      const cy = Math.min(gr - 1, Math.floor(p.y[a] * perY));
       const k = cx * gr + cy;
       cellOf[a] = k;
       cellStart[k + 2] += 1;
     }
     for (let k = 2; k < cells + 2; k += 1) cellStart[k] += cellStart[k - 1];
+    // cellStart[k]..cellStart[k+1] are cell k's galaxies, in index order.
     for (let a = 0; a < n; a += 1) {
       const k = cellOf[a];
-      if (k >= 0) inCell[cellStart[k + 1]++] = a;
+      if (k >= 0) {
+        const at = cellStart[k + 1]++;
+        sid[at] = a;
+        sx[at] = p.x[a];
+        sy[at] = p.y[a];
+      }
     }
-    // cellStart[k]..cellStart[k+1] now hold cell k's galaxies, in index order.
 
-    // This step's pairs within reach (j above i), found from each galaxy's nine cells.
+    // This step's pairs within reach: each cell with itself and with four of its eight neighbours (the other four see it).
+    // A grid under 3 cells across is one cell (every pair is tried: slow, and not met at the reaches in use).
     const limit = reachTrue;
+    const w2 = width * width;
+    const sure = limit * limit * (1 - 1e-9); // under this squared true distance a pair is surely in; over `unsure`, surely out;
+    const unsure = limit * limit * (1 + 1e-9); // between, the hypot decides (the count's own sum)
     const cutoff = cellSize * cellSize * 1.0000001; // the squared comoving reach, a hair over: the hypot below decides
+    const halfW = W / 2;
+    const halfH = H / 2;
     let used = 0;
-    for (let a = 0; a < n; a += 1) {
-      curStart[a] = used;
-      const k = cellOf[a];
-      if (k < 0) continue;
-      const bx = (k / gr) | 0;
-      const by = k - bx * gr;
-      const ax = p.x[a];
-      const ay = p.y[a];
-      let nine = 0;
-      for (let ox = -1; ox <= 1; ox += 1) {
-        const cx = (((bx + ox) % gc) + gc) % gc;
-        for (let oy = -1; oy <= 1; oy += 1) {
-          const cy = (((by + oy) % gr) + gr) % gr;
-          const c = cx * gr + cy;
-          // A grid under 3 across meets a cell twice: take each once.
-          let again = false;
-          for (let t = 0; t < nine; t += 1) if (seen[t] === c) again = true;
-          if (again) continue;
-          seen[nine++] = c;
-          for (let q = cellStart[c]; q < cellStart[c + 1]; q += 1) {
-            const b = inCell[q];
-            if (b <= a) continue;
-            const dx = near(p.x[b] - ax, W);
-            const dy = near(p.y[b] - ay, H);
-            if (dx * dx + dy * dy > cutoff) continue;
-            const d = Math.hypot(dx, dy) * width;
-            if (d > limit) continue;
-            if (used === capacity) {
-              capacity *= 2;
-              curWith = grown(curWith, capacity);
-              prevWith = grown(prevWith, capacity);
-              curDist = grown(curDist, capacity);
+    for (let cx = 0; cx < gc; cx += 1) {
+      for (let cy = 0; cy < gr; cy += 1) {
+        const c = cx * gr + cy;
+        const s0 = cellStart[c];
+        const s1 = cellStart[c + 1];
+        if (s0 === s1) continue;
+        for (let t = 0; t < 5; t += 1) {
+          let t0 = s0;
+          let t1 = s1;
+          if (t > 0) {
+            let nx = t === 1 ? cx : cx + 1;
+            if (nx === gc) nx = 0;
+            let ny = t === 1 ? cy + 1 : cy + t - 3;
+            if (ny === gr) ny = 0;
+            else if (ny < 0) ny = gr - 1;
+            const c2 = nx * gr + ny;
+            if (c2 === c) continue;
+            t0 = cellStart[c2];
+            t1 = cellStart[c2 + 1];
+          }
+          for (let q = s0; q < s1; q += 1) {
+            const ax = sx[q];
+            const ay = sy[q];
+            for (let r = t === 0 ? q + 1 : t0; r < t1; r += 1) {
+              let dx = sx[r] - ax;
+              dx = dx > halfW ? dx - W : dx < -halfW ? dx + W : dx;
+              let dy = sy[r] - ay;
+              dy = dy > halfH ? dy - H : dy < -halfH ? dy + H : dy;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > cutoff) continue;
+              const sd = d2 * w2;
+              if (sd > unsure) continue;
+              if (sd >= sure && Math.hypot(dx, dy) * width > limit) continue;
+              if (used === capacity) {
+                capacity *= 2;
+                pairLo = grown(pairLo, capacity);
+                pairHi = grown(pairHi, capacity);
+              }
+              const g1 = sid[q];
+              const g2 = sid[r];
+              pairLo[used] = g1 < g2 ? g1 : g2;
+              pairHi[used] = g1 < g2 ? g2 : g1;
+              used += 1;
             }
-            curWith[used] = b;
-            curDist[used] = d;
-            used += 1;
           }
         }
       }
     }
-    curStart[n] = used;
+
+    // Sorted by lower galaxy (a counting sort).
+    curStart.fill(0);
+    for (let q = 0; q < used; q += 1) curStart[pairLo[q] + 1] += 1;
+    for (let a = 0; a < n; a += 1) curStart[a + 1] += curStart[a];
+    if (curWith.length < used) curWith = new Int32Array(used * 2);
+    for (let a = 0; a < n; a += 1) fillAt[a] = curStart[a];
+    for (let q = 0; q < used; q += 1) {
+      const at = fillAt[pairLo[q]]++;
+      curWith[at] = pairHi[q];
+    }
 
     // Those that ended: left reach, or taken by a hole.
     for (const [key, m] of open) {
@@ -218,9 +260,13 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     if (havePrev) {
       const fresh: { a: number; b: number; d: number }[] = [];
       for (let a = 0; a < n; a += 1) {
+        // A galaxy already in a meeting can take none (and one busy now stays busy for the whole step): skip it and its pairs.
+        if (curStart[a] === curStart[a + 1] || busy[a] === 1) continue;
+        tick += 1;
+        for (let q = prevStart[a]; q < prevStart[a + 1]; q += 1) stamp[prevWith[q]] = tick;
         for (let q = curStart[a]; q < curStart[a + 1]; q += 1) {
           const b = curWith[q];
-          if (!isIn(prevStart, prevWith, a, b)) fresh.push({ a, b, d: curDist[q] });
+          if (stamp[b] !== tick && busy[b] === 0) fresh.push({ a, b, d: Math.hypot(near(p.x[b] - p.x[a], W), near(p.y[b] - p.y[a], H)) * width });
         }
       }
       fresh.sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b);
@@ -250,7 +296,6 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     [prevStart, curStart] = [curStart, prevStart];
     [prevWith, curWith] = [curWith, prevWith];
     havePrev = true;
-    // (curDist is read only within its own step.)
   }
   for (const m of open.values()) close(m, GREAT.until, true); // held to POINT B
   done.sort((a, b) => a.start - b.start || a.i - b.i || a.j - b.j);
@@ -283,7 +328,7 @@ function isIn(start: Int32Array, list: Int32Array, a: number, b: number): boolea
  */
 export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.keep): readonly Meeting[] {
   if (policy === 'all') return meetings;
-  const luck = (m: Meeting): number => hash(m.i, m.j, Math.round(m.start * 1e6), 71);
+  const luck = (m: Meeting): number => hash(m.i, m.j, Math.round(m.start * 1e6), 71) / 4294967296;
   if (policy === 'early') {
     const weight = (f: number): number =>
       f <= GREAT.fallFrom ? 1 : 1 + (GREAT.lateWeight - 1) * Math.min(1, (f - GREAT.fallFrom) / (GREAT.until - GREAT.fallFrom));

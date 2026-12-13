@@ -10,7 +10,7 @@
  *   6. keptOf: 'all' is all; a number keeps that many, spread, from the meetings given; 'early' keeps every early one and
  *      fewer and fewer after f 0.45; the same every time; never touches the list it is given;
  *   7. a second reach (2) is a different, bigger count, so the reach is read; the cache is per reach;
- *   8. with GREAT_TIME=1 (run through heavy-step; prints the machine): one cycle under 1.5 s, rails and places warm.
+ *   8. with --time (alone; run through heavy-step; prints the machine): one cycle under 1.5 s, rails and places warm.
  * Modules are transpiled in memory; relative imports resolve against the real source folder. GREAT_SRC names another
  * source to test (Temp/cyclical/mutate-great.cjs's plants).   Run: node Temp/check-cyclical-great.cjs [--reference]
  */
@@ -46,11 +46,11 @@ const placesMod = load(path.join(REAL_DIR, 'places.ts'), REAL_DIR);
 const cosmo = load(path.join(REAL_DIR, 'cosmology.ts'), REAL_DIR);
 const sur = load(path.join(REAL_DIR, 'surroundings.ts'), REAL_DIR);
 
-// count.cjs's sheet and a run of its own finder (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
+// count.cjs's sheet and a run of its own countCycle (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
 const GOLDEN = {
-  7: { A: 414, B: 0, C: 0, flyby: 0, unfit: 0, major: 0, knot: 0, thread: 0, void: 0 },
-  54: { A: 415, B: 0, C: 0, flyby: 0, unfit: 0, major: 0, knot: 0, thread: 0, void: 0 },
-  101: { A: 145, B: 0, C: 0, flyby: 0, unfit: 0, major: 0, knot: 0, thread: 0, void: 0 },
+  7: { A: 414, B: 1, C: 163, flyby: 81014, unfit: 5061, major: 542, knot: 139, thread: 291, void: 148 },
+  54: { A: 415, B: 6, C: 130, flyby: 85262, unfit: 5068, major: 518, knot: 126, thread: 290, void: 135 },
+  101: { A: 145, B: 0, C: 83, flyby: 78313, unfit: 4995, major: 218, knot: 21, thread: 122, void: 85 },
 };
 
 const tuple = (found) => {
@@ -163,6 +163,25 @@ if (process.argv.includes('--reference')) {
   process.exit(0);
 }
 
+// 8. The cost: one warm cycle (node Temp/check-cyclical-great.cjs --time: only this, and it asserts the 1.5 s).
+function timing() {
+  const rows = [];
+  for (const n of [7, 54, 101]) {
+    const cycle = cycleOf(n);
+    rails.patchRailsOf(cycle);
+    placesMod.placesOf(cycle);
+    const start = performance.now();
+    G.findMeetings(cycle, 1.0000001); // a reach of its own, so nothing is cached
+    rows.push(performance.now() - start);
+  }
+  console.log(`machine ${os.hostname()} (${os.cpus()[0].model}, ${os.cpus().length} threads); one warm cycle at reach 1: ${rows.map((r) => `${(r / 1000).toFixed(2)} s`).join(', ')}`);
+  assert.ok(Math.max(...rows) < 1500, `one cycle under 1.5 s (slowest ${Math.max(...rows).toFixed(0)} ms)`);
+}
+if (process.argv.includes('--time')) {
+  timing();
+  process.exit(0);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. The count, exactly.
 const t0 = performance.now();
@@ -245,8 +264,8 @@ for (const n of [7, 54, 101]) {
   assert.deepEqual(G.keptOf(list, 60).map((m) => [m.i, m.j]), sixty.map((m) => [m.i, m.j]), 'the same pick every time');
   assert.equal(G.keptOf(list, 1e9).length, list.length, 'a number over the count keeps all');
   assert.equal(G.keptOf(list, 0).length, 0, 'zero keeps none');
-  const spread = (k) => (k.length ? k[k.length - 1].start - k[0].start : 0);
-  assert.ok(spread(sixty) > 0.5 * spread(list), 'a number keeps ones spread over the hour (a random pick, not the first sixty)');
+  const meanStart = (k) => k.reduce((a, m) => a + m.start, 0) / k.length;
+  assert.ok(Math.abs(meanStart(sixty) - meanStart(list)) < 0.06, `a number keeps ones spread over the hour like the whole (mean ${meanStart(sixty).toFixed(3)} against ${meanStart(list).toFixed(3)}), not the first sixty`);
   const early = G.keptOf(list, 'early');
   const before = (k) => k.filter((m) => m.start < G.GREAT.fallFrom);
   assert.equal(before(early).length, before(list).length, "'early' keeps every one before its fall");
@@ -269,17 +288,3 @@ for (const n of [7, 54, 101]) {
 }
 console.log(`check-cyclical-great: green (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 
-// 8. The cost: one warm cycle.
-if (process.env.GREAT_TIME) {
-  const rows = [];
-  for (const n of [7, 54, 101]) {
-    const cycle = cycleOf(n);
-    rails.patchRailsOf(cycle);
-    placesMod.placesOf(cycle);
-    const start = performance.now();
-    G.findMeetings(cycle, 1.0000001); // a reach of its own, so nothing is cached
-    rows.push(performance.now() - start);
-  }
-  console.log(`machine ${os.hostname()} (${os.cpus()[0].model}, ${os.cpus().length} threads); one warm cycle at reach 1: ${rows.map((r) => `${(r / 1000).toFixed(2)} s`).join(', ')}`);
-  assert.ok(Math.max(...rows) < 1500, `one cycle under 1.5 s (slowest ${Math.max(...rows).toFixed(0)} ms)`);
-}

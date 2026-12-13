@@ -18,7 +18,7 @@ const PLANTS = [
   { name: 'two partners at once (the busy test dropped)', from: 'if (busy[a] === 1 || busy[b] === 1) continue;', to: '' },
   { name: 'an unfit one kept (fit always true)', from: 'fit: f + len <= Math.min(rails.swallow[a], rails.swallow[b]),', to: 'fit: true,' },
   { name: 'widthAt dropped (comoving distance)', from: 'const width = widthAt(f);', to: 'const width = 1;' },
-  { name: 'no wrap round the edge', from: ['const dx = near(p.x[b] - ax, W);', 'const dy = near(p.y[b] - ay, H);'], to: ['const dx = p.x[b] - ax;', 'const dy = p.y[b] - ay;'] },
+  { name: 'no wrap round the edge', from: ['dx = dx > halfW ? dx - W : dx < -halfW ? dx + W : dx;', 'dy = dy > halfH ? dy - H : dy < -halfH ? dy + H : dy;'], to: ['', ''] },
   { name: 'a flyby kept as a meeting', from: 'if (!taken) flybys += 1;\n    else if (!m.fit)', to: 'if (false) flybys += 1;\n    else if (!m.fit)' },
   { name: 'not nearest first (by index)', from: 'fresh.sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b);', to: 'fresh.sort((x, y) => x.a - y.a || x.b - y.b);' },
   { name: 'every pair within reach counts, not only the newly met (first step too)', from: 'if (havePrev) {', to: 'if (true) {' },
@@ -26,7 +26,10 @@ const PLANTS = [
   { name: 'the reported length is always eight minutes', from: 'len: m.start >= GREAT.shortFrom ? GREAT.short : GREAT.long,', to: 'len: GREAT.long,' },
   { name: 'major at one half, not a third', from: '>= 1 / 3,', to: '>= 1 / 2,' },
   { name: 'B window closed (lights within 0)', from: 'lightWithin: 0.02,', to: 'lightWithin: 0,' },
-  { name: 'the grid visits only its own column of cells', from: 'for (let ox = -1; ox <= 1; ox += 1) {', to: 'for (let ox = 0; ox <= 0; ox += 1) {' },
+  { name: 'the grid tries only a cell with itself (no neighbours)', from: 'for (let t = 0; t < 5; t += 1) {', to: 'for (let t = 0; t < 1; t += 1) {' },
+  { name: 'the grid forgets the wrapped neighbour column', from: 'if (nx === gc) nx = 0;', to: 'if (nx === gc) nx = gc - 1;' },
+  { name: 'a taken galaxy stays in the grid (its hole is a crowd)', from: 'if (p.gone[a] === 1) {', to: 'if (false) {' },
+  { name: 'the previous step is not remembered (every pair is new each step)', from: 'if (stamp[b] !== tick && busy[b] === 0) fresh.push', to: 'if (busy[b] === 0) fresh.push' },
   { name: 'the squared-distance pre-cut is too tight', from: 'const cutoff = cellSize * cellSize * 1.0000001;', to: 'const cutoff = cellSize * cellSize * 0.5;' },
   { name: 'the reach argument is ignored', from: 'const reachTrue = reach * spacing;', to: 'const reachTrue = 1 * spacing;' },
   { name: 'the cache ignores the reach', from: 'const kept = byReach.get(reach);', to: 'const kept = byReach.values().next().value;' },
@@ -36,7 +39,6 @@ const PLANTS = [
   { name: "keptOf 'all' reorders the list it was given", from: "if (policy === 'all') return meetings;", to: "if (policy === 'all') { (meetings as Meeting[]).reverse(); return meetings; }" },
   { name: 'the first step is skipped (a meeting begun there is lost)', from: 'const first = Math.ceil(GREAT.from * GREAT.steps);', to: 'const first = Math.ceil(GREAT.from * GREAT.steps) + 1;' },
   { name: 'place is the lower of the pair, not the higher', from: 'place: Math.max(places.place[a], places.place[b]),', to: 'place: Math.min(places.place[a], places.place[b]),' },
-  { name: 'meetings still open at POINT B are dropped as flybys', from: 'for (const m of open.values()) close(m, GREAT.until, true);', to: 'for (const m of open.values()) close(m, GREAT.until, false);' },
   { name: 'the default policy is no longer all', from: "keep: 'all' as KeepPolicy,", to: "keep: 'early' as KeepPolicy," },
 ];
 
