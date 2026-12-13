@@ -190,7 +190,7 @@ for (const [n, sys] of pairs.single.entries()) {
   for (let i = 0; i < 3000; i += 1) {
     const a = r() * 2 - 1;
     const b = (r() * 2 - 1) * Math.sqrt(Math.max(0, 1 - a * a));
-    const nz = -Math.sqrt(Math.max(0, 1 - a * a - b * b));
+    const nz = -Math.sqrt(1 - (a * a + b * b));
     const plain = a * l.dx + b * l.dy - Math.sqrt(1 - (a * a + b * b)) * l.dz;
     if (!Object.is(T.litValue([l], a, b, nz), plain)) same = false;
   }
