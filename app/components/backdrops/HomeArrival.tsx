@@ -25,6 +25,7 @@ import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
 import { backToNow, CALM, momentAt, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { backdropMeters, fireBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
+import { explain } from '../../lib/ui/explain';
 import { siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import RoomCornerKeys from '../RoomCornerKeys';
 import { openSandbox } from './SandboxStrip';
@@ -44,6 +45,15 @@ const COMING: Record<'entropy' | 'life' | 'lines', string> = {
 };
 
 const MARKS = timelineMarks();
+
+/** What each corner key does, on hover (EXPLAIN). */
+const KEY_EXPLAIN: Record<Key, string> = {
+  timeline: 'SHOWS THE TIMELINE: A SCALE THROUGH HOME\'S WHOLE CYCLE, TO DRAG AND SEE HOW IT WILL LOOK, AND ITS SEED',
+  entropy: 'WILL SHOW WHERE MORE COULD BE WRITTEN IN HOME, AS LIGHT; FOR NOW IT SAYS WHAT IS COMING',
+  life: 'WILL SHOW WHERE LIFE WILL IGNITE AND GREEN IN HOME; FOR NOW IT SAYS WHAT IS COMING',
+  lines: 'WILL SHOW THE LINEAGES THAT CAME THROUGH THE LAST BOUNCE INTO HOME; FOR NOW IT SAYS WHAT IS COMING',
+  home: 'YOUR HOME WORLD: ITS NAME, OR WITH NONE PICKED, HOW TO PICK ONE (ANY WORLD WILL DO)',
+};
 
 /**
  * HOME ARRIVAL (LIFE-LAYER.md §15, card 1b; Luke, 2026-12-12): inside HOME, before you start, a description of it from its own
@@ -135,7 +145,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
       <div className="home-arrival-keys z-sky-label max-sm:hidden" data-home-keys="">
         <RoomCornerKeys box={box}>
           {KEYS.map((k) => (
-            <button key={k} type="button" className={`whitespace-nowrap ${key === k ? PLATE_ON_BLACK_PRESSED : `${PLATE_ON_BLACK} bg-hardware`}`} aria-pressed={key === k} onClick={() => setKey(k)} data-home-key={k}>
+            <button key={k} type="button" className={`whitespace-nowrap ${key === k ? PLATE_ON_BLACK_PRESSED : `${PLATE_ON_BLACK} bg-hardware`}`} aria-pressed={key === k} onClick={() => setKey(k)} data-home-key={k} {...explain(KEY_EXPLAIN[k])}>
               {keyWord(k)}
             </button>
           ))}
@@ -171,7 +181,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                 <span className="home-here" style={{ left: `${shownF * 100}%` }} />
               </div>
             ) : (
-              <button type="button" className={PLATE_ON_BLACK} onClick={openSandbox} data-home-start="">
+              <button type="button" className={PLATE_ON_BLACK} onClick={openSandbox} data-home-start="" data-explain="OPENS SANDBOX ON YOUR OWN CLOCK, AN HOUR A SECOND, SO THE SCALE BELOW CAN TAKE YOUR HOME THROUGH ITS WHOLE CYCLE">
                 [ START ]
               </button>
             )}
@@ -193,7 +203,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                 setName(home.name);
                 setColour(home.colour);
                 setNaming({ system: home.system, planet: home.planet });
-              }} data-home-rename="">
+              }} data-home-rename="" data-explain="CHANGES YOUR HOME'S NAME AND ITS COLOUR; THE WORLD STAYS THE SAME">
               [ RENAME ]
             </button>
           </>
@@ -208,10 +218,10 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                   setName(now.name);
                   setColour(now.colour);
                   setNaming(visited);
-                }} data-home-yes="">
+                }} data-home-yes="" data-explain="MAKES THE WORLD YOU FLEW TO YOUR HOME, THEN ASKS ITS NAME AND COLOUR. KEPT IN THIS BROWSER ONLY">
                 [ YES ]
               </button>{' '}
-              <button type="button" className={PLATE_ON_BLACK} onClick={() => setKey('timeline')} data-home-not-yet="">
+              <button type="button" className={PLATE_ON_BLACK} onClick={() => setKey('timeline')} data-home-not-yet="" data-explain="LEAVES THIS WORLD UNPICKED AND GOES BACK TO THE TIMELINE; ANY WORLD CAN BE PICKED LATER">
                 [ NOT YET ]
               </button>
             </div>
@@ -248,10 +258,11 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
                   style={{ background: `var(--dye-${swatch.dye})` }}
                   onClick={() => setColour(k)}
                   data-home-swatch={swatch.id}
+                  data-explain={`WRITES YOUR HOME'S NAME IN ${swatch.id.toUpperCase()}'S COLOUR, OVER THE PLANET AND IN THIS PANEL`}
                 />
               ))}
             </div>
-            <button type="submit" className={PLATE_ON_BLACK} data-home-keep="">
+            <button type="submit" className={PLATE_ON_BLACK} data-home-keep="" data-explain="KEEPS THE NAME AND COLOUR IN THIS BROWSER; THE NAME THEN SHOWS OVER YOUR PLANET">
               [ KEEP ]
             </button>
           </form>
