@@ -133,6 +133,11 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
 - **OMEGA's ENTANGLED lab** (Luke, 2026-12-11, a fantasy layer, "Yes, design it"): diving into the vaults and the dark
   matter: "Look, don't touch (Recommended)", "One per trip (Recommended)", "Only a trace (Recommended)". Comes after OMEGA
   GRAND and the dive; he writes its log lines.
+- **OMEGA's grand heart holds 17 ms a frame while rolling too** (Luke, 2026-12-13, by the box to coordinator-1213, to "When
+  you roll in toward your home galaxy's heart with the mouse wheel, should it stay as smooth while the wheel is turning as
+  when you stand still?": "Yes, smooth while rolling (Recommended)", whose option read: the speed limit is tested while you
+  roll in as well as when you stand still). The grand check's speed section gets a rolling pass held to the same 17 ms
+  (design: THINK OPTIMISE, H3).
 
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
