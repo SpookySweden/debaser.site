@@ -175,7 +175,7 @@ export function drawHoleLight(pixels: Uint32Array, w: number, h: number, cx: num
         const blend = spot - a;
         const uneven = 0.5 + 0.5 * (luck(id * 13, a) * (1 - blend) + luck(id * 13, (a + 1) % BUCKETS) * blend);
         const keep = dens * uneven * (0.4 + 0.6 * lean) * Math.pow(1 - along, 1.2);
-        if (luck(x * 7919 + id, y) < keep) {
+        if (luck(Math.round(dx) * 7919 + id, Math.round(dy)) < keep) {
           const hot = (blazing ? 0.55 : 0.35) * (1 - along) + 0.4 * lean * lean;
           pixels[y * w + x] = mix(ink.meal, ink.white, Math.min(1, hot));
           continue;
@@ -183,7 +183,7 @@ export function drawHoleLight(pixels: Uint32Array, w: number, h: number, cx: num
       }
       if (blazing) {
         const k = 1 - Math.sqrt(d2) / (r * GLARE_REACH);
-        if (k > 0 && k * k * 0.4 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(here, ink.meal, 0.3 * k);
+        if (k > 0 && k * k * 0.4 > BAYER[((Math.round(dy) & 3) << 2) + (Math.round(dx) & 3)]) pixels[y * w + x] = mix(here, ink.meal, 0.3 * k);
       }
     }
   }
