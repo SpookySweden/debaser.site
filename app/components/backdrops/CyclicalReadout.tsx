@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { LINES, lineAt, type Moment } from '../../lib/backdrops/cyclical/cosmology';
 import { CYCLE_MINUTES, cycleAt } from '../../lib/backdrops/cyclical/cycle';
-import { galaxyLines, readoutAt, whereLine } from '../../lib/backdrops/cyclical/readout';
+import { galaxyLines, readoutAt, RULER_NAMES, RULER_TICKS, rulerMark, whereLine } from '../../lib/backdrops/cyclical/readout';
 import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { easedRate, NO_EASE, scaleWords } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
@@ -99,6 +99,8 @@ export default function CyclicalReadout() {
   const inside = galaxyLines(meters);
   // OMEGA-STRUCTURE part 5: one line saying where you are and how far (nothing until its readings come).
   const where = whereLine(meters);
+  // SCALE-STRETCH M2: the ruler down the right edge, and where the view's width is on it.
+  const mark = rulerMark(meters);
   return (
     <>
       {extras}
@@ -117,6 +119,19 @@ export default function CyclicalReadout() {
           {scaleWords(inside.rate ?? easedRate(cosmosRate(sandbox.clock, real, minutes), NO_EASE(Infinity)))}
         </div>
       </div>
+      {mark === null ? null : (
+        <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
+          {RULER_TICKS.map((at, k) => (
+            <span key={k} className="cyclical-ruler-tick" style={{ '--at': at } as CSSProperties} />
+          ))}
+          {RULER_NAMES.map((name) => (
+            <span key={name.name} className={`cyclical-ruler-name text-label ${name.name === mark.band ? 'cyclical-ruler-here' : ''}`} style={{ '--at': name.at } as CSSProperties}>
+              {name.name}
+            </span>
+          ))}
+          <span className="cyclical-ruler-mark" data-ruler-at={mark.at.toFixed(4)} style={{ '--at': mark.at } as CSSProperties} />
+        </div>
+      )}
       {lines.panes.slice(1).map((line, j) => (
         <div
           key={j}

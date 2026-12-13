@@ -11,7 +11,7 @@
  *      (only with READOUT on), in its own fading class; the fade is opacity only, and none under reduced motion.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/backdrops/CyclicalReadout.tsx --rootDir app --outDir Temp/cyclical-readout --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/backdrops/CyclicalReadout.tsx app/lib/backdrops/cyclical/quiet.ts --rootDir app --outDir Temp/cyclical-readout --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *
  * The three stores it reads (the chosen background, the backgrounds' knob values, the sky's meters) are replaced by small
  * stand-ins before it loads, and React's two hooks are asked as the browser asks them after the first effect (the store's own
@@ -215,9 +215,13 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
     [{ scale: 1, kind: 1, 'galaxy-ly': 100_000, 'heart-suns': 4e6 }, 'SPIRAL · 100,000 LY ACROSS · HEART 4.0 MILLION SUNS'],
     [{ scale: 1, kind: 0, 'galaxy-ly': 32_000, 'heart-suns': 0 }, 'DWARF · 32,000 LY ACROSS · NO HEART'],
     [{ scale: 1, kind: 2, 'galaxy-ly': 138_000, 'heart-suns': 6e8 }, 'GIANT · 140,000 LY ACROSS · HEART 600 MILLION SUNS'],
-    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEXT SUN 6,900 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
+    // SCALE-STRETCH M2 (§9 QUIET): crowded, quiet and between, by the visited sun's `lonely`.
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 900, lonely: 0.1, 'near3-ly': 4_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 900 LY · 3 SUNS WITHIN 4,000 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 14_000, lonely: 0.9, 'near3-ly': 30_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 14,000 LY · NOTHING WITHIN 14,000 LY'],
+    [{ scale: 2, kind: 1, 'heart-ly': 26_000, 'next-ly': 6_900, lonely: 0.5, 'near3-ly': 12_000 }, '26,000 LY FROM THE HEART · NEAREST SUN 6,900 LY'],
     [{ scale: 2, kind: 1, 'heart-ly': 0 }, 'AT THE HEART'],
-    [{ scale: 2, kind: 0, 'heart-ly': 9_000, 'next-ly': 6_900 }, '9,000 LY FROM THE MIDDLE · NEXT SUN 6,900 LY'],
+    [{ scale: 2, kind: 0, 'heart-ly': 9_000, 'next-ly': 6_900 }, '9,000 LY FROM THE MIDDLE · NEAREST SUN 6,900 LY'],
     [{ scale: 3, kind: 1, 'sun-au': 1.3, 'heart-ly': 26_000 }, '1.3 AU FROM ITS SUN · 26,000 LY FROM THE HEART'],
     [{ scale: 3, kind: 0, 'sun-au': 1.3, 'heart-ly': 9_000 }, '1.3 AU FROM ITS SUN · 9,000 LY FROM THE MIDDLE'],
   ];
@@ -225,6 +229,22 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   assert.ok(!/HOME 0/.test(O.whereLine(m(lines[3][0]))), 'home in view: no home distance shown');
   // No line without its readings.
   assert.equal(O.whereLine([]), null, 'no readings: no line');
+  // M2: quiet.ts reads the layout's own measure for the sun visited, not another's: a cluster member and a loner in one galaxy.
+  {
+    const Q = require(path.join(OUT, 'lib/backdrops/cyclical/quiet.js'));
+    const cluster = [[0, 0, 0], [5, 0, 0], [0, 6, 0], [0, 0, 7], [4, 4, 0]].map(([x, y, z]) => ({ x, y, z }));
+    const systems = [...cluster, { x: 3000, y: 0, z: 0 }];
+    const member = Q.quietReadings(systems, { system: 0 }, systems.length);
+    const loner = Q.quietReadings(systems, { system: 5 }, systems.length);
+    const value = (rs, id) => rs.find((r) => r.id === id)?.value;
+    assert.equal(value(member, 'lonely'), 0, 'M2: a cluster member is crowded (lonely 0)');
+    assert.equal(value(loner, 'lonely'), 1, 'M2: the loner 3,000 units out is quiet (lonely 1)');
+    assert.ok(Math.abs(value(member, 'near3-ly') - 6 * 23) < 1e-9, `M2: the member's third nearest in LY (${value(member, 'near3-ly')})`);
+    assert.ok(/NOTHING WITHIN/.test(O.whereLine(m({ scale: 2, kind: 1, 'heart-ly': 5000, 'next-ly': 60_000, ...Object.fromEntries(loner.map((r) => [r.id, r.value])) }))), 'M2: the loner reads quiet');
+    assert.ok(/3 SUNS WITHIN/.test(O.whereLine(m({ scale: 2, kind: 1, 'heart-ly': 5000, 'next-ly': 115, ...Object.fromEntries(member.map((r) => [r.id, r.value])) }))), 'M2: the member reads crowded');
+    assert.deepEqual(Q.quietReadings(systems, { system: 0, heart: {} }, systems.length), [], 'M2: TO THE HEART has no quiet words');
+    assert.deepEqual(Q.quietReadings(systems, null, systems.length), [], 'M2: no visit, no quiet words');
+  }
   assert.equal(O.whereLine(m({ scale: 0 })), null, 'cosmos without a view width: no line');
   assert.equal(O.whereLine(m({ scale: 0, 'view-ly': 0 })), null, 'a zero view: no line');
   assert.equal(O.whereLine(m({ scale: 1, kind: 1, 'galaxy-ly': 1e5 })), null, 'galaxy without its heart reading: no line');
@@ -248,6 +268,38 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   // It follows the scale: COSMOS with no view reading draws none.
   world.meters = world.meters.filter((x) => x.id !== 'view-ly');
   assert.ok(!shown(NOW).includes('data-cyclical-where'), 'no readings for the scale: no line drawn');
+}
+
+// SCALE-STRETCH M2, THE RULER: 120,000 LY at the top, 300 M at the bottom, a tick per factor of ten, the families in order, and
+// the marker where the view's width is ('ruler-ly'), drawn down the right edge only with the readout.
+{
+  const m = (pairs) => Object.entries(pairs).map(([id, value]) => ({ id, value }));
+  const LY = O.LY_M;
+  assert.equal(O.rulerAt(120_000 * LY), 0, 'the ruler: 120,000 LY at the top');
+  assert.equal(O.rulerAt(300), 1, 'the ruler: 300 M at the bottom');
+  assert.equal(O.rulerAt(93e9 * LY), 0, 'the ruler: the cosmos, wider than the top, held at the top');
+  assert.equal(O.rulerAt(1), 1, 'the ruler: under 300 M, held at the bottom');
+  for (let e = 3; e < 21; e += 1) assert.ok(O.rulerAt(10 ** e) > O.rulerAt(10 ** (e + 1)), `the ruler: wider is higher (1e${e} M)`);
+  assert.equal(O.RULER_TICKS.length, 21, `the ruler: a tick per factor of ten and its two ends (${O.RULER_TICKS.length})`);
+  const families = [[100_000 * LY, 'GALAXY'], [5 * LY, 'BETWEEN SUNS'], [1.5e11, 'SYSTEM'], [7.7e8, 'WORLD AND MOONS'], [1.27e7, 'WORLD'], [1_000, 'GROUND']];
+  for (const [mm, want] of families) assert.equal(O.rulerBand(mm), want, `the ruler: ${mm} M is ${want}`);
+  assert.deepEqual(O.RULER_NAMES.map((n) => n.name), ['GALAXY', 'BETWEEN SUNS', 'SYSTEM', 'WORLD AND MOONS', 'WORLD', 'GROUND'], 'the ruler: the families, widest first');
+  for (let i = 1; i < O.RULER_NAMES.length; i += 1) assert.ok(O.RULER_NAMES[i].at > O.RULER_NAMES[i - 1].at, 'the ruler: each name below the wider one');
+  assert.equal(O.rulerMark([]), null, 'the ruler: no reading, no marker');
+  const mark = O.rulerMark(m({ 'ruler-ly': 5 }));
+  assert.ok(mark !== null && mark.band === 'BETWEEN SUNS' && Math.abs(mark.at - O.rulerAt(5 * LY)) < 1e-12, 'the ruler: 5 LY across marks BETWEEN SUNS');
+  world.values = { readout: 'on', minutes: 60 };
+  world.meters = [{ id: 'entropy', value: 37, history: [] }, ...m({ scale: 2, kind: 1, 'heart-ly': 26_000, 'ruler-ly': 5 }).map((x) => ({ ...x, history: [] }))];
+  const drawn = shown(NOW);
+  assert.equal((drawn.match(/data-cyclical-ruler=/g) ?? []).length, 1, 'the ruler: drawn once with the readout');
+  assert.ok(drawn.includes('data-ruler-band="BETWEEN SUNS"') && drawn.includes(`data-ruler-at="${O.rulerAt(5 * LY).toFixed(4)}"`), 'the ruler: its marker at the view\'s width');
+  assert.equal((drawn.match(/cyclical-ruler-tick/g) ?? []).length, O.RULER_TICKS.length, 'the ruler: every tick drawn');
+  assert.ok(drawn.includes('class="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler=""'), 'the ruler: hidden under 640 wide, and from readers');
+  world.meters = world.meters.filter((x) => x.id !== 'ruler-ly');
+  assert.ok(!shown(NOW).includes('data-cyclical-ruler'), 'the ruler: none without its reading');
+  world.values = { readout: 'off', minutes: 60 };
+  world.meters = [...world.meters, ...m({ 'ruler-ly': 5 }).map((x) => ({ ...x, history: [] }))];
+  assert.ok(!shown(NOW).includes('data-cyclical-ruler'), 'the ruler: none with READOUT off');
 }
 
 console.log('check-cyclical-readout: OK (C2: the act in the title, the age on the clock line, the line said under the title, none with READOUT off, fading by opacity and only with motion welcome; distance line: every line of the table from fixed readings, the unit steps, none without its readings, under the clock inside the label; first paint empty; only CYCLICAL OMEGA with READOUT on; push 4b: a two-line label above the windows, clicks through, hidden under 640 wide; title, clock and five-cell strips word for word; the CYCLE length and its default; empty bars before the meters; TIME — at POINT B; type only; push 1: the time scale under the label, dim, its words, the CYCLE length, x1M and paused; PARALLEL: the label names the main timeline, panes 2 to 4 in the sky at their corners)');

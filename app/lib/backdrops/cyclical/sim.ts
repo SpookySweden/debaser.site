@@ -1,9 +1,10 @@
+import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
-import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
+import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
 import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
@@ -371,6 +372,8 @@ function lowView(w: number, h: number, view: View): View {
 const liftView = (w: number, h: number, cam: Cam, seen = cam.z): LiftView => ({ w, h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen });
 const isDeep = (cam: Cam): boolean => openAt(heightOf(cam.z, cam.lift ?? 0)) > 0;
 const placed = newLifted();
+/** The galaxies placed again, far past the edges, for their companions (GRAND part 4). */
+const farPlaced = newLifted();
 
 /** The camera this pane draws through: the one universe on the screen has the root's; PARALLEL's panes are seen whole. */
 function camOf(state: CyclicalState, k: number): Cam {
@@ -1822,6 +1825,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
 
+  // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
+  if (view.z > DEEP.from) {
+    const web = webOf(cycle);
+    const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
+    readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
+    drawDeepField(pixels, w, h, view, web, state.ground);
+    // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
+    if (view.z > COMPANIONS.from / 2) {
+      const traits = traitsOf(cycle);
+      placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen));
+      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
+    }
+  }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
@@ -1878,22 +1894,34 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
 export const UNIVERSE_LY = 93e9;
 
 const HOME_DOTS = new WeakMap<object, number>();
-/** The matter dot that started nearest the universe's middle: home's own, in every cycle at every DETAIL (the cycle's dots are the web's). */
+/**
+ * Home's own matter dot, in every cycle at every DETAIL (the cycle's dots are the web's): of the dots that hold HOME (their
+ * starting place in a HOME patch, `galaxies.ts`), the one that started nearest the universe's middle. Not merely the nearest
+ * dot: at HIGH the two middle columns are equally near, and that tie went one patch west of HOME (STARFIELD, 2026-12-13: a
+ * dive there was an ordinary, unlit galaxy). With no dot in a HOME patch, the nearest.
+ */
 export function homeDotOf(cycle: Cycle): number {
   const kept = HOME_DOTS.get(cycle);
   if (kept !== undefined) return kept;
   const m = cycle.matter;
-  let best = 0;
+  let best = -1;
   let bestD = Infinity;
+  let near = 0;
+  let nearD = Infinity;
   for (let i = 0; i < m.n; i += 1) {
     const d = Math.hypot(nearOn(m.qx[i] - W / 2, W), nearOn(m.qy[i] - H / 2, H));
-    if (d < bestD) {
+    if (d < nearD) {
+      near = i;
+      nearD = d;
+    }
+    if (d < bestD && isHomePatch(...patchOf(m.qx[i], m.qy[i]))) {
       best = i;
       bestD = d;
     }
   }
-  HOME_DOTS.set(cycle, best);
-  return best;
+  const home = best >= 0 ? best : near;
+  HOME_DOTS.set(cycle, home);
+  return home;
 }
 
 /** The knot a patch sits in, numbered as the hover label numbers one (its great hole's: the nearest seat's). */
