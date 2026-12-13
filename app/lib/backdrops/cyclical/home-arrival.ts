@@ -60,6 +60,9 @@ export function momentWords(f: number): string {
   return `${actAt(f).name} · ${ageWords(yearsAt(f))} IN`;
 }
 
+/** The act at moment `f`, for the scale's line under it (`NOW · COSMIC DAWN`, `PREVIEW · ... IN · EVENT HORIZON`). */
+export const actWord = (f: number): string => actAt(f).name;
+
 /**
  * The description, bottom left, in the readout's voice (LIFE-LAYER.md §15.1 step 1), at moment `f` of the cycle. Only lines
  * whose readings have come.

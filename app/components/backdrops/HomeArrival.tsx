@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from 'react';
 import { cycleAt } from '../../lib/backdrops/cyclical/cycle';
 import {
+  actWord,
   cleanName,
   fOfScale,
   homeAction,
@@ -24,10 +25,14 @@ import { LAYOUT_VERSION } from '../../lib/backdrops/cyclical/layout';
 import { backToNow, CALM, momentAt, sandboxNow, scrubTo, setSandbox, simNow, subscribeToSandbox } from '../../lib/backdrops/cyclical/sandbox';
 import { backdropMeters, fireBackdropAction, serverMeters, subscribeToMeters } from '../../lib/backdrops/runtime';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../../lib/ui/controls';
+import { siteHidden, siteHiddenOnServer, subscribeToSiteHidden } from '../../lib/ui/site-hidden';
 import RoomCornerKeys from '../RoomCornerKeys';
 import { openSandbox } from './SandboxStrip';
 
-/** The corner keys (LIFE-LAYER.md §15.1): TIMELINE first, the one he lands on. */
+/**
+ * The corner keys (LIFE-LAYER.md §15.1): TIMELINE first, the one he lands on. Each on its own black plate: OMEGA's sky can be
+ * bright behind them (a sun, a nebula), where the rooms' bare keys sit over a darker picture.
+ */
 const KEYS = ['timeline', 'entropy', 'life', 'lines', 'home'] as const;
 type Key = (typeof KEYS)[number];
 
@@ -50,6 +55,8 @@ const MARKS = timelineMarks();
 export default function HomeArrival({ minutes }: { minutes: number }) {
   const meters = useSyncExternalStore(subscribeToMeters, backdropMeters, serverMeters);
   const sandbox = useSyncExternalStore(subscribeToSandbox, sandboxNow, () => CALM);
+  // With the windows out (not put away by HIDE WINDOW or SANDBOX) it steps aside: it would sit over the top bar.
+  const windowsAway = useSyncExternalStore(subscribeToSiteHidden, siteHidden, siteHiddenOnServer);
   const here = inHome(meters);
   const [saved, setSaved] = useState<Home | null | undefined>(undefined);
   const [key, setKey] = useState<Key>('timeline');
@@ -93,7 +100,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
     return () => window.clearInterval(timer);
   }, [here]);
 
-  if (!here || now === null || real === 0) return null;
+  if (!here || !windowsAway || now === null || real === 0) return null;
   const f = cycleAt(simNow(sandbox.clock, real), minutes).f;
   const liveF = cycleAt(simNow(CALM.clock, real), minutes).f;
   const shownF = preview ?? f;
@@ -119,7 +126,8 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   };
 
   const lines = homeLines(meters, shownF);
-  const words = previewLine(shownF, sandbox.on ? f : liveF);
+  // PREVIEW against the live moment (the shared clock), so a dragged scale reads PREVIEW, and so does the glide back to NOW.
+  const words = previewLine(shownF, liveF);
   const keyWord = (k: Key) => (k === 'home' && home === null ? 'PICK ONE' : k.toUpperCase());
 
   return (
@@ -127,7 +135,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
       <div className="home-arrival-keys z-sky-label max-sm:hidden" data-home-keys="">
         <RoomCornerKeys box={box}>
           {KEYS.map((k) => (
-            <button key={k} type="button" className={key === k ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} aria-pressed={key === k} onClick={() => setKey(k)} data-home-key={k}>
+            <button key={k} type="button" className={`whitespace-nowrap ${key === k ? PLATE_ON_BLACK_PRESSED : `${PLATE_ON_BLACK} bg-hardware`}`} aria-pressed={key === k} onClick={() => setKey(k)} data-home-key={k}>
               {keyWord(k)}
             </button>
           ))}
@@ -168,7 +176,7 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
               </button>
             )}
             <div className="text-ink-bar" data-home-preview="">
-              {words ?? 'NOW'} · {MARKS.filter((mark) => mark.f <= shownF).at(-1)?.word}
+              {words ?? 'NOW'} · {actWord(shownF)}
             </div>
             <div className="time-scale" data-home-seed="">
               {SEED_LINE}
