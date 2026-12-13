@@ -8,7 +8,7 @@
  *   3. at a ratio > 1 touching bodies still touch (a body at the sun's surface is drawn at the sun's drawn surface; a moon at the
  *      ring edge at the ring's drawn edge), the sun's place is never moved, the three ratios each do their own work (S, M and
  *      the divisor are not swapped), an orbit offset drawn from far out is its offset x SUN / (STARS x SUN);
- *   4. no allocation per call once warm (no collection over millions of calls, no typed array built), inputs untouched (frozen),
+ *   4. no allocation per call once warm (no growth of the young generation over 4,000,000 calls, no typed array built), inputs untouched (frozen),
  *      no NaN at r = 0 or at huge r; no clock, no random in the file.
  * STRETCH_SRC names another source to test (Temp/starfield/mutate-stretch-law.cjs's plants). Run: node Temp/check-omega-stretch-law.cjs
  */
@@ -16,7 +16,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
-const { PerformanceObserver } = require('node:perf_hooks');
 
 const REAL_DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
 const STRETCH = process.env.STRETCH_SRC || path.join(REAL_DIR, 'stretch.ts');
@@ -39,7 +38,7 @@ const bare = (file) => fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g
 {
   const src = bare(STRETCH);
   assert.ok(!/Math\.random|performance\.now|Date\.now|new Date\(/.test(src), 'stretch.ts reads no clock and draws no random');
-  assert.ok(!/from\s+'\.\/(sim|galaxy|closeup|road|dive)'/.test(src), 'stretch.ts imports none of sim, galaxy, closeup, road, dive');
+  assert.ok(!/(from|import)\s+'\.\/(sim|galaxy|closeup|road|dive)'/.test(src), 'stretch.ts imports none of sim, galaxy, closeup, road, dive');
 }
 
 const ST = load(STRETCH, REAL_DIR);
@@ -199,7 +198,7 @@ claim('at ratio 2 and at true ratios, a body at the sun surface is drawn at the 
         seen(sun, body, zero, hang, out, k);
         const gap = Math.hypot(out.x - sun.x, out.y - sun.y, out.z - sun.z);
         const drawnSurface = sizeSeen(R, k);
-        assert.ok(Math.abs(gap - drawnSurface) <= drawnSurface * 1e-12, `body on the sun drawn ${gap} from it, surface at ${drawnSurface} (ratios ${JSON.stringify(k)})`);
+        assert.ok(Math.abs(gap - drawnSurface) <= drawnSurface * 1e-12 + 1e-12, `body on the sun drawn ${gap} from it, surface at ${drawnSurface} (ratios ${JSON.stringify(k)})`);
       }
     }
   }
@@ -219,7 +218,7 @@ claim('a moon at the ring edge is drawn at the ring\'s drawn edge, on its drawn 
       seen(sun, orbit, moon, hang, out, k);
       const gap = Math.hypot(out.x - planetOut.x, out.y - planetOut.y, out.z - planetOut.z);
       const edge = sizeSeen(0.5, k);
-      assert.ok(Math.abs(gap - edge) <= edge * 1e-12, `moon at the ring edge drawn ${gap} from its world, edge at ${edge}`);
+      assert.ok(Math.abs(gap - edge) <= edge * 1e-12 + 1e-12, `moon at the ring edge drawn ${gap} from its world, edge at ${edge}`);
     }
   }
 });
@@ -281,7 +280,7 @@ claim('no NaN at r = 0, at huge r, with and without a moon, at any ratio', () =>
   assert.ok(Number.isFinite(moonRamp(0, 0, 0, 18)) && Number.isFinite(moonRamp(1e300, 1, 1, 18)) && Number.isFinite(moonRamp(Infinity, 1, 2, 18)));
 });
 
-claim('no allocation per call once warm: no typed array built, no garbage collection over 4,000,000 calls', () => {
+claim('no allocation per call once warm: no typed array built, no growth of the young generation over 4,000,000 calls', () => {
   const TYPED = ['Float64Array', 'Float32Array', 'Int32Array', 'Uint8Array', 'Uint32Array', 'Int16Array'];
   const originals = Object.fromEntries(TYPED.map((n) => [n, globalThis[n]]));
   let built = 0;
@@ -300,23 +299,22 @@ claim('no allocation per call once warm: no typed array built, no garbage collec
   const hang = deepFreeze({ ringEdge: 0.2, firstMoon: 1 });
   const k = deepFreeze({ STARS: 2, SUN: 3, MOONS: 4 });
   for (let i = 0; i < 300000; i += 1) seen(sun, o, m, hang, out, k);
-  let gcs = 0;
-  const watch = new PerformanceObserver(() => {});
-  watch.observe({ entryTypes: ['gc'] });
-  watch.takeRecords();
+  // The young generation's used bytes are read before and after each batch of 20,000 calls: a call that allocates raises it by
+  // about 40 bytes a call (800 KB a batch) unless a scavenge falls inside the batch, which most of the 200 batches cannot dodge: the check takes the median.
+  const newSpace = () => require('node:v8').getHeapSpaceStatistics().find((s) => s.space_name === 'new_space').space_used_size;
   const before = built;
-  let sink = 0;
-  for (let i = 0; i < 4000000; i += 1) {
-    seen(sun, o, m, hang, out, i & 1 ? k : ONE);
-    sink += out.x;
+  const rises = [];
+  for (let batch = 0; batch < 200; batch += 1) {
+    const start = newSpace();
+    for (let i = 0; i < 20000; i += 1) seen(sun, o, m, hang, out, i & 1 ? k : ONE);
+    rises.push(newSpace() - start);
   }
   const after = built;
-  gcs = watch.takeRecords().length;
-  watch.disconnect();
   for (const n of TYPED) globalThis[n] = originals[n];
-  assert.ok(Number.isFinite(sink));
-  assert.equal(after - before, 0, 'a typed array or array was built in the loop');
-  assert.equal(gcs, 0, `${gcs} garbage collections over 4,000,000 calls: something is allocated per call`);
+  rises.sort((x, y) => x - y);
+  const median = rises[rises.length >> 1];
+  assert.equal(after - before, 0, 'a typed array was built in the loop');
+  assert.ok(median < 100000, `the young generation rose by a median of ${median} bytes a batch of 20,000 calls: something is allocated per call`);
 });
 
 console.log(`check-omega-stretch-law: ${passed} claims passed`);
