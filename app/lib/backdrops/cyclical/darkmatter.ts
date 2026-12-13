@@ -1641,7 +1641,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const deep = dye(palette, 'royal-blue');
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
   const dusk = mix(ground, deep, 0.35);
-  const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, openingFlash(flight, infant));
+  const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, calm ? 0 : openingFlash(flight, infant)); // calm: no pale wash (as before the bounce)
   // Each place's inks: none, then its four, the palest its heart.
   const ramp = new Uint32Array(places.length * 5);
   for (let k = 0; k < places.length; k += 1) {
