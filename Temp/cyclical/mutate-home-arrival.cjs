@@ -25,6 +25,14 @@ const PLANTS = [
   ['the orbit drawn whole', 'for (let n = 0; n < cells.length; n += 2) {', 'for (let n = 0; n < cells.length; n += 1) {'],
   ['a sun lit before the first suns', 'const lit = LIFE_YEARS.protoFrom + seededShare', 'const lit = seededShare'],
   ['every world breathing (any air, any kind)', 'living: LIVING[p.kind] ?? 0,', 'living: 1,'],
+  // THE DRIFT's (section 9).
+  ['the drift at once, not left alone', 'after: 30 * 60,', 'after: 0,'],
+  ['the drift turning to the system visited', 'if (k !== visiting) return k;', 'return k;'],
+  ['the drift putting the system in front of the sun', 'Math.atan2(to.x - sun.x, to.z - sun.z)', 'Math.atan2(sun.x - to.x, sun.z - to.z)'],
+  ['the drift the long way round', 'const gap = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));', 'const gap = want - yaw;'],
+  ['the drift flung (no pace)', 'Math.min(pace, Math.abs(gap) * DRIFT.settle)', 'Math.abs(gap) * DRIFT.settle * 60'],
+  ['the drift never stopping', 'Math.abs(gap) < DRIFT.hold * DEGREE ? 0 :', 'false ? 0 :'],
+  ['the drift in all at once', 'return self + (toward - self) * k * k * (3 - 2 * k);', 'return k > 0 ? toward : self;'],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });

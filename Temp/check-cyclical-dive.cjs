@@ -609,7 +609,14 @@ const rolledOut = (state, values, env, most = 80) => {
     // rounds (only their moons are dealt).
     const ODD = [0, 3, 7, 14, 29];
     const sameRounds = (s, o) => s.planets.length === o.planets.length && s.planets.every((p, j) => p.a === o.planets[j].a && p.e === o.planets[j].e && p.radius === o.planets[j].radius);
-    ok(first.systems.every((s, i) => s.name === own[i].name && s.mass === own[i].mass && s.radius === own[i].radius && s.heat === own[i].heat && (!ODD.includes(i) || JSON.stringify(s.planets) === JSON.stringify(own[i].planets)) && (s.companions !== undefined || s.tight === true || sameRounds(s, own[i]))), "and they are STARFIELDPLUS's universe maker's at that seed, in order (names and suns; the odd places' worlds; a lone sun's rounds, its moons dealt)");
+    // GALAXY MEANING M3 hook-up (2026-12-13): the sorts re-make most suns (dim ones change their numbers; a re-made one keeps only some
+    // of its worlds, each numbered by its place as made, `made`), and a swapped one sits at another place (`from`): so each system is
+    // the maker's system at its `from` (else its own place): its name, its numbers unless dim, and its kept worlds' sizes (the sorts re-space their orbits).
+    ok(first.systems.every((s, i) => {
+      const o = own[s.from ?? i];
+      return s.name === o.name && (s.sort === 'dim' || (s.mass === o.mass && s.radius === o.radius && s.heat === o.heat))
+        && (s.made === undefined ? (s.companions !== undefined || s.tight === true || sameRounds(s, o)) : s.planets.every((p) => p.made === undefined || (o.planets[p.made] !== undefined && o.planets[p.made].radius === p.radius)));
+    }), "and they are STARFIELDPLUS's universe maker's at that seed, sorted (names; suns unless dim; kept worlds by their place as made, sizes as made, orbits re-spaced)");
     ok(first.systems.some((s) => s.companions !== undefined) && first.systems.some((s) => s.tight === true), 'and the deal has been there: a pair and a tight system among them');
     const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1;
     ok(other.holes.filter((h, i) => near(h, first.holes[i])).length < other.holes.length / 2, 'two galaxies, their black holes in different places');
@@ -1674,10 +1681,10 @@ const rolledOut = (state, values, env, most = 80) => {
   const galaxy = state.galaxy;
   const sb = galaxy.sb;
   const sys = galaxy.systems;
-  // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close.
+  // A visit to the system nearest the middle that is not in the heart's court (a freed court sun can fall into the heart; layout.ts COURT = 6), so its sun and planets are drawn up close. (Sorted 2026-12-13: not a dim one, whose worlds are drawn tight in against the sun, inside its pick reach.)
   // (One with no moons: loose, a moon heavier than its planet meets it (2026-12-11: system 93, the nearest the new layout lays, lost its planet 1 to its own moon in three seconds; nothing outside pulled at it, the sandbox holds only the system's own bodies).)
   let k = 6;
-  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2 && sys[j].planets.every((p) => p.moons.length === 0)) k = j;
+  for (let j = 7; j < Math.min(sys.length, 200); j += 1) if (Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z) && sys[j].planets.length >= 2 && sys[j].sort !== 'dim' && sys[j].planets.every((p) => p.moons.length === 0)) k = j;
   ST.goTo(galaxy, k, O.galaxyValues(state, v));
   // (467 steps on: none of its planets about to meet another once they are loose.)
   for (let n = 0; n < 467; n += 1) engine.step(state, v, env);

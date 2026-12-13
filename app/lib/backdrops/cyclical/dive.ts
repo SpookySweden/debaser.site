@@ -7,14 +7,14 @@ import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
-import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
+import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
-import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
-import { breathAt, breathList, drawBreath, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
+import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
@@ -187,6 +187,8 @@ export type OmegaState = {
   held?: Held | null;
   /** The system the flight has arrived at (-1: none), for the scale's word. */
   arrived?: number;
+  /** HOME's drift (`driftStep`): frames left alone, the orbit's own turn last step, and where the pointer was. */
+  drift?: { alone: number; self: number; px: number; py: number };
 };
 
 type Held = { on: Free; hold: SavedHold };
@@ -1020,7 +1022,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     if (state.rung === 'galaxy') fatedOmega(galaxy, state.seed, state.cosmos.n, state.phase?.life ? fateOf(state.phase.life.fate) : null, state.seed === HOME_SEED, shareNow(state.cosmos, values), minutesOf(values), gv, env, state.go?.key ?? null);
     // (Not in the frame a dive makes it in: `renderOmega`.)
     // (Nor is anything in the hand while you go in, nor while a sinking body is held: FATED.)
+    // HOME's drift turns the orbit before the step (STARFIELD's OK, 2026-12-13: the road then keeps the sun on its cell).
+    const turning = state.rung === 'galaxy' ? driftStep(state, galaxy, env) : null;
+    const yawWas = turning?.yaw ?? 0;
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
+    if (turning !== null && galaxy.visit === turning && state.drift !== undefined) state.drift.self = turning.yaw - yawWas;
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
     if (galaxy.visit !== null) state.at = galaxy.visit.system;
     if (galaxy.visit === null) state.arrived = -1;
@@ -1290,6 +1296,8 @@ function letHeldGo(state: OmegaState): void {
 }
 
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
+  // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
+  if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   // Push 7: a scene asked for, or put back.
   if (action === SCENE_SAVE) {
     state.sceneDue = true;
@@ -1555,7 +1563,7 @@ const HOME_WORLDS = new WeakMap<readonly unknown[], { worlds: Map<number, { fact
 /** A planet's key: its system and its index there (stable ids, never a place: a home moves with its sun). */
 const homeKey = (k: number, p: number): number => k * 256 + p;
 
-function homeWorlds(galaxy: StarState): { worlds: Map<number, { facts: WorldFacts; warm: boolean }>; breathing: number[] } {
+export function homeWorlds(galaxy: StarState): { worlds: Map<number, { facts: WorldFacts; warm: boolean }>; breathing: number[] } {
   const known = HOME_WORLDS.get(galaxy.systems);
   if (known !== undefined) return known;
   const worlds = new Map<number, { facts: WorldFacts; warm: boolean }>();
@@ -1572,6 +1580,45 @@ function homeWorlds(galaxy: StarState): { worlds: Map<number, { facts: WorldFact
   const made = { worlds, breathing: breathList([...worlds].map(([key, world]) => ({ key, facts: world.facts }))) };
   HOME_WORLDS.set(galaxy.systems, made);
   return made;
+}
+
+/**
+ * HOME's DRIFT (LIFE-LAYER.md §15.1; the coordinator's (b): a pan at GALAXY scale), before the galaxy's step: left alone
+ * DRIFT.after frames (no pointer move, press, drag, held body, wheel or key), the orbit round the sun visited turns to put the
+ * brightest breathing system straight behind it (`driftTurn`), and stops there. It writes the orbit's yaw only (never its
+ * pitch, zoom or what it looks at), less the turn the step is about to add by itself (`self`, as the last step measured it).
+ * None with reduced motion, nor while M1 eases the view on after a flight (`behind`), nor in a flight, a follow, a hold or an
+ * EDIT card. Gives back the visit whose own turn the step is to measure (null: no visit).
+ */
+function driftStep(state: OmegaState, galaxy: StarState, env: EngineEnv): Visit | null {
+  const d = (state.drift ??= { alone: 0, self: 0, px: NaN, py: NaN });
+  const hand = env.pointer ?? null;
+  const [px, py] = hand === null ? [NaN, NaN] : [hand.x, hand.y];
+  const moved = !Object.is(px, d.px) || !Object.is(py, d.py) || hand?.down === true;
+  [d.px, d.py] = [px, py];
+  const visit = galaxy.visit;
+  if (visit === null) {
+    d.alone = 0;
+    return null;
+  }
+  const free =
+    state.seed === HOME_SEED && env.still !== true && scaleOf(state) === 1 && visit.arrive >= 1 && visit.behind !== true &&
+    (visit.terrain ?? null) === null && visit.heart === undefined && galaxy.dragX === null && galaxy.sb.grab === null &&
+    (state.held ?? null) === null && (state.edit ?? null) === null && state.go === undefined && state.ghost === undefined &&
+    !fatedHolding(galaxy) && !fatedFollowing(galaxy);
+  if (moved || !free) {
+    d.alone = 0;
+    return visit;
+  }
+  d.alone = Math.min(d.alone + 1, 1e9);
+  const u = driftIn(d.alone);
+  const k = u > 0 ? driftTarget(homeWorlds(galaxy).breathing, visit.system) : -1;
+  if (k < 0) return visit;
+  const off = galaxy.sb.off;
+  const [sun, to] = [galaxy.systems[visit.system], galaxy.systems[k]];
+  const want = driftWant({ x: sun.x + off[visit.system * 3], z: sun.z + off[visit.system * 3 + 2] }, { x: to.x + off[k * 3], z: to.z + off[k * 3 + 2] });
+  visit.yaw += driftTurn(visit.yaw, want, d.self, u) - d.self;
+  return visit;
 }
 
 /** HOME ARRIVAL (card 1b-2): the breathing worlds' rings (none with reduced motion), and the orbit of the planet under the hand. */

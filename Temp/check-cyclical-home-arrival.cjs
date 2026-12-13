@@ -235,6 +235,71 @@ const ok = (cond, what) => {
   ok([...'HOME · '].every((c) => c === ' ' || MW.FACE[c] !== undefined), "8: N1's word has every letter in the map's face");
 }
 
+// 9. THE DRIFT (§15.1: "drifts slowly toward the brightest-breathing system and stops there. It never pulls, and any touch
+// ends it"), its pure part: when it begins and how it comes in, the system it turns to, the yaw that puts that system behind
+// the sun, and each frame's turn (the short way round, never past the pace, slowing as it nears, none within the hold). The
+// sky's side (the gates, a touch ending it, the road keeping the sun) is check-omega-drift's.
+{
+  const D = HA.DRIFT;
+  const DEG = Math.PI / 180;
+  const self = -0.07 / 60; // the view's own turn a frame with OMEGA's LOOK AROUND (-40): about 4 degrees a second
+  ok(HA.driftIn(0) === 0 && HA.driftIn(D.after) === 0 && HA.driftIn(D.after + D.ease) === 1 && HA.driftIn(1e9) === 1, '9: none for 30 s alone, all of it 2 s later');
+  ok(D.after === 30 * 60 && D.ease === 2 * 60, `9: 30 s alone, 2 s to come in (${D.after}, ${D.ease} frames)`);
+  const half = HA.driftIn(D.after + D.ease / 2);
+  ok(half > 0.4 && half < 0.6, `9: half way in at a second (${half})`);
+  // The system turned to: the first breathing world's, never the one visited; none when there is no other.
+  ok(HA.driftTarget([3 * 256 + 1, 7 * 256 + 2], 5) === 3, '9: the brightest breathing system (the list leads with it)');
+  ok(HA.driftTarget([3 * 256 + 1, 3 * 256 + 4, 7 * 256 + 2], 3) === 7, '9: not the system visited: the next brightest');
+  ok(HA.driftTarget([3 * 256 + 1], 3) === -1 && HA.driftTarget([], 0) === -1, '9: none to turn to, no drift');
+  // The yaw that puts the system straight behind the sun: the orbit looks along (sin yaw, cos yaw) (sim.ts visitStep).
+  for (const [sx, sz, tx, tz] of [[0, 0, 5, 0], [1, 2, 1, -9], [-3, 4, -8, 9], [2, 2, -1, -1]]) {
+    const y = HA.driftWant({ x: sx, z: sz }, { x: tx, z: tz });
+    const [fx, fz] = [Math.sin(y), Math.cos(y)];
+    const [dx, dz] = [tx - sx, tz - sz];
+    const l = Math.hypot(dx, dz);
+    ok(Math.abs(fx * dz - fz * dx) / l < 1e-9 && fx * dx + fz * dz > 0, `9: the want puts (${tx}, ${tz}) straight behind (${sx}, ${sz})`);
+  }
+  // Each frame's turn: before it comes in, the view's own; once in, toward the want, the short way, never past the pace.
+  ok(HA.driftTurn(0, 2, self, 0) === self, "9: not yet in: the view's own turn, untouched");
+  const pace = Math.min(D.most, Math.max(D.least, (Math.abs(self) * 60) / DEG)) * DEG / 60;
+  let most = 0, wrong = 0, jumps = 0;
+  for (const yaw of [-7, -3.1, -1, 0, 0.5, 2, 3.1, 9.5]) {
+    for (const want of [-3, -1.5, 0, 0.02, 1, 3.1, 40]) {
+      const turn = HA.driftTurn(yaw, want, self, 1);
+      most = Math.max(most, Math.abs(turn));
+      const gap = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
+      if (Math.abs(gap) >= D.hold * DEG && Math.sign(turn) !== Math.sign(gap)) wrong += 1;
+      if (Math.abs(turn) > Math.PI / 180) jumps += 1;
+    }
+  }
+  ok(most <= pace + 1e-12, `9: never past the pace (${((most * 60) / DEG).toFixed(2)} of ${((pace * 60) / DEG).toFixed(2)} degrees a second)`);
+  ok(wrong === 0, `9: always toward the want, the short way round (${wrong} the long way)`);
+  ok(jumps === 0, `9: never a jump (${jumps} frames over a degree)`);
+  ok(Math.abs((HA.driftTurn(0, 2, 0, 1) * 60) / DEG - D.least) < 1e-9 && Math.abs((HA.driftTurn(0, 2, 1, 1) * 60) / DEG - D.most) < 1e-9, '9: the pace kept between the least and the most');
+  // Run on from far off: it gets there, slows as it nears, stops within the hold and stays.
+  let yaw = 0;
+  const want = 2.5;
+  let frames = 0;
+  while (Math.abs(want - yaw) >= D.hold * DEG && frames < 60 * 600) {
+    yaw += HA.driftTurn(yaw, want, self, 1);
+    frames += 1;
+  }
+  ok(frames < 60 * 600, `9: it gets there (${(frames / 60).toFixed(0)} s from 143 degrees off at 4 degrees a second)`);
+  const near = Math.abs(HA.driftTurn(want - 3 * DEG, want, self, 1));
+  ok(near < pace * 0.5, `9: slowing as it nears (${((near * 60) / DEG).toFixed(2)} degrees a second 3 degrees off)`);
+  let held = 0;
+  for (let j = 0; j < 600; j += 1) held += Math.abs(HA.driftTurn(want - 0.9 * DEG, want, self, 1));
+  ok(held === 0, '9: within the hold it stops and stays');
+  // Coming in: the turn eases from the view's own to the drift's, nothing in one frame.
+  let was = HA.driftTurn(0, -2, self, 0), most2 = 0;
+  for (let f = 1; f <= D.ease; f += 1) {
+    const turn = HA.driftTurn(0, 2, self, HA.driftIn(D.after + f));
+    most2 = Math.max(most2, Math.abs(turn - was));
+    was = turn;
+  }
+  ok(most2 < pace / 30, `9: it comes in gently (its turn changes by at most ${((most2 * 60) / DEG).toFixed(3)} degrees a second a frame)`);
+}
+
 (async () => {
   const store = HS.mockHomeStore();
   ok((await store.load()) === null, '5: nothing kept at first');

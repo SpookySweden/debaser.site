@@ -8,15 +8,21 @@
  * it would have had (coordinator-1211: "Keep it as vivid as today's dots, so a system seen from afar is still a colourful
  * one"). TERRAIN tints its land with that same ink, so worlds of one kind still come out apart, and a green world's sea and
  * forests together give it a teal of its own. Never the mean of everything: blue sea and tan sand make a grey of neither.
+ *
+ * THE HUE RULE (TERRAIN P4, terrain/hue.ts): a world whose land is drawn in its own colour (fully, or in part: graded) shows
+ * that tinted land from afar too: the dot of a world with seas leans from its sea's colour toward it, by the share of dry
+ * ground it covers, never further than LEAN (a blend further off is the colour of neither: green land and blue sea make a
+ * teal no part of the close-up has). Natural land stays out, as before: from afar it reads as its sea.
  */
 import { mix, pixel, type Palette } from '../engine';
 import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
-import { BIOME } from './terrain/biome';
+import { BIOME, BIOMES } from './terrain/biome';
+import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { hash32, stream } from './terrain/noise';
-import { paletteOf, TONES } from './terrain/palette';
-import { kindOf, lightOf, type World, type WorldKind } from './terrain/planet';
+import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
+import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
 import { UNIVERSE_SEED, type StarSystem } from './universe';
 
 type Face = readonly (readonly [number, number])[];
@@ -30,8 +36,15 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
   metal: [[[BIOME.METAL, 0.6], [BIOME.MIRROR, 0.4]]],
   airless: [[[BIOME.REGOLITH, 1]]],
 };
+/** The land a world with seas shows beside them when the hue rule colours it. */
+const LAND_OF: Partial<Record<WorldKind, number>> = { ocean: BIOME.FOREST, temperate: BIOME.FOREST, ice: BIOME.ICE };
 /** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
 const GREY_LAND = 0.06;
+/** The furthest (degrees of hue) a world's dot leans from its sea toward its tinted land. */
+const LEAN = 35;
+/** A graded world's tinted share of its land is read at this height and sun (hue.ts `shareAt`): a plain under a mid sun. */
+const PLAIN_H = 0.7;
+const PLAIN_MU = 0.5;
 
 const red = (c: number): number => c & 255;
 const green = (c: number): number => (c >>> 8) & 255;
@@ -49,22 +62,52 @@ export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k:
   return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))());
 }
 
-/** The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`. */
-export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number): number {
+/** What the hue rule reads of planet `p` of system `k` (null for a gas giant or a missing body), as TERRAIN makes it. */
+export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number): HueWorld | null {
+  ts.bodies ??= bodiesOf(systems);
+  const sys = ts.bodies[k];
+  const body = sys?.bodies.find((b) => b.planet === p && b.moon === -1);
+  return body === undefined || body.kind === 'gas' || body.kind === 'anomaly' ? null : hueWorldOf(body, sys.suns[0]);
+}
+
+/**
+ * The colour a world of `kind` is from afar, its own ink `own` and its sun's `sun`; `hw` (the hue rule's reading of it) when
+ * its land may be drawn in its own colour.
+ */
+export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null): number {
   const faces = FACES[kind];
   if (faces === undefined) return own;
-  const land = paletteOf({ seed: 0 } as World, palette, { world: own, sun });
+  const look = hw === null ? 'not' : hueOf(hw).look;
+  const land = look === 'not' || hw === null ? paletteOf({ seed: 0 } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
   // (A green ink's world shows its forests with its sea; any other, its sea.)
   const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
   let g = 0;
   let b = 0;
   for (const [biome, share] of face) {
-    // (By day: half its own tone, half its lit one.)
-    const c = mix(land[biome * TONES + 2], land[biome * TONES + 3], 0.5);
+    // (By day: half its own tone, half its lit one. Land on a hued world as the close-up draws it: wholly its hued half when
+    // fully hued, half and half when graded; water is natural in either half.)
+    const natural = mix(land[biome * TONES + 2], land[biome * TONES + 3], 0.5);
+    const hued = mix(land[(biome + BIOMES) * TONES + 2], land[(biome + BIOMES) * TONES + 3], 0.5);
+    const c = look === 'not' ? natural : look === 'fully' ? hued : mix(natural, hued, 0.5);
     r += red(c) * share;
     g += green(c) * share;
     b += blue(c) * share;
+  }
+  // A hued world's tinted land beside its sea: how much of the world it covers (the sea is set to cover `water` of it:
+  // planet.ts), and no further than LEAN from the sea's own colour.
+  const shore = LAND_OF[kind];
+  if (hw !== null && look !== 'not' && hw.hasSea && shore !== undefined && !face.some(([at]) => at === shore)) {
+    const tinted = mix(land[(shore + BIOMES) * TONES + 2], land[(shore + BIOMES) * TONES + 3], 0.5);
+    const dry = (1 - hw.water) * (look === 'fully' ? 1 : shareAt(hueOf(hw), PLAIN_H, PLAIN_MU));
+    const sea = pixel(Math.round(r), Math.round(g), Math.round(b));
+    const t = dry / (hw.water + dry);
+    const blend = mix(sea, tinted, t);
+    const off = huesApart(sea, blend);
+    const at = off > LEAN ? mix(sea, tinted, (t * LEAN) / off) : blend;
+    r = red(at);
+    g = green(at);
+    b = blue(at);
   }
   const most = Math.max(r, g, b);
   const least = Math.min(r, g, b);
@@ -76,7 +119,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   return pixel(at(r), at(g), at(b));
 }
 
-type Kept = { kind: WorldKind; look: number; palette: Palette | null; own: number; sun: number; ink: number };
+type Kept = { kind: WorldKind; hw: HueWorld | null; look: number; palette: Palette | null; own: number; sun: number; ink: number };
 const KEPT = new WeakMap<TerrainState, Map<number, Kept>>();
 
 /**
@@ -88,12 +131,13 @@ export function trueInk(ts: TerrainState, systems: readonly StarSystem[], k: num
   let kept = KEPT.get(ts);
   if (kept === undefined) KEPT.set(ts, (kept = new Map()));
   let known = kept.get(k * 16 + p);
-  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), look: LOOK.version, palette: null, own: 0, sun: 0, ink: 0 }));
+  if (known === undefined) kept.set(k * 16 + p, (known = { kind: worldKindOf(ts, systems, k, p), hw: hueWorldAt(ts, systems, k, p), look: LOOK.version, palette: null, own: 0, sun: 0, ink: 0 }));
   if (known.look !== LOOK.version) {
     const kind = worldKindOf(ts, systems, k, p);
     known.look = LOOK.version;
-    if (kind !== known.kind) Object.assign(known, { kind, palette: null });
+    // (An edit may change what the hue rule reads too: its air, its sun's heat, its distance out.)
+    Object.assign(known, { kind, hw: hueWorldAt(ts, systems, k, p), palette: null });
   }
-  if (known.palette !== palette || known.own !== own || known.sun !== sun) Object.assign(known, { palette, own, sun, ink: faceInk(known.kind, palette, own, sun) });
+  if (known.palette !== palette || known.own !== own || known.sun !== sun) Object.assign(known, { palette, own, sun, ink: faceInk(known.kind, palette, own, sun, known.hw) });
   return known.ink;
 }
