@@ -207,6 +207,52 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 }
 
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
+/* SCALE-STRETCH M2, THE RULER: a dotted strip down the right edge, a tick per factor of ten from 120,000 LY to 300 M, the
+   families named beside it, and a marker where the view's width is. Behind the windows (the backdrop's layer, as the readout's
+   panes): it is part of the sky, never over the site. Never takes a click. */
+.cyclical-ruler {
+  position: fixed;
+  right: calc(var(--spacing) * 3);
+  top: calc(var(--spacing) * 16);
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 28);
+  width: calc(var(--spacing) * 36);
+  border-right: var(--border-width-line) dotted var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cyclical-ruler-tick {
+  position: absolute;
+  right: 0;
+  top: calc(var(--at) * 100%);
+  width: calc(var(--spacing) * 2);
+  border-top: var(--border-width-line) dotted var(--color-ink-bar);
+}
+
+.cyclical-ruler-name {
+  position: absolute;
+  right: calc(var(--spacing) * 4);
+  top: calc(var(--at) * 100%);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 0 var(--spacing);
+  background-color: var(--color-hardware);
+  color: color-mix(in srgb, var(--color-ink-bar) 60%, var(--color-hardware));
+}
+
+.cyclical-ruler-here {
+  color: var(--color-ink-bar);
+}
+
+.cyclical-ruler-mark {
+  position: absolute;
+  right: 0;
+  top: calc(var(--at) * 100%);
+  width: calc(var(--spacing) * 3);
+  border-top: var(--border-width-thick) solid var(--color-ink-bar);
+  transform: translateY(-50%);
+}
+
 .cyclical-readout-pane {
   left: calc(var(--pane) * 100% + var(--spacing) * 3);
 }
@@ -401,6 +447,85 @@ html[data-sandbox] .cyclical-readout-label {
 /* The cycle strip: drag along it to scrub. Its cells are the phases' words; the one you are in is filled, with a line under it
    as far into the phase as you are. The cells keep equal widths (the scrub reads the strip as one even line) and a long phase
    name wraps to a second line, whole: they are Luke's words, never cut (the coordinator, R1206-08). */
+/* HOME ARRIVAL (card 1b, LIFE-LAYER.md §15): its words in the bottom-left corner, the readout's voice (in SANDBOX, above the
+   strip, where the readout has left; outside it, in the top-left corner, where the readout is not), and its keys top right,
+   each its own plate (RoomCornerKeys). Type, dotted lines and plates only. */
+.home-arrival {
+  position: fixed;
+  left: calc(var(--spacing) * 3);
+  top: calc(var(--spacing) * 3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing);
+  max-width: min(40rem, calc(100vw - var(--spacing) * 6));
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  color: var(--color-ink-bar);
+  white-space: normal;
+}
+
+html[data-sandbox] .home-arrival {
+  top: auto;
+  bottom: calc(var(--sandbox-room, 0px) + var(--spacing) * 3);
+}
+
+.home-arrival-keys {
+  position: fixed;
+  right: calc(var(--spacing) * 3);
+  top: calc(var(--spacing) * 3);
+  width: 0;
+  height: var(--spacing-hit);
+}
+
+/* The TIMELINE scale: one slim dotted line, the cycle from THE BIG BOUNCE to THE PINCH, a tick at each mark, the moment shown solid. */
+.home-scale {
+  position: relative;
+  height: var(--spacing-hit);
+  border-bottom: var(--border-width-line) dotted var(--color-ink-bar);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.home-mark,
+.home-here {
+  position: absolute;
+  bottom: 0;
+  width: var(--border-width-line);
+}
+
+.home-mark {
+  height: 50%;
+  background: var(--color-ink-bar);
+}
+
+.home-here {
+  height: 100%;
+  background: var(--color-sun);
+}
+
+.home-name-input {
+  width: 100%;
+  padding: var(--spacing);
+  background: var(--color-hardware);
+  color: var(--color-ink-bar);
+  border: var(--border-width-line) dotted var(--color-ink-bar);
+}
+
+.home-swatches {
+  display: flex;
+  gap: var(--spacing);
+  padding: var(--spacing) 0;
+}
+
+.home-swatch {
+  width: var(--spacing-hit);
+  height: var(--spacing-hit);
+  border: var(--border-width-line) solid var(--color-hardware);
+}
+
+.home-swatch-on {
+  border-color: var(--color-ink-bar);
+}
+
 .sandbox-cycle {
   display: flex;
   align-items: stretch;

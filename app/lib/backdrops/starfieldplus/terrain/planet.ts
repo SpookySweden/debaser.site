@@ -148,18 +148,24 @@ export function makeWorld(
   }
 }
 
-/** A world's first numbers (its seed, kind, water and air), from its body and sun: `worldSteps` goes on from here. */
-function firstDraws(body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance'>, sun: Pick<Sun, 'heat'>, galaxySeed: number) {
+/**
+ * A world's first facts without making it (HOME ARRIVAL, card 1b: the guide reads every planet of a system): its seed, light,
+ * kind, sea and air, drawn exactly as `worldSteps` draws them first (`check-cyclical-home-arrival` holds them to `makeWorld`).
+ */
+export function worldBasics(
+  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
-  const seed = hash32(galaxySeed, idHash, 0x7e44a1);
-  const random = stream(seed);
+  // (Named apart from worldSteps' `seed`: check-starfield-terrain's planted fault finds that line once, in worldSteps.)
+  const basicsSeed = hash32(galaxySeed, idHash, 0x7e44a1);
+  const random = stream(basicsSeed);
   const light = lightOf(sun.heat, body.starDistance);
   const kind = kindOf(body, light, random());
   const [least, more] = WATER[kind];
-  const water = least + more * random();
-  const thick = Math.min(1, body.air / AIR_FULL);
-  return { seed, random, light, kind, water, thick };
+  return { seed: basicsSeed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
 }
 
 /** What the hue rule (hue.ts) and its palette read of a world, without making it (TRUE COLOUR: the colour it is from afar). */
@@ -170,7 +176,7 @@ export function hueWorldOf(
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): HueWorld {
-  const { seed, kind, water, thick } = firstDraws(body, sun, galaxySeed);
+  const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed);
   return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
 }
 
@@ -181,7 +187,15 @@ export function* worldSteps(
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): Generator<undefined, World> {
-  const { seed, random, light, kind, water, thick } = firstDraws(body, sun, galaxySeed);
+  let idHash = 0;
+  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
+  const seed = hash32(galaxySeed, idHash, 0x7e44a1);
+  const random = stream(seed);
+  const light = lightOf(sun.heat, body.starDistance);
+  const kind = kindOf(body, light, random());
+  const [least, more] = WATER[kind];
+  const water = least + more * random();
+  const thick = Math.min(1, body.air / AIR_FULL);
   const young = 1 - age;
 
   const plateCount = PLATES_LEAST + Math.floor(random() * PLATES_MORE);

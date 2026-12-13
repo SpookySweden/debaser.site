@@ -20,6 +20,8 @@ import { seeded, type Camera } from './universe';
 export const WISPS = {
   /** How many places there are, the box they wrap in (across, and up), and where in the box's half-width the light starts to fall (the wrap is never seen). */
   places: 96,
+  /** With the SKY dial at RICH: the first `places` are what they always were, the rest come from a stream of their own. */
+  most: 144,
   box: 1400,
   boxUp: 700,
   /** The places lie in the gas sheet: this share of the box's height about its middle (the gas is thin and flat), and the blur of `nearGas`. */
@@ -162,10 +164,17 @@ export function curlAt(lattice: Float32Array, x: number, y: number, z: number, o
 
 /* ------------------------------------------------------------------ making them */
 
-/** The 96 places of a galaxy (its seed), none lit yet. */
-export function makeWisps(seed: number): Wisps {
+/** The order the dial takes places in: any first share of it is spread over the ranks and the box. */
+const turnOf = (i: number): number => (i * 0.6180339887498949) % 1;
+
+/** Whether the SKY dial, asking for `places` of them, has place `i` of `n` in (48 to 144; 96: the first 96, as ever). */
+export const placeIn = (i: number, places: number, n: number): boolean =>
+  i < WISPS.places ? turnOf(i) < places / WISPS.places : turnOf(i - WISPS.places) < (places - WISPS.places) / (n - WISPS.places);
+
+/** The places of a galaxy (its seed), none lit yet: 96, or `places` (the SKY dial's most). */
+export function makeWisps(seed: number, places: number = WISPS.places): Wisps {
   const random = seeded((seed ^ 0x57150b3d) >>> 0);
-  const n = WISPS.places;
+  const n = Math.max(WISPS.places, Math.floor(places));
   const lattice = new Float32Array(LUMPS[0] * LUMPS[1] * LUMPS[2] * 3);
   for (let i = 0; i < lattice.length; i += 1) lattice[i] = random() * 2 - 1;
   // The curl's strength: made so that the common speed is `drift` and no wisp is ever faster (clamped at the step).
@@ -184,8 +193,9 @@ export function makeWisps(seed: number): Wisps {
   const list: Wisp[] = [];
   const per = 1 + WISPS.lobes * 4;
   for (let i = 0; i < n; i += 1) {
-    // Ranks are dealt in strata, so no stretch of ranks is missing by luck: an arm's count is a count of the whole.
-    rank[i] = (i + random()) / n;
+    // Ranks are dealt in strata, so no stretch of ranks is missing by luck: an arm's count is a count of the whole. The extra
+    // places have strata of their own and are dealt after the 96, so those are the same however many there are.
+    rank[i] = i >= WISPS.places ? (i - WISPS.places + random()) / (n - WISPS.places) : (i + random()) / WISPS.places;
     home[i * 3] = (random() - 0.5) * WISPS.box;
     home[i * 3 + 1] = (random() - 0.5) * WISPS.boxUp * WISPS.flat;
     home[i * 3 + 2] = (random() - 0.5) * WISPS.box;
@@ -278,6 +288,8 @@ export type StepInput = {
   inkAt?: (x: number, y: number, z: number) => number;
   /** The most wisps lit (a heart's neighbourhood: 24; the governor's shedding); omit for all. */
   most?: number;
+  /** How many places the SKY dial asks for (48 to `WISPS.most`); omit for 96. */
+  places?: number;
   /** The governor's share of the picture's time the wisps may use, 0 to 1 (0: shed entirely; the first thing it sheds). Omit for 1. */
   share?: number;
   /** False: the camera's path does not stir them (they still drift). For the check's control; omit for true. */
@@ -317,8 +329,8 @@ export function nearGas(gasAt: (x: number, y: number, z: number) => number): (x:
 
 const AWAY = new Float64Array(3);
 const ORDER: number[] = [];
-const WANT = new Float32Array(WISPS.places);
-const COST = new Float32Array(WISPS.places);
+const WANT = new Float32Array(WISPS.most);
+const COST = new Float32Array(WISPS.most);
 
 /** Moves every wisp one step and works out its light. Returns the wisps (the same object). */
 export function stepWisps(w: Wisps, input: StepInput): Wisps {
@@ -340,8 +352,11 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
   const die = moving ? Math.exp(-(3 * step) / WISPS.stirDies) : 1;
   const home = moving ? Math.exp(-(2.3 * step) / WISPS.stirHome) : 1;
 
+  const places = input.places ?? WISPS.places;
   for (let i = 0; i < n; i += 1) {
     const wisp = w.list[i];
+    // (An extra place the dial does not ask for, and gone out: nothing to move.)
+    if (i >= WISPS.places && w.presence[i] === 0 && !placeIn(i, places, n)) continue;
     // The place now: home, drifted, stirred, wrapped to the box round the camera.
     if (moving) {
       // Drift on the curl, where the wisp is (the box is the curl's own period).
@@ -409,9 +424,14 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
 
   // Which places hold a wisp: the gas there over the place's rank; it comes in over a margin and no faster than `fadeSeconds`.
   const share = input.share === undefined ? 1 : clamp01(input.share);
-  const room = Math.min(n, input.most === undefined ? n : Math.max(0, Math.floor(input.most)), Math.floor(n * share));
+  const room = Math.min(n, input.most === undefined ? n : Math.max(0, Math.floor(input.most)), share < 1 ? Math.floor(Math.min(n, places) * share) : n);
   for (let i = 0; i < n; i += 1) {
     const wisp = w.list[i];
+    // A place the SKY dial does not ask for wants nothing (it fades out as any wisp does).
+    if (!placeIn(i, places, n)) {
+      WANT[i] = 0;
+      continue;
+    }
     WANT[i] = smooth(0, WISPS.margin, clamp01((gasAt(wisp.x, wisp.y, wisp.z) - WISPS.floor) * WISPS.gain) - w.rank[i]);
   }
   w.held = 0;
@@ -423,7 +443,10 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
   // A wisp whose place leaves it no light (the wrap, or right at the camera) is not drawn and costs nothing.
   const cost = (i: number): number => ((WANT[i] > 0.003 || w.presence[i] > 0.003) && fadeOf(w.list[i], camera) > 0.02 ? samplesOf(w, i, camera, width, height) : 0);
   for (let i = 0; i < n; i += 1) COST[i] = cost(i);
-  ORDER.sort((a, b) => COST[b] - COST[a]);
+  // The 96 take the room and the samples first, so turning the dial past 50 only ever adds to what was there; one the dial no
+  // longer asks for comes last (it is fading out, and takes nothing from the others).
+  const turn = (i: number): number => (!placeIn(i, places, n) ? 2 : i >= WISPS.places ? 1 : 0);
+  ORDER.sort((a, b) => turn(a) - turn(b) || COST[b] - COST[a]);
   let spent = 0;
   let lit = 0;
   let fading = 0;
@@ -436,7 +459,7 @@ export function stepWisps(w: Wisps, input: StepInput): Wisps {
     const allowed = lit < room && spent + c <= WISPS.mostSamples;
     const goal = allowed ? WANT[i] : 0;
     // Up no faster than `fadeSeconds`; down the same, but a wisp the room has no place for goes in `shedSeconds` (it fades, it does not pop).
-    const down = allowed ? pace : shed;
+    const down = allowed || !placeIn(i, places, n) ? pace : shed;
     w.presence[i] = first ? goal : goal > w.presence[i] ? Math.min(goal, w.presence[i] + pace) : Math.max(goal, w.presence[i] - down);
     if (allowed) {
       if (goal > 0.003) lit += 1;

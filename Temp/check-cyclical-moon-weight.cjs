@@ -104,13 +104,15 @@ for (let i = 0; i < 900 && (state.rung === 'in' || (state.due ?? null) !== null)
 ok(state.rung === 'galaxy', 'dived into a galaxy');
 const galaxy = state.galaxy;
 const sys = galaxy.systems;
-// The system nearest the middle (out of the heart's court, as the dive check picks) with a planet of two or more moons.
-let k = -1;
-for (let j = 7; j < Math.min(sys.length, 200); j += 1) {
-  if (sys[j].planets.length < 2 || !sys[j].planets.some((p) => p.moons.length >= 2)) continue;
-  if (k < 0 || Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z)) k = j;
-}
-ok(k >= 0, `a system with a planet of two or more moons (${k})`);
+// The system the moons are watched in: QUO-55, by name (the universe maker's, the same at every layout), a sun born alone with
+// a giant of two moons. Proved first on 93, the system nearest the middle with a planet of two or more moons; SCALE STRETCH V1
+// (2026-12-13) made 93 a wide pair (a dealt pair's second sun is V2's to light and pull), and the nearest lone one was QUO-55.
+// GALAXY MEANING M2's seats then moved the suns, and the nearest became 150, then 71, 52, 138, 145, 42: in each the live sky's
+// planets strike each other or take a sister world's moon within 1,000 steps (150's p2 strikes p3 at step 52 with the sun
+// x1.5, and does with the deal off too): the universe maker's crowded systems, off their rails. This check is a moon's weight
+// against its planet, not a crowded system's planets, so it keeps the system it was proved on, wherever a layout puts it.
+const k = sys.findIndex((s) => s.name === 'QUO-55');
+ok(k >= 7 && sys[k].companions === undefined && sys[k].planets.some((p) => p.moons.length >= 2), `QUO-55 is there, born alone, with a planet of two or more moons (${k})`);
 ST.goTo(galaxy, k, O.galaxyValues(state, values));
 for (let i = 0; i < 467; i += 1) engine.step(state, values, env);
 const px = new Uint32Array(w * h);
@@ -128,6 +130,9 @@ for (let y = 0; y < h && sunAt === null; y += 1) {
 ok(sunAt !== null, `system ${k}'s sun is drawn in the visit`);
 engine.press(state, sunAt.x, sunAt.y, values, env, false);
 const first = engine.card(state, values, env);
+// Each moon's mass as the card has it on the rails, before the take (2026-12-13: read after the take, as before, it is already
+// the sky's mass read back, so a moon read as a planet matched itself on QUO-55 and the plant moon-read-as-planet was missed).
+const onRails = new Map(state.edit.es.bodies.filter((b) => b.role === 'moon').map((b) => [b.id, b.m]));
 const massRow = first.card.rows.find((r) => r.key === 'mass');
 engine.action(state, EW.editAction(`s${k}`, 'mass', massRow.value * 1.5), values, env);
 // (BODY EDITOR B2: a sun's MASS re-fits its planets' rails, the system kept on them; made a dwarf and a star again, the same
@@ -144,7 +149,7 @@ const words = moons.map((b) => `${b.id} ${live.bound.get(b.id).m.toFixed(4)} < $
 ok(moons.length >= 2 && moons.every((b) => live.bound.get(b.id).m < live.bound.get(b.parent).m), `every moon lighter than its planet in the sky (${words})`);
 const together = parents.map((p) => [p, moons.filter((b) => b.parent === p).reduce((sum, b) => sum + live.bound.get(b.id).m, 0), live.bound.get(p).m]);
 ok(together.every(([, sum, m]) => sum < m), `its moons together lighter than the planet too (${together.map(([p, sum, m]) => `${p} ${sum.toFixed(4)} < ${m.toFixed(4)}`).join(', ')})`);
-const cardM = new Map(moons.map((b) => [b.id, b.m]));
+const cardM = new Map(moons.map((b) => [b.id, onRails.get(b.id)]));
 const pullAt = new Map(moons.map((b) => [b.id, live.bound.get(b.id).m]));
 
 // 2. Four seconds on.

@@ -44,6 +44,13 @@ export const BRIGHT = 96;
 export const TICK = { arm: 6, side: 12 };
 /** HOME's word: what it says, and its gap in cells from the outer ring. */
 export const HOME_WORD = { text: 'HOME', gap: 2 };
+/**
+ * HOME ARRIVAL (card 1b-2, LIFE-LAYER.md §15 step 9): N1's word carries the home's name, `HOME · <NAME>`, in this browser only
+ * until the shared store (Luke's Q13). Told by dive.ts with the home; '' (none named) leaves the word as it was.
+ */
+export function setHomeName(name: string): void {
+  HOME_WORD.text = name === '' ? 'HOME' : `HOME · ${name}`;
+}
 /** HOME's edge line: cells in from the edge it starts at, and how long it is. */
 export const EDGE = { inset: 2, long: 27 };
 

@@ -354,6 +354,19 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ~5 s black, and every vault opens in its own colours for about a minute, then seals (`darkmatter.ts`, `DARK.look = 'goo'` brings the grey
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
+  HOME ARRIVAL card 1b (live b04fda74, 2026-12-13; LIFE-LAYER.md §15): inside HOME, with the windows hidden, a panel with
+  five corner keys (TIMELINE; ENTROPY, LIFE and LINES say COMING; HOME). TIMELINE gives HOME's description from the sky's own
+  readings, its seed, and a scale through the whole cycle (START opens SANDBOX on your own clock; dragging it previews, letting
+  go comes back to NOW). HOME: fly to any planet and PICK ONE, then a name (24 letters at most) and one of eight colours; the
+  name sits over that planet at SYSTEM and PLANET scale, a dot of its colour at GALAXY scale. Kept in this browser only
+  (`cyclical/home-store.ts`, IndexedDB); the shared HOMES table comes with the SHARED SPINE card (Luke's OK, after a backup
+  and a dry run). Check `check-cyclical-home-arrival` (63 claims, 7 plants), drive `scripts/drive-omega-home.cjs`.
+  Card 1b-2 (live 0b16a26f, 2026-12-13): at SYSTEM and PLANET scale the visited system's worlds that will green breathe (a
+  faint emerald dotted ring, a breath every 4 s; none with reduced motion); the planet under the hand draws its orbit dotted
+  and its hover label carries one line (`A COLD ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 169.9 MILLION YEARS.`; a giant:
+  NO GROUND TO STAND ON); N1 reads `HOME · <NAME>` once named (this browser only). Facts: STARFIELDPLUS's `worldBasics` (an
+  addition) and `homeWorldFacts` (§15.3's fallback until card 6). The drift waits: (b), a slow pan at GALAXY scale, its own
+  card after STARFIELD's SCALE M1, its hook agreed with STARFIELD first (coordinator-1211).
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
@@ -362,7 +375,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   it had (`OMEGA_OLD_SAVED_BASE`, the `_sb` stamp in `store.ts`; no database change). THEME is no look's or default's: one preference, APPLY THEME TO BACKDROPS
   (PREFERENCES, directly above the themes, on as it comes, synced as `backdropTheme`, `lib/backdrops/theme-pref.ts`), is what every background's [ THEME ] reads
   and turns; RESET never changes it. A black hole bends the sky UNSEEN's way at every DOT SIZE (the lens sizes scale to GRID 4's, `lensing.ts` `unit`).
-  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`). Waiting: the SKY dial (LIVING SKY).
+  Rows live in `cyclical/settings-sheet.ts`: a new def knob needs a row there and a value in `OMEGA_DEFAULT` (`check-omega-looks`).
   OMEGA-STRUCTURE (2026-12-11): the web's galaxies have kinds, sizes and places (spirals, giants, dwarfs, lone islands; `places.ts`,
   `structure.ts`, `layout.ts`), the cosmos zooms to 48 with each galaxy's shape showing, and `[ TO THE HEART ]` flies to a galaxy's giant hole.
   The dive (349dc3ed, 2026-12-11): on the laptop alone no frame from resting on a dot to inside is over 33 ms but the odd one at 36
@@ -379,7 +392,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
-  Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
+  One SKY dial (SPARSE to RICH) thins or thickens clouds, wisps, suns and far stars; no FAR STARS or STAR SYSTEMS setting (saved values kept, unused).
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
@@ -440,8 +453,30 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
   planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
   body at once (up to 66 degrees).
-  RED since a main merge on 12-12 (not from STARFIELD's commits: b373af5b's sim.ts gives the same): the flight to system 83
-  turns the facing 99.7 degrees at its frame 26; STARFIELD fixes it with M1.
+  M1's first fix (STARFIELD, 90b91246 live 2026-12-13 in c8d65de1): in OMEGA a flight's view turns at most 6 degrees a frame
+  (it turned 89 to 97 degrees in a frame passing the planet flown to close by, sideways) and eases on after arrival till caught
+  up; the path and the flight's time are as they were. The check now flies the 15 nearest systems with planets (the old code: 5
+  breaks; the fix: none of turning). Green again with C8 part 1 (below); KNOWN, printed: a flight's first frame (up to 85 degrees).
+  M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
+  and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
+  GALAXY MEANING M2 THE SEATS (ARMS, 37714a35 live 2026-12-13): a galaxy's layout puts a sun on every seat of its skeleton (fixed list places, `seats.ts`), charted by visiting, rogue holes by cause, knots on seats; LAYOUT_VERSION 5 (shared with V1/M3). Checks: check-omega-seats, check-structure, check-omega-layout. sortSystems (M3) not hooked up yet.
+  UV3a THE HOLE'S STATES (ARMS): a great hole is QUIET, FEEDING or BLAZING from what it took in the last 1% of the cycle (same for every visitor; none before f 0.25; all quiet from POINT B). Feeding: a thin tilted ring of fine grains in the meal's colour, brighter on the near side; blazing: hotter ring, dithered glare, two knotted jets 3-6 discs long square to the ring. Hover: `FEEDING · EATING 4 GALAXIES · NEXT IN 1 SEC`. Code: cyclical/hole-look.ts, drawn after drawHole in sim.ts (a quiet hole is dot for dot as before). Check: check-hole-look + plants (Temp/OMEGA-ISLANDS/mutate-hole-look.cjs).
+  C8 part 2 (STARFIELD, 99a37aef, live 2026-12-13 in 7276d12f): the unlit galaxy's gas clumps and heart gas (unlitgas.ts, heartgas.ts, sim.ts); check-omega-unlit-gas. At this push check-cyclical-dive, -moon-weight and starfieldplus-grand were red on main (C8p2 touches only starfieldplus).
+  C8 part 1 (STARFIELD, 65f74b37 live 2026-12-13 in 912b8fc7): in OMEGA a galaxy whose suns are not lit yet is drawn with no
+  suns or planets, only 5-cell clumps of dark gas, and its giant hole drawn at the heart's size (none before the heart forms).
+  Checks: check-omega-unlit (a plant of the old drawing: 13 suns), check-omega-streaks (HOME keeps its suns, after CYCLICAL's
+  bbea1bd homeDotOf: the nearest dot in a HOME patch; at HIGH the middle two columns tied and it went one
+  patch west). check-starfieldplus-grand: 4 of 164 red on main before C8 too (ROLL 1, DISC held still, SURROUNDED, SPEED).
+  M2 THE RULER AND THE WORDS (CYCLICAL, bbea1bd live 2026-12-13, SCALE-STRETCH sections 8-9): at a sun the place line reads
+  NEAREST SUN n LY, then 3 SUNS WITHIN n LY where it is crowded or NOTHING WITHIN n LY where it is quiet (quiet.ts, the layout's
+  own lonely). A dotted ruler down the right edge, behind the windows: a tick per factor of ten from 120,000 LY to 300 M, the
+  six families on black tags, a marker at the view's width (in a system it reads in AU, so it steps down on arrival until G0).
+  OMEGA GRAND part 4 hooked up in the same push: LIVING SKY's far galaxies and companions behind the web (deepfield.ts).
+  Checks: check-cyclical-readout, check-cyclical-dive (red on main's own B1 RESET and V2 lines since V1 THE DEAL: every other
+  claim, 534, holds), drive-cyclical (its = DIVES AGAIN step is red on main too).
+  V4a THE BRIEF ONES (CYCLICAL, 108fe96 live 2026-12-13, written and held, nothing seen yet): fated.ts deals PASS, CAUGHT
+  and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
+  V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (16 claims, 10 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.

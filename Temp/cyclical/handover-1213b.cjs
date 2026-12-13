@@ -1,0 +1,5 @@
+const fs = require('fs');
+const f = 'I:/DEBASER/sessions/handovers/starfield-2-handover.md';
+const line = `STATE (2026-12-13 ~04:35Z, CYCLICAL): LIVE bbea1bd = M2 THE RULER AND THE WORDS + homeDotOf fix + deepfield hook-up (STATE line b3183b9). LIVE lines sent to coordinator, STARFIELD (C8 part 1 may go back on top), LIVING SKY. check-omega-rolls rule 4 runs with DEEP.from = Infinity; check-structure: sorts.ts off WAITING_WIRING. REDS FROM MAIN (proved on origin/main's own files, reported for V1/GRAND BODY): check-cyclical-dive B1 RESET + B1 body list + V2 portrait (534 other claims hold: Temp/cyclical/m2/skip-b1.sh runs every claim softly); check-cyclical-moon-weight (lost s150p3); drive-cyclical "= ... dives again". NEXT: V4a (SCALE-STRETCH section 22, the fated list's three new kinds) -> GL1 WHERE YOU ARE (surroundings.ts) -> GL2 THE GREAT LIST (count the true meetings on the rails over 20 cycles first) -> GL6 EXPANSION; T1 MARK AND GO waits on G1 (STARFIELD). Luke's GALAXY-LIFE answers: Temp/cyclical/m2/plan.md.\n`;
+fs.writeFileSync(f, line + fs.readFileSync(f, 'utf8'));
+console.log('ok');

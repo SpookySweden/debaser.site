@@ -520,6 +520,16 @@ const rolledOut = (state, values, env, most = 80) => {
     }
   }
   ok(same > 5000, `a LOW or MEDIUM dot holds its HIGH patch's galaxy (${same} dots, every one)`);
+  // Home's dot (`homeDotOf`: the map's HOME mark, the HOME reading, a dive home) holds HOME at every DETAIL in every cycle: at HIGH
+  // the middle two columns tie and the plain nearest went one patch west, an ordinary galaxy laid unlit (STARFIELD, 2026-12-13).
+  for (const detail of ['high', 'medium', 'low']) {
+    for (const cyc of [n, n + 1, n + 7]) {
+      const cycle = R.makeCycle(u, cyc, { detail });
+      const home = S.homeDotOf(cycle);
+      assert.equal(G.galaxySeed(u, cyc, cycle.matter, home), G.HOME_SEED, `home's dot holds HOME at ${detail.toUpperCase()}, cycle ${cyc} (dot ${home})`);
+    }
+  }
+  ok(true, "home's dot holds HOME at HIGH, MEDIUM and LOW, in three cycles");
   // On every machine: the seed is a pure hash, pinned.
   ok(G.patchSeed(0, 24, 10, 7) === PINNED_SEED, `patch 10, 7 of cycle 24 holds galaxy ${G.patchSeed(0, 24, 10, 7)} on every machine`);
   ok(G.patchSeed(0, 25, 10, 7) !== G.patchSeed(0, 24, 10, 7), 'and the next cycle holds a new one there');
@@ -548,6 +558,12 @@ const rolledOut = (state, values, env, most = 80) => {
     ok(g.systems.length === 320 && g.systems !== universe, 'HOME_ISLANDS on: 320 systems, copies');
     ok(g.systems.every((s, i) => s.name === universe[i].name && s.mass === universe[i].mass && s.radius === universe[i].radius && s.planets === g.systems[i].planets && JSON.stringify(s.planets) === JSON.stringify(universe[i].planets)), "every name, sun and planet THE universe's own, in the same order");
     ok(g.systems.some((s, i) => s.x !== universe[i].x), 'only where each sits changed');
+    {
+      // SCALE STRETCH V1 (2026-12-13): HOME is never dealt, so it still passes the maker claim the dealt galaxies were re-pinned
+      // from, word for word (the coordinator, 2026-12-13).
+      const own = require(path.join(OUT, 'starfieldplus/universe.js')).makeUniverse(1998);
+      ok(g.systems.every((s, i) => s.name === own[i].name && JSON.stringify(s.planets) === JSON.stringify(own[i].planets)) && g.systems.every((s) => s.companions === undefined && s.tight === undefined), "and they are STARFIELDPLUS's universe maker's at that seed, in order (HOME: not dealt)");
+    }
     let least = Infinity;
     for (let i = 0; i < 320; i += 1) for (let j = i + 1; j < 320; j += 1) least = Math.min(least, Math.hypot(g.systems[i].x - g.systems[j].x, g.systems[i].y - g.systems[j].y, g.systems[i].z - g.systems[j].z));
     // (140 (layout.ts MIN_APART), not 220: GRAND part 1, Luke 2026-12-11 "currently it feels too orderly and spaced out": systems lie nearer, in clusters and along the arms.)
@@ -585,7 +601,14 @@ const rolledOut = (state, values, env, most = 80) => {
   {
     // Its systems are STARFIELDPLUS's universe maker's at that seed, the first so many, in order: only where each sits is new.
     const own = UV.makeUniverse(first.seed);
-    ok(first.systems.every((s, i) => s.name === own[i].name && JSON.stringify(s.planets) === JSON.stringify(own[i].planets)), "and they are STARFIELDPLUS's universe maker's at that seed, in order");
+    // Re-pinned for SCALE STRETCH V1 (2026-12-13): a galaxy of its own is dealt its variety after its layout (variety.ts:
+    // pairs, tight ladders round cold suns, moons by size), so its worlds are no longer all the maker's. Its names and suns
+    // still are, in order; the odd places keep their worlds exactly; and a sun born alone and not tight keeps its worlds'
+    // rounds (only their moons are dealt).
+    const ODD = [0, 3, 7, 14, 29];
+    const sameRounds = (s, o) => s.planets.length === o.planets.length && s.planets.every((p, j) => p.a === o.planets[j].a && p.e === o.planets[j].e && p.radius === o.planets[j].radius);
+    ok(first.systems.every((s, i) => s.name === own[i].name && s.mass === own[i].mass && s.radius === own[i].radius && s.heat === own[i].heat && (!ODD.includes(i) || JSON.stringify(s.planets) === JSON.stringify(own[i].planets)) && (s.companions !== undefined || s.tight === true || sameRounds(s, own[i]))), "and they are STARFIELDPLUS's universe maker's at that seed, in order (names and suns; the odd places' worlds; a lone sun's rounds, its moons dealt)");
+    ok(first.systems.some((s) => s.companions !== undefined) && first.systems.some((s) => s.tight === true), 'and the deal has been there: a pair and a tight system among them');
     const near = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1;
     ok(other.holes.filter((h, i) => near(h, first.holes[i])).length < other.holes.length / 2, 'two galaxies, their black holes in different places');
   }
@@ -1920,6 +1943,10 @@ const rolledOut = (state, values, env, most = 80) => {
   const toSun = { x: cam.x - sun.x, y: cam.y - sun.y, z: cam.z - sun.z };
   for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
   ok(Math.hypot(cam.x - sun.x - toSun.x, cam.y - sun.y - toSun.y, cam.z - sun.z - toSun.z) < 1e-9, 'F1: and kept with the sun as it moves');
+  // (Put back as made before it is closed, as section 13 does: the galaxy is kept, and 13c reads its system's made values from
+  // the sky. Since SCALE STRETCH V1 and GALAXY MEANING M2, 13c's pick can be this same world: s85p3, its size grown by this
+  // section's MASS x1.3, was read as made, 2026-12-13.)
+  engine.action(state, EW.EDIT_RESET, v, env);
   engine.action(state, EW.EDIT_CLOSE, v, env);
 }
 
@@ -2437,10 +2464,45 @@ const rolledOut = (state, values, env, most = 80) => {
     const [from, next] = [meterOf(spiral, 'heart-ly'), meterOf(spiral, 'next-ly')];
     ok(Math.abs(from - Math.hypot(sun.x, sun.y, sun.z) * 23) < 1e-6 && from > 0 && next > 0 && next < st.acrossLy, `on to a sun: ${Math.round(from)} LY from the heart, ${Math.round(next)} to the next`);
   }
+  {
+    // SCALE-STRETCH M2: the sun visited reads its own quiet: the loneliest and the most crowded of the suns shown each read theirs.
+    const sys = spiral.galaxy.systems;
+    const shownN = Math.min(sys.length, Math.round(O.galaxyValues(spiral, v).systems ?? sys.length));
+    const mean3 = (k) => {
+      const d = [];
+      for (let j = 0; j < shownN; j += 1) if (j !== k) d.push(Math.hypot(sys[j].x - sys[k].x, sys[j].y - sys[k].y, sys[j].z - sys[k].z));
+      d.sort((p, q) => p - q);
+      return (d[0] + d[1] + d[2]) / 3;
+    };
+    let [loner, member] = [0, 0];
+    for (let k = 1; k < shownN; k += 1) {
+      if (mean3(k) > mean3(loner)) loner = k;
+      if (mean3(k) < mean3(member)) member = k;
+    }
+    const keptVisit = { ...spiral.galaxy.visit };
+    const readAt = (k) => {
+      spiral.galaxy.visit = { ...keptVisit, system: k, planet: -1 };
+      return [meterOf(spiral, 'lonely'), meterOf(spiral, 'near3-ly')];
+    };
+    const [lonelyL, thirdL] = readAt(loner);
+    const [lonelyM, thirdM] = readAt(member);
+    const want = (k) => Math.min(1, Math.max(0, (mean3(k) - 250) / (1750 - 250)));
+    ok(Math.abs(lonelyL - want(loner)) < 1e-9 && Math.abs(lonelyM - want(member)) < 1e-9 && lonelyL > lonelyM, `M2: each sun reads its own quiet (the loner ${lonelyL.toFixed(2)}, a cluster member ${lonelyM.toFixed(2)})`);
+    ok(thirdL > thirdM && thirdM > 0, `M2: the third nearest sun is farther for the loner (${Math.round(thirdL)} LY vs ${Math.round(thirdM)} LY)`);
+    spiral.galaxy.visit = keptVisit;
+    // THE RULER: the view's width from THE one number, inside the galaxy narrower than the cosmos.
+    const ruler = meterOf(spiral, 'ruler-ly');
+    const cam = spiral.galaxy.camera;
+    const sun = sys[keptVisit.system];
+    const wantUnits = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
+    const scale = O.scaleOf(spiral);
+    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
+  }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
   { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }
   ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
+  ok(meterOf(spiral, 'ruler-ly') < 0.01, `M2: at a planet the ruler reads in AU, a system's width (${meterOf(spiral, 'ruler-ly')} LY)`);
 
   // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
   const dwarf = intoKind('dwarf');
@@ -2496,7 +2558,7 @@ const rolledOut = (state, values, env, most = 80) => {
     console.log(`  ${what} at ${HW} x ${HH}: median ${t.median.toFixed(2)} ms, 95th ${t.p95.toFixed(2)} ms`);
     // (The court is round the giant hole, which fills the view there: OMEGA GRAND, 2026-12-11.)
     const [middle, most] = what === 'the court' ? [17, 22] : [8, 12];
-    if (process.env.CYCLICAL_SPEED !== 'off') ok(t.median < middle && t.p95 < most, `a galaxy frame at ${what} inside ${middle} / ${most} ms`);
+    if (process.env.CYCLICAL_SPEED !== 'off') ok(t.median < middle && t.p95 < most, `a galaxy frame at ${what} inside ${middle} / ${most} ms (median ${t.median.toFixed(2)}, 95th ${t.p95.toFixed(2)})`);
   }
 }
 
@@ -2506,7 +2568,9 @@ const rolledOut = (state, values, env, most = 80) => {
   const GR = require(path.join(OUT, 'cyclical/grains.js'));
   const TAN = Math.tan((18 * Math.PI) / 180);
   const heartOf = (kind, seed) => (kind === 'dwarf' ? null : { r: LAY.heartRadius(kind, seed), suns: 1e6 });
-  const built = (kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
+  const SKEL = require(path.join(OUT, 'cyclical/skeleton.js'));
+  const SEATS = require(path.join(OUT, 'cyclical/seats.js'));
+  const built =(kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
   const digest = (g) => crypto.createHash('sha1').update(Buffer.from(g.x.buffer)).update(Buffer.from(g.y.buffer)).update(Buffer.from(g.z.buffer)).update(g.heat).update(g.rank).update(g.light).digest('hex');
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
@@ -2587,7 +2651,11 @@ const rolledOut = (state, values, env, most = 80) => {
       const b = built(kind, seed);
       // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
       const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
+      // (GALAXY MEANING M2: built on its skeleton's seats, as structure.ts lays it; without them 26 of the 150 radii differ.)
+      const heartR = b.structure.heart === null ? undefined : b.structure.heart.r;
+      const skeleton = SKEL.skeletonOf(kind, seed, LAY.RADIUS[kind], kind === 'dwarf' ? 0 : (heartR ?? LAY.heartRadius(kind, seed)));
+      const seated = { skeleton, places: SEATS.seatPlaces(skeleton, Math.min(input.length, LAY.COUNTS[kind])) };
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR, field, seated });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;

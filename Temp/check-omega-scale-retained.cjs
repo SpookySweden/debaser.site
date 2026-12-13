@@ -188,13 +188,14 @@ function watch(n) {
 watch(30);
 for (let k = 0; k < 18; k += 1) { notch = `in ${k + 1}`; e.action(s, 'wheel-in', v, env); watch(90); }
 for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out', v, env); watch(90); }
-// Flights to a planet of another system, as from the chart: past suns and planets, the hop roundSun makes (C). The 2nd, 4th
-// and 11th nearest systems with planets, each flown to its end.
+// Flights to a planet of another system, as from the chart: past suns and planets, the hop roundSun makes (C). The 15 nearest
+// systems with planets, each flown to its end, one after another (before M1 the 2nd, 4th and 11th were all green on main while
+// the 15 turned the view 89 to 97 degrees in a frame on four of them, passing the planet flown to close by, sideways).
 const SIM = require(OUT + '/starfieldplus/sim.js');
 const g = s.galaxy;
 const near = g.systems.map((sy, k) => ({ k, d: Math.hypot(sy.x - g.camera.x, sy.y - g.camera.y, sy.z - g.camera.z), n: sy.planets.length })).filter((o) => o.n > 0).sort((a, b) => a.d - b.d);
 const flown = [];
-for (const i of [1, 3, 10]) {
+for (let i = 0; i < 15; i += 1) {
   const k = near[i].k;
   notch = `flight to system ${k}`;
   SIM.goTo(g, k, O.galaxyValues(s, v), 0);

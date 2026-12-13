@@ -54,6 +54,9 @@ export type Planet = Orbit & {
   moons: Moon[];
   /** FATED CRASHES (CYCLICAL OMEGA's, F4): fallen into its sun, not drawn or picked; never set in STARFIELDPLUS's own sky. */
   gone?: boolean;
+  /** GALAXY-MEANING M3: its place among the planets the universe made for its system, when the system was re-dealt and some
+   * were let go (unset: its place in `planets`). Its spin, metal, pattern and turn are drawn by this place. */
+  made?: number;
 };
 
 export type StarSystem = {
@@ -69,6 +72,10 @@ export type StarSystem = {
   planets: Planet[];
   /** How far its farthest planet goes: the system's reach. */
   reach: number;
+  /** GALAXY-MEANING M3: how many planets the universe made for it, and its place in the list as the universe made it, when
+   * re-dealt or swapped (unset: as many as `planets` holds, and its place now). */
+  made?: number;
+  from?: number;
 };
 
 /** Every system that can be shown; SYSTEMS picks how many of them, in order. */

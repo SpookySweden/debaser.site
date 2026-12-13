@@ -1,5 +1,6 @@
 import { seeded } from '../starfieldplus/universe';
 import type { Hole, StarSystem } from '../starfieldplus/universe';
+import type { Skeleton } from './skeleton';
 
 /**
  * CYCLICAL OMEGA's islands (OMEGA-STRUCTURE design, part 3, Luke 2026-12-10: "1a 2 ... 3a"): where each system of a galaxy
@@ -113,11 +114,13 @@ export function spurAngle(a: Arms, s: Spur, r: number, g: number): number {
  * The layout's version. A saved scene keeps things by place (bodies added in a galaxy); a layout that moves the suns bumps this,
  * and what was kept under another is let go (`scene-live.ts`). 1: the first islands. 2: arms, clusters and gaps (GRAND part 5). 3: unequal arms, wider spines, spurs.
  * 4: a spiral's suns by place (LIVING SKY part 5: knots where the field's gas and stars are richest, loners out in the dark, the rest thinned in poor stretches).
+ * 5: one bump shared by three (agreed 2026-12-12, no second): SCALE STRETCH V1 THE DEAL (`variety.ts`: pairs, triples, many
+ * moons, tight cold systems, after the layout), GALAXY-MEANING M3 (`sorts.ts` sortSystems, before the layout) and M2's seats.
  */
-export const LAYOUT_VERSION = 4;
+export const LAYOUT_VERSION = 5;
 
 /** What a placed system is, in `Layout.roles`. */
-export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9, rich: 10 } as const;
+export const ROLE = { court: 0, cluster: 1, between: 2, loner: 3, bulge: 4, ball: 5, swarm: 6, spine: 7, spur: 8, far: 9, rich: 10, hub: 11, anchor: 12 } as const;
 
 /** What the layout asks of the galaxy's field at a place (`field.ts`'s `FieldAt`, the same shape). */
 export type PlaceAt = { stars: number; gas: number; dust: number; young: number; arm: number };
@@ -181,9 +184,20 @@ export type Layout = {
   lonely: Float32Array;
   /** SKY (LIVING SKY part 9): how many of `systems` are the galaxy's own (the first, in rank order); the rest, role `ROLE.rich`, are the suns only the dial's RICH end shows. */
   core: number;
+  /**
+   * GALAXY MEANING M2: per skeleton seat, the list place of the system that sits on it (-1: none, or beyond the count; empty with no
+   * skeleton). `charted`: per system, 1 where the skeleton's uncharted part reads under 0.5 (all 1 with no skeleton). `knots`: where each
+   * of a spiral's knots was centred and how many suns it holds (with a skeleton the biggest sits on an anchor seat).
+   */
+  seats: Int16Array;
+  charted: Uint8Array;
+  knots: { x: number; y: number; z: number; n: number }[];
 };
 
 type Pt = { x: number; y: number; z: number };
+
+/** A skeleton and the list place of each of its seats (`seats.ts` `seatPlaces`): the layout puts a sun exactly on every seat whose place is inside the count. */
+export type Seated = { skeleton: Skeleton; places: Int16Array };
 
 /** A heart's radius from the seed: spirals 6 to 14, giants 16 to 36, a dwarf none (a seat or home passes its own). */
 export function heartRadius(kind: Kind, seed: number): number {
@@ -216,11 +230,18 @@ export const BALLS = { share: 0.4, least: 5, most: 9, scatter: 200 };
  * Places a galaxy. `opts.heartR` sets the heart's radius (a knot's seat, or home's 10); `opts.count` the number of systems
  * (default the kind's; never more than the input has).
  */
-export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSystem[], opts: { heartR?: number; count?: number; field?: PlaceField; rich?: number } = {}): Layout {
+export function layoutGalaxy(
+  kind: Kind,
+  seed: number,
+  input: readonly StarSystem[],
+  opts: { heartR?: number; count?: number; field?: PlaceField; rich?: number; seated?: Seated } = {},
+): Layout {
+  const SK = opts.seated?.skeleton;
+  const PLACES = opts.seated?.places;
   const random = seeded((seed ^ 0x51ed270b) >>> 0);
   const count = Math.min(input.length, Math.max(1, Math.floor(opts.count ?? COUNTS[kind])));
   const hasHeart = kind !== 'dwarf';
-  const heartR = hasHeart ? (opts.heartR ?? heartRadius(kind, seed)) : 0;
+  const heartR = hasHeart ? (opts.heartR ?? SK?.heartR ?? heartRadius(kind, seed)) : 0;
   const gulf = hasHeart ? gulfOf(heartR) : 0;
   const minApart = minApartOf(input.slice(0, count));
   const arms = armsOf(kind, seed);
@@ -238,7 +259,9 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     return { x: r * Math.cos(turn), y: z, z: r * Math.sin(turn) };
   };
   // A dwarf: a lopsided, bent smear (dense at one end, a long tail at the other) with one or two knots on it.
-  const smearTurn = random() * Math.PI * 2;
+  const smearOwn = random() * Math.PI * 2;
+  // With a skeleton the smear lies as the skeleton's clumps do (its `turn`), so a clump seat is on the smear.
+  const smearTurn = SK?.turn ?? smearOwn;
   const smearKnots = kind === 'dwarf' ? 1 + (random() < 0.5 ? 1 : 0) : 0;
   const smearAt = (t: number, across: number, g: number): Pt => {
     const u = t * 1100 * g;
@@ -329,8 +352,12 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     return Math.sqrt(best);
   };
 
-  /** Whether no placed system is nearer `p` than `need` (a short grid look for a near need, a scan that gives up early for a far one). */
+  // GALAXY MEANING M2: the skeleton's rogue holes (cause ROGUE HOLES): no sun is put nearer one than a small hole's clearance.
+  const rogueAt: Pt[] = SK === undefined || SK.cause !== 'holes' ? [] : SK.rogue.map((d) => ({ x: d.x, y: d.y, z: d.z }));
+
+  /** Whether no placed system is nearer `p` than `need` (a short grid look for a near need, a scan that gives up early for a far one), and no rogue hole is near. */
   const clear = (p: Pt, need: number): boolean => {
+    for (const h of rogueAt) if ((h.x - p.x) ** 2 + (h.y - p.y) ** 2 + (h.z - p.z) ** 2 < HOLE_CLEAR * HOLE_CLEAR) return false;
     const n2 = need * need;
     if (need <= CELL) {
       const cx = Math.floor(p.x / CELL);
@@ -374,8 +401,23 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       const c = Math.cos(a) * gulf;
       const s = Math.sin(a) * gulf;
       court.push(xs.length);
-      add({ x: u.x * c + v.x * s, y: u.y * c + v.y * s, z: u.z * c + v.z * s });
+      // With a skeleton the court sits on its six court seats (the ring above is still drawn, so what comes after is dealt as it was).
+      const seat = SK === undefined ? undefined : SK.seats[SK.court[n]];
+      add(seat !== undefined ? { x: seat.x, y: seat.y, z: seat.z } : { x: u.x * c + v.x * s, y: u.y * c + v.y * s, z: u.z * c + v.z * s });
     }
+  }
+
+  // GALAXY MEANING M2: a sun exactly on every other seat whose list place is inside the count (anchor, hub, spur, ball, clump), put
+  // down before any other, so the rest keep clear of them. Their list places are fixed (`seats.ts`), not dealt.
+  const seatSuns: { place: number; p: Pt; role: number; arm: number; seat: number }[] = [];
+  if (SK !== undefined && PLACES !== undefined) {
+    SK.seats.forEach((s, i) => {
+      const place = PLACES[i];
+      if (s.role === 'court' || place === undefined || place < 0 || place >= count) return;
+      const role = s.anchor ? ROLE.anchor : s.role === 'hub' ? ROLE.hub : s.role === 'spur' ? ROLE.spur : ROLE.ball;
+      seatSuns.push({ place, p: { x: s.x, y: s.y, z: s.z }, role, arm: s.arm, seat: i });
+      add({ x: s.x, y: s.y, z: s.z });
+    });
   }
 
   // The rest: each placed nearer than `minApart` to none and inside the gulf not at all. Where the shape is too full for the
@@ -389,6 +431,7 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
   const apartScale = (p: Pt): number => (field === undefined ? 1 : Math.min(BY_PLACE.apartMost / MIN_APART, 1 / Math.sqrt(Math.max(BY_PLACE.starsLeast, seen(p).stars))));
   type Other = { p: Pt; role: number; arm: number };
   const others: Other[] = [];
+  const knots: { x: number; y: number; z: number; n: number }[] = [];
   /** Tries `make(fails)` until a place fits; `make` may use the number of fails so far to reach wider. */
   const place = (make: (fails: number) => Pt, role: number, arm: number, apart = minApart, grows = true, floor = minApart, byStars = false): void => {
     let fails = 0;
@@ -432,7 +475,7 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     return out;
   };
 
-  const left = count - court.length;
+  const left = count - court.length - seatSuns.length;
   if (kind === 'spiral') {
     const nCluster = Math.round(left * SHARES.cluster);
     const nBulge = Math.round(left * SHARES.bulge);
@@ -446,10 +489,12 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     // Each arm broken once or whole (with two or more arms, never all alike).
     const broken = Array.from({ length: arms.arms }, () => random() < SPINE.broken);
     if (arms.arms > 1 && broken.every((b) => b === broken[0])) broken[Math.floor(random() * arms.arms)] = !broken[0];
-    const gaps = broken.map((b, k) => {
+    const gapsOwn = broken.map((b, k) => {
       const from = armIn(1) + spanOf(k) * (0.28 + 0.4 * random());
       return b ? { from, to: from + (SPINE.gapLeast + random() * (SPINE.gapMost - SPINE.gapLeast)) * sinOf(k) } : null;
     });
+    // With a skeleton the gaps are its own (the trunks break where the spines do); the draws above are still made, so the rest is dealt as before.
+    const gaps = SK !== undefined ? SK.gaps : gapsOwn;
     const inGap = (k: number, r: number, margin = 0): boolean => {
       const gap = gaps[k];
       return gap !== null && r > gap.from - margin * sinOf(k) && r < gap.to + margin * sinOf(k);
@@ -475,8 +520,15 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       rest -= s;
     }
     const centres: { p: Pt; arm: number; dir: { x: number; z: number }; n: number; r: number }[] = [];
+    // GALAXY MEANING M2: the biggest knot's middle is the best-ranked anchor seat that lies on an arm (the others are found as before).
+    const knotSeat = SK === undefined ? undefined : SK.anchors.map((i) => seatSuns.find((q) => q.seat === i)).find((q) => q !== undefined && q.arm >= 0);
     for (const n of sizes) {
       const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(n));
+      if (centres.length === 0 && knotSeat !== undefined) {
+        const d = direction(knotSeat.p, knotSeat.arm);
+        centres.push({ p: knotSeat.p, arm: knotSeat.arm, dir: d, n, r: Math.hypot(knotSeat.p.x, knotSeat.p.z) });
+        continue;
+      }
       let best: (typeof centres)[number] | null = null;
       // With a field the richest (gas times stars) of `clusterTries` places that would do; without, the first.
       let bestRich = -1;
@@ -504,6 +556,7 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
       if (best !== null) centres.push(best);
     }
     centres.forEach((c) => {
+      knots.push({ x: c.p.x, y: c.p.y, z: c.p.z, n: c.n });
       const scatter = Math.max(CLUSTER.least, CLUSTER.scatter * Math.sqrt(c.n));
       for (let m = 0; m < c.n; m += 1) place(around(c.p, scatter, 0.3, c.dir, CLUSTER.stretch), ROLE.cluster, c.arm, minApart, false);
     });
@@ -606,23 +659,32 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
   } else if (kind === 'giant') {
     // 40% in five to nine tight balls anywhere in the swarm; the rest as the swarm was.
     const nBall = Math.round(left * BALLS.share);
-    const balls = BALLS.least + Math.floor(random() * (BALLS.most - BALLS.least + 1));
-    const centres: Pt[] = [];
+    const ballsOwn = BALLS.least + Math.floor(random() * (BALLS.most - BALLS.least + 1));
+    // With a skeleton the balls are its ball seats (a ball's middle holds the seat's sun); the draw above is still made.
+    const ballSeats: Pt[] = SK === undefined ? [] : SK.seats.filter((s) => s.role === 'ball').map((s) => ({ x: s.x, y: s.y, z: s.z }));
+    const balls = ballSeats.length > 0 ? ballSeats.length : ballsOwn;
+    const centres: Pt[] = ballSeats.slice();
     while (centres.length < balls) {
       const p = shape(1);
       if (Math.hypot(p.x, p.y, p.z) >= gulf + BALLS.scatter) centres.push(p);
     }
     const sizes = split(nBall, balls);
     centres.forEach((c, i) => {
+      knots.push({ x: c.x, y: c.y, z: c.z, n: sizes[i] });
       for (let m = 0; m < sizes[i]; m += 1) place(around(c, Math.max(BALLS.scatter, 100 * Math.cbrt(sizes[i])), 0.6), ROLE.ball, -1, minApart, false);
     });
     for (let m = nBall; m < left; m += 1) place(() => shape(g), ROLE.swarm, -1);
   } else {
     // A dwarf: one or two knots on the smear, then the smear.
     let rest = left;
-    for (let i = 0; i < smearKnots; i += 1) {
-      const c = smearAt(-0.3 + random() * 1.1, normal() * 120, 1);
+    // With a skeleton the knots are its clump seats (a clump's middle holds the seat's sun); the draws are still made.
+    const clumpSeats: Pt[] = SK === undefined ? [] : SK.seats.filter((s) => s.role === 'clump').map((s) => ({ x: s.x, y: s.y, z: s.z }));
+    const knotsOf = clumpSeats.length > 0 ? clumpSeats.length : smearKnots;
+    for (let i = 0; i < knotsOf; i += 1) {
+      const own = smearAt(-0.3 + random() * 1.1, normal() * 120, 1);
+      const c = clumpSeats[i] ?? own;
       const n = Math.min(rest, 10 + Math.floor(random() * 6));
+      knots.push({ x: c.x, y: c.y, z: c.z, n });
       for (let m = 0; m < n; m += 1) place(around(c, 140, 0.5), ROLE.ball, -1, minApart, false);
       rest -= n;
     }
@@ -634,12 +696,30 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
     const j = Math.floor(random() * (i + 1));
     [others[i], others[j]] = [others[j], others[i]];
   }
-  const slots: Pt[] = court.map((i) => ({ x: xs[i], y: ys[i], z: zs[i] })).concat(others.map((o) => o.p));
-  const roles = new Uint8Array(slots.length);
-  const armOf = new Int8Array(slots.length).fill(-1);
-  for (let i = 0; i < others.length; i += 1) {
-    roles[court.length + i] = others[i].role;
-    armOf[court.length + i] = others[i].arm;
+  // The list places: the court first (0 to 5), every seat's sun at its own fixed place, then the dealt rest in the places left, in order.
+  const total0 = court.length + seatSuns.length + others.length;
+  const slots: Pt[] = new Array<Pt>(total0);
+  const roles = new Uint8Array(total0);
+  const armOf = new Int8Array(total0).fill(-1);
+  const taken = new Uint8Array(total0);
+  court.forEach((ci, n) => {
+    slots[n] = { x: xs[ci], y: ys[ci], z: zs[ci] };
+    roles[n] = ROLE.court;
+    taken[n] = 1;
+  });
+  for (const s of seatSuns) {
+    slots[s.place] = s.p;
+    roles[s.place] = s.role;
+    armOf[s.place] = s.arm;
+    taken[s.place] = 1;
+  }
+  let nextFree = 0;
+  for (const o of others) {
+    while (taken[nextFree] === 1) nextFree += 1;
+    slots[nextFree] = o.p;
+    roles[nextFree] = o.role;
+    armOf[nextFree] = o.arm;
+    taken[nextFree] = 1;
   }
   const placed = new Array<StarSystem>(slots.length);
   for (let i = 0; i < slots.length; i += 1) placed[i] = { ...input[i], x: slots[i].x, y: slots[i].y, z: slots[i].z };
@@ -650,6 +730,12 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
   if (heart !== null) holes.push(heart);
   const small = hasHeart ? SMALL_HOLES : SMALL_HOLES + 1;
   for (let n = 0; n < small; n += 1) {
+    // GALAXY MEANING M2: in a galaxy whose uncharted part is ROGUE HOLES, the first small holes are the skeleton's own (suns kept clear of them above).
+    const rogue = SK !== undefined && SK.cause === 'holes' ? SK.rogue[n] : undefined;
+    if (rogue !== undefined) {
+      holes.push({ x: rogue.x, y: rogue.y, z: rogue.z, r: rogue.r });
+      continue;
+    }
     const r = 0.5 + random() * 0.9;
     let found: Pt | null = null;
     for (let tries = 0; tries < 4000 && found === null; tries += 1) {
@@ -730,5 +816,10 @@ export function layoutGalaxy(kind: Kind, seed: number, input: readonly StarSyste
   }
 
   const radius = RADIUS[kind] * g;
-  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles: richRoles, armOf: richArm, lonely: richLonely, core };
+  // GALAXY MEANING M2: which suns lie on the charted side (the skeleton's uncharted part reads under 0.5 there), and which sun sits on each seat.
+  const charted = new Uint8Array(total).fill(1);
+  if (SK !== undefined) for (let i = 0; i < total; i += 1) charted[i] = SK.roughAt(every[i].x, every[i].y, every[i].z) < 0.5 ? 1 : 0;
+  const seats = new Int16Array(PLACES === undefined ? 0 : PLACES.length);
+  for (let i = 0; i < seats.length; i += 1) seats[i] = PLACES !== undefined && PLACES[i] >= 0 && PLACES[i] < core && taken[PLACES[i]] === 1 ? PLACES[i] : -1;
+  return { kind, span: SPAN, systems: placed, holes, heart, gulf, court, radius, acrossLy: radius * 2 * LY_PER_UNIT, arms, minApart, version: LAYOUT_VERSION, roles: richRoles, armOf: richArm, lonely: richLonely, core, seats, charted, knots };
 }
