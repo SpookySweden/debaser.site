@@ -969,23 +969,26 @@ function blend(from: number, to: number, t: number): number {
   return (0xff000000 | rb | g) >>> 0;
 }
 
-/** Whether the world being drawn keeps its ground's own hue under the haze (set each draw: hue.ts's worlds do). */
-let keepHue = false;
+/**
+ * How far the world being drawn keeps its ground's own hue under the haze, 0 to 1 (set each draw: hue.ts's worlds, and only
+ * from inside their air. From orbit the edge's haze still leans to the planet's own colour, so it keeps one colour there).
+ */
+let keepHue = 0;
 /**
  * The haze over a cell of ground (clouds take the haze as it is), `part` of the way to the haze's colour `sky`. On a world the hue rule colours
  * (coordinator-1211, 12-13: "keep the far ground's own hue, and haze it by lightness and distance only") only the haze's
  * lightness reaches it: darker by scaling, lighter toward white, so red highlands stay red all the way out.
  */
 function veil(from: number, sky: number, part: number): number {
-  if (!keepHue) return blend(from, sky, part);
+  if (keepHue <= 0) return blend(from, sky, part);
   const r = from & 255;
   const g = (from >>> 8) & 255;
   const b = (from >>> 16) & 255;
   const own = r * 77 + g * 150 + b * 29;
   const its = (sky & 255) * 77 + ((sky >>> 8) & 255) * 150 + ((sky >>> 16) & 255) * 29;
   const by = (its - own) * (part >= 1 ? 1 : part);
-  if (by <= 0) return blend(0xff000000, from, own > 0 ? (own + by) / own : 1);
-  return blend(from, 0xffffffff, by / (65280 - own));
+  const kept = by <= 0 ? blend(0xff000000, from, own > 0 ? (own + by) / own : 1) : blend(from, 0xffffffff, by / (65280 - own));
+  return keepHue >= 1 ? kept : blend(blend(from, sky, part), kept, keepHue);
 }
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
@@ -998,7 +1001,6 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // THE HUE RULE (hue.ts): a graded world's land takes its hued half by a ground-tied dither along the world's field.
   const hue = hueOf(w);
   const graded = hue.look === 'graded';
-  keepHue = hue.look !== 'not';
   if (seen.detailed < DETAIL_H) {
     const to = warming || width * height > BIG_SCREEN ? Math.min(DETAIL_H, seen.detailed + DETAIL_H / DETAIL_SHARES) : DETAIL_H;
     detailRows(w, detail, seen.detailed, to);
@@ -1109,6 +1111,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // sun's height over it, the horizon's dip below level, and the sky's colours at the top and the horizon for this sun.
   const skyT = viaCam ? (SKY_FROM - (D - 1)) / (SKY_FROM - SKY_FULL) : 0;
   const skyS = skyT <= 0 ? 0 : skyT >= 1 ? 1 : skyT * skyT * skyT * (skyT * (skyT * 6 - 15) + 10);
+  keepHue = hue.look !== 'not' ? skyS : 0;
   // SURFACE SKY: the air's depth from below is each world's own (skycover.ts), and what shows through the sky is what is
   // brighter than it (`covered`); off, the sky as it was.
   const depth = SKYCOVER.on ? airDepth(w) : 0;
