@@ -588,6 +588,23 @@ const size = 0.5 + 0.5 * V.size;
   }
   ok(seen === 6, `enough landed on (${seen})`);
 
+  // M1 (SCALE-STRETCH, every camera move turns at most 2.4 degrees a frame): flown off from the ground, the first frame turns
+  // from where the ground's camera looked, not from where the orbit last did before it landed (a snap of tens of degrees).
+  {
+    let k = 0;
+    while (landing(k, omega().systems[k]) < 0) k += 1;
+    const state = there(living, k, landing(k, omega().systems[k]));
+    ok(roll(state, 'wheel-in', 8, onGround), `M1: down to ${k}'s ground to fly off from`);
+    run(state, still, 30);
+    const c = state.camera;
+    const f0 = [c.fx, c.fy, c.fz];
+    ST.goTo(state, (k + 1) % V.systems, V);
+    run(state, mid, 1);
+    const cos = (f0[0] * c.fx + f0[1] * c.fy + f0[2] * c.fz) / (Math.hypot(...f0) * Math.hypot(c.fx, c.fy, c.fz));
+    const deg = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI;
+    ok(deg < 3, `M1: flown off from the ground, the first frame turns ${deg.toFixed(1)} degrees (2.4 a frame at the most)`);
+  }
+
   // A planet close round a big sun is arrived at near its night, or goes round faster than the view turns: landed on by day too.
   {
     let met = 0;
