@@ -72,6 +72,7 @@ ROLLS.forEach((rolls, stage) => {
     // Share 1, all of it: twice (the second may reuse the first's lines of sight).
     G.CARE.on = false;
     A.AROUND.on = true;
+    G.careAfter(timed.care, 0); // (as the engine's frame end does: the next picture's share is known to the sky)
     const p = new Uint32Array(W * H);
     engine.render(timed, V, p, palette, env);
     p.fill(0);

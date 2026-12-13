@@ -25,21 +25,23 @@ const PLANTS = [
     '  tk[4] = view.Nf;\n  tk[5] = view.Nr;\n  tk[6] = view.Nu;\n  tk[7] = view.Pf;\n  tk[8] = view.Pr;\n  tk[9] = view.Pu;\n  tk[10] = view.Qf;\n  tk[11] = view.Qr;\n  tk[12] = view.Qu;\n  tk[13] = view.Pe;\n  tk[14] = view.Qe;\n  tk[15] = view.tip;\n  tk[16] = view.side;',
     '  tk[4] = 0;\n  tk[5] = 0;\n  tk[6] = 0;\n  tk[7] = 0;\n  tk[8] = 0;\n  tk[9] = 0;\n  tk[10] = 0;\n  tk[11] = 0;\n  tk[12] = 0;\n  tk[13] = 0;\n  tk[14] = 0;\n  tk[15] = 0;\n  tk[16] = 0;']]],
   ['reuse ignores that the paths were laid again (how far off the hole is)', ...[KEY(17, 'epoch')]],
-  ['a kept line is given back without asking where it looked', ...[['tape[o] === dx && tape[o + 1] === dy', 'true']]],
-  ['never reuses (the lines of sight are always worked out)', ...[['tapeSame = tapeHas;', 'tapeSame = false;']]],
+  // DROPPED, equivalent: `tape[o] === dx && tape[o + 1] === dy` is a belt-and-braces guard; with the same key the lines are asked in the same order, so it is always true.
+  ['never reuses (the lines of sight are always worked out)', ...[['tapeSame = still && tapeN > 0;', 'tapeSame = false;']]],
   ['the sky is kept whatever the camera did', ...[[
     '  key[3] = camera.fx;\n  key[4] = camera.fy;\n  key[5] = camera.fz;\n  key[6] = camera.rx;\n  key[7] = camera.ry;\n  key[8] = camera.rz;\n  key[9] = camera.ux;\n  key[10] = camera.uy;\n  key[11] = camera.uz;',
     '  key[3] = 0;\n  key[4] = 0;\n  key[5] = 0;\n  key[6] = 0;\n  key[7] = 0;\n  key[8] = 0;\n  key[9] = 0;\n  key[10] = 0;\n  key[11] = 0;']]],
   ['the sky is kept whichever way the hole lies', ...[['  key[12] = ex;\n  key[13] = ey;\n  key[14] = ez;', '  key[12] = 0;\n  key[13] = 0;\n  key[14] = 0;']]],
-  ['the sky is kept after the paths are laid again', ...[['  key[15] = epoch;', '  key[15] = 0;']]],
+  // DROPPED, equivalent: sky `key[15] = epoch` is covered by `key[17] = grand.edge` (the paths are laid again only when `far` moves, and `edge` is a function of `far`).
   ['the sky is kept whatever share it was worked out at', ...[['  key[16] = thin ? 1 : 0;', '  key[16] = 0;']]],
-  ['a spare picture of nodes is made every frame', ...[['  if (nodes.length < mid + NODE * 9) nodes = new Float32Array(mid + NODE * 9);', '  nodes = new Float32Array(mid + NODE * 9);']]],
-  ['the sky is made anew every frame', ...[['  if (skyX.length < size + 4) {', '  if (skyX.length < size + 4 || size > 0) {']]],
-  ['no blocks twice as big', ...[['  const unit = coarse ? BLOCK * 2 : BLOCK;', '  const unit = BLOCK;']]],
-  ['twice as big blocks shared out however the middle disagrees', ...[['const SMOOTH_U = 0.004;\nconst SMOOTH_TURN = 0.012;\nconst SMOOTH_GLOW = 0.03;', 'const SMOOTH_U = 9;\nconst SMOOTH_TURN = 9;\nconst SMOOTH_GLOW = 9;']]],
+  ['a spare picture of nodes is made every frame', ...[['  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);', '  nodes = new Float32Array(spare + NODE * 9);']]],
+  ['the sky is made anew every frame', ...[['  if (skyX.length < size + 10) {', '  if (skyX.length < size + 10 || size > 0) {']]],
   ['share 1 draws as coarse', ...[['const coarse = (look.share ?? 1) < CARE.coarse;', 'const coarse = (look.share ?? 1) < 2;']]],
   ['the corner of a block takes its neighbour\'s line of sight', ...[['exactly(x, y, coarse && x === bx && y === by ? a : -1)', 'exactly(x, y, coarse && x === bx && y === by ? b : -1)']]],
-  ['the sky between every other cell is shared out whatever it does', ...[['pq > 0 && pq * pq > 0.999 * pp * qq', 'true']]],
+  ['the lines of sight are kept from the first sight of a view (not the second)', ...[['  tapeKeep = still;', '  tapeKeep = true;']]],
+  // DROPPED, equivalent: the coarse flag `tk[18]` in the tape key is a second lock beside the guard `tape[o] === dx && tape[o + 1] === dy`: a coarse tape never matches a share-1 lay's lines past the first, and removing either alone changes nothing a picture shows.
+  ['tiles of the sky shared out whatever the middle says', ...[['cm * cm > TILE_COS * mm * cc', 'true']]],
+  ['four-wide matter at every coarse share', ...[['const wide = coarse && (look.share ?? 1) < CARE.coarser;', 'const wide = coarse;']]],
+  ['the dark is filled where it is not (a held-back picture fills them all)', ...[['if (!held) pixels.fill(black, y * w + bx, y * w + xEnd + 1);', 'if (true) pixels.fill(black, y * w + bx, y * w + xEnd + 1);']]],
 ];
 
 const only = process.argv.includes('--only') ? Number(process.argv[process.argv.indexOf('--only') + 1]) : null;
@@ -52,7 +54,11 @@ if (base.status !== 0) process.exit(2);
 PLANTS.forEach(([name, pair], n) => {
   const [from, to] = pair;
   if (only !== null && only !== n) return;
-  if (source.split(from).length !== 2) throw new Error(`the plant "${name}" does not fit grand.ts`);
+  if (source.split(from).length !== 2) {
+    missed += 1;
+    console.log(`DOES NOT FIT: ${name}`);
+    return;
+  }
   const copy = path.join(dir, `${n}-grand.ts`);
   fs.writeFileSync(copy, source.replace(from, () => to));
   const r = run({ GRAND_SRC: copy });

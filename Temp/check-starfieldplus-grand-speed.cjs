@@ -89,7 +89,13 @@ const view = (far, off = 0.15, nudge = {}) => {
   const d = far * RADIUS * (1 + (nudge.far ?? 0));
   const az = off + (nudge.turn ?? 0);
   const [x, y, z] = [Math.sin(az) * d + (nudge.hole ?? 0), Math.sin(off * 0.4) * d, Math.cos(az) * d];
-  return { cam, x, y, z };
+  // (`swing`: the hole swung round to the other side of the screen at exactly the same distance.)
+  return nudge.swing ? { cam, x: z, y, z: x } : { cam, x, y, z };
+};
+/** Straight ahead of a camera rolled by `roll` about its own way forward: the hole's direction seen from the camera is exactly the same at every roll (it is the centre), only the disc's plane turns. */
+const rolled = (roll) => {
+  const [c, n] = [Math.cos(roll), Math.sin(roll)];
+  return { cam: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 352, fx: 0, fy: 0, fz: 1, rx: c, ry: n, rz: 0, ux: -n, uy: c, uz: 0 }, x: 0, y: 0, z: 6 * RADIUS };
 };
 const FARS = [14, 9, 6, 4, 2.9];
 const bare = (mod, v, share, clock = 3, part = 1) => {
@@ -159,7 +165,7 @@ const lit = (p) => p.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
 /* ---- 2. LESS DETAIL AGREES, and 3. FEWER LINES (under CARE.coarse: 2 cells by 2; under CARE.coarser: four wide) */
 {
   // [share, the most the mean per cell and the share of cells may differ from the old picture at that share]
-  for (const [share, meanLimit, cellsLimit, skyLimit] of [[0.6, 0.1, 0.01, 0.02], [0.25, 1.5, 0.08, 0.02]]) {
+  for (const [share, meanLimit, cellsLimit, skyLimit] of [[0.6, 0.1, 0.001, 0.02], [0.25, 1.5, 0.0275, 0.02]]) {
     let [cells, mean, lines1, linesLess, skyMost] = [0, 0, 0, 0, 0];
     for (const far of FARS) {
       const v = view(far);
@@ -214,22 +220,35 @@ const lit = (p) => p.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
       ['the camera turned a hair', () => view(6, 0.15, { yaw: 2e-5 })],
       ['the hole a hair aside', () => view(6, 0.15, { hole: 3e-5 })],
       ['the hole farther off', () => view(6, 0.15, { far: 0.01 })],
+      // (Twice as far along the very same line: every direction is bit for bit the same, only the paths laid again say so.)
+      ['the hole swung round the camera at the same distance', () => view(6, 0.15, { swing: true })],
+      ['the hole twice as far along the same line', () => view(6, 0.15, { far: 1 })],
       ['the camera and the hole turned together', () => view(6, 0.15, { turn: 0.02 })],
     ];
     for (const [what, make] of moved) {
+      // (Armed first: the view seen three times in a row, so its lines are kept and would be given back if nothing were looked at.)
+      for (let n = 0; n < 3; n += 1) bare(NEW, v, share);
       const w = make();
       const draw = laid(() => bare(NEW, w, share));
-      ok(draw.lines > first.lines * 0.5 && draw.sky === 1 && draw.skyKept === 0, `REUSE: ${what} lays afresh ${at} (${draw.lines} laid, ${draw.kept} kept, sky ${draw.sky} laid)`);
+      ok(draw.lines > (what.includes('swung') ? 100 : first.lines * 0.5) && draw.sky === 1 && draw.skyKept === 0, `REUSE: ${what} lays afresh ${at} (${draw.lines} laid, ${draw.kept} kept, sky ${draw.sky} laid)`);
       if (share === 1) ok(same(draw.r.p, bare(OLD, w, 1).p) && sameSky(draw.r, bare(OLD, w, 1)), `REUSE: ${what}: the picture and the sky are the old way's`);
       // and back to where it was: afresh too (only the last view is kept)
       const back = laid(() => bare(NEW, v, share));
       ok(back.lines > first.lines * 0.5 && same(back.r.p, first.r.p), `REUSE: back where it was it lays afresh and draws what it drew ${at}`);
     }
   }
+  // The camera rolled, the hole still dead centre: its direction seen from the camera is bit for bit the same, the disc's plane is not.
+  for (const share of [1, 0.25]) {
+    const at = `at share ${share}`;
+    for (let n = 0; n < 3; n += 1) bare(NEW, rolled(0), share);
+    const draw = laid(() => bare(NEW, rolled(0.3), share));
+    ok(draw.lines > 100 && draw.kept === 0, `REUSE: the camera rolled about the hole lays afresh ${at} (${draw.lines} laid, ${draw.kept} kept)`);
+    if (share === 1) ok(same(draw.r.p, bare(OLD, rolled(0.3), 1).p), 'REUSE: ...and draws what the old way drew');
+  }
   // Another share, the same view: not the other's lines of sight.
   {
     const v = view(4);
-    bare(NEW, v, 0.25);
+    for (let n = 0; n < 3; n += 1) bare(NEW, v, 0.25);
     const full = bare(NEW, v, 1);
     ok(same(full.p, bare(OLD, v, 1).p) && sameSky(full, bare(OLD, v, 1)), 'REUSE: share 1 after 0.25 of the same view is the old share-1 picture, sky and all');
     bare(NEW, v, 1);

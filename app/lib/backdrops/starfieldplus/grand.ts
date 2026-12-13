@@ -900,16 +900,13 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const y0 = whole ? 0 : Math.max(0, Math.floor(grand.hy - reach));
   const y1 = whole ? h - 1 : Math.min(h - 1, Math.ceil(grand.hy + reach));
   if (x1 < x0 || y1 < y0) return;
-  // (Where less of it is drawn, the corners are twice as far apart, and a block between four that show nothing and no edge is passed over.)
-  const unit = coarse ? BLOCK * 2 : BLOCK;
-  const cols = Math.ceil((x1 - x0 + 1) / unit);
-  const rows = Math.ceil((y1 - y0 + 1) / unit);
+  const cols = Math.ceil((x1 - x0 + 1) / BLOCK);
+  const rows = Math.ceil((y1 - y0 + 1) / BLOCK);
   const stride = (cols + 1) * NODE;
   const spare = stride * 2;
-  const mid = spare + NODE * 9;
-  if (nodes.length < mid + NODE * 9) nodes = new Float32Array(mid + NODE * 9);
+  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
   const fillRow = (to: number, dy: number): void => {
-    for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * unit + 0.5 - w / 2, dy);
+    for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * BLOCK + 0.5 - w / 2, dy);
   };
   /** One corner worked out, into its place among `nodes`. */
   const node = (i: number, dx: number, dy: number): void => {
@@ -980,46 +977,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       const n = u + 3;
       if (Math.abs(nodes[a + n] - nodes[b + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[d + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[e + n]) > 0.8) one = true;
     }
-    // Twice a block (where less is drawn): if sharing it out from its corners would give what its middle truly is, it is shared out.
-    let centre = false;
-    if (size > BLOCK && !one) {
-      if (nodes[b + 1] !== nodes[a + 1] || nodes[d + 1] !== nodes[a + 1] || nodes[e + 1] !== nodes[a + 1]) one = true;
-      else {
-        node(mid + 4 * NODE, bx + BLOCK + 0.5 - w / 2, by + BLOCK + 0.5 - h / 2);
-        centre = true;
-        const m = mid + 4 * NODE;
-        for (let hit = 0; hit < 2 && !one; hit += 1) {
-          const u = 2 + hit * 4;
-          const there = nodes[m + u];
-          if ((hits & (1 << hit)) === 0) {
-            // (Nothing in the corners: nor may there be in the middle, nor near.)
-            if (there > UOUT * FAR_BY && there < UIN * IN_BY) one = true;
-            continue;
-          }
-          const mean = (nodes[a + u] + nodes[b + u] + nodes[d + u] + nodes[e + u]) / 4;
-          const glow = (nodes[a + u + 2] + nodes[b + u + 2] + nodes[d + u + 2] + nodes[e + u + 2]) / 4;
-          const turn = nodes[a + u + 1] + (around(nodes[b + u + 1] - nodes[a + u + 1]) + around(nodes[d + u + 1] - nodes[a + u + 1]) + around(nodes[e + u + 1] - nodes[a + u + 1])) / 4;
-          if (Math.abs(there - mean) > SMOOTH_U * (there > mean ? there : mean) || Math.abs(around(nodes[m + u + 1] - turn)) > SMOOTH_TURN || Math.abs(nodes[m + u + 2] - glow) > SMOOTH_GLOW) one = true;
-        }
-      }
-    }
     if (one) {
-      if (size > BLOCK) {
-        nodes.copyWithin(mid, a, a + NODE);
-        nodes.copyWithin(mid + 2 * NODE, b, b + NODE);
-        nodes.copyWithin(mid + 6 * NODE, d, d + NODE);
-        nodes.copyWithin(mid + 8 * NODE, e, e + NODE);
-        for (let r = 0; r < 3; r += 1) {
-          for (let c = 0; c < 3; c += 1) if (((r | c) & 1) !== 0 || (r === 1 && c === 1 && !centre)) node(mid + (r * 3 + c) * NODE, bx + c * BLOCK + 0.5 - w / 2, by + r * BLOCK + 0.5 - h / 2);
-        }
-        for (let r = 0; r < 2; r += 1) {
-          for (let c = 0; c < 2; c += 1) {
-            const at = mid + (r * 3 + c) * NODE;
-            if (by + r * BLOCK <= y1 && bx + c * BLOCK <= x1) block(bx + c * BLOCK, by + r * BLOCK, BLOCK, at, at + NODE, at + 3 * NODE, at + 4 * NODE);
-          }
-        }
-        return;
-      }
       if (size === BLOCK) {
         // In quarters, each looked at again.
         const half = BLOCK / 2;
@@ -1144,10 +1102,10 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   fillRow(0, y0 + 0.5 - h / 2);
   let top = 0;
   for (let r = 0; r < rows; r += 1) {
-    const by = y0 + r * unit;
+    const by = y0 + r * BLOCK;
     const low = stride - top;
-    fillRow(low, by + unit + 0.5 - h / 2);
-    for (let c = 0; c < cols; c += 1) block(x0 + c * unit, by, unit, top + c * NODE, top + (c + 1) * NODE, low + c * NODE, low + (c + 1) * NODE);
+    fillRow(low, by + BLOCK + 0.5 - h / 2);
+    for (let c = 0; c < cols; c += 1) block(x0 + c * BLOCK, by, BLOCK, top + c * NODE, top + (c + 1) * NODE, low + c * NODE, low + (c + 1) * NODE);
     top = low;
   }
 }
@@ -1175,12 +1133,6 @@ function shareOut(hit: number, a: number, b: number, d: number, e: number): void
 
 /** Matter at least this bright hides what is behind it. */
 const SOLID = 0.1;
-/** A block twice a block is shared out from its corners if its middle, truly worked out, is as sharing gives it to within these (1 / how far off, how far round, how bright); nothing in its corners must be nearer the disc than these margins of its edges at its middle. */
-const SMOOTH_U = 0.004;
-const SMOOTH_TURN = 0.012;
-const SMOOTH_GLOW = 0.03;
-const FAR_BY = 0.75;
-const IN_BY = 1.25;
 /** How many paths either side of the dark's edge are worked out cell by cell. */
 const EXACT_IN = 6;
 const EXACT_OUT = 12;
