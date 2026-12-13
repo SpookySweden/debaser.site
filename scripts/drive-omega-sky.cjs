@@ -53,6 +53,7 @@ const N = from('starfieldplus/nebulae');
 const F = from('cyclical/field');
 const G = from('cyclical/galaxies');
 const E = from('engine');
+const SD = from('starfieldplus/skydial');
 const { CYCLICAL_DEF } = from('cyclical/def');
 const { STARFIELD_PLUS_DEF } = from('starfieldplus/def');
 
@@ -106,6 +107,21 @@ const project = (dx, dy, dz) => {
   return x >= 0 && x < w && y >= 0 && y < h;
 };
 const pixels = new Uint32Array(w * h);
+// The clouds on screen: of the galaxy's own list at this age and dial, those whose round reaches into the view. (Not
+// CLOUDS_DREW.clouds: that is the clouds worked out in one picture, and a picture that keeps the last gas works out none.)
+function cloudsOnScreen() {
+  let seen = 0;
+  for (const c of N.cloudsAt(portrait.clouds, 1, 1, SD.cloudsFactor(SKY_DIAL), portrait.moreClouds)) {
+    const [dx, dy, dz] = [c.x - camera.x, c.y - camera.y, c.z - camera.z];
+    const depth = dx * camera.fx + dy * camera.fy + dz * camera.fz;
+    if (depth <= -c.r) continue;
+    const scale = camera.focal / Math.max(depth, c.r, 1);
+    const across = scale * (dx * camera.rx + dy * camera.ry + dz * camera.rz);
+    const down = scale * (dx * camera.ux + dy * camera.uy + dz * camera.uz);
+    if (Math.abs(across) < w / 2 + scale * c.r && Math.abs(down) < h / 2 + scale * c.r) seen += 1;
+  }
+  return seen;
+}
 function picture(x, z, yaw) {
   camera.x = x;
   camera.y = 0;
@@ -131,7 +147,7 @@ function picture(x, z, yaw) {
     const [dx, dy, dz] = [s.x - x, s.y, s.z - z];
     if (Math.hypot(dx, dy, dz) < 0.3 * R && project(dx, dy, dz)) suns += 1;
   }
-  return { ms, stars, suns, clouds: N.CLOUDS_DREW.clouds, wisps: N.WISPS_DREW?.wisps ?? null, words: F.placeWords(field, x, 0, z, F.sunsNear(sky.systems, x, 0, z)) };
+  return { ms, stars, suns, clouds: cloudsOnScreen(), wisps: N.WISPS_DREW?.wisps ?? null, words: F.placeWords(field, x, 0, z, F.sunsNear(sky.systems, x, 0, z)) };
 }
 
 /* ------------------------------------------------------------------ the flight */
