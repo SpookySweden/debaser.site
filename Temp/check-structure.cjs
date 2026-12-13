@@ -122,6 +122,7 @@ for (const file of AWAITING_LUKE) {
 // GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) is hooked up (seats.ts reads it), so it is off this list; skeleton.ts (M1) came off with M8: words.ts reads it.
 // OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
 // GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
+// LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
