@@ -6,6 +6,7 @@ import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, h
 import { galaxySeed, HOME_SEED, patchSeed } from './galaxies';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
+import { BLAZING, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, type HoleInks, type HoleLook } from './hole-look';
 import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
@@ -651,6 +652,19 @@ function colours(state: CyclicalState, palette: Palette, ground: number, zoom = 
   const floor = ground === 0 ? pixel(0, 0, 0) : ground;
   const ink = dye(palette, 'moon-ink');
   for (let k = 0; k < GOO_TONES.length; k += 1) state.gooLut[k] = mix(floor, ink, GOO_TONES[k] * haze);
+}
+
+/** UV3a: how many more feeding holes bend the sky besides the biggest, and how fast the jets' knots travel (turns of the cycle's share). */
+const FED_LENSES = 4;
+const JET_TURNS = 4000;
+
+/** The colours a feeding hole's light is made of: white-hot, and the meal's (a galaxy's colour by what it had left, the goo's tone for goo). */
+function holeInksOf(state: CyclicalState, look: HoleLook, bright: number, floor: number): HoleInks {
+  const top = Math.round(look.left * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1;
+  const galaxy = state.matterLut[top];
+  const goo = state.gooLut[state.gooLut.length - 1];
+  const meal = look.galaxies === 0 ? goo : mix(galaxy, goo, look.gooShare);
+  return { white: mix(bright, pixel(255, 255, 255), 0.75), meal, floor };
 }
 
 /** The web's haze thins out as you come in (gone at the deepest zoom, where a galaxy's own sky takes over): none of it goes at once. */
@@ -1811,6 +1825,18 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const lensed = born.slice(0, Math.min(state.lenses, born.length));
   const also = state.lensAlso ?? -1;
   if (also >= 0 && rails.holeMass[also] > 0 && !lensed.includes(also)) lensed.push(also);
+  // UV3a: a hole that is feeding or blazing bends the sky too (its light is the web it has pushed), at most FED_LENSES more.
+  const looks = new Map<number, HoleLook>();
+  let fed = 0;
+  for (const k of born) {
+    const look = holeLookOf(cycle, k, rails.t, rails.f);
+    if (look.state === 0) continue;
+    looks.set(k, look);
+    if (fed < FED_LENSES && !lensed.includes(k)) {
+      lensed.push(k);
+      fed += 1;
+    }
+  }
   // A hole whose disc is past BIGGEST_DISC (a great hole, now drawn at its true size) bends through `RIM.bend`, biggest first, to
   // at most RIM.budget screens of cells a frame; the rest as they always were.
   let rimLeft = RIM.budget * w * h;
@@ -1835,6 +1861,11 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const r = discOf(rails.holeMass[k], s, h);
     const reach = r + ringOf(r);
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
+    const look = looks.get(k);
+    if (look !== undefined) {
+      const ink = holeInksOf(state, look, bright, floor);
+      for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (JET_LONGEST + 1), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * JET_LONGEST + r, free)) drawHoleLight(pixels, w, h, cx, cy, r, look, ink, cycle.holes[k].id, rails.f * JET_TURNS);
+    }
   }
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main) {
@@ -2527,17 +2558,25 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const list = cycle.takes[best];
     const counted = rails.holeCounted[best];
     const t = rails.t;
+    const look = holeLookOf(cycle, best, t, rails.f);
     const doing =
       rails.f >= STILL_FROM
         ? 'STILL'
-        : (counted < list.length && list[counted] - t < KNOT.near) || (counted > 0 && t - list[counted - 1] < KNOT.near)
-          ? 'SWALLOWING'
-          : 'QUIET';
+        : look.state === BLAZING
+          ? 'BLAZING'
+          : look.state !== 0
+            ? 'FEEDING'
+            : (counted < list.length && list[counted] - t < KNOT.near) || (counted > 0 && t - list[counted - 1] < KNOT.near)
+              ? 'SWALLOWING'
+              : 'QUIET';
+    const eating = look.state !== 0 ? ` · EATING ${look.taken} ${look.galaxies === look.taken ? (look.taken === 1 ? 'GALAXY' : 'GALAXIES') : 'THINGS'}` : '';
+    const next = nextTakeIn(cycle, best, t);
+    const nextWords = look.state !== 0 && next !== Infinity ? ` · NEXT IN ${Math.max(1, Math.round(next * state.minutes)) } MIN` : '';
     // C6: never its full mass in the frame it appears: its seed, growing by f 0.30 to what the rails hold.
     const hole = cycle.holes[best];
     const suns = shownSuns(rails.f, hole.born, hole.id, cycle.n, rails.holeMass[best] * SUNS_PER_MASS);
     const growing = doing === 'QUIET' && seedStage(rails.f, hole.born, hole.id, cycle.n) === 'growing';
-    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}`;
+    return `BLACK HOLE · ${heartWords(suns)} · ${growing ? 'GROWING' : doing}${eating}${nextWords}`;
   }
   // C6: a well that has locked and is not yet a hole (the gas rushing in to its heavy seed), where the hole will be.
   for (let k = 0; k < cycle.holes.length; k += 1) {
