@@ -41,7 +41,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -803,9 +803,12 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   stand.steps += 1;
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
-  keepHearts(stand.galaxy);
+  keepHearts(stand.galaxy, heartOf(standLaid));
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
+
+/** The phase layer's KEY_HEART in these values (1 when the galaxy has no phase: HOME, or neutral). */
+const heartOf = (values: Record<string, unknown>): number => (typeof values.heart === 'number' ? values.heart : 1);
 
 /**
  * A galaxy's camera set where it is drawn just as the web draws its dot, at the same cell and the same size (how far that is
@@ -998,7 +1001,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
     if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
-    keepHearts(galaxy);
+    keepHearts(galaxy, heartOf(gv));
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);
@@ -1554,7 +1557,12 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
   // X4's web: a mark on a galaxy the holes take: dive to it, as the wheel does (the same aim).
   if (state.rung === 'cosmos' && key.startsWith('w')) {
     const dot = Number(key.slice(1));
-    if (Number.isInteger(dot) && dot >= 0 && env.still !== true) aimDot(state.cosmos, dot, env, { x: env.w / 2, y: env.h / 2 });
+    const cos = state.cosmos;
+    if (Number.isInteger(dot) && dot >= 0 && dot < cos.cycle.matter.n && env.still !== true && focusDot(cos, dot)) {
+      // The camera glides to the galaxy, centred, in as far as the web goes without going into it (the wheel does the rest).
+      cos.root.camTo = camForDot(cos, dot, Math.min(ZOOM.most * 0.99, 48), Math.round(env.w / 2), Math.round(env.h / 2), env);
+      cos.root.aim = null;
+    }
     return;
   }
   const galaxy = state.galaxy;

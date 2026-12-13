@@ -153,8 +153,8 @@ ok(marks.filter((x) => !x.soon).length <= 8, 'at most 8 purple');
 const goDot = Number(past.key.slice(1));
 const zBefore = cosmos.root.camTo.z;
 engine.action(state, 'crashgo:' + past.key, values, env);
-ok(cosmos.root.aim !== null && cosmos.root.aim.dot === goDot, 'a click on it aims the camera at its galaxy');
-cosmos.root.aim = null;
+ok(cosmos.root.camTo.z > zBefore && cosmos.root.camTo.z >= 40, `a click on it glides the camera in over its galaxy (zoom ${zBefore.toFixed(1)} to ${cosmos.root.camTo.z.toFixed(1)})`);
+ok(Math.abs(cosmos.root.camTo.x - cosmos.rails.matterX[goDot]) < 1e-6, 'and centres it');
 
 // 3. not below zoom 3, not in POINT B, not with the marks off.
 at(share - 30 / CYCLE_S);
