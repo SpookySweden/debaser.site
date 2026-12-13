@@ -35,7 +35,9 @@ no NaN shows, but the word fell through to THE SHRINK; I pinned "not a number re
 No mutant dropped as equivalent.
 
 ## Typecheck and lint
-NOT PROVED. `npx tsc --noEmit -p .` and eslint were asked through heavy-step but were still queued when this run ended (the
+UPDATE: tsc DID run afterwards, on the gaming PC, with the new files sent over: `npx tsc --noEmit -p .` exit 0 (55 s). eslint on width-words.ts: no result seen, not proved.
+
+Earlier note: `npx tsc --noEmit -p .` and eslint were asked through heavy-step but were still queued when this run ended (the
 turn was held by other lanes). The end-of-turn hook's own typecheck failed only because this worktree has no node_modules
 (`Cannot find module ...node_modules\typescript\bin\tsc`; the brief forbids npm install here): an environment fault, not a
 code error. The file's types are plain (numbers, strings, a string-literal union; imports `RESCALE_FROM, SPREAD_TO, STILL_FROM`
