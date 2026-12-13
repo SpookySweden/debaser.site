@@ -113,6 +113,7 @@ async function browserDrive(base) {
   const { chromium } = require('playwright-core');
   const { findChrome } = require('./browser.cjs');
   const { backdropCells } = require('./backdrop-pixels.cjs');
+  const { readPng } = require('./png-read.cjs');
   const S = require(path.join(OUT, 'cyclical', 'sim.js'));
   const E = require(path.join(OUT, 'engine.js'));
   const SHOTS = path.join(ROOT, 'Temp', 'browse', 'cyclical');
@@ -201,6 +202,49 @@ async function browserDrive(base) {
     return { context, page, errors };
   };
 
+  // Where a black hole's disc is in the background's own frame, as points to rest the pointer on: the label answers inside a
+  // hole's disc (a knot or a galaxy too), and a disc is pure black on the ground, so the middles of the blackest blocks (5 by 5
+  // cells all black) are tried first, each 60 pixels or more from the others, off the top and bottom bands. (The brightest
+  // cells were the rings round the holes and the HOME marker, tens of pixels off any disc: diagnosed 2026-12-13.)
+  const litSpots = async (page) => {
+    const file = path.join(SHOTS, 'cyclical-hover-spots.png');
+    const size = page.viewportSize();
+    await backdropCells(page, { x: 0, y: 0, width: size.width, height: size.height }, file);
+    const shot = readPng(file);
+    fs.rmSync(file, { force: true });
+    const black = (x, y) => {
+      const at = (y * shot.width + x) * shot.channels;
+      return shot.pixels[at] + shot.pixels[at + 1] + shot.pixels[at + 2] < 24;
+    };
+    const cells = [];
+    for (let y = 120; y < shot.height - 120; y += 4) {
+      for (let x = 40; x < shot.width - 40; x += 4) {
+        let dark = 0;
+        for (let oy = -16; oy <= 16; oy += 4) for (let ox = -16; ox <= 16; ox += 4) if (black(x + ox, y + oy)) dark += 1;
+        let core = true;
+        for (let oy = -8; oy <= 8 && core; oy += 4) for (let ox = -8; ox <= 8 && core; ox += 4) core = black(x + ox, y + oy);
+        if (core) cells.push({ x, y, light: dark });
+      }
+    }
+    cells.sort((a, b) => b.light - a.light);
+    // Only where the page asks the sky (runtime.ts onBareBackground): the desk round the site window, or the page's body with
+    // it put away. Asked a point at a time, of the brightest spaced ones.
+    const bareAt = (x, y) => page.evaluate(([px, py]) => {
+      const at = document.elementFromPoint(px, py);
+      if (!(at instanceof Element) || at.closest('[data-site-window="frame"]') !== null) return false;
+      return at.closest('[data-site-window="desk"]') !== null || at === document.body || at === document.documentElement;
+    }, [x, y]);
+    const picked = [];
+    if (page.isClosed()) console.log('      (litSpots: the page is closed already)');
+    let asked = 0;
+    for (const c of cells) {
+      if (!picked.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= 60)) continue;
+      if ((asked += 1) > 400) break;
+      if (await bareAt(c.x + 2, c.y + 2)) picked.push({ x: c.x + 2, y: c.y + 2 });
+      if (picked.length >= 10) break;
+    }
+    return picked;
+  };
   const whole = async (page, name) => {
     const size = page.viewportSize();
     const file = path.join(SHOTS, `${name}.png`);
@@ -373,7 +417,8 @@ async function browserDrive(base) {
       const air = await whole(page, 'cyclical-dive-air');
       at = await meter();
       assert.ok(at.includes(planet), `DESCENT: rolled all the way in, still on the planet (${at.slice(0, 100)})`);
-      assert.ok(air.count !== skyline.count, `DESCENT: the picture changed on the way down (${skyline.count} lit squares at the planet, ${air.count} in its air)`);
+      // (Close to a world every square can be lit both times: then its colours, `sum`, tell the pictures apart.)
+      assert.ok(air.count !== skyline.count || air.sum !== skyline.sum, `DESCENT: the picture changed on the way down (${skyline.count} lit squares at the planet, ${air.count} in its air; colours ${skyline.sum} and ${air.sum})`);
       await sky('Escape');
       await sleep(5000);
       await sky('Escape');
@@ -402,10 +447,16 @@ async function browserDrive(base) {
         at = await meter();
       }
       assert.ok(inside(at), `= presses over the same dot dive again (${again} presses; ${at.slice(0, 100)})`);
-      await sky('-');
-      await sleep(2500);
-      at = await meter();
-      assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${at.slice(0, 100)})`);
+      // (A last = can land after the dive and roll the camera a step in along the road: - rolls back out to the far end first,
+      // then climbs. Pressed on, up to 12.)
+      let outs = 0;
+      for (; outs < 12 && inside(at); outs += 1) {
+        await sky('-');
+        await sleep(2500);
+        at = await meter();
+      }
+      assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${outs} presses; ${at.slice(0, 100)})`);
+      console.log(`      out again in ${outs} press${outs === 1 ? '' : 'es'} of -`);
       // Push 2b: another dot, another galaxy (its own seed: Temp/check-cyclical-dive.cjs, section 7). The arrows pan the web on
       // to other dots and = dives, until it lands round a sun of another name.
       let other = null;
@@ -414,14 +465,19 @@ async function browserDrive(base) {
           await sky('ArrowLeft');
           await sleep(200);
         }
-        await sky('=');
-        await sleep(2000);
+        // (= pressed on until it dives: the arrows moved the nearest dot, and the key's zoom is read from that one's galaxy.)
         at = await meter();
+        for (let p = 0; p < 30 && !inside(at); p += 1) {
+          await sky('=');
+          await sleep(1500);
+          at = await meter();
+        }
         other = inside(at) ? (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1] : null;
         if (other !== null && other !== sun) break;
-        if (inside(at)) {
+        for (let p = 0; p < 12 && inside(at); p += 1) {
           await sky('-');
           await sleep(2500);
+          at = await meter();
         }
       }
       assert.ok(other !== null && other !== sun, `another dot dives into another galaxy (round ${other}, the first round ${sun})`);
@@ -547,9 +603,24 @@ async function browserDrive(base) {
       now = await seen();
       assert.ok(now.paused === 'true' && !now.speed.startsWith('WATCHING'), `a touch stops WATCH THE CYCLE where it is (${JSON.stringify(now)})`);
       // The hover label: half a second still asks the sky; a move clears it.
-      await page.mouse.move(640, 280);
+      // (Where to rest: the brightest of the frame's own lit cells, a few tried, each far from the last, until one is a hole, a
+      // knot or a galaxy. A fixed pixel found something in 3 or 4 cycles of 16.)
+      // (At the same moment every hour: the middle of EVENT HORIZON, holes and galaxies on the web; the OPEN MOMENT is an even field.)
+      await page.locator('[data-sandbox-phase="event-horizon"]').click();
       await sleep(1500);
-      const rested = (await seen()).hover;
+      const spots = await litSpots(page);
+      let rested = null;
+      let restAt = null;
+      for (const spot of spots) {
+        await page.mouse.move(spot.x, spot.y);
+        await sleep(1500);
+        rested = (await seen()).hover;
+        if (rested !== null && rested.trim().length > 0) {
+          restAt = spot;
+          break;
+        }
+      }
+      console.log(`      the hover rests at ${restAt === null ? 'none' : `${restAt.x},${restAt.y}`} of ${spots.length} lit spots tried: ${rested}`);
       assert.ok(rested !== null && rested.trim().length > 0, `half a second still, the hover label says what is there (${rested})`);
       // The wheel moves the camera under the resting pointer: the label goes, and comes back after another rest.
       await page.mouse.wheel(0, -120);

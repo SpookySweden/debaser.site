@@ -1061,7 +1061,7 @@ export function rippleAt(cycle: Cycle, x: number, y: number): number {
  * the same at every DETAIL. A dot is not: LOW's dots are fewer and jittered. Its hole is picked as a dot's is (`makeCycle`),
  * and it is taken at a dot's time with the middle of the seeded spread. Made once a cycle, on the first question.
  */
-export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number };
+export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number; ignite: Float32Array };
 
 const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
 
@@ -1098,8 +1098,20 @@ export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
     owner: new Int16Array(n),
     swallow: new Float32Array(n).fill(Infinity),
     unit: (2 * holes.length) / n,
+    ignite: new Float32Array(n),
   };
   for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) railInto(s, r * cols + c, ((c + 0.5) / cols) * W, ((r + 0.5) / rows) * H, push, amp);
+  // GL2a: when each patch's galaxy lights, by the dots' own rule (a knot or thread first, a sheet later, a void late or never),
+  // on a stream of its own by patch, so the same at every DETAIL.
+  const lights = seeded(hash(CYCLICAL_SEED, 13, cycle.u, cycle.n));
+  for (let i = 0; i < n; i += 1) {
+    const r = lights();
+    const second = timeOfGrowth(s.d2[i]) + LAG;
+    const first = timeOfGrowth(s.d1[i]) + LAG;
+    s.ignite[i] = second <= STILL_FROM ? Math.max(IGNITE.from, second + 0.01) + IGNITE.knot * r
+      : first <= STILL_FROM ? Math.max(IGNITE.from, first + 0.02) + IGNITE.sheet * r
+      : r < 0.3 ? Infinity : IGNITE.void + IGNITE.voidSpread * lights();
+  }
   if (holes.length === 0) {
     PATCH_RAILS.set(cycle.ripples, s);
     return s;

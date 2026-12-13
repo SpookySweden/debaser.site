@@ -11,7 +11,7 @@ import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusE
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
-import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { breathAt, breathList, drawBreath, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -1454,7 +1454,9 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   const planet = system.planets[p];
   if (planet === undefined) return null;
   const moons = planet.moons.length;
-  const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
+  // V4c THE SPIKE: mid-spike, how many of those moons are its lumps and how long they have (`10 MOONS · 7 OF THEM WRECKAGE · 4 MIN LEFT`).
+  const spike = fatedSpikeWords(galaxy, k, p);
+  const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${spike === '' ? '' : ` · ${spike}`}${planet.ring ? ' · RINGED' : ''}`;
   // HOME ARRIVAL (card 1b-2): in HOME, the one line about that world (`worldLine`).
   const line = home ? homeWorldLine(galaxy, k, p) : null;
   return line === null ? words : `${words} · ${line}`;

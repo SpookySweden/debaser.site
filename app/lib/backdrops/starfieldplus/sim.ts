@@ -1421,6 +1421,13 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
+  // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's
+  // leftover turn on it, which the road adds again on top). Not from the ground: the terrain camera held the view there, and
+  // `looked` is where the orbit last looked (the first frame then turns from the camera as drawn, `visitStep`).
+  if (state.features.omega && was !== null && was.looked !== undefined && (was.terrain === undefined || was.terrain === null)) {
+    state.visit.looked = [was.looked[0], was.looked[1], was.looked[2]];
+    state.visit.behind = true;
+  }
   // OMEGA: a planet of what the road follows keeps the cell its sun was kept at (`keptAt`, `stepOut`).
   if (state.features.omega && planet >= 0 && was !== null && was.system === k && was.off !== undefined) {
     Object.assign(state.visit, { off: was.off, trail: was.trail ?? [], twist: was.twist });
@@ -1764,6 +1771,12 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   const { camera } = state;
   // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
   if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
+  // M1: a flight's first frame turns from where the view looked last frame, as every frame after it does (it turned to its
+  // body at once: up to 85 degrees in a frame).
+  if (state.features.omega && visit.looked === undefined && visit.arrive === 0 && Math.hypot(camera.fx, camera.fy, camera.fz) > 0.5) {
+    visit.looked = [camera.fx, camera.fy, camera.fz];
+    visit.behind = true;
+  }
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
@@ -1777,9 +1790,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
   const road = state.turn !== undefined && state.portrait !== null;
-  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). Out in the
-  // pull-back of OMEGA's road, as the cosmos's own web follows its wheel, so the one goes on as the other did.
-  if (road && visit.planet < 0 && Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM) easeZoom(visit, env.still === true);
+  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
+  // SCALE-STRETCH section 7): one easing of the zoom's logarithm with no overshoot, as the cosmos's own web follows its wheel,
+  // and never more than MOST_ZOOM a frame however hard the wheel is flung (the rest follows on).
+  if (state.features.omega) easeZoom(visit, env.still === true);
   else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -1872,9 +1886,11 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // M1 (SCALE-STRETCH): in OMEGA a flight's view turns no more than MOST_TURN a frame, and once there it eases on till it has
   // caught up. Passing the planet it flew to close by, sideways, it swung 72 degrees in a frame and the corrections made 104.
-  if (state.features.omega && (k < 1 || visit.behind === true)) {
+  // Held still (less motion asked for), it is there at once, as the zoom is.
+  if (state.features.omega) {
     const was = visit.looked;
-    visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
+    if (env.still === true) visit.behind = false;
+    else if (k < 1 || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
     visit.looked = [camera.fx, camera.fy, camera.fz];
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
@@ -1885,7 +1901,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
 }
 
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
-const MOST_TURN = (6 * Math.PI) / 180;
+const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */
 function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number): boolean {
   const angle = Math.acos(Math.max(-1, Math.min(1, camera.fx * lastFx + camera.fy * lastFy + camera.fz * lastFz)));
@@ -1906,13 +1922,21 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
   return true;
 }
 
-/** OMEGA's road: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
+/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
 const ROAD_EASE = 1 - Math.sqrt(0.7);
+/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
+const MOST_ZOOM = Math.log(1.2);
 function easeZoom(visit: Visit, still: boolean): void {
-  const goal = Math.log(visit.zoom);
-  const was = Math.log(visit.shown) - goal;
   visit.swing = 0;
-  visit.shown = still ? visit.zoom : Math.exp(goal + (Math.abs(was) > 1e-4 ? was * (1 - ROAD_EASE) : 0));
+  if (still || !(visit.shown > 0)) {
+    visit.shown = visit.zoom;
+    return;
+  }
+  const goal = Math.log(visit.zoom);
+  const now = Math.log(visit.shown);
+  const was = now - goal;
+  const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
+  visit.shown = Math.exp(now + Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, next - now)));
 }
 
 /** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
