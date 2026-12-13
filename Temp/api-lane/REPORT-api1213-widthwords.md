@@ -35,7 +35,12 @@ no NaN shows, but the word fell through to THE SHRINK; I pinned "not a number re
 No mutant dropped as equivalent.
 
 ## Typecheck and lint
-See the last section (filled when those runs ended).
+NOT PROVED. `npx tsc --noEmit -p .` and eslint were asked through heavy-step but were still queued when this run ended (the
+turn was held by other lanes). The end-of-turn hook's own typecheck failed only because this worktree has no node_modules
+(`Cannot find module ...node_modules\typescript\bin\tsc`; the brief forbids npm install here): an environment fault, not a
+code error. The file's types are plain (numbers, strings, a string-literal union; imports `RESCALE_FROM, SPREAD_TO, STILL_FROM`
+from cycle.ts and `WIDTH, widthAt` from cosmology.ts, all exported there), and the check transpiled it. Whoever wires it in
+should run tsc once.
 
 ## Choices beyond the head, and where code and document differ
 - Wording of the line: `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT` (matches the readout's `AGE 9.0 BILLION YEARS` style). Easy to change in `widthLine`.
