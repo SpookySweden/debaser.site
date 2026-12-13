@@ -1,3 +1,4 @@
+import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
@@ -371,6 +372,8 @@ function lowView(w: number, h: number, view: View): View {
 const liftView = (w: number, h: number, cam: Cam, seen = cam.z): LiftView => ({ w, h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen });
 const isDeep = (cam: Cam): boolean => openAt(heightOf(cam.z, cam.lift ?? 0)) > 0;
 const placed = newLifted();
+/** The galaxies placed again, far past the edges, for their companions (GRAND part 4). */
+const farPlaced = newLifted();
 
 /** The camera this pane draws through: the one universe on the screen has the root's; PARALLEL's panes are seen whole. */
 function camOf(state: CyclicalState, k: number): Cam {
@@ -1798,6 +1801,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
 
+  // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
+  if (view.z > DEEP.from) {
+    const web = webOf(cycle);
+    const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
+    readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
+    drawDeepField(pixels, w, h, view, web, state.ground);
+    // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
+    if (view.z > COMPANIONS.from / 2) {
+      const traits = traitsOf(cycle);
+      placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen));
+      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
+    }
+  }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
