@@ -2,9 +2,11 @@
  * V4a THE BRIEF ONES (app/lib/backdrops/cyclical/fated.ts; SCALE-STRETCH.md section 22): the fated list's three new kinds,
  * PASS (a wanderer sun goes by), CAUGHT (one is held a while) and SPIKE (a big world's moon breaks into a swarm of moons),
  * held on galaxies this check makes from seeds:
- *   1. OFF (as it ships until V4b/V4c play them): every list and its capped list are the ones main's own fated.ts deals, to
+ *   1. OFF (as it ships until V4b/V4c play them): every list and its capped list are the ones fated.ts dealt before V4a
+ *      (8085924e~1), to
  *      the bit, over 240 galaxies (three kinds, three stages, HOME, lit lives cut short);
- *   2. ON: the same seed and cycle give the same list to the bit; another cycle another;
+ *   2. ON: the same seed and cycle give the same list to the bit; another cycle another; 2b. switched per kind (V4b turns
+ *      PASS and CAUGHT on, V4c SPIKE): a kind off is never dealt, and the kinds on keep the very slots they have with all on;
  *   3. they take slots, never add: each galaxy has as many events as with them off;
  *   4. the floors and rates over 50 galaxies of each kind and HOME lit the whole cycle: the table's wanderers, caught ones and
  *      spikes exactly (a dwarf's one caught 1 cycle in 2, about); every brief one survives the clock's cap at 60 minutes, and
@@ -28,7 +30,10 @@ const OUT = path.join(ROOT, 'app', 'lib', 'backdrops');
 const FATED_TS = path.join(OUT, 'cyclical/fated.ts');
 const PLANTS = {
   'on-top-not-slots': ['        events.push(event);\n        continue;\n      }\n      // (None could', '        events.push(event);\n      }\n      // (None could'],
-  'off-changes-list': ['const brief = BRIEF.on ?', 'const brief = true ?'],
+  // All off, yet dealt and not given back: the old lists change.
+  'off-changes-list': ["BRIEF.spike ? briefSlots(base, count, weighed, stretches, BRIEF_PER_CYCLE[home ? 'home' : kind]) : new Map<number, BriefKind>();\n  for (const [slot, which] of brief) if (!BRIEF[which]) brief.delete(slot);\n", "BRIEF.spike || true ? briefSlots(base, count, weighed, stretches, BRIEF_PER_CYCLE[home ? 'home' : kind]) : new Map<number, BriefKind>();\n"],
+  // A kind that is off still dealt.
+  'off-kind-dealt': ['  for (const [slot, which] of brief) if (!BRIEF[which]) brief.delete(slot);\n', ''],
   'list-from-math-random': ['const random = seeded((base ^ 0xb81ef0) >>> 0);', 'const random = Math.random;'],
   'wanderer-through-worlds': ['export const PASS_WIDE: readonly [number, number] = [1.5, 2.5];', 'export const PASS_WIDE: readonly [number, number] = [0.5, 2.5];'],
   'caught-inside': ['export const CAUGHT_WIDE: readonly [number, number] = [3, 6];', 'export const CAUGHT_WIDE: readonly [number, number] = [1, 6];'],
@@ -56,7 +61,7 @@ function resolveTs(from, spec) {
   for (const f of [base + '.ts', path.join(base, 'index.ts'), base]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return f;
   throw new Error(`cannot resolve ${spec} from ${from}`);
 }
-// Two module worlds: this tree's (with a plant, if asked), and one where fated.ts is main's own text.
+// Two module worlds: this tree's (with a plant, if asked), and one where fated.ts is the text before V4a.
 function loader(swap) {
   const cache = new Map();
   const load = (file) => {
@@ -80,7 +85,7 @@ function loader(swap) {
 const load = loader();
 const F = load(FATED_TS);
 const U = load(path.join(OUT, 'starfieldplus/universe.ts'));
-const mainText = execFileSync('git', ['show', 'origin/main:app/lib/backdrops/cyclical/fated.ts'], { cwd: ROOT, encoding: 'utf8' });
+const mainText = execFileSync('git', ['show', '8085924e~1:app/lib/backdrops/cyclical/fated.ts'], { cwd: ROOT, encoding: 'utf8' });
 const OLD = mainText.includes('BRIEF') ? null : loader(mainText)(FATED_TS);
 const SYSTEMS = { dwarf: 96, spiral: 224, giant: 320 };
 
@@ -98,9 +103,9 @@ const brief = (list) => list.filter((e) => F.isBrief(e));
 const json = (x) => JSON.stringify(x);
 
 // ---- 1. OFF: main's own lists, to the bit ----
-F.BRIEF.on = false;
+Object.assign(F.BRIEF, { pass: false, caught: false, spike: false });
 if (OLD === null) {
-  console.log('check-omega-brief: main already carries BRIEF; claim 1 compares this tree with the switch off against itself on the old kinds only');
+  throw new Error('check-omega-brief: the text before V4a already carries BRIEF');
 } else {
   const random = U.seeded(4242);
   let n = 0;
@@ -111,15 +116,15 @@ if (OLD === null) {
     const sys = systemsOf(g, kind);
     const mine = F.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
     const theirs = OLD.fatedOf(9000 + g * 31, g % 7, kind, sys, fate, home);
-    assert.equal(json(mine), json(theirs), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as main deals it`);
+    assert.equal(json(mine), json(theirs), `1: galaxy ${g} (${kind}${home ? ', HOME' : ''}): the list as dealt before V4a`);
     for (const minutes of [10, 60]) assert.equal(json(F.cappedOf(mine, minutes)), json(OLD.cappedOf(theirs, minutes)), `1: galaxy ${g}: the capped list at ${minutes} minutes as main's`);
     n += mine.length;
   }
-  ok(n > 1000, `1: OFF, 240 galaxies' lists (${n} events) and their capped lists are main's own, to the bit`);
+  ok(n > 1000, `1: OFF, 240 galaxies' lists (${n} events) and their capped lists are the ones before V4a, to the bit`);
 }
 
 // ---- 2. ON: the same seed, the same list ----
-F.BRIEF.on = true;
+Object.assign(F.BRIEF, { pass: true, caught: true, spike: true });
 {
   const a = F.fatedOf(777, 5, 'spiral', systemsOf(0, 'spiral'), STAGE_FATE.burning);
   const b = F.fatedOf(777, 5, 'spiral', U.makeUniverse(11).slice(0, 224), { ...STAGE_FATE.burning });
@@ -127,6 +132,32 @@ F.BRIEF.on = true;
   const c = F.fatedOf(777, 6, 'spiral', systemsOf(0, 'spiral'), STAGE_FATE.burning);
   ok(json(brief(a).map(({ id, ...r }) => r)) !== json(brief(c).map(({ id, ...r }) => r)), '2: another cycle, other brief ones');
   ok(a.every((e, i) => i === 0 || a[i - 1].at <= e.at) && new Set(a.map((e) => e.id)).size === a.length, '2: sorted, every id its own');
+}
+
+// ---- 2b. per kind: a kind on keeps its slots whatever else is on ----
+{
+  const slotOf = (e) => e.id.split('.').pop();
+  const slots = (list, kinds) => list.filter((e) => kinds.includes(e.kind)).map(slotOf).sort().join(',');
+  let n = 0;
+  for (let g = 0; g < 60; g += 1) {
+    const kind = KINDS[g % 3];
+    const home = g % 12 === 11;
+    const sys = systemsOf(g, kind);
+    const deal = (on) => {
+      Object.assign(F.BRIEF, on);
+      return F.fatedOf(5000 + g * 17, g % 5, kind, sys, STAGE_FATE.burning, home);
+    };
+    const all = deal({ pass: true, caught: true, spike: true });
+    const spikes = deal({ pass: false, caught: false, spike: true });
+    const wanderers = deal({ pass: true, caught: true, spike: false });
+    assert.ok(!spikes.some((e) => e.kind === 'pass' || e.kind === 'caught') && !wanderers.some((e) => e.kind === 'spike'), `2b: galaxy ${g}: a kind off is never dealt`);
+    assert.equal(slots(spikes, ['spike']), slots(all, ['spike']), `2b: galaxy ${g}: SPIKE alone keeps its slots`);
+    assert.equal(slots(wanderers, ['pass', 'caught']), slots(all, ['pass', 'caught']), `2b: galaxy ${g}: PASS and CAUGHT alone keep their slots`);
+    assert.equal(spikes.length, all.length, `2b: galaxy ${g}: as many events either way`);
+    n += brief(all).length;
+  }
+  Object.assign(F.BRIEF, { pass: true, caught: true, spike: true });
+  ok(n > 100, `2b: per kind over 60 galaxies (${n} brief ones): off never dealt, on keeps its slots`);
 }
 
 // ---- 3 and 4. slots, floors, rates ----
@@ -145,9 +176,9 @@ for (const kind of [...KINDS, 'home']) {
     const seed = 3000 + g * 7919;
     const n = g % 9;
     const fate = STAGE_FATE.burning;
-    F.BRIEF.on = false;
+    Object.assign(F.BRIEF, { pass: false, caught: false, spike: false });
     const off = F.fatedOf(seed, n, gk, sys, fate, home);
-    F.BRIEF.on = true;
+    Object.assign(F.BRIEF, { pass: true, caught: true, spike: true });
     const on = F.fatedOf(seed, n, gk, sys, fate, home);
     const b = brief(on);
     assert.equal(on.length, off.length, `3: ${kind} ${g}: ${on.length} events with the brief ones, ${off.length} without: they take slots`);

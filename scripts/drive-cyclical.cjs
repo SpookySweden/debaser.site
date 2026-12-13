@@ -340,6 +340,10 @@ async function browserDrive(base) {
       assert.ok(named.title !== null && named.title.endsWith(' · GALAXY'), `the label's title names the scale: GALAXY at the far end of the PULL-BACK (${named.title})`);
       assert.ok(named.galaxy === null || STAGE_LINE.test(named.galaxy), `the galaxy's own stage in words, when it is not home (${named.galaxy})`);
       galaxyLines.push(named.galaxy);
+      // GALAXY-LIFE GL1: the corner label says where the galaxy stands (`IN A KNOT OF 31 · NEAREST GALAXY ... · PULLED ...`).
+      const whereNow = await page.evaluate(() => document.querySelector('[data-cyclical-where]')?.textContent ?? null);
+      console.log(`      where: ${whereNow}`);
+      assert.ok(whereNow !== null && / · (IN A KNOT OF \d+|ON A THREAD OF \d+|IN A VOID OF \d+|ALONE IN A VOID|TAKEN BY ITS HOLE)( · |$)/.test(whereNow), `GL1: the galaxy's place line in the corner label (${whereNow})`);
       rulers.push(['galaxy', await ruler()]);
       console.log(`      ruler: ${rulers.map(([k, r]) => `${k} ${r === null ? 'none' : `${r.at.toFixed(3)} ${r.band}`}`).join(' / ')}`);
       assert.ok(rulers.every(([, r]) => r !== null && r.names === 6 && r.right <= r.width && r.right > r.width - 80), 'M2: the ruler is drawn at the right edge with its six families, in the cosmos and in the galaxy');
