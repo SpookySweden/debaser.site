@@ -385,6 +385,15 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,
+    // V4c: each spiked world on the screen, its moons now and how far through its spike (the strip's drive clicks it to follow it).
+    spikes: live.events.filter((e) => e.kind === 'spike').map((e) => {
+      const planet = sky.systems[e.system]?.planets[e.planet];
+      if (planet === undefined) return { id: e.id, at: null, moons: 0, u: Number.NaN };
+      centreOf(sky.sb, sky.systems[e.system], e.system, centre);
+      placeOnOrbit(planet, sky.time(), at);
+      [at.x, at.y, at.z] = [centre.x + at.x, centre.y + at.y, centre.z + at.z];
+      return { id: e.id, at: seenOf(at, camera, w, h), moons: planet.moons.length, u: spikeU(e, live.s, live.minutes), stopped: live.stopped.has(e.id) };
+    }),
   };
 }
 
