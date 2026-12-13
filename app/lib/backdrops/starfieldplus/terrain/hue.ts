@@ -136,8 +136,9 @@ export const FROM_SEA = 60;
  * dot from afar is its sea and land blended, and must stay within 48 degrees of the side it turns to us, all sea or all land;
  * land further than this from its sea turned the dot of a blue world with yellow-green land to green on its land side (140
  * degrees). A graded world's land is only part hued, and the further its ink the greyer the blend: it keeps the whole range.
+ * 80, not 90: at 90 four planets' dots were still 49 to 54 degrees off (coordinator-1211: fix the land, not the limit).
  */
-export const TO_SEA = 90;
+export const TO_SEA = 80;
 
 /**
  * A graded world's ink for its hued half: from `soft` (its sun's or its own colour, when far enough from its sea) at loud 0
