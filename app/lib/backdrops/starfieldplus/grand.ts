@@ -22,10 +22,10 @@ export const GRAND = { on: true };
 /**
  * How much of a hole's detail is drawn (its grains and streaks; its disc finer or coarser): all of it, while pictures are
  * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least` (the disc coarser
- * first, under `coarse`: hardly to be seen); and takes it back,
+ * first, under `coarse`: hardly to be seen, and under `coarser` in fours across, not twos); and takes it back,
  * slower, when they are under `quick`. (Between the two it stays as it is. For the checks: `on`, and the clock.)
  */
-export const CARE = { on: true, now: (): number => performance.now(), slow: 10, quick: 7, least: 0.25, coarse: 0.85 };
+export const CARE = { on: true, now: (): number => performance.now(), slow: 10, quick: 7, least: 0.25, coarse: 0.85, coarser: 0.5 };
 export type Care = { share: number; took: number; /** The last picture, how long. */ last: number };
 export const newCare = (): Care => ({ share: 1, took: 0, last: 0 });
 /** A picture with a hole in it took so long. */
@@ -345,6 +345,8 @@ export let skyZ = new Float32Array(0);
 const skyKept = new Uint8Array(1);
 const skyLast = new Float64Array(18);
 const skyKey = new Float64Array(18);
+/** A tile's middle must be the way its corners give to this much of its cosine squared (a hundredth of a radian or so). */
+const TILE_COS = 0.99995;
 /** Cells across and down that are worked out exactly; those between are shared out. */
 const GRID = 8;
 
@@ -353,8 +355,8 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   const across = (w + 1) >> 1;
   const down = (h + 1) >> 1;
   const size = across * down;
-  if (skyX.length < size + 4) {
-    [skyX, skyY, skyZ] = [new Float32Array(size + 4), new Float32Array(size + 4), new Float32Array(size + 4)];
+  if (skyX.length < size + 10) {
+    [skyX, skyY, skyZ] = [new Float32Array(size + 10), new Float32Array(size + 10), new Float32Array(size + 10)];
     skyKept[0] = 0;
   }
   const { ex, ey, ez } = grand;
@@ -419,6 +421,50 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
     const depth = focal * (camera.fx * ex + camera.fy * ey + camera.fz * ez) + dx * (camera.rx * ex + camera.ry * ey + camera.rz * ez) - dy * (camera.ux * ex + camera.uy * ey + camera.uz * ez);
     return depth > sharp * Math.sqrt(focal * focal + dx * dx + dy * dy);
   };
+  /** A whole block, worked out in tiles: the corners of each, and its middle against what they give; shared out between them where those agree. */
+  const tiles = (gx0: number, gy0: number): void => {
+    for (let p = 0; p < 2; p += 1) {
+      // (Two kinds of row, a cell apart: each its own.) The tiles' corners, in nine spare places past the end.
+      for (let j = 0; j < 3; j += 1) for (let i = 0; i < 3; i += 1) one(gx0 + i * 4, gy0 + p + j * 4, size + j * 3 + i);
+      for (let j = 0; j < 2; j += 1) {
+        for (let i = 0; i < 2; i += 1) {
+          const ta = size + j * 3 + i, tb = ta + 1, td = ta + 3, te = ta + 4;
+          const mid = (gy0 + p + j * 4 + 2) * across + gx0 + i * 4 + 2;
+          one(gx0 + i * 4 + 2, gy0 + p + j * 4 + 2, mid);
+          const mx = (skyX[ta] + skyX[tb] + skyX[td] + skyX[te]) / 4;
+          const my = (skyY[ta] + skyY[tb] + skyY[td] + skyY[te]) / 4;
+          const mz = (skyZ[ta] + skyZ[tb] + skyZ[td] + skyZ[te]) / 4;
+          const mm = mx * mx + my * my + mz * mz;
+          const cc = skyX[mid] * skyX[mid] + skyY[mid] * skyY[mid] + skyZ[mid] * skyZ[mid];
+          const cm = skyX[mid] * mx + skyY[mid] * my + skyZ[mid] * mz;
+          // (All four corners show sky, and their middle is the way they say, to a few thousandths.)
+          let smooth = mm > 0.25 && cc > 0.25 && cm > 0 && cm * cm > TILE_COS * mm * cc;
+          for (let k = 0; k < 4 && smooth; k += 1) {
+            const at = k === 0 ? ta : k === 1 ? tb : k === 2 ? td : te;
+            smooth = skyX[at] * skyX[at] + skyY[at] * skyY[at] + skyZ[at] * skyZ[at] > 0.25;
+          }
+          for (let r = 0; r < 4; r += 2) {
+            const gy = gy0 + p + j * 4 + r;
+            const v = r / 4;
+            for (let c = 0; c < 4; c += 1) {
+              const gx = gx0 + i * 4 + c;
+              const at = gy * across + gx;
+              if (at === mid) continue;
+              if (!smooth) {
+                one(gx, gy, at);
+                continue;
+              }
+              const u = c / 4;
+              const top = 1 - u, low = u;
+              skyX[at] = (1 - v) * (top * skyX[ta] + low * skyX[tb]) + v * (top * skyX[td] + low * skyX[te]);
+              skyY[at] = (1 - v) * (top * skyY[ta] + low * skyY[tb]) + v * (top * skyY[td] + low * skyY[te]);
+              skyZ[at] = (1 - v) * (top * skyZ[ta] + low * skyZ[tb]) + v * (top * skyZ[td] + low * skyZ[te]);
+            }
+          }
+        }
+      }
+    }
+  };
   // (Two kinds of row, a cell apart: each shared out among its own.)
   for (let gy0 = 0; gy0 < down; gy0 += GRID) {
     for (let gx0 = 0; gx0 < across; gx0 += GRID) {
@@ -427,29 +473,14 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
       const far = gx1 - gx0;
       if (far < GRID || gy1 - gy0 < GRID || near(gx0, gy0) || near(gx1, gy0) || near(gx0, gy1) || near(gx1, gy1) || near(gx0 + far / 2, gy0 + GRID / 2)) {
         const gxEnd = Math.min(across, gx0 + GRID);
+        // (Where less is drawn, a whole block is worked out in tiles four cells across and four rows down.)
+        if (thin && gxEnd - gx0 === GRID && gy1 - gy0 === GRID) {
+          tiles(gx0, gy0);
+          continue;
+        }
         for (let gy = gy0; gy < gy1; gy += 1) {
           const row = gy * across;
-          if (!thin) {
-            for (let gx = gx0; gx < gxEnd; gx += 1) one(gx, gy, row + gx);
-            continue;
-          }
-          for (let gx = gx0; gx < gxEnd; gx += 2) one(gx, gy, row + gx);
-          for (let gx = gx0 + 1; gx < gxEnd; gx += 2) {
-            const i = row + gx;
-            if (gx + 1 < gxEnd) {
-              const px = skyX[i - 1], py = skyY[i - 1], pz = skyZ[i - 1];
-              const qx = skyX[i + 1], qy = skyY[i + 1], qz = skyZ[i + 1];
-              const pp = px * px + py * py + pz * pz, qq = qx * qx + qy * qy + qz * qz, pq = px * qx + py * qy + pz * qz;
-              // (Both show sky, and look the same way to a thousandth: not on the dark's edge, nor where the bend is sharp.)
-              if (pp > 0.25 && qq > 0.25 && pq > 0 && pq * pq > 0.999 * pp * qq) {
-                skyX[i] = (px + qx) / 2;
-                skyY[i] = (py + qy) / 2;
-                skyZ[i] = (pz + qz) / 2;
-                continue;
-              }
-            }
-            one(gx, gy, i);
-          }
+          for (let gx = gx0; gx < gxEnd; gx += 1) one(gx, gy, row + gx);
         }
         continue;
       }
@@ -774,6 +805,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const { focal } = camera;
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
   const coarse = (look.share ?? 1) < CARE.coarse;
+  // (And with still less of it: four cells across share each look at the matter.)
+  const wide = coarse && (look.share ?? 1) < CARE.coarser;
   // Coming in or going: the cells it has so far, two by two.
   const { part } = look;
   const held = part < 1;
@@ -984,7 +1017,12 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     }
     const dark = nodes[a + 1] > 0;
     if (hits === 0) {
-      if (dark) for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) if (shown(x, y)) pixels[y * w + x] = black;
+      if (dark) {
+        for (let y = by; y <= yEnd; y += 1) {
+          if (!held) pixels.fill(black, y * w + bx, y * w + xEnd + 1);
+          else for (let x = bx; x <= xEnd; x += 1) if (shown(x, y)) pixels[y * w + x] = black;
+        }
+      }
       return;
     }
     // The two crossings, shared out across the block.
@@ -1011,6 +1049,40 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         qs = (share[17] + share[19] * v - q0) / size;
         k0 = share[20] + share[22] * v;
         ks = (share[21] + share[23] * v - k0) / size;
+      }
+      if (wide) {
+        // Four cells at a time (the matter is taken from the middle of them), in two rows.
+        us *= 4;
+        ts *= 4;
+        gs *= 4;
+        vs *= 4;
+        qs *= 4;
+        ks *= 4;
+        u0 += us * 0.375;
+        t0 += ts * 0.375;
+        g0 += gs * 0.375;
+        v0 += vs * 0.375;
+        q0 += qs * 0.375;
+        k0 += ks * 0.375;
+        for (let x = bx; x <= xEnd; x += 4, i += 4, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
+          let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
+          let solid = dark || bright > SOLID;
+          const front = bright;
+          if (bright <= SOLID && v0 > UOUT && v0 < UIN) {
+            bright = matterAt(noise, v0, q0, k0);
+            if (bright > SOLID) solid = true;
+          }
+          for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
+            for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
+              const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
+              const seen = front > level ? front : bright;
+              if (!shown(x + k, y + row)) continue;
+              if (seen > level) pixels[i + row * w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+              else if (solid) pixels[i + row * w + k] = black;
+            }
+          }
+        }
+        continue;
       }
       us *= 2;
       ts *= 2;
