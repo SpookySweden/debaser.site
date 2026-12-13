@@ -128,7 +128,7 @@ const ok = (cond, what) => {
   ok(edge.x >= 0 && edge.y >= 0 && edge.x + edge.w <= 120, `4: kept on the screen (${JSON.stringify(edge)})`);
   ok(HA.labelBox('', 10, 10, 2, 100, 100) === null, '4: no name, no label');
   ok(HA.homeWord('EARTH') === 'HOME · EARTH' && HA.homeWord('') === 'HOME', '4: N1 says HOME · <NAME>');
-  ok(HA.SWATCHES.length === 8 && HA.SWATCHES[HA.SWATCH_START].dye === 'moonInk', '4: seven hues and moon-ink, moon-ink first');
+  ok(HA.SWATCHES.length === 8 && HA.SWATCHES[HA.SWATCH_START].dye === 'moon-ink', '4: seven hues and moon-ink, moon-ink picked to start');
   ok(HA.SWATCHES.every((s) => EN.DYES.includes(s.dye)), '4: every swatch is one of the sky palette\'s dyes (engine.ts), none hand-picked');
   // Drawn: the backing is the panel colour at half over what was there (not solid), the letters in the chosen dye, at SYSTEM
   // scale; at GALAXY scale one cell of its colour on the planet and no backing.
