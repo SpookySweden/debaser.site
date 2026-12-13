@@ -3,12 +3,13 @@ import type { Values } from '../knobs';
 import { goTo, simTime, type StarState } from '../starfieldplus/sim';
 import type { Free } from '../starfieldplus/powers';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
-import { CROWD_OF } from './crowd/hookup';
+import { CROWD_OF, crowdGrains } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, targetWords, whatWords } from './fated';
 import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
+import { spikeWords } from './spike-play';
 import { STRUCTURE_OF } from './structure';
 
 /**
@@ -61,13 +62,25 @@ export function fatedOmega(galaxy: StarState, seed: number, n: number, fate: Fat
   // `going`: the key of the mark X3's flight is on. A FATED mark's flight shows its system, though CROWD looks before the
   // flight puts the camera there: that system is near (Luke's (b), 2026-12-12).
   const shown = going === null ? -1 : (live.events.find((e) => `fated:${e.id}` === going)?.system ?? -1);
-  fatedStep(live, fatedSky(galaxy), share, minutes, { near: (k) => k === shown || near?.has(k) === true, pointer: env.pointer, camera: galaxy.camera, w: galaxy.w, h: galaxy.h, random: env.random });
+  const crowd = CROWD_OF.get(galaxy);
+  fatedStep(live, fatedSky(galaxy), share, minutes, { near: (k) => k === shown || near?.has(k) === true, pointer: env.pointer, camera: galaxy.camera, w: galaxy.w, h: galaxy.h, random: env.random, ...(crowd === undefined ? {} : { wreck: crowdGrains(crowd, galaxy) }) });
   // F5's drive window: only when the local drive has set it in the sky's thread (absent on the served site).
   const seen = (globalThis as Record<string, unknown>).__debaserFatedSeen;
   if (typeof seen === 'object' && seen !== null) Object.assign(seen, fatedSeen(live, fatedSky(galaxy), galaxy.camera, galaxy.w, galaxy.h), { visit: galaxy.visit === null ? null : { system: galaxy.visit.system, planet: galaxy.visit.planet }, near: near === undefined ? [] : [...near.keys()], flown: [...live.flown], follow: FOLLOWS.has(galaxy), kept: keptSeen(galaxy), minutes: live.minutes, list: live.events.map((e) => ({ id: e.id, kind: e.kind, at: e.at, system: e.system, planet: e.planet, target: targetWords(e, galaxy.systems) })), cam: [galaxy.camera.x, galaxy.camera.y, galaxy.camera.z, galaxy.camera.yaw, galaxy.camera.pitch] });
   // Standing on a world that has fallen into its sun: the visit goes to its sun, as a visit to a destroyed body ends.
   const visit = galaxy.visit;
   if (visit !== null && visit.planet >= 0 && fallen(live, visit.system, visit.planet)) goTo(galaxy, visit.system, values);
+}
+
+/** V4c: the words for planet `p` of system `k` mid-spike (how many of its moons are lumps, real minutes left); '' when none is being played. */
+export function fatedSpikeWords(galaxy: StarState, k: number, p: number): string {
+  const live = FATED_OF.get(galaxy);
+  if (live === undefined) return '';
+  for (const [id, sp] of live.spikes) {
+    const e = live.events.find((x) => x.id === id);
+    if (e !== undefined && e.system === k && e.planet === p && !live.stopped.has(id)) return spikeWords(sp, e, sp.u);
+  }
+  return '';
 }
 
 /** A press on a sinking body takes hold of it (true: the press goes no further). */
