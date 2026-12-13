@@ -1607,6 +1607,28 @@ function drawBloom(pixels: Uint32Array, w: number, h: number, view: DarkView, pl
  * (with THEME off the gif's nigrosine), `rest`: what the floor goes to as the colour thins. `clock`: ms, the rings' beat.
  * `calm` (reduced motion, SANDBOX too fast to follow): no flight, the rings held still. Nothing from `OPENING.gone` on.
  */
+/**
+ * THE BOUNCE's motion (Luke, 2026-12-13: "yes but make sure they arent moving backwards after overshooting that would look odd"):
+ * every curve only ever goes forward, so nothing overshoots its place and settles back.
+ * `openingHead`: how far along its own path a knot is (0 the point, 1 its place) at `flight` (0 to 1) when it is `lead` (0 the nearest
+ * to the middle, 1 the farthest) of the way out: it leaves at speed and slows into its place (an ease out, 1 - (1 - m)^3, the
+ * cubic: three times the average speed at the start, none at the place, and no overshoot), the near ones leading and the far
+ * ones following a fifth of the flight later (m runs 1.2 times as fast, less 0.2 of the knot's lead).
+ */
+export function openingHead(flight: number, lead: number): number {
+  const m = clamp01(flight * 1.2 - 0.2 * lead);
+  const r = 1 - m;
+  return 1 - r * r * r;
+}
+/** The pale flash of the floor (0.25 at the burst, 0.12 as the flight ends, then dying away over the infant minute): it never steps. */
+export function openingFlash(flight: number, infant: number): number {
+  return flight < 1 ? 0.12 + 0.13 * (1 - ease(flight)) : 0.12 * (1 - ease(infant)) ** 3;
+}
+/** How wide (6 to 13 squares) a pulsing area has swelled over the infant minute: fast at first, slowing into its size, never back. */
+export function openingSwell(infant: number): number {
+  const r = 1 - clamp01(infant);
+  return 6 + 7 * (1 - r * r * r);
+}
 function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): void {
   const f = rails.f;
   const pour = pourOf(cycle, OPENING.late);
@@ -1619,7 +1641,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const deep = dye(palette, 'royal-blue');
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
   const dusk = mix(ground, deep, 0.35);
-  const floor = flight < 1 ? mix(dusk, white, 0.25 * (1 - ease(flight))) : mix(mix(dusk, ground, ease(infant)), rest, ease(thin));
+  const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, openingFlash(flight, infant));
   // Each place's inks: none, then its four, the palest its heart.
   const ramp = new Uint32Array(places.length * 5);
   for (let k = 0; k < places.length; k += 1) {
@@ -1651,11 +1673,15 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     for (let i = 0; i < pixels.length; i += 1) pixels[i] = floor;
     for (let k = 0; k < places.length; k += 1) {
       const [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+      const [dx, dy] = [px - mx, py - my];
+      // The near ones lead and the far ones follow; each leaves fast and slows into its place from one side only, its streak
+      // long while it is fast and short as it slows.
+      const head = openingHead(flight, Math.min(1, Math.hypot(dx, dy) / mx));
+      const gap = 0.03 + 0.07 * (1 - head) ** 2;
       for (let tail = 3; tail >= 0; tail -= 1) {
-        const u = clamp01(ease(flight) - tail * 0.05);
+        const u = clamp01(head - tail * gap);
         const q = 1 - u;
         const fall = FALL[(q * STEPS) | 0];
-        const [dx, dy] = [px - mx, py - my];
         const turn = q * 1.5 * Math.log(1 + mx / (Math.sqrt(dx * dx + dy * dy) * fall + 24));
         const [c, s] = [Math.cos(turn), Math.sin(turn)];
         const x = mx + (dx * c - dy * s) * fall;
@@ -1677,7 +1703,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
   // squares), its heart the palest ink while it lasts; the heat going as it pours.
   const reach = 512;
-  const spread = 6 + 7 * ease(infant);
+  const spread = openingSwell(infant);
   const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
   const heart = (1 + 0.25 * beat) * (1 - ease(t / 0.6)) * (1 - thin);
   const lit = new Float32Array(reach);
