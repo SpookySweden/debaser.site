@@ -441,6 +441,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   TURNS T5 EDIT LIVE (TERRAIN's half, 2026-12-12): half a second after SPIN or AXIS is let go the globe's climate and biomes are
   made again in the baker's slices (the ice caps and wind belts move; RESET gives back the very world), the weather's belts follow
   the live turning, and an AXIS drag is never drawn from a set taken at rest. Check: `check-starfield-turns-edit` (15 claims, 5 plants).
+  THE HUE RULE (TERRAIN P4, a6aaaaf, live 2026-12-13; Luke: "some that are fully hued some gardually some not", "By age, air
+  and water"): an OMEGA world's land is fully its own colour, graded from natural into it, or natural, by its age, air and water
+  (`terrain/hue.ts`); it reads as one colour from orbit and close up, and under the haze inside its air it keeps its own hue.
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
