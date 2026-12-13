@@ -145,6 +145,25 @@ export function makeWorld(
   }
 }
 
+/**
+ * A world's first facts without making it (HOME ARRIVAL, card 1b: the guide reads every planet of a system): its seed, light,
+ * kind, sea and air, drawn exactly as `worldSteps` draws them first (`check-cyclical-home-arrival` holds them to `makeWorld`).
+ */
+export function worldBasics(
+  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
+  let idHash = 0;
+  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
+  const seed = hash32(galaxySeed, idHash, 0x7e44a1);
+  const random = stream(seed);
+  const light = lightOf(sun.heat, body.starDistance);
+  const kind = kindOf(body, light, random());
+  const [least, more] = WATER[kind];
+  return { seed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
+}
+
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
 export function* worldSteps(
   body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance'>,
