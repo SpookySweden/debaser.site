@@ -57,6 +57,7 @@ import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
+import { beaconLight, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
 import { wildAt } from './mix';
 import {
   aimCamera,
@@ -2990,6 +2991,15 @@ function sunDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
 }
 
 /**
+ * SCALE STRETCH L1: a small world's night colour lifted toward its BEACON's (its own ink, `colour`, at `beaconLight`) by the
+ * BEACON's weight at radius `rad` on the screen (`beacons.ts`), so its speck is never the dim night side.
+ */
+function beaconed(night: number, colour: number, rad: number, id: number): number {
+  const beacon = worldTiers(rad, id).beacon;
+  return beacon <= 0 ? night : mix(night, mix(pixel(0, 0, 0), colour, beaconLight(rad)), beacon);
+}
+
+/**
  * A planet or moon: a disc lit on the side facing its sun (`lx, ly, lz`: toward the sun, in the camera's frame, screen-down
  * positive), the night side dim, the edge between dithered. Under two cells across it is one dot.
  */
@@ -4163,6 +4173,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.rad[drawn] = rad;
       s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
       s.night[drawn] = mix(black, hue, 0.22 * fade);
+      // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
+      // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
+      if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);
       if (away < LIMB_FROM) {
         // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
         // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
@@ -4220,8 +4233,28 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           }
         }
       }
+      if (BEACONS.on && moons && rad < 0.6 && state.features.omega && planet.moons.length > 0) {
+        // SCALE STRETCH L1, the MOON HALO (OMEGA): too small for its moons to be drawn, a world shows them as cells round it, at
+        // least a cell out, coming in as their rounds open on the screen (as a system's HALO does round its sun).
+        const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * focal) / where.depth, k * 16 + p + 1);
+        if (shown > 0.02) {
+          for (const moon of planet.moons) {
+            placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+            if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
+            project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, haloAt);
+            if (haloAt.depth < NEAR_PLANE) continue;
+            let dx = haloAt.sx + bentX - where.sx, dy = haloAt.sy + bentY - where.sy;
+            const gap = Math.hypot(dx, dy);
+            if (gap < 1e-6) continue;
+            if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
+            farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown));
+          }
+        }
+      }
       if (!moons || rad < 0.6) continue;
+      let moonNo = -1;
       for (const moon of planet.moons) {
+        moonNo += 1;
         if (drawn >= MOST_DRAWN) break;
         // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
         placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
@@ -4241,6 +4274,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.rad[drawn] = (moon.radius * size * focal) / where.depth;
         s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
         s.night[drawn] = mix(black, mcol, 0.18 * fade);
+        if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);
         s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
         s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
         s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
