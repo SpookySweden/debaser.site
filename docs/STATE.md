@@ -451,13 +451,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   M1's first fix (STARFIELD, 90b91246 live 2026-12-13 in c8d65de1): in OMEGA a flight's view turns at most 6 degrees a frame
   (it turned 89 to 97 degrees in a frame passing the planet flown to close by, sideways) and eases on after arrival till caught
   up; the path and the flight's time are as they were. The check now flies the 15 nearest systems with planets (the old code: 5
-  breaks; the fix: none of turning). STILL RED until C8 part 1 is back: those flights pass suns and planets of the unlit galaxy
-  close by and they grow 1.3 to 2x a frame (21 breaks); C8 draws none in a galaxy with no light, and with it the check is green.
+  breaks; the fix: none of turning). Green again with C8 part 1 (below); KNOWN, printed: a flight's first frame (up to 85 degrees).
   M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
   and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
-  C8 part 1 (the unlit galaxy drawn without suns or planets, 5-cell clumps, the giant hole at the heart's size) waits on
-  CYCLICAL's fix for HOME's dot, now live (bbea1bd, 2026-12-13): homeDotOf takes the nearest dot in a HOME patch (at HIGH
-  the middle two columns tied and it went one patch west); check-cyclical-dive claims HOME at HIGH, MEDIUM and LOW.
+  C8 part 1 (STARFIELD, 65f74b37 live 2026-12-13 in 912b8fc7): in OMEGA a galaxy whose suns are not lit yet is drawn with no
+  suns or planets, only 5-cell clumps of dark gas, and its giant hole drawn at the heart's size (none before the heart forms).
+  Checks: check-omega-unlit (a plant of the old drawing: 13 suns), check-omega-streaks (HOME keeps its suns, after CYCLICAL's
+  bbea1bd homeDotOf: the nearest dot in a HOME patch; at HIGH the middle two columns tied and it went one
+  patch west). check-starfieldplus-grand: 4 of 164 red on main before C8 too (ROLL 1, DISC held still, SURROUNDED, SPEED).
   M2 THE RULER AND THE WORDS (CYCLICAL, bbea1bd live 2026-12-13, SCALE-STRETCH sections 8-9): at a sun the place line reads
   NEAREST SUN n LY, then 3 SUNS WITHIN n LY where it is crowded or NOTHING WITHIN n LY where it is quiet (quiet.ts, the layout's
   own lonely). A dotted ruler down the right edge, behind the windows: a tick per factor of ten from 120,000 LY to 300 M, the
