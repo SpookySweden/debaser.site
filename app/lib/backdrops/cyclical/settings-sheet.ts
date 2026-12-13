@@ -59,7 +59,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'ITS LIFE',
             rows: [
               { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
-              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'How many black holes each universe hands to the next, and how much they differ. More: more pulsing areas at the bounce, more wells, a clumpier web.' },
+              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'The black holes each universe hands the next. More: more pulsing at the bounce, more wells, a clumpier web.' },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
             ],
