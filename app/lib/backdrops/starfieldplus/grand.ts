@@ -130,6 +130,10 @@ export type Grand = {
 const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false });
 export const grand: Grand = none();
 let pathsFor = 0;
+/** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
+let epoch = 0;
+/** How much of its detail the last picture had (`GrandLook.share`): `skyFrom` runs before the picture, so it goes by the last. */
+let shareNow = 1;
 
 const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -137,6 +141,7 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 function paths(far: number): void {
   if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 5e-4) return;
   pathsFor = far;
+  epoch += 1;
   const lapse = Math.sqrt(1 - 1 / far);
   const rim = Math.asin(Math.min(1, (DARK / far) * lapse));
   const edge = far > 1.5 ? rim : Math.PI - rim;
@@ -333,6 +338,10 @@ export function twinOf(x: number, y: number, z: number): number {
 export let skyX = new Float32Array(0);
 export let skyY = new Float32Array(0);
 export let skyZ = new Float32Array(0);
+/** What the last `skyFrom` was worked out from (and whether there was one), and what this one is. */
+const skyKept = new Uint8Array(1);
+const skyLast = new Float64Array(18);
+const skyKey = new Float64Array(18);
 /** Cells across and down that are worked out exactly; those between are shared out. */
 const GRID = 8;
 
@@ -341,9 +350,39 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   const across = (w + 1) >> 1;
   const down = (h + 1) >> 1;
   const size = across * down;
-  if (skyX.length < size + 4) [skyX, skyY, skyZ] = [new Float32Array(size + 4), new Float32Array(size + 4), new Float32Array(size + 4)];
+  if (skyX.length < size + 4) {
+    [skyX, skyY, skyZ] = [new Float32Array(size + 4), new Float32Array(size + 4), new Float32Array(size + 4)];
+    skyKept[0] = 0;
+  }
   const { ex, ey, ez } = grand;
   const { focal } = camera;
+  // Where less of its detail is drawn, the cells near the hole are worked out every other one (and shared out where the sky is smooth).
+  const thin = shareNow < CARE.coarse;
+  // The same view as the last time (nothing moved, nothing bent differently): the cells are as they were.
+  const key = skyKey;
+  key[0] = w;
+  key[1] = h;
+  key[2] = focal;
+  key[3] = camera.fx;
+  key[4] = camera.fy;
+  key[5] = camera.fz;
+  key[6] = camera.rx;
+  key[7] = camera.ry;
+  key[8] = camera.rz;
+  key[9] = camera.ux;
+  key[10] = camera.uy;
+  key[11] = camera.uz;
+  key[12] = ex;
+  key[13] = ey;
+  key[14] = ez;
+  key[15] = epoch;
+  key[16] = thin ? 1 : 0;
+  key[17] = grand.edge;
+  let same = skyKept[0] === 1;
+  for (let k = 0; k < key.length && same; k += 1) same = key[k] === skyLast[k];
+  if (same) return;
+  skyLast.set(key);
+  skyKept[0] = 1;
   const one = (gx: number, gy: number, i: number): void => {
     const dx = gx * 2 + (gy & 1) - w / 2;
     const dy = gy * 2 - h / 2;
@@ -380,7 +419,31 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
       const gy1 = Math.min(down, gy0 + GRID);
       const far = gx1 - gx0;
       if (far < GRID || gy1 - gy0 < GRID || near(gx0, gy0) || near(gx1, gy0) || near(gx0, gy1) || near(gx1, gy1) || near(gx0 + far / 2, gy0 + GRID / 2)) {
-        for (let gy = gy0; gy < gy1; gy += 1) for (let gx = gx0; gx < Math.min(across, gx0 + GRID); gx += 1) one(gx, gy, gy * across + gx);
+        const gxEnd = Math.min(across, gx0 + GRID);
+        for (let gy = gy0; gy < gy1; gy += 1) {
+          const row = gy * across;
+          if (!thin) {
+            for (let gx = gx0; gx < gxEnd; gx += 1) one(gx, gy, row + gx);
+            continue;
+          }
+          for (let gx = gx0; gx < gxEnd; gx += 2) one(gx, gy, row + gx);
+          for (let gx = gx0 + 1; gx < gxEnd; gx += 2) {
+            const i = row + gx;
+            if (gx + 1 < gxEnd) {
+              const px = skyX[i - 1], py = skyY[i - 1], pz = skyZ[i - 1];
+              const qx = skyX[i + 1], qy = skyY[i + 1], qz = skyZ[i + 1];
+              const pp = px * px + py * py + pz * pz, qq = qx * qx + qy * qy + qz * qz, pq = px * qx + py * qy + pz * qz;
+              // (Both show sky, and look the same way to a thousandth: not on the dark's edge, nor where the bend is sharp.)
+              if (pp > 0.25 && qq > 0.25 && pq > 0 && pq * pq > 0.999 * pp * qq) {
+                skyX[i] = (px + qx) / 2;
+                skyY[i] = (py + qy) / 2;
+                skyZ[i] = (pz + qz) / 2;
+                continue;
+              }
+            }
+            one(gx, gy, i);
+          }
+        }
         continue;
       }
       for (let odd = 0; odd < 2; odd += 1) {
@@ -571,8 +634,60 @@ const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round
 /** What `lineAt` needs of the frame: the hole, the plane and the camera, in the camera's own ways. */
 const view = { focal: 1, Ef: 0, Er: 0, Eu: 0, Nf: 0, Nr: 0, Nu: 0, Pf: 0, Pr: 0, Pu: 0, Qf: 0, Qr: 0, Qu: 0, Pe: 0, Qe: 0, tip: 1, side: 1 };
 
-/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray`. */
+/**
+ * The lines of sight the last picture laid, in the order it laid them (each: where it looked, and its `ray`). Where the view is
+ * what it was (the camera, the hole, the paths: `tapeSame`), each is given back from here as it was worked out, not worked out
+ * again: the matter goes round, but the lines of sight to it do not move.
+ */
+const TAPE = 12;
+let tape = new Float64Array(TAPE * 4096);
+let tapeN = 0;
+let tapeAt = 0;
+let tapeSame = false;
+let tapeHas = false;
+const tapeKey = new Float64Array(18);
+const tapeLast = new Float64Array(18);
+
+/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray` (from the last picture's, where it was laid the same). */
 function lineAt(dx: number, dy: number): void {
+  const o = tapeAt * TAPE;
+  tapeAt += 1;
+  if (tapeSame && tapeAt <= tapeN && tape[o] === dx && tape[o + 1] === dy) {
+    ray.path = tape[o + 2];
+    ray.dark = tape[o + 3] > 0;
+    ray.u[0] = tape[o + 4];
+    ray.turn[0] = tape[o + 5];
+    ray.glow[0] = tape[o + 6];
+    ray.round[0] = tape[o + 7];
+    ray.u[1] = tape[o + 8];
+    ray.turn[1] = tape[o + 9];
+    ray.glow[1] = tape[o + 10];
+    ray.round[1] = tape[o + 11];
+    return;
+  }
+  lineFresh(dx, dy);
+  if (o + TAPE > tape.length) {
+    const more = new Float64Array(tape.length * 2);
+    more.set(tape);
+    tape = more;
+  }
+  tape[o] = dx;
+  tape[o + 1] = dy;
+  tape[o + 2] = ray.path;
+  tape[o + 3] = ray.dark ? 1 : 0;
+  tape[o + 4] = ray.u[0];
+  tape[o + 5] = ray.turn[0];
+  tape[o + 6] = ray.glow[0];
+  tape[o + 7] = ray.round[0];
+  tape[o + 8] = ray.u[1];
+  tape[o + 9] = ray.turn[1];
+  tape[o + 10] = ray.glow[1];
+  tape[o + 11] = ray.round[1];
+  if (tapeAt > tapeN) tapeN = tapeAt;
+}
+
+/** The line of sight through (`dx`, `dy`) from the middle of the screen, worked out, into `ray`. */
+function lineFresh(dx: number, dy: number): void {
   const { focal, Pe, Qe, tip, side } = view;
   const inv = 1 / Math.sqrt(dx * dx + dy * dy + focal * focal);
   const c = (view.Ef * focal + view.Er * dx - view.Eu * dy) * inv;
@@ -685,6 +800,35 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   view.Ef = ex * camera.fx + ey * camera.fy + ez * camera.fz;
   view.Er = ex * camera.rx + ey * camera.ry + ez * camera.rz;
   view.Eu = ex * camera.ux + ey * camera.uy + ez * camera.uz;
+  // The lines of sight are what the last picture's were if nothing they come from has moved.
+  shareNow = look.share ?? 1;
+  const tk = tapeKey;
+  tk[0] = view.focal;
+  tk[1] = view.Ef;
+  tk[2] = view.Er;
+  tk[3] = view.Eu;
+  tk[4] = view.Nf;
+  tk[5] = view.Nr;
+  tk[6] = view.Nu;
+  tk[7] = view.Pf;
+  tk[8] = view.Pr;
+  tk[9] = view.Pu;
+  tk[10] = view.Qf;
+  tk[11] = view.Qr;
+  tk[12] = view.Qu;
+  tk[13] = view.Pe;
+  tk[14] = view.Qe;
+  tk[15] = view.tip;
+  tk[16] = view.side;
+  tk[17] = epoch;
+  tapeSame = tapeHas;
+  for (let k = 0; k < tk.length && tapeSame; k += 1) tapeSame = tk[k] === tapeLast[k];
+  if (!tapeSame) {
+    tapeLast.set(tk);
+    tapeHas = true;
+    tapeN = 0;
+  }
+  tapeAt = 0;
   const reach = grandReach(focal);
   const whole = reach === Infinity || !grand.front;
   const x0 = whole ? 0 : Math.max(0, Math.floor(grand.hx - reach));
@@ -692,13 +836,16 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const y0 = whole ? 0 : Math.max(0, Math.floor(grand.hy - reach));
   const y1 = whole ? h - 1 : Math.min(h - 1, Math.ceil(grand.hy + reach));
   if (x1 < x0 || y1 < y0) return;
-  const cols = Math.ceil((x1 - x0 + 1) / BLOCK);
-  const rows = Math.ceil((y1 - y0 + 1) / BLOCK);
+  // (Where less of it is drawn, the corners are twice as far apart, and a block between four that show nothing and no edge is passed over.)
+  const unit = coarse ? BLOCK * 2 : BLOCK;
+  const cols = Math.ceil((x1 - x0 + 1) / unit);
+  const rows = Math.ceil((y1 - y0 + 1) / unit);
   const stride = (cols + 1) * NODE;
   const spare = stride * 2;
-  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
+  const mid = spare + NODE * 9;
+  if (nodes.length < mid + NODE * 9) nodes = new Float32Array(mid + NODE * 9);
   const fillRow = (to: number, dy: number): void => {
-    for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * BLOCK + 0.5 - w / 2, dy);
+    for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * unit + 0.5 - w / 2, dy);
   };
   /** One corner worked out, into its place among `nodes`. */
   const node = (i: number, dx: number, dy: number): void => {
@@ -715,8 +862,19 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     }
   };
   /** One cell, worked out by itself. */
-  const exactly = (x: number, y: number): void => {
-    lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+  const exactly = (x: number, y: number, kept = -1): void => {
+    if (kept < 0) lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+    else {
+      // (A corner of the block: the line of sight is there already.)
+      ray.path = nodes[kept];
+      ray.dark = nodes[kept + 1] > 0;
+      for (let hit = 0; hit < 2; hit += 1) {
+        ray.u[hit] = nodes[kept + 2 + hit * 4];
+        ray.turn[hit] = nodes[kept + 3 + hit * 4];
+        ray.glow[hit] = nodes[kept + 4 + hit * 4];
+        ray.round[hit] = nodes[kept + 5 + hit * 4];
+      }
+    }
     cellOf(x, y);
     if (!coarse) return;
     if (x < x1) cellOf(x + 1, y);
@@ -758,7 +916,46 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       const n = u + 3;
       if (Math.abs(nodes[a + n] - nodes[b + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[d + n]) > 0.8 || Math.abs(nodes[a + n] - nodes[e + n]) > 0.8) one = true;
     }
+    // Twice a block (where less is drawn): if sharing it out from its corners would give what its middle truly is, it is shared out.
+    let centre = false;
+    if (size > BLOCK && !one) {
+      if (nodes[b + 1] !== nodes[a + 1] || nodes[d + 1] !== nodes[a + 1] || nodes[e + 1] !== nodes[a + 1]) one = true;
+      else {
+        node(mid + 4 * NODE, bx + BLOCK + 0.5 - w / 2, by + BLOCK + 0.5 - h / 2);
+        centre = true;
+        const m = mid + 4 * NODE;
+        for (let hit = 0; hit < 2 && !one; hit += 1) {
+          const u = 2 + hit * 4;
+          const there = nodes[m + u];
+          if ((hits & (1 << hit)) === 0) {
+            // (Nothing in the corners: nor may there be in the middle, nor near.)
+            if (there > UOUT * FAR_BY && there < UIN * IN_BY) one = true;
+            continue;
+          }
+          const mean = (nodes[a + u] + nodes[b + u] + nodes[d + u] + nodes[e + u]) / 4;
+          const glow = (nodes[a + u + 2] + nodes[b + u + 2] + nodes[d + u + 2] + nodes[e + u + 2]) / 4;
+          const turn = nodes[a + u + 1] + (around(nodes[b + u + 1] - nodes[a + u + 1]) + around(nodes[d + u + 1] - nodes[a + u + 1]) + around(nodes[e + u + 1] - nodes[a + u + 1])) / 4;
+          if (Math.abs(there - mean) > SMOOTH_U * (there > mean ? there : mean) || Math.abs(around(nodes[m + u + 1] - turn)) > SMOOTH_TURN || Math.abs(nodes[m + u + 2] - glow) > SMOOTH_GLOW) one = true;
+        }
+      }
+    }
     if (one) {
+      if (size > BLOCK) {
+        nodes.copyWithin(mid, a, a + NODE);
+        nodes.copyWithin(mid + 2 * NODE, b, b + NODE);
+        nodes.copyWithin(mid + 6 * NODE, d, d + NODE);
+        nodes.copyWithin(mid + 8 * NODE, e, e + NODE);
+        for (let r = 0; r < 3; r += 1) {
+          for (let c = 0; c < 3; c += 1) if (((r | c) & 1) !== 0 || (r === 1 && c === 1 && !centre)) node(mid + (r * 3 + c) * NODE, bx + c * BLOCK + 0.5 - w / 2, by + r * BLOCK + 0.5 - h / 2);
+        }
+        for (let r = 0; r < 2; r += 1) {
+          for (let c = 0; c < 2; c += 1) {
+            const at = mid + (r * 3 + c) * NODE;
+            if (by + r * BLOCK <= y1 && bx + c * BLOCK <= x1) block(bx + c * BLOCK, by + r * BLOCK, BLOCK, at, at + NODE, at + 3 * NODE, at + 4 * NODE);
+          }
+        }
+        return;
+      }
       if (size === BLOCK) {
         // In quarters, each looked at again.
         const half = BLOCK / 2;
@@ -771,7 +968,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         }
         return;
       }
-      for (let y = by; y <= yEnd; y += coarse ? 2 : 1) for (let x = bx; x <= xEnd; x += coarse ? 2 : 1) exactly(x, y);
+      for (let y = by; y <= yEnd; y += coarse ? 2 : 1) for (let x = bx; x <= xEnd; x += coarse ? 2 : 1) exactly(x, y, coarse && x === bx && y === by ? a : -1);
       return;
     }
     const dark = nodes[a + 1] > 0;
@@ -844,10 +1041,10 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   fillRow(0, y0 + 0.5 - h / 2);
   let top = 0;
   for (let r = 0; r < rows; r += 1) {
-    const by = y0 + r * BLOCK;
+    const by = y0 + r * unit;
     const low = stride - top;
-    fillRow(low, by + BLOCK + 0.5 - h / 2);
-    for (let c = 0; c < cols; c += 1) block(x0 + c * BLOCK, by, BLOCK, top + c * NODE, top + (c + 1) * NODE, low + c * NODE, low + (c + 1) * NODE);
+    fillRow(low, by + unit + 0.5 - h / 2);
+    for (let c = 0; c < cols; c += 1) block(x0 + c * unit, by, unit, top + c * NODE, top + (c + 1) * NODE, low + c * NODE, low + (c + 1) * NODE);
     top = low;
   }
 }
@@ -875,6 +1072,12 @@ function shareOut(hit: number, a: number, b: number, d: number, e: number): void
 
 /** Matter at least this bright hides what is behind it. */
 const SOLID = 0.1;
+/** A block twice a block is shared out from its corners if its middle, truly worked out, is as sharing gives it to within these (1 / how far off, how far round, how bright); nothing in its corners must be nearer the disc than these margins of its edges at its middle. */
+const SMOOTH_U = 0.004;
+const SMOOTH_TURN = 0.012;
+const SMOOTH_GLOW = 0.03;
+const FAR_BY = 0.75;
+const IN_BY = 1.25;
 /** How many paths either side of the dark's edge are worked out cell by cell. */
 const EXACT_IN = 6;
 const EXACT_OUT = 12;
