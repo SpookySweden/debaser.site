@@ -3,6 +3,8 @@ import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
 import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { nearWords, placeWords } from './readout';
+import { PULL_FROM, surroundingsOf } from './surroundings';
 import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, heartOf, heartWords, highPatchOf, patchIndexOf, placesOf, seatHeart } from './places';
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
 import { secondLine, skeletonFor } from './words';
@@ -2525,14 +2527,17 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   const q = cycle.matter;
   const patch = patchIndexOf(q.qx[dot], q.qy[dot]);
   const kind = KIND_IDS[places.kind[patch]].toUpperCase();
-  const place = PLACE_WORDS[PLACE_IDS[places.place[patch]]];
+  // GALAXY-LIFE GL1: the place with its crowd now (`IN A KNOT OF 31`), and a third line for the nearest galaxy and the pull.
+  const here = surroundingsOf(cycle, state.rails.f, patch);
+  const place = placeWords(here.gone ? 3 : PLACE_IDS.indexOf(here.place), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
+  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = home ? '' : ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, dot, newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
   // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
   const seed = galaxySeed(state.u, state.n, q, dot);
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}`;
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}${near === null ? '' : `\n${near}`}`;
 }
 
 /** X4's web marks: whose hole a galaxy falls to (`KNOT 41'S HOLE`) and what kind of galaxy it is (`SPIRAL`). */

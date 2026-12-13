@@ -40,7 +40,7 @@ steps(s0, 2);
 const lines = [];
 for (let d = 0; d < s0.cosmos.cycle.matter.n; d += 1) if (s0.cosmos.rails.matterIn[d] !== 1) lines.push({ d, line: S.galaxyLine(s0.cosmos, d) });
 const pick = (re, n) => lines.filter((g) => re.test(g.line)).slice(0, n);
-const wanted = [...pick(/GIANT · IN A KNOT · UNLIT · HEART/, 6), ...pick(/SPIRAL/, 2), ...pick(/DWARF/, 1)];
+const wanted = [...pick(/GIANT · IN A KNOT OF \d+ · UNLIT · HEART/, 6), ...pick(/SPIRAL/, 2), ...pick(/DWARF/, 1)];
 ok(wanted.length >= 6, `galaxies to point at: ${wanted.length} (${wanted.filter((g) => /UNLIT/.test(g.line)).length} unlit giants)`);
 
 let tried = 0;

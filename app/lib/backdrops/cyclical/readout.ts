@@ -185,6 +185,40 @@ export function quietWords(lonely: number | null, nearestLy: number, thirdLy: nu
 }
 
 /**
+ * GALAXY-LIFE GL1, WHERE YOU ARE: the place line, from `surroundings.ts`'s readings. `alone`: a void with this many galaxies
+ * or fewer in its circle reads ALONE; the pull is said from `felt` and is HARD from `hard` (0 to 1).
+ */
+export const PLACE_LINE = { alone: 3, felt: 0.3, hard: 0.65 };
+const PULL_WORDS = ['ITS HOLE', 'A HOLE', 'A DWARF', 'A SPIRAL', 'A GIANT'] as const;
+
+/** `IN A KNOT OF 31`, `ON A THREAD OF 12`, `ALONE IN A VOID`, `TAKEN BY ITS HOLE` (here-place 3), or null without both. */
+export function placeWords(place: number | null, count: number | null): string | null {
+  if (place === null || count === null) return null;
+  const n = Math.round(count);
+  if (place === 3) return 'TAKEN BY ITS HOLE';
+  if (place === 0) return n <= PLACE_LINE.alone ? 'ALONE IN A VOID' : `IN A VOID OF ${n}`;
+  if (place === 1) return `ON A THREAD OF ${n}`;
+  if (place === 2) return `IN A KNOT OF ${n}`;
+  return null;
+}
+
+/** `NEAREST GALAXY 4.1 MILLION LY · PULLED HARD TOWARD A HOLE`: each part only when its reading came; null when neither. */
+export function nearWords(nearLy: number | null, pull: number | null, from: number | null): string | null {
+  const parts: string[] = [];
+  if (nearLy !== null && nearLy > 0) parts.push(`NEAREST GALAXY ${lyWords(nearLy)}`);
+  if (pull !== null && from !== null && pull >= PLACE_LINE.felt) parts.push(`${pull >= PLACE_LINE.hard ? 'PULLED HARD' : 'PULLED'} TOWARD ${PULL_WORDS[Math.round(from)] ?? 'SOMETHING'}`);
+  return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/** The whole place line from readings by id (the corner label inside a galaxy), or null when the place has not come. */
+export function placeLine(of: (id: string) => number | null): string | null {
+  const place = placeWords(of('here-place'), of('here-count'));
+  if (place === null) return null;
+  const near = nearWords(of('near-galaxy-ly'), of('pull'), of('pull-from'));
+  return near === null ? place : `${place} · ${near}`;
+}
+
+/**
  * SCALE-STRETCH M2, THE RULER (§8): a dotted strip down one edge, a tick per factor of ten from 120,000 LY at the top to 300 M at
  * the bottom, the family names beside it and a marker where the view's width is ('ruler-ly', dive.ts). Above the top the marker
  * stays at the top (the cosmos is wider than any galaxy).
@@ -266,7 +300,10 @@ export function whereLine(meters: readonly { id: string; value: number }[]): str
     const across = of('galaxy-ly');
     const heart = of('heart-suns');
     if (kind === null || across === null || heart === null) return null;
-    return `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
+    const line = `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
+    // GL1: where the galaxy is, after what it is.
+    const place = placeLine(of);
+    return place === null ? line : `${line} · ${place}`;
   }
   if (scale === 2 || scale === 3) {
     const heart = of('heart-ly');

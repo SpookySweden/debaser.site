@@ -20,7 +20,8 @@ import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
 import { armsOf, type Kind, LY_PER_UNIT } from './layout';
 import { quietReadings } from './quiet';
-import { HOME_HEART } from './places';
+import { surroundingsOf, surroundingsReadings } from './surroundings';
+import { HOME_HEART, patchIndexOf } from './places';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -1510,6 +1511,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
+  }
+  // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL).
+  if (state.dot >= 0) {
+    const cosmos = state.cosmos;
+    const q = cosmos.cycle.matter;
+    out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), UNIVERSE_LY));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
