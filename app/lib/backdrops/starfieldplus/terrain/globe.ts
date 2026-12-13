@@ -31,7 +31,8 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, TONES, paletteOf } from './palette';
+import { GLOWS, TONES, huedPaletteOf } from './palette';
+import { hueOf, shareAt } from './hue';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
@@ -373,18 +374,19 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
-  const pal = paletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
+  const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
   const black = pixel(0, 0, 0);
-  const nightPal = new Uint32Array(BIOMES);
-  for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  const nightPal = new Uint32Array(BIOMES * 2);
+  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
   // (Starlight: three tones a biome, from the night ground up: its own colours, dim, leaning to the night sky's blue, or to the
   // light of what else hangs there, `v.nightLight`: a galaxy's heart.)
-  const starPal = new Uint32Array(BIOMES * STARS);
+  const starPal = new Uint32Array(BIOMES * 2 * STARS);
   const starBlue = v.nightLight ?? mix(black, v.palette['royal-blue'] ?? black, 0.7);
-  for (let b = 0; b < BIOMES; b += 1) {
-    for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b)
+  for (let b = 0; b < BIOMES * 2; b += 1) {
+    for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b % BIOMES)
         ? nightPal[b]
         : v.nightLight !== undefined
           ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
@@ -855,6 +857,8 @@ const stoneMap: Uint8Array = (() => {
 const CRISP_OF = new Uint8Array(256);
 for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) CRISP_OF[b] = 1;
 CRISP_OF[BIOME.COLD_DESERT] = 2;
+// (The hued half, hue.ts: biome + BIOMES, drawn alike.)
+for (let b = 0; b < BIOMES; b += 1) CRISP_OF[b + BIOMES] = CRISP_OF[b];
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
 const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
@@ -918,6 +922,10 @@ for (let b = 0; b < BIOMES; b += 1) {
   SEA_OF[b] = isSea(b) ? 1 : 0;
   LIGHTS_OF[b] = lightsCanBe(b) ? 1 : 0;
   GLOW_OF[b] = GLOWS.has(b) ? 1 : 0;
+  // The hued half (hue.ts) alike.
+  SEA_OF[b + BIOMES] = SEA_OF[b];
+  LIGHTS_OF[b + BIOMES] = LIGHTS_OF[b];
+  GLOW_OF[b + BIOMES] = GLOW_OF[b];
 }
 
 /**
@@ -961,6 +969,28 @@ function blend(from: number, to: number, t: number): number {
   return (0xff000000 | rb | g) >>> 0;
 }
 
+/**
+ * How far the world being drawn keeps its ground's own hue under the haze, 0 to 1 (set each draw: hue.ts's worlds, and only
+ * from inside their air. From orbit the edge's haze still leans to the planet's own colour, so it keeps one colour there).
+ */
+let keepHue = 0;
+/**
+ * The haze over a cell of ground (clouds take the haze as it is), `part` of the way to the haze's colour `sky`. On a world the hue rule colours
+ * (coordinator-1211, 12-13: "keep the far ground's own hue, and haze it by lightness and distance only") only the haze's
+ * lightness reaches it: darker by scaling, lighter toward white, so red highlands stay red all the way out.
+ */
+function veil(from: number, sky: number, part: number): number {
+  if (keepHue <= 0) return blend(from, sky, part);
+  const r = from & 255;
+  const g = (from >>> 8) & 255;
+  const b = (from >>> 16) & 255;
+  const own = r * 77 + g * 150 + b * 29;
+  const its = (sky & 255) * 77 + ((sky >>> 8) & 255) * 150 + ((sky >>> 16) & 255) * 29;
+  const by = (its - own) * (part >= 1 ? 1 : part);
+  const kept = by <= 0 ? blend(0xff000000, from, own > 0 ? (own + by) / own : 1) : blend(from, 0xffffffff, by / (65280 - own));
+  return keepHue >= 1 ? kept : blend(blend(from, sky, part), kept, keepHue);
+}
+
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
@@ -968,6 +998,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
   const { pal, nightPal, starPal, air, detail } = seen;
+  // THE HUE RULE (hue.ts): a graded world's land takes its hued half by a ground-tied dither along the world's field.
+  const hue = hueOf(w);
+  const graded = hue.look === 'graded';
   if (seen.detailed < DETAIL_H) {
     const to = warming || width * height > BIG_SCREEN ? Math.min(DETAIL_H, seen.detailed + DETAIL_H / DETAIL_SHARES) : DETAIL_H;
     detailRows(w, detail, seen.detailed, to);
@@ -1078,6 +1111,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // sun's height over it, the horizon's dip below level, and the sky's colours at the top and the horizon for this sun.
   const skyT = viaCam ? (SKY_FROM - (D - 1)) / (SKY_FROM - SKY_FULL) : 0;
   const skyS = skyT <= 0 ? 0 : skyT >= 1 ? 1 : skyT * skyT * skyT * (skyT * (skyT * 6 - 15) + 10);
+  keepHue = hue.look !== 'not' ? skyS : 0;
   // SURFACE SKY: the air's depth from below is each world's own (skycover.ts), and what shows through the sky is what is
   // brighter than it (`covered`); off, the sky as it was.
   const depth = SKYCOVER.on ? airDepth(w) : 0;
@@ -1616,7 +1650,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sQy[s] = qy;
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
-      sBiome[s] = biome;
+      sBiome[s] = graded && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
       if (crisp > 0) sSteep[s] = steepAt;
     }
   };
@@ -2048,9 +2082,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const bright = hazed ? blend(glint, sky, part) : glint;
-    const soft = hazed ? blend(glintSoft, sky, part) : glintSoft;
-    const faint = hazed ? blend(glintFaint, sky, part) : glintFaint;
+    const bright = hazed ? veil(glint, sky, part) : glint;
+    const soft = hazed ? veil(glintSoft, sky, part) : glintSoft;
+    const faint = hazed ? veil(glintFaint, sky, part) : glintFaint;
     // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
     const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
     const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
@@ -2143,7 +2177,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
         else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
         else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
-        pixels[i] = part < 0.04 ? c : blend(c, hazeAt(s00, mu, part), part);
+        pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
         return;
       }
     }
@@ -2200,7 +2234,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     // Along the line into night, the air's warm band over land and sea alike.
     if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
-    pixels[i] = part < 0.04 ? c : blend(c, hazeAt(s00, mu, part), part);
+    pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
   };
 
   /**
@@ -2277,7 +2311,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
                 ink1 = ink0;
                 out1 = out0;
                 ink0 = c;
-                out0 = c = blend(c, sky, part);
+                out0 = c = veil(c, sky, part);
               }
             }
             pixels[i] = c;
@@ -2350,7 +2384,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             ink1 = ink0;
             out1 = out0;
             ink0 = c;
-            out0 = c = blend(c, sky, part);
+            out0 = c = veil(c, sky, part);
           }
         }
         pixels[i] = c;
@@ -2460,7 +2494,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             ink1 = ink0;
             out1 = out0;
             ink0 = c;
-            out0 = c = blend(c, sky, part);
+            out0 = c = veil(c, sky, part);
           }
         }
         pixels[i + x] = c;
@@ -2547,7 +2581,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (solid && ((dayUp && sStorm[s00] <= 0.05 && sStorm[s10] <= 0.05 && sStorm[s01] <= 0.05 && sStorm[s11] <= 0.05) || nightDown)) {
         const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
         const col = dayUp ? cloudLit : cloudNight;
-        const c = part < 0.04 ? col : blend(col, hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part), part);
+        const c = part < 0.04 ? col : veil(col, hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part), part);
         for (let y = ys; y <= ye; y += 1) {
           const i = y * width;
           for (let x = xs; x <= xe; x += 1) pixels[i + x] = c;
@@ -2623,7 +2657,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
                 ink1 = ink0;
                 out1 = out0;
                 ink0 = c;
-                out0 = c = blend(c, sky, part);
+                out0 = c = veil(c, sky, part);
               }
             }
             pixels[i + x] = c;
@@ -2651,7 +2685,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const toneHigh = tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0;
         for (let n = toneLow; n <= toneHigh; n += 1) {
           const ink = pal[row + (glow && n < 2 ? 2 : n)];
-          TONE_INK[n] = part < 0.04 ? ink : blend(ink, sky, part);
+          TONE_INK[n] = part < 0.04 ? ink : veil(ink, sky, part);
         }
         if (fair) {
           const over = part < 0.04 ? cloudLit : blend(cloudLit, sky, part);
@@ -2718,7 +2752,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const row = b00 * STARS;
           const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
           const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
-          for (let n = 0; n < STARS; n += 1) TONE_INK[n] = part < 0.04 ? starPal[row + n] : blend(starPal[row + n], sky, part);
+          for (let n = 0; n < STARS; n += 1) TONE_INK[n] = part < 0.04 ? starPal[row + n] : veil(starPal[row + n], sky, part);
           const t00 = sTv[s00] - 0.55;
           const t01 = sTv[s01] - 0.55;
           const t10 = sTv[s10] - 0.55;

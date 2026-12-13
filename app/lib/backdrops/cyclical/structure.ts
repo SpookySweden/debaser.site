@@ -3,6 +3,7 @@ import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from
 import { COUNTS, heartRadius, layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
 import { skeletonOf } from './skeleton';
 import { seatPlaces } from './seats';
+import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
 import { dealVariety } from './variety';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
@@ -107,7 +108,21 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const skeleton = skeletonOf(spec.kind, seed, RADIUS[spec.kind], heartR);
   const count = spec.home === true ? input.length : Math.min(input.length, COUNTS[spec.kind]);
   const seated = { skeleton, places: seatPlaces(skeleton, count) };
-  const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
+  // GALAXY MEANING M3 hook-up: the sorts (most suns poor, a few rich, the richest on the anchor seats), between the universe's
+  // systems and the layout. HOME is not sorted: it is THE universe's own systems, worlds and all (the coordinator, 2026-12-13).
+  // The first `count` come back as copies in the places the layout fills; a swapped one carries `from` (its place as made).
+  let sortedInput: StarSystem[] = input;
+  if (spec.home !== true) {
+    const hidden = skeleton.anchors.filter((i) => skeleton.seats[i].hidden).length;
+    const unknown = new Set<number>();
+    seated.places.forEach((place, i) => {
+      const s = skeleton.seats[i];
+      if (place >= 0 && skeleton.roughAt(s.x, s.y, s.z) >= 0.5) unknown.add(place);
+    });
+    const sorted = sortSystems(input, { seed, count, wealth: skeleton.wealth, anchors: anchorPlaces(skeleton.anchors.length, hidden), unknown });
+    sortedInput = [...sorted.systems.map((s, place) => (sorted.from[place] !== place ? { ...s, from: sorted.from[place] } : s)), ...input.slice(count)];
+  }
+  const placed = layoutGalaxy(spec.kind, seed, sortedInput, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
   // SCALE STRETCH V1: the galaxy's born variety (pairs, triples, many moons, tight cold systems), dealt on the placed copies:
   // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). HOME is not dealt: it is THE
   // universe's own systems, worlds and all, the same with its islands on or off (the coordinator, 2026-12-13). A piece of its

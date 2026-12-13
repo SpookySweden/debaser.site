@@ -19,6 +19,7 @@ const PLANTS = [
   ['the hold never lets go', 'const HOLD = 1.25;', 'const HOLD = 100;'],
   ['the wisp ink does not come up with its light', ' * smooth(0, FIRST_LIGHT, wisp.light);', ';'],
   ['a wisp with no samples left is skipped', '    drawn += 1;\n', '    if (worked + (i1 - i0 + 1) * (j1 - j0 + 1) > NEAR.mostSamples) continue;\n    drawn += 1;\n'],
+  ['a fading cloud left in the kept gas', "moved === 'too far' || faded || ", "moved === 'too far' || "],
   ['never read coarser', 'while (step < 8 && worked + box(step) > NEAR.mostSamples) step *= 2;', ''],
 ];
 let missed = 0;
