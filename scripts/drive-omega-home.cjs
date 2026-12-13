@@ -258,6 +258,8 @@ async function drive(browser, moment) {
     await page.mouse.wheel(0, -100);
     await sleep(120);
   }
+  await sleep(1500);
+  await shot('a system, its greening worlds breathing', [await words()]);
   const toPlanet = () => page.waitForFunction(() => / · PLANET$/.test(document.querySelector('[data-cyclical-title]')?.textContent ?? ''), null, { polling: 200, timeout: 9000 }).catch(() => {});
   await key('follow');
   await toPlanet();
@@ -269,6 +271,39 @@ async function drive(browser, moment) {
     await toPlanet();
   }
   say((await scale()) === 'PLANET', `at a planet: ${await words()}`);
+  // Card 1b-2: the followed planet sits mid-screen; the hand resting on it gets its hover label with the one line about it.
+  // A gas giant has no ground and so no line: FOLLOW again (the next planet), at most four times.
+  const hover = async (n) => {
+    await page.mouse.move(WIDE / 2 + 1 + n, TALL / 2 + 1);
+    return page
+      .waitForFunction(() => /PLANET/.test(document.querySelector('[data-cyclical-label]')?.textContent ?? ''), null, { polling: 200, timeout: 5000 })
+      .then(() => text('[data-cyclical-label]'))
+      .catch(() => null);
+  };
+  // Every planet of HOME has its line; a giant's says it has no ground, so for a ground line the drive goes on round.
+  const lined = (label) => label !== null && / · (A WARM ONE|A COLD ONE)\. /.test(label);
+  const anyLine = (label) => label !== null && (lined(label) || / · NO GROUND TO STAND ON\. /.test(label));
+  const seen = [];
+  let hovered = await hover(0);
+  seen.push(hovered);
+  for (let n = 1; n <= 6 && !lined(hovered); n += 1) {
+    // FOLLOW goes round the system's planets and then its sun: past the sun to the next planet; a system of giants only: BIG.
+    await key(n === 4 ? 'big' : 'follow');
+    if (n === 4) {
+      await sleep(10000);
+      await key('follow');
+    }
+    await toPlanet();
+    if ((await scale()) !== 'PLANET') {
+      await key('follow');
+      await toPlanet();
+    }
+    hovered = await hover(n % 2);
+    seen.push(hovered);
+  }
+  say(lined(hovered), `the hand on a planet with ground: its line (${seen.join(' / ')})`);
+  say(seen.filter((label) => label !== null && / · PLANET · /.test(label)).every(anyLine), 'every planet hovered had its line (a giant: no ground)');
+  await shot('hovered, its line and its orbit dotted', [hovered ?? 'no label']);
   await click('[data-home-key="home"]');
   await page.waitForSelector('[data-home-plate]', { timeout: 6000 }).catch(() => {});
   const plate = await text('[data-home-plate]');

@@ -14,7 +14,10 @@ import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCL
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
-import { drawHomeLabel, HOME_READINGS, readHomeAction, type HomeSky } from './home-arrival';
+import { breathAt, breathList, drawBreath, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
+import { bodiesOf } from '../starfieldplus/layers';
+import { worldBasics } from '../starfieldplus/terrain/planet';
+import type { WorldFacts } from '../../life/where';
 import { armsOf, type Kind, LY_PER_UNIT } from './layout';
 import { quietReadings } from './quiet';
 import { HOME_HEART } from './places';
@@ -30,7 +33,7 @@ import { makeLiveRooms, type Rooms, type RoomsUsed } from './live-cap';
 import { makeLiveStepper } from './live-step';
 import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchView } from './prefetch';
 import { OMEGA_ATLAS } from './omega-atlas';
-import { drawGoBracket, drawMapMarks, forgetVisited, markVisited } from './map-marks';
+import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { goIn, goingIn, wheelMeansGo } from './click-go';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt } from './cosmology';
@@ -1102,6 +1105,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
   // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
   if (state.home && state.seed === HOME_SEED) drawHomeLabel(pixels, palette, env.w, env.h, homeOnScreen(galaxy, state.home, env), state.home.name, state.home.colour, scaleOf(state));
+  // Card 1b-2: the guide that only leans: the worlds that will green breathe, and the world under the hand draws its orbit.
+  if (state.seed === HOME_SEED) drawHomeGuide(state, galaxy, pixels, palette, env);
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
@@ -1313,6 +1318,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   const home = readHomeAction(action);
   if (home !== undefined) {
     state.home = home;
+    setHomeName(home?.name ?? '');
     return;
   }
   // SANDBOX's clock and tools are the cosmos's, whatever is in view.
@@ -1437,7 +1443,7 @@ function roman(n: number): string {
 }
 
 /** The hover label inside a galaxy: the sun or planet drawn under the cell (STARFIELD's R5 `bodyUnder`), in words. */
-export function probeGalaxy(galaxy: StarState, x: number, y: number): string | null {
+export function probeGalaxy(galaxy: StarState, x: number, y: number, home = false): string | null {
   const under = bodyUnder(galaxy, x, y);
   if (under === null) return null;
   const [k, p] = under;
@@ -1447,7 +1453,10 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number): string | n
   const planet = system.planets[p];
   if (planet === undefined) return null;
   const moons = planet.moons.length;
-  return `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
+  const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
+  // HOME ARRIVAL (card 1b-2): in HOME, the one line about that world (`worldLine`).
+  const line = home ? homeWorldLine(galaxy, k, p) : null;
+  return line === null ? words : `${words} · ${line}`;
 }
 
 /** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
@@ -1516,10 +1525,14 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
 
 /** HOME ARRIVAL (card 1b): the home planet on the screen (its radius as drawn there), or null when it is not on it. */
 function homeOnScreen(galaxy: StarState, home: HomeSky, env: EngineEnv): { sx: number; sy: number; r: number } | null {
-  const system = galaxy.systems[home.system];
-  const planet = system?.planets[home.planet];
+  return planetOnScreen(galaxy, home.system, home.planet, env);
+}
+
+/** A planet of a system on the screen (its radius as drawn there), by its system and planet index, or null when it is not on it. */
+function planetOnScreen(galaxy: StarState, k: number, p: number, env: EngineEnv): { sx: number; sy: number; r: number } | null {
+  const system = galaxy.systems[k];
+  const planet = system?.planets[p];
   if (system === undefined || planet === undefined || planet.gone === true) return null;
-  const k = home.system;
   placeOnOrbit(planet, simTime(galaxy), homeAt);
   const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
   if (where.depth < NEAR_PLANE) return null;
@@ -1527,6 +1540,68 @@ function homeOnScreen(galaxy: StarState, home: HomeSky, env: EngineEnv): { sx: n
 }
 const homeAt = { x: 0, y: 0, z: 0 };
 const homeWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** HOME's planets as the guide reads them (card 1b-2), by `homeKey`: their life facts and whether they are warm. Worked out once a sky. */
+const HOME_WORLDS = new WeakMap<readonly unknown[], { worlds: Map<number, { facts: WorldFacts; warm: boolean }>; breathing: number[] }>();
+/** A planet's key: its system and its index there (stable ids, never a place: a home moves with its sun). */
+const homeKey = (k: number, p: number): number => k * 256 + p;
+
+function homeWorlds(galaxy: StarState): { worlds: Map<number, { facts: WorldFacts; warm: boolean }>; breathing: number[] } {
+  const known = HOME_WORLDS.get(galaxy.systems);
+  if (known !== undefined) return known;
+  const worlds = new Map<number, { facts: WorldFacts; warm: boolean }>();
+  for (const sys of bodiesOf(galaxy.systems)) {
+    const sun = sys.suns[0];
+    if (sun === undefined) continue;
+    for (const body of sys.bodies) {
+      // Planets only: gas giants and anomalies have no ground (`globe.ts` makes no world for them), moons come later.
+      if (body.moon !== -1 || body.kind === 'gas' || body.kind === 'anomaly' || body.kind === 'moon') continue;
+      const basics = worldBasics(body, sun);
+      worlds.set(homeKey(body.system, body.planet), { facts: homeWorldFacts(basics), warm: warmLight(basics.light) });
+    }
+  }
+  const made = { worlds, breathing: breathList([...worlds].map(([key, world]) => ({ key, facts: world.facts }))) };
+  HOME_WORLDS.set(galaxy.systems, made);
+  return made;
+}
+
+/** HOME ARRIVAL (card 1b-2): the breathing worlds' rings (none with reduced motion), and the orbit of the planet under the hand. */
+function drawHomeGuide(state: OmegaState, galaxy: StarState, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+  if (scaleOf(state) < LABEL_FROM_SCALE) return;
+  const { breathing } = homeWorlds(galaxy);
+  const light = breathAt(CYCLICAL_CLOCK.now(), env.still === true);
+  // The visited system's own worlds only: rings round far systems' dots are clutter, and drawn over the near world.
+  const visiting = galaxy.visit?.system ?? -1;
+  if (light !== null && visiting >= 0) {
+    for (const key of breathing) {
+      if (Math.floor(key / 256) !== visiting) continue;
+      const at = planetOnScreen(galaxy, Math.floor(key / 256), key % 256, env);
+      if (at !== null) drawBreath(pixels, palette, env.w, env.h, at, light);
+    }
+  }
+  const hand = env.pointer;
+  if (hand === null || hand === undefined || hand.down) return;
+  const under = bodyUnder(galaxy, hand.x, hand.y);
+  if (under === null || under[1] < 0) return;
+  const [k, p] = under;
+  const system = galaxy.systems[k];
+  const planet = system?.planets[p];
+  if (system === undefined || planet === undefined || planet.gone === true || planet.n === 0) return;
+  const cells: { x: number; y: number }[] = [];
+  const turn = (2 * Math.PI) / Math.abs(planet.n);
+  for (let n = 0; n < ORBIT_DOTS.points; n += 1) {
+    placeOnOrbit(planet, (turn * n) / ORBIT_DOTS.points, homeAt);
+    const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
+    if (where.depth >= NEAR_PLANE) cells.push({ x: where.sx, y: where.sy });
+  }
+  drawOrbitDots(pixels, palette, env.w, env.h, cells);
+}
+
+/** HOME ARRIVAL (card 1b-2): the hover line's words about one of HOME's planets (a giant's or an anomaly's: it has no ground). */
+function homeWorldLine(galaxy: StarState, k: number, p: number): string {
+  const world = homeWorlds(galaxy).worlds.get(homeKey(k, p));
+  return world === undefined ? GROUNDLESS_LINE : worldLine(world.facts, world.warm);
+}
 
 /** HOME ARRIVAL (card 1b): that HOME is in view, its spiral's arms (`armsOf`; none for another kind), the suns charted, and the world flown to (`visit-system`, `visit-planet`: -1 none). */
 function homeReadings(kind: Kind, suns: number, visit: { system: number; planet: number } | null): Reading[] {
@@ -1886,7 +1961,7 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   probe: (state, x, y, values, env) => {
     if (state.rung === 'cosmos') return cyclicalEngine.probe?.(state.cosmos, x, y, values, env) ?? null;
-    return state.rung === 'galaxy' && state.galaxy !== null ? probeGalaxy(state.galaxy, x, y) : null;
+    return state.rung === 'galaxy' && state.galaxy !== null ? probeGalaxy(state.galaxy, x, y, state.seed === HOME_SEED) : null;
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];

@@ -361,7 +361,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   name sits over that planet at SYSTEM and PLANET scale, a dot of its colour at GALAXY scale. Kept in this browser only
   (`cyclical/home-store.ts`, IndexedDB); the shared HOMES table comes with the SHARED SPINE card (Luke's OK, after a backup
   and a dry run). Check `check-cyclical-home-arrival` (63 claims, 7 plants), drive `scripts/drive-omega-home.cjs`.
-  Coming in 1b-2: the breathing worlds, the hovered world's orbit and line, the drift, N1's HOME ring carrying the name.
+  Card 1b-2 (live 0b16a26f, 2026-12-13): at SYSTEM and PLANET scale the visited system's worlds that will green breathe (a
+  faint emerald dotted ring, a breath every 4 s; none with reduced motion); the planet under the hand draws its orbit dotted
+  and its hover label carries one line (`A COLD ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 169.9 MILLION YEARS.`; a giant:
+  NO GROUND TO STAND ON); N1 reads `HOME · <NAME>` once named (this browser only). Facts: STARFIELDPLUS's `worldBasics` (an
+  addition) and `homeWorldFacts` (§15.3's fallback until card 6). The drift waits: (b), a slow pan at GALAXY scale, its own
+  card after STARFIELD's SCALE M1, its hook agreed with STARFIELD first (coordinator-1211).
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
@@ -454,6 +459,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   breaks; the fix: none of turning). Green again with C8 part 1 (below); KNOWN, printed: a flight's first frame (up to 85 degrees).
   M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
   and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
+  GALAXY MEANING M2 THE SEATS (ARMS, 37714a35 live 2026-12-13): a galaxy's layout puts a sun on every seat of its skeleton (fixed list places, `seats.ts`), charted by visiting, rogue holes by cause, knots on seats; LAYOUT_VERSION 5 (shared with V1/M3). Checks: check-omega-seats, check-structure, check-omega-layout. sortSystems (M3) not hooked up yet.
+  UV3a THE HOLE'S STATES (ARMS): a great hole is QUIET, FEEDING or BLAZING from what it took in the last 1% of the cycle (same for every visitor; none before f 0.25; all quiet from POINT B). Feeding: a thin tilted ring of fine grains in the meal's colour, brighter on the near side; blazing: hotter ring, dithered glare, two knotted jets 3-6 discs long square to the ring. Hover: `FEEDING · EATING 4 GALAXIES · NEXT IN 1 SEC`. Code: cyclical/hole-look.ts, drawn after drawHole in sim.ts (a quiet hole is dot for dot as before). Check: check-hole-look + plants (Temp/OMEGA-ISLANDS/mutate-hole-look.cjs).
   C8 part 1 (STARFIELD, 65f74b37 live 2026-12-13 in 912b8fc7): in OMEGA a galaxy whose suns are not lit yet is drawn with no
   suns or planets, only 5-cell clumps of dark gas, and its giant hole drawn at the heart's size (none before the heart forms).
   Checks: check-omega-unlit (a plant of the old drawing: 13 suns), check-omega-streaks (HOME keeps its suns, after CYCLICAL's

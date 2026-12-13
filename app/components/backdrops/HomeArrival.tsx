@@ -92,14 +92,15 @@ export default function HomeArrival({ minutes }: { minutes: number }) {
   const now = saved === undefined ? null : homeNow(saved, LAYOUT_VERSION);
   const home = now?.home ?? null;
 
-  // The sky is told the home whenever it changes, and again every two seconds inside HOME (a sky started again forgets it).
+  // The sky is told the home whenever it changes, and again every two seconds (a sky started again forgets it): out in the
+  // cosmos too, for N1's word (`HOME · <NAME>`, card 1b-2).
   useEffect(() => {
-    if (!here || now === null) return;
+    if (now === null) return;
     const send = () => fireBackdropAction('cyclical', homeAction(home === null ? null : { system: home.system, planet: home.planet, name: home.name, colour: home.colour }));
     send();
     const timer = window.setInterval(send, 2000);
     return () => window.clearInterval(timer);
-  }, [here, now === null, home?.system, home?.planet, home?.name, home?.colour]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [now === null, home?.system, home?.planet, home?.name, home?.colour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The moment shown, five times a second while inside HOME.
   useEffect(() => {
