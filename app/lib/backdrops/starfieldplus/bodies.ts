@@ -108,6 +108,13 @@ const axisOf = (tone: number) => (((tone * 53.3) % 1) - 0.5) * 0.9;
 /** Every system's bodies, in order, from the universe and the groundwork's seed. */
 export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): SystemBodies[] {
   const random = seeded(seed);
+  // Three numbers for every planet the universe made, in the order it made the systems (GALAXY-MEANING M3): a system
+  // re-dealt poorer, or swapped to another place, moves nobody's spin, metal or pattern. Unset, that is the list as it is.
+  const madeOf = (sys: StarSystem): number => Math.max(sys.made ?? 0, ...sys.planets.map((planet, p) => (planet.made ?? p) + 1));
+  const drawnFor: number[][] = [];
+  for (const k of systems.map((_, k) => k).sort((a, b) => (systems[a].from ?? a) - (systems[b].from ?? b))) {
+    drawnFor[k] = Array.from({ length: madeOf(systems[k]) * 3 }, () => random());
+  }
   return systems.map((sys, k) => {
     const odd = ODD_SYSTEMS.find((one) => one.system === k) ?? null;
     const suns: Sun[] = [{ id: `s${k}`, mass: sys.mass, radius: sys.radius, heat: sys.heat }];
@@ -115,7 +122,8 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
     const bodies: Body[] = [];
     for (const [p, planet] of sys.planets.entries()) {
       // Drawn in the same order for every system, odd or not, so setting one by hand moves nobody else's numbers.
-      const [turn, metal, pattern] = [random(), random(), random()];
+      const at = planet.made ?? p;
+      const [turn, metal, pattern] = drawnFor[k].slice(at * 3, at * 3 + 3);
       const gas = planet.radius > 0.36;
       const body: Body = {
         id: `s${k}p${p}`,
@@ -137,7 +145,8 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
       };
       // TURNS (T2): 3 worlds in 10 lean far, lie on their side, turn backwards, or keep one face to their sun; not the five set by hand.
       if (odd === null) {
-        const turned = oddTurn(turnSeed(k, p), turnSeed(k, p, 1), body.spin, body.axis, !gas, p < sys.planets.length / 3, planet.n);
+        const from = sys.from ?? k;
+        const turned = oddTurn(turnSeed(from, at), turnSeed(from, at, 1), body.spin, body.axis, !gas, at < madeOf(sys) / 3, planet.n);
         Object.assign(body, { spin: turned.spin, axis: turned.axis }, turned.kind === 'locked' ? { locked: true } : {});
       }
       bodies.push(body);
