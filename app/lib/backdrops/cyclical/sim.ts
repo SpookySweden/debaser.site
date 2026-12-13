@@ -1736,6 +1736,29 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
 const MARGIN = 92;
 
 /**
+ * THE DRIVE'S WINDOW (as STARFIELDPLUS's `__debaserDriveSeen`; C3's lag, 2026-12-13): the local drive
+ * (`scripts/drive-omega-cosmology.cjs`) leaves `globalThis.__debaserDriveSeen` in the sky's thread, and each frame drawn says
+ * here the moment it was drawn at, the real time, and the clock SANDBOX gave the sky, so the drive can set the frame beside
+ * the readout. Nothing shipped sets it: on the served site it is absent and nothing changes.
+ */
+function driveSeen(state: CyclicalState, cam: Cam, sigma: number): void {
+  const seen = (globalThis as Record<string, unknown>).__debaserDriveSeen;
+  if (typeof seen !== 'object' || seen === null) return;
+  const clock = state.root.sandbox.clock;
+  const was = (seen as { cyclical?: { frames?: number } }).cyclical?.frames ?? 0;
+  (seen as Record<string, unknown>).cyclical = {
+    frames: was + 1,
+    f: state.rails.f,
+    n: state.n,
+    moment: momentOf(state),
+    real: CYCLICAL_CLOCK.now(),
+    clock: { own: clock.own, paused: clock.paused, speed: clock.speed, pace: clock.pace, anchorSim: clock.anchorSim, anchorReal: clock.anchorReal },
+    cam: { x: cam.x, y: cam.y, z: cam.z },
+    sigma,
+  };
+}
+
+/**
  * One pane drawn into `pixels`, `env.w` by `env.h`, through `view`; `pulse`: the realm's pulse this frame (0 to 1). `main`: the
  * one universe on the screen, which alone carries your pokes.
  */
@@ -1755,6 +1778,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   // DARK MATTER's ending and opening: not in reduced motion, nor at SANDBOX's speeds where each turn would be a flash.
   const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());
   const calm = env.still === true || speed > 100;
+  if (main) driveSeen(state, cam, sigma);
   if (sigma < 1) {
     drawSmall(state, state.small, cycle, rails, sigma, pixels, w, h, cam);
     const next = state.next;

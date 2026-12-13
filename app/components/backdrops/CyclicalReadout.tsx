@@ -13,6 +13,7 @@ import CyclicalLabel from './CyclicalLabel';
 import CyclicalMarks from './CyclicalMarks';
 import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
+import HomeArrival from './HomeArrival';
 
 /**
  * CYCLICAL OMEGA's corner readout (SPEC-starfield-2.md, "The phase readout"; Luke's "CYCLICAL OMEGA + phase readout"): the
@@ -84,6 +85,7 @@ export default function CyclicalReadout() {
   const extras = (
     <>
       <SandboxStrip minutes={minutes} />
+      <HomeArrival minutes={minutes} />
       <CyclicalLabel />
       <CyclicalMarks />
       <OmegaInspect />
@@ -100,7 +102,7 @@ export default function CyclicalReadout() {
   return (
     <>
       {extras}
-      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
+      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">

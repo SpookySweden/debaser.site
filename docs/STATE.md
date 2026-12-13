@@ -354,6 +354,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ~5 s black, and every vault opens in its own colours for about a minute, then seals (`darkmatter.ts`, `DARK.look = 'goo'` brings the grey
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
+  HOME ARRIVAL card 1b (live b04fda74, 2026-12-13; LIFE-LAYER.md §15): inside HOME, with the windows hidden, a panel with
+  five corner keys (TIMELINE; ENTROPY, LIFE and LINES say COMING; HOME). TIMELINE gives HOME's description from the sky's own
+  readings, its seed, and a scale through the whole cycle (START opens SANDBOX on your own clock; dragging it previews, letting
+  go comes back to NOW). HOME: fly to any planet and PICK ONE, then a name (24 letters at most) and one of eight colours; the
+  name sits over that planet at SYSTEM and PLANET scale, a dot of its colour at GALAXY scale. Kept in this browser only
+  (`cyclical/home-store.ts`, IndexedDB); the shared HOMES table comes with the SHARED SPINE card (Luke's OK, after a backup
+  and a dry run). Check `check-cyclical-home-arrival` (63 claims, 7 plants), drive `scripts/drive-omega-home.cjs`.
+  Coming in 1b-2: the breathing worlds, the hovered world's orbit and line, the drift, N1's HOME ring carrying the name.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
@@ -440,8 +448,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
   planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
   body at once (up to 66 degrees).
-  RED since a main merge on 12-12 (not from STARFIELD's commits: b373af5b's sim.ts gives the same): the flight to system 83
-  turns the facing 99.7 degrees at its frame 26; STARFIELD fixes it with M1.
+  M1's first fix (STARFIELD, 90b91246 live 2026-12-13 in c8d65de1): in OMEGA a flight's view turns at most 6 degrees a frame
+  (it turned 89 to 97 degrees in a frame passing the planet flown to close by, sideways) and eases on after arrival till caught
+  up; the path and the flight's time are as they were. The check now flies the 15 nearest systems with planets (the old code: 5
+  breaks; the fix: none of turning). STILL RED until C8 part 1 is back: those flights pass suns and planets of the unlit galaxy
+  close by and they grow 1.3 to 2x a frame (21 breaks); C8 draws none in a galaxy with no light, and with it the check is green.
+  M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
+  and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
+  C8 part 1 (the unlit galaxy drawn without suns or planets, 5-cell clumps, the giant hole at the heart's size) waits on
+  CYCLICAL's fix for HOME's dot (homeDotOf takes the dot one patch west of HOME, so HOME can be laid unlit and starless).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.

@@ -83,6 +83,8 @@ export type Skeleton = {
   wells: Disc[];
   /** 0 to 1: how rich the galaxy is (moves the sorts' shares by up to 10 points). */
   wealth: number;
+  /** A dwarf's smear angle (the layout lays its smear the same way); null for the others. */
+  turn: number | null;
   /** The hover's words: `WHOLLY CHARTED` or `UNCHARTED · STORM` and so on. */
   words: string;
   /** 0 charted, 1 uncharted, easing over `UNCHARTED.ease` at the edge; also easing to 1 inside the heart's gulf. */
@@ -176,6 +178,7 @@ export function skeletonOf(kind: Kind, seed: number, radius: number, heartR: num
   const seats: Seat[] = [];
   const edges: [number, number][] = [];
   const trunks: Trunk[] = [];
+  let smearTurn: number | null = null;
   const court: number[] = [];
   const free = (p: { x: number; y: number; z: number }, apart = SEAT.apart): boolean => seats.every((s) => dist3(s, p) >= apart);
   const link = (a: number, b: number): void => {
@@ -355,6 +358,7 @@ export function skeletonOf(kind: Kind, seed: number, radius: number, heartR: num
     // A dwarf: one clump, or two on the smear (always two when one of them is the uncharted part).
     const clumps = dwarfOne ? 2 : 1 + (random() < 0.5 ? 1 : 0);
     const turn = random() * TAU;
+    smearTurn = turn;
     for (let n = 0; n < clumps; n += 1) {
       for (let tries = 0; tries < 400; tries += 1) {
         const t = -0.3 + random() * 1.1;
@@ -509,5 +513,5 @@ export function skeletonOf(kind: Kind, seed: number, radius: number, heartR: num
 
   const wealth = uWealth;
   const words = cause === null ? 'WHOLLY CHARTED' : `UNCHARTED · ${CAUSE_WORD[cause]}`;
-  return { kind, seed, radius, heartR, gulf, arms, lead, gaps, seats, court, edges, trunks, anchors, uncharted, cause, storms, rogue, wells, wealth, words, roughAt };
+  return { kind, seed, radius, heartR, gulf, arms, lead, gaps, seats, court, edges, trunks, anchors, uncharted, cause, storms, rogue, wells, wealth, turn: smearTurn, words, roughAt };
 }
