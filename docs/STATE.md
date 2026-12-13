@@ -456,7 +456,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
   and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
   C8 part 1 (the unlit galaxy drawn without suns or planets, 5-cell clumps, the giant hole at the heart's size) waits on
-  CYCLICAL's fix for HOME's dot (homeDotOf takes the dot one patch west of HOME, so HOME can be laid unlit and starless).
+  CYCLICAL's fix for HOME's dot, now live (bbea1bd, 2026-12-13): homeDotOf takes the nearest dot in a HOME patch (at HIGH
+  the middle two columns tied and it went one patch west); check-cyclical-dive claims HOME at HIGH, MEDIUM and LOW.
+  M2 THE RULER AND THE WORDS (CYCLICAL, bbea1bd live 2026-12-13, SCALE-STRETCH sections 8-9): at a sun the place line reads
+  NEAREST SUN n LY, then 3 SUNS WITHIN n LY where it is crowded or NOTHING WITHIN n LY where it is quiet (quiet.ts, the layout's
+  own lonely). A dotted ruler down the right edge, behind the windows: a tick per factor of ten from 120,000 LY to 300 M, the
+  six families on black tags, a marker at the view's width (in a system it reads in AU, so it steps down on arrival until G0).
+  OMEGA GRAND part 4 hooked up in the same push: LIVING SKY's far galaxies and companions behind the web (deepfield.ts).
+  Checks: check-cyclical-readout, check-cyclical-dive (red on main's own B1 RESET and V2 lines since V1 THE DEAL: every other
+  claim, 534, holds), drive-cyclical (its = DIVES AGAIN step is red on main too).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
