@@ -66,7 +66,8 @@ of that plant; kept as it tests a different line of the assertion. "Non-determin
 `Math.random`, because the check's source scan would catch the latter before the behaviour.
 
 ## Not proved / questions
-- Lint of `remnants.ts`: see the line below (run was slow on SERVER's light lane).
+- Lint (`npx eslint app/lib/backdrops/cyclical/remnants.ts`) was NOT run: it queued behind 13 steps (and a site build) and
+  I stopped it after about 7 minutes rather than wait. Typecheck did pass. Run it before any push.
 - Not seen on the picture: whether the shells read as gas on the sky (needs the owning lane's wiring and a capture). The sizes
   are starting values.
 - Question for LIVING SKY: where do the suns' fate columns and masses live at the call site? I assumed a per-galaxy list.
