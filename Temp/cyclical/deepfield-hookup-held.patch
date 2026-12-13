@@ -1,0 +1,56 @@
+diff --git a/app/lib/backdrops/cyclical/sim.ts b/app/lib/backdrops/cyclical/sim.ts
+index 45356a51..9c51c4bd 100644
+--- a/app/lib/backdrops/cyclical/sim.ts
++++ b/app/lib/backdrops/cyclical/sim.ts
+@@ -1,3 +1,4 @@
++import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, readWeb, webOf } from './deepfield';
+ import { feed, newGovernor, reset, rungOf } from './governor';
+ import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
+ import type { Values } from '../knobs';
+@@ -371,6 +372,8 @@ function lowView(w: number, h: number, view: View): View {
+ const liftView = (w: number, h: number, cam: Cam, seen = cam.z): LiftView => ({ w, h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), seen });
+ const isDeep = (cam: Cam): boolean => openAt(heightOf(cam.z, cam.lift ?? 0)) > 0;
+ const placed = newLifted();
++/** The galaxies placed again, far past the edges, for their companions (GRAND part 4). */
++const farPlaced = newLifted();
+ 
+ /** The camera this pane draws through: the one universe on the screen has the root's; PARALLEL's panes are seen whole. */
+ function camOf(state: CyclicalState, k: number): Cam {
+@@ -1798,6 +1801,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
+   }
+   if (DARK.look === 'goo') pixels.set(state.gooLayer);
+ 
++  // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
++  if (view.z > DEEP.from) {
++    const web = webOf(cycle);
++    const brightest = (i: number) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1];
++    readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
++    drawDeepField(pixels, w, h, view, web, state.ground);
++    // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
++    if (view.z > COMPANIONS.from / 2) {
++      const traits = traitsOf(cycle);
++      placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen));
++      drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom), brightest, state.ground);
++    }
++  }
+   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen);
+   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
+   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+diff --git a/Temp/check-structure.cjs b/Temp/check-structure.cjs
+index 07ac4b07..6a86cb4d 100644
+--- a/Temp/check-structure.cjs
++++ b/Temp/check-structure.cjs
+@@ -120,11 +120,11 @@ for (const file of AWAITING_LUKE) {
+ // follows STARFIELD's flights; its hook-up takes it off (gaslight.ts and gasflow.ts came off: nebulae.ts imports them).
+ // OMEGA COSMOLOGY 2026-12-12: cosmology.ts (C1, the acts and the slow clock) came off with C6: sim.ts's hover reads its seeds.
+ // GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) waits for its hookup (structure.ts buildSteps calls it); skeleton.ts (M1) came off with M8: words.ts reads it.
+-// OMEGA GRAND 2026-12-12: cyclical/deepfield.ts waits for CYCLICAL's one hook-up call in cyclical/sim.ts (Temp/DEEPFIELD/hook.cjs), which takes it off.
++// OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
+ // GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
+ // LIFE card 6 2026-12-12 (coordinator-1211: the pure part first): app/lib/life/where.ts waits for its hook-up (the hover and the
+ // world's glow, after MINDS and EP); its hook-up takes it off.
+-const WAITING_WIRING = new Set(['app/lib/life/where.ts', 'app/lib/backdrops/cyclical/deepfield.ts', 'app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/sorts.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/starfieldplus/heartgas.ts']);
++const WAITING_WIRING = new Set(['app/lib/life/where.ts', 'app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/sorts.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/starfieldplus/heartgas.ts']);
+ for (const file of WAITING_WIRING) {
+   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
+   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);

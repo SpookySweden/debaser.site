@@ -1,13 +1,15 @@
 import { RICH_SUNS, setCore } from '../starfieldplus/skydial';
 import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from '../starfieldplus/universe';
-import { layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { COUNTS, heartRadius, layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
+import { skeletonOf } from './skeleton';
+import { seatPlaces } from './seats';
 import { fieldFor } from './field';
 import { dealVariety } from './variety';
 import { KIND_IDS, patchIndexOf, type Cast, type Heart } from './places';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import type { Cloud } from '../starfieldplus/nebulae';
 import type { SkyField } from '../starfieldplus/starsky';
-import { makeClouds } from './clouds';
+import { makeClouds, makeMoreClouds } from './clouds';
 import { grainSteps, lightGrains, makeGrains, type Grains } from './grains';
 import { longOf, SMUDGE, smudgeRadius, ZOOM } from './sim';
 
@@ -34,7 +36,7 @@ export type GalaxySpec = { kind: Kind; heart: Heart | null; home?: boolean; tilt
  * cells, `endFlat` its short over its long (0 to 1), `endTilt` its angle in radians. `grains`: the galaxy's other suns.
  * They are read from what the cosmos draws with (`ovalOf`, `tiltOf`), so the two cannot come apart. `field`: its gas, dust and young stars by place (LIVING SKY, `field.ts`).
  */
-export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
+export type Portrait = { radius: number; endCells: number; endFlat: number; endTilt: number; grains: Grains; clouds: Cloud[]; moreClouds?: () => readonly Cloud[]; skyField: (age: number | undefined) => SkyField; field?: ReturnType<typeof fieldFor> };
 
 /** What the readings are read from. */
 export type Structure = {
@@ -70,7 +72,11 @@ export function portraitOf(kind: Kind, seed: number, radius: number, heartR: num
   const end = ovalOf(kind, size);
   // (LIVING SKY part 3: the far stars read the galaxy's field at the stage its age is at: `young` to 0.25, `burning` to 0.6, `fading` to 1, then `spent`.)
   const skyField = (age: number | undefined): SkyField => fieldFor(kind, seed, radius, age === undefined || age < 0.25 ? 'young' : age < 0.6 ? 'burning' : age < 1 ? 'fading' : 'spent');
-  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds: makeClouds(kind, seed, radius, heartR), field: fieldFor(kind, seed, radius, 'young'), skyField };
+  const clouds = makeClouds(kind, seed, radius, heartR);
+  // (The SKY dial's extra ones are dealt only when it is first turned past 50.)
+  let more: readonly Cloud[] | undefined;
+  const moreClouds = (): readonly Cloud[] => (more ??= makeMoreClouds(kind, seed, radius, heartR, clouds.length));
+  return { radius, endCells: end.cells, endFlat: end.flat, endTilt: end.flat < 1 ? tilt : 0, grains, clouds, moreClouds, field: fieldFor(kind, seed, radius, 'young'), skyField };
 }
 
 export type Built = { systems: StarSystem[]; holes: Hole[]; span: number; structure: Structure; portrait: Portrait };
@@ -96,7 +102,12 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const input = yield* universeSteps(spec.home === true ? UNIVERSE_SEED : seed);
   // A spiral's suns follow its field (LIVING SKY part 5): knots where the arm is rich, loners out in the dark.
   const field = spec.kind === 'spiral' ? fieldFor('spiral', seed, RADIUS.spiral, 'young') : undefined;
-  const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind] });
+  // GALAXY MEANING M2: the skeleton (from the kind, seed and heart alone), and the sun that sits on each of its seats (fixed list places).
+  const heartR = spec.kind === 'dwarf' ? 0 : (spec.heart?.r ?? heartRadius(spec.kind, seed));
+  const skeleton = skeletonOf(spec.kind, seed, RADIUS[spec.kind], heartR);
+  const count = spec.home === true ? input.length : Math.min(input.length, COUNTS[spec.kind]);
+  const seated = { skeleton, places: seatPlaces(skeleton, count) };
+  const placed = layoutGalaxy(spec.kind, seed, input, { heartR: spec.heart?.r, count: spec.home === true ? input.length : undefined, field, rich: spec.home === true ? undefined : RICH_SUNS[spec.kind], seated });
   // SCALE STRETCH V1: the galaxy's born variety (pairs, triples, many moons, tight cold systems), dealt on the placed copies:
   // the same order, places and count; the odd places untouched (CYCLICAL's terms, 2026-12-12). HOME is not dealt: it is THE
   // universe's own systems, worlds and all, the same with its islands on or off (the coordinator, 2026-12-13). A piece of its

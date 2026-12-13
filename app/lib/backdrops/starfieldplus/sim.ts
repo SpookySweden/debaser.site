@@ -45,7 +45,7 @@ import {
 } from './terrain';
 import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, roadPitch, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } from './nebulae';
-import { makeWisps, nearGas, stepWisps, type Wisps } from './wisps';
+import { makeWisps, nearGas, stepWisps, WISPS, type Wisps } from './wisps';
 import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -53,7 +53,7 @@ import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
-import { coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, type Governor } from './skydial';
+import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import { wildAt } from './mix';
 import {
@@ -2785,7 +2785,7 @@ const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | 
 const wispClock = { at: 0 };
 const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
 function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
-  if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed) });
+  if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed, WISPS.most) });
   return wispsHeld.wisps as Wisps;
 }
 /**
@@ -2873,6 +2873,13 @@ let drawnBy: StarState | null = null;
 // Room for RUSH's repeats as distant stars too (R1201-11 push (b): a few thousand in view at most).
 // (And for a galaxy's grains, R12.)
 const farCells = newFarCells(MOST_SYSTEMS * 24 + MOST_GRAINS);
+/** C8: a clump of gas where a sun will be: 5 cells, dithered (its middle and the four corners round it), no disc. */
+const CLUMP_X = [0, -1, 1, -1, 1];
+/** C8: the suns round a heart in a galaxy with none lit (one list, so what is worked out round it is kept). */
+const NO_SUNS: StarSystem[] = [];
+const CLUMP_Y = [0, -1, -1, 1, 1];
+/** C8: a clump's ink, half the ground's light plus 12 in each colour (dim, but never lost on the ground). */
+const clumpOf = (ground: number): number => pixel(Math.min(255, Math.round((ground & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 8) & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 16) & 255) * 0.5 + 12)));
 const grainInks = new Uint32Array(256);
 const bodySuns = new Uint32Array(MOST_SYSTEMS);
 let drawnLast = 0;
@@ -3386,6 +3393,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
   farCells.count = 0;
+  // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
+  // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
+  // the sky at: 0 before its well locks (none at all), 0.12 by the end of the rush, 1 once grown. Both missing: as it was.
+  const starless = state.features.omega && values.starless === true;
+  const heartShare = state.features.omega ? shareOf(values, 'heart') : 1;
+  const clumpInk = starless ? clumpOf(farGround) : black;
   // How strongly things streak: a warp jump, or the speed of a rush; and how long the streaks are (WARP).
   const streak = Math.max(warp, rush ? Math.min(1, Math.abs(state.velocity) / TOP_SPEED) * 0.9 : 0);
   // WARP 0: no streaks, but a warp jump always streaks a little.
@@ -3403,10 +3416,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let mainSize = 0;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
-    for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
+    if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
       mainHole = grandHole;
-      mainSize = grandRadius(grandHole.r);
+      mainSize = grandRadius(grandHole.r) * heartShare;
       setGrand(camera, grandHole.x, grandHole.y, grandHole.z, mainSize, w, h);
       Object.assign(giantSeen, { hx: grand.hx, hy: grand.hy, front: grand.front, edge: grand.edge, distance: grand.distance, ahead: grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz, reach: grandReach(camera.focal) });
     }
@@ -3421,7 +3434,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
-      grand.on &&= Math.round(num(values, 'holes')) > 0;
+      grand.on &&= Math.round(num(values, 'holes')) > 0 || (starless && mainHole === grandHole);
       if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
@@ -3433,7 +3446,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const look = { camera, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
-    setSources(state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
+    // (C8: an unlit galaxy has no sun yet to light round its heart.)
+    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
     drawAround(pixels, w, h, look, true, ink);
     drawGrand(pixels, w, h, look, ink);
     drawAround(pixels, w, h, look, false, ink);
@@ -3586,7 +3600,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   heartAt.x = NaN;
   heartAt.y = NaN;
   for (const hole of state.holes) {
-    if (hole.giant !== true || heartsSeen >= MOST_HEARTS) continue;
+    if (hole.giant !== true || heartsSeen >= MOST_HEARTS || heartShare <= 0) continue;
     if (hole === grandHole) {
       // In sight at all: its middle or its disc (near by, that is everywhere you look).
       const g = giantSeen;
@@ -3611,7 +3625,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     // Its true size: SIZE swells the suns and planets, so they can be seen; a heart is big enough.
-    let rad = Math.min((hole.r * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
+    let rad = Math.min((hole.r * (hole.giant === true ? heartShare : 1) * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
     // In RUSH, where only the nearest repeat of anything is drawn, it grows out of nothing at the edge instead of popping in.
     if (rush) rad *= Math.min(1, Math.max(0, (far - where.depth) / (far * 0.4)));
     if (rad <= 0) continue;
@@ -3730,7 +3744,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const quiet = portrait === null || rush ? null : quietSuns(state.systems, sb.off, count, camera, visiting);
   // OMEGA GRAND part 3: a galaxy's own nebulae, over its grains and under its systems.
   // LIVING SKY part 2: which it has, and how thick, come from the place (`cloudsAt`: the gas its galaxy has left), not a knob.
-  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'));
+  // LIVING SKY part 9: the SKY dial says how many of them, and what the governor has shed (the flow, then a third of their samples).
+  const shed = shedOf(state.gov.level);
+  const shown = portrait?.clouds === undefined ? NO_CLOUDS : cloudsAt(portrait.clouds, shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), cloudsFactor(state.dial), portrait.moreClouds);
   glowOver = shown.length > 0 && !rush;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || !sunOn(state, k, count) || sb.how[k] === GONE || sb.how[k] === DWARF ? 0 : sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1));
@@ -3745,7 +3761,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     novasHeld.at = state.t + state.heldT;
     for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
     novasHeld.blown.length = 0;
-    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: novasHeld.flow });
+    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -3762,6 +3778,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         width: w,
         height: h,
         motion: !still,
+        places: wispPlaces(state.dial),
+        share: shed.wisps,
         gasAt: nearGas((x, y, z) => field.at(x, y, z, WISP_FIELD).gas * gasNow + 0.5 * cloudLightAt(shown, x, y, z)),
         inkAt: (x, y, z) => wispInk(shown, x, y, z, look),
         ...(nearHeart ? { most: 24 } : {}),
@@ -3791,6 +3809,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
     project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
+    if (starless && how === WHOLE && !sb.moving.includes(k)) {
+      state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
+      if (depth > NEAR_PLANE && depth <= farSys) {
+        const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
+        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], clumpInk);
+      }
+      continue;
+    }
     // GRAND: one behind the hole is seen where the hole bends its light to, with all it has round it.
     let [bentX, bentY] = [0, 0];
     if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
@@ -4239,7 +4266,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r), s.colour[n], 1 - wave);
+        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);

@@ -11,9 +11,14 @@
  *      INFANT UNIVERSE, DISPERSAL, THE DARK AGES, PHASE-LOCK, COSMIC DAWN), with the title naming the same act; the cycle
  *      counts on by one at THE BIG BOUNCE; a line with room after it is gone after its 12 seconds. A frame at each line.
  *   2. THE BOUNCE, KIT AND LIVE (C3's "duller live bounce"): ten moments from 58:41 to 0:13 of the cycle shown, the page played
- *      into each at x1 (two seconds from a hold), and the kit (Temp/dark-matter/kit.cjs: the engine in Node, the site's dyes on NIGROSINE) at the
- *      same moment of the same cycle at the page's grid. Counted on both: at 59:57 no more than 9 lit cells (the
- *      held point); the lit cells and their mean brightness side by side (the question, not a pass or fail).
+ *      into each at x1 (two seconds from a hold; just past the turn, from the cycle before's end), and the kit
+ *      (Temp/dark-matter/kit.cjs: the engine in Node, the site's dyes on NIGROSINE) at the moment and cycle the frame on the
+ *      screen was drawn at (the sky thread's drive window, sim.ts's `driveSeen`), at the page's grid. C3's lag (2026-12-13):
+ *      at the collapse (59:35 to 59:57) the frame stands within 0.25 s of the moment the corner readout shows
+ *      (`data-cyclical-moment`); Temp/cyclical/mutate-cosmology-drive.cjs puts it two seconds behind and this fails. From
+ *      59:52 no more than 9 lit cells on both (the held point); 0:01 is in the next cycle; the lit cells and their mean
+ *      brightness side by side (the question, not a pass or fail). SANDBOX's keys are pressed in the page (the dev server's
+ *      badge sits over the strip's corner) and its speeds set on Card 1's slider.
  *   3. No page errors.
  *
  * With `--shots` the frames and two strips go to Temp/browse/cosmology (`cosmology-lines.png`, `cosmology-bounce.png`).
@@ -77,9 +82,38 @@ const pass = (what) => {
     await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('pageerror', (error) => {
+      errors.push(String(error));
+      // Said as it comes: a failed step's message alone would hide it (the dev overlay over the strip took a click).
+      console.error(`      page error: ${error && error.stack ? error.stack.split('\n').slice(0, 4).join(' | ') : error}`);
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error') console.error(`      console error: ${message.text().slice(0, 400)}`);
+    });
+    // The sky's thread says the moment each frame is drawn at (sim.ts's driveSeen).
+    page.on('worker', (worker) => {
+      worker.on('console', (message) => {
+        if (message.type() === 'error') console.error(`      sky thread error: ${message.text().slice(0, 400)}`);
+      });
+      worker.evaluate(() => void (globalThis.__debaserDriveSeen = {})).catch(() => {});
+    });
+    /** One of SANDBOX's keys, pressed in the page (the dev server's badge, hidden below, once took a mouse click there). */
+    const press = async (key) => {
+      await page.locator(`[data-sandbox-key="${key}"]`).evaluate((el) => el.click());
+    };
+    /** The sky thread's last frame: its moment, the clock it was given, the camera. */
+    const frameSeen = async () => {
+      for (const worker of page.workers()) {
+        const value = await worker.evaluate(() => globalThis.__debaserDriveSeen?.cyclical ?? null).catch(() => null);
+        if (value !== null) return value;
+      }
+      return null;
+    };
     await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
+    // The dev server's badge sits over the bottom-left of the strip (THE BIG BOUNCE's cell): a scrub's click there hit it and
+    // the clock ran on from where it was. Hidden for the drive; the served site has none.
+    await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
     await page.waitForSelector('[data-cyclical-readout]', { timeout: 60000 });
     await sleep(3000);
 
@@ -119,7 +153,12 @@ const pass = (what) => {
       const b = K.ACT_SPANS[Math.floor(across)];
       return b.from + (b.to - b.from) * (across - Math.floor(across));
     };
-    await page.locator('[data-sandbox-key="pause"]').click();
+    /** Card 1's speed bar (the x keys are gone): ASKED at `times` LIVE, the slider at LIVE's tick and a power of ten past it. */
+    const speedTo = async (times) => {
+      const liveAt = Number(await page.locator('[data-sandbox-pace]').getAttribute('data-live-at'));
+      await page.locator('[data-sandbox-pace]').fill((liveAt + Math.log10(times)).toFixed(4));
+    };
+    await press('pause');
     // A line from the real clock's own turn of act, if one happens to be up: let it go first.
     for (let wait = 0; wait < 140 && (await read()).line !== null; wait += 1) await sleep(100);
     await scrub(0.95);
@@ -132,8 +171,8 @@ const pass = (what) => {
     pass(`scrubbed to ${(at55 * 60).toFixed(2)} minutes: the title names ${now.name}; no line fired by the scrub`);
 
     // 1. x10 from 55:00 round to 18:00 of the next cycle.
-    await page.locator('[data-sandbox-key="x10"]').click();
-    await page.locator('[data-sandbox-key="pause"]').click();
+    await speedTo(10);
+    await press('pause');
     const lines = [];
     const startN = now.n;
     let last = null;
@@ -169,8 +208,8 @@ const pass = (what) => {
     pass(`x10 from 55:00 round to 18:00: the eight lines once each, in order, each with its act in the title; CYCLE ${startN} to ${startN + 1} at THE BIG BOUNCE; a line shown ${(shown / 1000).toFixed(1)} s`);
 
     // 2. The bounce, kit and live, in the cycle the page is in now.
-    await page.locator('[data-sandbox-key="pause"]').click();
-    await page.locator('[data-sandbox-key="x1"]').click();
+    await press('pause');
+    await speedTo(1);
     const n = (await read()).n;
     const grid = await page.evaluate(() => {
       const canvas = document.querySelector('.backdrop-canvas');
@@ -179,10 +218,13 @@ const pass = (what) => {
     });
     const kit = require(path.join(ROOT, 'Temp', 'dark-matter', 'kit.cjs'));
     const MOMENTS = ['58:41', '59:00', '59:20', '59:35', '59:45', '59:52', '59:57', '0:01', '0:05', '0:13'];
-    // The held point at 59:57 on both. At 59:52 the kit (one frame drawn cold) is already one point and the live page (played
-    // in) still a knot of a few hundred cells: the live collapse runs some seconds behind the kit's. Printed above, as the C3
-    // question, not judged here.
-    const HELD = ['59:57'];
+    // The held point from 59:52 (ENDING.point is 0.9972 of the cycle, 59:49.9) on both, live and kit.
+    const HELD = ['59:52', '59:57'];
+    // The collapse: where the readout and the frame are set side by side (C3's lag, 2026-12-13: the live collapse looked some
+    // seconds behind the kit on 12-12's main; measured on 12-13's, the frame's moment is the clock's to the millisecond).
+    const COLLAPSE = ['59:35', '59:45', '59:52', '59:57'];
+    /** The most the frame on the screen may stand from the moment the readout shows, held (seconds). */
+    const OFFSET_S = 0.25;
     const lit = (pixels, w, h, empty) => {
       let count = 0;
       let light = 0;
@@ -198,18 +240,22 @@ const pass = (what) => {
     const unpack = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255];
     const pageGround = grid.ground > 0 ? unpack(grid.ground) : null;
     const kitGround = unpack(kit.ground);
+    const shareOf = (moment) => ((((moment - kit.C.CYCLE_EPOCH) / HOUR) % 1) + 1) % 1;
+    const sec = (share) => `${(share * 3600).toFixed(2)} s`;
     const frames = [];
     for (const label of MOMENTS) {
       const [m, s] = label.split(':').map(Number);
       const asked = (m * 60 + s) / 3600;
       // Played into, not scrubbed onto: held two seconds short, then run at x1 for two seconds and held again, so the page has
       // drawn the frames before it as it would (a paused scrub draws the moment cold: the pinch's falling tails not yet gone).
-      const from = await scrub(Math.max(0, asked - 2 / 3600));
+      // Just past the turn, two seconds short is the cycle before's end (a scrub to the strip's very edge misses it).
+      const short = asked - 2 / 3600;
+      const from = short < 0 ? (await scrub(1 + short)) - 1 : await scrub(short);
       await sleep(800);
       const went = Date.now();
-      await page.locator('[data-sandbox-key="pause"]').click();
+      await press('pause');
       await sleep(2000);
-      await page.locator('[data-sandbox-key="pause"]').click();
+      await press('pause');
       const f = from + (Date.now() - went) / HOUR;
       await sleep(700);
       const file = path.join(SHOTS, `bounce-live-${label.replace(':', '')}.png`);
@@ -222,18 +268,34 @@ const pass = (what) => {
         return [shot.pixels[o], shot.pixels[o + 1], shot.pixels[o + 2]];
       };
       const live = lit(at, grid.w, grid.h, (p) => p[0] + p[1] + p[2] < 24 || near(p, pageGround));
-      const sky = kit.sky({ f, n, w: grid.w, h: grid.h });
+      // The two clocks: the moment the readout shows (CyclicalReadout's `data-cyclical-moment`, the page's own) and the one the
+      // last frame was drawn at (the sky's thread).
+      const readout = Number(await page.locator('[data-cyclical-readout]').getAttribute('data-cyclical-moment'));
+      const seen = await frameSeen();
+      assert.ok(seen !== null && Number.isFinite(readout), `${label}: the readout's moment and the frame's are both read`);
+      const offset = (readout - seen.moment) / 1000;
+      console.log(`      ${label}: the readout at ${sec(shareOf(readout))}, the frame at ${sec(seen.f)} of CYCLE ${seen.n} (${offset >= 0 ? '+' : ''}${offset.toFixed(3)} s apart); the drive's own count ${sec(((f % 1) + 1) % 1)}; cam z ${seen.cam.z.toFixed(3)}`);
+      // The kit at the frame's own moment and cycle.
+      const sky = kit.sky({ f: seen.f, n: seen.n, w: grid.w, h: grid.h });
       sky.draw();
       sky.move(33);
       const pixels = sky.draw();
       const drawn = lit((i) => unpack(pixels[i]), grid.w, grid.h, (p) => p[0] + p[1] + p[2] < 24 || near(p, kitGround));
-      frames.push({ label, f, file, pixels: Uint32Array.from(pixels), live, kit: drawn });
-      console.log(`      ${label} (f ${f.toFixed(5)}): live ${live.count} lit, mean ${live.mean.toFixed(0)}; kit ${drawn.count} lit, mean ${drawn.mean.toFixed(0)}`);
+      frames.push({ label, f: seen.f, n: seen.n, offset, missed: (((((f - shareOf(readout)) % 1) + 1.5) % 1) - 0.5) * 3600, file, pixels: Uint32Array.from(pixels), live, kit: drawn });
+      console.log(`      ${label} (f ${seen.f.toFixed(5)}): live ${live.count} lit, mean ${live.mean.toFixed(0)}; kit ${drawn.count} lit, mean ${drawn.mean.toFixed(0)}`);
     }
+    for (const fr of frames) assert.ok(Math.abs(fr.missed) <= 0.5, `at ${fr.label} the readout is where the drive asked (${fr.missed.toFixed(2)} s off: a scrub that missed runs on from the last)`);
+    pass('each moment where the drive asked, by the readout (within half a second)');
+    for (const fr of frames.filter((x) => COLLAPSE.includes(x.label))) {
+      assert.ok(Math.abs(fr.offset) <= OFFSET_S, `at ${fr.label} the frame on the screen is the readout's moment (${fr.offset.toFixed(3)} s apart; at most ${OFFSET_S})`);
+    }
+    pass(`the collapse, ${COLLAPSE.join(', ')}: the frame within ${OFFSET_S} s of the readout's moment (worst ${Math.max(...frames.filter((x) => COLLAPSE.includes(x.label)).map((x) => Math.abs(x.offset))).toFixed(3)} s)`);
     for (const fr of frames.filter((x) => HELD.includes(x.label))) {
-      assert.ok(fr.live.count <= 9 && fr.kit.count <= 9, `at 59:57 the held point only (${fr.label}: live ${fr.live.count}, kit ${fr.kit.count} lit cells)`);
+      assert.ok(fr.live.count <= 9 && fr.kit.count <= 9, `at ${fr.label} the held point only (live ${fr.live.count}, kit ${fr.kit.count} lit cells)`);
     }
-    pass(`the bounce, ten moments on CYCLE ${n}, kit and live: the held point at 9 cells or fewer on both`);
+    const after = frames.find((x) => x.label === '0:01');
+    assert.ok(after.n === n + 1 && after.f < 0.001, `0:01 is played into across the turn (CYCLE ${after.n} at ${sec(after.f)})`);
+    pass(`the bounce, ten moments across the turn of CYCLE ${n}, kit and live at the frame's moment: the held point at 9 cells or fewer on both from 59:52`);
     assert.deepEqual(errors, [], 'no page errors');
     pass('no page errors');
 

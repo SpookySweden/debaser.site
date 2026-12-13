@@ -1,0 +1,3 @@
+CYCLICAL notes: T1 waits on G1; hand-over 1212k (PAUSE)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

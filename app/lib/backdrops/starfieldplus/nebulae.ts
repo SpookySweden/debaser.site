@@ -26,6 +26,8 @@ export type CloudKind = 'lit' | 'blue' | 'dark';
 
 export type Cloud = {
   readonly kind: CloudKind;
+  /** One the SKY dial adds past 50: the galaxy's own are given the picture's samples first. */
+  readonly extra?: boolean;
   /** Its middle, in the galaxy's units, and its size. */
   readonly x: number;
   readonly y: number;
@@ -83,6 +85,8 @@ export type CloudLook = {
    * `clock`), and the camera's last places (`wake`) stay clear as its own hollow does, filling in. `moving` false (motion off): neither.
    */
   flow?: { wake: Wake; moving: boolean } | null;
+  /** The governor's share of `MOST_SAMPLES` (`skydial.ts` `shedOf`); omit for all. */
+  samples?: number;
 };
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
@@ -541,7 +545,7 @@ const GOES = 0.15;
 const FADE = 0.2;
 const WEAKEST = 0.35;
 const DUST_KEEPS = 0.5;
-const shownNow = { from: null as readonly Cloud[] | null, gas: -1, young: -1, list: [] as readonly Cloud[] };
+const shownNow = { from: null as readonly Cloud[] | null, gas: -1, young: -1, factor: -1, list: [] as readonly Cloud[] };
 /**
  * LIVING SKY part 2: of a galaxy's clouds, those the gas it has left still holds, as strong as it leaves them. `gas` and `young`
  * are the shares of its young gas and young blue gas left, 0 to 1 (`cyclical/field.ts`'s `gasValues`): a lit cloud is there while
@@ -549,23 +553,31 @@ const shownNow = { from: null as readonly Cloud[] | null, gas: -1, young: -1, li
  * strong as its place is now (its strength times the share, never under `WEAKEST`) and fades over the `FADE` of gas before it goes,
  * so none pops. The same list while the shares are the same to a 64th, so the gas already worked out is kept.
  */
-export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number): readonly Cloud[] {
+export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, factor = 1, more?: () => readonly Cloud[]): readonly Cloud[] {
   const g = Math.round(Math.max(0, Math.min(1, gas)) * 64) / 64;
   const y = Math.round(Math.max(0, Math.min(1, young)) * 64) / 64;
-  if (shownNow.from === clouds && shownNow.gas === g && shownNow.young === y) return shownNow.list;
-  if (g >= 1 && y >= 1) return clouds;
+  // The SKY dial (`skydial.ts` `cloudsFactor`): under 1 the last of them go, over 1 the extra ones (`more`) come, each fading at the line.
+  const f = Math.round(Math.max(0, factor) * 64) / 64;
+  if (shownNow.from === clouds && shownNow.gas === g && shownNow.young === y && shownNow.factor === f) return shownNow.list;
+  if (g >= 1 && y >= 1 && f === 1) return clouds;
   const list: Cloud[] = [];
-  for (const cloud of clouds) {
+  const own = clouds.length;
+  const extra = f > 1 && more !== undefined ? more() : [];
+  for (let n = 0; n < own + extra.length; n += 1) {
+    const cloud = n < own ? clouds[n] : extra[n - own];
+    const line = n < own ? f * own - n : (f - 1) * own - (n - own);
+    const dial = Math.max(0, Math.min(1, line));
+    if (dial <= 0) continue;
     const rank = cloud.rank ?? 0;
     const have = cloud.kind === 'blue' ? y : cloud.kind === 'dark' ? (g > 0 ? Math.max(DUST_KEEPS, g) : 0) : g;
     const end = rank * (1 - GOES);
     const fade = have <= 0 ? 0 : cloud.kind === 'dark' || rank <= 0 ? 1 : Math.min(1, (have - end) / (Math.min(1, end + FADE) - end));
     if (fade <= 0) continue;
     const strength = cloud.strength ?? 1;
-    const now = Math.max(Math.min(strength, WEAKEST), strength * have) * fade;
+    const now = Math.max(Math.min(strength, WEAKEST), strength * have) * fade * dial;
     list.push(now === strength ? cloud : { ...cloud, strength: now });
   }
-  Object.assign(shownNow, { from: clouds, gas: g, young: y, list });
+  Object.assign(shownNow, { from: clouds, gas: g, young: y, factor: f, list });
   return list;
 }
 
@@ -623,17 +635,19 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     if (wide < 1.5) continue;
     placed.push({ cloud, right, up, ahead, away, x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1], wide, step: GRID, bend });
   }
-  placed.sort((a, b) => b.wide - a.wide);
+  // The galaxy's own first, so turning the SKY dial up never takes one away; then the biggest.
+  placed.sort((a, b) => Number(a.cloud.extra === true) - Number(b.cloud.extra === true) || b.wide - a.wide);
+  const most = MOST_SAMPLES * (look.samples ?? 1);
   let spent = 0;
   let kept = 0;
   for (const p of placed) {
     const cells = Math.max(0, Math.min(w, p.x1) - Math.max(0, p.x0)) * Math.max(0, Math.min(h, p.y1) - Math.max(0, p.y0));
     // The great ones, and the middling ones once half the time is spoken for, on the broad grid.
-    if (p.wide > COARSE_FROM || (p.wide > COARSE_FROM / 2 && spent + cells / (GRID * GRID) > MOST_SAMPLES / 2)) p.step = GRID * 2;
+    if (p.wide > COARSE_FROM || (p.wide > COARSE_FROM / 2 && spent + cells / (GRID * GRID) > most / 2)) p.step = GRID * 2;
     // (Counted as it is laid: every column and row its span touches, its edges' too.)
     const span = (from: number, to: number, size: number) => Math.max(0, Math.ceil(Math.min(size, to) / p.step) - Math.floor(Math.max(0, from) / p.step) + 1);
     const cost = span(p.x0, p.x1, w) * span(p.y0, p.y1, h);
-    if (spent + cost > MOST_SAMPLES) continue;
+    if (spent + cost > most) continue;
     spent += cost;
     placed[kept] = p;
     kept += 1;

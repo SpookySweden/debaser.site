@@ -119,10 +119,10 @@ for (const file of AWAITING_LUKE) {
 // LIVING SKY 2026-12-11 (the coordinator's word: parts 6 to 8 as pure arithmetic first): heartgas.ts waits for the wiring that
 // follows STARFIELD's flights; its hook-up takes it off (gaslight.ts and gasflow.ts came off: nebulae.ts imports them).
 // OMEGA COSMOLOGY 2026-12-12: cosmology.ts (C1, the acts and the slow clock) came off with C6: sim.ts's hover reads its seeds.
-// GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) waits for its hookup (structure.ts buildSteps calls it); skeleton.ts (M1) came off with M8: words.ts reads it.
-// OMEGA GRAND 2026-12-12: cyclical/deepfield.ts waits for CYCLICAL's one hook-up call in cyclical/sim.ts (Temp/DEEPFIELD/hook.cjs), which takes it off.
+// GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) is hooked up (seats.ts reads it), so it is off this list; skeleton.ts (M1) came off with M8: words.ts reads it.
+// OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
 // GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/deepfield.ts', 'app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/sorts.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/starfieldplus/heartgas.ts']);
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/starfieldplus/heartgas.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);

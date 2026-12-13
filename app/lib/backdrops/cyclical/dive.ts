@@ -18,7 +18,8 @@ import { breathAt, breathList, drawBreath, drawHomeLabel, drawOrbitDots, GROUNDL
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
-import { armsOf, type Kind } from './layout';
+import { armsOf, type Kind, LY_PER_UNIT } from './layout';
+import { quietReadings } from './quiet';
 import { HOME_HEART } from './places';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
@@ -46,7 +47,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -1458,6 +1459,27 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   return line === null ? words : `${words} · ${line}`;
 }
 
+/** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
+const RULER_AU_PER_UNIT = 0.25;
+const AU_PER_LY = 63_241;
+
+/**
+ * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one
+ * number (`depthOf`, 1 the whole cosmos). Inside a galaxy, from its camera: the view's width at what it looks at (the visited
+ * sun, or the galaxy's middle), at the lens's cells per unit; between suns a unit is `LY_PER_UNIT` light-years, once a system
+ * is reached `RULER_AU_PER_UNIT` AU (the galaxy's two scales: the marker steps down as you arrive, until G0's rulers, §17).
+ */
+function rulerReading(state: OmegaState, values: Values): Reading {
+  const galaxy = state.galaxy;
+  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
+  const { camera, visit } = galaxy;
+  const sun = visit === null ? undefined : galaxy.systems[visit.system];
+  const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
+  const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
+  const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / AU_PER_LY : units * LY_PER_UNIT;
+  return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
+}
+
 /** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */
 function scaleReading(state: OmegaState): Reading {
   return { id: 'scale', label: 'SCALE', value: scaleOf(state), most: SCALES.length - 1, quiet: true };
@@ -1482,9 +1504,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const structure = galaxy === null ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy !== null && structure !== undefined) {
     const asked = galaxyValues(state, values).systems;
-    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length));
+    const shown = typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length;
+    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, shown));
+    // SCALE-STRETCH M2: how crowded or quiet the visited sun's place is (`quiet.ts`, the layout's `lonely`), for the same line.
+    out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
-    if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length, scaleOf(state) === 3 ? galaxy.visit : null));
+    if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
@@ -1940,10 +1965,10 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
-    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), ...paceReadings()];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings()];
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     const bars = cosmos.filter((each) => STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
-    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), ...paceReadings()];
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
   },
   card: cardOmega,
   marks: marksOmega,
