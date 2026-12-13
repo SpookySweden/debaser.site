@@ -8,12 +8,15 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
+import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
+import { drawHomeLabel, HOME_READINGS, readHomeAction, type HomeSky } from './home-arrival';
+import { armsOf, type Kind, LY_PER_UNIT } from './layout';
+import { quietReadings } from './quiet';
 import { HOME_HEART } from './places';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
@@ -41,7 +44,7 @@ import { YEAR_S } from '../shared/time-scale';
 import { heightOf, liftsOf, refocus } from './lift';
 import { fromWeb, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState } from './sim';
+import { aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartSeedOf, keyReach, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webInkOf, webOvalOf, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { skyOf, type SkyGalaxy } from './websky';
 import { matterInVault } from './darkmatter';
 import { inVault } from '../starfieldplus/mix';
@@ -154,6 +157,8 @@ export type OmegaState = {
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
   rewind?: Rewind | null;
   liveS?: number;
+  /** HOME ARRIVAL (card 1b): the home the page told (`homeAction`): its world, name and colour; null or unset, none. */
+  home?: HomeSky | null;
   /** CRASH MARKS (X1): which marks show (SMART by default), when they were last worked out (real ms), and what the page was last sent. */
   crashes?: Mode;
   marksAt?: number;
@@ -1095,6 +1100,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
+  // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
+  if (state.home && state.seed === HOME_SEED) drawHomeLabel(pixels, palette, env.w, env.h, homeOnScreen(galaxy, state.home, env), state.home.name, state.home.colour, scaleOf(state));
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
@@ -1302,6 +1309,12 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     actEdit(state, action, values);
     return;
   }
+  // HOME ARRIVAL (card 1b): the page tells the home picked (or none).
+  const home = readHomeAction(action);
+  if (home !== undefined) {
+    state.home = home;
+    return;
+  }
   // SANDBOX's clock and tools are the cosmos's, whatever is in view.
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
@@ -1437,6 +1450,27 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number): string | n
   return `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
 }
 
+/** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
+const RULER_AU_PER_UNIT = 0.25;
+const AU_PER_LY = 63_241;
+
+/**
+ * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one
+ * number (`depthOf`, 1 the whole cosmos). Inside a galaxy, from its camera: the view's width at what it looks at (the visited
+ * sun, or the galaxy's middle), at the lens's cells per unit; between suns a unit is `LY_PER_UNIT` light-years, once a system
+ * is reached `RULER_AU_PER_UNIT` AU (the galaxy's two scales: the marker steps down as you arrive, until G0's rulers, §17).
+ */
+function rulerReading(state: OmegaState, values: Values): Reading {
+  const galaxy = state.galaxy;
+  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
+  const { camera, visit } = galaxy;
+  const sun = visit === null ? undefined : galaxy.systems[visit.system];
+  const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
+  const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
+  const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / AU_PER_LY : units * LY_PER_UNIT;
+  return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
+}
+
 /** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */
 function scaleReading(state: OmegaState): Reading {
   return { id: 'scale', label: 'SCALE', value: scaleOf(state), most: SCALES.length - 1, quiet: true };
@@ -1461,7 +1495,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const structure = galaxy === null ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy !== null && structure !== undefined) {
     const asked = galaxyValues(state, values).systems;
-    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length));
+    const shown = typeof asked === 'number' ? Math.round(asked) : galaxy.systems.length;
+    out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, shown));
+    // SCALE-STRETCH M2: how crowded or quiet the visited sun's place is (`quiet.ts`, the layout's `lonely`), for the same line.
+    out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
+    // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
+    if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
@@ -1473,6 +1512,32 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (time !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: time * HOUR_S * (galaxy?.ease ?? 1), most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
+}
+
+/** HOME ARRIVAL (card 1b): the home planet on the screen (its radius as drawn there), or null when it is not on it. */
+function homeOnScreen(galaxy: StarState, home: HomeSky, env: EngineEnv): { sx: number; sy: number; r: number } | null {
+  const system = galaxy.systems[home.system];
+  const planet = system?.planets[home.planet];
+  if (system === undefined || planet === undefined || planet.gone === true) return null;
+  const k = home.system;
+  placeOnOrbit(planet, simTime(galaxy), homeAt);
+  const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
+  if (where.depth < NEAR_PLANE) return null;
+  return { sx: where.sx, sy: where.sy, r: Math.max(1, (planet.radius * galaxy.camera.focal) / where.depth) };
+}
+const homeAt = { x: 0, y: 0, z: 0 };
+const homeWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** HOME ARRIVAL (card 1b): that HOME is in view, its spiral's arms (`armsOf`; none for another kind), the suns charted, and the world flown to (`visit-system`, `visit-planet`: -1 none). */
+function homeReadings(kind: Kind, suns: number, visit: { system: number; planet: number } | null): Reading[] {
+  const quiet = true as const;
+  return [
+    { id: HOME_READINGS.system, label: 'SYSTEM', value: visit?.system ?? -1, most: Math.max(1, suns), quiet },
+    { id: HOME_READINGS.planet, label: 'PLANET', value: visit?.planet ?? -1, most: 12, quiet },
+    { id: HOME_READINGS.home, label: 'HOME', value: 1, most: 1, quiet },
+    { id: HOME_READINGS.arms, label: 'ARMS', value: kind === 'spiral' ? armsOf(kind, HOME_SEED).arms : 0, most: 6, quiet },
+    { id: HOME_READINGS.suns, label: 'SUNS', value: suns, most: Math.max(1, suns), quiet },
+  ];
 }
 
 /** Push 5: the EDIT card's keys. A row set acts only on the body whose card is open (a word for another is stale). */
@@ -1825,10 +1890,10 @@ export const omegaEngine: Engine<OmegaState> = {
   },
   meters: (state, values, env): Reading[] => {
     const cosmos = cyclicalEngine.meters?.(state.cosmos, values, env) ?? [];
-    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), ...paceReadings()];
+    if (state.galaxy === null || state.rung !== 'galaxy') return [...cosmos, scaleReading(state), rulerReading(state, values), ...paceReadings()];
     // The label's three bars go on inside a galaxy: the cosmos's own, which runs on out there.
     const bars = cosmos.filter((each) => STRIPS.some((strip) => strip.id === each.id)).map((each): Reading => ({ ...each, quiet: true }));
-    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), ...paceReadings()];
+    return [...(starfieldplusEngine.meters?.(state.galaxy, galaxyValues(state, values), env) ?? []), ...bars, ...galaxyReadings(state, values), rulerReading(state, values), ...paceReadings()];
   },
   card: cardOmega,
   marks: marksOmega,

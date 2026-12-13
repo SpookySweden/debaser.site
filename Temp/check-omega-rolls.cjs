@@ -42,6 +42,9 @@ const R = require(path.join(OUT, 'cyclical/road.js'));
 // MAP INTUITIVE N1: HOME's rings, the been-there rings and the edge line are drawn over the web by design, so rule 4 ("the
 // picture is the web's alone") would read them as foreign. They are off here; check-cyclical-map-rings owns them.
 require(path.join(OUT, 'cyclical/map-marks.js')).MAP_MARKS.on = false;
+// OMEGA GRAND part 4: the deep field behind the web reads the web a slice a picture (deepfield.ts readWeb), so rule 4's second
+// drawing of one moment differs from the first by those slices. It is off here; check-omega-deepfield owns it.
+require(path.join(OUT, 'cyclical/deepfield.js')).DEEP.from = Infinity;
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

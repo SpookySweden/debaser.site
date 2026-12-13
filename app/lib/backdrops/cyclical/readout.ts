@@ -169,6 +169,74 @@ export function auWords(au: number): string {
   return `${au < 1 ? au.toFixed(2) : figure(au)} AU`;
 }
 
+/**
+ * SCALE-STRETCH M2 (§9 QUIET): the crowded or quiet part, from the visited sun's `lonely` (`quiet.ts`): ` · 3 SUNS WITHIN n LY`
+ * (the third nearest) where it is crowded, ` · NOTHING WITHIN n LY` (the nearest) where it is quiet, nothing between.
+ */
+/** Up to here a place reads as crowded; from QUIET_FROM it reads as quiet; between, neither (`quiet.ts`'s `lonely`, 0 to 1). */
+export const CROWDED_TO = 1 / 3;
+export const QUIET_FROM = 2 / 3;
+
+export function quietWords(lonely: number | null, nearestLy: number, thirdLy: number | null): string {
+  if (lonely === null) return '';
+  if (lonely <= CROWDED_TO && thirdLy !== null) return ` · 3 SUNS WITHIN ${lyWords(thirdLy)}`;
+  if (lonely >= QUIET_FROM) return ` · NOTHING WITHIN ${lyWords(nearestLy)}`;
+  return '';
+}
+
+/**
+ * SCALE-STRETCH M2, THE RULER (§8): a dotted strip down one edge, a tick per factor of ten from 120,000 LY at the top to 300 M at
+ * the bottom, the family names beside it and a marker where the view's width is ('ruler-ly', dive.ts). Above the top the marker
+ * stays at the top (the cosmos is wider than any galaxy).
+ */
+export const LY_M = 9.4607e15;
+export const RULER = { topLy: 120_000, bottomM: 300 };
+const RULER_TOP = Math.log10(RULER.topLy * LY_M);
+const RULER_BOTTOM = Math.log10(RULER.bottomM);
+/** The families, widest first, each from its least width in metres (GROUND to the bottom). */
+export const RULER_BANDS: readonly { name: string; fromM: number }[] = [
+  { name: 'GALAXY', fromM: 1e19 },
+  { name: 'BETWEEN SUNS', fromM: 1e15 },
+  { name: 'SYSTEM', fromM: 1e10 },
+  { name: 'WORLD AND MOONS', fromM: 1e8 },
+  { name: 'WORLD', fromM: 1e5 },
+  { name: 'GROUND', fromM: 0 },
+];
+
+/** Where a width in metres sits down the ruler: 0 at the top (120,000 LY), 1 at the bottom (300 M), held to the ruler. */
+export function rulerAt(m: number): number {
+  if (!(m > 0)) return 1;
+  return Math.max(0, Math.min(1, (RULER_TOP - Math.log10(m)) / (RULER_TOP - RULER_BOTTOM)));
+}
+
+/** The ticks: one at each power of ten of metres on the ruler, and its two ends. */
+export const RULER_TICKS: readonly number[] = (() => {
+  const out = [0];
+  for (let e = Math.floor(RULER_TOP); e >= Math.ceil(RULER_BOTTOM); e -= 1) out.push(rulerAt(10 ** e));
+  out.push(1);
+  return out;
+})();
+
+/** Where each family's name goes: the middle of its stretch of the ruler. */
+export const RULER_NAMES: readonly { name: string; at: number }[] = RULER_BANDS.map((band, i) => {
+  const top = i === 0 ? 0 : rulerAt(RULER_BANDS[i - 1].fromM);
+  const bottom = band.fromM > 0 ? rulerAt(band.fromM) : 1;
+  return { name: band.name, at: (top + bottom) / 2 };
+});
+
+/** The family a width in metres belongs to. */
+export function rulerBand(m: number): string {
+  return (RULER_BANDS.find((band) => m >= band.fromM) ?? RULER_BANDS[RULER_BANDS.length - 1]).name;
+}
+
+/** The marker from the readings: where it sits and in which family, or null until 'ruler-ly' comes. */
+export function rulerMark(meters: readonly { id: string; value: number }[]): { at: number; band: string; m: number } | null {
+  const ly = meters.find((meter) => meter.id === 'ruler-ly')?.value;
+  if (ly === undefined || !Number.isFinite(ly) || !(ly > 0)) return null;
+  const m = ly * LY_M;
+  return { at: rulerAt(m), band: rulerBand(m), m };
+}
+
 /** The line for the scale in view, or null when a reading it needs has not come. */
 export function whereLine(meters: readonly { id: string; value: number }[]): string | null {
   const of = (id: string): number | null => {
@@ -210,7 +278,7 @@ export function whereLine(meters: readonly { id: string; value: number }[]): str
     }
     if (from === null) return null;
     const next = of('next-ly');
-    return next === null ? from : `${from} · NEXT SUN ${lyWords(next)}`;
+    return next === null ? from : `${from} · NEAREST SUN ${lyWords(next)}${quietWords(of('lonely'), next, of('near3-ly'))}`;
   }
   return null;
 }
