@@ -52,7 +52,7 @@ export const WISPS = {
   gain: 3,
   margin: 0.1,
   fadeSeconds: 1.2,
-  shedSeconds: 0.25,
+  shedSeconds: 0.6,
   /** Samples worked out a picture at the most (one every `step` cells), and the sample step. */
   mostSamples: 14_000,
   step: 2,

@@ -142,6 +142,10 @@ let prev = null, prevSt = null, frames = 0, notch = '';
 const flights = [];
 let flying = 0;
 let started = false;
+let prevVis = null;
+// (The wheel's own change to the zoom, between frames, is not a frame's move: what the frame then does with it is.)
+// (Nor what the action itself sets the zoom drawn to: a jump there is caught by what is drawn, claims 1 to 3.)
+const acted = () => { if (prevVis && s.galaxy?.visit === prevVis.at) Object.assign(prevVis, { zoom: prevVis.at.zoom, shown: prevVis.at.shown }); };
 function watch(n) {
   for (let j = 0; j < n; j += 1) {
     const cur = frame();
@@ -173,9 +177,22 @@ function watch(n) {
       for (const [key, a] of prev) if (!cur.has(key) && a.rad > BIG && inside(a) && popped(a)) breaks.push(`3. ${key} vanished at ${a.rad.toFixed(1)} cells, ${where}`);
     }
     // (A frame where the camera jumped: every break in it is the jump's, a body held at its most drawn size included.)
-    // (A flight's first frame, flown on purpose from the check (as EDIT's FOLLOW does), turns to its body at once: that turn is
-    // not roundSun's, and is printed, not failed, till it is looked at. Every frame after it is held.)
-    if (started) { started = false; known.push(...breaks.map((b) => `start: ${b}`)); breaks.length = 0; }
+    // (A flight's first frame, flown on purpose from the check as EDIT's FOLLOW does, is held as every frame after it (M1: it
+    // turned to its body at once, up to 85 degrees).)
+    if (started) { started = false; for (let i = 0; i < breaks.length; i += 1) breaks[i] = `start: ${breaks[i]}`; }
+    // 5. M1: the zoom drawn never goes past where the wheel set it (in OMEGA one easing, no spring's overshoot).
+    const vis = s.galaxy?.visit ?? null;
+    if (vis && prevVis && vis === prevVis.at && vis.zoom === prevVis.zoom && vis.shown > 0 && prevVis.shown > 0) {
+      const [a, b] = [Math.log(prevVis.shown / vis.zoom), Math.log(vis.shown / vis.zoom)];
+      if (a * b < 0 && Math.abs(b) > 1e-3) breaks.push(`5. the zoom drawn went ${((Math.exp(Math.abs(b)) - 1) * 100).toFixed(1)}% past where the wheel set it, ${notch} frame ${j}`);
+    }
+    // 6. M1: the zoom drawn moves at most 1.2x a frame however hard the wheel is flung (the rest follows on). (Not where the
+    // road or the dive set the zoom afresh from where the camera already is, in the frame: that moves nothing drawn.)
+    if (vis && prevVis && vis === prevVis.at && vis.zoom === prevVis.zoom && vis.shown > 0 && prevVis.shown > 0) {
+      const moved = Math.exp(Math.abs(Math.log(vis.shown / prevVis.shown)));
+      if (moved > 1.2 + 1e-6) breaks.push(`6. the zoom drawn moved ${moved.toFixed(3)}x in one frame, ${notch} frame ${j}`);
+    }
+    prevVis = vis ? { at: vis, zoom: vis.zoom, shown: vis.shown } : null;
     // (A frame in a flight where the camera jumped or snapped round: every break in it is the hop's.)
     if (st?.focal > 1 && (turned > TURN || breaks.some((b) => b.startsWith('2.')))) (KNOWN.hop ? known : fails).push(...breaks);
     else fails.push(...breaks);
@@ -186,8 +203,8 @@ function watch(n) {
   }
 }
 watch(30);
-for (let k = 0; k < 18; k += 1) { notch = `in ${k + 1}`; e.action(s, 'wheel-in', v, env); watch(90); }
-for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out', v, env); watch(90); }
+for (let k = 0; k < 18; k += 1) { notch = `in ${k + 1}`; e.action(s, 'wheel-in', v, env); acted(); watch(90); }
+for (let k = 0; k < 10; k += 1) { notch = `out ${k + 1}`; e.action(s, 'wheel-out', v, env); acted(); watch(90); }
 // Flights to a planet of another system, as from the chart: past suns and planets, the hop roundSun makes (C). The 15 nearest
 // systems with planets, each flown to its end, one after another (before M1 the 2nd, 4th and 11th were all green on main while
 // the 15 turned the view 89 to 97 degrees in a frame on four of them, passing the planet flown to close by, sideways).
@@ -205,6 +222,23 @@ for (let i = 0; i < 15; i += 1) {
   watch(2);
   flown.push(`${k} (${near[i].d.toFixed(0)} off): ${g.visit.arrive >= 1 && flights.length > before ? 'there' : 'NOT THERE'}`);
 }
+// M1: a fling at the last planet flown to (a trackpad or a free-spinning wheel sends many rolls at once): 8 out at once, then 8
+// in. Each roll is 1.25x, so 8 are 6x: eased alone, the first frame moved 1.34x; capped, never more than 1.2x a frame.
+const zoomFrom = g.visit.zoom;
+notch = 'fling out';
+for (let n = 0; n < 8; n += 1) e.action(s, 'wheel-out', v, env);
+acted();
+const flungOut = g.visit.zoom / zoomFrom;
+watch(120);
+notch = 'fling in';
+const pointerWas = env.pointer;
+env.pointer = null;
+for (let n = 0; n < 8; n += 1) e.action(s, 'wheel-in', v, env);
+acted();
+env.pointer = pointerWas;
+watch(120);
+console.log(`  the fling: 8 rolls out at once moved the wheel's zoom ${flungOut.toFixed(2)}x`);
+assert.ok(Math.abs(Math.log(flungOut)) > Math.log(1.5), `the fling out moved the wheel's zoom far enough to prove the cap (${flungOut.toFixed(2)}x)`);
 // (The walk must cross the hand-over both ways, or it proves nothing.)
 const inner = waves.filter((w) => w === 0).length, outer = waves.filter((w) => w > 0 && w < 1).length;
 console.log(`  dot ${DOT} (unlit), ${frames} frames, 18 notches in and 10 out: inside (wave 0) ${inner} frames, in between ${outer}; ${fails.length} breaks of scale`);
