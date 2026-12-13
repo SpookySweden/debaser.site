@@ -8,6 +8,7 @@
  *  3. A cloud that had room keeps it till another is well bigger (two of a size do not take it from each other).
  *  4. A wisp's light on the screen comes up with its own: as its light goes 0 to its most in small steps, what it adds never jumps.
  *  5. More wisps than the samples have room for: every one is still drawn (coarser), none left out for a picture.
+ *  6. The fade as the site draws it (the gas kept a few pictures): no step on the screen over an eighth of the cloud's light.
  */
 'use strict';
 const fs = require('node:fs');
@@ -194,6 +195,41 @@ const lit = () => pixels.reduce((n, p) => n + (p !== 0 && p !== black ? 1 : 0), 
   must(N.WISPS_DREW.wisps === many, `every one of ${many} is drawn (${N.WISPS_DREW.wisps})`);
   must(N.WISPS_DREW.samples < W.WISPS.mostSamples * 2, `and the samples stay near the cap (${N.WISPS_DREW.samples})`);
   console.log(`full: ${N.WISPS_DREW.wisps} drawn, ${N.WISPS_DREW.samples} samples`);
+}
+
+/* ---- 6: the same fade as the site draws it (`keep`: the gas is kept a few pictures and shared over several), on the screen. */
+{
+  const cloud = all[0];
+  const camera = at(cloud, cloud.reach * 3);
+  const light = () => pixels.reduce((n, p) => n + (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255), 0);
+  let clock = 500;
+  const same = [cloud]; // the same list every picture, as the site hands it: a new one is worked out afresh
+  const step = (samples) => {
+    pixels.fill(black);
+    N.drawClouds(pixels, w, h, camera, same, { thick: 1, palette, colours: 'rainbow', ground: black, clock: (clock += 1 / 30), radius: R, endCells: 100, samples, fade: true, keep: true });
+    return light();
+  };
+  let whole = 0;
+  let kept = 0;
+  for (let k = 0; k < 10; k += 1) {
+    whole = step(1);
+    if (N.CLOUDS_DREW.kept) kept += 1;
+  }
+  must(kept > 0, `the gas is reused between pictures here, as on the site (${kept} of 10)`);
+  const empty = black === 0 ? 0 : (black & 255) * pixels.length;
+  for (const [what, samples, end] of [['goes out', 0.001, empty], ['comes back', 1, whole]]) {
+    let last = what === 'goes out' ? whole : empty;
+    let most = 0;
+    let got = last;
+    for (let k = 0; k < 70; k += 1) {
+      got = step(samples);
+      most = Math.max(most, Math.abs(got - last) / (whole - empty));
+      last = got;
+    }
+    must(most < 0.12, `as the site draws it, it ${what} without a step (most ${(most * 100).toFixed(0)}% of its light in one picture)`);
+    must(Math.abs(got - end) <= (whole - empty) * 0.02, `and ${what} all the way (${got} for ${end}, whole ${whole})`);
+    console.log(`kept gas ${what}: most ${(most * 100).toFixed(1)}% in one picture`);
+  }
 }
 
 console.log(fail === 0 ? 'check-omega-nopop: ok' : `check-omega-nopop: ${fail} failed`);

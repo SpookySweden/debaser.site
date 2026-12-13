@@ -449,6 +449,10 @@ const making = { on: false, camera: {} as Camera, w: 0, h: 0, look: {} as CloudL
 let looked = 0;
 let allowed = Infinity;
 let lastSpent = 0;
+/** How much of each cloud the gas last worked out holds (its `show`), and how far a fade may get from it before the gas is worked out again. */
+const LAID_STEP = 0.04;
+let laid = new Map<object, number>();
+let laying = new Map<object, number>();
 /** LIVING SKY part 7: the cloud that streams and keeps the wake (`begin`), and its flow at a sample. */
 let flowing: Cloud | null = null;
 const flowNow = newFlow();
@@ -476,6 +480,7 @@ function begin(camera: Camera, w: number, h: number, clouds: readonly Cloud[], l
     let best = Infinity;
     for (const p of placed) if (p.away - p.cloud.reach < best) [best, flowing] = [p.away - p.cloud.reach, p.cloud];
   }
+  laying = new Map(placed.map((p) => [p.cloud.lobes, p.show]));
   Object.assign(making, { on: true, camera: { ...camera }, w, h, look, clouds, placed: placed.slice(), cloud: 0, row: -1, part, spent: 0, held, far, shows, broad: broad >= 0 });
 }
 
@@ -496,6 +501,7 @@ function goOn(room: number): boolean {
     }
   }
   making.on = false;
+  laid = laying;
   lastSpent = making.spent + looked;
   if (making.broad) layBroad();
   if (look.sun !== undefined && look.sun !== null) layBloom(w, h, camera, look.sun);
@@ -686,7 +692,9 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   const far = out <= look.radius ? 0 : 1 - smooth(0.45, 1, look.radius / out);
   // (Clouds a hole bends round it are moved about as the rest: as the view turns, their light comes from where it did.)
   let moved = look.keep === true && alike(camera, w, h, clouds, look, held) ? movedBy(camera, w, h, clouds) : 'too far';
-  if (moved === 'too far' || (!SHARE.on && last.times >= KEEP.times)) {
+  // (The kept gas holds each cloud as it was when laid: one fading is worked out again, or the fade would go in steps.)
+  const faded = fade && placed.some((p) => Math.abs(p.show - (laid.get(p.cloud.lobes) ?? (p.show < 1 ? 0 : 1))) > LAID_STEP);
+  if (moved === 'too far' || faded || (!SHARE.on && last.times >= KEEP.times)) {
     begin(camera, w, h, clouds, look, held, far);
     goOn(Infinity);
     moved = 'hardly';
