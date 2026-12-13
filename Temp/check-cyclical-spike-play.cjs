@@ -29,7 +29,9 @@ const PLANTS = {
   'lumps-never-end': [PLAY_TS, "(rail.lump.how === 'stays' || rail.lump.end > u)", '(true || rail.lump.end > u)'],
   'rails-differ-between-readers': [PLAY_TS, 'theta: SPIKE_SPREAD * Math.sin(2.4 * i + 0.7)', 'theta: SPIKE_SPREAD * Math.random()'],
   'count-not-from-list': [PLAY_TS, 'const moons = planet.moons.filter((m) => m !== struck);', 'const moons = planet.moons.slice();'],
-  'lumps-not-shed': [PLAY_TS, 'radius: f?.r ?? moon.radius * 0.4', 'radius: moon.radius * 0.4'],
+  'lumps-not-shed': [PLAY_TS, 'm: f?.m ?? 0,', 'm: 0,'],
+  'wreckage-full-size': [PLAY_TS, '  return Math.min(fragment ?? most, most);', '  return fragment ?? moon.radius;'],
+  'wreckage-all-alike': [PLAY_TS, '(0.85 + 0.15 * Math.sin(3.7 * i + 1.1))', '1'],
   'fall-never-closes': [PLAY_TS, "if (how === 'falls') a = mix(rail.a, worldRadius, w);", "if (how === 'falls') a = rail.a;"],
   'merge-jumps': [PLAY_TS, '      phase = mix(phase, p.phase, w);', '      phase = p.phase;'],
   'ring-never-left': [PLAY_TS, "  if (e.ringLeft === true && sp.rails.some((r) => r.lump.how === 'ring' && u >= r.lump.end)) planet.ring = true;", ''],
@@ -154,7 +156,7 @@ function play(systems, e, steps = 1200, t0 = 0) {
   const left = S.spikeShed(e, moon, COMET);
   const rails = S.spikeRails(e, systems[e.system].planets[e.planet], moon, COMET);
   ok(left.fast && left.fragments.length === 12, `S1: the strike is a fast crash with shed's twelve lumps (${left.fast}, ${left.fragments.length})`);
-  ok(rails.every((r, i) => r.radius === left.fragments[i].r && r.m === left.fragments[i].m), 'S1: each lump on a rail is shed\'s fragment, its size and mass to the bit');
+  ok(rails.every((r, i) => r.radius === S.spikePieceR(moon, left.fragments[i].r, i) && r.m === left.fragments[i].m), 'S1: each lump on a rail is shed\'s fragment, its mass to the bit, its size spikePieceR\'s');
   const total = left.remnant.m + left.fragments.reduce((s, f) => s + f.m, 0);
   ok(near(total, S.SPIKE_MOON_M + COMET.m, 1e-12), `S1: the crash keeps its mass to rounding (${total} against ${S.SPIKE_MOON_M + COMET.m})`);
   ok(S.SPIKE_MOON_M < COMET.m && left.remnant.m >= COMET.m * (1 - 1e-12) && total - left.remnant.m <= S.SPIKE_MOON_M * (1 + 1e-12), 'S1: the moon is the lighter, so it is the one that breaks (the lumps are its mass, none of the comet\'s)');
@@ -166,6 +168,9 @@ function play(systems, e, steps = 1200, t0 = 0) {
     return S.spikeRails(x, p, m, COMET).map((r, i, all) => ({ r, i, n: all.length, p, m }));
   }));
   ok(widths.every(({ r, i, n, p, m }) => r.a === S.spikeRailA(p, m, i, n - 1) && r.a >= p.radius * S.SPIKE_CLEAR && r.a <= Math.max(p.radius * S.SPIKE_CLEAR, m.a * S.SPIKE_WIDE[1]) * (1 + 1e-12)), `S1: every rail's width is spikeRailA's, 0.8 to 1.3 of the old moon's and clear of the world (${widths.length} rails)`);
+  // Wreckage reads as pieces of one moon: every lump at most half the struck moon's radius, and not all the same size.
+  const pieces = widths.map(({ r, m }) => r.radius / m.radius);
+  ok(pieces.every((q) => q > 0 && q <= S.SPIKE_PIECE + 1e-12) && Math.max(...pieces) - Math.min(...pieces) > 0.05, `S1: every lump is smaller than the moon it broke from, at most half its radius, and varied (${Math.min(...pieces).toFixed(3)} to ${Math.max(...pieces).toFixed(3)} of it, ${pieces.length} lumps)`);
   ok(rails[rails.length - 1].a > rails[0].a && R0 > 0, `S1: the swarm's rails spread out from the old moon's (${rails[0].a.toFixed(3)} to ${rails[rails.length - 1].a.toFixed(3)})`);
 }
 

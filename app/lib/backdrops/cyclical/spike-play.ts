@@ -36,6 +36,8 @@ export const SPIKE_RING_AT = 1.6;
 export const SPIKE_THROWN = 3;
 /** The struck moon as a body: lighter than the comet that strikes it (so the moon is the one `shed` breaks), heavier than CROWD's WRECK_FROM. */
 export const SPIKE_MOON_M = 0.025;
+/** A lump is drawn at most this share of the struck moon's radius (coordinator-1211, 2026-12-13: wreckage reads as pieces of one moon, not whole moons). */
+export const SPIKE_PIECE = 0.5;
 
 /** How far through its span share `s` is (0 at the strike, 1 at the end; negative before), in a cycle of `minutes`. */
 export const spikeU = (e: FatedEvent, s: number, minutes: number): number => (s - e.at) / Math.max(1e-12, (e.minutes ?? 0) / Math.max(1, minutes));
@@ -72,6 +74,12 @@ export type SpikeRail = { a: number; n: number; theta: number; radius: number; m
  * moons' places (SCALE-STRETCH card 9) replace this when they land (coordinator-1211, 2026-12-13: "build on today's moonsOut
  * spacing behind one function").
  */
+/** Lump `i`'s size: shed's fragment, never more than SPIKE_PIECE of the struck moon's, each piece a little smaller or larger (0.7 to 1 of that). */
+export function spikePieceR(moon: Pick<Moon, 'radius'>, fragment: number | undefined, i: number): number {
+  const most = moon.radius * SPIKE_PIECE * (0.85 + 0.15 * Math.sin(3.7 * i + 1.1));
+  return Math.min(fragment ?? most, most);
+}
+
 export function spikeRailA(planet: Pick<Planet, 'radius'>, moon: Pick<Moon, 'a'>, i: number, most: number): number {
   return Math.max(planet.radius * SPIKE_CLEAR, moon.a * (SPIKE_WIDE[0] + ((SPIKE_WIDE[1] - SPIKE_WIDE[0]) * i) / Math.max(1, most)));
 }
@@ -83,7 +91,7 @@ export function spikeRails(e: FatedEvent, planet: Pick<Planet, 'radius'>, moon: 
   const most = Math.max(1, lumps.length - 1);
   return lumps.map((lump, i) => {
     const f = frags[Math.min(i, frags.length - 1)];
-    return { a: spikeRailA(planet, moon, i, most), n: moon.n, theta: SPIKE_SPREAD * Math.sin(2.4 * i + 0.7), radius: f?.r ?? moon.radius * 0.4, m: f?.m ?? 0, tone: moon.tone, lump };
+    return { a: spikeRailA(planet, moon, i, most), n: moon.n, theta: SPIKE_SPREAD * Math.sin(2.4 * i + 0.7), radius: spikePieceR(moon, f?.r, i), m: f?.m ?? 0, tone: moon.tone, lump };
   });
 }
 
