@@ -357,16 +357,35 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     RAW[2] = g3;
     const land = w.hasSea ? smooth(0, 0.015, h) : 1;
     if (land <= 0) return h;
-    fCoarse(w, x, y, z, footprint, D * CALM);
+    // (The plate's edge at THIS point, which biome.ts reads for lava: every read below would leave another point's.)
+    const edge = OUT[4];
+    const meeting = OUT[5];
+    // Speed (same numbers): a tile sampled this coarse reads nothing finer for its calm slope, so the first read serves.
+    if (footprint >= D * CALM * 0.6) {
+      F_COARSE[0] = h;
+      F_COARSE[1] = g1;
+      F_COARSE[2] = g2;
+      F_COARSE[3] = g3;
+    } else fCoarse(w, x, y, z, footprint, D * CALM);
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
     const t = tS > tH ? tS : tH;
-    fFacet(w, x, y, z, footprint, FACET_D);
-    fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);
+    if (t > 0) {
+      fFacet(w, x, y, z, footprint, FACET_D);
+      fDetail(w, x, y, z, h + (F_FACET[0] - h) * t, F_COARSE[1] + (F_FACET[1] - F_COARSE[1]) * t, F_COARSE[2] + (F_FACET[2] - F_COARSE[2]) * t, F_COARSE[3] + (F_FACET[3] - F_COARSE[3]) * t, t, footprint);
+    } else {
+      // (Gentle low ground: no plane shows on it.)
+      DT_OUT[0] = h;
+      DT_OUT[1] = F_COARSE[1];
+      DT_OUT[2] = F_COARSE[2];
+      DT_OUT[3] = F_COARSE[3];
+    }
     fBrushes(w, x, y, z, DT_OUT[0], DT_OUT[1], DT_OUT[2], DT_OUT[3], footprint);
     const out = h + (B_OUT[0] - h) * land;
     OUT[0] = out;
+    OUT[4] = edge;
+    OUT[5] = meeting;
     if (withSlope) {
       OUT[1] = g1 + (B_OUT[1] - g1) * land;
       OUT[2] = g2 + (B_OUT[2] - g2) * land;
