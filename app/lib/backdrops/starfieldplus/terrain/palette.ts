@@ -170,9 +170,13 @@ export function huedPaletteOf(w: World, palette: Palette, inks: Inks): Uint32Arr
   const H = hueOf(w);
   const a = paletteOf(w, palette, inks, LAND_COLOURS.mode);
   let inksH = inks;
+  const dyes = () => Object.values(palette).filter((c): c is number => typeof c === 'number');
   if (H.look === 'graded') {
-    const dyes = Object.values(palette).filter((c): c is number => typeof c === 'number');
-    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world], dyes, H.loud) };
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world], dyes(), H.loud) };
+  } else if (H.look === 'fully' && w.hasSea) {
+    // A fully hued world with seas keeps its land 60° or more from the sea's hue too (coordinator-1211, 12-13: a blue world
+    // with blue seas read the same as a natural one): its own ink if that is far enough, else the sun's, else the nearest dye.
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.world, inks.sun], dyes(), 0) };
   }
   const b = paletteOf(w, palette, inksH, 'world');
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
