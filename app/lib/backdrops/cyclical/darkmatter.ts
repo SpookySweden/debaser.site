@@ -696,21 +696,147 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
  * once each of the field's moments (a twelfth of it a frame), over the whole universe at its widest size, and drawn by looking up.
  * `x`, `y`: its cells; `ink`: which of the inks; `luck`: its place in the fading as you come in; `on`: which one is on each cell; `cell`: which of the screen's cells each is on, seen as `seenAs` (-1: none).
  */
-type Laid = { bucket: number; n: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array; seenAs: string; cell: Int32Array };
+type Laid = { pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; on: Int32Array; seenAs: string; cell: Int32Array };
 /** `next`: the one being made, or the one before, which `shown` takes the place of from the moment `from`. */
-type Threads = { at: number; from: number; wide: number; tall: number; shown: Laid; next: Laid; making: Generator<void, void> | null };
+type Threads = { at: number; from: number; wide: number; tall: number; shown: Laid; next: Laid; snap: Field; making: Generator<void, void> | null };
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
-const newLaid = (): Laid => ({ bucket: -1, n: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, wide: 0, tall: 0, shown: newLaid(), next: newLaid(), making: null });
+const newLaid = (): Laid => ({ pair: null, taken: null, bucket: -1, n: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), on: new Int32Array(0), seenAs: '', cell: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, wide: 0, tall: 0, shown: newLaid(), next: newLaid(), snap: newField(), making: null });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
+
+/** A field's own copy (the one being laid from is not the live one: see `drawThreads`). */
+function copyField(to: Field, from: Field): void {
+  to.bucket = from.bucket;
+  to.ridge.set(from.ridge);
+  to.gx.set(from.gx);
+  to.gy.set(from.gy);
+  to.c2.set(from.c2);
+  to.s2.set(from.s2);
+  to.outside = from.outside;
+  to.was = null;
+  to.since = from.since;
+}
+
+/**
+ * Which of the older set's cells each of the newer set's is the same speck as (-1: none): the nearest cell of the same dye, in
+ * widening rounds (10, 30, 60 cells), each older cell taken once. So a set slides into the next rather than swapping.
+ */
+function pairLaid(now: Laid, was: Laid, wide: number, tall: number): void {
+  now.pair = null;
+  now.taken = null;
+  if (was.bucket < 0 || was.n === 0 || now.n === 0) return;
+  const pair = new Int32Array(now.n).fill(-1);
+  const taken = new Uint8Array(was.n);
+  let left = now.n;
+  for (const G of [6, 18, 54]) {
+    const gw = Math.ceil(wide / G);
+    const gh = Math.ceil(tall / G);
+    const start = new Int32Array(gw * gh + 1);
+    const cellOf = (x: number, y: number): number => Math.min(gh - 1, Math.floor(y / G)) * gw + Math.min(gw - 1, Math.floor(x / G));
+    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) start[cellOf(was.x[j], was.y[j]) + 1] += 1;
+    for (let c = 0; c < gw * gh; c += 1) start[c + 1] += start[c];
+    const fill = start.slice(0, gw * gh);
+    const order = new Int32Array(start[gw * gh]);
+    for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) order[fill[cellOf(was.x[j], was.y[j])]++] = j;
+    for (let i = 0; i < now.n; i += 1) {
+      if (pair[i] >= 0) continue;
+      const gx = Math.min(gw - 1, Math.floor(now.x[i] / G));
+      const gy = Math.min(gh - 1, Math.floor(now.y[i] / G));
+      const dye = Math.floor(now.ink[i] / TONES);
+      let best = -1;
+      let near = G * G + 1;
+      for (let oy = -1; oy <= 1; oy += 1) {
+        const cy = (gy + oy + gh) % gh;
+        for (let ox = -1; ox <= 1; ox += 1) {
+          const c = cy * gw + ((gx + ox + gw) % gw);
+          for (let q = start[c]; q < start[c + 1]; q += 1) {
+            const j = order[q];
+            if (taken[j] === 1 || Math.floor(was.ink[j] / TONES) !== dye) continue;
+            let dx = now.x[i] - was.x[j];
+            let dy = now.y[i] - was.y[j];
+            if (dx > wide / 2) dx -= wide;
+            else if (dx < -wide / 2) dx += wide;
+            if (dy > tall / 2) dy -= tall;
+            else if (dy < -tall / 2) dy += tall;
+            const d = dx * dx + dy * dy;
+            if (d < near) {
+              near = d;
+              best = j;
+            }
+          }
+        }
+      }
+      if (best >= 0) {
+        pair[i] = best;
+        taken[best] = 1;
+        left -= 1;
+      }
+    }
+    if (left * 50 < now.n) break;
+  }
+  now.pair = pair;
+  now.taken = taken;
+}
+
+/** Every speck slid by `e` (0 to 1) of the way from where it was to where it is; the ones with no twin come in and go out by their luck. */
+function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number, tall: number, pixels: Uint32Array, w: number, h: number, view: DarkView, inks: Inks, light: number): void {
+  const by = view.s / view.z === wide ? view.z : view.ws / wide;
+  const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
+  const ox = Math.floor(fold(view.ox, view.ws));
+  const oy = Math.floor(fold(view.oy, view.hs));
+  const kept = light < FADES ? Math.floor(((light - LEAST) / (FADES - LEAST)) * 256) : 256;
+  const cut = Math.floor(e * 256);
+  const put = (X: number, Y: number, ink: number, key: number): void => {
+    let cx = Math.floor((X + 0.5) * by) - ox;
+    if (cx < 0) cx += ws;
+    let cy = Math.floor((Y + 0.5) * by) - oy;
+    if (cy < 0) cy += hs;
+    if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1) return;
+    const i = cy * w + cx;
+    if (pixels[i] !== 0) return;
+    if (kept < 256 && Math.imul(key + 1, 0x85ebca6b) >>> 24 >= kept) return;
+    if ((pixels[i - 1] !== 0 && mark[i - 1] === 0) || (pixels[i + 1] !== 0 && mark[i + 1] === 0) || (pixels[i - w] !== 0 && mark[i - w] === 0) || (pixels[i + w] !== 0 && mark[i + w] === 0)) return;
+    if (clearOf > 1 && crowded(pixels, w, h, i % w, Math.floor(i / w))) return;
+    const tone = ink % TONES;
+    pixels[i] = inks.far[ink - tone + Math.floor(tone * light)];
+    mark[i] = 1;
+    DREW.specks += 1;
+  };
+  const pair = now.pair as Int32Array;
+  for (let i = 0; i < now.n; i += 1) {
+    const luck = now.luck[i];
+    if (luck >= share) continue;
+    const j = pair[i];
+    let X = now.x[i];
+    let Y = now.y[i];
+    if (j >= 0) {
+      let dx = X - was.x[j];
+      let dy = Y - was.y[j];
+      if (dx > wide / 2) dx -= wide;
+      else if (dx < -wide / 2) dx += wide;
+      if (dy > tall / 2) dy -= tall;
+      else if (dy < -tall / 2) dy += tall;
+      X = fold(was.x[j] + dx * e, wide);
+      Y = fold(was.y[j] + dy * e, tall);
+    } else if (luck >= cut) continue;
+    put(X, Y, now.ink[i], i);
+  }
+  const taken = now.taken as Uint8Array;
+  for (let j = 0; j < was.n; j += 1) {
+    if (taken[j] === 1 || was.luck[j] < cut || was.luck[j] >= share) continue;
+    put(was.x[j], was.y[j], was.ink[j], j);
+  }
+}
 
 function* layThreads(out: Laid, field: Field, wide: number, tall: number): Generator<void, void> {
   const most = wide * tall;
   if (out.on.length !== most) Object.assign(out, { x: new Int16Array(most), y: new Int16Array(most), ink: new Uint8Array(most), luck: new Uint8Array(most), on: new Int32Array(most), cell: new Int32Array(most) });
   out.on.fill(0);
   out.n = 0;
+  out.pair = null;
+  out.taken = null;
   out.seenAs = '';
   out.bucket = field.bucket;
   const { on } = out;
@@ -792,14 +918,25 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   if (fresh) Object.assign(own, { wide, tall, from: -1, making: null, shown: newLaid(), next: newLaid() });
   if (own.at !== f || fresh) {
     own.at = f;
-    if (own.making === null && own.shown.bucket !== field.bucket && turned(own.from, f) === 256) own.making = layThreads(own.next, field, wide, tall);
+    if (own.making === null && own.shown.bucket !== field.bucket && turned(own.from, f) === 256) {
+      // From a copy: the live field is rebuilt from its next moment while this is still being laid (a twelfth a frame), into the buffer being read.
+      copyField(own.snap, field);
+      own.making = layThreads(own.next, own.snap, wide, tall);
+    }
     // At once the first time; then a twelfth a frame.
     while (own.making !== null) {
-      if (own.making.next().done === true) [own.shown, own.next, own.making, own.from] = [own.next, own.shown, null, own.shown.bucket < 0 ? -1 : f];
+      if (own.making.next().done === true) {
+        [own.shown, own.next, own.making, own.from] = [own.next, own.shown, null, own.shown.bucket < 0 ? -1 : f];
+        pairLaid(own.shown, own.next, wide, tall);
+      }
       if (own.shown.bucket >= 0) break;
     }
   }
   const part = turned(own.from, f);
+  if (own.shown.pair !== null && own.next.bucket >= 0 && part < 256) {
+    drawTween(own.shown, own.next, part / 256, share, wide, tall, pixels, w, h, view, inks, light);
+    return;
+  }
   if (own.making === null && part < 256) drawLaid(own.next, part, share, wide, pixels, w, h, view, inks, light);
   drawLaid(own.shown, 0, Math.min(share, part), wide, pixels, w, h, view, inks, light);
 }
