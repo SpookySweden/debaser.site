@@ -101,7 +101,7 @@ const tally = {};
 for (const stage of ['young', 'burning', 'fading']) {
   for (const kind of ['dwarf', 'spiral', 'giant']) {
     let count = 0;
-    const kinds = { comet: 0, ring: 0, fall: 0 };
+    const kinds = { comet: 0, ring: 0, fall: 0, pass: 0, caught: 0, spike: 0 };
     let mostFalls = 0;
     for (let g = 0; g < 300; g += 1) {
       const list = F.fatedOf(1000 + g * 7919, g % 9, kind, systemsOf(g, kind), STAGE_FATE[stage]);
@@ -119,6 +119,9 @@ for (const stage of ['young', 'burning', 'fading']) {
     ok(Math.abs(mean / want - 1) <= 0.03, `2: ${stage} ${kind}: ${mean.toFixed(2)} a cycle, wanted ${want} within 3 points`);
     ok(mostFalls <= F.FALLS_MOST, `2: ${stage} ${kind}: at most ${F.FALLS_MOST} falls a galaxy (${mostFalls})`);
     const [comet, ring] = F.MIX[stage];
+    // (V4a/V4c: the brief ones that are on take old slots; the mix is the old kinds' among the rest.)
+    const brief = kinds.pass + kinds.caught + kinds.spike;
+    count -= brief;
     ok(Math.abs(kinds.comet / count - comet / 100) <= 0.03, `2: ${stage} ${kind}: comets ${(100 * kinds.comet / count).toFixed(1)}%, wanted ${comet}`);
     if (stage !== 'fading') ok(Math.abs(kinds.ring / count - ring / 100) <= 0.03, `2: ${stage} ${kind}: rings ${(100 * kinds.ring / count).toFixed(1)}%, wanted ${ring}`);
     else ok(kinds.fall > 0 && kinds.fall / count <= 0.2 + 0.03, `2: fading ${kind}: falls happen, rarely (${(100 * kinds.fall / count).toFixed(1)}%)`);
@@ -213,7 +216,8 @@ for (const stage of ['young', 'burning', 'fading']) {
     const sys = systemsOf(g, 'giant');
     const list = F.fatedOf(77 + g, 4, 'giant', sys, STAGE_FATE.fading);
     for (const e of list) {
-      if (e.kind === 'comet') continue;
+      // (The brief ones sink no body: a SPIKE is played by spike-play.ts, check-cyclical-spike-play.)
+      if (e.kind === 'comet' || e.kind === 'spike' || e.kind === 'pass' || e.kind === 'caught') continue;
       const eps = 1e-7;
       const [before, after] = [F.fatedState(list, e.at - eps, minutes), F.fatedState(list, e.at + eps, minutes)];
       const changed = [];
