@@ -7,7 +7,7 @@ import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, h
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
-import { BLAZING, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, type HoleInks, type HoleLook } from './hole-look';
+import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
@@ -1902,9 +1902,14 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const reach = r + ringOf(r);
     for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
     const look = looks.get(k);
-    if (look !== undefined) {
-      const ink = holeInksOf(state, look, bright, floor);
-      for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (JET_LONGEST + 1), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * JET_LONGEST + r, free)) drawHoleLight(pixels, w, h, cx, cy, r, look, ink, cycle.holes[k].id, rails.f * JET_TURNS);
+    // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
+    const bubble = bubbleOf(cycle, k, rails.t, rails.f);
+    if (look !== undefined || bubble !== null) {
+      const ink = holeInksOf(state, look ?? QUIET_LOOK, bright, floor);
+      for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, r * (BUBBLE_LONGEST * 1.25 + 3), free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, r * (BUBBLE_LONGEST * 1.25 + 3), free)) {
+        if (bubble !== null) drawBubbles(pixels, w, h, cx, cy, r, bubble, ink, state.gooLut);
+        if (look !== undefined) drawHoleLight(pixels, w, h, cx, cy, r, look, ink, cycle.holes[k].id, rails.f * JET_TURNS);
+      }
     }
   }
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
