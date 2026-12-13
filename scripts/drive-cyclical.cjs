@@ -312,6 +312,8 @@ async function browserDrive(base) {
         await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
         await page.evaluate(() => document.documentElement.removeAttribute('data-sandbox'));
       };
+      // (The readout draws once the engine's first readings come: wait for it, as a person would see it a moment after the page.)
+      await page.locator('[data-cyclical-ruler]').waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});
       rulers.push(['cosmos', await ruler()]);
       // The = key, not +: Playwright reads a lone '+' as the joint of a key chord and presses nothing.
       for (let n = 0; n < 14; n += 1) {
