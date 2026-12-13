@@ -36,10 +36,14 @@ const bare = (file) => fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g
 assert.ok(!/Math\.random|performance\.now|Date\.now|new Date\(|setTimeout|setInterval|requestAnimationFrame/.test(bare(SRC)), 'mark-go.ts reads no clock, starts no timer and draws no random');
 
 const M = load(SRC, REAL_DIR);
-const { MARKGO, markOf, planLeg, poseAt, rollT, engage } = M;
-const TURN = (2.4 * Math.PI) / 180;
-const RATE = 1.2;
+const { MARKGO, markOf, planLeg, poseAt, rollT, stepT, engage } = M;
+const TURN = (2.4 * Math.PI) / 180; // what one FRAME may turn
+const TURN_ROLL = TURN * 15; // what one ROLL may turn (15 frames' worth, 36 degrees)
+const RATE = 1.2; // what one FRAME may bring a body nearer on screen
 const EPS = 1e-9;
+const ROLLS_IN = 8;
+const MAX_ROLLS = 18; // CYCLICAL 2026-12-13: a 150-unit hop in at most 18 rolls, turn included
+const MIN_ROLLS = 9; // and no hop jumps in one roll: the document's 9 to 18
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -85,20 +89,21 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
     const cam = deepFreeze(camera((rand() - 0.5) * 50, (rand() - 0.5) * 50, (rand() - 0.5) * 50, [rand() - 0.5, rand() - 0.5, rand() - 0.5]));
     const target = deepFreeze({ x: cam.x + (rand() - 0.5) * 3e8, y: cam.y + (rand() - 0.5) * 3e8, z: cam.z + (rand() - 0.5) * 3e8 });
     const leg = planLeg(cam, target);
-    assert.ok(leg.rolls > 31, `leg ${n} is long enough to roll 30 along (${leg.rolls})`);
+    // (A leg is 9 to 17 rolls now, so the walk is 8 rolls, not 30: the whole way in from one end to near the other.)
+    assert.ok(leg.rolls >= ROLLS_IN + 1, `leg ${n} is long enough to roll ${ROLLS_IN} along (${leg.rolls})`);
     let t = 0;
     const way = [poseAt(leg, t)];
-    for (let k = 0; k < 30; k += 1) {
+    for (let k = 0; k < ROLLS_IN; k += 1) {
       const next = rollT(leg, t, 1);
       assert.ok(next > t, 'rolling in raises t');
       t = next;
       way.push(poseAt(leg, t));
     }
-    for (let k = 29; k >= 0; k -= 1) {
+    for (let k = ROLLS_IN - 1; k >= 0; k -= 1) {
       const next = rollT(leg, t, -1);
       assert.ok(next < t, 'rolling out lowers t');
       t = next;
-      samePose(poseAt(leg, t), way[k], EPS, `leg ${n} out roll ${30 - k}`);
+      samePose(poseAt(leg, t), way[k], EPS, `leg ${n} out roll ${ROLLS_IN - k}`);
     }
     assert.equal(t, 0, 'back at t 0');
     samePose(poseAt(leg, 0), cam, EPS, `leg ${n} gives the camera back`);
@@ -124,20 +129,26 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
       bodies.push({ x: cam.x + d[0] * far, y: cam.y + d[1] * far, z: cam.z + d[2] * far });
     }
     bodies.push(target);
-    const steps = Math.ceil(leg.rolls) + 1;
-    let before = poseAt(leg, 0);
-    for (let k = 1; k <= steps; k += 1) {
-      const t = Math.min(leg.rolls, k);
-      const after = poseAt(leg, t);
-      assert.ok(poseFinite(after), `pair ${n}: pose finite`);
-      assert.ok(angleBetween(fwd(before), fwd(after)) <= TURN + EPS, `pair ${n} step ${k}: turned ${(angleBetween(fwd(before), fwd(after)) * 180) / Math.PI} degrees in a roll, past 2.4`);
-      for (const body of bodies) {
-        const ratio = dist(before, body) / dist(after, body);
-        assert.ok(ratio <= RATE + EPS, `pair ${n} step ${k}: a body came ${ratio}x nearer on screen in one roll, past 1.2`);
+    // Per FRAME: the wheel is flung to the end at once, then back to the start at once; t eases a frame at a time (60 fps).
+    for (const goal of [leg.rolls, 0]) {
+      let t = goal === 0 ? leg.rolls : 0;
+      let before = poseAt(leg, t);
+      for (let k = 1; k < 100000 && t !== goal; k += 1) {
+        const next = stepT(leg, t, goal);
+        assert.ok(goal > t ? next > t && next <= goal : next < t && next >= goal, `pair ${n} frame ${k}: t moves toward the goal and not past it`);
+        t = next;
+        const after = poseAt(leg, t);
+        assert.ok(poseFinite(after), `pair ${n}: pose finite`);
+        assert.ok(angleBetween(fwd(before), fwd(after)) <= TURN + EPS, `pair ${n} frame ${k}: turned ${(angleBetween(fwd(before), fwd(after)) * 180) / Math.PI} degrees in a frame, past 2.4`);
+        for (const body of bodies) {
+          const ratio = dist(before, body) / dist(after, body);
+          assert.ok(ratio <= RATE + EPS && ratio >= 1 / (RATE + EPS), `pair ${n} frame ${k}: a body changed ${ratio}x on screen in one frame, past 1.2`);
+        }
+        // Orthonormal frame.
+        assert.ok(Math.abs(Math.hypot(after.fx, after.fy, after.fz) - 1) < 1e-9 && Math.abs(dot(fwd(after), [after.rx, after.ry, after.rz])) < 1e-9, `pair ${n}: frame stays a frame`);
+        before = after;
       }
-      // Orthonormal frame.
-      assert.ok(Math.abs(Math.hypot(after.fx, after.fy, after.fz) - 1) < 1e-9 && Math.abs(dot(fwd(after), [after.rx, after.ry, after.rz])) < 1e-9, `pair ${n}: frame stays a frame`);
-      before = after;
+      assert.equal(t, goal, `pair ${n}: the easing reaches the goal`);
     }
   }
 }
@@ -152,7 +163,7 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
     const line = norm([target.x - cam.x, target.y - cam.y, target.z - cam.z]);
     const wanted = angleBetween(fwd(cam), line);
     assert.ok(leg.angle <= Math.PI + EPS && Math.abs(leg.angle - wanted) < 1e-7, `pair ${n}: the short way round (${leg.angle} vs ${wanted})`);
-    assert.equal(leg.turnRolls, Math.ceil(wanted / TURN - 1e-9), `pair ${n}: the turn takes as many rolls as the cap asks, no more`);
+    assert.equal(leg.turnRolls, Math.ceil(wanted / TURN_ROLL - 1e-9), `pair ${n}: the turn takes as many rolls as the cap asks, no more`);
     for (let t = 0; t <= leg.turnRolls; t += 0.5) {
       const p = poseAt(leg, t);
       assert.ok(p.x === cam.x && p.y === cam.y && p.z === cam.z, `pair ${n}: no forward motion while turning (t ${t})`);
@@ -211,7 +222,7 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
     const goes = engage(cam, target, 1280, 720);
     assert.ok(poseFinite(goes.pose), `${name}: engage pose`);
     if (name === 'behind') {
-      assert.ok(Math.abs(leg.angle - Math.PI) < 1e-9 && leg.turnRolls === Math.ceil(Math.PI / TURN - 1e-9), 'behind: a half turn');
+      assert.ok(Math.abs(leg.angle - Math.PI) < 1e-9 && leg.turnRolls === Math.ceil(Math.PI / TURN_ROLL - 1e-9), 'behind: a half turn');
       assert.equal(mark.shown, false, 'behind: no bracket on the sky');
       assert.ok(dot(fwd(poseAt(leg, leg.turnRolls)), [0, 0, -1]) > 1 - 1e-9, 'behind: the turn finishes looking at it');
     }
@@ -239,7 +250,7 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
   const click = engage(cam, target, 1280, 720);
   assert.equal(click.t, 0, 'a click leaves t at 0');
   samePose(click.pose, cam, 0, 'a click does not move the camera');
-  for (const t of [0, 3.5, 40, click.leg.rolls]) assert.equal(rollT(click.leg, t, 0), t, `no roll, no change (t ${t})`);
+  for (const t of [0, 3.5, 12, click.leg.rolls]) assert.equal(rollT(click.leg, t, 0), t, `no roll, no change (t ${t})`);
   assert.equal(rollT(click.leg, 5, 1), 6, 'one roll in is one along');
   assert.equal(rollT(click.leg, 5, -2), 3, 'two rolls out are two back');
   assert.equal(rollT(click.leg, 0, -4), 0, 'the start holds');
@@ -250,4 +261,70 @@ const angleBetween = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b))
   samePose(poseAt(click.leg, 10), a, 0, 'asking again gives the same');
 }
 
-console.log('check-cyclical-markgo: 5 claims held (in/out to 1e-9, caps over 200 pairs, turn before go, no NaN, nothing flies)');
+// 6. Rolls for a hop: at most 18 (turn included), at least 9 (nothing jumps in one roll), whatever the angle to turn.
+const report = [];
+{
+  const hops = [10, 50, 150, 500];
+  for (const units of hops) {
+    const row = [];
+    for (const deg of [0, 45, 90, 135, 180]) {
+      const a = (deg * Math.PI) / 180;
+      const cam = camera(0, 0, 0, [0, 0, 1]);
+      const target = { x: Math.sin(a) * units, y: 0, z: Math.cos(a) * units };
+      const leg = planLeg(cam, target);
+      assert.ok(leg.rolls <= MAX_ROLLS, `a ${units}-unit hop ${deg} degrees round takes ${leg.rolls} rolls, past ${MAX_ROLLS}`);
+      assert.ok(leg.rolls >= MIN_ROLLS, `a ${units}-unit hop ${deg} degrees round takes ${leg.rolls} rolls, under ${MIN_ROLLS}`);
+      assert.ok(leg.goRolls >= MIN_ROLLS, `the go of a ${units}-unit hop is ${leg.goRolls} rolls, under ${MIN_ROLLS}`);
+      row.push(`${deg}deg ${leg.rolls}`);
+    }
+    report.push(`${units} units: ${row.join(', ')}`);
+  }
+  // A longer way never takes fewer rolls; a hop inside the stand-off has no go.
+  const near = [3, 10, 50, 150, 500, 1100, 3e8].map((u) => planLeg(camera(0, 0, 0, [0, 0, 1]), { x: 0, y: 0, z: u }).rolls);
+  for (let i = 1; i < near.length; i += 1) assert.ok(near[i] >= near[i - 1], `rolls never fall as the hop grows (${near.join(', ')})`);
+}
+
+// 7. Per FRAME at 60 fps: t eased toward a rolled value (any mix of ins and outs, stopping part way) never passes either cap.
+{
+  const rand = rng(404);
+  let frames = 0;
+  for (const units of [10, 50, 150, 500]) {
+    for (const deg of [0, 90, 180]) {
+      const a = (deg * Math.PI) / 180;
+      const cam = camera(0, 0, 0, [0, 0, 1]);
+      const target = { x: Math.sin(a) * units, y: 0, z: Math.cos(a) * units };
+      const leg = planLeg(cam, target);
+      const bodies = [target, { x: 0, y: 0, z: units * 1.5 }, { x: units, y: 2 * units, z: -units }];
+      let t = 0;
+      let before = poseAt(leg, t);
+      for (let roll = 0; roll < 12; roll += 1) {
+        const goal = rollT(leg, t, Math.round((rand() - 0.4) * 10)); // ins and outs, a roll at a time or a fling
+        for (let k = 0; k < 20000 && t !== goal; k += 1) {
+          const next = stepT(leg, t, goal);
+          assert.ok(Math.abs(next - goal) < Math.abs(t - goal), 'a frame always gets nearer to the goal');
+          t = next;
+          const after = poseAt(leg, t);
+          frames += 1;
+          assert.ok(angleBetween(fwd(before), fwd(after)) <= TURN + EPS, `${units} units ${deg} deg: a frame turned past 2.4`);
+          for (const body of bodies) {
+            const ratio = dist(before, body) / dist(after, body);
+            assert.ok(ratio <= RATE + EPS && ratio >= 1 / (RATE + EPS), `${units} units ${deg} deg: a body changed ${ratio}x in one frame, past 1.2`);
+          }
+          before = after;
+        }
+        assert.equal(t, goal, 'the easing arrives');
+      }
+      // One roll is a few frames, not a jump: 60 fps, a single roll in from the start takes more than one frame.
+      // (A 10-unit hop is gentle enough, 1.196x a roll, that a roll is already one frame.)
+      if (leg.turnRolls > 0 || leg.rate > RATE) assert.ok(stepT(leg, 0, 1) < 1, `${units} units ${deg} deg: one roll is more than one frame's worth`);
+    }
+  }
+  report.push(`${frames} frames eased`);
+  // A flat leg (no go, no turn) has nothing to ease and does not loop.
+  const still = planLeg(camera(0, 0, 0, [0, 0, 1]), { x: 0, y: 0, z: 0 });
+  assert.equal(stepT(still, 0, 5), 0, 'a leg of nothing stays at 0');
+  assert.equal(stepT(planLeg(camera(0, 0, 0, [0, 0, 1]), { x: 0, y: 0, z: 100 }), NaN, NaN), 0, 'NaN gives 0');
+}
+
+console.log('check-cyclical-markgo: 7 claims held (in/out to 1e-9, per-frame caps over 200 pairs, turn before go, no NaN, nothing flies, hops of 10-500 units take 9 to 18 rolls, per-frame easing)');
+console.log(`  rolls (turn + go) by hop and turn angle: ${report.join('; ')}`);

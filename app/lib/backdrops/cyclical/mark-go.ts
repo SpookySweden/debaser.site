@@ -8,22 +8,34 @@ import { LY_PER_UNIT } from './layout';
  * - A leg is a TURN part then a GO part, a pure function of ONE number `t`, the rolls made along the leg. `poseAt(leg, t)` is a
  *   pure function of it, so rolling in (`rollT` with notches above 0) raises t, rolling out lowers it, and the same t always
  *   gives the same pose: that is how "back the way you came" holds exactly. t = 0 is the camera as it was.
- * - TURN: the view turns the short way round the line (camera forward x direction to the target), at most `MARKGO.turnStep`
- *   (2.4 degrees) a roll, an even share of the whole angle each roll. A target straight ahead has no turn part.
- * - GO: only once the turn is done. Along the straight line to the target, the distance left shrinks by `MARKGO.rate` (1.2)
- *   a roll, so no body at least as far off as the target (and so none of what you are going towards) comes nearer on screen
- *   by more than 1.2x a roll (section 7's cap, which wins over section 18's "1.25"). It ends `standOff` short of the target.
- *   (A body between you and the target is the "line that passes a sun goes round it" rule, not here.)
- * - Nothing flies: there is no clock in this file; t changes only through `rollT`, which is given the rolls.
+ * - THE CAPS ARE PER FRAME, NOT PER ROLL (CYCLICAL 2026-12-13: "27 rolls for a 150-unit hop is too many ... a faster GO once the
+ *   turn is done, not a looser turn cap"). `MARKGO.turnStep` (2.4 degrees) and `MARKGO.rate` (1.2x on screen) are what ONE FRAME may
+ *   do. One roll is several frames' worth: `stepT` eases t toward the rolled value a frame at a time and never takes a step that
+ *   passes either cap, so a roll just takes a few frames longer. `poseAt` is still a pure function of t.
+ * - TURN: the view turns the short way round the line (camera forward x direction to the target), an even share of the whole
+ *   angle each roll, at most `turnStep * turnFrames` (36 degrees) a roll, so a half turn is 5 rolls. A target straight ahead has
+ *   no turn part.
+ * - GO: only once the turn is done. Along the straight line to the target, the distance left is divided by `leg.rate` a roll (the
+ *   same every roll of the leg, about 1.3x to 3.8x: `goRolls` is 9 to 12, by how far it is). Per frame no body at least as far
+ *   off as the target (so none of what you are going towards) comes nearer on screen by more than 1.2x (section 7's cap, which
+ *   wins over section 18's "1.25"). It ends `standOff` short of the target. A whole leg is at most 17 rolls, turn included, and
+ *   a go of any size is at least 9. (A body between you and the target is the "line that passes a sun goes round it" rule.)
+ * - Nothing flies: there is no clock in this file; t changes only through `rollT` (given the rolls) and `stepT` (given the frame).
  *
  * Pure: no DOM, no engine, no clock, no random. Inputs are never changed (frozen ones are fine); results are fresh objects.
  */
 
 export const MARKGO = {
-  /** The most the view turns in one roll (radians): 2.4 degrees. */
+  /** The most the view turns in one FRAME (radians): 2.4 degrees. */
   turnStep: (2.4 * Math.PI) / 180,
-  /** What the distance left is divided by in one roll of the go part (the on-screen cap, 1.2x). */
+  /** The most a body comes nearer on screen in one FRAME (the on-screen cap, 1.2x). */
   rate: 1.2,
+  /** Frames' worth of turn in one roll: a roll turns at most turnStep x this (36 degrees). */
+  turnFrames: 15,
+  /** The go part takes this many rolls at fewest and at most, and about `goPerFold` rolls for each e-fold of distance. */
+  goMin: 9,
+  goMax: 12,
+  goPerFold: 2.5,
   /** How far short of the target (units) the go part ends, at least. */
   standOff: 2,
   /** And at least this many times the target's own radius (the "clear at least 4R" rule). */
@@ -55,8 +67,10 @@ export type Leg = {
   readonly distance: number;
   readonly line: readonly [number, number, number];
   readonly standOff: number;
-  /** Rolls the go part takes (a fraction; 0 when already within the stand-off). */
+  /** Rolls the go part takes (a whole number, 9 to 12; 0 when already within the stand-off). */
   readonly goRolls: number;
+  /** What the distance left is divided by in one roll of the go part (1 when there is no go). */
+  readonly rate: number;
   /** The whole leg, in rolls: `turnRolls + goRolls`. */
   readonly rolls: number;
 };
@@ -117,7 +131,7 @@ const copyOf = (c: Readonly<MarkCamera>): MarkCamera => ({ x: c.x, y: c.y, z: c.
 export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarget>, opts: { standOff?: number } = {}): Leg {
   const from = copyOf(camera);
   const to = { x: target.x, y: target.y, z: target.z, radius: target.radius };
-  const none = (): Leg => ({ from, target: to, angle: 0, axis: [0, 1, 0], turnRolls: 0, distance: 0, line: [camera.fx, camera.fy, camera.fz], standOff: 0, goRolls: 0, rolls: 0 });
+  const none = (): Leg => ({ from, target: to, angle: 0, axis: [0, 1, 0], turnRolls: 0, distance: 0, line: [camera.fx, camera.fy, camera.fz], standOff: 0, goRolls: 0, rate: 1, rolls: 0 });
   const frame = [camera.x, camera.y, camera.z, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.ux, camera.uy, camera.uz, target.x, target.y, target.z];
   if (!finite(...frame)) return none();
   const dx = target.x - camera.x;
@@ -138,14 +152,16 @@ export function planLeg(camera: Readonly<MarkCamera>, target: Readonly<MarkTarge
   let turnRolls = 0;
   if (angle > 1e-9) {
     axis = sine > 1e-9 ? [cx / sine, cy / sine, cz / sine] : [camera.ux, camera.uy, camera.uz];
-    turnRolls = Math.ceil(angle / MARKGO.turnStep - 1e-12);
+    turnRolls = Math.ceil(angle / (MARKGO.turnStep * MARKGO.turnFrames) - 1e-12);
   }
 
   const radius = Number.isFinite(target.radius) && (target.radius as number) > 0 ? (target.radius as number) : 0;
   const named = Number.isFinite(opts.standOff) && (opts.standOff as number) > 0 ? (opts.standOff as number) : MARKGO.standOff;
   const standOff = Math.min(distance, Math.max(named, MARKGO.clearRadii * radius));
-  const goRolls = distance > standOff ? Math.log(distance / standOff) / Math.log(MARKGO.rate) : 0;
-  return { from, target: to, angle, axis, turnRolls, distance, line, standOff, goRolls, rolls: turnRolls + goRolls };
+  const folds = distance > standOff ? Math.log(distance / standOff) : 0;
+  const goRolls = folds > 0 ? Math.min(MARKGO.goMax, Math.max(MARKGO.goMin, Math.ceil(folds * MARKGO.goPerFold))) : 0;
+  const rate = goRolls > 0 ? Math.exp(folds / goRolls) : 1;
+  return { from, target: to, angle, axis, turnRolls, distance, line, standOff, goRolls, rate, rolls: turnRolls + goRolls };
 }
 
 /** The camera after `t` rolls along the leg: 0 is as it was, `leg.rolls` is the end. Pure in (leg, t); t outside the leg is held to its ends. */
@@ -160,8 +176,8 @@ export function poseAt(leg: Leg, t: number): MarkCamera {
   let [x, y, z] = [base.x, base.y, base.z];
   const gone = at - leg.turnRolls;
   if (gone > 0) {
-    // The distance left is the first distance over `rate` a roll; it ends at the stand-off exactly.
-    const left = gone >= leg.goRolls ? leg.standOff : leg.distance / Math.pow(MARKGO.rate, gone);
+    // The distance left is the first distance over `leg.rate` a roll; it ends at the stand-off exactly.
+    const left = gone >= leg.goRolls ? leg.standOff : leg.distance / Math.pow(leg.rate, gone);
     const gap = leg.distance - left;
     [x, y, z] = [base.x + leg.line[0] * gap, base.y + leg.line[1] * gap, base.z + leg.line[2] * gap];
   }
@@ -176,6 +192,27 @@ export function rollT(leg: Leg, t: number, notches: number): number {
   const now = Number.isFinite(t) ? Math.min(leg.rolls, Math.max(0, t)) : 0;
   if (!Number.isFinite(notches) || notches === 0) return now;
   return Math.min(leg.rolls, Math.max(0, now + notches));
+}
+
+/**
+ * One FRAME of easing: t moves from `t` toward `goal` (the value the rolls have asked for) by the most one frame may take, so that
+ * in this frame the view turns at most `MARKGO.turnStep` and no body as far off as the target comes nearer on screen by more than
+ * `MARKGO.rate`. A step never crosses the turn/go boundary (the next frame carries on), so each frame has one cap that governs it.
+ * Pure: no clock; the caller calls it once a frame. It only ever moves t toward the goal, never past it.
+ */
+export function stepT(leg: Leg, t: number, goal: number): number {
+  const now = Number.isFinite(t) ? Math.min(leg.rolls, Math.max(0, t)) : 0;
+  const to = Number.isFinite(goal) ? Math.min(leg.rolls, Math.max(0, goal)) : now;
+  if (to === now) return now;
+  const turnDt = leg.turnRolls > 0 && leg.angle > 0 ? (MARKGO.turnStep * leg.turnRolls) / leg.angle : Infinity;
+  const goDt = leg.rate > 1 ? Math.log(MARKGO.rate) / Math.log(leg.rate) : Infinity;
+  const edge = leg.turnRolls;
+  if (to > now) {
+    if (now < edge) return Math.min(to, now + turnDt, edge);
+    return Math.min(to, now + goDt);
+  }
+  if (now > edge) return Math.max(to, now - goDt, edge);
+  return Math.max(to, now - turnDt);
 }
 
 /**
