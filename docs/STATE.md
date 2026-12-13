@@ -361,7 +361,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   name sits over that planet at SYSTEM and PLANET scale, a dot of its colour at GALAXY scale. Kept in this browser only
   (`cyclical/home-store.ts`, IndexedDB); the shared HOMES table comes with the SHARED SPINE card (Luke's OK, after a backup
   and a dry run). Check `check-cyclical-home-arrival` (63 claims, 7 plants), drive `scripts/drive-omega-home.cjs`.
-  Coming in 1b-2: the breathing worlds, the hovered world's orbit and line, the drift, N1's HOME ring carrying the name.
+  Card 1b-2 (live 0b16a26f, 2026-12-13): at SYSTEM and PLANET scale the visited system's worlds that will green breathe (a
+  faint emerald dotted ring, a breath every 4 s; none with reduced motion); the planet under the hand draws its orbit dotted
+  and its hover label carries one line (`A COLD ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 169.9 MILLION YEARS.`; a giant:
+  NO GROUND TO STAND ON); N1 reads `HOME · <NAME>` once named (this browser only). Facts: STARFIELDPLUS's `worldBasics` (an
+  addition) and `homeWorldFacts` (§15.3's fallback until card 6). The drift waits: (b), a slow pan at GALAXY scale, its own
+  card after STARFIELD's SCALE M1, its hook agreed with STARFIELD first (coordinator-1211).
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
