@@ -105,6 +105,9 @@ const perf = () => (perfAt += PERF_TICK);
 S.CYCLICAL_CLOCK.perf = perf;
 loadTs(path.join(OUT, 'starfieldplus/grand.ts')).CARE.now = perf;
 if (fs.existsSync(path.join(OUT, 'cyclical/aim-path.ts'))) loadTs(path.join(OUT, 'cyclical/aim-path.ts')).AIM_CLOCK.now = perf;
+// MAP INTUITIVE N1's rings and edge line are drawn over the web by design (check-cyclical-map-rings owns them); the meter judges the
+// web's own colours, so they are off here, as in check-omega-rolls. (Trees from before map-marks.ts have none.)
+if (fs.existsSync(path.join(OUT, 'cyclical/map-marks.ts'))) loadTs(path.join(OUT, 'cyclical/map-marks.ts')).MAP_MARKS.on = false;
 const engine = O.omegaEngine;
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
 const values = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0 });
