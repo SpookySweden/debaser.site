@@ -36,6 +36,8 @@ export type Portrait = {
   readonly grains: PortraitGrains;
   /** Its nebulae (`./nebulae.ts`), in place of STARFIELDPLUS's nine. */
   readonly clouds?: readonly import('./nebulae').Cloud[];
+  /** The extra clouds the SKY dial shows over 50, dealt when first asked for (CYCLICAL's `structure.ts`). */
+  readonly moreClouds?: () => readonly import('./nebulae').Cloud[];
   /** Its field for the far stars (`./starsky.ts`, LIVING SKY part 3), at the stage an age is at; none: the old FAR STARS knob. */
   readonly skyField?: (age: number | undefined) => import('./starsky').SkyField;
   /**

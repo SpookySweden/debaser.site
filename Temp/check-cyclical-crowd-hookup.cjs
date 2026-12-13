@@ -42,8 +42,14 @@ const H = 256;
 const palette = new Proxy({}, { get: (_, name) => E.pixelFromHex(`#${(([...String(name)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0) & 0xffffff | 0x404040).toString(16).padStart(6, '0')}`) });
 const values = (more = {}) => K.parseValues(CYCLICAL_DEF, { twinkle: 0, ...more });
 
-/** A visit to the HOME galaxy, at the system with the most planets near its middle (or `k`), settled in. */
-function visit(v, { still = false, frames = 420, cosmos = null } = {}) {
+/**
+ * A visit to the HOME galaxy, at the system with the most planets near its middle (or `k`), settled in: flown to its end, then
+ * `SETTLE` frames (a flight takes as long as the way is since 30a3593c, 4 s and up to 9; the 420 fixed frames this had were a
+ * 3.8 s flight and 192 frames in, and read the crowd mid-flight once HOME's system was an 8.5 s flight away). `frames`: that many
+ * frames from the start instead, arrived or not.
+ */
+const SETTLE = 200;
+function visit(v, { still = false, frames = null, cosmos = null } = {}) {
   const env = { w: W, h: H, pointer: { x: W >> 1, y: H >> 1, down: false }, solids: [], random: Math.random, ground: 0, still };
   const state = engine.init(env, v);
   engine.step(state, v, env);
@@ -84,7 +90,11 @@ function visit(v, { still = false, frames = 420, cosmos = null } = {}) {
       return PW.addFree(galaxy.sb, PW.SUN, { x: s.x - s.reach * at, y: s.y, z: s.z + s.reach * 0.4 }, { x: s.reach * speed, y: 0, z: 0 }, 1.2, 0.8, 0.8, 0.4);
     },
   };
-  it.step(frames);
+  if (frames !== null) it.step(frames);
+  else {
+    for (let n = 0; n < 900 && galaxy.visit !== null && galaxy.visit.arrive < 1; n += 1) it.step();
+    it.step(SETTLE);
+  }
   return it;
 }
 const differing = (a, b) => {
@@ -97,6 +107,7 @@ const differing = (a, b) => {
 {
   const it = visit(values());
   ok(it.state.rung === 'galaxy', 'a visit');
+  ok(it.galaxy.visit !== null && it.galaxy.visit.arrive >= 1, `1: flown to its end (${it.galaxy.visit?.seconds?.toFixed(1)} s)`);
   ok(it.crowd !== undefined, 'a galaxy has a crowd');
   ok(it.crowd.shown >= 600 && it.crowd.shown <= 1300, `1: an untouched visit shows between 600 and 1,300 dots (${it.crowd.shown})`);
   ok(it.crowd.light.count === 0, '1: nothing awake in a galaxy nobody has touched');

@@ -59,7 +59,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'ITS LIFE',
             rows: [
               { type: 'range', key: 'minutes', label: 'ONE LIFETIME', help: 'How long one whole cycle takes, from the open moment to the zoom into the next. The same for everyone.' },
-              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'How many black holes each universe hands to the next, and how much they differ. More: more pulsing areas at the bounce, more wells, a clumpier web.' },
+              { type: 'choice', key: 'pbh', label: 'PRIMORDIAL HOLES', names: { narrow: 'FEW', middle: 'MIDDLE', wide: 'MANY' }, help: 'The black holes each universe hands the next. More: more pulsing at the bounce, more wells, a clumpier web.' },
               { type: 'choice', key: 'parallel', label: 'UNIVERSES', names: { off: '1' }, help: 'Sibling universes side by side, each from a related seed. A possibility in the theory, not a claim.' },
               { type: 'choice', key: 'spread', label: 'THEIR TIMES', names: { spread: 'APART', step: 'IN STEP' }, when: several, help: 'Where in their lives the universes are: evenly apart so none is first, or all at the same moment.' },
             ],
@@ -80,7 +80,6 @@ export const OMEGA_COLUMNS: readonly Column[] = [
           {
             label: 'STARS AND PLANETS',
             rows: [
-              { type: 'range', key: 'systems', label: 'STAR SYSTEMS', help: 'How many star systems a galaxy has. The same galaxy every visit.' },
               { type: 'range', key: 'planets', label: 'PLANETS EACH', help: 'The most planets one sun keeps.' },
               { type: 'range', key: 'size', label: 'THEIR SIZE', help: 'How big suns, planets and moons are drawn.' },
               { type: 'range', key: 'crowd', label: 'ASTEROIDS', help: 'How full each system is of belts, clumps, rings and comets as you come in. 0: none.' },
@@ -92,13 +91,11 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             ],
           },
           {
-            // LIVING SKY (coordinator-1211, Luke 2026-12-11): ONE SKY dial, SPARSE to RICH, will replace FAR STARS and STAR SYSTEMS
-            // (the last is in STARS AND PLANETS above); they stay, their keys unchanged, until it lands. NEBULAE is gone: the clouds
-            // come from the place.
+            // LIVING SKY (coordinator-1211, Luke 2026-12-11): ONE SKY dial, SPARSE to RICH. NEBULAE, FAR STARS and STAR SYSTEMS are
+            // gone from this window: clouds, suns and far stars come from the place (`looks.ts`, `OMEGA_PINNED`).
             label: 'THE SKY BEHIND',
             rows: [
               { type: 'range', key: 'sky', label: 'SKY', ends: ['SPARSE', 'RICH'], help: 'How much sky there is, from sparse (left) to rich (right): far stars, gas, clouds and suns. It moves nothing.' },
-              { type: 'range', key: 'stars', label: 'FAR STARS', help: 'How many faint stars fill the sky behind.' },
               { type: 'range', key: 'galaxy', label: 'MILKY WAY', help: 'The band of stars round the sky, far galaxies and stars in their colours. 0 hides it.' },
               { type: 'range', key: 'glow', label: 'SUN GLOW', help: 'How far each sun’s light spreads round it.' },
               { type: 'range', key: 'twinkle', label: 'TWINKLE', help: 'How much each far star flickers.' },

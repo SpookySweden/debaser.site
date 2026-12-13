@@ -57,13 +57,29 @@ type Form = 'heap' | 'veil' | 'shell' | 'wings';
 /** One place kept: what it is, where, the share of its gas the galaxy must keep for it, how rich its place is. */
 type Kept = { what: CloudKind; x: number; y: number; z: number; rank: number; value: number; strength: number };
 
+/** The SKY dial at RICH shows this share more than a galaxy's own clouds. */
+export const MORE_SHARE = 0.3;
+
 /**
  * Galaxy `seed`'s clouds. `radius`: its radius as built; `heartR`: its heart's radius (0: none), round which they lie along their
  * orbits.
  */
 export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0): Cloud[] {
+  return dealt(kind, seed, seed ^ 0x4e6b1d73, radius, heartR, CLOUD_COUNT[kind], DEAL.great);
+}
+
+/**
+ * The ones the SKY dial adds past 50 to a galaxy with `have` of its own: `MORE_SHARE` of that, the same field, a stream of their
+ * own (so its own are dot for dot what they were), none of them great.
+ */
+export function makeMoreClouds(kind: Kind, seed: number, radius: number, heartR: number, have: number): Cloud[] {
+  const n = Math.ceil(have * MORE_SHARE);
+  return n <= 0 ? [] : dealt(kind, seed, seed ^ 0x2b992ddf, radius, heartR, [n, n], 0).map((cloud) => ({ ...cloud, extra: true }));
+}
+
+function dealt(kind: Kind, seed: number, stream: number, radius: number, heartR: number, count: readonly [number, number], greatest: number): Cloud[] {
   cloudNoise();
-  const random = seeded((seed ^ 0x4e6b1d73) >>> 0);
+  const random = seeded(stream >>> 0);
   const normal = (): number => {
     const u = Math.max(1e-9, random());
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(random() * Math.PI * 2);
@@ -72,7 +88,7 @@ export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0)
   const arms = armsOf(kind, seed);
   const field = fieldFor(kind, seed, radius, 'young');
   const here: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
-  const [least, most] = CLOUD_COUNT[kind];
+  const [least, most] = count;
   // Where to look: the whole disc to where its gas ends (a dwarf's smear reaches past its radius).
   const reach = radius * (kind === 'dwarf' ? 1.5 : FIELD.gasEdge);
   const floor = kind === 'giant' ? 0 : kind === 'dwarf' ? DEAL.least / 2 : DEAL.least;
@@ -115,7 +131,7 @@ export function makeClouds(kind: Kind, seed: number, radius: number, heartR = 0)
     kept
       .filter((k) => k.what !== 'dark')
       .sort((p, q) => q.strength - p.strength)
-      .slice(0, DEAL.great),
+      .slice(0, greatest),
   );
   const gulf = heartR > 0 ? gulfOf(heartR) : 0;
   const clouds: Cloud[] = [];

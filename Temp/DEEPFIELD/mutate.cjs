@@ -29,6 +29,10 @@ const PLANTS = [
   ['the galaxy you are in keeps its companions', 'deepfield.ts', 'if (dot === skip || zoom <= COMPANIONS.from', 'if (zoom <= COMPANIONS.from'],
   ['the near ones listed once and never again', 'deepfield.ts', 'near.cycle !== cycle || near.w !== view.w || near.age >= LIST.every || moved > COMPANIONS.margin / 4 || Math.abs(view.height / near.height - 1) > 0.08', 'near.cycle !== cycle'],
   ['the list takes in only what is on screen now', 'deepfield.ts', 'wider: 1.5, sooner: 0.7', 'wider: 0.02, sooner: 1'],
+  ['the web read all at once', 'deepfield.ts', "} while (reading.busy && web.key === '');", '} while (reading.busy);'],
+  ['the first reading a slice too', 'deepfield.ts', "} while (reading.busy && web.key === '');", '} while (false);'],
+  ['the counts of the last reading left in', 'deepfield.ts', 'reading.count.fill(0);', ''],
+  ['the ranks of the last reading left in', 'deepfield.ts', 'reading.ranks.fill(0);', ''],
   ['the picker taking a companion','sim.ts', 'return dotUnder(state, x, y, env, deep ? 2 : Math.max(2, smudgeRadius(view.z, 1)), deep);', 'return dotUnder(state, x, y, env, 140, false);'],
 ];
 

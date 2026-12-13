@@ -1,6 +1,7 @@
 import { DYES, type ThemeId } from '../ui/themes';
 import { currentTheme, subscribeToTheme } from '../ui/theme-slot';
 import { mix, pixel, pixelFromHex, shade, type Palette } from './engine';
+import { omegaPinned } from './cyclical/looks';
 import { clampToKnob, type BackdropDef, type Values } from './knobs';
 import { backdropDef } from './registry';
 import { liveValues, subscribeToLiveValues } from './runtime';
@@ -232,7 +233,9 @@ export function drawnValues(id: string): Values {
   const theme = currentThemeId();
   const cached = drawnCache.get(id);
   if (cached !== undefined && cached.live === live && cached.theme === theme) return cached.values;
-  const values = themedValues(def, live, theme);
+  const themed = themedValues(def, live, theme);
+  // What is no longer a setting of OMEGA's is drawn at its default, whatever is stored.
+  const values = id === 'cyclical' ? omegaPinned(themed) : themed;
   drawnCache.set(id, { live, theme, values });
   return values;
 }

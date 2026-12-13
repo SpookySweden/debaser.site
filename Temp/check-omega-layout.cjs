@@ -52,7 +52,7 @@ const WITHOUT = run(false);
 {
   for (const { seed, lay } of [...WITH.lays, ...WITHOUT.lays]) {
     must(lay.systems.length === 224, `seed ${seed}: 224 systems`);
-    must(lay.version === 4 && LAYOUT.LAYOUT_VERSION === 4, 'the layout is version 4');
+    must(lay.version === 5 && LAYOUT.LAYOUT_VERSION === 5, 'the layout is version 5 (the bump shared by V1, M3 and M2)');
     let least = Infinity;
     for (let i = 0; i < lay.systems.length; i += 1) for (let j = i + 1; j < lay.systems.length; j += 1) least = Math.min(least, dist(lay.systems[i], lay.systems[j]));
     must(least >= 140 - 1e-6, `seed ${seed}: nothing nearer than 140 (${least.toFixed(1)})`);
