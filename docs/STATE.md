@@ -485,6 +485,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
   V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (17 claims, 11 plants).
   BRIEF is per kind since 88c1fb9 ({ pass, caught, spike }; one switched on never moves another's slots).
+  V4c THE SPIKE (CROWD ONE, 6739c13 live 2026-12-13; BRIEF.spike on): about once a cycle a comet strikes a world's moon; it
+  breaks into a swarm (ten or more moons on the aimed one, each lump at most half the moon's size), which falls, is thrown,
+  merges or stays over the spike's minutes, ending 0-2 moons up, a faint ring 1 in 4; the hover says `10 MOONS · 8 OF THEM
+  WRECKAGE · 9 MIN LEFT`. spike-play.ts; spikeMoonsNow (fated-hookup) for L1's halo. spikeOf now picks from a seeded order
+  (a world taken at one DETAIL moves only that pick). Checks: check-cyclical-spike-play (293 claims, 18 plants), the fated
+  ones; drive-omega-spike (one film through a spike). Not yet: V4b's belt stir, G3 places, the mark's 'swallowed' word.
   GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28
