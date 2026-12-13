@@ -8,7 +8,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..', '..');
-const src = fs.readFileSync(path.join(root, 'app', 'lib', 'backdrops', 'cyclical', 'hole-look.ts'), 'utf8');
+const src = fs.readFileSync(path.join(root, 'app', 'lib', 'backdrops', 'cyclical', 'hole-look.ts'), 'utf8').replace(/\r\n/g, '\n');
 const plants = [
   ['bubbles that never fade', '1 - j / (BUBBLE_FADE + 1)', '1'],
   ['bubbles before dawn and after POINT B', 'if (f >= STILL_FROM || f < LIT_FROM) return null;', ''],

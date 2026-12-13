@@ -295,11 +295,17 @@ export function drawBubbles(pixels: Uint32Array, w: number, h: number, cx: numbe
   const ay = Math.cos(bubble.tilt);
   const lead = r + CLEAR + 1;
   shapeOf(length, wide, id);
-  const reach = lead + Math.max(FULL[0], FULL[1]) + 2;
-  const x0 = Math.max(0, Math.floor(cx - reach));
-  const x1 = Math.min(w - 1, Math.ceil(cx + reach));
-  const y0 = Math.max(0, Math.floor(cy - reach));
-  const y1 = Math.min(h - 1, Math.ceil(cy + reach));
+  // The box the bubble falls in, turned to its axis: along it the longer side, across it the widest rim with the wall past it.
+  let widest = 0;
+  for (let i = 0; i < EDGE.length; i += 1) if (EDGE[i] > widest) widest = EDGE[i];
+  const along = lead + Math.max(FULL[0], FULL[1]) + 2;
+  const across = widest * 2.0 + 3;
+  const hx = Math.abs(ax) * along + Math.abs(ay) * across;
+  const hy = Math.abs(ay) * along + Math.abs(ax) * across;
+  const x0 = Math.max(0, Math.floor(cx - hx));
+  const x1 = Math.min(w - 1, Math.ceil(cx + hx));
+  const y0 = Math.max(0, Math.floor(cy - hy));
+  const y1 = Math.min(h - 1, Math.ceil(cy + hy));
   const clear2 = (r + CLEAR) * (r + CLEAR);
   const top = goo.length - 1;
   // The wall: from just inside the rim to a little past it; as the bubble fades it spreads (wider, sparser).
