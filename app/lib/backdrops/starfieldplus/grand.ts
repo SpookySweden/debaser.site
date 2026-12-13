@@ -32,6 +32,7 @@ export const newCare = (): Care => ({ share: 1, took: 0, last: 0 });
 export function careAfter(care: Care, ms: number): void {
   if (!CARE.on) {
     care.share = 1;
+    shareNow = 1;
     return;
   }
   // (One that stumbled does not count for more than a slow one, and costs nothing by itself.)
@@ -40,6 +41,8 @@ export function careAfter(care: Care, ms: number): void {
   care.took += (Math.min(ms, 3 * CARE.slow) - care.took) * (care.took === 0 ? 0.3 : 0.1);
   if (care.took > CARE.slow && both > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.02);
   else if (care.took < CARE.quick) care.share = Math.min(1, care.share + 0.003);
+  // (The next picture's: the sky it is to bend is worked out before it, and goes by this.)
+  shareNow = care.share;
 }
 
 /** A hole's dark disc seen from far off, in its own radii. */
@@ -132,7 +135,7 @@ export const grand: Grand = none();
 let pathsFor = 0;
 /** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
 let epoch = 0;
-/** How much of its detail the last picture had (`GrandLook.share`): `skyFrom` runs before the picture, so it goes by the last. */
+/** How much of its detail the next picture has (`careAfter` says; the last picture's `GrandLook.share` where that was not asked): `skyFrom` runs before the picture. */
 let shareNow = 1;
 
 const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -380,7 +383,11 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   key[17] = grand.edge;
   let same = skyKept[0] === 1;
   for (let k = 0; k < key.length && same; k += 1) same = key[k] === skyLast[k];
-  if (same) return;
+  if (same) {
+    LAID.skyKept += 1;
+    return;
+  }
+  LAID.sky += 1;
   skyLast.set(key);
   skyKept[0] = 1;
   const one = (gx: number, gy: number, i: number): void => {
@@ -640,6 +647,8 @@ const view = { focal: 1, Ef: 0, Er: 0, Eu: 0, Nf: 0, Nr: 0, Nu: 0, Pf: 0, Pr: 0,
  * again: the matter goes round, but the lines of sight to it do not move.
  */
 const TAPE = 12;
+/** For the checks: how many lines of sight were worked out, and how many given back from the last picture's; and the same for `skyFrom`'s calls. */
+export const LAID = { lines: 0, kept: 0, sky: 0, skyKept: 0 };
 let tape = new Float64Array(TAPE * 4096);
 let tapeN = 0;
 let tapeAt = 0;
@@ -663,8 +672,10 @@ function lineAt(dx: number, dy: number): void {
     ray.turn[1] = tape[o + 9];
     ray.glow[1] = tape[o + 10];
     ray.round[1] = tape[o + 11];
+    LAID.kept += 1;
     return;
   }
+  LAID.lines += 1;
   lineFresh(dx, dy);
   if (o + TAPE > tape.length) {
     const more = new Float64Array(tape.length * 2);

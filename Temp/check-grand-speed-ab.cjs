@@ -40,6 +40,18 @@ const compile = (outDir, grandSource) => {
 const dirs = { before: path.join(tmp, 'before'), after: path.join(tmp, 'after') };
 compile(dirs.before, path.join(__dirname, 'check-grand-speed-before.ts.txt'));
 compile(dirs.after, null);
+if (process.argv.includes('prof')) {
+  // A CPU profile of the frame, of the old grand.ts and the new: the top functions, and grand.js's lines.
+  for (const which of ['before', 'after']) {
+    const dir = path.join(tmp, 'prof-' + which);
+    spawnSync(process.execPath, ['--cpu-prof', '--cpu-prof-dir=' + dir, path.join(__dirname, 'check-grand-speed-bench.cjs'), dirs[which], 'prof-' + which, 'time', frames], { encoding: 'utf8' });
+    console.log('=== PROFILE ' + which);
+    console.log(spawnSync(process.execPath, [path.join(__dirname, 'check-grand-speed-prof.cjs'), dir, '22'], { encoding: 'utf8' }).stdout);
+    console.log(spawnSync(process.execPath, [path.join(__dirname, 'check-grand-speed-lines.cjs'), dir], { encoding: 'utf8' }).stdout);
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exit(0);
+}
 const rows = { before: [], after: [] };
 for (let round = 0; round < rounds; round += 1) {
   for (const which of ['before', 'after']) {
