@@ -534,8 +534,8 @@ function straight(sim, v = low) {
   };
   const horizon = holeWords(0.7);
   assert.ok(horizon.length > 3, 'some black holes to ask about at EVENT HORIZON');
-  for (const text of horizon) assert.match(text, /^BLACK HOLE · [\d.,]+ (MILLION |BILLION )?SUNS · (SWALLOWING|QUIET)$/, `a black hole's words (${text})`);
-  assert.ok(horizon.some((text) => text.endsWith('SWALLOWING')), 'and some are swallowing');
+  for (const text of horizon) assert.match(text, /^BLACK HOLE · [\d.,]+ (MILLION |BILLION )?SUNS · (SWALLOWING|QUIET|(FEEDING|BLAZING) · EATING [0-9]+ (GALAXY|GALAXIES|THINGS)( · NEXT IN [0-9]+ (SEC|MIN))?)$/, `a black hole's words (${text})`);
+  assert.ok(horizon.some((text) => / · (SWALLOWING|FEEDING|BLAZING)( · |$)/.test(text)), 'and some are swallowing, feeding or blazing (UV3a)');
   // OMEGA PLACES: one unit of a hole's mass is a billion suns (places.ts SUNS_PER_MASS, so a knot's heart reads its hole's own figure).
   assert.ok(horizon.some((text) => / BILLION SUNS /.test(text)), 'weighed in billions of suns');
   for (const text of holeWords(0.88)) assert.match(text, /· STILL$/, `at POINT B every hole is still (${text})`);
