@@ -167,6 +167,11 @@ for (const kind of ['spiral', 'dwarf', 'giant']) {
     }
   }
 }
+for (const [kind, seed] of GALAXIES.slice(0, 5)) {
+  assert.equal(gassinessOf(kind, seed, NaN), gassinessOf(kind, seed, 0), `${kind} ${seed}: a NaN f is read as young (f 0)`);
+  assert.equal(gassinessOf(kind, seed, Infinity), gassinessOf(kind, seed, 1), `${kind} ${seed}: an infinite f is read as spent (f 1)`);
+  assert.equal(gassinessOf(kind, seed, -5), gassinessOf(kind, seed, 0), `${kind} ${seed}: a negative f is read as young`);
+}
 console.log('5. no NaN, always 0..1 over 3 kinds x 7 seeds x 12 odd f: ok');
 
 // 6. variety, frozen inputs.
