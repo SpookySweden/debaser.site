@@ -34,13 +34,16 @@ export const GREAT = {
   /** A meeting holds while the pair stays within this many reaches (in at 1, out beyond 1.5: an edge wobble is not two). */
   outAt: 1.5,
   /** Which meetings get the full show (Luke 2026-12-13, to the T1 sheet: "Big and gassy, thinned (Recommended)"): 'gassy' is
-   *  18.5's rule (the lighter at least a spiral, one of the two lit under `gas`; every B), thinned by `thin`. The others:
+   *  18.5's rule (the lighter at least a spiral, one of the two lit under `gas`, and the B's), all thinned by `thin`
+   *  (GALAXY-LIFE 19). The others:
    *  'all'; 'early'; a fraction under 1, a share by lot (every B kept); 1 or more, a count a cycle. */
   keep: 'gassy' as KeepPolicy,
   /** "Still has gas": the younger of the two lit for under this (shares of the cycle: ten minutes). */
   gas: 10 / 60,
-  /** The one seeded share that thins the gassy ones (every B stays), so about 40 at most run at once (Temp/cyclical/gl2/thin-share.cjs). */
-  thin: 0.5,
+  /** The one seeded share that thins them (B's too), so about 40 at most run at once: over 20 cycles
+   *  the worst is 37 at once, the median 25, at minute 23 to 28 (Temp/cyclical/gl2/thin-share2.cjs). Gas is the stand-in
+   *  "lit under ten minutes" until UV1c; when FORM's gas comes in, this share is set again. */
+  thin: 0.2,
   /** Steps a cycle (four a minute); the span searched, from THE SPREAD's end to POINT B. */
   steps: 240,
   from: 0.08,
@@ -347,7 +350,7 @@ function widthMax(first: number, last: number): number {
   return most;
 }
 
-function grown<T extends Int32Array | Float64Array>(old: T, size: number): T {
+function grown<T extends Int32Array | Float64Array | Uint8Array>(old: T, size: number): T {
   const next = new (old.constructor as { new (n: number): T })(size);
   next.set(old);
   return next;
@@ -369,7 +372,8 @@ export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.
   const luck = (m: Meeting): number => hash(m.i, m.j, Math.round(m.start * 1e6), 71) / 4294967296;
   if (policy === 'gassy') {
     const gassy = (m: Meeting): boolean => m.tally === 'A' && m.lighter >= 1 && m.youngest < GREAT.gas;
-    return meetings.filter((m) => m.tally === 'B' || (gassy(m) && luck(m) < GREAT.thin));
+    // GALAXY-LIFE 19: the B's are thinned with the rest; HOME's meeting is by decree, outside the share (not in this list).
+    return meetings.filter((m) => (m.tally === 'B' || gassy(m)) && luck(m) < GREAT.thin);
   }
   if (policy === 'early') {
     const weight = (f: number): number =>

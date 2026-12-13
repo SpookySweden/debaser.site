@@ -103,6 +103,46 @@ if (process.argv.includes('--time')) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// 1b. The shape of the hour (GALAXY-LIFE 19.6). Two facts, kept apart.
+{
+  // Proof 5: the busiest minute for ALL lit meetings begun (A and B; cycles 7, 54, 101 together) falls after the turn of the
+  // gaps (f 0.6, minute 36), and before the half hour when the universe never widens (WIDEST 1).
+  const busiestBegun = (widest) => {
+    const keep = cosmo.WIDTH.widest;
+    cosmo.WIDTH.widest = widest;
+    const bins = new Array(61).fill(0);
+    try {
+      for (const n of [7, 54, 101]) for (const m of G.meetingsOf(cycleOf(n))) if (m.tally !== 'C') bins[Math.floor(m.start * 60)] += 1;
+    } finally {
+      cosmo.WIDTH.widest = keep;
+    }
+    let best = 0;
+    for (let i = 0; i < 61; i += 1) if (bins[i] > bins[best]) best = i;
+    return best;
+  };
+  const wide = busiestBegun(3);
+  assert.ok(wide >= 36, `proof 5: the busiest minute for lit meetings begun falls after the turn (minute ${wide}; the second count: 37)`);
+  const flat = busiestBegun(1);
+  assert.ok(flat < 30, `proof 5: at WIDEST 1 it falls before the half hour (minute ${flat}; 24 when written)`);
+  // A fact of its own (not proof 5): the GREAT ones under way, thinned by GREAT.thin, run about 40 at most at once, busiest near
+  // the half hour (minutes 23 to 28 on all 20 cycles; cycle 336 is the busiest, Temp/cyclical/gl2/thin-share2.cjs).
+  const busy = G.keptOf(G.meetingsOf(cycleOf(336)), 'gassy');
+  let most = 0;
+  let at = 0;
+  for (let s = 0; s <= 240; s += 1) {
+    const f = s / 240;
+    let on = 0;
+    for (const m of busy) if (m.start <= f && m.end > f) on += 1;
+    if (on > most) {
+      most = on;
+      at = f;
+    }
+  }
+  assert.ok(most <= 40 && most >= 20, `the busiest cycle has about 40 great at most under way at once (${most})`);
+  assert.ok(at * 60 >= 20 && at * 60 <= 32, `the great ones under way are busiest near the half hour (minute ${Math.round(at * 60)})`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // 2. The count, exactly.
 const t0 = performance.now();
 for (const n of [7, 54, 101]) {
@@ -187,7 +227,9 @@ for (const n of [7, 54, 101]) {
   // Big and gassy: every B, and only A meetings whose lighter is at least a spiral and whose younger was lit under GREAT.gas, thinned.
   const gassyKept = G.keptOf(list, 'gassy');
   for (const m of gassyKept) assert.ok(m.tally === 'B' || (m.tally === 'A' && m.lighter >= 1 && m.youngest < G.GREAT.gas), 'gassy keeps only B and big young A');
-  assert.ok(list.filter((m) => m.tally === 'B').every((m) => gassyKept.includes(m)), 'gassy keeps every B');
+  const bs = list.filter((m) => m.tally === 'B').length;
+  const bKept = gassyKept.filter((m) => m.tally === 'B').length;
+  assert.ok(bs < 8 || (bKept > 0 && bKept < bs), `gassy thins the B's with the rest (GALAXY-LIFE 19: ${bKept} of ${bs})`);
   const able = list.filter((m) => m.tally === 'A' && m.lighter >= 1 && m.youngest < G.GREAT.gas).length;
   const thinned = gassyKept.filter((m) => m.tally === 'A').length;
   assert.ok(Math.abs(thinned - able * G.GREAT.thin) < 0.25 * able * G.GREAT.thin + 3, `gassy thins by GREAT.thin (${thinned} of ${able})`);
