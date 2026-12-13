@@ -466,6 +466,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   OMEGA GRAND part 4 hooked up in the same push: LIVING SKY's far galaxies and companions behind the web (deepfield.ts).
   Checks: check-cyclical-readout, check-cyclical-dive (red on main's own B1 RESET and V2 lines since V1 THE DEAL: every other
   claim, 534, holds), drive-cyclical (its = DIVES AGAIN step is red on main too).
+  V4a THE BRIEF ONES (CYCLICAL, 108fe96 live 2026-12-13, written and held, nothing seen yet): fated.ts deals PASS, CAUGHT
+  and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
+  V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (16 claims, 10 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
