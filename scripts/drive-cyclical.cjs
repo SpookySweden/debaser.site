@@ -322,14 +322,13 @@ async function browserDrive(base) {
       }
       await sleep(1500);
       let at = await meter();
-      // The = key dives into the dot nearest the middle (push 2b; it was the one within 6 cells of it, a 1-in-15 chance at the
-      // deepest zoom). None on the screen: the arrows pan the cosmos a little, then = again.
+      // The = key dives into the dot nearest the middle (push 2b). Its zoom is read from that dot's galaxy, so it takes 18 to 21
+      // presses from the cosmos; the drive presses on until it dives. (No arrow between presses: a nudge changes which dot is
+      // nearest, the zoom falls back to that one's, and the dive passed or failed by the hour: 9 of 21 cycles, 2026-12-13.)
       let tries = 0;
-      for (; tries < 8 && !inside(at); tries += 1) {
-        await sky('ArrowLeft');
-        await sleep(300);
+      for (; tries < 30 && !inside(at); tries += 1) {
         await sky('=');
-        await sleep(1800);
+        await sleep(1500);
         at = await meter();
       }
       assert.ok(inside(at), `the = key at the deepest zoom dives into the dot nearest the middle (${at.slice(0, 100)})`);
@@ -340,6 +339,10 @@ async function browserDrive(base) {
       assert.ok(named.title !== null && named.title.endsWith(' · GALAXY'), `the label's title names the scale: GALAXY at the far end of the PULL-BACK (${named.title})`);
       assert.ok(named.galaxy === null || STAGE_LINE.test(named.galaxy), `the galaxy's own stage in words, when it is not home (${named.galaxy})`);
       galaxyLines.push(named.galaxy);
+      // GALAXY-LIFE GL1: the corner label says where the galaxy stands (`IN A KNOT OF 31 · NEAREST GALAXY ... · PULLED ...`).
+      const whereNow = await page.evaluate(() => document.querySelector('[data-cyclical-where]')?.textContent ?? null);
+      console.log(`      where: ${whereNow}`);
+      assert.ok(whereNow !== null && / · (IN A KNOT OF \d+|ON A THREAD OF \d+|IN A VOID OF \d+|ALONE IN A VOID|TAKEN BY ITS HOLE)( · |$)/.test(whereNow), `GL1: the galaxy's place line in the corner label (${whereNow})`);
       rulers.push(['galaxy', await ruler()]);
       console.log(`      ruler: ${rulers.map(([k, r]) => `${k} ${r === null ? 'none' : `${r.at.toFixed(3)} ${r.band}`}`).join(' / ')}`);
       assert.ok(rulers.every(([, r]) => r !== null && r.names === 6 && r.right <= r.width && r.right > r.width - 80), 'M2: the ruler is drawn at the right edge with its six families, in the cosmos and in the galaxy');
@@ -391,7 +394,14 @@ async function browserDrive(base) {
       assert.ok(handover.fps >= 30, `at least 30 frames a second through the hand-over (${handover.fps.toFixed(1)})`);
       await sleep(500);
       at = await meter();
-      assert.ok(inside(at), `= at the deepest zoom over the same dot dives again (${at.slice(0, 100)})`);
+      // (Climbed out, the zoom is the web's again: = presses on until it dives, as on the way in.)
+      let again = 1;
+      for (; again < 30 && !inside(at); again += 1) {
+        await sky('=');
+        await sleep(1500);
+        at = await meter();
+      }
+      assert.ok(inside(at), `= presses over the same dot dive again (${again} presses; ${at.slice(0, 100)})`);
       await sky('-');
       await sleep(2500);
       at = await meter();
@@ -441,7 +451,7 @@ async function browserDrive(base) {
         await bare('cyclical-dive-air-bare');
       }
       await context.close();
-      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${tries} nudge${tries === 1 ? '' : 's'} to a dot)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other}); the label names the scale (GALAXY, PLANET, COSMOS) and the galaxy's own stage (${galaxyLines.filter((line) => line !== null).join(' | ')})`);
+      pass(`THE DIVE: into a galaxy at ${sun}${tries > 0 ? ` (${14 + tries} presses of =)` : ''}; FIND then FOLLOW (${planet}); DESCENT into its air; ESC to SKYLINE, out of the visit, out onto the web; in again (${handover.fps.toFixed(1)} frames a second through the hand-over) and out with -; another dot, another galaxy (round ${other}); the label names the scale (GALAXY, PLANET, COSMOS) and the galaxy's own stage (${galaxyLines.filter((line) => line !== null).join(' | ')})`);
       if (process.argv.includes('--dive-only')) return;
     }
     {

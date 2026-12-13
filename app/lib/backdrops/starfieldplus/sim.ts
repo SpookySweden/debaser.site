@@ -57,6 +57,7 @@ import { trueInk } from './true-colour';
 import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
+import { beaconLight, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
 import { wildAt } from './mix';
 import {
   aimCamera,
@@ -1420,6 +1421,12 @@ export function goTo(state: StarState, k: number, values: Values, planet = -1, r
     if (!same || was.planet !== planet || was.heart !== undefined || far > FLIGHT_NEAR) state.visit.seconds = flightSeconds(far, same);
   }
   if (state.features.omega && planet >= 0) toDaySide(state, state.visit, values);
+  // M1: the flight's first frame turns from where the last visit looked (its own facing: the camera as drawn has the road's
+  // leftover turn on it, which the road adds again on top).
+  if (state.features.omega && was !== null && was.looked !== undefined) {
+    state.visit.looked = [was.looked[0], was.looked[1], was.looked[2]];
+    state.visit.behind = true;
+  }
   // OMEGA: a planet of what the road follows keeps the cell its sun was kept at (`keptAt`, `stepOut`).
   if (state.features.omega && planet >= 0 && was !== null && was.system === k && was.off !== undefined) {
     Object.assign(state.visit, { off: was.off, trail: was.trail ?? [], twist: was.twist });
@@ -1763,6 +1770,12 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   const { camera } = state;
   // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
   if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
+  // M1: a flight's first frame turns from where the view looked last frame, as every frame after it does (it turned to its
+  // body at once: up to 85 degrees in a frame).
+  if (state.features.omega && visit.looked === undefined && visit.arrive === 0 && Math.hypot(camera.fx, camera.fy, camera.fz) > 0.5) {
+    visit.looked = [camera.fx, camera.fy, camera.fz];
+    visit.behind = true;
+  }
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
@@ -1776,9 +1789,10 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   visit.arrive = Math.min(1, visit.arrive + 1 / 60 / visit.seconds);
   // OMEGA's road, in a galaxy drawn from outside: no view turns by itself, and what is followed may be kept off the middle.
   const road = state.turn !== undefined && state.portrait !== null;
-  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). Out in the
-  // pull-back of OMEGA's road, as the cosmos's own web follows its wheel, so the one goes on as the other did.
-  if (road && visit.planet < 0 && Math.max(visit.zoom, visit.shown) > ZOOM_SYSTEM) easeZoom(visit, env.still === true);
+  // BOUNCE: the zoom drawn follows where the wheel set it going, on a spring (at once under reduced motion). In OMEGA (M1,
+  // SCALE-STRETCH section 7): one easing of the zoom's logarithm with no overshoot, as the cosmos's own web follows its wheel,
+  // and never more than MOST_ZOOM a frame however hard the wheel is flung (the rest follows on).
+  if (state.features.omega) easeZoom(visit, env.still === true);
   else springStep(visit, env.still === true);
   const target = visitTarget(state, visit, visitAt);
   camera.focal = Math.max(state.w, state.h) * 0.55;
@@ -1871,9 +1885,11 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // M1 (SCALE-STRETCH): in OMEGA a flight's view turns no more than MOST_TURN a frame, and once there it eases on till it has
   // caught up. Passing the planet it flew to close by, sideways, it swung 72 degrees in a frame and the corrections made 104.
-  if (state.features.omega && (k < 1 || visit.behind === true)) {
+  // Held still (less motion asked for), it is there at once, as the zoom is.
+  if (state.features.omega) {
     const was = visit.looked;
-    visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
+    if (env.still === true) visit.behind = false;
+    else if (k < 1 || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
     visit.looked = [camera.fx, camera.fy, camera.fz];
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
@@ -1884,7 +1900,7 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
 }
 
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
-const MOST_TURN = (6 * Math.PI) / 180;
+const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */
 function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number): boolean {
   const angle = Math.acos(Math.max(-1, Math.min(1, camera.fx * lastFx + camera.fy * lastFy + camera.fz * lastFz)));
@@ -1905,13 +1921,21 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
   return true;
 }
 
-/** OMEGA's road: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
+/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
 const ROAD_EASE = 1 - Math.sqrt(0.7);
+/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
+const MOST_ZOOM = Math.log(1.2);
 function easeZoom(visit: Visit, still: boolean): void {
-  const goal = Math.log(visit.zoom);
-  const was = Math.log(visit.shown) - goal;
   visit.swing = 0;
-  visit.shown = still ? visit.zoom : Math.exp(goal + (Math.abs(was) > 1e-4 ? was * (1 - ROAD_EASE) : 0));
+  if (still || !(visit.shown > 0)) {
+    visit.shown = visit.zoom;
+    return;
+  }
+  const goal = Math.log(visit.zoom);
+  const now = Math.log(visit.shown);
+  const was = now - goal;
+  const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
+  visit.shown = Math.exp(now + Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, next - now)));
 }
 
 /** OMEGA's road: how much of `Visit.off` is kept: all of it out in the pull-back, none once the system fits the bare patch. */
@@ -2967,6 +2991,15 @@ function sunDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
 }
 
 /**
+ * SCALE STRETCH L1: a small world's night colour lifted toward its BEACON's (its own ink, `colour`, at `beaconLight`) by the
+ * BEACON's weight at radius `rad` on the screen (`beacons.ts`), so its speck is never the dim night side.
+ */
+function beaconed(night: number, colour: number, rad: number, id: number): number {
+  const beacon = worldTiers(rad, id).beacon;
+  return beacon <= 0 ? night : mix(night, mix(pixel(0, 0, 0), colour, beaconLight(rad)), beacon);
+}
+
+/**
  * A planet or moon: a disc lit on the side facing its sun (`lx, ly, lz`: toward the sun, in the camera's frame, screen-down
  * positive), the night side dim, the edge between dithered. Under two cells across it is one dot.
  */
@@ -3886,7 +3919,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     novasHeld.at = state.t + state.heldT;
     for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
     novasHeld.blown.length = 0;
-    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
+    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -4140,6 +4173,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       s.rad[drawn] = rad;
       s.colour[drawn] = fade < 1 ? mix(black, col, fade) : col;
       s.night[drawn] = mix(black, hue, 0.22 * fade);
+      // SCALE STRETCH L1, the BEACON (OMEGA): a world too small to draw is one cell in its own ink, never its dim night side and
+      // never under BEACON_FLOOR, so it never vanishes when small; it hands over to its disc as it grows (`beacons.ts`).
+      if (BEACONS.on && state.features.omega && rad < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], rad, k * 16 + p + 1);
       if (away < LIMB_FROM) {
         // Close up its disc is drawn as if looked at straight on, so its sun is too: in the frame facing the planet, not the
         // camera's (which SKYLINE tips up). A sun just over its edge then lights the air along it.
@@ -4197,8 +4233,28 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           }
         }
       }
+      if (BEACONS.on && moons && rad < 0.6 && state.features.omega && planet.moons.length > 0) {
+        // SCALE STRETCH L1, the MOON HALO (OMEGA): too small for its moons to be drawn, a world shows them as cells round it, at
+        // least a cell out, coming in as their rounds open on the screen (as a system's HALO does round its sun).
+        const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * focal) / where.depth, k * 16 + p + 1);
+        if (shown > 0.02) {
+          for (const moon of planet.moons) {
+            placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
+            if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
+            project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, haloAt);
+            if (haloAt.depth < NEAR_PLANE) continue;
+            let dx = haloAt.sx + bentX - where.sx, dy = haloAt.sy + bentY - where.sy;
+            const gap = Math.hypot(dx, dy);
+            if (gap < 1e-6) continue;
+            if (gap < 1) [dx, dy] = [dx / gap, dy / gap];
+            farCell(farCells, pixels, w, h, Math.round(where.sx - 0.5 + dx), Math.round(where.sy - 0.5 + dy), mix(farGround, planetColour(moon.tone * 0.3 + 0.55, k), HALO_LIGHT * fade * shown));
+          }
+        }
+      }
       if (!moons || rad < 0.6) continue;
+      let moonNo = -1;
       for (const moon of planet.moons) {
+        moonNo += 1;
         if (drawn >= MOST_DRAWN) break;
         // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
         placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
@@ -4218,6 +4274,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.rad[drawn] = (moon.radius * size * focal) / where.depth;
         s.colour[drawn] = mix(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
         s.night[drawn] = mix(black, mcol, 0.18 * fade);
+        if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);
         s.lx[drawn] = (mx * camera.rx + my * camera.ry + mz * camera.rz) / ml;
         s.ly[drawn] = -(mx * camera.ux + my * camera.uy + mz * camera.uz) / ml;
         s.lz[drawn] = (mx * camera.fx + my * camera.fy + mz * camera.fz) / ml;
