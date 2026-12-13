@@ -1884,9 +1884,11 @@ function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number,
   }
   // M1 (SCALE-STRETCH): in OMEGA a flight's view turns no more than MOST_TURN a frame, and once there it eases on till it has
   // caught up. Passing the planet it flew to close by, sideways, it swung 72 degrees in a frame and the corrections made 104.
+  // Held still (less motion asked for), it is there at once, as the zoom is.
   if (state.features.omega) {
     const was = visit.looked;
-    if (k < 1 || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
+    if (env.still === true) visit.behind = false;
+    else if (k < 1 || visit.behind === true) visit.behind = was !== undefined && mostTurn(camera, was[0], was[1], was[2]);
     visit.looked = [camera.fx, camera.fy, camera.fz];
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
