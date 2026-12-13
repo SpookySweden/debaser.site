@@ -17,7 +17,7 @@ import { AIR, AIR_RUNGS, AIR_SHARE_LEAST, TILT, airDistance, airSky, dayOf, desc
 import { bendRim, bendSky, BIGGEST_DISC, LENS, lensReach, rimReach } from './lensing';
 import { drawHeart, HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
 import { drawJets } from './jets';
-import { arc, ARRIVE_AT, bendPoint, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_STEP_TO, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
+import { arc, ARRIVE_AT, bendPoint, GRAND_PLANE, drawnOut, drawGrand, GRAND, grand, grandRadius, grandReach, HEART_STEP_TO, HEART_WHEEL, imageOf, NEAREST_AT, CARE, careAfter, newCare, radiiOff, setGrand, skyFrom, skyX, skyY, skyZ, spot as bent, sunk, twinOf, type Care } from './grand';
 import { skyLights, skyHear, SKY, type Heard } from './sky';
 import { groundView, nightTexture, GROUND, GROUND_FROM } from './ground';
 import {
@@ -48,13 +48,16 @@ import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } fr
 import { makeWisps, nearGas, stepWisps, WISPS, type Wisps } from './wisps';
 import { gulfOf as unlitGulf, heatOf, newUnlitGas, rippleOf as wellRipple, ringOf, speedAt, stepUnlit, UNLIT, type UnlitGas } from './unlitgas';
 import { HEARTGAS } from './heartgas';
+import { newDeadSuns, withShells } from './deadshells';
+import { drawVeils, newVeils, stepVeils, type Hush as VeilHush } from './heartveil';
 import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
 import { drawAround, setSources } from './around';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen, newEye, over, rippleDraw, rippleOf, rungOf, springStep, stageSize, type Eye, type Rungs } from './zoomfx';
 import { trueInk } from './true-colour';
-import { FARSKY, lightOf, makeSky, stepSky, tintOf, type Sky } from './starsky';
+import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from './starsky';
+import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
 import { beaconLight, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
@@ -2810,6 +2813,35 @@ const shareOf = (values: Values, key: string): number => {
  */
 const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
 const wispClock = { at: 0 };
+/** LIVING SKY: the shells round this galaxy's dead suns, joined to its clouds (`./deadshells.ts`). */
+export const deadSuns = newDeadSuns();
+/**
+ * LIVING SKY part 8: what the heart of a lit galaxy draws in (`./heartveil.ts`): the near wisps streaming round it, in the hot
+ * disc's own plane and way, each seen past the hole where the hole bends it.
+ */
+export const heartVeils = newVeils();
+const DISC_WAY = [GRAND_PLANE.NX, GRAND_PLANE.NY, GRAND_PLANE.NZ] as const;
+const veilAt: Projected = { sx: 0, sy: 0, depth: 0 };
+/** Steps and draws the veils, and says where the still wisps go quiet (null: no heart here). */
+function drawHeartVeils(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: { seed: number; clock: number; still: boolean; ground: number; white: number }): VeilHush | null {
+  const heart = state.holes.find((hole) => hole.giant === true);
+  if (heart === undefined) return null;
+  stepVeils(heartVeils, { heart, wisps, seed: look.seed, normal: DISC_WAY, clock: look.clock, still: look.still, share: look.still ? 1 : state.care.share });
+  drawVeils(heartVeils, {
+    ground: look.ground,
+    white: look.white,
+    see: (x, y, z, out) => {
+      project(camera, x, y, z, w, h, veilAt);
+      if (veilAt.depth < NEAR_PLANE) return false;
+      const bends = grand.on && bendPoint(camera, x, y, z, w, h);
+      out.sx = bends ? bent.x : veilAt.sx;
+      out.sy = bends ? bent.y : veilAt.sy;
+      return true;
+    },
+    put: (x, y, colour) => farCell(farCells, pixels, w, h, x, y, colour),
+  });
+  return heartVeils.hush;
+}
 /**
  * C8 part 2 (COSMOLOGY.md, INSIDE AN UNLIT GALAXY): the gas falling toward a heart that has no suns yet (`./unlitgas.ts` moves it): places of gas
  * along three to five lanes, the nearest streaming round and down as `heartgas.ts` has them, the well's one ripple, and the lanes shown by
@@ -3658,6 +3690,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   state.dial = still || state.dial < 0 ? dialWanted : easeDial(state.dial, dialWanted, 1 / 60);
   if (sky !== null && portrait !== null && skyField !== undefined) stepSky(sky, { x: camera.x, y: camera.y, z: camera.z, radius: portrait.radius, field: skyField(state.age), share: (num(values, 'stars') / SKY_KNOB_ONE) * starDepth(state.dial), ceil: shedOf(state.gov.level).starRank, outside: wave, snap: still });
   const skyOn = sky !== null && skyField !== undefined;
+  // LIVING SKY: a far star seen through lit gas twinkles more (`./twinkle.ts`), by the TWINKLE dial; held still, not at all.
+  const gasTwinkle = skyOn && !still ? twinkle * shareOf(values, 'gasShare') : 0;
   let skyDrawn = 0;
   const starCount = skyOn ? FARSKY.stars : Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
   if (galaxy > 0) {
@@ -3680,7 +3714,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
       if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
       const tone = state.starTone[n];
-      const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit;
+      const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
       const bright = (tone * 13) % 1;
       const heat = STAR_HEAT_OF[Math.floor(((tone * 7.31) % 1) * STAR_HEAT_OF.length)];
       const base = chosen === 'sky' ? heatDyes[skyOn ? Math.max(0, Math.min(STAR_HEAT.length - 1, Math.round(heat + tintOf(sky, n) * (STAR_HEAT.length - 1)))) : heat] : fromSet(tone);
@@ -3718,7 +3752,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
     const tone = state.starTone[n];
-    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit;
+    const flicker = (1 - twinkle * 0.7 * (0.5 + 0.5 * Math.sin((state.t + state.heldT) * (3 + tone * 7) + tone * 40))) * lit * (gasTwinkle > 0 ? gasTwinkleOf(throughOf(sky as Sky, n) * gasTwinkle, n, state.t + state.heldT) : 1);
     const base = chosen === 'sky' ? (tone < 0.8 ? white : dye(palette, SUN_HEAT[Math.floor(tone * 37) % SUN_HEAT.length])) : fromSet(tone);
     pixels[Math.floor(sy) * w + Math.floor(sx)] = mix(black, base, (0.15 + 0.4 * ((tone * 13) % 1)) * flicker);
   }
@@ -3920,7 +3954,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     novasHeld.at = state.t + state.heldT;
     for (const b of novasHeld.blown) if (b.sky === state) startNova(novasHeld.novas, b.x, b.y, b.z, sunColour(state.systems[b.k].heat, (state.systems[b.k].heat * 7.3) % 1), !still);
     novasHeld.blown.length = 0;
-    drawClouds(pixels, w, h, camera, shown, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
+    // LIVING SKY: and the shells round the suns that have died of the galaxy's age (`./deadshells.ts`).
+    const gassed = state.features.omega === true && !starless ? withShells(deadSuns, shown, { systems: state.systems, count: MOST_SYSTEMS, drawOf: ageDraw, dwarfs: AGE_DWARFS, age: state.age, radius: portrait.radius, seed: portrait.field?.seed ?? 0 }) : shown;
+    drawClouds(pixels, w, h, camera, gassed, { thick: 1, palette, colours: chosen, ground: farGround, clock: still ? 0 : state.t + state.heldT, keep: true, fade: state.features.omega === true, radius: portrait.radius, endCells: portrait.endCells, suns: state.systems, sunColour: colourOfSun, sun: colourOfSun(visiting) === 0 ? null : { ...state.systems[visiting], colour: colourOfSun(visiting) }, sky: grand.on ? { x: skyX, y: skyY, z: skyZ, hole: grand } : null, novas: novasHeld.novas, flow: shed.flow ? novasHeld.flow : null, samples: shed.samples });
     // LIVING SKY part 4: the near wisps, the gas you fly through (`./wisps.ts` moves them, `./nebulae.ts` draws them): over the
     // great clouds, under the systems. Where the field's gas is, plus half a great cloud's light; none from outside the galaxy.
     if (portrait.field !== undefined) {
@@ -3946,7 +3982,9 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         shells: shellsOf(novasHeld.novas, wispShells),
       });
       wispClock.at = clock;
-      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock });
+      // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
+      const hush = state.features.omega === true && !starless ? drawHeartVeils(state, pixels, w, h, camera, wisps, { seed: field.seed, clock, still, ground: farGround, white }) : null;
+      drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock, hush });
     }
   }
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
