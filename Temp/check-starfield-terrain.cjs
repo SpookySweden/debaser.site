@@ -204,14 +204,23 @@ function load(root) {
     })(),
     B: require(path.join(dir, 'bodies.js')),
     U: require(path.join(dir, 'universe.js')),
+    Hu: require(path.join(dir, 'terrain', 'hue.js')),
     E: require(path.join(root, 'backdrops', 'engine.js')),
     themes: require(path.join(root, 'ui', 'themes.js')),
   };
 }
 
+/** THE HUE RULE (P4): a copy of `world` drawn in natural colours (by the given compiled hue.js), as it was before the rule. */
+const inNaturalColours = (Hu, world) => {
+  const copy = { ...world };
+  const real = Hu.hueOf;
+  Hu.hueOf = (w) => (w === copy ? { ...real(world), look: 'not' } : real(w));
+  return copy;
+};
+
 /** Every claim, run against one compiled copy; returns { name: detail } of the ones that failed, and the count passed. */
 function claims(L) {
-  const { T, B, U, E, themes } = L;
+  const { T, B, U, E, themes, Hu } = L;
   const failed = {};
   let passed = 0;
   const claim = (name, condition, detail) => {
@@ -1047,6 +1056,9 @@ function claims(L) {
     // tiles: one with the palette's deep-red swapped (on sea, only the air's dusk and its warm haze use it, so the cells that
     // change are the air's warmth), one with the sun behind the planet (the whole disc night).
     // A low sun from the camera's side: the line runs down the right of the disc at a slant, so its band is cells wide.
+    // (In natural colours: a tinted world's specks of land the open-sea test misses take their inks from the dye list, so
+    // swapping deep-red re-inked them at any sun height and they read as warmth, mu -0.15 to 0.66.)
+    const natural = inNaturalColours(Hu, temperate);
     const len = Math.hypot(0.62, -0.15, -0.77);
     const sunset = { lx: 0.62 / len, ly: -0.15 / len, lz: -0.77 / len };
     const swapped = { ...palette, 'deep-red': palette['light-blue'] };
@@ -1054,10 +1066,10 @@ function claims(L) {
       const ts = T.makeTerrainState();
       let f;
       for (let n = 0; n < 40; n += 1) {
-        f = drawGlobe(temperate, ts, { airHeight: 0.05, clock: 100 + n, ...over }, 200, 90);
+        f = drawGlobe(natural, ts, { airHeight: 0.05, clock: 100 + n, ...over }, 200, 90);
         if (f.stats.wanted === 0 && f.stats.baked === 0) break;
       }
-      return drawGlobe(temperate, ts, { airHeight: 0.05, clock: 150, ...over }, 200, 90);
+      return drawGlobe(natural, ts, { airHeight: 0.05, clock: 150, ...over }, 200, 90);
     };
     const a = settled(sunset);
     const b = settled({ ...sunset, palette: swapped });
@@ -1076,11 +1088,11 @@ function claims(L) {
       if (q >= 0.95) continue;
       const mu = ux * sunset.lx + vy * sunset.ly - Math.sqrt(1 - q) * sunset.lz;
       if (Math.abs(mu) > 0.16 && ((x | y) & 1) === 1) continue;
-      if (kindAt(temperate, a.v, ux, vy) !== 1) continue;
+      if (kindAt(natural, a.v, ux, vy) !== 1) continue;
       let open = true;
       for (let d = 1; d <= 2 && open; d += 1) {
         for (let oy = -1; oy <= 1 && open; oy += 1) for (let ox = -1; ox <= 1 && open; ox += 1) {
-          if ((ox !== 0 || oy !== 0) && kindAt(temperate, a.v, ux + (ox * d) / a.v.r, vy + (oy * d) / a.v.r) !== 1) open = false;
+          if ((ox !== 0 || oy !== 0) && kindAt(natural, a.v, ux + (ox * d) / a.v.r, vy + (oy * d) / a.v.r) !== 1) open = false;
         }
       }
       if (!open) continue;

@@ -969,6 +969,25 @@ function blend(from: number, to: number, t: number): number {
   return (0xff000000 | rb | g) >>> 0;
 }
 
+/** Whether the world being drawn keeps its ground's own hue under the haze (set each draw: hue.ts's worlds do). */
+let keepHue = false;
+/**
+ * The haze over a cell of ground (clouds take the haze as it is), `part` of the way to the haze's colour `sky`. On a world the hue rule colours
+ * (coordinator-1211, 12-13: "keep the far ground's own hue, and haze it by lightness and distance only") only the haze's
+ * lightness reaches it: darker by scaling, lighter toward white, so red highlands stay red all the way out.
+ */
+function veil(from: number, sky: number, part: number): number {
+  if (!keepHue) return blend(from, sky, part);
+  const r = from & 255;
+  const g = (from >>> 8) & 255;
+  const b = (from >>> 16) & 255;
+  const own = r * 77 + g * 150 + b * 29;
+  const its = (sky & 255) * 77 + ((sky >>> 8) & 255) * 150 + ((sky >>> 16) & 255) * 29;
+  const by = (its - own) * (part >= 1 ? 1 : part);
+  if (by <= 0) return blend(0xff000000, from, own > 0 ? (own + by) / own : 1);
+  return blend(from, 0xffffffff, by / (65280 - own));
+}
+
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
@@ -979,6 +998,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   // THE HUE RULE (hue.ts): a graded world's land takes its hued half by a ground-tied dither along the world's field.
   const hue = hueOf(w);
   const graded = hue.look === 'graded';
+  keepHue = hue.look !== 'not';
   if (seen.detailed < DETAIL_H) {
     const to = warming || width * height > BIG_SCREEN ? Math.min(DETAIL_H, seen.detailed + DETAIL_H / DETAIL_SHARES) : DETAIL_H;
     detailRows(w, detail, seen.detailed, to);
@@ -2059,9 +2079,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const bright = hazed ? blend(glint, sky, part) : glint;
-    const soft = hazed ? blend(glintSoft, sky, part) : glintSoft;
-    const faint = hazed ? blend(glintFaint, sky, part) : glintFaint;
+    const bright = hazed ? veil(glint, sky, part) : glint;
+    const soft = hazed ? veil(glintSoft, sky, part) : glintSoft;
+    const faint = hazed ? veil(glintFaint, sky, part) : glintFaint;
     // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
     const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
     const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
@@ -2154,7 +2174,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
         else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
         else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
-        pixels[i] = part < 0.04 ? c : blend(c, hazeAt(s00, mu, part), part);
+        pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
         return;
       }
     }
@@ -2211,7 +2231,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     }
     // Along the line into night, the air's warm band over land and sea alike.
     if (thick > 0 && mu > -DUSK_HALF && mu < DUSK_HALF && bayer < (1 - Math.abs(mu) / DUSK_HALF) * duskK) c = blend(c, dusk, 0.32);
-    pixels[i] = part < 0.04 ? c : blend(c, hazeAt(s00, mu, part), part);
+    pixels[i] = part < 0.04 ? c : veil(c, hazeAt(s00, mu, part), part);
   };
 
   /**
@@ -2288,7 +2308,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
                 ink1 = ink0;
                 out1 = out0;
                 ink0 = c;
-                out0 = c = blend(c, sky, part);
+                out0 = c = veil(c, sky, part);
               }
             }
             pixels[i] = c;
@@ -2361,7 +2381,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             ink1 = ink0;
             out1 = out0;
             ink0 = c;
-            out0 = c = blend(c, sky, part);
+            out0 = c = veil(c, sky, part);
           }
         }
         pixels[i] = c;
@@ -2471,7 +2491,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
             ink1 = ink0;
             out1 = out0;
             ink0 = c;
-            out0 = c = blend(c, sky, part);
+            out0 = c = veil(c, sky, part);
           }
         }
         pixels[i + x] = c;
@@ -2558,7 +2578,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       if (solid && ((dayUp && sStorm[s00] <= 0.05 && sStorm[s10] <= 0.05 && sStorm[s01] <= 0.05 && sStorm[s11] <= 0.05) || nightDown)) {
         const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
         const col = dayUp ? cloudLit : cloudNight;
-        const c = part < 0.04 ? col : blend(col, hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part), part);
+        const c = part < 0.04 ? col : veil(col, hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part), part);
         for (let y = ys; y <= ye; y += 1) {
           const i = y * width;
           for (let x = xs; x <= xe; x += 1) pixels[i + x] = c;
@@ -2634,7 +2654,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
                 ink1 = ink0;
                 out1 = out0;
                 ink0 = c;
-                out0 = c = blend(c, sky, part);
+                out0 = c = veil(c, sky, part);
               }
             }
             pixels[i + x] = c;
@@ -2662,7 +2682,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         const toneHigh = tHigh < 0 ? 0 : tHigh >= most ? most : tHigh | 0;
         for (let n = toneLow; n <= toneHigh; n += 1) {
           const ink = pal[row + (glow && n < 2 ? 2 : n)];
-          TONE_INK[n] = part < 0.04 ? ink : blend(ink, sky, part);
+          TONE_INK[n] = part < 0.04 ? ink : veil(ink, sky, part);
         }
         if (fair) {
           const over = part < 0.04 ? cloudLit : blend(cloudLit, sky, part);
@@ -2729,7 +2749,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
           const row = b00 * STARS;
           const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
           const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
-          for (let n = 0; n < STARS; n += 1) TONE_INK[n] = part < 0.04 ? starPal[row + n] : blend(starPal[row + n], sky, part);
+          for (let n = 0; n < STARS; n += 1) TONE_INK[n] = part < 0.04 ? starPal[row + n] : veil(starPal[row + n], sky, part);
           const t00 = sTv[s00] - 0.55;
           const t01 = sTv[s01] - 0.55;
           const t10 = sTv[s10] - 0.55;
