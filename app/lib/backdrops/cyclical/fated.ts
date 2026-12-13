@@ -313,9 +313,16 @@ function spikeOf(systems: readonly StarSystem[], random: () => number, at: numbe
     );
   } else {
     // (From every world that can take one: most worlds have no moons, so a few random tries would often miss them all.)
-    const can: [number, number][] = [];
-    systems.forEach((s, sk) => s.planets.forEach((_, sp) => open(sk, sp) && can.push([sk, sp])));
-    if (can.length > 0) [k, p] = can[Math.floor(random() * can.length)];
+    // V4c: every world with moons in a seeded order, the first open one taken, so a world taken in one reader's list and
+    // not another's (HOME's fading stretch is its dot's, another at another DETAIL) moves the pick only off that world.
+    const all: [number, number][] = [];
+    systems.forEach((s, sk) => s.planets.forEach((planet, sp) => planet.moons.length > 0 && all.push([sk, sp])));
+    for (let j = all.length - 1; j > 0; j -= 1) {
+      const r = Math.floor(random() * (j + 1));
+      [all[j], all[r]] = [all[r], all[j]];
+    }
+    const first = all.find(([sk, sp]) => open(sk, sp));
+    if (first !== undefined) [k, p] = first;
   }
   if (k < 0) return null;
   const moons = systems[k].planets[p].moons.length;
