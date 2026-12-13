@@ -14,11 +14,11 @@ import { WIDTH, widthAt } from './cosmology';
  *   RESCALE_FROM to 1            THE SHRINK       the zoom into the next cycle
  * The words change at those f's and nowhere else.
  *
- * Size: `UNIVERSE_LY` here is the width AT POINT B, 31 billion light-years (the thinker's number, COSMOLOGY / GALAXY-LIFE 6.2);
- * widest it is `WIDTH.widest` times that, 93 billion. NOTE: `sim.ts`'s own `UNIVERSE_LY` (93e9) is the box's size, the widest
+ * Size: `POINT_B_LY` is the width AT POINT B, 31 billion light-years (the thinker's number, COSMOLOGY / GALAXY-LIFE 6.2);
+ * widest it is `WIDTH.widest` times that, 93 billion. NOTE: `sim.ts`'s `UNIVERSE_LY` (93e9) is the box's size, the widest
  * the universe gets; the two are different numbers and this file keeps its own.
  */
-export const UNIVERSE_LY = 31e9;
+export const POINT_B_LY = 31e9;
 
 /** Within this of THE TURN the universe is "AT ITS WIDEST" (Luke's spec: +-0.02 of 0.6). */
 export const WIDEST_HALF = 0.02;
@@ -42,7 +42,7 @@ export function widthWord(f: number): WidthWord {
 
 /** The universe's width in light-years at share `f` (never NaN: a share that is not a number reads as 0). */
 export function widthLy(f: number): number {
-  return UNIVERSE_LY * widthAt(clamp01(f));
+  return POINT_B_LY * widthAt(clamp01(f));
 }
 
 /** `61 BILLION`: whole billions from 10 up, one decimal under (the spread starts at about 1.9). */

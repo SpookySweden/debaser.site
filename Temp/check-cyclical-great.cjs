@@ -1,5 +1,5 @@
 /**
- * GL2b THE GREAT MEETINGS FINDER (app/lib/backdrops/cyclical/great.ts), held to count.cjs's numbers:
+ * GL2b THE GREAT MEETINGS FINDER (app/lib/backdrops/cyclical/great.ts), held to count2.cjs's numbers (18.6's hold rule):
  *   1. great.ts reads no clock and draws no random; it is called with frozen inputs and changes none of them;
  *   2. at reach 1 over cycles 7, 54 and 101 (HIGH) the tallies A / B / C, the flybys, the unfit ones, the major ones and the
  *      places are EXACTLY count.cjs's (GOLDEN, taken from its sheet: A 414 415 145, and from a run of its own countCycle at
@@ -7,7 +7,7 @@
  *   3. the same meetings at LOW, MEDIUM and HIGH (cycle 77 and two more);
  *   4. the same on a second, separate making of the cycle (nothing kept between runs decides anything);
  *   5. no galaxy is in two meetings at once; every meeting fits before either galaxy is taken; one per pair; sorted by start;
- *   6. keptOf: 'all' is all; a number keeps that many, spread, from the meetings given; 'early' keeps every early one and
+ *   6. keptOf: 'all' is all; a share (under 1, default 0.1) keeps every B and about that share of the rest; a number keeps that many, spread, from the meetings given; 'early' keeps every early one and
  *      fewer and fewer after f 0.45; the same every time; never touches the list it is given;
  *   7. a second reach (2) is a different, bigger count, so the reach is read; the cache is per reach;
  *   8. with --time (alone; run through heavy-step; prints the machine): one cycle under 1.5 s, rails and places warm.
@@ -46,11 +46,11 @@ const placesMod = load(path.join(REAL_DIR, 'places.ts'), REAL_DIR);
 const cosmo = load(path.join(REAL_DIR, 'cosmology.ts'), REAL_DIR);
 const sur = load(path.join(REAL_DIR, 'surroundings.ts'), REAL_DIR);
 
-// count.cjs's sheet and a run of its own countCycle (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
+// count2.cjs's countCycle (see --reference), reach 1, HIGH: [cycle, A, B, C, flyby, unfit, major, knot, thread, void].
 const GOLDEN = {
-  7: { A: 414, B: 1, C: 163, flyby: 81014, unfit: 5061, major: 542, knot: 139, thread: 291, void: 148 },
-  54: { A: 415, B: 6, C: 130, flyby: 85262, unfit: 5068, major: 518, knot: 126, thread: 290, void: 135 },
-  101: { A: 145, B: 0, C: 83, flyby: 78313, unfit: 4995, major: 218, knot: 21, thread: 122, void: 85 },
+  7: { A: 729, B: 26, C: 1426, flyby: 53648, unfit: 302338, major: 2110, knot: 513, thread: 1229, void: 439 },
+  54: { A: 911, B: 41, C: 1317, flyby: 57455, unfit: 396196, major: 2174, knot: 577, thread: 1236, void: 456 },
+  101: { A: 504, B: 26, C: 1459, flyby: 52586, unfit: 102861, major: 1922, knot: 411, thread: 1214, void: 364 },
 };
 
 const tuple = (found) => {
@@ -66,100 +66,20 @@ const flat = (list) => JSON.stringify(list.map((m) => [m.i, m.j, m.start, m.end,
 const cycleOf = (n, detail = 'high') => rails.makeCycle(0, n, { detail });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The reference: count.cjs's countCycle (Temp/cyclical/gl2/count.cjs), at reach 1 only, on these modules.
-function reference(cycle) {
-  const [COLS, ROWS] = rails.LATTICES.high.matter;
-  const N = COLS * ROWS;
-  const { W, H } = rails;
-  const SPACING = Math.sqrt((W * H) / N);
-  const STEPS = 240;
-  const FROM = 0.08;
-  const UNTIL = 0.85;
-  const WEIGHT = [sur.SURROUND.weights.dwarf, sur.SURROUND.weights.spiral, sur.SURROUND.weights.giant];
-  const PLACE = ['void', 'thread', 'knot'];
-  const fits = (start, takenAt) => start + (start >= 0.6 ? 4 / 60 : 8 / 60) <= takenAt;
-  const near = (d, span) => (d > span / 2 ? d - span : d < -span / 2 ? d + span : d);
-  const pr = rails.patchRailsOf(cycle);
-  const pl = placesMod.placesOf(cycle);
-  const open = new Map();
-  const done = [];
-  const busy = new Uint8Array(N);
-  let before = null;
-  for (let s = Math.ceil(FROM * STEPS); s <= Math.floor(UNTIL * STEPS); s += 1) {
-    const f = s / STEPS;
-    const P = rails.patchesAt(cycle, pr, f);
-    const width = cosmo.widthAt(f);
-    const cell = SPACING / width;
-    const gc = Math.max(1, Math.floor(W / cell));
-    const gr = Math.max(1, Math.floor(H / cell));
-    const buckets = new Map();
-    for (let i = 0; i < N; i += 1) {
-      if (P.gone[i] === 1) continue;
-      const k = (Math.floor((((P.x[i] % W) + W) % W) / (W / gc)) % gc) * gr + (Math.floor((((P.y[i] % H) + H) % H) / (H / gr)) % gr);
-      if (!buckets.has(k)) buckets.set(k, []);
-      buckets.get(k).push(i);
-    }
-    const within = new Map();
-    for (const [k, list] of buckets) {
-      const bx = Math.floor(k / gr);
-      const by = k % gr;
-      for (let ox = -1; ox <= 1; ox += 1) {
-        for (let oy = -1; oy <= 1; oy += 1) {
-          const other = buckets.get((((bx + ox) % gc) + gc) % gc * gr + ((((by + oy) % gr) + gr) % gr));
-          if (other === undefined) continue;
-          for (const i of list) {
-            for (const j of other) {
-              if (j <= i) continue;
-              const d = Math.hypot(near(P.x[j] - P.x[i], W), near(P.y[j] - P.y[i], H)) * width;
-              if (d <= SPACING) within.set(i * N + j, d);
-            }
-          }
-        }
-      }
-    }
-    for (const [key, m] of open) {
-      if (within.has(key) && P.gone[m.i] === 0 && P.gone[m.j] === 0) continue;
-      open.delete(key);
-      m.taken = P.gone[m.i] === 1 || P.gone[m.j] === 1;
-      busy[m.i] = 0;
-      busy[m.j] = 0;
-      done.push(m);
-    }
-    const fresh = before === null ? [] : [...within].filter(([key]) => !before.has(key)).sort((a, b) => a[1] - b[1]);
-    before = within;
-    for (const [key] of fresh) {
-      const i = Math.floor(key / N);
-      const j = key % N;
-      if (busy[i] === 1 || busy[j] === 1) continue;
-      busy[i] = 1;
-      busy[j] = 1;
-      const tally = pr.ignite[i] <= f && pr.ignite[j] <= f ? 'A' : pr.ignite[i] <= f + 0.02 && pr.ignite[j] <= f + 0.02 ? 'B' : 'C';
-      const ki = pl.kind[i];
-      const kj = pl.kind[j];
-      open.set(key, { i, j, start: f, tally, place: PLACE[Math.max(pl.place[i], pl.place[j])], major: Math.min(WEIGHT[ki], WEIGHT[kj]) / Math.max(WEIGHT[ki], WEIGHT[kj]) >= 1 / 3, fit: fits(f, Math.min(pr.swallow[i], pr.swallow[j])) });
-    }
-  }
-  for (const m of open.values()) {
-    m.taken = true;
-    done.push(m);
-  }
-  const t = { A: 0, B: 0, C: 0, flyby: done.filter((m) => !m.taken).length, unfit: done.filter((m) => m.taken && !m.fit).length, major: 0, knot: 0, thread: 0, void: 0 };
-  for (const m of done.filter((x) => x.taken && x.fit)) {
-    t[m.tally] += 1;
-    if (m.major) t.major += 1;
-    t[m.place] += 1;
-  }
-  return t;
-}
-
+// The reference: THE SECOND COUNT's countCycle (Temp/cyclical/gl2/count2.cjs, GALAXY-LIFE 18.6's hold rule), at reach 1, on
+// its own build of the modules (Temp/cyclical/gl2/out2: run count2.cjs once first). The whole list, pair by pair.
 if (process.argv.includes('--reference')) {
+  const C2 = require(path.join(__dirname, 'cyclical', 'gl2', 'count2.cjs'));
   for (const n of [7, 54, 101]) {
-    const mine = tuple(G.findMeetings(cycleOf(n)));
-    const ref = reference(cycleOf(n));
-    console.log(n, JSON.stringify(ref));
-    assert.deepEqual(mine, ref, `cycle ${n}: great.ts is count.cjs's count`);
+    const mine = G.findMeetings(cycleOf(n));
+    const ref = C2.countCycle(C2.rails.makeCycle(0, n, { detail: 'high' }), [1]).meetings[0];
+    const pairs = (list) => JSON.stringify(list.map((m) => [m.i, m.j, Math.round(m.start * 240), m.tally]).sort((x, y) => x[2] - y[2] || x[0] - y[0] || x[1] - y[1]));
+    assert.equal(pairs(mine.meetings), pairs(ref.done), `cycle ${n}: great.ts's meetings are count2.cjs's`);
+    assert.equal(mine.flybys, ref.flyby, `cycle ${n}: the flybys are count2.cjs's`);
+    assert.equal(mine.unfit, ref.unfit, `cycle ${n}: the unfit are count2.cjs's`);
+    console.log(n, JSON.stringify(tuple(mine)));
   }
-  console.log('reference: great.ts equals count.cjs on cycles 7, 54, 101');
+  console.log('reference: great.ts equals count2.cjs on cycles 7, 54, 101');
   process.exit(0);
 }
 
@@ -188,7 +108,7 @@ const t0 = performance.now();
 for (const n of [7, 54, 101]) {
   const cycle = cycleOf(n);
   const got = tuple(G.findMeetings(cycle));
-  assert.deepEqual(got, GOLDEN[n], `cycle ${n} at reach 1: the count is count.cjs's (got ${JSON.stringify(got)})`);
+  assert.deepEqual(got, GOLDEN[n], `cycle ${n} at reach 1: the count is count2.cjs's (got ${JSON.stringify(got)})`);
   assert.equal(G.meetingsOf(cycle).length, got.A + got.B + got.C, 'meetingsOf is the true meetings');
 }
 
@@ -228,6 +148,13 @@ for (const n of [7, 54, 101]) {
       at.get(g).push(m);
     }
   }
+  // The lighter of a meeting has merged: it is in no meeting that begins after.
+  const W8 = [sur.SURROUND.weights.dwarf, sur.SURROUND.weights.spiral, sur.SURROUND.weights.giant];
+  const kinds = placesMod.placesOf(cycle).kind;
+  for (const m of list) {
+    const lighter = W8[kinds[m.i]] < W8[kinds[m.j]] ? m.i : m.j;
+    for (const later of at.get(lighter)) assert.ok(later.start <= m.start, `cycle ${n}: galaxy ${lighter} merged at ${m.start} and met again at ${later.start}`);
+  }
   for (const [g, ms] of at) {
     ms.sort((a, b) => a.start - b.start);
     for (let q = 1; q < ms.length; q += 1) assert.ok(ms[q].start >= ms[q - 1].end, `cycle ${n}: galaxy ${g} is in two meetings at once (${ms[q - 1].start}-${ms[q - 1].end}, ${ms[q].start})`);
@@ -256,14 +183,21 @@ for (const n of [7, 54, 101]) {
 {
   const list = G.meetingsOf(cycleOf(54));
   assert.equal(G.keptOf(list, 'all'), list, "'all' is the list");
-  assert.equal(G.GREAT.keep, 'all', 'the default is still all (not settled with Luke)');
+  assert.equal(G.GREAT.keep, 0.1, 'the default is a share of 0.1 by lot (18.6, until Luke picks a rule)');
+  // A share keeps every B and about that share of the rest, each by its own lot (the same every time).
+  const shared = G.keptOf(list, 0.1);
+  assert.ok(list.filter((m) => m.tally === 'B').every((m) => shared.includes(m)), 'a share keeps every B');
+  const rest = list.filter((m) => m.tally !== 'B');
+  const keptRest = shared.filter((m) => m.tally !== 'B').length;
+  assert.ok(keptRest > rest.length * 0.07 && keptRest < rest.length * 0.13, `a share of 0.1 keeps about a tenth of the rest (${keptRest} of ${rest.length})`);
+  assert.equal(JSON.stringify(G.keptOf(list, 0.1)), JSON.stringify(shared), 'a share is the same every time');
   const sixty = G.keptOf(list, 60);
   assert.equal(sixty.length, 60, 'a number keeps that many');
   assert.ok(sixty.every((m) => list.includes(m)), 'only meetings it was given');
   for (let q = 1; q < sixty.length; q += 1) assert.ok(sixty[q - 1].start <= sixty[q].start, 'kept ones stay sorted by start');
   assert.deepEqual(G.keptOf(list, 60).map((m) => [m.i, m.j]), sixty.map((m) => [m.i, m.j]), 'the same pick every time');
   assert.equal(G.keptOf(list, 1e9).length, list.length, 'a number over the count keeps all');
-  assert.equal(G.keptOf(list, 0).length, 0, 'zero keeps none');
+  assert.equal(G.keptOf(list, 0).length, list.filter((m) => m.tally === 'B').length, 'a share of zero keeps only the B (a meeting that lights its galaxies is always great)');
   const meanStart = (k) => k.reduce((a, m) => a + m.start, 0) / k.length;
   assert.ok(Math.abs(meanStart(sixty) - meanStart(list)) < 0.06, `a number keeps ones spread over the hour like the whole (mean ${meanStart(sixty).toFixed(3)} against ${meanStart(list).toFixed(3)}), not the first sixty`);
   const early = G.keptOf(list, 'early');
@@ -271,7 +205,9 @@ for (const n of [7, 54, 101]) {
   assert.equal(before(early).length, before(list).length, "'early' keeps every one before its fall");
   const lateAll = list.length - before(list).length;
   const lateKept = early.length - before(early).length;
-  assert.ok(lateKept < 0.6 * lateAll && lateKept > 0, `'early' keeps fewer late ones (${lateKept} of ${lateAll})`);
+  // As many late ones as their weights say (1 at fallFrom falling to lateWeight at POINT B), within the lot's noise.
+  const owed = list.filter((m) => m.start >= G.GREAT.fallFrom).reduce((sum, m) => sum + 1 + (G.GREAT.lateWeight - 1) * Math.min(1, (m.start - G.GREAT.fallFrom) / (G.GREAT.until - G.GREAT.fallFrom)), 0);
+  assert.ok(lateKept < lateAll && Math.abs(lateKept - owed) < 0.1 * owed, `'early' keeps fewer late ones, as their weights say (${lateKept} of ${lateAll}, owed ${owed.toFixed(0)})`);
   const lastThird = (k) => k.filter((m) => m.start > 0.7).length / Math.max(1, k.length);
   assert.ok(lastThird(early) < lastThird(list), "'early' has a smaller share of the last third than all");
   assert.deepEqual(G.keptOf(list, 'early').map((m) => [m.i, m.j]), early.map((m) => [m.i, m.j]), "'early' is the same every time");

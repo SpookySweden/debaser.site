@@ -13,19 +13,19 @@ const SRC = fs.readFileSync(path.join(DIR, 'width-words.ts'), 'utf8').replace(/\
 
 const PLANTS = [
   { name: 'widest at 0.5 (the AT ITS WIDEST window moved)', from: ['const WIDEST_FROM = 0.58;', 'const WIDEST_TO = 0.62;'], to: ['const WIDEST_FROM = 0.48;', 'const WIDEST_TO = 0.52;'] },
-  { name: 'LY from the comoving value (width ignored: 31e9 flat)', from: ['return UNIVERSE_LY * widthAt(clamp01(f));'], to: ['return UNIVERSE_LY * 1;'] },
-  { name: 'LY from the scale (scaleAt-like 1/16 shrink at the ends only)', from: ['return UNIVERSE_LY * widthAt(clamp01(f));'], to: ['return UNIVERSE_LY * Math.min(widthAt(clamp01(f)), 2);'] },
+  { name: 'LY from the comoving value (width ignored: 31e9 flat)', from: ['return POINT_B_LY * widthAt(clamp01(f));'], to: ['return POINT_B_LY * 1;'] },
+  { name: 'LY from the scale (scaleAt-like 1/16 shrink at the ends only)', from: ['return POINT_B_LY * widthAt(clamp01(f));'], to: ['return POINT_B_LY * Math.min(widthAt(clamp01(f)), 2);'] },
   { name: 'words switch at a wrong f (SPREADING OUT from 0.1)', from: ["if (g < SPREAD_TO) return 'THE SPREAD';"], to: ["if (g < 0.1) return 'THE SPREAD';"] },
   { name: 'POINT B begins at 0.9, not 0.85', from: ['if (g < STILL_FROM) return', 'if (g < RESCALE_FROM) return'], to: ['if (g < 0.9) return', 'if (g < RESCALE_FROM) return'] },
-  { name: 'NaN at f 0 (a division by f)', from: ['return UNIVERSE_LY * widthAt(clamp01(f));'], to: ['return clamp01(f) === 0 ? NaN : UNIVERSE_LY * widthAt(clamp01(f));'] },
-  { name: 'NaN at f 1 (a division by 1 - f)', from: ['return UNIVERSE_LY * widthAt(clamp01(f));'], to: ['return UNIVERSE_LY * widthAt(clamp01(f)) * (clamp01(f) === 1 ? NaN : 1);'] },
+  { name: 'NaN at f 0 (a division by f)', from: ['return POINT_B_LY * widthAt(clamp01(f));'], to: ['return clamp01(f) === 0 ? NaN : POINT_B_LY * widthAt(clamp01(f));'] },
+  { name: 'NaN at f 1 (a division by 1 - f)', from: ['return POINT_B_LY * widthAt(clamp01(f));'], to: ['return POINT_B_LY * widthAt(clamp01(f)) * (clamp01(f) === 1 ? NaN : 1);'] },
   { name: 'a NaN input is passed through', from: ['(Number.isFinite(f) ? Math.min(1, Math.max(0, f)) : 0)'], to: ['Math.min(1, Math.max(0, f))'] },
   { name: 'the AT ITS WIDEST window is open at the far end (0.62 excluded)', from: ['if (g <= WIDEST_TO) return'], to: ['if (g < WIDEST_TO) return'] },
   { name: 'the AT ITS WIDEST window too wide (+-0.03)', from: ['const WIDEST_FROM = 0.58;', 'const WIDEST_TO = 0.62;'], to: ['const WIDEST_FROM = 0.57;', 'const WIDEST_TO = 0.63;'] },
   { name: 'THE SHRINK never reached (POINT B to the end)', from: ['if (g < RESCALE_FROM) return'], to: ['if (g <= 1) return'] },
   { name: 'the number is in millions, not billions', from: ['const b = ly / 1e9;'], to: ['const b = ly / 1e6;'] },
   { name: 'the line drops the word', from: [' · ${widthWord(f)}`'], to: ['`'] },
-  { name: 'POINT B size 93 billion (the box number, not the 31)', from: ['export const UNIVERSE_LY = 31e9;'], to: ['export const UNIVERSE_LY = 93e9;'] },
+  { name: 'POINT B size 93 billion (the box number, not the 31)', from: ['export const POINT_B_LY = 31e9;'], to: ['export const POINT_B_LY = 93e9;'] },
   { name: 'reads a clock', from: ['const clamp01 = '], to: ['const clamp01 = (void Date.now(), '] , tail: true },
 ];
 

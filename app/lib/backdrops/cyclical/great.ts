@@ -4,8 +4,9 @@ import { SURROUND } from './surroundings';
 import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from './rails';
 
 /**
- * GL2b THE GREAT MEETINGS (GALAXY-LIFE.md section 12; the count that fixed the finder is `Temp/cyclical/gl2/count.cjs`, GL2a).
- * Two live galaxies that COME within `reach` of each other and stay there until one is taken or POINT B are a true meeting.
+ * GL2b THE GREAT MEETINGS (GALAXY-LIFE.md sections 12 and 18; the finder is held to `Temp/cyclical/gl2/count2.cjs`, GL2a2).
+ * Two live galaxies that COME within `reach` of each other and hold within `outAt` times it for the meeting's own length
+ * (section 18.6, THINK OMEGA-STRUCTURE 2026-12-13: not "until one is taken") are a true meeting; then the lighter has merged.
  * `meetingsOf(cycle)` finds every one of a cycle; `keptOf(meetings, policy)` picks the ones the hour will show. Pure: nothing
  * is drawn, nothing read but the rails, no clock, no random (a "random" pick is a hash of the pair).
  *
@@ -30,8 +31,11 @@ import { H, W, hash, patchesAt, patchRailsOf, type Cycle, type HolePlaces } from
 export const GREAT = {
   /** The reach, in patch widths (spacing of HIGH's lattice at POINT B's size). Not settled with Luke: 1 is the count's middle. */
   reach: 1,
-  /** Which meetings the hour shows. NOT settled (a design question to Luke): 'all' until it is. */
-  keep: 'all' as KeepPolicy,
+  /** A meeting holds while the pair stays within this many reaches (in at 1, out beyond 1.5: an edge wobble is not two). */
+  outAt: 1.5,
+  /** Which meetings the hour shows (Luke 2026-12-13, "show me" the rules; working default 18.6): a share of 0.1 by lot, and
+   *  every B. A fraction under 1 is a share; 1 or more a count a cycle. */
+  keep: 0.1 as KeepPolicy,
   /** Steps a cycle (four a minute); the span searched, from THE SPREAD's end to POINT B. */
   steps: 240,
   from: 0.08,
@@ -70,7 +74,7 @@ export type Meetings = { meetings: readonly Meeting[]; flybys: number; unfit: nu
 const near = (d: number, span: number): number => (d > span / 2 ? d - span : d < -span / 2 ? d + span : d);
 const WEIGHT = [SURROUND.weights.dwarf, SURROUND.weights.spiral, SURROUND.weights.giant];
 
-type Open = { i: number; j: number; start: number; tally: Tally; place: number; major: boolean; fit: boolean };
+type Open = { i: number; j: number; start: number; tally: Tally; place: number; major: boolean };
 
 const CACHE = new WeakMap<Float64Array, Map<number, Meetings>>();
 
@@ -99,6 +103,7 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
   const n = rails.n;
   const spacing = Math.sqrt((W * H) / n);
   const reachTrue = reach * spacing;
+  const holdTrue = reachTrue * GREAT.outAt;
   const first = Math.ceil(GREAT.from * GREAT.steps);
   const last = Math.floor(GREAT.until * GREAT.steps);
 
@@ -107,10 +112,14 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
   let capacity = 1 << 16;
   let pairLo = new Int32Array(capacity);
   let pairHi = new Int32Array(capacity);
+  let pairIn = new Uint8Array(capacity);
   let curStart = new Int32Array(n + 1);
   let prevStart = new Int32Array(n + 1);
   let curWith = new Int32Array(capacity);
   let prevWith = new Int32Array(capacity);
+  let curIn = new Uint8Array(capacity);
+  let prevIn = new Uint8Array(capacity);
+  const merged = new Uint8Array(n);
   const fillAt = new Int32Array(n);
   const stamp = new Int32Array(n);
   let tick = 0;
@@ -119,7 +128,7 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
   // The grid: cells cut so a cell is never narrower than the comoving reach, the galaxies in one array in cell order
   // (`sid`, with their places beside them in `sx`, `sy`, so a cell's galaxies are read side by side).
   const widest = widthMax(first, last);
-  const mostCells = Math.max(1, Math.floor(W / (reachTrue / widest))) * Math.max(1, Math.floor(H / (reachTrue / widest)));
+  const mostCells = Math.max(1, Math.floor(W / (holdTrue / widest))) * Math.max(1, Math.floor(H / (holdTrue / widest)));
   const cellStart = new Int32Array(mostCells + 2);
   const cellOf = new Int32Array(n);
   const sid = new Int32Array(n);
@@ -132,19 +141,25 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
   let flybys = 0;
   let unfit = 0;
 
-  const close = (m: Open, end: number, taken: boolean): void => {
+  const lenAt = (f: number): number => (f >= GREAT.shortFrom ? GREAT.short : GREAT.long);
+  const close = (m: Open, held: boolean): void => {
     busy[m.i] = 0;
     busy[m.j] = 0;
-    if (!taken) flybys += 1;
-    else if (!m.fit) unfit += 1;
-    else done.push({ i: m.i, j: m.j, start: m.start, end, len: m.start >= GREAT.shortFrom ? GREAT.short : GREAT.long, tally: m.tally, place: PLACE_IDS[m.place], major: m.major });
+    if (!held) {
+      flybys += 1;
+      return;
+    }
+    const len = lenAt(m.start);
+    // The lighter (by pull; the second on a tie) has merged into the other: it meets nobody again.
+    merged[WEIGHT[places.kind[m.i]] < WEIGHT[places.kind[m.j]] ? m.i : m.j] = 1;
+    done.push({ i: m.i, j: m.j, start: m.start, end: m.start + len, len, tally: m.tally, place: PLACE_IDS[m.place], major: m.major });
   };
 
   for (let s = first; s <= last; s += 1) {
     const f = s / GREAT.steps;
     const p = patchesAt(cycle, rails, f);
     const width = widthAt(f);
-    const cellSize = reachTrue / width;
+    const cellSize = holdTrue / width;
     let gc = Math.max(1, Math.floor(W / cellSize));
     let gr = Math.max(1, Math.floor(H / cellSize));
     if (gc < 3 || gr < 3) {
@@ -181,10 +196,12 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
 
     // This step's pairs within reach: each cell with itself and with four of its eight neighbours (the other four see it).
     // A grid under 3 cells across is one cell (every pair is tried: slow, and not met at the reaches in use).
-    const limit = reachTrue;
+    const limit = holdTrue;
     const w2 = width * width;
     const sure = limit * limit * (1 - 1e-9); // under this squared true distance a pair is surely in; over `unsure`, surely out;
     const unsure = limit * limit * (1 + 1e-9); // between, the hypot decides (the count's own sum)
+    const inSure = reachTrue * reachTrue * (1 - 1e-9); // the same for the reach itself (in at 1)
+    const inUnsure = reachTrue * reachTrue * (1 + 1e-9);
     const cutoff = cellSize * cellSize * 1.0000001; // the squared comoving reach, a hair over: the hypot below decides
     const halfW = W / 2;
     const halfH = H / 2;
@@ -226,7 +243,9 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
                 capacity *= 2;
                 pairLo = grown(pairLo, capacity);
                 pairHi = grown(pairHi, capacity);
+                pairIn = grown(pairIn, capacity);
               }
+              pairIn[used] = sd < inSure ? 1 : sd > inUnsure ? 0 : Math.hypot(dx, dy) * width <= reachTrue ? 1 : 0;
               const g1 = sid[q];
               const g2 = sid[r];
               pairLo[used] = g1 < g2 ? g1 : g2;
@@ -242,18 +261,23 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     curStart.fill(0);
     for (let q = 0; q < used; q += 1) curStart[pairLo[q] + 1] += 1;
     for (let a = 0; a < n; a += 1) curStart[a + 1] += curStart[a];
-    if (curWith.length < used) curWith = new Int32Array(used * 2);
+    if (curWith.length < used) {
+      curWith = new Int32Array(used * 2);
+      curIn = new Uint8Array(used * 2);
+    }
     for (let a = 0; a < n; a += 1) fillAt[a] = curStart[a];
     for (let q = 0; q < used; q += 1) {
       const at = fillAt[pairLo[q]]++;
       curWith[at] = pairHi[q];
+      curIn[at] = pairIn[q];
     }
 
-    // Those that ended: left reach, or taken by a hole.
+    // The open ones: held within outAt x reach to their own length (a meeting), or left first (a flyby).
     for (const [key, m] of open) {
-      if (isIn(curStart, curWith, m.i, m.j)) continue;
+      const holds = p.gone[m.i] === 0 && p.gone[m.j] === 0 && isIn(curStart, curWith, m.i, m.j);
+      if (holds && f < m.start + lenAt(m.start)) continue;
       open.delete(key);
-      close(m, f, p.gone[m.i] === 1 || p.gone[m.j] === 1);
+      close(m, holds);
     }
 
     // The pairs that came within reach this step, nearest first, each galaxy into one meeting.
@@ -261,17 +285,22 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
       const fresh: { a: number; b: number; d: number }[] = [];
       for (let a = 0; a < n; a += 1) {
         // A galaxy already in a meeting can take none (and one busy now stays busy for the whole step): skip it and its pairs.
-        if (curStart[a] === curStart[a + 1] || busy[a] === 1) continue;
+        if (curStart[a] === curStart[a + 1] || busy[a] === 1 || merged[a] === 1) continue;
         tick += 1;
-        for (let q = prevStart[a]; q < prevStart[a + 1]; q += 1) stamp[prevWith[q]] = tick;
+        for (let q = prevStart[a]; q < prevStart[a + 1]; q += 1) if (prevIn[q] === 1) stamp[prevWith[q]] = tick;
         for (let q = curStart[a]; q < curStart[a + 1]; q += 1) {
           const b = curWith[q];
-          if (stamp[b] !== tick && busy[b] === 0) fresh.push({ a, b, d: Math.hypot(near(p.x[b] - p.x[a], W), near(p.y[b] - p.y[a], H)) * width });
+          if (curIn[q] === 1 && stamp[b] !== tick && busy[b] === 0 && merged[b] === 0) fresh.push({ a, b, d: Math.hypot(near(p.x[b] - p.x[a], W), near(p.y[b] - p.y[a], H)) * width });
         }
       }
       fresh.sort((x, y) => x.d - y.d || x.a - y.a || x.b - y.b);
       for (const { a, b } of fresh) {
         if (busy[a] === 1 || busy[b] === 1) continue;
+        // It must fit: end before either galaxy is taken (one that cannot is the hole's own gathering).
+        if (f + lenAt(f) > Math.min(rails.swallow[a], rails.swallow[b])) {
+          unfit += 1;
+          continue;
+        }
         busy[a] = 1;
         busy[b] = 1;
         const litA = rails.ignite[a] <= f;
@@ -279,7 +308,6 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
         const tally: Tally = litA && litB ? 'A' : rails.ignite[a] <= f + GREAT.lightWithin && rails.ignite[b] <= f + GREAT.lightWithin ? 'B' : 'C';
         const ka = places.kind[a];
         const kb = places.kind[b];
-        const len = f >= GREAT.shortFrom ? GREAT.short : GREAT.long;
         open.set(a * n + b, {
           i: a,
           j: b,
@@ -287,7 +315,6 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
           tally,
           place: Math.max(places.place[a], places.place[b]),
           major: Math.min(WEIGHT[ka], WEIGHT[kb]) / Math.max(WEIGHT[ka], WEIGHT[kb]) >= 1 / 3,
-          fit: f + len <= Math.min(rails.swallow[a], rails.swallow[b]),
         });
       }
     }
@@ -295,9 +322,10 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     // This step's pairs become the last step's.
     [prevStart, curStart] = [curStart, prevStart];
     [prevWith, curWith] = [curWith, prevWith];
+    [prevIn, curIn] = [curIn, prevIn];
     havePrev = true;
   }
-  for (const m of open.values()) close(m, GREAT.until, true); // held to POINT B
+  // Any still open at POINT B never reached its own length: not a meeting (nor a flyby).
   done.sort((a, b) => a.start - b.start || a.i - b.i || a.j - b.j);
   return { meetings: done, flybys, unfit };
 }
@@ -334,6 +362,8 @@ export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.
       f <= GREAT.fallFrom ? 1 : 1 + (GREAT.lateWeight - 1) * Math.min(1, (f - GREAT.fallFrom) / (GREAT.until - GREAT.fallFrom));
     return meetings.filter((m) => luck(m) < weight(m.start));
   }
+  // A share (under 1): each kept by its own lot, and every B (a meeting that lights its galaxies is great: 18.5, 18.6).
+  if (policy < 1) return meetings.filter((m) => m.tally === 'B' || luck(m) < policy);
   const count = Math.max(0, Math.floor(policy));
   if (count >= meetings.length) return meetings;
   const ranked = meetings.map((m, at) => ({ at, v: luck(m) })).sort((a, b) => a.v - b.v || a.at - b.at).slice(0, count);
