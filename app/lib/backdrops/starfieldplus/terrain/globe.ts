@@ -374,7 +374,7 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
-  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}`;
+  const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}:${w.age}:${w.thick}:${w.water}:${w.sunHeat}:${w.locked}`;
   if (seen !== undefined && seen.made === made) return seen;
   // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
   const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
