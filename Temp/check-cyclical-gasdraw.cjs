@@ -178,6 +178,16 @@ assert.ok(Number.isFinite(gassinessOf(Object.freeze('spiral'), 4242, odd[7])));
 console.log(`6. spirals span ${Math.min(...spirals).toFixed(3)} .. ${Math.max(...spirals).toFixed(3)}; ${new Set(mine.map((v) => v.toFixed(4))).size} distinct values of 50: ok`);
 
 // 7. cost.
+// A short run first, so a version that samples the field on every call fails in a second, not after a million calls.
+{
+  const s0 = process.hrtime.bigint();
+  for (let i = 0; i < 2000; i += 1) {
+    const g = GALAXIES[i % 50];
+    gassinessOf(g[0], g[1], (i % 1000) / 1000);
+  }
+  const quick = Number(process.hrtime.bigint() - s0) / 2000;
+  assert.ok(quick < 20000, `${quick.toFixed(0)} ns per call over 2,000 warm calls is not cheap`);
+}
 const t0 = process.hrtime.bigint();
 let sink = 0;
 const N = 1_000_000;
