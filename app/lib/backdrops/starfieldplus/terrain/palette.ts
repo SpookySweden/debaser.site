@@ -85,6 +85,14 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
+/**
+ * Ground with no colour of its own (an airless world's highlands and maria, a volcanic world's basalt and ash: a grey with a
+ * little of the world in it), whose lit tones take the sun's light as value, never its hue. TRUE COLOUR (coordinator-1211,
+ * 2026-12-13: "the body keeps its own hue up close and the sun's light changes value, not hue"): a fifth of a dim sun's colour
+ * was the whole hue of a near-grey rock, so a world blue from afar read purple close up, an orange one yellow-green. Every
+ * other biome's lit end still leans to its sun (SPEC-starfield-terrain).
+ */
+const SUN_AS_VALUE: ReadonlySet<number> = new Set([BIOME.REGOLITH, BIOME.MARE, BIOME.BASALT, BIOME.ASH]);
 
 /** Biomes that make their own light (drawn at full tone by night too). */
 export const GLOWS: ReadonlySet<number> = new Set([BIOME.LAVA]);
@@ -108,6 +116,15 @@ const atLeast = (c: number, than: number, white: number): number => {
   let out = c;
   for (let n = 0; n < 8 && lightness(out) < lightness(than); n += 1) out = lighter(out, 0.2, white);
   return out;
+};
+/**
+ * `c` in the sun's light `by` of the way (`SUN_AS_VALUE`): as light as `c` mixed that far toward the sun, in `c`'s own hue
+ * (darkened or brightened, and past its brightest toward white, never toward the sun's colour).
+ */
+const litBy = (c: number, sun: number, by: number, white: number): number => {
+  const want = Math.round(lightness(mix(c, sun, by)));
+  // (Where brightening clips a channel, the rest of the way is toward white.)
+  return atLeast(shade(c, want / Math.max(1, lightness(c))), pixel(want, want, want), white);
 };
 
 /**
@@ -152,8 +169,9 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
     // and shade is all the relief they show.)
     const steps = STEP_LIT.has(b);
-    out[k + 3] = atLeast(mix(lighter(base, steps ? 0.16 : 0.08, white), inks.sun, water ? 0.1 : 0.16), out[k + 2], white);
-    out[k + 4] = atLeast(mix(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), inks.sun, water ? 0.16 : 0.2), out[k + 3], white);
+    const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
+    out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
   }
   return out;
 }

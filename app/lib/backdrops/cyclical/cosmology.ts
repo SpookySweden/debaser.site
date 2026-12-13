@@ -11,9 +11,24 @@
  * Pure: nothing is kept, nothing is drawn. The corner readout reads it (C2, the naming line): the act's name in its title, the
  * age beside the time, an act's line once as it begins; SANDBOX's strip is cut by the acts.
  */
-import { STILL_FROM } from './cycle';
+import { RESCALE_FROM, SPREAD_TO, STILL_FROM, ease, scaleAt } from './cycle';
 import { YEARS_PER_CYCLE } from './fate';
 import { CYCLICAL_SEED, hash } from './rails';
+
+/**
+ * GALAXY-LIFE section 6.2, OUT AND BACK (Luke, 2026-12-13: "Out and back"): the universe's true width, 1 at POINT B. THE SPREAD
+ * (to f SPREAD_TO) and THE SHRINK and THE PINCH (from RESCALE_FROM) are `scaleAt`'s, his; between them OUT, a quarter of a sine
+ * up to WIDEST at THE TURN (f 0.6, EVENT HORIZON), and BACK, the code's `ease` down to 1 by POINT B (f STILL_FROM), still at
+ * both ends. The true number only: the readout, the merger reach (section 6.4) and the far light read it; the picture's own
+ * size is GL6's.
+ */
+export const WIDTH = { widest: 3, turn: 0.6 };
+export function widthAt(f: number): number {
+  if (f < SPREAD_TO || f >= RESCALE_FROM) return scaleAt(f);
+  if (f < WIDTH.turn) return 1 + (WIDTH.widest - 1) * Math.sin((Math.PI / 2) * ((f - SPREAD_TO) / (WIDTH.turn - SPREAD_TO)));
+  if (f < STILL_FROM) return 1 + (WIDTH.widest - 1) * (1 - ease((f - WIDTH.turn) / (STILL_FROM - WIDTH.turn)));
+  return 1;
+}
 
 export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-lock' | 'dawn' | 'event-horizon' | 'point-b' | 'shrink' | 'pinch';
 /** `line`: what is said as it begins (C2 shows it). */
