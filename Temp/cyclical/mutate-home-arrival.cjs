@@ -18,6 +18,13 @@ const PLANTS = [
   ['the label under the planet', 'sy - r - LABEL.gap - boxH', 'sy + r + LABEL.gap'],
   ['PREVIEW shown at the live moment', 'export const AT_NOW = 0.0005;', 'export const AT_NOW = -1;'],
   ['a name past 24 letters', 'export const NAME_MOST = 24;', 'export const NAME_MOST = 40;'],
+  // Card 1b-2's.
+  ['breathing under reduced motion', '  if (reduced) return null;\n', ''],
+  ['the breath drawn solid', 'pixels[y * w + x] = mix(pixels[y * w + x], ink, light);', 'pixels[y * w + x] = ink;'],
+  ['the breath drawn as a filled disc', 'const r = at.r + BREATH_RING.out;', 'const r = at.r - 3;'],
+  ['the orbit drawn whole', 'for (let n = 0; n < cells.length; n += 2) {', 'for (let n = 0; n < cells.length; n += 1) {'],
+  ['a sun lit before the first suns', 'const lit = LIFE_YEARS.protoFrom + seededShare', 'const lit = seededShare'],
+  ['every world breathing (any air, any kind)', 'living: LIVING[p.kind] ?? 0,', 'living: 1,'],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });
