@@ -8,13 +8,14 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
 import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, project, type Projected } from '../starfieldplus/universe';
+import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
-import { LY_PER_UNIT } from './layout';
+import { drawHomeLabel, HOME_READINGS, readHomeAction, type HomeSky } from './home-arrival';
+import { armsOf, type Kind, LY_PER_UNIT } from './layout';
 import { quietReadings } from './quiet';
 import { HOME_HEART } from './places';
 import type { MarkOut } from '../marks';
@@ -156,6 +157,8 @@ export type OmegaState = {
   /** Push 4: the galaxy's rewind ring (`sandbox-rewind.ts`), new at each dive, and the galaxy's own seconds for it. */
   rewind?: Rewind | null;
   liveS?: number;
+  /** HOME ARRIVAL (card 1b): the home the page told (`homeAction`): its world, name and colour; null or unset, none. */
+  home?: HomeSky | null;
   /** CRASH MARKS (X1): which marks show (SMART by default), when they were last worked out (real ms), and what the page was last sent. */
   crashes?: Mode;
   marksAt?: number;
@@ -1097,6 +1100,8 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   drawAround(state, values, pixels, palette, env);
   if (state.aimPath) drawAimPath(state.aimPath, galaxy, pixels, palette, env.w, env.h);
   drawFated(galaxy, pixels, palette, env.w, env.h); // FATED (F4): a held body's old orbit, dotted
+  // HOME ARRIVAL (card 1b): the home's name above its planet, in HOME only.
+  if (state.home && state.seed === HOME_SEED) drawHomeLabel(pixels, palette, env.w, env.h, homeOnScreen(galaxy, state.home, env), state.home.name, state.home.colour, scaleOf(state));
   if (state.ghost !== undefined) drawGhost(state.ghost, galaxy, pixels, palette, env.w, env.h);
   roomWatch(state, galaxy);
 }
@@ -1304,6 +1309,12 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     actEdit(state, action, values);
     return;
   }
+  // HOME ARRIVAL (card 1b): the page tells the home picked (or none).
+  const home = readHomeAction(action);
+  if (home !== undefined) {
+    state.home = home;
+    return;
+  }
   // SANDBOX's clock and tools are the cosmos's, whatever is in view.
   if (readSandboxAction(action) !== null) {
     cyclicalEngine.action?.(state.cosmos, action, values, env);
@@ -1488,6 +1499,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, shown));
     // SCALE-STRETCH M2: how crowded or quiet the visited sun's place is (`quiet.ts`, the layout's `lonely`), for the same line.
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
+    // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
+    if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.
@@ -1499,6 +1512,32 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   if (time !== undefined) out.push({ id: 'galaxy-rate', label: 'RATE', value: time * HOUR_S * (galaxy?.ease ?? 1), most: TIME_MOST * HOUR_S, quiet: true });
   else if (!sped) out.push({ id: 'galaxy-rate', label: 'RATE', value: galaxyRate(values) * (galaxy?.ease ?? 1), most: 3 * GALAXY_DAY_S, quiet: true });
   return out;
+}
+
+/** HOME ARRIVAL (card 1b): the home planet on the screen (its radius as drawn there), or null when it is not on it. */
+function homeOnScreen(galaxy: StarState, home: HomeSky, env: EngineEnv): { sx: number; sy: number; r: number } | null {
+  const system = galaxy.systems[home.system];
+  const planet = system?.planets[home.planet];
+  if (system === undefined || planet === undefined || planet.gone === true) return null;
+  const k = home.system;
+  placeOnOrbit(planet, simTime(galaxy), homeAt);
+  const where = project(galaxy.camera, system.x + galaxy.sb.off[k * 3] + homeAt.x, system.y + galaxy.sb.off[k * 3 + 1] + homeAt.y, system.z + galaxy.sb.off[k * 3 + 2] + homeAt.z, env.w, env.h, homeWhere);
+  if (where.depth < NEAR_PLANE) return null;
+  return { sx: where.sx, sy: where.sy, r: Math.max(1, (planet.radius * galaxy.camera.focal) / where.depth) };
+}
+const homeAt = { x: 0, y: 0, z: 0 };
+const homeWhere: Projected = { sx: 0, sy: 0, depth: 0 };
+
+/** HOME ARRIVAL (card 1b): that HOME is in view, its spiral's arms (`armsOf`; none for another kind), the suns charted, and the world flown to (`visit-system`, `visit-planet`: -1 none). */
+function homeReadings(kind: Kind, suns: number, visit: { system: number; planet: number } | null): Reading[] {
+  const quiet = true as const;
+  return [
+    { id: HOME_READINGS.system, label: 'SYSTEM', value: visit?.system ?? -1, most: Math.max(1, suns), quiet },
+    { id: HOME_READINGS.planet, label: 'PLANET', value: visit?.planet ?? -1, most: 12, quiet },
+    { id: HOME_READINGS.home, label: 'HOME', value: 1, most: 1, quiet },
+    { id: HOME_READINGS.arms, label: 'ARMS', value: kind === 'spiral' ? armsOf(kind, HOME_SEED).arms : 0, most: 6, quiet },
+    { id: HOME_READINGS.suns, label: 'SUNS', value: suns, most: Math.max(1, suns), quiet },
+  ];
 }
 
 /** Push 5: the EDIT card's keys. A row set acts only on the body whose card is open (a word for another is stale). */

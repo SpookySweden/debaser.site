@@ -105,9 +105,12 @@ ok(state.rung === 'galaxy', 'dived into a galaxy');
 const galaxy = state.galaxy;
 const sys = galaxy.systems;
 // The system nearest the middle (out of the heart's court, as the dive check picks) with a planet of two or more moons.
+// Re-pinned for SCALE STRETCH V1 (2026-12-13): a sun born alone, too. The deal made 93, the system this was proved on, a wide
+// pair (a dealt pair's second sun is V2's to light and pull); the nearest lone one is now 153, its big giant's moons dealt
+// inside half its Hill radius (variety.ts HILL_SHARE: before that cap its moons fell away within 1,000 steps).
 let k = -1;
 for (let j = 7; j < Math.min(sys.length, 200); j += 1) {
-  if (sys[j].planets.length < 2 || !sys[j].planets.some((p) => p.moons.length >= 2)) continue;
+  if (sys[j].planets.length < 2 || !sys[j].planets.some((p) => p.moons.length >= 2) || sys[j].companions !== undefined) continue;
   if (k < 0 || Math.hypot(sys[j].x, sys[j].y, sys[j].z) < Math.hypot(sys[k].x, sys[k].y, sys[k].z)) k = j;
 }
 ok(k >= 0, `a system with a planet of two or more moons (${k})`);
