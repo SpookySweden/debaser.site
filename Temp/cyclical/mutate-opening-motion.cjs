@@ -34,7 +34,7 @@ const PLANTS = [
   // 9. the area shrinks a little at the end
   { name: 'the area shrinks back at the end', file: DM, from: /return 6 \+ 7 \* \(1 - r \* r \* r\);/, to: 'return 6 + 7 * (1 - r * r * r) - (infant > 0.9 ? 1.5 * (infant - 0.9) : 0);' },
   // 10. the picture ignores the flash
-  { name: 'the drawn floor has no flash', file: DM, from: 'openingFlash(flight, infant)', to: '0', also: [] },
+  { name: 'the drawn floor has no flash', file: DM, from: 'white, openingFlash(flight, infant))', to: 'white, 0)' },
   // 11. the knots are drawn on today's slow start
   { name: 'the drawn knots on today\'s slow ease', file: DM, from: /const head = openingHead\(flight, Math\.min\(1, Math\.hypot\(dx, dy\) \/ mx\)\);/, to: 'const head = (0, cycle_1.ease)(flight);' },
   // 12. the head leaves the wrong way: the far ones lead
