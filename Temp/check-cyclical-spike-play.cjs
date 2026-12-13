@@ -39,6 +39,8 @@ const PLANTS = {
   'no-grains': [LIVE_TS, '  opts.wreck?.(left);', '  void left;'],
   'no-spark': [LIVE_TS, '      flash(sky.sb, ground, planet.radius * 1.5 + 0.5, 0.5);', ''],
   'drag-back-keeps-lumps': [LIVE_TS, 'live.met, live.flown, live.struck, live.spikes]', 'live.met, live.flown, live.struck]'],
+  'halo-count-not-from-list': [LIVE_TS, 'return spikeMoons(e, (live.moons.get(planet) ?? planet.moons).length, sp.u);', 'return (live.moons.get(planet) ?? planet.moons).length;'],
+  'rails-not-one-function': [PLAY_TS, 'return { a: spikeRailA(planet, moon, i, most), n: moon.n,', 'return { a: moon.a, n: moon.n,'],
 };
 const plant = process.env.SPIKE_PLANT;
 
@@ -90,7 +92,8 @@ const COMET = { m: L.COMET.m, r: L.COMET.r, speed: L.STRIKE.fast };
 
 // ---- The galaxies' own spikes, as V4a deals them (BRIEF on here only) ----
 const BURNING = { ignite: -3, tau: 10, swallow: Infinity };
-F.BRIEF.on = true;
+const briefWas = { ...F.BRIEF };
+Object.assign(F.BRIEF, { pass: false, caught: false, spike: true });
 const dealt = [];
 for (let g = 0; g < 12; g += 1) {
   const systems = U.makeUniverse(1998 + g * 7).slice(0, 224);
@@ -98,7 +101,7 @@ for (let g = 0; g < 12; g += 1) {
   const spikes = events.filter((e) => e.kind === 'spike');
   dealt.push({ systems, spikes });
 }
-F.BRIEF.on = false;
+Object.assign(F.BRIEF, briefWas);
 ok(dealt.every((d) => d.spikes.length >= 1), `dealt: every galaxy has a spike (${dealt.map((d) => d.spikes.length).join(' ')})`);
 
 /** A world's moons through a spike's span with no galaxy around it: the count, and every lump's place, picture by picture. */
@@ -155,6 +158,15 @@ function play(systems, e, steps = 1200, t0 = 0) {
   const total = left.remnant.m + left.fragments.reduce((s, f) => s + f.m, 0);
   ok(near(total, S.SPIKE_MOON_M + COMET.m, 1e-12), `S1: the crash keeps its mass to rounding (${total} against ${S.SPIKE_MOON_M + COMET.m})`);
   ok(S.SPIKE_MOON_M < COMET.m && left.remnant.m >= COMET.m * (1 - 1e-12) && total - left.remnant.m <= S.SPIKE_MOON_M * (1 + 1e-12), 'S1: the moon is the lighter, so it is the one that breaks (the lumps are its mass, none of the comet\'s)');
+  // The rails' widths come from one function (today's spacing; G3's places replace it): 0.8 to 1.3 of the old moon's, clear of the world.
+  const R0 = systems[e.system].planets[e.planet].radius;
+  const widths = dealt.flatMap((d) => d.spikes.flatMap((x) => {
+    const p = d.systems[x.system].planets[x.planet];
+    const m = p.moons[x.moon];
+    return S.spikeRails(x, p, m, COMET).map((r, i, all) => ({ r, i, n: all.length, p, m }));
+  }));
+  ok(widths.every(({ r, i, n, p, m }) => r.a === S.spikeRailA(p, m, i, n - 1) && r.a >= p.radius * S.SPIKE_CLEAR && r.a <= Math.max(p.radius * S.SPIKE_CLEAR, m.a * S.SPIKE_WIDE[1]) * (1 + 1e-12)), `S1: every rail's width is spikeRailA's, 0.8 to 1.3 of the old moon's and clear of the world (${widths.length} rails)`);
+  ok(rails[rails.length - 1].a > rails[0].a && R0 > 0, `S1: the swarm's rails spread out from the old moon's (${rails[0].a.toFixed(3)} to ${rails[rails.length - 1].a.toFixed(3)})`);
 }
 
 // S2: the same for two readers.
@@ -280,7 +292,7 @@ function run({ near = () => true, during, store, upTo = AT + SPAN * 1.1 } = {}) 
   }
   for (let s = AT + 3 / (MINUTES * 60); s <= upTo; s += 1 / (MINUTES * 60)) {
     frame(w, s, { step: false });
-    out.counts.push([s, planet.moons.length, F.spikeMoons(spikeEvent, out.before, S.spikeU(spikeEvent, s, MINUTES)), planet.moons.includes(struck)]);
+    out.counts.push([s, planet.moons.length, F.spikeMoons(spikeEvent, out.before, S.spikeU(spikeEvent, s, MINUTES)), planet.moons.includes(struck), L.spikeMoonsOf(w.live, planet, spikeEvent.system, spikeEvent.planet)]);
   }
   return out;
 }
@@ -294,6 +306,8 @@ function run({ near = () => true, during, store, upTo = AT + SPAN * 1.1 } = {}) 
   ok(one.loose === 12 - spikeEvent.lumps, `S5: the lumps not kept fly clear as loose bodies (${one.loose})`);
   const off = one.counts.filter(([, got, want, has]) => got !== want || has);
   ok(off.length === 0, `S5: from the strike the moons follow the list, the struck moon gone (${off.length} off)`);
+  const halo = one.counts.filter(([, got, , , now]) => now !== got);
+  ok(halo.length === 0, `S5: spikeMoonsNow (L1's MOON HALO) says the world's moons at every picture of the span (${halo.length} off)`);
   ok(one.w.sparks >= F.spikeLumps(spikeEvent).filter((l) => l.how === 'falls').length, `S5: a falling lump sparks where it meets the world (${one.w.sparks} flashes)`);
   const words = L.newFatedLive && one.w.live.spikes.get(spikeEvent.id);
   const mid = S.spikeU(spikeEvent, AT + SPAN * 0.3, MINUTES);

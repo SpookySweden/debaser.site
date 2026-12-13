@@ -2,7 +2,7 @@ import type { AtlasStore } from '../starfieldplus/atlas';
 import { addFree, burst, centreOf, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
 import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
 import type { Shed } from './debris';
-import { cappedOf, fatedState, sinkShare, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import { cappedOf, fatedState, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
 import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLive } from './spike-play';
 
 /**
@@ -355,6 +355,16 @@ export function followStep(f: Follow, b: { x: number; y: number; z: number }, he
   f.x += f.vx * dt;
   f.y += f.vy * dt;
   f.z += f.vz * dt;
+}
+
+/** V4c (`spikeMoonsNow`, for L1's MOON HALO): planet `p` of system `k`'s moons now as the list has them, or null when no spike is being played on it. */
+export function spikeMoonsOf(live: FatedLive, planet: Planet, k: number, p: number): number | null {
+  for (const [id, sp] of live.spikes) {
+    const e = live.events.find((x) => x.id === id);
+    if (e === undefined || e.system !== k || e.planet !== p || live.stopped.has(id) || !(sp.u >= 0)) continue;
+    return spikeMoons(e, (live.moons.get(planet) ?? planet.moons).length, sp.u);
+  }
+  return null;
 }
 
 /** A place on the screen (cells), null when behind the camera. */

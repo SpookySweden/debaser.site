@@ -66,6 +66,16 @@ export function spikeShed(e: FatedEvent, moon: Pick<Moon, 'radius'>, comet: Spik
  */
 export type SpikeRail = { a: number; n: number; theta: number; radius: number; m: number; tone: number; lump: Lump };
 
+/**
+ * How wide lump `i` of `most + 1` goes round: today's spacing, 0.8 to 1.3 of the old moon's rail and never inside 1.9 of the
+ * world's radii (drawn pushed out as every moon is, by sim.ts's `moonsOut`). The one place the rails' widths come from: G3's
+ * moons' places (SCALE-STRETCH card 9) replace this when they land (coordinator-1211, 2026-12-13: "build on today's moonsOut
+ * spacing behind one function").
+ */
+export function spikeRailA(planet: Pick<Planet, 'radius'>, moon: Pick<Moon, 'a'>, i: number, most: number): number {
+  return Math.max(planet.radius * SPIKE_CLEAR, moon.a * (SPIKE_WIDE[0] + ((SPIKE_WIDE[1] - SPIKE_WIDE[0]) * i) / Math.max(1, most)));
+}
+
 /** A spike's lumps on their rails, round `planet`, from its struck `moon`. */
 export function spikeRails(e: FatedEvent, planet: Pick<Planet, 'radius'>, moon: Moon, comet: SpikeComet): SpikeRail[] {
   const lumps = spikeLumps(e);
@@ -73,8 +83,7 @@ export function spikeRails(e: FatedEvent, planet: Pick<Planet, 'radius'>, moon: 
   const most = Math.max(1, lumps.length - 1);
   return lumps.map((lump, i) => {
     const f = frags[Math.min(i, frags.length - 1)];
-    const a = Math.max(planet.radius * SPIKE_CLEAR, moon.a * (SPIKE_WIDE[0] + ((SPIKE_WIDE[1] - SPIKE_WIDE[0]) * i) / most));
-    return { a, n: moon.n, theta: SPIKE_SPREAD * Math.sin(2.4 * i + 0.7), radius: f?.r ?? moon.radius * 0.4, m: f?.m ?? 0, tone: moon.tone, lump };
+    return { a: spikeRailA(planet, moon, i, most), n: moon.n, theta: SPIKE_SPREAD * Math.sin(2.4 * i + 0.7), radius: f?.r ?? moon.radius * 0.4, m: f?.m ?? 0, tone: moon.tone, lump };
   });
 }
 

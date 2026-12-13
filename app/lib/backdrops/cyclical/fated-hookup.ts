@@ -7,7 +7,7 @@ import { CROWD_OF, crowdGrains } from './crowd/hookup';
 import { type Fate } from './fate';
 import { systemKey, type Candidate } from './crash-log';
 import { fatedOf, targetWords, whatWords } from './fated';
-import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
+import { fallen, fatedCometAt, fatedCometKey, fatedGuard, fatedRestore, fatedGuide, fatedHeld, fatedMarks, fatedSeen, fatedPress, spikeMoonsOf, fatedStep, fatedMarkWeight, followStep, heldRail, newFatedLive, newFollow, redOn, type FatedLive, type Follow, type FatedSky, type MarksClock } from './fated-live';
 import { OMEGA_ATLAS } from './omega-atlas';
 import { spikeWords } from './spike-play';
 import { STRUCTURE_OF } from './structure';
@@ -81,6 +81,17 @@ export function fatedSpikeWords(galaxy: StarState, k: number, p: number): string
     if (e !== undefined && e.system === k && e.planet === p && !live.stopped.has(id)) return spikeWords(sp, e, sp.u);
   }
   return '';
+}
+
+/**
+ * V4c, for L1's MOON HALO (coordinator-1211, 2026-12-13): planet `p` of system `k`'s moons now as the list has them
+ * (`spikeMoons`: the moons it was made with, less the struck one, plus the lumps still there), or null when no spike is being
+ * played on it (read `planet.moons` then). The same number its hover words say.
+ */
+export function spikeMoonsNow(galaxy: StarState, k: number, p: number): number | null {
+  const live = FATED_OF.get(galaxy);
+  const planet = galaxy.systems[k]?.planets[p];
+  return live === undefined || planet === undefined ? null : spikeMoonsOf(live, planet, k, p);
 }
 
 /** A press on a sinking body takes hold of it (true: the press goes no further). */

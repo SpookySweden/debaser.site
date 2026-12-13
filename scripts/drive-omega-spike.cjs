@@ -52,8 +52,8 @@ const K = require(path.join(OUT, 'backdrops', 'knobs.js'));
 const { chromium } = require('playwright-core');
 const { findChrome } = require('./browser.cjs');
 
-if (!F.BRIEF.on) {
-  console.error("drive-omega-spike: the build has the brief ones off (fated.ts's BRIEF.on): switch them on in the working copy for this run");
+if (!F.BRIEF.spike) {
+  console.error("drive-omega-spike: the build has the brief ones off (fated.ts's BRIEF.spike is off)");
   process.exit(2);
 }
 
@@ -189,7 +189,7 @@ async function film(browser, pick, f) {
   const spikeSeen = async () => (await seen())?.spikes?.find((x) => x.id === pick.e.id) ?? null;
   const hover = async () => {
     const sp = await spikeSeen();
-    const p = sp !== null && sp.at !== null ? { x: sp.at.x * CELL, y: sp.at.y * CELL } : { x: WIDE / 2, y: TALL / 2 };
+    const p = sp !== null && sp.at !== null ? { x: sp.at.x * cell, y: sp.at.y * cell } : { x: WIDE / 2, y: TALL / 2 };
     await page.mouse.move(p.x + 1, p.y + 1);
     await sleep(300);
     await page.mouse.move(p.x, p.y);
@@ -198,6 +198,7 @@ async function film(browser, pick, f) {
       .then(() => text('[data-cyclical-label]'))
       .catch(() => text('[data-cyclical-label]'));
   };
+  let cell = CELL;
   const moonsSaid = (label) => Number((/ · (\d+) MOONS?/.exec(label ?? '') ?? [])[1] ?? Number.NaN);
 
   try {
@@ -205,6 +206,9 @@ async function film(browser, pick, f) {
     await page.waitForSelector('.backdrop-canvas', { timeout: 60000 });
     await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60000 }).catch(() => {});
     await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+    // The page's cell (its canvas says it): the drive window's places are in the page's cells (4 at this size, not the copy's 3).
+    cell = Number(await page.evaluate(() => document.querySelector('.backdrop-canvas')?.dataset.cell)) || CELL;
+    console.log(`       the page's cell: ${cell}`);
     await page.mouse.move(WIDE / 2, TALL / 2);
     await sleep(3000);
     // Into HOME, the wheel over its dot (the copy here rolls with it).
@@ -262,7 +266,7 @@ async function film(browser, pick, f) {
     // The world come to: the wheel rolled in over it (where the drive window projects it) until the visit lands on it. Landed
     // elsewhere: rolled back out and on. The marks are hidden from the pointer meanwhile (they take the wheel over them).
     const marksOff = await page.addStyleTag({ content: '.crash-mark { visibility: hidden !important; }' });
-    const onScreen = (p) => p !== null && p.x > 14 && p.y > 8 && p.x < WIDE / CELL - 14 && p.y < (TALL - 170) / CELL;
+    const onScreen = (p) => p !== null && p.x > 14 && p.y > 8 && p.x < WIDE / cell - 14 && p.y < (TALL - 170) / cell;
     let rolls = 0;
     let past = 0;
     for (; rolls < 80; rolls += 1) {
@@ -284,7 +288,7 @@ async function film(browser, pick, f) {
         await sleep(320);
         continue;
       }
-      await page.mouse.move(sp.at.x * CELL, sp.at.y * CELL);
+      await page.mouse.move(sp.at.x * cell, sp.at.y * cell);
       await sleep(80);
       await page.mouse.wheel(0, -100);
       await sleep(320);
@@ -294,6 +298,16 @@ async function film(browser, pick, f) {
     const there = (await seen())?.visit ?? null;
     console.log(`       rolled in ${rolls} times: ${await words()} (the visit ${JSON.stringify(there)})`);
     say(there !== null && there.system === e.system && there.planet === e.planet, `come to the struck world: ${await words()}`);
+    // Back out a little, the world still followed, so its swarm of moons is in the picture round it (landed, it fills the screen).
+    for (let k = 0; k < 3; k += 1) {
+      const sp = await spikeSeen();
+      if (sp !== null && sp.at !== null) await page.mouse.move(sp.at.x * cell, sp.at.y * cell);
+      await page.mouse.wheel(0, 100);
+      await sleep(400);
+    }
+    await sleep(1500);
+    const backed = (await seen())?.visit ?? null;
+    console.log(`       backed out: ${await words()} (the visit ${JSON.stringify(backed)})`);
 
     // At each moment of its span: the world's moons on the hover against the list's.
     const look = async (name, u) => {
