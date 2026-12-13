@@ -23,6 +23,7 @@
  */
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
+import { R8, finishOver, scaleEight } from './finish';
 import { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -81,6 +82,8 @@ export type World = {
   sea: number;
   landScale: number;
   seaScale: number;
+  /** Made with round eight's switch on (finish.ts): its tiles and frames are drawn that way. */
+  eight: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -257,9 +260,11 @@ export function* worldSteps(
     sea: 0,
     landScale: 1,
     seaScale: 1,
+    eight: R8.on,
   };
   yield;
   yield* bakeLevels(world);
+  if (world.eight) scaleEight(world);
   return world;
 }
 
@@ -309,6 +314,7 @@ function* bakeLevels(w: World): Generator<undefined, void> {
  * (1 meeting: a range; -1 parting: a rift); 6 the plate's own lift (raised continent over 0, sunk under).
  */
 export const OUT = new Float64Array(7);
+const finished = finishOver(sampleRaw, OUT);
 
 /** How many octaves at most (the finest near the ground is about 2^17 waves round the planet). */
 const HILL_OCTAVES = 18;
@@ -347,6 +353,11 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  return w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
+}
+
+/** The noise ground itself, under round eight's finish (finish.ts). */
+function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
   const scale = raw >= w.sea ? w.landScale : w.seaScale;
   let lin = (raw - w.sea) * scale;
