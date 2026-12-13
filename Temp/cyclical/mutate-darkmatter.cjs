@@ -53,6 +53,7 @@ const PLANTS = [
   { name: 'the ending in reduced motion', file: DM, from: /if \(still\)\s*return;/, to: '' },
   { name: 'the pour pops in whole', file: DM, from: 'handover: 36', to: 'handover: 1' },
   { name: 'calm makes nothing ahead', file: DM, from: /if \(next !== null\)\s*pourOf\(next, still/, to: 'if (next !== null && !still) pourOf(next, still' },
+  { name: 'the opening floor on the theme\'s ground', file: DM, from: "(0, engine_1.dye)(palette, 'nigrosine'), ground, clock, still)", to: "groundGiven === 0 ? (0, engine_1.dye)(palette, 'nigrosine') : groundGiven, ground, clock, still)" },
   { name: 'the opening is not made ahead', file: DM, from: /if \(next !== null\)\s*pourOf\(next, still \? exports\.OPENING\.late : exports\.OPENING\.spare\);/, to: '' },
 ];
 
