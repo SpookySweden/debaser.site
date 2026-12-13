@@ -10,14 +10,16 @@
  * forests together give it a teal of its own. Never the mean of everything: blue sea and tan sand make a grey of neither.
  *
  * THE HUE RULE (TERRAIN P4, terrain/hue.ts): a world whose land is drawn in its own colour (fully, or in part: graded) shows
- * that land from afar too, beside its sea by the share of dry land, so its dot is the colour its close-up blends to.
+ * that tinted land from afar too: the dot of a world with seas leans from its sea's colour toward it, by the share of dry
+ * ground it covers, never further than LEAN (a blend further off is the colour of neither: green land and blue sea make a
+ * teal no part of the close-up has). Natural land stays out, as before: from afar it reads as its sea.
  */
 import { mix, pixel, type Palette } from '../engine';
 import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
-import { hueOf } from './terrain/hue';
+import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { hash32, stream } from './terrain/noise';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
 import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
@@ -38,6 +40,11 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
 const LAND_OF: Partial<Record<WorldKind, number>> = { ocean: BIOME.FOREST, temperate: BIOME.FOREST, ice: BIOME.ICE };
 /** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
 const GREY_LAND = 0.06;
+/** The furthest (degrees of hue) a world's dot leans from its sea toward its tinted land. */
+const LEAN = 35;
+/** A graded world's tinted share of its land is read at this height and sun (hue.ts `shareAt`): a plain under a mid sun. */
+const PLAIN_H = 0.7;
+const PLAIN_MU = 0.5;
 
 const red = (c: number): number => c & 255;
 const green = (c: number): number => (c >>> 8) & 255;
@@ -73,12 +80,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   const look = hw === null ? 'not' : hueOf(hw).look;
   const land = look === 'not' || hw === null ? paletteOf({ seed: 0 } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
   // (A green ink's world shows its forests with its sea; any other, its sea.)
-  let face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
-  // A hued world's land beside its sea, by its share of dry land (the sea is set to cover `water` of it: planet.ts).
-  const shore = LAND_OF[kind];
-  if (look !== 'not' && hw !== null && hw.hasSea && shore !== undefined && !face.some(([at]) => at === shore)) {
-    face = [...face.map(([at, share]) => [at, share * hw.water] as const), [shore, 1 - hw.water] as const];
-  }
+  const face = faces.length > 1 && green(own) > red(own) && green(own) > blue(own) ? faces[1] : faces[0];
   let r = 0;
   let g = 0;
   let b = 0;
@@ -91,6 +93,21 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
     r += red(c) * share;
     g += green(c) * share;
     b += blue(c) * share;
+  }
+  // A hued world's tinted land beside its sea: how much of the world it covers (the sea is set to cover `water` of it:
+  // planet.ts), and no further than LEAN from the sea's own colour.
+  const shore = LAND_OF[kind];
+  if (hw !== null && look !== 'not' && hw.hasSea && shore !== undefined && !face.some(([at]) => at === shore)) {
+    const tinted = mix(land[(shore + BIOMES) * TONES + 2], land[(shore + BIOMES) * TONES + 3], 0.5);
+    const dry = (1 - hw.water) * (look === 'fully' ? 1 : shareAt(hueOf(hw), PLAIN_H, PLAIN_MU));
+    const sea = pixel(Math.round(r), Math.round(g), Math.round(b));
+    const t = dry / (hw.water + dry);
+    const blend = mix(sea, tinted, t);
+    const off = huesApart(sea, blend);
+    const at = off > LEAN ? mix(sea, tinted, (t * LEAN) / off) : blend;
+    r = red(at);
+    g = green(at);
+    b = blue(at);
   }
   const most = Math.max(r, g, b);
   const least = Math.min(r, g, b);

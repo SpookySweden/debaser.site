@@ -129,6 +129,8 @@ const apart = (x: number, y: number): number => {
   const d = Math.abs(x - y) % 360;
   return d > 180 ? 360 - d : d;
 };
+/** How far apart two colours' hues are, in degrees (HSV). */
+export const huesApart = (a: number, b: number): number => apart(hsv(a)[0], hsv(b)[0]);
 /** How far apart the inks must sit from the sea's hue, so a hued land never reads as more sea. */
 export const FROM_SEA = 60;
 /**
