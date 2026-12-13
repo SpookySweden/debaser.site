@@ -49,6 +49,9 @@ export type World = {
   hasSea: boolean;
   /** 0 young, 0.5 as STARFIELDPLUS makes it, 1 spent (CYCLICAL OMEGA's age, SPEC-starfield-3 R3). */
   age: number;
+  /** Its sun's heat (universe.ts's scale) and whether it is locked to it: what the hue rule reads (hue.ts). */
+  sunHeat?: number;
+  locked?: boolean;
   /** The noises, each from its own seed. */
   warpNoise: Noise;
   contNoise: Noise;
@@ -133,7 +136,7 @@ const BAKE_FOOTPRINT = 0.02;
  * others); `age` 0 young to 1 spent (unset: as STARFIELDPLUS, 0.5). The same arguments give the same world, anywhere.
  */
 export function makeWorld(
-  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance'>,
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
@@ -147,7 +150,7 @@ export function makeWorld(
 
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
 export function* worldSteps(
-  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance'>,
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
@@ -195,6 +198,8 @@ export function* worldSteps(
     water,
     hasSea: water > 0,
     age,
+    sunHeat: sun.heat,
+    locked: body.locked === true,
     warpNoise: makeNoise(hash32(seed, 1)),
     contNoise: makeNoise(hash32(seed, 2)),
     ridgeNoise: makeNoise(hash32(seed, 3)),

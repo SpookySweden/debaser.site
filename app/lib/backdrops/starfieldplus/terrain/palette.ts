@@ -13,6 +13,7 @@ import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
 import { BIOME, BIOMES } from './biome';
 import type { World } from './planet';
+import { contrastInk, hueOf } from './hue';
 
 /** Q2's answer, Luke's (see the header). */
 export const LAND_COLOURS: { mode: 'natural' | 'world' | 'wild' } = { mode: 'natural' };
@@ -114,7 +115,7 @@ const atLeast = (c: number, than: number, white: number): number => {
  * A world's palette: `BIOMES x TONES` colours (biome b's tones at b*TONES .. b*TONES+4), from the dyes the sky is drawn with
  * and the world's and sun's colours. Made once per world and theme, then read per cell.
  */
-export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
+export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode): Uint32Array {
   const out = new Uint32Array(BIOMES * TONES);
   const white = dyeOf(palette, 'white');
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
@@ -123,8 +124,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     const [first, second, part, third, part3] = NATURAL[b];
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
-    if (LAND_COLOURS.mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
-    else if (LAND_COLOURS.mode === 'world') {
+    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    else if (mode === 'world') {
       // Every biome a shade of the world's colour, by how light its natural hue is.
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
       base = light < 0.5 ? shade(inks.world, 0.25 + light * 1.2) : mix(inks.world, white, (light - 0.5) * 1.2);
@@ -155,5 +156,28 @@ export function paletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
     out[k + 3] = atLeast(mix(lighter(base, steps ? 0.16 : 0.08, white), inks.sun, water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(mix(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), inks.sun, water ? 0.16 : 0.2), out[k + 3], white);
   }
+  return out;
+}
+
+/**
+ * THE HUE RULE's palette (hue.ts): two halves of BIOMES x TONES, the natural one first (biomes 0 .. BIOMES-1) and the
+ * world's own colour second (biome + BIOMES). Which half a point takes is the globe's (shareAt). A fully hued world reads
+ * its hued half in both; a natural world its natural half in both. Water stays natural in either: the one contrast that
+ * keeps a hued world's shape. A graded world's hued half is drawn in an ink at least FROM_SEA degrees from its sea's hue,
+ * from a soft tint to its loudest dye by the world's seed (Luke: "Varies by world").
+ */
+export function huedPaletteOf(w: World, palette: Palette, inks: Inks): Uint32Array {
+  const H = hueOf(w);
+  const a = paletteOf(w, palette, inks, LAND_COLOURS.mode);
+  let inksH = inks;
+  if (H.look === 'graded') {
+    const dyes = Object.values(palette).filter((c): c is number => typeof c === 'number');
+    inksH = { ...inks, world: contrastInk(a[BIOME.SEA * TONES + 2], [inks.sun, inks.world], dyes, H.loud) };
+  }
+  const b = paletteOf(w, palette, inksH, 'world');
+  for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
+  const out = new Uint32Array(a.length * 2);
+  out.set(H.look === 'fully' ? b : a, 0);
+  out.set(H.look === 'not' ? a : b, a.length);
   return out;
 }

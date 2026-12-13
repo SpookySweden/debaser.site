@@ -31,7 +31,8 @@ import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
 import { hash32, makeNoise, snoise } from './noise';
 import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
-import { GLOWS, TONES, paletteOf } from './palette';
+import { GLOWS, TONES, huedPaletteOf } from './palette';
+import { hueOf, shareAt } from './hue';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
 import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
@@ -375,16 +376,17 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
   let seen = ts.seen.get(w.key);
   const made = `${v.colour}:${v.sun}:${v.airHeight}:${v.palette.white ?? 0}:${v.palette['royal-blue'] ?? 0}:${v.palette['deep-green'] ?? 0}:${v.nightLight ?? 0}`;
   if (seen !== undefined && seen.made === made) return seen;
-  const pal = paletteOf(w, v.palette, { world: v.colour, sun: v.sun });
+  // Two halves (hue.ts): biome b natural, b + BIOMES the world's own colour.
+  const pal = huedPaletteOf(w, v.palette, { world: v.colour, sun: v.sun });
   const black = pixel(0, 0, 0);
-  const nightPal = new Uint32Array(BIOMES);
-  for (let b = 0; b < BIOMES; b += 1) nightPal[b] = GLOWS.has(b) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
+  const nightPal = new Uint32Array(BIOMES * 2);
+  for (let b = 0; b < BIOMES * 2; b += 1) nightPal[b] = GLOWS.has(b % BIOMES) ? pal[b * TONES + 2] : mix(black, pal[b * TONES], 0.24);
   // (Starlight: three tones a biome, from the night ground up: its own colours, dim, leaning to the night sky's blue, or to the
   // light of what else hangs there, `v.nightLight`: a galaxy's heart.)
-  const starPal = new Uint32Array(BIOMES * STARS);
+  const starPal = new Uint32Array(BIOMES * 2 * STARS);
   const starBlue = v.nightLight ?? mix(black, v.palette['royal-blue'] ?? black, 0.7);
-  for (let b = 0; b < BIOMES; b += 1) {
-    for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b)
+  for (let b = 0; b < BIOMES * 2; b += 1) {
+    for (let n = 0; n < STARS; n += 1) starPal[b * STARS + n] = GLOWS.has(b % BIOMES)
         ? nightPal[b]
         : v.nightLight !== undefined
           ? mix(mix(black, pal[b * TONES + n], HEART_OWN[n]), starBlue, HEART_LENT[n])
@@ -855,6 +857,8 @@ const stoneMap: Uint8Array = (() => {
 const CRISP_OF = new Uint8Array(256);
 for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) CRISP_OF[b] = 1;
 CRISP_OF[BIOME.COLD_DESERT] = 2;
+// (The hued half, hue.ts: biome + BIOMES, drawn alike.)
+for (let b = 0; b < BIOMES; b += 1) CRISP_OF[b + BIOMES] = CRISP_OF[b];
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
 const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' ? BIOME.BASALT : BIOME.ROCK);
@@ -918,6 +922,10 @@ for (let b = 0; b < BIOMES; b += 1) {
   SEA_OF[b] = isSea(b) ? 1 : 0;
   LIGHTS_OF[b] = lightsCanBe(b) ? 1 : 0;
   GLOW_OF[b] = GLOWS.has(b) ? 1 : 0;
+  // The hued half (hue.ts) alike.
+  SEA_OF[b + BIOMES] = SEA_OF[b];
+  LIGHTS_OF[b + BIOMES] = LIGHTS_OF[b];
+  GLOW_OF[b + BIOMES] = GLOW_OF[b];
 }
 
 /**
@@ -968,6 +976,9 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
   const { pal, nightPal, starPal, air, detail } = seen;
+  // THE HUE RULE (hue.ts): a graded world's land takes its hued half by a ground-tied dither along the world's field.
+  const hue = hueOf(w);
+  const graded = hue.look === 'graded';
   if (seen.detailed < DETAIL_H) {
     const to = warming || width * height > BIG_SCREEN ? Math.min(DETAIL_H, seen.detailed + DETAIL_H / DETAIL_SHARES) : DETAIL_H;
     detailRows(w, detail, seen.detailed, to);
@@ -1616,7 +1627,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       sQy[s] = qy;
       sQz[s] = qz;
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
-      sBiome[s] = biome;
+      sBiome[s] = graded && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
       if (crisp > 0) sSteep[s] = steepAt;
     }
   };
