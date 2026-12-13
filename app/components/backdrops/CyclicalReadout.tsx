@@ -118,7 +118,7 @@ export default function CyclicalReadout() {
         </div>
       </div>
       {mark === null ? null : (
-        <div className="cyclical-ruler z-sky-label max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
+        <div className="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler="" data-ruler-band={mark.band}>
           {RULER_TICKS.map((at, k) => (
             <span key={k} className="cyclical-ruler-tick" style={{ '--at': at } as CSSProperties} />
           ))}

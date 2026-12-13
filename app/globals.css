@@ -208,7 +208,8 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
 
 /* PARALLEL (push 4): a pane's own line, at its pane's bottom-left corner, level with the label's foot; in the sky. */
 /* SCALE-STRETCH M2, THE RULER: a dotted strip down the right edge, a tick per factor of ten from 120,000 LY to 300 M, the
-   families named beside it, and a marker where the view's width is. Never takes a click. */
+   families named beside it, and a marker where the view's width is. Behind the windows (the backdrop's layer, as the readout's
+   panes): it is part of the sky, never over the site. Never takes a click. */
 .cyclical-ruler {
   position: fixed;
   right: calc(var(--spacing) * 3);
@@ -234,12 +235,13 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   top: calc(var(--at) * 100%);
   transform: translateY(-50%);
   white-space: nowrap;
-  color: var(--color-ink-bar);
-  opacity: 0.55;
+  padding: 0 var(--spacing);
+  background-color: var(--color-hardware);
+  color: color-mix(in srgb, var(--color-ink-bar) 60%, var(--color-hardware));
 }
 
 .cyclical-ruler-here {
-  opacity: 1;
+  color: var(--color-ink-bar);
 }
 
 .cyclical-ruler-mark {

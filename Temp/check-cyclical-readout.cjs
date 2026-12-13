@@ -11,7 +11,7 @@
  *      (only with READOUT on), in its own fading class; the fade is opacity only, and none under reduced motion.
  *
  * Compiled fresh on every run:
- *   npx tsc app/components/backdrops/CyclicalReadout.tsx --rootDir app --outDir Temp/cyclical-readout --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
+ *   npx tsc app/components/backdrops/CyclicalReadout.tsx app/lib/backdrops/cyclical/quiet.ts --rootDir app --outDir Temp/cyclical-readout --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
  *
  * The three stores it reads (the chosen background, the backgrounds' knob values, the sky's meters) are replaced by small
  * stand-ins before it loads, and React's two hooks are asked as the browser asks them after the first effect (the store's own
@@ -271,6 +271,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
 // SCALE-STRETCH M2, THE RULER: 120,000 LY at the top, 300 M at the bottom, a tick per factor of ten, the families in order, and
 // the marker where the view's width is ('ruler-ly'), drawn down the right edge only with the readout.
 {
+  const m = (pairs) => Object.entries(pairs).map(([id, value]) => ({ id, value }));
   const LY = O.LY_M;
   assert.equal(O.rulerAt(120_000 * LY), 0, 'the ruler: 120,000 LY at the top');
   assert.equal(O.rulerAt(300), 1, 'the ruler: 300 M at the bottom');
@@ -291,7 +292,7 @@ assert.equal(new Set(spreadLines.map((line) => line.split(' · ')[1])).size, 4, 
   assert.equal((drawn.match(/data-cyclical-ruler=/g) ?? []).length, 1, 'the ruler: drawn once with the readout');
   assert.ok(drawn.includes('data-ruler-band="BETWEEN SUNS"') && drawn.includes(`data-ruler-at="${O.rulerAt(5 * LY).toFixed(4)}"`), 'the ruler: its marker at the view\'s width');
   assert.equal((drawn.match(/cyclical-ruler-tick/g) ?? []).length, O.RULER_TICKS.length, 'the ruler: every tick drawn');
-  assert.ok(drawn.includes('class="cyclical-ruler z-sky-label max-sm:hidden" aria-hidden="true" data-cyclical-ruler=""'), 'the ruler: hidden under 640 wide, and from readers');
+  assert.ok(drawn.includes('class="cyclical-ruler z-backdrop max-sm:hidden" aria-hidden="true" data-cyclical-ruler=""'), 'the ruler: hidden under 640 wide, and from readers');
   world.meters = world.meters.filter((x) => x.id !== 'ruler-ly');
   assert.ok(!shown(NOW).includes('data-cyclical-ruler'), 'the ruler: none without its reading');
   world.values = { readout: 'off', minutes: 60 };

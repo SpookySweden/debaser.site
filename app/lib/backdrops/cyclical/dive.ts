@@ -14,6 +14,7 @@ import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCL
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
+import { LY_PER_UNIT } from './layout';
 import { quietReadings } from './quiet';
 import { HOME_HEART } from './places';
 import type { MarkOut } from '../marks';
@@ -1438,12 +1439,25 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number): string | n
   return `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
 }
 
+/** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
+const RULER_AU_PER_UNIT = 0.25;
+const AU_PER_LY = 63_241;
+
 /**
- * SCALE-STRETCH M2, THE RULER: how wide the view is in light-years at every rung, from THE one number (`depthOf`: the web's
- * zoom, 1 the whole cosmos). Inside a system it still goes by the galaxy's own units until G0's rulers (SCALE-STRETCH §17).
+ * SCALE-STRETCH M2, THE RULER: how wide the view is, in light-years, at every rung. On the web, the web's own width from THE one
+ * number (`depthOf`, 1 the whole cosmos). Inside a galaxy, from its camera: the view's width at what it looks at (the visited
+ * sun, or the galaxy's middle), at the lens's cells per unit; between suns a unit is `LY_PER_UNIT` light-years, once a system
+ * is reached `RULER_AU_PER_UNIT` AU (the galaxy's two scales: the marker steps down as you arrive, until G0's rulers, §17).
  */
 function rulerReading(state: OmegaState, values: Values): Reading {
-  return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
+  const galaxy = state.galaxy;
+  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
+  const { camera, visit } = galaxy;
+  const sun = visit === null ? undefined : galaxy.systems[visit.system];
+  const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
+  const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
+  const ly = scaleOf(state) >= 2 ? (units * RULER_AU_PER_UNIT) / AU_PER_LY : units * LY_PER_UNIT;
+  return { id: 'ruler-ly', label: 'RULER', value: ly, most: UNIVERSE_LY, quiet: true };
 }
 
 /** The `scale` reading (push 3; quiet: the readout's, not a meter of the window's): which of SCALES is in view, for the readout's title after the phase. */

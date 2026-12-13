@@ -520,6 +520,16 @@ const rolledOut = (state, values, env, most = 80) => {
     }
   }
   ok(same > 5000, `a LOW or MEDIUM dot holds its HIGH patch's galaxy (${same} dots, every one)`);
+  // Home's dot (`homeDotOf`: the map's HOME mark, the HOME reading, a dive home) holds HOME at every DETAIL in every cycle: at HIGH
+  // the middle two columns tie and the plain nearest went one patch west, an ordinary galaxy laid unlit (STARFIELD, 2026-12-13).
+  for (const detail of ['high', 'medium', 'low']) {
+    for (const cyc of [n, n + 1, n + 7]) {
+      const cycle = R.makeCycle(u, cyc, { detail });
+      const home = S.homeDotOf(cycle);
+      assert.equal(G.galaxySeed(u, cyc, cycle.matter, home), G.HOME_SEED, `home's dot holds HOME at ${detail.toUpperCase()}, cycle ${cyc} (dot ${home})`);
+    }
+  }
+  ok(true, "home's dot holds HOME at HIGH, MEDIUM and LOW, in three cycles");
   // On every machine: the seed is a pure hash, pinned.
   ok(G.patchSeed(0, 24, 10, 7) === PINNED_SEED, `patch 10, 7 of cycle 24 holds galaxy ${G.patchSeed(0, 24, 10, 7)} on every machine`);
   ok(G.patchSeed(0, 25, 10, 7) !== G.patchSeed(0, 24, 10, 7), 'and the next cycle holds a new one there');
@@ -2465,12 +2475,17 @@ const rolledOut = (state, values, env, most = 80) => {
     spiral.galaxy.visit = keptVisit;
     // THE RULER: the view's width from THE one number, inside the galaxy narrower than the cosmos.
     const ruler = meterOf(spiral, 'ruler-ly');
-    ok(Math.abs(ruler - 93e9 / O.depthOf(spiral, v)) <= 1e-9 * ruler && ruler < 93e9, `M2: the ruler's reading from depthOf (${Math.round(ruler)} LY across)`);
+    const cam = spiral.galaxy.camera;
+    const sun = sys[keptVisit.system];
+    const want = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
+    const scale = O.scaleOf(spiral);
+    ok(Math.abs(ruler - (scale >= 2 ? (want * 0.25) / 63_241 : want * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
   }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
   { const vis = spiral.galaxy.visit; const pl = spiral.galaxy.systems[vis.system].planets[vis.planet]; ok(vis.planet >= 0 && Math.abs(au - pl.a * 0.25) < 1e-9, `at a planet: ${au} AU from its sun (its orbit times 0.25)`); }
   ok(/AU/.test(RO.whereLine(engine.meters(spiral, v, env)) ?? ''), 'the label says it in AU');
+  ok(meterOf(spiral, 'ruler-ly') < 0.01, `M2: at a planet the ruler reads in AU, a system's width (${meterOf(spiral, 'ruler-ly')} LY)`);
 
   // A dwarf: no heart, so TO THE HEART does nothing; heart-suns 0.
   const dwarf = intoKind('dwarf');

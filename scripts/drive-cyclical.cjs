@@ -291,6 +291,15 @@ async function browserDrive(base) {
           title: document.querySelector('[data-cyclical-title]')?.textContent ?? null,
           galaxy: document.querySelector('[data-cyclical-galaxy]')?.textContent ?? null,
         }));
+      // SCALE-STRETCH M2: the ruler down the right edge, where its marker is and which family is lit.
+      const ruler = () =>
+        page.evaluate(() => {
+          const el = document.querySelector('[data-cyclical-ruler]');
+          const mark = el?.querySelector('[data-ruler-at]');
+          const box = el?.getBoundingClientRect();
+          return el === null || el === undefined ? null : { at: Number(mark?.getAttribute('data-ruler-at')), band: el.getAttribute('data-ruler-band'), right: box.right, width: window.innerWidth, names: el.querySelectorAll('.cyclical-ruler-name').length };
+        });
+      const rulers = [];
       const STAGE_LINE = /^THIS GALAXY · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED)( · [0-9.,]+ (BILLION |MILLION )?YEARS IN)?$/;
       const galaxyLines = [];
       // The pictures (--shots): every window put away by the site's own rule for SANDBOX (html[data-sandbox]: the windows, the
@@ -303,6 +312,7 @@ async function browserDrive(base) {
         await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
         await page.evaluate(() => document.documentElement.removeAttribute('data-sandbox'));
       };
+      rulers.push(['cosmos', await ruler()]);
       // The = key, not +: Playwright reads a lone '+' as the joint of a key chord and presses nothing.
       for (let n = 0; n < 14; n += 1) {
         await sky('=');
@@ -328,6 +338,10 @@ async function browserDrive(base) {
       assert.ok(named.title !== null && named.title.endsWith(' · GALAXY'), `the label's title names the scale: GALAXY at the far end of the PULL-BACK (${named.title})`);
       assert.ok(named.galaxy === null || STAGE_LINE.test(named.galaxy), `the galaxy's own stage in words, when it is not home (${named.galaxy})`);
       galaxyLines.push(named.galaxy);
+      rulers.push(['galaxy', await ruler()]);
+      console.log(`      ruler: ${rulers.map(([k, r]) => `${k} ${r === null ? 'none' : `${r.at.toFixed(3)} ${r.band}`}`).join(' / ')}`);
+      assert.ok(rulers.every(([, r]) => r !== null && r.names === 6 && r.right <= r.width && r.right > r.width - 80), 'M2: the ruler is drawn at the right edge with its six families, in the cosmos and in the galaxy');
+      assert.ok(rulers[0][1].at === 0 && rulers[0][1].band === 'GALAXY' && rulers[1][1].band === 'GALAXY', 'M2: in the cosmos and at the galaxy\'s far end the marker is at GALAXY');
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-galaxy.png') });
       await sheet();
       await page.locator(`${SETTINGS} [data-backdrop-knob="nearest"]`).click();
@@ -340,6 +354,10 @@ async function browserDrive(base) {
       assert.ok(planet !== null, `FIND (NEAREST) then FOLLOW: a planet followed (${at.slice(0, 100)})`);
       named = await label();
       assert.ok(named.title !== null && named.title.endsWith(' · PLANET'), `the title says PLANET while one is followed (${named.title})`);
+      rulers.push(['planet', await ruler()]);
+      const atPlanet = rulers[2][1];
+      console.log(`      ruler at a planet: ${atPlanet === null ? 'none' : `${atPlanet.at.toFixed(3)} ${atPlanet.band}`}`);
+      assert.ok(atPlanet !== null && atPlanet.at > rulers[1][1].at, 'M2: at a planet the marker is further down than at the galaxy');
       if (keepShots) await page.screenshot({ path: path.join(SHOTS, 'cyclical-dive-planet.png') });
       const skyline = await whole(page, 'cyclical-dive-skyline');
       for (let n = 0; n < 24; n += 1) {
