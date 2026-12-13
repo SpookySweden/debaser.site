@@ -2477,9 +2477,9 @@ const rolledOut = (state, values, env, most = 80) => {
     const ruler = meterOf(spiral, 'ruler-ly');
     const cam = spiral.galaxy.camera;
     const sun = sys[keptVisit.system];
-    const want = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
+    const wantUnits = (spiral.galaxy.w * Math.hypot(cam.x - sun.x, cam.y - sun.y, cam.z - sun.z)) / cam.focal;
     const scale = O.scaleOf(spiral);
-    ok(Math.abs(ruler - (scale >= 2 ? (want * 0.25) / 63_241 : want * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
+    ok(Math.abs(ruler - (scale >= 2 ? (wantUnits * 0.25) / 63_241 : wantUnits * 23)) <= 1e-9 * ruler && ruler > 0 && ruler < st.acrossLy * 2, `M2: the ruler's reading, the view's width at the visited sun (${ruler.toPrecision(3)} LY across at scale ${scale})`);
   }
   spiral.galaxy.visit.planet = 0;
   const au = meterOf(spiral, 'sun-au');
