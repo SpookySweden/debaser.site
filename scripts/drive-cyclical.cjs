@@ -373,7 +373,8 @@ async function browserDrive(base) {
       const air = await whole(page, 'cyclical-dive-air');
       at = await meter();
       assert.ok(at.includes(planet), `DESCENT: rolled all the way in, still on the planet (${at.slice(0, 100)})`);
-      assert.ok(air.count !== skyline.count, `DESCENT: the picture changed on the way down (${skyline.count} lit squares at the planet, ${air.count} in its air)`);
+      // (Close to a world every square can be lit both times: then its colours, `sum`, tell the pictures apart.)
+      assert.ok(air.count !== skyline.count || air.sum !== skyline.sum, `DESCENT: the picture changed on the way down (${skyline.count} lit squares at the planet, ${air.count} in its air; colours ${skyline.sum} and ${air.sum})`);
       await sky('Escape');
       await sleep(5000);
       await sky('Escape');
@@ -402,10 +403,16 @@ async function browserDrive(base) {
         at = await meter();
       }
       assert.ok(inside(at), `= presses over the same dot dive again (${again} presses; ${at.slice(0, 100)})`);
-      await sky('-');
-      await sleep(2500);
-      at = await meter();
-      assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${at.slice(0, 100)})`);
+      // (A last = can land after the dive and roll the camera a step in along the road: - rolls back out to the far end first,
+      // then climbs. Pressed on, up to 12.)
+      let outs = 0;
+      for (; outs < 12 && inside(at); outs += 1) {
+        await sky('-');
+        await sleep(2500);
+        at = await meter();
+      }
+      assert.ok(!inside(at), `- at the far end of the PULL-BACK climbs back out (${outs} presses; ${at.slice(0, 100)})`);
+      console.log(`      out again in ${outs} press${outs === 1 ? '' : 'es'} of -`);
       // Push 2b: another dot, another galaxy (its own seed: Temp/check-cyclical-dive.cjs, section 7). The arrows pan the web on
       // to other dots and = dives, until it lands round a sun of another name.
       let other = null;
@@ -414,14 +421,19 @@ async function browserDrive(base) {
           await sky('ArrowLeft');
           await sleep(200);
         }
-        await sky('=');
-        await sleep(2000);
+        // (= pressed on until it dives: the arrows moved the nearest dot, and the key's zoom is read from that one's galaxy.)
         at = await meter();
+        for (let p = 0; p < 30 && !inside(at); p += 1) {
+          await sky('=');
+          await sleep(1500);
+          at = await meter();
+        }
         other = inside(at) ? (/\bAT ([A-Z][A-Z0-9'-]*)/.exec(at) ?? [null, null])[1] : null;
         if (other !== null && other !== sun) break;
-        if (inside(at)) {
+        for (let p = 0; p < 12 && inside(at); p += 1) {
           await sky('-');
           await sleep(2500);
+          at = await meter();
         }
       }
       assert.ok(other !== null && other !== sun, `another dot dives into another galaxy (round ${other}, the first round ${sun})`);
