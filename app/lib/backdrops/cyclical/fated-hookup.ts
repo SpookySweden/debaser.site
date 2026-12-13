@@ -135,6 +135,9 @@ export function fatedFollowTake(galaxy: StarState): void {
   FOLLOWS.set(galaxy, newFollow(b.id, galaxy.camera, b));
 }
 
+/** Whether a comet is being followed (HOME's drift leaves the view to the follow). */
+export const fatedFollowing = (galaxy: StarState): boolean => FOLLOWS.has(galaxy);
+
 /** The follow ended (a key, a pan, another flight): true when there was one, so the camera is glided back. */
 export function fatedFollowEnd(galaxy: StarState): boolean {
   return FOLLOWS.delete(galaxy);

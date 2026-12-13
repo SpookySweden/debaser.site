@@ -151,6 +151,49 @@ export function breathAt(ms: number, reduced: boolean): number | null {
   return BREATH.least + (BREATH.most - BREATH.least) * u;
 }
 
+/* ------------------------------------------------------------------ the drift: left alone, the view turns to the breathing */
+
+/**
+ * THE DRIFT (LIFE-LAYER.md §15.1: "Left alone for a while, the view drifts slowly toward the brightest-breathing system and
+ * stops there. It never pulls, and any touch ends it."; the coordinator's choice (b): a pan at GALAXY scale, no flight, no
+ * zoom). Only the orbit's turn round the sun visited changes: from the view's own slow turn to one toward the brightest
+ * breathing system, at that same pace, slowing as it nears and stopping with that system straight behind the sun.
+ * `after`: frames untouched before it begins (30 s at 60 a second); `ease`: the frames it takes to come in (2 s);
+ * `least`, `most`: its pace in degrees a second (the view's own, kept between them); `settle`: how much of the gap it closes a
+ * second once near; `hold`: within this many degrees it stops.
+ */
+export const DRIFT = { after: 30 * 60, ease: 2 * 60, least: 0.5, most: 6, settle: 0.5, hold: 1 } as const;
+
+const DEGREE = Math.PI / 180;
+
+/** The system the drift turns to: the brightest breathing world's (`breathList` leads with them), not the one visited; -1, none. */
+export function driftTarget(breathing: readonly number[], visiting: number): number {
+  for (const key of breathing) {
+    const k = Math.floor(key / 256);
+    if (k !== visiting) return k;
+  }
+  return -1;
+}
+
+/** The orbit's yaw that puts `to` straight behind `sun` (the orbit's camera looks along sin yaw, cos yaw: sim.ts `visitStep`). */
+export const driftWant = (sun: { x: number; z: number }, to: { x: number; z: number }): number => Math.atan2(to.x - sun.x, to.z - sun.z);
+
+/** How far the drift has come in after `alone` frames untouched: 0 until DRIFT.after, 1 from DRIFT.ease frames later. */
+export const driftIn = (alone: number): number => Math.min(1, Math.max(0, (alone - DRIFT.after) / DRIFT.ease));
+
+/**
+ * This frame's turn of the orbit, in radians: the view's own turn (`self`, a frame's) eased, `u` of the way (`driftIn`), into
+ * one toward `want` the short way round (never a jump of a whole turn), at the view's own pace kept between DRIFT.least and
+ * DRIFT.most degrees a second, slowing as it nears and none within DRIFT.hold degrees.
+ */
+export function driftTurn(yaw: number, want: number, self: number, u: number): number {
+  const gap = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw));
+  const pace = Math.min(DRIFT.most, Math.max(DRIFT.least, (Math.abs(self) * 60) / DEGREE)) * DEGREE;
+  const toward = Math.abs(gap) < DRIFT.hold * DEGREE ? 0 : (Math.sign(gap) * Math.min(pace, Math.abs(gap) * DRIFT.settle)) / 60;
+  const k = Math.min(1, Math.max(0, u));
+  return self + (toward - self) * k * k * (3 - 2 * k);
+}
+
 /**
  * The share of a world's ground in living biomes, by its kind (§15.3's fallback until card 6: "rocky worlds with air and water,
  * in living biomes"): seas and shelves count, so an ocean world is the most; a desert, an ice world or a volcanic one barely.
