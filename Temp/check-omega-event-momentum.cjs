@@ -44,6 +44,15 @@ const todayOut = path.join(TMP, 'today-out');
 const mineOut = path.join(TMP, 'mine-out');
 compile(todayLib, todayOut);
 compile(LIB, mineOut);
+// The same engine with the wave switched off (the glow alone): it shows what the wave adds.
+const glowLib = path.join(TMP, 'glow-lib');
+fs.cpSync(LIB, glowLib, { recursive: true });
+const simFile = path.join(glowLib, 'backdrops', 'cyclical', 'sim.ts');
+const simText = fs.readFileSync(simFile, 'utf8');
+assert.ok(/wave\.strength = [^;]*;/.test(simText), 'sim.ts sets no wave strength');
+fs.writeFileSync(simFile, simText.replace(/wave\.strength = [^;]*;/, 'wave.strength = 0;'));
+const glowOut = path.join(TMP, 'glow-out');
+compile(glowLib, glowOut);
 const rel = (o) => path.relative(ROOT, o);
 
 const M = require(path.join(mineOut, 'backdrops', 'cyclical', 'momentum.js'));
@@ -144,7 +153,10 @@ const PEAK = AFTER.rise / 2;
       assert.equal(v, S.realmPulse(C.CYCLE_EPOCH + S.realmStart(5) + into), `not today's picture at ${into} ms`);
       assert.equal(v, 0);
       checked += 1;
-    } else if (into <= PEAK) assert.ok(Math.abs(v - S.realmPulse(C.CYCLE_EPOCH + S.realmStart(5) + into)) < TINY, `the rise differs from today's at ${into}`);
+    } else {
+      assert.equal(v, M.glowAt(into), `realmGlow is not the carry-on glow at ${into} ms`);
+      if (into <= PEAK) assert.ok(Math.abs(v - S.realmPulse(C.CYCLE_EPOCH + S.realmStart(5) + into)) < TINY, `the rise differs from today's at ${into}`);
+    }
   }
   console.log(`4. no overlap over 400 slots; the same at x1 and x10 (${x10.size} shared samples); ${checked} samples before and after equal today's`);
 }
@@ -158,21 +170,35 @@ const PEAK = AFTER.rise / 2;
   const base = C.CYCLE_EPOCH + CYCLE * LEN;
   const hA = harness(rel(todayOut), CYCLE, SIZE);
   const hB = harness(rel(mineOut), CYCLE, SIZE);
+  const hG = harness(rel(glowOut), CYCLE, SIZE);
   const pulseAt = C.CYCLE_EPOCH + S.realmStart(Math.floor((C.CYCLE_EPOCH + CYCLE * LEN + 0.56 * LEN - C.CYCLE_EPOCH) / 80_000) + 1);
   const first = pulseAt - 600;
   hA.atMs(first);
   hB.atMs(first);
+  hG.atMs(first);
   const FR = 16;
   const energy = [];
+  const cells = [];
+  const waveCells = [];
   const intos = [];
   let t = first + 8 * 16;
   while (t < pulseAt + SETTLE + 1200) {
     const a = hA.frame(FR);
     const b = hB.frame(FR);
+    const g = hG.frame(FR);
     t += FR;
     let e = 0;
-    for (let i = 0; i < a.length; i += 1) e += Math.abs(a[i] - b[i]);
+    let n = 0;
+    for (let i = 0; i < a.length; i += 3) {
+      const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+      e += d;
+      if (d > 0) n += 1;
+    }
+    let m = 0;
+    for (let i = 0; i < b.length; i += 3) if (b[i] !== g[i] || b[i + 1] !== g[i + 1] || b[i + 2] !== g[i + 2]) m += 1;
+    waveCells.push(m);
     energy.push(e);
+    cells.push(n);
     intos.push(t - pulseAt);
   }
   let pre = 0;
@@ -200,6 +226,14 @@ const PEAK = AFTER.rise / 2;
   for (let i = Math.max(tailFrom, smooth.indexOf(sTop)); i + win < smooth.length; i += win) {
     assert.ok(smooth[i + win] <= smooth[i] * 1.25 + 1, `the carried-on light rose again at ${intos[i + win]} ms: ${smooth[i]} to ${smooth[i + win]}`);
   }
+  // The wave alone (this engine against the same with the wave off): there while it runs, gone before and after, and growing outward.
+  const wat = (ms) => waveCells[intos.findIndex((v) => v >= ms)];
+  console.log(`   cells the wave adds: at 100 ms ${wat(100)}, 300 ms ${wat(300)}, 1000 ms ${wat(1000)}, 2000 ms ${wat(2000)}, 3500 ms ${wat(3500)}`);
+  waveCells.forEach((n, i) => {
+    if (intos[i] < 0 || intos[i] >= AFTER.run) assert.equal(n, 0, `the wave is in the picture at ${intos[i]} ms, outside its run`);
+  });
+  assert.ok(wat(300) > 20 && wat(1000) > 20 && wat(2000) > 20, 'the wave is not in the picture while it runs');
+  assert.ok(wat(1000) > wat(300) * 1.1, `the wave does not run outward (${wat(300)} cells at 300 ms, ${wat(1000)} at 1000 ms)`);
   const afterRise = energy.filter((e, i) => intos[i] > AFTER.rise && intos[i] < SETTLE && e > 0).length;
   assert.ok(afterRise > 100, `the light does not last: only ${afterRise} frames differ after the pulse's own third of a second`);
   console.log(`5. in the picture: equal before and from ${SETTLE} ms; ${afterRise} frames carry the light on; top ${top} at ${intos[peakAt]} ms, worst frame step ${(worstStep / top).toFixed(3)} of it`);
