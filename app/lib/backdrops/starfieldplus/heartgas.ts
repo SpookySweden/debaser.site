@@ -134,6 +134,8 @@ export type HeartGasInput = {
   share: number;
   /** The wisps, lit or not (`stepWisps`'s list). */
   list: readonly Wisp[];
+  /** C8: how many times `HEARTGAS.inward` the streamers fall (default 1: about 1.1 a second; about 9: about 10 a second, plunging almost straight in). */
+  rate?: number;
 };
 
 /** The disc's outer edge in units, kept inside the reach (a heart so big its disc outruns three gulfs still has somewhere to be dealt). */
@@ -161,7 +163,7 @@ function plane(n: readonly [number, number, number]): void {
 }
 
 /** Slot `k` set down at its own place (`rho`, `phi`, `rise`), and its place and way read out. */
-function place(g: HeartGas, k: number, hx: number, hy: number, hz: number, n: readonly [number, number, number], len: number, way: number, unit: number, edge: number, reach: number): void {
+function place(g: HeartGas, k: number, hx: number, hy: number, hz: number, n: readonly [number, number, number], len: number, way: number, unit: number, edge: number, reach: number, inward: number): void {
   const rho = g.rho[k];
   const phi = g.phi[k];
   const [c, s] = [Math.cos(phi), Math.sin(phi)];
@@ -173,9 +175,9 @@ function place(g: HeartGas, k: number, hx: number, hy: number, hz: number, n: re
   // The way it runs: round the heart (the heart's own way), and a little inward.
   let [tx, ty, tz] = [way * (-s * e1[0] + c * e2[0]), way * (-s * e1[1] + c * e2[1]), way * (-s * e1[2] + c * e2[2])];
   const [rx, ry, rz] = [c * e1[0] + s * e2[0], c * e1[1] + s * e2[1], c * e1[2] + s * e2[2]];
-  tx -= HEARTGAS.inward * rx;
-  ty -= HEARTGAS.inward * ry;
-  tz -= HEARTGAS.inward * rz;
+  tx -= inward * rx;
+  ty -= inward * ry;
+  tz -= inward * rz;
   const t = Math.hypot(tx, ty, tz) || 1;
   g.tx[k] = tx / t;
   g.ty[k] = ty / t;
@@ -204,6 +206,7 @@ function deal(g: HeartGas, k: number, reach: number): void {
  */
 export function stepHeartGas(g: HeartGas, input: HeartGasInput): HeartGas {
   const { heart, gulf, normal, way, dt, share, list } = input;
+  const inward = HEARTGAS.inward * (typeof input.rate === 'number' && Number.isFinite(input.rate) && input.rate > 0 ? input.rate : 1);
   const { most, reach: gulfs } = HEARTGAS;
   const reach = gulfs * gulf;
   const unit = unitOf(heart.r);
@@ -279,12 +282,12 @@ export function stepHeartGas(g: HeartGas, input: HeartGasInput): HeartGas {
     }
     const turn = spinAt(g.rho[k], unit) * dt;
     g.phi[k] += way * turn;
-    g.rho[k] -= HEARTGAS.inward * turn * g.rho[k];
+    g.rho[k] -= Math.min(0.5, inward * turn) * g.rho[k];
     if (g.rho[k] <= edge) {
       g.fallen += 1;
       deal(g, k, reach);
     }
-    place(g, k, heart.x, heart.y, heart.z, normal, len, way, unit, edge, reach);
+    place(g, k, heart.x, heart.y, heart.z, normal, len, way, unit, edge, reach, inward);
     if (g.light[k] > 0) drawn += 1;
   }
   g.drawn = drawn;

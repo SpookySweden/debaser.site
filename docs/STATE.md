@@ -461,6 +461,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
   GALAXY MEANING M2 THE SEATS (ARMS, 37714a35 live 2026-12-13): a galaxy's layout puts a sun on every seat of its skeleton (fixed list places, `seats.ts`), charted by visiting, rogue holes by cause, knots on seats; LAYOUT_VERSION 5 (shared with V1/M3). Checks: check-omega-seats, check-structure, check-omega-layout. sortSystems (M3) not hooked up yet.
   UV3a THE HOLE'S STATES (ARMS): a great hole is QUIET, FEEDING or BLAZING from what it took in the last 1% of the cycle (same for every visitor; none before f 0.25; all quiet from POINT B). Feeding: a thin tilted ring of fine grains in the meal's colour, brighter on the near side; blazing: hotter ring, dithered glare, two knotted jets 3-6 discs long square to the ring. Hover: `FEEDING · EATING 4 GALAXIES · NEXT IN 1 SEC`. Code: cyclical/hole-look.ts, drawn after drawHole in sim.ts (a quiet hole is dot for dot as before). Check: check-hole-look + plants (Temp/OMEGA-ISLANDS/mutate-hole-look.cjs).
+  C8 part 2 (STARFIELD, 99a37aef, live 2026-12-13 in 7276d12f): the unlit galaxy's gas clumps and heart gas (unlitgas.ts, heartgas.ts, sim.ts); check-omega-unlit-gas. At this push check-cyclical-dive, -moon-weight and starfieldplus-grand were red on main (C8p2 touches only starfieldplus).
   C8 part 1 (STARFIELD, 65f74b37 live 2026-12-13 in 912b8fc7): in OMEGA a galaxy whose suns are not lit yet is drawn with no
   suns or planets, only 5-cell clumps of dark gas, and its giant hole drawn at the heart's size (none before the heart forms).
   Checks: check-omega-unlit (a plant of the old drawing: 13 suns), check-omega-streaks (HOME keeps its suns, after CYCLICAL's
@@ -475,7 +476,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   claim, 534, holds), drive-cyclical (its = DIVES AGAIN step is red on main too).
   V4a THE BRIEF ONES (CYCLICAL, 108fe96 live 2026-12-13, written and held, nothing seen yet): fated.ts deals PASS, CAUGHT
   and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
-  V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (16 claims, 10 plants).
+  V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (17 claims, 11 plants).
+  BRIEF is per kind since 88c1fb9 ({ pass, caught, spike }; one switched on never moves another's slots).
+  GL1 WHERE YOU ARE (CYCLICAL, 88c1fb9 live 2026-12-13): inside a galaxy the corner label says where it stands on the web
+  (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
+  surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28
+  claims, 5 plants). drive-cyclical dives by pressing = on (it passed or failed by the hour); its PULL-BACK step is red.
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
