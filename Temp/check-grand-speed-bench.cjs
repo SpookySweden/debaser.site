@@ -48,6 +48,7 @@ step(timed, 700);
 const pixels = new Uint32Array(W * H);
 // What grand.ts itself costs a frame (its drawing, its sky, its setting up), apart from the rest of the frame.
 let own = 0;
+const parts = { drawGrand: 0, skyFrom: 0, setGrand: 0 };
 for (const name of ['drawGrand', 'skyFrom', 'setGrand']) {
   const was = G[name];
   G[name] = (...args) => {
@@ -55,7 +56,9 @@ for (const name of ['drawGrand', 'skyFrom', 'setGrand']) {
     try {
       return was(...args);
     } finally {
-      own += Number(process.hrtime.bigint() - t) / 1e6;
+      const took = Number(process.hrtime.bigint() - t) / 1e6;
+      own += took;
+      parts[name] += took;
     }
   };
 }
@@ -97,26 +100,35 @@ ROLLS.forEach((rolls, stage) => {
   }
   if (mode === 'time' || mode === 'all') {
     G.CARE.on = true;
-    const best = { med: Infinity, p95: Infinity, own: 0 };
+    const best = { med: Infinity, p95: Infinity, own: 0, draw: 0, sky: 0 };
     for (let rep = 0; rep < 3; rep += 1) {
       const took = [];
       const mine = [];
+      const draws = [];
+      const skies = [];
       for (let n = 0; n < FRAMES; n += 1) {
         engine.step(timed, V, env, 1 / 60);
         const t = process.hrtime.bigint();
         own = 0;
+        parts.drawGrand = parts.skyFrom = 0;
         engine.render(timed, V, pixels, palette, env);
         took.push(Number(process.hrtime.bigint() - t) / 1e6);
         mine.push(own);
+        draws.push(parts.drawGrand);
+        skies.push(parts.skyFrom);
       }
       took.sort((a, b) => a - b);
       mine.sort((a, b) => a - b);
+      draws.sort((a, b) => a - b);
+      skies.sort((a, b) => a - b);
       const med = took[took.length >> 1];
-      if (med < best.med) Object.assign(best, { med, p95: took[Math.floor(took.length * 0.95)], own: mine[mine.length >> 1] });
+      if (med < best.med) Object.assign(best, { med, p95: took[Math.floor(took.length * 0.95)], own: mine[mine.length >> 1], draw: draws[draws.length >> 1], sky: skies[skies.length >> 1] });
     }
     row.median = +best.med.toFixed(2);
     row.p95 = +best.p95.toFixed(2);
     row.grandMedian = +best.own.toFixed(2);
+    row.drawMedian = +best.draw.toFixed(2);
+    row.skyMedian = +best.sky.toFixed(2);
     row.careShare = +timed.care.share.toFixed(2);
     G.CARE.on = false;
   }

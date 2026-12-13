@@ -66,10 +66,10 @@ for (let round = 0; round < rounds; round += 1) {
 }
 const med = (v) => v.slice().sort((a, b) => a - b)[v.length >> 1];
 console.log(`GRAND-AB on ${os.hostname()} (${os.cpus()[0].model.trim()}), ${rounds} rounds of ${frames} frames per stage, medians of rounds:`);
-console.log('stage | frame median before -> after | frame p95 before -> after | grand.ts itself before -> after | care share');
+console.log('stage | frame median before -> after | frame p95 before -> after | grand.ts itself before -> after (drawing, sky) | care share');
 for (let stage = 0; stage < 5; stage += 1) {
   const f = (which, key) => med(rows[which].map((r) => r[stage][key]));
-  console.log(`  ${stage}   | ${f('before', 'median').toFixed(2)} -> ${f('after', 'median').toFixed(2)} | ${f('before', 'p95').toFixed(2)} -> ${f('after', 'p95').toFixed(2)} | ${f('before', 'grandMedian').toFixed(2)} -> ${f('after', 'grandMedian').toFixed(2)} | ${f('after', 'careShare')}`);
+  console.log(`  ${stage}   | ${f('before', 'median').toFixed(2)} -> ${f('after', 'median').toFixed(2)} | ${f('before', 'p95').toFixed(2)} -> ${f('after', 'p95').toFixed(2)} | ${f('before', 'grandMedian').toFixed(2)} -> ${f('after', 'grandMedian').toFixed(2)} (draw ${f('before', 'drawMedian').toFixed(2)} -> ${f('after', 'drawMedian').toFixed(2)}, sky ${f('before', 'skyMedian').toFixed(2)} -> ${f('after', 'skyMedian').toFixed(2)}) | ${f('after', 'careShare')}`);
 }
 console.log(`worst stage, median: ${Math.max(...[0, 1, 2, 3, 4].map((s) => med(rows.before.map((r) => r[s].median)))).toFixed(2)} -> ${Math.max(...[0, 1, 2, 3, 4].map((s) => med(rows.after.map((r) => r[s].median)))).toFixed(2)} ms; worst p95: ${Math.max(...[0, 1, 2, 3, 4].map((s) => med(rows.before.map((r) => r[s].p95)))).toFixed(2)} -> ${Math.max(...[0, 1, 2, 3, 4].map((s) => med(rows.after.map((r) => r[s].p95)))).toFixed(2)} ms`);
 fs.rmSync(tmp, { recursive: true, force: true });

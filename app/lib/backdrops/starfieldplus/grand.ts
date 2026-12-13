@@ -684,6 +684,8 @@ let tape = new Float64Array(TAPE * 4096);
 let tapeN = 0;
 let tapeAt = 0;
 let tapeSame = false;
+/** Whether this picture's lines are kept (only from the second of a view that is the same: a view that moves keeps nothing, and costs nothing). */
+let tapeKeep = false;
 let tapeHas = false;
 const tapeKey = new Float64Array(18);
 const tapeLast = new Float64Array(18);
@@ -708,6 +710,7 @@ function lineAt(dx: number, dy: number): void {
   }
   LAID.lines += 1;
   lineFresh(dx, dy);
+  if (!tapeKeep) return;
   if (o + TAPE > tape.length) {
     const more = new Float64Array(tape.length * 2);
     more.set(tape);
@@ -865,9 +868,12 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   tk[15] = view.tip;
   tk[16] = view.side;
   tk[17] = epoch;
-  tapeSame = tapeHas;
-  for (let k = 0; k < tk.length && tapeSame; k += 1) tapeSame = tk[k] === tapeLast[k];
-  if (!tapeSame) {
+  let still = tapeHas;
+  for (let k = 0; k < tk.length && still; k += 1) still = tk[k] === tapeLast[k];
+  // (Seen twice in a row: kept from then; a third time: given back.)
+  tapeSame = still && tapeN > 0;
+  tapeKeep = still;
+  if (!still) {
     tapeLast.set(tk);
     tapeHas = true;
     tapeN = 0;

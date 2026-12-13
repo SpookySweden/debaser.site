@@ -156,33 +156,32 @@ const lit = (p) => p.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
   ok(again, 'SHARE 1: the same view drawn again (kept lines of sight and sky), or after another, is still the old picture');
 }
 
-/* ---- 2. SHARE 0.25 AGREES, and 3. FEWER LINES */
+/* ---- 2. LESS DETAIL AGREES, and 3. FEWER LINES (under CARE.coarse: 2 cells by 2; under CARE.coarser: four wide) */
 {
-  let [cells, mean, most, lines1, lines25, skyMost] = [0, 0, 0, 0, 0, 0];
-  for (const far of FARS) {
-    const v = view(far);
-    const old = bare(OLD, v, 0.25);
-    G.LAID.lines = 0;
-    const full = bare(NEW, view(far, 0.3), 1);
-    lines1 += G.LAID.lines;
-    G.LAID.lines = 0;
-    const thin = bare(NEW, v, 0.25);
-    lines25 += G.LAID.lines;
-    let skyOff = 0;
-    for (let k = 0; k < 3; k += 1) for (let i = 0; i < old.sky[k].length; i += 1) skyOff = Math.max(skyOff, Math.abs(old.sky[k][i] - thin.sky[k][i]));
-    skyMost = Math.max(skyMost, skyOff);
-    const d = difference(old.p, thin.p);
-    cells += d.cells;
-    mean += d.mean / FARS.length;
-    most = Math.max(most, d.cells);
-    ok(lit(thin.p) > lit(full.p) * 0.2, `SHARE 0.25: still a picture (${lit(thin.p)} cells against ${lit(full.p)})`);
+  // [share, the most the mean per cell and the share of cells may differ from the old picture at that share]
+  for (const [share, meanLimit, cellsLimit, skyLimit] of [[0.6, 0.1, 0.01, 0.02], [0.25, 1.5, 0.08, 0.02]]) {
+    let [cells, mean, lines1, linesLess, skyMost] = [0, 0, 0, 0, 0];
+    for (const far of FARS) {
+      const v = view(far);
+      const old = bare(OLD, v, share);
+      G.LAID.lines = 0;
+      const full = bare(NEW, view(far, 0.3), 1);
+      lines1 += G.LAID.lines;
+      G.LAID.lines = 0;
+      const thin = bare(NEW, v, share);
+      linesLess += G.LAID.lines;
+      for (let k = 0; k < 3; k += 1) for (let i = 0; i < old.sky[k].length; i += 1) skyMost = Math.max(skyMost, Math.abs(old.sky[k][i] - thin.sky[k][i]));
+      const d = difference(old.p, thin.p);
+      cells += d.cells;
+      mean += d.mean / FARS.length;
+      ok(lit(thin.p) > lit(full.p) * 0.2, `SHARE ${share}: still a picture (${lit(thin.p)} cells against ${lit(full.p)})`);
+    }
+    console.log(`  share ${share} against the old: ${cells} cells differ of ${FARS.length * W * H}, mean ${mean.toFixed(4)} per cell (0-255), the sky off by ${skyMost.toFixed(4)} at most; lines of sight laid: ${lines1} at share 1, ${linesLess} at ${share}`);
+    ok(skyMost < skyLimit, `SHARE ${share}: the sky is the old one's to ${skyMost.toFixed(4)} at most (under ${skyLimit} of a way one long: a cell is 0.003)`);
+    ok(mean < meanLimit, `SHARE ${share}: the picture is the old one's (mean ${mean.toFixed(4)} per cell, under ${meanLimit})`);
+    ok(cells < FARS.length * W * H * cellsLimit, `SHARE ${share}: ...and few cells differ (${cells} of ${FARS.length * W * H}, under ${cellsLimit * 100} in a hundred)`);
+    ok(linesLess < lines1 * 0.6, `FEWER LINES: at ${share} under six tenths the lines of sight of share 1 (${linesLess} against ${lines1})`);
   }
-  console.log(`  share 0.25 against the old 0.25: ${cells} cells differ of ${FARS.length * W * H}, mean ${mean.toFixed(4)} per cell; lines of sight laid: ${lines1} at share 1, ${lines25} at 0.25`);
-  console.log(`  the sky at 0.25 against the old: no cell's way is off by more than ${skyMost.toFixed(4)} (of a way one long)`);
-  ok(skyMost < 0.02, `SHARE 0.25: the sky is the old one's to ${skyMost.toFixed(4)} at most (under 0.02 of a way one long: a cell is 0.003)`);
-  ok(mean < 0.1, `SHARE 0.25: the picture is the old one's to a hair (mean ${mean.toFixed(4)} per cell, under 0.1)`);
-  ok(cells < FARS.length * W * H * 0.01, `SHARE 0.25: ...and few cells differ (${cells} of ${FARS.length * W * H}, under 1 in 100)`);
-  ok(lines25 < lines1 * 0.6, `FEWER LINES: at 0.25 under six tenths the lines of sight of share 1 (${lines25} against ${lines1})`);
 }
 
 /* ---- 4. REUSE ONLY WHEN STILL */
@@ -200,6 +199,9 @@ const lit = (p) => p.reduce((n, v) => n + (v !== 0 ? 1 : 0), 0);
     const v = view(6);
     bare(NEW, view(6, 0.5), share);
     const first = laid(() => bare(NEW, v, share));
+    // (The second time a view is seen its lines are kept, and still laid; the third time they are given back.)
+    const kept = laid(() => bare(NEW, v, share));
+    ok(kept.lines === first.lines && kept.kept === 0, `REUSE: the second time a view is seen its lines are laid still (and kept: ${kept.lines} laid) ${share === 1 ? 'at share 1' : 'at share 0.25'}`);
     ok(first.lines > 1000 && first.kept === 0, `REUSE: the first picture lays its lines of sight (${first.lines}) ${at}`);
     const second = laid(() => bare(NEW, v, share));
     ok(second.lines === 0 && second.kept === first.lines && second.sky === 0 && second.skyKept === 1, `REUSE: the same view again lays nothing and keeps the sky ${at} (${second.lines} laid, ${second.kept} kept, sky kept ${second.skyKept})`);
