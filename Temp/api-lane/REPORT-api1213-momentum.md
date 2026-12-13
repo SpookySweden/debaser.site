@@ -46,7 +46,7 @@ arrives slow") · 8 stir strengthens again: RED · 9 stir never stops: RED · 10
 RED · 12 wave never drawn: RED (not in the picture) · 13 wave never runs out: RED (125 cells at 300 ms, 89 at 1000) · 14 glow back to
 today's pulse (no carry-on): RED. Equivalent mutants dropped: none (a first draft of 12 and 14 came back GREEN; the check was
 strengthened (realmGlow == glowAt everywhere; the wave isolated by a wave-off compile) and they went red).
-- `npx tsc --noEmit -p .` (gaming PC): no errors. eslint on momentum.ts and sim.ts: run through heavy-step at the end; see the last line below.
+- `npx tsc --noEmit -p .` (gaming PC): no errors. eslint on momentum.ts and sim.ts: ASKED through heavy-step but still queued when I stopped, so NOT PROVED (tsc is clean).
 
 ## The GIF (TODAY above, NEW below, a pulse at quarter pace: a frame every 64 ms, shown 250 ms)
 `I:\DEBASER\sessions\handovers\timeline-motion-momentum-r1.gif` (7.3 MB, 115 frames, 640x360 each) and `-r1-strip.png` (six moments:
