@@ -285,15 +285,32 @@ if (!fs.existsSync(path.join(TODAY, 'cyclical', 'darkmatter.js'))) {
     let at = 0;
     let first = null;
     let end = null;
+    // Before the faint matter comes in (0.6 of the flight): the lit cells (not the floor) grow a little a frame, never in a burst (the areas light each as its knot arrives).
+    let litLast = -1;
+    let litWorst = 0;
+    const LITSTEP = 250;
     for (let i = 0; i <= FRAMES + 3; i += 1) {
       mine.draw(0.0001 * FLIGHT + (i / FRAMES) * FLIGHT * 0.9999);
       const l = lumaOf(mine.pixels);
+      if (i / FRAMES <= 0.58) {
+        const seen = new Map();
+        for (let q = 0; q < mine.pixels.length; q += 97) seen.set(mine.pixels[q], (seen.get(mine.pixels[q]) || 0) + 1);
+        let best = 0;
+        let fl = mine.pixels[0];
+        for (const [p, n] of seen) if (n > best) { best = n; fl = p; }
+        let lit = 0;
+        for (let q = 0; q < mine.pixels.length; q += 1) if (mine.pixels[q] !== fl) lit += 1;
+        if (litLast >= 0) litWorst = Math.max(litWorst, lit - litLast);
+        litLast = lit;
+      }
       if (i === 0) first = l;
       end = l;
       if (last !== null && Math.abs(l - last) > worst) { worst = Math.abs(l - last); at = i; }
       last = l;
     }
     assert.ok(worst <= LIMIT, `the picture's brightness jumped by ${worst.toFixed(3)} at frame ${at} of ${FRAMES} (limit ${LIMIT})`);
+    assert.ok(litWorst <= LITSTEP, `lit cells grew by ${litWorst} in one frame (limit ${LITSTEP}): a burst of light, not each area as its knot arrives`);
+    console.log(`9b. lit cells grow by at most ${litWorst} a frame while the knots arrive (limit ${LITSTEP})`);
     console.log(`9. no brightness jump: worst frame step ${worst.toFixed(3)} (limit ${LIMIT}) over ${FRAMES + 4} frames; mean luma ${first.toFixed(1)} to ${end.toFixed(1)}`);
   }
 
