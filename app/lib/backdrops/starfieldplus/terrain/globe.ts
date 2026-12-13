@@ -879,6 +879,13 @@ for (const b of [BIOME.ROCK, BIOME.SNOW, BIOME.ICE]) ROCKY_OF[b] = ROCKY_OF[b + 
 /** Round eight: snow and ice, where its few dark stones lie. */
 const LOOSE_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE]) LOOSE_OF[b] = LOOSE_OF[b + BIOMES] = 1;
+/** The same two, by a biome's first colour in the palette (crispBlock holds that, not the biome: no division per cell). */
+const ROCKY_ROW = new Uint8Array(TONES * 2 * BIOMES);
+const LOOSE_ROW = new Uint8Array(TONES * 2 * BIOMES);
+for (let b = 0; b < 2 * BIOMES; b += 1) {
+  ROCKY_ROW[b * TONES] = ROCKY_OF[b];
+  LOOSE_ROW[b * TONES] = LOOSE_OF[b];
+}
 /** Round eight's strata on a face: tilted, wavering bands of their own tone; none below steep 1.2. */
 function cliffStrata(u: number, v: number, steep: number): number {
   if (!(steep > 1.2)) return 0;
@@ -2547,15 +2554,15 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
         let tv: number;
         if (eight) {
           // (Full grit on rock, snow and ice, a quarter of it elsewhere; a face lifted off its flat shade.)
-          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_OF[row / TONES] === 1 ? grit : grit * 0.25) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
+          tv = (t < 0.6 ? 0.6 : t) + off + (g * 0.5 + g1 * 0.7) * (ROCKY_ROW[row] === 1 ? grit : grit * 0.25) + (steep > 0.45 ? crisp * 0.45 + ((t > 1.4 ? 1.4 : t) - t + g * 1.8) * crisp : 0);
           // Round eight's stones: a few dark ones on bare ground where it steepens.
-          if (row !== cliffRow && LOOSE_OF[row / TONES] === 1 && steep > -0.3) {
+          if (row !== cliffRow && LOOSE_ROW[row] === 1 && steep > -0.3) {
             if (stoneMap[(((gv / 8) & 63) << 6) | (gu & 63)] < 10 * Math.min(1, (steep + 0.3) * 2) * crisp) tv -= 1.3;
           }
         } else tv = t + off + g * grit + (steep > 0.45 ? crisp * 0.45 : 0);
         // Loose stones, thickest under the faces.
         const loose = eight ? 0 : (steep > -0.7 ? (steep > 0.4 ? 18 : 3 + (steep + 0.7) * 18) : 3) * crisp;
-        if (stoneMap[at] < loose * (1 - rise) || stoneMap[at2] < loose * rise) {
+        if (loose > 0 && (stoneMap[at] < loose * (1 - rise) || stoneMap[at2] < loose * rise)) {
           if (row === cliffRow) tv -= 1.3;
           else {
             row = cliffRow;
