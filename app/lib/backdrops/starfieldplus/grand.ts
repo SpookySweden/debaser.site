@@ -687,8 +687,10 @@ let tapeSame = false;
 /** Whether this picture's lines are kept (only from the second of a view that is the same: a view that moves keeps nothing, and costs nothing). */
 let tapeKeep = false;
 let tapeHas = false;
-const tapeKey = new Float64Array(18);
-const tapeLast = new Float64Array(18);
+const tapeKey = new Float64Array(19);
+const tapeLast = new Float64Array(19);
+/** Whether the lines of sight are worked out the quicker way (where less is drawn). */
+let fastLines = false;
 
 /** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray` (from the last picture's, where it was laid the same). */
 function lineAt(dx: number, dy: number): void {
@@ -745,6 +747,8 @@ function lineFresh(dx: number, dy: number): void {
   ray.path = path;
   ray.dark = skyLook[look] === 0;
   const s = 2 * t * Math.sqrt(1 - t * t) + 1e-9;
+  let sine = 0;
+  let cosine = 0;
   const nd = (view.Nf * focal + view.Nr * dx - view.Nu * dy) * inv;
   const pd = (view.Pf * focal + view.Pr * dx - view.Pu * dy) * inv;
   const qd = (view.Qf * focal + view.Qr * dx - view.Qu * dy) * inv;
@@ -762,8 +766,16 @@ function lineFresh(dx: number, dy: number): void {
     // (Between a path that falls in and one that does not, the nearer of the two.)
     const u = u0 > 1 !== u1 > 1 ? (pf < 0.5 ? u0 : u1) : u0 + (u1 - u0) * pf;
     ray.u[hit] = u < 1.2 ? u : 1.2;
-    const k = Math.sin(round) / s;
-    const l = Math.cos(round) + c * k;
+    // (Where less is drawn the second crossing's sine and cosine are the first's turned half way round, to the last bit or so.)
+    if (hit === 0 || !fastLines) {
+      sine = Math.sin(round);
+      cosine = Math.cos(round);
+    } else {
+      sine = -sine;
+      cosine = -cosine;
+    }
+    const k = sine / s;
+    const l = cosine + c * k;
     const p = k * pd - l * Pe;
     const q = k * qd - l * Qe;
     ray.turn[hit] = turnOf(q, p);
@@ -867,7 +879,9 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   tk[14] = view.Qe;
   tk[15] = view.tip;
   tk[16] = view.side;
+  fastLines = coarse;
   tk[17] = epoch;
+  tk[18] = coarse ? 1 : 0;
   let still = tapeHas;
   for (let k = 0; k < tk.length && still; k += 1) still = tk[k] === tapeLast[k];
   // (Seen twice in a row: kept from then; a third time: given back.)
