@@ -156,12 +156,13 @@ export function worldBasics(
 ): Pick<World, 'seed' | 'light' | 'kind' | 'water' | 'thick'> {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
-  const seed = hash32(galaxySeed, idHash, 0x7e44a1);
-  const random = stream(seed);
+  // (Named apart from worldSteps' `seed`: check-starfield-terrain's planted fault finds that line once, in worldSteps.)
+  const basicsSeed = hash32(galaxySeed, idHash, 0x7e44a1);
+  const random = stream(basicsSeed);
   const light = lightOf(sun.heat, body.starDistance);
   const kind = kindOf(body, light, random());
   const [least, more] = WATER[kind];
-  return { seed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
+  return { seed: basicsSeed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
 }
 
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
