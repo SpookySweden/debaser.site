@@ -60,8 +60,8 @@ D.drawUnseen = (pixels, ...rest) => {
 };
 
 /** A universe at point `f` of cycle `n`, seen through `cam`. */
-function sky(f, { n = N, cam = null, still = false } = {}) {
-  const env = { w, h, pointer: null, solids: [], random: Math.random, ground, still };
+function sky(f, { n = N, cam = null, still = false, under = ground } = {}) {
+  const env = { w, h, pointer: null, solids: [], random: Math.random, ground: under, still };
   const s = { now: 0, env, pixels: new Uint32Array(w * h) };
   s.at = (g, m = n) => {
     s.now = C.CYCLE_EPOCH + (m + g) * HOUR;
@@ -688,6 +688,28 @@ const lumaAt = (pixels, x, y) => luma(pixels[Math.floor(y) * w + Math.floor(x)] 
     assert.ok(moving >= 10, `${how}: the change comes over many frames (${moving})`);
     assert.ok(edge + middle < 200 || (edgeShare > 0.4 && edgeShare < 0.85), `${how}: scattered, not the corners first (${(edgeShare * 100).toFixed(0)}% of what changed in the outer fifth)`);
     if (!process.env.DARKMATTER_OUT) console.log(`  ${how}: worst frame ${(worst * 100).toFixed(1)}% jumped, ${moving} frames moving, ${(edgeShare * 100).toFixed(0)}% of it at the edges`);
+  }
+}
+
+// 4b. C3 (Luke, 2026-12-12: the bounce "blue in the gif"; it showed a flat lavender with THEME on): the opening's floor is the
+// gif's nigrosine under any theme's ground, through the burst and the infant minute. Its commonest colour, with the default
+// theme's own ground (brilliant pink at 0.16 over black, backdrops/theme.ts) given, is the one with none given, and blue.
+{
+  const themed = E.mix(BLACK, palette['brilliant-pink'], 0.16);
+  const floorOf = (px) => {
+    const seen = new Map();
+    for (const p of px) seen.set(p, (seen.get(p) ?? 0) + 1);
+    return [...seen.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  for (const f of [0.0004, 0.006]) {
+    const night = sky(f, { under: 0 });
+    night.draw();
+    const pink = sky(f, { under: themed });
+    pink.draw();
+    const [a, b] = [floorOf(night.pixels), floorOf(pink.pixels)];
+    const rgb = (p) => [p & 255, (p >>> 8) & 255, (p >>> 16) & 255].join(',');
+    assert.ok(a === b, `C3: at ${f} the opening's floor under the default theme's ground is the gif's (${rgb(b)} against ${rgb(a)})`);
+    assert.ok(((b >>> 16) & 255) > (b & 255), `C3: at ${f} that floor is blue, not lavender (${rgb(b)})`);
   }
 }
 

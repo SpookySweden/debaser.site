@@ -391,9 +391,9 @@ export function drawUnseen(pixels: Uint32Array, w: number, h: number, view: Dark
   DREW.specks = DREW.sparks = DREW.vaults = 0;
   if (DARK.look === 'goo') return;
   const ground = groundGiven === 0 ? BLACK : groundGiven;
-  // The opening, calm too (its rings held still): never the bare black of the sealed vaults. With THEME off its floor is the
-  // gif's nigrosine, going to what lies behind as it thins.
-  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, groundGiven === 0 ? dye(palette, 'nigrosine') : groundGiven, ground, clock, still);
+  // The opening, calm too (its rings held still): never the bare black of the sealed vaults. Its floor is the gif's nigrosine in
+  // every theme (a theme's own ground under the blue made it a flat lavender), going to what lies behind as it thins.
+  if (rails.f < OPENING.gone) drawOpening(pixels, w, h, view, cycle, rails, palette, dye(palette, 'nigrosine'), ground, clock, still);
   else POURS.delete(cycle);
   if (rails.f < OPENING.dust) return;
   const field = fieldOf(cycle, rails);

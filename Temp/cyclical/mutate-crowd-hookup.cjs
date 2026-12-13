@@ -23,6 +23,7 @@ const PLANTS = [
   { name: 'out of sight, a changed crowd is forgotten', file: HOOK, from: '  if (left) tidyHomes(c.light, (key) => c.near.has(key));', to: '  if (left) for (const key of [...c.light.homes.keys()]) if (!c.near.has(key)) c.light.homes.delete(key);' },
   { name: 'CROWD at 0 still shows some', file: HOOK, from: "num(values, 'crowd', 0) / 100;", to: "0.6;" },
   { name: 'the knob is ignored', file: HOOK, from: ' * Math.sqrt(share);', to: ';' },
+  { name: 'a thin crowd (claim 1, flown to its end)', file: HOOK, from: ' * Math.sqrt(share);', to: ' * Math.sqrt(share) * 0.3;' },
   { name: 'every system has its crowd at once', file: HOOK, from: '      if (cells <= CELLS_FROM) continue;\n', to: '' },
   { name: 'a system off the screen counts as on it', file: HOOK, from: 'where.sy > h + cells ? 0 : cells;', to: 'where.sy > h + cells ? cells : cells;' },
   { name: 'the grains stand still', file: HOOK, from: '  placeRows(grains, rows, n, t, seen.origins, seen.at);', to: '  placeRows(grains, rows, n, 0, seen.origins, seen.at);' },

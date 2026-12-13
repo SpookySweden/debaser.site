@@ -803,9 +803,12 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   stand.steps += 1;
   const standLaid = skyValues(stand.galaxy, stand.seed, stand.laid); // SKY
   fromDot(cosmos, stand.galaxy, stand.dot, standLaid, env, false);
-  keepHearts(stand.galaxy);
+  keepHearts(stand.galaxy, heartOf(standLaid));
   starfieldplusEngine.step(stand.galaxy, standLaid, { ...env, pointer: null });
 }
+
+/** The phase layer's KEY_HEART in these values (1 when the galaxy has no phase: HOME, or neutral). */
+const heartOf = (values: Record<string, unknown>): number => (typeof values.heart === 'number' ? values.heart : 1);
 
 /**
  * A galaxy's camera set where it is drawn just as the web draws its dot, at the same cell and the same size (how far that is
@@ -998,7 +1001,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
     if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
-    keepHearts(galaxy);
+    keepHearts(galaxy, heartOf(gv));
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
       if (state.edit !== null && state.edit !== undefined) crowdTie(crowd, galaxy, state.edit);

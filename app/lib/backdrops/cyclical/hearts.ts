@@ -17,13 +17,16 @@ export function heartsOf(galaxy: object): Heart[] {
 }
 
 /** The galaxy's list brought to its holes as they are now. */
-export function keepHearts(galaxy: StarState): void {
+/** `heart` (0 to 1, the phase layer's KEY_HEART; 1 when there is none) scales the pull: none before the heart is born. */
+export function keepHearts(galaxy: StarState, heart = 1): void {
+  const grown = Number.isFinite(heart) ? Math.min(1, Math.max(0, heart)) : 1;
   const hearts = heartsOf(galaxy);
   let n = 0;
   for (const hole of galaxy.holes) {
     if (hole.giant !== true) continue;
     const was = hearts[n];
-    if (was === undefined || was.x !== hole.x || was.y !== hole.y || was.z !== hole.z || was.r !== hole.r) hearts[n] = { x: hole.x, y: hole.y, z: hole.z, m: heartMass(hole.r), r: hole.r };
+    const m = heartMass(hole.r) * grown;
+    if (was === undefined || was.x !== hole.x || was.y !== hole.y || was.z !== hole.z || was.r !== hole.r || was.m !== m) hearts[n] = { x: hole.x, y: hole.y, z: hole.z, m, r: hole.r };
     n += 1;
   }
   if (hearts.length !== n) hearts.length = n;
