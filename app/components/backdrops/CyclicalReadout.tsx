@@ -104,7 +104,7 @@ export default function CyclicalReadout() {
   return (
     <>
       {extras}
-      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">
+      <div className={`cyclical-readout cyclical-readout-label ${settings ? 'z-menu' : 'z-sky-label'} frame bg-hardware text-label max-sm:hidden`} aria-hidden="true" data-cyclical-readout="" data-cyclical-moment={now} data-sandbox-keep="">
         <div data-cyclical-title="">{inside.scale === null ? lines.title : `${lines.title} · ${inside.scale}`}</div>
         {said === undefined ? null : (
           <div key={said.at} className="cyclical-line" data-cyclical-line="">

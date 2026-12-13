@@ -78,7 +78,9 @@ const lines = O.readoutAt(NOW, 60, world.meters);
 assert.match(lines.title, /^CYCLICAL OMEGA · CYCLE \d+ · COSMIC DAWN$/, `the moment is COSMIC DAWN, his act (${lines.title})`);
 // Push 4b (Luke: "3b", a small corner label above the windows): one box, two lines, on the label's layer and the player's
 // screen field, hidden under 640 wide.
-const LABEL = '<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-sandbox-keep="">';
+// The collapse-lag card (2026-12-13): it carries the moment it shows (`data-cyclical-moment`), which the cosmology drive sets
+// against the frame's own moment.
+const LABEL = `<div class="cyclical-readout cyclical-readout-label z-sky-label frame bg-hardware text-label max-sm:hidden" aria-hidden="true" data-cyclical-readout="" data-cyclical-moment="${NOW}" data-sandbox-keep="">`;
 assert.ok(html.startsWith(LABEL), `the label: its class, its layer above the windows, the screen field, its type, hidden under 640 wide and from screen readers (${html.slice(0, 160)})`);
 // SPEC-starfield-3 push 1: under them, small and dim, the time scale. A cycle stands for 100 billion years: at x1 on a 60-minute
 // CYCLE one real second is 100e9 / 3600 = 27.8 million years.
