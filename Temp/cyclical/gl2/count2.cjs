@@ -35,7 +35,7 @@ if (process.argv.includes('--plants')) {
   process.exit(caught ? 0 : 1);
 }
 
-if (!process.argv.includes('--no-build')) {
+if (require.main === module && !process.argv.includes('--no-build')) {
   fs.rmSync(OUT, { recursive: true, force: true });
   execFileSync(process.execPath, [
     path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc'), 'app/lib/backdrops/cyclical/surroundings.ts', 'app/lib/backdrops/cyclical/cosmology.ts',
@@ -184,6 +184,11 @@ function countCycle(cycle, reaches) {
 
 const great = (m, gas) => m.tally === 'B' || (m.tally === 'A' && m.kinds[0] >= 1 && Math.min(...m.ages) < gas);
 const minuteOf = (f) => Math.floor(f * 60 + 1e-9);
+// Loaded by the T1 sheet (Temp/cyclical/gl2/t1-sheet.cjs): the finder only, nothing run.
+if (require.main !== module) {
+  module.exports = { countCycle, great, rails, places, cosmo, N, W, H, STEPS, TURN };
+  return;
+}
 const sheet = [];
 const say = (line) => {
   console.log(line);
