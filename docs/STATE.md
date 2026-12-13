@@ -479,8 +479,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   own lonely). A dotted ruler down the right edge, behind the windows: a tick per factor of ten from 120,000 LY to 300 M, the
   six families on black tags, a marker at the view's width (in a system it reads in AU, so it steps down on arrival until G0).
   OMEGA GRAND part 4 hooked up in the same push: LIVING SKY's far galaxies and companions behind the web (deepfield.ts).
-  Checks: check-cyclical-readout, check-cyclical-dive (red on main's own B1 RESET and V2 lines since V1 THE DEAL: every other
-  claim, 534, holds), drive-cyclical (its = DIVES AGAIN step is red on main too).
+  Checks: check-cyclical-readout, check-cyclical-dive (its B1 RESET and V2 reds after V1 THE DEAL were the check's, fixed
+  in b6b02ee7), drive-cyclical (its = DIVES AGAIN step is red on main too).
   V4a THE BRIEF ONES (CYCLICAL, 108fe96 live 2026-12-13, written and held, nothing seen yet): fated.ts deals PASS, CAUGHT
   and SPIKE into slots of the list (SCALE-STRETCH section 22) behind BRIEF.on = false until V4b (PASS, CAUGHT: CYCLICAL) and
   V4c (SPIKE: CROWD ONE) play them. Off, every list is main's old one to the bit. Check: check-omega-brief (17 claims, 11 plants).
@@ -489,6 +489,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`IN A KNOT OF 31 · NEAREST GALAXY 395 MILLION LY · PULLED HARD TOWARD A HOLE`; the hover too), read by patch from
   surroundings.ts, the same at every DETAIL; voids crowd first and thin from about minute 33. Check: check-omega-where (28
   claims, 5 plants). drive-cyclical dives by pressing = on (it passed or failed by the hour); its PULL-BACK step is red.
+  L1 THE BEACONS (GRAND BODY, 7e570c62 live 2026-12-13, SCALE-STRETCH card 4): in OMEGA a world or moon under a cell is one
+  cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
+  its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
+  GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (68 claims, 6 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
