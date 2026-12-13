@@ -26,6 +26,16 @@ export type InspectCardProps = {
 
 function RowControl({ row, onEdit }: { row: Row; onEdit: InspectCardProps['onEdit'] }) {
   if (row.kind === 'worked') return null;
+  if (row.kind === 'key') {
+    // BODY EDITOR B9: one key that does one thing (`[ ROUND ORBIT ]`).
+    const option = row.options?.[0];
+    if (option === undefined) return null;
+    return (
+      <button type="button" className={PLATE} onClick={() => onEdit(row.key, option.value)} {...explain(row.tip, 'ON ITS RAILS, THE RAIL BECOMES THAT CIRCLE; A LOOSE BODY IS SET GOING ROUND')}>
+        [ {option.label} ]
+      </button>
+    );
+  }
   if (row.kind === 'choice' || row.kind === 'switch') {
     return (
       <span className="flex flex-wrap gap-1" role="group" aria-label={row.label}>

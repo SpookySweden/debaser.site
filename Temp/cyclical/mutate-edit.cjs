@@ -78,6 +78,10 @@ const PLANTS = [
   { file: 'model', name: 'TYPE: a new material leaving the size alone (the density stuck)', from: '      if (b.type !== from && dFrom !== undefined && dTo !== undefined) {', to: '      if (false) {' },
   { file: 'model', name: 'TYPE: the cube root the wrong way round', from: 'const r = b.r * Math.cbrt(dFrom / dTo);', to: 'const r = b.r * Math.cbrt(dTo / dFrom);' },
   { file: 'model', name: 'TYPE: the mass moved instead of the size', from: 'const r = b.r * Math.cbrt(dFrom / dTo);', to: 'b.m *= dTo / dFrom;\n        const r = b.r;' },
+  { file: 'model', name: 'B9: ROUND ORBIT at the speed of a body leaving (the root of 2)', from: 'Math.sqrt((G * parent.m) / away)', to: 'Math.sqrt((2 * G * parent.m) / away)' },
+  { file: 'model', name: 'B9: ROUND ORBIT set going the other way round', from: 'unit(cross(unit(n), r))', to: 'unit(cross(r, unit(n)))' },
+  { file: 'model', name: 'B9: ROUND ORBIT letting it loose (not a rail edit)', from: "'tilt', 'round']);", to: "'tilt']);" },
+  { file: 'card', name: 'B9: the ROUND ORBIT key not drawn', from: '    if (option === undefined) return null;\n', to: '    return null;\n' },
   { file: 'model', name: 'F3: a mass edit leaving the size alone (density not held)', from: '        if (size !== undefined && was > 0) b.r = Math.min(Math.max(size.max / per, b.r), Math.max(Math.min(size.min / per, b.r), b.r * Math.cbrt(b.m / was)));\n', to: '' },
 ];
 

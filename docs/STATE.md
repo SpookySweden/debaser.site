@@ -369,6 +369,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (`Temp/cyclical/dive-hitch.cjs`). A galaxy its black hole has taken can't be rolled into: the pointer is on the hole, so the wheel takes a
   live galaxy within reach or does nothing; one taken in mid-dive or while you are inside carries on, and the wheel rolls back out
   (`scripts/drive-omega-swallowed.cjs`, a mock drive).
+  FATED CRASHES (CROWD ONE, live 3082ddc1 in 818eeeb, 2026-12-12; `I:\DEBASER\sessions\thinkers\OMEGA-STRUCTURE\FATED-CRASHES.md`):
+  every galaxy has a seeded list of fated events, the same for every reader: comets that strike, moons that sink, now and then a
+  world lost into its sun (HOME every kind). A red mark shows each one coming; a click on it flies there; a plain press takes a
+  comet (its card reads COMET) and stops it, and the camera stays on it. `cyclical/fated*.ts`; checks `check-omega-fated*`.
+  MAP MARKS (same push): HOME's two dotted rings carry the word HOME; a galaxy you have been in wears four faint corner ticks, not a
+  ring; N2's pointed-at bracket is longer and brighter (`map-marks.ts`, `map-words.ts`; `check-cyclical-map-rings`, `-map-go`).
+  MOON HOLD (same push): a planet taken off its rails keeps its own moons, and they are still held after a save and reload
+  (`moon-links.ts`; `check-cyclical-moon-weight`).
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
   Still to wire: the SKY dial's cloud and wisp counts and what it sheds when slow; then FAR STARS and STAR SYSTEMS go.
@@ -432,6 +440,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
   planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
   body at once (up to 66 degrees).
+  RED since a main merge on 12-12 (not from STARFIELD's commits: b373af5b's sim.ts gives the same): the flight to system 83
+  turns the facing 99.7 degrees at its frame 26; STARFIELD fixes it with M1.
+  GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
+  OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
+  nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
   COLOURS MIX (STARFIELD; Luke, 2026-12-11: "also yes make colours mix the default"): OMEGA comes in MIX, its suns and planets as
   SKY has them and everything else (band, grains, nebulae, far stars, moments, sparks) as RAINBOW. MIX is OMEGA's alone: frozen
   STARFIELDPLUS's menu and PARTY never offer it.
