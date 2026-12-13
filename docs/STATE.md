@@ -354,6 +354,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   ~5 s black, and every vault opens in its own colours for about a minute, then seals (`darkmatter.ts`, `DARK.look = 'goo'` brings the grey
   back; check `check-omega-darkmatter`, 34 plants). Known red: the dive film meter, a galaxy's sky coming in at depth 33 in one frame (hidden
   by the grey before, seen without it): CYCLICAL smoothing.
+  HOME ARRIVAL card 1b (live b04fda74, 2026-12-13; LIFE-LAYER.md §15): inside HOME, with the windows hidden, a panel with
+  five corner keys (TIMELINE; ENTROPY, LIFE and LINES say COMING; HOME). TIMELINE gives HOME's description from the sky's own
+  readings, its seed, and a scale through the whole cycle (START opens SANDBOX on your own clock; dragging it previews, letting
+  go comes back to NOW). HOME: fly to any planet and PICK ONE, then a name (24 letters at most) and one of eight colours; the
+  name sits over that planet at SYSTEM and PLANET scale, a dot of its colour at GALAXY scale. Kept in this browser only
+  (`cyclical/home-store.ts`, IndexedDB); the shared HOMES table comes with the SHARED SPINE card (Luke's OK, after a backup
+  and a dry run). Check `check-cyclical-home-arrival` (63 claims, 7 plants), drive `scripts/drive-omega-home.cjs`.
+  Coming in 1b-2: the breathing worlds, the hovered world's orbit and line, the drift, N1's HOME ring carrying the name.
   OMEGA SETTINGS (live efc1f339, 2026-12-12): CYCLICAL OMEGA's settings window is its own (1250 x 570, no scrolling at 1366 x 768 or 1920 x 1080):
   a top bar (THEME, YOUR SETTINGS DEFAULT / SAVE / [ v ], PARTY, MORPH, SANDBOX / PHOTO / GHOST), three columns by where a
   setting works, a help strip along the foot. SAVE keeps every setting as "SETTING (n)" in a random dye (up to 8; pencil ✎ renames, recolours, deletes) in the
