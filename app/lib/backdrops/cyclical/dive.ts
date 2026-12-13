@@ -11,7 +11,7 @@ import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusE
 import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
-import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedTurn } from './fated-hookup';
+import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
 import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { breathAt, breathList, drawBreath, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -20,7 +20,8 @@ import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
 import { armsOf, type Kind, LY_PER_UNIT } from './layout';
 import { quietReadings } from './quiet';
-import { HOME_HEART } from './places';
+import { surroundingsOf, surroundingsReadings } from './surroundings';
+import { HOME_HEART, patchIndexOf } from './places';
 import type { MarkOut } from '../marks';
 import { AIM_EVERY, aimStep, drawAimPath, newAimPath, stepAimPath, type AimPath } from './aim-path';
 import { GHOST_DOTS, GO_ACTION, ghostAt, ghostStrength, newGhost, snapshotFor, startGo, stepGhost, stepGhostMaking, stepGo, goValues, young, type Ghost, type Go } from './crash-go';
@@ -1453,7 +1454,9 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   const planet = system.planets[p];
   if (planet === undefined) return null;
   const moons = planet.moons.length;
-  const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${planet.ring ? ' · RINGED' : ''}`;
+  // V4c THE SPIKE: mid-spike, how many of those moons are its lumps and how long they have (`10 MOONS · 7 OF THEM WRECKAGE · 4 MIN LEFT`).
+  const spike = fatedSpikeWords(galaxy, k, p);
+  const words = `${system.name} ${roman(p + 1)} · PLANET · ${moons} ${moons === 1 ? 'MOON' : 'MOONS'}${spike === '' ? '' : ` · ${spike}`}${planet.ring ? ' · RINGED' : ''}`;
   // HOME ARRIVAL (card 1b-2): in HOME, the one line about that world (`worldLine`).
   const line = home ? homeWorldLine(galaxy, k, p) : null;
   return line === null ? words : `${words} · ${line}`;
@@ -1510,6 +1513,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
+  }
+  // GALAXY-LIFE GL1: where this galaxy stands on the web now (`surroundings.ts`, by its patch: the same at every DETAIL).
+  if (state.dot >= 0) {
+    const cosmos = state.cosmos;
+    const q = cosmos.cycle.matter;
+    out.push(...surroundingsReadings(surroundingsOf(cosmos.cycle, shareNow(cosmos, values), patchIndexOf(q.qx[state.dot], q.qy[state.dot])), UNIVERSE_LY));
   }
   if (galaxy !== null) out.push({ id: 'galaxy-live', label: 'LIVE', value: galaxy.sb.free.length, most: Math.max(1, galaxy.sb.mostFree), quiet: true });
   // CROWD: the grains flying under real gravity now.

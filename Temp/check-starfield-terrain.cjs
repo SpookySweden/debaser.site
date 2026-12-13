@@ -587,6 +587,8 @@ function claims(L) {
       const s2 = Math.max(1, r2 + g2 + b2);
       return Math.hypot(r1 / s1 - r2 / s2, g1 / s1 - g2 / s2, b1 / s1 - b2 / s2);
     };
+    /** Ground with no colour of its own (palette.ts `SUN_AS_VALUE`): an airless world's highlands and maria, a volcanic world's basalt and ash. */
+    const GREY_GROUND = [T.BIOME.REGOLITH, T.BIOME.MARE, T.BIOME.BASALT, T.BIOME.ASH];
     const inks = { world: palette.orchid, sun: palette.daffodil };
     const inksOf = (n) => (n % 2 ? inks : { world: palette.mint, sun: palette['light-blue'] });
     const lists = twenty.slice(0, 6).map((w, n) => T.paletteOf(w, palette, inksOf(n)));
@@ -599,7 +601,31 @@ function claims(L) {
         claim('PALETTE', ordered, `${T.BIOME_NAMES[b]}: tones not dark to light`);
         if (T.GLOWS.has(b)) continue;
         if (warm) claim('PALETTE', cool(tones[0]) > cool(tones[4]), `${T.BIOME_NAMES[b]}: its shadow is not cooler than its light under a warm sun`);
+        // (Ground with no colour of its own takes the sun as value only: below.)
+        if (GREY_GROUND.includes(b)) continue;
         claim('PALETTE', hueGap(tones[3], sun) < hueGap(tones[2], sun), `${T.BIOME_NAMES[b]}: its lit tone does not lean to the sun`);
+      }
+    }
+    // TRUE COLOUR (coordinator-1211, 2026-12-13: "the body keeps its own hue up close and the sun's light changes value, not
+    // hue"): ground with no colour of its own keeps the hue it has in the sun's light, even a vivid red sun's. Its lit tones'
+    // colour (their shares of red, green and blue, less grey's) points the way its middle tone's does, or is grey. A fifth of
+    // the sun mixed in turned a near-grey rock's hue whole: a world blue from afar, purple close up; an orange one, yellow-green.
+    for (const world of [palette.orchid, palette.mint, palette['royal-blue'], palette.lime]) {
+      for (const sunName of ['deep-red', 'rose', 'flavine']) {
+        const colours = T.paletteOf(twenty[0], palette, { world, sun: palette[sunName] });
+        for (const b of GREY_GROUND) {
+          const away = (c) => {
+            const s = Math.max(1, (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255));
+            return [(c & 255) / s - 1 / 3, ((c >>> 8) & 255) / s - 1 / 3];
+          };
+          const [mx, my] = away(colours[b * T.TONES + 2]);
+          for (const t of [3, 4]) {
+            const [lx, ly] = away(colours[b * T.TONES + t]);
+            const grey = Math.hypot(lx, ly) < 0.004;
+            const angle = (Math.acos(Math.max(-1, Math.min(1, (lx * mx + ly * my) / Math.max(1e-9, Math.hypot(lx, ly) * Math.hypot(mx, my))))) * 180) / Math.PI;
+            claim('PALETTE', grey || angle < 20, `${T.BIOME_NAMES[b]} under a ${sunName} sun: its tone ${t} turns ${angle.toFixed(0)} degrees from its own colour toward the sun's`);
+          }
+        }
       }
     }
     claim('PALETTE', lists[0].some((c, n) => c !== lists[1][n]), 'two worlds with different colours have the same palette');
@@ -2994,6 +3020,8 @@ const MUTATIONS = [
   { name: 'thin air as strong as deep', file: 'skycover.js', from: /const depthStrength = \(depth\) => 0\.25 \+ 0\.75 \* depth;/, to: 'const depthStrength = (depth) => 1;', red: ['COVER'] },
   { name: 'the aurora by day too', file: 'globe.js', from: /const aurNight = muCam >= -0\.08 \? 0/, to: 'const aurNight = false ? 0', red: ['AURORA'] },
   { name: 'the aurora at every latitude', file: 'globe.js', from: /const aurLat = camLat <= 0\.6 \? 0/, to: 'const aurLat = false ? 0', red: ['AURORA'] },
+  // TRUE COLOUR: grey ground (airless and volcanic) tinted by its sun's colour again.
+  { name: "grey ground takes its sun's hue", file: 'palette.js', from: /const SUN_AS_VALUE = new Set\(\[[^\]]*\]\);/, to: 'const SUN_AS_VALUE = new Set([]);', red: ['PALETTE'] },
 ];
 
 function copyDir(from, to) {

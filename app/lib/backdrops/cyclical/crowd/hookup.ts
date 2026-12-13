@@ -2,7 +2,7 @@ import type { Values } from '../../knobs';
 import { addFree, burst, flash, GONE, HOLE, massOf, PLANET, pullOf, SUN, sunRadiusOf, WHOLE, type Crash, type Free } from '../../starfieldplus/powers';
 import { simTime, type StarDots, type StarState } from '../../starfieldplus/sim';
 import { NEAR_PLANE, project, type Projected, type StarSystem } from '../../starfieldplus/universe';
-import { DEBRIS_COUNT, shed } from '../debris';
+import { DEBRIS_COUNT, shed, type Shed } from '../debris';
 import type { Heart } from '../live-step';
 import { addGrain, addHome, ASLEEP, keepLight, LOST_AT, newLight, newLightRing, rewindLight, setRoom, settleLight, sleepHome, stepLight, sunChanged, sunGone, tidyHomes, wakeNear, type Home, type Light, type LightRing, type Seen } from './light';
 import { originsOf, placeRows } from './paths';
@@ -341,6 +341,32 @@ export function crowdCrash(c: CrowdSky, galaxy: StarState): Crash {
       addGrain(c.light, home, { x: g.x[i], y: g.y[i], z: g.z[i], vx: g.vx[i], vy: g.vy[i], vz: g.vz[i], mass: g.mass[i], tone: g.tone[i], threshold: g.tone[i] * 0.5, kind: WRECK }, c.pullers, t);
     }
     return true;
+  };
+}
+
+/**
+ * V4c THE SPIKE (SCALE-STRETCH section 22.4: "the grains ride CROWD's wreckage as now"): a spike's crash as `shed` made it
+ * (the moon broken, its lumps put on rails by the fated play) gives its grains to the nearest system in sight, as a fast
+ * crash's do. Only the grains: the lumps are the play's. Nothing when CROWD is at 0 or there is no room.
+ */
+export function crowdGrains(c: CrowdSky, galaxy: StarState): (left: Shed) => void {
+  return (left) => {
+    if (!c.on || !left.fast) return;
+    const { x, y, z } = left.remnant;
+    let home: Home | null = null;
+    let nearest = LOST_AT;
+    for (const { seen } of c.near.values()) {
+      const gap = Math.hypot(seen.home.x - x, seen.home.y - y, seen.home.z - z);
+      if (!seen.home.gone && gap < nearest) [home, nearest] = [seen.home, gap];
+    }
+    const perLump = home === null ? 0 : Math.min(GRAINS_PER_LUMP, Math.floor((c.light.room - c.light.count) / DEBRIS_COUNT));
+    if (home === null || perLump === 0) return;
+    const g = wreckage(left, { perLump }).grains;
+    movePullers(c, galaxy);
+    const t = simTime(galaxy);
+    for (let i = 0; i < g.count; i += 1) {
+      addGrain(c.light, home, { x: g.x[i], y: g.y[i], z: g.z[i], vx: g.vx[i], vy: g.vy[i], vz: g.vz[i], mass: g.mass[i], tone: g.tone[i], threshold: g.tone[i] * 0.5, kind: WRECK }, c.pullers, t);
+    }
   };
 }
 
