@@ -151,6 +151,39 @@ export function breathAt(ms: number, reduced: boolean): number | null {
   return BREATH.least + (BREATH.most - BREATH.least) * u;
 }
 
+/**
+ * The share of a world's ground in living biomes, by its kind (§15.3's fallback until card 6: "rocky worlds with air and water,
+ * in living biomes"): seas and shelves count, so an ocean world is the most; a desert, an ice world or a volcanic one barely.
+ * A lean, never a rule.
+ */
+export const LIVING: Readonly<Record<string, number>> = { temperate: 0.7, ocean: 0.9, ice: 0.15, desert: 0.1, volcanic: 0.05 };
+
+/** A planet's first facts (`worldBasics`, STARFIELDPLUS's own), as the guide reads them. */
+export type PlanetBasics = { seed: number; light: number; kind: string; water: number; thick: number };
+
+/**
+ * A planet of HOME as the life layer reads it (`WorldFacts`), before card 6 gives the real one: its sun lit with the first
+ * suns (seeded between Luke's 10 and 50 Myr: `LIFE_YEARS.protoFrom` to `igniteFrom`), never swallowed yet, its sea as the
+ * world has it, and thick air for any air at all (STARFIELDPLUS gives every world with air the same 0.47 of the fullest).
+ */
+export function homeWorldFacts(p: PlanetBasics): WorldFacts {
+  const lit = LIFE_YEARS.protoFrom + seededShare(p.seed) * (LIFE_YEARS.igniteFrom - LIFE_YEARS.protoFrom);
+  return { seed: p.seed, litAt: lit, outAt: null, water: p.water, living: LIVING[p.kind] ?? 0, thick: p.thick > 0 };
+}
+
+/** A share in [0, 1) from a seed (integer mixing only, alike in every engine). */
+function seededShare(seed: number): number {
+  let h = Math.imul((seed ^ 0x5bd1e995) >>> 0, 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Whether a world is warm (its sunlight, as STARFIELDPLUS's climate has it: about 1 for a middling planet). The line sits
+ * between its ice worlds (nine in ten under 0.29) and its temperate ones (nine in ten over 0.44), so a greening world reads warm.
+ */
+export const warmLight = (light: number): boolean => light >= 0.35;
+
 /** The one line about a world, at the bottom while the pointer is near it: `A WARM ONE. WATER UNDER ITS CLOUD. IT WILL GREEN BY 160.0 MILLION YEARS.` */
 export function worldLine(w: WorldFacts, warm: boolean): string {
   const parts = [warm ? 'A WARM ONE.' : 'A COLD ONE.'];
@@ -162,6 +195,9 @@ export function worldLine(w: WorldFacts, warm: boolean): string {
   else parts.push('ITS STORY IS QUIETER.');
   return parts.join(' ');
 }
+
+/** The line for a world with no ground (a gas giant, an anomaly): it can still be picked (Q15), its story is only quieter. */
+export const GROUNDLESS_LINE = 'NO GROUND TO STAND ON. ITS STORY IS QUIETER.';
 
 /** Whether a world is GREEN at an age (life/where.ts's `lifeAt`): the checks hold a breathing world to it. */
 export const greenAtAge = (w: WorldFacts, years: number): boolean => lifeAt(w, years).stage === 'GREEN';
@@ -234,6 +270,36 @@ export function drawHomeLabel(pixels: Uint32Array, palette: Palette, w: number, 
   const panel = dye(palette, 'black');
   for (let y = box.y; y < Math.min(h, box.y + box.h); y += 1) for (let x = box.x; x < Math.min(w, box.x + box.w); x += 1) pixels[y * w + x] = mix(pixels[y * w + x], panel, LABEL.backing);
   for (const cell of wordCells(name, box.textX, box.textY, w, h)) pixels[cell] = ink;
+}
+
+/** The breath's ring: this many cells outside the world, a dot every this many cells round it, in the hue of life. */
+export const BREATH_RING = { out: 2, every: 2, dye: 'emerald' } as const;
+
+/**
+ * A breathing world's light (§15.1 step 7, "a slow pulse of faint light"): a dotted ring just outside it, mixed in at `light`
+ * (`breathAt`). Dots only, no shape: inside the art rule.
+ */
+export function drawBreath(pixels: Uint32Array, palette: Palette, w: number, h: number, at: { sx: number; sy: number; r: number }, light: number): void {
+  const ink = dye(palette, BREATH_RING.dye);
+  const r = at.r + BREATH_RING.out;
+  const dots = Math.max(8, Math.round((2 * Math.PI * r) / BREATH_RING.every));
+  for (let n = 0; n < dots; n += 1) {
+    const a = (2 * Math.PI * n) / dots;
+    const [x, y] = [Math.round(at.sx + r * Math.cos(a)), Math.round(at.sy + r * Math.sin(a))];
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(pixels[y * w + x], ink, light);
+  }
+}
+
+/** A hovered world's orbit, drawn itself in dotted ink (§15.1 step 7): every other point of it, faint. */
+export const ORBIT_DOTS = { points: 160, light: 0.55, dye: 'moon-ink' } as const;
+
+/** The orbit's points as cells on the screen (every other one drawn), mixed in at `ORBIT_DOTS.light`. */
+export function drawOrbitDots(pixels: Uint32Array, palette: Palette, w: number, h: number, cells: readonly { x: number; y: number }[]): void {
+  const ink = dye(palette, ORBIT_DOTS.dye);
+  for (let n = 0; n < cells.length; n += 2) {
+    const [x, y] = [Math.round(cells[n].x), Math.round(cells[n].y)];
+    if (x >= 0 && x < w && y >= 0 && y < h) pixels[y * w + x] = mix(pixels[y * w + x], ink, ORBIT_DOTS.light);
+  }
 }
 
 /** What the sky is told of the home (the page keeps it, `home-store.ts`): the world, its name and colour; null for none. */

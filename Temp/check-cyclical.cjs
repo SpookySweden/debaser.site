@@ -377,7 +377,10 @@ S.AUTO.on = false;
     assert.equal(C.phaseAt(f).id, id, `${f} is in ${id}`);
     shots[id] = picture(f);
     if (process.env.CYCLICAL_SHOW) console.log(`  ${id} ${f}: ${JSON.stringify(shots[id].count)} ${fnv(shots[id].pixels)}`);
-    assert.equal(shots[id].count.other, 0, `${id}: every cell is the goo, the matter, a hole or empty (nothing else is drawn)`);
+    // (UV3a: a feeding or blazing hole's ring, glare and jets are lit in the meal's own colour: allowed only where a hole is feeding.)
+    const rails = shots[id].state.rails;
+    const fed = rails.holeMass.some((m, k) => m > 0 && require(path.join(OUT, 'cyclical/hole-look.js')).holeLookOf(shots[id].state.cycle, k, rails.t, rails.f).state !== 0);
+    assert.ok(fed ? shots[id].count.other < w * h * 0.15 : shots[id].count.other === 0, `${id}: every cell is the goo, the matter, a hole or empty (nothing else is drawn; a feeding hole's light aside)`);
   }
   assert.deepEqual(picture(0.33).pixels, shots.friction.pixels, 'the same moment, the same picture');
   const cells = w * h;
@@ -426,9 +429,9 @@ S.AUTO.on = false;
   assert.ok(stale > cells * 0.05, `and ten minutes is a change the goo shows (${stale} cells of it from the start)`);
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
-  // Pinned: the six moments as drawn now (a change in the look turns these red on purpose: look at the pictures, then pin anew).
+  // Pinned: the six moments as drawn now (UV3a re-pinned horizon: a feeding hole's light; a change in the look turns these red on purpose: look at the pictures, then pin anew).
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'fb97af06', pointb: 'f7ebe199' };
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'c5d7b87b', pointb: 'f7ebe199' };
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE

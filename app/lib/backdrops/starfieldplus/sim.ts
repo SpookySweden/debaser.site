@@ -46,6 +46,8 @@ import {
 import { aimOf, emberOf, EMBERS, FAR_DIM, farEnd, GAS_DYE, GAS_GATHER, GAS_HEART, gasOnly, grainCount, GRAIN_AGE, knotOf, litShare, MOST_GRAINS, outwards, pitchOf, reachRatio, RISE_FROM, roadPitch, rollCamera, rollOf, settled, systemLeast, waveOf, type Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, wispInk, type Cloud } from './nebulae';
 import { makeWisps, nearGas, stepWisps, WISPS, type Wisps } from './wisps';
+import { gulfOf as unlitGulf, heatOf, newUnlitGas, rippleOf as wellRipple, ringOf, speedAt, stepUnlit, UNLIT, type UnlitGas } from './unlitgas';
+import { HEARTGAS } from './heartgas';
 import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
 import { newWake, stepWake } from './gasflow';
 import { drawMoments, newMoments, stepMoments, type Moments } from './moments';
@@ -2783,6 +2785,129 @@ const shareOf = (values: Values, key: string): number => {
  */
 const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
 const wispClock = { at: 0 };
+/**
+ * C8 part 2 (COSMOLOGY.md, INSIDE AN UNLIT GALAXY): the gas falling toward a heart that has no suns yet (`./unlitgas.ts` moves it): places of gas
+ * along three to five lanes, the nearest streaming round and down as `heartgas.ts` has them, the well's one ripple, and the lanes shown by
+ * the far stars they bend. One galaxy's at a time. Cells only (farCell), under the bodies, nothing allocated a frame.
+ */
+const unlitHeld = { sky: null as StarState | null, gas: null as UnlitGas | null, seed: -1, at: 0 };
+const unlitA: Projected = { sx: 0, sy: 0, depth: 0 };
+const unlitB: Projected = { sx: 0, sy: 0, depth: 0 };
+const unlitC: Projected = { sx: 0, sy: 0, depth: 0 };
+/** The cool blue of far gas and the white-hot of the ring, mixed by heat (0 to 1) and dimmed by `level`. */
+const gasInk = (heat: number, level: number): number => {
+  const k = Math.max(0, Math.min(1, heat));
+  const r = 70 + 185 * k;
+  const g = 110 + 135 * k;
+  const b = 230 - 10 * k;
+  const l = Math.max(0, Math.min(1, level));
+  return pixel(Math.round(r * l), Math.round(g * l), Math.round(b * l));
+};
+/** What the last picture drew (read by `Temp/check-omega-unlit-gas.cjs`). */
+/** The check's switch: the gas off, the same view (the picture beside it that shows what the gas adds). */
+export const unlitOff = { on: false };
+export const unlitSeen = { phase: 'groove' as 'groove' | 'rush' | 'seed', places: 0, streams: 0, lanes: 0, ring: 0, speed: 0, cells: 0, fallen: 0 };
+function drawUnlitGas(state: StarState, pixels: Uint32Array, w: number, h: number, camera: Camera, hole: { x: number; y: number; z: number; r: number }, share: number, clock: number, still: boolean): void {
+  const gulf = unlitGulf(hole.r);
+  const reach = HEARTGAS.reach * gulf;
+  const key = ((Math.imul(Math.round(hole.x), 73856093) ^ Math.imul(Math.round(hole.y), 19349663) ^ Math.imul(Math.round(hole.z), 83492791)) >>> 0) % 1000003;
+  if (unlitHeld.sky !== state || unlitHeld.gas === null || unlitHeld.seed !== key) Object.assign(unlitHeld, { sky: state, gas: newUnlitGas(key, reach), seed: key, at: clock });
+  const g = unlitHeld.gas as UnlitGas;
+  const dt = still ? 0 : Math.max(0, Math.min(0.5, clock - unlitHeld.at));
+  unlitHeld.at = clock;
+  stepUnlit(g, { heart: hole, share, dt });
+  const before = farCells.count;
+  const top = reach / UNLIT.crossing;
+  const rush = g.phase === 'rush';
+  const ringWorld = ringOf(hole.r);
+  let places = 0;
+  // The places of gas: each a run of cells along its fall toward the heart (along its lane), cool blue at its outer end and white-hot at the
+  // inner, the longer the faster it goes (a dot or two in the groove, up to 4 times its width in the rush).
+  for (let i = 0; i < UNLIT.places; i += 1) {
+    const p = g.list[i];
+    project(camera, p.x, p.y, p.z, w, h, unlitA);
+    if (unlitA.depth < NEAR_PLANE) continue;
+    const v = speedAt(g.phase, g.rho[i], reach, g.lane[i] >= 0);
+    const n = rush ? Math.round(3 + 11 * Math.min(1, v / (top * 4))) : g.phase === 'seed' ? 3 : 2;
+    places += 1;
+    const heat0 = heatOf(g.rho[i], ringWorld);
+    project(camera, p.x - g.dx[i] * 10, p.y - g.dy[i] * 10, p.z - g.dz[i] * 10, w, h, unlitB);
+    const ux = unlitB.depth < NEAR_PLANE ? 0 : unlitB.sx - unlitA.sx;
+    const uy = unlitB.depth < NEAR_PLANE ? 0 : unlitB.sy - unlitA.sy;
+    const l = Math.hypot(ux, uy) || 1;
+    for (let c = 0; c < n; c += 1) {
+      const along = n > 1 ? c / (n - 1) : 0;
+      farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (ux / l) * c), Math.round(unlitA.sy - 0.5 + (uy / l) * c), gasInk(Math.min(1, heat0 + 0.5 * along), (rush ? 0.7 : 0.5) + 0.4 * along));
+    }
+  }
+  // The streamers (`heartgas.ts`): the nearest, each a dotted run along its way round and down, tinted by how near the ring it is.
+  const sg = g.streams;
+  let streams = 0;
+  const longer = rush ? 1 + (UNLIT.streak - 1) * 0.5 : 1;
+  for (let k = 0; k < HEARTGAS.most; k += 1) {
+    if (!(sg.light[k] > 0)) continue;
+    project(camera, sg.x[k], sg.y[k], sg.z[k], w, h, unlitA);
+    if (unlitA.depth < NEAR_PLANE) continue;
+    project(camera, sg.x[k] + sg.tx[k] * 10, sg.y[k] + sg.ty[k] * 10, sg.z[k] + sg.tz[k] * 10, w, h, unlitB);
+    if (unlitB.depth < NEAR_PLANE) continue;
+    const ux = unlitB.sx - unlitA.sx;
+    const uy = unlitB.sy - unlitA.sy;
+    const l = Math.hypot(ux, uy) || 1;
+    const heat = heatOf(Math.hypot(sg.x[k] - hole.x, sg.y[k] - hole.y, sg.z[k] - hole.z), ringWorld);
+    const n = Math.max(1, Math.round(sg.run[k] * longer));
+    streams += 1;
+    for (let c = 0; c < n; c += 1) farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (ux / l) * c), Math.round(unlitA.sy - 0.5 + (uy / l) * c), gasInk(Math.min(1, heat + 0.3 * (c / n)), 0.9 * Math.min(1, sg.light[k])));
+  }
+  // The lanes, shown by the far stars they bend: along each lane two rows of faint stars, pushed out from its axis (the more the nearer the heart),
+  // so a lane reads as a band with clear ground between and the stars bunched along its edges.
+  const flank = pixel(104, 134, 220);
+  const SAMPLES = 90;
+  for (let k = 0; k < g.laneCount; k += 1) {
+    for (let side = -1; side <= 1; side += 2) {
+      for (let j = 1; j <= SAMPLES; j += 1) {
+        const at = (0.04 + 0.96 * (j / SAMPLES)) * UNLIT.outTo * reach;
+        const lx = hole.x + side * g.lanes[k * 3] * at;
+        const ly = hole.y + side * g.lanes[k * 3 + 1] * at;
+        const lz = hole.z + side * g.lanes[k * 3 + 2] * at;
+        project(camera, lx, ly, lz, w, h, unlitA);
+        if (unlitA.depth < NEAR_PLANE) continue;
+        project(camera, lx + g.lanes[k * 3] * 10, ly + g.lanes[k * 3 + 1] * 10, lz + g.lanes[k * 3 + 2] * 10, w, h, unlitC);
+        if (unlitC.depth < NEAR_PLANE) continue;
+        const ux = unlitC.sx - unlitA.sx;
+        const uy = unlitC.sy - unlitA.sy;
+        const l = Math.hypot(ux, uy) || 1;
+        const off = 2 + 7 * Math.exp(-at / reach) + 1.2 * Math.sin(j * 1.9 + k * 2.3);
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 - (uy / l) * off), Math.round(unlitA.sy - 0.5 + (ux / l) * off), flank);
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + (uy / l) * off), Math.round(unlitA.sy - 0.5 - (ux / l) * off), flank);
+      }
+    }
+  }
+  // The well: a ring 1.6 times the hole's full radius snaps in and one ripple runs out through the gas.
+  const rip = wellRipple(g, hole.r);
+  let ring = 0;
+  if (rip !== null) {
+    project(camera, hole.x, hole.y, hole.z, w, h, unlitA);
+    if (unlitA.depth > NEAR_PLANE) {
+      const rc = (rip.radius * camera.focal) / unlitA.depth;
+      const n = Math.max(12, Math.min(260, Math.round(rc * 2.2)));
+      const level = g.ripple < 0.4 ? 1 : rip.left;
+      const ink = gasInk(1, 0.35 + 0.65 * level);
+      for (let c = 0; c < n; c += 1) {
+        const a = (c / n) * Math.PI * 2;
+        farCell(farCells, pixels, w, h, Math.round(unlitA.sx - 0.5 + Math.cos(a) * rc), Math.round(unlitA.sy - 0.5 + Math.sin(a) * rc), ink);
+      }
+      ring = rc;
+    }
+  }
+  unlitSeen.phase = g.phase;
+  unlitSeen.places = places;
+  unlitSeen.streams = streams;
+  unlitSeen.lanes = g.laneCount;
+  unlitSeen.ring = ring;
+  unlitSeen.speed = g.speed;
+  unlitSeen.cells = farCells.count - before;
+  unlitSeen.fallen = sg.fallen;
+}
 const WISP_FIELD = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
 function wispsFor(portrait: Portrait, seed: number, sky: StarState): Wisps {
   if (wispsHeld.portrait !== portrait || wispsHeld.sky !== sky || wispsHeld.wisps === null) Object.assign(wispsHeld, { portrait, sky, wisps: makeWisps(seed, WISPS.most) });
@@ -2873,6 +2998,13 @@ let drawnBy: StarState | null = null;
 // Room for RUSH's repeats as distant stars too (R1201-11 push (b): a few thousand in view at most).
 // (And for a galaxy's grains, R12.)
 const farCells = newFarCells(MOST_SYSTEMS * 24 + MOST_GRAINS);
+/** C8: a clump of gas where a sun will be: 5 cells, dithered (its middle and the four corners round it), no disc. */
+const CLUMP_X = [0, -1, 1, -1, 1];
+/** C8: the suns round a heart in a galaxy with none lit (one list, so what is worked out round it is kept). */
+const NO_SUNS: StarSystem[] = [];
+const CLUMP_Y = [0, -1, -1, 1, 1];
+/** C8: a clump's ink, half the ground's light plus 12 in each colour (dim, but never lost on the ground). */
+const clumpOf = (ground: number): number => pixel(Math.min(255, Math.round((ground & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 8) & 255) * 0.5 + 12)), Math.min(255, Math.round(((ground >>> 16) & 255) * 0.5 + 12)));
 const grainInks = new Uint32Array(256);
 const bodySuns = new Uint32Array(MOST_SYSTEMS);
 let drawnLast = 0;
@@ -3386,6 +3518,12 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   // The far stages fade toward the ground the empty sky is painted (a theme's tinted desk), so the faintest stays in sight on it.
   const farGround = env?.ground ?? black;
   farCells.count = 0;
+  // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
+  // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
+  // the sky at: 0 before its well locks (none at all), 0.12 by the end of the rush, 1 once grown. Both missing: as it was.
+  const starless = state.features.omega && values.starless === true;
+  const heartShare = state.features.omega ? shareOf(values, 'heart') : 1;
+  const clumpInk = starless ? clumpOf(farGround) : black;
   // How strongly things streak: a warp jump, or the speed of a rush; and how long the streaks are (WARP).
   const streak = Math.max(warp, rush ? Math.min(1, Math.abs(state.velocity) / TOP_SPEED) * 0.9 : 0);
   // WARP 0: no streaks, but a warp jump always streaks a little.
@@ -3403,10 +3541,10 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let mainSize = 0;
   // (A galaxy of gas too: its hole's look fades by 1 - wave where it is drawn, as a lit one's does.)
   if (grandly(state) && wave < 1) {
-    for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
+    if (heartShare > 0) for (const hole of state.holes) if (hole.giant === true) { grandHole = hole; break; }
     if (grandHole !== null) {
       mainHole = grandHole;
-      mainSize = grandRadius(grandHole.r);
+      mainSize = grandRadius(grandHole.r) * heartShare;
       setGrand(camera, grandHole.x, grandHole.y, grandHole.z, mainSize, w, h);
       Object.assign(giantSeen, { hx: grand.hx, hy: grand.hy, front: grand.front, edge: grand.edge, distance: grand.distance, ahead: grand.ex * camera.fx + grand.ey * camera.fy + grand.ez * camera.fz, reach: grandReach(camera.focal) });
     }
@@ -3421,7 +3559,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     }
     if (mainHole !== null) {
       if (mainHole !== grandHole) setGrand(camera, mainHole.x, mainHole.y, mainHole.z, mainSize, w, h);
-      grand.on &&= Math.round(num(values, 'holes')) > 0;
+      grand.on &&= Math.round(num(values, 'holes')) > 0 || (starless && mainHole === grandHole);
       if (grand.on && (galaxy > 0 || (portrait?.clouds !== undefined ? portrait.clouds.length > 0 : num(values, 'nebulae') > 0))) skyFrom(camera, w, h);
     }
   }
@@ -3433,7 +3571,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const look = { camera, clock: still ? 0 : state.clock, colour, white, black, light: hole.giant === true ? state.heartLight : 0, part, share: still ? 1 : state.care.share };
     holed = true;
     const ink = laterAt.length > 0 ? heartInk : undefined;
-    setSources(state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
+    // (C8: an unlit galaxy has no sun yet to light round its heart.)
+    setSources(starless ? NO_SUNS : state.systems, (k) => sunColour(state.systems[k].heat, (state.systems[k].heat * 7.3) % 1, k), hole.x, hole.y, hole.z, radiiOff(dark, 1));
     drawAround(pixels, w, h, look, true, ink);
     drawGrand(pixels, w, h, look, ink);
     drawAround(pixels, w, h, look, false, ink);
@@ -3586,7 +3725,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   heartAt.x = NaN;
   heartAt.y = NaN;
   for (const hole of state.holes) {
-    if (hole.giant !== true || heartsSeen >= MOST_HEARTS) continue;
+    if (hole.giant !== true || heartsSeen >= MOST_HEARTS || heartShare <= 0) continue;
     if (hole === grandHole) {
       // In sight at all: its middle or its disc (near by, that is everywhere you look).
       const g = giantSeen;
@@ -3611,7 +3750,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     // Its true size: SIZE swells the suns and planets, so they can be seen; a heart is big enough.
-    let rad = Math.min((hole.r * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
+    let rad = Math.min((hole.r * (hole.giant === true ? heartShare : 1) * focal) / where.depth, h * (state.visit?.heart === hole ? HEART_NEAREST : HEART_MOST));
     // In RUSH, where only the nearest repeat of anything is drawn, it grows out of nothing at the edge instead of popping in.
     if (rush) rad *= Math.min(1, Math.max(0, (far - where.depth) / (far * 0.4)));
     if (rad <= 0) continue;
@@ -3776,6 +3915,11 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : clock });
     }
   }
+  // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
+  if (starless && !rush && !unlitOff.on) {
+    const unlitHole = state.holes.find((hole) => hole.giant === true);
+    if (unlitHole !== undefined) drawUnlitGas(state, pixels, w, h, camera, unlitHole, heartShare, state.t + state.heldT, still);
+  }
   const blooming = BLOOM.on && state.features.omega === true && glow > 0 && airy > 0 && wave < 1;
   if (blooming) bloomStart(w, h);
   BLOOM_DOTS.length = 0;
@@ -3795,6 +3939,15 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     const bz = rush ? camera.z + wrap(uz - camera.z, REPEAT) : uz;
     project(camera, bx, by, bz, w, h, where);
     const depth = where.depth;
+    if (starless && how === WHOLE && !sb.moving.includes(k)) {
+      state.lastX[k] = Number.NaN;
+      state.stageShown[k] = Number.NaN;
+      if (depth > NEAR_PLANE && depth <= farSys) {
+        const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
+        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], clumpInk);
+      }
+      continue;
+    }
     // GRAND: one behind the hole is seen where the hole bends its light to, with all it has round it.
     let [bentX, bentY] = [0, 0];
     if (grand.on && (k !== visiting || state.visit?.heart !== undefined) && depth > NEAR_PLANE && bendPoint(camera, bx, by, bz, w, h)) {
@@ -4243,7 +4396,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
     if (s.kind[n] === 4) {
       if (grand.drawn) {
         // (Seen from outside its galaxy it gives way to the knot the rest of the galaxy's heart is.)
-        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r), s.colour[n], 1 - wave);
+        if (grandHole !== null) drawWhole(grandHole, grandRadius(grandHole.r) * heartShare, s.colour[n], 1 - wave);
         if (wave <= 0) continue;
         // (That comes as the hole goes, a few cells more at a time.)
         keepCells(pixels, w, h, s.sx[n], s.sy[n], Math.max(s.rad[n] * HEART_REACH, HEART_LEAST, state.heartKnot) + 12);

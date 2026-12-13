@@ -164,6 +164,77 @@ const ok = (cond, what) => {
 
 // 5. The store and a re-dealt sky: it round-trips, a broken entry reads as none, and a changed layout offers the pick back
 // with the name and colour kept and the world dropped.
+// 7. Card 1b-2, the guide that leans: STARFIELDPLUS's own first facts, the fallback life facts, the breath and the orbit's dots.
+{
+  const SF = path.join(ROOT, 'backdrops', 'starfieldplus');
+  const U = loadTs(path.join(SF, 'universe.ts'));
+  const B = loadTs(path.join(SF, 'bodies.ts'));
+  const T = loadTs(path.join(SF, 'terrain', 'planet.ts'));
+  const all = B.makeBodies(U.makeUniverse());
+  const planets = [];
+  for (const sys of all) for (const body of sys.bodies) if (body.moon === -1 && !['gas', 'anomaly', 'moon'].includes(body.kind) && sys.suns[0]) planets.push({ body, sun: sys.suns[0] });
+  ok(planets.length > 200, `7: the universe has its planets to read (${planets.length})`);
+  // worldBasics draws exactly what makeWorld draws first, on every 25th planet (makeWorld is slow).
+  let alike = 0;
+  let tried = 0;
+  for (let n = 0; n < planets.length; n += 25) {
+    const { body, sun } = planets[n];
+    const basics = T.worldBasics(body, sun);
+    const world = T.makeWorld(body, sun);
+    tried += 1;
+    if (['seed', 'light', 'kind', 'water', 'thick'].every((key) => basics[key] === world[key])) alike += 1;
+  }
+  ok(tried > 5 && alike === tried, `7: worldBasics is makeWorld's own first facts (${alike} of ${tried})`);
+  // The fallback facts: lit between 10 and 50 Myr, never swallowed yet, living by kind, thick from half the fullest air.
+  const facts = planets.map(({ body, sun }) => {
+    const basics = T.worldBasics(body, sun);
+    return { basics, facts: HA.homeWorldFacts(basics) };
+  });
+  ok(facts.every(({ facts: w }) => w.litAt >= LW.LIFE_YEARS.protoFrom && w.litAt < LW.LIFE_YEARS.igniteFrom && w.outAt === null), '7: every sun lit between 10 and 50 Myr, none swallowed yet');
+  ok(facts.every(({ basics, facts: w }) => w.living === (HA.LIVING[basics.kind] ?? 0) && w.thick === basics.thick > 0 && w.water === basics.water), '7: living by kind, its sea and its air as the world has them');
+  ok(JSON.stringify(facts.map(({ basics }) => HA.homeWorldFacts(basics))) === JSON.stringify(facts.map(({ facts: w }) => w)), '7: the same facts every time');
+  const breathing = facts.filter(({ facts: w }) => HA.breathes(w));
+  ok(breathing.length > 0 && breathing.length < facts.length / 2, `7: the guide leans: some worlds breathe, most are still (${breathing.length} of ${facts.length})`);
+  ok(breathing.every(({ facts: w }) => HA.greenAtAge(w, LW.greenAt(w) + 1e6)), '7: every breathing world is GREEN after its greening');
+  // The words: a warm one is warm, and a breathing world's line says when it greens.
+  const one = breathing[0];
+  ok(one !== undefined && /IT WILL GREEN BY/.test(HA.worldLine(one.facts, HA.warmLight(one.basics.light))), '7: a breathing world\'s line says when it greens');
+  // The breath: none with reduced motion; between its least and most; one breath every 4 seconds.
+  ok(HA.breathAt(1000, true) === null, '7: no breath with reduced motion');
+  const lights = Array.from({ length: 40 }, (_, k) => HA.breathAt(k * 100, false));
+  ok(lights.every((l) => l >= HA.BREATH.least - 1e-9 && l <= HA.BREATH.most + 1e-9) && Math.abs(HA.breathAt(0, false) - HA.breathAt(HA.BREATH.ms, false)) < 1e-9, '7: the breath stays faint and comes round every 4 seconds');
+  // The ring: dots just outside the world, every other one, mixed in faint, nothing inside it.
+  const [w, h] = [80, 60];
+  const pal = Object.fromEntries(EN.DYES.map((name) => [name, EN.pixel(0, 255, 0)]));
+  const px = new Uint32Array(w * h);
+  HA.drawBreath(px, pal, w, h, { sx: 40, sy: 30, r: 8 }, 0.5);
+  const drawn = [];
+  for (let k = 0; k < px.length; k += 1) if (px[k] !== 0) drawn.push([k % w, Math.floor(k / w)]);
+  const gaps = drawn.map(([x, y]) => Math.hypot(x - 40, y - 30));
+  ok(drawn.length > 8 && gaps.every((g) => g >= 8 + HA.BREATH_RING.out - 1 && g <= 8 + HA.BREATH_RING.out + 1), `7: the breath is a ring just outside the world, nothing inside (${drawn.length} dots)`);
+  ok(drawn.length < 2 * Math.PI * (8 + HA.BREATH_RING.out) * 0.75, '7: the ring is dotted, not drawn whole');
+  const cells = Array.from({ length: 20 }, (_, k) => ({ x: 10 + k, y: 5 }));
+  const orbit = new Uint32Array(w * h);
+  HA.drawOrbitDots(orbit, pal, w, h, cells);
+  // Faint: a breath at half light is half the ink, not the ink itself.
+  ok(px.every((c) => c === 0 || c !== EN.pixel(0, 255, 0)), '7: the breath is mixed in faint, never the solid ink');
+  ok(orbit.filter((c) => c !== 0).length === 10, '7: the hovered orbit is every other point, dotted');
+  ok(HA.ORBIT_DOTS.light < 1, '7: the orbit is faint, mixed in');
+}
+
+// 8. The sky's side (dive.ts, map-marks.ts): read as they are written, since their behaviour is the drive's.
+{
+  const dive = fs.readFileSync(path.join(ROOT, 'backdrops', 'cyclical', 'dive.ts'), 'utf8');
+  ok(/if \(state\.seed === HOME_SEED\) drawHomeGuide\(/.test(dive), '8: the guide is drawn in HOME only');
+  ok(/const homeKey = \(k: number, p: number\): number => k \* 256 \+ p;/.test(dive), '8: the guide keys a world by its system and planet, never its place');
+  ok(/breathAt\(CYCLICAL_CLOCK\.now\(\), env\.still === true\)/.test(dive), '8: the breath stops under reduced motion (env.still)');
+  ok(/if \(Math\.floor\(key \/ 256\) !== visiting\) continue;/.test(dive), "8: only the visited system's worlds breathe (no rings round far dots)");
+  ok(/setHomeName\(home\?\.name \?\? ''\)/.test(dive), "8: N1's word is told the home's name");
+  const marks = fs.readFileSync(path.join(ROOT, 'backdrops', 'cyclical', 'map-marks.ts'), 'utf8');
+  ok(/HOME_WORD\.text = name === '' \? 'HOME' : `HOME · \$\{name\}`;/.test(marks), "8: N1's word reads HOME · <NAME>");
+  ok([...'HOME · '].every((c) => c === ' ' || MW.FACE[c] !== undefined), "8: N1's word has every letter in the map's face");
+}
+
 (async () => {
   const store = HS.mockHomeStore();
   ok((await store.load()) === null, '5: nothing kept at first');

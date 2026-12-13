@@ -14,7 +14,13 @@ import type { KindId } from './places';
  * galaxy's own `simT`), no browser, never changes what it is given.
  */
 
-export type FatedKind = 'comet' | 'ring' | 'fall';
+export type FatedKind = 'comet' | 'ring' | 'fall' | BriefKind;
+/**
+ * V4 THE BRIEF ONES (SCALE-STRETCH section 22; Luke, 2026-12-12: "these things may also happen only briefly in the simulation
+ * as things continue to occur, but i want these things to happen"): a wanderer sun PASSes a system, one is CAUGHT and held
+ * for a while, a SPIKE breaks a big world's moon into a swarm of small ones. They take slots in the list, never add to it.
+ */
+export type BriefKind = 'pass' | 'caught' | 'spike';
 
 export type FatedEvent = {
   /** Unique in its galaxy and cycle (`<seed>.<n>.<i>`): what a reader's store of stopped ones keeps. */
@@ -32,6 +38,18 @@ export type FatedEvent = {
   fast: boolean;
   /** What a sinking body's orbit shrinks to, as a share of its own: 1.6 planet radii for a moon, the sun's radius for a world (0 for a comet). */
   floor: number;
+  /** A brief one's length in real minutes, from `at` (PASS: its whole pass; CAUGHT: until it leaves, settles or sinks; SPIKE: until its lumps end). */
+  minutes?: number;
+  /** A wanderer's nearest (PASS) or held orbit (CAUGHT), in the system's outermost world's orbits. */
+  wide?: number;
+  /** How a CAUGHT one ends: it leaves, it stays as a wide pair to the cycle's end, or it sinks to a close pair. */
+  end?: 'leaves' | 'stays' | 'sinks';
+  /** A sinking end's pair: the two suns' parting, in the system's own units (every world stands PAIR_CLEAR partings out or more). */
+  pair?: number;
+  /** A SPIKE: how many lumps of the broken moon are bound and go round as small moons, how many of them last, and whether a faint ring is left. */
+  lumps?: number;
+  kept?: number;
+  ringLeft?: boolean;
 };
 
 /** Off: no galaxy has fated crashes (for checks and captures that pin a galaxy dot for dot). */
@@ -58,6 +76,46 @@ export const COMET_FAST = 0.6;
 export const SINK_MINUTES: Readonly<Record<'ring' | 'fall', number>> = { ring: 5, fall: 10 };
 /** A moon sinks to this many of its planet's radii. */
 export const MOON_FLOOR = 1.6;
+
+/**
+ * V4a: each kind off until it is played: PASS and CAUGHT by V4b (CYCLICAL), SPIKE by V4c (CROWD ONE). The slots are always
+ * worked out for all three, and a kind that is off gives its slots back to the old kinds, so turning one on never moves
+ * another's slots (V4b and V4c land in either order). All off, every list is the one it always was, to the bit.
+ */
+export const BRIEF: Record<BriefKind, boolean> = { pass: false, caught: false, spike: false };
+/** How many a cycle (section 22.3): wanderers (of which `caught` are held; a dwarf's one is caught 1 cycle in 2) and spikes. */
+export const BRIEF_PER_CYCLE: Readonly<Record<KindId | 'home', { wanderers: number; caught: number; spikes: number }>> = {
+  dwarf: { wanderers: 1, caught: 0.5, spikes: 1 },
+  spiral: { wanderers: 3, caught: 1, spikes: 2 },
+  giant: { wanderers: 4, caught: 2, spikes: 3 },
+  home: { wanderers: 3, caught: 1, spikes: 2 },
+};
+/** No two brief ones nearer than this share of the cycle (3 minutes of 60), so the clock's cap (CAP_MINUTES) never drops one. */
+export const BRIEF_APART = 0.05;
+/** A PASS: about three real minutes (one brightening, one near, one leaving), never nearer than 1.5 outermost orbits. */
+export const PASS_MINUTES = 3;
+export const PASS_WIDE: readonly [number, number] = [1.5, 2.5];
+/** A CAUGHT one: held 8 to 20 minutes on an orbit 3 to 6 outermost orbits wide; it leaves 6 in 10, stays 3 in 10, sinks 1 in 10. */
+export const CAUGHT_MINUTES: readonly [number, number] = [8, 20];
+export const CAUGHT_WIDE: readonly [number, number] = [3, 6];
+export const CAUGHT_ENDS: readonly [number, number] = [0.6, 0.9];
+/**
+ * A sinking end's pair parts by the innermost world's orbit over this, so every world stands 2.4 partings out or more: past
+ * the 2.3 where worlds round a close equal pair stay safe (Holman & Wiegert 1999). Only where that parting puts the second
+ * sun's middle outside the first's radius (PAIR_TOUCH radii). The drawn worlds stand 2.4 to 5.5 sun radii out, so a wider
+ * rule would leave no system able to hold one; how big the pair is drawn is V4b's.
+ */
+export const PAIR_CLEAR = 2.4;
+export const PAIR_TOUCH = 1;
+/** A SPIKE: 6 to 15 minutes; about 8 lumps bound (the floor one enough for ten moons, of the twelve `debris.ts` throws); 1 to 3 of them last (0 to 2 moons more than before); a ring 1 in 4. */
+export const SPIKE_MINUTES: readonly [number, number] = [6, 15];
+export const SPIKE_LUMPS = 8;
+export const SPIKE_LUMPS_MOST = 12;
+export const SPIKE_TEN = 10;
+export const SPIKE_KEPT: readonly [number, number] = [1, 3];
+export const SPIKE_RING = 0.25;
+const BRIEF_KINDS: ReadonlySet<FatedKind> = new Set<FatedKind>(['pass', 'caught', 'spike']);
+export const isBrief = (e: FatedEvent): boolean => BRIEF_KINDS.has(e.kind);
 
 const STAGE_MIX = (s: number, fate: Fate): (typeof MIX)['young'] | null => {
   const age = (s - fate.ignite) / Math.max(1e-9, fate.tau);
@@ -112,21 +170,32 @@ export function fatedOf(seed: number, n: number, kind: KindId, systems: readonly
   const ringed = new Set<string>();
   let falls = 0;
   const free = (key: string, at: number): boolean => !taken.has(key) && Math.abs(at - (last.get(key) ?? -Infinity)) >= APART;
+  // V4a: which slots the brief ones take (none while BRIEF is off), and what they need to deal.
+  const brief = BRIEF.pass || BRIEF.caught || BRIEF.spike ? briefSlots(base, count, weighed, stretches, BRIEF_PER_CYCLE[home ? 'home' : kind]) : new Map<number, BriefKind>();
+  for (const [slot, which] of brief) if (!BRIEF[which]) brief.delete(slot);
+  const wandered = new Set<number>();
+  let aimed = false;
   for (let i = 0; i < count; i += 1) {
     // Each event draws from its own seeded stream (F1, 2026-12-12): one event dealt differently (HOME's fading stretch is
     // its dot's, so a reader at another DETAIL can have a fall where another has a comet) never reshuffles the rest.
     const random = seeded((base ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
     // Where along the weighed stretches, then back to the cycle.
-    let w = ((i + random()) / count) * weighed;
-    let at = 0;
-    for (const [a, b, thick] of stretches) {
-      const span = (b - a) * thick;
-      if (w <= span) {
-        at = a + w / thick;
-        break;
+    const at = atAlong(((i + random()) / count) * weighed, stretches);
+    const takes = brief.get(i);
+    if (takes !== undefined) {
+      const event = takes === 'spike' ? spikeOf(systems, random, at, !aimed, taken, ringed, free) : wandererOf(systems, random, at, takes, wandered);
+      if (event !== null) {
+        event.id = `${seed}.${n}.${i}`;
+        if (takes === 'spike') {
+          aimed = true;
+          const key = planetKey(event.system, event.planet);
+          last.set(key, at);
+          ringed.add(key);
+        } else wandered.add(event.system);
+        events.push(event);
+        continue;
       }
-      w -= span;
-      at = b;
+      // (None could be dealt here: the slot is an old kind's, as it always was.)
     }
     const mix = home ? (fading !== null && at >= fading[0] && at < fading[1] ? MIX.fading : MIX.burning) : STAGE_MIX(at, fate);
     if (mix === null) continue;
@@ -155,6 +224,132 @@ export function fatedOf(seed: number, n: number, kind: KindId, systems: readonly
     events.push(event);
   }
   return events.sort((p, q) => p.at - q.at);
+}
+
+/** `w` along the weighed stretches, back to the cycle's share. */
+function atAlong(w: number, stretches: readonly [number, number, number][]): number {
+  let at = 0;
+  for (const [a, b, thick] of stretches) {
+    const span = (b - a) * thick;
+    if (w <= span) return a + w / thick;
+    w -= span;
+    at = b;
+  }
+  return at;
+}
+
+/**
+ * V4a: the slots the brief ones take, by slot index. The floors first (a wanderer, a caught one where there is one; a spike),
+ * then the rest in turn; each aimed at an even spread of the list and moved to the nearest slot at least BRIEF_APART from the
+ * others, so a short lit life drops the extras, never the floors first. Its own stream: the old kinds' slots draw as before.
+ */
+function briefSlots(base: number, count: number, weighed: number, stretches: readonly [number, number, number][], per: (typeof BRIEF_PER_CYCLE)['home']): Map<number, BriefKind> {
+  const out = new Map<number, BriefKind>();
+  if (count <= 0) return out;
+  const random = seeded((base ^ 0xb81ef0) >>> 0);
+  const caught = per.caught >= 1 ? Math.min(per.wanderers, Math.floor(per.caught)) : random() < per.caught ? 1 : 0;
+  const wanderers: BriefKind[] = [...Array<BriefKind>(caught).fill('caught'), ...Array<BriefKind>(per.wanderers - caught).fill('pass')];
+  const want: BriefKind[] = [];
+  for (let j = 0; j < Math.max(wanderers.length, per.spikes); j += 1) {
+    if (j < wanderers.length) want.push(wanderers[j]);
+    if (j < per.spikes) want.push('spike');
+  }
+  const b = want.length;
+  // Where each slot falls in the cycle (its own stream's first draw, as fatedOf draws it).
+  const ats = Array.from({ length: count }, (_, i) => atAlong(((i + seeded((base ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0)()) / count) * weighed, stretches));
+  // An even spread, in a seeded order, so a kind is not always at the same time of the cycle.
+  const spots = Array.from({ length: b }, (_, j) => j);
+  for (let j = b - 1; j > 0; j -= 1) {
+    const k = Math.floor(random() * (j + 1));
+    [spots[j], spots[k]] = [spots[k], spots[j]];
+  }
+  const chosen: number[] = [];
+  for (let j = 0; j < b; j += 1) {
+    const aim = Math.min(count - 1, Math.floor(((spots[j] + 0.5) / b) * count));
+    for (let d = 0; d < count; d += 1) {
+      const at = [aim - d, aim + d].find((i) => i >= 0 && i < count && !out.has(i) && chosen.every((c) => Math.abs(ats[c] - ats[i]) >= BRIEF_APART));
+      if (at === undefined) continue;
+      out.set(at, want[j]);
+      chosen.push(at);
+      break;
+    }
+  }
+  return out;
+}
+
+const pick = (random: () => number, [a, b]: readonly [number, number]): number => a + random() * (b - a);
+const outermost = (s: StarSystem): number => s.planets.reduce((m, p) => Math.max(m, p.a), 0);
+
+/** A PASS or a CAUGHT one: a system with worlds, none passed already this cycle; how near, how long, and a caught one's end. */
+function wandererOf(systems: readonly StarSystem[], random: () => number, at: number, kind: 'pass' | 'caught', wandered: Set<number>): FatedEvent | null {
+  const can = systems.flatMap((s, k) => (s.planets.length > 0 && !wandered.has(k) ? [k] : []));
+  if (can.length > 0) {
+    const k = can[Math.floor(random() * can.length)];
+    const s = systems[k];
+    const event = bare(at, kind, k, -1, -1, 0);
+    event.from = unit(random);
+    if (kind === 'pass') return Object.assign(event, { minutes: PASS_MINUTES, wide: pick(random, PASS_WIDE), end: 'leaves' as const });
+    const roll = random();
+    const inner = s.planets.reduce((m, p) => Math.min(m, p.a), Infinity);
+    const pair = inner / PAIR_CLEAR;
+    // It sinks only where the pair would stand clear of every world and of each other; otherwise it leaves.
+    const end = roll < CAUGHT_ENDS[0] ? 'leaves' : roll < CAUGHT_ENDS[1] ? 'stays' : pair >= PAIR_TOUCH * s.radius ? 'sinks' : 'leaves';
+    return Object.assign(event, { minutes: pick(random, CAUGHT_MINUTES), wide: pick(random, CAUGHT_WIDE), end, ...(end === 'sinks' ? { pair } : {}) });
+  }
+  return null;
+}
+
+/** A SPIKE: a fast comet into a moon of a world with moons. The galaxy's first (`aim`) takes the world with the most, with lumps enough for ten. */
+function spikeOf(systems: readonly StarSystem[], random: () => number, at: number, aim: boolean, taken: Set<string>, ringed: Set<string>, free: (key: string, at: number) => boolean): FatedEvent | null {
+  const open = (k: number, p: number): boolean => systems[k].planets[p].moons.length > 0 && !taken.has(planetKey(k, p)) && !ringed.has(planetKey(k, p)) && free(planetKey(k, p), at);
+  let k = -1;
+  let p = -1;
+  if (aim) {
+    let most = 0;
+    systems.forEach((s, sk) =>
+      s.planets.forEach((planet, sp) => {
+        if (planet.moons.length > most && open(sk, sp)) [most, k, p] = [planet.moons.length, sk, sp];
+      }),
+    );
+  } else {
+    // (From every world that can take one: most worlds have no moons, so a few random tries would often miss them all.)
+    const can: [number, number][] = [];
+    systems.forEach((s, sk) => s.planets.forEach((_, sp) => open(sk, sp) && can.push([sk, sp])));
+    if (can.length > 0) [k, p] = can[Math.floor(random() * can.length)];
+  }
+  if (k < 0) return null;
+  const moons = systems[k].planets[p].moons.length;
+  const event = bare(at, 'spike', k, p, Math.floor(random() * moons), 0);
+  event.from = unit(random);
+  event.fast = true;
+  const lumps = Math.min(SPIKE_LUMPS_MOST, aim ? Math.max(SPIKE_LUMPS, SPIKE_TEN + 1 - moons) : SPIKE_LUMPS);
+  const kept = Math.min(lumps, SPIKE_KEPT[0] + Math.floor(random() * (SPIKE_KEPT[1] - SPIKE_KEPT[0] + 1)));
+  return Object.assign(event, { minutes: pick(random, SPIKE_MINUTES), lumps, kept, ringLeft: random() < SPIKE_RING });
+}
+
+/** One lump of a SPIKE: when it ends, as a share of the spike's minutes (1: it lasts), and how. */
+export type Lump = { end: number; how: 'stays' | 'falls' | 'thrown' | 'ring' | 'merges' };
+
+/** A SPIKE's lumps and their ends, from its id alone (the same for every reader): `kept` last, one joins the ring where one is left, the rest fall, are thrown clear or merge. */
+export function spikeLumps(e: FatedEvent): Lump[] {
+  if (e.kind !== 'spike') return [];
+  let h = 2166136261;
+  for (let i = 0; i < e.id.length; i += 1) h = Math.imul(h ^ e.id.charCodeAt(i), 16777619);
+  const random = seeded(h >>> 0);
+  const ends: Lump['how'][] = ['falls', 'thrown', 'merges'];
+  return Array.from({ length: e.lumps ?? 0 }, (_, i): Lump => {
+    const end = 0.1 + 0.85 * random();
+    const how = ends[Math.floor(random() * ends.length)];
+    if (i < (e.kept ?? 0)) return { end: 1, how: 'stays' };
+    if (i === (e.kept ?? 0) && e.ringLeft === true) return { end, how: 'ring' };
+    return { end, how };
+  });
+}
+
+/** A world's moon count `u` of the way through a SPIKE (0 its strike, 1 its end; before 0, as it was): the moon gone, its live lumps added. */
+export function spikeMoons(e: FatedEvent, before: number, u: number): number {
+  if (e.kind !== 'spike' || u < 0) return before;
+  return before - 1 + spikeLumps(e).filter((l) => l.how === 'stays' || l.end > u).length;
 }
 
 function unit(random: () => number): [number, number, number] {
@@ -207,7 +402,7 @@ function fallOf(systems: readonly StarSystem[], random: () => number, at: number
 }
 
 /** How long an event's sinking takes, as a share of a cycle of `minutes` (a comet: 0). */
-export const sinkShare = (e: FatedEvent, minutes: number): number => (e.kind === 'comet' ? 0 : SINK_MINUTES[e.kind] / Math.max(1, minutes));
+export const sinkShare = (e: FatedEvent, minutes: number): number => (e.kind === 'ring' || e.kind === 'fall' ? SINK_MINUTES[e.kind] / Math.max(1, minutes) : 0);
 
 /** The sinking orbit's size, as a share of its own, `u` of the way from its start (0) to the moment (1): eased in, so it starts with no step. */
 export const sinkOf = (u: number, floor: number): number => 1 - Math.min(1, Math.max(0, u)) ** 2 * (1 - floor);
@@ -244,6 +439,8 @@ export function fatedState(events: readonly FatedEvent[], s: number, minutes: nu
   const bodies = new Map<string, BodyFate>();
   const rings = new Set<string>();
   for (const e of events) {
+    // (V4a: the brief ones touch no body here until V4b and V4c play them; a moon gone with no swarm drawn would be a lie.)
+    if (isBrief(e)) continue;
     if (e.kind === 'comet' || stopped.has(e.id)) continue;
     const length = sinkShare(e, minutes);
     if (s < e.at - length) continue;
@@ -260,12 +457,18 @@ export function fatedState(events: readonly FatedEvent[], s: number, minutes: nu
 /** Never nearer than this many minutes of the clock apart (the design's cap: at CYCLE 10, 16 a cycle would be one every 40 s). */
 export const CAP_MINUTES = 2;
 
-/** The list as it plays in a cycle of `minutes`: walking it in time, one nearer than CAP_MINUTES to the last kept is left out. Pure, so every reader at the same CYCLE plays the same. */
+/**
+ * The list as it plays in a cycle of `minutes`: walking it in time, one nearer than CAP_MINUTES to one kept is left out. The
+ * brief ones are walked first (V4a: they must happen), then the rest around them; with none, the plain walk it always was.
+ * Pure, so every reader at the same CYCLE plays the same.
+ */
 export function cappedOf(events: readonly FatedEvent[], minutes: number): FatedEvent[] {
   const gap = CAP_MINUTES / Math.max(1e-9, minutes);
-  const out: FatedEvent[] = [];
-  for (const e of events) if (out.length === 0 || e.at - out[out.length - 1].at >= gap) out.push(e);
-  return out;
+  const kept: FatedEvent[] = [];
+  const clear = (e: FatedEvent): boolean => kept.every((k) => Math.abs(e.at - k.at) >= gap);
+  for (const e of events) if (isBrief(e) && clear(e)) kept.push(e);
+  for (const e of events) if (!isBrief(e) && clear(e)) kept.push(e);
+  return events.filter((e) => kept.includes(e));
 }
 
 export function pastOf(events: readonly FatedEvent[], s: number, most = 8): FatedEvent[] {
@@ -288,6 +491,9 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 export function whatWords(e: FatedEvent, systems: readonly StarSystem[], past: boolean): string {
   const who = targetWords(e, systems);
   if (e.kind === 'comet') return `A COMET INTO ${who}`;
+  if (e.kind === 'pass') return past ? `A SECOND SUN PASSED ${who}` : `A SECOND SUN PASSES ${who}`;
+  if (e.kind === 'caught') return past ? `${who} CAUGHT A SECOND SUN` : `${who} IS CATCHING A SECOND SUN`;
+  if (e.kind === 'spike') return past ? `${who}'S MOON BROKE INTO MOONS` : `${who}'S MOON IS STRUCK`;
   if (e.kind === 'ring') return past ? `${who}'S MOON BROKE INTO A RING` : `${who}'S MOON IS BREAKING UP`;
   return past ? `${who} FELL INTO ITS SUN` : `${who} IS FALLING INTO ITS SUN`;
 }

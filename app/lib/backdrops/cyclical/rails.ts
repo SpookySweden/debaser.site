@@ -485,43 +485,48 @@ function makeSpecies(cols: number, rows: number, seed: number, push: ReturnType<
       const i = r * cols + c;
       const x = ((c + 0.5 + 0.9 * (random() - 0.5)) / cols) * W;
       const y = ((r + 0.5 + 0.9 * (random() - 0.5)) / rows) * H;
-      s.qx[i] = x;
-      s.qy[i] = y;
-      prepare(x, y);
-      const px = amp * read(push.px);
-      const py = amp * read(push.py);
-      const a = amp * read(push.txx);
-      const b = amp * read(push.txy);
-      const d = amp * read(push.tyy);
-      const mean = (a + d) / 2;
-      const spread = Math.sqrt(((a - d) / 2) * ((a - d) / 2) + b * b);
-      const l1 = mean - spread;
-      const l2 = mean + spread;
-      let ex: number;
-      let ey: number;
-      if (Math.abs(b) > 1e-12) {
-        ex = b;
-        ey = l2 - a;
-        const len = Math.hypot(ex, ey);
-        ex /= len;
-        ey /= len;
-      } else if (a >= d) {
-        ex = 1;
-        ey = 0;
-      } else {
-        ex = 0;
-        ey = 1;
-      }
-      s.px[i] = px;
-      s.py[i] = py;
-      s.d1[i] = l1 < 0 ? -1 / l1 : Infinity;
-      s.d2[i] = l2 < 0 ? -1 / l2 : Infinity;
-      s.ex[i] = ex;
-      s.ey[i] = ey;
-      s.slide[i] = px * ex + py * ey;
+      railInto(s, i, x, y, push, amp);
     }
   }
   return s;
+}
+
+/** One dot's rails at its starting place (`makeSpecies`; GL1's patches, `patchRailsOf`, the same way at a patch's middle). */
+function railInto(s: Species, i: number, x: number, y: number, push: ReturnType<typeof makePush>, amp: number): void {
+  s.qx[i] = x;
+  s.qy[i] = y;
+  prepare(x, y);
+  const px = amp * read(push.px);
+  const py = amp * read(push.py);
+  const a = amp * read(push.txx);
+  const b = amp * read(push.txy);
+  const d = amp * read(push.tyy);
+  const mean = (a + d) / 2;
+  const spread = Math.sqrt(((a - d) / 2) * ((a - d) / 2) + b * b);
+  const l1 = mean - spread;
+  const l2 = mean + spread;
+  let ex: number;
+  let ey: number;
+  if (Math.abs(b) > 1e-12) {
+    ex = b;
+    ey = l2 - a;
+    const len = Math.hypot(ex, ey);
+    ex /= len;
+    ey /= len;
+  } else if (a >= d) {
+    ex = 1;
+    ey = 0;
+  } else {
+    ex = 0;
+    ey = 1;
+  }
+  s.px[i] = px;
+  s.py[i] = py;
+  s.d1[i] = l1 < 0 ? -1 / l1 : Infinity;
+  s.d2[i] = l2 < 0 ? -1 / l2 : Infinity;
+  s.ex[i] = ex;
+  s.ey[i] = ey;
+  s.slide[i] = px * ex + py * ey;
 }
 
 /** The pushes of cycles whose folds were asked for (`foldsAt`), by the cycle's ripples: made once, on the first question. */
@@ -1048,4 +1053,129 @@ export function advance(cycle: Cycle & HolePlaces, state: RailState, f: number, 
 /** The ripples' value at a point (spread 1 for the web's part): for the checks and the picture's first ripples. */
 export function rippleAt(cycle: Cycle, x: number, y: number): number {
   return sample(cycle.ripples, x, y);
+}
+
+/**
+ * GALAXY-LIFE GL1 (WHERE YOU ARE): every galaxy's patch (OMEGA's HIGH patches, `places.ts`) on rails of its own, laid at
+ * the patch's middle with the ripples' own push, so where a galaxy stands through the hour, and when its hole takes it, is
+ * the same at every DETAIL. A dot is not: LOW's dots are fewer and jittered. Its hole is picked as a dot's is (`makeCycle`),
+ * and it is taken at a dot's time with the middle of the seeded spread. Made once a cycle, on the first question.
+ */
+export type PatchRails = Species & { owner: Int16Array; swallow: Float32Array; unit: number };
+
+const PATCH_RAILS = new WeakMap<Float64Array, PatchRails>();
+
+function pushOf(cycle: Cycle): ReturnType<typeof makePush> {
+  let push = PUSHES.get(cycle.ripples);
+  if (!push) {
+    push = makePush(cycle.ripples);
+    PUSHES.set(cycle.ripples, push);
+  }
+  return push;
+}
+
+export function patchRailsOf(cycle: Cycle & HolePlaces): PatchRails {
+  const kept = PATCH_RAILS.get(cycle.ripples);
+  if (kept) return kept;
+  const push = pushOf(cycle);
+  const amp = AMP.base * cycle.constants.gravity;
+  const [cols, rows] = LATTICES.high.matter;
+  const n = cols * rows;
+  const holes = cycle.holes;
+  const s: PatchRails = {
+    n,
+    cols,
+    rows,
+    qx: new Float32Array(n),
+    qy: new Float32Array(n),
+    px: new Float32Array(n),
+    py: new Float32Array(n),
+    d1: new Float32Array(n),
+    d2: new Float32Array(n),
+    ex: new Float32Array(n),
+    ey: new Float32Array(n),
+    slide: new Float32Array(n),
+    owner: new Int16Array(n),
+    swallow: new Float32Array(n).fill(Infinity),
+    unit: (2 * holes.length) / n,
+  };
+  for (let r = 0; r < rows; r += 1) for (let c = 0; c < cols; c += 1) railInto(s, r * cols + c, ((c + 0.5) / cols) * W, ((r + 0.5) / rows) * H, push, amp);
+  if (holes.length === 0) {
+    PATCH_RAILS.set(cycle.ripples, s);
+    return s;
+  }
+  const spacing = Math.sqrt((W * H) / holes.length);
+  const endGrowth = growthAt(STILL_FROM - LAG);
+  for (let i = 0; i < n; i += 1) {
+    webAt(s, i, endGrowth);
+    const x = wrapX(atX);
+    const y = wrapY(atY);
+    let best = 0;
+    let bestPull = -1;
+    let bestD2 = 0;
+    for (let h = 0; h < holes.length; h += 1) {
+      const dx = nearX(wrapX(cycle.hx[h * 2] + cycle.hx[h * 2 + 1]) - x);
+      const dy = nearY(wrapY(cycle.hy[h * 2] + cycle.hy[h * 2 + 1]) - y);
+      const d2 = dx * dx + dy * dy;
+      const pull = (holes[h].mass0 + 0.5) / (d2 + 1e-5);
+      if (pull > bestPull) {
+        bestPull = pull;
+        best = h;
+        bestD2 = d2;
+      }
+    }
+    const start = Math.max(0, holes[best].fall + FALL);
+    const share = Math.min(1, 0.1 + 0.9 * Math.pow(Math.min(1, Math.sqrt(bestD2) / spacing), 0.6) * 0.875);
+    s.owner[i] = best;
+    s.swallow[i] = start + (LAST_SWALLOW - start) * share;
+  }
+  PATCH_RAILS.set(cycle.ripples, s);
+  return s;
+}
+
+/** Every patch at a moment: where it stands, whether its hole has it, and where each hole is and how heavy (from patches only). */
+export type PatchPlaces = { f: number; x: Float32Array; y: Float32Array; gone: Uint8Array; holeX: Float32Array; holeY: Float32Array; holeMass: Float64Array };
+
+export function patchesAt(cycle: Cycle & HolePlaces, rails: PatchRails, f: number): PatchPlaces {
+  const t = universeTime(f);
+  const g = growthAt(t);
+  const gm = growthAt(Math.max(0, t - LAG));
+  const holes = cycle.holes;
+  const out: PatchPlaces = {
+    f,
+    x: new Float32Array(rails.n),
+    y: new Float32Array(rails.n),
+    gone: new Uint8Array(rails.n),
+    holeX: new Float32Array(holes.length),
+    holeY: new Float32Array(holes.length),
+    holeMass: new Float64Array(holes.length),
+  };
+  for (let h = 0; h < holes.length; h += 1) {
+    out.holeX[h] = wrapX(cycle.hx[h * 2] + g * cycle.hx[h * 2 + 1]);
+    out.holeY[h] = wrapY(cycle.hy[h * 2] + g * cycle.hy[h * 2 + 1]);
+  }
+  const taken = new Int32Array(holes.length);
+  for (let i = 0; i < rails.n; i += 1) {
+    const left = rails.swallow[i] - t;
+    const h = rails.owner[i];
+    if (left <= 0) {
+      out.gone[i] = 1;
+      out.x[i] = out.holeX[h];
+      out.y[i] = out.holeY[h];
+      taken[h] += 1;
+      continue;
+    }
+    webAt(rails, i, gm);
+    let x = atX;
+    let y = atY;
+    if (left < FALL) {
+      fallInto(x, y, out.holeX[h], out.holeY[h], left);
+      x = atX;
+      y = atY;
+    }
+    out.x[i] = wrapX(x);
+    out.y[i] = wrapY(y);
+  }
+  for (let h = 0; h < holes.length; h += 1) out.holeMass[h] = t < holes[h].born ? 0 : holes[h].mass0 + taken[h] * rails.unit;
+  return out;
 }

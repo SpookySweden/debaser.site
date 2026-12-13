@@ -1943,6 +1943,10 @@ const rolledOut = (state, values, env, most = 80) => {
   const toSun = { x: cam.x - sun.x, y: cam.y - sun.y, z: cam.z - sun.z };
   for (let n = 0; n < 60; n += 1) engine.step(state, v, env);
   ok(Math.hypot(cam.x - sun.x - toSun.x, cam.y - sun.y - toSun.y, cam.z - sun.z - toSun.z) < 1e-9, 'F1: and kept with the sun as it moves');
+  // (Put back as made before it is closed, as section 13 does: the galaxy is kept, and 13c reads its system's made values from
+  // the sky. Since SCALE STRETCH V1 and GALAXY MEANING M2, 13c's pick can be this same world: s85p3, its size grown by this
+  // section's MASS x1.3, was read as made, 2026-12-13.)
+  engine.action(state, EW.EDIT_RESET, v, env);
   engine.action(state, EW.EDIT_CLOSE, v, env);
 }
 
@@ -2564,7 +2568,9 @@ const rolledOut = (state, values, env, most = 80) => {
   const GR = require(path.join(OUT, 'cyclical/grains.js'));
   const TAN = Math.tan((18 * Math.PI) / 180);
   const heartOf = (kind, seed) => (kind === 'dwarf' ? null : { r: LAY.heartRadius(kind, seed), suns: 1e6 });
-  const built = (kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
+  const SKEL = require(path.join(OUT, 'cyclical/skeleton.js'));
+  const SEATS = require(path.join(OUT, 'cyclical/seats.js'));
+  const built =(kind, seed) => ST_STRUCT.buildGalaxy(seed, { kind, heart: heartOf(kind, seed) });
   const digest = (g) => crypto.createHash('sha1').update(Buffer.from(g.x.buffer)).update(Buffer.from(g.y.buffer)).update(Buffer.from(g.z.buffer)).update(g.heat).update(g.rank).update(g.light).digest('hex');
   // The same seed, the same grains, to the bit; another seed, others.
   ok(digest(built('spiral', 77).portrait.grains) === digest(built('spiral', 77).portrait.grains), 'V1: the same seed makes the same grains, to the bit');
@@ -2645,7 +2651,11 @@ const rolledOut = (state, values, env, most = 80) => {
       const b = built(kind, seed);
       // (A spiral's suns follow its field, LIVING SKY part 5: the radius it grows to depends on it.)
       const field = kind === 'spiral' ? require(path.join(OUT, 'cyclical/field.js')).fieldFor('spiral', seed, LAY.RADIUS.spiral, 'young') : undefined;
-      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR: b.structure.heart === null ? undefined : b.structure.heart.r, field });
+      // (GALAXY MEANING M2: built on its skeleton's seats, as structure.ts lays it; without them 26 of the 150 radii differ.)
+      const heartR = b.structure.heart === null ? undefined : b.structure.heart.r;
+      const skeleton = SKEL.skeletonOf(kind, seed, LAY.RADIUS[kind], kind === 'dwarf' ? 0 : (heartR ?? LAY.heartRadius(kind, seed)));
+      const seated = { skeleton, places: SEATS.seatPlaces(skeleton, Math.min(input.length, LAY.COUNTS[kind])) };
+      const lay = LAY.layoutGalaxy(kind, seed, input, { heartR, field, seated });
       const end = ST_STRUCT.ovalOf(kind);
       const p = b.portrait;
       if (p.radius !== lay.radius || p.endCells !== end.cells || p.endFlat !== end.flat || !(p.endTilt >= 0 && p.endTilt < Math.PI) || b.structure.portrait !== p) same = false;
