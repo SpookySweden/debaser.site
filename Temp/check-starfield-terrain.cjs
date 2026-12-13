@@ -868,13 +868,14 @@ function claims(L) {
     return [cs * rx + ss * fz, ry, -ss * rx + cs * fz];
   };
   const seaInk = (w) => {
-    // Each drawn colour back to sea or land (a colour two kinds share is left out).
-    const colours = T.paletteOf(w, palette, inks);
+    // Each drawn colour back to sea or land (a colour two kinds share is left out). The colours as the globe draws them: with
+    // the hue rule (TERRAIN P4), a hued world's land from the palette's second half (biome + BIOMES).
+    const colours = (T.huedPaletteOf ?? T.paletteOf)(w, palette, inks);
     const kind = new Map();
-    for (let b = 0; b < T.BIOMES; b += 1) {
+    for (let b = 0; b < colours.length / T.TONES; b += 1) {
       for (let t = 0; t < T.TONES; t += 1) {
         const c = colours[b * T.TONES + t];
-        const k = T.isSea(b) ? 1 : 0;
+        const k = T.isSea(b % T.BIOMES) ? 1 : 0;
         kind.set(c, kind.has(c) && kind.get(c) !== k ? -1 : k);
       }
     }
@@ -1110,9 +1111,10 @@ function claims(L) {
     let least = Infinity;
     for (const w of worldsOf(['airless'], 2)) {
       const ink = { world: palette.mint, sun: palette['light-blue'] };
-      const colours = T.paletteOf(w, palette, ink);
+      const colours = (T.huedPaletteOf ?? T.paletteOf)(w, palette, ink);
       const high = new Set();
-      for (let t = 0; t < T.TONES; t += 1) high.add(colours[T.BIOME.REGOLITH * T.TONES + t]);
+      // (Its hued half too, as the globe draws a hued world: TERRAIN P4.)
+      for (let t = 0; t < T.TONES; t += 1) for (const b of [T.BIOME.REGOLITH, T.BIOME.REGOLITH + T.BIOMES]) if (b * T.TONES < colours.length) high.add(colours[b * T.TONES + t]);
       const ts = T.makeTerrainState();
       const v = view({ cx: SIZE / 2, cy: SIZE / 2, r: R, lx: 0.55, ly: -0.25, lz: -0.8, colour: ink.world, sun: ink.sun });
       const pixels = new Uint32Array(SIZE * SIZE);

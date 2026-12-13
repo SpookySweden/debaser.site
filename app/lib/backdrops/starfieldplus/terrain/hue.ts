@@ -17,7 +17,7 @@
  * Temp/terrain-q/tune5c.cjs, strip4.cjs).
  */
 import { hash32 } from './noise';
-import type { World } from './planet';
+import type { HueWorld } from './planet';
 
 export type HueLook = 'fully' | 'graded' | 'not';
 export type Hue = {
@@ -53,7 +53,7 @@ export const sunTintOf = (heat: number): number => (heat < 0.3 ? (0.3 - heat) / 
  * STARFIELDPLUS makes it"); until then its system's own, from the system's part of its key: every world of one system
  * the same age, 0.05 young to 0.85 (short of spent, which freezes a world).
  */
-export function hueAge(w: Pick<World, 'key' | 'age'>): number {
+export function hueAge(w: Pick<HueWorld, 'key' | 'age'>): number {
   if (w.age !== 0.5) return w.age;
   const at = /^(.*:s\d+)/.exec(w.key);
   const id = at === null ? w.key : at[1];
@@ -64,7 +64,7 @@ export function hueAge(w: Pick<World, 'key' | 'age'>): number {
 
 const CACHE = new WeakMap<object, Hue>();
 
-export function hueOf(w: World): Hue {
+export function hueOf(w: HueWorld): Hue {
   const got = CACHE.get(w);
   if (got !== undefined) return got;
   const thick = w.thick ?? 0;
@@ -131,16 +131,24 @@ const apart = (x: number, y: number): number => {
 };
 /** How far apart the inks must sit from the sea's hue, so a hued land never reads as more sea. */
 export const FROM_SEA = 60;
+/**
+ * And how far at most, for a FULLY hued world's land beside its sea (TRUE COLOUR, Temp/check-cyclical-true-colour.cjs): its
+ * dot from afar is its sea and land blended, and must stay within 48 degrees of the side it turns to us, all sea or all land;
+ * land further than this from its sea turned the dot of a blue world with yellow-green land to green on its land side (140
+ * degrees). A graded world's land is only part hued, and the further its ink the greyer the blend: it keeps the whole range.
+ */
+export const TO_SEA = 90;
 
 /**
  * A graded world's ink for its hued half: from `soft` (its sun's or its own colour, when far enough from its sea) at loud 0
- * to the dye furthest from the sea at loud 1, always at least FROM_SEA degrees from the sea's hue.
+ * to the dye furthest from the sea at loud 1, always FROM_SEA to `most` degrees from the sea's hue.
  */
-export function contrastInk(sea: number, softs: readonly number[], dyes: readonly number[], loud: number): number {
+export function contrastInk(sea: number, softs: readonly number[], dyes: readonly number[], loud: number, most = 180): number {
   const seaH = hsv(sea)[0];
   const ok = (c: number) => {
     const [h, s] = hsv(c);
-    return s >= 0.35 && apart(h, seaH) >= FROM_SEA;
+    const off = apart(h, seaH);
+    return s >= 0.35 && off >= FROM_SEA && off <= most;
   };
   const list: number[] = [];
   for (const c of softs) if (ok(c) && !list.includes(c)) list.push(c);

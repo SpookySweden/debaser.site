@@ -148,13 +148,8 @@ export function makeWorld(
   }
 }
 
-/** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
-export function* worldSteps(
-  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
-  sun: Pick<Sun, 'heat'>,
-  galaxySeed = UNIVERSE_SEED,
-  age = 0.5,
-): Generator<undefined, World> {
+/** A world's first numbers (its seed, kind, water and air), from its body and sun: `worldSteps` goes on from here. */
+function firstDraws(body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance'>, sun: Pick<Sun, 'heat'>, galaxySeed: number) {
   let idHash = 0;
   for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
   const seed = hash32(galaxySeed, idHash, 0x7e44a1);
@@ -164,6 +159,29 @@ export function* worldSteps(
   const [least, more] = WATER[kind];
   const water = least + more * random();
   const thick = Math.min(1, body.air / AIR_FULL);
+  return { seed, random, light, kind, water, thick };
+}
+
+/** What the hue rule (hue.ts) and its palette read of a world, without making it (TRUE COLOUR: the colour it is from afar). */
+export type HueWorld = Pick<World, 'key' | 'seed' | 'kind' | 'thick' | 'water' | 'hasSea' | 'age' | 'sunHeat' | 'locked'>;
+export function hueWorldOf(
+  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
+): HueWorld {
+  const { seed, kind, water, thick } = firstDraws(body, sun, galaxySeed);
+  return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
+}
+
+/** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
+export function* worldSteps(
+  body: Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>,
+  sun: Pick<Sun, 'heat'>,
+  galaxySeed = UNIVERSE_SEED,
+  age = 0.5,
+): Generator<undefined, World> {
+  const { seed, random, light, kind, water, thick } = firstDraws(body, sun, galaxySeed);
   const young = 1 - age;
 
   const plateCount = PLATES_LEAST + Math.floor(random() * PLATES_MORE);
