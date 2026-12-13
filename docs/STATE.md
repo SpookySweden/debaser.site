@@ -440,8 +440,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   367 cells; flights keep their time) (C). Check: `check-omega-scale-retained` (the walk in and out, then three flights to
   planets of other systems). KNOWN, printed: a flight's first frame, started from the check as EDIT's FOLLOW does, turns to its
   body at once (up to 66 degrees).
-  RED since a main merge on 12-12 (not from STARFIELD's commits: b373af5b's sim.ts gives the same): the flight to system 83
-  turns the facing 99.7 degrees at its frame 26; STARFIELD fixes it with M1.
+  M1's first fix (STARFIELD, 90b91246 live 2026-12-13 in c8d65de1): in OMEGA a flight's view turns at most 6 degrees a frame
+  (it turned 89 to 97 degrees in a frame passing the planet flown to close by, sideways) and eases on after arrival till caught
+  up; the path and the flight's time are as they were. The check now flies the 15 nearest systems with planets (the old code: 5
+  breaks; the fix: none of turning). STILL RED until C8 part 1 is back: those flights pass suns and planets of the unlit galaxy
+  close by and they grow 1.3 to 2x a frame (21 breaks); C8 draws none in a galaxy with no light, and with it the check is green.
+  M3 `made` (STARFIELD, af7556b1 live in c8d65de1): bodies.ts keeps a re-dealt or swapped system's worlds' spin, metal, pattern
+  and turn when CYCLICAL's sorts set Planet.made, StarSystem.made and .from (unset: every body as before). Check: check-omega-made.
+  C8 part 1 (the unlit galaxy drawn without suns or planets, 5-cell clumps, the giant hole at the heart's size) waits on
+  CYCLICAL's fix for HOME's dot (homeDotOf takes the dot one patch west of HOME, so HOME can be laid unlit and starless).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
