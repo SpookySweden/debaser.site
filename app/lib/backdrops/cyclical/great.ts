@@ -33,9 +33,14 @@ export const GREAT = {
   reach: 1,
   /** A meeting holds while the pair stays within this many reaches (in at 1, out beyond 1.5: an edge wobble is not two). */
   outAt: 1.5,
-  /** Which meetings the hour shows (Luke 2026-12-13, "show me" the rules; working default 18.6): a share of 0.1 by lot, and
-   *  every B. A fraction under 1 is a share; 1 or more a count a cycle. */
-  keep: 0.1 as KeepPolicy,
+  /** Which meetings get the full show (Luke 2026-12-13, to the T1 sheet: "Big and gassy, thinned (Recommended)"): 'gassy' is
+   *  18.5's rule (the lighter at least a spiral, one of the two lit under `gas`; every B), thinned by `thin`. The others:
+   *  'all'; 'early'; a fraction under 1, a share by lot (every B kept); 1 or more, a count a cycle. */
+  keep: 'gassy' as KeepPolicy,
+  /** "Still has gas": the younger of the two lit for under this (shares of the cycle: ten minutes). */
+  gas: 10 / 60,
+  /** The one seeded share that thins the gassy ones (every B stays), so about 40 at most run at once (Temp/cyclical/gl2/thin-share.cjs). */
+  thin: 0.5,
   /** Steps a cycle (four a minute); the span searched, from THE SPREAD's end to POINT B. */
   steps: 240,
   from: 0.08,
@@ -51,7 +56,7 @@ export const GREAT = {
   lateWeight: 0.1,
 };
 
-export type KeepPolicy = 'all' | 'early' | number;
+export type KeepPolicy = 'all' | 'early' | 'gassy' | number;
 export type Tally = 'A' | 'B' | 'C';
 
 export type Meeting = {
@@ -66,6 +71,9 @@ export type Meeting = {
   tally: Tally;
   place: PlaceId;
   major: boolean;
+  /** The lighter's kind (0 dwarf, 1 spiral, 2 giant), and how long the younger had been lit when they met (shares of the cycle). */
+  lighter: number;
+  youngest: number;
 };
 
 /** What the finder saw, beside the meetings: pairs that left reach with both live, pairs that could not fit. */
@@ -74,7 +82,7 @@ export type Meetings = { meetings: readonly Meeting[]; flybys: number; unfit: nu
 const near = (d: number, span: number): number => (d > span / 2 ? d - span : d < -span / 2 ? d + span : d);
 const WEIGHT = [SURROUND.weights.dwarf, SURROUND.weights.spiral, SURROUND.weights.giant];
 
-type Open = { i: number; j: number; start: number; tally: Tally; place: number; major: boolean };
+type Open = { i: number; j: number; start: number; tally: Tally; place: number; major: boolean; lighter: number; youngest: number };
 
 const CACHE = new WeakMap<Float64Array, Map<number, Meetings>>();
 
@@ -152,7 +160,7 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     const len = lenAt(m.start);
     // The lighter (by pull; the second on a tie) has merged into the other: it meets nobody again.
     merged[WEIGHT[places.kind[m.i]] < WEIGHT[places.kind[m.j]] ? m.i : m.j] = 1;
-    done.push({ i: m.i, j: m.j, start: m.start, end: m.start + len, len, tally: m.tally, place: PLACE_IDS[m.place], major: m.major });
+    done.push({ i: m.i, j: m.j, start: m.start, end: m.start + len, len, tally: m.tally, place: PLACE_IDS[m.place], major: m.major, lighter: m.lighter, youngest: m.youngest });
   };
 
   for (let s = first; s <= last; s += 1) {
@@ -315,6 +323,8 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
           tally,
           place: Math.max(places.place[a], places.place[b]),
           major: Math.min(WEIGHT[ka], WEIGHT[kb]) / Math.max(WEIGHT[ka], WEIGHT[kb]) >= 1 / 3,
+          lighter: Math.min(ka, kb),
+          youngest: f - Math.max(rails.ignite[a], rails.ignite[b]),
         });
       }
     }
@@ -357,6 +367,10 @@ function isIn(start: Int32Array, list: Int32Array, a: number, b: number): boolea
 export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.keep): readonly Meeting[] {
   if (policy === 'all') return meetings;
   const luck = (m: Meeting): number => hash(m.i, m.j, Math.round(m.start * 1e6), 71) / 4294967296;
+  if (policy === 'gassy') {
+    const gassy = (m: Meeting): boolean => m.tally === 'A' && m.lighter >= 1 && m.youngest < GREAT.gas;
+    return meetings.filter((m) => m.tally === 'B' || (gassy(m) && luck(m) < GREAT.thin));
+  }
   if (policy === 'early') {
     const weight = (f: number): number =>
       f <= GREAT.fallFrom ? 1 : 1 + (GREAT.lateWeight - 1) * Math.min(1, (f - GREAT.fallFrom) / (GREAT.until - GREAT.fallFrom));

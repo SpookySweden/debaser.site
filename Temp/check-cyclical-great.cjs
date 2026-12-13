@@ -183,7 +183,14 @@ for (const n of [7, 54, 101]) {
 {
   const list = G.meetingsOf(cycleOf(54));
   assert.equal(G.keptOf(list, 'all'), list, "'all' is the list");
-  assert.equal(G.GREAT.keep, 0.1, 'the default is a share of 0.1 by lot (18.6, until Luke picks a rule)');
+  assert.equal(G.GREAT.keep, 'gassy', 'the default is big and gassy, thinned (Luke, T1)');
+  // Big and gassy: every B, and only A meetings whose lighter is at least a spiral and whose younger was lit under GREAT.gas, thinned.
+  const gassyKept = G.keptOf(list, 'gassy');
+  for (const m of gassyKept) assert.ok(m.tally === 'B' || (m.tally === 'A' && m.lighter >= 1 && m.youngest < G.GREAT.gas), 'gassy keeps only B and big young A');
+  assert.ok(list.filter((m) => m.tally === 'B').every((m) => gassyKept.includes(m)), 'gassy keeps every B');
+  const able = list.filter((m) => m.tally === 'A' && m.lighter >= 1 && m.youngest < G.GREAT.gas).length;
+  const thinned = gassyKept.filter((m) => m.tally === 'A').length;
+  assert.ok(Math.abs(thinned - able * G.GREAT.thin) < 0.25 * able * G.GREAT.thin + 3, `gassy thins by GREAT.thin (${thinned} of ${able})`);
   // A share keeps every B and about that share of the rest, each by its own lot (the same every time).
   const shared = G.keptOf(list, 0.1);
   assert.ok(list.filter((m) => m.tally === 'B').every((m) => shared.includes(m)), 'a share keeps every B');
