@@ -21,6 +21,8 @@ for spelled-out bulk edits).
 | Heavy multi-file build, long loops, architecture | business API worker | `claude-api -p "<task>" --write --max-budget-usd 5 < NUL` in a worktree; or the capped, ledgered lane: `node scripts/host/claude-api-lane.cjs --worktree <path> --brief <file>` |
 | Heavy checks (`verify`, `checks`, shots) | heavy-step | `node "<coordinator folder>\heavy-step.cjs" <GROUP> -- <command>` (`docs/sessions.md`, "The heavy-step turn"); gaming PC first, SERVER next |
 
+`npm run ask` needs a job word first and `question` sees no code: use `npm run ask -- explain <file> "question"` (tested from this lane; logs to the ledger, local gemma4:12b answered in 15 s).
+
 Rules for workers: run them from a linked worktree on their own branch (never `main`); `--yolo` is refused anywhere else.
 `< NUL` (cmd) or `< /dev/null` (bash) stops `-p` waiting 3 s for stdin. Read a worker's answer as evidence, not proof:
 check the diff before committing. Never put `.env*`, keys or database rows in a prompt sent off the machine.
