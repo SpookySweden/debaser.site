@@ -10,7 +10,7 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../settings/sett
  * too"; it was LIST). A reader's own choice still wins, signed in from their account (settings-bus.ts). No database here.
  */
 
-export type MediaView = 'list' | 'grid' | 'large' | 'compact';
+export type MediaView = 'list' | 'grid' | 'large' | 'compact' | 'editorial' | 'dense';
 
 /** The choices, in order. `preview` is a tiny picture made of text characters (never drawn art), read as decoration. */
 export const MEDIA_VIEWS: readonly { value: MediaView; label: string; line: string; preview: readonly string[] }[] = [
@@ -18,11 +18,13 @@ export const MEDIA_VIEWS: readonly { value: MediaView; label: string; line: stri
   { value: 'grid', label: 'GRID', line: 'BIG PICTURES IN ROWS, LIKE YOUTUBE', preview: ['▣ ▣ ▣ ▣', '═ ═ ═ ═'] },
   { value: 'large', label: 'LARGE', line: 'ONE BIG CARD AT A TIME, EASY TO READ', preview: ['█▣ ════', '██ ════'] },
   { value: 'compact', label: 'COMPACT', line: 'TITLES ONLY, FOR SCANNING FAST', preview: ['▪ ─────', '▪ ─────'] },
+  { value: 'editorial', label: 'EDITORIAL', line: 'ONE FEATURED RESULT BIG, THE NEXT ONES BESIDE IT', preview: ['██ ▪ ──', '██ ▪ ──'] },
+  { value: 'dense', label: 'DENSE', line: 'ONE CATALOGUE LINE EACH: TITLE, SOURCE, KIND, DATE, TAGS', preview: ['─ ─ ─ ─ ─', '─ ─ ─ ─ ─'] },
 ];
 
 const KEY = 'debaser.media.view.v1';
 /** What a reader who never chose sees (MEDIADETAILS, 2026-11-20). */
-const DEFAULT_VIEW: MediaView = 'grid';
+export const DEFAULT_VIEW: MediaView = 'grid';
 const listeners = new Set<() => void>();
 
 function read(): MediaView {
@@ -80,5 +82,26 @@ export function viewLabel(view: MediaView): string {
  * too narrow for its keys (`.media-grid` in app/globals.css; MEDIACARD, 2026-11-17); the rest stack.
  */
 export function viewListClass(view: MediaView): string {
-  return view === 'grid' ? 'media-grid' : '';
+  return view === 'grid' ? 'media-grid' : view === 'editorial' ? 'media-editorial' : '';
+}
+
+/**
+ * How a row draws itself in a view (MEDIA redesign phase 1): EDITORIAL's rows are LIST rows (the featured one is made big by
+ * `.media-editorial` in app/globals.css), and DENSE's are COMPACT-sized lines drawn by their own body. The rest are themselves.
+ */
+export function layoutView(view: MediaView): 'list' | 'grid' | 'large' | 'compact' {
+  return view === 'editorial' ? 'list' : view === 'dense' ? 'compact' : view;
+}
+
+/** A `view=` from an address, or null: a value that is not one of the views is ignored, never an error. */
+export function viewFromParam(value: string | null | undefined): MediaView | null {
+  return MEDIA_VIEWS.find((view) => view.value === value)?.value ?? null;
+}
+
+/** An address (`?q=...` or a bare path with a query) with `view=` set to the view, the rest of it untouched. */
+export function addressWithView(address: string, view: MediaView): string {
+  const [path, query = ''] = address.split('?');
+  const params = new URLSearchParams(query);
+  params.set('view', view);
+  return `${path}?${params.toString()}`;
 }

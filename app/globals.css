@@ -2063,6 +2063,55 @@ img {
   grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--spacing) * 39), calc((100% - var(--spacing) * 9) / 4)), 1fr));
 }
 
+/* MEDIA's EDITORIAL view (MEDIA redesign phase 1): the first result of the list as the featured one, a 16:9 picture over its
+   words on the left, the next six as ordinary LIST rows beside it, and the rest in full-width rows below. Only the order the
+   results already have; nothing is asked for. Phone width: one column, the featured one first. */
+.media-editorial {
+  display: grid;
+  align-items: start;
+  column-gap: calc(var(--spacing) * 6);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.media-editorial > li:first-child {
+  grid-column: 1;
+  grid-row: 1 / span 6;
+}
+
+.media-editorial > li:nth-child(n + 2):nth-child(-n + 7) {
+  grid-column: 2;
+}
+
+.media-editorial > li:nth-child(n + 8) {
+  grid-column: 1 / -1;
+}
+
+.media-editorial > li:first-child > div:first-child {
+  flex-direction: column;
+}
+
+.media-editorial > li:first-child [data-card-thumb] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.media-editorial > li:first-child [data-card-title] {
+  font-size: var(--text-title);
+}
+
+@media (max-width: 639px) {
+  .media-editorial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .media-editorial > li:first-child,
+  .media-editorial > li:nth-child(n + 2) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
 /* A GRID card on its row's lines (MEDIADETAILS, Luke 2026-11-20: "make all the "play queue" interactable buttons align across
    each row on grid view"): seven lines, shared by every card in the row (picture, title, creator, facts, keys, what the arrow
    opens, the player), so each part stands at one height across the row (GRID_SLOTS in WebStream.tsx puts each on its line).
