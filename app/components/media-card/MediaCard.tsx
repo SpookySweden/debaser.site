@@ -3,10 +3,12 @@
 import type { WebStreamItem } from '../../lib/web/dedupe';
 import type { FeedLane } from '../../lib/web/feed-rank';
 import type { ExtraHosts } from '../../lib/web/row-addresses';
-import { CardDetails, CardFacts, CardKeys, CardMore, CardPlayers, CardThumb, CardTitle } from './card-sections';
+import { CardDetails, CardPlayers } from './card-sections';
+import DenseLine from './DenseLine';
+import { BODIES } from './kind-bodies';
 import MediaCardFrame from './MediaCardFrame';
 import { useMediaRow } from './use-media-row';
-import type { FeedWhy } from './card-parts';
+import { cardKind, type FeedWhy } from './card-parts';
 
 /**
  * `found`: a result of a search everywhere or a pasted link, not (yet) in the stream. Opening one (PLAY,
@@ -34,20 +36,14 @@ export function WebRow({
   const m = { ...useMediaRow(item, extraHosts, found, feedWhy), feedLane };
   // No YouTube Shorts anywhere in MEDIA (shorts-client.ts; Luke, 2026-11-14): a marked Short never draws.
   if (m.hiddenShort) return null;
+  // DENSE draws a catalogue line of its own; every other view is the shared frame around the kind's body.
+  if (m.shown === 'dense') return <DenseLine m={m} />;
+  const { picture, body } = BODIES[cardKind(item)]({ m, onCreator });
   return (
     <MediaCardFrame
       m={m}
-      picture={<CardThumb m={m} />}
-      body={
-        <>
-          <CardTitle m={m} onCreator={onCreator} />
-          <div className={m.full && m.view !== 'grid' ? 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' : 'contents'}>
-            <CardFacts m={m} />
-            <CardKeys m={m} />
-          </div>
-          <CardMore m={m} />
-        </>
-      }
+      picture={picture}
+      body={body}
       foot={
         <>
           <CardPlayers m={m} />

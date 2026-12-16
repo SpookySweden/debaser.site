@@ -19,7 +19,7 @@ import { useQueueHalf } from '../QueueHalf';
 import SplitKey from '../SplitKey';
 import { isReadable } from '../../lib/books/types';
 import { PLATFORM_LABELS } from '../../lib/web/types';
-import { useMediaView } from '../../lib/web/media-view';
+import { layoutView, useMediaView } from '../../lib/web/media-view';
 import { contentLanguage } from '../../lib/web/language';
 import { isBarAudioPlatform, parseWebAudioSrc, playsInBar, webAudioFilePath, webTrackId } from '../../lib/web/web-audio';
 import { loadWebItem } from '../../lib/web/web-track-lookup';
@@ -138,7 +138,9 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const thumb = thumbFailed ? null : addresses.thumb;
   const inBar = playsInBar(item);
   const date = item.publishedAt.slice(0, 10);
-  const view = useMediaView();
+  // EDITORIAL's rows are LIST rows and DENSE's COMPACT ones (layoutView); `shown` is the view the reader chose.
+  const shown = useMediaView();
+  const view = layoutView(shown);
   /** COMPACT shows the title and the main keys only. */
   const full = view !== 'compact';
   // An Archive item with two or more videos is a series (SPEC-stream-series.md): marked here, ticked in a room's queue.
@@ -269,7 +271,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   // catalogue and YOUR YOUTUBE. A marked Short never draws; one YouTube confirms goes; an unsure one (and music) stays.
   const hiddenShort = useHiddenShort(item);
   return {
-    item, found, feedWhy, view, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
+    item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
     setThumbFailed, hiddenShort, barItem,

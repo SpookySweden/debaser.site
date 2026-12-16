@@ -8,7 +8,8 @@ import type { Person } from '../../lib/web/feed-rank';
 import { openLinkSite } from '../../lib/web/brief/feeds';
 import { rowAddresses } from '../../lib/web/row-addresses';
 import { PLATFORM_LABELS, type WebItem } from '../../lib/web/types';
-import type { MediaView } from '../../lib/web/media-view';
+import type { layoutView } from '../../lib/web/media-view';
+import { formatMediaTime } from '../../lib/watch/rules';
 import { explain, NOTE } from '../../lib/ui/explain';
 
 /* The parts every card shares (MEDIA redesign phase 1): the class maps that lay a row out per view, the labels, and the small
@@ -46,20 +47,23 @@ export const GRID_SLOTS = {
  */
 export const DATE_INK = 'text-ink-quiet/75';
 
-export const ROW_LAYOUT: Record<MediaView, string> = {
+/** The four layouts a row draws itself in (EDITORIAL's rows are LIST rows, DENSE's COMPACT ones: layoutView). */
+export type LayoutView = ReturnType<typeof layoutView>;
+
+export const ROW_LAYOUT: Record<LayoutView, string> = {
   list: 'flex items-start gap-2',
   // GRID's card lays itself out on its row's lines (GRID_SLOTS), so this wrapper steps aside.
   grid: 'contents',
   large: 'flex items-start gap-3 max-sm:flex-col',
   compact: 'flex items-center gap-2',
 };
-export const THUMB_BOX: Record<MediaView, string> = {
+const THUMB_BOX: Record<LayoutView, string> = {
   list: 'h-18 w-24',
   grid: 'aspect-video w-full',
   large: 'aspect-video w-80 max-sm:w-full',
   compact: 'h-9 w-12',
 };
-export const TITLE_CLASS: Record<MediaView, string> = {
+export const TITLE_CLASS: Record<LayoutView, string> = {
   list: 'text-sm',
   grid: 'text-sm line-clamp-2',
   large: 'text-title',
@@ -153,4 +157,33 @@ export function AlsoOn({ item, id, open }: { item: WebStreamItem; id: string; op
 /** GRID's dot between the facts: the face's own middle dot, which sits centred in its letter's width, with no more room round it. */
 export function TightDot() {
   return <span aria-hidden="true">·</span>;
+}
+
+/** What a card is, for its shape: a publication, a recording, a preview, a document or a picture (MEDIA redesign phase 1). */
+export type CardKind = 'book' | 'audio' | 'video' | 'article' | 'image';
+
+const BOOK_PLATFORMS: readonly WebItem['platform'][] = ['books', 'ipfs', 'standard_ebooks', 'anna'];
+
+/** The card's kind from what the item really is: its platform and kind, nothing guessed. */
+export function cardKind(item: WebItem): CardKind {
+  if (item.book !== undefined || BOOK_PLATFORMS.includes(item.platform) || (item.platform === 'internet_archive' && item.kind === 'text')) return 'book';
+  if (item.kind === 'audio') return 'audio';
+  if (item.kind === 'image') return 'image';
+  if (item.kind === 'video' || item.media !== undefined) return 'video';
+  return 'article';
+}
+
+/** The picture's box, by view and by kind: a cover is tall, a recording's art square, a preview 16:9, a picture its own 4:3 shown whole. */
+export function thumbBox(view: LayoutView, kind: CardKind): string {
+  if (view === 'compact') return THUMB_BOX.compact;
+  const wide = view === 'large' ? 'aspect-video w-80 max-sm:w-full' : THUMB_BOX[view];
+  if (kind === 'book') return view === 'grid' ? 'aspect-2/3 w-1/2' : view === 'large' ? 'aspect-2/3 w-48' : 'h-24 w-16';
+  if (kind === 'audio') return view === 'grid' ? 'aspect-square w-3/5' : view === 'large' ? 'aspect-square w-56' : 'h-18 w-18';
+  if (kind === 'image') return view === 'grid' ? 'aspect-4/3 w-full' : view === 'large' ? 'aspect-4/3 w-80 max-sm:w-full' : THUMB_BOX[view];
+  return wide;
+}
+
+/** A length in words the facts line can carry: absent for a live, a picture or a row with none. */
+export function lengthOf(item: WebItem): string | null {
+  return item.live || item.durationSeconds === undefined || !(item.durationSeconds > 0) ? null : formatMediaTime(item.durationSeconds);
 }

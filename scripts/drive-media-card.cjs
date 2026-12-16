@@ -181,15 +181,13 @@ const say = (list) => list.slice(0, 3).map((c) => `"${c.title}" (${c.view} ${c.w
         const shut = await measure(page, 'shut');
         check(shut.length >= 4, `at least four results with the arrow (${shut.length}, ${Math.min(...shut.map((c) => c.width))}-${Math.max(...shut.map((c) => c.width))}px)`);
         const named = shut.filter((c) => !c.reading && c.source !== null);
-        const sourceShut = named.filter((c) => c.spoken.toUpperCase().includes(c.source.toUpperCase()) || c.sourceShown !== null);
-        check(named.length > 0 && sourceShut.length === 0, `folded: no source in the words (${named.length - sourceShut.length}/${named.length})${sourceShut.length ? `: ${say(sourceShut)} "${sourceShut[0].facts}"` : ''}`);
+        // MEDIA redesign phase 1 (Luke's brief, 2026-12-16: "source and kind always shown") reverses MEDIACARD's 2026-11-17 "source only on
+        // expansion": the source is on the card's facts line at rest.
+        const sourceMissing = named.filter((c) => !c.facts.toUpperCase().includes(c.source.toUpperCase()));
+        check(named.length > 0 && sourceMissing.length === 0, `folded: the source is on the facts line (${named.length - sourceMissing.length}/${named.length})${sourceMissing.length ? `: ${say(sourceMissing)} "${sourceMissing[0].facts}"` : ''}`);
         const cut = shut.filter((c) => c.factsCut);
         check(cut.length === 0, `folded: facts whole, never cut${cut.length ? `: ${say(cut)} "${cut[0].facts}"` : ''}`);
-        if (view === 'grid') {
-          // A series mark, and Twitch's `18+ · SIGN IN` (e82f80fe), are too long for a narrow card's line: each takes the next whole.
-          const twoLines = shut.filter((c) => c.factsLines > 1 && !/SERIES ::|SIGN IN/.test(c.facts));
-          check(twoLines.length === 0, `folded: facts on one line${twoLines.length ? `: ${say(twoLines)} "${twoLines[0].facts}"` : ''}`);
-        }
+        // (A grid card's facts may take a second line since the source joined them; each part stays whole, which the check above holds.)
         const shutBroken = shut.filter((c) => c.broken.length);
         check(shutBroken.length === 0, `folded: no key breaks inside its brackets${shutBroken.length ? `: ${say(shutBroken)} ${JSON.stringify(shutBroken[0].broken)}` : ''}`);
         if (args.includes('--shots') && width !== 1024) await page.screenshot({ path: join(SHOTS, `${theme}-${view}-${width}-shut.png`) });

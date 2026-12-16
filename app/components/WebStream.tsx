@@ -62,7 +62,7 @@ const KIND_WORDS: Record<string, string> = {
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterRow, FOLD_KEY } from './WebFilterFold';
 import { useAuth } from './AuthProvider';
-import { useMediaView, viewLabel, viewListClass } from '../lib/web/media-view';
+import { addressWithView, DEFAULT_VIEW, layoutView, setMediaView, useMediaView, viewFromParam, viewLabel, viewListClass } from '../lib/web/media-view';
 import { forgetMedia, keepMedia, keptFor } from '../lib/web/media-keep';
 import { pageAddress } from '../lib/web/media-window';
 import WebViewKey from './WebViewKey';
@@ -92,7 +92,7 @@ import StreamArtShelf from './StreamArtShelf';
 import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
 import { WebRow } from './media-card/MediaCard';
-import { CREATOR_ONE_LINE, GRID_SLOTS, ROW_LAYOUT, rowTitleId, THUMB_BOX, TITLE_CLASS, TightDot, type FeedWhy } from './media-card/card-parts';
+import { CREATOR_ONE_LINE, GRID_SLOTS, ROW_LAYOUT, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type FeedWhy } from './media-card/card-parts';
 
 // The row and its DETAILS window live in ./media-card/ now; the other pages still reach them from here.
 export { WebRow };
@@ -254,6 +254,23 @@ function pickSortOf(filters: Parameters<typeof sortOf>[0]): 'best' | 'newest' | 
 export default function WebStream() {
   const params = useSearchParams();
   const router = useRouter();
+  // `view=` in the address (MEDIA redesign phase 1): a link opens in that view (an unknown value is ignored), and the view in use is
+  // written back beside the search, so the address says how the page looks. Plain /media stays plain while the view is the default.
+  const chosenView = useMediaView();
+  const askedView = useRef(viewFromParam(params.get('view')));
+  useEffect(() => {
+    const asked = askedView.current;
+    if (asked !== null) {
+      askedView.current = null;
+      if (asked !== chosenView) {
+        setMediaView(asked);
+        return;
+      }
+    }
+    const inAddress = new URLSearchParams(window.location.search);
+    if (inAddress.get('view') === chosenView || (!inAddress.has('view') && chosenView === DEFAULT_VIEW)) return;
+    window.history.replaceState(window.history.state, '', addressWithView(`${window.location.pathname}${window.location.search}`, chosenView));
+  }, [chosenView, params]);
   // M14 (Luke's list, 2026-11-14: "retains the way it was when you switch around tabs"): coming back to MEDIA at the address
   // it left, or at plain /media, shows what it showed, at once, with nothing asked (media-keep.ts). Read once, in the browser.
   const [restored] = useState(() => (typeof window === 'undefined' ? null : keptFor<KeptMedia>(params.toString())));
@@ -1173,7 +1190,8 @@ function keptFold(page: SeenPage, block: number, go: (href: string) => void): Fo
 
 /** One card from BROWSER, drawn on the feed's own lines (GRID_SLOTS) in every view, with keys like its neighbours'. */
 function FoldedCard({ card }: { card: FoldCard }) {
-  const view = useMediaView();
+  const shown = useMediaView();
+  const view = layoutView(shown);
   const full = view !== 'compact';
   const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
   const [pictureFailed, setPictureFailed] = useState(false);
@@ -1181,7 +1199,7 @@ function FoldedCard({ card }: { card: FoldCard }) {
   return (
     <li
       className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`}
-      data-view={view}
+      data-view={shown}
       data-feed-lane={card.lane}
       data-feed-block={card.block}
       data-feed-why={card.why}
@@ -1189,7 +1207,7 @@ function FoldedCard({ card }: { card: FoldCard }) {
       data-kept-card={card.lane === 'kept' ? '' : undefined}
     >
       <div className={ROW_LAYOUT[view]}>
-        <span className={`relative block ${THUMB_BOX[view]} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
+        <span className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
           {card.picture !== null && !pictureFailed ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={card.picture} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setPictureFailed(true)} className="block h-full w-full object-cover" />

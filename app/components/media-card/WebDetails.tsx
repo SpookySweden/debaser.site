@@ -45,6 +45,8 @@ export function WebDetails({
     { name: item.live ? 'NOW' : 'DATE', value: item.live ? '● LIVE' : date },
     ...(length === null ? [] : [{ name: 'LENGTH', value: length }]),
     { name: 'FROM', value: from.join(' · '), data: 'from' },
+    // Every tag the platform gave (a card shows the first few).
+    ...((item.tags ?? []).filter((tag) => tag.trim() !== '').length === 0 ? [] : [{ name: 'TAGS', value: (item.tags ?? []).filter((tag) => tag.trim() !== '').join(', ') }]),
   ];
   const faces = why?.people.filter((person) => !person.id.startsWith('anon:')).slice(0, 3) ?? [];
   // Escape shuts this window only: a row drawn inside another window (a letter's popout, LetterItemPopout.tsx) would otherwise

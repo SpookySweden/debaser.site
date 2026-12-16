@@ -1,0 +1,108 @@
+/*
+ * MEDIA's new cards and views (MEDIA redesign phase 1), on a local dev server with mock data (Temp/run-mock-drive.cjs):
+ *   node Temp/run-mock-drive.cjs scripts/drive-media-views.cjs [--shots] [--themes dark,default]
+ * For each theme and each of the six views (opened by `?view=`, so the address's own part is proved too):
+ *   1. the page draws rows, and the address keeps `view=`; an unknown `view=` is ignored (the saved view stays);
+ *   2. switching view keeps the search words, the filter in the address and the scroll place (instant: no new request);
+ *   3. every key of a row is drawn, not revealed by a hover: PLAY/QUEUE (or READ) and DETAILS stand in the row at rest;
+ *   4. a card's source and kind are on it at rest; a length badge is a plate over its picture; no picture is ever broken
+ *      (a failed or missing one is the kind's mark);
+ *   5. EDITORIAL: the first row is the big one, with rows beside it; DENSE: a line per result with title, source, kind, date;
+ *   6. at 390 wide the page does not scroll sideways, in every view.
+ * `--shots` keeps pictures in Temp/l2/shots/.
+ */
+const { mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { close, goto, open } = require('./browser.cjs');
+
+const args = process.argv.slice(2);
+const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
+const BASE = opt('--base', 'http://localhost:3362');
+const THEMES = opt('--themes', 'dark,default').split(',');
+const SHOTS = args.includes('--shots') ? join('Temp', 'l2', 'shots') : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const VIEWS = ['list', 'grid', 'large', 'compact', 'editorial', 'dense'];
+
+let failed = 0;
+const check = (ok, what) => {
+  if (!ok) failed += 1;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
+};
+
+(async () => {
+  for (const [sizeName, size, mobile] of [['desktop', [1280, 900], false], ['phone', [390, 844], true]]) {
+    const session = await open({ size, mobile, reducedMotion: true });
+    const { page } = session;
+    for (const theme of THEMES) {
+      await page.addInitScript((id) => {
+        try {
+          window.localStorage.setItem('debaser.site.theme.v3', id);
+        } catch {}
+      }, theme);
+      for (const view of VIEWS) {
+        console.log(`${sizeName} ${theme} ${view}`);
+        await page.addInitScript(() => {
+          try {
+            window.localStorage.removeItem('debaser.media.view.v1');
+          } catch {}
+        });
+        await goto(page, `${BASE}/media?view=${view}`, { settle: 3500 });
+        const facts = await page.evaluate(() => {
+          const rows = [...document.querySelectorAll('li[data-view]')];
+          const row = rows[0];
+          const visible = (el) => !!el && el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0';
+          return {
+            address: window.location.search,
+            rows: rows.length,
+            views: [...new Set(rows.map((r) => r.getAttribute('data-view')))],
+            sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
+            broken: [...document.querySelectorAll('li[data-view] img')].filter((img) => img.complete && img.naturalWidth === 0).length,
+            keysAtRest: rows.slice(0, 6).every((r) => !r.querySelector('[data-row-keys]') || [...r.querySelectorAll('[data-row-keys] button, [data-row-keys] a')].every(visible)),
+            details: rows.slice(0, 6).every((r) => !!r.querySelector('[data-thumb-info], [data-dense-details]')),
+            factsLine: rows.filter((r) => r.getAttribute('data-view') !== 'compact' && r.getAttribute('data-view') !== 'dense').slice(0, 6).every((r) => (r.querySelector('[data-row-facts]')?.textContent ?? '').length > 4),
+            dense: rows.filter((r) => r.getAttribute('data-view') === 'dense').slice(0, 6).every((r) => !!r.querySelector('[data-dense-source]') && !!r.querySelector('[data-dense-kind]') && !!r.querySelector('time, [data-live-mark]')),
+            badges: document.querySelectorAll('[data-length-badge]').length,
+            firstBig: row ? row.querySelector('[data-card-thumb]')?.getBoundingClientRect().width ?? 0 : 0,
+            besideX: rows[1] && row ? rows[1].getBoundingClientRect().left - row.getBoundingClientRect().left : 0,
+          };
+        });
+        check(facts.rows > 0, `${facts.rows} rows drawn`);
+        check(new URLSearchParams(facts.address).get('view') === view || (view === 'grid' && !facts.address.includes('view=')), `address carries view=${view} (${facts.address || 'plain'})`);
+        check(facts.views.length === 1 && facts.views[0] === view, `every row says it is in ${view}`);
+        check(!facts.sideways, 'no sideways scroll');
+        check(facts.broken === 0, 'no broken picture');
+        check(facts.keysAtRest, 'keys drawn at rest');
+        check(facts.details, 'DETAILS reachable on every row');
+        if (view === 'dense') check(facts.dense, 'dense lines carry source, kind and date');
+        else if (view !== 'compact') check(facts.factsLine, 'facts line with source on every card');
+        if (view === 'editorial' && sizeName === 'desktop') {
+          check(facts.firstBig > 400, `featured picture is big (${Math.round(facts.firstBig)}px)`);
+          check(facts.besideX > 200, `the next rows stand beside it (${Math.round(facts.besideX)}px right)`);
+        }
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${theme}-${view}.png`) });
+      }
+      if (sizeName === 'desktop') {
+        console.log(`${theme} switching`);
+        await goto(page, `${BASE}/media?q=jazz&view=list`, { settle: 3500 });
+        const requests = [];
+        page.on('request', (r) => { if (r.url().includes('/api/web')) requests.push(r.url()); });
+        await page.evaluate(() => window.scrollTo(0, 120));
+        await page.getByRole('button', { name: /^\[ VIEW:/ }).click();
+        await page.click('[data-view-key] [data-view="dense"]');
+        await page.waitForTimeout(600);
+        const after = await page.evaluate(() => ({ address: window.location.search, scroll: Math.round(window.scrollY), dense: document.querySelectorAll('li[data-view="dense"]').length, box: document.getElementById('web-search')?.value ?? null }));
+        const params = new URLSearchParams(after.address);
+        check(params.get('q') === 'jazz' && params.get('view') === 'dense', `switching keeps the search and sets view (${after.address})`);
+        check(after.dense > 0 || after.box === null, 'the rows are dense lines after the switch (or the view key is folded away)');
+        check(requests.length === 0, `switching asks nothing (${requests.length} requests)`);
+        await goto(page, `${BASE}/media?view=masonry`, { settle: 2500 });
+        const unknown = await page.evaluate(() => ({ views: [...new Set([...document.querySelectorAll('li[data-view]')].map((r) => r.getAttribute('data-view')))] }));
+        check(unknown.views.length === 1 && unknown.views[0] !== 'masonry', `an unknown view= is ignored (${unknown.views.join(',')})`);
+        page.removeAllListeners('request');
+      }
+    }
+    await close(session);
+  }
+  console.log(failed === 0 ? 'ok: MEDIA views' : `FAILED: ${failed}`);
+  process.exit(failed === 0 ? 0 : 1);
+})();

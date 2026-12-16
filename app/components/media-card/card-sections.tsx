@@ -21,7 +21,7 @@ import WebDownloadKey from '../WebDownloadKey';
 import { WebDiscussKey } from '../WebBridgeKeys';
 import { LetterPlaylistKey, MoreArrow, ThumbInfo } from '../WebRowKeys';
 import { startingEmbed } from '../../lib/web/row-addresses';
-import { AlsoOn, CREATOR_ONE_LINE, DATE_INK, embedReferrer, EMBED_SANDBOX, rowTitleId, THUMB_BOX, TITLE_CLASS, TightDot } from './card-parts';
+import { AlsoOn, CREATOR_ONE_LINE, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
 import { WebDetails } from './WebDetails';
 import type { FeedLane } from '../../lib/web/feed-rank';
 import type { useMediaRow } from './use-media-row';
@@ -29,11 +29,12 @@ import type { useMediaRow } from './use-media-row';
 export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane };
 
 /** The picture box: the picture or its fallback mark, the press-to-play cover and the `i` for DETAILS. */
-export function CardThumb({ m }: { m: RowModel }) {
+export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   // A fixed box, so a slow or missing picture never moves the row. DETAILS (`i`) sits in its top right corner, where OPEN's ↗ was (M8; MEDIADETAILS).
+  const length = m.view === 'compact' ? null : lengthOf(m.item);
   const { item, view, thumb, thumbPlay, infoKey, detailsOpen, setDetailsOpen, slot, setThumbFailed } = m;
   return (
-        <span className={`relative block ${THUMB_BOX[view]} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
+        <span data-card-thumb className={`relative block ${thumbBox(view, kind)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
           {/* A hotlinked third-party thumbnail: a plain <img> sends no referrer and costs no Vercel image
               optimisation, where next/image would proxy (and count) every one. Hence the one lint exception. */}
           {thumb ? (
@@ -47,7 +48,7 @@ export function CardThumb({ m }: { m: RowModel }) {
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setThumbFailed(true)}
-              className="block h-full w-full object-cover"
+              className={`block h-full w-full ${kind === 'image' ? 'object-contain' : 'object-cover'}`}
             />
           ) : (
             <MediaKindMark kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
@@ -67,22 +68,50 @@ export function CardThumb({ m }: { m: RowModel }) {
               data-thumb-play
             />
           ) : null}
+          {/* The length, on a plate of the paper's ink so it reads over any picture; never hidden behind a hover. */}
+          {length === null ? null : (
+            <span className="absolute bottom-0 right-0 bg-paper px-1 text-label font-strong text-ink" data-length-badge>
+              {length}
+            </span>
+          )}
           <ThumbInfo ref={infoKey} label={`Details of "${item.title}"`} open={detailsOpen} onPress={() => setDetailsOpen(true)} />
         </span>
   );
 }
 
 /** The title, the creator's key and the description. */
-export function CardTitle({ m, onCreator }: { m: RowModel; onCreator: (name: string) => void }) {
-  const { item, view, full, slot, archiveSubtitles, link } = m;
+export function CardTitle({ m, onCreator, snippet = false }: { m: RowModel; onCreator: (name: string) => void; snippet?: boolean }) {
+  const { item, view, full, slot } = m;
+  // A document's words (an article's opening, from its description): in GRID they share the title's line, so the lines stay shared.
+  const snippetInGrid = snippet && view === 'grid' && !!item.description;
   return (
     <>
-          <p id={rowTitleId(item.id)} tabIndex={-1} className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>
+          {snippetInGrid ? <div className={`${slot.title} min-w-0`}>{titleLine(m, false)}<p className="mt-1 line-clamp-3 text-label text-ink wrap-anywhere" data-card-snippet>{item.description}</p></div> : titleLine(m, true)}
+          {creatorLine(m, onCreator)}
+          {item.description && full && view !== 'grid' ? (
+            <p className={`mt-1 ${view === 'large' ? 'line-clamp-6 text-key' : 'line-clamp-2 text-label'} text-ink wrap-anywhere`}>{item.description}</p>
+          ) : null}
+    </>
+  );
+}
+
+function titleLine(m: RowModel, onLine: boolean) {
+  const { item, view, full, slot, archiveSubtitles, link } = m;
+  const own = onLine ? slot.title : '';
+  return (
+          <p id={rowTitleId(item.id)} data-card-title tabIndex={-1} className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${own}`}>
             {item.title}
             <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
 ${item.description}` : item.title)} className="ml-1.5" />
             {full ? null : <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />}
           </p>
+  );
+}
+
+function creatorLine(m: RowModel, onCreator: (name: string) => void) {
+  const { item, view, full, slot } = m;
+  return (
+    <>
           {!full ? null : item.creator && authorWords(item.creator) !== null ? (
             <p className={slot.creator}>
               <button
@@ -101,25 +130,28 @@ ${item.description}` : item.title)} className="ml-1.5" />
               {item.creator}
             </p>
           ) : null}
-          {item.description && full && view !== 'grid' ? (
-            <p className={`mt-1 ${view === 'large' ? 'line-clamp-6 text-key' : 'line-clamp-2 text-label'} text-ink wrap-anywhere`}>{item.description}</p>
-          ) : null}
     </>
   );
 }
 
 /** KIND · DATE (or LIVE) and the KEPT mark: one line. */
-export function CardFacts({ m }: { m: RowModel }) {
+export function CardFacts({ m, extras = [] }: { m: RowModel; extras?: readonly string[] }) {
   const { item, view, full, kind, seriesCount, slot, link, date } = m;
   if (!full) return null;
   return (
-              <p className={`flex flex-wrap items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full whitespace-nowrap' : 'gap-x-1.5'} ${slot.facts}`} data-row-facts>
+              <p className={`flex flex-wrap items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full gap-x-1' : 'gap-x-1.5'} ${slot.facts}`} data-row-facts>
                 <span>{kind}</span>
                 {seriesCount === null ? null : (
                   <span className={`bg-acid px-1 font-bold text-ink-plate ${view === 'grid' ? 'ml-1' : ''}`} data-series-mark>
                     {seriesMark(seriesCount)}
                   </span>
                 )}
+                {extras.map((word) => (
+                  <span key={word} className="inline-flex items-center gap-x-1.5 whitespace-nowrap" data-row-extra>
+                    {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
+                    {word}
+                  </span>
+                ))}
                 {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
                 {item.live ? (
                   <>
@@ -211,6 +243,7 @@ export function CardMore({ m }: { m: RowModel }) {
                   </a>
                 ) : null}
               </p>
+              <TagsLine item={item} />
               {/* `-ml-1`: a key's own side padding, given back, so its bracket stands under the first letter of the words above. */}
               <div className={`-ml-1 whitespace-nowrap ${view === 'grid' ? 'flex flex-col items-start gap-1' : 'flex flex-wrap items-center gap-1'}`} data-row-more-keys>
                 {/* M7: several copies of the work fold open from here. */}
@@ -243,6 +276,23 @@ export function CardMore({ m }: { m: RowModel }) {
             </div>
           ) : null}
     </>
+  );
+}
+
+/** How many tags a card shows; the rest wait in DETAILS (progressive disclosure, MEDIA redesign phase 1). */
+export const TAGS_SHOWN = 3;
+
+/** The item's own tags, few: `+N IN DETAILS` says there are more. Only what the platform gave: none made up. */
+export function TagsLine({ item }: { item: RowModel['item'] }) {
+  const tags = (item.tags ?? []).filter((tag) => tag.trim() !== '');
+  if (tags.length === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-label text-ink-quiet" data-row-tags>
+      {tags.slice(0, TAGS_SHOWN).map((tag) => (
+        <span key={tag} className="whitespace-nowrap">{tag}</span>
+      ))}
+      {tags.length > TAGS_SHOWN ? <span className="whitespace-nowrap">{`+${tags.length - TAGS_SHOWN} IN DETAILS`}</span> : null}
+    </p>
   );
 }
 
