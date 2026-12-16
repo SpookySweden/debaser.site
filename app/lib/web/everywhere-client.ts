@@ -51,6 +51,8 @@ export async function searchEverywhere(
   from: string | null = null,
   type = 'all',
   extra: { vibe?: boolean; keyword?: number; order?: 'relevance' | 'popular' | 'newest' | 'oldest'; lang?: string; live?: boolean } = {},
+  /** Aborts the request when a newer search replaces this one (use-media-search.ts). */
+  signal?: AbortSignal,
 ): Promise<EverywherePage> {
   const params = new URLSearchParams({ q: query });
   if (provider !== undefined) params.set('provider', provider);
@@ -68,7 +70,7 @@ export async function searchEverywhere(
   if (cursor !== null) params.set('cursor', cursor);
   // The route answers visitors too (web-session.ts); a signed-in reader's session goes with it.
   const headers = await webReaderHeaders();
-  const response = await fetch(`/api/web/search?${params.toString()}`, { credentials: 'omit', headers });
+  const response = await fetch(`/api/web/search?${params.toString()}`, { credentials: 'omit', headers, signal });
   const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
   if (!response.ok || body === null) {
     throw new EverywhereError(typeof body?.error === 'string' ? body.error.slice(0, 120) : 'COULD NOT SEARCH.');

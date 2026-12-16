@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { pickSeed } from '../lib/web/recommend';
@@ -78,6 +78,10 @@ import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
 import DidYouMean from './DidYouMean';
 import FilterSuggestions from './FilterSuggestions';
+import { AdvancedSearch, ReadAsLine, RecentSearches, SearchChips } from './media-search/SearchPieces';
+import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
+import { useOnline } from '../lib/web/use-online';
+import { chipsOf } from '../lib/web/search-panel';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import KeptPagesLane from './KeptPagesLane';
 import { useBrowsed } from './use-browsed';
@@ -315,7 +319,7 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
     initial: back,
     onStart: (asked, next, current) => {
@@ -425,7 +429,32 @@ export default function WebStream() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     suggest.close();
+    rememberSearch(draft);
     restart(draft);
+  };
+
+  // SEARCH, phase 2 (SPEC-media-redesign.md): simple by default, an ADVANCED workspace on a key, the filters as chips, RECENT.
+  const [advanced, setAdvanced] = useState(false);
+  const recent = useRecentSearches();
+  const online = useOnline();
+  // `/` anywhere on the page (not while typing in a field) puts the keyboard in the box.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target !== null && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      event.preventDefault();
+      document.getElementById('web-search')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  /** Esc in the box (the suggestion list has already had its turn): the workspace shuts, else the words clear. */
+  const boxEscape = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    if (advanced) setAdvanced(false);
+    else if (draft !== '') setDraft('');
   };
 
   /** A SOURCE or TYPE key: the filter is written into the box (so the two never disagree) and the search runs. */
@@ -680,7 +709,9 @@ export default function WebStream() {
             value={draft}
             onChange={(event) => suggest.typed(event.target.value, event.target.selectionStart ?? event.target.value.length)}
             onSelect={(event) => suggest.setCaret(event.currentTarget.selectionStart ?? 0)}
-            onKeyDown={(event) => void suggest.onKeyDown(event)}
+            onKeyDown={(event) => {
+              if (!suggest.onKeyDown(event)) boxEscape(event);
+            }}
             onBlur={suggest.close}
             maxLength={MAX_LINK_LENGTH}
             placeholder="Words, a link, in:youtube, type:audio, from:name..."
@@ -693,8 +724,17 @@ export default function WebStream() {
         <button type="submit" className={PLATE} {...explain('Searches for what is in the box, with its filter words.', 'Words find titles and creators; filter words like in:archive or type:video narrow it. Enter in the box does the same.')}>
           [ SEARCH ]
         </button>
+        <button type="button" onClick={() => setAdvanced((open) => !open)} aria-expanded={advanced} aria-controls="media-advanced-search" className={PLATE} data-advanced-key {...explain(advanced ? 'Shuts the advanced search.' : 'Opens the advanced search: pickers for where from, what kind, creator, language and order.', 'Each picker writes the same words into the box that you could type (in:youtube, type:audio, from:name, lang:fr, sort:newest).')}>
+          {advanced ? '[ − ADVANCED ]' : '[ + ADVANCED ]'}
+        </button>
         {/* No CLEAR key (Luke, 2026-11-14: "Remove both"): RESET FILTERS clears the filters, and the box empties by hand. */}
       </form>
+      <div className="mb-1">
+        <ReadAsLine box={draft} />
+        <SearchChips box={draft} onBox={applyBox} />
+        {advanced ? <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} /> : null}
+        {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+      </div>
 
       {/* The filters, as keys. Each writes its filter into the box above, which stays the one truth. */}
       <div className="mb-2 space-y-1">
@@ -912,6 +952,37 @@ export default function WebStream() {
           {emptyLine}
         </p>
       ) : null}
+      {/* NO RESULTS: a way out of every kind of nothing (SPEC-media-redesign.md phase 2): take a filter off, widen, or search again. */}
+      {empty && !failed && !busy && shown.kind === 'search' && !browsing ? (
+        <div data-no-results-keys className="flex flex-wrap items-center gap-1 py-1">
+          {chipsOf(draft).map((chip) => (
+            <button key={chip.id} type="button" onClick={() => applyBox(chip.removed)} className={FILTER_KEY} {...explain(`Takes ${chip.label} out and searches again.`, 'One filter off, the words and the other filters kept.')}>
+              {`[ REMOVE ${chip.label} ]`}
+            </button>
+          ))}
+          {boxFilters.source !== 'all' ? (
+            <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} {...explain('Searches every source again, not just the one chosen.', 'Takes in: out of the search box.')}>
+              [ ALL SOURCES ]
+            </button>
+          ) : null}
+          {boxFilters.type !== 'all' ? (
+            <button type="button" onClick={() => pickFilter('type', 'all')} className={FILTER_KEY} {...explain('Searches every kind again, not just the one chosen.', 'Takes type: out of the search box.')}>
+              [ ALL KINDS ]
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {empty && !failed && !busy && shown.kind === 'search' && !browsing && draft.trim() !== '' && recent.length > 0 ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+      {!online && (failed || problems.length > 0 || empty) ? (
+        <p role="status" data-offline className="text-label font-bold text-ink wrap-anywhere">
+          YOU ARE OFFLINE. WHAT IS SHOWN STAYS; PRESS TRY AGAIN WHEN THE NETWORK IS BACK.
+        </p>
+      ) : null}
+      {refusal !== null && /too many|slow|rate|limit/i.test(refusal) ? (
+        <p role="status" data-rate-limited className="text-label font-bold text-ink wrap-anywhere">
+          SLOWING DOWN: THE SITE ASKED FOR A PAUSE. WAIT A MOMENT, THEN TRY AGAIN.
+        </p>
+      ) : null}
       {!empty && shown.kind !== 'stream' && !browsing ? (
         <p className="text-label font-bold text-ink-quiet wrap-anywhere">
           {shown.kind === 'link'
@@ -946,8 +1017,14 @@ export default function WebStream() {
             </li>
           ))}
           {problems.map((line, index) => (
-            <li key={`${line.platform}-${index}`} className="text-label font-bold text-ink-quiet">
+            <li key={`${line.platform}-${index}`} className="flex flex-wrap items-center gap-1 text-label font-bold text-ink-quiet">
               {`${line.label}: ${line.problem}`}
+              {/* The others' rows stay; only this source is asked again. */}
+              {line.problem === 'NO ANSWER' || line.problem === 'COULD NOT READ' ? (
+                <button type="button" onClick={() => retry(line.platform)} disabled={busy} className={FILTER_KEY} data-retry-source={line.platform} aria-label={`Retry ${line.label}`} {...explain(`Asks ${line.label} again for this search.`, 'The other sources keep their rows.')}>
+                  [ RETRY ]
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
