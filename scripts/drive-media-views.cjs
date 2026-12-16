@@ -21,7 +21,10 @@ const BASE = opt('--base', 'http://localhost:3362');
 const THEMES = opt('--themes', 'dark,default').split(',');
 const SHOTS = args.includes('--shots') ? join('Temp', 'l2', 'shots') : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const VIEWS = ['list', 'grid', 'large', 'compact', 'editorial', 'dense'];
+const VIEWS = opt('--views', 'list,grid,large,compact,editorial,dense').split(',');
+const DESKTOP_ONLY = args.includes('--desktop-only');
+// `--themes fresh`: no theme chosen, so the site's own starting look, TIGERBREAD CRUMB with the STARFIELDPLUS background.
+const themeName = (theme) => (theme === 'fresh' ? 'tigerbread-crumb-starfieldplus' : theme);
 
 let failed = 0;
 const check = (ok, what) => {
@@ -30,11 +33,11 @@ const check = (ok, what) => {
 };
 
 (async () => {
-  for (const [sizeName, size, mobile] of [['desktop', [1280, 900], false], ['phone', [390, 844], true]]) {
+  for (const [sizeName, size, mobile] of [['desktop', [1280, 900], false], ['phone', [390, 844], true]].filter(([name]) => !DESKTOP_ONLY || name === 'desktop')) {
     const session = await open({ size, mobile, reducedMotion: true });
     const { page } = session;
     for (const theme of THEMES) {
-      await page.addInitScript((id) => {
+      if (theme !== 'fresh') await page.addInitScript((id) => {
         try {
           window.localStorage.setItem('debaser.site.theme.v3', id);
         } catch {}
@@ -79,7 +82,7 @@ const check = (ok, what) => {
           check(facts.firstBig > 400, `featured picture is big (${Math.round(facts.firstBig)}px)`);
           check(facts.besideX > 200, `the next rows stand beside it (${Math.round(facts.besideX)}px right)`);
         }
-        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${theme}-${view}.png`) });
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${themeName(theme)}-${view}.png`) });
       }
       if (sizeName === 'desktop') {
         console.log(`${theme} switching`);
