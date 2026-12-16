@@ -180,7 +180,7 @@ step('the page puts the script first, before the window, and hands the window th
 });
 
 step('the window wears the server\'s look until it has read the profile itself; the hook takes a first-paint look in quietly', () => {
-  assert.match(code('app/components/PublicProfileWindow.tsx'), /useWearProfileLook\(blockedHere \? null : read \? \(profile\.look \?\? null\) : firstLook\)/);
+  assert.match(code('app/components/PublicProfileWindow.tsx'), /const worn = read \? \(profile\.look \?\? null\) : firstLook;[\s\S]*useWearProfileLook\(blockedHere \|\| \(waiting && !clearBefore\) \? null : worn\)/);
   const hook = code('app/lib/profile/borrowed-look.ts');
   assert.match(hook, /useLayoutEffect\(\(\) => \{/, 'a layout effect: before ThemeHost and the backgrounds read the slots');
   assert.match(hook, /if \(booted\) put\(parts\);\s*else wearLook\(parts\);/, 'a look already on screen goes in without a cross-fade');
