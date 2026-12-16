@@ -87,7 +87,7 @@ const check = (ok, what) => {
         const requests = [];
         page.on('request', (r) => { if (r.url().includes('/api/web')) requests.push(r.url()); });
         await page.evaluate(() => window.scrollTo(0, 120));
-        await page.getByRole('button', { name: /^\[ VIEW:/ }).click();
+        if (await page.locator('#media-view-panel').evaluate((e) => e.hidden)) await page.locator('[data-view-toggle]').click();
         await page.click('[data-view-key] [data-view="dense"]');
         await page.waitForTimeout(600);
         const after = await page.evaluate(() => ({ address: window.location.search, scroll: Math.round(window.scrollY), dense: document.querySelectorAll('li[data-view="dense"]').length, box: document.getElementById('web-search')?.value ?? null }));

@@ -34,7 +34,7 @@ assert.match(mine, /playlistId: `UULF\$\{id\.slice\(2\)\}`/, "YOUR YOUTUBE reads
 assert.match(mine, /if \(taggedShort\(snippet\.title, snippet\.description\)\) return null;/, '... and drops a tagged Short among the likes');
 // R1204-10: the page's search rules (readSource and the rest) live in app/lib/web/media-request.ts, which it imports.
 // R1204-10 step 2: its search state and live merge (settle, ask, LOAD MORE...) live in app/lib/web/use-media-search.ts, which it calls.
-const stream = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${read('app/lib/web/media-request.ts')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${read('app/lib/web/use-media-search.ts')}` : ''}` : text))(read('app/components/WebStream.tsx'));
+const stream = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${read('app/lib/web/media-request.ts')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${read('app/lib/web/use-media-search.ts')}` : ''}` : text))(read('app/components/WebStream.tsx') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n'));
 assert.match(stream, /page\.items\.filter\(\(item\) => !isShort\(item\) && matchesFilters/, 'the page leaves out Shorts arriving from any source, older saved rows included');
 assert.match(read('app/components/ForYou.tsx'), /!item\.seenOnly && !isShort\(item\)/, "FOR YOU's MEDIA lane too");
 
@@ -127,14 +127,17 @@ assert.equal(mediaRow.split('<MoreKeys title={item.title}>').length - 1, 2, 'KIN
 // Updated on purpose 2026-11-17 (list 4, GRIDCARD; Luke: "fitting the < . > on the end of the play and queue buttons"): in a
 // GRID card the arrow is drawn as the last part of the PLAY / QUEUE key (`inKey`, SplitKey's `end`); it still stays put.
 assert.match(rowKeys, /\{open && unfold === 'left' \? children : null\}\s*\{inKey \? inKey\(arrow\) : arrow\}\s*\{open && unfold === 'right' \? children : null\}/, 'the arrow stays put: the rest unfolds on its far side');
-assert.match(stream, /\(arrow: React\.ReactNode\) => <SplitKey label=\{keyHoldsArrow\.label\} first=\{keyHoldsArrow\.first\} second=\{keyHoldsArrow\.second\} end=\{arrow\} tight \/>/, 'GRID: [ ▶ PLAY│+ QUEUE│▸ ], one key on one line');
+assert.match(stream, /\(arrow: (?:React\.)?ReactNode\) => <SplitKey label=\{keyHoldsArrow\.label\} first=\{keyHoldsArrow\.first\} second=\{keyHoldsArrow\.second\} end=\{arrow\} tight \/>/, 'GRID: [ ▶ PLAY│+ QUEUE│▸ ], one key on one line');
 assert.match(stream, /view !== 'grid' \|\| !full\s*\? null/, '... in GRID only; LIST, LARGE and COMPACT keep the arrow as its own key');
 // Updated on purpose 2026-11-17 (list 4, MEDIACARD): the source left the facts line (it waits behind the arrow), so GRID's line,
 // KIND · DATE, fits a card whole and nothing in it is cut with "…" any more.
 // (2026-11-20, MEDIADETAILS: the line takes GRID's facts line, `slot.facts`; the date reads quieter, DATE_INK, still whole.)
-assert.match(stream, /\$\{view === 'grid' \? 'w-full whitespace-nowrap' : 'gap-x-1\.5'\} \$\{slot\.facts\}`\} data-row-facts>\s*<span>\{kind\}<\/span>/, "GRID's facts are one line: what it is, then when");
-const factsLine = stream.slice(stream.indexOf('data-row-facts>'), stream.indexOf('</p>', stream.indexOf('data-row-facts>')));
-assert.ok(!/truncate|\{source\}|\bsource\b/.test(factsLine), '... never cut, and never the source');
+// Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke's brief: source and kind always shown): the source is back ON the facts line
+// (KIND · SOURCE · DATE), and GRID's line may wrap onto a second line, so nothing is cut.
+assert.match(stream, /\$\{slot\.facts\}`\} data-row-facts>\s*<span>\{kind\}<\/span>/, 'the facts line says what it is first');
+const factsLine = stream.slice(stream.lastIndexOf('data-row-facts>'), stream.indexOf('</p>', stream.lastIndexOf('data-row-facts>')));
+assert.ok(!/truncate/.test(factsLine), '... never cut with an ellipsis');
+assert.match(stream, /extras\.map\(\(word\) =>/, '... the source and the kind-specific words are on it');
 assert.match(factsLine, /<time dateTime=\{item\.publishedAt\} className=\{DATE_INK\}>\s*\{date\}\s*<\/time>/, '... and the date always shows whole');
 assert.match(stream, /const DATE_INK = 'text-ink-quiet\/75';/, '... in the caption ink, faded (13px is already the floor)');
 assert.match(stream, /const from = reading \? \[\.\.\.new Set\(\[item\.outlet \?\? '', outletKey \?\? ''\]\.filter\(Boolean\)\)\] : \[source\];/, 'opened: the platform, or a reading row\'s outlet and the site its key opens');

@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const store = fs.readFileSync('app/lib/web/media-view.ts', 'utf8').replace(/\r\n/g, '\n');
-assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'LARGE', 'COMPACT'], 'the four views, in order');
+assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'LARGE', 'COMPACT', 'EDITORIAL', 'DENSE'], 'the six views, in order');
 // Updated on purpose 2026-11-20 (MEDIADETAILS, Luke: "make grid view default view in media page too"): GRID, not LIST.
 assert.match(store, /const DEFAULT_VIEW: MediaView = 'grid';/, 'GRID is the default');
 assert.match(store, /: DEFAULT_VIEW;\n  \} catch \{\n    return DEFAULT_VIEW;/, 'GRID when nothing is kept or storage refuses');
@@ -22,12 +22,12 @@ assert.match(store, /\(\) => DEFAULT_VIEW,\n  \);/, "the server's draw is GRID t
 assert.doesNotMatch(store, /supabase|fetch\(/, 'no database or network: this browser only');
 // Updated on purpose 2026-11-17 (list 4, MEDIACARD): the columns follow the room the list has (the side panel takes some), not
 // the screen's width, so a card is never narrower than its PLAY / QUEUE key (156px) and no key breaks inside its brackets.
-assert.match(store, /return view === 'grid' \? 'media-grid' : '';/, 'GRID lays its cards out with .media-grid');
+assert.match(store, /return view === 'grid' \? 'media-grid' : view === 'editorial' \? 'media-editorial' : '';/, 'GRID lays its cards out with .media-grid');
 const css = fs.readFileSync('app/globals.css', 'utf8').replace(/\r\n/g, '\n');
 assert.match(css, /\.media-grid \{\n  display: grid;\n  column-gap: calc\(var\(--spacing\) \* 3\);\n  grid-template-columns: repeat\(auto-fill, minmax\(max\(calc\(var\(--spacing\) \* 39\), calc\(\(100% - var\(--spacing\) \* 9\) \/ 4\)\), 1fr\)\);/, '... four across at most, each card at least 156px');
 for (const line of store.match(/preview: \[[^\]]*\]/g)) assert.doesNotMatch(line, /<svg|<img|url\(/, 'previews are text characters, never drawn art');
 
-const stream = fs.readFileSync('app/components/WebStream.tsx', 'utf8');
+const stream = fs.readFileSync('app/components/WebStream.tsx', 'utf8') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
 // Updated on purpose 2026-11-14: YOUR YOUTUBE is a view of its own now, its list laid out by VIEW like the others.
 // Updated on purpose 2026-11-15 (YOUTUBE session; Luke: the IMPORT YOUTUBE HISTORY key beside LINK YOUTUBE): YOUR YOUTUBE's
 // view is its own component now (WebYouTubeHome.tsx). The page still hands it the VIEW's list layout, and it draws its list with it.
@@ -37,7 +37,7 @@ for (const list of ['listClass={viewListClass(view)}','<ul className={viewListCl
 assert.ok(fs.readFileSync('app/components/WebYouTubeHome.tsx', 'utf8').includes('<ul aria-label="From your YouTube" className={listClass}>'), "YOUR YOUTUBE's list follows the view");
 // Updated on purpose 2026-11-14 (Luke's list M8): the box is `relative`, for OPEN in its corner.
 // Updated on purpose 2026-11-20 (MEDIADETAILS): its corner holds DETAILS' `i` now, and in GRID it takes the card's first line.
-assert.match(stream, /<span className=\{`relative block \$\{THUMB_BOX\[view\]\} shrink-0 overflow-hidden border border-ink-plate bg-paper \$\{slot\.thumb\}`\}>/, 'the picture box is fixed per view, so a slow picture never moves the row');
+assert.match(stream, /<span data-card-thumb className=\{`relative block \$\{thumbBox\(view, kind\)\} shrink-0 overflow-hidden border border-ink-plate bg-paper \$\{slot\.thumb\}`\}>/, 'the picture box is fixed per view, so a slow picture never moves the row');
 assert.match(stream, /grid: 'aspect-video w-full'/, 'GRID pictures are 16:9');
 assert.match(stream, /grid: 'text-sm line-clamp-2'/, 'GRID titles are two lines, then cut');
 assert.match(stream, /item\.description && full && view !== 'grid'/, 'GRID and COMPACT leave the description out; LARGE shows more of it');

@@ -123,7 +123,7 @@ for (const file of [resolve(APP, 'lib/web/safe-fetch.ts'), ...walk(join(APP, 'li
 ok(/WEB_FETCH_CONTACT/.test(safeFetch), 'the User-Agent contact comes from the server-only env var');
 
 /* ------------------------------------------------------------------ the page's safety attributes */
-const stream = read('app/components/WebStream.tsx');
+const stream = read('app/components/WebStream.tsx') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
 const anchors = [...stream.matchAll(/<a\b[\s\S]*?>/g)].map((m) => m[0]);
 ok(anchors.length >= 2, 'the page has its outbound links');
 for (const anchor of anchors) {

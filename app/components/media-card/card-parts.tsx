@@ -123,7 +123,7 @@ export function rowTitleId(itemId: string): string {
  * The other copies of this work (dedupe.ts): each one's own source name and its own link, so every
  * source a row stands for is still one press away. A copy whose address fails its checks shows its name only.
  */
-// Folded under its `[ ALSO ON ▾ ]` key (M7): drawn while shut too (`hidden`), so opening it moves nothing above it.
+// Folded under its ALSO ON key (M7): drawn while shut too (`hidden`), so opening it moves nothing above it.
 export function AlsoOn({ item, id, open }: { item: WebStreamItem; id: string; open: boolean }) {
   return (
     <div id={id} hidden={!open} className="mt-1">

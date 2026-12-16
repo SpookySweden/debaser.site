@@ -1403,7 +1403,8 @@ test('WebStream: a row names its source, its words as text, and links only where
   const rowAt = html.lastIndexOf('<li', html.indexOf('A Train Film'));
   const rowWords = visible(html.slice(rowAt, html.indexOf('</li>', rowAt)));
   assert.ok(rowAt >= 0 && rowWords.includes('2026-10-01'), 'the row is found: ' + rowWords.slice(0, 300));
-  assert.ok(!rowWords.includes('YOUTUBE') && !rowWords.includes('[ VIMEO ↗ ]'), 'where it is from waits behind the arrow');
+  // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke: source and kind always shown): the source is on the facts line; the other copies still wait behind the arrow.
+  assert.ok(rowWords.includes('YOUTUBE') && !rowWords.includes('[ VIMEO ↗ ]'), 'where it is from shows on the facts line; the other copies wait behind the arrow');
   assert.ok(html.includes('data-more-keys="shut"'), 'the row has its arrow');
   assert.ok(!words.includes('[ ✎ ]') && !words.includes('[ ALSO ON ▾ ]'), 'the rest waits behind it');
   // Updated on purpose 2026-11-20 (MEDIADETAILS): the corner is DETAILS' `i`, named for a screen reader; the window, and its
