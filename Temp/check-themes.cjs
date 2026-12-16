@@ -72,9 +72,10 @@ const MARMALADE = {
   butter: '#f6d08f', wheat: '#f0c062', crustOrange: '#ee9152', crustShadow: '#3a1f0c', crustDesk: '#b5622a',
   crackle: '#5c2b0f', toasted: '#341709', toastedGlow: '#6b3a19', charcoalDesk: '#2a160b',
   toastedPale: '#ffb38a', clementine: '#ffa74b', clementineLight: '#ffb76b', pith: '#ffd09a',
-  leafDark: '#0c3f1b', leafGreen: '#17592a', limeLeaf: '#b7f06a', pithWhite: '#fff3d6'
+  leafDark: '#0c3f1b', leafGreen: '#17592a', limeLeaf: '#b7f06a', pithWhite: '#fff3d6',
+  signalGround: '#030705', signalInk: '#b8ffd0', signalLine: '#1f6b3a'
 };
-const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine';
+const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(
   [...Object.values(DYES)].sort(),
   [...NINE, ...Object.values(SHERBET), ...Object.values(QUEUE_SHADES), ...Object.values(READER_PAPERS), ...Object.values(MARMALADE), ASH].sort(),

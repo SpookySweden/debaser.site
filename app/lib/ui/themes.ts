@@ -141,6 +141,11 @@ export const DYES = {
   leafGreen: '#17592a',
   limeLeaf: '#b7f06a',
   pithWhite: '#fff3d6',
+  // SIGNAL / BROADCAST (SPEC-media-redesign.md phase 5, DESIGN.md piece 4): a receiver's phosphor. A green-black ground, pale
+  // green words, a mid green for lines. Amber, cyan, neon green and magenta are borrowed from the OVERDRIVE dyes above.
+  signalGround: '#030705',
+  signalInk: '#b8ffd0',
+  signalLine: '#1f6b3a',
 } as const;
 
 export type ThemeId =
@@ -162,7 +167,8 @@ export type ThemeId =
   | 'tigerbread-crumb'
   | 'tigerbread-toasted'
   | 'tigerbread-charred'
-  | 'clementine';
+  | 'clementine'
+  | 'signal';
 
 /**
  * Every token a theme has to define. The nine dyes, plus the furniture surfaces and the desktop.
@@ -1373,6 +1379,50 @@ export const CLEMENTINE_THEME: Theme = {
   },
 };
 
+/** SIGNAL / BROADCAST: pale-green words on a green-black receiver, amber captions, cyan links, neon-green plates, scanlines over everything. */
+export const SIGNAL_THEME: Theme = {
+  id: 'signal',
+  label: 'SIGNAL',
+  note: 'BROADCAST GREEN ON BLACK, WITH SCANLINES.',
+  scheme: 'dark',
+  tokens: {
+    ink: DYES.signalInk,
+    'ink-plate': DYES.black,
+    'ink-bar': DYES.white,
+    'accent-ink': DYES.cyan,
+    'ink-quiet': DYES.amber,
+    paper: DYES.voltBlack,
+    chrome: DYES.black,
+    'chrome-dark': DYES.black,
+    hardware: DYES.black,
+    ena: DYES.leaf,
+    'ena-deep': DYES.black,
+    sun: DYES.neonGreen,
+    pointed: DYES.voltGlow,
+    'pointed-quiet': DYES.voltGlow,
+    'sun-pale': DYES.voltBlack,
+    ice: DYES.voltBlack,
+    'ice-pale': DYES.black,
+    bubble: DYES.amber,
+    'bubble-pale': DYES.rose,
+    'focus-ring': DYES.amber,
+    'focus-ring-accent': DYES.neonGreen,
+    barred: DYES.rose,
+    'queue-played-ink': DYES.lightRed,
+    'queue-now-ink': DYES.neonGreen,
+    'queue-next-ink': DYES.cyan,
+    'cover-card': DYES.ash,
+    'cover-card-title': DYES.flavine,
+    'cover-card-ink': DYES.candy,
+    ...READER_TOKENS,
+    acid: DYES.neonGreen,
+    'acid-pale': DYES.voltBlack,
+    desktop: DYES.signalGround,
+    'desktop-dither': DYES.voltBlack,
+    accent: DYES.neonGreen,
+  },
+};
+
 /**
  * The theme a visitor who never chose one gets: TIGERBREAD CRUMB since 2026-12-01 (R1201-34; Luke, of his own settings: "identify
  * these preferances and default them for all users", then "The look only" and "Everyone once"). It was the dark one (NIGROSINE)
@@ -1405,6 +1455,7 @@ export const THEMES: readonly Theme[] = [
   OVERDRIVE_BLAZE_THEME,
   OVERDRIVE_GLITCH_THEME,
   CLEMENTINE_THEME,
+  SIGNAL_THEME,
 ];
 
 export function themeById(id: string): Theme {

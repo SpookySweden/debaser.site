@@ -44,7 +44,7 @@ const { close, flags, goto, open } = require('./browser.cjs');
 const PORT = 3210;
 const BASE = `http://127.0.0.1:${PORT}`;
 const STORAGE_KEY = 'debaser.site.theme.v3';
-const THEME_IDS = ['default', 'dark', 'sherbet-pink', 'sherbet-night', 'sherbet-mint', 'marmalade-peach', 'marmalade-pistachio', 'marmalade-nectarine', 'marmalade-kiwi', 'marmalade-magma', 'marmalade-moss', 'overdrive-ember', 'overdrive-volt', 'overdrive-blaze', 'overdrive-glitch', 'tigerbread-crumb', 'tigerbread-toasted', 'tigerbread-charred', 'clementine'];
+const THEME_IDS = ['default', 'dark', 'sherbet-pink', 'sherbet-night', 'sherbet-mint', 'marmalade-peach', 'marmalade-pistachio', 'marmalade-nectarine', 'marmalade-kiwi', 'marmalade-magma', 'marmalade-moss', 'overdrive-ember', 'overdrive-volt', 'overdrive-blaze', 'overdrive-glitch', 'tigerbread-crumb', 'tigerbread-toasted', 'tigerbread-charred', 'clementine', 'signal'];
 
 const CONSTITUTION_KEY = 'debaser.site.constitution.v2';
 const CONSTITUTION_IDS = ['original', 'glass', 'dithered', 'bevel', 'phosphor', 'blueprint', 'riso', 'plastic'];

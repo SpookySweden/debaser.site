@@ -3738,3 +3738,19 @@ html[data-bar-dragging] [data-bar-drop] {
   outline: 3px dashed var(--color-ink);
   outline-offset: -3px;
 }
+
+/* SIGNAL / BROADCAST (SPEC-media-redesign.md phase 5): scanlines over the whole site, as a repeating tile pattern (one dark line in
+   every three, in the theme's hardware black), laid over everything and letting every click through. Static, so reduced motion
+   has nothing to stop; nothing is drawn, no colour is written here. Only the theme 'signal' wears it. */
+html[data-theme='signal'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-index-menu);
+  background-image: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-hardware) 16%, transparent) 0 1px,
+    transparent 1px 3px
+  );
+}
