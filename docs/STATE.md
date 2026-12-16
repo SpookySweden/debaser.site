@@ -623,6 +623,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   access. Proof on mock: drive-profile-blocks `--only showcase` 12/12 (no card cut off, red first on 8 x 9),
   check-profile-showcase with 13/13 plants red (rate limit, four-pick cap, one GONE shape). Not driven live (no live write).
   Phone: ANDROID stacks it in PhoneProfile (their push). The builder's notes: `I:\DEBASER\sessions\handovers\profile-pages-handover.md`.
+- MEDIA PAGE REDESIGN phase 1 (R1216-01, `SPEC-media-redesign.md`; live bb8671f9, 2026-12-16): six views (LIST, GRID, LARGE, COMPACT, EDITORIAL, DENSE) in the VIEW panel, kept in the address as `view=`. The mixed GRID is uniform (one 16:9 frame, one height, one facts line KIND · SOURCE · DATE, keys at one y); kind shapes (book tall, recording square) only when one kind is searched or in EDITORIAL, with a [ UNIFORM GRID ] key. Row code lives in `app/components/media-card/`. Proof: mock drive `scripts/drive-media-views.cjs`; live read shows only that /media answers (the view keys draw after load).
 - MEDIA WINDOW (R1205-10, `SPEC-media-window.md`, six stages). Stage 1 is live (2026-12-05, a3eed334): the dock's MEDIA
   key opens a 760x620 MEDIA window in place of the small one: one search box (its searches write no address), OPEN IN OS,
   a grid of big 16:9 pictures 2/3/4 across by width, UP NEXT and DOWNLOAD on the picture at 60% on a paper plate, one menu
