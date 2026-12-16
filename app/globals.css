@@ -3599,3 +3599,13 @@ button.media-card-key:hover:not(:disabled) {
 .media-card-menu {
   top: 100%;
 }
+
+/* Drag to the bar (SPEC-player-bars.md, step 1): while a card is carried, the bar says it takes it, and nothing is selected. */
+html[data-bar-dragging] {
+  user-select: none;
+  cursor: grabbing;
+}
+html[data-bar-dragging] [data-bar-drop] {
+  outline: 3px dashed var(--color-ink);
+  outline-offset: -3px;
+}
