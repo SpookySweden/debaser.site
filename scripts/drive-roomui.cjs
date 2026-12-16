@@ -372,7 +372,7 @@ async function queueLink(page, url) {
       }));
       console.log(`     folded: key ${JSON.stringify(folded.key)}; bar ${JSON.stringify(folded.bar)}`);
       await page.screenshot({ path: join(SHOTS, '4-folded.png') });
-      assert.match(folded.key ?? '', /ROOM\s*PRIVATE/, 'the folded key says what the room is: PRIVATE, not LIVE (beside the TV, R1201-33)');
+      assert.match(folded.key ?? '', /PRIVATE/, 'the folded key says what the room is: PRIVATE (the word ROOM was dropped from the dock key), not LIVE (beside the TV, R1201-33)');
       assert.match(folded.bar ?? '', /PRIVATE/, 'and the bar along the foot is still the room\'s');
       pass('folded: the key above the player says PRIVATE beside the TV and the bar is the room\'s');
 
@@ -416,7 +416,7 @@ async function queueLink(page, url) {
       await page.waitForSelector('[data-corner-shelf] [data-room-shelf-key]', { timeout: 30000 });
       await page.waitForSelector('[data-stream-bar] [data-stream-bar-screen]', { timeout: 15000 });
       assert.equal(await page.locator(ROOM).getAttribute('data-minimized'), 'true', 'back folded, the window out of sight');
-      assert.match(await page.locator('[data-room-shelf-key]').innerText(), /ROOM\s*PRIVATE/, 'its key above the player');
+      assert.match(await page.locator('[data-room-shelf-key]').innerText(), /PRIVATE/, 'its key above the player');
       assert.match(await page.locator('[data-stream-bar]').innerText(), /PRIVATE[\s\S]*DRIVE VIDEO/, 'the room\'s bar along the foot, naming the video');
       assert.equal(await page.locator('[data-own-room-door]').count(), 0, 'not the shut room\'s [ ▲ ROOM ] door');
       const still = async () => page.evaluate(() => {
