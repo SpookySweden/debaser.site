@@ -1268,7 +1268,7 @@ function FoldedCard({ card }: { card: FoldCard }) {
                           disabled: said === 'sending',
                           data: 'browsed-room',
                           draw: (className, text) => (
-                            <button type="button" onClick={card.room?.send} disabled={said === 'sending'} aria-label={`${card.room?.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`} className={className} data-browsed-room={card.room?.place}>
+                            <button type="button" onClick={card.room?.send} disabled={said === 'sending'} aria-label={`${card.room?.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`} className={className} data-browsed-room={card.room?.place} {...explain(card.room?.place === 'play' ? 'Plays this in your room.' : 'Adds this to your room\'s queue.', 'Your room is the stream room you are in; the video plays there for everyone in it.')}>
                               {text}
                             </button>
                           ),

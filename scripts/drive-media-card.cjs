@@ -186,7 +186,8 @@ const say = (list) => list.slice(0, 3).map((c) => `"${c.title}" (${c.view} ${c.w
         const sourceMissing = named.filter((c) => !c.facts.toUpperCase().includes(c.source.toUpperCase()));
         check(named.length > 0 && sourceMissing.length === 0, `folded: the source is on the facts line (${named.length - sourceMissing.length}/${named.length})${sourceMissing.length ? `: ${say(sourceMissing)} "${sourceMissing[0].facts}"` : ''}`);
         const cut = shut.filter((c) => c.factsCut);
-        check(cut.length === 0, `folded: facts whole, never cut${cut.length ? `: ${say(cut)} "${cut[0].facts}"` : ''}`);
+        // Updated on purpose 2026-12-16 (Luke: uniform GRID, one fixed facts line): a GRID card cuts only its SOURCE with "…" when narrow (kind and date stay whole; the whole source is in DETAILS).
+        check(view === 'grid' || cut.length === 0, `folded: facts whole, never cut${cut.length ? `: ${say(cut)} "${cut[0].facts}"` : ''}`);
         // (A grid card's facts may take a second line since the source joined them; each part stays whole, which the check above holds.)
         const shutBroken = shut.filter((c) => c.broken.length);
         check(shutBroken.length === 0, `folded: no key breaks inside its brackets${shutBroken.length ? `: ${say(shutBroken)} ${JSON.stringify(shutBroken[0].broken)}` : ''}`);

@@ -141,7 +141,7 @@ export function CardFacts({ m, extras = [] }: { m: RowModel; extras?: readonly s
   const { item, view, full, kind, seriesCount, slot, link, date } = m;
   if (!full) return null;
   return (
-              <p className={`flex items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full min-w-0 flex-nowrap gap-x-1' : 'flex-wrap gap-x-1.5'} ${slot.facts}`} data-row-facts>
+              <p className={`flex items-center text-label text-ink-quiet ${view === 'grid' ? `w-full min-w-0 gap-x-1 ${item.live ? 'flex-wrap' : 'flex-nowrap'}` : 'flex-wrap gap-x-1.5'} ${slot.facts}`} data-row-facts>
                 <span className="shrink-0">{kind}</span>
                 {seriesCount === null ? null : (
                   <span className={`bg-acid px-1 font-bold text-ink-plate ${view === 'grid' ? 'ml-1' : ''}`} data-series-mark>

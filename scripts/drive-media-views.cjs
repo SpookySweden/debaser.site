@@ -120,10 +120,11 @@ const check = (ok, what) => {
         console.log(`${theme} switching`);
         await goto(page, `${BASE}/media?q=jazz&view=list`, { settle: 3500 });
         const requests = [];
-        page.on('request', (r) => { if (r.url().includes('/api/web')) requests.push(r.url()); });
+        page.on('request', (r) => { if (r.url().includes('/api/web') && !r.url().includes('/api/web/series?counts=')) requests.push(r.url()); }); // the per-row SERIES count is asked once per page load, not by the switch
         await page.evaluate(() => window.scrollTo(0, 120));
         if (await page.locator('#media-view-panel').evaluate((e) => e.hidden)) await page.locator('[data-view-toggle]').click();
         await page.click('[data-view-key] [data-view="dense"]');
+        await page.waitForSelector('li[data-view="dense"]', { timeout: 8000 }).catch(() => {});
         await page.waitForTimeout(600);
         const after = await page.evaluate(() => ({ address: window.location.search, scroll: Math.round(window.scrollY), dense: document.querySelectorAll('li[data-view="dense"]').length, box: document.getElementById('web-search')?.value ?? null }));
         const params = new URLSearchParams(after.address);
