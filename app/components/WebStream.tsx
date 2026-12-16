@@ -95,7 +95,9 @@ import { wordsIn } from './ForYouParts';
 import WebSiteFiles from './WebSiteFiles';
 import WebLiveRooms from './WebLiveRooms';
 import StreamArtShelf from './StreamArtShelf';
-import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
+import type { MediaMarkKind } from './MediaKindMark';
+import LoadingCards from './media-card/LoadingCards';
+import MediaThumb from './media-card/MediaThumb';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
 import { WebRow } from './media-card/MediaCard';
 import { CREATOR_ONE_LINE, GRID_SLOTS, ROW_LAYOUT, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type FeedWhy } from './media-card/card-parts';
@@ -983,6 +985,7 @@ export default function WebStream() {
           SLOWING DOWN: THE SITE ASKED FOR A PAUSE. WAIT A MOMENT, THEN TRY AGAIN.
         </p>
       ) : null}
+      {emptyLine === 'READING MEDIA...' ? <LoadingCards view={view} /> : null}
       {!empty && shown.kind !== 'stream' && !browsing ? (
         <p className="text-label font-bold text-ink-quiet wrap-anywhere">
           {shown.kind === 'link'
@@ -1289,7 +1292,6 @@ function FoldedCard({ card }: { card: FoldCard }) {
   const view = layoutView(shown);
   const full = view !== 'compact';
   const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
-  const [pictureFailed, setPictureFailed] = useState(false);
   const said = card.room?.said;
   return (
     <li
@@ -1303,12 +1305,7 @@ function FoldedCard({ card }: { card: FoldCard }) {
     >
       <div className={ROW_LAYOUT[view]}>
         <span className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
-          {card.picture !== null && !pictureFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.picture} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setPictureFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <MediaKindMark kind={card.markKind} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
-          )}
+          <MediaThumb src={card.picture} kind={card.markKind} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
         </span>
         <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
           <p className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>{card.title}</p>

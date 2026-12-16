@@ -2,6 +2,7 @@
 
 import { createContext } from 'react';
 import { PLATE_LINK } from '../../lib/ui/controls';
+import { isBookItem } from '../MediaKindMark';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import ProfileAvatarLink from '../ProfileAvatarLink';
 import type { WebStreamItem } from '../../lib/web/dedupe';
@@ -170,11 +171,9 @@ export function TightDot() {
 /** What a card is, for its shape: a publication, a recording, a preview, a document or a picture (MEDIA redesign phase 1). */
 export type CardKind = 'book' | 'audio' | 'video' | 'article' | 'image';
 
-const BOOK_PLATFORMS: readonly WebItem['platform'][] = ['books', 'ipfs', 'standard_ebooks', 'anna'];
-
 /** The card's kind from what the item really is: its platform and kind, nothing guessed. */
 export function cardKind(item: WebItem): CardKind {
-  if (item.book !== undefined || BOOK_PLATFORMS.includes(item.platform) || (item.platform === 'internet_archive' && item.kind === 'text')) return 'book';
+  if (isBookItem(item)) return 'book';
   if (item.kind === 'audio') return 'audio';
   if (item.kind === 'image') return 'image';
   if (item.kind === 'video' || item.media !== undefined) return 'video';

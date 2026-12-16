@@ -8,7 +8,7 @@ import { enterRoom } from '../lib/watch/use-music-room';
 import type { WatchLink } from '../lib/watch/types';
 import { searchWords } from '../lib/web/search';
 import { useLiveStreams, type LiveStreamRow } from './CytubeLiveStreams';
-import MediaKindMark from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 
 /**
  * This site's live rooms in MEDIA, first (SPEC-live-streams.md; Luke, 2026-11-17: "also shows and prioritises user rooms, same
@@ -69,8 +69,7 @@ export default function WebLiveRooms({ query }: { query: string }) {
 }
 
 function RoomRow({ room, focusFirst }: { room: LiveStreamRow; focusFirst: boolean }) {
-  const [thumbFailed, setThumbFailed] = useState(false);
-  const picture = thumbFailed ? null : roomPicture(room.link);
+  const picture = roomPicture(room.link);
   const title = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (focusFirst) title.current?.focus();
@@ -82,12 +81,7 @@ function RoomRow({ room, focusFirst }: { room: LiveStreamRow; focusFirst: boolea
     <li className="rule-pixel py-2" data-live-room={room.roomId}>
       <div className="flex items-start gap-2">
         <span className="block h-18 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
-          {picture !== null ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={picture} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <MediaKindMark kind="live" />
-          )}
+          <MediaThumb src={picture} kind="live" />
         </span>
         <div className="min-w-0 flex-1">
           <p ref={title} tabIndex={-1} className="text-sm font-bold text-ink wrap-anywhere">

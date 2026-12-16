@@ -17,7 +17,7 @@ import SheetImage from './SheetImage';
 import { SongMenuKey, SongMenuPanel } from './SongMenu';
 import QueuePictureKey from './QueuePictureKey';
 import WatchInRoomKey from './WatchInRoomKey';
-import MediaKindMark from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 
 /**
  * DEBASER.SITE in an archive search: the site's own files the search finds (`siteFileMatches` in
@@ -91,7 +91,7 @@ function SiteFileRow({ entry, focusFirst }: { entry: CatalogueEntry; focusFirst:
               <SheetImage src={item.src} alt="" width={96} height={72} sizes="96px" compact fit={{ mode: 'cover' }} />
             </button>
           ) : (
-            <MediaKindMark kind={item.kind} />
+            <MediaThumb src={null} kind={item.kind} />
           )}
         </span>
 

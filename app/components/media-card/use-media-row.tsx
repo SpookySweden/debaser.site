@@ -117,7 +117,6 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const playingHere = usePlayingHere(playId);
   const [readerOpen, setReaderOpen] = useState(false);
   const playing = floats ? playingHere : readerOpen;
-  const [thumbFailed, setThumbFailed] = useState(false);
   const opened = () => {
     noteOpened(item, item.pickWords ?? []);
     // FOR YOU's private history (SPEC-recommender.md): kept on the account, owner only, 90 days.
@@ -136,7 +135,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   // own frame when nothing opens.
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
   const bookPage = item.platform === 'books' && item.book?.edition ? `/media/book/edition:${item.book.edition}` : `/media/book/${item.id}`;
-  const thumb = thumbFailed ? null : addresses.thumb;
+  const thumb = addresses.thumb;
   const inBar = playsInBar(item);
   const date = item.publishedAt.slice(0, 10);
   // EDITORIAL's rows are LIST rows and DENSE's COMPACT ones (layoutView); `shown` is the view the reader chose.
@@ -290,6 +289,6 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
     item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
-    setThumbFailed, hiddenShort, barItem, kindShapes, barDrag, roomSource,
+    hiddenShort, barItem, kindShapes, barDrag, roomSource,
   };
 }

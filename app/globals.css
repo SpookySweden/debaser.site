@@ -1787,6 +1787,124 @@ img {
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
 }
+/* THE PLACEHOLDER FRAME (app/components/media-card/MediaThumb.tsx; MEDIA redesign piece 1b, 2026-12-16): where a media picture is
+   missing, on its way or broken. It fills the box it is put in and never sizes it. A tile pattern per kind (patterns only: code
+   draws no pictures), the kind's mark, then a label on plain paper. A theme dresses it through four names, set on its root:
+   `--media-frame-line` (the pattern's ink), `--media-frame-glow` (the mark's glow), `--media-frame-veil` (a pattern laid over
+   the whole frame) and `--media-frame-bad` (a failed picture's red). */
+.media-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.media-frame {
+  --line: color-mix(in srgb, var(--media-frame-line, var(--color-ink-quiet)) 38%, transparent);
+  --bad: var(--media-frame-bad, var(--color-queue-played-ink));
+  container-type: inline-size;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: --spacing(0.5);
+  overflow: hidden;
+  background-color: var(--color-paper);
+}
+.media-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--media-frame-veil, none);
+  pointer-events: none;
+}
+.media-frame .media-kind-mark > * {
+  filter: var(--media-frame-glow, drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor));
+}
+.media-frame[data-media-frame='video'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 8px);
+}
+.media-frame[data-media-frame='audio'] {
+  background-image: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 6px);
+}
+.media-frame[data-media-frame='book'] {
+  background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 7px);
+}
+.media-frame:is([data-media-frame='text'], [data-media-frame='other']) {
+  background-image: radial-gradient(var(--line) 1px, transparent 1.6px);
+  background-size: 8px 8px;
+}
+.media-frame[data-media-frame='image'] {
+  background-image: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+}
+.media-frame[data-media-frame='film'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 8px), repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 8px);
+}
+.media-frame[data-media-frame='live'] {
+  background-image: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+}
+.media-frame[data-media-frame='signin'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, var(--line) 0 2px, transparent 2px 6px);
+}
+.media-frame-label {
+  max-width: 100%;
+  padding-inline: --spacing(1);
+  overflow: hidden;
+  white-space: nowrap;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+/* A narrow frame keeps the word that matters: the kind, or the state when it is loading or broken. */
+@container (max-width: 151px) {
+  .media-frame-more {
+    display: none;
+  }
+}
+.media-frame[data-media-state='loading'] {
+  --line: color-mix(in srgb, var(--media-frame-line, var(--color-ink-quiet)) 20%, transparent);
+}
+.media-frame[data-media-state='loading'] .media-kind-mark {
+  opacity: 0.4;
+}
+.media-frame[data-media-state='loading'] .media-kind-mark > * {
+  filter: none;
+}
+/* The dots always hold their room, so the label never moves; they step only for a reader who allows motion. */
+.media-frame-dots {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .media-frame-dots {
+    animation: var(--animate-frame-dots);
+  }
+}
+/* A broken picture: its box's own line goes dashed and red, so the card keeps its size to the pixel. */
+:is(span, div):has(> .media-thumb > .media-frame[data-media-state='failed']) {
+  border-style: dashed;
+  border-color: var(--media-frame-bad, var(--color-queue-played-ink));
+}
+.media-frame[data-media-state='failed'] :is(.media-kind-mark, .media-frame-label),
+.media-frame[data-media-frame='live'] .media-kind-mark {
+  color: var(--bad);
+}
+.media-frame[data-media-state='failed'] .media-kind-mark > * {
+  filter: none;
+}
+@media (forced-colors: active) {
+  .media-frame {
+    background-image: none;
+  }
+  .media-frame .media-kind-mark > * {
+    filter: none;
+  }
+  .media-frame .media-kind-drawing {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
 /* The colours ---------------------------------------------------------------------------------------
    Declared in app/theme/tokens.css, generated from app/lib/ui/themes.ts: the nine dyes ("Dyacid Dyes",
    docs/design.md) are named once there, and each theme says which dye plays which part. What each colour
@@ -1965,6 +2083,17 @@ img {
 
   to {
     transform: translateX(-50%);
+  }
+}
+
+/* A picture on its way: the placeholder frame's dots come one at a time. */
+@keyframes frame-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
   }
 }
 

@@ -31,7 +31,8 @@ import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
 import { yearOfDate } from '../lib/web/search-intent';
 import { useAuth } from './AuthProvider';
 import HoverPreview from './HoverPreview';
-import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 import { useBarDrag } from './BarDrop';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
@@ -93,7 +94,6 @@ export default function MediaGridCard({
   const signedIn = user !== null && status === 'signed-in';
   const resting = useSyncExternalStore(subscribeToResting, restingCard, restingCardOnServer);
   const grown = canGrow && resting === item.id;
-  const [thumbFailed, setThumbFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -109,7 +109,7 @@ export default function MediaGridCard({
   const addresses = reading ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
   const { link, embed } = addresses;
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
-  const thumb = thumbFailed ? null : addresses.thumb;
+  const thumb = addresses.thumb;
   const inBar = playsInBar(item);
   const pictureAddress = item.kind === 'image' ? addresses.thumb : null;
   const roomLink = canWatch(item) ? watchLinkForItem(item) : pictureAddress !== null && pictureAddress !== undefined ? pictureLink(pictureAddress, item.title, item.creator) : null;
@@ -306,14 +306,7 @@ export default function MediaGridCard({
     <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey} {...barDrag.grip}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
-          {thumb !== null ? (
-            // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host, as MEDIA's rows are
-            <img src={thumb} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center">
-              <MediaKindMark kind={mediaMarkKind(item)} size="card" />
-            </span>
-          )}
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" />
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">

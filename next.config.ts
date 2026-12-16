@@ -15,7 +15,7 @@ const ART_WATCHED = [
   "/assets/icons/thumb-up.png",
   "/assets/icons/thumb-down.png",
   // What a MEDIA result is, where it has no picture (app/components/MediaKindMark.tsx).
-  ...["video", "audio", "image", "text", "film", "live", "other"].map((kind) => `/assets/media-kinds/${kind}.png`),
+  ...["video", "audio", "image", "text", "book", "film", "live", "signin", "other"].map((kind) => `/assets/media-kinds/${kind}.png`),
   // The keys' little marks, the sprites and the beat box's pictures (R1130-48): visitors' pages were asking for each.
   ...["tv", "canvas", "visualiser", "pen", "eraser", "undo", "save", "send", "up-wide", "globe", "speaker", "speaker-muted", "crown", "crown-filled", "add-queue"].map((name) => `/assets/icons/${name}.png`),
   // THE MARKS (R1202-12, step 2): the window keys' and the dock's drawings, built from pixel blocks until each lands (MARK_FILES in app/lib/ui/art/pixel-marks.ts, written out so no app code loads here; Temp/check-dock.cjs fails when they differ).

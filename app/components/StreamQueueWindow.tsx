@@ -80,7 +80,8 @@ import PopoutWindow from './PopoutWindow';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileName from './ProfileName';
 import QueueSearchFilters from './QueueSearchFilters';
-import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 import { explain } from '../lib/ui/explain';
 
 /** The crowns (`mark-crown`, `mark-crown-filled` in app/lib/ui/art/slots.ts), shown at 16px. */
@@ -1838,8 +1839,7 @@ function WebResult({
   onAdd: (straight: boolean) => void;
   onAddSeries: (links: WatchLink[] | null, straight: boolean) => void;
 }) {
-  const [thumbFailed, setThumbFailed] = useState(false);
-  const thumb = thumbFailed ? null : rowAddresses(item).thumb;
+  const thumb = rowAddresses(item).thumb;
   // Audio the music bar plays is added as songs (a book's or an album's files as one block), never as a video series.
   const videoSeries = useSeriesCount(item);
   const count = playsInBar(item) ? null : videoSeries;
@@ -1866,7 +1866,7 @@ function WebResult({
     return (
       <li className="rule-pixel py-1" data-series-result={item.id}>
         <div className="flex items-center gap-2">
-          <ResultThumb thumb={thumb} kind={mediaMarkKind(item)} onFailed={() => setThumbFailed(true)} />
+          <ResultThumb thumb={thumb} kind={mediaMarkKind(item)} />
           <span className="min-w-0 flex-1">
             <button type="button" onClick={toggle} aria-expanded={open} title={item.title} className="block w-full cursor-pointer truncate text-left font-bold hover:underline max-sm:min-h-tap" {...explain(open ? 'Folds this result\'s details away.' : 'Folds open this result\'s details and its keys to add it.', 'Pick an episode, a season or the whole thing where it has them.')}>
               {open ? '[-]' : '[+]'} {item.title}
@@ -1901,12 +1901,7 @@ function WebResult({
     <li className="rule-pixel flex items-center gap-2 py-1">
       {/* A fixed box, so a slow or missing picture never moves the row. */}
       <span className="block h-18 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
-        {thumb ? (
-          // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform, never proxied or copied (SPEC-web.md)
-          <img src={thumb} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
-        ) : (
-          <MediaKindMark kind={mediaMarkKind(item)} />
-        )}
+        <MediaThumb src={thumb} kind={mediaMarkKind(item)} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold" title={item.title}>
@@ -2032,15 +2027,10 @@ function QueueKey({ label, disabled = false, onAdd }: { label: string; disabled?
 }
 
 /** A result's picture box: hotlinked, a fixed box so a slow or missing picture never moves the row. */
-function ResultThumb({ thumb, kind, onFailed }: { thumb: string | null; kind: MediaMarkKind; onFailed: () => void }) {
+function ResultThumb({ thumb, kind }: { thumb: string | null; kind: MediaMarkKind }) {
   return (
     <span className="block h-18 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
-      {thumb ? (
-        // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform, never proxied or copied (SPEC-web.md)
-        <img src={thumb} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={onFailed} className="block h-full w-full object-cover" />
-      ) : (
-        <MediaKindMark kind={kind} />
-      )}
+      <MediaThumb src={thumb} kind={kind} />
     </span>
   );
 }

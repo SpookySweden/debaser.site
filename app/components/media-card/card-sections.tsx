@@ -12,7 +12,7 @@ import { SAVE_OPENED } from '../../lib/web/save-opened';
 import AudioSubsFlags from '../AudioSubsFlags';
 import FeedbackKey from '../FeedbackKey';
 import { KeptMark } from '../KeepOfflineKey';
-import MediaKindMark, { mediaMarkKind } from '../MediaKindMark';
+import { mediaMarkKind } from '../MediaKindMark';
 import PlayerBox, { PipKey } from '../PlayerBox';
 import SeeKey from '../SeeKey';
 import SplitKey from '../SplitKey';
@@ -23,39 +23,23 @@ import { WebDiscussKey } from '../WebBridgeKeys';
 import { LetterPlaylistKey, MoreArrow, ThumbInfo } from '../WebRowKeys';
 import { startingEmbed } from '../../lib/web/row-addresses';
 import { AlsoOn, CREATOR_ONE_LINE, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
+import MediaThumb from './MediaThumb';
 import { WebDetails } from './WebDetails';
 import type { FeedLane } from '../../lib/web/feed-rank';
 import type { useMediaRow } from './use-media-row';
 
 export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane };
 
-/** The picture box: the picture or its fallback mark, the press-to-play cover and the `i` for DETAILS. */
+/** The picture box: the picture over its placeholder frame, the press-to-play cover and the `i` for DETAILS. */
 export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   // A fixed box, so a slow or missing picture never moves the row. DETAILS (`i`) sits in its top right corner, where OPEN's ↗ was (M8; MEDIADETAILS).
   const length = m.view === 'compact' ? null : lengthOf(m.item);
   // The uniform frame (16:9, every card alike) unless this card takes its kind's own shape (KindShapes).
   const shape: CardKind = m.kindShapes ? kind : 'video';
-  const { item, view, thumb, thumbPlay, infoKey, detailsOpen, setDetailsOpen, slot, setThumbFailed } = m;
+  const { item, view, thumb, thumbPlay, infoKey, detailsOpen, setDetailsOpen, slot } = m;
   return (
         <span data-card-thumb className={`relative block ${thumbBox(view, shape)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
-          {/* A hotlinked third-party thumbnail: a plain <img> sends no referrer and costs no Vercel image
-              optimisation, where next/image would proxy (and count) every one. Hence the one lint exception. */}
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={thumb}
-              alt=""
-              width={96}
-              height={72}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setThumbFailed(true)}
-              className={`block h-full w-full ${shape === 'image' ? 'object-contain' : 'object-cover'}`}
-            />
-          ) : (
-            <MediaKindMark kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
-          )}
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit={shape === 'image' ? 'contain' : 'cover'} />
           {/* ROOMBARS (Luke, 2026-11-21: "Allowing clicking on the thumbnail in media tab to auto open the video in the room"): a
               press on the picture is PLAY, into your room as PLAY goes. Under the `i`, which keeps its own press. A pointer's way
               only: the PLAY key beside it is the keyboard's and a screen reader's, so this one is not a second stop for them. */}

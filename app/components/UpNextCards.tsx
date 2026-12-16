@@ -11,7 +11,8 @@ import { readFormat } from '../lib/watch/up-next-format';
 import type { UpNextState } from '../lib/watch/use-up-next';
 import { setThumb, useThumbOf } from '../lib/watch/up-next-thumbs';
 import { setAutoplayMode, useAutoplayMode, useCountdown } from '../lib/watch/use-up-next-auto';
-import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
+import type { MediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 
 export type { UpNextKey };
 
@@ -21,7 +22,7 @@ export type { UpNextKey };
  */
 export type UpNextAuto = { leads: boolean; ranOutAt: number | null };
 
-const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'text', music: 'audio', podcast: 'audio', audiobook: 'audio', audio: 'audio' };
+const MARK: Record<string, MediaMarkKind> = { video: 'video', book: 'book', music: 'audio', podcast: 'audio', audiobook: 'audio', audio: 'audio' };
 
 /**
  * UP NEXT (SPEC-up-next.md steps 3 and 4): up to three cards on a room's black screen once its queue has ended, over the
@@ -127,7 +128,6 @@ function Card({
   counting: Counting;
 }) {
   const box = useRef<HTMLLIElement>(null);
-  const [broken, setBroken] = useState(false);
   const [busy, setBusy] = useState(false);
   const [words, setWords] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -149,12 +149,7 @@ function Card({
     <li ref={box} className="flex min-w-32 max-w-44 flex-1 basis-32 flex-col gap-1 text-center" data-up-next-card={card.job} data-up-next-ref={playedKeys(card.ref).own} data-up-next-format={readFormat(card.clues)}>
       <span className="text-label text-sun">{JOB_NAMES[card.job]}</span>
       <span className="flex aspect-video w-full items-center justify-center overflow-hidden bg-ink-plate">
-        {card.picture !== null && !broken ? (
-          // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform, never proxied or copied (SPEC-web.md)
-          <img src={card.picture} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="block h-full w-full object-cover" />
-        ) : (
-          <MediaKindMark kind={MARK[readFormat(card.clues)]} size="small" />
-        )}
+        <MediaThumb src={card.picture} kind={MARK[readFormat(card.clues)]} />
       </span>
       <span className="line-clamp-2 break-words text-key text-ink-bar" title={card.title}>{card.title}</span>
       {card.maker !== '' ? <span className="truncate text-label text-ink-bar">{card.maker}</span> : null}
