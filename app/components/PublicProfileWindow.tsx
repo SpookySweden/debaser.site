@@ -4,6 +4,7 @@ import { profileContext } from '../lib/audio/track-context';
 import { getMusicRepository } from '../lib/audio/repository';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { cachedNotBlocked } from '../lib/moderation/blocked-cache';
 import { BlockedProfileCard, ProfileModerationKeys } from './ProfileModerationKeys';
 import { HiddenNote, HideControl, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
@@ -25,6 +26,7 @@ import { PROFILE_COMMENTS_ANCHOR, PROFILE_PIN_LABEL } from '../lib/profile/feed'
 import { canCommentOnProfile, hiddenProfileCommentCount, profileComments, visibleFeedComments, visibleProfileComments } from '../lib/profile/visibility';
 import { HYPER_ARROW } from '../lib/ui/hypertext';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
+import { parseLook } from '../lib/profile/look';
 import { setLookChoice, useLookChoice, useWearProfileLook } from '../lib/profile/borrowed-look';
 import { useProfileAutoplay } from '../lib/profile/use-profile-autoplay';
 import { useAuth } from './AuthProvider';
@@ -89,7 +91,7 @@ type PublicProfileWindowProps = {
  * side by side in the default layout, each still carrying its own thread.
  */
 export default function PublicProfileWindow({ userId, compact = false, firstLook = null }: PublicProfileWindowProps) {
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   const forum = useForum();
   const player = useMusicPlayer();
   const { profile, read, repository, refresh } = usePublicProfile(userId);
@@ -178,7 +180,14 @@ export default function PublicProfileWindow({ userId, compact = false, firstLook
   // open, worn and never saved (../lib/profile/borrowed-look.ts). Somebody the reader blocked lends no look.
   const blockedHere = !owner && moderation.isBlocked(userId);
   // Until the profile is read, the look the page's server read (push 3b), which its first-paint script already put on.
-  const look = useWearProfileLook(blockedHere ? null : read ? (profile.look ?? null) : firstLook);
+  // R1206-21: until the reader's blocks are read, the look is worn only when this browser's kept list already says this person is
+  // not blocked (the first-paint script asks the same), so a blocked viewer never sees it, not even for a moment.
+  const waiting = !owner && (authStatus === 'loading' || !moderation.roleKnown);
+  // Read where it stands each time. Nothing drawn may depend on it (the server cannot read it): only which look is worn.
+  const clearBefore = typeof window !== 'undefined' && cachedNotBlocked(userId);
+  const worn = read ? (profile.look ?? null) : firstLook;
+  const look = parseLook(blockedHere ? null : worn);
+  useWearProfileLook(blockedHere || (waiting && !clearBefore) ? null : worn);
   const lookChoice = useLookChoice();
 
   // The profile's own song plays by itself when its owner and the viewer both allow it (SPEC-profile-pages.md part 3): its
