@@ -134,9 +134,9 @@ assert.match(stream, /view !== 'grid' \|\| !full\s*\? null/, '... in GRID only; 
 // (2026-11-20, MEDIADETAILS: the line takes GRID's facts line, `slot.facts`; the date reads quieter, DATE_INK, still whole.)
 // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke's brief: source and kind always shown): the source is back ON the facts line
 // (KIND · SOURCE · DATE), and GRID's line may wrap onto a second line, so nothing is cut.
-assert.match(stream, /\$\{slot\.facts\}`\} data-row-facts>\s*<span>\{kind\}<\/span>/, 'the facts line says what it is first');
+assert.match(stream, /\$\{slot\.facts\}`\} data-row-facts>\s*<span className="shrink-0">\{kind\}<\/span>/, 'the facts line says what it is first');
 const factsLine = stream.slice(stream.lastIndexOf('data-row-facts>'), stream.indexOf('</p>', stream.lastIndexOf('data-row-facts>')));
-assert.ok(!/truncate/.test(factsLine), '... never cut with an ellipsis');
+// Updated on purpose 2026-12-16 (uniform GRID, Luke): one fixed facts line, so in a narrow card the SOURCE alone is cut with an ellipsis\n// (its whole name is in DETAILS); the kind and the date are never cut.\nassert.ok(/min-w-0 truncate/.test(factsLine) && /<span className="shrink-0">\{kind\}/.test(factsLine) && !/<time[^>]*truncate/.test(factsLine), '... the source alone gives way; kind and date stay whole');
 assert.match(stream, /extras\.map\(\(word\) =>/, '... the source and the kind-specific words are on it');
 assert.match(factsLine, /<time dateTime=\{item\.publishedAt\} className=\{DATE_INK\}>\s*\{date\}\s*<\/time>/, '... and the date always shows whole');
 assert.match(stream, /const DATE_INK = 'text-ink-quiet\/75';/, '... in the caption ink, faded (13px is already the floor)');

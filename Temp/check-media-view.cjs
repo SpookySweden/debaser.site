@@ -37,7 +37,7 @@ for (const list of ['listClass={viewListClass(view)}','<ul className={viewListCl
 assert.ok(fs.readFileSync('app/components/WebYouTubeHome.tsx', 'utf8').includes('<ul aria-label="From your YouTube" className={listClass}>'), "YOUR YOUTUBE's list follows the view");
 // Updated on purpose 2026-11-14 (Luke's list M8): the box is `relative`, for OPEN in its corner.
 // Updated on purpose 2026-11-20 (MEDIADETAILS): its corner holds DETAILS' `i` now, and in GRID it takes the card's first line.
-assert.match(stream, /<span data-card-thumb className=\{`relative block \$\{thumbBox\(view, kind\)\} shrink-0 overflow-hidden border border-ink-plate bg-paper \$\{slot\.thumb\}`\}>/, 'the picture box is fixed per view, so a slow picture never moves the row');
+assert.match(stream, /<span data-card-thumb className=\{`relative block \$\{thumbBox\(view, shape\)\} shrink-0 overflow-hidden border border-ink-plate bg-paper \$\{slot\.thumb\}`\}>/, 'the picture box is fixed per view, so a slow picture never moves the row');
 assert.match(stream, /grid: 'aspect-video w-full'/, 'GRID pictures are 16:9');
 assert.match(stream, /grid: 'text-sm line-clamp-2'/, 'GRID titles are two lines, then cut');
 assert.match(stream, /item\.description && full && view !== 'grid'/, 'GRID and COMPACT leave the description out; LARGE shows more of it');

@@ -32,9 +32,11 @@ export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane };
 export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   // A fixed box, so a slow or missing picture never moves the row. DETAILS (`i`) sits in its top right corner, where OPEN's ↗ was (M8; MEDIADETAILS).
   const length = m.view === 'compact' ? null : lengthOf(m.item);
+  // The uniform frame (16:9, every card alike) unless this card takes its kind's own shape (KindShapes).
+  const shape: CardKind = m.kindShapes ? kind : 'video';
   const { item, view, thumb, thumbPlay, infoKey, detailsOpen, setDetailsOpen, slot, setThumbFailed } = m;
   return (
-        <span data-card-thumb className={`relative block ${thumbBox(view, kind)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
+        <span data-card-thumb className={`relative block ${thumbBox(view, shape)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
           {/* A hotlinked third-party thumbnail: a plain <img> sends no referrer and costs no Vercel image
               optimisation, where next/image would proxy (and count) every one. Hence the one lint exception. */}
           {thumb ? (
@@ -48,7 +50,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setThumbFailed(true)}
-              className={`block h-full w-full ${kind === 'image' ? 'object-contain' : 'object-cover'}`}
+              className={`block h-full w-full ${shape === 'image' ? 'object-contain' : 'object-cover'}`}
             />
           ) : (
             <MediaKindMark kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
@@ -83,7 +85,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
 export function CardTitle({ m, onCreator, snippet = false }: { m: RowModel; onCreator: (name: string) => void; snippet?: boolean }) {
   const { item, view, full, slot } = m;
   // A document's words (an article's opening, from its description): in GRID they share the title's line, so the lines stay shared.
-  const snippetInGrid = snippet && view === 'grid' && !!item.description;
+  const snippetInGrid = snippet && m.kindShapes && view === 'grid' && !!item.description;
   return (
     <>
           {snippetInGrid ? <div className={`${slot.title} min-w-0`}>{titleLine(m, false)}<p className="mt-1 line-clamp-3 text-label text-ink wrap-anywhere" data-card-snippet>{item.description}</p></div> : titleLine(m, true)}
@@ -139,17 +141,18 @@ export function CardFacts({ m, extras = [] }: { m: RowModel; extras?: readonly s
   const { item, view, full, kind, seriesCount, slot, link, date } = m;
   if (!full) return null;
   return (
-              <p className={`flex flex-wrap items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full gap-x-1' : 'gap-x-1.5'} ${slot.facts}`} data-row-facts>
-                <span>{kind}</span>
+              <p className={`flex items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full min-w-0 flex-nowrap gap-x-1' : 'flex-wrap gap-x-1.5'} ${slot.facts}`} data-row-facts>
+                <span className="shrink-0">{kind}</span>
                 {seriesCount === null ? null : (
                   <span className={`bg-acid px-1 font-bold text-ink-plate ${view === 'grid' ? 'ml-1' : ''}`} data-series-mark>
                     {seriesMark(seriesCount)}
                   </span>
                 )}
                 {extras.map((word) => (
-                  <span key={word} className="inline-flex items-center gap-x-1.5 whitespace-nowrap" data-row-extra>
+                  <span key={word} className={`inline-flex items-center whitespace-nowrap ${view === 'grid' ? 'min-w-0 gap-x-1' : 'gap-x-1.5'}`} data-row-extra>
                     {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
-                    {word}
+                    {/* One fixed line in a GRID card: the source is cut with "…" in a narrow card (the whole of it is in DETAILS). */}
+                    <span className={view === 'grid' ? 'min-w-0 truncate' : ''}>{word}</span>
                   </span>
                 ))}
                 {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
@@ -260,7 +263,7 @@ export function CardMore({ m }: { m: RowModel }) {
                   {!reading && (!found || SAVE_OPENED) ? <WebDiscussKey item={item} onOpen={opened} short /> : null}
                   {/* NOT FOR ME, SHOW LESS FROM THIS CHANNEL, MORE LIKE THIS (the YOUR YOUTUBE session's key, Luke 2026-11-14:
                       "a single expandable clear button"); it draws nothing signed out. */}
-                  <FeedbackKey item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? []), ...(item.pickWords ?? [])] }} why={feedWhy?.why ?? null} />
+                  <FeedbackKey item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? []), ...(item.pickWords ?? [])] }} why={feedWhy?.why ?? null} inCard />
                 </span>
                 {item.platform === 'books' ? (
                   <Link href={bookPage} aria-label={`Editions of "${item.title}": every one Open Library lists`} className={PLATE} {...explain('Goes to this book\'s page, with every edition Open Library lists.', 'Pick a translation, a year or a version to read, where a copy can be found.')}>

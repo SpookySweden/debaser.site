@@ -1,5 +1,6 @@
 'use client';
 
+import { createContext } from 'react';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { usePublicProfile } from '../../lib/profile/use-public-profile';
 import ProfileAvatarLink from '../ProfileAvatarLink';
@@ -35,6 +36,13 @@ export const KIND_LABELS: Record<WebItem['kind'], string> = {
  * opened card's area makes its line taller for the whole row rather than pushing only its own keys. The other views have
  * no lines: empty classes, and the wrappers keep their own layout.
  */
+/**
+ * Whether a card takes its KIND's own shape (a book tall, a recording square, a picture whole) or the one uniform frame
+ * (16:9, the same on every card). Luke, 2026-12-16: the mixed default GRID is uniform, for ease of clicking and mouse movement;
+ * kind shapes are the default only when ONE kind is searched (a kind chip or `type:`), and in EDITORIAL. WebStream provides it.
+ */
+export const KindShapes = createContext(false);
+
 export const GRID_SLOTS = {
   grid: { thumb: 'row-start-1 mb-2', title: 'row-start-2', creator: 'row-start-3', facts: 'row-start-4 mt-1', keys: 'row-start-5 mt-1', more: 'row-start-6', player: 'row-start-7' },
   other: { thumb: '', title: '', creator: '', facts: '', keys: '', more: '', player: '' },

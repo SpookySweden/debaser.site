@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useContext, useRef, useState, type ReactNode } from 'react';
 import type { WebStreamItem } from '../../lib/web/dedupe';
 import { noteOpened } from '../../lib/web/taste-store';
 import { pictureLink } from '../../lib/watch/pictures';
@@ -29,7 +29,7 @@ import { watchLinkForItem } from '../../lib/web/bridges';
 import { canWatch } from '../WebBridgeKeys';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
-import { embedReferrer, EMBED_SANDBOX, GRID_SLOTS, KIND_LABELS, readingKeyLabel, rowTitleId, type FeedWhy } from './card-parts';
+import { embedReferrer, EMBED_SANDBOX, GRID_SLOTS, KIND_LABELS, KindShapes, readingKeyLabel, rowTitleId, type FeedWhy } from './card-parts';
 
 /** Where the bar's globe sends a listener back to, for a track started here: the archive (WEB until 2026-11-03). */
 const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
@@ -270,10 +270,12 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   // No YouTube Shorts anywhere in MEDIA (shorts-client.ts; Luke, 2026-11-14): the last net for rows from the picks, the tagged
   // catalogue and YOUR YOUTUBE. A marked Short never draws; one YouTube confirms goes; an unsure one (and music) stays.
   const hiddenShort = useHiddenShort(item);
+  // Kind shapes only when one kind is searched, or in EDITORIAL (KindShapes); a mixed GRID is one uniform frame.
+  const kindShapes = useContext(KindShapes) || shown === 'editorial';
   return {
     item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
-    setThumbFailed, hiddenShort, barItem,
+    setThumbFailed, hiddenShort, barItem, kindShapes,
   };
 }

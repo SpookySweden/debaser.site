@@ -17,6 +17,8 @@ import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
 import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/live-merge';
 import FeedbackKey from './FeedbackKey';
+import { KindShapes } from './media-card/card-parts';
+import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
 import {
   authorsOf,
@@ -561,6 +563,8 @@ export default function WebStream() {
   const boxFilters = parseWebSearch(draft);
   /** VIEW (media-view.ts): how the lists below are laid out, kept in this browser. */
   const view = useMediaView();
+  /** The kind whose cards the reader sent back to the uniform grid (null: none). */
+  const [uniformFor, setUniformFor] = useState<string | null>(null);
   const boxSort = sortOf(boxFilters);
   const unsorted = unsortedFor(shown);
   // The plain stream under BEST MATCH, ordered for this reader a page at a time (use-media-search.ts `usePicksOrder`).
@@ -655,7 +659,14 @@ export default function WebStream() {
   // A year in the words (search-intent.ts): said once, so the reader knows why older titles show.
   const yearWord = shown.kind === 'search' ? splitYear(shown.query).year : null;
 
+  // KIND SHAPES (Luke, 2026-12-16): the mixed GRID is uniform, every card in one frame, for ease of clicking and mouse movement.
+  // When ONE kind is searched (a kind chip or `type:`, or WHERE FROM BOOKS) the cards take that kind's shape (a book tall, a recording
+  // square), and a key goes back to the uniform grid. EDITORIAL takes the shapes itself (useMediaRow).
+  const oneKind = boxFilters.type !== 'all' || boxFilters.source === 'books';
+  const kindKey = boxFilters.source === 'books' && boxFilters.type === 'all' ? 'books' : boxFilters.type;
+  const shapesOn = oneKind && uniformFor !== kindKey;
   return (
+    <KindShapes.Provider value={shapesOn}>
     <section ref={root} aria-label="Media stream">
       <form role="search" aria-label="Search media" onSubmit={submit} className="mb-1 flex flex-wrap items-center gap-2">
         <label htmlFor="web-search" className="text-label font-bold text-ink">
@@ -726,6 +737,12 @@ export default function WebStream() {
           <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
             {`[ VIEW: ${viewLabel(view)} ]`}
           </button>
+          {/* Back to the uniform grid, or on to the kind's own shapes: only in GRID while one kind is searched. */}
+          {view === 'grid' && oneKind ? (
+            <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
+              {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
+            </button>
+          ) : null}
           {/* ORDER, its own key to the right of VIEW (Luke, 2026-11-14: "make the order settings be a separate expandable button to
               the right of view and filters"): it says the order, and folds its four choices open under this row. */}
           <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
@@ -1003,6 +1020,7 @@ export default function WebStream() {
         : null}
       </>}
     </section>
+    </KindShapes.Provider>
   );
 }
 
@@ -1233,25 +1251,53 @@ function FoldedCard({ card }: { card: FoldCard }) {
                 </span>
               </p>
             ) : null}
+            {/* GRID (Luke, 2026-12-16: one row of keys in every card, so every card in a row is as tall as its neighbours): OPEN,
+                the queue key and the picks key are ONE key, `[ OPEN│+ QUEUE│⋯ ]`, on one line; its list opens over this card. */}
+            {view === 'grid' ? (
+              <div className={`flex flex-nowrap items-center gap-1 ${slot.keys}`} data-row-keys>
+                <SplitKey
+                  label={`Open or queue "${card.title}"`}
+                  tight
+                  first={{ words: 'OPEN', label: `Open "${card.title}" in BROWSER`, press: card.open, explain: { what: card.openTip, note: 'Where you saw it before: nothing opens in a new tab.' } }}
+                  second={
+                    card.room === null
+                      ? null
+                      : {
+                          words: card.room.place === 'play' ? '▶ PLAY' : '+ QUEUE',
+                          label: `${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`,
+                          disabled: said === 'sending',
+                          data: 'browsed-room',
+                          draw: (className, text) => (
+                            <button type="button" onClick={card.room?.send} disabled={said === 'sending'} aria-label={`${card.room?.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`} className={className} data-browsed-room={card.room?.place}>
+                              {text}
+                            </button>
+                          ),
+                        }
+                  }
+                  end={card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} inCard inKey /> : undefined}
+                />
+              </div>
+            ) : (
             <div className={`flex flex-wrap items-center gap-1 ${view === 'list' || view === 'large' ? 'ml-auto' : ''} ${slot.keys}`} data-row-keys>
-              <button type="button" onClick={card.open} aria-label={`Open "${card.title}" in BROWSER`} className={PLATE} {...explain(card.openTip, 'Where you saw it before: nothing opens in a new tab.')}>
-                [ OPEN ]
-              </button>
-              {card.room !== null ? (
-                <button
-                  type="button"
-                  onClick={card.room.send}
-                  disabled={said === 'sending'}
-                  aria-label={`${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
-                  className={PLATE}
-                  data-browsed-room={card.room.place}
-                  {...explain(card.room.place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
-                >
-                  {card.room.place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
+                <button type="button" onClick={card.open} aria-label={`Open "${card.title}" in BROWSER`} className={PLATE} {...explain(card.openTip, 'Where you saw it before: nothing opens in a new tab.')}>
+                  [ OPEN ]
                 </button>
-              ) : null}
-              {card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} /> : null}
-            </div>
+                {card.room !== null ? (
+                  <button
+                    type="button"
+                    onClick={card.room.send}
+                    disabled={said === 'sending'}
+                    aria-label={`${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
+                    className={PLATE}
+                    data-browsed-room={card.room.place}
+                    {...explain(card.room.place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
+                  >
+                    {card.room.place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
+                  </button>
+                ) : null}
+                {card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} inCard /> : null}
+              </div>
+            )}
           </div>
           {said !== undefined && said !== 'sending' ? (
             <p role="status" className={`${said.fault ? 'w-fit bg-bubble-pale px-1 text-label text-ink-bar' : 'px-1 text-label text-ink'} ${slot.more}`} data-browsed-said={card.room?.place}>

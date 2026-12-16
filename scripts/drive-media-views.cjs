@@ -85,6 +85,38 @@ const check = (ok, what) => {
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${themeName(theme)}-${view}.png`) });
       }
       if (sizeName === 'desktop') {
+        // The mixed GRID is UNIFORM (Luke, 2026-12-16): one thumbnail frame, same card height and the keys at the same y in every card
+        // of a row, one row of keys; kind shapes only when ONE kind is searched, with a key back to the uniform grid.
+        console.log(`${theme} uniform grid`);
+        const measure = () => page.evaluate(() => {
+          const cards = [...document.querySelectorAll('li[data-view="grid"]')].map((li) => {
+            const r = li.getBoundingClientRect();
+            const t = li.querySelector('[data-card-thumb]')?.getBoundingClientRect();
+            const k = li.querySelector('[data-row-keys]')?.getBoundingClientRect();
+            return { top: Math.round(r.top + window.scrollY), h: Math.round(r.height), tw: t ? Math.round(t.width) : 0, th: t ? Math.round(t.height) : 0, ky: k ? Math.round(k.top - r.top) : -1, kh: k ? Math.round(k.height) : 0 };
+          });
+          return cards;
+        });
+        const rowsOf = (cards) => { const rows = {}; for (const c of cards) (rows[c.top] ??= []).push(c); return Object.values(rows); };
+        await goto(page, `${BASE}/media?view=grid`, { settle: theme === 'fresh' ? 8000 : 3500 });
+        const mixed = await measure();
+        const rows = rowsOf(mixed);
+        check(mixed.length >= 6, `a mixed GRID draws cards (${mixed.length})`);
+        check(rows.every((row) => row.every((c) => Math.abs(c.h - row[0].h) <= 1)), 'every card in a GRID row has the same height');
+        check(rows.every((row) => row.every((c) => Math.abs(c.ky - row[0].ky) <= 1)), 'the keys stand at the same y in every card of a row');
+        check(mixed.every((c) => c.tw > 0 && Math.abs(c.tw / c.th - 16 / 9) < 0.06), 'every thumbnail frame is 16:9 in the mixed GRID');
+        check(mixed.every((c) => c.kh > 0 && c.kh < 34), 'one row of keys in every card');
+        await goto(page, `${BASE}/media?q=type:audio&view=grid`, { settle: theme === 'fresh' ? 8000 : 3500 });
+        const audio = await measure();
+        check(audio.length > 0 && audio.some((c) => Math.abs(c.tw - c.th) <= 2), 'one kind searched: recordings take their square frame');
+        check((await page.locator('[data-shapes-key]').count()) === 1, 'one kind searched: a key to go back to the uniform grid');
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${themeName(theme)}-audio-only-grid.png`) });
+        await page.locator('[data-shapes-key]').click();
+        await page.waitForTimeout(400);
+        const uniform = await measure();
+        check(uniform.length > 0 && uniform.every((c) => Math.abs(c.tw / c.th - 16 / 9) < 0.06), 'the key sends the cards back to one 16:9 frame');
+        await goto(page, `${BASE}/media?q=type:text&view=grid`, { settle: theme === 'fresh' ? 8000 : 3500 });
+        if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${themeName(theme)}-books-only-grid.png`) });
         console.log(`${theme} switching`);
         await goto(page, `${BASE}/media?q=jazz&view=list`, { settle: 3500 });
         const requests = [];
