@@ -25,7 +25,7 @@ Rules for workers: run them from a linked worktree on their own branch (never `m
 `< NUL` (cmd) or `< /dev/null` (bash) stops `-p` waiting 3 s for stdin. Read a worker's answer as evidence, not proof:
 check the diff before committing. Never put `.env*`, keys or database rows in a prompt sent off the machine.
 `claude-local` uses `gemma4-12b-32k` (the PC's `gemma4:12b` with a 32k context; the plain model has 4k, Claude Code's own
-prompt doesn't fit) and thinking is off, because on a small model it eats the answer. A real run took 51 s for a one-file question.
+prompt doesn't fit) and thinking is off, because on a small model it eats the answer. Headless local/or workers also get `--bare` (no hooks, CLAUDE.md or MCP: smaller prompt, so make the task self-contained; `--no-bare` to keep them): a one-file question took 25 s with it, 51 s without.
 
 ## Local state not in the repo (SERVER; never print secret values)
 - `G:\DEBASER-HOST`: the running site. `site.env` (keys incl. `ANTHROPIC_API_KEY`: read by name only), `services.json`, `site\`

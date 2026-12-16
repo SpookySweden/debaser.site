@@ -20,6 +20,8 @@
  *   Ollama's default there is 4096, and Claude Code's own prompt is longer, so the plain model answers HTTP 400.
  *   claude-local turns thinking off (MAX_THINKING_TOKENS=0) so gemma4:12b answers instead of spending its tokens
  *   reasoning (probed 2026-12-16: 28 tokens with thinking on, 2 off); CLAUDE_LOCAL_THINK=1 turns it back on.
+ *   Headless local/or workers (-p) also get --bare (no hooks, CLAUDE.md, MCP or auto-memory: a smaller prompt for a small
+ *   model, so give the task everything it needs); --no-bare keeps the project's context.
  *   claude-or picks CLAUDE_OR_MODEL (environment, then .env.local), else the first ':free' model the switchboard uses.
  */
 const fs = require('fs');
@@ -31,8 +33,9 @@ const { spawn, spawnSync } = require('child_process');
 const profile = process.argv[2];
 const raw = process.argv.slice(3);
 const WRITE = raw.includes('--write');
+const NO_BARE = raw.includes('--no-bare');
 const YOLO = raw.includes('--yolo');
-const args = raw.filter((a) => a !== '--write' && a !== '--yolo');
+const args = raw.filter((a) => a !== '--write' && a !== '--yolo' && a !== '--no-bare');
 const home = os.homedir();
 const REPO = path.resolve(__dirname, '..', '..');
 const SITE_ENV = process.env.FM_CLAUDE_ENV || 'G:\\DEBASER-HOST\\site.env';
@@ -140,6 +143,7 @@ async function main() {
     const wf = writeFlags();
     if (wf.length) pre.push(...wf);
     else if (!hasFlag('--permission-mode', '--dangerously-skip-permissions')) pre.push('--permission-mode', 'plan');
+    if (headless() && !NO_BARE && !hasFlag('--bare')) pre.push('--bare');
     if (process.env.CLAUDE_LOCAL_THINK !== '1') env.MAX_THINKING_TOKENS = '0';
     note = `gaming PC Ollama ${model} at ${url}, ${wf.length ? wf.join(' ') : 'plan mode'}, thinking ${env.MAX_THINKING_TOKENS === '0' ? 'off' : 'on'}`;
   } else if (profile === 'or') {
@@ -154,6 +158,7 @@ async function main() {
     const wf = writeFlags();
     if (wf.length) pre.push(...wf);
     else if (!hasFlag('--permission-mode', '--dangerously-skip-permissions')) pre.push('--permission-mode', 'plan');
+    if (headless() && !NO_BARE && !hasFlag('--bare')) pre.push('--bare');
     if (process.env.CLAUDE_OR_THINK !== '1') env.MAX_THINKING_TOKENS = '0';
     note = `OpenRouter ${model} (hosted: code leaves the house), ${wf.length ? wf.join(' ') : 'plan mode'}`;
   } else fail('profile must be pro, api, local or or.');
