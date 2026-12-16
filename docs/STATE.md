@@ -585,7 +585,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   (the NAME CARD stays), also by keys; SAVE LAYOUT, CANCEL (asks if unsaved), START AGAIN. Stored in the new
   `profiles.profile_layout` (migration 20261205115353, also `profile_look` and `song_autoplay` default off, both unused
   until pushes 3 and 4). react-grid-layout 2.4.0 loads only inside the editor. Live read as TEST ACCOUNT A passed
-  (saved, stored, seen by B, reset). Open: leaving through an in-site link with unsaved moves does not ask first.
+  (saved, stored, seen by B, reset). Leaving through an in-site link with unsaved moves asks first (R1206-19, 2026-12-16).
   Push 3 (13e4b37a, live 2026-12-05): a profile with a look of its own (theme, material, background and its knobs, set in
   the customiser's [ LOOK ] tab, stored in `profile_look`) is shown in it, worn and never saved: THEIR LOOK | MY LOOK on
   the NAME CARD and ON PROFILES in PREFERENCES (synced, `profileLook`); leaving, a reload or back puts the viewer's own
@@ -593,8 +593,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   PREFERENCES' background list shows the worn one as selected, and pressing any ends the wearing.
   Push 3b (361ef816, live 2026-12-05): opened fresh, a profile shows in its owner's look from the first frame (the page
   reads `profile_look` on the server, at most 1.5 s, and a small script puts it on before the first paint; a MY LOOK
-  viewer gets nothing of it); moving to it inside the site still cross-fades. Known: a viewer the owner blocked sees the
-  look until the page has loaded. Live read as TEST ACCOUNT A passed (saved, served in the page, seen by B, reset).
+  viewer gets nothing of it); moving to it inside the site still cross-fades. A person the reader blocked lends no look,
+  even at first paint (R1206-21, 2026-12-16: the browser keeps its last-known block list). Live read as TEST ACCOUNT A passed (saved, served in the page, seen by B, reset).
   Push 4 (fd3b87d8, live 2026-12-06; Luke: "Owner off, visitor on (Recommended)"): a profile's song starts by itself
   when the owner's PLAY MY SONG TO VISITORS (off by default, `profiles.song_autoplay`) and the visitor's PLAY PROFILE
   SONGS WHEN I VISIT (on by default, synced `profileAutoplay`; the same switch in PREFERENCES, the SONG block and the
