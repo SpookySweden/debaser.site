@@ -52,6 +52,14 @@ the task (a one-sentence change needs none; never stall waiting on one):
   library, source or subsystem starts with the `reuse-first` skill and its REUSE CARD (`npm run catalogue -- find`).
 - Each report says what was used and what it saved.
 
+## Token routing (2026-12-16: Luke's $20 Pro account is the orchestrator; bulk goes elsewhere)
+Launchers in `scripts/claude-route/` (`route.cjs`, one `claude-<name>.cmd` each; `CLAUDE_ROUTE_DRY=1` shows the plan, never a secret):
+- **claude-pro** (`~/.claude-acc2`, Sonnet only, Opus refused): plans, diff reviews, multi-file edits, talking to Luke. Never spend it on sweeps, summaries, boilerplate or lint/test loops.
+- **claude-local** (gaming PC Ollama `gemma4:12b`, over SSH: it listens on the PC's own address only; plan mode, so read/explain/draft) and **claude-or** (OpenRouter, needs `CLAUDE_OR_MODEL`; hosted, so the code leaves the house; plan mode): searches, summaries, boilerplate, test drafts. Free models never commit, push or deploy; their drafts are reviewed first (`SPEC-free-models.md`). Fast path without a session: `fm_find`, `fm_explain`, `npm run ask`, `npm run fm:drafts`.
+- **claude-api** (business `ANTHROPIC_API_KEY`, `~/.claude-api`, Sonnet unless `--model`): heavy architecture or overflow. Headless and capped: `scripts/host/claude-api-lane.cjs`. A subagent inside one session always bills that session's account, so overflow goes to a lane, not a subagent.
+- Env names only (`ANTHROPIC_API_KEY` from `G:\DEBASER-HOST\site.env`, `OPENROUTER_API_KEY` from `.env.local`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`). Never in tracked files, args or logs. Never `.env*`, secrets or database output to claude-or or a free model.
+- Both accounts and both machines follow this (sessions on SERVER; the PC is the heavy lane and the Ollama host).
+
 ## Delegating to agents
 The main session plans, decides and talks to me. The agents in `.claude/agents/` do contained jobs and report back. A report is evidence to check, not proof. `code-reviewer` after larger work (the diff against the plan, fresh context); `test-runner` when a long log fails; `mechanic` (Haiku) for spelled-out bulk edits, then look them over; `ui-ux-auditor`, `seo-metadata-analyzer`, `api-performance-monitor`, `systems-researcher`: read-only reports. At most 10 agents a session (`.claude/hooks/agent-limit.cjs` refuses the 11th): then do the rest here or tell me to start fresh.
 
