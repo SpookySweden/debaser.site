@@ -108,8 +108,10 @@ const measure = (page) =>
     // Updated on purpose 2026-11-20 (MEDIADETAILS): Twitch's `18+ · SIGN IN` beside ● LIVE (e82f80fe) is too long for a narrow
     // card's line, so it takes the next one whole, as a series mark does; the card's lines are shared across its row, so the
     // keys still line up.
-    const factsBad = bad((c) => c.factsSpread > 3 && !/SERIES ::|SIGN IN/.test(c.facts));
-    check(factsBad.length === 0, `facts on one line in every card${factsBad.length ? `: ${factsBad.slice(0, 3).map((c) => `"${c.facts}" (${c.width}px)`).join(', ')}` : ''}`);
+    // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke's brief: source and kind always shown): the facts line is
+    // KIND · SOURCE · DATE again, and in a narrow card it may take a second line, and up to a fourth in the narrowest card (never cut, never under 13px, inside the card).
+    const factsBad = bad((c) => c.factsSpread > 60 && !/SERIES ::|SIGN IN/.test(c.facts));
+    check(factsBad.length === 0, `facts in at most four lines in every card${factsBad.length ? `: ${factsBad.slice(0, 3).map((c) => `"${c.facts}" (${c.width}px)`).join(', ')}` : ''}`);
     const playCards = cards.filter((c) => c.split && c.shut);
     const keysBad = playCards.filter((c) => c.keysSpread > 3);
     // Luke's laptop card holds `[ ▶ PLAY│+ QUEUE ]` on one line today, so it is at least 159px wide; the joined key needs about

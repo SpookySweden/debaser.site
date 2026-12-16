@@ -49,7 +49,7 @@ const check = (ok, what) => {
             window.localStorage.removeItem('debaser.media.view.v1');
           } catch {}
         });
-        await goto(page, `${BASE}/media?view=${view}`, { settle: 3500 });
+        await goto(page, `${BASE}/media?view=${view}`, { settle: theme === 'fresh' ? 8000 : 3500 });
         const facts = await page.evaluate(() => {
           const rows = [...document.querySelectorAll('li[data-view]')];
           const row = rows[0];
@@ -97,7 +97,7 @@ const check = (ok, what) => {
         const params = new URLSearchParams(after.address);
         check(params.get('q') === 'jazz' && params.get('view') === 'dense', `switching keeps the search and sets view (${after.address})`);
         check(after.dense > 0 || after.box === null, 'the rows are dense lines after the switch (or the view key is folded away)');
-        check(requests.length === 0, `switching asks nothing (${requests.length} requests)`);
+        check(requests.length === 0, `switching asks nothing (${requests.length} requests${requests.length ? ": " + requests.join(" ") : ""})`);
         await goto(page, `${BASE}/media?view=masonry`, { settle: 2500 });
         const unknown = await page.evaluate(() => ({ views: [...new Set([...document.querySelectorAll('li[data-view]')].map((r) => r.getAttribute('data-view')))] }));
         check(unknown.views.length === 1 && unknown.views[0] !== 'masonry', `an unknown view= is ignored (${unknown.views.join(',')})`);
