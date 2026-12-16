@@ -1,0 +1,23 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { ROW_LAYOUT } from './card-parts';
+import type { RowModel } from './card-sections';
+
+/**
+ * The frame every card shares (MEDIA redesign phase 1): the list item, the layout of its picture and its words for the
+ * view, and the feed's data attributes. What stands in it - the picture, the words, the players - comes from the kind's
+ * body (MediaCard.tsx), so each kind can lay itself out without touching the frame.
+ */
+export default function MediaCardFrame({ m, picture, body, foot }: { m: RowModel; picture: ReactNode; body: ReactNode; foot: ReactNode }) {
+  const { item, view, full, feedWhy, reading } = m;
+  return (
+    <li className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`} data-view={view} data-feed-lane={m.feedLane} data-feed-block={feedWhy?.block} data-feed-why={feedWhy?.why} data-reading={reading ? item.platform : undefined}>
+      <div className={ROW_LAYOUT[view]}>
+        {picture}
+        <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>{body}</div>
+      </div>
+      {foot}
+    </li>
+  );
+}

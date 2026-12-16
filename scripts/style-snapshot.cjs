@@ -44,6 +44,11 @@ const PAGES = [
   ['projects', '/projects'],
   ['project', '/projects/debaser'],
   ['profile', '/profile/640d9861-d8e4-402d-ab5f-db97bb4d88f1'],
+  // MEDIA in each saved view (a third part: the view it is drawn in). Last: each one's init script stays for the next.
+  ['media-grid', '/media', 'grid'],
+  ['media-list', '/media', 'list'],
+  ['media-large', '/media', 'large'],
+  ['media-compact', '/media', 'compact'],
 ];
 
 const SIZES = [
@@ -151,8 +156,15 @@ async function record() {
         } catch {}
       }, theme);
 
-      for (const [name, route] of PAGES) {
+      for (const [name, route, view] of PAGES) {
         if (only && only !== name) continue;
+        if (view) {
+          await page.addInitScript((id) => {
+            try {
+              window.localStorage.setItem('debaser.media.view.v1', id);
+            } catch {}
+          }, view);
+        }
         if (signin && !signedIn) {
           await goto(page, `${base}/forum`, { settle: 1500 });
           await signInPage(page);

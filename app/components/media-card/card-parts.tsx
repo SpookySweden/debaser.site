@@ -1,0 +1,156 @@
+'use client';
+
+import { PLATE_LINK } from '../../lib/ui/controls';
+import { usePublicProfile } from '../../lib/profile/use-public-profile';
+import ProfileAvatarLink from '../ProfileAvatarLink';
+import type { WebStreamItem } from '../../lib/web/dedupe';
+import type { Person } from '../../lib/web/feed-rank';
+import { openLinkSite } from '../../lib/web/brief/feeds';
+import { rowAddresses } from '../../lib/web/row-addresses';
+import { PLATFORM_LABELS, type WebItem } from '../../lib/web/types';
+import type { MediaView } from '../../lib/web/media-view';
+import { explain, NOTE } from '../../lib/ui/explain';
+
+/* The parts every card shares (MEDIA redesign phase 1): the class maps that lay a row out per view, the labels, and the small
+   pieces both the row and the folded BROWSER cards use. Moved out of WebStream.tsx unchanged. */
+
+export const KIND_LABELS: Record<WebItem['kind'], string> = {
+  audio: 'AUDIO',
+  video: 'VIDEO',
+  image: 'IMAGE',
+  text: 'TEXT',
+  other: 'OTHER',
+};
+
+/**
+ * VIEW (Luke, 2026-11-14; media-view.ts): how a row is laid out. LIST is today's row. GRID is a YouTube-style card, a big
+ * 16:9 picture over its title (two lines, then cut). LARGE is one big card, a wide picture beside its words. COMPACT is a
+ * small picture and the title with the main keys. A video still never plays in its row (PlayerBox, playFloating).
+ */
+/**
+ * GRID's lines (MEDIADETAILS, Luke 2026-11-20: "make all the "play queue" interactable buttons align across each row on grid
+ * view"): a card shares its row's lines (`.media-card`, a subgrid in app/globals.css), each part of it on its own line, so
+ * across a row every title starts at one height, every creator, every facts line and every PLAY / QUEUE key too, and an
+ * opened card's area makes its line taller for the whole row rather than pushing only its own keys. The other views have
+ * no lines: empty classes, and the wrappers keep their own layout.
+ */
+export const GRID_SLOTS = {
+  grid: { thumb: 'row-start-1 mb-2', title: 'row-start-2', creator: 'row-start-3', facts: 'row-start-4 mt-1', keys: 'row-start-5 mt-1', more: 'row-start-6', player: 'row-start-7' },
+  other: { thumb: '', title: '', creator: '', facts: '', keys: '', more: '', player: '' },
+} as const;
+
+/**
+ * The date on a row (MEDIADETAILS, Luke 2026-11-20: "make the date text a little smaller too"): the facts line is already
+ * the house's smallest size (13px, `text-label`), so the date reads quieter instead: the caption ink at 75%, which keeps it
+ * 4.5:1 or better on the window in every theme (scripts/drive-media-details.cjs measures it).
+ */
+export const DATE_INK = 'text-ink-quiet/75';
+
+export const ROW_LAYOUT: Record<MediaView, string> = {
+  list: 'flex items-start gap-2',
+  // GRID's card lays itself out on its row's lines (GRID_SLOTS), so this wrapper steps aside.
+  grid: 'contents',
+  large: 'flex items-start gap-3 max-sm:flex-col',
+  compact: 'flex items-center gap-2',
+};
+export const THUMB_BOX: Record<MediaView, string> = {
+  list: 'h-18 w-24',
+  grid: 'aspect-video w-full',
+  large: 'aspect-video w-80 max-sm:w-full',
+  compact: 'h-9 w-12',
+};
+export const TITLE_CLASS: Record<MediaView, string> = {
+  list: 'text-sm',
+  grid: 'text-sm line-clamp-2',
+  large: 'text-title',
+  compact: 'text-sm line-clamp-1',
+};
+
+/**
+ * A GRID card's creator on one line, cut with "…" when long (MEDIACARD, 2026-11-17), so a card's facts, why-line and keys
+ * stand at the same height as its neighbours'. The whole name is the key's tip and its name for a screen reader.
+ */
+export const CREATOR_ONE_LINE = 'block max-w-full truncate';
+
+
+/** Why a row of the default feed is here (feed-rank.ts), and the people who are the reason. */
+export type FeedWhy = { why: string; people: readonly Person[]; block: number };
+
+/** One face beside a why-line: the person's picture, named by their profile when the pick didn't say (a room's queue). */
+export function FeedFace({ person }: { person: Person }) {
+  const { profile } = usePublicProfile(person.id);
+  const name = person.name || profile?.displayName || '';
+  return <ProfileAvatarLink author={{ id: person.id, displayName: name }} size={20} showName={false} variant="plain" className="shrink-0" />;
+}
+
+/**
+ * YouTube's player refuses to start without knowing which site embeds it ("Error 153: video player configuration
+ * error", live-checked 2026-10-31 with no-referrer), so it alone is told our origin - strict-origin: the site's address
+ * only, never the page path, and nothing over plain http.
+ */
+export function embedReferrer(platform: WebItem['platform']): 'strict-origin' | 'no-referrer' {
+  return platform === 'youtube' ? 'strict-origin' : 'no-referrer';
+}
+
+/**
+ * Live-checked 2026-10-31: the Archive's player needs its scripts, and its own origin to fetch the files it plays; it
+ * drew and played with exactly these two. allow-same-origin keeps it on archive.org's origin, never ours (it is
+ * cross-origin). No popups, forms or top navigation. Autoplay: the player starts on the reader's own press of PLAY.
+ */
+export const EMBED_SANDBOX = 'allow-scripts allow-same-origin';
+
+/**
+ * A reading row's key out (SPEC-media-feed.md): the site the link goes to. A paper names arXiv or Europe PMC, where it
+ * opens (decision 3A); a Hacker News or Lobsters story names the story's own site (decision 2A); anything else its outlet.
+ */
+export function readingKeyLabel(item: WebItem, link: string): string {
+  const host = new URL(link).hostname;
+  if (item.platform === 'paper') return host === 'arxiv.org' ? 'ARXIV' : 'EUROPE PMC';
+  if (item.platform === 'tech' && (item.outlet === 'HACKER NEWS' || item.outlet === 'LOBSTERS')) return openLinkSite(link);
+  return item.outlet ?? openLinkSite(link);
+}
+
+/** The id of a row's title, which takes focus after LOAD MORE. Item ids are `platform:identifier`. */
+export function rowTitleId(itemId: string): string {
+  return `web-row-${itemId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}
+
+/**
+ * The other copies of this work (dedupe.ts): each one's own source name and its own link, so every
+ * source a row stands for is still one press away. A copy whose address fails its checks shows its name only.
+ */
+// Folded under its `[ ALSO ON ▾ ]` key (M7): drawn while shut too (`hidden`), so opening it moves nothing above it.
+export function AlsoOn({ item, id, open }: { item: WebStreamItem; id: string; open: boolean }) {
+  return (
+    <div id={id} hidden={!open} className="mt-1">
+      <ul aria-label={`Other copies of "${item.title}"`} className="flex flex-wrap items-center gap-1">
+        {item.alsoOn.map((copy) => {
+          const source = PLATFORM_LABELS[copy.platform];
+          const { link } = rowAddresses(copy);
+          return (
+            <li key={copy.id} className="contents">
+              {link ? (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  aria-label={`Open "${copy.title}" on ${source} (new tab)`}
+                  className={PLATE_LINK}
+                  {...explain(`Opens this copy on ${source}.`, 'Another place the same work is found.', NOTE.leaves)}
+                >
+                  [ {source} ↗ ]
+                </a>
+              ) : (
+                <span className="bg-ice-pale px-1 text-label font-bold text-ink">{source}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+/** GRID's dot between the facts: the face's own middle dot, which sits centred in its letter's width, with no more room round it. */
+export function TightDot() {
+  return <span aria-hidden="true">·</span>;
+}
