@@ -87,6 +87,39 @@ async function dragToBar(page, id, { drop = true, shot = null } = {}) {
   return carrying;
 }
 
+/** A real mouse drag from a handle's left part to the music bar, in steps. */
+async function dragHandleToBar(page, handle) {
+  await handle.evaluate((n) => n.scrollIntoView({ block: 'center' }));
+  await sleep(300);
+  const from = await handle.evaluate((n) => {
+    const b = n.getBoundingClientRect();
+    return { x: b.left + Math.min(b.width / 2, 40), y: b.top + b.height / 2 };
+  });
+  const to = await page.$eval('[data-bar-drop="music"]', (n) => {
+    const b = n.getBoundingClientRect();
+    return { x: b.left + b.width * 0.7, y: b.top + b.height / 2 };
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i += 1) await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12);
+  await page.mouse.up();
+}
+
+/** The first row of the MEDIA page (or file of the catalogue) that passes `test`, as a handle; waits for it. */
+async function rowWhere(page, rowSelector, test, tries = 120) {
+  for (let i = 0; i < tries; i += 1) {
+    const handle = await page.evaluateHandle(({ rowSelector, test }) => [...document.querySelectorAll(rowSelector)].find((row) => new Function('row', 'return ' + test)(row)) ?? null, { rowSelector, test });
+    if ((await handle.evaluate((n) => n !== null)) === true) return handle;
+    await sleep(500);
+  }
+  return null;
+}
+
+async function openAddress(page, path) {
+  await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await waitFor(async () => (await page.$('[data-bar-drop="music"]')) !== null, 120);
+}
+
 async function openWindow(page, id) {
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 120000 });
   await page.waitForSelector('[data-dock-key][aria-label^="MEDIA"]', { timeout: 90000 });
@@ -204,6 +237,7 @@ async function openWindow(page, id) {
   const kb2 = await barQueue(page);
   await page.hover(`${WIN} [data-media-card="${queueId}"]`);
   await page.click(`${WIN} [data-media-card="${queueId}"] [data-media-card-menu-key]`);
+  if (SHOTS) await page.screenshot({ path: join(SHOTS, 'bar-drop-6-more-menu.png') });
   await page.click(`${WIN} [data-media-card="${queueId}"] [data-media-menu-item="to-bar"]`);
   p = await waitFor(() => promptNow(page), 12);
   check(p !== null && p.keys.includes('queue'), 'MORE > TO THE BAR opens the prompt (click, touch)', JSON.stringify(p));
@@ -237,6 +271,90 @@ async function openWindow(page, id) {
     await dragToBar(page, again[0]);
     await waitFor(() => promptNow(page), 12);
     await page.screenshot({ path: join(SHOTS, 'bar-drop-5-prompt-dark.png') });
+  }
+
+  console.log("8. the MEDIA page's rows (WebRow)");
+  const PAGE_ROW = 'li[data-view]';
+  const SOUND_ROW = "row.querySelector('[data-split-half=\"bar-play\"]') !== null && /openverse/i.test(row.textContent)";
+  await fresh();
+  await openAddress(page, '/media');
+  let row = await rowWhere(page, PAGE_ROW, SOUND_ROW, 240);
+  check(row !== null, 'the page has an Openverse sound row the bar plays', '');
+  if (row !== null) {
+    const q0 = await barQueue(page);
+    await dragHandleToBar(page, row);
+    let rp = await waitFor(() => promptNow(page), 12);
+    check(rp !== null && rp.bar === 'music' && rp.keys.join() === 'queue,play-now,cancel', 'a row dragged to the bar opens the prompt', JSON.stringify(rp));
+    check(page.url().includes('/media') && !page.url().includes('/watch'), 'and the drop was not a press on the row', page.url());
+    if (SHOTS) await page.screenshot({ path: join(SHOTS, 'bar-drop-7-row-prompt.png') });
+    await page.click(`${PROMPT} [data-bar-prompt-key="queue"]`);
+    await waitFor(async () => (await barQueue(page)) === q0 + 1, 120);
+    check((await barQueue(page)) === q0 + 1, "the row's + QUEUE adds exactly one", `${q0} -> ${await barQueue(page)}`);
+  }
+  await fresh();
+  await openAddress(page, '/media');
+  row = await rowWhere(page, PAGE_ROW, SOUND_ROW, 240);
+  if (row !== null) {
+    const q1 = await barQueue(page);
+    await row.evaluate((n) => n.querySelector('button, a')?.focus());
+    await page.keyboard.press('b');
+    let rp = await waitFor(() => promptNow(page), 12);
+    check(rp !== null && rp.focus === 'queue', 'B on a focused row opens the prompt, + QUEUE focused', JSON.stringify(rp));
+    await page.keyboard.press('Enter');
+    await waitFor(async () => (await barQueue(page)) === q1 + 1, 120);
+    check((await barQueue(page)) === q1 + 1, 'B then Enter queues one from the row', `${q1} -> ${await barQueue(page)}`);
+    const words = await barWords(page);
+    await row.evaluate((n) => n.querySelector('[data-bar-send]')?.click());
+    rp = await waitFor(() => promptNow(page), 12);
+    check(rp !== null && rp.keys.includes('play-now'), "the row's TO BAR key opens the prompt", JSON.stringify(rp));
+    await page.click(`${PROMPT} [data-bar-prompt-key="play-now"]`);
+    check(await waitFor(async () => (await barWords(page)) !== words, 120), "the row's PLAY NOW puts it on the bar", `${words.slice(0, 30)} -> ${(await barWords(page)).slice(0, 30)}`);
+  }
+
+  console.log("9. the catalogue's files (CatalogueRow)");
+  const FILE_ROW = 'li.rule-pixel';
+  for (const [kind, tag] of [['audio', 'a sound file'], ['video', 'a video file']]) {
+    await fresh();
+    await openAddress(page, '/files');
+    await page.evaluate((k) => {
+      const mk = (id, kind, mime, src, title) => ({ id, kind, bucket: 'x', path: 'x', src, sha256: 'x' + id, bytes: 1000, mime, length: '0:05', title, credit: '', tags: [], source: 'upload', uploadedBy: 'drive-user', uploadedByLabel: 'TEST DRIVE', createdAt: new Date().toISOString() });
+      localStorage.setItem('debaser.media.items.v1', JSON.stringify([
+        mk('drive-sound-a', 'audio', 'audio/mpeg', 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3', 'Driven Sound A'),
+        mk('drive-sound-b', 'audio', 'audio/mpeg', 'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3?b', 'Driven Sound B'),
+        mk('drive-video', 'video', 'video/webm', 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm', 'A Driven Video'),
+      ]));
+    }, kind);
+    await openAddress(page, `/files?kind=${kind}`);
+    await sleep(3000);
+    for (let n = 0; n < 4; n += 1) {
+      const shelf = page.locator('main button', { hasText: '[+]' }).first();
+      if ((await shelf.count()) === 0) break;
+      await shelf.click();
+      await sleep(400);
+    }
+    const file = await rowWhere(page, FILE_ROW, "row.querySelector('[data-bar-send]') !== null", 120);
+    if (file === null) {
+      console.log(`  (no ${tag} with a TO BAR key in the mock catalogue)`);
+      check(false, `the mock catalogue has ${tag}`, '');
+      continue;
+    }
+    const q2 = await barQueue(page);
+    await dragHandleToBar(page, file);
+    const fp = await waitFor(() => promptNow(page), 12);
+    if (kind === 'audio') {
+      check(fp !== null && fp.keys.join() === 'queue,play-now,cancel', 'a sound file dragged to the bar opens the prompt', JSON.stringify(fp));
+      await page.click(`${PROMPT} [data-bar-prompt-key="queue"]`);
+      await waitFor(async () => (await barQueue(page)) === q2 + 1, 60);
+      check((await barQueue(page)) === q2 + 1, "the file's + QUEUE adds exactly one", `${q2} -> ${await barQueue(page)}`);
+      const words = await barWords(page);
+      await file.evaluate((n) => n.querySelector('[data-bar-send]')?.click());
+      await waitFor(() => promptNow(page), 12);
+      await page.click(`${PROMPT} [data-bar-prompt-key="play-now"]`);
+      check(await waitFor(async () => (await barWords(page)) !== words, 120), "the file's PLAY NOW puts it on the bar", `${words.slice(0, 30)} -> ${(await barWords(page)).slice(0, 30)}`);
+    } else {
+      check(fp !== null && fp.cannot !== null && fp.keys.join() === 'cancel', 'a video file dropped on the music bar says it cannot, plainly', JSON.stringify(fp));
+      await page.keyboard.press('Escape');
+    }
   }
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
