@@ -40,3 +40,16 @@ themes (SIGNAL / BROADCAST, EDITORIAL / INDEX, ARCHIVE / OBSERVATORY) besides re
 ## Proof per phase
 `npm run verify`, `checks:changed`, mock-data drive of the page with pictures in two themes, `npm run styles --compare`
 for no-change refactors, then the house loop to main. Report: what Luke sees, what was preserved, what is left.
+
+## Phase Q: the QUEUE window (Luke, 2026-12-16: "this needs similar overhauling to the media ui ... i love the design currently so keep that in mind, keep the design ethics from the previous prompt entirely in mind", full permission to act)
+Seen in his three pictures: the QUEUE window (`StreamQueueWindow.tsx`, `QueueSearchFilters.tsx`, `QueuePlaylists.tsx`) with a search box (`type:books`), a TITLE box,
+SOURCE / TYPE / VIBE / SORT rows of bracket keys, a results list of one-line rows with [ + ADD ], SAVE AS PLAYLIST / LOAD A PLAYLIST / CLEAR; and the
+room's empty stage with [ BOOKS ] [ VIDEO ] [ MUSIC ] keys that open the queue window with a search filled in.
+- Same ethics as MEDIA: keep the engine (`useMediaSearch`, the queue calls, playlists), keep the look he loves (bracket keys, dotted rules, token colours,
+  pixel marks), progressive disclosure (simple search first, the SOURCE/TYPE/VIBE/SORT rows tucked behind an ADVANCED fold), removable chips for what is
+  active, results as kind-aware rows (a book row differs from a track row), clear empty/loading/error states, keyboard reachable, never hover-only.
+- REUSE, don't fork: the search workspace, chips and recent-search pieces built in phase 2/3 must live in shared components (not inside WebStream) so this
+  window, the dock's MEDIA window and the phone can use them. Phase 2's brief says so.
+- Sequence: after phases 2 and 3 land (their components exist), then Phase Q: shared search pieces into `StreamQueueWindow`, kind-aware result rows
+  (shared with phase 1's card bodies), queue list rows with drag to reorder if not already there, preview of what [ + ADD ] will do (queue end, play next).
+- Drag-to-bar (SPEC-player-bars.md step 1) must also let this window's rows be dragged.
