@@ -16,6 +16,7 @@ import { closeFloatingIfMine, placeOf, playFloating } from '../../lib/ui/floatin
 import { usePlayingHere } from '../PlayerBox';
 import type { Half } from '../SplitKey';
 import { useQueueHalf } from '../QueueHalf';
+import { useBarDrag } from '../BarDrop';
 import SplitKey from '../SplitKey';
 import { isReadable } from '../../lib/books/types';
 import { PLATFORM_LABELS } from '../../lib/web/types';
@@ -270,12 +271,25 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   // No YouTube Shorts anywhere in MEDIA (shorts-client.ts; Luke, 2026-11-14): the last net for rows from the picks, the tagged
   // catalogue and YOUR YOUTUBE. A marked Short never draws; one YouTube confirms goes; an unsure one (and music) stays.
   const hiddenShort = useHiddenShort(item);
+  // DRAG TO THE BAR (SPEC-player-bars.md, step 1): each bar's own queue half and play, as the row's keys call them.
+  const musicQueue = useQueueHalf({ bar: barItem, room: undefined, playId, title: item.title, onPress: opened });
+  const streamQueue = useQueueHalf({ bar: null, room: roomSource, playId, title: item.title, onPress: opened });
+  const barDrag = useBarDrag({
+    title: item.title,
+    music: barItem !== null && musicQueue !== null ? { queue: () => musicQueue.press?.(), playNow: () => (barPlay.pressed ? undefined : barPlay.press?.()) } : null,
+    stream:
+      roomSource !== undefined && streamQueue !== null && floats && embed
+        ? { queue: () => streamQueue.press?.(), playNow: () => { if (!playing) { opened(); startPlayer(); } } }
+        : roomSource !== undefined && streamQueue !== null
+          ? { queue: () => streamQueue.press?.(), playNow: () => streamQueue.press?.() }
+          : null,
+  });
   // Kind shapes only when one kind is searched, or in EDITORIAL (KindShapes); a mixed GRID is one uniform frame.
   const kindShapes = useContext(KindShapes) || shown === 'editorial';
   return {
     item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
-    setThumbFailed, hiddenShort, barItem, kindShapes,
+    setThumbFailed, hiddenShort, barItem, kindShapes, barDrag, roomSource,
   };
 }

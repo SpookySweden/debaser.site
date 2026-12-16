@@ -16,6 +16,7 @@ import MediaKindMark, { mediaMarkKind } from '../MediaKindMark';
 import PlayerBox, { PipKey } from '../PlayerBox';
 import SeeKey from '../SeeKey';
 import SplitKey from '../SplitKey';
+import { SendToBarKey } from '../BarDrop';
 import { TwitchSignInNote } from '../TwitchSignInNote';
 import WebDownloadKey from '../WebDownloadKey';
 import { WebDiscussKey } from '../WebBridgeKeys';
@@ -184,7 +185,7 @@ export function CardFacts({ m, extras = [] }: { m: RowModel; extras?: readonly s
 
 /** The keys of the row: READ, the outlet, PLAY / QUEUE, PIP and the arrow. */
 export function CardKeys({ m }: { m: RowModel }) {
-  const { item, view, full, readable, outletKey, link, opened, playHalf, queueHalf, keyHoldsArrow, floats, playing, playId, moreOpen, setMoreOpen, moreId, arrowInKey, slot } = m;
+  const { item, view, full, readable, outletKey, link, opened, playHalf, queueHalf, keyHoldsArrow, floats, playing, playId, moreOpen, setMoreOpen, moreId, arrowInKey, slot, barItem, roomSource, barDrag } = m;
   return (
             <div className={`flex flex-wrap items-center gap-1 ${view === 'list' || view === 'large' ? 'ml-auto' : ''} ${slot.keys}`} data-row-keys>
               {/* A book (SPEC-books.md, SPEC-reader.md) opens in the site's reader at /read (Luke, 2026-11-11), for a
@@ -219,6 +220,7 @@ export function CardKeys({ m }: { m: RowModel }) {
                 <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
               ) : null}
               {floats && playing ? <PipKey id={playId} title={item.title} /> : null}
+              {full && (barItem !== null || roomSource !== undefined) ? <SendToBarKey title={item.title} onSend={(from) => barDrag.send(from)} /> : null}
               {/* The rest behind one arrow on the same line (Luke, 2026-11-16: "only play and queue, with an arrow on the same
                   row beside them that reveals the rest of the options"). COMPACT keeps to the main keys, as it always has. */}
               {full ? <MoreArrow title={item.title} open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} controls={moreId} inKey={arrowInKey} /> : null}
