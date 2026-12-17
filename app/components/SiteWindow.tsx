@@ -7,6 +7,7 @@ import SiteFullscreenKey from './SiteFullscreenKey';
 import ProfileControl from './ProfileControl';
 import PhoneViewKey from './phone/PhoneViewKey';
 import SiteNav from './SiteNav';
+import { WindowKeys } from './WindowKey';
 import type { NavKey } from './SiteNav';
 import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
 import { chosenFill, subscribeToChosenFill } from '../lib/ui/site-fill';
@@ -49,7 +50,7 @@ type SiteWindowProps = {
  * the profile control opens a menu, and the side panel remembers whether it is collapsed.
  */
 export default function SiteWindow({ title, active, tip, fill = false, children }: SiteWindowProps) {
-  // The reader's own choice, from the FILL WINDOW key at the end of the top bar. Kept apart from the page's `fill`, which is never written
+  // The reader's own choice, from the FILL WINDOW key in the window's corner. Kept apart from the page's `fill`, which is never written
   // anywhere, so leaving a page that fills by itself finds what the reader chose. A page that fills by itself has no key: there's nothing
   // for it to do there. The choice lays the window out through a mark on `<html>` and the stylesheet (`data-site-window` below,
   // globals.css beside `.desktop-tile`), not through classes swapped in here, so a reload paints it filled from the first frame; `chosen`
@@ -88,24 +89,41 @@ export default function SiteWindow({ title, active, tip, fill = false, children 
         }
       >
 
-        {/* Title Bar: the window title and the profile control on a phone. The same on every page:
-            USERS and MEDIA used to carry a `[ × ]` close key here, which pushed their title and its
-            rules left of every other page's (Luke, 2026-10-24) - a page is not a window over the
-            board, and the band under this bar already goes everywhere. */}
-        <div data-site-window="title" className={fill ? `${WINDOW_TITLE_BAR} md:hidden` : WINDOW_TITLE_BAR}>
-          <span className="truncate" title={tip}>
-            {title}
-          </span>
-          <span className="flex items-center gap-2">
-            {/* Touch screens only: back to the phone layout (SPEC-android-app.md, S4; ANDROID's file). */}
-            <PhoneViewKey />
-            <ProfileControl />
-          </span>
-        </div>
+        {/* The window's head: the title line, its keys, the page tabs. One grid, so the keys stand at the title line's right end and, where
+            that line stands aside (filled, or a page that fills by itself), at the tabs' (globals.css, THE SITE WINDOW'S KEYS). */}
+        <div data-site-window="head" data-page-fill={fill ? '' : undefined} className="grid shrink-0 grid-cols-[minmax(0,1fr)]">
+          {/* Title Bar: the window title and the profile control on a phone. The same on every page:
+              USERS and MEDIA used to carry a `[ × ]` close key here, which pushed their title and its
+              rules left of every other page's (Luke, 2026-10-24) - a page is not a window over the
+              board, and the band under this bar already goes everywhere. */}
+          <div data-site-window="title" className={fill ? `${WINDOW_TITLE_BAR} md:hidden` : WINDOW_TITLE_BAR}>
+            <span className="truncate" title={tip}>
+              {title}
+            </span>
+            <span className="flex items-center gap-2">
+              {/* Touch screens only: back to the phone layout (SPEC-android-app.md, S4; ANDROID's file). */}
+              <PhoneViewKey />
+              <ProfileControl />
+            </span>
+          </div>
 
-        {/* The page tabs: the header, and the first thing under the title bar. FILL WINDOW sits at its far end in both states (it was in
-            the title line when normal and here when filled until 2026-11-14), so it is one key in one place. */}
-        <SiteNav active={active} endKey={<>{fill ? null : (<><HideWindowKey /><FullWindowKey on={chosen} /></>)}<SiteFullscreenKey /></>} />
+          {/* Hide, fill, fullscreen: the same small tiles as every other window's (Luke, 2026-12-17: "a lot less jarring and placed more
+              reasonably, make them symbols too"). Between the title and the tabs for the Tab key too. */}
+          <div data-site-window="keys" className="hidden md:flex">
+            <WindowKeys>
+              {fill ? null : (
+                <>
+                  <HideWindowKey />
+                  <FullWindowKey on={chosen} />
+                </>
+              )}
+              <SiteFullscreenKey />
+            </WindowKeys>
+          </div>
+
+          {/* The page tabs: the header, and the first thing under the title bar. */}
+          <SiteNav active={active} />
+        </div>
 
         {/* No strip along the foot (Luke, 2026-11-14: "remove the 'start' button and the extra section it occupies"): the page runs to
             the window's bottom edge. ./StartMenu.tsx is kept in the repo, not drawn (the strip itself, Taskbar.tsx, was deleted 2026-11-30). */}

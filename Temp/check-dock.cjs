@@ -214,7 +214,7 @@ assert.match(css, /\.dock-slot:hover \.dock-tile/, 'the pointer is read on the s
   assert.throws(() => marks.buildMark(['####'], 3), /bigger than its 3x3 grid/, 'a mark too big for its square is refused');
   // Every key and dock mark fits its square, draws something, and no two are the same drawing.
   const families = [
-    ['key', marks.KEY_MARKS, marks.KEY_GRID, ['close', 'fold', 'fill', 'restore', 'detach']],
+    ['key', marks.KEY_MARKS, marks.KEY_GRID, ['close', 'fold', 'fill', 'restore', 'detach', 'screen', 'unscreen']],
     ['dock', marks.DOCK_MARKS, marks.DOCK_GRID, dock.DOCK.map((entry) => entry.key)],
   ];
   for (const [family, grids, grid, ids] of families) {

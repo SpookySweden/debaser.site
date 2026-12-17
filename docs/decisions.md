@@ -146,6 +146,10 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   matter: "Look, don't touch (Recommended)", "One per trip (Recommended)", "Only a trace (Recommended)". Comes after OMEGA
   GRAND and the dive; he writes its log lines.
 
+- **The OS window's keys are symbols in its corner** (Luke, 2026-12-17: "the hide window, fill window and fullscreen buttons in the
+  debaser os window need to be a lot less jarring and placed more reasonably, make them symbols too"): the same small tiles as every
+  other window's, at the right end of the title line; replaces the bracket words of 2026-11-14. `docs/design.md`, "The OS window's keys".
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.

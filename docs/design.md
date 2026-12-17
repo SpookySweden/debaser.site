@@ -71,9 +71,12 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   and the side panel's shelf has no ARCADE key (`ARCADE_KEY_SHOWN` in `SiteNav.tsx`; the arcade still opens
   from an invitation or a challenge). Docked and pop-up windows have no foot unless they carry their own
   keys there.
-- **FILL WINDOW** (Luke, 2026-11-07; reworked 2026-11-14): one worded key at the far end of the top bar,
-  `[ FILL WINDOW ]`, makes the OS window run edge to edge (its title line stands aside) and then reads
-  `[ SHRINK WINDOW ]`. It changes the window's size and nothing else: the side panel stays as the reader has it.
+- **The OS window's keys** (Luke, 2026-12-17: "a lot less jarring and placed more reasonably, make them symbols too"):
+  HIDE (the fold mark), FILL / SHRINK (one frame / two frames) and FULLSCREEN (four corners out / in) are window keys
+  (`WindowKey.tsx`) at the right end of the title line. Filled, there is no title line and they stand at the end of the
+  tabs. Their words are their names and tips; they were bracket words at the end of the tabs until then.
+- **FILL WINDOW** (Luke, 2026-11-07; reworked 2026-11-14) makes the OS window run edge to edge (its title line stands
+  aside). It changes the window's size and nothing else: the side panel stays as the reader has it.
   The choice is kept in the browser and written on `<html>` before the first paint (`data-site-fill`), and the
   stylesheet lays the window out from that mark, so a reload never draws the normal window first. From `md` up
   only; a page that fills by itself (the beat box, ANIMATE, the reader) has no key.

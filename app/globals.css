@@ -766,6 +766,43 @@ html[data-backdrop='tile'] .aquarium-key {
   }
 }
 
+/* THE SITE WINDOW'S KEYS (hide, fill, fullscreen; SiteWindow.tsx, Luke, 2026-12-17). The head is one column: the title line, then the
+   page tabs. The keys lie over the right end of the title line, which keeps that room clear; filled, the title line is gone and they
+   lie over the right end of the tabs instead, where there is no room above them, so they take their plate without rising. */
+[data-site-window='title'] {
+  grid-area: 1 / 1;
+}
+
+[data-site-window='head'] > [data-surface='band'] {
+  grid-area: 2 / 1;
+}
+
+[data-site-window='keys'] {
+  grid-area: 1 / 1;
+  place-self: center end;
+  padding-inline-end: calc(var(--spacing) * 3);
+}
+
+@media (width >= theme(--breakpoint-md)) {
+  [data-site-window='title'] {
+    padding-inline-end: calc(var(--spacing) * 28);
+  }
+
+  html[data-site-fill='on'] [data-site-window='keys'],
+  [data-site-window='head'][data-page-fill] > [data-site-window='keys'] {
+    grid-row: 2;
+  }
+
+  html[data-site-fill='on'] [data-site-window='head'] > [data-surface='band'],
+  [data-site-window='head'][data-page-fill] > [data-surface='band'] {
+    padding-inline-end: calc(var(--spacing) * 28);
+  }
+}
+
+html[data-site-fill='on'] [data-site-window='head'] [data-site-window='keys'] .window-keys .window-keys-tab {
+  animation: none;
+}
+
 /* GLASS (BROWSER, SPEC-seeing-machine.md xv): while a page is looked at through it the site window is clear where the page is, so the
    background shows behind the page's own words. Everything of the machine's keeps the window's colour. */
 html[data-see-glass] [data-site-window='frame'],
@@ -1112,7 +1149,7 @@ html[data-site-hidden='on'] [data-site-window='desk'] {
   pointer-events: none;
 }
 
-/* The key's own words follow the same mark (FullWindowKey.tsx): FILL WINDOW when normal, SHRINK WINDOW when filled. */
+/* The key's own mark follows the same one (FullWindowKey.tsx): the big frame when normal, the two frames when filled. */
 html:not([data-site-fill='on']) .fill-key-on,
 html[data-site-fill='on'] .fill-key-off {
   display: none;
