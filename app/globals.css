@@ -2413,22 +2413,22 @@ img {
 
 /* + QUEUE on the picture (CardThumb): in the page all the time and only drawn while the pointer or the keyboard is on the card, so
    nothing moves when it shows. A queued one stays up while it says so. Where there is no pointer to hover with, the dots hold it. */
-.media-card [data-queue-hover] {
+li[data-view] [data-queue-hover] {
   opacity: 0;
 }
 
 @media (hover: hover) {
-  .media-card:is(:hover, :focus-within) [data-queue-hover] {
+  li[data-view]:is(:hover, :focus-within) [data-queue-hover] {
     opacity: 1;
   }
 }
 
-.media-card [data-queue-hover][data-queue-state='queued'] {
+li[data-view] [data-queue-hover][data-queue-state='queued'] {
   opacity: 1;
 }
 
 @media (hover: none) {
-  .media-card [data-queue-hover] {
+  li[data-view] [data-queue-hover] {
     display: none;
   }
 }

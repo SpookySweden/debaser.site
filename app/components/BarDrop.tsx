@@ -87,7 +87,7 @@ export function SendToBarKey({ title, onSend, className }: { title: string; onSe
       data-no-bar-drag
       {...explain('Sends this to the bar at the foot of the screen: you choose QUEUE or PLAY NOW. You can also drag the card onto the bar.', 'Key: B.')}
     >
-      TO BAR
+      [ TO BAR ]
     </button>
   );
 }
