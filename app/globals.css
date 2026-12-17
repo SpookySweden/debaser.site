@@ -4056,3 +4056,33 @@ html[data-theme='signal'] .title-line {
 .bars-foot [data-bar-grip]:hover {
   border-color: var(--color-ink);
 }
+
+/* THE HALF OF A BAR (app/components/BarHalf.tsx): both bars on the foot are drawn in this one frame, so each line of one meets the
+   same line of the other: a thin head, ONE black display, ONE row of keys that never wraps. The heights are the frame's, never the
+   content's, so a title, a tag or a missing key moves nothing. */
+.bar-half {
+  grid-template-rows: auto auto auto;
+  row-gap: var(--spacing);
+}
+.bar-half-head {
+  height: calc(var(--spacing) * 6);
+}
+.bar-display {
+  height: calc(var(--spacing) * 11);
+  padding-block: var(--spacing);
+}
+.bar-keys {
+  height: calc(var(--spacing) * 7);
+  flex-wrap: nowrap;
+}
+/* The room's keys are drawn for a black recess (Daffodil ink); on the bar's own face they take the player's key ink, as the personal
+   bar's do. A room with a look keeps its look's key colour (`.room-keyed`). */
+.half-plain .bar-keys .key:not(.key-fill),
+[data-bar-more-panel] .key:not(.key-fill) {
+  --key-ink: var(--color-accent-ink);
+  --key-hover-ink: var(--color-paper);
+}
+/* One thin line between the halves. */
+.bars-foot[data-bars='both'] > .bars-slot[data-bar-half='1'] {
+  border-left: var(--border-width-line) solid var(--color-ink);
+}

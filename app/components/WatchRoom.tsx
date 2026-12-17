@@ -154,6 +154,7 @@ import ProfileAvatarLink from './ProfileAvatarLink';
 import LanguageFlag from './LanguageFlag';
 import MarqueeText from './MarqueeText';
 import PlayerTv from './PlayerTv';
+import { BarDisplay, BarKeys } from './BarHalf';
 import ProfileName from './ProfileName';
 import { QualityKey, SpeakerKey, SubsKey } from './StreamBarKeys';
 import StreamCrawl from './StreamCrawl';
@@ -2078,6 +2079,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       <button
         type="button"
         className={`${PLATE_ON_BLACK} shrink-0`}
+        data-bar-key="play"
         aria-label={clock.paused ? 'Play' : 'Pause'}
         {...explain(clock.paused ? 'Plays the video from where it is.' : 'Pauses the video where it is.', 'In a room you host, everyone watching along moves with you.')}
         onClick={() => {
@@ -2131,11 +2133,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // Back, skip and loop (ROOMSYNC adds back and loop beside the skip: "the back arrow ... to go back to it and the loop
   // button to loop it"). The loop is the bar's own loop key while you host (`roomLoop`), so the two always agree.
   const nothingBefore = previousPlay(read) === null && (entry === undefined || pictureOn);
-  const skipKey = movesRoom ? (
-    <>
+  const backKey = movesRoom ? (
       <button
         type="button"
         className={`${PLATE_ON_BLACK} shrink-0`}
+        data-bar-key="back"
         disabled={nothingBefore}
         aria-label="Back to what played before"
         title={nothingBefore ? 'Nothing played before' : 'Back'}
@@ -2145,9 +2147,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       >
         [ ◀◀ ]
       </button>
+  ) : null;
+  const nextKey = movesRoom ? (
       <button
         type="button"
         className={`${PLATE_ON_BLACK} shrink-0`}
+        data-bar-key="next"
         disabled={waiting.length === 0 && !pictureOn && !officialOn && !stageLive}
         aria-label="Skip to the next video"
         title={waiting.length === 0 && !pictureOn && !officialOn && !stageLive ? 'Nothing queued' : 'Skip'}
@@ -2156,9 +2161,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       >
         [ ▶▶ ]
       </button>
+  ) : null;
+  const loopKey = movesRoom ? (
       <button
         type="button"
         className={`${player.roomLoop ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} shrink-0`}
+        data-bar-key="loop"
         aria-pressed={player.roomLoop}
         aria-label="Loop what is on"
         title={player.roomLoop ? 'Looping: starts again when it ends' : 'Loop what is on'}
@@ -2168,6 +2176,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       >
         [ ↻ ]
       </button>
+  ) : null;
+  const skipKey = movesRoom ? (
+    <>
+      {backKey}
+      {nextKey}
+      {loopKey}
     </>
   ) : null;
   const floatKey =
@@ -2204,14 +2218,18 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // full screen button, appearing only when you stream a video"). Another site's own player (LUKE'S SERVER, PeerTube, the Archive's)
   // has its own fullscreen switched off (`withoutFullscreen`), so the room's FULL is its way, driven or not (Luke, 2026-11-27: "it
   // dissapears when watching dolphin media", his Jellyfin before its remote said hello).
-  const pictureKeys = officialOn ? (
+  const speakerKey =
+    !officialOn && hasTransport && song === null ? (
+      <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
+    ) : null;
+  // Everything the picture has besides its sound: on the two-bar foot these are the dots menu's.
+  const pictureOther = officialOn ? (
     <>
       {floatKey}
       {fullKey}
     </>
   ) : hasTransport && song === null ? (
     <>
-      <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
       <QualityKey source={qualitySource} />
       <SubsKey
         key={entryId ?? 'none'}
@@ -2227,6 +2245,12 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   ) : remoteOn ? (
     fullKey
   ) : null;
+  const pictureKeys = (
+    <>
+      {speakerKey}
+      {pictureOther}
+    </>
+  );
   // Fullscreen with no FULL key among the picture's keys (the blank screen's BOOKS / VIDEO / MUSIC, a song, a held picture): the
   // way out is still on the bar (Luke, 2026-11-16: "the unfullscreen button is still visible").
   const exitKey =
@@ -2669,8 +2693,69 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // On the music bar while it shows the stream, laid out as the music is: the black screen (what this is, the
   // title, what is next, where it is), then the keys in a black recess, as the music bar has its D-pad.
   const barCaption = notice ?? fault ?? `NEXT :: ${nextTitle ?? 'NOTHING QUEUED'}`;
+  const halves = barTarget !== null && barTarget.hasAttribute('data-bar-halves');
+  const roomTag = music ? (!live ? 'CLOSED' : room.isPublic ? 'LIVE' : accountHosts ? 'PRIVATE' : 'BY LINK') : live ? 'LIVE' : 'ENDED';
+  const roomTitle = notice ?? fault ?? (blank ? 'NOTHING ON' : (entryTitle ?? '...'));
+  const roomTip = `${music ? 'ROOM' : 'STREAM'} :: ${accountHosts ? 'YOU ARE HOSTING' : music ? `${hostName.toUpperCase()} IS PLAYING` : `HOSTED BY ${hostName.toUpperCase()}`} :: ${barCaption}`;
   const musicBarPart =
-    keysOnMusicBar && barTarget !== null
+    keysOnMusicBar && barTarget !== null && halves
+      ? createPortal(
+          <>
+            <BarDisplay
+              className={lookLines}
+              graph={<SoundGraph look={look} />}
+              tip={roomTip}
+              data-stream-bar-screen=""
+              first={
+                <>
+                  <span className={`shrink-0 px-1 ${live ? 'bg-acid text-ink-plate' : 'bg-bubble-pale text-ink-bar'}`}>{roomTag}</span>
+                  <MarqueeText className={`block min-w-0 flex-1 text-key font-bold ${look === null ? 'text-acid' : 'text-room-readout'}`} text={roomTitle} />
+                </>
+              }
+              second={hasTransport ? (
+                <>
+                  {seekLine}
+                  {timeMark}
+                </>
+              ) : serverOn ? (
+                <ServerClock room={room} />
+              ) : null}
+              end={
+                <>
+                  <PlayerTv scale={0.5} />
+                  <TabListenKey />
+                </>
+              }
+            />
+            <BarKeys
+              className={`${lookLines} ${lookKeys}`}
+              data-watch-bar="music"
+              transport={
+                <>
+                  {backKey}
+                  {playKey}
+                  {nextKey}
+                  {loopKey}
+                  {devicesHold}
+                </>
+              }
+              sound={speakerKey === null ? null : <span data-bar-key="sound" className="flex shrink-0 items-center">{speakerKey}</span>}
+              queue={
+                <button type="button" className={`${PLATE_ON_BLACK} shrink-0`} aria-haspopup="dialog" onClick={() => openQueue()} data-stream-bar-queue data-bar-key="queue" {...explain('Opens the room\'s queue: what plays next.', 'Search, add and see what is waiting. Who may add is set in the room settings.')}>
+                  [ QUEUE ]
+                </button>
+              }
+              more={pictureOther === null && endKey === null ? null : (
+                <>
+                  {pictureOther}
+                  {endKey}
+                </>
+              )}
+            />
+          </>,
+          barTarget,
+        )
+      : keysOnMusicBar && barTarget !== null
       ? createPortal(
           <>
             <span className={`relative flex min-w-0 flex-1 gap-2 frame bg-hardware px-2 py-1 text-label ${lookLines}`} data-stream-bar-screen data-bar-led>

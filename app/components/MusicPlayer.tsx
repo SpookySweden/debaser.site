@@ -1,6 +1,6 @@
 'use client';
 
-import { type RefObject, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { lookClass } from '../lib/cytube/looks';
@@ -41,7 +41,10 @@ import MarqueeText from './MarqueeText';
 import { useMusicLibrary } from './MusicLibraryProvider';
 import { SongMenuKey, SongMenuPanel } from './SongMenu';
 import { keepableSong } from '../lib/audio/up-next';
-import TrackDetails from './TrackDetails';
+import TrackDetails, { UploaderPicture } from './TrackDetails';
+import { BarDisplay, BarHalf, BarKeys, HALF_KEY } from './BarHalf';
+import { SpeakerKey } from './StreamBarKeys';
+import { formatClock } from '../lib/audio/format';
 import { lengthSeconds, queueContext, trackContext } from '../lib/audio/track-context';
 import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
@@ -165,7 +168,6 @@ export function setBarOpen(next: boolean): void {
  */
 export function usePlayerFolded(): boolean {
   const compact = useCompactViewport();
-  const twoBars = useTwoBarsHere();
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   return setting === null ? compact : setting === 'closed';
 }
@@ -188,6 +190,7 @@ export function usePlayerDock(): { folded: boolean; inRoom: boolean; streamOn: b
 export default function MusicPlayer() {
   const player = useMusicPlayer();
   const compact = useCompactViewport();
+  const twoBars = useTwoBarsHere();
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -406,6 +409,24 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
   // The room's part arrives through a portal; the box is empty as far as React here is concerned.
   const target = useCallback((box: HTMLDivElement | null) => setStreamBarTarget(box), []);
 
+  if (docked?.both === true) {
+    return (
+      <div
+        ref={strip}
+        className={`relative border-t-line px-2 py-1 font-mono ${look === null ? 'half-plain border-ink bg-sun-pale text-ink' : `${lookClass(look)} room-keyed border-room-lines bg-room-bar text-room-words`}`}
+        data-stream-bar
+        data-bar-drop="stream"
+        data-room-look={look ?? 'none'}
+        data-surface={look === null ? 'shell' : undefined}
+      >
+        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
+          {/* The room draws its display and its keys into this box; the box takes no place of its own, so they are the frame's lines 2 and 3. */}
+          <div ref={target} className="contents" data-bar-halves="" />
+        </BarHalf>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={strip}
@@ -508,7 +529,7 @@ function ScreenNow({ entry, paused, onNext }: { entry: FloatingEntry; paused: bo
  * `[ QUEUE ]` on the bar: your room's queue window, on its QUEUE tab, with how many things wait in it. The same window the
  * SHELF's key opens (`queue-window.ts`), so the two cannot disagree about what QUEUE means.
  */
-function BarQueueKey() {
+function BarQueueKey({ plate = PLATE_HARDWARE }: { plate?: string }) {
   const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
   const shown = useSyncExternalStore(subscribeToQueueWindow, queueWindowState, queueWindowServerState);
   // In a live room the bar is that room's, and so is the queue it counts (the room's window keeps the copy fresh).
@@ -523,7 +544,7 @@ function BarQueueKey() {
       onClick={() => (open ? toggleQueues() : openQueues('queues'))}
       aria-expanded={open}
       aria-label={`${liveId === null ? 'Your queue' : "The live room's queue"}: ${waiting === 0 ? 'nothing waiting' : `${waiting} waiting`}`}
-      className={open ? PLATE_PRESSED : PLATE_HARDWARE}
+      className={open ? PLATE_PRESSED : plate}
       data-bar-queue={waiting}
       {...explain(open ? 'Closes the QUEUE window.' : liveId === null ? 'Opens your queue: what plays next in your room.' : 'Opens the live room\'s queue: what plays next there.', 'Search, add, reorder and take things out. The number is how many are waiting.')}
     >
@@ -767,6 +788,76 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
     player.setLoop(false);
   }, [loop, playing, player]);
 
+  // The sound key mutes by taking the volume to nothing and brings back what it was (the player has one volume, no separate mute).
+  const volumeBeforeMute = useRef(0.8);
+  useEffect(() => {
+    if (volume > 0) volumeBeforeMute.current = volume;
+  }, [volume]);
+
+  if (docked?.both === true) {
+    const title = loading ? 'READING THE SHELF...' : (track?.title ?? (player.queue.length === 0 ? 'NO TRACKS ON THE SHELF' : 'NOTHING PLAYING'));
+    const total = Number.isFinite(duration) ? duration : lengthSeconds(track?.length);
+    return (
+      <div ref={strip} className="half-plain relative border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
+        <BarrNotice anchor={strip} />
+        <BarHalf name="personal" label="♪ PERSONAL" carry onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
+          <BarDisplay
+            graph={<SoundGraph />}
+            picture={<UploaderPicture src={track?.src ?? null} size={30} />}
+            tip={`${followNote(follow)}${error ?? uploaderCaption(track)}`}
+            first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={`${followNote(follow)}${error ?? title}`} />}
+            second={
+              <>
+                <span className="shrink-0 tabular-nums">
+                  {formatClock(Math.max(0, elapsed))} / {Number.isFinite(total) ? formatClock(total) : '-:--'}
+                </span>
+                <span className="block h-1 min-w-12 flex-1 bg-ena-deep">
+                  <span className="block h-1 bg-acid" style={{ width: `${Math.round(progress * 100)}%` }} />
+                </span>
+              </>
+            }
+            end={<TabListenKey />}
+          />
+          <BarKeys
+            transport={
+              <>
+                <button type="button" onClick={player.previous} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Previous track" title="Previous track" data-bar-key="back" {...explain('Goes back to the previous track.', 'In a room you host, everyone listening along moves with you.')}>
+                  [ ◀◀ ]
+                </button>
+                <button type="button" onClick={player.toggle} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} data-bar-key="play" {...explain(playing ? 'Pauses the music where it is.' : 'Plays the music.', 'The position is kept.')}>
+                  {playing ? '[ ❚❚ ]' : '[ ▶ ]'}
+                </button>
+                <button type="button" onClick={player.next} disabled={loading || (player.queue.length === 0 && player.room?.hosting !== true)} className={`${HALF_KEY} shrink-0`} aria-label="Next track" title="Next track" data-bar-key="next" {...explain('Goes on to the next track.', 'In a room you host, everyone listening along moves with you.')}>
+                  [ ▶▶ ]
+                </button>
+                <button type="button" onClick={() => player.setLoop(!loop)} aria-pressed={loop} className={`${loop ? PLATE_PRESSED : HALF_KEY} shrink-0`} aria-label="Loop this track" title={loop ? 'Looping: starts again when it ends' : 'Loop this track'} data-bar-key="loop" {...explain(loop ? 'Stops repeating this track.' : 'Repeats this track: it starts again when it ends.', 'Filled while it repeats.')}>
+                  [ ↻ ]
+                </button>
+              </>
+            }
+            sound={
+              <span data-bar-key="sound" className="flex shrink-0 items-center">
+                <SpeakerKey
+                  muted={volume === 0}
+                  volume={volume}
+                  onMuted={(now) => player.setVolume(now ? 0 : volumeBeforeMute.current)}
+                  onVolume={player.setVolume}
+                />
+              </span>
+            }
+            queue={<span data-bar-key="queue" className="flex shrink-0"><BarQueueKey plate={`${HALF_KEY} shrink-0`} /></span>}
+            more={
+              <>
+                <PlayerSongKeys plate={HALF_KEY} side="right" />
+                {player.room === null ? <GoLiveKey plate={HALF_KEY} /> : null}
+              </>
+            }
+          />
+        </BarHalf>
+      </div>
+    );
+  }
+
   return (
     <div ref={strip} className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink`} data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
       <BarrNotice anchor={strip} />
@@ -788,18 +879,12 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             >
               [ HIDE ]
             </button>
-            {/* In halves the options sit up here with the fold, as the room's bar has them, so the keys below stay in the bar. */}
-            {docked?.both === true ? (
-              <button type="button" onClick={onSettings} className={PLATE_HARDWARE} aria-label="Player options" title="Player options" data-bar-options {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
-                [ ⚙ ]
-              </button>
-            ) : null}
           </span>
 
           {/* The LED: a black inset panel, the way a shelf stereo reads out. Behind its words, the sound graph (Luke,
               2026-11-16), see-through enough that every word stays 4.5:1 (./SoundGraph.tsx); at its right, `[ HEAR ]`
               while the graph may not yet hear the tab. */}
-          <span className={`relative flex ${docked?.both === true ? 'min-w-80' : 'min-w-0'} flex-1 items-start gap-2 frame bg-hardware px-2 py-1`} data-bar-led>
+          <span className={`relative flex min-w-0 flex-1 items-start gap-2 frame bg-hardware px-2 py-1`} data-bar-led>
             <SoundGraph />
             <span className="relative min-w-0 flex-1">
             {/* The song, in the same details format RADI-OH uses (`TrackDetails`): the uploader's picture,
@@ -827,8 +912,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             </span>
             </span>
             {/* While a video plays: the little TV, at the right of the black (SPEC-player-tv.md). */}
-            {/* In halves the room's picture is the ROOM bar's; this bar shows its own song only. */}
-            {docked?.both === true ? null : <PlayerTv />}
+            <PlayerTv />
             <TabListenKey />
           </span>
 
@@ -867,11 +951,9 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
           {/* Not while a live room has the bar (yours or one you are in): that room's own window ends or leaves it. */}
           {player.room === null ? <GoLiveKey plate={PLATE_HARDWARE} /> : null}
 
-          {docked?.both === true ? null : (
-            <button type="button" onClick={onSettings} className={PLATE_HARDWARE} {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
-              [ OPTIONS ]
-            </button>
-          )}
+          <button type="button" onClick={onSettings} className={PLATE_HARDWARE} {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
+            [ OPTIONS ]
+          </button>
         </div>
       </div>
     );

@@ -135,6 +135,81 @@ const problems = (page) =>
     if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('the page scrolls sideways');
     return out;
   });
+/**
+ * THE ONE LAYOUT (Luke, 2026-12-17: "very messy and disorderd"): with both bars up, the two halves are one frame. What is measured:
+ * the two displays share top, height and inner padding and fill their halves alike; the key rows share top, height and one baseline and
+ * are one row each; the head's keys (swap, hide, options) and the names stand at the same offsets; a key both halves have (back, play,
+ * next, loop, sound) stands at the same offset inside its half; QUEUE and the dots stand the same way from the right end; the foot is
+ * no taller than 120. Empty when all of it holds.
+ */
+const layout = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const R = (n) => n.getBoundingClientRect();
+    const halves = {};
+    for (const name of ['personal', 'room']) {
+      const body = document.querySelector(`[data-bar-slot="${name}"] [data-bar-body]`);
+      const frame = body?.querySelector('[data-bar-half-frame]');
+      if (!frame) return ['no frame for ' + name];
+      const head = frame.querySelector('.bar-half-head');
+      const display = frame.querySelector('[data-bar-led]');
+      const keys = frame.querySelector('[data-bar-keys]');
+      if (!display || !keys) return ['no display or key row in ' + name];
+      halves[name] = { frame, head, display, keys, box: R(frame), body };
+    }
+    const a = halves.personal;
+    const b = halves.room;
+    const near = (x, y, tol, what) => { if (Math.abs(x - y) > tol) out.push(`${what} differs: ${Math.round(x * 10) / 10} / ${Math.round(y * 10) / 10}`); };
+    // The displays.
+    const da = R(a.display);
+    const db = R(b.display);
+    near(da.top - a.box.top, db.top - b.box.top, 1, 'display top');
+    near(da.height, db.height, 1, 'display height');
+    near(da.left - a.box.left, db.left - b.box.left, 1, 'display left edge');
+    near(a.box.right - da.right, b.box.right - db.right, 1, 'display right edge');
+    for (const side of ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom']) near(parseFloat(getComputedStyle(a.display)[side]), parseFloat(getComputedStyle(b.display)[side]), 0.5, 'display ' + side);
+    // The key rows: one row each, the same top, height and baseline.
+    const ka = R(a.keys);
+    const kb = R(b.keys);
+    near(ka.top - a.box.top, kb.top - b.box.top, 1, 'key row top');
+    near(ka.height, kb.height, 1, 'key row height');
+    for (const [name, h] of Object.entries(halves)) {
+      const buttons = [...h.keys.querySelectorAll('button, input')].filter((n) => R(n).width > 0);
+      if (buttons.length === 0) { out.push(name + ': no keys'); continue; }
+      const centres = buttons.map((n) => R(n).top + R(n).height / 2);
+      if (Math.max(...centres) - Math.min(...centres) > 3) out.push(`${name}: the keys are not one row (${Math.round(Math.min(...centres))}..${Math.round(Math.max(...centres))})`);
+      for (const n of buttons) if (R(n).right > h.box.right + 1 || R(n).left < h.box.left - 1) out.push(`${name}: a key leaves its half`);
+    }
+    const mid = (h) => { const r = R(h.keys.querySelector('button')); return r.top + r.height / 2 - h.box.top; };
+    near(mid(a), mid(b), 1.5, 'key row baseline');
+    // The same key at the same offset from its half's left (the left group) or right (QUEUE and the dots).
+    const at = (h, sel) => { const n = h.keys.querySelector(sel); return n === null ? null : R(n); };
+    for (const key of ['back', 'play', 'next', 'loop', 'sound']) {
+      const x = at(a, `[data-bar-key="${key}"]`);
+      const y = at(b, `[data-bar-key="${key}"]`);
+      if (x !== null && y !== null) near(x.left - a.box.left, y.left - b.box.left, 1.5, `the ${key} key's offset`);
+    }
+    for (const key of ['queue']) {
+      const x = at(a, `[data-bar-key="${key}"]`);
+      const y = at(b, `[data-bar-key="${key}"]`);
+      if (x === null || y === null) out.push('no QUEUE key in one half');
+      else near(a.box.right - x.right, b.box.right - y.right, 1.5, 'the QUEUE key from the right');
+    }
+    near(a.box.right - R(a.keys.querySelector('[data-bar-more]') ?? a.keys).right, b.box.right - R(b.keys.querySelector('[data-bar-more]') ?? b.keys).right, 1.5, 'the dots key from the right');
+    // The head: name and the three small keys.
+    const headKeys = (h) => [...h.head.querySelectorAll('button')].map((n) => R(n));
+    const ha = headKeys(a);
+    const hb = headKeys(b);
+    if (ha.length !== 3 || hb.length !== 3) out.push(`head keys: ${ha.length}/${hb.length}, wanted 3 each`);
+    else for (let i = 0; i < 3; i += 1) { near(a.box.right - ha[i].right, b.box.right - hb[i].right, 1.5, `head key ${i + 1} from the right`); near(ha[i].top - a.box.top, hb[i].top - b.box.top, 1.5, `head key ${i + 1} top`); }
+    near(R(a.head.firstElementChild).left - a.box.left, R(b.head.firstElementChild).left - b.box.left, 1, 'the mark and name start');
+    // One thin frame: the display is not boxed twice, and the rows leave no empty gap.
+    near(R(a.keys).bottom - R(a.frame).top, R(b.keys).bottom - R(b.frame).top, 1, 'frame depth');
+    const foot = document.querySelector('[data-bars-foot]');
+    if (foot && R(foot).height > 120.5) out.push(`the foot is ${Math.round(R(foot).height)} tall, wanted 120 or less`);
+    return out;
+  });
+
 /** What stands on the foot where two bars do not fit: one bar, which one, how wide, its switch key. */
 const oneBar = (page) =>
   page.evaluate(() => {
@@ -324,9 +399,13 @@ async function openRoom(page) {
     const one = await oneBar(page);
     check(!one.foot && one.music !== one.stream && one.width > 800 && !one.scrollX, 'at 900 wide there is no foot of two: one full-width bar', JSON.stringify(one));
     check(one.key !== null, 'and the switch key is on it', String(one.key));
+    // The dock's PLAYER key wears the TV mark while the bar shows the stream (the TV drawing is not on disk yet: its stand-in differs).
+    const dockMarkHtml = () => page.evaluate(() => [...document.querySelectorAll('button, a')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? ''))?.innerHTML ?? null);
+    const dockA = await dockMarkHtml();
     await shot(page, 'bars-5-switch-a.png');
     await page.click('[data-stream-bar-swap]');
     await sleep(600);
+    const dockB = await dockMarkHtml();
     const turned = await oneBar(page);
     check(turned.music !== one.music && turned.stream !== one.stream && turned.width > 800, 'the switch turns the bar to the other one', JSON.stringify({ one, turned }));
     await shot(page, 'bars-5-switch-b.png');
@@ -334,11 +413,7 @@ async function openRoom(page) {
     await sleep(600);
     const back = await oneBar(page);
     check(back.music === one.music && back.stream === one.stream, 'and back again', JSON.stringify(back));
-    const dockAt900 = await page.evaluate(() => {
-      const key = [...document.querySelectorAll('button, a')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? ''));
-      return key === undefined ? null : key.querySelector('img[src*="tv.png"]') !== null;
-    });
-    check(dockAt900 === back.stream, 'the dock turns PLAYER to the stream (the TV) exactly while the bar shows the stream', JSON.stringify({ dockAt900, stream: back.stream }));
+    check(dockA !== null && dockB !== null && dockA !== dockB, 'the dock turns PLAYER to the stream (the TV) exactly while the bar shows the stream', JSON.stringify({ same: dockA === dockB }));
     await page.setViewportSize({ width: 390, height: 800 });
     await sleep(700);
     const phone = await foot(page);
@@ -414,11 +489,30 @@ async function openRoom(page) {
       await sleep(600);
       const found = await problems(p4);
       check(found.length === 0, `${order} at ${width}: nothing overlaps or leaves its bar; title and time read; bars line up`, found.join(' | '));
+      const laid = await layout(p4);
+      check(laid.length === 0, `${order} at ${width}: ONE layout (displays, key rows, head keys, offsets, height)`, laid.join(' | '));
       if (SHOTS && (width === 1440 || width === 1280)) await shot(p4, `bars-w${width}-${order}.png`);
     }
   }
   await p4.setViewportSize({ width: 1440, height: 900 });
   await sleep(500);
+  // The dots: what is not on the row is in each bar's dots menu, by mouse and by keyboard, each key with its name.
+  for (const name of ['personal', 'room']) {
+    const dots = `[data-bar-slot="${name}"] [data-bar-more]`;
+    check((await p4.$(dots)) !== null, `${name}: the dots key is on the row`);
+    if ((await p4.$(dots)) === null) continue;
+    await p4.click(dots);
+    await sleep(300);
+    const names = await p4.evaluate(() => [...document.querySelectorAll('[data-bar-more-panel] button')].map((n) => (n.getAttribute('aria-label') ?? n.getAttribute('title') ?? n.textContent).trim()));
+    console.log('     ' + name + ' dots menu:', JSON.stringify(names));
+    check(names.length > 0 && names.every((n) => n.length > 0), `${name}: the dots menu opens with named keys`, JSON.stringify(names));
+    const focusIn = await p4.evaluate(() => document.querySelector('[data-bar-more-panel]')?.contains(document.activeElement) ?? false);
+    check(focusIn, `${name}: the keyboard lands in the menu`);
+    await p4.keyboard.press('Escape');
+    await sleep(250);
+    const closed = await p4.evaluate(() => ({ open: document.querySelector('[data-bar-more-panel]') !== null, onKey: document.activeElement?.hasAttribute('data-bar-more') ?? false }));
+    check(!closed.open && closed.onKey, `${name}: Esc closes the menu and returns to the dots key`, JSON.stringify(closed));
+  }
   const dockMark = await p4.evaluate(() => {
     const key = [...document.querySelectorAll('button, a')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? ''));
     return key === undefined ? null : key.querySelector('img[src*="tv.png"]') !== null;
