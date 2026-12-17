@@ -77,6 +77,63 @@ const foot = (page) =>
       scrollX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
+/**
+ * What is wrong with how the bars sit (empty when nothing): a key or display leaving its own bar, any two keys or displays of one bar on
+ * top of each other, the song's title or time not readable in PERSONAL's display, bars not one height with one top line (halves), the
+ * room's picture on PERSONAL, the TV missing from ROOM while a video plays.
+ */
+const problems = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const foot = document.querySelector('[data-bars-foot]');
+    if (foot === null) return ['no foot'];
+    const stacked = foot.getAttribute('data-bars-stacked') === 'true';
+    const R = (n) => n.getBoundingClientRect();
+    const bodies = {};
+    for (const name of ['personal', 'room']) {
+      const body = document.querySelector(`[data-bar-slot="${name}"] [data-bar-body]`);
+      if (body === null) continue;
+      bodies[name] = body;
+      const box = R(body);
+      const probes = [...body.querySelectorAll('button, input, [data-bar-led], [data-stream-bar-screen], [data-watch-bar], [data-player-tv], [data-bar-name]')].filter((n) => {
+        const r = R(n);
+        return r.width > 0 && r.height > 0 && getComputedStyle(n).visibility !== 'hidden';
+      });
+      for (const n of probes) {
+        const r = R(n);
+        const label = (n.getAttribute('data-bar-led') !== null ? 'display' : n.getAttribute('aria-label') ?? n.textContent.trim().slice(0, 14)) || n.tagName;
+        if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`${name}: "${label}" leaves its bar (${Math.round(r.left)}..${Math.round(r.right)} of ${Math.round(box.left)}..${Math.round(box.right)})`);
+        if (r.right > innerWidth + 1 || r.left < -1) out.push(`${name}: "${label}" is off the screen`);
+      }
+      for (let i = 0; i < probes.length; i += 1) {
+        for (let j = i + 1; j < probes.length; j += 1) {
+          const a = probes[i];
+          const b = probes[j];
+          if (a.contains(b) || b.contains(a)) continue;
+          const x = Math.min(R(a).right, R(b).right) - Math.max(R(a).left, R(b).left);
+          const y = Math.min(R(a).bottom, R(b).bottom) - Math.max(R(a).top, R(b).top);
+          if (x > 2 && y > 2) out.push(`${name}: "${(a.getAttribute('aria-label') ?? a.textContent).trim().slice(0, 12)}" overlaps "${(b.getAttribute('aria-label') ?? b.textContent).trim().slice(0, 12)}"`);
+        }
+      }
+    }
+    const led = bodies.personal?.querySelector('[data-bar-led]');
+    if (led) {
+      if (R(led).width < 240) out.push(`personal: the display is only ${Math.round(R(led).width)} wide`);
+      const words = led.textContent.replace(/\s+/g, ' ');
+      if (!/\d+:\d\d/.test(words)) out.push('personal: no time in the display');
+      if (!/Driven Sound A/.test(words)) out.push('personal: the song title is not in the display');
+      const title = [...led.querySelectorAll('*')].find((n) => n.children.length === 0 && /Driven Sound A/.test(n.textContent));
+      if (title && (R(title).width < 60 || R(title).height < 6)) out.push('personal: the song title has no room');
+      if (bodies.room && led.querySelector('[data-player-tv]')) out.push("personal: shows the room's TV");
+    }
+    if (bodies.personal && bodies.room && !stacked) {
+      const p = R(bodies.personal);
+      const r = R(bodies.room);
+      if (Math.abs(p.top - r.top) > 1 || Math.abs(p.height - r.height) > 1) out.push(`the bars differ: top ${Math.round(p.top)}/${Math.round(r.top)}, height ${Math.round(p.height)}/${Math.round(r.height)}`);
+    }
+    if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('the page scrolls sideways');
+    return out;
+  });
 const music = (page) => page.evaluate(() => { const b = document.querySelector('[data-bar-drop="music"]'); return { n: b === null ? 0 : 1, paused: b === null || b.getAttribute('data-bar-playing') !== 'true', src: b?.getAttribute('data-bar-track') ?? '' }; });
 const barWords = (page) => page.evaluate(() => (document.querySelector('[data-bar-drop="music"] [data-bar-led]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
 async function waitFor(fn, tries = 40) {
@@ -114,9 +171,13 @@ async function openFiles(page, kind) {
 
 /** The music on the bar: the first sound file's TO BAR key, PLAY NOW. */
 async function playSong(page) {
-  await openFiles(page, 'audio');
   const key = page.locator('li.rule-pixel:has-text("Driven Sound A") [data-bar-send]').first();
-  await key.waitFor({ state: 'attached', timeout: 90000 });
+  // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await openFiles(page, 'audio');
+    if (await key.waitFor({ state: 'attached', timeout: 40000 }).then(() => true, () => false)) break;
+    if (attempt === 3) throw new Error('the song row never appeared');
+  }
   await sleep(1500);
   await dismissAsks(page);
   await key.evaluate((n) => n.click());
@@ -155,7 +216,7 @@ async function openRoom(page) {
 (async () => {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-  const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
+  const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
@@ -261,17 +322,110 @@ async function openRoom(page) {
     await context.close();
   }
 
-  const rm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  await rm.addInitScript(seed, items);
-  await rm.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
-  const p2 = await rm.newPage();
-  p2.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
-  await playSong(p2);
-  await openRoom(p2);
-  await waitFor(async () => { const x = await foot(p2); return x !== null && x.bars === 'both' ? x : null; }, 60);
-  await p2.click('[data-bars-foot] [data-bar-swap-key] >> nth=0');
-  const anims = await p2.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('[data-bars-foot]') && a.playState === 'running').length);
-  check(anims === 0, 'reduced motion: no slide runs on a swap', String(anims));
+  try {
+    const rm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await rm.addInitScript(seed, items);
+    await rm.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    const p2 = await rm.newPage();
+    p2.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    await playSong(p2);
+    await openRoom(p2);
+    await waitFor(async () => { const x = await foot(p2); return x !== null && x.bars === 'both' ? x : null; }, 60);
+    await p2.click('[data-bars-foot] [data-bar-swap-key] >> nth=0');
+    const anims = await p2.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('[data-bars-foot]') && a.playState === 'running').length);
+    check(anims === 0, 'reduced motion: no slide runs on a swap', String(anims));
+
+  } catch (error) {
+    check(false, "reduced motion: the drive could not set it up", String(error.message).split("\n")[0]);
+  }
+
+  console.log('8. the room bar alone (no song of your own)');
+  const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await c3.addInitScript(seed, items);
+  if (THEME !== null) await c3.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  const p3 = await c3.newPage();
+  p3.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+  await openFiles(p3, '');
+  await openRoom(p3);
+  const alone = await waitFor(async () => { const x = await foot(p3); return x !== null && x.bars === 'room' ? x : null; }, 40);
+  check(alone !== null && alone.personal === null && alone.room !== null && alone.room.width > 1300, 'only the room: one ROOM bar at full width', JSON.stringify(alone));
+  check(alone !== null && alone.swapKeys === 0, 'no swap key with one bar', String(alone?.swapKeys));
+  const aloneProblems = await problems(p3);
+  check(aloneProblems.length === 0, 'the room bar alone: every key inside it, none over another', aloneProblems.join(' | '));
+  await shot(p3, 'bars-6-room-alone.png');
+  await c3.close();
+
+  console.log('9. both: measured at every width, both orders; a page change; the room ends mid-carry');
+  const c4 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await c4.addInitScript(seed, items);
+  await c4.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+  if (THEME !== null) await c4.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  const p4 = await c4.newPage();
+  p4.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+  await playSong(p4);
+  await openRoom(p4);
+  await waitFor(async () => { const x = await foot(p4); return x !== null && x.bars === 'both' ? x : null; }, 60);
+  await sleep(700);
+  for (const order of ['personal-left', 'room-left']) {
+    if ((await foot(p4)).order !== order) {
+      await p4.click('[data-bars-foot] [data-bar-swap-key] >> nth=0');
+      await sleep(500);
+    }
+    for (const width of [1440, 1280, 1100, 1000, 900]) {
+      await p4.setViewportSize({ width, height: 900 });
+      await sleep(600);
+      const found = await problems(p4);
+      check(found.length === 0, `${order} at ${width}: nothing overlaps or leaves its bar; title and time read; bars line up`, found.join(' | '));
+      if (SHOTS && (width === 1440 || width === 1280 || width === 900)) await shot(p4, `bars-w${width}-${order}.png`);
+    }
+  }
+  await p4.setViewportSize({ width: 1440, height: 900 });
+  await sleep(500);
+  const dockMark = await p4.evaluate(() => {
+    const key = [...document.querySelectorAll('button, a')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? ''));
+    return key === undefined ? null : key.querySelector('img[src*="tv.png"]') !== null;
+  });
+  check(dockMark === false, 'the dock keeps the note for PLAYER while a room is open (the TV is the ROOM bar\'s)', String(dockMark));
+
+  // A page change with both showing: both stay, nothing restarts.
+  const beforeMove = await music(p4);
+  await p4.evaluate(() => [...document.querySelectorAll('a')].find((n) => n.getAttribute('href') === '/forum')?.click());
+  await sleep(1500);
+  const afterMove = await foot(p4);
+  const musicMove = await music(p4);
+  check(afterMove !== null && afterMove.bars === 'both', 'a page change with both showing: both bars stay', String(afterMove?.bars));
+  check(musicMove.src === beforeMove.src && musicMove.paused === false, 'and the music plays on through it', JSON.stringify({ beforeMove, musicMove }));
+
+  // The room ends while a bar is being carried: the carry ends cleanly.
+  const grip = await p4.$eval('[data-bar-grip="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  await p4.mouse.move(grip.x, grip.y);
+  await p4.mouse.down();
+  for (let i = 1; i <= 4; i += 1) await p4.mouse.move(grip.x + i * 20, grip.y);
+  await sleep(250);
+  const carryMid = await foot(p4);
+  check(carryMid !== null && carryMid.carrying === "personal", "a carry is under way", String(carryMid?.carrying));
+  // The room ends from its cog: END ROOM, two presses.
+  await p4.evaluate(() => document.querySelector('[data-room-settings-key]')?.click());
+  await sleep(800);
+  for (let n = 0; n < 2; n += 1) {
+    await p4.evaluate(() => [...document.querySelectorAll('button')].find((b) => /END ROOM|END FOR EVERYBODY/.test(b.textContent))?.click());
+    await sleep(500);
+  }
+  const gone = await waitFor(async () => { const x = await foot(p4); return x !== null && x.bars !== 'both' ? x : null; }, 30);
+  await sleep(500);
+  const left = await p4.evaluate(() => ({
+    carrying: document.querySelector('[data-bars-foot]')?.getAttribute('data-bars-carrying') ?? null,
+    outlined: document.querySelectorAll('[data-bar-carried]').length,
+    transforms: [...document.querySelectorAll('[data-bar-body]')].map((n) => n.style.transform).filter((t) => t !== ''),
+  }));
+  check(gone !== null, 'the room went away: one bar is left', String(gone?.bars));
+  check(left.carrying === null && left.outlined === 0 && left.transforms.length === 0, 'the carry ended cleanly: nothing carried, nothing outlined, nothing left shifted', JSON.stringify(left));
+  await p4.mouse.move(grip.x + 200, grip.y);
+  await p4.mouse.up();
+  await sleep(300);
+  const settled = await foot(p4);
+  check(settled !== null && settled.carrying === null && settled.personal !== null && settled.personal.width > 1300, 'moving and letting go after that changes nothing; the bar is full width', JSON.stringify(settled?.personal));
+  await c4.close();
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
   console.log(`\n${passed} passed, ${failed} failed`);

@@ -156,6 +156,13 @@ export default function BarsFoot({ personal, room }: Props) {
     }
   }, []);
 
+  // Ends a carry that is under way from outside it: the other bar went away (the room ended), or the foot itself is leaving.
+  const stopCarry = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!both) stopCarry.current?.();
+  }, [both]);
+  useEffect(() => () => stopCarry.current?.(), []);
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !both) return;
     const target = event.target as HTMLElement;
@@ -189,6 +196,7 @@ export default function BarsFoot({ personal, room }: Props) {
       place();
     };
     const finish = (put: boolean) => {
+      stopCarry.current = null;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -203,6 +211,7 @@ export default function BarsFoot({ personal, room }: Props) {
       e.stopPropagation();
       finish(true);
     };
+    stopCarry.current = () => finish(true);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
@@ -217,7 +226,7 @@ export default function BarsFoot({ personal, room }: Props) {
     <div
       ref={foot}
       onPointerDown={onPointerDown}
-      className={`bars-foot fixed bottom-0 left-0 right-0 z-50 ${stacked ? 'flex flex-col' : 'grid items-end'}`}
+      className={`bars-foot fixed bottom-0 left-0 right-0 z-50 ${stacked ? 'flex flex-col' : 'grid items-stretch'}`}
       style={stacked ? undefined : { gridTemplateColumns: columns }}
       data-bars-foot
       data-bars={both ? 'both' : personal !== null ? 'personal' : 'room'}

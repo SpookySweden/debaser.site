@@ -4035,6 +4035,21 @@ html[data-theme='signal'] .title-line {
   box-shadow: 0 -4px 0 var(--color-ink);
   cursor: grabbing;
 }
+/* Side by side the two bars are one height with one top line: the shorter one's panel fills out. */
+.bars-foot[data-bars-stacked='false'] > .bars-slot > [data-bar-body],
+.bars-foot[data-bars-stacked='false'] > .bars-slot > [data-bar-body] > * {
+  height: 100%;
+}
+/* The room's part is drawn into the bar from outside: its display keeps a width the title and time read in, and its keys wrap inside the
+   bar (never past its edge) instead of keeping their full width. */
+.bars-foot [data-stream-bar-screen] {
+  min-width: calc(var(--spacing) * 80);
+}
+.bars-foot [data-watch-bar='music'] {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+}
 .bars-foot [data-bar-grip] {
   border: var(--border-width-line) dashed transparent;
 }

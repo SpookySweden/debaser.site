@@ -179,7 +179,8 @@ export function usePlayerDock(): { folded: boolean; inRoom: boolean; streamOn: b
   const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
   const streamBar = useSyncExternalStore(subscribeToStreamBar, streamBarState, streamBarState);
   const roomId = watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null;
-  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && (!compact || showsStream(streamBar, roomId)) };
+  // Only a phone's one card turns to the stream; on a wide window PLAYER stays the player (the room's TV is on the ROOM bar).
+  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && compact && showsStream(streamBar, roomId) };
 }
 
 export default function MusicPlayer() {
@@ -443,7 +444,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
           </button>
         </span>
 
-        <div ref={target} className="flex min-w-0 flex-1 flex-wrap items-center gap-2" />
+        <div ref={target} className={`flex ${docked === undefined ? 'min-w-0' : 'min-w-80'} flex-1 flex-wrap items-center gap-2`} />
       </div>
     </div>
   );
@@ -783,12 +784,18 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             >
               [ HIDE ]
             </button>
+            {/* In halves the options sit up here with the fold, as the room's bar has them, so the keys below stay in the bar. */}
+            {docked?.both === true ? (
+              <button type="button" onClick={onSettings} className={PLATE_HARDWARE} aria-label="Player options" title="Player options" data-bar-options {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
+                [ ⚙ ]
+              </button>
+            ) : null}
           </span>
 
           {/* The LED: a black inset panel, the way a shelf stereo reads out. Behind its words, the sound graph (Luke,
               2026-11-16), see-through enough that every word stays 4.5:1 (./SoundGraph.tsx); at its right, `[ HEAR ]`
               while the graph may not yet hear the tab. */}
-          <span className="relative flex min-w-0 flex-1 items-start gap-2 frame bg-hardware px-2 py-1" data-bar-led>
+          <span className={`relative flex ${docked?.both === true ? 'min-w-80' : 'min-w-0'} flex-1 items-start gap-2 frame bg-hardware px-2 py-1`} data-bar-led>
             <SoundGraph />
             <span className="relative min-w-0 flex-1">
             {/* The song, in the same details format RADI-OH uses (`TrackDetails`): the uploader's picture,
@@ -816,7 +823,8 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
             </span>
             </span>
             {/* While a video plays: the little TV, at the right of the black (SPEC-player-tv.md). */}
-            <PlayerTv />
+            {/* In halves the room's picture is the ROOM bar's; this bar shows its own song only. */}
+            {docked?.both === true ? null : <PlayerTv />}
             <TabListenKey />
           </span>
 
@@ -855,9 +863,11 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
           {/* Not while a live room has the bar (yours or one you are in): that room's own window ends or leaves it. */}
           {player.room === null ? <GoLiveKey plate={PLATE_HARDWARE} /> : null}
 
-          <button type="button" onClick={onSettings} className={PLATE_HARDWARE} {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
-            [ OPTIONS ]
-          </button>
+          {docked?.both === true ? null : (
+            <button type="button" onClick={onSettings} className={PLATE_HARDWARE} {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}>
+              [ OPTIONS ]
+            </button>
+          )}
         </div>
       </div>
     );
