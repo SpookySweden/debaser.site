@@ -53,7 +53,7 @@ which is which, and I can throw media between them by hand without a menu or a b
 | Both | Two half bars along the foot: PERSONAL on the left, ROOM on the right until he swaps them; the order is remembered |
 | The second starts | The first slides and narrows into its half while the second slides in from its own edge (about 220 ms) |
 | One ends or is put away | The other widens back; put away means hidden, not stopped, and the dock's PLAYER shows it |
-| Too narrow for two halves | The two stack; a phone keeps today's one bar |
+| Too narrow for two halves (under 1000 px) | One bar with the switch key, one sound at a time (Luke, 2026-12-17: "on the squished aspect ratio like this i think it should remain a switch only"); a phone keeps today's one bar |
 
 "In use" = a track, a video or a queue on the personal bar; an open room on the room bar. Each bar always carries its name.
 
