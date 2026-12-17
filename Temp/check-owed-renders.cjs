@@ -1295,6 +1295,8 @@ test('WebSiteFiles: a long list stops at the limit behind ALL n FILES, which sho
 /** The list as it stands once these rows have arrived and nobody is being waited on. */
 // Updated on purpose 2026-12-04 (R1204-10 step 2): the list and what is being asked are held by the search hook the page
 // calls (app/lib/web/use-media-search.ts, useMediaSearch), so the same seed starts them there too.
+/** The same, with the card's three dots already pressed (its second `useState` in useMediaRow is moreOpen). */
+const arrivedOpen = (items) => ({ ...arrived(items), useMediaRow: slots(undefined, true) });
 const arrived = (items, order = { kind: 'date', dir: 'desc' }) => {
   const seed = (initial) => {
     if (initial && typeof initial === 'object' && 'shown' in initial && 'held' in initial) return arrive(emptyLive(order), items);
@@ -1310,7 +1312,7 @@ test('WebStream: the plain stream draws the search box and every filter, says it
   assert.ok(html.includes('role="search"') && html.includes('id="web-search"'));
   // Updated on purpose 2026-11-13 (Luke: "expandable, organised and much clearer"): the filters are folding sections
   // with plain headings and one line of what is chosen; shut, their keys are still drawn (hidden).
-  for (const group of ['WHERE FROM', 'WHAT KIND', 'ORDER', 'MOOD SEARCH', 'SHOWING:', 'ALL SOURCES, ALL KINDS, BEST MATCH', 'READING MEDIA...', '[ YOUTUBE ]', '[ STREAM ART ]']) assert.ok(words.includes(group), group);
+  for (const group of ['WHERE FROM', 'WHAT KIND', 'ORDER', 'MOOD SEARCH', 'OPTIONS', 'READING MEDIA...', '[ YOUTUBE ]', '[ STREAM ART ]']) assert.ok(words.includes(group), group);
   // Updated on purpose 2026-11-14 ("more space efficient"): every filter is a labelled row of keys, all shown once FILTERS
   // opens; a key that is on reads without its brackets, as every pressed key on the site does.
   assert.match(openingTag(html, 'OFF</button'), /aria-pressed="true"/, 'MOOD SEARCH starts OFF');
@@ -1398,18 +1400,18 @@ test('WebStream: a row names its source, its words as text, and links only where
   // VIDEO · DATE; YOUTUBE, and the other copies (`[ VIMEO ↗ ]`), wait in the area the arrow opens (`▾`), drawn only once open.
   // Updated on purpose 2026-11-20 (MEDIADETAILS, Luke: "make grid view default view in media page too"): the server draws GRID
   // now, whose key holds the arrow (`[ ▶ PLAY│+ QUEUE│▾ ]`), and whose card leaves the description to DETAILS.
-  for (const word of ['A Train Film', 'Prelinger', 'VIDEO', '2026-10-01', '[ ▶ PLAY │ + QUEUE │ ▾ ]']) assert.ok(words.includes(word), `${word} in: ${words.slice(words.indexOf('A Train Film'), words.indexOf('A Train Film') + 200)}`);
+  for (const word of ['A Train Film', 'Prelinger', 'YOUTUBE', '···']) assert.ok(words.includes(word), `${word} in: ${words.slice(words.indexOf('A Train Film'), words.indexOf('A Train Film') + 200)}`);
   // The row alone: the page's own WHERE FROM keys name YOUTUBE too.
   const rowAt = html.lastIndexOf('<li', html.indexOf('A Train Film'));
   const rowWords = visible(html.slice(rowAt, html.indexOf('</li>', rowAt)));
-  assert.ok(rowAt >= 0 && rowWords.includes('2026-10-01'), 'the row is found: ' + rowWords.slice(0, 300));
+  assert.ok(rowAt >= 0 && rowWords.includes('Prelinger') && html.slice(rowAt, html.indexOf('</li>', rowAt)).includes('title="2026-10-01'), 'the row is found, its whole date on hover: ' + rowWords.slice(0, 300));
   // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke: source and kind always shown): the source is on the facts line; the other copies still wait behind the arrow.
   assert.ok(rowWords.includes('YOUTUBE') && !rowWords.includes('[ VIMEO ↗ ]'), 'where it is from shows on the facts line; the other copies wait behind the arrow');
   assert.ok(html.includes('data-more-keys="shut"'), 'the row has its arrow');
   assert.ok(!words.includes('[ ✎ ]') && !words.includes('[ ALSO ON ▾ ]'), 'the rest waits behind it');
   // Updated on purpose 2026-11-20 (MEDIADETAILS): the corner is DETAILS' `i`, named for a screen reader; the window, and its
   // GO TO, are drawn only once it is pressed; no why-line on the card.
-  assert.match(html, /<button[^>]*aria-label="Details of &quot;A Train Film&quot;"[^>]*data-thumb-info/, 'the corner key, and it says what it opens');
+  assert.match(html, /<button[^>]*aria-label="More for &quot;A Train Film&quot;"[^>]*data-card-dots|<button[^>]*data-card-dots[^>]*aria-label="More for &quot;A Train Film&quot;"/, 'the three dots, and they say what they open');
   assert.ok(!html.includes('data-thumb-open') && !html.includes('data-details') && !html.includes('data-why'), 'no ↗, no window until asked, no why-line');
   // Updated on purpose 2026-11-17 (MEDIACARD): they sit in the area the arrow opens, which is drawn only once open.
   assert.ok(!/<div id="[^"]*-also"/.test(html) && !/-more"/.test(html), 'the other copies are folded until asked for');
@@ -1438,9 +1440,9 @@ test('WebStream: PLAY opens the platform\'s own sandboxed player; only YouTube i
   address = 'sort=date';
   await inBrowser(fakeBrowser(), async () => {
     noMainRoom();
-    draw(el(WebStream), arrived([VIDEO]));
+    draw(el(WebStream), arrivedOpen([VIDEO]));
     press(`Play "${VIDEO.title}" (loads the YOUTUBE player)`);
-    let html = draw(el(WebStream), arrived([VIDEO]));
+    let html = draw(el(WebStream), arrivedOpen([VIDEO]));
     assert.ok(!html.includes('<iframe'), 'the row draws a box, not a frame');
     assert.ok(visible(html).includes('■ CLOSE') && visible(html).includes('[ PIP ]'));
     assert.ok(html.includes(`data-player-box="web:${VIDEO.id}"`));
@@ -1451,7 +1453,7 @@ test('WebStream: PLAY opens the platform\'s own sandboxed player; only YouTube i
     assert.ok(frame.includes('referrerPolicy="strict-origin"'));
     floating.closeFloating();
     const archive = { ...VIDEO, id: 'internet_archive:train', platform: 'internet_archive', externalId: 'train', url: 'https://archive.org/details/train', thumbnailUrl: undefined, embedUrl: 'https://archive.org/embed/train' };
-    draw(el(WebStream), arrived([archive]));
+    draw(el(WebStream), arrivedOpen([archive]));
     press(`Play "${archive.title}" (loads the INTERNET ARCHIVE player)`);
     html = draw(el(FloatingPlayer));
     frame = /<iframe[^>]*>/.exec(html)?.[0];
@@ -1468,7 +1470,7 @@ test('WebStream: a book reads at /read, READ first where OPEN was', () => {
   // draws no rows until its first block is ready; NEWEST FIRST shows the saved stream as it is, so the row itself is tested.
   address = 'sort=date';
   const book = { ...VIDEO, id: 'internet_archive:book', kind: 'text', platform: 'internet_archive', externalId: 'book', url: 'https://archive.org/details/book', thumbnailUrl: undefined, embedUrl: 'https://archive.org/embed/book' };
-  const html = draw(el(WebStream), arrived([book]));
+  const html = draw(el(WebStream), arrivedOpen([book]));
   const words = visible(html);
   assert.ok(html.includes('href="/read/internet_archive:book"'), 'READ goes to the reader');
   assert.ok(!words.includes('[ ▶ PLAY ]'), 'no player in the row');
@@ -1476,9 +1478,9 @@ test('WebStream: a book reads at /read, READ first where OPEN was', () => {
   // the row's first key.
   // Updated on purpose 2026-11-16 (Luke: only the main keys and an arrow): the pen waits behind the arrow, so READ comes before it.
   // Updated on purpose 2026-11-17 (MEDIACARD): the arrow points down (`▾`), as the rest opens under the keys.
-  assert.ok(words.indexOf('[ READ ]') >= 0 && words.indexOf('[ READ ]') < words.indexOf('[ ▾ ]'), 'READ is the first key');
+  assert.ok(words.indexOf('[ READ ]') >= 0, 'READ is among the dots\' keys');
   // Updated on purpose 2026-11-20 (MEDIADETAILS): the corner is DETAILS' `i`; its window's GO TO is the way out to the Archive.
-  assert.match(html, /aria-label="Details of &quot;A Train Film&quot;"[^>]*data-thumb-info/, 'DETAILS is the corner key');
+  assert.match(html, /aria-label="Details of &quot;A Train Film&quot;"[^>]*data-menu-details/, 'DETAILS is a key behind the dots');
   assert.equal(floating.floatingState().entry, null, 'nothing floats');
 });
 test('FloatingPlayer: nothing until PLAY; then one player, its keys only while floating, POP OUT only for our own file', async () => {
