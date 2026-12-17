@@ -741,6 +741,19 @@ html[data-backdrop='tile'] .aquarium-key {
 }
 
 
+/* MEDIA's wider window (SiteWindow `wide`; Luke, 2026-12-17: "wider, panel folded"): most of the screen's width up to 1700px, never narrower
+   than the usual window, and on a screen 1900px wide or more the sky on each side keeps about the side panel's own width plus a small gap
+   (340px), where he wants to drag the panel out later. Unlayered, so it beats the window's size utilities; FILL WINDOW below still beats it. */
+.site-window-wide {
+  max-width: min(1700px, 95vw);
+}
+
+@media (width >= 1900px) {
+  .site-window-wide {
+    max-width: max(1280px, min(1700px, calc(100vw - 680px)));
+  }
+}
+
 /* FILL WINDOW, the reader's own choice (app/lib/ui/site-fill.ts): while `<html>` carries the mark, the site window runs edge to edge
    between the strips, its title line stands aside and the desk shows no margin, from `md` up as before. Laid out here, from the
    mark, rather than from classes React swaps in: the mark is written before the first paint, so a reload never draws the normal

@@ -30,6 +30,8 @@ type SiteWindowProps = {
    * starts folded for this page only (what the reader chose for the other pages is untouched).
    */
   fill?: boolean;
+  /** MEDIA: a wider window with the side panel folded to its > key, remembered for this page only (globals.css `.site-window-wide`). */
+  wide?: boolean;
   children: ReactNode;
 };
 
@@ -49,7 +51,7 @@ type SiteWindowProps = {
  * Client-side because the chrome is: the taskbar reads the unread badge and opens the Start menu,
  * the profile control opens a menu, and the side panel remembers whether it is collapsed.
  */
-export default function SiteWindow({ title, active, tip, fill = false, children }: SiteWindowProps) {
+export default function SiteWindow({ title, active, tip, fill = false, wide = false, children }: SiteWindowProps) {
   // The reader's own choice, from the FILL WINDOW key in the window's corner. Kept apart from the page's `fill`, which is never written
   // anywhere, so leaving a page that fills by itself finds what the reader chose. A page that fills by itself has no key: there's nothing
   // for it to do there. The choice lays the window out through a mark on `<html>` and the stylesheet (`data-site-window` below,
@@ -85,7 +87,7 @@ export default function SiteWindow({ title, active, tip, fill = false, children 
         className={
           fill
             ? 'my-auto flex h-[84vh] max-h-[84dvh] min-h-[16rem] w-[95vw] max-w-[1280px] flex-col frame bg-sun-pale md:my-0 md:h-auto md:max-h-none md:min-h-0 md:w-full md:max-w-none md:flex-1'
-            : 'my-auto flex h-[84vh] max-h-[84dvh] min-h-[16rem] w-[95vw] max-w-[1280px] flex-col frame bg-sun-pale'
+            : `my-auto flex h-[84vh] max-h-[84dvh] min-h-[16rem] w-[95vw] max-w-[1280px] flex-col frame bg-sun-pale${wide ? ' site-window-wide' : ''}`
         }
       >
 
@@ -138,7 +140,7 @@ export default function SiteWindow({ title, active, tip, fill = false, children 
             {children}
           </div>
 
-          <DesktopSidebar foldedOnThisPage={fill} />
+          <DesktopSidebar foldedOnThisPage={fill} mediaFold={wide} />
         </div>
 
       </div>

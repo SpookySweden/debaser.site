@@ -21,6 +21,7 @@ export default function WebPage() {
     <SiteWindow
       title="DEBASER_OS - v1.0 [MEDIA]"
       active="web"
+      wide
       tip="Media from around the web, newest first; a search also finds the files this site holds. Pictures come from each source; a player loads only when you press PLAY."
     >
       <h1 className="sr-only">DEBASER.SITE // MEDIA</h1>

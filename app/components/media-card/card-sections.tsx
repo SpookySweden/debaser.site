@@ -138,6 +138,7 @@ ${item.description}` : item.title)} className="ml-1.5" />
         className="shrink-0 cursor-pointer px-1 text-key font-strong leading-none text-ink-quiet hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
         {...explain('Opens this card\'s keys: queue, play, send to the bar, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
         data-card-dots
+        data-more-keys={moreOpen ? 'open' : 'shut'}
       >
         ···
       </button>
@@ -166,7 +167,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
       ),
     );
   }
-  if (from !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 shrink-[1000] truncate" data-card-source>{from}</span>);
+  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 shrink-[1000] truncate" data-card-source>{from}</span>);
   if (item.live) {
     parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
     if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);
