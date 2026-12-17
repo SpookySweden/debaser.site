@@ -1,25 +1,26 @@
 import type { CSSProperties } from 'react';
 import type { WebItem } from '../lib/web/types';
+import { MEDIA_MARK_H, MEDIA_MARK_W, mediaMarkPaths, type MediaMarkId } from '../lib/ui/art/media-marks';
 import { artSlot } from '../lib/ui/art/slots';
 import { artOnDisk } from '../lib/ui/art/on-disk';
 
 /** What a MEDIA result is, for the mark that stands where its picture would be. */
-export type MediaMarkKind = 'video' | 'audio' | 'image' | 'text' | 'book' | 'film' | 'live' | 'signin' | 'other';
+export type MediaMarkKind = MediaMarkId;
 
 /**
- * The characters (Luke, 2026-11-23: "Do a"): letters of the site's own face until his drawing of a kind is filed. `book` and
- * `signin` joined on 2026-12-16 (his answer to Q12 of the MEDIA redesign). `word` is what the placeholder frame prints.
+ * A kind's name for a screen reader, and the word the placeholder frame prints. `book` and `signin` joined on 2026-12-16 (his
+ * answer to Q12 of the MEDIA redesign).
  */
-export const MARKS: Record<MediaMarkKind, { glyph: string; name: string; word: string }> = {
-  video: { glyph: '▶', name: 'Video', word: 'VIDEO' },
-  audio: { glyph: '♪', name: 'Audio', word: 'AUDIO' },
-  image: { glyph: '▦', name: 'Picture', word: 'IMAGE' },
-  text: { glyph: '¶', name: 'Text', word: 'TEXT' },
-  book: { glyph: '¶', name: 'Book', word: 'BOOK' },
-  film: { glyph: '▣', name: 'Film or show', word: 'FILM' },
-  live: { glyph: '●', name: 'Live', word: 'LIVE' },
-  signin: { glyph: '18+', name: 'Live, sign in to watch', word: 'SIGN IN' },
-  other: { glyph: '◆', name: 'Other', word: 'OTHER' },
+export const MARKS: Record<MediaMarkKind, { name: string; word: string }> = {
+  video: { name: 'Video', word: 'VIDEO' },
+  audio: { name: 'Audio', word: 'AUDIO' },
+  image: { name: 'Picture', word: 'IMAGE' },
+  text: { name: 'Text', word: 'TEXT' },
+  book: { name: 'Book', word: 'BOOK' },
+  film: { name: 'Film or show', word: 'FILM' },
+  live: { name: 'Live', word: 'LIVE' },
+  signin: { name: 'Live, sign in to watch', word: 'SIGN IN' },
+  other: { name: 'Other', word: 'OTHER' },
 };
 
 const BOOK_PLATFORMS: readonly WebItem['platform'][] = ['books', 'ipfs', 'standard_ebooks', 'anna'];
@@ -36,18 +37,16 @@ export function mediaMarkKind(item: Pick<WebItem, 'kind' | 'live' | 'media'> & P
   return isBookItem(item) ? 'book' : item.kind;
 }
 
-/** Luke's drawing: 24x18 pixels, one colour on clear, shown in whole pixels at the size the box has room for. */
-const DRAWN_W = 24;
-const DRAWN_H = 18;
+/** Screen pixels to one block of the 24x18 grid, at the size the box has room for: always a whole number. */
 const SIZES = {
   /** A compact row's box, 48x36, and HISTORY's, 64x36. */
-  tiny: { zoom: 1, text: 'text-headline' },
+  tiny: { zoom: 1 },
   /** 64x48, the Tag Station's lists. */
-  small: { zoom: 2, text: 'text-4xl' },
+  small: { zoom: 2 },
   /** 96x72, a row's box, and a poster's 96x144: the mark over its label. */
-  row: { zoom: 2, text: 'text-4xl' },
+  row: { zoom: 2 },
   /** A card's picture, 150 wide or more: the mark over its label. */
-  card: { zoom: 3, text: 'text-5xl' },
+  card: { zoom: 3 },
 } as const;
 export type MediaMarkSize = keyof typeof SIZES;
 
@@ -55,27 +54,31 @@ export type MediaMarkSize = keyof typeof SIZES;
  * The mark of what a MEDIA result is, in the middle of the placeholder frame (media-card/MediaThumb.tsx; Luke, 2026-11-23: "For
  * results in the media tab that have no image, we need an icon which represents the type of media it is, in glowy pixel art
  * style similar to the letters"). As with his envelope, the drawing is a mask: its pixels take the theme's accent ink and glow
- * in it, at rest too. Until a kind's drawing is in `assets/media-kinds/` the kind's character stands there the same way; the
- * build says which are drawn (`artOnDisk`), so a missing one is never asked for.
+ * in it, at rest too. Until a kind's drawing is in `assets/media-kinds/` its symbol built from blocks stands there the same
+ * way (lib/ui/art/media-marks.ts; Luke, 2026-12-17); the build says which are drawn (`artOnDisk`), so a missing one is never
+ * asked for.
  *
  * `says` is what a screen reader hears ("Video, no picture"). Null while a picture is on its way: the frame is busy, not a thing.
  */
 export default function MediaKindMark({ kind, size = 'row', says }: { kind: MediaMarkKind; size?: MediaMarkSize; says: string | null }) {
-  const { glyph } = MARKS[kind];
-  const { zoom, text } = SIZES[size];
+  const { zoom } = SIZES[size];
+  const width = MEDIA_MARK_W * zoom;
+  const height = MEDIA_MARK_H * zoom;
   const src = `/${(artSlot('media-kind')?.path ?? 'assets/media-kinds/{code}.png').replace('{code}', kind)}`;
   const drawn = artOnDisk(src);
-  const drawing: CSSProperties = { width: DRAWN_W * zoom, height: DRAWN_H * zoom, maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` };
+  const drawing: CSSProperties = { width, height, maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` };
+  const built = drawn ? null : mediaMarkPaths(kind);
   const spoken = says === null ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': says, title: says, 'data-media-mark': kind };
 
   return (
     <span {...spoken} className="media-kind-mark flex w-full items-center justify-center text-accent-ink" data-media-mark-drawn={drawn ? 'yes' : 'no'}>
-      {drawn ? (
+      {built === null ? (
         <span aria-hidden="true" className="media-kind-drawing block" style={drawing} />
       ) : (
-        <span aria-hidden="true" className={`${text} font-bold leading-none`}>
-          {glyph}
-        </span>
+        <svg aria-hidden="true" className="block shrink-0 overflow-visible" width={width} height={height} viewBox={`0 0 ${MEDIA_MARK_W} ${MEDIA_MARK_H}`} shapeRendering="crispEdges">
+          {built.inside === '' ? null : <path className="fill-paper" d={built.inside} />}
+          <path fill="currentColor" d={built.ink} />
+        </svg>
       )}
     </span>
   );

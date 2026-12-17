@@ -28,6 +28,13 @@ const check = (ok, what) => {
   if (!ok) failed += 1;
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
 };
+/** The symbols' own paths (app/lib/ui/art/media-marks.ts), compiled for the sheet of every kind. */
+const markPaths = () => {
+  const out = join(__dirname, '..', 'Temp', 'out-media-marks-drive');
+  require('node:child_process').spawnSync(process.execPath, [join(__dirname, '..', 'node_modules/typescript/bin/tsc'), join(__dirname, '..', 'app/lib/ui/art/media-marks.ts'), '--outDir', out, '--module', 'commonjs', '--target', 'es2022', '--skipLibCheck']);
+  const { MEDIA_MARKS, mediaMarkPaths } = require(join(out, 'media-marks.js'));
+  return Object.fromEntries(Object.keys(MEDIA_MARKS).map((id) => [id, mediaMarkPaths(id)]));
+};
 const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#557"/><path d="M0 0L${w} ${h}M${w} 0L0 ${h}" stroke="#aac" stroke-width="4"/></svg>`;
 
 (async () => {
@@ -98,12 +105,29 @@ const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" heig
         });
       const settle = theme === 'fresh' ? 6000 : 3000;
 
+      // A busy machine can take longer than the settle: wait for the cards (and, unless held back, the pictures near the window).
+      // Never longer than 20 s, and then the checks below say what is missing.
+      const arrive = async (url) => {
+        await goto(page, url, { settle });
+        await page
+          .waitForFunction(
+            (holding) => {
+              const boxes = [...document.querySelectorAll('li[data-view] [data-card-thumb]')].filter((box) => box.getBoundingClientRect().top < window.innerHeight);
+              return boxes.length >= 3 && (holding || boxes.every((box) => box.querySelector('[data-media-state="loading"]') === null));
+            },
+            mode === 'hold',
+            { timeout: 20000 },
+          )
+          .catch(() => {});
+        await page.waitForTimeout(500);
+      };
+
       for (const view of ['grid', 'list']) {
         console.log(`${theme} ${view}${reducedMotion ? '' : ' (motion allowed)'}`);
         const at = `${BASE}/media?view=${view}`;
         const name = (state) => join(SHOTS, `23-frame-${state}-${view}-${theme}.png`);
         mode = 'real';
-        await goto(page, at, { settle });
+        await arrive(at);
         const base = await read();
         const pictured = base.filter((c) => c.img && c.near);
         check(pictured.length >= 3, `${pictured.length} cards with a picture near the window`);
@@ -125,7 +149,7 @@ const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" heig
         const holdBack = async () => {
           mode = 'hold';
           held = [];
-          await goto(page, at, { settle });
+          await arrive(at);
           const cards = await read();
           size = new Map(cards.map((c) => [c.id, c]));
           return cards;
@@ -168,16 +192,17 @@ const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" heig
 
       if (SHOTS && reducedMotion) {
         // 23a: every kind in every state, and the fixed sizes, from the page's own CSS (a frame's DOM, copied with other names).
-        await page.evaluate(() => {
-          const GLYPHS = { video: ['▶', 'VIDEO'], audio: ['♪', 'AUDIO'], image: ['▦', 'IMAGE'], text: ['¶', 'TEXT'], book: ['¶', 'BOOK'], film: ['▣', 'FILM'], live: ['●', 'LIVE'], signin: ['18+', 'SIGN IN'], other: ['◆', 'OTHER'] };
-          const box = (kind, state, w, h, text, label) => `<span style="display:block;width:${w}px;height:${h}px" class="relative overflow-hidden border border-ink-plate bg-paper"><span class="media-thumb"><span class="media-frame" data-media-frame="${kind}" data-media-state="${state}"><span class="media-kind-mark flex w-full items-center justify-center text-accent-ink"><span class="${text} font-bold leading-none">${GLYPHS[kind][0]}</span></span>${label ? `<span class="media-frame-label text-label">${state === 'loading' ? 'LOADING<span class="media-frame-dots">...</span>' : state === 'failed' ? '× FAILED<span class="media-frame-more"> TO LOAD</span>' : `${GLYPHS[kind][1]}<span class="media-frame-more">${kind === 'signin' ? ' TO WATCH' : ' · NO PICTURE'}</span>`}</span>` : ''}</span></span></span>`;
+        await page.evaluate((paths) => {
+          const WORDS = { video: 'VIDEO', audio: 'AUDIO', image: 'IMAGE', text: 'TEXT', book: 'BOOK', film: 'FILM', live: 'LIVE', signin: 'SIGN IN', other: 'OTHER' };
+          const mark = (kind, zoom) => `<svg class="block shrink-0 overflow-visible" width="${24 * zoom}" height="${18 * zoom}" viewBox="0 0 24 18" shape-rendering="crispEdges"><path class="fill-paper" d="${paths[kind].inside}"/><path fill="currentColor" d="${paths[kind].ink}"/></svg>`;
+          const box = (kind, state, w, h, zoom, label) => `<span style="display:block;width:${w}px;height:${h}px" class="relative overflow-hidden border border-ink-plate bg-paper"><span class="media-thumb"><span class="media-frame" data-media-frame="${kind}" data-media-state="${state}"><span class="media-kind-mark flex w-full items-center justify-center text-accent-ink">${mark(kind, zoom)}</span>${label ? `<span class="media-frame-label text-label">${state === 'loading' ? 'LOADING<span class="media-frame-dots">...</span>' : state === 'failed' ? '× FAILED<span class="media-frame-more"> TO LOAD</span>' : `${WORDS[kind]}<span class="media-frame-more">${kind === 'signin' ? ' TO WATCH' : ' · NO PICTURE'}</span>`}</span>` : ''}</span></span></span>`;
           const sheet = document.createElement('div');
           sheet.id = 'frame-sheet';
           sheet.className = 'fixed inset-0 bg-paper text-ink p-4';
           sheet.style.zIndex = '999';
-          sheet.innerHTML = ['missing', 'loading', 'failed'].map((state) => `<p class="text-label">${state.toUpperCase()}</p><div style="display:grid;grid-template-columns:repeat(5,200px);gap:8px;margin-bottom:8px">${Object.keys(GLYPHS).filter((k) => state === 'missing' || ['video', 'audio', 'text', 'live', 'book'].includes(k)).map((k) => box(k, state, 200, 112, 'text-5xl', true)).join('')}</div>`).join('') + `<p class="text-label">48x36, 64x36, 64x48, 96x72, 96x144, 152 WIDE</p><div style="display:flex;gap:8px">${['missing', 'failed'].map((s) => box('video', s, 48, 36, 'text-headline') + box('audio', s, 64, 36, 'text-headline') + box('text', s, 64, 48, 'text-4xl') + box('book', s, 96, 72, 'text-4xl', true) + box('film', s, 96, 144, 'text-4xl', true) + box('image', s, 152, 86, 'text-5xl', true)).join('')}</div>`;
+          sheet.innerHTML = ['missing', 'loading', 'failed'].map((state) => `<p class="text-label">${state.toUpperCase()}</p><div style="display:grid;grid-template-columns:repeat(5,200px);gap:8px;margin-bottom:8px">${Object.keys(WORDS).filter((k) => state === 'missing' || ['video', 'audio', 'text', 'live', 'book'].includes(k)).map((k) => box(k, state, 200, 112, 3, true)).join('')}</div>`).join('') + `<p class="text-label">48x36, 64x36, 64x48, 96x72, 96x144, 152 WIDE</p><div style="display:flex;gap:8px">${['missing', 'failed'].map((s) => box('video', s, 48, 36, 1) + box('audio', s, 64, 36, 1) + box('text', s, 64, 48, 2) + box('book', s, 96, 72, 2, true) + box('film', s, 96, 144, 2, true) + box('image', s, 152, 86, 3, true)).join('')}</div>`;
           document.body.append(sheet);
-        });
+        }, markPaths());
         await page.screenshot({ path: join(SHOTS, `23a-frame-sheet-${theme}.png`) });
       }
 

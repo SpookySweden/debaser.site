@@ -1094,7 +1094,7 @@ export const ART_SLOTS = [
     shown: [[24, 18]],
     k: 1,
     fit: 'contain',
-    fallback: 'the kind\'s character (▶ ♪ ▦ ¶ ▣ ● 18+ ◆), glowing the same way (`MediaKindMark`); no file asked for until the build finds it (`artOnDisk`)',
+    fallback: 'the kind\'s symbol built from blocks (`media-marks.ts`), glowing the same way (`MediaKindMark`); no file asked for until the build finds it (`artOnDisk`)',
     brief: 'What a MEDIA result is, in the middle of the placeholder frame where it has no picture. Nine files: video, audio, image, text, book, film, live, signin, other. 24x18, one colour on clear: the drawing is a mask, as the envelope is, painted in the theme\'s accent ink with a glow and shown at 1, 2 or 3 times in whole pixels.',
   },
 ] as const satisfies readonly ArtSlot[];
