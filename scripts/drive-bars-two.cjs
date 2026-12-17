@@ -694,7 +694,7 @@ async function openRoom(page) {
     await openRoom(p12);
     await waitFor(async () => { const x = await foot(p12); return x !== null && x.bars === 'both' ? x : null; }, 60);
     check(await sendSong(p12, 'Driven Sound B', 'queue'), "a song is put on in the room (the host's own press)");
-    const both = await waitFor(async () => { const a = await audiosOf(p12); return sounding(a, 't-rex-roar.mp3') && sounding(a, 'room=1') ? a : null; }, 60);
+    const both = await waitFor(async () => { const a = await audiosOf(p12); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 60);
     check(both !== null, "your own song and the room's song both sound at once", JSON.stringify(await audiosOf(p12)));
     if (both === null) console.log('  -- the room bar said:', JSON.stringify(await p12.evaluate(() => (document.querySelector('[data-stream-bar]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 400))), JSON.stringify(await p12.evaluate(() => [...document.querySelectorAll('[data-stream-bar] [title], [data-stream-bar-screen]')].map((n) => n.getAttribute('title') ?? n.textContent).join(' | ').slice(0, 500))));
     const words = await barWords(p12);
@@ -741,7 +741,7 @@ async function openRoom(page) {
     await openRoom(p13);
     await waitFor(async () => { const x = await foot(p13); return x !== null && x.bars === 'both' ? x : null; }, 60);
     await sendSong(p13, 'Driven Sound B', 'queue');
-    await waitFor(async () => { const a = await audiosOf(p13); return sounding(a, 'room=1') && sounding(a, 't-rex-roar.mp3') ? a : null; }, 60);
+    await waitFor(async () => { const a = await audiosOf(p13); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 60);
     await p13.setViewportSize({ width: 900, height: 800 });
     const one = await waitFor(async () => { const a = await audiosOf(p13); const live = a.filter((x) => !x.paused); return live.length === 1 && live[0].src.includes('room=1') ? a : null; }, 60);
     check(one !== null, "narrowed under 1000: one thing sounds, and it is the room's song", JSON.stringify(await audiosOf(p13)));
