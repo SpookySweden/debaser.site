@@ -18,7 +18,7 @@ export const MEDIA_VIEWS: readonly { value: MediaView; label: string; line: stri
   { value: 'grid', label: 'GRID', line: 'BIG PICTURES IN ROWS, LIKE YOUTUBE', preview: ['▣ ▣ ▣ ▣', '═ ═ ═ ═'] },
   { value: 'large', label: 'LARGE', line: 'ONE BIG CARD AT A TIME, EASY TO READ', preview: ['█▣ ════', '██ ════'] },
   { value: 'editorial', label: 'EDITORIAL', line: 'ONE FEATURED RESULT BIG, THE NEXT ONES BESIDE IT', preview: ['██ ▪ ──', '██ ▪ ──'] },
-  { value: 'dense', label: 'DENSE', line: 'ONE CATALOGUE LINE EACH: TITLE, SOURCE, KIND, DATE, TAGS', preview: ['─ ─ ─ ─ ─', '─ ─ ─ ─ ─'] },
+  { value: 'dense', label: 'CATALOGUE', line: 'ONE CATALOGUE LINE EACH: TITLE, SOURCE, KIND, DATE, TAGS', preview: ['─ ─ ─ ─ ─', '─ ─ ─ ─ ─'] },
 ];
 
 const KEY = 'debaser.media.view.v1';

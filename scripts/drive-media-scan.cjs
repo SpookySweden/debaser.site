@@ -98,7 +98,11 @@ const visit = async (page, url, settle) => {
         console.log(`  -- ${width} ${setting}: ${list.length} cards, ${per} across, card ${first?.w}x${first?.h}, picture ${first?.picW}x${first?.picH}`);
         check(list.length >= 6, `${width} ${setting}: cards are drawn`);
         check(width < 1000 || per <= limit && per >= Math.min(limit, 3), `${width} ${setting}: ${per} across (at most ${limit})`);
-        check(new Set(list.map((c) => c.w)).size === 1 && new Set(list.map((c) => c.h)).size === 1, `${width} ${setting}: every card the same size`);
+        const sizes = [...new Set(list.map((c) => Math.round(c.w) + 'x' + Math.round(c.h)))]; if (sizes.length > 1) console.log('     sizes', sizes.join(' '));
+        check(sizes.length === 1, `${width} ${setting}: every card the same size`);
+        const face = await page.evaluate(() => { const t = document.querySelector('[data-card-title]'); return t ? { fam: getComputedStyle(t).fontFamily, ok: document.fonts.check('600 14px ' + getComputedStyle(t).fontFamily.split(',')[0]) } : null; });
+        if (setting === 'dense' && width === WIDTHS[0]) console.log('     title face:', face && face.fam.slice(0, 60));
+        check(face && /Plex Sans|face-reading/i.test(face.fam) === true && !/Mono/i.test(face.fam.split(',')[0]), `${width} ${setting}: titles are in the Plex Sans face`);
         check(list.every((c) => !c.keyRow && !c.info), `${width} ${setting}: no key row and no i at rest`);
         check(list.every((c) => c.wide === 0), `${width} ${setting}: nothing wider than its card`);
         check(list.every((c) => c.wordsLines <= 1), `${width} ${setting}: the words are one line`);
