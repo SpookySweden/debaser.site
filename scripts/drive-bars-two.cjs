@@ -463,6 +463,7 @@ async function openRoom(page) {
   const alone = await waitFor(async () => { const x = await foot(p3); return x !== null && x.bars === 'room' ? x : null; }, 40);
   check(alone !== null && alone.personal === null && alone.room !== null && alone.room.width > 1300, 'only the room: one ROOM bar at full width', JSON.stringify(alone));
   check(alone !== null && alone.swapKeys === 0, 'no swap key with one bar', String(alone?.swapKeys));
+  await sleep(700); // the bar slides in from its edge: measured once it has settled
   const aloneProblems = await problems(p3);
   check(aloneProblems.length === 0, 'the room bar alone: every key inside it, none over another', aloneProblems.join(' | '));
   await shot(p3, 'bars-6-room-alone.png');
