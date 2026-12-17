@@ -167,7 +167,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
       ),
     );
   }
-  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 shrink-[1000] truncate" data-card-source>{from}</span>);
+  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 max-w-[45%] shrink-0 truncate" data-card-source>{from}</span>);
   if (item.live) {
     parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
     if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);
@@ -192,7 +192,7 @@ const langOf = (item: RowModel['item']): string | undefined => contentLanguage(i
  * card grows and no neighbour is covered; in the other views it opens under the row. Esc shuts it and the focus goes back to the dots.
  */
 export function CardMore({ m }: { m: RowModel }) {
-  const { item, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey } = m;
+  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey } = m;
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Opened by the keyboard, the first key takes the focus; opened by a pointer it stays where it is.
@@ -215,7 +215,7 @@ export function CardMore({ m }: { m: RowModel }) {
         event.stopPropagation();
         close();
       }}
-      className={`fold-body mt-1 flex flex-wrap content-start items-start gap-1 ${slot.more}`}
+      className={`fold-body mt-1 ${view === 'grid' ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${slot.more}`}
       data-row-more
     >
       {queueHalf !== null ? <SplitKey label={queueHalf.label ?? `Queue "${item.title}"`} first={queueHalf} second={null} /> : null}

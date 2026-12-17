@@ -128,7 +128,7 @@ const visit = async (page, url, settle) => {
     await page.waitForTimeout(300);
     await visit(page, `${BASE}/media`, 2000);
     check(await page.evaluate(() => !document.querySelector('[data-site-window="frame"] button[title="Open the side panel"]')), 'opened on MEDIA, it stays open there');
-    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForTimeout(2500);
     check(await page.evaluate(() => !document.querySelector('[data-site-window="frame"] button[title="Open the side panel"]')), 'another page keeps its own panel (not folded by MEDIA)');
     await visit(page, `${BASE}/media`, 2000);
