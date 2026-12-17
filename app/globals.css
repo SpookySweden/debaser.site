@@ -3754,3 +3754,13 @@ html[data-theme='signal'] body::after {
     transparent 1px 3px
   );
 }
+
+/* SIGNAL's frames and glow: panels and fields are outlined in the receiver's mid green (the `signal-line` dye, 4.6:1 on the field,
+   above the 3:1 an edge needs) instead of the pale field ink, so the page reads as lit text in dim frames; keys and plates keep
+   their own outlines. Titles carry a faint phosphor glow, a text shadow in the accent (static, so reduced motion has nothing to stop). */
+html[data-theme='signal'] :is(.panel, .panel-inset, .field, .field-tight) {
+  --frame-line: var(--dye-signal-line);
+}
+html[data-theme='signal'] .title-line {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
