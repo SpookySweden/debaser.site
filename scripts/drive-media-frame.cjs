@@ -32,8 +32,9 @@ const check = (ok, what) => {
 const markPaths = () => {
   const out = join(__dirname, '..', 'Temp', 'out-media-marks-drive');
   require('node:child_process').spawnSync(process.execPath, [join(__dirname, '..', 'node_modules/typescript/bin/tsc'), join(__dirname, '..', 'app/lib/ui/art/media-marks.ts'), '--outDir', out, '--module', 'commonjs', '--target', 'es2022', '--skipLibCheck']);
-  const { MEDIA_MARKS, mediaMarkPaths } = require(join(out, 'media-marks.js'));
-  return Object.fromEntries(Object.keys(MEDIA_MARKS).map((id) => [id, mediaMarkPaths(id)]));
+  const { MEDIA_MARKS, mediaMarkBlocks } = require(join(out, 'media-marks.js'));
+  const path = (runs) => runs.map(({ x, y, width }) => `M${x} ${y}h${width}v1h-${width}z`).join('');
+  return Object.fromEntries(Object.keys(MEDIA_MARKS).map((id) => [id, { ink: path(mediaMarkBlocks(id).ink), inside: path(mediaMarkBlocks(id).inside) }]));
 };
 const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#557"/><path d="M0 0L${w} ${h}M${w} 0L0 ${h}" stroke="#aac" stroke-width="4"/></svg>`;
 

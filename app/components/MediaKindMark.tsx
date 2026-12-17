@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { WebItem } from '../lib/web/types';
-import { MEDIA_MARK_H, MEDIA_MARK_W, mediaMarkPaths, type MediaMarkId } from '../lib/ui/art/media-marks';
+import { MEDIA_MARK_H, MEDIA_MARK_W, mediaMarkBlocks, type MediaMarkId, type MediaMarkRun } from '../lib/ui/art/media-marks';
 import { artSlot } from '../lib/ui/art/slots';
 import { artOnDisk } from '../lib/ui/art/on-disk';
 
@@ -50,6 +50,8 @@ const SIZES = {
 } as const;
 export type MediaMarkSize = keyof typeof SIZES;
 
+const rects = (runs: readonly MediaMarkRun[]) => runs.map(({ x, y, width }) => <rect key={`${x},${y}`} x={x} y={y} width={width} height={1} />);
+
 /**
  * The mark of what a MEDIA result is, in the middle of the placeholder frame (media-card/MediaThumb.tsx; Luke, 2026-11-23: "For
  * results in the media tab that have no image, we need an icon which represents the type of media it is, in glowy pixel art
@@ -67,7 +69,7 @@ export default function MediaKindMark({ kind, size = 'row', says }: { kind: Medi
   const src = `/${(artSlot('media-kind')?.path ?? 'assets/media-kinds/{code}.png').replace('{code}', kind)}`;
   const drawn = artOnDisk(src);
   const drawing: CSSProperties = { width, height, maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` };
-  const built = drawn ? null : mediaMarkPaths(kind);
+  const built = drawn ? null : mediaMarkBlocks(kind);
   const spoken = says === null ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': says, title: says, 'data-media-mark': kind };
 
   return (
@@ -76,8 +78,8 @@ export default function MediaKindMark({ kind, size = 'row', says }: { kind: Medi
         <span aria-hidden="true" className="media-kind-drawing block" style={drawing} />
       ) : (
         <svg aria-hidden="true" className="block shrink-0 overflow-visible" width={width} height={height} viewBox={`0 0 ${MEDIA_MARK_W} ${MEDIA_MARK_H}`} shapeRendering="crispEdges">
-          {built.inside === '' ? null : <path className="fill-paper" d={built.inside} />}
-          <path fill="currentColor" d={built.ink} />
+          {built.inside.length === 0 ? null : <g className="fill-paper">{rects(built.inside)}</g>}
+          <g fill="currentColor">{rects(built.ink)}</g>
         </svg>
       )}
     </span>

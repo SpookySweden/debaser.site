@@ -204,17 +204,19 @@ export const MEDIA_MARKS: Readonly<Record<MediaMarkId, readonly string[]>> = {
   ],
 };
 
-export type MediaMarkPaths = {
-  /** The blocks, as one SVG path in grid units. */
-  ink: string;
+/** Blocks side by side in one row, as one rectangle a block high, in grid units. */
+export type MediaMarkRun = { x: number; y: number; width: number };
+export type MediaMarkBlocks = {
+  /** The blocks of the drawing. */
+  ink: readonly MediaMarkRun[];
   /** What the blocks close in (a page, a screen): laid in plain paper, so the frame's pattern does not run through the symbol. */
-  inside: string;
+  inside: readonly MediaMarkRun[];
 };
 
-const built = new Map<MediaMarkId, MediaMarkPaths>();
+const built = new Map<MediaMarkId, MediaMarkBlocks>();
 
-/** A symbol's two paths. Each is built once and kept: a page of results draws the same few. */
-export function mediaMarkPaths(id: MediaMarkId): MediaMarkPaths {
+/** A symbol's blocks. Each is worked out once and kept: a page of results draws the same few. */
+export function mediaMarkBlocks(id: MediaMarkId): MediaMarkBlocks {
   const kept = built.get(id);
   if (kept !== undefined) return kept;
   const rows = MEDIA_MARKS[id];
@@ -229,21 +231,21 @@ export function mediaMarkPaths(id: MediaMarkId): MediaMarkPaths {
     outside.add(at);
     next.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
-  const paths = { ink: runs(isInk), inside: runs((x, y) => !isInk(x, y) && !outside.has(`${x},${y}`)) };
-  built.set(id, paths);
-  return paths;
+  const blocks = { ink: runs(isInk), inside: runs((x, y) => !isInk(x, y) && !outside.has(`${x},${y}`)) };
+  built.set(id, blocks);
+  return blocks;
 }
 
 /** The blocks that answer yes, as one rectangle for each unbroken run in a row. */
-function runs(has: (x: number, y: number) => boolean): string {
-  let path = '';
+function runs(has: (x: number, y: number) => boolean): MediaMarkRun[] {
+  const found: MediaMarkRun[] = [];
   for (let y = 0; y < MEDIA_MARK_H; y += 1) {
     for (let x = 0; x < MEDIA_MARK_W; x += 1) {
       if (!has(x, y)) continue;
       const from = x;
       while (x + 1 < MEDIA_MARK_W && has(x + 1, y)) x += 1;
-      path += `M${from} ${y}h${x + 1 - from}v1h-${x + 1 - from}z`;
+      found.push({ x: from, y, width: x + 1 - from });
     }
   }
-  return path;
+  return found;
 }

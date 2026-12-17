@@ -1,7 +1,7 @@
 /*
  * MEDIA's nine placeholder symbols (app/lib/ui/art/media-marks.ts), offline; run by `npm run checks`:
  *   - every grid is 24 wide and 18 high, `#` and `.` only, and no two are the same
- *   - the two paths cover the grid: ink where the blocks are, inside only where the blocks close a space in
+ *   - the runs of blocks cover the grid: ink where the blocks are, inside only where the blocks close a space in
  *   - every kind has its name and its art slot's file is looked for by the build (next.config.ts)
  */
 const { spawnSync } = require('node:child_process');
@@ -16,16 +16,13 @@ if (tsc.status !== 0) {
   console.error(tsc.stdout || tsc.stderr);
   process.exit(1);
 }
-const { MEDIA_MARKS, MEDIA_MARK_W, MEDIA_MARK_H, mediaMarkPaths } = require(join(OUT, 'media-marks.js'));
+const { MEDIA_MARKS, MEDIA_MARK_W, MEDIA_MARK_H, mediaMarkBlocks } = require(join(OUT, 'media-marks.js'));
 
-/** The cells a path covers, read back from its own commands. */
-function cells(path) {
+/** The cells the runs cover. */
+function cells(runs) {
   const found = new Set();
-  const runs = path.match(/M\d+ \d+h\d+v1h-\d+z/g) ?? [];
-  assert.equal(runs.join(''), path, 'the path is runs and nothing else');
-  for (const run of runs) {
-    const [x, y, width, back] = run.match(/\d+/g).map(Number).filter((_, i) => i !== 3);
-    assert.equal(width, back, 'a run closes where it began');
+  for (const { x, y, width } of runs) {
+    assert.ok(width > 0, 'a run has blocks in it');
     for (let i = 0; i < width; i += 1) {
       assert.ok(!found.has(`${x + i},${y}`), 'no cell twice');
       found.add(`${x + i},${y}`);
@@ -51,11 +48,11 @@ check('nine symbols, no two alike', () => {
   assert.equal(new Set(ids.map((id) => MEDIA_MARKS[id].join('\n'))).size, 9);
 });
 for (const id of ids) {
-  check(`${id}: a ${MEDIA_MARK_W}x${MEDIA_MARK_H} grid, and paths that match it`, () => {
+  check(`${id}: a ${MEDIA_MARK_W}x${MEDIA_MARK_H} grid, and runs that match it`, () => {
     const rows = MEDIA_MARKS[id];
     assert.equal(rows.length, MEDIA_MARK_H);
     for (const row of rows) assert.match(row, new RegExp(`^[#.]{${MEDIA_MARK_W}}$`));
-    const { ink, inside } = mediaMarkPaths(id);
+    const { ink, inside } = mediaMarkBlocks(id);
     const drawn = cells(ink);
     const blocks = rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [`${x},${y}`] : [])));
     assert.deepEqual([...drawn].sort(), blocks.sort());
@@ -67,8 +64,8 @@ for (const id of ids) {
   });
 }
 check('a closed shape is backed and an open one is not', () => {
-  for (const id of ['video', 'image', 'text', 'book', 'film', 'signin']) assert.notEqual(mediaMarkPaths(id).inside, '', id);
-  for (const id of ['live', 'other']) assert.equal(mediaMarkPaths(id).inside, '', id);
+  for (const id of ['video', 'image', 'text', 'book', 'film', 'signin']) assert.notEqual(mediaMarkBlocks(id).inside.length, 0, id);
+  for (const id of ['live', 'other']) assert.equal(mediaMarkBlocks(id).inside.length, 0, id);
 });
 check('the build looks for his drawing of each', () => {
   const config = readFileSync(join(ROOT, 'next.config.ts'), 'utf8');

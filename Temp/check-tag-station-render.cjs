@@ -146,7 +146,9 @@ assert.ok(labels.length > 5, 'real text labels');
 assert.equal((map.match(/data-word="[^"]+"[^>]*tabindex="0"|tabindex="0"[^>]*data-word="[^"]+"/gi) ?? []).length, 1, 'one Tab stop');
 assert.ok(map.includes('>+ <!-- -->bristol') || map.includes('>+ bristol'), 'a must-have is marked without colour');
 assert.ok(map.includes('border-dotted'), 'dotted lines to its closest words');
-assert.ok(!map.includes('<svg'), 'with no drawn picture');
+// The lists beside the map may carry MEDIA's placeholder symbols (art.md, 2026-12-17); nothing else is drawn.
+const withoutKindMarks = map.replace(/<span[^>]*class="media-kind-mark[^>]*><svg[^>]*>(?:<g[^>]*>(?:<rect[^>]*><\/rect>)*<\/g>)*<\/svg><\/span>/g, '');
+assert.ok(!withoutKindMarks.includes('<svg'), 'with no drawn picture');
 
 // 8. The recipe: everything set from the address shows, folded open, with CLEAR.
 const recipe = draw('tag=dub&must=bristol&any=reggae&not=vocals&strict=most&niche=rare&near=far&src=claude&era=1990s&kind=audio&sort=new&view=list');
