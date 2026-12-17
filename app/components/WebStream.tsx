@@ -19,7 +19,7 @@ import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/
 import FeedbackKey from './FeedbackKey';
 import { DensityDrawn, KindShapes } from './media-card/card-parts';
 import { GRID_HINT_ID, useGridArrows } from './media-card/use-grid-arrows';
-import { densityDrawn, densityFrom, NARROW_PX, pageStats, type MediaDensity } from '../lib/web/media-density';
+import { densityDrawn, densityFrom, NARROW_PX, type MediaDensity } from '../lib/web/media-density';
 import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
 import { openQueues } from '../lib/audio/queue-window';
 import WebDensityKey from './WebDensityKey';
@@ -191,7 +191,7 @@ const PICKS: readonly { value: 'recommended' | 'discover' | null; label: string;
   { value: 'discover', label: 'DISCOVER', line: 'ODDER FINDS THAT FIT YOUR DISCOVER SETTINGS.' },
 ];
 
-const FOLD_IDS = ['media-filters', 'media-view', 'media-order','media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view'];
+const FOLD_IDS = ['media-filters', 'media-view', 'media-order', 'media-options', 'media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view'];
 
 /**
  * The quick picks at the top of the FILTERS panel (Luke, 2026-11-14: "more optimised"): the commonest choices in one press
@@ -391,8 +391,6 @@ export default function WebStream() {
   // A narrow window steps the density down to CALM by itself; a stop pressed while it is narrow wins (Luke, 2026-12-16, Q14).
   const [narrow, setNarrow] = useState(false);
   const [pressedNarrow, setPressedNarrow] = useState(false);
-  /** MAXIMAL opens the filters by itself; shut there, they stay shut until a stop is pressed again. What is saved is not touched. */
-  const [filtersShut, setFiltersShut] = useState(false);
   useLayoutEffect(() => {
     const box = root.current;
     if (box === null || typeof ResizeObserver === 'undefined') return;
@@ -410,7 +408,6 @@ export default function WebStream() {
   const stepped = density !== chosenDensity;
   const pickDensity = (stop: MediaDensity) => {
     if (narrow) setPressedNarrow(true);
-    setFiltersShut(false);
     setMediaDensity(stop);
   };
   useGridArrows(root, chosenView === 'grid');
@@ -610,7 +607,7 @@ export default function WebStream() {
 
   /** Which filter sections are open: shut on the server's draw, then what this browser kept. */
   const [savedFolds, setFolds] = useState<ReadonlySet<string>>(() => new Set());
-  const folds = density === 'maximal' ? new Set([...savedFolds].filter((id) => id !== 'media-filters').concat(filtersShut ? [] : ['media-filters'])) : savedFolds;
+  const folds = savedFolds;
   useEffect(() => {
     // Read after the first draw so the server's page and the browser's agree; nothing else sets it on mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -619,10 +616,6 @@ export default function WebStream() {
     return subscribeToAccountSettings(() => setFolds(readFolds()));
   }, []);
   const toggleFold = (id: string) => {
-    if (density === 'maximal' && id === 'media-filters') {
-      setFiltersShut(!filtersShut);
-      return;
-    }
     const next = new Set(savedFolds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -696,6 +689,9 @@ export default function WebStream() {
   }, [nextSeed]);
 
   const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
+  /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
+  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null;
+  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null)) || boxFilters.sort !== undefined;
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -797,62 +793,20 @@ export default function WebStream() {
         {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
       </div>
 
-      <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
-
-      {/* The filters, as keys. Each writes its filter into the box above, which stays the one truth. */}
+      {/* The one row (Luke, 2026-12-17: "search plus one row"): what to look at, the CALM / DENSE key, and OPTIONS, behind which FILTERS, VIEW and ORDER wait. */}
       <div className="mb-2 space-y-1">
-        {/* The top row (Luke, 2026-11-14): three big keys, each its own view. RECOMMENDED and DISCOVER are PICKS in FILTERS. */}
-        <div className="flex flex-wrap justify-center gap-2" data-top-row>
-          <button type="button" onClick={openKino} aria-pressed={kinoOn} aria-label="KINO: films and shows, and where to watch them" className={kinoOn ? FILTER_KEY_ON : FILTER_KEY} data-kino-key {...explain('Shows KINO: films and shows, and every way to watch each one.', 'Each title\'s WATCH key lists friends\' servers that have it, free copies, and free services. Search for a title, or browse what is there.')}>
-            {kinoOn ? 'KINO' : '[ KINO ]'}
+        <div className="flex flex-wrap items-center gap-2" data-top-row>
+          <button type="button" onClick={resetFilters} aria-pressed={allOn} className={allOn ? FILTER_KEY_ON : FILTER_KEY} data-all-key {...explain('Shows everything: no filter, no pick, not KINO or YOUR YOUTUBE.', 'Takes you back to the whole of MEDIA, keeping the words in the search box.')}>
+            {allOn ? 'ALL' : '[ ALL ]'}
           </button>
           {YOUTUBE_LINK_ON ? (
             <button type="button" onClick={toggleHome} aria-pressed={home} aria-label="Your YouTube: new videos from your channels, and your likes" {...explain(home ? 'Leaves YOUR YOUTUBE, back to the search or feed.' : 'Shows YOUR YOUTUBE: new videos from the channels you follow there, and your likes.', 'Read from your own YouTube once you link it. Only you see it.', NOTE.account)} className={home ? FILTER_KEY_ON : FILTER_KEY} data-youtube-home-key>
               {home ? 'YOUR YOUTUBE' : '[ YOUR YOUTUBE ]'}
             </button>
           ) : null}
-          {/* Luke, 2026-11-11: your own PDF or EPUB in the site's reader, opened in the browser, never uploaded. */}
-          {/* A move within the site, never a fresh page load: that took a room and what was playing down with it (Luke,
-              2026-11-16). Nothing to prefetch for a page that only opens a file picker. */}
-          <button type="button" onClick={() => router.push('/read')} className={FILTER_KEY} data-own-book-key {...explain('Goes to READ, to open a PDF or EPUB from your own computer in the site\'s reader.', 'The file stays in your browser: it is never uploaded. The site matches it to its book where it can.')}>
-            [ READ YOUR OWN BOOK ]
+          <button type="button" onClick={openKino} aria-pressed={kinoOn} aria-label="KINO: films and shows, and where to watch them" className={kinoOn ? FILTER_KEY_ON : FILTER_KEY} data-kino-key {...explain('Shows KINO: films and shows, and every way to watch each one.', 'Each title\'s WATCH key lists friends\' servers that have it, free copies, and free services. Search for a title, or browse what is there.')}>
+            {kinoOn ? 'KINO' : '[ KINO ]'}
           </button>
-        </div>
-        {/* The filter panel (Luke, 2026-11-13: "expandable, organised and much clearer"): one plain line of what is
-            chosen, RESET, and a section for each filter that folds open and shut. Every key still only writes its
-            filter into the box above, which stays the one truth. */}
-        <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
-          {/* The one fold (Luke, 2026-11-14: "one initial expansion"): every filter section sits inside it. Shut on a first
-              visit; this browser remembers it after that. */}
-          <button
-            type="button"
-            onClick={() => toggleFold('media-filters')}
-            aria-expanded={folds.has('media-filters')}
-            aria-controls="media-filters-panel"
-            className={FOLD_KEY}
-            data-filters-key
-            {...explain(folds.has('media-filters') ? 'Folds the filters away.' : 'Folds open every filter: quick picks, picks, where from, what kind, language, mood search and creator.', 'To narrow what MEDIA shows. The line beside it says what is chosen now. Whether it is open is saved to your account.')}
-          >
-            {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
-          </button>
-          {/* VIEW, its own key beside FILTERS (Luke, 2026-11-14: "separate the view button as a separate button next to the
-              filters"): it says the view, and folds the four choices open under this row. */}
-          <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
-            {`[ VIEW: ${viewLabel(view)} ]`}
-          </button>
-          {/* Back to the uniform grid, or on to the kind's own shapes: only in GRID while one kind is searched. */}
-          {view === 'grid' && oneKind ? (
-            <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
-              {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
-            </button>
-          ) : null}
-          {/* ORDER, its own key to the right of VIEW (Luke, 2026-11-14: "make the order settings be a separate expandable button to
-              the right of view and filters"): it says the order, and folds its four choices open under this row. */}
-          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
-            {`[ ORDER: ${orderLabel(boxSort)} ]`}
-          </button>
-          {/* LIVE, beside ORDER (SPEC-live-streams.md, Luke 2026-11-17, 1A): only what is on now, this site's live rooms first, then
-              Twitch and YouTube. Typed `is:live` too; it only writes that into the box, like every filter key. */}
           <button
             type="button"
             onClick={() => pickFilter('is', boxFilters.live === true ? 'all' : 'live')}
@@ -864,17 +818,53 @@ export default function WebStream() {
           >
             {boxFilters.live === true ? '● LIVE' : '[ ● LIVE ]'}
           </button>
-          <p className="text-key text-ink wrap-anywhere">
+          <button type="button" onClick={() => router.push('/read')} className={FILTER_KEY} data-own-book-key {...explain('Goes to READ, to open a PDF or EPUB from your own computer in the site\'s reader.', 'The file stays in your browser: it is never uploaded. The site matches it to its book where it can.')}>
+            [ READ YOUR OWN BOOK ]
+          </button>
+          <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
+          <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={FOLD_KEY} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
+            {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
+          </button>
+        </div>
+        <div id="media-options-panel" hidden={!folds.has('media-options')} className="flex flex-wrap items-center gap-2 py-1" data-options-panel>
+          <button
+            type="button"
+            onClick={() => toggleFold('media-filters')}
+            aria-expanded={folds.has('media-filters')}
+            aria-controls="media-filters-panel"
+            className={FOLD_KEY}
+            data-filters-key
+            {...explain(folds.has('media-filters') ? 'Folds the filters away.' : 'Folds open every filter: quick picks, picks, where from, what kind, language, mood search and creator.', 'To narrow what MEDIA shows. The line beside it says what is chosen now. Whether it is open is saved to your account.')}
+          >
+            {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
+          </button>
+          <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
+            {`[ VIEW: ${viewLabel(view)} ]`}
+          </button>
+          {view === 'grid' && oneKind ? (
+            <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
+              {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
+            </button>
+          ) : null}
+          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
+            {`[ ORDER: ${orderLabel(boxSort)} ]`}
+          </button>
+        </div>
+        {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. */}
+        {inUse ? (
+          <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
+            <p className="text-key text-ink wrap-anywhere">
             <span className="text-accent-ink">SHOWING: </span>
             {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
             {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
           </p>
-          {hasFilters(boxFilters) || art || picked !== null ? (
+            {hasFilters(boxFilters) || art || picked !== null ? (
             <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
               [ RESET FILTERS ]
             </button>
           ) : null}
-        </div>
+          </div>
+        ) : null}
         <div id="media-view-panel" hidden={!folds.has('media-view')} className="py-1">
           <WebViewKey />
         </div>
@@ -1106,14 +1096,6 @@ export default function WebStream() {
       ) : null}
 
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
-      {density === 'maximal' && list.shown.length > 0 ? (
-        <p className="flex flex-wrap items-center gap-x-2 border border-ink-plate px-1 py-1 text-label text-ink" data-media-stats>
-          <span>{pageStats(feedRows !== null ? feedRows.map((row) => row.item) : drawn).join(' · ')}</span>
-          <button type="button" onClick={() => openQueues()} className={PLATE} {...explain('Opens your queues in their window.', 'What plays next, and what your room plays next.')}>
-            [ QUEUE ]
-          </button>
-        </p>
-      ) : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
           {folded !== null

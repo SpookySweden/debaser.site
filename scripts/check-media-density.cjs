@@ -1,9 +1,9 @@
 /*
- * MEDIA's DENSITY and the GRID's arrows, the rules alone (MEDIA redesign piece 1), offline:
- *   - five stops in order; STANDARD for a theme that says nothing, each planned theme its own
- *   - a narrow window steps RICH, MAXIMAL and STANDARD down to CALM, never MINIMAL or CALM; the reader's own press wins
- *   - what storage holds is read per theme, and anything unknown in it is dropped
- *   - MAXIMAL's counts come from the rows alone
+ * MEDIA's CALM / DENSE key and the GRID's arrows, the rules alone, offline:
+ *   - two settings; DENSE in every theme, EDITORIAL at CALM
+ *   - the old five stops and `density=` links map: minimal and calm to CALM, the rest to DENSE, never an error
+ *   - a narrow window steps DENSE down to CALM; the reader's own press wins
+ *   - what storage holds is read per theme, old stops carried over, junk dropped
  *   - arrows go where the cards stand, and stay put at the edges
  */
 const { spawnSync } = require('node:child_process');
@@ -20,28 +20,26 @@ if (tsc.status !== 0) {
 const d = require(join(OUT, 'lib/web/media-density.js'));
 const { moveByPlace } = require(join(OUT, 'lib/web/grid-arrows.js'));
 
-assert.deepEqual(d.DENSITIES.map((stop) => stop.value), ['minimal', 'calm', 'standard', 'rich', 'maximal']);
-assert.equal(d.openingDensity('dark'), 'standard');
-assert.equal(d.openingDensity('constructor'), 'standard', 'a name every object has is not a theme');
-assert.deepEqual(['signal', 'editorial', 'archive'].map(d.openingDensity), ['rich', 'calm', 'rich']);
-assert.equal(d.densityBeside('minimal', -1), 'minimal');
-assert.equal(d.densityBeside('calm', 1), 'standard');
-assert.equal(d.densityBeside('maximal', 1), 'maximal');
-for (const bad of ['RICH', '', null, undefined, 4]) assert.equal(d.densityFrom(bad), null);
+assert.deepEqual(d.DENSITIES.map((stop) => stop.value), ['calm', 'dense'], 'two settings only');
+assert.equal(d.openingDensity('dark'), 'dense');
+assert.equal(d.openingDensity('constructor'), 'dense', 'a name every object has is not a theme');
+assert.deepEqual(['default', 'fresh', 'dark', 'signal', 'archive'].map(d.openingDensity), ['dense', 'dense', 'dense', 'dense', 'dense']);
+assert.equal(d.openingDensity('editorial'), 'calm', 'EDITORIAL opens at CALM when it comes');
+assert.equal(d.densityOther('calm'), 'dense');
+assert.equal(d.densityOther('dense'), 'calm');
+// Old choices and links: minimal and calm are CALM, the rest DENSE, never an error.
+for (const [old, now] of [['minimal', 'calm'], ['calm', 'calm'], ['standard', 'dense'], ['rich', 'dense'], ['maximal', 'dense'], ['dense', 'dense']]) assert.equal(d.densityFrom(old), now, old + ' -> ' + now);
+for (const bad of ['RICH', '', null, undefined, 4, 'loud']) assert.equal(d.densityFrom(bad), null);
 
-for (const stop of ['standard', 'rich', 'maximal']) {
-  assert.equal(d.densityDrawn(stop, true, false), 'calm', `${stop} steps down`);
-  assert.equal(d.densityDrawn(stop, true, true), stop, `${stop} pressed in the narrow window stays`);
-  assert.equal(d.densityDrawn(stop, false, false), stop);
-}
-for (const stop of ['minimal', 'calm']) assert.equal(d.densityDrawn(stop, true, false), stop, `${stop} is calm enough already`);
+assert.equal(d.densityDrawn('dense', true, false), 'calm', 'a narrow window steps to CALM by itself');
+assert.equal(d.densityDrawn('dense', true, true), 'dense', 'a press in the narrow window stays');
+assert.equal(d.densityDrawn('dense', false, false), 'dense');
+assert.equal(d.densityDrawn('calm', true, false), 'calm');
 
-assert.deepEqual(d.parseDensities('{"dark":"rich","default":"LOUD","x":3}'), { dark: 'rich' });
+// What storage holds: old stops are carried over per theme, junk dropped.
+assert.deepEqual(d.parseDensities('{"dark":"rich","default":"LOUD","x":3,"signal":"minimal"}'), { dark: 'dense', signal: 'calm' });
 for (const bad of [null, '', 'no', '[]', '"rich"', 'null']) assert.deepEqual(d.parseDensities(bad), {});
-
-const row = (kind, platform, publishedAt, live) => ({ kind, platform, publishedAt, live });
-assert.deepEqual(d.pageStats([row('video', 'youtube', '2026-01-02T00:00:00Z'), row('audio', 'podcast', '2026-03-04T00:00:00Z'), row('video', 'twitch', '2026-12-16T00:00:00Z', true)]), ['3 SHOWN', '2 VIDEO', '1 AUDIO', '1 LIVE', '3 PLACES', 'NEWEST 2026-03-04']);
-assert.deepEqual(d.pageStats([]), []);
+assert.equal(d.pageStats, undefined, "MAXIMAL's counts went with it");
 
 // Three across, then a full-width row, then two.
 const at = (column, top) => ({ left: column * 100, top, width: 90 });
@@ -59,4 +57,4 @@ assert.equal(go(1, 'Home'), 0);
 assert.equal(go(1, 'a'), 1);
 assert.equal(moveByPlace([], 0, 'ArrowDown'), 0);
 
-console.log('ok: five stops, the narrow step-down, what is kept, the counts and the arrows');
+console.log('ok: CALM and DENSE, old choices mapped, the narrow step-down, what is kept and the arrows');
