@@ -145,6 +145,8 @@ import { useRoomGuest } from '../lib/watch/use-room-guest';
 import { useAuth } from './AuthProvider';
 import GuestWindow from './GuestWindow';
 import { useRoomIdentity } from './use-room-identity';
+import { barrGate, barredSrcs, subscribeToBarrs } from '../lib/audio/barrs';
+import { readRoomSound, saveRoomSound } from '../lib/watch/room-sound';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import ArtMark from './ArtMark';
 import BlankScreen from './BlankScreen';
@@ -388,9 +390,16 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (song !== null || (videoElement === null && link?.kind !== 'embed')) return;
     return shareRoomScreen(videoElement, link);
   }, [videoElement, song, link]);
+  // ...and the room's own channel is heard the same way when it carries a song.
+  useEffect(() => {
+    if (song === null || player.roomChannelSrc === null) return;
+    return shareRoomScreen(player.roomAudioElement(), link);
+  }, [song, link, player]);
   const [clock, setClock] = useState({ seconds: 0, duration: Number.NaN, paused: true });
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
+  // The room's own sound is remembered in this browser (its own key, not the music bar's): a muted room stays muted on the next join.
+  const [volume, setVolume] = useState(() => readRoomSound().volume);
+  const [muted, setMuted] = useState(() => readRoomSound().muted);
+  useEffect(() => saveRoomSound({ volume, muted }), [volume, muted]);
   const [needsPress, setNeedsPress] = useState(false);
   /** The browser holds this page's sound until a press (sound-gate.ts): the room plays muted and in step meanwhile. */
   const soundHeld = useSyncExternalStore(subscribeSoundGate, soundWaiting, () => false);
@@ -947,7 +956,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     if (room.isPublic && accounts.some((member) => member.userId !== me?.id)) return;
     const playingNow = songOn ? audioElement() : videoRef.current;
     const at = playingNow !== null && Number.isFinite(playingNow.currentTime) ? playingNow.currentTime : hostPosition(room, Date.now());
-    if (songOn && player.playing) player.toggle();
+    if (songOn && playingNow === player.audioElement() && player.playing) player.toggle();
     else playingNow?.pause();
     void repository.writePlayback(roomId, { currentEntryId: room.currentEntryId, positionSeconds: at, isPlaying: false }).catch(() => undefined);
   });
@@ -1316,7 +1325,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
   const goingHome = useRef(false);
   const cameHome = useRef(false);
-  const barAudio = player.audioElement;
+  const barAudio = player.roomAudioElement;
   useEffect(() => {
     if (live) return;
     const stage = videoRef.current;
@@ -1325,7 +1334,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
   /* --- songs: the music bar plays them -------------------------------------------------------------- */
 
-  const { bindRoom, cue, audioElement } = player;
+  const { bindRoom, cue, roomAudioElement: audioElement, releaseRoomSong, roomChannelSrc } = player;
   // While the room is live the bar's keys are the room's (MusicPlayerProvider `bindRoom`): the host's NEXT
   // skips, and a follower who takes the controls leaves the room.
   const skipFromBar = useEffectEvent(() => {
@@ -1418,7 +1427,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     // room's song): it is not moved, so nothing skips. Never known by comparing clocks: this device's and the database's
     // can disagree.
     const inPlace = amHost && player.track?.src === track.src && (isCarriedSong(entryId) || entryId === stillOnBar.current);
-    cue(track, inPlace ? {} : { at }, songPlays());
+    // On a wide window the song goes on the room's own channel and your music is left alone; the song your bar is already on stays there.
+    cue(track, inPlace ? {} : { at }, songPlays(), inPlace);
   });
   useEffect(() => {
     if (songSrc === null || !live || endedWhileShut()) return;
@@ -1445,7 +1455,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       for (const type of ['timeupdate', 'loadedmetadata', 'play', 'pause']) audio.removeEventListener(type, tick);
       if (videoRef.current === audio) attachVideo(null);
     };
-  }, [songOn, audioElement, attachVideo]);
+  }, [songOn, audioElement, attachVideo, roomChannelSrc]);
 
   // From a song to a video: the bar falls silent, and the picture plays.
   const songWasOn = useRef(false);
@@ -1456,8 +1466,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     }
     if (!songWasOn.current) return;
     songWasOn.current = false;
-    steer(false);
-  }, [songOn, steer]);
+    // The room's channel is let go; the bar's own player is the one that falls silent when the song was on it.
+    if (audioElement() !== player.audioElement()) releaseRoomSong();
+    else steer(false);
+  }, [songOn, steer, audioElement, releaseRoomSong, player]);
 
   /* --- a host who vanished --------------------------------------------------------------------- */
 
@@ -1574,13 +1586,17 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
 
   /* --- the picture ----------------------------------------------------------------------------- */
 
-  // A song's sound is the music bar's (its own volume, and BARR's mute), not the room's speaker key.
+  // A song on the bar's own player has the bar's sound (its own volume, and BARR's mute). A song on the room's own channel
+  // (wide windows, SPEC-player-bars.md step 2b) has the room's speaker key, as a picture does, and BARR's mute in a room not yours.
+  const barred = useSyncExternalStore(subscribeToBarrs, barredSrcs, barredSrcs);
+  const songOnChannel = songOn && roomChannelSrc !== null;
+  const songMuted = songOnChannel && !accountHosts && barrGate(songTrack?.src, barred, null, true) === 'mute';
   useEffect(() => {
     const video = videoRef.current;
-    if (video === null || songOn) return;
+    if (video === null || (songOn && !songOnChannel)) return;
     video.volume = volume;
-    video.muted = silent;
-  }, [volume, silent, src, videoElement, songOn]);
+    video.muted = silent || songMuted;
+  }, [volume, silent, src, videoElement, songOn, songOnChannel, songMuted]);
 
   // A link that will not play in this browser (an address tied to somebody else's session, one that
   // expired in the queue): it says so on the stage, and chat goes on. A host's room moves on after a
@@ -2219,7 +2235,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // has its own fullscreen switched off (`withoutFullscreen`), so the room's FULL is its way, driven or not (Luke, 2026-11-27: "it
   // dissapears when watching dolphin media", his Jellyfin before its remote said hello).
   const speakerKey =
-    !officialOn && hasTransport && song === null ? (
+    !officialOn && ((hasTransport && song === null) || songOnChannel) ? (
       <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
     ) : null;
   // Everything the picture has besides its sound: on the two-bar foot these are the dots menu's.
@@ -2365,11 +2381,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
           {/* Another site's own player has no fullscreen of its own here: the room's FULL is its way in and out. */}
           {fullKey}
         </>
-      ) : hasTransport ? (
+      ) : hasTransport || songOnChannel ? (
         <>
           <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
-          {pipKey}
-          {fullKey}
+          {songOnChannel ? null : pipKey}
+          {songOnChannel ? null : fullKey}
         </>
       ) : null}
     </div>
@@ -2646,7 +2662,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
         ) : null}
         {/* This viewer's music visualiser (Luke, 2026-11-11): hears the bar's song or the room's own player's file. */}
         {visualiserOn ? (
-          <RoomVisualiser roomId={roomId} element={song !== null ? player.audioElement() : videoElement instanceof HTMLMediaElement ? videoElement : null} />
+          <RoomVisualiser roomId={roomId} element={song !== null ? player.roomAudioElement() : videoElement instanceof HTMLMediaElement ? videoElement : null} />
         ) : null}
         {visitorRoom ? null : <RoomCanvas roomId={roomId} context={canvasContext} visible={screen === 'canvas'} />}
         {/* The owner's own PC screen (SPEC-screens.md, phase 3): drawn, and connected, only while it is the chosen view. */}

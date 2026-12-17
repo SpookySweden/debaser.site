@@ -309,6 +309,12 @@ async function openRoom(page) {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const items = [mk('drive-sound-a', 'audio', 'audio/mpeg', SOUND, 'Driven Sound A with a long title that is nowhere near short enough for half of the screen'), mk('drive-video', 'video', 'video/webm', VIDEO, 'A Driven Video')];
+  if (process.argv.includes('--channel-only')) {
+    await channelSteps();
+    console.log(`\n${passed} passed, ${failed} failed`);
+    await browser.close();
+    process.exit(failed === 0 ? 0 : 1);
+  }
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript(seed, items);
   await context.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
@@ -627,6 +633,136 @@ async function openRoom(page) {
   check(musicF.paused === false, 'the song played on while folded, though a room video came', JSON.stringify(musicF));
   await c6.close();
 
+  async function channelSteps() {
+  console.log("12. the room's own channel: a room song and your own song sound together (wide), the room's sound is its own");
+  const SOUND_B = SOUND + '?room=1';
+  const SOUND_C = SOUND + '?room=2';
+  const items12 = [items[0], mk('drive-sound-b', 'audio', 'audio/mpeg', SOUND_B, 'Driven Sound B'), mk('drive-sound-c', 'audio', 'audio/mpeg', SOUND_C, 'Driven Sound C'), items[1]];
+  const watchAudios = () => {
+    const Native = window.Audio;
+    window.__audios = [];
+    function Mine(...args) {
+      const element = new Native(...args);
+      window.__audios.push(element);
+      return element;
+    }
+    Mine.prototype = Native.prototype;
+    window.Audio = Mine;
+  };
+  const audiosOf = (page) => page.evaluate(() => window.__audios.map((a) => ({ src: a.currentSrc, paused: a.paused, muted: a.muted, volume: a.volume, at: a.currentTime, length: a.duration })).filter((a) => a.src !== ''));
+  const sounding = (list, needle) => list.some((a) => !a.paused && a.src.includes(needle));
+  async function songRoomPage(width, height, initial) {
+    const ctx = await browser.newContext({ viewport: { width, height } });
+    await ctx.addInitScript(seed, items12);
+    await ctx.addInitScript(watchAudios);
+    if (initial) await ctx.addInitScript(initial);
+    await ctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    if (THEME !== null) await ctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    const page = await ctx.newPage();
+    page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    return { ctx, page };
+  }
+  /** In the room's own window: the shelf's AUDIO, then one song's TO BAR key and the choice it asks (a room is live: PLAY NOW or QUEUE). */
+  async function sendSong(page, title, choice) {
+    const key = page.locator('li.rule-pixel:has-text("' + title + '") [data-bar-send]').first();
+    let found = false;
+    // The shelf is not always drawn at once on a cold dev server: look again, up to four times.
+    for (let attempt = 1; attempt <= 4 && !found; attempt += 1) {
+      await page.evaluate(() => [...document.querySelectorAll('a, button')].find((n) => n.textContent.includes('ALL CATEGORIES'))?.click());
+      await sleep(800);
+      await page.evaluate(() => [...document.querySelectorAll('a, button')].find((n) => /UNFILED MUSIC \(\d+\)/.test(n.textContent))?.click());
+      await sleep(1200);
+      for (let n = 0; n < 3; n += 1) {
+        const shelf = page.locator('button', { hasText: '[+]' }).first();
+        if ((await shelf.count()) === 0) break;
+        await shelf.click().catch(() => undefined);
+        await sleep(400);
+      }
+      found = await key.waitFor({ state: 'attached', timeout: 12000 }).then(() => true, () => false);
+    }
+    if (!found) {
+      console.log('  -- the page said:', JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 700))));
+      return false;
+    }
+    await key.evaluate((n) => n.click());
+    if (await page.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false)) await page.click('[data-bar-prompt] [data-bar-prompt-key="' + choice + '"]');
+    return true;
+  }
+  {
+    const { ctx: c12, page: p12 } = await songRoomPage(1440, 900);
+    await playSong(p12);
+    await openRoom(p12);
+    await waitFor(async () => { const x = await foot(p12); return x !== null && x.bars === 'both' ? x : null; }, 60);
+    check(await sendSong(p12, 'Driven Sound B', 'queue'), "a song is put on in the room (the host's own press)");
+    const both = await waitFor(async () => { const a = await audiosOf(p12); return sounding(a, 't-rex-roar.mp3') && sounding(a, 'room=1') ? a : null; }, 60);
+    check(both !== null, "your own song and the room's song both sound at once", JSON.stringify(await audiosOf(p12)));
+    if (both === null) console.log('  -- the room bar said:', JSON.stringify(await p12.evaluate(() => (document.querySelector('[data-stream-bar]')?.textContent ?? '').replace(/\s+/g, ' ').slice(0, 400))), JSON.stringify(await p12.evaluate(() => [...document.querySelectorAll('[data-stream-bar] [title], [data-stream-bar-screen]')].map((n) => n.getAttribute('title') ?? n.textContent).join(' | ').slice(0, 500))));
+    const words = await barWords(p12);
+    check(/Driven Sound A/.test(words), 'the personal bar still shows YOUR song', words);
+    // The room's speaker key is the room's: it mutes the room's song and not yours, and is remembered under its own key.
+    await p12.evaluate(() => document.querySelector('[data-stream-bar] [data-bar-key="sound"] button')?.click());
+    await sleep(600);
+    const muted = await audiosOf(p12);
+    const roomEl = muted.find((a) => a.src.includes('room=1'));
+    const ownEl = muted.find((a) => a.src.includes('t-rex-roar.mp3') && !a.src.includes('room='));
+    check(roomEl !== undefined && roomEl.muted === true && ownEl !== undefined && ownEl.muted === false, "the room's mute is the room's: your song is not muted", JSON.stringify(muted));
+    const kept = await p12.evaluate(() => localStorage.getItem('debaser.room-sound.v1'));
+    check(kept !== null && JSON.parse(kept).muted === true, "the room's mute is remembered under its own key", String(kept));
+    // A press on your own bar no longer leaves the room, and does not stop the room's song.
+    await p12.evaluate(() => document.querySelector('[data-bar-drop="music"] [data-bar-key="play"]')?.click());
+    await sleep(900);
+    const pressed = await audiosOf(p12);
+    const afterPress = await foot(p12);
+    check(!sounding(pressed, 't-rex-roar.mp3') || sounding(pressed, 'room=1'), 'pausing your own song leaves the room playing', JSON.stringify(pressed));
+    check(sounding(pressed, 'room=1') && afterPress !== null && afterPress.bars === 'both', 'and you are still in the room: both bars stay', String(afterPress?.bars));
+    // The next song in the room's queue comes on the room's channel.
+    check(await sendSong(p12, 'Driven Sound C', 'queue'), 'a second song is queued in the room');
+    await sleep(800);
+    await p12.evaluate(() => { const room = window.__audios.find((a) => a.currentSrc.includes('room=1')); if (room && Number.isFinite(room.duration)) room.currentTime = Math.max(0, room.duration - 0.6); if (room) room.playbackRate = 16; });
+    const nextOn = await waitFor(async () => { const a = await audiosOf(p12); return sounding(a, 'room=2') && !sounding(a, 'room=1') ? a : null; }, 60);
+    if (nextOn === null) console.log('  -- the room bar said:', JSON.stringify(await p12.evaluate(() => [...document.querySelectorAll('[data-stream-bar] [title], [data-stream-bar-screen]')].map((n) => n.getAttribute('title') ?? n.textContent).join(' | ').slice(0, 600))), JSON.stringify(await audiosOf(p12)));
+    check(nextOn !== null, "the room's next song takes the room's channel when the first ends", JSON.stringify(await audiosOf(p12)));
+    await shot(p12, 'bars-7-room-song.png');
+    // The room ends mid-song: its channel falls silent.
+    await p12.evaluate(() => document.querySelector('[data-room-settings-key]')?.click());
+    await sleep(800);
+    for (let n = 0; n < 2; n += 1) {
+      await p12.evaluate(() => [...document.querySelectorAll('button')].find((b) => /END ROOM|END FOR EVERYBODY/.test(b.textContent))?.click());
+      await sleep(500);
+    }
+    const silent = await waitFor(async () => { const a = await audiosOf(p12); return !sounding(a, 'room=1') && !sounding(a, 'room=2') ? a : null; }, 40);
+    check(silent !== null, "ending the room mid-song silences the room's channel", JSON.stringify(await audiosOf(p12)));
+    await c12.close();
+  }
+  {
+    // Narrowing under 1000 with both sounding: one thing at a time, the room's song carries on from the same second.
+    const { ctx: c13, page: p13 } = await songRoomPage(1440, 900);
+    await playSong(p13);
+    await openRoom(p13);
+    await waitFor(async () => { const x = await foot(p13); return x !== null && x.bars === 'both' ? x : null; }, 60);
+    await sendSong(p13, 'Driven Sound B', 'queue');
+    await waitFor(async () => { const a = await audiosOf(p13); return sounding(a, 'room=1') && sounding(a, 't-rex-roar.mp3') ? a : null; }, 60);
+    await p13.setViewportSize({ width: 900, height: 800 });
+    const one = await waitFor(async () => { const a = await audiosOf(p13); const live = a.filter((x) => !x.paused); return live.length === 1 && live[0].src.includes('room=1') ? a : null; }, 60);
+    check(one !== null, "narrowed under 1000: one thing sounds, and it is the room's song", JSON.stringify(await audiosOf(p13)));
+    await p13.setViewportSize({ width: 1440, height: 900 });
+    await sleep(1500);
+    check(sounding(await audiosOf(p13), 'room=1'), "widened again: the room's song plays on", JSON.stringify(await audiosOf(p13)));
+    await c13.close();
+  }
+  {
+    // A muted room stays muted on the next join: the remembered mute and volume reach the room's player.
+    const { ctx: c14, page: p14 } = await songRoomPage(1440, 900, () => { try { localStorage.setItem('debaser.room-sound.v1', JSON.stringify({ volume: 0.4, muted: true })); } catch {} });
+    await openFiles(p14, '');
+    await openRoom(p14);
+    await sleep(1500);
+    const joined = await p14.evaluate(() => { const v = document.querySelector('[data-dock-window="stream"] video[data-watch-video]'); return v === null ? null : { muted: v.muted, volume: v.volume }; });
+    check(joined !== null && joined.muted === true && Math.abs(joined.volume - 0.4) < 0.01, "a muted room stays muted on the next join, at its own volume", JSON.stringify(joined));
+    await c14.close();
+  }
+
+  }
+  await channelSteps();
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
   console.log(`\n${passed} passed, ${failed} failed`);
   await browser.close();
