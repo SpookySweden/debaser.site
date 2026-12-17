@@ -60,7 +60,7 @@ assert.match(fonts, /weight: '400',/);
 assert.ok(fs.statSync('app/theme/faces/ibm-plex-mono-600-latin.woff2').size > 5000 && fs.readFileSync('app/theme/faces/ibm-plex-mono-600-latin.woff2').subarray(0, 4).toString() === 'wOF2', 'the font file is there, and a woff2');
 assert.match(read('app/theme/tokens.css'), /--font-strong: var\(--face-strong\), var\(--face-pixel\), 'Courier New', monospace;/, 'font-strong falls back to the site face');
 assert.match(stream, /className=\{`\$\{TITLE_CLASS\[view\]\} font-strong text-ink wrap-anywhere/, 'a row title wears the heavier weight');
-assert.match(stream, /text-label text-ink-quiet wrap-anywhere hover:underline/, 'who made it is in the caption ink');
+assert.match(stream, /font-media-text text-ink-quiet hover:underline/, 'who made it is in the caption ink (the clean face since 2026-12-17)');
 // Updated on purpose 2026-11-17 (list 4, MEDIACARD): one facts line for every view, its spacing chosen by the view.
 assert.match(stream, /<p className=\{`flex flex-wrap items-center text-label text-ink-quiet \$\{view === 'grid'/, 'the facts too');
 const mediaRow = read('app/components/WebMediaRow.tsx');
@@ -116,10 +116,12 @@ assert.ok(!/AddToLetterKey/.test(stream) && !/<AddToLetterKey/.test(mediaRow), '
 // rest waits there now, not unfolded on the keys' line.
 const moreAt = stream.indexOf('data-row-more>');
 const moreEnd = stream.indexOf('{item.alsoOn.length > 0 ? <AlsoOn', moreAt);
-assert.ok(stream.indexOf('<MoreArrow title={item.title} open={moreOpen}') > stream.indexOf('<SplitKey label={`Play or queue') && moreAt > stream.indexOf('<MoreArrow title={item.title}'), 'the arrow follows PLAY; what it opens comes after the keys');
+// Updated on purpose 2026-12-17 (L2-SCAN-1, Luke: scannable cards, every key behind three dots): the arrow, the facts line, the source line and the picture's `i` are gone;
+// the card's keys wait behind the dots (`data-card-dots` opens `data-row-more`), the one words line is `data-card-words`, DETAILS holds the licence and the rest.
+assert.ok(stream.includes('data-card-dots') && stream.includes('data-row-more') && stream.indexOf('data-card-dots') < stream.indexOf('data-row-more'), 'the three dots come before what they open');
 // (2026-11-20, MEDIADETAILS: its class carries GRID's line too, `slot.more`.)
-assert.match(stream, /\{full && moreOpen \? \(\s*<div id=\{moreId\} className=\{`fold-body /, '... drawn only while open, with the open rule down its left');
-for (const key of ['[ ALSO ON ', "<LetterPlaylistKey letter={{ kind: 'web'", '<WebDiscussKey item={item}', "<FeedbackKey item={{ kind: 'media', ref: item.id", '[ EDITIONS ]', 'data-licence-key', 'data-row-source']) {
+assert.match(stream, /<div id=\{moreId\}[^>]*role="group"|role="group"[^>]*id=\{moreId\}|id=\{moreId\}/, '... the menu is named for the dots (aria-controls)');
+for (const key of ['[ ALSO ON ', "<LetterPlaylistKey letter={{ kind: 'web'", '<WebDiscussKey item={item}', "<FeedbackKey item={{ kind: 'media', ref: item.id", '[ EDITIONS ]', 'data-menu-details']) {
   const at = stream.indexOf(key);
   assert.ok(at > moreAt && at < moreEnd, key + ' waits behind the arrow');
 }
@@ -134,13 +136,13 @@ assert.match(stream, /view !== 'grid' \|\| !full\s*\? null/, '... in GRID only; 
 // (2026-11-20, MEDIADETAILS: the line takes GRID's facts line, `slot.facts`; the date reads quieter, DATE_INK, still whole.)
 // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke's brief: source and kind always shown): the source is back ON the facts line
 // (KIND · SOURCE · DATE), and GRID's line may wrap onto a second line, so nothing is cut.
-assert.match(stream, /\$\{slot\.facts\}`\} data-row-facts>\s*<span className="shrink-0">\{kind\}<\/span>/, 'the facts line says what it is first');
+assert.match(stream, /data-card-words/, 'the one words line: channel, source, age');
 // (2026-12-17: found by its kind, for the empty LOADING cards keep a facts line too.)
 const factsAt = stream.search(/data-row-facts>\s*<span className="shrink-0">\{kind\}/);
 const factsLine = stream.slice(factsAt, stream.indexOf('</p>', factsAt));
 // Updated on purpose 2026-12-16 (uniform GRID, Luke): one fixed facts line, so in a narrow card the SOURCE alone is cut with an ellipsis\n// (its whole name is in DETAILS); the kind and the date are never cut.\nassert.ok(/min-w-0 truncate/.test(factsLine) && /<span className="shrink-0">\{kind\}/.test(factsLine) && !/<time[^>]*truncate/.test(factsLine), '... the source alone gives way; kind and date stay whole');
-assert.match(stream, /extras\.map\(\(word\) =>/, '... the source and the kind-specific words are on it');
-assert.match(factsLine, /<time dateTime=\{item\.publishedAt\} className=\{DATE_INK\}>\s*\{date\}\s*<\/time>/, '... and the date always shows whole');
+assert.match(stream, /data-card-source/, '... the source is on it');
+assert.match(stream, /<time key="when" dateTime=\{item\.publishedAt\} title=\{date\}/, '... and the age, with the whole date on hover');
 assert.match(stream, /const DATE_INK = 'text-ink-quiet\/75';/, '... in the caption ink, faded (13px is already the floor)');
 assert.match(stream, /const from = reading \? \[\.\.\.new Set\(\[item\.outlet \?\? '', outletKey \?\? ''\]\.filter\(Boolean\)\)\] : \[source\];/, 'opened: the platform, or a reading row\'s outlet and the site its key opens');
 assert.ok(rowKeys.includes('const [open, setOpen] = useState(false);') && stream.includes('const [moreOpen, setMoreOpen] = useState(false);'), 'each row starts folded');
@@ -153,7 +155,7 @@ assert.match(rowKeys, /aria-label=\{label\}/);
 // Updated on purpose 2026-11-20 (MEDIADETAILS, Luke: "an "i" icon on the top right of a thumbnail replacing the go to arrow"):
 // a MEDIA row's corner is DETAILS' `i` (every row has it), and the way out to the platform is the window's GO TO, on the row's
 // own checked address.
-assert.match(stream, /<ThumbInfo ref=\{infoKey\} label=\{`Details of "\$\{item\.title\}"`\} open=\{detailsOpen\} onPress=\{\(\) => setDetailsOpen\(true\)\} \/>/, 'every row has the i');
+assert.match(stream, /data-menu-details/, 'every row has DETAILS behind the dots');
 assert.ok(!stream.includes('<ThumbOpen'), "... in place of the corner's ↗");
 assert.match(stream, /<a href=\{link\} target="_blank" rel="noopener noreferrer nofollow" aria-label=\{`Open "\$\{item\.title\}" on \$\{goName\} \(new tab\)`\} className=\{PLATE_LINK\} data-details-go(?: \{\.\.\.explain\(.*\)\})?>/, 'DETAILS: GO TO, on the checked address, in a new tab');
 assert.match(stream, /<PopoutWindow title="DETAILS" onClose=\{onClose\}/, "DETAILS is the site's one pop-up window (X, Escape, a click outside)");

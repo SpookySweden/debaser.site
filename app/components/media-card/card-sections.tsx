@@ -159,7 +159,7 @@ export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: 
   if (item.creator) {
     parts.push(
       searchable ? (
-        <button key="who" type="button" onClick={() => onCreator(item.creator ?? '')} aria-label={`Search for more from ${item.creator}`} title={`More from ${item.creator}`} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
+        <button key="who" type="button" onClick={() => onCreator(item.creator ?? '')} aria-label={`Search for more from ${item.creator}`} title={`More from ${item.creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
           {item.creator}
         </button>
       ) : (
