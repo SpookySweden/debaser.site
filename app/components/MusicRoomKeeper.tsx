@@ -10,7 +10,7 @@ import { getBrowserWatchRepository } from '../lib/watch/mock-watch-repository';
 import { playInMainRoom } from '../lib/watch/main-room-play';
 import { takeUnhandledPlay } from '../lib/watch/row-handoff';
 import { roomScreenSound, subscribeToRoomScreenSound, whoGivesWay } from '../lib/audio/room-screen-sound';
-import { barLayoutState } from '../lib/ui/bar-layout';
+import { twoBarsHere } from '../lib/ui/bar-layout';
 import { collapseWatch, openWatch, roomWindowWasOpen, watchWindowState } from '../lib/watch/watch-window';
 import { OwnRoomSession } from '../lib/watch/own-room';
 import { clearOwnRoom, ownRoomState, patchOwnRoom, setOwnRoom, sharedRoomStore, storedVisitorRoomId, subscribeToOwnRoom, visitorRoomId } from '../lib/watch/own-room-client';
@@ -78,9 +78,6 @@ async function bringVisitorQueue(session: OwnRoomSession): Promise<void> {
   await browser.removeOwnEntries(room.id, visitorId, moved.map((entry) => entry.id));
   await browser.writePlayback(room.id, { currentEntryId: null, positionSeconds: 0, isPlaying: false });
 }
-
-/** A wide screen: your player and your room's screen are two bars that sound together (SPEC-player-bars.md, step 2). */
-const bothBars = () => !window.matchMedia('(max-width: 639px)').matches;
 
 export default function MusicRoomKeeper() {
   const { user, status } = useAuth();
@@ -468,7 +465,7 @@ export default function MusicRoomKeeper() {
         // Asked first: the video plays on where it was until the answer (CANCEL keeps it).
         if (went === 'room') {
           closeFloating();
-          if (now.current.playing && now.current.room === null && !bothBars()) now.current.steer(false);
+          if (now.current.playing && now.current.room === null && !twoBarsHere()) now.current.steer(false);
           return;
         }
         if (went === 'ask') return;
@@ -478,7 +475,7 @@ export default function MusicRoomKeeper() {
       if (entry.room?.link !== undefined) session.started(entry.room.link);
       else if (entry.room?.mediaItemId !== undefined) session.startedFile(entry.room.mediaItemId);
       // One thing is on in your room: the song gives way to the video (on a phone; a wide screen has two bars that sound together).
-      if (now.current.playing && !bothBars()) now.current.steer(false);
+      if (now.current.playing && !twoBarsHere()) now.current.steer(false);
     };
     const offStart = subscribeToFloating(onStart);
     // A PLAY pressed before your room was read (a moment on the live site) is handed over now it is.
@@ -511,7 +508,8 @@ export default function MusicRoomKeeper() {
     const step = whoGivesWay(sounding.current, { bar: barSounding, room: roomSounding });
     sounding.current = { bar: barSounding, room: roomSounding };
     // Two bars showing (SPEC-player-bars.md, step 2, "Both, with two volumes"): your own player and your room's screen sound together.
-    if (barLayoutState().two) return;
+    // Wide enough for two bars, the song and the video sound together; the width decides, never whether the bars are showing.
+    if (twoBarsHere()) return;
     if (step === 'room') roomScreenSound()?.element?.pause();
     else if (step === 'bar') now.current.steer(false);
   }, [barSounding, roomSounding]);

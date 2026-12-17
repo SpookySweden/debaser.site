@@ -50,9 +50,9 @@ export default function BarUpNext() {
 
 function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   const player = useMusicPlayer();
-  // With both bars side by side the cards stand over the personal one (UP NEXT is its queue); stacked or alone, across the foot.
+  // With both bars side by side the cards stand over the personal one (UP NEXT is its queue); alone, across the foot.
   const layout = useSyncExternalStore(subscribeToBarLayout, barLayoutState, barLayoutState);
-  const half = layout.two && !layout.stacked ? halfOf('personal', layout.order) : null;
+  const half = layout.two ? halfOf('personal', layout.order) : null;
   const { user } = useAuth();
   const catalogue = useCatalogue();
   const radio = useSyncExternalStore(subscribeToRadio, radioState, radioState);

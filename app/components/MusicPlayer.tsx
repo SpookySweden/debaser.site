@@ -48,7 +48,7 @@ import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
 import BarsFoot from './BarsFoot';
-import { swapBars } from '../lib/ui/bar-layout';
+import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 
@@ -165,6 +165,7 @@ export function setBarOpen(next: boolean): void {
  */
 export function usePlayerFolded(): boolean {
   const compact = useCompactViewport();
+  const twoBars = useTwoBarsHere();
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   return setting === null ? compact : setting === 'closed';
 }
@@ -174,13 +175,14 @@ export function usePlayerFolded(): boolean {
  * is open whether the bar shows the stream (the button then reads STREAM with the TV and wiggles, as the tile did).
  */
 export function usePlayerDock(): { folded: boolean; inRoom: boolean; streamOn: boolean } {
-  const compact = useCompactViewport();
+  const twoBars = useTwoBarsHere();
   const folded = usePlayerFolded();
   const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
   const streamBar = useSyncExternalStore(subscribeToStreamBar, streamBarState, streamBarState);
   const roomId = watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null;
-  // Only a phone's one card turns to the stream; on a wide window PLAYER stays the player (the room's TV is on the ROOM bar).
-  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && compact && showsStream(streamBar, roomId) };
+  // Where two bars stand (the width test in lib/ui/bar-layout.ts) PLAYER stays the player: the room's TV is on the ROOM bar. Narrower, the one
+  // bar is the switch's, and PLAYER turns to STREAM while it shows the stream.
+  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && !twoBars && showsStream(streamBar, roomId) };
 }
 
 export default function MusicPlayer() {
@@ -271,14 +273,14 @@ export default function MusicPlayer() {
 
   return (
     <>
-      {!compact ? (
+      {twoBars ? (
         <BarsFoot
           personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
           room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
         />
       ) : roomId !== null && streamOn ? (
         <StreamStrip roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
-      ) : (
+      ) : compact ? (
         <CompactBar
           roomId={roomId}
           onHide={() => setBarOpen(false)}
@@ -286,6 +288,8 @@ export default function MusicPlayer() {
           onQueues={pressQueues}
           onSettings={() => setSettingsOpen(true)}
         />
+      ) : (
+        <DockedBar roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
       )}
 
       {/* The queue ran out: UP NEXT's cards above the bar. Not over the folded tile; they are there when it is opened. */}

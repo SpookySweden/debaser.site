@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { createWindowSlot } from './window-slot';
 
 /**
@@ -16,10 +17,8 @@ const ORDER_KEY = 'debaser.bar-order.v1';
 
 type BarLayoutState = {
   order: BarOrder;
-  /** Both bars are on the foot now, side by side or stacked. */
+  /** Both bars are on the foot now, side by side. */
   two: boolean;
-  /** Both showing but too narrow for halves: one above the other. */
-  stacked: boolean;
   /** The bar being carried by its name strip, or null. */
   carrying: BarName | null;
 };
@@ -36,7 +35,6 @@ function readOrder(): BarOrder {
 const slot = createWindowSlot<BarLayoutState>({
   order: typeof window === 'undefined' ? 'personal-left' : readOrder(),
   two: false,
-  stacked: false,
   carrying: null,
 });
 
@@ -67,10 +65,34 @@ export function setBarOrder(order: BarOrder): void {
   slot.set({ ...now, order });
 }
 
-/** The foot says whether both bars are showing, and whether they are stacked (too narrow for halves). */
-export function setBarsShape(two: boolean, stacked: boolean): void {
+/** The foot says whether both bars are showing. */
+export function setBarsShape(two: boolean): void {
   const now = slot.state();
-  if (now.two !== two || now.stacked !== stacked) slot.set({ ...now, two, stacked });
+  if (now.two !== two) slot.set({ ...now, two });
+}
+
+/**
+ * The ONE width test for "can two bars stand here?" (Luke, 2026-12-17: narrower than this "it should remain a switch only"). From this
+ * width up the foot holds PERSONAL and ROOM side by side, and your music and a room sound together; below it there is one full-width
+ * bar with the switch key, one thing sounding at a time, as before. Asked wherever the answer matters, the window's width and nothing
+ * else: never whether the bars are showing (a folded foot is still a wide window).
+ */
+export const TWO_BARS_MIN = 1000;
+const TWO_BARS_QUERY = `(min-width: ${TWO_BARS_MIN}px)`;
+
+export function twoBarsHere(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia(TWO_BARS_QUERY).matches;
+}
+
+function subscribeToWidth(notify: () => void): () => void {
+  const query = window.matchMedia(TWO_BARS_QUERY);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
+
+/** `twoBarsHere`, kept current as the window is resized across the line. */
+export function useTwoBarsHere(): boolean {
+  return useSyncExternalStore(subscribeToWidth, twoBarsHere, () => false);
 }
 
 export function setBarCarrying(carrying: BarName | null): void {

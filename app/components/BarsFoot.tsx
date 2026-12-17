@@ -19,8 +19,8 @@ import {
  *
  * One bar shows full width, as it always did. When both are in use they stand in halves, PERSONAL and ROOM, in the order
  * the listener last left them. The second one slides in from its own edge while the first narrows into its half (a transition on
- * the grid's columns); a bar put away widens the other. Too narrow for halves they stack. Reduced motion: no slide, the bars
- * change places at once.
+ * the grid's columns); a bar put away widens the other. Reduced motion: no slide, the bars change places at once. The foot only
+ * stands where two bars fit (`twoBarsHere`, ../lib/ui/bar-layout.ts); narrower, MusicPlayer shows one full-width bar and the switch key.
  *
  * Carrying: a bar is picked up by its name strip (`data-bar-grip`), follows the pointer, and over the other half the other bar
  * slides across at once (what he sees is what he gets); the empty space stays outlined where it will land. Letting go docks it
@@ -30,8 +30,6 @@ import {
  * It also publishes how much of the screen the foot covers (`--bottom-bar`, `--music-top`) for both bars at once.
  */
 
-/** Below this width two halves are too narrow: the bars stack. */
-const STACK_BELOW = 1000;
 const SLIDE_MS = 220;
 /** A press on a name strip becomes a carry after this many pixels. */
 const CARRY_AFTER = 6;
@@ -49,33 +47,28 @@ export default function BarsFoot({ personal, room }: Props) {
   const layout = useSyncExternalStore(subscribeToBarLayout, barLayoutState, barLayoutState);
   const both = personal !== null && room !== null;
   const any = personal !== null || room !== null;
-  const [narrow, setNarrow] = useState(false);
-  const stacked = both && narrow;
-  useEffect(() => {
-    const query = window.matchMedia(`(max-width: ${STACK_BELOW - 1}px)`);
-    const apply = () => setNarrow(query.matches);
-    apply();
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
-  }, []);
 
   useEffect(() => {
     footSettled = true;
+    // Gone (the window got narrower, then wider again): the bars that come back just stand, they do not slide in.
+    return () => {
+      footSettled = false;
+    };
   }, []);
 
   useEdgeReserve(foot, '--bottom-bar', any);
   useEdgeReserve(foot, '--music-top', any);
 
   useEffect(() => {
-    setBarsShape(both, stacked);
-    return () => setBarsShape(false, false);
-  }, [both, stacked]);
+    setBarsShape(both);
+    return () => setBarsShape(false);
+  }, [both]);
 
   // The columns: the first-in-order bar's column is 1fr while it is there, 0fr while it is not.
   const first: BarName = layout.order === 'personal-left' ? 'personal' : 'room';
   const present = (name: BarName) => (name === 'personal' ? personal !== null : room !== null);
   const second: BarName = first === 'personal' ? 'room' : 'personal';
-  const columns = stacked ? '1fr' : `${present(first) ? '1fr' : '0fr'} ${present(second) ? '1fr' : '0fr'}`;
+  const columns = `${present(first) ? '1fr' : '0fr'} ${present(second) ? '1fr' : '0fr'}`;
 
   // Places before a change, so what moved can slide from there (FLIP). Never for the carried bar: its own transform follows the pointer.
   const rects = useRef<Partial<Record<BarName, DOMRect>>>({});
@@ -98,7 +91,7 @@ export default function BarsFoot({ personal, room }: Props) {
       rects.current[name] = box;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the places are read after every order or shape change, nothing else
-  }, [layout.order, stacked, both]);
+  }, [layout.order, both]);
 
   /* --- carrying a bar by its name strip ------------------------------------------------------------------------ */
 
@@ -111,11 +104,9 @@ export default function BarsFoot({ personal, room }: Props) {
     const slot = element.querySelector<HTMLElement>(`[data-bar-slot="${state.name}"]`);
     if (slot === null) return;
     const box = element.getBoundingClientRect();
-    const vertical = barLayoutState().stacked;
     const half = halfOf(state.name, barLayoutState().order);
-    const middle = vertical ? box.top + box.height / 2 : box.left + box.width / 2;
-    const at = vertical ? state.y : state.x;
-    if ((half === 0 && at > middle) || (half === 1 && at < middle)) {
+    const middle = box.left + box.width / 2;
+    if ((half === 0 && state.x > middle) || (half === 1 && state.x < middle)) {
       swapBars();
       return; // the layout change calls place again
     }
@@ -124,13 +115,8 @@ export default function BarsFoot({ personal, room }: Props) {
     if (body === null) return;
     // Never off the foot: the carry stays between its edges.
     const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
-    if (vertical) {
-      const dy = state.y - state.grab - (box.top + slot.offsetTop);
-      body.style.transform = `translateY(${clamp(dy, -slot.offsetTop, box.height - slot.offsetTop - body.offsetHeight)}px)`;
-    } else {
-      const dx = state.x - state.grab - (box.left + slot.offsetLeft);
-      body.style.transform = `translateX(${clamp(dx, -slot.offsetLeft, box.width - slot.offsetLeft - body.offsetWidth)}px)`;
-    }
+    const dx = state.x - state.grab - (box.left + slot.offsetLeft);
+    body.style.transform = `translateX(${clamp(dx, -slot.offsetLeft, box.width - slot.offsetLeft - body.offsetWidth)}px)`;
   }, []);
 
   useLayoutEffect(() => {
@@ -173,11 +159,10 @@ export default function BarsFoot({ personal, room }: Props) {
     const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (element === undefined || element === null || slot === null || slot === undefined) return;
     const box = element.getBoundingClientRect();
-    const vertical = barLayoutState().stacked;
     carry.current = {
       name,
       start: { x: event.clientX, y: event.clientY },
-      grab: vertical ? event.clientY - (box.top + slot.offsetTop) : event.clientX - (box.left + slot.offsetLeft),
+      grab: event.clientX - (box.left + slot.offsetLeft),
       was: barLayoutState().order,
       live: false,
       x: event.clientX,
@@ -226,12 +211,11 @@ export default function BarsFoot({ personal, room }: Props) {
     <div
       ref={foot}
       onPointerDown={onPointerDown}
-      className={`bars-foot fixed bottom-0 left-0 right-0 z-50 ${stacked ? 'flex flex-col' : 'grid items-stretch'}`}
-      style={stacked ? undefined : { gridTemplateColumns: columns }}
+      className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
+      style={{ gridTemplateColumns: columns }}
       data-bars-foot
       data-bars={both ? 'both' : personal !== null ? 'personal' : 'room'}
       data-bars-order={layout.order}
-      data-bars-stacked={stacked ? 'true' : 'false'}
       data-bars-carrying={layout.carrying ?? undefined}
     >
       {(['personal', 'room'] as const).map((name) => {

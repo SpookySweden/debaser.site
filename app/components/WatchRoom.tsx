@@ -12,6 +12,7 @@ import { useCatalogue } from '../lib/media/catalogue';
 import type { MediaItem } from '../lib/media/types';
 import { ASCII_EMOTICONS } from '../lib/comms/ascii-emoticons';
 import { FIELD_TIGHT, KEY_FOCUS, PLATE, PLATE_LINK, PLATE_MAIN, PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED, PLATE_PRESSED, TITLE_BAR, TITLE_BAR_BUTTON } from '../lib/ui/controls';
+import { twoBarsHere } from '../lib/ui/bar-layout';
 import { useNow } from '../lib/ui/use-now';
 import { chatImageUrl, type ImageResult, type ImageSearchKind } from '../lib/watch/chat-images';
 import { forgetGuestReturn, guestReturnDraft, keepGuestReturn } from '../lib/watch/guest-return';
@@ -754,7 +755,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     stopFollowing('');
     // Not the song GO LIVE carried in (go-live.ts): the room has that very song on, and it plays on with no gap.
     // On a wide screen your music goes on beside the room: the two bars sound together (SPEC-player-bars.md, step 2).
-    if (playing && !carriedIn && window.matchMedia('(max-width: 639px)').matches) steer(false);
+    if (playing && !carriedIn && !twoBarsHere()) steer(false);
   }, [playing, steer, carriedIn]);
 
   /* --- hosting --------------------------------------------------------------------------------- */

@@ -4036,8 +4036,8 @@ html[data-theme='signal'] .title-line {
   cursor: grabbing;
 }
 /* Side by side the two bars are one height with one top line: the shorter one's panel fills out. */
-.bars-foot[data-bars-stacked='false'] > .bars-slot > [data-bar-body],
-.bars-foot[data-bars-stacked='false'] > .bars-slot > [data-bar-body] > * {
+.bars-foot > .bars-slot > [data-bar-body],
+.bars-foot > .bars-slot > [data-bar-body] > * {
   height: 100%;
 }
 /* The room's part is drawn into the bar from outside: its display keeps a width the title and time read in, and its keys wrap inside the

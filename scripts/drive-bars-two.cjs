@@ -10,7 +10,10 @@
  *   4. carried by the name strip with the real mouse: the bar follows, crossing the middle swaps at once, a dashed space stays;
  *      let go: it docks there; Esc mid-carry puts everything back;
  *   5. the video in the room and the song on the personal bar sound together (neither is paused by the other);
- *   6. too narrow for halves (900 wide): they stack; 390 wide: the compact card as before, no sideways scroll;
+ *   6. under 1000 wide (900): ONE full-width bar and the switch key, both ways, nothing restarts; 390 wide: the compact card as before,
+ *      no sideways scroll; 1440 -> 900 -> 1440 goes switch <-> halves with the order kept and the song playing on; a carry under way
+ *      when the window narrows ends cleanly; at 900 opening a room pauses the song (one thing at a time); folded on a wide window the
+ *      song is not silenced by a room video;
  *   7. reduced motion: no slide runs, the bars change places at once;
  *   8. pictures (with --shots <dir>).
  *      node Temp/run-mock-drive.cjs scripts/drive-bars-two.cjs   (through heavy-step, --force-server)
@@ -67,7 +70,6 @@ const foot = (page) =>
     return {
       bars: f.getAttribute('data-bars'),
       order: f.getAttribute('data-bars-order'),
-      stacked: f.getAttribute('data-bars-stacked'),
       carrying: f.getAttribute('data-bars-carrying'),
       personal: rect(body('personal')),
       room: rect(body('room')),
@@ -87,7 +89,6 @@ const problems = (page) =>
     const out = [];
     const foot = document.querySelector('[data-bars-foot]');
     if (foot === null) return ['no foot'];
-    const stacked = foot.getAttribute('data-bars-stacked') === 'true';
     const R = (n) => n.getBoundingClientRect();
     const bodies = {};
     for (const name of ['personal', 'room']) {
@@ -126,13 +127,29 @@ const problems = (page) =>
       if (title && (R(title).width < 60 || R(title).height < 6)) out.push('personal: the song title has no room');
       if (bodies.room && led.querySelector('[data-player-tv]')) out.push("personal: shows the room's TV");
     }
-    if (bodies.personal && bodies.room && !stacked) {
+    if (bodies.personal && bodies.room) {
       const p = R(bodies.personal);
       const r = R(bodies.room);
       if (Math.abs(p.top - r.top) > 1 || Math.abs(p.height - r.height) > 1) out.push(`the bars differ: top ${Math.round(p.top)}/${Math.round(r.top)}, height ${Math.round(p.height)}/${Math.round(r.height)}`);
     }
     if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('the page scrolls sideways');
     return out;
+  });
+/** What stands on the foot where two bars do not fit: one bar, which one, how wide, its switch key. */
+const oneBar = (page) =>
+  page.evaluate(() => {
+    const music = document.querySelector('[data-bar-drop="music"]');
+    const stream = document.querySelector('[data-stream-bar]');
+    const bar = music ?? stream;
+    return {
+      foot: document.querySelector('[data-bars-foot]') !== null,
+      music: music !== null,
+      stream: stream !== null,
+      width: bar === null ? 0 : Math.round(bar.getBoundingClientRect().width),
+      key: document.querySelector('[data-stream-bar-swap]')?.getAttribute('data-stream-bar-swap') ?? null,
+      playing: music?.getAttribute('data-bar-playing') ?? null,
+      scrollX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
   });
 const music = (page) => page.evaluate(() => { const b = document.querySelector('[data-bar-drop="music"]'); return { n: b === null ? 0 : 1, paused: b === null || b.getAttribute('data-bar-playing') !== 'true', src: b?.getAttribute('data-bar-track') ?? '' }; });
 const barWords = (page) => page.evaluate(() => (document.querySelector('[data-bar-drop="music"] [data-bar-led]')?.textContent ?? '').replace(/\s+/g, ' ').trim());
@@ -299,19 +316,40 @@ async function openRoom(page) {
     const both = await page.evaluate(() => ({ audio: document.querySelector('[data-bar-drop="music"]')?.getAttribute('data-bar-playing') === 'true', video: !document.querySelector('[data-dock-window="stream"] video[data-watch-video]')?.paused }));
     check(both.audio === true, 'the song went on when the room video started', JSON.stringify(both));
 
-    console.log('6. narrow widths');
+    console.log('6. under 1000 wide: one bar and the switch');
+    const orderBefore = (await foot(page)).order;
+    const musicBefore = await music(page);
     await page.setViewportSize({ width: 900, height: 800 });
-    await sleep(700);
-    const narrow = await foot(page);
-    check(narrow !== null && narrow.stacked === 'true' && narrow.personal.top !== narrow.room.top && narrow.personal.width > 800, 'at 900 wide the two stack, one above the other, each full width', JSON.stringify({ s: narrow?.stacked, p: narrow?.personal, r: narrow?.room }));
-    await shot(page, 'bars-5-stacked.png');
+    await sleep(900);
+    const one = await oneBar(page);
+    check(!one.foot && one.music !== one.stream && one.width > 800 && !one.scrollX, 'at 900 wide there is no foot of two: one full-width bar', JSON.stringify(one));
+    check(one.key !== null, 'and the switch key is on it', String(one.key));
+    await shot(page, 'bars-5-switch-a.png');
+    await page.click('[data-stream-bar-swap]');
+    await sleep(600);
+    const turned = await oneBar(page);
+    check(turned.music !== one.music && turned.stream !== one.stream && turned.width > 800, 'the switch turns the bar to the other one', JSON.stringify({ one, turned }));
+    await shot(page, 'bars-5-switch-b.png');
+    await page.click('[data-stream-bar-swap]');
+    await sleep(600);
+    const back = await oneBar(page);
+    check(back.music === one.music && back.stream === one.stream, 'and back again', JSON.stringify(back));
+    const dockAt900 = await page.evaluate(() => {
+      const key = [...document.querySelectorAll('button, a')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? ''));
+      return key === undefined ? null : key.querySelector('img[src*="tv.png"]') !== null;
+    });
+    check(dockAt900 === back.stream, 'the dock turns PLAYER to the stream (the TV) exactly while the bar shows the stream', JSON.stringify({ dockAt900, stream: back.stream }));
     await page.setViewportSize({ width: 390, height: 800 });
     await sleep(700);
     const phone = await foot(page);
     check(phone === null, 'at 390 wide the foot of two bars is gone: the compact card as before', JSON.stringify(phone?.bars));
     check(!(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)), 'no sideways scroll at 390');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await sleep(500);
+    await sleep(900);
+    const round = await foot(page);
+    const musicRound = await music(page);
+    check(round !== null && round.bars === 'both' && round.order === orderBefore, '1440 -> 900 -> 1440: both bars are back in halves, the remembered order kept', JSON.stringify({ bars: round?.bars, order: round?.order, orderBefore }));
+    check(musicRound.src === musicBefore.src && musicRound.paused === false, 'and the song played on through it, the same file', JSON.stringify({ musicBefore, musicRound }));
 
     const keep = await page.evaluate(() => localStorage.getItem('debaser.bar-order.v1'));
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -371,12 +409,12 @@ async function openRoom(page) {
       await p4.click('[data-bars-foot] [data-bar-swap-key] >> nth=0');
       await sleep(500);
     }
-    for (const width of [1440, 1280, 1100, 1000, 900]) {
+    for (const width of [1440, 1280, 1100, 1000]) {
       await p4.setViewportSize({ width, height: 900 });
       await sleep(600);
       const found = await problems(p4);
       check(found.length === 0, `${order} at ${width}: nothing overlaps or leaves its bar; title and time read; bars line up`, found.join(' | '));
-      if (SHOTS && (width === 1440 || width === 1280 || width === 900)) await shot(p4, `bars-w${width}-${order}.png`);
+      if (SHOTS && (width === 1440 || width === 1280)) await shot(p4, `bars-w${width}-${order}.png`);
     }
   }
   await p4.setViewportSize({ width: 1440, height: 900 });
@@ -395,6 +433,29 @@ async function openRoom(page) {
   const musicMove = await music(p4);
   check(afterMove !== null && afterMove.bars === 'both', 'a page change with both showing: both bars stay', String(afterMove?.bars));
   check(musicMove.src === beforeMove.src && musicMove.paused === false, 'and the music plays on through it', JSON.stringify({ beforeMove, musicMove }));
+
+  // The window narrows across the line while a bar is being carried: the carry ends cleanly, nothing restarts.
+  const gripA = await p4.$eval('[data-bar-grip="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  const orderA = (await foot(p4)).order;
+  const musicA = await music(p4);
+  await p4.mouse.move(gripA.x, gripA.y);
+  await p4.mouse.down();
+  for (let i = 1; i <= 4; i += 1) await p4.mouse.move(gripA.x + i * 20, gripA.y);
+  await sleep(250);
+  check((await foot(p4))?.carrying === 'personal', 'a carry is under way before the window narrows');
+  await p4.setViewportSize({ width: 900, height: 800 });
+  await sleep(900);
+  const cut = await oneBar(p4);
+  const leftover = await p4.evaluate(() => ({ outlined: document.querySelectorAll('[data-bar-carried]').length, shifted: [...document.querySelectorAll('[data-bar-body]')].filter((n) => n.style.transform !== '').length }));
+  check(!cut.foot && cut.music !== cut.stream && leftover.outlined === 0 && leftover.shifted === 0, 'narrowing mid-carry: one bar, the carry is over, nothing outlined or shifted', JSON.stringify({ cut, leftover }));
+  await p4.mouse.move(gripA.x + 300, gripA.y);
+  await p4.mouse.up();
+  await p4.setViewportSize({ width: 1440, height: 900 });
+  await sleep(900);
+  const afterCut = await foot(p4);
+  const musicB = await music(p4);
+  check(afterCut !== null && afterCut.bars === 'both' && afterCut.order === orderA && afterCut.carrying === null, 'wider again: both bars, the order kept, nothing carried', JSON.stringify({ bars: afterCut?.bars, order: afterCut?.order, orderA, carrying: afterCut?.carrying }));
+  check(musicB.src === musicA.src && musicB.paused === false, 'the song never stopped through it', JSON.stringify({ musicA, musicB }));
 
   // The room ends while a bar is being carried: the carry ends cleanly.
   const grip = await p4.$eval('[data-bar-grip="personal"]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
@@ -426,6 +487,50 @@ async function openRoom(page) {
   const settled = await foot(p4);
   check(settled !== null && settled.carrying === null && settled.personal !== null && settled.personal.width > 1300, 'moving and letting go after that changes nothing; the bar is full width', JSON.stringify(settled?.personal));
   await c4.close();
+
+  console.log('10. under 1000 wide a room still pauses your song: one thing at a time (as before)');
+  const c5 = await browser.newContext({ viewport: { width: 900, height: 800 } });
+  await c5.addInitScript(seed, items);
+  await c5.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+  if (THEME !== null) await c5.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  const p5 = await c5.newPage();
+  p5.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+  await playSong(p5);
+  await openRoom(p5);
+  await sleep(1500);
+  const room900 = await oneBar(p5);
+  check(!room900.foot && room900.width > 800, 'at 900 with a room open: one bar, no foot of two', JSON.stringify(room900));
+  if (room900.stream) {
+    await p5.click('[data-stream-bar-swap]');
+    await sleep(700);
+  }
+  const musicBar900 = await oneBar(p5);
+  check(musicBar900.music === true && musicBar900.playing === 'false', 'the room paused the song (one thing sounds at a time), PLAYER shows it paused', JSON.stringify(musicBar900));
+  await c5.close();
+
+  console.log('11. the bars folded on a wide window: a room video does not silence the song');
+  const c6 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await c6.addInitScript(seed, items);
+  await c6.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+  if (THEME !== null) await c6.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+  const p6 = await c6.newPage();
+  p6.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+  await playSong(p6);
+  await p6.evaluate(() => [...document.querySelectorAll('[data-bar-drop="music"] button')].find((n) => /HIDE/.test(n.textContent))?.click());
+  await sleep(600);
+  const folded = await p6.evaluate(() => document.querySelector('[data-bar-drop="music"]') === null && document.querySelector('[data-bars-foot]') === null);
+  check(folded, 'the bars are folded away');
+  await openRoom(p6);
+  await sleep(1500);
+  await p6.evaluate(() => document.querySelector('[data-dock-window="stream"] video[data-watch-video]')?.play().catch(() => undefined));
+  await sleep(1500);
+  await p6.evaluate(() => [...document.querySelectorAll('button')].find((n) => /^PLAYER/.test(n.getAttribute('aria-label') ?? '') && /OPEN/.test(n.getAttribute('aria-label') ?? ''))?.click());
+  await sleep(1200);
+  const open = await foot(p6);
+  const musicF = await music(p6);
+  check(open !== null && open.bars === 'both', 'unfolded: both bars', String(open?.bars));
+  check(musicF.paused === false, 'the song played on while folded, though a room video came', JSON.stringify(musicF));
+  await c6.close();
 
   check(pageErrors.length === 0, 'no page errors', pageErrors.slice(0, 3).join(' | '));
   console.log(`\n${passed} passed, ${failed} failed`);
