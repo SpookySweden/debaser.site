@@ -25,11 +25,12 @@ import { WindowKey } from './WindowKey';
 export const HALF_KEY = PLATE;
 
 /** A small symbol key in the head: the window keys' tile, carrying a glyph. */
-function SymbolKey({ glyph, className = '', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { glyph: string; 'aria-label': string }) {
+function SymbolKey({ glyph, says, more, className = '', ...rest }: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'type'> & { glyph: string; says: string; more: string; 'aria-label': string }) {
   return (
     <button
       type="button"
       {...rest}
+      {...explain(says, more)}
       className={`window-key key hit inline-grid cursor-pointer place-items-center leading-none max-sm:min-h-tap max-sm:min-w-tap ${className}`}
     >
       <span aria-hidden="true" className="grid h-4 w-4 place-items-center text-label leading-none">
@@ -85,7 +86,8 @@ export function BarHalf({
             aria-label="Swap the two player bars"
             title="Swap the two bars"
             data-bar-swap-key=""
-            {...explain('Swaps the two bars: your own player and the room\'s.', 'You can also pick a bar up by its name and carry it over the other one. The order is remembered.')}
+            says="Swaps the two bars: your own player and the room's."
+            more="You can also pick a bar up by its name and carry it over the other one. The order is remembered."
           />
           <WindowKey
             mark="fold"
@@ -101,7 +103,8 @@ export function BarHalf({
             aria-label="Player options"
             title="Player options"
             {...{ [optionsAttr]: '' }}
-            {...explain('Opens the player\'s options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more.', 'Your choices are saved to your account.')}
+            says="Opens the player's options: how the bar looks and behaves, KEYS IN THE PICTURE for a room, and more."
+            more="Your choices are saved to your account."
           />
         </span>
       </div>

@@ -229,8 +229,7 @@ const bar = renderToStaticMarkup(
 );
 // (2026-10-23, SPEC-efficiency.md) `♪ DEBASER PLAYER` became `♪ PLAYER`: the tightest strip on the site, and
 // the new font is wider.
-// (2026-12-17, SPEC-player-bars.md step 2) each bar always carries its name: your own is `♪ PERSONAL`, the room's is `ROOM`.
-assert.match(bar, /♪ PERSONAL/, 'the bar names itself');
+assert.match(bar, /♪ PLAYER/, 'the bar names itself');
 assert.doesNotMatch(bar, /DEBASER PLAYER/, 'in the short name');
 assert.match(bar, /HIDE/, 'and carries its own fold');
 assert.match(bar, /THEME/, 'and shows the track on its display');

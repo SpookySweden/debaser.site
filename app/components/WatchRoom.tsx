@@ -2702,10 +2702,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       ? createPortal(
           <>
             <BarDisplay
+              data-stream-bar-screen=""
               className={lookLines}
               graph={<SoundGraph look={look} />}
               tip={roomTip}
-              data-stream-bar-screen=""
               first={
                 <>
                   <span className={`shrink-0 px-1 ${live ? 'bg-acid text-ink-plate' : 'bg-bubble-pale text-ink-bar'}`}>{roomTag}</span>
