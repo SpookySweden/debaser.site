@@ -1,6 +1,6 @@
 # SPEC: your real YouTube and browser history, and WATCH LATER, on the site (Luke, 2026-12-17, Lane 2)
 
-Status: written from his answers; nothing built, the database not touched. Steps 1 and 2 need his typed OK for their migrations.
+Status: written from his answers; no page built yet. The database part is applied (migration `20261217161318_history_import.sql`, Luke, 2026-12-17: "Yes, add them"): the tables for steps 1 and 2 exist and are empty.
 
 ## Luke's words
 "i also want my real youtube and browser history in the sites history for the purposes of media reccomendation, accessability, and the
