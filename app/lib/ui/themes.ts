@@ -145,7 +145,7 @@ export const DYES = {
   // green words, a mid green for lines. Amber, cyan, neon green and magenta are borrowed from the OVERDRIVE dyes above.
   signalGround: '#030705',
   signalInk: '#b8ffd0',
-  signalLine: '#1f6b3a',
+  signalLine: '#2a8f4c',
 } as const;
 
 export type ThemeId =

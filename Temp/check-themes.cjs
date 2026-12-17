@@ -73,7 +73,7 @@ const MARMALADE = {
   crackle: '#5c2b0f', toasted: '#341709', toastedGlow: '#6b3a19', charcoalDesk: '#2a160b',
   toastedPale: '#ffb38a', clementine: '#ffa74b', clementineLight: '#ffb76b', pith: '#ffd09a',
   leafDark: '#0c3f1b', leafGreen: '#17592a', limeLeaf: '#b7f06a', pithWhite: '#fff3d6',
-  signalGround: '#030705', signalInk: '#b8ffd0', signalLine: '#1f6b3a'
+  signalGround: '#030705', signalInk: '#b8ffd0', signalLine: '#2a8f4c'
 };
 const MARMALADE_THEME = (id) => /^(marmalade|overdrive|tigerbread)-/.test(id) || id === 'clementine' || id === 'signal';
 assert.deepEqual(

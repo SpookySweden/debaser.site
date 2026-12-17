@@ -31,7 +31,7 @@ export const GLASS_FILL: Readonly<Record<string, number>> = {
   'tigerbread-toasted': 84,
   'tigerbread-charred': 87,
   clementine: 81,
-  signal: 86,
+  signal: 75,
 };
 export const GLASS_SHEEN = 8;
 
