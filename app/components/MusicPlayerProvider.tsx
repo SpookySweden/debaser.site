@@ -527,6 +527,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const [roomBinding, setRoomBinding] = useState<RoomBinding | null>(null);
   /** The address of the song a room last cued here; it is the room's song while it is still the one on the bar. */
   const [roomCued, setRoomCued] = useState<string | null>(null);
+  /** The song on the room's own channel (step 2b, below), or null. */
+  const [roomChannel, setRoomChannel] = useState<{ track: AudioTrack } | null>(null);
   const roomRef = useRef<RoomBinding | null>(null);
   /** The loop of the room you host (`roomLoop`): off whenever a different room, or none, is bound. */
   const [roomLoop, setRoomLoop] = useState(false);
@@ -1184,7 +1186,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       'previoustrack',
       mine(() => setIndex((current) => previousIndex(current, queue.length))),
     );
-  }, [playUpNext, playing, queue.length, track, touchAutoplayed]);
+    // `roomChannel`: these keys are taken back when the room's song lets go of them (its own effect, further down).
+  }, [playUpNext, playing, queue.length, track, touchAutoplayed, roomChannel]);
 
 
   const bindRoom = useCallback((binding: RoomBinding | null) => {
@@ -1403,7 +1406,6 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
    * It has no bar of its own here: the room's sync drives it (WatchRoom.tsx), and its volume and mute are the room's. */
   const wide = useTwoBarsHere();
   const roomAudioRef = useRef<HTMLAudioElement | null>(null);
-  const [roomChannel, setRoomChannel] = useState<{ track: AudioTrack } | null>(null);
   const roomChannelRef = useRef<{ track: AudioTrack } | null>(null);
   /** Where the next song on the channel starts, spent when it loads. */
   const roomStart = useRef<{ src: string; at: number | undefined; play: boolean } | null>(null);
