@@ -64,7 +64,7 @@ export function WebDetails({
     <PopoutWindow title="DETAILS" onClose={onClose} maxWidth="max-w-md" centred>
       <div className="flex flex-col gap-3" data-details>
         <div>
-          <p className="text-sm font-strong text-ink wrap-anywhere">{item.title}</p>
+          <p dir="auto" className="text-sm font-strong text-ink wrap-anywhere">{item.title}</p>
           {item.creator ? <p className="text-label text-ink wrap-anywhere">{item.creator}</p> : null}
         </div>
         <dl className="flex flex-col gap-0.5 text-label">
@@ -87,7 +87,7 @@ export function WebDetails({
           </div>
         )}
         {item.description ? (
-          <p className="whitespace-pre-line text-label text-ink wrap-anywhere" data-details-description>
+          <p dir="auto" className="whitespace-pre-line text-label text-ink wrap-anywhere" data-details-description>
             {item.description}
           </p>
         ) : null}

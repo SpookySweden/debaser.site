@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const store = fs.readFileSync('app/lib/web/media-view.ts', 'utf8').replace(/\r\n/g, '\n');
-assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'LARGE', 'COMPACT', 'EDITORIAL', 'DENSE'], 'the six views, in order');
+assert.deepEqual([...store.matchAll(/value: '(\w+)', label: '(\w+)'/g)].map((m) => m[2]), ['LIST', 'GRID', 'LARGE', 'EDITORIAL', 'DENSE'], 'the five views, in order (2026-12-16, Luke: COMPACT went into DENSE)');
 // Updated on purpose 2026-11-20 (MEDIADETAILS, Luke: "make grid view default view in media page too"): GRID, not LIST.
 assert.match(store, /const DEFAULT_VIEW: MediaView = 'grid';/, 'GRID is the default');
 assert.match(store, /: DEFAULT_VIEW;\n  \} catch \{\n    return DEFAULT_VIEW;/, 'GRID when nothing is kept or storage refuses');

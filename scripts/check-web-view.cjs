@@ -29,8 +29,9 @@ const check = (name, fn) => {
   }
 };
 
-check('the six views, GRID the default', () => {
-  assert.deepEqual(view.MEDIA_VIEWS.map((choice) => choice.value), ['list', 'grid', 'large', 'compact', 'editorial', 'dense']);
+// Updated on purpose 2026-12-16 (MEDIA redesign piece 1, Luke's answer): COMPACT went into DENSE, five views now.
+check('the five views, GRID the default', () => {
+  assert.deepEqual(view.MEDIA_VIEWS.map((choice) => choice.value), ['list', 'grid', 'large', 'editorial', 'dense']);
   assert.equal(view.DEFAULT_VIEW, 'grid');
 });
 check('view= is read for every view', () => {
@@ -38,6 +39,12 @@ check('view= is read for every view', () => {
 });
 check('an unknown, empty or missing view= is ignored', () => {
   for (const value of ['masonry', '', 'GRID', null, undefined]) assert.equal(view.viewFromParam(value), null);
+});
+check('an old view=compact opens DENSE', () => {
+  assert.equal(view.viewFromParam('compact'), 'dense');
+});
+check('density= joins an address beside view=', () => {
+  assert.equal(view.addressWithView('/media?q=a&view=list', 'rich', 'density'), '/media?q=a&view=list&density=rich');
 });
 check('view= joins a search address and keeps the search', () => {
   const address = view.addressWithView('/media?q=jazz&in=youtube&type=audio', 'dense');
@@ -54,10 +61,10 @@ check('changing the view replaces it, once', () => {
 check('a bare address gets just the view', () => {
   assert.equal(view.addressWithView('/media', 'large'), '/media?view=large');
 });
-check('EDITORIAL rows are LIST rows, DENSE rows COMPACT ones, the rest themselves', () => {
+check('EDITORIAL rows are LIST rows, DENSE rows the small ones, the rest themselves', () => {
   assert.equal(view.layoutView('editorial'), 'list');
   assert.equal(view.layoutView('dense'), 'compact');
-  for (const same of ['list', 'grid', 'large', 'compact']) assert.equal(view.layoutView(same), same);
+  for (const same of ['list', 'grid', 'large']) assert.equal(view.layoutView(same), same);
 });
 check('EDITORIAL lays its list out in its own columns; the rest as before', () => {
   assert.equal(view.viewListClass('editorial'), 'media-editorial');

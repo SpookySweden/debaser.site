@@ -146,6 +146,8 @@ const answered = (page) => page.waitForFunction(() => [...document.querySelector
 
       await page.goto(`${BASE}/media`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
       await page.waitForSelector('#web-search', { timeout: 120_000 });
+      // The server's page shows the box before React has woken it, and words typed then are lost: wait for the box itself.
+      await page.waitForFunction(() => Object.keys(document.getElementById('web-search') ?? {}).some((key) => key.startsWith('__reactProps')), null, { timeout: 120_000 });
       await page.waitForTimeout(3000);
 
       // 1. Simple by default.
@@ -153,7 +155,9 @@ const answered = (page) => page.waitForFunction(() => [...document.querySelector
       ok('ADVANCED starts shut', (await page.locator('[data-advanced-search]').count()) === 0 && (await page.locator('[data-advanced-key]').getAttribute('aria-expanded')) === 'false');
       await shot('1-simple');
       await page.fill('#web-search', 'mock in:youtube type:video');
-      const readAs = await page.locator('[data-read-as]').innerText();
+      const readAs = await page.locator('[data-read-as]').innerText().catch((error) => {
+        throw new Error(`no READ AS line; page errors: ${problems.slice(0, 2).join(' | ') || 'none'}; ${String(error).slice(0, 80)}`);
+      });
       ok('the line under the box says how it is read', /YOUTUBE ONLY/.test(readAs) && /VIDEO ONLY/.test(readAs) && /BEST MATCH/.test(readAs), readAs);
       ok('two filter chips show with the workspace shut', (await page.locator('[data-search-chips] [data-chip]').count()) === 2);
       await page.press('#web-search', 'Enter');
@@ -209,7 +213,7 @@ const answered = (page) => page.waitForFunction(() => [...document.querySelector
       // 6. RECENT.
       await page.fill('#web-search', '');
       await page.waitForSelector('[data-recent-searches] [data-recent]', { timeout: 5000 }).catch(() => null);
-      ok('RECENT lists the searches made in this browser, newest first', (await page.locator('[data-recent-searches] [data-recent]').count()) >= 2);
+      ok('RECENT lists the searches made in this browser, newest first', (await page.locator('[data-recent-searches] [data-recent]').count()) >= 2, await page.evaluate(() => `${localStorage.getItem('debaser.media.recent-searches.v1')}`));
       await shot('6-recent');
       await page.locator('[data-recent-searches] [data-recent]').first().click();
       await answered(page);

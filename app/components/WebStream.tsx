@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { pickSeed } from '../lib/web/recommend';
@@ -17,7 +17,12 @@ import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
 import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/live-merge';
 import FeedbackKey from './FeedbackKey';
-import { KindShapes } from './media-card/card-parts';
+import { DensityDrawn, KindShapes } from './media-card/card-parts';
+import { GRID_HINT_ID, useGridArrows } from './media-card/use-grid-arrows';
+import { densityDrawn, densityFrom, NARROW_PX, pageStats, type MediaDensity } from '../lib/web/media-density';
+import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
+import { openQueues } from '../lib/audio/queue-window';
+import WebDensityKey from './WebDensityKey';
 import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
 import {
@@ -266,19 +271,34 @@ export default function WebStream() {
   // written back beside the search, so the address says how the page looks. Plain /media stays plain while the view is the default.
   const chosenView = useMediaView();
   const askedView = useRef(viewFromParam(params.get('view')));
+  // DENSITY the same way (`density=`): plain while it is the stop this theme opens at.
+  const chosenDensity = useMediaDensity();
+  const askedDensity = useRef(densityFrom(params.get('density')));
   useEffect(() => {
     const asked = askedView.current;
     if (asked !== null) {
       askedView.current = null;
-      if (asked !== chosenView) {
-        setMediaView(asked);
-        return;
-      }
+      // Always set: while the page wakes `chosenView` is still the server's GRID, not yet what this browser kept.
+      setMediaView(asked);
+      return;
     }
     const inAddress = new URLSearchParams(window.location.search);
     if (inAddress.get('view') === chosenView || (!inAddress.has('view') && chosenView === DEFAULT_VIEW)) return;
     window.history.replaceState(window.history.state, '', addressWithView(`${window.location.pathname}${window.location.search}`, chosenView));
   }, [chosenView, params]);
+  useEffect(() => {
+    const asked = askedDensity.current;
+    if (asked !== null) {
+      askedDensity.current = null;
+      setMediaDensity(asked);
+      return;
+    }
+    // While the page wakes this is still the server's STANDARD, not yet the theme's or his own stop: nothing to write.
+    if (chosenDensity !== densityNow()) return;
+    const inAddress = new URLSearchParams(window.location.search).get('density');
+    if (inAddress === chosenDensity || (inAddress === null && chosenDensity === themeOpeningDensity())) return;
+    window.history.replaceState(window.history.state, '', addressWithView(`${window.location.pathname}${window.location.search}`, chosenDensity, 'density'));
+  }, [chosenDensity, params]);
   // M14 (Luke's list, 2026-11-14: "retains the way it was when you switch around tabs"): coming back to MEDIA at the address
   // it left, or at plain /media, shows what it showed, at once, with nothing asked (media-keep.ts). Read once, in the browser.
   const [restored] = useState(() => (typeof window === 'undefined' ? null : keptFor<KeptMedia>(params.toString())));
@@ -368,6 +388,32 @@ export default function WebStream() {
   // The first answer: the address's search, or the stream, asked by the search hook; RELATED beside it, here. Back on the page
   // as it was left (M14): nothing is asked; plain /media takes back the address it left at, and the page its scroll.
   const root = useRef<HTMLElement>(null);
+  // A narrow window steps the density down to CALM by itself; a stop pressed while it is narrow wins (Luke, 2026-12-16, Q14).
+  const [narrow, setNarrow] = useState(false);
+  const [pressedNarrow, setPressedNarrow] = useState(false);
+  /** MAXIMAL opens the filters by itself; shut there, they stay shut until a stop is pressed again. What is saved is not touched. */
+  const [filtersShut, setFiltersShut] = useState(false);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (box === null || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      // Folded away (no width) is not narrow.
+      if (box.clientWidth > 0) setNarrow(box.clientWidth < NARROW_PX);
+    };
+    // Once before anything is painted: a narrow window never shows the fuller stop first.
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  const density = densityDrawn(chosenDensity, narrow, pressedNarrow);
+  const stepped = density !== chosenDensity;
+  const pickDensity = (stop: MediaDensity) => {
+    if (narrow) setPressedNarrow(true);
+    setFiltersShut(false);
+    setMediaDensity(stop);
+  };
+  useGridArrows(root, chosenView === 'grid');
   useEffect(() => {
     if (restored !== null) {
       if (params.toString() === '' && restored.address !== '') window.history.replaceState(window.history.state, '', `?${restored.address}`);
@@ -424,7 +470,11 @@ export default function WebStream() {
     draft,
     setDraft,
     creators: () => list.shown.flatMap((item) => (item.creator ? [item.creator] : [])),
-    onSearch: restart,
+    // A search made from a suggestion is a search made: RECENT keeps it, as it keeps one made with SEARCH.
+    onSearch: (box: string) => {
+      rememberSearch(box);
+      restart(box);
+    },
     focus: () => document.getElementById('web-search')?.focus(),
   });
 
@@ -559,7 +609,8 @@ export default function WebStream() {
   };
 
   /** Which filter sections are open: shut on the server's draw, then what this browser kept. */
-  const [folds, setFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const [savedFolds, setFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const folds = density === 'maximal' ? new Set([...savedFolds].filter((id) => id !== 'media-filters').concat(filtersShut ? [] : ['media-filters'])) : savedFolds;
   useEffect(() => {
     // Read after the first draw so the server's page and the browser's agree; nothing else sets it on mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -568,7 +619,11 @@ export default function WebStream() {
     return subscribeToAccountSettings(() => setFolds(readFolds()));
   }, []);
   const toggleFold = (id: string) => {
-    const next = new Set(folds);
+    if (density === 'maximal' && id === 'media-filters') {
+      setFiltersShut(!filtersShut);
+      return;
+    }
+    const next = new Set(savedFolds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     keepFolds(next);
@@ -698,7 +753,11 @@ export default function WebStream() {
   const shapesOn = oneKind && uniformFor !== kindKey;
   return (
     <KindShapes.Provider value={shapesOn}>
-    <section ref={root} aria-label="Media stream">
+    <DensityDrawn.Provider value={density}>
+    <section ref={root} aria-label="Media stream" data-media-density={density} data-media-narrow={narrow ? '' : undefined} data-media-stepped={stepped ? '' : undefined}>
+      <p id={GRID_HINT_ID} hidden>
+        Arrows move between cards. Enter goes to this card&apos;s keys, Escape comes back.
+      </p>
       <form role="search" aria-label="Search media" onSubmit={submit} className="mb-1 flex flex-wrap items-center gap-2">
         <label htmlFor="web-search" className="text-label font-bold text-ink">
           SEARCH:
@@ -737,6 +796,8 @@ export default function WebStream() {
         {advanced ? <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} /> : null}
         {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
       </div>
+
+      <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
 
       {/* The filters, as keys. Each writes its filter into the box above, which stays the one truth. */}
       <div className="mb-2 space-y-1">
@@ -787,7 +848,7 @@ export default function WebStream() {
           ) : null}
           {/* ORDER, its own key to the right of VIEW (Luke, 2026-11-14: "make the order settings be a separate expandable button to
               the right of view and filters"): it says the order, and folds its four choices open under this row. */}
-          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
+          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
             {`[ ORDER: ${orderLabel(boxSort)} ]`}
           </button>
           {/* LIVE, beside ORDER (SPEC-live-streams.md, Luke 2026-11-17, 1A): only what is on now, this site's live rooms first, then
@@ -1045,6 +1106,14 @@ export default function WebStream() {
       ) : null}
 
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
+      {density === 'maximal' && list.shown.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-2 border border-ink-plate px-1 py-1 text-label text-ink" data-media-stats>
+          <span>{pageStats(feedRows !== null ? feedRows.map((row) => row.item) : drawn).join(' · ')}</span>
+          <button type="button" onClick={() => openQueues()} className={PLATE} {...explain('Opens your queues in their window.', 'What plays next, and what your room plays next.')}>
+            [ QUEUE ]
+          </button>
+        </p>
+      ) : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
           {folded !== null
@@ -1100,6 +1169,7 @@ export default function WebStream() {
         : null}
       </>}
     </section>
+    </DensityDrawn.Provider>
     </KindShapes.Provider>
   );
 }

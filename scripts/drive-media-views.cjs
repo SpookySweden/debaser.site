@@ -21,7 +21,7 @@ const BASE = opt('--base', 'http://localhost:3362');
 const THEMES = opt('--themes', 'dark,default').split(',');
 const SHOTS = args.includes('--shots') ? join('Temp', 'l2', 'shots') : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const VIEWS = opt('--views', 'list,grid,large,compact,editorial,dense').split(',');
+const VIEWS = opt('--views', 'list,grid,large,editorial,dense').split(',');
 const DESKTOP_ONLY = args.includes('--desktop-only');
 // `--themes fresh`: no theme chosen, so the site's own starting look, TIGERBREAD CRUMB with the STARFIELDPLUS background.
 const themeName = (theme) => (theme === 'fresh' ? 'tigerbread-crumb-starfieldplus' : theme);
@@ -62,7 +62,7 @@ const check = (ok, what) => {
             broken: [...document.querySelectorAll('li[data-view] img')].filter((img) => img.complete && img.naturalWidth === 0).length,
             keysAtRest: rows.slice(0, 6).every((r) => !r.querySelector('[data-row-keys]') || [...r.querySelectorAll('[data-row-keys] button, [data-row-keys] a')].every(visible)),
             details: rows.slice(0, 6).every((r) => !!r.querySelector('[data-thumb-info], [data-dense-details]')),
-            factsLine: rows.filter((r) => r.getAttribute('data-view') !== 'compact' && r.getAttribute('data-view') !== 'dense').slice(0, 6).every((r) => (r.querySelector('[data-row-facts]')?.textContent ?? '').length > 4),
+            factsLine: rows.filter((r) => r.getAttribute('data-view') !== 'dense').slice(0, 6).every((r) => (r.querySelector('[data-row-facts]')?.textContent ?? '').length > 4),
             dense: rows.filter((r) => r.getAttribute('data-view') === 'dense').slice(0, 6).every((r) => !!r.querySelector('[data-dense-source]') && !!r.querySelector('[data-dense-kind]') && !!r.querySelector('time, [data-live-mark]')),
             badges: document.querySelectorAll('[data-length-badge]').length,
             firstBig: row ? row.querySelector('[data-card-thumb]')?.getBoundingClientRect().width ?? 0 : 0,
@@ -77,7 +77,7 @@ const check = (ok, what) => {
         check(facts.keysAtRest, 'keys drawn at rest');
         check(facts.details, 'DETAILS reachable on every row');
         if (view === 'dense') check(facts.dense, 'dense lines carry source, kind and date');
-        else if (view !== 'compact') check(facts.factsLine, 'facts line with source on every card');
+        else check(facts.factsLine, 'facts line with source on every card');
         if (view === 'editorial' && sizeName === 'desktop') {
           check(facts.firstBig > 400, `featured picture is big (${Math.round(facts.firstBig)}px)`);
           check(facts.besideX > 200, `the next rows stand beside it (${Math.round(facts.besideX)}px right)`);

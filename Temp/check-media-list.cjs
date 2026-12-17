@@ -135,7 +135,9 @@ assert.match(stream, /view !== 'grid' \|\| !full\s*\? null/, '... in GRID only; 
 // Updated on purpose 2026-12-16 (MEDIA redesign phase 1, Luke's brief: source and kind always shown): the source is back ON the facts line
 // (KIND · SOURCE · DATE), and GRID's line may wrap onto a second line, so nothing is cut.
 assert.match(stream, /\$\{slot\.facts\}`\} data-row-facts>\s*<span className="shrink-0">\{kind\}<\/span>/, 'the facts line says what it is first');
-const factsLine = stream.slice(stream.lastIndexOf('data-row-facts>'), stream.indexOf('</p>', stream.lastIndexOf('data-row-facts>')));
+// (2026-12-17: found by its kind, for the empty LOADING cards keep a facts line too.)
+const factsAt = stream.search(/data-row-facts>\s*<span className="shrink-0">\{kind\}/);
+const factsLine = stream.slice(factsAt, stream.indexOf('</p>', factsAt));
 // Updated on purpose 2026-12-16 (uniform GRID, Luke): one fixed facts line, so in a narrow card the SOURCE alone is cut with an ellipsis\n// (its whole name is in DETAILS); the kind and the date are never cut.\nassert.ok(/min-w-0 truncate/.test(factsLine) && /<span className="shrink-0">\{kind\}/.test(factsLine) && !/<time[^>]*truncate/.test(factsLine), '... the source alone gives way; kind and date stay whole');
 assert.match(stream, /extras\.map\(\(word\) =>/, '... the source and the kind-specific words are on it');
 assert.match(factsLine, /<time dateTime=\{item\.publishedAt\} className=\{DATE_INK\}>\s*\{date\}\s*<\/time>/, '... and the date always shows whole');
@@ -215,7 +217,7 @@ assert.match(read('app/api/web/search/route.ts'), /const lang = filterLanguage\(
 
 // ORDER (Luke, 2026-11-14: "make the order settings be a separate expandable button to the right of view and filters").
 assert.ok(stream.indexOf('data-filters-key') < stream.indexOf('data-view-toggle') && stream.indexOf('data-view-toggle') < stream.indexOf('data-order-toggle'), 'FILTERS, VIEW, then ORDER');
-assert.match(stream, /aria-expanded=\{folds\.has\('media-order'\)\} aria-controls="media-order-panel" className=\{FOLD_KEY\} data-order-toggle(?: \{\.\.\.explain\(.*\)\})?>\n\s*\{`\[ ORDER: \$\{orderLabel\(boxSort\)\} \]`\}/, 'it says the order and whether it is open');
+assert.match(stream, /aria-expanded=\{folds\.has\('media-order'\)\} aria-controls="media-order-panel" className=\{FOLD_KEY\} data-order-toggle(?: data-order-set=\{[^}]*\})?(?: \{\.\.\.explain\(.*\)\})?>\n\s*\{`\[ ORDER: \$\{orderLabel\(boxSort\)\} \]`\}/, 'it says the order and whether it is open');
 assert.match(stream, /className="flex flex-col items-start gap-1 py-1" data-order-panel>/, 'its choices one to a line');
 assert.ok(!stream.includes('<FilterRow label="ORDER">'), 'not in FILTERS any more');
 assert.match(stream, /const FOLD_IDS = \['media-filters', 'media-view', 'media-order',/, 'this browser remembers it open or shut');

@@ -48,7 +48,7 @@ const PAGES = [
   ['media-grid', '/media', 'grid'],
   ['media-list', '/media', 'list'],
   ['media-large', '/media', 'large'],
-  ['media-compact', '/media', 'compact'],
+  ['media-dense', '/media', 'dense'],
 ];
 
 const SIZES = [

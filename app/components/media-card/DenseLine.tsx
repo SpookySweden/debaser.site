@@ -20,7 +20,7 @@ export default function DenseLine({ m }: { m: RowModel }) {
   return (
     <li {...barDrag.grip} onKeyDown={(event) => { if ((event.key === 'b' || event.key === 'B') && !event.altKey && !event.ctrlKey && !event.metaKey && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement)) { event.preventDefault(); barDrag.send(); } }} className="rule-pixel py-1" data-view="dense" data-feed-lane={feedLane} data-feed-block={feedWhy?.block} data-feed-why={feedWhy?.why} data-reading={reading ? item.platform : undefined}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-dense-line>
-        <p id={rowTitleId(item.id)} tabIndex={-1} className="min-w-0 flex-1 basis-60 text-sm font-strong text-ink wrap-anywhere">
+        <p id={rowTitleId(item.id)} dir="auto" tabIndex={-1} className="min-w-0 flex-1 basis-60 text-sm font-strong text-ink wrap-anywhere">
           {item.title}
           <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />
         </p>

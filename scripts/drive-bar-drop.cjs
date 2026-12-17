@@ -147,6 +147,20 @@ async function openWindow(page, id) {
     if (context !== null) await context.close();
     context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     await context.addInitScript(seed);
+    // The feed's order changes with the day, and these steps need the sounds it shows on the day they were written.
+    await context.addInitScript((day) => {
+      const RealDate = Date;
+      const off = day - RealDate.now();
+      window.Date = class extends RealDate {
+        constructor(...given) {
+          if (given.length === 0) super(RealDate.now() + off);
+          else super(...given);
+        }
+        static now() {
+          return RealDate.now() + off;
+        }
+      };
+    }, Date.parse('2026-12-16T09:30:00Z'));
     await context.route(PLAYER_HOSTS, (route) => (route.request().resourceType() !== 'document' ? route.abort() : route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>player</title>' })));
     page = await context.newPage();
     page.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
@@ -161,7 +175,7 @@ async function openWindow(page, id) {
   }
   await waitFor(async () => (await page.$$(`${WIN} [data-media-card]`)).length >= 6);
   let ids = await soundIds(page);
-  for (let i = 0; i < 8 && ids.length < 5; i += 1) {
+  for (let i = 0; i < 8 && (ids.length < 5 || (await soundIds(page, ['openverse'])).length === 0); i += 1) {
     await page.$eval(`${WIN} [data-media-window-scroll]`, (n) => n.scrollTo(0, n.scrollHeight)).catch(() => undefined);
     await sleep(800);
     ids = await soundIds(page);
@@ -170,7 +184,7 @@ async function openWindow(page, id) {
   const queueId = (await soundIds(page, ['openverse']))[0];
   // The bar's file lookup is compiled on first ask by the dev server: ask once now so no step waits on it.
   if (queueId !== undefined) await page.request.get(`${BASE}/api/web/audio/openverse/${encodeURIComponent(queueId.replace(/^openverse:/, ''))}`, { timeout: 120000 }).catch(() => undefined);
-  check(queueId !== undefined, 'an Openverse sound card is there for QUEUE', String(queueId));
+  check(queueId !== undefined, 'an Openverse sound card is there for QUEUE', String(queueId) + (queueId === undefined ? ` (cards: ${JSON.stringify(await page.$$eval(`${WIN} [data-media-card]`, (cards) => cards.map((c) => `${c.getAttribute('data-media-card-platform')}/${c.getAttribute('data-media-card-kind')}`)))})` : ''));
   check(ids.length >= 5, 'the grid has sound cards the bar plays', String(ids.length));
   await page.$eval(`${WIN} [data-media-card="${ids[0]}"]`, (n) => n.scrollIntoView({ block: 'center' }));
   await waitFor(async () => (await page.$('[data-bar-drop="music"]')) !== null);
@@ -304,6 +318,9 @@ async function openWindow(page, id) {
     await waitFor(async () => (await barQueue(page)) === q1 + 1, 120);
     check((await barQueue(page)) === q1 + 1, 'B then Enter queues one from the row', `${q1} -> ${await barQueue(page)}`);
     const words = await barWords(page);
+    // GRID keeps its keys to one line (2026-12-16, MEDIA DENSITY): TO BAR waits behind the card's arrow.
+    await row.evaluate((n) => n.querySelector('[data-more-keys="shut"]')?.click());
+    await sleep(300);
     await row.evaluate((n) => n.querySelector('[data-bar-send]')?.click());
     rp = await waitFor(() => promptNow(page), 12);
     check(rp !== null && rp.keys.includes('play-now'), "the row's TO BAR key opens the prompt", JSON.stringify(rp));

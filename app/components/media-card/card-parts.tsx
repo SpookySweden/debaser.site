@@ -11,6 +11,7 @@ import { openLinkSite } from '../../lib/web/brief/feeds';
 import { rowAddresses } from '../../lib/web/row-addresses';
 import { PLATFORM_LABELS, type WebItem } from '../../lib/web/types';
 import type { layoutView } from '../../lib/web/media-view';
+import { DEFAULT_DENSITY, type MediaDensity } from '../../lib/web/media-density';
 import { formatMediaTime } from '../../lib/watch/rules';
 import { explain, NOTE } from '../../lib/ui/explain';
 
@@ -34,7 +35,7 @@ export const KIND_LABELS: Record<WebItem['kind'], string> = {
  * GRID's lines (MEDIADETAILS, Luke 2026-11-20: "make all the "play queue" interactable buttons align across each row on grid
  * view"): a card shares its row's lines (`.media-card`, a subgrid in app/globals.css), each part of it on its own line, so
  * across a row every title starts at one height, every creator, every facts line and every PLAY / QUEUE key too, and an
- * opened card's area makes its line taller for the whole row rather than pushing only its own keys. The other views have
+ * opened card's area lies over its own card, above its keys, so no card changes height (MEDIA-DESIGN 5a). The other views have
  * no lines: empty classes, and the wrappers keep their own layout.
  */
 /**
@@ -44,9 +45,12 @@ export const KIND_LABELS: Record<WebItem['kind'], string> = {
  */
 export const KindShapes = createContext(false);
 
+/** The DENSITY stop the page is drawn at (media-density.ts). WebStream provides it; a card anywhere else is STANDARD, today's card. */
+export const DensityDrawn = createContext<MediaDensity>(DEFAULT_DENSITY);
+
 export const GRID_SLOTS = {
-  grid: { thumb: 'row-start-1 mb-2', title: 'row-start-2', creator: 'row-start-3', facts: 'row-start-4 mt-1', keys: 'row-start-5 mt-1', more: 'row-start-6', player: 'row-start-7' },
-  other: { thumb: '', title: '', creator: '', facts: '', keys: '', more: '', player: '' },
+  grid: { thumb: 'row-start-1 mb-2', title: 'row-start-2', creator: 'row-start-3', facts: 'row-start-4 mt-1', rich: 'row-start-5 mt-1', keys: 'row-start-6 mt-1', more: 'media-card-over', player: 'row-start-7' },
+  other: { thumb: '', title: '', creator: '', facts: '', rich: '', keys: '', more: '', player: '' },
 } as const;
 
 /**

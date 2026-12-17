@@ -176,6 +176,8 @@ function loadSync() {
     wirePaused: 'app/components/NewsTicker.tsx',
     mediaFolds: 'app/components/WebStream.tsx',
     mediaView: 'app/lib/web/media-view.ts',
+    // MEDIA's DENSITY (2026-12-16, MEDIA redesign piece 1).
+    mediaDensity: 'app/lib/web/media-density-store.ts',
     playerBar: 'app/components/MusicPlayer.tsx',
     // FIRSTVISIT (2026-11-20): the desktop tour seen, skipped or owed.
     tour2: 'app/lib/ui/first-visit-tour.ts',

@@ -2278,6 +2278,205 @@ img {
   display: block;
 }
 
+/* DENSITY (Luke, 2026-12-16; MEDIA-DESIGN 5a and 5d; media-density.ts): every card of a stop is as wide and as tall as its
+   neighbours, its keys on one line. Heights are counted in lines of text, so they hold when the text is made larger. STANDARD
+   keeps the columns above (four across at most). */
+[data-media-density] {
+  --media-card-min: calc(var(--spacing) * 39);
+  --media-card-across: 4;
+  --media-card-gap: calc(var(--spacing) * 3);
+  --media-title-lines: 3;
+}
+
+[data-media-density='minimal'] {
+  --media-card-min: calc(var(--spacing) * 75);
+  --media-card-across: 3;
+  --media-card-gap: calc(var(--spacing) * 8);
+  --media-title-lines: 2;
+}
+
+[data-media-density='calm'] {
+  --media-card-min: calc(var(--spacing) * 60);
+  --media-card-gap: calc(var(--spacing) * 6);
+  --media-title-lines: 2;
+}
+
+[data-media-density='rich'] {
+  --media-card-min: calc(var(--spacing) * 45);
+  --media-card-across: 6;
+}
+
+[data-media-density='maximal'] {
+  --media-card-across: 8;
+}
+
+/* A narrow window keeps two cards side by side, wide enough for PLAY / QUEUE at its thumb size while there is room. */
+[data-media-narrow]:not([data-media-density='minimal']) {
+  --media-card-min: max(calc(var(--spacing) * 39), min(calc(var(--spacing) * 45), calc((100% - var(--spacing) * 3) / 2)));
+  --media-card-gap: calc(var(--spacing) * 3);
+}
+
+[data-media-density] .media-grid {
+  column-gap: var(--media-card-gap);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--media-card-min), calc((100% - var(--media-card-gap) * (var(--media-card-across) - 1)) / var(--media-card-across)))), 1fr));
+}
+
+[data-media-density] .media-grid .media-card {
+  scroll-margin-block: calc(var(--spacing) * 24);
+}
+
+[data-media-density='minimal'] .media-grid .media-card {
+  padding-block: calc(var(--spacing) * 5);
+}
+
+[data-media-density] .media-grid .media-card [data-card-title] {
+  height: calc(var(--media-title-lines) * 1lh);
+  -webkit-line-clamp: var(--media-title-lines);
+}
+
+[data-media-density='minimal'] .media-grid .media-card [data-card-title] {
+  font-size: var(--text-title);
+}
+
+[data-media-density] .media-grid .media-card .media-card-description {
+  height: 2lh;
+}
+
+[data-media-density] .media-grid .media-card :is([data-card-creator], [data-row-facts]) {
+  min-height: 1lh;
+}
+
+/* A maker that can be pressed is a little taller than one that is only words. */
+[data-media-density] .media-grid .media-card :is([data-card-creator], [data-why]) {
+  min-height: max(1lh, calc(var(--spacing) * 6));
+}
+
+/* A link key is a little taller than PLAY's: one height for every card's row of keys. */
+[data-media-density] .media-grid .media-card [data-row-keys] {
+  min-height: calc(var(--spacing) * 8);
+}
+
+@media (width < 640px) {
+  /* Thumb-sized keys; in a card about 157px wide PLAY / QUEUE takes two lines inside its brackets. */
+  [data-media-density] .media-grid .media-card [data-row-keys] {
+    min-height: calc(var(--spacing) * 14);
+  }
+}
+
+/* In the smallest cards (MAXIMAL's, and two side by side in a narrow window) the length or the sign-in mark lies along the foot of
+   the picture: the symbol is drawn at two thirds there (48x36, still whole pixels) and stands with its label above that strip, in
+   every card alike. */
+@container (max-width: 175px) {
+  [data-media-density] .media-grid .media-kind-mark > * {
+    zoom: calc(2 / 3);
+  }
+
+  [data-media-density] .media-grid .media-frame-label {
+    margin-bottom: calc(var(--spacing) * 5);
+  }
+}
+
+/* The date is never cut or broken: the source beside it gives way. */
+.media-grid .media-card [data-row-facts] :is(time, [data-live-mark]) {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* In a small card a long kind (LONG READ) gives way too, once the source has given all it has. */
+[data-media-density] .media-grid .media-card [data-row-facts] {
+  overflow: hidden;
+}
+
+[data-media-density] .media-grid .media-card [data-row-facts] > span:first-child {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-media-density] .media-grid .media-card [data-row-facts] > [data-row-extra] {
+  flex-shrink: 1000000;
+  overflow: hidden;
+}
+
+[data-media-density='minimal'] .media-grid .media-card :is([data-card-creator], [data-row-facts]),
+[data-media-density='calm'] .media-grid .media-card [data-card-creator] {
+  display: none;
+}
+
+/* FROM YOUR BROWSING and kept pages (FoldedCard) have no marked title and no description: the same lines are kept for them. */
+[data-media-density] .media-grid .media-card p:has(+ [data-why]) {
+  height: calc(var(--media-title-lines) * 1lh);
+  -webkit-line-clamp: var(--media-title-lines);
+}
+
+/* Its description's two lines and its tags' one (CardRich), so it is as tall alone in its row as beside others. */
+:is([data-media-density='rich'], [data-media-density='maximal']) .media-grid .media-card:has([data-why])::before {
+  content: '';
+  grid-row: 5;
+  grid-column: 1;
+  height: 3lh;
+  margin-top: var(--spacing);
+  font-size: var(--text-label);
+}
+
+[data-media-density='minimal'] .media-grid .media-card p:has(+ [data-why]) {
+  font-size: var(--text-title);
+}
+
+[data-media-density='minimal'] .media-grid .media-card [data-why],
+[data-media-density='calm'] .media-grid .media-card [data-why] {
+  display: none;
+}
+
+[data-media-density] .media-grid .media-card:has([data-why]) [data-row-facts] {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+[data-media-density] .media-grid .media-card [data-fold-mark] {
+  flex-shrink: 1000000;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* MINIMAL shows a card's keys once the card has the focus or the pointer; always where there is no pointer to rest on it. They
+   keep their place, so nothing moves. */
+@media (hover: hover) {
+  [data-media-density='minimal'] .media-grid .media-card:not(:hover, :focus-within, :has([data-more-keys='open'])) [data-row-keys] {
+    opacity: 0;
+  }
+}
+
+/* What a card's arrow opens lies over its own card, from the top of the picture to just above the keys, and scrolls inside: no
+   card grows and no neighbour is covered. */
+.media-grid .media-card .media-card-over {
+  position: absolute;
+  inset: 0;
+  grid-row: 1 / 6;
+  margin: 0;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink-plate);
+}
+
+/* GRID by keyboard (use-grid-arrows.ts): the card that has the focus. */
+.media-grid li:focus-visible {
+  outline: var(--border-width-line) solid var(--color-focus-ring);
+  outline-offset: var(--spacing);
+}
+
+/* What the page keeps at each stop. MINIMAL: the box, the DENSITY key, and what is chosen if anything is. CALM, when he chose it:
+   the big keys and ORDER only while they are in use; a narrow window that stepped down by itself hides nothing. */
+[data-media-density='minimal'] :is([data-top-row], [data-filters-key], [data-view-toggle], [data-shapes-key], [data-order-toggle], [data-live-key], #media-view-panel, #media-order-panel, #media-filters-panel),
+[data-media-density='minimal'] [data-filters-summary]:not(:has([data-reset-filters])),
+[data-media-density='calm']:not([data-media-stepped]) :is([data-top-row]:not(:has([aria-pressed='true'])), [data-order-toggle]:not([data-order-set])) {
+  display: none;
+}
+
 /* Any other row in a GRID list (a film with no player here, NoPlayerRow) takes a whole line of its own, so the cards after it
    still start their lines together. */
 .media-grid > li:not(.media-card):not(:has(> ul > .media-card)) {

@@ -3,7 +3,7 @@
 import { editionCount } from '../../lib/books/editions';
 import type { ReactNode } from 'react';
 import { type CardKind } from './card-parts';
-import { CardFacts, CardKeys, CardMore, CardThumb, CardTitle, type RowModel } from './card-sections';
+import { CardFacts, CardKeys, CardMore, CardRich, CardThumb, CardTitle, type RowModel } from './card-sections';
 
 /**
  * One body per kind of card (MEDIA redesign phase 1): what stands in the shared frame (MediaCardFrame) for a preview, a recording,
@@ -26,6 +26,7 @@ function shell({ m, onCreator, kind, extras, snippet = false }: BodyProps & { ki
         <CardTitle m={m} onCreator={onCreator} snippet={snippet} />
         <div className={m.full && m.view !== 'grid' ? 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' : 'contents'}>
           <CardFacts m={m} extras={extras} />
+          {m.rich ? <CardRich description={m.item.description} tags={m.item.tags} /> : null}
           <CardKeys m={m} />
         </div>
         <CardMore m={m} />
