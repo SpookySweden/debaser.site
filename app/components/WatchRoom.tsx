@@ -753,7 +753,8 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     stoppedMusic.current = true;
     stopFollowing('');
     // Not the song GO LIVE carried in (go-live.ts): the room has that very song on, and it plays on with no gap.
-    if (playing && !carriedIn) steer(false);
+    // On a wide screen your music goes on beside the room: the two bars sound together (SPEC-player-bars.md, step 2).
+    if (playing && !carriedIn && window.matchMedia('(max-width: 639px)').matches) steer(false);
   }, [playing, steer, carriedIn]);
 
   /* --- hosting --------------------------------------------------------------------------------- */

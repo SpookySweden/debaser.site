@@ -4000,3 +4000,44 @@ html[data-theme='signal'] :is(.panel, .panel-inset, .field, .field-tight) {
 html[data-theme='signal'] .title-line {
   text-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
+
+
+/* THE TWO PLAYER BARS (SPEC-player-bars.md, step 2): the foot holds them in halves; the second slides in from its own edge while the
+   first narrows (the grid's columns move), a carried bar lifts, and the space it left stays outlined. Reduced motion: no slide. */
+@media (prefers-reduced-motion: no-preference) {
+  .bars-foot {
+    transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bars-in-left {
+    animation: bars-in-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bars-in-right {
+    animation: bars-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes bars-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes bars-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+.bars-slot[data-bar-carried] {
+  outline: 3px dashed var(--color-ink);
+  outline-offset: -3px;
+}
+.bars-slot[data-bar-carried] > [data-bar-body] {
+  position: relative;
+  z-index: var(--z-index-menu);
+  box-shadow: 0 -4px 0 var(--color-ink);
+  cursor: grabbing;
+}
+.bars-foot [data-bar-grip] {
+  border: var(--border-width-line) dashed transparent;
+}
+.bars-foot [data-bar-grip]:hover {
+  border-color: var(--color-ink);
+}

@@ -197,6 +197,11 @@ export type MusicPlayerValue = {
   bindRoom: (binding: RoomBinding | null) => void;
   /** The room bound now, for the bar's words; null outside a room. */
   room: RoomBinding | null;
+  /**
+   * The song on this player is the bound room's (it put it there with `cue`), not yours: the two bars (SPEC-player-bars.md, step 2)
+   * leave it to the ROOM bar. False for your own music, even while you are in a live room.
+   */
+  roomSong: boolean;
   /** The room puts a song row on: from `start`, playing or held (`play` false), without leaving the room or ending anything. */
   cue: (track: AudioTrack, start?: PlayStart, play?: boolean) => void;
   /** The one audio element, for the room's sync to read, seek and listen to as it does a `<video>`. */
@@ -509,6 +514,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const followingHost = useSyncExternalStore(subscribeToFollow, followState, followState).hostId !== null;
   /** The room bound now (`bindRoom`), as state for the render and as a ref for the handlers. */
   const [roomBinding, setRoomBinding] = useState<RoomBinding | null>(null);
+  /** The address of the song a room last cued here; it is the room's song while it is still the one on the bar. */
+  const [roomCued, setRoomCued] = useState<string | null>(null);
   const roomRef = useRef<RoomBinding | null>(null);
   /** The loop of the room you host (`roomLoop`): off whenever a different room, or none, is bound. */
   const [roomLoop, setRoomLoop] = useState(false);
@@ -1384,6 +1391,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     (wanted: AudioTrack, start?: PlayStart, play = true) => {
       // A song another device or a host put on is not a hand-over still waiting for its first touch.
       autoplayWanted.current = false;
+      setRoomCued(wanted.src);
       startTracks(wanted, [], undefined, { ...start, follow: true });
       if (!play) setPlaying(false);
     },
@@ -1725,6 +1733,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       barrMuted:playing && gate === 'mute',
       bindRoom,
       room: roomBinding,
+      roomSong: roomBinding !== null && roomCued !== null && track?.src === roomCued,
       cue,
       audioElement,
       bindOwnRoom,
@@ -1776,6 +1785,7 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       skipBarred,
       bindRoom,
       roomBinding,
+      roomCued,
       ownBinding,
       cue,
       audioElement,

@@ -18,6 +18,7 @@ import { useUpNext } from '../lib/watch/use-up-next';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { subscribeToWatchWindow, watchWindowServerState, watchWindowState } from '../lib/watch/watch-window';
 import { useAuth } from './AuthProvider';
+import { barLayoutState, halfOf, subscribeToBarLayout } from '../lib/ui/bar-layout';
 import { useMusicPlayer } from './MusicPlayerProvider';
 import UpNextCards, { type UpNextWords } from './UpNextCards';
 
@@ -49,6 +50,9 @@ export default function BarUpNext() {
 
 function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
   const player = useMusicPlayer();
+  // With both bars side by side the cards stand over the personal one (UP NEXT is its queue); stacked or alone, across the foot.
+  const layout = useSyncExternalStore(subscribeToBarLayout, barLayoutState, barLayoutState);
+  const half = layout.two && !layout.stacked ? halfOf('personal', layout.order) : null;
   const { user } = useAuth();
   const catalogue = useCatalogue();
   const radio = useSyncExternalStore(subscribeToRadio, radioState, radioState);
@@ -106,7 +110,10 @@ function Above({ read, ran }: { read: WatchRoomRead; ran: string }) {
 
   return (
     // Just above the player in whichever shape it is (`--music-top`), over open windows; it never reaches the bar's keys.
-    <div className="pointer-events-none fixed inset-x-0 bottom-(--music-top) z-popout flex justify-center p-2" data-bar-up-next>
+    <div
+      className={`pointer-events-none fixed bottom-(--music-top) z-popout flex justify-center p-2 ${half === null ? 'inset-x-0' : half === 0 ? 'left-0 w-1/2' : 'right-0 w-1/2'}`}
+      data-bar-up-next
+    >
       <div className="pointer-events-auto max-h-[calc(100dvh-var(--music-top,0px)-1rem)] w-[min(36rem,100%)] overflow-y-auto frame bg-hardware p-3" data-companion-avoid>
         {/* The bar ran out here, on the device that was playing: AUTOPLAY may run. */}
         <UpNextCards state={state} keyKind="play" onPress={press} words={WORDS} auto={{ leads: true, ranOutAt: barRanOutAt() }} />

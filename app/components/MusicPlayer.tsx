@@ -47,6 +47,8 @@ import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
+import BarsFoot from './BarsFoot';
+import { swapBars } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
 
@@ -172,11 +174,12 @@ export function usePlayerFolded(): boolean {
  * is open whether the bar shows the stream (the button then reads STREAM with the TV and wiggles, as the tile did).
  */
 export function usePlayerDock(): { folded: boolean; inRoom: boolean; streamOn: boolean } {
+  const compact = useCompactViewport();
   const folded = usePlayerFolded();
   const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
   const streamBar = useSyncExternalStore(subscribeToStreamBar, streamBarState, streamBarState);
   const roomId = watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null;
-  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && showsStream(streamBar, roomId) };
+  return { folded, inRoom: roomId !== null, streamOn: roomId !== null && (!compact || showsStream(streamBar, roomId)) };
 }
 
 export default function MusicPlayer() {
@@ -257,11 +260,24 @@ export default function MusicPlayer() {
     );
   }
 
+  // Wide: the two bars share the foot (SPEC-player-bars.md, step 2). The room's bar whenever a room is open; your own player's
+  // whenever it is in use (a track or a queue), or when no room is open. A live room's song plays through the same player
+  // (`player.room`), so that song is the room bar's, not a second bar.
+  const personalInUse = roomId === null || (!player.roomSong && (player.track !== undefined || (player.room === null && player.upNext.length > 0)));
+  const hide = () => setBarOpen(false);
+  const options = () => setSettingsOpen(true);
+  const both = roomId !== null && personalInUse;
+
   return (
     <>
-      {roomId !== null && streamOn ? (
+      {!compact ? (
+        <BarsFoot
+          personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
+          room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
+        />
+      ) : roomId !== null && streamOn ? (
         <StreamStrip roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
-      ) : compact ? (
+      ) : (
         <CompactBar
           roomId={roomId}
           onHide={() => setBarOpen(false)}
@@ -269,8 +285,6 @@ export default function MusicPlayer() {
           onQueues={pressQueues}
           onSettings={() => setSettingsOpen(true)}
         />
-      ) : (
-        <DockedBar roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
       )}
 
       {/* The queue ran out: UP NEXT's cards above the bar. Not over the folded tile; they are there when it is opened. */}
@@ -282,8 +296,42 @@ export default function MusicPlayer() {
   );
 }
 
+/** A bar standing in the foot (./BarsFoot.tsx) rather than fixed along the edge on its own; `both` is whether the other one shows too. */
+type Docked = { both: boolean };
+
+/** The bar's name strip: what it is, and (with both showing) the place to pick it up by, with the ⇄ key beside it. */
+function BarGrip({ name, label, both }: { name: 'personal' | 'room'; label: string; both: boolean }) {
+  return (
+    <span className="flex items-center gap-1">
+      <span
+        className={`px-1 text-label ${both ? 'cursor-grab touch-none select-none' : ''}`}
+        data-bar-grip={both ? name : undefined}
+        data-bar-name={name}
+        title={both ? 'Pick this bar up by its name to move it' : undefined}
+      >
+        {label}
+      </span>
+      {both ? (
+        <button
+          type="button"
+          onClick={swapBars}
+          className={PLATE_HARDWARE}
+          aria-label="Swap the two player bars"
+          title="Swap the two bars"
+          data-bar-swap-key
+          {...explain('Swaps the two bars: your own player and the room\'s.', 'You can also pick a bar up by its name and carry it over the other one. The order is remembered.')}
+        >
+          ⇄
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 /** What either shape of bar needs from the component that draws it. */
 type BarControls = {
+  /** Standing in the foot of two bars (wide windows). */
+  docked?: Docked;
   /** The open stream room, whose bar this was turned away from: the player's name becomes the key back to it. */
   roomId: string | null;
   onHide: () => void;
@@ -341,12 +389,13 @@ function PlayerName({ roomId, className }: { roomId: string | null; className: s
  * and a press turns the bar back to the music player - then the fold, then the box the room draws the rest into:
  * the black screen (what is on, the host, what is next, the time) and the stream's keys (./WatchRoom.tsx).
  */
-function StreamStrip({ roomId, onHide, onSettings }: { roomId: string; onHide: () => void; onSettings: () => void }) {
+function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; onHide: () => void; onSettings: () => void; docked?: Docked }) {
   const strip = useRef<HTMLDivElement>(null);
   // The room's broadcaster look (SPEC-cytube.md): the strip, its top rule, its words and keys; none, the site's theme.
   const look = useOpenRoomLook();
-  useEdgeReserve(strip, '--bottom-bar', true);
-  useEdgeReserve(strip, '--music-top', true);
+  // Standing in the foot, the foot publishes the room it covers for both bars.
+  useEdgeReserve(strip, '--bottom-bar', docked === undefined);
+  useEdgeReserve(strip, '--music-top', docked === undefined);
   const keys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(keys);
   // The room's part arrives through a portal; the box is empty as far as React here is concerned.
@@ -355,15 +404,21 @@ function StreamStrip({ roomId, onHide, onSettings }: { roomId: string; onHide: (
   return (
     <div
       ref={strip}
-      className={`fixed bottom-0 left-0 right-0 z-50 border-t-line px-2 py-1 font-mono ${look === null ? 'border-ink bg-sun-pale text-ink' : `${lookClass(look)} room-keyed border-room-lines bg-room-bar text-room-words`}`}
+      className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line px-2 py-1 font-mono ${look === null ? 'border-ink bg-sun-pale text-ink' : `${lookClass(look)} room-keyed border-room-lines bg-room-bar text-room-words`}`}
       data-stream-bar
       data-bar-drop="stream"
       data-room-look={look ?? 'none'}
       // The site's own bar takes a CONSTITUTION's material (`app/theme/constitution.css`); a room's look keeps its own.
       data-surface={look === null ? 'shell' : undefined}
     >
-      <div className="mx-auto flex max-w-[95vw] flex-wrap items-center gap-2">
+      <div className={`mx-auto flex ${docked === undefined ? 'max-w-[95vw]' : 'max-w-full'} flex-wrap items-center gap-2`}>
         <span ref={keys} className="flex items-center gap-1">
+          {docked !== undefined ? (
+            <>
+              <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />
+              <BarGrip name="room" label="ROOM" both={docked.both} />
+            </>
+          ) : (
           <button
             type="button"
             onClick={() => showMusicOnBar(roomId)}
@@ -375,6 +430,7 @@ function StreamStrip({ roomId, onHide, onSettings }: { roomId: string; onHide: (
           >
             <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />
           </button>
+          )}
 
           <button type="button" onClick={onHide} className={PLATE_HARDWARE} {...explain('Folds the bar down to the PLAYER button on the dock.', 'For more room on screen. What is playing keeps playing; press PLAYER to have the bar back.')}>
             [ HIDE ]
@@ -632,11 +688,11 @@ function followNote(follow: FollowState): string {
   return follow.ended.length === 0 ? 'STOPPED FOLLOWING :: ' : `STOPPED FOLLOWING - ${follow.ended} :: `;
 }
 
-function DockedBar({ roomId, onHide, onSettings }: BarControls) {
-  // The page window keeps clear of this strip (`--bottom-bar`, read by ./SiteWindow.tsx).
+function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
+  // The page window keeps clear of this strip (`--bottom-bar`, read by ./SiteWindow.tsx); in the foot of two bars, the foot says it.
   const strip = useRef<HTMLDivElement>(null);
-  useEdgeReserve(strip, '--bottom-bar', true);
-  useEdgeReserve(strip, '--music-top', true);
+  useEdgeReserve(strip, '--bottom-bar', docked === undefined);
+  useEdgeReserve(strip, '--music-top', docked === undefined);
   const nameKeys = useRef<HTMLSpanElement>(null);
   usePublishKeyLeft(nameKeys);
   const player = useMusicPlayer();
@@ -707,9 +763,9 @@ function DockedBar({ roomId, onHide, onSettings }: BarControls) {
   }, [loop, playing, player]);
 
   return (
-    <div ref={strip} className="fixed bottom-0 left-0 right-0 z-50 border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music">
+    <div ref={strip} className={`${docked === undefined ? 'fixed bottom-0 left-0 right-0 z-50' : 'relative'} border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink`} data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
       <BarrNotice anchor={strip} />
-      <div className="mx-auto flex max-w-[95vw] flex-wrap items-center gap-2">
+      <div className={`mx-auto flex ${docked === undefined ? 'max-w-[95vw]' : 'max-w-full'} flex-wrap items-center gap-2`}>
           {/* The player's own name, and its fold, together: they are the same thing said twice - what
               this strip is, and how to put it away. The fold used to sit at the far right, past the
               music key, which made it the last of six controls rather than part of the bar's identity -
@@ -717,7 +773,7 @@ function DockedBar({ roomId, onHide, onSettings }: BarControls) {
               Kept in one recess so the two read as a unit. `♪ PLAYER`, not `♪ DEBASER PLAYER`: the
               site's name is already on the window above it. */}
           <span ref={nameKeys} className="flex items-center gap-1">
-            <PlayerName roomId={roomId} className="px-1 text-label text-ink" />
+            {docked !== undefined ? <BarGrip name="personal" label="♪ PERSONAL" both={docked.both} /> : <PlayerName roomId={roomId} className="px-1 text-label text-ink" />}
 
             <button
               type="button"
