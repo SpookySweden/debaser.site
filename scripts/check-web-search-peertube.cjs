@@ -76,6 +76,19 @@ const { ok, same } = asserts;
   same(marked.items[0].thumbnailUrl, undefined, 'a thumbnail path that is not the exact shape gives no thumbnail');
   checkItem(asserts, rowAddresses, marked.items[0], 'marked', extra);
 
+  /* A newer server gives no thumbnail path: Sepia's own copy of the picture is accepted (THUMBNAILS part 1), from sepiasearch.org only. */
+  const PROXY = 'https://sepiasearch.org/images-proxy/NTqpFEbcYrwbqLNs20Q-wA/c3BlY3RyYS52aWRlbw/aHR0cHM6Ly9zcGVjdHJhLnZpZGVvL2xhenktc3RhdGljL3RodW1ibmFpbHMvZTZiNzc5OTMtNTU5NS00Y2NkLWE4ODEtZDgzNmVlNmUxMjA0LmpwZw';
+  const sepiaOnly = (change) => pt.parseSepia({ data: [variant({ thumbnailPath: null, ...change })], total: 1 }, 0, hosts, NOW).items[0];
+  const proxied = sepiaOnly({ thumbnailUrl: PROXY });
+  same(proxied.thumbnailUrl, PROXY, "no thumbnail path: Sepia's own picture address is kept");
+  checkItem(asserts, rowAddresses, proxied, 'proxied', extra);
+  same(rowAddresses(proxied, extra).thumb, PROXY, "the page's check passes Sepia's picture address");
+  for (const [label, bad] of [['another host', PROXY.replace('sepiasearch.org', 'evil.example')], ['http', PROXY.replace('https', 'http')], ['a ? part', PROXY + '?x=1'], ['a fragment', PROXY + '#x'], ['a port', PROXY.replace('.org/', '.org:8443/')], ['another path', 'https://sepiasearch.org/other/' + PROXY.split('/images-proxy/')[1]]]) {
+    same(sepiaOnly({ thumbnailUrl: bad }).thumbnailUrl, undefined, `Sepia's picture: ${label} is refused`);
+  }
+  same(rowAddresses({ ...proxied, thumbnailUrl: PROXY + '?x=1' }, extra).thumb, null, "the page's check refuses a ? on Sepia's picture address");
+  same(sepiaOnly({ thumbnailPath: '/lazy-static/thumbnails/../../etc/passwd', thumbnailUrl: PROXY }).thumbnailUrl, undefined, 'a path that is present but not the exact shape stays refused, Sepia copy or not');
+
   /* ---------------------------------------------------------------- requests */
   const fake = fakeFetch(fixture);
   const page = await pt.peertubeSearch.search('night living dead', null, { fetch: fake.fetch, now: () => new Date(NOW), peertubeHosts: hosts });
