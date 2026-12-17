@@ -1,9 +1,8 @@
 'use client';
 
-import { editionCount } from '../../lib/books/editions';
 import type { ReactNode } from 'react';
 import { type CardKind } from './card-parts';
-import { CardFacts, CardKeys, CardMore, CardRich, CardThumb, CardTitle, type RowModel } from './card-sections';
+import { CardMore, CardThumb, CardTitle, CardWords, type RowModel } from './card-sections';
 
 /**
  * One body per kind of card (MEDIA redesign phase 1): what stands in the shared frame (MediaCardFrame) for a preview, a recording,
@@ -12,23 +11,21 @@ import { CardFacts, CardKeys, CardMore, CardRich, CardThumb, CardTitle, type Row
  */
 type BodyProps = { m: RowModel; onCreator: (name: string) => void };
 
-/** Where it is from, in the card's own words: a reading row's outlet, else the platform. SOURCE is always on a card. */
-function sourceWord(m: RowModel): string {
-  return m.reading ? (m.item.outlet ?? m.source) : m.source;
+/** Where a card's kind is said in words: only where the picture does not tell it (an article, a paper, a book). */
+function kindWordOf(kind: CardKind, m: RowModel): string | null {
+  if (kind === 'book') return 'BOOK';
+  if (kind === 'article') return m.reading ? m.kind : 'ARTICLE';
+  return null;
 }
 
-/** The picture, then the words in order: title, creator, facts, keys, the arrow's area. */
-function shell({ m, onCreator, kind, extras, snippet = false }: BodyProps & { kind: CardKind; extras: readonly string[]; snippet?: boolean }): { picture: ReactNode; body: ReactNode } {
+/** The picture, then the title with its dots, the one words line, and what the dots open. */
+function shell({ m, onCreator, kind, snippet = false }: BodyProps & { kind: CardKind; extras?: readonly string[]; snippet?: boolean }): { picture: ReactNode; body: ReactNode } {
   return {
     picture: <CardThumb m={m} kind={kind} />,
     body: (
       <>
-        <CardTitle m={m} onCreator={onCreator} snippet={snippet} />
-        <div className={m.full && m.view !== 'grid' ? 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' : 'contents'}>
-          <CardFacts m={m} extras={extras} />
-          {m.rich ? <CardRich description={m.item.description} tags={m.item.tags} /> : null}
-          <CardKeys m={m} />
-        </div>
+        <CardTitle m={m} snippet={snippet} />
+        <CardWords m={m} onCreator={onCreator} kindWord={kindWordOf(kind, m)} />
         <CardMore m={m} />
       </>
     ),
@@ -37,28 +34,27 @@ function shell({ m, onCreator, kind, extras, snippet = false }: BodyProps & { ki
 
 /** A preview: 16:9 picture, a length badge on it, VIDEO · SOURCE · DATE. */
 export function videoBody(props: BodyProps) {
-  return shell({ ...props, kind: 'video', extras: [sourceWord(props.m)] });
+  return shell({ ...props, kind: 'video' });
 }
 
 /** A recording: square art, a length badge, the play key first among the keys, AUDIO · SOURCE · DATE. */
 export function audioBody(props: BodyProps) {
-  return shell({ ...props, kind: 'audio', extras: [sourceWord(props.m)] });
+  return shell({ ...props, kind: 'audio' });
 }
 
 /** A publication: a cover's proportions, the author as the creator line, the edition line when Open Library counts them. */
 export function bookBody(props: BodyProps) {
-  const editions = props.m.item.book !== undefined && props.m.item.book.editions > 0 ? [editionCount(props.m.item.book.editions)] : [];
-  return shell({ ...props, kind: 'book', extras: [...editions, sourceWord(props.m)] });
+  return shell({ ...props, kind: 'book' });
 }
 
 /** A document: the outlet and date in the facts and the opening words under the title. */
 export function articleBody(props: BodyProps) {
-  return shell({ ...props, kind: 'article', extras: [sourceWord(props.m)], snippet: true });
+  return shell({ ...props, kind: 'article', snippet: true });
 }
 
 /** A picture: its own 4:3 box with the whole picture shown, never cropped. */
 export function imageBody(props: BodyProps) {
-  return shell({ ...props, kind: 'image', extras: [sourceWord(props.m)] });
+  return shell({ ...props, kind: 'image' });
 }
 
 export const BODIES: Record<CardKind, (props: BodyProps) => { picture: ReactNode; body: ReactNode }> = {

@@ -30,7 +30,8 @@ import { watchLinkForItem } from '../../lib/web/bridges';
 import { canWatch } from '../WebBridgeKeys';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
-import { embedReferrer, EMBED_SANDBOX, GRID_SLOTS, KIND_LABELS, DensityDrawn, KindShapes, readingKeyLabel, rowTitleId, type FeedWhy } from './card-parts';
+import { ageWords } from '../../lib/web/media-age';
+import { embedReferrer, EMBED_SANDBOX, GRID_SLOTS, KIND_LABELS, KindShapes, readingKeyLabel, rowTitleId, type FeedWhy } from './card-parts';
 
 /** Where the bar's globe sends a listener back to, for a track started here: the archive (WEB until 2026-11-03). */
 const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
@@ -143,9 +144,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const view = layoutView(shown);
   /** COMPACT shows the title and the main keys only. */
   const full = view !== 'compact';
-  /** RICH and MAXIMAL add the description and tags to a GRID card. */
-  const density = useContext(DensityDrawn);
-  const rich = view === 'grid' && (density === 'rich' || density === 'maximal');
+  const age = ageWords(item.publishedAt);
   // An Archive item with two or more videos is a series (SPEC-stream-series.md): marked here, ticked in a room's queue.
   const seriesCount = useSeriesCount(item);
   const archiveSubtitles = useArchiveRowSubtitles(item);
@@ -292,6 +291,6 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
     item, found, feedWhy, view, shown, full, floats, playId, playing, thumb, addresses, link, embed, licence, readable, bookPage, source, date,
     kind, reading, outletKey, from, seriesCount, archiveSubtitles, opened, playHalf, queueHalf, thumbPlay, keyHoldsArrow, arrowInKey,
     moreOpen, setMoreOpen, moreId, detailsOpen, setDetailsOpen, infoKey, closeDetails, slot, playlistThing, alsoOpen, setAlsoOpen, alsoId,
-    hiddenShort, barItem, kindShapes, rich, barDrag, roomSource,
+    hiddenShort, barItem, kindShapes, age, barDrag, roomSource,
   };
 }

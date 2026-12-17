@@ -6,6 +6,9 @@ import MediaKindMark, { MARKS, type MediaMarkKind, type MediaMarkSize } from '..
 /** What the placeholder frame is saying: the source gave no picture, it is on its way, it broke, or it is too small to fill the box. */
 export type MediaFrameState = 'missing' | 'loading' | 'failed' | 'small';
 
+/** `auto`: a picture this far from 16:9 (square art, a tall cover) stands whole on a plain dark matte, never cropped and never blurred (Luke, 2026-12-17). */
+const WIDE_ENOUGH = 0.12;
+
 /** Narrower than this, a picture blown up to a card's width is only blocks: it stands at its own size on the frame's pattern. */
 const SMALLEST_FILLED = 120;
 
@@ -57,7 +60,7 @@ type MediaThumbProps = {
   kind: MediaMarkKind;
   size?: MediaMarkSize;
   /** `contain` shows a picture whole (an image result in its own shape); `cover` fills the box. */
-  fit?: 'cover' | 'contain';
+  fit?: 'cover' | 'contain' | 'auto';
   /** More `data-` names on the picture, for the checks that read them. */
   data?: Record<`data-${string}`, string>;
 };
@@ -74,8 +77,12 @@ export default function MediaThumb(props: MediaThumbProps) {
 
 function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps) {
   const [arrived, setArrived] = useState<'waiting' | 'shown' | 'small' | 'failed'>('waiting');
+  const [odd, setOdd] = useState(false);
   const settle = useCallback(
-    (img: HTMLImageElement) => setArrived(size === 'card' && img.naturalWidth > 0 && img.naturalWidth < SMALLEST_FILLED ? 'small' : 'shown'),
+    (img: HTMLImageElement) => {
+      setArrived(size === 'card' && img.naturalWidth > 0 && img.naturalWidth < SMALLEST_FILLED ? 'small' : 'shown');
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) setOdd(Math.abs(img.naturalWidth / img.naturalHeight / (16 / 9) - 1) > WIDE_ENOUGH);
+    },
     [size],
   );
   // A picture the browser already had can be there (or broken) before React listens: ask it once, as it is mounted.
@@ -89,8 +96,9 @@ function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps
   );
 
   const state: MediaFrameState | null = !src ? 'missing' : arrived === 'failed' ? 'failed' : arrived === 'waiting' ? 'loading' : arrived === 'small' ? 'small' : null;
+  const whole = fit === 'contain' || (fit === 'auto' && odd);
   return (
-    <span className="media-thumb">
+    <span className={`media-thumb ${whole && arrived === 'shown' ? 'bg-ink-plate' : ''}`} data-thumb-whole={whole && arrived === 'shown' ? '' : undefined}>
       {state === null ? null : <MediaFrame kind={kind} size={size} state={state} />}
       {src && arrived !== 'failed' ? (
         // A hotlinked third-party thumbnail: a plain <img> sends no referrer and costs no image optimisation, where
@@ -107,7 +115,7 @@ function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps
           referrerPolicy="no-referrer"
           onLoad={(event) => settle(event.currentTarget)}
           onError={() => setArrived('failed')}
-          className={`relative block h-full w-full ${arrived === 'small' ? 'object-scale-down' : fit === 'contain' ? 'object-contain' : 'object-cover'}`}
+          className={`relative block h-full w-full ${arrived === 'small' ? 'object-scale-down' : whole ? 'object-contain' : 'object-cover'}`}
           {...data}
         />
       ) : null}

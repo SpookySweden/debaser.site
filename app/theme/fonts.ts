@@ -22,7 +22,7 @@
  * For a face of your own, `next/font/local` loads a file: `localFont({ src: './my-face.woff2',
  * variable: '--face-pixel' })`.
  */
-import { IBM_Plex_Mono as PixelFace, Pixelify_Sans as SpeechFace } from 'next/font/google';
+import { IBM_Plex_Mono as PixelFace, IBM_Plex_Sans as ReadingFace, Pixelify_Sans as SpeechFace } from 'next/font/google';
 import localFont from 'next/font/local';
 
 const pixel = PixelFace({
@@ -62,5 +62,17 @@ const speech = SpeechFace({
   preload: false,
 });
 
+/**
+ * MEDIA's clean face for titles and channel names (Luke, 2026-12-17; SIL Open Font Licence): IBM Plex Sans, the sister of the site's
+ * IBM Plex Mono. Worn through `--font-media-text` (tokens.css), so a theme can point that at another face (EDITORIAL its serif).
+ * A family of its own, so `font-bold` elsewhere stays inert. Weights 400 and 600.
+ */
+const reading = ReadingFace({
+  variable: '--face-reading',
+  subsets: ['latin'],
+  weight: ['400', '600'],
+  display: 'swap',
+});
+
 /** Every loaded face's variable, as the class list `<html>` wears. */
-export const FACE_VARIABLES = [pixel.variable, strong.variable, speech.variable].join(' ');
+export const FACE_VARIABLES = [pixel.variable, strong.variable, reading.variable, speech.variable].join(' ');

@@ -1,6 +1,5 @@
-import { useContext } from 'react';
 import { layoutView, viewListClass, type MediaView } from '../../lib/web/media-view';
-import { DensityDrawn, GRID_SLOTS, ROW_LAYOUT, thumbBox, TITLE_CLASS } from './card-parts';
+import { GRID_SLOTS, ROW_LAYOUT, thumbBox, TITLE_CLASS } from './card-parts';
 import { MediaFrame } from './MediaThumb';
 
 const CARDS = 12;
@@ -14,7 +13,6 @@ export default function LoadingCards({ view: shown }: { view: MediaView }) {
   const view = layoutView(shown);
   const full = view !== 'compact';
   const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
-  const density = useContext(DensityDrawn);
   return (
     <ul aria-hidden="true" className={viewListClass(shown)} data-media-loading-cards>
       {Array.from({ length: CARDS }, (_, index) => (
@@ -23,7 +21,7 @@ export default function LoadingCards({ view: shown }: { view: MediaView }) {
             <span className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
               <MediaFrame kind="other" size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} state="loading" />
             </span>
-            {/* The title's two lines, the creator's, the facts' and the keys' row, kept empty. */}
+            {/* The title's two lines and the words line, kept empty. */}
             <p className={`${TITLE_CLASS[view]} ${slot.title}`} data-card-title>
               &nbsp;
               {full ? (
@@ -36,14 +34,6 @@ export default function LoadingCards({ view: shown }: { view: MediaView }) {
             {view === 'grid' ? (
               <>
                 <p className={`text-label ${slot.creator}`} data-card-creator>&nbsp;</p>
-                <p className={`text-label ${slot.facts}`} data-row-facts>&nbsp;</p>
-                {density === 'rich' || density === 'maximal' ? (
-                  <div className={slot.rich}>
-                    <p className="media-card-description text-label">&nbsp;</p>
-                    <p className="text-label">&nbsp;</p>
-                  </div>
-                ) : null}
-                <div className={slot.keys} data-row-keys />
               </>
             ) : null}
           </div>
