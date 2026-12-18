@@ -594,7 +594,7 @@ export function routeOf(chart: Chart, from: number, to: number): Route | null {
   };
   // M4d repair 2 (R12): of two routes of equal time (within a nano-second) the one with fewer stops, then the one through the sun of the lower
   // list place: a route between two suns then does not depend on which other suns exist (the dial's extras), nor on the heap's order.
-  const stops = new Int32Array(n);
+  const hops = new Int32Array(n);
   best[from] = 0;
   push(0, from);
   while (heapT.length > 0) {
@@ -610,13 +610,13 @@ export function routeOf(chart: Chart, from: number, to: number): Route | null {
       if (t < best[c] - TIE) {
         best[c] = t;
         via[c] = line;
-        stops[c] = stops[s] + 1;
+        hops[c] = hops[s] + 1;
         push(t, c);
       } else if (t <= best[c] + TIE) {
         const through = chart.a[via[c]] === c ? chart.b[via[c]] : chart.a[via[c]];
-        if (stops[s] + 1 < stops[c] || (stops[s] + 1 === stops[c] && s < through)) {
+        if (hops[s] + 1 < hops[c] || (hops[s] + 1 === hops[c] && s < through)) {
           via[c] = line;
-          stops[c] = stops[s] + 1;
+          hops[c] = hops[s] + 1;
         }
       }
     }
