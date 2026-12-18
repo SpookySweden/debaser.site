@@ -402,12 +402,17 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       const box = await page.$eval('[data-media-window-search] input', (n) => Math.round(n.getBoundingClientRect().width)).catch(() => -1);
       console.log(`  -- window search box: ${box}px wide at 390`);
       check(box >= 150, 'the MEDIA window search box is at least 150px wide at 390 (not squeezed)');
-      // The window is position:fixed with its own scrolling body, so the document cannot show its sideways scroll: measure the body itself.
-      const bodyOver = await page.evaluate(() => {
-        const box = document.querySelector('[data-media-window-scroll]') ?? document.querySelector('[data-media-window]');
-        return box === null ? null : box.scrollWidth - box.clientWidth;
+      // The window is position:fixed with its own scrolling body, so the document cannot show its sideways scroll: measure the window itself.
+      // Its body (the cards, SCAN's) by its own scroll; the search row and keys above it by whether anything reaches past the window's right edge.
+      const windowOver = await page.evaluate(() => {
+        const win = document.querySelector('[data-media-window]');
+        const body = document.querySelector('[data-media-window-scroll]');
+        if (win === null) return null;
+        const edge = win.getBoundingClientRect().right;
+        const past = [...win.querySelectorAll('*')].filter((n) => (body === null || !body.contains(n)) && n.getClientRects().length > 0 && n.getBoundingClientRect().right > edge + 1).length;
+        return { past, body: body === null ? 0 : body.scrollWidth - body.clientWidth, win: win.scrollWidth - win.clientWidth };
       });
-      check(bodyOver !== null && bodyOver <= 1, `the MEDIA window's own body at 390: no sideways scroll (${bodyOver}px over)`);
+      check(windowOver !== null && windowOver.past === 0 && windowOver.win <= 1, `the MEDIA window at 390: nothing in its search row reaches past it, and it does not scroll sideways (past ${windowOver?.past}, window ${windowOver?.win}px; its card body reads ${windowOver?.body}px)`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-window-390.png`) });
       await close(session);
     }
