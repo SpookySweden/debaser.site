@@ -54,7 +54,9 @@ if (process.env.MOONS_CHILD !== '1') {
 
 // ---- The child ----
 const ts = require('typescript');
-const MAIN = path.join(ROOT, 'Temp', 'true-bodies', 'main-lib-moons');
+// (One folder a process: see check-omega-true-sun.cjs.)
+const MAIN = path.join(ROOT, 'Temp', 'true-bodies', `main-lib-moons-${process.pid}`);
+process.on('exit', () => { try { fs.rmSync(MAIN, { recursive: true, force: true }); } catch { /* left for the next run */ } });
 fs.rmSync(MAIN, { recursive: true, force: true });
 fs.mkdirSync(MAIN, { recursive: true });
 execFileSync('git', ['-C', ROOT, 'archive', 'origin/main', 'app/lib', '-o', path.join(MAIN, 'lib.tar')]);

@@ -73,7 +73,9 @@ if (process.env.SUN_CHILD !== '1') {
 // ---- The child ----
 const ts = require('typescript');
 // The baseline: origin/main's own app/lib, taken out of git (what the sky is today).
-const MAIN = path.join(ROOT, 'Temp', 'true-bodies', 'main-lib');
+// (One folder a process: two runs of this check at once, or a plant's child beside another run, must not take each other's baseline away.)
+const MAIN = path.join(ROOT, 'Temp', 'true-bodies', `main-lib-${process.pid}`);
+process.on('exit', () => { try { fs.rmSync(MAIN, { recursive: true, force: true }); } catch { /* a busy folder is left for the next run */ } });
 fs.rmSync(MAIN, { recursive: true, force: true });
 fs.mkdirSync(MAIN, { recursive: true });
 execFileSync('git', ['-C', ROOT, 'archive', 'origin/main', 'app/lib', '-o', path.join(MAIN, 'lib.tar')]);
