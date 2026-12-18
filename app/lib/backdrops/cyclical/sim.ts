@@ -2082,7 +2082,7 @@ function whereReadings(state: CyclicalState): Reading[] {
   const k = spreadOf(state);
   const halfW = aspect / (2 * base * cam.z * k);
   const halfH = 1 / (2 * base * cam.z * k);
-  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * UNIVERSE_LY * k, most: UNIVERSE_LY, quiet: true });
+  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * UNIVERSE_LY * k, most: UNIVERSE_LY * k, quiet: true });
   out.push({ id: 'home-in-view', label: 'HOME IN VIEW', value: Math.abs(dx) <= halfW && Math.abs(dy) <= halfH ? 1 : 0, most: 1, quiet: true });
   return out;
 }
