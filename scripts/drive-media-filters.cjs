@@ -207,6 +207,21 @@ const openFilters = async (page) => {
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-390.png`), fullPage: false });
       await close(session);
     }
+    // 6. R1206-15: the MEDIA window's search box at 390 keeps a usable width (it wraps to its own line, never squeezed)
+    {
+      const session = await open({ size: [390, 844], reducedMotion: true });
+      const { page } = session;
+      await page.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
+      await visit(page, `${BASE}/forum?mediawin=1`, 4000);
+      await page.waitForSelector('[data-media-window-search]', { timeout: 30000 }).catch(() => {});
+      const box = await page.$eval('[data-media-window-search] input', (n) => Math.round(n.getBoundingClientRect().width)).catch(() => -1);
+      console.log(`  -- window search box: ${box}px wide at 390`);
+      check(box >= 150, 'the MEDIA window search box is at least 150px wide at 390 (not squeezed)');
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(over <= 1, `the MEDIA window at 390: no sideways scroll (${over}px over)`);
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-window-390.png`) });
+      await close(session);
+    }
   }
   console.log(failed === 0 ? 'all held' : `${failed} FAILED`);
   process.exit(failed === 0 ? 0 : 1);
