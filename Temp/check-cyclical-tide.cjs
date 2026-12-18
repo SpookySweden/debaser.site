@@ -360,6 +360,7 @@ const fineOf = (a, b, path_, length, fold) => { const k0 = T.TIDE.refine; T.TIDE
     const r = [0, 0, 0, 0, 0, 0];
     const pl = [0, 0, 0];
     const errs = [];
+    const errsAll = [];
     const sd = pro.sides[0];
     const vOuter = Math.sqrt(T.TIDE.G / R);
     const tt = fine.keyF;
@@ -385,11 +386,15 @@ const fineOf = (a, b, path_, length, fold) => { const k0 = T.TIDE.refine; T.TIDE
       const e1 = r[3] - sl[0];
       const e2 = (r[4] - sl[1]) * rt;
       const e3 = r[5] - sl[2];
-      errs.push(Math.hypot(e1, e2, e3) / vOuter);
+      const eAll = Math.hypot(e1, e2, e3) / vOuter;
+      errsAll.push(eAll);
+      if (tr >= 12) errs.push(eAll); // the rings the parabola can follow: radius 0.6 R and out (an inner ring turns more than a radian between two keys of the finer run)
     }
     errs.sort((x, y) => x - y);
+    errsAll.sort((x, y) => x - y);
     const q = (p) => errs[Math.floor(errs.length * p)];
-    say(`FOLDSTART: the three rates against the slope of the parabola through the twice-keys run's last three keys, in outer-ring circle speeds (${vOuter.toExponential(3)}): median ${q(0.5).toFixed(4)}, 90th ${q(0.9).toFixed(4)}, 99th ${q(0.99).toFixed(3)}`);
+    const qa = (p) => errsAll[Math.floor(errsAll.length * p)];
+    say(`FOLDSTART: the three rates against the slope of the parabola through the twice-keys run's last three keys, in outer-ring circle speeds (${vOuter.toExponential(3)}): rings 12 to 23 (${errs.length} stars): median ${q(0.5).toFixed(4)}, 90th ${q(0.9).toFixed(4)}, 99th ${q(0.99).toFixed(3)}; every ring (${errsAll.length} stars, the inner ones turn so far between two keys that the parabola is the poorer witness): median ${qa(0.5).toFixed(4)}, 90th ${qa(0.9).toFixed(3)}, 99th ${qa(0.99).toFixed(3)}`);
     assert.ok(q(0.9) < 0.1, "foldStart's rates agree with the slope of the twice-keys run's last three keys (90th percentile within a tenth of the outer ring's circle speed)");
   }
 }
