@@ -1,6 +1,7 @@
 /**
  * The context system (Luke, 2026-11-27): what every session loads stays short, moved rules stay where sessions will
- * find them, the index stays current, and the context hook warns once before the automatic compaction at 300k.
+ * find them, the index stays current, and the context hook warns once before the automatic compaction (300k then; 1M
+ * since 2026-12-18), also for a session still running on its old window.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -53,14 +54,17 @@ assert.match(out, /SPEC-seeing-machine\.md/, 'the digest finds the SPEC for its 
 
 // 4. The compaction line and the hooks are wired.
 const settings = JSON.parse(read('.claude/settings.json'));
-assert.equal(settings.autoCompactWindow, 300000, 'sessions compact at 300k tokens (Luke, 2026-11-27)');
+assert.equal(settings.autoCompactWindow, 1000000, 'sessions compact near 1M tokens (Luke, 2026-12-18: "set the autocompact to 1m tokens now")');
+assert.equal(settings.idleCompaction, false, 'and not while they sit idle (2026-12-18)');
 const commands = JSON.stringify(settings.hooks);
 for (const mode of ['context.cjs\\" stop', 'context.cjs\\" precompact', 'context.cjs\\" start']) {
   assert.ok(commands.includes(mode), `the hook runs: ${mode}`);
 }
 assert.ok(commands.includes('guard.cjs') && commands.includes('agent-limit.cjs'), 'the older hooks stay');
 
-// 5. The hook warns once past 250k, stays quiet after, re-arms after a compaction, and never loops.
+// 5. The hook warns once near 867k (100k before the compaction, which Claude Code makes about 33k under the window),
+// stays quiet after, re-arms after a compaction, warns a session still on its old window before that one's own
+// compaction, and never loops.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctx-check-'));
 const transcript = path.join(dir, 't.jsonl');
 const usageLine = (size) => JSON.stringify({ type: 'assistant', isSidechain: false,
@@ -72,13 +76,26 @@ const runStop = (size, extra = {}) => {
     input: JSON.stringify({ session_id: session, transcript_path: transcript, ...extra }), encoding: 'utf8' });
 };
 assert.equal(runStop(120000), '', 'quiet at 120k');
-const warned = JSON.parse(runStop(262000));
-assert.equal(warned.decision, 'block', 'sent back once past 250k');
-assert.match(warned.reason, /about 262k tokens/, 'says the size');
-assert.equal(runStop(270000), '', 'only once');
+assert.equal(runStop(866000), '', 'quiet at 866k');
+const warned = JSON.parse(runStop(870000));
+assert.equal(warned.decision, 'block', 'sent back once past 867k');
+assert.match(warned.reason, /about 870k tokens/, 'says the size');
+assert.match(warned.reason, /compacted automatically at about 967k/, 'says where the compaction comes');
+assert.equal(runStop(900000), '', 'only once');
 assert.equal(runStop(90000), '', 'quiet after the compaction');
-assert.equal(JSON.parse(runStop(255000)).decision, 'block', 're-armed for the next time');
-assert.equal(runStop(400000, { stop_hook_active: true }), '', 'never while already sent back');
+assert.equal(JSON.parse(runStop(880000)).decision, 'block', 're-armed for the next time');
+assert.equal(runStop(990000, { stop_hook_active: true }), '', 'never while already sent back');
+// A session started before the window was raised keeps its old one: its last automatic compaction came at 268k.
+const at = (ms) => new Date(Date.parse('2026-12-18T05:00:00Z') + ms).toISOString();
+const reply = (size, ms) => JSON.stringify({ type: 'assistant', isSidechain: false, timestamp: at(ms), message: { role: 'assistant',
+  model: 'claude-opus-5-5', usage: { input_tokens: 2, cache_read_input_tokens: size - 2, cache_creation_input_tokens: 0 } } });
+const boundary = JSON.stringify({ type: 'system', subtype: 'compact_boundary', uuid: 'c1', timestamp: at(30000),
+  compactMetadata: { trigger: 'auto', preTokens: 268000 } });
+fs.writeFileSync(transcript, [reply(266000, 0), boundary, '{"type":"user"}', reply(230000, 60000)].join('\n') + '\n');
+const old = JSON.parse(execFileSync(process.execPath, ['.claude/hooks/context.cjs', 'stop'], {
+  input: JSON.stringify({ session_id: session + '-old', transcript_path: transcript }), encoding: 'utf8' }));
+assert.equal(old.decision, 'block', 'a session still on its old window is warned before its own compaction');
+assert.match(old.reason, /compacted automatically at about 268k/, 'and told where that comes');
 const start = JSON.parse(execFileSync(process.execPath, ['.claude/hooks/context.cjs', 'start'], { input: '{"source":"compact"}', encoding: 'utf8' }));
 assert.match(start.hookSpecificOutput.additionalContext, /docs\/STATE\.md/, 'after a compaction it says to re-read the notes');
 fs.rmSync(dir, { recursive: true, force: true });
