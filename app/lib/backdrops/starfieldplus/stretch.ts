@@ -46,6 +46,8 @@ export const STARS_TRUE = 211;
 export function gearStars(on: boolean): void {
   RATIOS.STARS = on ? STARS_TRUE : 1;
 }
+/** G1 is on (2026-12-18): OMEGA draws the stars at their true distances; plain STARFIELDPLUS never reads it (starsOf). */
+gearStars(true);
 
 /** Smooth in `t` from 0 to 1, flat at both ends (no step, no kink where it meets the flat part). */
 function ease(t: number): number {

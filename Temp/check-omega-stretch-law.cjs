@@ -77,9 +77,12 @@ const seeds = [1998, 7, 424242, 13];
 const universes = seeds.map((s) => U.makeUniverse(s).slice(0, 80));
 const times = [0, 0.37, 12.5, 311.9, 5000, 123456.789];
 
-claim('RATIOS starts at STARS 1, SUN 1, MOONS 1', () => {
-  assert.deepEqual({ ...RATIOS }, { STARS: 1, SUN: 1, MOONS: 1 });
+claim('RATIOS as shipped: STARS at its true 211 (G1 on, 2026-12-18), SUN 1, MOONS 1', () => {
+  assert.deepEqual({ ...RATIOS }, { STARS: ST.STARS_TRUE, SUN: 1, MOONS: 1 });
+  assert.equal(ST.STARS_TRUE, 211);
 });
+// (The law below is G0's, at ratio 1: the gear off for the rest of this check.)
+ST.gearStars(false);
 
 claim('at ratio 1, seen is the identity === on every planet and moon of four seeded universes', () => {
   const out = { x: 0, y: 0, z: 0 };
