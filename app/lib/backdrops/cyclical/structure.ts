@@ -137,7 +137,7 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   // GALAXY MEANING M4 hook-up: the chart, from the layout (the galaxy's own suns, the sun on each seat, which are charted) and the
   // skeleton (its seats, every link of it as a run of two seats (M4b: a giant has links only), the uncharted part). About 2 ms for a spiral: a piece of its own.
   const chart = chartOf(
-    { kind: spec.kind, systems: lay.systems.slice(0, lay.core), holes: lay.holes, seats: lay.seats, charted: lay.charted.subarray(0, lay.core) },
+    { kind: spec.kind, systems: lay.systems, holes: lay.holes, seats: lay.seats, charted: lay.charted, core: lay.core },
     { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt },
   );
   yield;

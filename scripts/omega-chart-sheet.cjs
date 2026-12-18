@@ -81,12 +81,22 @@ const TRACES = [900, 1000, 1100, 1200, 1400];
 
 // ---- build every galaxy, and the sweep ----
 const tierCount = (chart, tier) => { let n = 0; for (let i = 0; i < chart.tier.length; i += 1) if (chart.tier[i] === tier) n += 1; return n; };
+// M4c: `full` is the call structure.ts makes (every laid sun, every charted mark, `core`); `lay` is the galaxy's own suns only (what every map,
+// count and sweep below reads, so the picture at the dial's default is unchanged). `coreView` cuts a chart with twigs down to its own suns.
 const adapter = (g, built, skeleton) => {
   const count = g.home ? built.systems.length : Math.min(built.systems.length, LY.COUNTS[g.kind]);
   const systems = built.systems.slice(0, count);
   const seats = SE.seatPlaces(skeleton, count);
-  const charted = Uint8Array.from(systems, (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0));
-  return [{ kind: g.kind, systems, holes: built.holes, seats, charted }, { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt }, charted];
+  const chartedAll = Uint8Array.from(built.systems, (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0));
+  const charted = chartedAll.slice(0, count);
+  const full = { kind: g.kind, systems: built.systems, holes: built.holes, seats, charted: chartedAll, core: count };
+  return [{ kind: g.kind, systems, holes: built.holes, seats, charted }, { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt }, charted, full];
+};
+const coreView = (c) => {
+  let m = 0;
+  while (m < c.count && c.a[m] < c.core && c.b[m] < c.core) m += 1;
+  for (let i = m; i < c.count; i += 1) if (c.a[i] < c.core && c.b[i] < c.core) throw new Error('a line of the galaxy\'s own suns comes after a twig');
+  return { ...c, count: m, a: c.a.subarray(0, m), b: c.b.subarray(0, m), kind: c.kind.subarray(0, m), length: c.length.subarray(0, m), tier: c.tier.subarray(0, c.core) };
 };
 const rows = GALAXIES.map((g) => {
   const spec = g.spec || { kind: g.kind, heart: null };
@@ -95,7 +105,7 @@ const rows = GALAXIES.map((g) => {
   const buildMs = performance.now() - t0;
   const heartR = g.home ? spec.heart.r : g.kind === 'dwarf' ? 0 : LY.heartRadius(g.kind, g.seed);
   const skeleton = SK.skeletonOf(g.kind, g.seed, LY.RADIUS[g.kind], heartR);
-  const [lay, sk, charted] = adapter(g, built, skeleton);
+  const [lay, sk, charted, full] = adapter(g, built, skeleton);
   const sweep = TRACES.map((trace) => {
     const keep = CH.LANES.trace;
     CH.LANES.trace = trace;
@@ -103,8 +113,11 @@ const rows = GALAXIES.map((g) => {
     CH.LANES.trace = keep;
     return { trace, remote: tierCount(c, CH.TIER.remote), outlier: tierCount(c, CH.TIER.outlier), traces: Array.from(c.kind).filter((k) => k === CH.LINE.trace).length };
   });
-  const own = built.structure.chart;
-  const same = sweep[0].remote === tierCount(own, CH.TIER.remote) && own.count === CH.chartOf(lay, sk).count;
+  const own = coreView(built.structure.chart);
+  const stageOne = CH.chartOf(lay, sk);
+  // the chart built in the galaxy equals the one this adapter's `full` call makes, and its first lines are stage one's
+  const ref = CH.chartOf(full, sk);
+  const same = sweep[0].remote === tierCount(own, CH.TIER.remote) && own.count === stageOne.count && ref.count === built.structure.chart.count && ref.a.every((v, i) => v === built.structure.chart.a[i]);
   return { g, built, skeleton, lay, sk, charted, chart: own, sweep, same, buildMs, heartR };
 });
 

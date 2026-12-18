@@ -2,6 +2,10 @@
  * GALAXY MEANING M4's hook-up (structure.ts buildSteps makes THE CHART from the layout and the skeleton). Run: node
  * Temp/check-omega-chart-hookup.cjs after
  *   npx tsc app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/chart.ts app/lib/backdrops/cyclical/skeleton.ts --outDir Temp/chart-hookup-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+
+ * M4c THE TWIGS (R10; extras = the dial's extra suns, built in every galaxy whatever the dial): the chart covers every laid sun with `core` its own; proofs 1 to 7 of R10 are the claims
+ * numbered 1 to 4 and 6 above (first lines and own tiers as the chart on its own suns alone; one twig a later sun; no HUB, ANCHOR or line off the charted side; routeOf
+ * unchanged; giants and HOME as built on their own suns), (b) the crossing share, and the printed extras counts and time.
  * (CHART_HOOKUP_OUT names a planted compile: Temp/cyclical/mutate-chart-hookup.cjs). Held on real galaxies built the way the
  * cosmos builds them (10 spirals, 5 giants, 5 dwarfs, and HOME; each built twice), judged with GRAND ARMS' gate answers (a) to (d)
  * (2026-12-12; the card of 2026-12-18):
@@ -51,7 +55,7 @@ const crosses = (p, q, r, s) => {
   return side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0;
 };
 
-const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [] };
+const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [], extras: [] };
 const first = {};
 const note = (what, where) => {
   first[what] ??= where;
@@ -77,6 +81,100 @@ for (const [kind, seed, own] of jobs) {
   const n = chart.tier.length;
   if (n > sys.length) note('2: its lines name suns of the galaxy', at);
   const charted = (k) => skeleton.roughAt(sys[k].x, sys[k].y, sys[k].z) < 0.5;
+  // M4c: the galaxy's own suns (`core`), and the chart built on them alone, its input made as the sheet's `adapter` makes it.
+  const core = chart.core;
+  const skIn = { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt };
+  const ownIn = { kind, systems: sys.slice(0, core), holes: built.holes, seats: places, charted: Uint8Array.from(sys.slice(0, core), (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0)) };
+  const ref = C.chartOf(ownIn, skIn);
+  const fullIn = { ...ownIn, systems: sys, charted: Uint8Array.from(sys, (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0)), core };
+  const t0 = performance.now();
+  const refull = C.chartOf(fullIn, skIn);
+  facts.ms.push(performance.now() - t0);
+  const wantCore = spec.home === true ? sys.length : Math.min(sys.length, LY.COUNTS[kind]);
+  const sameLine = (x, y, i) => x.a[i] === y.a[i] && x.b[i] === y.b[i] && x.kind[i] === y.kind[i];
+  // 6. (giants and HOME) `core` is every sun, and the chart is the one built on its own suns alone.
+  if (core !== wantCore) note('6: core is the galaxy\'s own suns', `${at} (core ${core}, own ${wantCore})`);
+  if (kind === 'giant' || spec.home === true) {
+    if (core !== sys.length || chart.count !== ref.count || chart.tier.length !== ref.tier.length || !Array.from({ length: ref.count }, (_, i) => sameLine(chart, ref, i)).every(Boolean) || chart.tier.some((t, i) => t !== ref.tier[i])) note('6: giants and HOME: the chart is the one built on its own suns alone', at);
+  }
+  // 1. With the extras laid, the chart's first lines and the tiers of the galaxy's own suns are the chart built on its own suns alone.
+  if (chart.count < ref.count || !Array.from({ length: ref.count }, (_, i) => sameLine(chart, ref, i)).every(Boolean) || chart.anchors.join() !== ref.anchors.join() || chart.hidden.join() !== ref.hidden.join()) note('1: the first lines are the chart built on its own suns alone', at);
+  if (Array.from({ length: core }, (_, k) => chart.tier[k] !== ref.tier[k]).some(Boolean)) note('1: the tiers of the galaxy\'s own suns are the chart built on its own suns alone', at);
+  if (refull.count !== chart.count || !Array.from({ length: chart.count }, (_, i) => sameLine(chart, refull, i)).every(Boolean)) note('1: the chart built in the galaxy is the one chartOf makes of the same input', at);
+  // 2. Every extra sun has at most one line to an earlier sun (its twig); every line touching an extra is the twig of the later of its two ends.
+  const twigs = [];
+  for (let k = core; k < n; k += 1) {
+    let toEarlier = 0;
+    for (let j = chart.first[k]; j < chart.first[k + 1]; j += 1) {
+      const line = chart.link[j];
+      const other = chart.a[line] === k ? chart.b[line] : chart.a[line];
+      if (other < k) toEarlier += 1;
+    }
+    if (toEarlier > 1) note('2: an extra sun has at most one line to an earlier sun', `${at} sun ${k} (${toEarlier})`);
+  }
+  for (let i = 0; i < chart.count; i += 1) {
+    const hi = Math.max(chart.a[i], chart.b[i]);
+    if (hi < core) {
+      if (i >= ref.count) note('2: no line of the galaxy\'s own suns comes after the twigs', `${at} line ${i}`);
+      continue;
+    }
+    if (i < ref.count) note('2: no stage-one line touches an extra', `${at} line ${i}`);
+    twigs.push(i);
+  }
+  // 3. No extra is a HUB or an ANCHOR; one inside the uncharted part has no line and the tier UNCHARTED.
+  for (let k = core; k < n; k += 1) {
+    const t = chart.tier[k];
+    if (t === TIER.hub || t === TIER.anchor) note('3: no extra sun is a HUB or an ANCHOR', `${at} sun ${k}`);
+    if (!charted(k) && (t !== TIER.uncharted || chart.first[k + 1] > chart.first[k])) note('3: an extra sun in the uncharted part has no line and the tier UNCHARTED', `${at} sun ${k}`);
+    if (charted(k) && t === TIER.uncharted) note('3: an extra sun on the charted side is not UNCHARTED', `${at} sun ${k}`);
+  }
+  // 2b. A twig lane goes to a sun that has a trunk or a lane before it (never REMOTE or trace-only), to one with fewer than 6 lines before it;
+  // no twig lane crosses any other line seen from above (spirals and dwarfs); no twig trace is over `trace` long; no twig lane over reach.
+  if (kind !== 'giant') {
+    const crossedTwig = [];
+    for (const i of twigs) {
+      if (chart.kind[i] !== LINE.lane) continue;
+      const [p, q] = [sys[chart.a[i]], sys[chart.b[i]]];
+      for (let j = 0; j < chart.count; j += 1) {
+        if (j === i || chart.a[j] === chart.a[i] || chart.a[j] === chart.b[i] || chart.b[j] === chart.a[i] || chart.b[j] === chart.b[i]) continue;
+        if (crosses(p, q, sys[chart.a[j]], sys[chart.b[j]])) crossedTwig.push(i);
+      }
+    }
+    if (crossedTwig.length > 0) note('2: a twig lane crosses no other line seen from above', `${at} (${crossedTwig.length})`);
+  }
+  for (const i of twigs) {
+    const target = Math.min(chart.a[i], chart.b[i]);
+    if (chart.kind[i] === LINE.trunk) note('2: a twig is a lane or a trace', `${at} line ${i}`);
+    let solidBefore = false;
+    let linesBefore = 0;
+    for (let j = chart.first[target]; j < chart.first[target + 1]; j += 1) {
+      const line = chart.link[j];
+      if (line < i) {
+        linesBefore += 1;
+        if (chart.kind[line] !== LINE.trace) solidBefore = true;
+      }
+    }
+    if (!solidBefore) note('2: a twig goes to a sun that has a trunk or a lane (never a REMOTE or trace-only sun)', `${at} line ${i}`);
+    if (chart.kind[i] === LINE.lane && linesBefore >= 6) note('2: a twig lane goes to a sun with fewer than 6 lines', `${at} line ${i} (${linesBefore})`);
+    if (chart.kind[i] === LINE.trace && chart.length[i] > LANES.trace + 1e-3) note('2: no twig trace over `trace` long', `${at} line ${i}`);
+  }
+  // 4. routeOf between the galaxy's own suns is the same with and without the extras (20 pairs a galaxy, from a fixed turn of numbers).
+  {
+    let seed4 = 12345 + core;
+    const draw = () => (seed4 = (seed4 * 1103515245 + 12345) % 2147483648) % core;
+    let different = 0;
+    for (let q = 0; q < 20; q += 1) {
+      const [u, v] = [draw(), draw()];
+      const [r1, r2] = [C.routeOf(ref, u, v), C.routeOf(chart, u, v)];
+      if ((r1 === null) !== (r2 === null) || (r1 !== null && (r1.stops.join() !== r2.stops.join() || r1.lines.join() !== r2.lines.join() || r1.seconds !== r2.seconds))) different += 1;
+    }
+    if (different > 0) note('4: routeOf between the galaxy\'s own suns is the same with and without the extras', `${at} (${different} of 20)`);
+  }
+  // 7. Printed: the extras by tier, and the twigs pushed past their nearest neighbour.
+  if (n > core) {
+    const by = [TIER.place, TIER.outlier, TIER.remote, TIER.uncharted].map((t) => Array.from(chart.tier).slice(core).filter((x) => x === t).length);
+    facts.extras.push([kind, n - core, ...by, chart.pushed.farther, chart.pushed.toTrace]);
+  }
 
   // 2. Lines name real suns, none touches an uncharted sun, no lane over reach.
   let worstRough = 0;
@@ -99,7 +197,7 @@ for (const [kind, seed, own] of jobs) {
   if (kind === 'dwarf') {
     facts.dwarfs += 1;
     let anyCharted = false;
-    for (let k = 0; k < n; k += 1) if (charted(k)) anyCharted = true;
+    for (let k = 0; k < core; k += 1) if (charted(k)) anyCharted = true;
     if (!anyCharted) {
       facts.dwarfBare += 1;
       if (chart.count !== 0 || chart.anchors.length !== 0) note('3: a dwarf with no charted sun has no line and no anchor', at);
@@ -152,7 +250,7 @@ for (const [kind, seed, own] of jobs) {
   facts.lanes.push([kind, chart.count]);
 
   // 5. (c) REMOTE in a dealt spiral (HOME's 320 suns are counted and printed, not judged against a 224-sun spiral's range).
-  if (kind === 'spiral') (own ? (facts.homeRemote = Array.from(chart.tier).filter((t) => t === TIER.remote).length) : facts.remote.push(Array.from(chart.tier).filter((t) => t === TIER.remote).length));
+  if (kind === 'spiral') (own ? (facts.homeRemote = Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.remote).length) : facts.remote.push(Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.remote).length));
 
   // 6. (M4b proof 1) Every trunk line joins the two seats of one skeleton edge (the sun on each seat is the layout's own place),
   // and every edge clear of the uncharted part is a trunk line. A giant's links are in `edges` only (its `trunks` is empty).
@@ -178,10 +276,10 @@ for (const [kind, seed, own] of jobs) {
   // 8. (M4b proof 2) A giant with two or more charted ball seats has at least one trunk line.
   if (kind === 'giant') {
     const balls = new Set(skeleton.seats.map((_, i) => places[i]).filter((k) => k >= 0 && k < n && charted(k)));
-    facts.giants.push(`${balls.size}b/${trunkLines.size}t/${Array.from(chart.tier).filter((t) => t === TIER.outlier).length}o`);
+    facts.giants.push(`${balls.size}b/${trunkLines.size}t/${Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.outlier).length}o`);
     let chartedSuns = 0;
-    for (let k = 0; k < n; k += 1) if (charted(k)) chartedSuns += 1;
-    facts.giantOut.push(Array.from(chart.tier).filter((t) => t === TIER.outlier).length / Math.max(1, chartedSuns));
+    for (let k = 0; k < core; k += 1) if (charted(k)) chartedSuns += 1;
+    facts.giantOut.push(Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.outlier).length / Math.max(1, chartedSuns));
     facts.giantTraces.push(Array.from(chart.kind).filter((q) => q === LINE.trace).length);
     facts.giantPerSun.push((2 * chart.count) / Math.max(1, chartedSuns));
     if (balls.size >= 2 && trunkLines.size === 0) note('8: a giant with two or more charted ball seats has a trunk line', at);
@@ -189,10 +287,10 @@ for (const [kind, seed, own] of jobs) {
   // 9. (R2 proof 5) REMOTE and OUTLIER together are at most 14% of a dealt spiral's charted suns (HOME printed, not judged).
   if (kind === 'spiral' && !own) {
     let chartedSuns = 0;
-    for (let k = 0; k < n; k += 1) if (charted(k)) chartedSuns += 1;
-    const off = Array.from(chart.tier).filter((t) => t === TIER.remote || t === TIER.outlier).length;
+    for (let k = 0; k < core; k += 1) if (charted(k)) chartedSuns += 1;
+    const off = Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.remote || t === TIER.outlier).length;
     facts.offShare.push(off / Math.max(1, chartedSuns));
-    facts.hubs.push(Array.from(chart.tier).filter((t) => t === TIER.hub).length);
+    facts.hubs.push(Array.from(chart.tier).slice(0, core).filter((t) => t === TIER.hub).length);
   }
   if (wantAnchors.join() !== chart.anchors.join()) note('7: its anchors are the charted suns on the skeleton\'s anchor seats', `${at} (wanted ${wantAnchors.join('/')}, has ${chart.anchors.join('/')})`);
   for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] === LINE.trunk && !pairs.has(Math.min(chart.a[i], chart.b[i]) + ',' + Math.max(chart.a[i], chart.b[i]))) note('6: every trunk line joins the two seats of one skeleton edge', at);
@@ -210,6 +308,23 @@ for (const what of [
   '4: an OUTLIER is trace-only or cut off from every anchor',
   '4: a REMOTE sun has no line',
   '8: a giant with two or more charted ball seats has a trunk line',
+  '6: core is the galaxy\'s own suns',
+  '6: giants and HOME: the chart is the one built on its own suns alone',
+  '1: the first lines are the chart built on its own suns alone',
+  '1: the tiers of the galaxy\'s own suns are the chart built on its own suns alone',
+  '1: the chart built in the galaxy is the one chartOf makes of the same input',
+  '2: an extra sun has at most one line to an earlier sun',
+  '2: no line of the galaxy\'s own suns comes after the twigs',
+  '2: no stage-one line touches an extra',
+  '2: a twig is a lane or a trace',
+  '2: a twig goes to a sun that has a trunk or a lane (never a REMOTE or trace-only sun)',
+  '2: a twig lane goes to a sun with fewer than 6 lines',
+  '2: a twig lane crosses no other line seen from above',
+  '2: no twig trace over `trace` long',
+  '3: no extra sun is a HUB or an ANCHOR',
+  '3: an extra sun in the uncharted part has no line and the tier UNCHARTED',
+  '3: an extra sun on the charted side is not UNCHARTED',
+  '4: routeOf between the galaxy\'s own suns is the same with and without the extras',
   '6: the uncharted part is under 0.5 along every line',
   '6: every trunk line joins the two seats of one skeleton edge',
   '6: every clear trunk pair is a trunk line',
@@ -226,6 +341,14 @@ const mean = (xs) => xs.reduce((p, q) => p + q, 0) / Math.max(1, xs.length);
 ok(mean(facts.giantOut) <= 0.15 && mean(facts.giantTraces) <= 40 && mean(facts.giantPerSun) <= 3.6, `(d) giants, mean of ${facts.giantOut.length}: OUTLIER at most 15% (${(100 * mean(facts.giantOut)).toFixed(1)}%), at most 40 traces (${mean(facts.giantTraces).toFixed(1)}), at most 3.6 lines a sun (${mean(facts.giantPerSun).toFixed(2)})`);
 console.log(`  giants (charted ball seats / trunk lines / OUTLIERs): ${facts.giants.join(' ')}; HUBs a dealt spiral: ${facts.hubs.join(' ')}`);
 console.log(`  REMOTE a spiral: ${facts.remote.join(' ')} (HOME, 320 suns: ${facts.homeRemote}); dwarfs wholly uncharted ${facts.dwarfBare} of ${facts.dwarfs}; lines ${facts.lanes.map(([k, v]) => `${k[0]}${v}`).join(' ')}`);
+{
+  const sp = facts.extras.filter(([k]) => k === 'spiral');
+  const dw = facts.extras.filter(([k]) => k === 'dwarf');
+  const show = (rows) => rows.map(([, total, place, outlier, remote, unch, far, tr]) => `${total}: ${place}P/${outlier}O/${remote}R/${unch}U (pushed ${far} farther, ${tr} to a trace)`).join('; ');
+  console.log(`  extras a spiral (laid: PLACE/OUTLIER/REMOTE/UNCHARTED): ${show(sp)}`);
+  console.log(`  extras a dwarf: ${show(dw)}`);
+  console.log(`  chartOf on every laid sun, ms (printed, not judged; ${facts.ms.length} galaxies, mean ${(facts.ms.reduce((p, q) => p + q, 0) / Math.max(1, facts.ms.length)).toFixed(2)}, worst ${Math.max(...facts.ms).toFixed(2)}): ${facts.ms.map((m) => m.toFixed(1)).join(' ')}`);
+}
 console.log(`  lane crossing shares: ${facts.cross.map(([k, v]) => `${k[0]}${(100 * v).toFixed(1)}`).join(' ')}; PLACE suns reaching no anchor: ${facts.unreached.join(' ')}`);
 if (bad.length > 0) {
   console.log(`FAIL check-omega-chart-hookup: ${bad.length} of ${count}`);

@@ -45,6 +45,8 @@ export type ChartLayout = {
   holes: readonly Hole[];
   seats: ArrayLike<number>;
   charted: ArrayLike<number>;
+  /** M4c: how many of `systems` are the galaxy's own (the rest are the sky dial's extra suns, each given one twig). Left out: all of them. */
+  core?: number;
 };
 
 /** What the chart reads of a skeleton: each seat (an anchor or not), the trunks as runs of seat indexes, and the uncharted part (0 outside, 1 inside). */
@@ -71,6 +73,10 @@ export type Chart = {
   tier: Uint8Array;
   anchors: number[];
   hidden: number[];
+  /** M4c: the count of the galaxy's own suns; the suns from `core` on are the dial's extras, each with at most one line to an earlier sun (its twig). */
+  core: number;
+  /** M4c, printed by the hook-up check: twigs that got a farther lane, or a trace, because the nearest neighbour was refused by the crossing test or the six-line limit. */
+  pushed: { farther: number; toTrace: number };
 };
 
 /** M10's seconds for one leg: a lane `1.4 + 0.5 x length / 250` (at most 3.2), a trunk `0.6 + 0.2 x length / 250`, a trace a lane's times 1.6. */
@@ -126,7 +132,9 @@ const flat2 = (p: Pt, q: Pt): number => (p.x - q.x) ** 2 + (p.z - q.z) ** 2;
 /** The chart of a laid-out galaxy (M4). About 2 ms for a spiral's 224 suns. */
 export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   const { systems, holes, seats, charted } = layout;
-  const n = systems.length;
+  // M4c: stage one is the chart of the galaxy's own suns (the first `n`), exactly as before; stage two (below) adds each extra sun's twig.
+  const all = systems.length;
+  const n = Math.min(all, layout.core ?? all);
   const ok = (k: number): boolean => charted[k] !== 0;
   const flat = layout.kind !== 'giant';
 
@@ -236,7 +244,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   });
 
   // Who reaches an anchor by trunks and lanes (with no charted anchor: any charted seat).
-  const isSeat = new Uint8Array(n); // 1 a seat, 2 an anchor seat
+  const isSeat = new Uint8Array(all); // 1 a seat, 2 an anchor seat
   const anchors: number[] = [];
   const hidden: number[] = [];
   for (let s = 0; s < skeleton.seats.length; s += 1) {
@@ -251,12 +259,12 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   }
   anchors.sort((p, q) => p - q);
   hidden.sort((p, q) => p - q);
-  const joined: number[][] = Array.from({ length: n }, () => []);
+  const joined: number[][] = Array.from({ length: all }, () => []);
   for (const l of lines) {
     joined[l.a].push(l.b);
     joined[l.b].push(l.a);
   }
-  const reached = new Uint8Array(n);
+  const reached = new Uint8Array(all);
   const spread = (from: number[]): void => {
     const queue = from.filter((k) => reached[k] === 0);
     for (const k of queue) reached[k] = 1;
@@ -309,7 +317,66 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     }
     if (bridge !== null) traces.push({ a: bridge.a, b: bridge.c });
   }
-  for (const t of traces) lines.push({ a: t.a, b: t.b, kind: LINE.trace });
+  for (const t of traces) {
+    lines.push({ a: t.a, b: t.b, kind: LINE.trace });
+    joined[t.a].push(t.b);
+    joined[t.b].push(t.a);
+  }
+
+  // Stage two (M4c, R10): the dial's extra suns, one at a time in list order, each with at most one line to an EARLIER sun that has a
+  // trunk or a lane (never a REMOTE sun or one whose only line is a trace): a lane to the nearest within reach that the holes, the
+  // uncharted part, the six-line limit and the crossing test (seen from above, against every line so far) allow, else a trace to the
+  // nearest within `trace` by a trace's rules, else nothing. Stage one is not read again, so its lines and tiers are what they were.
+  const pushed = { farther: 0, toTrace: 0 };
+  if (all > n) {
+    const solid = new Uint8Array(all); // has a trunk or a lane
+    for (const l of lines) if (l.kind !== LINE.trace) solid[l.a] = solid[l.b] = 1;
+    const crossesAny = (u: Pt, v: Pt, skip: number): boolean => {
+      const side = (p: Pt, q: Pt, r: Pt): number => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+      for (const l of lines) {
+        if (l.a === skip || l.b === skip) continue;
+        const [p, q] = [systems[l.a], systems[l.b]];
+        if (side(p, q, u) * side(p, q, v) < 0 && side(u, v, p) * side(u, v, q) < 0) return true;
+      }
+      return false;
+    };
+    for (let k = n; k < all; k += 1) {
+      if (!ok(k)) continue;
+      const near: { c: number; gap: number }[] = [];
+      for (let c = 0; c < k; c += 1) {
+        if (!ok(c) || solid[c] === 0) continue;
+        const gap = d2(systems[k], systems[c]);
+        if (gap <= LANES.trace * LANES.trace) near.push({ c, gap });
+      }
+      near.sort((p, q) => p.gap - q.gap || p.c - q.c);
+      let blocked = false;
+      let done = false;
+      for (const { c, gap } of near) {
+        if (gap > R * R) break;
+        if (!clearOfHoles(holes, systems[k], systems[c]) || !clearOfRough(skeleton, systems[k], systems[c])) continue;
+        if (joined[c].length >= 6 || (flat && crossesAny(systems[k], systems[c], c))) {
+          blocked = true;
+          continue;
+        }
+        lines.push({ a: c, b: k, kind: LINE.lane });
+        joined[c].push(k);
+        joined[k].push(c);
+        solid[k] = 1;
+        if (blocked) pushed.farther += 1;
+        done = true;
+        break;
+      }
+      if (done) continue;
+      if (blocked) pushed.toTrace += 1;
+      for (const { c } of near) {
+        if (!clearOfHoles(holes, systems[k], systems[c]) || !clearOfRough(skeleton, systems[k], systems[c])) continue;
+        lines.push({ a: c, b: k, kind: LINE.trace });
+        joined[c].push(k);
+        joined[k].push(c);
+        break;
+      }
+    }
+  }
 
   // The chart's arrays.
   const count = lines.length;
@@ -320,13 +387,15 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     kind: new Uint8Array(count),
     length: new Float32Array(count),
     seconds: new Float64Array(count),
-    first: new Int32Array(n + 1),
+    first: new Int32Array(all + 1),
     link: new Int32Array(count * 2),
-    tier: new Uint8Array(n),
+    tier: new Uint8Array(all),
     anchors,
     hidden,
+    core: n,
+    pushed,
   };
-  const at = new Int32Array(n);
+  const at = new Int32Array(all);
   lines.forEach((l, i) => {
     const length = Math.sqrt(d2(systems[l.a], systems[l.b]));
     chart.a[i] = l.a;
@@ -337,7 +406,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     at[l.a] += 1;
     at[l.b] += 1;
   });
-  for (let k = 0; k < n; k += 1) chart.first[k + 1] = chart.first[k] + at[k];
+  for (let k = 0; k < all; k += 1) chart.first[k + 1] = chart.first[k] + at[k];
   at.fill(0);
   lines.forEach((l, i) => {
     chart.link[chart.first[l.a] + at[l.a]++] = i;
@@ -346,17 +415,13 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
 
   // Tiers, judged after the traces (M4b): who reaches an anchor once more, over every line, traces too. A group a trace joins to the
   // web is a place; a sun whose only line is a trace, or a group no line joins to an anchor, is an outlier. A hub is a seat only.
-  for (const t of traces) {
-    joined[t.a].push(t.b);
-    joined[t.b].push(t.a);
-  }
   reached.fill(0);
   spread(targets);
   const placed = (k: number): boolean => {
     for (let j = chart.first[k]; j < chart.first[k + 1]; j += 1) if (chart.kind[chart.link[j]] !== LINE.trace) return true;
     return false;
   };
-  for (let k = 0; k < n; k += 1) {
+  for (let k = 0; k < all; k += 1) {
     const lined = chart.first[k + 1] > chart.first[k];
     chart.tier[k] = !ok(k)
       ? TIER.uncharted
