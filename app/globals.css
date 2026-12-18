@@ -4102,7 +4102,7 @@ html[data-theme='signal'] .title-line {
 /* A bar plucked off the foot (step 3): the same slot, taken out of the grid by position: fixed, framed like a window, with a grab at
    each side edge (the bar's height is its own frame, so only the width changes). */
 .bars-slot[data-bar-floating] > [data-bar-body] {
-  z-index: var(--z-index-menu);
+  z-index: var(--z-index-float);
   height: auto;
   border: var(--border-width-line) solid var(--color-ink);
   box-shadow: 4px 4px 0 var(--color-ink);
