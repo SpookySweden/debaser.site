@@ -144,6 +144,9 @@ export default function SkySound() {
         }
         playing = heard;
         level = sound.level();
+      } else {
+        // Its readings are gone (its knob off, or the room changed): a wind or storm still sounding stops with them.
+        sound?.stop(true);
       }
       if (spaceFresh) {
         // SPACE SOUND (Luke, 2026-12-13: "Separate knob, off (Recommended)"): space from the gas where you are, on its own knob.

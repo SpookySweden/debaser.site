@@ -990,7 +990,8 @@ export function takeHeard(state: StarState): void {
 }
 
 /** What the gas field says where there is no galaxy to read (between galaxies: empty space). */
-const NO_GAS = { at: () => ({ stars: 0, gas: 0 }) };
+const NO_GAS_READ = { stars: 0, gas: 0 };
+const NO_GAS = { at: () => NO_GAS_READ };
 const SPACE_NOW: PlaceLevels = { wash: 0, hiss: 0, shimmer: 0 };
 
 /**

@@ -41,8 +41,8 @@ export type DeadInput = {
 export function withShells(d: DeadSuns, clouds: readonly Cloud[], input: DeadInput): readonly Cloud[] {
   const { systems, age } = input;
   if (!(age !== undefined && age > 0)) return clouds;
-  if (d.systems !== systems || d.galaxy === null || d.galaxy.seed !== input.seed) {
-    const count = Math.min(systems.length, input.count);
+  const count = Math.min(systems.length, input.count);
+  if (d.systems !== systems || d.galaxy === null || d.galaxy.seed !== input.seed || d.galaxy.radius !== input.radius || d.galaxy.suns.length !== count) {
     const suns: RemnantSun[] = [];
     for (let k = 0; k < count; k += 1) {
       const s = systems[k];
