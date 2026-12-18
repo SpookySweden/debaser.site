@@ -84,11 +84,28 @@ const headless = () => hasFlag('-p', '--print');
 const OR_DEFAULT_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free'; // first of MODELS.openrouter in scripts/free-models/hosted.mjs
 function git(...a) { const r = spawnSync('git', a, { encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; }
 /** --write / --yolo for a worker. --yolo only in a linked worktree that is not on main or master. */
+function needLinkedWorktree(what, instead) {
+  const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+  const linked = git('rev-parse', '--git-dir') !== git('rev-parse', '--git-common-dir');
+  if (!linked || /^(main|master|HEAD)$/.test(branch)) fail(`${what} needs a linked git worktree on its own branch (not main or master); ${instead}.`);
+}
+/** Raw permission flags typed straight through (not --write/--yolo): the same worktree rule as --yolo. Plan mode is always allowed. */
+function rawPermissionFlags() {
+  const bad = [];
+  args.forEach((a, i) => {
+    const name = a.split('=')[0];
+    if (name === '--dangerously-skip-permissions' || name === '--allow-dangerously-skip-permissions') bad.push(name);
+    else if (name === '--permission-mode') {
+      const v = a.includes('=') ? a.split('=')[1] : args[i + 1];
+      if (v !== 'plan') bad.push(`--permission-mode ${v || ''}`.trim());
+    }
+  });
+  if (bad.length) needLinkedWorktree(bad.join(', '), 'use --write here, or plan mode');
+}
 function writeFlags() {
+  rawPermissionFlags(); // called for api, local and or, never pro
   if (YOLO) {
-    const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
-    const linked = git('rev-parse', '--git-dir') !== git('rev-parse', '--git-common-dir');
-    if (!linked || /^(main|master|HEAD)$/.test(branch)) fail('--yolo needs a linked git worktree on its own branch (not main or master); use --write here.');
+    needLinkedWorktree('--yolo', 'use --write here');
     return ['--dangerously-skip-permissions'];
   }
   return WRITE ? ['--permission-mode', 'acceptEdits'] : [];

@@ -423,6 +423,10 @@ S.AUTO.on = false;
   const from = 0.1;
   const rounds = 2 * S.GOO_PARTS;
   const later = from + (jump + (rounds - 1) * 33) / (minutes * 60_000);
+  // (GL6b: with the spread off. Its 1/512 steps between the slices put the older ones a sliver of a cell off the moment's own,
+  // 1.3% of the cells; the slicing is what this claims, and check-cyclical-spread has the spread.)
+  const SPREAD = require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD;
+  SPREAD.on = false;
   const stepped = picture(from, { steps: rounds, jump });
   const straight = picture(later);
   const off = differ(stepped.pixels, straight.pixels);
@@ -432,6 +436,7 @@ S.AUTO.on = false;
   const short = differ(picture(from, { steps: S.GOO_PARTS, jump }).pixels, straight.pixels);
   assert.ok(short > off, `after one round only, the bands drawn before every dot moved still differ (${short} cells against ${off})`);
   assert.ok(stale > cells * 0.05, `and ten minutes is a change the goo shows (${stale} cells of it from the start)`);
+  SPREAD.on = true;
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
   // Pinned: the six moments as drawn now (UV3a re-pinned horizon: a feeding hole's light; a change in the look turns these red on purpose: look at the pictures, then pin anew).
@@ -439,7 +444,11 @@ S.AUTO.on = false;
   // picture is the old c5d7b87b exactly; on, only goo (14769 -> 12004 cells) and light (1155 -> 1715) change; holes, matter and burning do not.
   // UV3b web bend + GL10 stream hooked up (grand-arms-2, 2026-12-18): friction 0.33 gains 266 cells of stream grains (bend 0); horizon 0.7 gains the web bending in a ring round every taking hole (2732 cells; streams 0 at this zoom). Looked at both (Temp/OMEGA-ISLANDS/look-pins.cjs).
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '7362938e', horizon: '1c593f19', pointb: 'f7ebe199' };
+  // GL6b re-pinned dark, friction and horizon (CYCLICAL, 2026-12-18): the picture spreads (k 1.42, 2.37, 2.30 at 0.15, 0.33, 0.7), with the dark matter's far light placed spread;
+  // before: dark 9702172, friction 7362938e, horizon 1c593f19. With SPREAD.on false they are the old ones exactly; open, pbh and pointb are untouched.
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '28fef123', friction: '2ed8d65a', horizon: 'd6a55952', pointb: 'f7ebe199' };
+  const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
+  if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE

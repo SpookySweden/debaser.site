@@ -349,7 +349,7 @@ export function offLine(v: Vault, x: number, y: number, w: number, h: number): n
 /* ---------------------------------------------------------------- the picture */
 
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -576,7 +576,9 @@ function drawFar(far: Far, pixels: Uint32Array, w: number, h: number, view: Dark
 
 /** `over`: how many of 256 of the specks go by `field`, the rest by the one before it (see `TURN`). */
 function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, over: number, inks: Inks, light: number): void {
-  const home = view.s / view.z;
+  // GL6b: the specks are counted as at today's distances and placed spread (`k`), so they drift apart with space and never re-deal.
+  const spread = view.k ?? 1;
+  const home = view.s / view.z / spread;
   const longer = grownBy(view.z);
   const most = HOW.most * longer;
   const bare = HOW.bare + (WIDE.bare - HOW.bare) * wideAt(view.z);
@@ -584,7 +586,7 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
   const margin = most + 2;
   for (let sheet = 0; sheet < SHEETS.length; sheet += 1) {
     const grown = view.z ** SHEETS[sheet].power;
-    const s = home * SHEETS[sheet].pace * grown;
+    const s = home * spread * SHEETS[sheet].pace * grown;
     const first = columns * SHEETS[sheet].pace;
     const left = view.cx - w / 2 / s;
     const top = view.cy - h / 2 / s;
@@ -784,14 +786,15 @@ function pairLaid(now: Laid, was: Laid, wide: number, tall: number): void {
 function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number, tall: number, pixels: Uint32Array, w: number, h: number, view: DarkView, inks: Inks, light: number): void {
   const by = view.s / view.z === wide ? view.z : view.ws / wide;
   const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
-  const ox = Math.floor(fold(view.ox, view.ws));
-  const oy = Math.floor(fold(view.oy, view.hs));
+  // (The difference floored, not each part: two floors made a tiny rescale slide whole bands a cell at once, GL6b.)
+  const ox = fold(view.ox, view.ws);
+  const oy = fold(view.oy, view.hs);
   const kept = light < FADES ? Math.floor(((light - LEAST) / (FADES - LEAST)) * 256) : 256;
   const cut = Math.floor(e * 256);
   const put = (X: number, Y: number, ink: number, key: number): void => {
-    let cx = Math.floor((X + 0.5) * by) - ox;
+    let cx = Math.floor((X + 0.5) * by - ox);
     if (cx < 0) cx += ws;
-    let cy = Math.floor((Y + 0.5) * by) - oy;
+    let cy = Math.floor((Y + 0.5) * by - oy);
     if (cy < 0) cy += hs;
     if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1) return;
     const i = cy * w + cx;
@@ -912,8 +915,11 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
 function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
-  const wide = Math.round((W * view.s) / view.z);
-  const tall = Math.round((H * view.s) / view.z);
+  let wide = Math.round((W * view.s) / view.z);
+  let tall = Math.round((H * view.s) / view.z);
+  // GL6b: as the spread steps (a 512th at a time), the threads laid stay, drawn where the spread puts them (`by` is the screen's
+  // width over the grid's): laid anew only when the grid is an eighth off the screen's, not at every step.
+  if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125 && Math.abs(tall / own.tall - 1) < 0.125) [wide, tall] = [own.wide, own.tall];
   const fresh = own.wide !== wide || own.tall !== tall;
   if (fresh) Object.assign(own, { wide, tall, from: -1, making: null, shown: newLaid(), next: newLaid() });
   if (own.at !== f || fresh) {
@@ -948,12 +954,12 @@ function drawLaid(laid: Laid, least: number, share: number, wide: number, pixels
     laid.seenAs = as;
     const by = view.s / view.z === wide ? view.z : view.ws / wide;
     const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
-    const ox = Math.floor(fold(view.ox, view.ws));
-    const oy = Math.floor(fold(view.oy, view.hs));
+    const ox = fold(view.ox, view.ws);
+    const oy = fold(view.oy, view.hs);
     for (let k = 0; k < n; k += 1) {
-      let cx = Math.floor((x[k] + 0.5) * by) - ox;
+      let cx = Math.floor((x[k] + 0.5) * by - ox);
       if (cx < 0) cx += ws;
-      let cy = Math.floor((y[k] + 0.5) * by) - oy;
+      let cy = Math.floor((y[k] + 0.5) * by - oy);
       if (cy < 0) cy += hs;
       cell[k] = cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1 ? -1 : cy * w + cx;
     }

@@ -7,6 +7,9 @@
 const assert = require('node:assert/strict');
 const OUT = process.cwd() + '/Temp/cyclical-dive-out/backdrops';
 const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.js'), C = require(OUT + '/cyclical/cycle.js'), K = require(OUT + '/knobs.js');
+// GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
+// zoom, aim and picture claims are at today's distances, so the spread is off here.
+require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
 const G = require(OUT + '/starfieldplus/galaxy.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
 const fs = require('fs');

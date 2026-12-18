@@ -1,0 +1,87 @@
+heavy-step: remote lane: running on SERVER (Temp/m4b/run-all.cjs needs it starts cmd, which the lane cannot be sure a worker has)
+heavy-step: waiting, CYCLICAL is running: npm run -s checks:changed (2 asked before this one)
+heavy-step: waiting, TOOLING1218 is running: npm run checks -- --names check-aquarium.cjs,check-asleep-sw.cjs,check-asleep-worker.cjs,check-auth-at-once.cjs,check-backdrop-theme.cjs,check-backdrops.cjs,check-beatbox-render.cjs,check-beatbox-songs.cjs,check-beatbox.cjs,check-books.cjs,check-canvas-past-live.cjs,check-channel-binding.cjs,check-comic-live.cjs,check-comms-live.cjs,check-comms-two-accounts.cjs,check-db-guard.cjs,check-db-sweep.cjs,check-docs.cjs,check-doomed-requests.cjs,check-floating-player.cjs,check-flows.cjs,check-forumbits.cjs,check-free-models-cloudflare.cjs,check-free-models-drafts.cjs,check-free-models-gemini.cjs,check-free-models-lever.cjs,check-free-models-nightly.cjs,check-free-models-review.cjs,check-free-models.cjs,check-games-live.cjs,check-guests.cjs,check-hidden-accounts.cjs,check-history-live.cjs,check-history.cjs,check-ipfs-gateways.cjs,check-ipfs-pass.cjs,check-kept.cjs,check-leaguebot-ask.cjs,check-leaguebot-live.cjs,check-letters.cjs,check-live-shape.cjs,check-live-tag-filter.cjs,check-lore-schema.cjs,check-lore-starters.cjs,check-luke-list-setup.cjs,check-media-visitors.cjs,check-moderation.cjs,check-music-bucket.cjs,check-music-library-live.cjs,check-music-library-schema.cjs,check-music-schema.cjs,check-music-upload.cjs,check-notifications-schema.cjs,check-notify-digest.cjs,check-notify-email-live.cjs,check-notify-live.cjs,check-omega-key.cjs,check-omega-looks.cjs,check-owed-renders.cjs,check-own-device-line.cjs,check-own-room.cjs,check-phone-hookups-render.cjs,check-phone-href.cjs,check-phone-parity.cjs,check-pings-key.cjs,check-pings-route.cjs,check-privacy-defaults.cjs,check-private-streams.cjs,check-profile-showcase.cjs,check-reader.cjs,check-realtime-events.cjs,check-realtime-scope.cjs,check-recommendations.cjs,check-roompolish.cjs,check-screens-headless.cjs,check-screens-host-list.cjs,check-screens.cjs,check-see-attack.cjs,check-see-extension.cjs,check-see-rewrite.cjs,check-seeing.cjs,check-settings-sheet.cjs,check-site-free-keys.cjs,check-storage-rules.cjs,check-supabase.cjs,check-tagging.cjs,check-up-next-rules.cjs,check-user-history.cjs,check-visitor-address.cjs,check-visitor-limits.cjs,check-visualiser.cjs,check-watch-summary.cjs,check-web-shorts.cjs,check-youtube-mine.cjs,check-youtube-taste.cjs,check-deployed.cjs,check-full-run-due.cjs,check-web-db.cjs,check-web-requests.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs,check-web-site-server.cjs,check-web-supabase.cjs (1 asked before this one)
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN2))
+heavy-step: waiting, TOOLING1218 is running: npm run checks -- --names check-aquarium.cjs,check-asleep-sw.cjs,check-asleep-worker.cjs,check-auth-at-once.cjs,check-backdrop-theme.cjs,check-backdrops.cjs,check-beatbox-render.cjs,check-beatbox-songs.cjs,check-beatbox.cjs,check-books.cjs,check-canvas-past-live.cjs,check-channel-binding.cjs,check-comic-live.cjs,check-comms-live.cjs,check-comms-two-accounts.cjs,check-db-guard.cjs,check-db-sweep.cjs,check-docs.cjs,check-doomed-requests.cjs,check-floating-player.cjs,check-flows.cjs,check-forumbits.cjs,check-free-models-cloudflare.cjs,check-free-models-drafts.cjs,check-free-models-gemini.cjs,check-free-models-lever.cjs,check-free-models-nightly.cjs,check-free-models-review.cjs,check-free-models.cjs,check-games-live.cjs,check-guests.cjs,check-hidden-accounts.cjs,check-history-live.cjs,check-history.cjs,check-ipfs-gateways.cjs,check-ipfs-pass.cjs,check-kept.cjs,check-leaguebot-ask.cjs,check-leaguebot-live.cjs,check-letters.cjs,check-live-shape.cjs,check-live-tag-filter.cjs,check-lore-schema.cjs,check-lore-starters.cjs,check-luke-list-setup.cjs,check-media-visitors.cjs,check-moderation.cjs,check-music-bucket.cjs,check-music-library-live.cjs,check-music-library-schema.cjs,check-music-schema.cjs,check-music-upload.cjs,check-notifications-schema.cjs,check-notify-digest.cjs,check-notify-email-live.cjs,check-notify-live.cjs,check-omega-key.cjs,check-omega-looks.cjs,check-owed-renders.cjs,check-own-device-line.cjs,check-own-room.cjs,check-phone-hookups-render.cjs,check-phone-href.cjs,check-phone-parity.cjs,check-pings-key.cjs,check-pings-route.cjs,check-privacy-defaults.cjs,check-private-streams.cjs,check-profile-showcase.cjs,check-reader.cjs,check-realtime-events.cjs,check-realtime-scope.cjs,check-recommendations.cjs,check-roompolish.cjs,check-screens-headless.cjs,check-screens-host-list.cjs,check-screens.cjs,check-see-attack.cjs,check-see-extension.cjs,check-see-rewrite.cjs,check-seeing.cjs,check-settings-sheet.cjs,check-site-free-keys.cjs,check-storage-rules.cjs,check-supabase.cjs,check-tagging.cjs,check-up-next-rules.cjs,check-user-history.cjs,check-visitor-address.cjs,check-visitor-limits.cjs,check-visualiser.cjs,check-watch-summary.cjs,check-web-shorts.cjs,check-youtube-mine.cjs,check-youtube-taste.cjs,check-deployed.cjs,check-full-run-due.cjs,check-web-db.cjs,check-web-requests.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs,check-web-site-server.cjs,check-web-supabase.cjs
+heavy-step: second lane: not yet (the second lane is in use (TERRAIN2))
+heavy-step: waiting, TOOLING1218 is running: npm run checks -- --names check-aquarium.cjs,check-asleep-sw.cjs,check-asleep-worker.cjs,check-auth-at-once.cjs,check-backdrop-theme.cjs,check-backdrops.cjs,check-beatbox-render.cjs,check-beatbox-songs.cjs,check-beatbox.cjs,check-books.cjs,check-canvas-past-live.cjs,check-channel-binding.cjs,check-comic-live.cjs,check-comms-live.cjs,check-comms-two-accounts.cjs,check-db-guard.cjs,check-db-sweep.cjs,check-docs.cjs,check-doomed-requests.cjs,check-floating-player.cjs,check-flows.cjs,check-forumbits.cjs,check-free-models-cloudflare.cjs,check-free-models-drafts.cjs,check-free-models-gemini.cjs,check-free-models-lever.cjs,check-free-models-nightly.cjs,check-free-models-review.cjs,check-free-models.cjs,check-games-live.cjs,check-guests.cjs,check-hidden-accounts.cjs,check-history-live.cjs,check-history.cjs,check-ipfs-gateways.cjs,check-ipfs-pass.cjs,check-kept.cjs,check-leaguebot-ask.cjs,check-leaguebot-live.cjs,check-letters.cjs,check-live-shape.cjs,check-live-tag-filter.cjs,check-lore-schema.cjs,check-lore-starters.cjs,check-luke-list-setup.cjs,check-media-visitors.cjs,check-moderation.cjs,check-music-bucket.cjs,check-music-library-live.cjs,check-music-library-schema.cjs,check-music-schema.cjs,check-music-upload.cjs,check-notifications-schema.cjs,check-notify-digest.cjs,check-notify-email-live.cjs,check-notify-live.cjs,check-omega-key.cjs,check-omega-looks.cjs,check-owed-renders.cjs,check-own-device-line.cjs,check-own-room.cjs,check-phone-hookups-render.cjs,check-phone-href.cjs,check-phone-parity.cjs,check-pings-key.cjs,check-pings-route.cjs,check-privacy-defaults.cjs,check-private-streams.cjs,check-profile-showcase.cjs,check-reader.cjs,check-realtime-events.cjs,check-realtime-scope.cjs,check-recommendations.cjs,check-roompolish.cjs,check-screens-headless.cjs,check-screens-host-list.cjs,check-screens.cjs,check-see-attack.cjs,check-see-extension.cjs,check-see-rewrite.cjs,check-seeing.cjs,check-settings-sheet.cjs,check-site-free-keys.cjs,check-storage-rules.cjs,check-supabase.cjs,check-tagging.cjs,check-up-next-rules.cjs,check-user-history.cjs,check-visitor-address.cjs,check-visitor-limits.cjs,check-visualiser.cjs,check-watch-summary.cjs,check-web-shorts.cjs,check-youtube-mine.cjs,check-youtube-taste.cjs,check-deployed.cjs,check-full-run-due.cjs,check-web-db.cjs,check-web-requests.cjs,check-web-search-youtube.cjs,check-web-signed-in.cjs,check-web-site-server.cjs,check-web-supabase.cjs
+heavy-step: API1218-M4B has the turn, running: node Temp/m4b/run-all.cjs
+
+=== node run checks -- --only check-omega-chart
+
+> debaser.site@0.1.0 checks
+> node scripts/run-checks.cjs --only check-omega-chart
+
+ok   check-omega-chart-hookup.cjs       giants (charted ball seats / trunk lines / OUTLIERs): 10b/10t/29o 12b/13t/18o 13b/13t/31o 10b/11t/29o 11b/10t/25o; HUBs a dealt spiral: 17 17 17 22 14 15 17 16 12 11
+ok   check-omega-chart.cjs              spiral lanes 177 to 325; giant 328/493/377/507/345; dwarf 149/149/152/157/137
+
+2/2 checks passed
+=== exit 0
+
+=== node Temp/cyclical/mutate-chart.cjs
+ok   nothing broken: passed
+ok   the ball not read: - the ball: a sun inside the ball between two keeps them from a lane
+ok   the ball read in space in a spiral: - the ball: in a spiral it is read in the plane (a sun above the middle keeps them apart)
+ok   a lane past a small hole: - holes: a small hole 100 from the line takes it
+ok   a lane through the uncharted part: - rough: no lane through the uncharted part
+ok   the uncharted part read only where it is read: - the uncharted part is at most 0.5 anywhere along a line (worst 0.532)
+ok   a trunk through the uncharted part: - rough: a trunk across the uncharted part is cut, its two seats charted
+ok   trunks through the suns beside the seats: - trunk: consecutive seats 800 apart are joined
+ok   no most a sun: - most: the middle keeps its five nearest lanes (1,2,3,4,5,6,7,8)
+ok   no traces: - trace: a lone sun within 900 is led to the nearest laned one
+ok   no lead from an island: - island: joined to the web by a trace, its laned suns are PLACEs (3, 3)
+ok   the lanes clause put back for HUB: - tiers: a sun with five lanes that is no seat is a PLACE, not a HUB (1)
+ok   tiers judged before the traces: - island: joined to the web by a trace, its laned suns are PLACEs (3, 3)
+ok   a trace-only sun a PLACE: - trace: it is an OUTLIER (2)
+ok   a trunk ridden as slowly as a lane: - times: M10 table (lane 300 2.0 s, trunk 450 0.96 s, trace 1.6 x, at most 3.2)
+ok   hops counted twice: - hopsFrom: lines away, -1 where none leads (0,2,4,6,-1)
+ok   the route the first found, not the quickest: - routeOf equals a brute search (20 galaxies): first at spiral 1000 185->5: 6.375026283081983 against 6.37146068075349
+mutate-chart: 17 of 17 as they should be
+=== exit 0
+
+=== node Temp/cyclical/mutate-chart-hookup.cjs
+ok   nothing broken: passed
+ok   the chart not carried on the structure: TypeError: Cannot read properties of undefined (reading 'a')
+ok   every sun counted charted: - 3: a dwarf with no charted sun has no line and no anchor (20 galaxies): first at dwarf 5288836
+ok   no sun on any seat: - 4: an OUTLIER is trace-only or cut off from every anchor (20 galaxies): first at spiral 1000 sun 0
+ok   the uncharted part never read: - 6: the uncharted part is under 0.5 along every line (20 galaxies): first at spiral 8919 (1.000)
+ok   no trunks handed in: - 8: a giant with two or more charted ball seats has a trunk line (20 galaxies): first at giant 50000
+ok   the runs handed in place of the edges: - 8: a giant with two or more charted ball seats has a trunk line (20 galaxies): first at giant 50000
+ok   the first edge only: - 6: every clear trunk pair is a trunk line (20 galaxies): first at spiral 1000 1,2
+ok   the lanes clause put back for HUB: - 4: no HUB off a seat (20 galaxies): first at spiral 1000 sun 28
+ok   tiers judged before the traces: - 4: an OUTLIER is trace-only or cut off from every anchor (20 galaxies): first at spiral 16838 sun 60
+ok   a trace-only sun a PLACE: - 4: a PLACE has a trunk or a lane (20 galaxies): first at spiral 1000 sun 30
+ok   a giant on a spiral's reach: - (d) giants, mean of 5: OUTLIER at most 15% (22.7%), at most 40 traces (50.0), at most 3.6 lines a sun (2.94)
+ok   the ball test off: - (b) lanes crossing in the plane, spirals and dwarfs, under 2% (worst 43.97%)
+ok   lanes half the reach: - (c2) REMOTE + OUTLIER at most 14% of a dealt spiral's charted suns (11.6% 10.6% 10.3% 14.4% 9.1% 10.0% 9.8% 13.8% 11.7% 9.9%)
+ok   no anchor: - 7: its anchors are the charted suns on the skeleton's anchor seats (20 galaxies): first at spiral 1000 (wanted 0/6/7/14/29, has )
+ok   lanes without a reach: - 6: the uncharted part is under 0.5 along every line (20 galaxies): first at spiral 64352 (0.502)
+mutate-chart-hookup: 16 of 16 as they should be
+=== exit 0
+
+=== node scripts/omega-chart-sheet.cjs Temp/m4b/after.png
+wrote Temp/m4b/after.png (1702x7546) and the .svg beside it
+giant reach sweep (pick 620):
+  reach 520: trunks 10/13 OUTLIER 69/35 (17.2%) traces 49.5 lines/sun 3 REMOTE 1/8 meets false
+  reach 620: trunks 10/13 OUTLIER 29/18 (7.7%) traces 29 lines/sun 3.2 REMOTE 0/7 meets true
+  reach 720: trunks 10/13 OUTLIER 6/10 (2.6%) traces 12.5 lines/sun 3.5 REMOTE 0/4 meets true
+  reach 820: trunks 10/13 OUTLIER 1/6 (1.1%) traces 4 lines/sun 3.7 REMOTE 0/2 meets false
+galaxy                   trace 900  trace 1000  trace 1100  trace 1200  trace 1400
+HOME                  22 REM/5 OUT21 REM/6 OUT21 REM/6 OUT20 REM/7 OUT18 REM/9 OUT   uncharted 30 of 320; chart matches
+barred spiral         11 REM/3 OUT11 REM/3 OUT10 REM/4 OUT 9 REM/5 OUT 6 REM/8 OUT   uncharted 23 of 224; chart matches
+three-armed spiral    13 REM/4 OUT12 REM/5 OUT11 REM/6 OUT11 REM/6 OUT10 REM/7 OUT   uncharted 21 of 224; chart matches
+two-armed spiral       9 REM/3 OUT 9 REM/3 OUT 9 REM/3 OUT 8 REM/4 OUT 5 REM/7 OUT   uncharted 29 of 224; chart matches
+two-armed spiral B     7 REM/0 OUT 7 REM/0 OUT 7 REM/0 OUT 6 REM/1 OUT 4 REM/3 OUT   uncharted 28 of 224; chart matches
+giant A               0 REM/29 OUT0 REM/22 OUT0 REM/22 OUT0 REM/22 OUT0 REM/22 OUT   uncharted 26 of 320; chart matches
+giant B               7 REM/18 OUT6 REM/17 OUT3 REM/20 OUT2 REM/19 OUT0 REM/21 OUT   uncharted 0 of 320; chart matches
+dwarf A                0 REM/2 OUT 0 REM/2 OUT 0 REM/2 OUT 0 REM/2 OUT 0 REM/2 OUT   uncharted 25 of 96; chart matches
+dwarf C (wholly uncharted) 0 REM/0 OUT 0 REM/0 OUT 0 REM/0 OUT 0 REM/0 OUT 0 REM/0 OUT   uncharted 96 of 96; chart matches
+=== exit 0
+
+=== node tsc --noEmit -p .
+=== exit 0
+
+=== node eslint app/lib/backdrops/cyclical/chart.ts app/lib/backdrops/cyclical/structure.ts
+=== exit 0
+(node:6716) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)

@@ -27,6 +27,9 @@ function busiest(dir) {
   const OUT = path.join(dir, 'backdrops');
   const C = require(OUT + '/cyclical/cycle.js');
   const S = require(OUT + '/cyclical/sim.js');
+  // GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
+  // zoom, aim and picture claims are at today's distances, so the spread is off here.
+    require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
   const O = require(OUT + '/cyclical/dive.js');
   const K = require(OUT + '/knobs.js');
   const E = require(OUT + '/engine.js');

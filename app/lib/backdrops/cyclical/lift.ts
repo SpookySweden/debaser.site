@@ -147,7 +147,8 @@ export function lightOf(zoom: number, seen: number): number {
 }
 
 /** A view of the web: the screen in cells, the camera's place over the map, its height, and the zoom it reads (`lightOf`). */
-export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number };
+/** `k`: GL6b's spread (`spreadAt`), the places drawn that much further apart, the sizes (`zoom`) not; 1 when left out. */
+export type LiftView = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly seen: number; readonly k?: number };
 /** Cells a unit of the cosmos at zoom 1 (`viewAt`'s). */
 export const baseOf = (w: number, h: number): number => Math.max(w / W, h / H);
 
@@ -178,6 +179,7 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
   }
   const { w, h, height, seen } = view;
   const base = baseOf(w, h);
+  const spread = view.k ?? 1;
   const open = openAt(height);
   const { matterX, matterY, matterIn } = rails;
   let n = 0;
@@ -191,12 +193,12 @@ export function placeDots(out: Lifted, cycle: Cycle, rails: RailState, view: Lif
     let dx = matterX[i] - view.x;
     if (dx > W / 2) dx -= W;
     else if (dx < -W / 2) dx += W;
-    const x = w / 2 + dx * base * zoom;
+    const x = w / 2 + dx * base * zoom * spread;
     if (x < -margin || x >= w + margin) continue;
     let dy = matterY[i] - view.y;
     if (dy > H / 2) dy -= H;
     else if (dy < -H / 2) dy += H;
-    const y = h / 2 + dy * base * zoom;
+    const y = h / 2 + dy * base * zoom * spread;
     if (y < -margin || y >= h + margin) continue;
     out.dot[n] = i;
     out.x[n] = x;

@@ -47,6 +47,9 @@ execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'),
   '--outDir', OUT_DIR, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strict'], { stdio: 'inherit' });
 const OUT = path.join(OUT_DIR, 'backdrops');
 const O = require(OUT + '/cyclical/dive.js'), S = require(OUT + '/cyclical/sim.js'), C = require(OUT + '/cyclical/cycle.js'), K = require(OUT + '/knobs.js');
+// GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
+// zoom, aim and picture claims are at today's distances, so the spread is off here.
+require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
 const E = require(OUT + '/engine.js');
 const SIM = require(OUT + '/starfieldplus/sim.js');
 const U = require(OUT + '/starfieldplus/universe.js');

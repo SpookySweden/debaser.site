@@ -230,9 +230,14 @@ const direct = (step) => `"${process.execPath}" "${TSC}" --strictNullChecks ${st
  *   - the live database through scripts/db.cjs (`npm run db`, `--write`) or web:fetch.
  * And checks that time themselves (`ALONE` below, or `@serial` in the header) run alone, one at a time, after the rest.
  * The results are printed in name order whatever order they finish in, so the list reads the same either way.
+ * DEBASER_CHECK_POOL (a folder; the gaming PC's lane sets it): up to five at once, and past two a check starts only while the machine has the
+ * memory for it (scripts/checks-pool.cjs), and only one that shares nothing but a compile folder, so it can be ended and
+ * started again.
  */
 const jobsAt = process.argv.indexOf('--jobs');
-const JOBS = Math.max(1, Math.min(8, Number(jobsAt === -1 ? process.env.DEBASER_CHECK_JOBS || 1 : process.argv[jobsAt + 1]) || 1));
+// Only where it is asked for, and there: some checks copy this file into a folder of their own without it.
+const POOL = process.env.DEBASER_CHECK_POOL && existsSync(join(__dirname, 'checks-pool.cjs')) ? require('./checks-pool.cjs') : null;
+const JOBS = Math.max(1, Math.min(8, Number(jobsAt === -1 ? process.env.DEBASER_CHECK_JOBS || (POOL ? POOL.JOB_MAX : 1) : process.argv[jobsAt + 1]) || 1));
 
 /**
  * What a check shares with others (see above). `outDirs`: every compile folder any check names; a check that so much as
@@ -283,16 +288,17 @@ function chains(list) {
 }
 
 const { exec } = require('node:child_process');
-const run = (command) => new Promise((resolve, reject) => {
-  exec(command, { cwd: ROOT, maxBuffer: 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+const run = (command, onChild) => new Promise((resolve, reject) => {
+  const child = exec(command, { cwd: ROOT, maxBuffer: 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
     if (error) { error.stdout = stdout; error.stderr = stderr; reject(error); } else resolve(String(stdout));
   });
+  if (onChild) onChild(child);
 });
 
-async function runOne({ dir, name, steps }) {
+async function runOne({ dir, name, steps }, onChild) {
   try {
-    for (const step of steps) await run(direct(step));
-    const output = (await run(`node "${join(dir, name)}"`)).split('\n')[0];
+    for (const step of steps) await run(direct(step), onChild);
+    const output = (await run(`node "${join(dir, name)}"`, onChild)).split('\n')[0];
     return { name, line: `ok   ${name.padEnd(34)} ${output.trim()}`, ok: true };
   } catch (error) {
     // NOT JUDGED (R1201-08, coordinator 2026-12-01): exit 3 AND the check's own "NOT JUDGED:" line (a check that merely
@@ -347,6 +353,7 @@ async function runOne({ dir, name, steps }) {
   const alone = list.filter((check) => check.shared.has('alone'));
   const queue = chains(list.filter((check) => !check.shared.has('alone')));
   console.log(`${JOBS} at once: ${list.length} checks in ${queue.length} chains (the longest ${queue[0]?.length ?? 0}, sharing a compile folder, port, the database, the build or Temp files), then ${alone.length} alone\n`);
+  const pool = POOL ? POOL.openPool(process.env.DEBASER_CHECK_POOL) : null;
   const worker = async () => {
     for (let chain = queue.shift(); chain; chain = queue.shift()) {
       for (const check of chain) {
@@ -355,9 +362,51 @@ async function runOne({ dir, name, steps }) {
       }
     }
   };
-  await Promise.all(Array.from({ length: JOBS }, worker));
+  // With a pool: the job's first two run as always; the others wait for memory before each check, take only checks that
+  // can be started again, and hand the rest of their chain back when there is none.
+  const extras = []; // the extra checks running now, the newest last
+  const plain = (check) => [...check.shared].every((key) => key.startsWith('out:'));
+  const pooled = async (nth) => {
+    const extra = nth > POOL.BASE;
+    // The first two keep their places throughout, so another job's extras never count on the moment between two checks,
+    // and stay until this job's extras are done: one ended for want of memory leaves its check to them.
+    const place = extra ? null : pool.start(nth);
+    while (queue.length > 0 || (!extra && extras.length > 0)) {
+      if (queue.length === 0) { await new Promise((r) => setTimeout(r, 500)); continue; }
+      const at = extra ? queue.findIndex((chain) => chain.every(plain)) : 0;
+      if (at === -1) return; // what is left is the first two's
+      const leave = extra ? pool.start(nth) : () => {};
+      if (!leave) { await new Promise((r) => setTimeout(r, 2000)); continue; }
+      const [chain] = queue.splice(at, 1);
+      const [check] = chain;
+      const mine = { ended: false, child: null };
+      mine.end = () => {
+        mine.ended = true;
+        if (!mine.child || mine.child.exitCode !== null) return;
+        if (process.platform === 'win32') exec(`taskkill /pid ${mine.child.pid} /T /F`, { windowsHide: true });
+        else mine.child.kill();
+      };
+      if (extra) extras.push(mine);
+      const result = await runOne(check, (child) => { mine.child = child; if (mine.ended) mine.end(); });
+      leave();
+      if (extra) extras.splice(extras.indexOf(mine), 1);
+      if (mine.ended) { queue.unshift(chain); continue; } // ended for want of memory: it says nothing about the check
+      results.set(check.name, result);
+      flush();
+      if (chain.length > 1) queue.unshift(chain.slice(1));
+    }
+    if (place) place();
+  };
+  const watch = pool && setInterval(() => {
+    const newest = extras.filter((e) => !e.ended).at(-1);
+    if (newest && pool.short()) newest.end();
+  }, 2000);
+  await Promise.all(Array.from({ length: JOBS }, (_, i) => (pool ? pooled(i + 1) : worker())));
+  if (watch) clearInterval(watch);
   for (const check of alone) {
+    const leave = pool ? pool.start(1) : null;
     results.set(check.name, await runOne(check));
+    if (leave) leave();
     flush();
   }
   finishRun();
