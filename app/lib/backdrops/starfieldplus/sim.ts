@@ -2864,11 +2864,13 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   const s = scratch;
   let best = -1;
   let bestGap = Infinity;
+  // (G1: a drawn depth is the frame's, the ruler's g times the galaxy's; the old reach is the galaxy's.)
+  const far = NEAR_FAR * state.span * (state.ruler.of >= 0 ? state.ruler.g : starsOf(state));
   for (let n = 0; n < drawnLast; n += 1) {
     // Moons, black holes and what POWERS added (no system of its own) are not followed.
     if (s.kind[n] > 1 || s.system[n] < 0) continue;
     // Past the old reach (a big system drawn WHOLE far off, R1201-11): not followed by a click, as before.
-    if (s.depth[n] > NEAR_FAR * state.span) continue;
+    if (s.depth[n] > far) continue;
     const gap = Math.hypot(s.sx[n] - x, s.sy[n] - y);
     // A sun is easy to hit (as before: 5 dots); a planet within its size and two dots more; the nearer of two that overlap.
     const reach = s.kind[n] === 0 ? Math.max(5, s.rad[n] + 1) : Math.max(3.5, s.rad[n] + 2);
@@ -2879,8 +2881,8 @@ export function bodyUnder(state: StarState, x: number, y: number): readonly [num
   if (best < 0) {
     if (state.features.omega && behindHole(x, y, Infinity)) return null;
     // A STAR TO CLICK (R1201-14 step 2): nothing near there, so a far coloured star there is its system's sun.
-    const far = farStarUnder(x, y);
-    return far < 0 ? null : [far, -1];
+    const star = farStarUnder(x, y);
+    return star < 0 ? null : [star, -1];
   }
   return s.kind[best] === 0 ? [s.system[best], -1] : [s.system[best], (s.which[best] - 1) % 16];
 }
