@@ -33,10 +33,11 @@ Now there are three layers:
 - **Heavy steps** (builds, checks, browser drives) still take turns on SERVER, one at a time.
 
 ## Your choices, now in place
-- **Auto-shrink at 300k tokens:** every session on the site is summarised automatically when its conversation reaches
-  300,000 tokens. At 250,000 it is told once to bring its notes up to date first, and right after the shrink it is
-  told to re-read them. You'll see a "compacted" line in its chat. The first coordinator reached 750,000; every reply
-  re-read all of that, so this is the biggest saving of all.
+- **Auto-shrink at 1M tokens** (raised from 300k on 2026-12-18): every session on the site is summarised
+  automatically when its conversation reaches 1,000,000 tokens, and no longer while it sits idle. At 900,000 it is told
+  once to bring its notes up to date first, and right after the shrink it is told to re-read them. You'll see a
+  "compacted" line in its chat. The trade: sessions keep far more of what they knew, and each reply re-reads more, so
+  long sessions use more of your weekly allowance than at 300k.
 - **Questions all go through the coordinator,** always as multiple-choice boxes like the ones you answered: my
   recommendation first with one line of why, each option saying what you'll see, and a note of which SPEC or earlier
   decision it touches (the `interview` skill). Sessions check `docs/decisions.md` first, so nothing is asked twice.
