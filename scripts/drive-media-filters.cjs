@@ -455,6 +455,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
         const moved = [Math.abs(a.key - b.key), Math.abs(a.row - b.row), Math.abs(c.key - d.key), Math.abs(c.row - d.row)];
         check(moved.every((n) => n <= 1), `${width}: ${name}: the key and the top row stay put (${moved.join('/')}px)`);
       };
+      if (SHOTS && width === 1440) await page.screenshot({ path: join(SHOTS, `filters-${theme}-recent-shut.png`) });
       // the FILTERS key, from OPTIONS open and FILTERS shut
       await page.click('[data-options-key]');
       await page.waitForTimeout(400);
