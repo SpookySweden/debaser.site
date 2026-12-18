@@ -121,12 +121,14 @@ for (const file of AWAITING_LUKE) {
 // OMEGA COSMOLOGY 2026-12-12: cosmology.ts (C1, the acts and the slow clock) came off with C6: sim.ts's hover reads its seeds.
 // GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) is hooked up (seats.ts reads it), so it is off this list; skeleton.ts (M1) came off with M8: words.ts reads it.
 // OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
-// GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
+// GALAXY MEANING M4 2026-12-18: cyclical/chart.ts (THE CHART) is hooked up (structure.ts buildSteps makes the chart), so it is off this list.
 // CYCLICAL GL2b 2026-12-18: cyclical/great.ts (the galaxy meetings, GALAXY-LIFE 18-19) and width-words.ts (GL6's width line) are pure, and mark-go.ts
 // (MARK AND GO, the API lane markgo2) waits for STARFIELD's G1, and great-stages.ts (the API lane greatstages: a meeting's stages)
 // waits for GL5 to draw them; all four
 // and checked (check-cyclical-great, check-cyclical-width-words); GL2b's and GL6's hookups (sim.ts) take them off.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/width-words.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
+// GL2b took great.ts off (the hover, 2026-12-18) and GL6a width-words.ts (the readout's width line, readout.ts, the same day).
+// LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/stamps.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);

@@ -124,7 +124,9 @@ assert.equal(scrollToShow(440, 44, 440, 25), 44 * 26 - 440, 'below: only as far 
   assert.doesNotMatch(read('app/lib/ui/side-panel-page.ts'), /\b(localStorage|sessionStorage|setSidebarOpen)\b/, 'never written down');
   // The window only asks for it when a page does; every other page keeps the reader's own answer.
   const sidebar = read('app/components/DesktopSidebar.tsx');
-  assert.match(sidebar, /const isOpen = foldedOnThisPage \? openHere : mediaFold \? mediaOpen : remembered/);
+  // PANEL-1: that answer is HOME's own now (a panel stuck outside or floating ignores the page's fold, `isOpen` reads it only at HOME).
+  assert.match(sidebar, /const homeAnswer = foldedOnThisPage \? openHere : mediaFold \? mediaOpen : remembered/);
+  assert.match(sidebar, /const isOpen = out \? !settled\.collapsed : homeAnswer && !settled\.homeFolded/);
   assert.match(sidebar, /const setOpen = foldedOnThisPage \? setPagePanelOpen : mediaFold \? setMediaPanelOpen : setSidebarOpen/);
   assert.match(read('app/beatbox/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'the beat box fills the window');
 }

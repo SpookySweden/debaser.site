@@ -73,6 +73,15 @@ export function pullOf(cycle: Cycle, k: number, t: number, f: number): number {
 export const windOf = (id: number): number => ((hash(0x3b91, id) & 1) === 0 ? 1 : -1);
 
 let SCRATCH = new Uint32Array(0);
+/** The radial step of a squared distance (a whole number: the cell offsets are whole): the table spares a root and a rounding a cell. */
+let STEP_OF = new Uint16Array(0);
+const stepsFor = (d2max: number): Uint16Array => {
+  if (STEP_OF.length <= d2max) {
+    STEP_OF = new Uint16Array(Math.max(d2max + 1, STEP_OF.length * 2));
+    for (let q = 0; q < STEP_OF.length; q += 1) STEP_OF[q] = Math.round(Math.sqrt(q) * STEPS);
+  }
+  return STEP_OF;
+};
 let FROM = new Float32Array(0);
 let COS = new Float32Array(0);
 let SIN = new Float32Array(0);
@@ -117,6 +126,7 @@ export function bendWeb(pixels: Uint32Array, copy: Uint32Array, w: number, h: nu
   const y0 = Math.max(0, Math.floor(my - reach));
   const y1 = Math.min(h - 1, Math.ceil(my + reach));
   const reach2 = reach * reach;
+  const stepOf = stepsFor(Math.ceil(reach2));
   const clear2 = clear * clear;
   let set = 0;
   for (let y = y0; y <= y1; y += 1) {
@@ -125,7 +135,7 @@ export function bendWeb(pixels: Uint32Array, copy: Uint32Array, w: number, h: nu
       const dx = x - mx;
       const d2 = dx * dx + dy * dy;
       if (d2 <= clear2 || d2 >= reach2) continue;
-      const i = Math.round(Math.sqrt(d2) * STEPS);
+      const i = stepOf[d2];
       const k = FROM[i];
       const c = COS[i];
       const s = SIN[i];

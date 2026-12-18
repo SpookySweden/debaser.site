@@ -1,0 +1,49 @@
+// GALAXY MEANING M4's hook-up (2026-12-18): each plant breaks one thing in a copy of the hook-up check's own compile
+// (Temp/chart-hookup-out: run Temp/check-omega-chart-hookup.cjs's compile line first), and the check must fail on it; with
+// nothing broken it must pass.
+//   node Temp/cyclical/mutate-chart-hookup.cjs ["<name>|<name>"]      (only the plants whose name holds one of these)
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const FROM = path.join(__dirname, '..', 'chart-hookup-out');
+const TO = path.join(__dirname, 'chart-hookup-plant-out');
+const CHECK = path.join(__dirname, '..', 'check-omega-chart-hookup.cjs');
+
+const ST = 'cyclical/structure.js';
+const CH = 'cyclical/chart.js';
+const PLANTS = [
+  { name: 'nothing broken' },
+  { name: 'the chart not carried on the structure', file: ST, from: 'cast: spec.cast ?? null, chart }', to: 'cast: spec.cast ?? null }' },
+  { name: 'every sun counted charted', file: ST, from: 'charted: lay.charted.subarray(0, lay.core)', to: 'charted: new Uint8Array(lay.core).fill(1)' },
+  { name: 'no sun on any seat', file: ST, from: 'seats: lay.seats,', to: 'seats: new Int16Array(lay.seats.length).fill(-1),' },
+  { name: 'the uncharted part never read', file: ST, from: 'roughAt: skeleton.roughAt }', to: 'roughAt: () => 0 }' },
+  { name: 'no trunks handed in', file: ST, from: 'trunks: skeleton.trunks.flatMap((t) => t.runs)', to: 'trunks: []' },
+  { name: 'the first run of each trunk only', file: ST, from: 'skeleton.trunks.flatMap((t) => t.runs)', to: 'skeleton.trunks.flatMap((t) => t.runs.slice(0, 1).map((r) => r.slice(0, 2)))' },
+  { name: 'no anchor', file: ST, from: 'seats: skeleton.seats,', to: 'seats: skeleton.seats.map(() => ({ anchor: false })),' },
+  { name: 'lanes without a reach', file: CH, from: /reach: 520/, to: 'reach: 5200' },
+];
+
+const only = process.argv[2] ? process.argv[2].split('|') : null;
+const wanted = PLANTS.filter((p) => only === null || only.some((o) => p.name.includes(o)));
+let right = 0;
+for (const p of wanted) {
+  fs.rmSync(TO, { recursive: true, force: true });
+  fs.cpSync(FROM, TO, { recursive: true });
+  if (p.from) {
+    const file = path.join(TO, p.file);
+    const text = fs.readFileSync(file, 'utf8');
+    const next = text.replace(p.from, () => p.to);
+    if (next === text) throw new Error(`mutate-chart-hookup: nothing to break for "${p.name}"`);
+    fs.writeFileSync(file, next);
+  }
+  const r = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CHART_HOOKUP_OUT: TO } });
+  const failed = r.status !== 0;
+  const should = p.from !== undefined;
+  const as = failed === should;
+  if (as) right += 1;
+  const said = `${r.stdout}\n${r.stderr}`.split('\n').find((l) => l.startsWith('  - ') || /Error/.test(l)) || (r.stdout.trim().split('\n').pop() || '');
+  console.log(`${as ? 'ok  ' : 'BAD '} ${p.name}: ${should ? (failed ? said.trim().slice(0, 160) : 'the check still passed') : failed ? `it failed: ${said.trim().slice(0, 160)}` : 'passed'}`);
+}
+fs.rmSync(TO, { recursive: true, force: true });
+console.log(`mutate-chart-hookup: ${right} of ${wanted.length} as they should be`);
+process.exit(right === wanted.length ? 0 : 1);

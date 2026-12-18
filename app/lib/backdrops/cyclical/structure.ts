@@ -3,6 +3,7 @@ import { seeded, UNIVERSE_SEED, universeSteps, type Hole, type StarSystem } from
 import { COUNTS, heartRadius, layoutGalaxy, LY_PER_UNIT, RADIUS, SPAN, type Kind } from './layout';
 import { skeletonOf } from './skeleton';
 import { seatPlaces } from './seats';
+import { chartOf, type Chart } from './chart';
 import { anchorPlaces, sortSystems } from './sorts';
 import { fieldFor } from './field';
 import { dealVariety } from './variety';
@@ -51,6 +52,8 @@ export type Structure = {
   portrait: Portrait;
   /** The part of the colour wheel its suns keep to (`castOf`, places.ts); null where none is given. */
   cast: Cast | null;
+  /** GALAXY MEANING M4: which suns are joined and how (`chart.ts`), made once with the galaxy from its skeleton and layout. Nothing draws it yet (`CHART.on`). */
+  chart: Chart;
 };
 
 /**
@@ -131,13 +134,20 @@ export function* buildSteps(seed: number, spec: GalaxySpec): Building {
   const lay = spec.home === true ? placed : { ...placed, systems: dealVariety(placed.systems, { seed, count: placed.core }).systems };
   setCore(lay.systems, lay.core); // SKY: the first `core` are the galaxy's own
   yield;
+  // GALAXY MEANING M4 hook-up: the chart, from the layout (the galaxy's own suns, the sun on each seat, which are charted) and the
+  // skeleton (its seats, its trunks as runs of seats, the uncharted part). About 2 ms for a spiral: a piece of its own.
+  const chart = chartOf(
+    { kind: spec.kind, systems: lay.systems.slice(0, lay.core), holes: lay.holes, seats: lay.seats, charted: lay.charted.subarray(0, lay.core) },
+    { seats: skeleton.seats, trunks: skeleton.trunks.flatMap((t) => t.runs), roughAt: skeleton.roughAt },
+  );
+  yield;
   const grains = lightGrains(yield* grainSteps(spec.kind, seed, lay.radius, lay.heart?.r ?? 0), lay.systems.slice(0, lay.core));
   const portrait = portraitOf(spec.kind, seed, lay.radius, lay.heart?.r ?? 0, spec.tilt, spec.size, grains);
   return {
     systems: lay.systems,
     holes: lay.holes,
     span: lay.span,
-    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait, cast: spec.cast ?? null },
+    structure: { kind: spec.kind, heart: spec.heart, acrossLy: lay.acrossLy, gulf: lay.gulf, court: lay.court, span: lay.span, portrait, cast: spec.cast ?? null, chart },
     portrait,
   };
 }
