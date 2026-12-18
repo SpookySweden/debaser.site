@@ -34,6 +34,8 @@ import { useMusicLibrary } from './MusicLibraryProvider';
 import { BarredTitle, SongMenuKey, SongMenuPanel } from './SongMenu';
 import StreamChatFolds from './StreamChatFolds';
 import TimeStamp from './TimeStamp';
+import { SendToBarKey, useBarDrag } from './BarDrop';
+import { useQueueHalf } from './QueueHalf';
 import QueuePictureKey from './QueuePictureKey';
 import WatchInRoomKey from './WatchInRoomKey';
 import AddToLetterKey from './AddToLetterKey';
@@ -663,10 +665,21 @@ function CatalogueRow({
   const barred = useMusicLibrary().barredSrcs.has(item.src);
   const playId = `file:${item.id}`;
   const playingHere = usePlayingHere(playId);
+  const barPlayer = useMusicPlayer();
+  // DRAG TO THE BAR (SPEC-player-bars.md, step 1): a track goes to the music bar by the player's own queue and play; a video to the room's queue by the queue half.
+  const videoQueue = useQueueHalf({ bar: null, room: item.kind === 'video' ? { mediaItemId: item.id } : undefined, playId, title: item.title });
+  const barDrag = useBarDrag({
+    title: item.title,
+    music: track === undefined ? null : { queue: () => barPlayer.enqueue(track, 'end'), playNow: () => onPlay(track) },
+    stream:
+      item.kind === 'video' && videoQueue !== null
+        ? { queue: () => videoQueue.press?.(), playNow: () => playFloating({ id: playId, title: item.title, shape: 'video', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src } }) }
+        : null,
+  });
   const canEdit = viewerId !== null && item.uploadedBy === viewerId && item.source !== 'sheet';
 
   return (
-    <li className="rule-pixel py-2">
+    <li className="rule-pixel py-2" {...barDrag.grip} onKeyDown={(event) => { if ((event.key === 'b' || event.key === 'B') && !event.altKey && !event.ctrlKey && !event.metaKey && event.target instanceof HTMLElement && event.target.closest('input, textarea, select') === null && (track !== undefined || item.kind === 'video')) { event.preventDefault(); barDrag.send(); } }}>
       {/* `flex-wrap` for the phone: a track's keys drop to their own line under the words there,
           rather than squeezing the title to a word a line beside them. */}
       <div className="flex flex-wrap items-start gap-2">
@@ -720,6 +733,7 @@ function CatalogueRow({
         <span className="flex shrink-0 items-center justify-end gap-1 max-sm:w-full max-sm:justify-start max-sm:pl-14">
           {/* A picture takes a turn in a queue, and holds the screen until NEXT (SPEC-rooms-queues.md, phase 5). */}
           {item.kind === 'image' ? <QueuePictureKey url={item.src} title={item.title} /> : null}
+          {item.kind === 'video' ? <SendToBarKey title={item.title} onSend={(from) => barDrag.send(from)} /> : null}
           <AddToLetterKey thing={{ kind: 'file', ref: item.id, title: item.title, picture: item.kind === 'image' ? item.src : undefined }} />
         </span>
 
@@ -728,6 +742,7 @@ function CatalogueRow({
         {track === undefined ? null : (
           <span className="flex shrink-0 flex-wrap items-center justify-end gap-1 max-sm:w-full max-sm:justify-start max-sm:pl-14">
             <SongMenuKey open={menuOpen} onToggle={() => setMenuOpen((current) => !current)} title={track.title} />
+            <SendToBarKey title={item.title} onSend={(from) => barDrag.send(from)} />
             <button type="button" onClick={() => onPlay(track)} className={PLATE} {...explain('Plays this in the music player.', 'It carries on while you move about the site.')}>
               [ ▶ PLAY ]
             </button>

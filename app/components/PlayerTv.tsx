@@ -288,12 +288,13 @@ function Set({ children }: { children: ReactNode }) {
  * Drawn in each of the bar's black displays, at their right end: the seat, then the set. Nothing while no video is on,
  * and nothing at phone width. Its own opaque ground, so the sound graph stops at its edge.
  */
-export default function PlayerTv() {
+export default function PlayerTv({ scale = 1 }: { scale?: number }) {
   const shows = useTvShows();
   if (shows === null) return null;
 
   return (
-    <span className="pointer-events-none relative hidden items-end self-stretch bg-hardware md:flex" data-player-tv={shows.picture} aria-hidden="true">
+    // `scale`: a smaller set for a shorter display (the two-bar foot's halves, ./BarHalf.tsx): the whole set, seat included, in proportion.
+    <span className="pointer-events-none relative hidden items-end self-stretch bg-hardware md:flex" data-player-tv={shows.picture} aria-hidden="true" style={scale === 1 ? undefined : { zoom: scale }}>
       {/* Where the companion sits to watch, left of the set (`app/lib/companion/`). */}
       <span className="block w-10 self-stretch" data-tv-seat />
       <span className="self-center">

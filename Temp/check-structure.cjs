@@ -122,7 +122,10 @@ for (const file of AWAITING_LUKE) {
 // GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) is hooked up (seats.ts reads it), so it is off this list; skeleton.ts (M1) came off with M8: words.ts reads it.
 // OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
 // GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
+// CYCLICAL GL2b 2026-12-18: cyclical/great.ts (the galaxy meetings, GALAXY-LIFE 18-19) and width-words.ts (GL6's width line) are pure, and mark-go.ts
+// (MARK AND GO, the API lane markgo2) waits for STARFIELD's G1; all three
+// and checked (check-cyclical-great, check-cyclical-width-words); GL2b's and GL6's hookups (sim.ts) take them off.
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/great.ts', 'app/lib/backdrops/cyclical/width-words.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
@@ -247,7 +250,8 @@ const DATA_CHARTS = new Set(['app/components/LeagueChart.tsx']);
 const PAGE_COPIES = new Set(['app/lib/seeing/server/keep.ts']);
 // (2026-12-04) The window keys' and the dock's pixel-block marks (Luke's exception, .claude/rules/art.md, SPEC-dock.md step 2):
 // square blocks on a grid from app/lib/ui/art/pixel-marks.ts, so this one may draw only `<rect>` blocks, nothing else.
-const PIXEL_MARKS = new Set(['app/components/PixelMark.tsx']);
+// (2026-12-17) MEDIA's nine placeholder symbols the same way (Luke's exception, art.md; app/lib/ui/art/media-marks.ts).
+const PIXEL_MARKS = new Set(['app/components/PixelMark.tsx', 'app/components/MediaKindMark.tsx']);
 for (const [file, text] of sources) {
   if (DATA_CHARTS.has(file)) {
     if (/<(path|circle|rect|ellipse|polygon|image|text)[\s>]/.test(text)) fail(file, 'a data chart may draw only lines');

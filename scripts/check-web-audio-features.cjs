@@ -97,7 +97,7 @@ ok(/NOT ON THE SHELF/.test(loopLabel({ trackId: '/assets/audio/gone.mp3', label:
   ok(/useWebTrack\(loop\.trackId\)/.test(read('app/components/LoopPopout.tsx')), 'RADI-OH can go back to a web track');
   ok(/keepableSong\(player\.queue, player\.shelfSize, track\)/.test(read('app/components/SongMenu.tsx')), 'the song panel offers likes and lists on a web track');
   ok(/keepableSong\(player\.queue, player\.shelfSize, track\)/.test(read('app/components/MusicPlayer.tsx')), 'the bar heart works on a web track');
-  ok(/loadWebItem\(item\.platform, item\.externalId\)/.test(read('app/components/WebStream.tsx')), 'PLAY on /web shares the same lookup');
+  ok(/loadWebItem\(item\.platform, item\.externalId\)/.test(read('app/components/WebStream.tsx') + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n')), 'PLAY on /web shares the same lookup');
 
   console.log(`ok: ${passed} assertions (WEB audio step B: follow, likes, lists, RADI-OH, posts)`);
 })().catch((error) => {

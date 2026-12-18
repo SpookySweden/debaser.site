@@ -12,6 +12,7 @@ import CommsNotifier from './components/CommsNotifier';
 import NotificationBalloon from './components/NotificationBalloon';
 import CommsProvider from './components/CommsProvider';
 import ForumProvider from './components/ForumProvider';
+import BarDrop from './components/BarDrop';
 import MusicPlayer from './components/MusicPlayer';
 import MusicLibraryProvider from './components/MusicLibraryProvider';
 import MusicPlayerProvider from './components/MusicPlayerProvider';
@@ -172,6 +173,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                       <NotificationBalloon />
                       {/* ...and the player's bar sits over every page, docked to the bottom. */}
                       <MusicPlayer />
+                      {/* Drag to the bar (SPEC-player-bars.md, step 1): the card that follows the pointer and the QUEUE / PLAY NOW prompt. */}
+                      <BarDrop />
                       {/* THE DOCK (SPEC-dock.md): OS, ROOM, PLAYER, MEDIA, FORUM, ACCOUNT, MODULES and the extras, centred above it. */}
                       <DockMount />
                       {/* Your companion, walking the top edge of that bar (SPEC-companion.md); others' too, in a room. */}

@@ -3,7 +3,7 @@
  * "Row buttons get pixel marks too": "Yes, the row too (Recommended)"; `.claude/rules/art.md`, "The window keys' and the
  * dock's pixel-block marks").
  *
- * Code builds the marks of the window keys (close, fold, fill, back to size, detach) and of the dock's buttons from plain
+ * Code builds the marks of the window keys (close, fold, fill, back to size, detach, fullscreen and back) and of the dock's buttons from plain
  * blocks on a small pixel grid. Each grid below is the whole drawing: `#` is a block in the key's ink, `.` is nothing. The
  * builder adds what makes a block look chunky and physical: a 1-pixel glint on the edges that face up and left, and a shadow
  * one block below and right. The inks come from the theme and the strength of glint and shadow from the constitution (CSS, not
@@ -23,7 +23,7 @@ export const DOCK_GRID = 11;
 /** How many screen pixels one block takes. */
 export const BLOCK_PX = 2;
 
-export type KeyMarkId = 'close' | 'fold' | 'fill' | 'restore' | 'detach';
+export type KeyMarkId = 'close' | 'fold' | 'fill' | 'restore' | 'detach' | 'screen' | 'unscreen';
 
 export const KEY_MARKS: Readonly<Record<KeyMarkId, MarkGrid>> = {
   close: ['#.....#', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '#.....#'],
@@ -31,6 +31,9 @@ export const KEY_MARKS: Readonly<Record<KeyMarkId, MarkGrid>> = {
   fill: ['#######', '#######', '#.....#', '#.....#', '#.....#', '#.....#', '#######'],
   restore: ['..#####', '..#####', '..#...#', '#####.#', '#####.#', '#...###', '#####..'],
   detach: ['###....', '#......', '#.#....', '...#...', '....#.#', '......#', '....###'],
+  // The whole site fullscreen, and back: four corners pushed out, four corners pulled in (the OS window's key, 2026-12-17).
+  screen: ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
+  unscreen: ['..#.#..', '..#.#..', '###.###', '.......', '###.###', '..#.#..', '..#.#..'],
 };
 
 export type DockMarkId =

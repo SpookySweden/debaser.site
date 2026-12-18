@@ -96,7 +96,7 @@ const video = (id, extra = {}) => ({ id: `youtube:${id}`, platform: 'youtube', e
   const repo = read('app/lib/web/repository.ts');
   assert.match(repo, /return withoutShortsRepository\(WEB_DATA_SOURCE === 'supabase'/, 'the saved stream as read, mock and live alike');
   assert.doesNotMatch(repo, /getItem: async/, 'what the music bar or a queue reads back by id is never taken away');
-  assert.match(read('app/components/WebStream.tsx'), /const hiddenShort = useHiddenShort\(item\);\n  if \(hiddenShort\) return null;/, 'the last net, on every row MEDIA draws (picks, catalogue)');
+  assert.match(read('app/components/WebStream.tsx') + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n'), /(?=[\s\S]*const hiddenShort = useHiddenShort\(item\);)(?=[\s\S]*if \(m\.hiddenShort\) return null;)/, 'the last net, on every row MEDIA draws (picks, catalogue)');
   assert.match(read('app/api/web/shorts/route.ts'), /const MAX_IDS = 60;/);
   assert.doesNotMatch(read('app/lib/web/shorts-client.ts'), /youtube\.com/, 'the browser never asks YouTube itself');
   assert.match(read('app/lib/web/use-hidden-short.ts'), /^'use client';/, 'the row hook lives in a client file');

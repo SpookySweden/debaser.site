@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import ReactGridLayout, { noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import {
@@ -109,6 +110,9 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
     return () => window.cancelAnimationFrame(frame);
   }, [added]);
   const [asking, setAsking] = useState(false);
+  // An in-site link pressed while moves are unsaved: held here while the prompt asks (R1206-19).
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [filing, setFiling] = useState(false);
@@ -134,6 +138,25 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
     return () => window.removeEventListener('beforeunload', ask);
   }, [dirty]);
 
+  // A link inside the site pressed with unsaved moves: the page does not go yet, the prompt asks first. Staying keeps the moves.
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (link === null || (link.target !== '' && link.target !== '_self') || link.hasAttribute('download')) return;
+      const to = new URL(link.href, window.location.href);
+      if (to.origin !== window.location.origin) return;
+      if (to.pathname === window.location.pathname && to.search === window.location.search) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTo(`${to.pathname}${to.search}${to.hash}`);
+      setAsking(true);
+    };
+    document.addEventListener('click', guard, true);
+    return () => document.removeEventListener('click', guard, true);
+  }, [dirty]);
+
   const change = useCallback((next: ProfileLayout | null, refused: string) => {
     if (next === null) {
       setProblem(refused);
@@ -148,6 +171,7 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
     if (!checked.ok) {
       // Asked from the unsaved prompt too: it closes, so the words in the bar are seen.
       setAsking(false);
+      setLeaveTo(null);
       setProblem(`THAT LAYOUT CANNOT BE SAVED: ${checked.problems[0].toUpperCase()}.`);
       return;
     }
@@ -157,8 +181,10 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
       // The default arrangement is stored as nothing, so a page put back with START AGAIN follows the default.
       await onSave(sameLayout(checked.layout, DEFAULT_PROFILE_LAYOUT) ? null : checked.layout);
       onClose();
+      if (leaveTo !== null) router.push(leaveTo);
     } catch (failure) {
       setAsking(false);
+      setLeaveTo(null);
       setProblem(failure instanceof Error ? failure.message : 'THE LAYOUT WAS NOT SAVED.');
     } finally {
       setBusy(false);
@@ -460,11 +486,15 @@ export default function ProfileLayoutEditor({ layout, blocks, own, pictures = []
       {asking ? (
         <UnsavedPrompt
           changes={unsaved}
-          intent="close"
-          onStay={() => setAsking(false)}
+          intent={leaveTo === null ? 'close' : 'leave'}
+          onStay={() => {
+            setAsking(false);
+            setLeaveTo(null);
+          }}
           onDiscard={() => {
             setAsking(false);
             onClose();
+            if (leaveTo !== null) router.push(leaveTo);
           }}
           onSave={save}
         />

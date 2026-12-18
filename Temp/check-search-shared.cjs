@@ -7,7 +7,7 @@
  * (app/components/WebStream.tsx) and the phone's MEDIA screen (app/lib/phone/media/use-media-feed.ts and
  * app/components/phone/media/PhoneMedia.tsx). Until R1204-10 the phone carried a copy of them in app/lib/phone/media/feed.ts.
  * It fails if either screen defines one of them again, so the two can never drift apart. The phone asks each source the
- * main list's way (in the search's SORT order, no keyword), as its copy did: `readSource(..., undefined, true)`.
+ * main list's way (in the search's SORT order, no keyword), as its copy did: `readSource(..., undefined, true, signal)`; the signal (search phase 2) only stops an old search.
  * That both draw the same rows in the same order on the same data is scripts/drive-phone-media.cjs.
  */
 const assert = require('node:assert/strict');
@@ -42,7 +42,7 @@ test('the shared module exists and holds every search rule', () => {
 });
 
 test("readSource keeps the desktop's way of asking: a keyword for a related section, and the SORT order only when asked", () => {
-  assert.match(shared, /export function readSource\(source: Source, what: Shown, after: string \| null, keyword\?: number, sorted = false\)/);
+  assert.match(shared, /export function readSource\(source: Source, what: Shown, after: string \| null, keyword\?: number, sorted = false, signal\?: AbortSignal\)/);
   assert.match(shared, /const order = sorted && what\.kind === 'search' \? searchOrder\(sortOf\(what\.filters\)\) : undefined;/);
 });
 
@@ -71,9 +71,9 @@ test("the phone asks each source the main list's way (in SORT order, no keyword)
   // Since R1204-10 step 2 the phone asks through the search hook it shares with the desktop (use-media-search.ts).
   const phone = read('app/lib/phone/media/use-media-feed.ts');
   const asker = /from '\.\.\/\.\.\/web\/use-media-search'/.test(phone) ? read('app/lib/web/use-media-search.ts') : phone;
-  const calls = asker.match(/readSource\([^)]*\)/g) ?? [];
+  const calls = asker.match(/readSource\([^\n]*/g) ?? [];
   assert.ok(calls.length > 0, 'the phone never calls readSource');
-  for (const call of calls) assert.match(call, /, undefined, true\)$/, `${call} is not the main list's way`);
+  for (const call of calls) assert.match(call, /^readSource\([^()]*, undefined, true[,)]/, `${call} is not the main list's way`);
 });
 
 test("the phone's copy file is gone", () => {

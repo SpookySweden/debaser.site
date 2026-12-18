@@ -113,7 +113,7 @@ export type SourcePage = { items: WebStreamItem[]; nextCursor: string | null; pr
  * One page from one source for a search, a link or the stream (the main list and each related section ask the same
  * way). `sorted`: in the search's SORT order (the main list); a related section asks for each site's best match.
  */
-export function readSource(source: Source, what: Shown, after: string | null, keyword?: number, sorted = false): Promise<SourcePage> {
+export function readSource(source: Source, what: Shown, after: string | null, keyword?: number, sorted = false, signal?: AbortSignal): Promise<SourcePage> {
   const repository = getWebRepository();
   const order = sorted && what.kind === 'search' ? searchOrder(sortOf(what.filters)) : undefined;
   if (isReadingSource(source) && what.kind !== 'link') {
@@ -149,7 +149,7 @@ export function readSource(source: Source, what: Shown, after: string | null, ke
           return { ...page, items: page.items.map((item) => ({ ...item, pickWords: words.get(item.id), pickPage: after ?? '' })) };
         });
   }
-  if (what.kind === 'link') return searchEverywhere(what.link, after);
+  if (what.kind === 'link') return searchEverywhere(what.link, after, undefined, null, 'all', {}, signal);
   // The `[ ● LIVE ]` key with no words: what is on now (`/api/web/live`), one page.
   if (what.kind === 'stream') return after === null ? loadLiveNow().then((items) => ({ items, nextCursor: null })) : Promise.resolve({ items: [], nextCursor: null });
   // A live source is asked about one creator at a time: the first.
@@ -159,7 +159,7 @@ export function readSource(source: Source, what: Shown, after: string | null, ke
     ...(order !== undefined ? { order } : {}),
     ...(what.filters.lang !== undefined ? { lang: what.filters.lang } : {}),
     ...(what.filters.live === true ? { live: true } : {}),
-  });
+  }, signal);
 }
 
 /** How many rows LOAD MORE adds by date before it stops asking (one page's worth). */

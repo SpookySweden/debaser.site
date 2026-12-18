@@ -24,7 +24,7 @@ import WebDownloadKey from './WebDownloadKey';
 import { LetterPlaylistKey, MoreKeys, ThumbOpen } from './WebRowKeys';
 import { WebDiscussKey } from './WebBridgeKeys';
 import FeedbackKey from './FeedbackKey';
-import MediaKindMark from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 
 /**
  * One title from Luke's or a friend's media server (SPEC-media-servers.md), in the /web stream.
@@ -101,13 +101,12 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
     },
     [],
   );
-  const [thumbFailed, setThumbFailed] = useState(false);
   // The same title's free copies and services. A film series row follows the film picked.
   const sources = useKinoSources((target.type === 'movie' || target.type === 'tv') && target.tmdbId !== undefined ? { type: target.type, tmdbId: target.tmdbId } : null);
 
   const label = (id: MediaServerId) => PLATFORM_LABELS[id];
   const open = phase !== 'closed' || playing;
-  const thumb = thumbFailed ? null : rowAddresses(item).thumb;
+  const thumb = rowAddresses(item).thumb;
   const nextServer = holders.find((id) => id !== server) ?? null;
   const shown = part?.details ?? details;
   const year = yearOf(shown?.date);
@@ -196,22 +195,7 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
       <div className="flex items-start gap-2">
         {/* A fixed box (a poster's shape), so a slow or missing picture never moves the row. */}
         <span className="block h-36 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element -- hotlinked from TMDB's image host, never proxied or copied
-            <img
-              src={thumb}
-              alt=""
-              width={96}
-              height={144}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setThumbFailed(true)}
-              className="block h-full w-full object-cover"
-            />
-          ) : (
-            <MediaKindMark kind="film" />
-          )}
+          <MediaThumb src={thumb} kind="film" />
         </span>
 
         <div className="min-w-0 flex-1">
@@ -364,10 +348,9 @@ function TmdbCredit() {
  * servers, so it cannot say none has it: `action` takes that line's place.
  */
 export function KinoRow({ item, titleId, action }: { item: WebItem & { media: MediaInfo }; titleId: string; action?: ReactNode }) {
-  const [thumbFailed, setThumbFailed] = useState(false);
   const details = item.media.details;
   const addresses = rowAddresses(item);
-  const thumb = thumbFailed ? null : addresses.thumb;
+  const thumb = addresses.thumb;
   const minutes = details?.runtimeMinutes;
   const facts = [
     item.media.type === 'tv' ? 'SHOW' : 'FILM',
@@ -390,22 +373,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
     <li className="rule-pixel col-span-full py-2">
       <div className="flex items-start gap-2">
         <span className="relative block h-36 w-24 shrink-0 overflow-hidden border border-ink-plate bg-paper">
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element -- hotlinked from TMDB's image host, never proxied or copied
-            <img
-              src={thumb}
-              alt=""
-              width={96}
-              height={144}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setThumbFailed(true)}
-              className="block h-full w-full object-cover"
-            />
-          ) : (
-            <MediaKindMark kind="film" />
-          )}
+          <MediaThumb src={thumb} kind="film" />
           {/* OPEN, small in the poster's corner (M8): the title's page on TMDB. */}
           {addresses.link ? <ThumbOpen href={addresses.link} label={`"${item.title}" on TMDB (opens a new tab)`} /> : null}
         </span>

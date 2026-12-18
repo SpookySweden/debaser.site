@@ -145,7 +145,53 @@ for (const feed of feeds.ARTICLE_FEEDS) {
 }
 ok(byFeed.bbc.some((item) => item.thumbnailUrl), 'BBC: pictures pass their path rule');
 ok(byFeed.hackaday.some((item) => item.thumbnailUrl) && byFeed.pbs.some((item) => item.thumbnailUrl), 'Hackaday and PBS: pictures pass their path rules');
-ok(byFeed.guardian.every((item) => !item.thumbnailUrl), 'The Guardian: no pictures (their addresses carry a signature)');
+/* Part 1 of THUMBNAILS: keep the pictures the outlets already send (2026-12-17) */
+const pics = (key) => byFeed[key].filter((item) => item.thumbnailUrl);
+for (const key of ['guardian', 'aeon', 'nautilus', 'owid', 'make', 'hackaday']) {
+  ok(pics(key).length >= 1, `${key}: pictures in the feed are kept (${pics(key).length} of ${byFeed[key].length})`);
+  for (const item of pics(key)) ok(pageCheck(item).thumb === item.thumbnailUrl, `${key}: the kept picture passes the page's check`);
+}
+ok(pics('npr').length === 0, 'NPR: no picture yet (861 KB each): the symbol');
+const gu = pics('guardian')[0].thumbnailUrl;
+ok(/^https:\/\/i\.guim\.co\.uk\/img\/media\/[0-9a-f]{40}\/[0-9_]+\/master\/[0-9]+\.jpg\?width=[0-9]+&quality=[0-9]+&auto=format&fit=max&s=[0-9a-f]{32}$/.test(gu), `The Guardian: the signed ? part is kept whole (${gu})`);
+ok(new URL(gu).searchParams.get('width') === '700', 'The Guardian: of 140, 460 and 700 wide the one nearest 700 is taken');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: gu.replace(/&s=[0-9a-f]{32}$/, '') }).thumb === null, 'The Guardian: a picture with its signature cut is refused');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: gu + '&track=1' }).thumb === null, 'The Guardian: an extra ? part is refused');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: gu.replace('i.guim.co.uk', 'evil.example') }).thumb === null, 'The Guardian: another host is refused');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: gu.replace('https:', 'http:') }).thumb === null, 'The Guardian: http is refused');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: gu.replace('.jpg?', '.svg?') }).thumb === null, 'The Guardian: an SVG is refused');
+ok(pageCheck({ ...byFeed.guardian[0], thumbnailUrl: 'https://i.guim.co.uk' + new URL(gu).pathname }).thumb === null, 'The Guardian: no ? part at all is refused (it answers 401)');
+const ae = pics('aeon')[0].thumbnailUrl;
+ok(/^https:\/\/images\.aeonmedia\.co\/images\/[0-9a-f-]{36}\/[^?]+\?width=[0-9]+&quality=[0-9]+&format=auto$/.test(ae), `Aeon: the picture inside the entry's own text, its ? part kept (${ae})`);
+ok(pageCheck({ ...byFeed.aeon[0], thumbnailUrl: ae + '&x=1' }).thumb === null && pageCheck({ ...byFeed.aeon[0], thumbnailUrl: ae.replace('width=', 'w=') }).thumb === null, 'Aeon: a wrong or extra ? part is refused');
+ok(pageCheck({ ...byFeed.nautilus[0], thumbnailUrl: pics('nautilus')[0].thumbnailUrl + '&a=1' }).thumb === null, 'Nautilus: an extra ? part is refused');
+ok(pageCheck({ ...byFeed.owid[0], thumbnailUrl: pics('owid')[0].thumbnailUrl + '?x=1' }).thumb === null, 'Our World in Data: a ? part is refused');
+ok(pageCheck({ ...byFeed.make[0], thumbnailUrl: pics('make')[0].thumbnailUrl.replace(/\.(jpg|avif)/, '.svg') }).thumb === null, 'MAKE: an SVG is refused');
+/* the entry with several pictures: the one nearest 700 wide, not the largest */
+const several = feeds.ARTICLE_FEEDS.find((feed) => feed.key === 'nautilus');
+const manyXml = `<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item><title>T</title><link>https://nautil.us/some-story-1</link><pubDate>Mon, 16 Nov 2026 11:01:00 GMT</pubDate>
+  <media:content medium="image" url="https://lede-admin.nautil.us/wp-content/uploads/sites/70/2026/11/small.jpg?w=300" width="300"/>
+  <media:content medium="image" url="https://lede-admin.nautil.us/wp-content/uploads/sites/70/2026/11/huge.jpg?w=2400" width="2400"/>
+  <media:content medium="image" url="https://lede-admin.nautil.us/wp-content/uploads/sites/70/2026/11/mid.jpg?w=640" width="640"/></item></channel></rss>`;
+ok(articles.parseArticles(manyXml, several, AT)[0].thumbnailUrl.includes('/mid.jpg?w=640'), 'several pictures: the one nearest 700 wide, never the largest blindly');
+/* Wikipedia: the thumbnail size, the tracking ? dropped, SVGs refused */
+const wikiPics = wikiRows.filter((row) => row.item.thumbnailUrl);
+ok(wikiPics.length >= 3, `Wikipedia: entries with a picture show it (${wikiPics.length} of ${wikiRows.length})`);
+for (const row of wikiPics) {
+  ok(new URL(row.item.thumbnailUrl).search === '' && pageCheck(row.item).thumb === row.item.thumbnailUrl, 'Wikipedia: tracking ? dropped, picture passes the page check');
+}
+ok(wikiPics.some((row) => /\/thumb\/.*\/[0-9]+px-/.test(row.item.thumbnailUrl)), 'Wikipedia: the thumbnail size is used');
+ok(pageCheck({ ...wikiPics[0].item, thumbnailUrl: wikiPics[0].item.thumbnailUrl + '?utm_source=x' }).thumb === null, 'Wikipedia: a tracking ? on a kept picture is refused');
+ok(pageCheck({ ...wikiPics[0].item, thumbnailUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Logo.svg/330px-Logo.svg.png' }).thumb === null, 'Wikipedia: an SVG (its drawn copy too) is refused');
+ok(pageCheck({ ...wikiPics[0].item, thumbnailUrl: 'https://evil.example/wikipedia/commons/thumb/a/ab/X.jpg/330px-X.jpg' }).thumb === null, 'Wikipedia: another host is refused');
+const noPic = parseNoWikiPic();
+function parseNoWikiPic() {
+  const copy = JSON.parse(JSON.stringify(featured));
+  for (const story of copy.news ?? []) for (const link of story.links ?? []) delete link.thumbnail;
+  delete copy.tfa.thumbnail;
+  return wiki.parseFeatured(copy, AT);
+}
+ok(noPic.length > 0 && noPic.every((row) => !row.item.thumbnailUrl), 'Wikipedia: an entry without a picture gives the symbol');
 ok(byFeed.guardian.some((item) => (item.tags ?? []).length > 0), 'The Guardian: categories come through as words');
 for (const key of ['hn', 'lobsters']) {
   for (const item of byFeed[key]) {

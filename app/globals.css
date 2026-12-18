@@ -741,6 +741,19 @@ html[data-backdrop='tile'] .aquarium-key {
 }
 
 
+/* MEDIA's wider window (SiteWindow `wide`; Luke, 2026-12-17: "wider, panel folded"): most of the screen's width up to 1700px, never narrower
+   than the usual window, and on a screen 1900px wide or more the sky on each side keeps about the side panel's own width plus a small gap
+   (340px), where he wants to drag the panel out later. Unlayered, so it beats the window's size utilities; FILL WINDOW below still beats it. */
+.site-window-wide {
+  max-width: min(1700px, 95vw);
+}
+
+@media (width >= 1900px) {
+  .site-window-wide {
+    max-width: max(1280px, min(1700px, calc(100vw - 680px)));
+  }
+}
+
 /* FILL WINDOW, the reader's own choice (app/lib/ui/site-fill.ts): while `<html>` carries the mark, the site window runs edge to edge
    between the strips, its title line stands aside and the desk shows no margin, from `md` up as before. Laid out here, from the
    mark, rather than from classes React swaps in: the mark is written before the first paint, so a reload never draws the normal
@@ -764,6 +777,43 @@ html[data-backdrop='tile'] .aquarium-key {
   html[data-site-fill='on'] [data-site-window='title'] {
     display: none;
   }
+}
+
+/* THE SITE WINDOW'S KEYS (hide, fill, fullscreen; SiteWindow.tsx, Luke, 2026-12-17). The head is one column: the title line, then the
+   page tabs. The keys lie over the right end of the title line, which keeps that room clear; filled, the title line is gone and they
+   lie over the right end of the tabs instead, where there is no room above them, so they take their plate without rising. */
+[data-site-window='title'] {
+  grid-area: 1 / 1;
+}
+
+[data-site-window='head'] > [data-surface='band'] {
+  grid-area: 2 / 1;
+}
+
+[data-site-window='keys'] {
+  grid-area: 1 / 1;
+  place-self: center end;
+  padding-inline-end: calc(var(--spacing) * 3);
+}
+
+@media (width >= theme(--breakpoint-md)) {
+  [data-site-window='title'] {
+    padding-inline-end: calc(var(--spacing) * 28);
+  }
+
+  html[data-site-fill='on'] [data-site-window='keys'],
+  [data-site-window='head'][data-page-fill] > [data-site-window='keys'] {
+    grid-row: 2;
+  }
+
+  html[data-site-fill='on'] [data-site-window='head'] > [data-surface='band'],
+  [data-site-window='head'][data-page-fill] > [data-surface='band'] {
+    padding-inline-end: calc(var(--spacing) * 28);
+  }
+}
+
+html[data-site-fill='on'] [data-site-window='head'] [data-site-window='keys'] .window-keys .window-keys-tab {
+  animation: none;
 }
 
 /* GLASS (BROWSER, SPEC-seeing-machine.md xv): while a page is looked at through it the site window is clear where the page is, so the
@@ -1112,7 +1162,7 @@ html[data-site-hidden='on'] [data-site-window='desk'] {
   pointer-events: none;
 }
 
-/* The key's own words follow the same mark (FullWindowKey.tsx): FILL WINDOW when normal, SHRINK WINDOW when filled. */
+/* The key's own mark follows the same one (FullWindowKey.tsx): the big frame when normal, the two frames when filled. */
 html:not([data-site-fill='on']) .fill-key-on,
 html[data-site-fill='on'] .fill-key-off {
   display: none;
@@ -1787,6 +1837,124 @@ img {
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
 }
+/* THE PLACEHOLDER FRAME (app/components/media-card/MediaThumb.tsx; MEDIA redesign piece 1b, 2026-12-16): where a media picture is
+   missing, on its way or broken. It fills the box it is put in and never sizes it. A tile pattern per kind (patterns only: code
+   draws no pictures), the kind's mark, then a label on plain paper. A theme dresses it through four names, set on its root:
+   `--media-frame-line` (the pattern's ink), `--media-frame-glow` (the mark's glow), `--media-frame-veil` (a pattern laid over
+   the whole frame) and `--media-frame-bad` (a failed picture's red). */
+.media-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.media-frame {
+  --line: color-mix(in srgb, var(--media-frame-line, var(--color-ink-quiet)) 38%, transparent);
+  --bad: var(--media-frame-bad, var(--color-queue-played-ink));
+  container-type: inline-size;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: --spacing(0.5);
+  overflow: hidden;
+  background-color: var(--color-paper);
+}
+.media-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--media-frame-veil, none);
+  pointer-events: none;
+}
+.media-frame .media-kind-mark > * {
+  filter: var(--media-frame-glow, drop-shadow(0 0 2px currentColor) drop-shadow(0 0 4px currentColor));
+}
+.media-frame[data-media-frame='video'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 8px);
+}
+.media-frame[data-media-frame='audio'] {
+  background-image: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 6px);
+}
+.media-frame[data-media-frame='book'] {
+  background-image: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 7px);
+}
+.media-frame:is([data-media-frame='text'], [data-media-frame='other']) {
+  background-image: radial-gradient(var(--line) 1px, transparent 1.6px);
+  background-size: 8px 8px;
+}
+.media-frame[data-media-frame='image'] {
+  background-image: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%);
+  background-size: 16px 16px;
+}
+.media-frame[data-media-frame='film'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 1px, transparent 1px 8px), repeating-linear-gradient(-45deg, var(--line) 0 1px, transparent 1px 8px);
+}
+.media-frame[data-media-frame='live'] {
+  background-image: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+}
+.media-frame[data-media-frame='signin'] {
+  background-image: repeating-linear-gradient(45deg, var(--line) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, var(--line) 0 2px, transparent 2px 6px);
+}
+.media-frame-label {
+  max-width: 100%;
+  padding-inline: --spacing(1);
+  overflow: hidden;
+  white-space: nowrap;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+/* A narrow frame keeps the word that matters: the kind, or the state when it is loading or broken. */
+@container (max-width: 151px) {
+  .media-frame-more {
+    display: none;
+  }
+}
+.media-frame[data-media-state='loading'] {
+  --line: color-mix(in srgb, var(--media-frame-line, var(--color-ink-quiet)) 20%, transparent);
+}
+.media-frame[data-media-state='loading'] .media-kind-mark {
+  opacity: 0.4;
+}
+.media-frame[data-media-state='loading'] .media-kind-mark > * {
+  filter: none;
+}
+/* The dots always hold their room, so the label never moves; they step only for a reader who allows motion. */
+.media-frame-dots {
+  display: inline-block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .media-frame-dots {
+    animation: var(--animate-frame-dots);
+  }
+}
+/* A broken picture: its box's own line goes dashed and red, so the card keeps its size to the pixel. */
+:is(span, div):has(> .media-thumb > .media-frame[data-media-state='failed']) {
+  border-style: dashed;
+  border-color: var(--media-frame-bad, var(--color-queue-played-ink));
+}
+.media-frame[data-media-state='failed'] :is(.media-kind-mark, .media-frame-label),
+.media-frame[data-media-frame='live'] .media-kind-mark {
+  color: var(--bad);
+}
+.media-frame[data-media-state='failed'] .media-kind-mark > * {
+  filter: none;
+}
+@media (forced-colors: active) {
+  .media-frame {
+    background-image: none;
+  }
+  .media-frame .media-kind-mark > * {
+    filter: none;
+  }
+  .media-frame .media-kind-drawing {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
 /* The colours ---------------------------------------------------------------------------------------
    Declared in app/theme/tokens.css, generated from app/lib/ui/themes.ts: the nine dyes ("Dyacid Dyes",
    docs/design.md) are named once there, and each theme says which dye plays which part. What each colour
@@ -1968,6 +2136,17 @@ img {
   }
 }
 
+/* A picture on its way: the placeholder frame's dots come one at a time. */
+@keyframes frame-dots {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
 /* Slow, low-frame-rate blinking: for the one glyph that says something is alive. */
 @keyframes blip {
   0%,
@@ -2063,6 +2242,55 @@ img {
   grid-template-columns: repeat(auto-fill, minmax(max(calc(var(--spacing) * 39), calc((100% - var(--spacing) * 9) / 4)), 1fr));
 }
 
+/* MEDIA's EDITORIAL view (MEDIA redesign phase 1): the first result of the list as the featured one, a 16:9 picture over its
+   words on the left, the next six as ordinary LIST rows beside it, and the rest in full-width rows below. Only the order the
+   results already have; nothing is asked for. Phone width: one column, the featured one first. */
+.media-editorial {
+  display: grid;
+  align-items: start;
+  column-gap: calc(var(--spacing) * 6);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.media-editorial > li:first-child {
+  grid-column: 1;
+  grid-row: 1 / span 6;
+}
+
+.media-editorial > li:nth-child(n + 2):nth-child(-n + 7) {
+  grid-column: 2;
+}
+
+.media-editorial > li:nth-child(n + 8) {
+  grid-column: 1 / -1;
+}
+
+.media-editorial > li:first-child > div:first-child {
+  flex-direction: column;
+}
+
+.media-editorial > li:first-child [data-card-thumb] {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.media-editorial > li:first-child [data-card-title] {
+  font-size: var(--text-title);
+}
+
+@media (max-width: 639px) {
+  .media-editorial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .media-editorial > li:first-child,
+  .media-editorial > li:nth-child(n + 2) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
 /* A GRID card on its row's lines (MEDIADETAILS, Luke 2026-11-20: "make all the "play queue" interactable buttons align across
    each row on grid view"): seven lines, shared by every card in the row (picture, title, creator, facts, keys, what the arrow
    opens, the player), so each part stands at one height across the row (GRID_SLOTS in WebStream.tsx puts each on its line).
@@ -2098,6 +2326,131 @@ img {
    in GRID it keeps the line, as the feed's cards do. */
 .media-grid > li > ul > .media-card.rule-pixel::after {
   display: block;
+}
+
+/* CALM and DENSE (Luke, 2026-12-17; media-density.ts): every card of a setting is as wide and as tall as its neighbours. CALM is three
+   across with roomy gaps; DENSE is four across at most, gaps a little looser than the old STANDARD's. A card is its picture, its title
+   (two lines), one words line and nothing else at rest: its keys wait behind the three dots and + QUEUE shows on the picture while
+   the card is under the pointer. Heights are counted in lines of text, so they hold when the text is made larger. */
+[data-media-density] {
+  --media-card-min: calc(var(--spacing) * 52);
+  --media-card-across: 4;
+  --media-card-gap: calc(var(--spacing) * 5);
+  --media-title-lines: 2;
+}
+
+[data-media-density='calm'] {
+  --media-card-min: calc(var(--spacing) * 75);
+  --media-card-across: 3;
+  --media-card-gap: calc(var(--spacing) * 8);
+}
+
+/* A narrow window keeps two cards side by side. */
+[data-media-narrow] {
+  --media-card-min: max(calc(var(--spacing) * 39), min(calc(var(--spacing) * 45), calc((100% - var(--spacing) * 3) / 2)));
+  --media-card-gap: calc(var(--spacing) * 3);
+}
+
+[data-media-density] .media-grid {
+  column-gap: var(--media-card-gap);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(var(--media-card-min), calc((100% - var(--media-card-gap) * (var(--media-card-across) - 1)) / var(--media-card-across)))), 1fr));
+}
+
+[data-media-density] .media-grid .media-card {
+  scroll-margin-block: calc(var(--spacing) * 24);
+}
+
+[data-media-density] .media-grid .media-card [data-card-title] {
+  height: calc(var(--media-title-lines) * 1lh);
+  -webkit-line-clamp: var(--media-title-lines);
+}
+
+/* The words line is one line, as tall as a pressable name, so every card's is the same height. */
+[data-media-density] .media-grid .media-card :is([data-card-words], [data-why]) {
+  min-height: max(1lh, calc(var(--spacing) * 6));
+}
+
+/* Small cards (two side by side in a narrow window): the length or the sign-in mark lies along the foot of the picture, so the
+   symbol is drawn at two thirds and stands with its label above that strip, in every card alike. */
+@container (max-width: 175px) {
+  [data-media-density] .media-grid .media-kind-mark > * {
+    zoom: calc(2 / 3);
+  }
+
+  [data-media-density] .media-grid .media-frame-label {
+    margin-bottom: calc(var(--spacing) * 5);
+  }
+}
+
+/* The age is never cut or broken: the channel and the source beside it give way. */
+.media-grid .media-card [data-card-words] :is(time, [data-live-mark]) {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* FROM YOUR BROWSING and kept pages (FoldedCard) have no marked title: the same lines are kept for them. */
+[data-media-density] .media-grid .media-card p:has(+ [data-why]) {
+  height: calc(var(--media-title-lines) * 1lh);
+  -webkit-line-clamp: var(--media-title-lines);
+}
+
+/* CALM leaves out the why-line: few words. */
+[data-media-density='calm'] .media-grid .media-card [data-why] {
+  display: none;
+}
+
+[data-media-density] .media-grid .media-card:has([data-why]) [data-row-facts] {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+[data-media-density] .media-grid .media-card [data-fold-mark] {
+  flex-shrink: 1000000;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* + QUEUE on the picture (CardThumb): in the page all the time and only drawn while the pointer or the keyboard is on the card, so
+   nothing moves when it shows. A queued one stays up while it says so. Where there is no pointer to hover with, the dots hold it. */
+li[data-view] [data-queue-hover] {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  li[data-view]:is(:hover, :focus-within) [data-queue-hover] {
+    opacity: 1;
+  }
+}
+
+li[data-view] [data-queue-hover][data-queue-state='queued'] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  li[data-view] [data-queue-hover] {
+    display: none;
+  }
+}
+
+/* What the three dots open lies over the card's picture and scrolls inside: no card grows and no neighbour is covered, and the
+   dots, in the title below, stay in view to shut it again. */
+.media-grid .media-card .media-card-over {
+  position: absolute;
+  inset: 0;
+  grid-row: 1 / 2;
+  margin: 0;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--color-paper);
+  border: var(--border-width-line) solid var(--color-ink-plate);
+}
+
+/* GRID by keyboard (use-grid-arrows.ts): the card that has the focus. */
+.media-grid li:focus-visible {
+  outline: var(--border-width-line) solid var(--color-focus-ring);
+  outline-offset: var(--spacing);
 }
 
 /* Any other row in a GRID list (a film with no player here, NoPlayerRow) takes a whole line of its own, so the cards after it
@@ -3549,4 +3902,126 @@ button.media-card-key:hover:not(:disabled) {
 
 .media-card-menu {
   top: 100%;
+}
+
+/* Drag to the bar (SPEC-player-bars.md, step 1): while a card is carried, the bar says it takes it, and nothing is selected. */
+html[data-bar-dragging] {
+  user-select: none;
+  cursor: grabbing;
+}
+html[data-bar-dragging] [data-bar-drop] {
+  outline: 3px dashed var(--color-ink);
+  outline-offset: -3px;
+}
+
+/* SIGNAL / BROADCAST (SPEC-media-redesign.md phase 5): scanlines over the whole site, as a repeating tile pattern (one dark line in
+   every three, in the theme's hardware black), laid over everything and letting every click through. Static, so reduced motion
+   has nothing to stop; nothing is drawn, no colour is written here. Only the theme 'signal' wears it. */
+html[data-theme='signal'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-index-menu);
+  background-image: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-hardware) 16%, transparent) 0 1px,
+    transparent 1px 3px
+  );
+}
+
+/* SIGNAL's frames and glow: panels and fields are outlined in the receiver's mid green (the `signal-line` dye, 4.6:1 on the field,
+   above the 3:1 an edge needs) instead of the pale field ink, so the page reads as lit text in dim frames; keys and plates keep
+   their own outlines. Titles carry a faint phosphor glow, a text shadow in the accent (static, so reduced motion has nothing to stop). */
+html[data-theme='signal'] :is(.panel, .panel-inset, .field, .field-tight) {
+  --frame-line: var(--dye-signal-line);
+}
+html[data-theme='signal'] .title-line {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+
+/* THE TWO PLAYER BARS (SPEC-player-bars.md, step 2): the foot holds them in halves; the second slides in from its own edge while the
+   first narrows (the grid's columns move), a carried bar lifts, and the space it left stays outlined. Reduced motion: no slide. */
+@media (prefers-reduced-motion: no-preference) {
+  .bars-foot {
+    transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bars-in-left {
+    animation: bars-in-left 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .bars-in-right {
+    animation: bars-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes bars-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes bars-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+.bars-slot[data-bar-carried] {
+  outline: 3px dashed var(--color-ink);
+  outline-offset: -3px;
+}
+.bars-slot[data-bar-carried] > [data-bar-body] {
+  position: relative;
+  z-index: var(--z-index-menu);
+  box-shadow: 0 -4px 0 var(--color-ink);
+  cursor: grabbing;
+}
+/* Side by side the two bars are one height with one top line: the shorter one's panel fills out. */
+.bars-foot > .bars-slot > [data-bar-body],
+.bars-foot > .bars-slot > [data-bar-body] > * {
+  height: 100%;
+}
+/* The room's part is drawn into the bar from outside: its display keeps a width the title and time read in, and its keys wrap inside the
+   bar (never past its edge) instead of keeping their full width. */
+.bars-foot [data-stream-bar-screen] {
+  min-width: calc(var(--spacing) * 80);
+}
+.bars-foot [data-watch-bar='music'] {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+.bars-foot [data-bar-grip] {
+  border: var(--border-width-line) dashed transparent;
+}
+.bars-foot [data-bar-grip]:hover {
+  border-color: var(--color-ink);
+}
+
+/* THE HALF OF A BAR (app/components/BarHalf.tsx): both bars on the foot are drawn in this one frame, so each line of one meets the
+   same line of the other: a thin head, ONE black display, ONE row of keys that never wraps. The heights are the frame's, never the
+   content's, so a title, a tag or a missing key moves nothing. */
+.bar-half {
+  grid-template-rows: auto auto auto;
+  row-gap: var(--spacing);
+}
+.bar-half-head {
+  height: calc(var(--spacing) * 6);
+}
+.bar-display {
+  height: calc(var(--spacing) * 11);
+  padding-block: var(--spacing);
+}
+.bar-keys {
+  height: calc(var(--spacing) * 7);
+  flex-wrap: nowrap;
+}
+/* The room's keys are drawn for a black recess (Daffodil ink); on the bar's own face they take the player's key ink, as the personal
+   bar's do. A room with a look keeps its look's key colour (`.room-keyed`). */
+.half-plain .bar-keys .key:not(.key-fill),
+[data-bar-more-panel] .key:not(.key-fill) {
+  --key-ink: var(--color-accent-ink);
+  --key-hover-ink: var(--color-paper);
+}
+/* One thin line between the halves. */
+.bars-foot[data-bars='both'] > .bars-slot[data-bar-half='1'] {
+  border-left: var(--border-width-line) solid var(--color-ink);
 }

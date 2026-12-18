@@ -26,6 +26,8 @@ export type FeedbackItem = { kind: HistoryKind; ref: string; title: string; make
 
 type Press = 'not_for_me' | 'less' | 'more';
 
+/** The trigger as the last part of a key: `PLATE` with no side padding (the brackets are the key's own). */
+const PLATE_IN_KEY = PLATE.replace(/(^|\s)(?:max-sm:)?px-1(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
 const ITEM = `${PLATE} block w-full text-left whitespace-nowrap`;
 const ITEM_ON = `${PLATE_PRESSED} block w-full text-left whitespace-nowrap`;
 
@@ -34,6 +36,8 @@ export default function FeedbackKey({
   why = null,
   className = '',
   onNotForMe,
+  inCard = false,
+  inKey = false,
 }: {
   item: FeedbackItem;
   /** The reason this result is here, in words; WHY THIS shows it. Left out, there is no WHY THIS. */
@@ -41,6 +45,13 @@ export default function FeedbackKey({
   className?: string;
   /** A list that hides the result its own way (a visit-only hide, say): called instead of writing NOT FOR ME here. */
   onNotForMe?: () => void;
+  /**
+   * MEDIA's cards (Luke, 2026-12-16: the list covered the next row's thumbnails): the list opens over its OWN card, above the
+   * key and inside the card's sides, so no neighbour is covered and the pointer never has to leave the card.
+   */
+  inCard?: boolean;
+  /** The key as the last part of a SplitKey (`⋯ ]`, no side padding), as MEDIA's GRID cards draw the arrow. */
+  inKey?: boolean;
 }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
@@ -68,12 +79,20 @@ export default function FeedbackKey({
     const at = key.current.getBoundingClientRect();
     if (at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return false;
     const size = menu.current.getBoundingClientRect();
+    const card = inCard ? key.current.closest('li') : null;
+    if (card !== null) {
+      const box = card.getBoundingClientRect();
+      const inside = Math.max(box.left, Math.min(at.left, box.right - size.width));
+      const over = Math.max(box.top, at.top - size.height - 2);
+      setPlace((before) => (before !== null && before.top === over && before.left === inside ? before : { top: over, left: inside }));
+      return true;
+    }
     const left = Math.max(4, Math.min(at.left, window.innerWidth - size.width - 4));
     const below = at.bottom + 2;
     const top = below + size.height > window.innerHeight - 4 ? Math.max(4, at.top - size.height - 2) : below;
     setPlace((before) => (before !== null && before.top === top && before.left === left ? before : { top, left }));
     return true;
-  }, []);
+  }, [inCard]);
 
   // Measuring is what a layout effect is for: the list is drawn once out of sight, then placed before it is seen.
   useLayoutEffect(() => {
@@ -158,10 +177,10 @@ export default function FeedbackKey({
         aria-controls={open ? menuId : undefined}
         aria-label={`Picks: more or less like ${item.title}`}
         title="More or less like this"
-        className={PLATE}
+        className={inKey ? PLATE_IN_KEY : PLATE}
         {...explain(open ? 'Closes this little list of choices.' : 'Opens choices about picks like this one.', open ? 'Nothing more is changed.' : 'To steer what gets suggested to you.')}
       >
-        [ ⋯ ]
+        {inKey ? '⋯ ]' : '[ ⋯ ]'}
       </button>
       {open ? (
         <div

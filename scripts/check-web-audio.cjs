@@ -131,7 +131,7 @@ ok(startingEmbed('https://archive.org/embed/x', 'internet_archive') === 'https:/
 ok(startingEmbed('https://commons.wikimedia.org/wiki/File:A.ogg?embedplayer=yes', 'wikimedia_commons') === 'https://commons.wikimedia.org/wiki/File:A.ogg?embedplayer=yes', 'a player not listed is framed as it was');
 
 /* ------------------------------------------------------------------ the routes */
-const page = readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8');
+const page = readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
 // 2026-11-03 (SPEC-subtitles.md): the row also hands over its language, so a foreign row's player is asked for
 // English subtitles (check-web-subtitles.cjs); the address is still the checked one.
 ok(/src=\{startingEmbed\(embed, item\.platform(, contentLanguage\(item\))?\)\}/.test(page), 'the row frames the checked address, asked to start');

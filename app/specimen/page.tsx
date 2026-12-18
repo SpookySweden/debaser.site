@@ -74,6 +74,7 @@ const FACES = [
   ['font-display', 'titles, once they get their own face (nothing wears it yet)'],
   ['font-emote', "RADI-OH's text faces"],
   ['font-strong', 'the one heavier weight (600): what the eye finds first, such as a MEDIA title'],
+  ['font-media-text', 'the clean face for MEDIA titles and channel names (IBM Plex Sans); a theme changes this one line'],
   ['font-speech', "what a character says, in its speech bubble"],
 ] as const;
 

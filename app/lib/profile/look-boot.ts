@@ -1,5 +1,6 @@
 import { THEMES, THEME_TOKEN_NAMES } from '../ui/themes';
 import { CONTRAST_QUERY, MIX_PROBE, PLAIN_CONSTITUTION } from '../ui/constitution-slot';
+import { BLOCKED_CACHE_KEY } from '../moderation/blocked-cache';
 import { LOOK_BOOT_MARK, LOOK_CHOICE_KEY, parseLook } from './look';
 
 /*
@@ -19,7 +20,7 @@ import { LOOK_BOOT_MARK, LOOK_CHOICE_KEY, parseLook } from './look';
  */
 
 /** The script for a stored look, or `null` when there is nothing in it to put on (no first paint: the page is as before). */
-export function profileLookBootScript(raw: unknown): string | null {
+export function profileLookBootScript(raw: unknown, owner?: string): string | null {
   const parts = parseLook(raw);
   if (parts === null) return null;
   const theme = parts.theme === null ? null : (THEMES.find((entry) => entry.id === parts.theme) ?? null);
@@ -30,6 +31,13 @@ export function profileLookBootScript(raw: unknown): string | null {
     `var m=false;try{m=localStorage.getItem(${JSON.stringify(LOOK_CHOICE_KEY)})==="mine"}catch(e){}if(m)return;`,
     'var r=document.documentElement;',
   ];
+  // R1206-21: unless this browser's kept list says the owner is NOT blocked (no list kept, or they are on it), no look goes on
+  // at first paint; the window puts it on once the real answer lands. Called without an owner id, it asks nothing.
+  if (owner !== undefined) {
+    out.push(
+      `var o=${JSON.stringify(owner)},k=false;try{var b=JSON.parse(localStorage.getItem(${JSON.stringify(BLOCKED_CACHE_KEY)})||"null");k=Array.isArray(b)&&b.indexOf(o)<0}catch(e){}if(!k)return;`,
+    );
+  }
   if (theme !== null) {
     const tokens = Object.fromEntries(THEME_TOKEN_NAMES.map((token) => [token, theme.tokens[token]]));
     out.push(

@@ -105,6 +105,8 @@ function seed({ owner, other, backdrop }) {
   if (backdrop) window.localStorage.setItem('debaser.site.backdrop.v3', backdrop);
   const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
   const user = (person) => ({ id: person.id, email: `${person.id}@debaser.site`, displayName: person.name, createdAt: at(5000), salt: '', secretHash: '', hidden: true });
+  // This browser has read its blocks once already (R1206-21: a profile's first paint asks that list before it wears a look).
+  if (window.localStorage.getItem('debaser.moderation.blocked.v1') === null) window.localStorage.setItem('debaser.moderation.blocked.v1', '[]');
   window.localStorage.setItem('debaser.lost-account.never.v1', '1');
   window.localStorage.setItem('debaser.tour.v2', 'skipped');
   window.sessionStorage.setItem('debaser.audio.love-buzz.v1', 'skipped');
@@ -398,6 +400,34 @@ async function editorDrive(browser) {
   await page.waitForSelector('[data-profile-blocks]', { timeout: 30000 });
   await sleep(500);
   await step('f: DISCARD leaves the page as it was saved', async () => assert.deepEqual(await readCells(page, '[data-profile-blocks]'), saved));
+
+  // R1206-19: an in-site link pressed with unsaved moves asks first; staying keeps the moves, leaving goes.
+  await key('[ EDIT LAYOUT ]').click();
+  await page.waitForSelector('[data-profile-editor] .react-grid-item', { timeout: 60000 });
+  await page.getByRole('button', { name: '⠿ BIO' }).click();
+  await key('[ ▾ ]').click();
+  const movedBefore = await readCells(page, '[data-profile-editor] .react-grid-layout');
+  const here = page.url();
+  await page.evaluate(() => document.querySelector('a[href="/forum"]').click());
+  const askedLeave = await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await sleep(1500);
+  await step('f: an in-site link with unsaved moves asks first and the page has not gone', async () => {
+    assert.equal(askedLeave, true, 'no prompt');
+    assert.equal(page.url(), here);
+    assert.match(await page.locator('body').innerText(), /LEAVING LOSES THEM/);
+  });
+  await key('[ KEEP EDITING ]').click();
+  await step('f: KEEP EDITING stays in the editor with the moves kept', async () => {
+    assert.equal(await editor().isVisible(), true);
+    assert.deepEqual(await readCells(page, '[data-profile-editor] .react-grid-layout'), movedBefore);
+    assert.equal(page.url(), here);
+  });
+  await page.evaluate(() => document.querySelector('a[href="/forum"]').click());
+  await page.getByText('UNSAVED CHANGES', { exact: false }).first().waitFor({ timeout: 15000 });
+  await key('[ DISCARD ]').click();
+  await page.waitForURL(/\/forum/, { timeout: 60000 }).catch(() => undefined);
+  await step('f: DISCARD then goes to the link', async () => assert.match(page.url(), /\/forum/));
+  await profile(page, OWNER);
 
   // START AGAIN then SAVE: the default is back (stored as nothing).
   await key('[ EDIT LAYOUT ]').click();
@@ -1115,8 +1145,20 @@ function storeLook({ otherId, look }) {
 async function bootDrive(browser) {
   const own = { backdrop: 'sand' };
   const THEIRS = { v: 1, theme: null, constitution: 'riso', backdrop: 'fluid' };
-  const visit = async ({ choice, look = THEIRS, seam = JSON.stringify(look) }) => {
+  const visit = async ({ choice, look = THEIRS, seam = JSON.stringify(look), blocked = false, kept = '[]' }) => {
     const { context, page } = await open(browser, { width: 1366, height: 768 }, own.backdrop);
+    if (blocked) {
+      // The viewer (the owner of the mock account) has blocked SOMEONE ELSE; `kept` is this browser's last-known list ('none' = never read).
+      await context.addInitScript(({ me, them }) => {
+        if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+        window.localStorage.setItem('debaser.moderation.mock.v1', JSON.stringify({ blocks: { [me]: [them] } }));
+      }, { me: OWNER.id, them: OTHER.id });
+    }
+    await context.addInitScript(({ kept }) => {
+      if (!/^localhost$|^127\.0\.0\.1$/.test(window.location.hostname)) return;
+      if (kept === 'none') window.localStorage.removeItem('debaser.moderation.blocked.v1');
+      else window.localStorage.setItem('debaser.moderation.blocked.v1', kept);
+    }, { kept });
     await context.addInitScript(storeLook, { otherId: OTHER.id, look });
     if (choice === 'mine') await context.addInitScript(() => window.localStorage.setItem('debaser.profile.look.v1', 'mine'));
     await context.addInitScript(watchFirstPaint);
@@ -1175,6 +1217,19 @@ async function bootDrive(browser) {
       assert.deepEqual(seen.themes.filter(([, id]) => id === THEIRS.theme), []);
       assert.deepEqual(seen.marks, []);
       assert.ok(!seen.scenes.includes(THEIRS.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+    });
+    await context.close();
+  }
+  // R1206-21: a blocked viewer never sees the owner's look, from the first frame on (this browser's kept list names them; or
+  // it has never read one, so the look waits for the real answer).
+  for (const [what, kept] of [['the kept list names them', JSON.stringify([OTHER.id])], ['no list is kept yet', 'none']]) {
+    const { context, page, seen } = await visit({ choice: 'theirs', blocked: true, kept });
+    await step(`h: a blocked viewer never sees the owner's look, not even for a frame (${what})`, async () => {
+      assert.deepEqual(seen.themes.filter(([, id]) => id === THEIRS.theme), []);
+      assert.deepEqual(seen.marks, []);
+      assert.ok(!seen.scenes.includes(THEIRS.backdrop), `scenes: ${JSON.stringify(seen.scenes)}`);
+      assert.deepEqual(await wearing(page), { theme: own.theme, material: own.material, backdrop: own.backdrop });
+      assert.match(await page.locator('body').innerText(), /BLOCKED/i);
     });
     await context.close();
   }

@@ -37,6 +37,13 @@ export const UNLIT = {
   perSecond: { groove: 1, rush: 10, seed: 1 },
   gainLeast: 0.005,
   gainMost: 30,
+  /**
+   * The steer's window, seconds, and its largest move a window (and the move for a window where none fell). A streamer takes
+   * seconds to fall, so what a rate does shows seconds later: steered every second by halves and doubles it wound up (17 times
+   * the rate, then bursts of 10 to 16 a second: 2.6 a second in the groove, 2026-12-18). Over 4 seconds by at most 1.4, it holds.
+   */
+  steerSeconds: 4,
+  steerMost: 1.4,
   /** A run is drawn out up to this many times its width in the rush. */
   streak: 4,
   /** `heart` at the end of the rush (`heartShareAt`: 0.12 at `born`). */
@@ -205,7 +212,7 @@ export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
   if (dt > 0) g.speed = sum / UNLIT.places;
   const fell = g.streams.fallen;
   stepHeartGas(g.streams, { heart, gulf, normal: g.normal, way: 1, dt, share: 1, list: g.list, rate: UNLIT.rate[phase] * g.gain[phase] });
-  // Steer this state's rate so that about `perSecond` go down a second (one second's window, a move of at most a half or a double).
+  // Steer this state's rate so that about `perSecond` go down a second (over `steerSeconds`, a move of at most `steerMost` either way).
   if (dt > 0) {
     if (g.lastPhase !== phase) {
       g.window.t = 0;
@@ -213,9 +220,9 @@ export function stepUnlit(g: UnlitGas, input: UnlitInput): UnlitGas {
     }
     g.window.t += dt;
     g.window.fell += g.streams.fallen - fell;
-    if (g.window.t >= 1) {
+    if (g.window.t >= UNLIT.steerSeconds) {
       const seen = g.window.fell / g.window.t;
-      const move = seen > 0 ? Math.max(0.5, Math.min(2, UNLIT.perSecond[phase] / seen)) : 2;
+      const move = seen > 0 ? Math.max(1 / UNLIT.steerMost, Math.min(UNLIT.steerMost, UNLIT.perSecond[phase] / seen)) : UNLIT.steerMost;
       g.gain[phase] = Math.max(UNLIT.gainLeast, Math.min(UNLIT.gainMost, g.gain[phase] * move));
       g.window.t = 0;
       g.window.fell = 0;

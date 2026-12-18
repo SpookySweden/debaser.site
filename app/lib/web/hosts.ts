@@ -121,7 +121,12 @@ export const PLATFORM_HOSTS: Record<WebPlatform, PlatformAddresses> = {
     hosts: PEERTUBE_INSTANCES,
     linkHosts: ['creativecommons.org'],
     pagePath: new RegExp(`^/videos/watch/${UUID}$`),
-    thumbPath: new RegExp(`^/(lazy-static|static)/thumbnails/${UUID}\\.(jpg|jpeg|png|webp)$`),
+    // A newer server may give Sepia Search no thumbnail path of its own; Sepia then offers its own copy of the picture
+    // (`/images-proxy/{signature}/{host}/{address}`, base64url parts), accepted from sepiasearch.org only (THUMBNAILS part 1).
+    thumbHosts: [...PEERTUBE_INSTANCES, 'sepiasearch.org'],
+    thumbPath: new RegExp(
+      `^(?:/(lazy-static|static)/thumbnails/${UUID}\\.(jpg|jpeg|png|webp)|/images-proxy/[A-Za-z0-9_-]{16,32}/[A-Za-z0-9_-]{4,200}/[A-Za-z0-9_-]{8,700})$`,
+    ),
     embedPath: new RegExp(`^/videos/embed/${UUID}$`),
   },
   openverse: {

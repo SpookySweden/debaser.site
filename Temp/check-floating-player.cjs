@@ -280,7 +280,7 @@ for (const path of rows) {
   ok(/playFloating\(/.test(source), `${path}: plays in the one layer`);
   ok(/<PipKey\b/.test(source), `${path}: a [ PIP ] key`);
 }
-const stream = read('app/components/WebStream.tsx');
+const stream = read('app/components/WebStream.tsx') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
 same((stream.match(/<iframe/g) ?? []).length, 1, 'WebStream: the one frame left is a reader (a book), which stays in its row');
 ok(/playing && embed && !floats \?/.test(stream), 'and it is drawn only for what does not float');
 ok(/<PlayerBox\b/.test(stream) && /playFloating\(/.test(stream) && /<PipKey\b/.test(stream), 'WebStream: its videos play in the one layer');
@@ -344,7 +344,7 @@ ok(/words: 'WATCH IN ROOM'/.test(roomKey) && /'ADD TO ROOM'/.test(roomKey), 'one
 // Updated on purpose 2026-11-16 (ROOMFIX item 8): the floating player lost its room key (GO LIVE); the rows keep theirs.
 for (const path of ['app/components/WebSiteFiles.tsx', 'app/components/MediaCatalogue.tsx']) ok(/<WatchInRoomKey\b/.test(read(path)), `${path}: has the key`);
 ok(!/<WatchInRoomKey\b/.test(read('app/components/FloatingPlayer.tsx')), 'the floating picture has no room key: GO LIVE came off it');
-ok(/useQueueHalf\(\{ bar: barItem, room: roomSource,/.test(read('app/components/WebStream.tsx')) && /useRoomKey\(\{ source: room,/.test(read('app/components/QueueHalf.tsx')), 'app/components/WebStream.tsx: has the key, as the second half of PLAY');
+ok(/useQueueHalf\(\{ bar: barItem, room: roomSource,/.test(read('app/components/media-card/use-media-row.tsx')) && /useRoomKey\(\{ source: room,/.test(read('app/components/QueueHalf.tsx')), 'app/components/WebStream.tsx: has the key, as the second half of PLAY');
 // Updated on purpose 2026-11-08: since 644b121 (Luke, 2026-11-07: "pick a server... watch in the room") a media server's title plays in
 // a room, so its row has the key, with what its pickers chose (server-picks.ts `roomAddFor`). This line had failed since then.
 ok(/<WatchInRoomKey\b/.test(read('app/components/WebMediaRow.tsx')) && /roomAddFor\(server, media, item\.title, pick\)/.test(read('app/components/WebMediaRow.tsx')), 'a media server\'s title has the key, for the pick on the chosen server');

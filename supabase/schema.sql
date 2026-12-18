@@ -2093,3 +2093,8 @@ alter table public.profile_comments add column if not exists hidden_reason text 
 alter table public.profiles add column if not exists profile_layout jsonb;
 alter table public.profiles add column if not exists profile_look jsonb;
 alter table public.profiles add column if not exists song_autoplay boolean not null default false;
+
+-- BRING YOUR HISTORY (migration 20261217161318_history_import.sql, SPEC-bring-your-history.md): user_visits, user_site_rules and
+-- watch_later with their rules, functions and the nightly job live in the migration; this reference keeps the one column
+-- added to an older table, so a fresh project matches the code.
+alter table public.user_history_settings add column if not exists learn_from_visits boolean not null default true;
