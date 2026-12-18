@@ -76,10 +76,11 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   (`WindowKey.tsx`) at the right end of the title line. Filled, there is no title line and they stand at the end of the
   tabs. Their words are their names and tips; they were bracket words at the end of the tabs until then.
 - **FILL WINDOW** (Luke, 2026-11-07; reworked 2026-11-14) makes the OS window run edge to edge (its title line stands
-  aside). It changes the window's size and nothing else: the side panel stays as the reader has it.
+  aside). It changes the window's size and nothing else: the side panel stays as the reader has it, except that a panel stuck to the outside of the window has no room beside it any more and folds to its spot by itself (it comes back out when FILL WINDOW is undone).
   The choice is kept in the browser and written on `<html>` before the first paint (`data-site-fill`), and the
   stylesheet lays the window out from that mark, so a reload never draws the normal window first. From `md` up
   only; a page that fills by itself (the beat box, ANIMATE, the reader) has no key.
+- **The side panel out of its spot** (PANEL-1, Luke 2026-12-17): the panel has a slim title line (dotted, with `[ MOVE ]`, the fold key and, once out, `x`); pick it up by the dots. Five places: its spot open (inside the window, on the right) or folded (the `<` rail), stuck to the window's left or right edge (outside it, flush, the window's top and height, sharing its outline) open or as a slim tab, and floating as a window of its own (folded: its title line). Dropping on its spot and `x` both end at its spot folded; Esc while carried puts it back. It sticks only where it fits whole between the window and the screen's edge; with no room it is drawn folded at its spot by itself and comes back out when there is room. It is one element placed by marks on `<html>` (`data-panel-place`, `data-panel-collapsed`); its place is kept in this browser (`debaser.shell.sidebar.place.v1`), never in the account. HIDE WINDOW hides a stuck panel with the window and leaves a floating one. Windows its keys open go to the side of it that has the room (`beside-panel.ts`).
 - **Keys are bracket keys** (`PLATE`, `.key`; SPEC-efficiency.md, 2026-10-23): a key is its label in
   brackets, `[ LOG IN ]`, in the accent ink, with **no outline**. Accent-ink brackets mean "press me", so
   a bracketed readout that is not a key (`[ 3 ]`, `[ READ ONLY ]`) is cut or loses its brackets.

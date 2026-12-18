@@ -47,10 +47,12 @@ export const FARSKY = {
   /** Heat: the young share of the line (0.35 or more is all young) moves a star `tint` of the heat list (old: toward gold; young: toward blue-white). */
   young: 0.35,
   tint: 1,
+  /** Lit gas in front of a star (the line's gas, over the galaxy's radius): this much or more is all of it (`twinkle.ts`'s gas light 1). A spiral's arm sky runs from about a fifth of it to nearly all; a giant has next to none. */
+  gasFull: 0.08,
 } as const;
 
 /** What the sky asks of the galaxy's field (`field.ts`'s `Field`, which has these and more). */
-export type SkyField = { at(x: number, y: number, z: number, out?: { stars: number; young: number }): { stars: number; young: number } };
+export type SkyField = { at(x: number, y: number, z: number, out?: { stars: number; young: number; gas?: number }): { stars: number; young: number; gas?: number } };
 
 const FACES = 6;
 const SIDE = FARSKY.cells;
@@ -67,6 +69,11 @@ export type Sky = {
   /** The table: depth and the young share, a cell each (made a few cells a picture, so partly the last one's while it is being made). */
   readonly depth: Float32Array;
   readonly young: Float32Array;
+  /** The lit gas each way (0 to 1: `gasFull`), and as shown. */
+  readonly gas: Float32Array;
+  readonly shownGas: Float32Array;
+  /** The lit gas in front of each star, 0 to 1 (read by the sim: it twinkles more). */
+  readonly through: Float32Array;
   /** What is shown: the table eased toward (the stars read this). */
   readonly shownDepth: Float32Array;
   readonly shownYoung: Float32Array;
@@ -163,6 +170,9 @@ export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): S
     weight,
     depth: new Float32Array(TABLE),
     young: new Float32Array(TABLE),
+    gas: new Float32Array(TABLE),
+    shownGas: new Float32Array(TABLE),
+    through: new Float32Array(count),
     shownDepth: new Float32Array(TABLE),
     shownYoung: new Float32Array(TABLE),
     light: new Float32Array(count),
@@ -180,7 +190,7 @@ export function makeSky(seed: number, dirs: ArrayLike<number>, count: number): S
 }
 
 const DIR = new Float64Array(3);
-const SCRATCH = { stars: 0, young: 0 };
+const SCRATCH = { stars: 0, young: 0, gas: 0 };
 
 /** How much galaxy lies each way from (`x`, `y`, `z`), for cells `from` to `to` (exclusive) of the table: the line sum and its young share. */
 function makeCells(sky: Sky, x: number, y: number, z: number, radius: number, field: SkyField, from: number, to: number): void {
@@ -194,16 +204,19 @@ function makeCells(sky: Sky, x: number, y: number, z: number, radius: number, fi
     let len = first;
     let sum = 0;
     let young = 0;
+    let gas = 0;
     for (let s = 0; s < FARSKY.steps; s += 1) {
       const mid = at + len / 2;
       const f = field.at(x + DIR[0] * mid, y + DIR[1] * mid, z + DIR[2] * mid, SCRATCH);
       sum += f.stars * len;
       young += f.stars * f.young * len;
+      gas += (f.gas ?? 0) * len;
       at += len;
       len *= FARSKY.growth;
     }
     sky.depth[c] = clamp01((sum / (FARSKY.norm * FARSKY.reference)) * scale) ** FARSKY.curve;
     sky.young[c] = sum > 1e-9 ? young / sum : 0;
+    sky.gas[c] = clamp01(gas / (FARSKY.gasFull * radius));
   }
 }
 
@@ -261,12 +274,15 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
   if (snap) {
     sky.shownDepth.set(sky.depth);
     sky.shownYoung.set(sky.young);
+    sky.shownGas.set(sky.gas);
   } else {
     for (let c = 0; c < TABLE; c += 1) {
       const dd = sky.depth[c] - sky.shownDepth[c];
       const dy = sky.young[c] - sky.shownYoung[c];
       if (Math.abs(dd) > 1e-4) { sky.shownDepth[c] += dd * FARSKY.ease; easing = true; } else sky.shownDepth[c] = sky.depth[c];
       if (Math.abs(dy) > 1e-4) { sky.shownYoung[c] += dy * FARSKY.ease; easing = true; } else sky.shownYoung[c] = sky.young[c];
+      const dg = sky.gas[c] - sky.shownGas[c];
+      if (Math.abs(dg) > 1e-4) { sky.shownGas[c] += dg * FARSKY.ease; easing = true; } else sky.shownGas[c] = sky.gas[c];
     }
   }
   const fade = 1 - smooth(FARSKY.outFrom, FARSKY.outTo, outside);
@@ -279,12 +295,15 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
   for (let n = 0; n < sky.count; n += 1) {
     let depth = 0;
     let young = 0;
+    let gas = 0;
     for (let k = 0; k < 4; k += 1) {
       const w = sky.weight[n * 4 + k];
       const c = sky.cell[n * 4 + k];
       depth += w * sky.shownDepth[c];
       young += w * sky.shownYoung[c];
+      gas += w * sky.shownGas[c];
     }
+    sky.through[n] = gas;
     const aim = sky.rank[n] > ceil ? 0 : fade * smooth(0, 1, (depth * FARSKY.gain * share - sky.rank[n]) / FARSKY.soft);
     const tint = FARSKY.tint * (0.5 - clamp01(young / FARSKY.young));
     if (snap) {
@@ -315,3 +334,5 @@ export function stepSky(sky: Sky, input: SkyStep): boolean {
 export const lightOf = (sky: Sky, n: number): number => sky.light[n];
 /** A star's tint: add it to its place (0 to 1) in the heat list, clamped (old: positive, toward gold; young: negative, toward blue-white). */
 export const tintOf = (sky: Sky, n: number): number => sky.tint[n];
+/** The lit gas in front of a star, 0 (clear space) to 1. */
+export const throughOf = (sky: Sky, n: number): number => sky.through[n];

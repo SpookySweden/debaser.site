@@ -1,6 +1,7 @@
 import { actAt, ageWords, yearsAt } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt } from './cycle';
 import { STAGES, wordsOf } from './fate';
+import { widthLine } from './width-words';
 
 /**
  * CYCLICAL OMEGA's corner readout, in words (SPEC-starfield-2.md, "The phase readout", Luke's "CYCLICAL OMEGA + phase
@@ -269,6 +270,17 @@ export function rulerMark(meters: readonly { id: string; value: number }[]): { a
   if (ly === undefined || !Number.isFinite(ly) || !(ly > 0)) return null;
   const m = ly * LY_M;
   return { at: rulerAt(m), band: rulerBand(m), m };
+}
+
+/**
+ * GL6 (GALAXY-LIFE 6.2, OUT AND BACK): the universe's true width at this real time, `WIDTH 61 BILLION LIGHT-YEARS · SPREADING OUT`,
+ * at the cosmos scale only (the scale reading 0; inside a galaxy the readout speaks of the galaxy), or null. Its moment is the
+ * readout's own (`readoutAt`'s cycle), so it turns with the title's act.
+ */
+export function widthReadout(nowMs: number, minutes: number, meters: readonly { id: string; value: number }[]): string | null {
+  const scale = meters.find((meter) => meter.id === 'scale')?.value;
+  if (scale !== 0) return null;
+  return widthLine(cycleAt(nowMs, minutes).f);
 }
 
 /** The line for the scale in view, or null when a reading it needs has not come. */
