@@ -40,6 +40,9 @@ const PLANTS = [
   ['mean-radius-given-a-default-again', [['  fold: number,\n  mean: number,\n): Generator', '  fold: number,\n  mean: number = 2200,\n): Generator', 1]]],
   ['hole-takes-its-partners-radius-again', [['const plan = yield* planKeys(sepOf, fold, mean);', 'const plan = yield* planKeys(sepOf, fold, ((a.radius || b.radius) + (b.radius || a.radius)) / 2);', 1]]],
   ['rates-wrong-on-the-inner-rings (a proof over the outer ones alone would miss it)', [['sd.rate[at] = (x[i] * vx[i] + z[i] * vz[i]) / hi - outN;', 'sd.rate[at] = (job.track < 12 ? 3 : 1) * ((x[i] * vx[i] + z[i] * vz[i]) / hi - outN);', 1], ['sd.rate[at + 1] = (x[i] * vz[i] - z[i] * vx[i]) / (hi * hi) - turnN;', 'sd.rate[at + 1] = (job.track < 12 ? 3 : 1) * ((x[i] * vz[i] - z[i] * vx[i]) / (hi * hi) - turnN);', 1]]],
+  // GL7b tidefix (TRUE BODIES): the plan search's hand-backs, and the check's guard against a make with no mean
+  ['key-plan-search-in-one-go (the first slice would take its 30 ms)', [['    if (m % PLAN_SLICE === 0) yield 0;', '', 1]]],
+  ['timing-make-called-without-the-mean [a make leaving the mean out must throw]', [['const TAU = Math.PI * 2;', 'const TAU = Math.PI * 2;', 1]], { TIDE_PLANT_NO_MEAN: '1' }],
 ];
 const run = (file, extra = {}) => spawnSync(process.execPath, [CHECK], { env: { ...process.env, TIDE_SRC: file, ...extra }, encoding: 'utf8' });
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;

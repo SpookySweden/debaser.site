@@ -113,7 +113,7 @@ export type Tide = {
 };
 
 const TAU = Math.PI * 2;
-const PLAN_SLICE = 8; // walks of the path in the key plan's search between two hand-backs (about 1 ms each time)
+const PLAN_SLICE = 2; // walks of the path in the key plan's search between two hand-backs (8 gave a 7.3 ms slice at slice 36 on the PC, alone; 2 keeps each under about 2)
 const STEP_UNIT = 74; // GL7's step count was a multiple of this: the new steps are never longer than those were.
 
 /** Rotate (x, y, z) about y so the angle atan2(z, x) grows by `a`. */

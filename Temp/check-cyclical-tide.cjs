@@ -27,6 +27,7 @@ const ts = require('typescript');
 
 const REAL_DIR = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'cyclical');
 const SRC = process.env.TIDE_SRC || path.join(REAL_DIR, 'tide.ts');
+const PER_SLICE = Number(process.env.TIDE_PER_SLICE) || 2000; // the slice size the cost is judged at (the worker will choose its own: about this)
 const TIME = process.argv.includes('--time');
 
 // The check's own copies of the clocks, then the throwers: BEFORE tide.ts (and rails.ts) are loaded.
@@ -64,8 +65,14 @@ const swing = (sense = 1, form = 'long') => T.swingPath({ a: { mass: 1, radius: 
 let SW_FOLD = 1;
 let SW_MEAN = R;
 // the check's own defaults: the real make has none (both fold and the mean radius are required arguments)
+// The one door to makeTide: this file is plain JS (nothing type-checks its calls), so a call that leaves out fold or the mean radius would
+// make a quietly wrong plan (a mean of undefined is NaN: no tick is ever "apart"). It throws instead (GL7b tidefix: the --time block did exactly that).
+const makeStrict = (a, b, path_, length, per, riders, fold, mean) => {
+  assert.ok(Number.isFinite(fold) && Number.isFinite(mean), `makeTide was called without fold or the mean radius (fold ${fold}, mean ${mean})`);
+  return T.makeTide(a, b, path_, length, per, riders, fold, mean);
+};
 const make = (a, b, path_, length, riders = [], per = 1e9, fold = SW_FOLD, mean = SW_MEAN) => {
-  const it = T.makeTide(a, b, path_, length, per, riders, fold, mean);
+  const it = makeStrict(a, b, path_, length, per, riders, fold, mean);
   for (;;) { const r = it['next'](); if (r.done) return r.value; }
 };
 const sha = (tide, side) => {
@@ -107,6 +114,35 @@ assert.equal(SW.mean, R, "swingPath returns the mean radius it was built with");
 const spy = (p) => { const calls = []; const w = (f, out) => { calls.push(f); p(f, out); }; w.calls = calls; return w; };
 const A1 = disc({ turn: 1 });
 const B1 = disc({ turn: 1 });
+
+// ---- 9. cost (first, and alone in its process: see TIME) ----
+if (TIME) {
+  const slices = [];
+  const phase = []; // 'plan' while the key plan's search hands back (it yields 0), 'stars' after
+  const it = makeStrict(A1, B1, SW.path, SW.length, PER_SLICE, [], SW.moments.fold, SW.mean);
+  const start = realNow();
+  let last = start;
+  for (;;) {
+    const r = it['next']();
+    const now = realNow();
+    slices.push(now - last);
+    phase.push(r.done ? 'end' : r.value === 0 ? 'plan' : 'stars');
+    last = now;
+    if (r.done) break;
+  }
+  const total = realNow() - start;
+  const slow = slices.map((ms, n) => [n, ms, phase[n]]).filter(([, ms]) => ms > 2);
+  say(`slices over 2 ms (number from 0, ms, phase): ${slow.map(([n, ms, p]) => `#${n} ${ms.toFixed(1)} ${p}`).join('; ') || 'none'}; plan slices ${phase.filter((p) => p === 'plan').length}, star slices ${phase.filter((p) => p === 'stars').length}`);
+  slices.sort((x, y) => x - y);
+  const p95 = slices[Math.floor(slices.length * 0.95)];
+  const worst = slices[slices.length - 1];
+  const over = slices.filter((x) => x > 2).length;
+  say(`COST (${require('node:os').hostname()}): ${slices.length} slices of ${PER_SLICE} star-steps, 95th percentile ${p95.toFixed(2)} ms, worst ${worst.toFixed(2)} ms (${over} slices over 2 ms), total ${total.toFixed(0)} ms (not judged; GL7 took 157 ms on the PC with 38 keys to the whole event; GL7b's first make: worst 33.18 ms, the first slice, total 226 ms)`);
+  assert.ok(p95 < 30, 'a slice well under 30 ms');
+  assert.ok(worst < 5, 'the worst slice under 5 ms (the backdrop worker would miss frames past it)');
+  assert.ok(total < 3000, 'the whole make under 3 s');
+  process.exit(0);
+}
 const t0 = realNow();
 const proSpy = spy(SW.path);
 const pro = make(A1, B1, proSpy, SW.length);
@@ -526,29 +562,28 @@ const UNEQ = (() => { const small = disc({ mass: 1 / 3, radius: R / 2, seed: 8 }
 assert.ok(Date.now !== realDate && Math.random !== realRandom, 'the throwers were in place for every make');
 say('no Date.now, performance.now or Math.random: every make ran with throwers in place');
 
-// ---- 9. cost ----
-if (TIME) {
-  const slices = [];
-  const it = T.makeTide(A1, B1, SW.path, SW.length, 5000, [], SW.moments.fold);
-  const start = realNow();
-  let last = start;
-  for (;;) {
+// ---- 8b. the key plan's search hands the turn back (the 30 ms slice of GL7b's first make was this search run in one go) ----
+{
+  // (TIDE_PLANT_NO_MEAN is the plant for the guard: a make that leaves the mean out must throw, not plan from a NaN.)
+  const it = makeStrict(A1, B1, SW.path, SW.length, 5000, [], SW.moments.fold, process.env.TIDE_PLANT_NO_MEAN ? undefined : SW.mean);
+  let handBacks = 0;
+  let firstWork = -1;
+  let tide = null;
+  for (let n = 0; ; n += 1) {
     const r = it['next']();
-    const now = realNow();
-    slices.push(now - last);
-    last = now;
-    if (r.done) break;
+    if (r.done) { tide = r.value; break; }
+    if (r.value === 0) handBacks += 1;
+    else if (firstWork < 0) firstWork = n;
   }
-  const total = realNow() - start;
-  slices.sort((x, y) => x - y);
-  const p95 = slices[Math.floor(slices.length * 0.95)];
-  const worst = slices[slices.length - 1];
-  const over = slices.filter((x) => x > 2).length;
-  say(`COST (${require('node:os').hostname()}): ${slices.length} slices of 5000 star-steps, 95th percentile ${p95.toFixed(2)} ms, worst ${worst.toFixed(2)} ms (${over} slices over 2 ms), total ${total.toFixed(0)} ms (not judged; GL7 took 157 ms on the PC with 38 keys to the whole event; GL7b's first make: worst 33.18 ms, the first slice, total 226 ms)`);
-  assert.ok(p95 < 30, 'a slice well under 30 ms');
-  assert.ok(worst < 5, 'the worst slice under 5 ms (the backdrop worker would miss frames past it)');
-  assert.ok(total < 3000, 'the whole make under 3 s');
-} else say(`(untimed make: ${makeMs.toFixed(0)} ms here; run with --time through heavy-step --worker-only for the cost)`);
+  // the search walks the path for M = 400 down to the plan's M (one walk each, hundreds of path calls a walk): one hand-back every 10 walks at the most
+  const walks = 400 - tide.ticks;
+  assert.ok(handBacks >= Math.floor(walks / 10), `the plan search hands the turn back at least every 10 walks: ${handBacks} hand-backs in ${walks} walks (M ${tide.ticks}; the star work starts at slice ${firstWork})`);
+  assert.equal(handBacks, firstWork, 'every hand-back before the first star-step slice is the plan search\'s');
+  say(`PLAN SEARCH SLICED: ${walks} walks of the path (M 400 down to ${tide.ticks}) handed the turn back ${handBacks} times before the star work began (slice ${firstWork}); the bytes are the same however sliced (claim 2)`);
+}
+
+// ---- 9. cost ----
+if (!TIME) say(`(untimed make: ${makeMs.toFixed(0)} ms here; run with --time through heavy-step --worker-only for the cost)`);
 // ---- printed, not judged: one unequal pair (the visitor at half the radius and a third of the mass) ----
 {
   const small = disc({ mass: 1 / 3, radius: R / 2, seed: 8 });
