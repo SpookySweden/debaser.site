@@ -2516,8 +2516,24 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     const k11 = sSteep[s11];
     const u00 = sGu[s00];
     const v00 = sGv[s00];
+    // Round eight, speed T3: the two slow scales of its grain (an eighth and a quarter) move so little across a block that
+    // they are read at its four corners and shared out by running sums, as the tone and the steepness are. Near-exact.
+    let sl00 = 0;
+    let sl10 = 0;
+    let sl01 = 0;
+    let sl11 = 0;
+    if (eight) {
+      const lift = GRAIN_LIFT * 0.125;
+      const lift4 = GRAIN_LIFT * 0.25;
+      sl00 = 0.5 * (grainAt(u00 * g0 * 0.125 + lift, v00 * g0 * 0.125 + lift) * (1 - rise) + grainAt(u00 * g0 * 0.25 + lift4, v00 * g0 * 0.25 + lift4) * rise);
+      sl10 = 0.5 * (grainAt(sGu[s10] * g0 * 0.125 + lift, sGv[s10] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s10] * g0 * 0.25 + lift4, sGv[s10] * g0 * 0.25 + lift4) * rise);
+      sl01 = 0.5 * (grainAt(sGu[s01] * g0 * 0.125 + lift, sGv[s01] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s01] * g0 * 0.25 + lift4, sGv[s01] * g0 * 0.25 + lift4) * rise);
+      sl11 = 0.5 * (grainAt(sGu[s11] * g0 * 0.125 + lift, sGv[s11] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s11] * g0 * 0.25 + lift4, sGv[s11] * g0 * 0.25 + lift4) * rise);
+    }
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - ys) * perSN;
+      let sl = sl00 + (sl01 - sl00) * fv;
+      const dsl = (sl10 + (sl11 - sl10) * fv - sl) * perSN;
       let t = t00 + (t01 - t00) * fv;
       const dt = (t10 + (t11 - t10) * fv - t) * perSN;
       let st = k00 + (k01 - k00) * fv;
@@ -2529,12 +2545,12 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       const dgv = (sGv[s10] + (sGv[s11] - sGv[s10]) * fv - v00 - (sGv[s01] - v00) * fv) * g0 * perSN;
       const by = (y & 3) << 2;
       const i = y * width;
-      for (let x = xs; x <= xe; x += 1, t += dt, st += ds, gu += dgu, gv += dgv) {
+      for (let x = xs; x <= xe; x += 1, t += dt, st += ds, gu += dgu, gv += dgv, sl += dsl) {
         const at = ((gv & 63) << 6) | (gu & 63);
         const at2 = (((gv * 2) & 63) << 6) | ((gu * 2) & 63);
         const g1 = grainMap[at] * (1 - rise) + grainMap[at2] * rise;
         // (Round eight: two scales of grain folded together, coarser than today's.)
-        const g = eight ? (grainAt(gu * 0.5, gv * 0.5) * 0.6 + grainAt(gu * 0.125, gv * 0.125) * 0.5) * (1 - rise) + (grainAt(gu, gv) * 0.6 + grainAt(gu * 0.25, gv * 0.25) * 0.5) * rise : g1;
+        const g = eight ? grainAt(gu * 0.5, gv * 0.5) * 0.6 * (1 - rise) + grainAt(gu, gv) * 0.6 * rise + sl : g1;
         const off = (BAYER4[(x & 3) + by] - 0.5) * dith;
         const steep = st - g * (eight ? 1.3 : 0.4) * crisp + off * 0.5;
         const fu = (x - xs) * perSN + g * 0.25;
