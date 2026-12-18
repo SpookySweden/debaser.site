@@ -38,3 +38,6 @@ Branch `claude/api1218-tide` (cut from 6d5105e7, not pushed, nothing merged). Sp
 
 ## Deviations
 - The sheet script was run once directly (light, 1 s, before it was moved to heavy-step) and a few scratch measurements (`Temp/tide/*.cjs`) ran directly on SERVER (each under a second, no build, no browser); the final sheet, checks, plants, tsc, check-structure ran through heavy-step.
+
+## Last line: eslint
+eslint on tide.ts passed (exit 0) on the first version; the re-run on the final file queued behind L2-HISTORY-1's checks:changed for over 25 minutes and was not finished when I stopped. The later edits were small (a softening constant, `reliable`, the span): please run `npx eslint app/lib/backdrops/cyclical/tide.ts` once through heavy-step before landing. A background copy of that run (log `Temp/tide/eslint2.log`) may still finish and write its exit line there.
