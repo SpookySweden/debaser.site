@@ -1134,7 +1134,7 @@ export default function WebStream() {
                   {originOff}
                 </span>
                 <button type="button" onClick={openHistory} className={FILTER_KEY} data-origin-switch {...explain('Opens HISTORY, where the browser-suggestions switch is.', 'Turn it on there and ORIGIN appears here.')}>
-                  [ OPEN HISTORY'S SWITCH ]
+                  [ OPEN THE HISTORY SWITCH ]
                 </button>
               </FilterRow>
             ) : null}
