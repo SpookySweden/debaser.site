@@ -353,8 +353,8 @@ export type DarkView = { readonly seen?: number; readonly tick?: number; readonl
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
-/** What the last frame drew, for the pictures and the checks. */
-export const DREW = { specks: 0, sparks: 0, vaults: 0 };
+/** What the last frame drew, for the pictures and the checks (`grid`: the width of the grid the threads shown were laid on; `keeps`: the one they keep now). */
+export const DREW = { specks: 0, sparks: 0, vaults: 0, grid: 0, keeps: 0 };
 
 /** The vaults in view this frame: the screen place of each, its ring, its number. */
 const seen: { x: number; y: number; e: number; v: Vault; line: number }[] = [];
@@ -741,7 +741,7 @@ function pairLaid(now: Laid, was: Laid, wide: number, tall: number): void {
     const gw = Math.ceil(wide / G);
     const gh = Math.ceil(tall / G);
     const start = new Int32Array(gw * gh + 1);
-    const cellOf = (x: number, y: number): number => Math.min(gh - 1, Math.floor(y / G)) * gw + Math.min(gw - 1, Math.floor(x / G));
+    const cellOf = (x: number, y: number): number => Math.max(0, Math.min(gh - 1, Math.floor(y / G))) * gw + Math.max(0, Math.min(gw - 1, Math.floor(x / G)));
     for (let j = 0; j < was.n; j += 1) if (taken[j] === 0) start[cellOf(wx(j), wy(j)) + 1] += 1;
     for (let c = 0; c < gw * gh; c += 1) start[c + 1] += start[c];
     const fill = start.slice(0, gw * gh);
@@ -956,7 +956,9 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
   else if (fresh) Object.assign(own, { wide, tall, from: -1, making: null, shown: newLaid(), next: newLaid() });
   if (own.at !== f || fresh) {
     own.at = f;
-    if (own.making === null && own.shown.bucket !== field.bucket && turned(own.from, f) === 256) {
+    // (GL6c: and when the grid has moved on within one moment, so no set is drawn stretched past an eighth.)
+    const regrid = own.shown.bucket >= 0 && (own.shown.wide !== wide || own.shown.tall !== tall);
+    if (own.making === null && (own.shown.bucket !== field.bucket || regrid) && turned(own.from, f) === 256) {
       // From a copy: the live field is rebuilt from its next moment while this is still being laid (a twelfth a frame), into the buffer being read.
       copyField(own.snap, field);
       own.making = layThreads(own.next, own.snap, wide, tall);
@@ -971,6 +973,7 @@ function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, vi
     }
   }
   const part = turned(own.from, f);
+  [DREW.grid, DREW.keeps] = [own.shown.wide, own.wide];
   if (own.shown.pair !== null && own.next.bucket >= 0 && part < 256) {
     drawTween(own.shown, own.next, part / 256, share, own.shown.wide, own.shown.tall, pixels, w, h, view, inks, light);
     return;

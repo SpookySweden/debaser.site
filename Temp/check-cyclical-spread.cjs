@@ -348,7 +348,17 @@ for (const zoom of [1.5, 6]) {
     }
     const worst = Math.max(...across);
     assert.ok(across.length > 100 && worst < 0.5, `past an eighth the threads go in over the old, never laid afresh at once: ${(worst * 100).toFixed(1)}% of the cells at the worst of ${across.length} steps`);
-    console.log(`11. on to k 3 (${across.length} steps, the threads' grid an eighth off on the way): ${(worst * 100).toFixed(1)}% at worst`);
+    // (and, the review's gap: the clock moving on within the one moment the field is made for (a 400th of the cycle), the next set is
+    // laid on the new grid and goes in, never the old drawn stretched past an eighth until the moment turns.)
+    const view3 = { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, 3), seen: 1, tick: v0.tick };
+    const [gridAt3] = D.threadGrid(view3);
+    const [, , , cycle0, rails0, ...after] = cap.rest;
+    // (past a turn of the threads (a 500th) from the frame drawn, and short of the moment's end)
+    const [lo, hi] = [rails0.f + 1 / 500 + 1e-6, (Math.floor(rails0.f * 400) + 1) / 400];
+    assert.ok(hi - lo > 2e-4, `the moment has room past a turn (${rails0.f})`);
+    for (let n = 0; n < 30; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 31 }, ...after);
+    assert.ok(D.DREW.grid === D.DREW.keeps && Math.abs(D.DREW.keeps / gridAt3 - 1) < 0.125, `within one moment the threads go in on the grid kept, an eighth of the screen's at most (${D.DREW.grid} shown, ${D.DREW.keeps} kept, the screen's ${gridAt3})`);
+    console.log(`11. on to k 3 (${across.length} steps, the threads' grid an eighth off on the way): ${(worst * 100).toFixed(1)}% at worst; shown on grid ${D.DREW.grid} for ${gridAt3}`);
   } finally {
     D.drawUnseen = real;
     D.HOW.sparks = sparks;
