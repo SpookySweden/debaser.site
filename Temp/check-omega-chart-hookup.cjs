@@ -226,7 +226,7 @@ for (const [kind, seed, own] of jobs) {
     const seatCharted = Array.from(places).some((k) => k >= 0 && k < core && charted(k));
     const own = Array.from(chart.tier).slice(0, core);
     if (chart.anchors.length === 0 && !seatCharted && chart.count > 0) {
-      facts.noStart.push(`${at}: ${own.filter((t) => t === TIER.place).length}P/${own.filter((t) => t === TIER.outlier).length}O of ${own.length}`);
+      facts.noStart.push(`${at}: ${own.filter((t) => t === TIER.place).length}P/${own.filter((t) => t === TIER.outlier).length}O of ${own.length}, largest group ${groupStart().length} (${(100 * groupStart().length / own.length).toFixed(0)}%)`);
       if (!own.includes(TIER.place)) note('M4d 6: a galaxy with lines and no charted anchor or seat has PLACEs (its largest group is the start)', at);
     }
   }
@@ -250,7 +250,7 @@ for (const [kind, seed, own] of jobs) {
   const seen = new Uint8Array(n);
   const chartedSeats = [...new Set(Array.from(places).filter((k) => k >= 0 && k < n && charted(k)))];
   // M4d repair 1: with no charted anchor and no charted seat, the start is the largest group of own suns joined by trunks and lanes (ties: the lowest list place).
-  const groupStart = () => {
+  function groupStart() {
     const joinedBy = Array.from({ length: core }, () => []);
     for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] !== LINE.trace && chart.a[i] < core && chart.b[i] < core) (joinedBy[chart.a[i]].push(chart.b[i]), joinedBy[chart.b[i]].push(chart.a[i]));
     const got = new Uint8Array(core);
@@ -263,7 +263,7 @@ for (const [kind, seed, own] of jobs) {
       if (group.length > best.length) best = group;
     }
     return best;
-  };
+  }
   const queue = chart.anchors.length > 0 ? [...chart.anchors] : chartedSeats.length > 0 ? chartedSeats : groupStart();
   for (const k of queue) seen[k] = 1;
   for (let q = 0; q < queue.length; q += 1) for (const c of near[queue[q]]) if (!seen[c]) (seen[c] = 1), queue.push(c);
