@@ -544,7 +544,7 @@ function sendWanted(wt: WorldTiles, hand: BakeHand, clock: number, frame: number
 /**
  * BAKE2: the same sending, once more at the end of a draw, after its wishes were made: a child asked for by the draw leaves in
  * the frame its parent landed in, not one frame later (a hop of the descent's chain was ~50 ms, one frame of it this). Nothing is
- * sent unless the helpers are up, hold the net and have room; no wish is made or dropped here beyond what `bakeSome` does.
+ * sent unless the helpers are up, hold the net and have room; it drops a wish whose parent was left, as `bakeSome`'s own sending does.
  */
 export function sendMore(wt: WorldTiles, clock: number, frame: number): void {
   if (wt.hand === undefined || wt.hand === null || !wt.rivers.baked) return;
