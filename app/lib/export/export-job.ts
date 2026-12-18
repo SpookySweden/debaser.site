@@ -6,6 +6,7 @@ import type { ReadableStream as NodeWebStream } from 'node:stream/web';
 import { ZIP_MAX_BYTES } from '../playlists/zip-file';
 import { BROWSER_ONLY, LEFT_OUT, type ExportGathered, type ExportMember } from './contents';
 import { exportFiles, type ExportLeftOut } from './export-files';
+import { exportPage } from './open-me';
 import type { ExportFetch } from './repository';
 import { openZipStream, ZipEntryTooBig, type ZipStream } from './zip-stream';
 
@@ -166,6 +167,7 @@ function readme(now: number, leftOut: readonly ExportLeftOut[], failed: ExportGa
     'DEBASER: YOUR THINGS',
     `MADE ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} (UTC).`,
     '',
+    'OPEN-ME.html LISTS EVERYTHING IN ONE PAGE: OPEN IT IN ANY BROWSER, OFFLINE.',
     'data/my-things.json HOLDS EVERYTHING YOU MADE HERE AND WHAT THE SITE KEEPS ABOUT YOU, AS PLAIN DATA.',
     'THE FOLDERS HOLD THE ORIGINAL FILES YOU UPLOADED.',
     '',
@@ -304,6 +306,7 @@ export function makeExportDesk(options: ExportDeskOptions) {
       job.words = 'WRITING THE ZIP';
       const browser = browserCopies.get(job.id);
       await zip.addText('data/my-things.json', JSON.stringify({ made: new Date(now()).toISOString(), ...gathered, ...(browser === undefined ? {} : { browser }), leftOutFiles: leftOut }, null, 1));
+      await zip.addText('OPEN-ME.html', exportPage({ gathered, made: now(), files: files.filter((f) => !leftOut.some((l) => l.part === f.part && l.id === f.id)), leftOut, browser }));
       await zip.addText('README.txt', readme(now(), leftOut, gathered.failed, gathered.capped, browser !== undefined));
       signal.throwIfAborted();
       const size = await zip.close();
