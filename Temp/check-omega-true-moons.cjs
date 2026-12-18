@@ -179,6 +179,7 @@ claim('3. THE MOONS ARE FAR: every drawn moon 18 times as far from its world (a 
       const [, , moonNo, , , apart] = m;
       const twin = on.moons.find((o) => o[2] === moonNo);
       assert.ok(twin !== undefined, `${name}: moon ${moonNo} is drawn with MOONS on`);
+      assert.ok(twin[3] >= 0 && twin[3] < W && twin[4] >= 0 && twin[4] < H, `${name}: moon ${moonNo} is on the screen (${twin[3].toFixed(0)}, ${twin[4].toFixed(0)}): the camera frames the widened moons`);
       const grew = twin[5] / apart;
       assert.ok(Math.abs(grew / scale - 1) < 0.02, `${name}: moon ${moonNo} is ${apart.toFixed(3)} from its world with MOONS off, ${twin[5].toFixed(3)} on: x${grew.toFixed(2)} (want ${scale})`);
     }
