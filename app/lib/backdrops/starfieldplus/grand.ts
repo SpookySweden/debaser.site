@@ -22,16 +22,17 @@ export const GRAND = { on: true };
 /**
  * How much of a hole's detail is drawn (its grains and streaks; its disc finer or coarser): all of it, while pictures are
  * quick. Where they take `slow` milliseconds and more it sheds some, a little each picture, down to `least` (the disc coarser
- * first, under `coarse`: hardly to be seen); and takes it back,
+ * first, under `coarse`: hardly to be seen, and under `coarser` in fours across, not twos); and takes it back,
  * slower, when they are under `quick`. (Between the two it stays as it is. For the checks: `on`, and the clock.)
  */
-export const CARE = { on: true, now: (): number => performance.now(), slow: 10, quick: 7, least: 0.25, coarse: 0.85 };
+export const CARE = { on: true, now: (): number => performance.now(), slow: 10, quick: 7, least: 0.25, coarse: 0.85, coarser: 0.5 };
 export type Care = { share: number; took: number; /** The last picture, how long. */ last: number };
 export const newCare = (): Care => ({ share: 1, took: 0, last: 0 });
 /** A picture with a hole in it took so long. */
 export function careAfter(care: Care, ms: number): void {
   if (!CARE.on) {
     care.share = 1;
+    shareNow = 1;
     return;
   }
   // (One that stumbled does not count for more than a slow one, and costs nothing by itself.)
@@ -40,6 +41,8 @@ export function careAfter(care: Care, ms: number): void {
   care.took += (Math.min(ms, 3 * CARE.slow) - care.took) * (care.took === 0 ? 0.3 : 0.1);
   if (care.took > CARE.slow && both > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.02);
   else if (care.took < CARE.quick) care.share = Math.min(1, care.share + 0.003);
+  // (The next picture's: the sky it is to bend is worked out before it, and goes by this.)
+  shareNow = care.share;
 }
 
 /** A hole's dark disc seen from far off, in its own radii. */
@@ -130,6 +133,10 @@ export type Grand = {
 const none = (): Grand => ({ on: false, drawn: false, ring: 0, ex: 0, ey: 0, ez: 1, distance: 1, far: 1, edge: 0, inner: 0, hx: 0, hy: 0, front: false });
 export const grand: Grand = none();
 let pathsFor = 0;
+/** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
+let epoch = 0;
+/** How much of its detail the next picture has (`careAfter` says; the last picture's `GrandLook.share` where that was not asked): `skyFrom` runs before the picture. */
+let shareNow = 1;
 
 const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -137,6 +144,7 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 function paths(far: number): void {
   if (pathsFor > 0 && Math.abs(far / pathsFor - 1) < 5e-4) return;
   pathsFor = far;
+  epoch += 1;
   const lapse = Math.sqrt(1 - 1 / far);
   const rim = Math.asin(Math.min(1, (DARK / far) * lapse));
   const edge = far > 1.5 ? rim : Math.PI - rim;
@@ -333,6 +341,12 @@ export function twinOf(x: number, y: number, z: number): number {
 export let skyX = new Float32Array(0);
 export let skyY = new Float32Array(0);
 export let skyZ = new Float32Array(0);
+/** What the last `skyFrom` was worked out from (and whether there was one), and what this one is. */
+const skyKept = new Uint8Array(1);
+const skyLast = new Float64Array(18);
+const skyKey = new Float64Array(18);
+/** A tile's middle must be the way its corners give to this much of its cosine squared (a hundredth of a radian or so). */
+const TILE_COS = 0.99995;
 /** Cells across and down that are worked out exactly; those between are shared out. */
 const GRID = 8;
 
@@ -341,9 +355,43 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   const across = (w + 1) >> 1;
   const down = (h + 1) >> 1;
   const size = across * down;
-  if (skyX.length < size + 4) [skyX, skyY, skyZ] = [new Float32Array(size + 4), new Float32Array(size + 4), new Float32Array(size + 4)];
+  if (skyX.length < size + 10) {
+    [skyX, skyY, skyZ] = [new Float32Array(size + 10), new Float32Array(size + 10), new Float32Array(size + 10)];
+    skyKept[0] = 0;
+  }
   const { ex, ey, ez } = grand;
   const { focal } = camera;
+  // Where less of its detail is drawn, the cells near the hole are worked out every other one (and shared out where the sky is smooth).
+  const thin = shareNow < CARE.coarse;
+  // The same view as the last time (nothing moved, nothing bent differently): the cells are as they were.
+  const key = skyKey;
+  key[0] = w;
+  key[1] = h;
+  key[2] = focal;
+  key[3] = camera.fx;
+  key[4] = camera.fy;
+  key[5] = camera.fz;
+  key[6] = camera.rx;
+  key[7] = camera.ry;
+  key[8] = camera.rz;
+  key[9] = camera.ux;
+  key[10] = camera.uy;
+  key[11] = camera.uz;
+  key[12] = ex;
+  key[13] = ey;
+  key[14] = ez;
+  key[15] = epoch;
+  key[16] = thin ? 1 : 0;
+  key[17] = grand.edge;
+  let same = skyKept[0] === 1;
+  for (let k = 0; k < key.length && same; k += 1) same = key[k] === skyLast[k];
+  if (same) {
+    LAID.skyKept += 1;
+    return;
+  }
+  LAID.sky += 1;
+  skyLast.set(key);
+  skyKept[0] = 1;
   const one = (gx: number, gy: number, i: number): void => {
     const dx = gx * 2 + (gy & 1) - w / 2;
     const dy = gy * 2 - h / 2;
@@ -373,6 +421,50 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
     const depth = focal * (camera.fx * ex + camera.fy * ey + camera.fz * ez) + dx * (camera.rx * ex + camera.ry * ey + camera.rz * ez) - dy * (camera.ux * ex + camera.uy * ey + camera.uz * ez);
     return depth > sharp * Math.sqrt(focal * focal + dx * dx + dy * dy);
   };
+  /** A whole block, worked out in tiles: the corners of each, and its middle against what they give; shared out between them where those agree. */
+  const tiles = (gx0: number, gy0: number): void => {
+    for (let p = 0; p < 2; p += 1) {
+      // (Two kinds of row, a cell apart: each its own.) The tiles' corners, in nine spare places past the end.
+      for (let j = 0; j < 3; j += 1) for (let i = 0; i < 3; i += 1) one(gx0 + i * 4, gy0 + p + j * 4, size + j * 3 + i);
+      for (let j = 0; j < 2; j += 1) {
+        for (let i = 0; i < 2; i += 1) {
+          const ta = size + j * 3 + i, tb = ta + 1, td = ta + 3, te = ta + 4;
+          const mid = (gy0 + p + j * 4 + 2) * across + gx0 + i * 4 + 2;
+          one(gx0 + i * 4 + 2, gy0 + p + j * 4 + 2, mid);
+          const mx = (skyX[ta] + skyX[tb] + skyX[td] + skyX[te]) / 4;
+          const my = (skyY[ta] + skyY[tb] + skyY[td] + skyY[te]) / 4;
+          const mz = (skyZ[ta] + skyZ[tb] + skyZ[td] + skyZ[te]) / 4;
+          const mm = mx * mx + my * my + mz * mz;
+          const cc = skyX[mid] * skyX[mid] + skyY[mid] * skyY[mid] + skyZ[mid] * skyZ[mid];
+          const cm = skyX[mid] * mx + skyY[mid] * my + skyZ[mid] * mz;
+          // (All four corners show sky, and their middle is the way they say, to a few thousandths.)
+          let smooth = mm > 0.25 && cc > 0.25 && cm > 0 && cm * cm > TILE_COS * mm * cc;
+          for (let k = 0; k < 4 && smooth; k += 1) {
+            const at = k === 0 ? ta : k === 1 ? tb : k === 2 ? td : te;
+            smooth = skyX[at] * skyX[at] + skyY[at] * skyY[at] + skyZ[at] * skyZ[at] > 0.25;
+          }
+          for (let r = 0; r < 4; r += 2) {
+            const gy = gy0 + p + j * 4 + r;
+            const v = r / 4;
+            for (let c = 0; c < 4; c += 1) {
+              const gx = gx0 + i * 4 + c;
+              const at = gy * across + gx;
+              if (at === mid) continue;
+              if (!smooth) {
+                one(gx, gy, at);
+                continue;
+              }
+              const u = c / 4;
+              const top = 1 - u, low = u;
+              skyX[at] = (1 - v) * (top * skyX[ta] + low * skyX[tb]) + v * (top * skyX[td] + low * skyX[te]);
+              skyY[at] = (1 - v) * (top * skyY[ta] + low * skyY[tb]) + v * (top * skyY[td] + low * skyY[te]);
+              skyZ[at] = (1 - v) * (top * skyZ[ta] + low * skyZ[tb]) + v * (top * skyZ[td] + low * skyZ[te]);
+            }
+          }
+        }
+      }
+    }
+  };
   // (Two kinds of row, a cell apart: each shared out among its own.)
   for (let gy0 = 0; gy0 < down; gy0 += GRID) {
     for (let gx0 = 0; gx0 < across; gx0 += GRID) {
@@ -380,7 +472,16 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
       const gy1 = Math.min(down, gy0 + GRID);
       const far = gx1 - gx0;
       if (far < GRID || gy1 - gy0 < GRID || near(gx0, gy0) || near(gx1, gy0) || near(gx0, gy1) || near(gx1, gy1) || near(gx0 + far / 2, gy0 + GRID / 2)) {
-        for (let gy = gy0; gy < gy1; gy += 1) for (let gx = gx0; gx < Math.min(across, gx0 + GRID); gx += 1) one(gx, gy, gy * across + gx);
+        const gxEnd = Math.min(across, gx0 + GRID);
+        // (Where less is drawn, a whole block is worked out in tiles four cells across and four rows down.)
+        if (thin && gxEnd - gx0 === GRID && gy1 - gy0 === GRID) {
+          tiles(gx0, gy0);
+          continue;
+        }
+        for (let gy = gy0; gy < gy1; gy += 1) {
+          const row = gy * across;
+          for (let gx = gx0; gx < gxEnd; gx += 1) one(gx, gy, row + gx);
+        }
         continue;
       }
       for (let odd = 0; odd < 2; odd += 1) {
@@ -571,8 +672,69 @@ const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round
 /** What `lineAt` needs of the frame: the hole, the plane and the camera, in the camera's own ways. */
 const view = { focal: 1, Ef: 0, Er: 0, Eu: 0, Nf: 0, Nr: 0, Nu: 0, Pf: 0, Pr: 0, Pu: 0, Qf: 0, Qr: 0, Qu: 0, Pe: 0, Qe: 0, tip: 1, side: 1 };
 
-/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray`. */
+/**
+ * The lines of sight the last picture laid, in the order it laid them (each: where it looked, and its `ray`). Where the view is
+ * what it was (the camera, the hole, the paths: `tapeSame`), each is given back from here as it was worked out, not worked out
+ * again: the matter goes round, but the lines of sight to it do not move.
+ */
+const TAPE = 12;
+/** For the checks: how many lines of sight were worked out, and how many given back from the last picture's; and the same for `skyFrom`'s calls. */
+export const LAID = { lines: 0, kept: 0, sky: 0, skyKept: 0 };
+let tape = new Float64Array(TAPE * 4096);
+let tapeN = 0;
+let tapeAt = 0;
+let tapeSame = false;
+/** Whether this picture's lines are kept (only from the second of a view that is the same: a view that moves keeps nothing, and costs nothing). */
+let tapeKeep = false;
+let tapeHas = false;
+const tapeKey = new Float64Array(19);
+const tapeLast = new Float64Array(19);
+/** Whether the lines of sight are worked out the quicker way (where less is drawn). */
+let fastLines = false;
+
+/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray` (from the last picture's, where it was laid the same). */
 function lineAt(dx: number, dy: number): void {
+  const o = tapeAt * TAPE;
+  tapeAt += 1;
+  if (tapeSame && tapeAt <= tapeN && tape[o] === dx && tape[o + 1] === dy) {
+    ray.path = tape[o + 2];
+    ray.dark = tape[o + 3] > 0;
+    ray.u[0] = tape[o + 4];
+    ray.turn[0] = tape[o + 5];
+    ray.glow[0] = tape[o + 6];
+    ray.round[0] = tape[o + 7];
+    ray.u[1] = tape[o + 8];
+    ray.turn[1] = tape[o + 9];
+    ray.glow[1] = tape[o + 10];
+    ray.round[1] = tape[o + 11];
+    LAID.kept += 1;
+    return;
+  }
+  LAID.lines += 1;
+  lineFresh(dx, dy);
+  if (!tapeKeep) return;
+  if (o + TAPE > tape.length) {
+    const more = new Float64Array(tape.length * 2);
+    more.set(tape);
+    tape = more;
+  }
+  tape[o] = dx;
+  tape[o + 1] = dy;
+  tape[o + 2] = ray.path;
+  tape[o + 3] = ray.dark ? 1 : 0;
+  tape[o + 4] = ray.u[0];
+  tape[o + 5] = ray.turn[0];
+  tape[o + 6] = ray.glow[0];
+  tape[o + 7] = ray.round[0];
+  tape[o + 8] = ray.u[1];
+  tape[o + 9] = ray.turn[1];
+  tape[o + 10] = ray.glow[1];
+  tape[o + 11] = ray.round[1];
+  if (tapeAt > tapeN) tapeN = tapeAt;
+}
+
+/** The line of sight through (`dx`, `dy`) from the middle of the screen, worked out, into `ray`. */
+function lineFresh(dx: number, dy: number): void {
   const { focal, Pe, Qe, tip, side } = view;
   const inv = 1 / Math.sqrt(dx * dx + dy * dy + focal * focal);
   const c = (view.Ef * focal + view.Er * dx - view.Eu * dy) * inv;
@@ -585,6 +747,8 @@ function lineAt(dx: number, dy: number): void {
   ray.path = path;
   ray.dark = skyLook[look] === 0;
   const s = 2 * t * Math.sqrt(1 - t * t) + 1e-9;
+  let sine = 0;
+  let cosine = 0;
   const nd = (view.Nf * focal + view.Nr * dx - view.Nu * dy) * inv;
   const pd = (view.Pf * focal + view.Pr * dx - view.Pu * dy) * inv;
   const qd = (view.Qf * focal + view.Qr * dx - view.Qu * dy) * inv;
@@ -602,8 +766,16 @@ function lineAt(dx: number, dy: number): void {
     // (Between a path that falls in and one that does not, the nearer of the two.)
     const u = u0 > 1 !== u1 > 1 ? (pf < 0.5 ? u0 : u1) : u0 + (u1 - u0) * pf;
     ray.u[hit] = u < 1.2 ? u : 1.2;
-    const k = Math.sin(round) / s;
-    const l = Math.cos(round) + c * k;
+    // (Where less is drawn the second crossing's sine and cosine are the first's turned half way round, to the last bit or so.)
+    if (hit === 0 || !fastLines) {
+      sine = Math.sin(round);
+      cosine = Math.cos(round);
+    } else {
+      sine = -sine;
+      cosine = -cosine;
+    }
+    const k = sine / s;
+    const l = cosine + c * k;
     const p = k * pd - l * Pe;
     const q = k * qd - l * Qe;
     ray.turn[hit] = turnOf(q, p);
@@ -648,6 +820,8 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const { focal } = camera;
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
   const coarse = (look.share ?? 1) < CARE.coarse;
+  // (And with still less of it: four cells across share each look at the matter.)
+  const wide = coarse && (look.share ?? 1) < CARE.coarser;
   // Coming in or going: the cells it has so far, two by two.
   const { part } = look;
   const held = part < 1;
@@ -685,6 +859,40 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   view.Ef = ex * camera.fx + ey * camera.fy + ez * camera.fz;
   view.Er = ex * camera.rx + ey * camera.ry + ez * camera.rz;
   view.Eu = ex * camera.ux + ey * camera.uy + ez * camera.uz;
+  // The lines of sight are what the last picture's were if nothing they come from has moved.
+  shareNow = look.share ?? 1;
+  const tk = tapeKey;
+  tk[0] = view.focal;
+  tk[1] = view.Ef;
+  tk[2] = view.Er;
+  tk[3] = view.Eu;
+  tk[4] = view.Nf;
+  tk[5] = view.Nr;
+  tk[6] = view.Nu;
+  tk[7] = view.Pf;
+  tk[8] = view.Pr;
+  tk[9] = view.Pu;
+  tk[10] = view.Qf;
+  tk[11] = view.Qr;
+  tk[12] = view.Qu;
+  tk[13] = view.Pe;
+  tk[14] = view.Qe;
+  tk[15] = view.tip;
+  tk[16] = view.side;
+  fastLines = coarse;
+  tk[17] = epoch;
+  tk[18] = coarse ? 1 : 0;
+  let still = tapeHas;
+  for (let k = 0; k < tk.length && still; k += 1) still = tk[k] === tapeLast[k];
+  // (Seen twice in a row: kept from then; a third time: given back.)
+  tapeSame = still && tapeN > 0;
+  tapeKeep = still;
+  if (!still) {
+    tapeLast.set(tk);
+    tapeHas = true;
+    tapeN = 0;
+  }
+  tapeAt = 0;
   const reach = grandReach(focal);
   const whole = reach === Infinity || !grand.front;
   const x0 = whole ? 0 : Math.max(0, Math.floor(grand.hx - reach));
@@ -715,8 +923,19 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     }
   };
   /** One cell, worked out by itself. */
-  const exactly = (x: number, y: number): void => {
-    lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+  const exactly = (x: number, y: number, kept = -1): void => {
+    if (kept < 0) lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+    else {
+      // (A corner of the block: the line of sight is there already.)
+      ray.path = nodes[kept];
+      ray.dark = nodes[kept + 1] > 0;
+      for (let hit = 0; hit < 2; hit += 1) {
+        ray.u[hit] = nodes[kept + 2 + hit * 4];
+        ray.turn[hit] = nodes[kept + 3 + hit * 4];
+        ray.glow[hit] = nodes[kept + 4 + hit * 4];
+        ray.round[hit] = nodes[kept + 5 + hit * 4];
+      }
+    }
     cellOf(x, y);
     if (!coarse) return;
     if (x < x1) cellOf(x + 1, y);
@@ -771,12 +990,17 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         }
         return;
       }
-      for (let y = by; y <= yEnd; y += coarse ? 2 : 1) for (let x = bx; x <= xEnd; x += coarse ? 2 : 1) exactly(x, y);
+      for (let y = by; y <= yEnd; y += coarse ? 2 : 1) for (let x = bx; x <= xEnd; x += coarse ? 2 : 1) exactly(x, y, coarse && x === bx && y === by ? a : -1);
       return;
     }
     const dark = nodes[a + 1] > 0;
     if (hits === 0) {
-      if (dark) for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) if (shown(x, y)) pixels[y * w + x] = black;
+      if (dark) {
+        for (let y = by; y <= yEnd; y += 1) {
+          if (!held) pixels.fill(black, y * w + bx, y * w + xEnd + 1);
+          else for (let x = bx; x <= xEnd; x += 1) if (shown(x, y)) pixels[y * w + x] = black;
+        }
+      }
       return;
     }
     // The two crossings, shared out across the block.
@@ -803,6 +1027,40 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
         qs = (share[17] + share[19] * v - q0) / size;
         k0 = share[20] + share[22] * v;
         ks = (share[21] + share[23] * v - k0) / size;
+      }
+      if (wide) {
+        // Four cells at a time (the matter is taken from the middle of them), in two rows.
+        us *= 4;
+        ts *= 4;
+        gs *= 4;
+        vs *= 4;
+        qs *= 4;
+        ks *= 4;
+        u0 += us * 0.375;
+        t0 += ts * 0.375;
+        g0 += gs * 0.375;
+        v0 += vs * 0.375;
+        q0 += qs * 0.375;
+        k0 += ks * 0.375;
+        for (let x = bx; x <= xEnd; x += 4, i += 4, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
+          let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
+          let solid = dark || bright > SOLID;
+          const front = bright;
+          if (bright <= SOLID && v0 > UOUT && v0 < UIN) {
+            bright = matterAt(noise, v0, q0, k0);
+            if (bright > SOLID) solid = true;
+          }
+          for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
+            for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
+              const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
+              const seen = front > level ? front : bright;
+              if (!shown(x + k, y + row)) continue;
+              if (seen > level) pixels[i + row * w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+              else if (solid) pixels[i + row * w + k] = black;
+            }
+          }
+        }
+        continue;
       }
       us *= 2;
       ts *= 2;
