@@ -23,7 +23,7 @@
  */
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
-import { R8, finishOver, scaleEight } from './finish';
+import { R8, REUSE, finishOver, scaleEight } from './finish';
 import { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -373,7 +373,7 @@ function sampleRaw(w: World, x: number, y: number, z: number, footprint: number,
     for (let o = 0; o < COAST_OCTAVES; o += 1) {
       const fade = fadeOf(f, footprint);
       if (fade <= 0) break;
-      sum += amp * fade * snoise(w.contNoise, x * f + 7.7, y * f - 4.1, z * f + 2.9, withSlope);
+      sum += amp * fade * nz(w.contNoise, x * f + 7.7, y * f - 4.1, z * f + 2.9, withSlope, 32 + o);
       if (withSlope) {
         const g = amp * fade * f * q * q;
         cx += g * GRAD[0];
@@ -427,6 +427,36 @@ const COAST_OCTAVES = 10;
 /** Land heights are bent by this power (over 1: wide lowlands by the sea, tall peaks kept); worlds with a sea only. */
 const LAND_BEND = 1.7;
 
+/**
+ * Round eight, speed T5: a second read at the SAME point with a coarser footprint (finish.ts's calm slope) uses the very
+ * same noise values, only each octave's fade differs, so the first read keeps its octaves' values and the second takes
+ * them back instead of running the noise again. REUSE[0]: 0 off, 1 keep, 2 take back; REUSE[1]: which read's values.
+ * (Same numbers: a value taken back is the one that was computed.)
+ */
+const KEPT = new Float64Array(42 * 4);
+const KEPT_AT = new Int32Array(42);
+function nz(noise: Noise, x: number, y: number, z: number, slope: boolean, slot: number): number {
+  const mode = REUSE[0];
+  if (mode === 0) return snoise(noise, x, y, z, slope);
+  const k = slot * 4;
+  if (mode === 2) {
+    if (KEPT_AT[slot] === REUSE[1]) {
+      GRAD[0] = KEPT[k + 1];
+      GRAD[1] = KEPT[k + 2];
+      GRAD[2] = KEPT[k + 3];
+      return KEPT[k];
+    }
+    return snoise(noise, x, y, z, slope);
+  }
+  const n = snoise(noise, x, y, z, slope);
+  KEPT[k] = n;
+  KEPT[k + 1] = GRAD[0];
+  KEPT[k + 2] = GRAD[1];
+  KEPT[k + 3] = GRAD[2];
+  KEPT_AT[slot] = slope ? REUSE[1] : 0;
+  return n;
+}
+
 /** The gradient `rawHeight` builds (raw units per unit of space). */
 const S = new Float64Array(3);
 /** Scratch for the plates near a point: each plate's closeness, the near ones, their edge distances and its slope. */
@@ -447,11 +477,11 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   let gz = 0;
   // The warp: where the continents and ranges are sampled.
   const wf = WARP_FREQ;
-  const wx = snoise(w.warpNoise, x * wf, y * wf, z * wf, slope);
+  const wx = nz(w.warpNoise, x * wf, y * wf, z * wf, slope, 0);
   if (slope) J.set(GRAD, 0);
-  const wy = snoise(w.warpNoise, x * wf + 31.4, y * wf + 17.2, z * wf - 9.1, slope);
+  const wy = nz(w.warpNoise, x * wf + 31.4, y * wf + 17.2, z * wf - 9.1, slope, 1);
   if (slope) J.set(GRAD, 3);
-  const wz = snoise(w.warpNoise, x * wf - 22.6, y * wf + 8.3, z * wf + 41.7, slope);
+  const wz = nz(w.warpNoise, x * wf - 22.6, y * wf + 8.3, z * wf + 41.7, slope, 2);
   if (slope) J.set(GRAD, 6);
   const qx = x + w.warpAmp * wx;
   const qy = y + w.warpAmp * wy;
@@ -464,7 +494,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   for (let o = 0; o < CONT_OCTAVES; o += 1) {
     const fade = fadeOf(f, fp);
     if (fade <= 0) break;
-    const n = snoise(w.contNoise, qx * f, qy * f, qz * f, slope);
+    const n = nz(w.contNoise, qx * f, qy * f, qz * f, slope, 3 + o);
     height += amp * fade * n;
     if (slope) {
       gx += amp * fade * f * GRAD[0];
@@ -607,7 +637,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     for (let o = 0; o < RIDGE_OCTAVES; o += 1) {
       const fade = fadeOf(fr, fp);
       if (fade <= 0) break;
-      const n = snoise(w.ridgeNoise, qx * fr, qy * fr, qz * fr, slope);
+      const n = nz(w.ridgeNoise, qx * fr, qy * fr, qz * fr, slope, 8 + o);
       const v = 1 - Math.abs(n);
       const ridge = v * v * weight;
       height += k * ampR * fade * ridge;
@@ -666,7 +696,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   for (let o = 0; o < HILL_OCTAVES; o += 1) {
     const fade = fadeOf(f, fp);
     if (fade <= 0) break;
-    const n = snoise(w.hillNoise, x * f + 5.2, y * f - 1.3, z * f + 8.8, true);
+    const n = nz(w.hillNoise, x * f + 5.2, y * f - 1.3, z * f + 8.8, true, 14 + o);
     dx += GRAD[0];
     dy += GRAD[1];
     dz += GRAD[2];

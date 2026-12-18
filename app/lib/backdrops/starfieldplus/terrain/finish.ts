@@ -24,6 +24,8 @@ export function scaleEight(w: World): void {
 
 /** The noise ground's own slope at the last finished sample (the planes' slope is in planet.ts's OUT). */
 export const RAW = new Float64Array(3);
+/** Speed T5 (planet.ts, nz): [0] 0 off, 1 keep the noise values of this read, 2 take them back; [1] which read. */
+export const REUSE = new Int32Array(2);
 /** [0]: how much of a brush's bare rock lay over the last sample that had brushes (0 none). */
 export const BRUSH_ROCK = new Float64Array(1);
 
@@ -348,7 +350,14 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
 
   /** The finished ground: gentle ground keeps its height with calm light; steep or high ground is planes; then brushes. */
   return (w, x, y, z, footprint, withSlope = true) => {
+    // (Kept only where the calm slope's second read will want them back.)
+    const reuse = footprint < D * CALM * 0.6;
+    if (reuse) {
+      REUSE[0] = 1;
+      REUSE[1] += 1;
+    }
     const h = raw(w, x, y, z, footprint, true);
+    REUSE[0] = 0;
     const g1 = OUT[1];
     const g2 = OUT[2];
     const g3 = OUT[3];
@@ -366,7 +375,11 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
       F_COARSE[1] = g1;
       F_COARSE[2] = g2;
       F_COARSE[3] = g3;
-    } else fCoarse(w, x, y, z, footprint, D * CALM);
+    } else {
+      REUSE[0] = reuse ? 2 : 0;
+      fCoarse(w, x, y, z, footprint, D * CALM);
+      REUSE[0] = 0;
+    }
     const steep = Math.hypot(g1, g2, g3);
     const tS = smooth(STEEP_FROM, STEEP_FULL, steep);
     const tH = smooth(HIGH_FROM, HIGH_FULL, h);
