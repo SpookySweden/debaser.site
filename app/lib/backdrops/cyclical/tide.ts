@@ -16,7 +16,7 @@
  *
  * WHAT IS KEPT. Per disc, per key, per star: the star's place minus where its undisturbed twin is, turned back by the twin's
  * angle so it reads in the star's own starting frame, as three Int16 (x, y, z) with one fixed scale a disc's own
- * (`TIDE.span` radii over 32767, so 0.54 of a unit on a spiral; a star thrown past 8 radii is held at 8). 1,536 stars x 3 x 2
+ * (`TIDE.span` radii over 32767, so 0.54 of a unit on a spiral; a star thrown past 14 radii is held at 14). 1,536 stars x 3 x 2
  * bytes x 40 keys = 369 kB a disc, 737 kB a pair: under the 1 MB. Beside it, per ring, the undisturbed twin's place at every key
  * (Float64), so a star's place can be rebuilt (`placeOf`). The twin is stepped with the stars, never taken from a formula:
  * leapfrog's circle runs a little off the formula's and over many inner turns a formula's drifts a radian away.
@@ -52,7 +52,7 @@ export const TIDE = {
    * a point's (a point of 0.1 R flings every star of a disc it sinks into out to 8 radii); the own well (`soft`) stays 0.1. */
   reach: 0.5,
   /** How far, in radii, a kept displacement can reach. */
-  span: 8,
+  span: 14,
 };
 
 export type TideDisc = { mass: number; radius: number; turn: 1 | -1; tilt: number; bearing: number; seed: number; stars?: boolean };

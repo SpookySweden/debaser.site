@@ -56,9 +56,11 @@ const lines = [];
     const to = (wx, wz) => [x0 + Math.round((wx / SPAN + 0.5) * SIDE), y0 + Math.round((wz / SPAN + 0.5) * SIDE)];
     for (let gx = -4; gx <= 4; gx += 1) for (let gz = -4; gz <= 4; gz += 1) { const [a, b] = to(gx * 2 * R, gz * 2 * R); put(a, b, [40, 36, 58]); }
     let beyond = 0;
+    let held = 0;
     for (let side = 0; side < 2; side += 1) {
       const s = tide.sides[side];
       for (let i = 0; i < s.stars; i += 1) {
+        if (Math.abs(s.dr[k * s.count + i]) === 32767) { held += 1; continue; } // thrown past the kept range (14 radii): not drawn
         T.placeOf(tide, side, k, i, o);
         const hx = side === 0 ? p6[0] : p6[3];
         const hz = side === 0 ? p6[2] : p6[5];
@@ -68,7 +70,7 @@ const lines = [];
       }
     }
     const sep = Math.hypot(p6[3] - p6[0], p6[5] - p6[2]) / R;
-    lines.push(`row ${row + 1} (A turns ${turn === 1 ? 'WITH' : 'AGAINST'} the pass) still ${col + 1}: moment ${f.toFixed(3)} (key ${k}), hearts ${sep.toFixed(2)} R apart, ${(100 * beyond / 1536).toFixed(1)}% of A's stars beyond 2 R of its heart`);
+    lines.push(`row ${row + 1} (A turns ${turn === 1 ? 'WITH' : 'AGAINST'} the pass) still ${col + 1}: moment ${f.toFixed(3)} (key ${k}), hearts ${sep.toFixed(2)} R apart, ${(100 * beyond / 1536).toFixed(1)}% of A's stars beyond 2 R of its heart${held ? `, ${held} stars of either disc past the kept range not drawn` : ''}`);
   });
 });
 
