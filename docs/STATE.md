@@ -191,10 +191,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
   plants, the pinned STARFIELDPLUS pictures). G1 THE STAR GULF step 1 (live 0fac515a, 2026-12-18): STARS 211 in code behind its OFF
   switch (`stretch.ts` gearStars; sim.ts state.ruler, syncRuler, galaxyCameraOf/setGalaxyCamera, StarDots.system), nothing on screen
-  changed (8 pictures cell for cell; `Temp/check-omega-stretch.cjs` 10 claims with the gear on, 9 plants). Left: step 2 the turn-on
-  (CYCLICAL's road.ts/dive.ts wiring built 2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` gear on against off, 15 plants;
-  fated-hookup's framing waits for inFrameOf; crash-go/edit-live through the pair, the gear-off cost on the dive's heart
-  pull-back, the glow look at BLOOM_NEAR 16), G2 onward.
+  changed (8 pictures cell for cell; `Temp/check-omega-stretch.cjs` 10 claims with the gear on, 9 plants). Step 2a-2c (live
+  0a9287b9, still OFF): POWERS' added bodies in the frame; `attendTo` (the ruler follows what the camera attends to: edit-live's
+  held system, fated's comet follow; the visit wins); `outOf` (R12's roll by the galaxy distance, found by the glow still pair);
+  check-omega-stretch 16 claims; the seam check restated to the frame design. Gear-off cost on the dive's pull-back ~0.04 ms a
+  frame. CYCLICAL's road.ts/dive.ts wiring (2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` gear on
+  against off, 15 plants). Left: fated-live's framing through inFrameOf, the turn-on (the glow look is Luke's D15), G2 onward.
   TRUE BODIES (2026-12-18), built and UNWIRED, nothing on screen changes: `starfieldplus/spheres.ts` (sphere blend, sun/moon angle helpers) and
   L1's GLARE drawing in `beacons.ts` (`glareFor`; its call in `sim.ts` waits for G1: `Temp/check-omega-glare.cjs` holds the exact lines).
   Proof: `Temp/check-omega-true-bodies.cjs` (9 plants), `Temp/check-omega-glare.cjs` (8 plants). Left: G2 (SUN 52) and G3 (MOONS 18) wiring after G1.
