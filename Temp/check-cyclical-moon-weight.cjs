@@ -111,8 +111,15 @@ const sys = galaxy.systems;
 // planets strike each other or take a sister world's moon within 1,000 steps (150's p2 strikes p3 at step 52 with the sun
 // x1.5, and does with the deal off too): the universe maker's crowded systems, off their rails. This check is a moon's weight
 // against its planet, not a crowded system's planets, so it keeps the system it was proved on, wherever a layout puts it.
-const k = sys.findIndex((s) => s.name === 'QUO-55');
-ok(k >= 7 && sys[k].companions === undefined && sys[k].planets.some((p) => p.moons.length >= 2), `QUO-55 is there, born alone, with a planet of two or more moons (${k})`);
+// 2026-12-18: GAL MIREN. GALAXY MEANING M3's sort (1c50b543, 12-13) re-orders the systems before V1's deal, which then dealt
+// QUO-55 a tight cold system, and those have no moons by design (variety.ts). Of the 62 lone, untight systems from index 7
+// with a planet of two or more moons, 3 held every claim here unplanted (GAL MIREN, ZE-70, LUX KORDRA); the rest lose a
+// planet to a sister's strike or a moon to a passing planet before step 1,000, and 3 lose a moon to its sister moon (noted in
+// the hand-over, not this check's claim). Picked once from the unplanted engine and frozen by name, so a plant cannot pass
+// over systems until it finds one it does not touch. MOON_WEIGHT_SYSTEM names another, for a look only.
+const WATCHED = process.env.MOON_WEIGHT_SYSTEM || 'GAL MIREN';
+const k = sys.findIndex((s) => s.name === WATCHED);
+ok(k >= 7 && sys[k].companions === undefined && sys[k].planets.some((p) => p.moons.length >= 2), `${WATCHED} is there, born alone, with a planet of two or more moons (${k})`);
 ST.goTo(galaxy, k, O.galaxyValues(state, values));
 for (let i = 0; i < 467; i += 1) engine.step(state, values, env);
 const px = new Uint32Array(w * h);
