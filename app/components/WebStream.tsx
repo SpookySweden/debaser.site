@@ -1053,7 +1053,7 @@ export default function WebStream() {
                 data-source-find
               />
               {sourceText !== '' ? (
-                <button type="button" onClick={() => setSourceText('')} className={FILTER_KEY} data-source-find-clear>
+                <button type="button" onClick={() => setSourceText('')} className={FILTER_KEY} data-source-find-clear {...explain('Empties the source box and shows every source again.', 'The box only narrows the list of sources; nothing is searched by it.')}>
                   [ CLEAR ]
                 </button>
               ) : null}
@@ -1153,7 +1153,7 @@ export default function WebStream() {
           <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1 opacity-60" data-attributes-later>
             <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">ATTRIBUTES</span>
             {LATER_ATTRIBUTES.map((attribute) => (
-              <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`}>
+              <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`} {...explain(`${attribute.label} is not built yet.`, attribute.says)}>
                 {`[ ${attribute.label} · LATER ]`}
               </button>
             ))}
@@ -1234,7 +1234,7 @@ export default function WebStream() {
       {/* Its own fixed line, so a source finishing never moves the rows below it. */}
       {searching ? (
         <p role="status" className="text-label text-ink-quiet wrap-anywhere">
-          {busy ? `ASKING: ${asking.map(sourceLabel).join(', ')}...` : 'EVERY SOURCE HAS ANSWERED.'}
+          {busy ? `ASKING: ${asking.map(sourceLabel).join(', ')}...` : nothingOn ? '' : 'EVERY SOURCE HAS ANSWERED.'}
         </p>
       ) : null}
       {shown.kind === 'stream' && boxFilters.sort !== undefined && boxFilters.text === '' && !isReadingSource(boxFilters.source) ? (
