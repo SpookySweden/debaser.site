@@ -411,7 +411,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   LIVING SKY (Luke, 2026-12-11; live 1de83442, 2026-12-12): inside an OMEGA galaxy the clouds, suns and far stars come from the place, not from
   sliders: clouds where the gas is, thinner as a galaxy ages, near wisps you fly through, novas light the gas, a wake in it. No NEBULAE setting.
   One SKY dial (SPARSE to RICH) thins or thickens clouds, wisps, suns and far stars; no FAR STARS or STAR SYSTEMS setting (saved values kept, unused).
-  Clouds and wisps fade in and out, none pop (live 04b2243, 2026-12-13; `scripts/drive-omega-sky.cjs` flies and counts it). Waiting: the heart's veils.
+  Clouds and wisps fade in and out, none pop (live 04b2243, 2026-12-13; `scripts/drive-omega-sky.cjs` flies and counts it).
+  The heart draws it in (2026-12-18): near wisps within three gulfs of a galaxy's giant heart stream round it and fall in (`heartveil.ts`), gas round suns that have died
+  (`deadshells.ts`), far stars shimmer through the gas on their ray (`twinkle.ts`). SPACE SOUND (Luke, 2026-12-13, "Separate knob, off"): a LOOK knob, 0 as it comes;
+  a low wash in gas clouds and a faint hiss in the gaps (`placesound.ts`, `spacesound.ts`, `SkySound.tsx`); planet wind is separate, space is silent unless it is on.
+  Not wired yet: `cyclical/gasdraw.ts` (a gas-rich galaxy's web dot bluer from afar; waits for CYCLICAL).
   THE DRAG (Luke, 2026-12-11): a press and drag on the bare web moves the whole universe, at any zoom, with no edge; it glides on a little
   when let go; rolled all the way out it stays where you dragged it, ESC is home (`dragCyclical` in `sim.ts`; `scripts/drive-omega-drag.cjs`, a mock drive).
   OFF or not wired: comets' tails (not built until Luke says), TERRAIN on STARFIELDPLUS itself (`TERRAIN.on`), the
