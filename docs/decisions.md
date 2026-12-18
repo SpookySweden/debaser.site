@@ -158,6 +158,8 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   debaser os window need to be a lot less jarring and placed more reasonably, make them symbols too"): the same small tiles as every
   other window's, at the right end of the title line; replaces the bracket words of 2026-11-14. `docs/design.md`, "The OS window's keys".
 
+- **Round eight's ground keeps its detail; its four looks as recommended** (Luke, 2026-12-18, "you have all approvals", settling his list with the recommended answers): D10, the close-up ground's detail stays at about 3 ms more a frame; D3, Q10 three planes and edge lines, Q11 look down longer, Q14 solid blocks, Q15 names and a few captions. Before that, D8 (keep the 3-cell detail) and D9 (the ground looks complete within about a second, two helper threads). `SPEC-starfield-terrain.md`.
+
 ## Where the rest are
 - Each feature's choices: its `SPEC-*.md` (`docs/INDEX.md` lists them all; BROWSER's are numbered in SPEC-seeing-machine.md, "Decisions taken for Luke").
 - MEDIA, BROWSER and art rules, each with its dates: `.claude/rules/media.md`, `browser.md`, `art.md`.
