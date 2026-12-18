@@ -30,6 +30,17 @@ export type Ratios = {
 /** The three rulers. All 1 for G0; the owning lane sets them (G1 STARS, G2 SUN, G3 MOONS). */
 export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };
 
+/**
+ * G1 THE STAR GULF: the STARS ruler's true value (TRUE SKIES, 17.1) and its switch. Off, RATIOS.STARS stays 1 and nothing moves
+ * (every picture as before, dot for dot); `gearStars(true)` sets RATIOS.STARS to STARS_TRUE. Every reader of the ruler (this
+ * file's law, starfieldplus/sim.ts's galaxy camera and zoomMost, CYCLICAL's road.ts cap and dive.ts's light-years) reads
+ * RATIOS.STARS, so the depth and the drawing never disagree.
+ */
+export const STARS_TRUE = 211;
+export function gearStars(on: boolean): void {
+  RATIOS.STARS = on ? STARS_TRUE : 1;
+}
+
 /** Smooth in `t` from 0 to 1, flat at both ends (no step, no kink where it meets the flat part). */
 function ease(t: number): number {
   return t * t * (3 - 2 * t);

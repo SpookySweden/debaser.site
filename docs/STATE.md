@@ -197,6 +197,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
   Proof: Temp/check-omega-two-suns-drawn.cjs + 4 plants; check-cyclical-true-colour samples a sun's own cells (pairDrawn, 3 plants).
+  GRAND SPEED (STARFIELD, live 4919668b, 2026-12-18): the grand view a little quicker, same picture at full detail (grand.ts: lines of sight and sky kept while the view is still, fewer repeat sums; the sky tiles dropped as slower). PC alone: grand.ts 0.33-0.44 ms cheaper a stage; frames still 14.5-16.4 ms, so H1-H3 next. Bench tools in Temp/GRAND-SPEED/. Known reds: unlit-gas (big-heart trickle 2.4/s, card after G1), grand 4/164, the 8 ms check under load.
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
   T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
   T5 below). TURNS-AND-CRASHES.md's TURNS half.
@@ -292,7 +293,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
-  under 640 wide with the rest of the readout. The picture spreading with it is GL6b (plan: Temp/cyclical/gl6/plan-gl6b.md).
+  under 640 wide with the rest of the readout.
+  GL6b THE PICTURE SPREADS (2026-12-18, 39438f9, live): from minute 4:48 to POINT B the galaxies drift apart, 3x at minute 36,
+  each keeping its size, and back; the dark matter and web stretch into big swirls (D11). Rolled all the way out is the whole
+  spread universe (zoom 1/k); the resting view stays zoom 1. `cosmology.ts` SPREAD.on is the way back. check-cyclical-spread
+  (9 claims, 11 plants in Temp/cyclical/mutate-spread.cjs); the older zoom checks run with it off. Left: GL6c (the far deep
+  field, the threads laid anew ~18 times over the spread), the goo keeping its grain (Luke's option two, off switch).
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by

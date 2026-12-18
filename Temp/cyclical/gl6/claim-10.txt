@@ -1,0 +1,62 @@
+// 10. THE GOO KEEPING ITS GRAIN (darkmatter.ts `GRAIN`, Luke's other look; off as shipped, D11 keeps the swirls). On, the
+// threads are laid on today's grid whatever the spread (so never laid anew as it steps), and drawn k apart at minute 36 (k 3)
+// they are scattered in their cells, not a lattice on every third column: no third of the columns, nor of the rows, holds
+// more than 45% of the lit cells (a third each when scattered; a lattice puts nearly all on one).
+{
+  const D = require(OUT + '/cyclical/darkmatter.js');
+  assert.equal(D.GRAIN.on, false, 'GRAIN is off as shipped (D11: the swirls)');
+  const [w, h] = [640, 360];
+  const cam = { x: 0.42, y: 0.24, z: 1 };
+  const grown = D.threadGrid(S.viewAt(w, h, cam, 3));
+  assert.ok(grown[0] > D.threadGrid(S.viewAt(w, h, cam, 1))[0] * 2.5, 'GRAIN off: the threads are laid at the spread\'s size (the swirls)');
+  const real = D.drawUnseen;
+  let cap = null;
+  D.drawUnseen = (pixels, ...rest) => {
+    cap = { before: Uint32Array.from(pixels), rest };
+    real(pixels, ...rest);
+  };
+  const [sparks, count] = [D.HOW.sparks, D.HOW.count];
+  D.HOW.sparks = 0;
+  D.GRAIN.on = true;
+  try {
+    const today = D.threadGrid(S.viewAt(w, h, cam, 1));
+    for (const k of [1.5, 2.65, 2.65 + 1 / 512, 3]) assert.deepEqual(D.threadGrid(S.viewAt(w, h, cam, k)), today, `GRAIN: the threads' grid at k ${k} is today's (${D.threadGrid(S.viewAt(w, h, cam, k))} against ${today})`);
+    const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+    const v = { minutes: 60, detail: 'high', cell: 3, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'ignore' };
+    const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0, still: false };
+    const now = C.CYCLE_EPOCH + (158 + 0.6) * 3_600_000;
+    S.CYCLICAL_CLOCK.now = () => now;
+    const state = S.cyclicalEngine.init(env, v);
+    Object.assign(state.root.cam, cam);
+    Object.assign(state.root.camTo, cam);
+    const px = new Uint32Array(w * h);
+    for (let n = 0; n < 3; n += 1) {
+      S.cyclicalEngine.step(state, v, env);
+      px.fill(0);
+      S.cyclicalEngine.render(state, v, px, palette, env);
+    }
+    assert.ok(cap !== null && cap.rest[2].k === 3, `minute 36 is spread 3 (${cap && cap.rest[2].k})`);
+    // The threads alone: the far light's specks are scattered anyway.
+    D.HOW.count = 0;
+    const out = Uint32Array.from(cap.before);
+    real(out, ...cap.rest);
+    const cols = [0, 0, 0];
+    const rows = [0, 0, 0];
+    let lit = 0;
+    for (let i = 0; i < w * h; i += 1) {
+      if (out[i] === cap.before[i]) continue;
+      cols[(i % w) % 3] += 1;
+      rows[Math.floor(i / w) % 3] += 1;
+      lit += 1;
+    }
+    const most = Math.max(...cols, ...rows) / Math.max(1, lit);
+    assert.ok(lit > 300 && most < 0.45, `GRAIN at k 3: the threads scattered, not a lattice (${(most * 100).toFixed(1)}% on one third of the columns or rows, ${lit} cells)`);
+    console.log(`10. GRAIN: the threads on today's grid at every spread; at k 3 scattered (${(most * 100).toFixed(1)}% at most on a third of the columns or rows, ${lit} cells)`);
+  } finally {
+    D.drawUnseen = real;
+    D.HOW.sparks = sparks;
+    D.HOW.count = count;
+    D.GRAIN.on = false;
+  }
+}
+

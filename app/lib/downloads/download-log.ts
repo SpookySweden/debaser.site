@@ -33,7 +33,17 @@ export type DownloadAgain = {
   live?: boolean;
   /** A playlist's download: then `platform`, `externalId`, `kind` and `choice` only fill the shape. */
   playlist?: PlaylistAgain;
+  /** DOWNLOAD MY THINGS (SPEC-download-my-things.md push 4): the account's own zip, made by the export desk, not MEDIA. */
+  thing?: 'export';
 };
+
+/** An export job's number is kept as `export:<id>`, so the watcher knows which desk to ask. */
+export const EXPORT_JOB_MARK = 'export:';
+export const isExportJob = (job: string): boolean => job.startsWith(EXPORT_JOB_MARK);
+export const exportJobId = (job: string): string => (isExportJob(job) ? job.slice(EXPORT_JOB_MARK.length) : job);
+export const EXPORT_TITLE = 'DOWNLOAD MY THINGS';
+/** What an export line asks for again. */
+export const EXPORT_AGAIN: DownloadAgain = { platform: 'youtube' as WebItem['platform'], externalId: '', kind: 'video' as WebItem['kind'], title: EXPORT_TITLE, choice: 'video' as DownloadChoice, thing: 'export' };
 
 /** `working`: a download the server is making first (YouTube, Vimeo, Twitch: push 3), its job's words in `words`. */
 export type DownloadLineState = 'sent' | 'refused' | 'working';
@@ -89,8 +99,8 @@ export function lineFor(
   return {
     id,
     title: again.title.trim() === '' ? 'UNTITLED' : again.title.trim(),
-    from: again.playlist ? again.playlist.name.toUpperCase() : fromWords(again.platform),
-    as: again.playlist ? (again.playlist.form === 'zip' ? 'ZIP' : 'PLAYLIST FILE') : outcome.state === 'sent' ? asWords(outcome.name, again.choice) : asWords('', again.choice),
+    from: again.thing === 'export' ? 'YOUR THINGS' : again.playlist ? again.playlist.name.toUpperCase() : fromWords(again.platform),
+    as: again.thing === 'export' ? 'ZIP' : again.playlist ? (again.playlist.form === 'zip' ? 'ZIP' : 'PLAYLIST FILE') : outcome.state === 'sent' ? asWords(outcome.name, again.choice) : asWords('', again.choice),
     at: now.toISOString(),
     state: outcome.state,
     ...(outcome.state === 'refused' ? { words: outcome.words } : {}),
@@ -143,7 +153,17 @@ export function whenWords(iso: string, now: Date = new Date()): string {
 }
 
 /** Where a line opens: the item's title searched on MEDIA (a MEDIA item has no address of its own); a playlist's, nowhere. */
-export function openHref(line: Pick<DownloadLine, 'title'> & { again?: Pick<DownloadAgain, 'playlist'> }): string | null {
+export function openHref(line: Pick<DownloadLine, 'title'> & { again?: Pick<DownloadAgain, 'playlist' | 'thing'> }): string | null {
+  if (line.again?.thing === 'export') return '/account';
   if (line.again?.playlist) return null;
   return `/media?q=${encodeURIComponent(line.title)}`;
+}
+
+/** FETCH AGAIN's choice for a line: an export line presses DOWNLOAD MY THINGS again, never a MEDIA download. */
+export function fetchAgain<T>(
+  line: Pick<DownloadLine, 'id' | 'again'>,
+  userId: string,
+  presses: { pressDownload: (again: DownloadAgain, userId: string, replaces?: string) => Promise<T>; pressMyThings: (userId: string, replaces?: string) => Promise<T> },
+): Promise<T> {
+  return line.again.thing === 'export' ? presses.pressMyThings(userId, line.id) : presses.pressDownload(line.again, userId, line.id);
 }
