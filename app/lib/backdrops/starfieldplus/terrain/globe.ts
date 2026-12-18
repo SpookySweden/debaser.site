@@ -576,6 +576,11 @@ const EVERY_OTHER = 24000;
 /** T7 SPEED: on a screen of so many cells, the samples so far apart while the view moves fast (rest.ts). */
 const BIG_SCREEN = 120000;
 const STRIDE_FAST = 4;
+/**
+ * Round eight: the stride of its samples. 3 keeps the judged look; 4 is cheaper per frame (timing: see the hand-over) but loses the rock
+ * face's mid-tone shadow shapes (strip: handovers\terrain-t6-strip.png; Luke's list D8). A one-line flip, set to 3.
+ */
+const STRIDE_EIGHT = 3;
 // The tiles' constants as plain module constants (an import is read as a property each time in the cell loops).
 const TL = TILE;
 const ML = MOST_LEVEL;
@@ -1236,7 +1241,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 ? STRIDE_FAST : STRIDE;
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 ? STRIDE_FAST : eight ? STRIDE_EIGHT : STRIDE;
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.
