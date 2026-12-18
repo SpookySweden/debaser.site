@@ -255,9 +255,10 @@ export type StarState = {
   /**
    * G1 THE STAR GULF: whose ruler the camera's numbers are in (`of`: a system's, -1: the galaxy's) and at what STARS (`g`). In a
    * visit (OMEGA, the gear on) they are the followed system's, the rest of the galaxy `g` times as far (`syncRuler`). `ox`..:
-   * the repeat the visit took that sun at (RUSH), so the ruler's middle is where it was entered.
+   * the repeat the visit took that sun at (RUSH), so the ruler's middle is where it was entered. `attend`: the system whose
+   * ruler is wanted with no visit (-1: none), for close work held on a system from outside (`attendTo`).
    */
-  ruler: { of: number; g: number; ox: number; oy: number; oz: number };
+  ruler: { of: number; g: number; ox: number; oy: number; oz: number; attend: number };
   /** FIND (step 3): the system the camera has flown to and orbits (null: out in the open), and the ones a tour has seen. */
   visit: Visit | null;
   visited: number[];
@@ -505,7 +506,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
     dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
     lastCamera: { x: 0, y: 0, z: 0 },
-    ruler: { of: -1, g: 1, ox: 0, oy: 0, oz: 0 },
+    ruler: { of: -1, g: 1, ox: 0, oy: 0, oz: 0, attend: -1 },
     visit: null,
     visited: [],
     dragX: null,
@@ -853,6 +854,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     placeCamera(state);
     outerStep(state, values);
     flyBack(state);
+    // (The drift's flight is in the galaxy's numbers: into an attended system's ruler, when the camera works in one.)
+    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });
   }
   if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, state.outer.p));
   state.turn?.(state);
@@ -1113,8 +1116,23 @@ const starsOf = (state: StarState): number => (state.features.omega === true ? R
 /** G1: whose ruler a visit puts the camera in: the followed system's; the galaxy's for a heart, a spot, no visit, the gear off. */
 function rulerWanted(state: StarState): number {
   const visit = state.visit;
-  if (visit === null || visit.heart !== undefined || visit.spot !== undefined || starsOf(state) === 1) return -1;
+  if (starsOf(state) === 1) return -1;
+  if (visit === null) {
+    const k = state.ruler.attend;
+    return k >= 0 && k < state.systems.length ? k : -1;
+  }
+  if (visit.heart !== undefined || visit.spot !== undefined) return -1;
   return visit.system;
+}
+/**
+ * G1 (rule 2, "the camera changes rulers"): close work held on system `k` from outside a visit (an edited system's held camera,
+ * a flight to a crash in it) wants that system's ruler, as a visit does: asked for here, and changed at once, so the camera
+ * read or written after it is in that system's numbers (its worlds at their places, today's sizes) and nothing on the screen
+ * moves. -1: the galaxy's again. A visit's own ruler comes first; the gear off: nothing changes.
+ */
+export function attendTo(state: StarState, k: number): void {
+  state.ruler.attend = k;
+  syncRuler(state);
 }
 /** G1: where the sun whose ruler the camera is in is (its place, its shove, the repeat the visit took it at). */
 const RULER_AT: Vec = { x: 0, y: 0, z: 0 };
@@ -1774,7 +1792,8 @@ export function leaveVisit(state: StarState): void {
   if (state.visit === null) return;
   state.visit = null;
   syncRuler(state);
-  state.backFrom = poseOf(state.camera);
+  // (In the galaxy's numbers: the drift's flight back is; a system attended keeps its ruler past the visit.)
+  state.backFrom = poseOf(galaxyCamera(state));
   state.back = BACK_SECONDS;
   state.velocity = 0;
   state.lastX.fill(Number.NaN);
