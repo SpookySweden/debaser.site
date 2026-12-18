@@ -1,8 +1,8 @@
 /*
- * GRAND SPEED, before against after (the frames check-grand-speed-bench.cjs kept): per stage, how many cells differ and by how much
+ * GRAND SPEED, before against after (the frames GRAND-SPEED/bench.cjs kept): per stage, how many cells differ and by how much
  * (the mean and the most, over the colour channels, 0-255), and a strip of PNGs: before above, after below, each of the five
  * stages at share 0.25, and the difference (brightened) in a third row.
- *   node Temp/check-grand-speed-compare.cjs <before tag> <after tag> [strip.png]
+ *   node Temp/GRAND-SPEED/compare.cjs <before tag> <after tag> [strip.png]
  */
 const fs = require('node:fs');
 const path = require('node:path');

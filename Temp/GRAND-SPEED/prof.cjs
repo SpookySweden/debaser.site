@@ -1,4 +1,4 @@
-// Top functions (self time) of a .cpuprofile: node Temp/check-grand-speed-prof.cjs <dir or file> [how many]
+// Top functions (self time) of a .cpuprofile: node Temp/GRAND-SPEED/prof.cjs <dir or file> [how many]
 const fs = require('node:fs');
 const path = require('node:path');
 const given = process.argv[2];

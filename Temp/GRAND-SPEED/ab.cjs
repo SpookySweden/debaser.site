@@ -1,16 +1,16 @@
 /*
  * GRAND SPEED, today against new, on one machine (run it through heavy-step --alone on the PC):
  * compiles grand.ts as it stood (Temp/check-grand-speed-before.ts.txt: origin/main a6aaaaf4's) and as it is, then times section 7's frame
- * (check-grand-speed-bench.cjs, time) in turns, before / after / before / after..., one fresh process each, and prints per stage
+ * (GRAND-SPEED/bench.cjs, time) in turns, before / after / before / after..., one fresh process each, and prints per stage
  * the median of medians and 95th percentiles of the frame and what grand.ts itself took.
- *   node Temp/check-grand-speed-ab.cjs [rounds, 3] [frames per stage, 60]
+ *   node Temp/GRAND-SPEED/ab.cjs [rounds, 3] [frames per stage, 60]
  * Both compiles go to the temp folder (the repo is not touched). Needs typescript in node_modules (the heavy-step install).
  */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const root = path.join(__dirname, '..');
+const root = path.join(__dirname, '..', '..');
 const rounds = Number(process.argv[2] ?? 3);
 const frames = process.argv[3] ?? '60';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grand-ab-'));
@@ -38,16 +38,16 @@ const compile = (outDir, grandSource) => {
   }
 };
 const dirs = { before: path.join(tmp, 'before'), after: path.join(tmp, 'after') };
-compile(dirs.before, path.join(__dirname, 'check-grand-speed-before.ts.txt'));
+compile(dirs.before, path.join(__dirname, '..', 'check-grand-speed-before.ts.txt'));
 compile(dirs.after, null);
 if (process.argv.includes('prof')) {
   // A CPU profile of the frame, of the old grand.ts and the new: the top functions, and grand.js's lines.
   for (const which of ['before', 'after']) {
     const dir = path.join(tmp, 'prof-' + which);
-    spawnSync(process.execPath, ['--cpu-prof', '--cpu-prof-dir=' + dir, path.join(__dirname, 'check-grand-speed-bench.cjs'), dirs[which], 'prof-' + which, 'time', frames], { encoding: 'utf8' });
+    spawnSync(process.execPath, ['--cpu-prof', '--cpu-prof-dir=' + dir, path.join(__dirname, 'bench.cjs'), dirs[which], 'prof-' + which, 'time', frames], { encoding: 'utf8' });
     console.log('=== PROFILE ' + which);
-    console.log(spawnSync(process.execPath, [path.join(__dirname, 'check-grand-speed-prof.cjs'), dir, '22'], { encoding: 'utf8' }).stdout);
-    console.log(spawnSync(process.execPath, [path.join(__dirname, 'check-grand-speed-lines.cjs'), dir], { encoding: 'utf8' }).stdout);
+    console.log(spawnSync(process.execPath, [path.join(__dirname, 'prof.cjs'), dir, '22'], { encoding: 'utf8' }).stdout);
+    console.log(spawnSync(process.execPath, [path.join(__dirname, 'lines.cjs'), dir], { encoding: 'utf8' }).stdout);
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(0);
@@ -56,7 +56,7 @@ const rows = { before: [], after: [] };
 for (let round = 0; round < rounds; round += 1) {
   for (const which of ['before', 'after']) {
     const tag = `ab-${which}-${round}`;
-    const r = spawnSync(process.execPath, [path.join(__dirname, 'check-grand-speed-bench.cjs'), dirs[which], tag, 'time', frames], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'bench.cjs'), dirs[which], tag, 'time', frames], { encoding: 'utf8' });
     if (r.status !== 0) {
       console.log(r.stdout, r.stderr);
       throw new Error('bench failed');

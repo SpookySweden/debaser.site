@@ -2,10 +2,10 @@
  * GRAND SPEED, the bench (not a check: it prints and saves what it measured; the check is check-starfieldplus-grand-speed.cjs).
  * It is section 7 of check-starfieldplus-grand.cjs (a frame at HOME's heart, rolling in by 0/5/5/3/4 notches) with the clock
  * and the frames kept, so a copy of grand.ts from before and one from after can be set side by side.
- *   node Temp/check-grand-speed-bench.cjs <compiled folder> <tag> [time|frames|all] [frames per stage]
+ *   node Temp/GRAND-SPEED/bench.cjs <compiled folder> <tag> [time|frames|all] [frames per stage]
  * time:   a frame's median and 95th percentile per stage, the way the check times it (CARE on, the real clock).
  * frames: the whole frame at share 1 (CARE off) and at share 0.25 (held there) per stage: sha1 of each, and the pixels, into
- *         Temp/gs-<tag>-<share>-<stage>.bin (read by Temp/check-grand-speed-compare.cjs).
+ *         Temp/GRAND-SPEED/gs-<tag>-<share>-<stage>.bin (read by Temp/GRAND-SPEED/compare.cjs).
  * (Compile as check-starfieldplus-grand.cjs's header says, to the folder given.)
  */
 const fs = require('node:fs');

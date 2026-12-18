@@ -1,4 +1,4 @@
-// Per function and per line (ticks) of grand.js in a .cpuprofile folder: node Temp/check-grand-speed-lines.cjs <dir>
+// Per function and per line (ticks) of grand.js in a .cpuprofile folder: node Temp/GRAND-SPEED/lines.cjs <dir>
 const fs=require('fs'),path=require('path');
 const d=process.argv[2];const f=path.join(d,fs.readdirSync(d).find(x=>x.endsWith('.cpuprofile')));
 const p=JSON.parse(fs.readFileSync(f));
