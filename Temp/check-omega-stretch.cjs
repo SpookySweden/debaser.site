@@ -41,8 +41,13 @@
 //  18. RUSH WHILE ATTENDED: a system attended in the drift, then RUSH for 2 s: the ruler is the galaxy's while it flies, the
 //      galaxy camera where an unattended twin's is (1e-6 of the way flown) and the pictures alike (25 cells); the rush over,
 //      the attended system's ruler again.
+//  19. A LOOSE BODY: one let go in a sun's visit and taken out through the edge of its system (1.5 to 2 reaches) into the gulf
+//      goes smoothly (taken in twice as many steps, its biggest step on the screen at most 0.6 of it), and one beside another
+//      sun moves at most half a cell when the camera starts attending that sun (the ruler's switch); between a sun and its
+//      nearest neighbour, where their edges are equally near, in that sun's visit pulled half out, it is drawn within 2 cells
+//      of where the galaxy's point halfway between them is drawn.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), band (a loose body put in the gulf at once past 1.5 reaches: 19), loose (only the ruler's sun takes a loose body in: 19), share (two systems' pulls added up, not shared out: 19), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -82,6 +87,9 @@ if (PLANT) {
   else if (PLANT === 'helper') swap('  if (gearG === 1) return out;\n  shiftInFrame(', '  if (gearG !== 0) return out;\n  shiftInFrame(');
   else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', '    project(galaxy.camera, at.x, at.y, at.z, w, h, where);', '    project(galaxy.camera, p.x, p.y, p.z, w, h, where);');
   else if (PLANT === 'rush') swap(' && !state.rushing ? k : -1;', ' ? k : -1;');
+  else if (PLANT === 'band') swap('    const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));', '    const t = (u <= 0 ? 1 : 0) * (1 - v * v * (3 - 2 * v));');
+  else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
+  else if (PLANT === 'share') swap('  const by = sum > 1 ? 1 / sum : 1;', '  const by = 1;');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -340,13 +348,20 @@ for (const kind of ['sun', 'out']) {
     tried += 1;
     worst = Math.max(worst, cell === null ? Infinity : Math.hypot(cell[0] - fx, cell[1] - fy));
   }
-  // In the open: halfway from the visited sun to the first far one, drawn where the galaxy camera sees that place.
+  // In the open: a point in view of the galaxy camera 2 reaches (and 2) or more from every sun (the gulf, by the galaxy's
+  // numbers: suns are only a few reaches apart there, so it is looked for along the view), drawn where that camera sees it.
   let open = Infinity;
+  const gulf = (p) => on.state.systems.every((q, n) => Math.hypot(p[0] - q.x - on.state.sb.off[n * 3], p[1] - q.y - on.state.sb.off[n * 3 + 1], p[2] - q.z - on.state.sb.off[n * 3 + 2]) > q.reach * 2 + 2.5);
   if (far.length > 0) {
     const [j] = far[0];
     const s = on.state.systems[j];
-    const [ax, ay, az] = sunAt(on.state, k);
-    const mid = [(ax + s.x + on.state.sb.off[j * 3]) / 2, (ay + s.y + on.state.sb.off[j * 3 + 1]) / 2, (az + s.z + on.state.sb.off[j * 3 + 2]) / 2];
+    const gc = ST.galaxyCameraOf(on.state);
+    let mid = null;
+    for (let d = 40; d <= 600 && mid === null; d += 20) for (let a = -0.5; a <= 0.5 && mid === null; a += 0.125) for (let e = -0.25; e <= 0.25 && mid === null; e += 0.125) {
+      const p = [gc.x + d * (gc.fx + a * gc.rx + e * gc.ux), gc.y + d * (gc.fy + a * gc.ry + e * gc.uy), gc.z + d * (gc.fz + a * gc.rz + e * gc.uz)];
+      if (gulf(p)) mid = p;
+    }
+    if (mid === null) throw new Error('11: no gulf in view');
     const cell = bodyCell(on.state, k, mid);
     const where = { sx: 0, sy: 0, depth: 0 };
     at('starfieldplus/universe.js').project(ST.galaxyCameraOf(on.state), mid[0], mid[1], mid[2], W, H, where);
@@ -588,6 +603,88 @@ const nearestSystem = (state) => {
   const after = a.ruler.of;
   ok(attended === k && rushRuler === -1 && apart < 1e-3 && differ <= 25 && after === k,
     `18. RUSH WHILE ATTENDED: ruler ${attended} (system ${k}), ${rushRuler} while rushing; the galaxy camera ${apart.toExponential(1)} from an unattended twin's, ${differ} cells differ; the rush over, ruler ${after}`);
+}
+// 19. A loose body.
+{
+  const sunVisit = visit(true, true, 'sun');
+  const st = sunVisit.state, k = sunVisit.k;
+  const reach = st.systems[k].reach;
+  const [fx, fy, fz] = sunAt(st, k);
+  const c = st.camera;
+  // Mostly away from the camera, a little to the right: on the screen all the way out.
+  const v = [0.98 * c.fx + 0.2 * c.rx, 0.98 * c.fy + 0.2 * c.ry, 0.98 * c.fz + 0.2 * c.rz];
+  const vl = Math.hypot(...v);
+  const body = PW.addFree(st.sb, PW.PLANET, { x: fx, y: fy, z: fz }, { x: 0, y: 0, z: 0 }, 1e-9, 0.3, 0.4, 0);
+  const pixels = new Uint32Array(W * H);
+  const biggest = (steps) => {
+    let [most, last] = [0, null];
+    for (let n = 0; n <= steps; n += 1) {
+      const d = (1.2 + (2.1 * n) / steps) * reach + 2;
+      Object.assign(body, { x: fx + (v[0] / vl) * d, y: fy + (v[1] / vl) * d, z: fz + (v[2] / vl) * d });
+      engine.render(st, V, pixels, palette, env);
+      const now = Number.isNaN(body.sx) ? null : [body.sx, body.sy];
+      if (now !== null && last !== null) most = Math.max(most, Math.hypot(now[0] - last[0], now[1] - last[1]));
+      if (now === null) most = Infinity;
+      last = now;
+    }
+    return most;
+  };
+  const coarse = biggest(150), fineStep = biggest(300);
+  st.sb.free.splice(st.sb.free.indexOf(body), 1);
+  // The ruler's switch: a loose body beside the nearest sun drawn on the screen (this side of it), before and after the camera
+  // attends that sun.
+  const a = drift(true);
+  engine.render(a, V, pixels, palette, env);
+  const gc = ST.galaxyCameraOf(a);
+  const sunOf = (n) => [a.systems[n].x + a.sb.off[n * 3], a.systems[n].y + a.sb.off[n * 3 + 1], a.systems[n].z + a.sb.off[n * 3 + 2]];
+  let [j, bd] = [-1, Infinity];
+  a.systems.forEach((s, n) => {
+    const [x, y, z] = sunOf(n);
+    const d = Math.hypot(x - gc.x, y - gc.y, z - gc.z);
+    if (s.planets.length >= 3 && a.lastX[n] > 20 && a.lastX[n] < W - 20 && a.lastY[n] > 20 && a.lastY[n] < H - 20 && d < bd) [j, bd] = [n, d];
+  });
+  if (j < 0) throw new Error('19: no sun on the screen');
+  const sj = a.systems[j];
+  const [sx, sy, sz] = sunOf(j);
+  const r = Math.min(sj.reach * 0.3, bd * 0.5);
+  const near = { x: sx + ((gc.x - sx) / bd) * r + gc.rx * r * 0.3, y: sy + ((gc.y - sy) / bd) * r + gc.ry * r * 0.3, z: sz + ((gc.z - sz) / bd) * r + gc.rz * r * 0.3 };
+  const beside = PW.addFree(a.sb, PW.PLANET, near, { x: 0, y: 0, z: 0 }, 1e-9, 0.3, 0.4, 0);
+  engine.render(a, V, pixels, palette, env);
+  const was = [beside.sx, beside.sy];
+  ST.attendTo(a, j);
+  engine.render(a, V, pixels, palette, env);
+  const moved = Math.hypot(beside.sx - was[0], beside.sy - was[1]);
+  // Shared: in a sun's visit pulled half out (logarithmically), between that sun and its nearest neighbour.
+  const pv = visit(true, true, 'sun');
+  const ps = pv.state, pk = pv.k;
+  {
+    const z = Math.sqrt(ST.ZOOM_SYSTEM * ST.zoomMost(ps, ps.visit, V));
+    Object.assign(ps.visit, { zoom: z, shown: z, swing: 0 });
+    for (let n = 0; n < 240; n += 1) engine.step(ps, V, env, 1 / 60);
+  }
+  const A = sunAt(ps, pk);
+  const sunAtOf = (n) => [ps.systems[n].x + ps.sb.off[n * 3], ps.systems[n].y + ps.sb.off[n * 3 + 1], ps.systems[n].z + ps.sb.off[n * 3 + 2]];
+  let [pj, pd] = [-1, Infinity];
+  ps.systems.forEach((s, n) => {
+    const [x, y, z] = sunAtOf(n);
+    const d = Math.hypot(x - A[0], y - A[1], z - A[2]);
+    if (n !== pk && d < pd) [pj, pd] = [n, d];
+  });
+  const B = sunAtOf(pj);
+  const [ra, rb] = [ps.systems[pk].reach, ps.systems[pj].reach];
+  // Where the two edges are equally near: (f pd - 2) / ra = ((1 - f) pd - 2) / rb.
+  const f = (2 / ra + (pd - 2) / rb) / (pd / ra + pd / rb);
+  const P = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
+  const shared = PW.addFree(ps.sb, PW.PLANET, { x: P[0], y: P[1], z: P[2] }, { x: 0, y: 0, z: 0 }, 1e-9, 0.3, 0.4, 0);
+  engine.render(ps, V, pixels, palette, env);
+  const mid = ST.inFrameOf(ps, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, -1, { x: 0, y: 0, z: 0 });
+  const mw = { sx: 0, sy: 0, depth: 0 };
+  U.project(ps.camera, mid.x, mid.y, mid.z, W, H, mw);
+  const between = Number.isNaN(shared.sx) ? Infinity : Math.hypot(shared.sx - mw.sx, shared.sy - mw.sy);
+  const edge = (f * pd - 2) / ra;
+  SR.gearStars(false);
+  ok(coarse > 0 && fineStep <= coarse * 0.6 && moved < 0.5 && between < 2 && edge < 1.5,
+    `19. A LOOSE BODY: out through its system's edge, its biggest step on the screen ${coarse.toFixed(2)} cells in 150 steps, ${fineStep.toFixed(2)} in 300; beside sun ${j}, the ruler's switch (${a.ruler.of}) moved it ${moved.toFixed(3)} cells; between suns ${pk} and ${pj} (${edge.toFixed(2)} reaches from each edge), ${between.toFixed(2)} cells from the galaxy's halfway`);
 }
 SR.gearStars(false);
 
