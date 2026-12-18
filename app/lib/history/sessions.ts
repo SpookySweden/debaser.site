@@ -33,7 +33,7 @@ export type LogDay = { key: string; stamp: string; entries: LogEntry[] };
 
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const two = (value: number) => String(value).padStart(2, '0');
-const dayKey = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+export const dayKey = (at: Date) => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 
 /** A day heading as a log stamp: `LOG 17.11 · TODAY`, `LOG 16.11 · YESTERDAY`, `LOG 14.11 · FRI`, `LOG 03.10.25` another year. */
 export function logStamp(at: Date, now: Date): string {

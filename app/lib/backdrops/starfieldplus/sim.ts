@@ -1075,6 +1075,17 @@ export function bloomStretch(away: number, reach: number, g: number): number {
 }
 /** G1: on while `drawStars` draws the systems in its frame (STARS times the galaxy, each system at today's size). */
 const IN_FRAME = { on: false };
+/** G2: a dot of a planet's orbit, where the stretch draws it. */
+const orbitDot: Vec = { x: 0, y: 0, z: 0 };
+/** G2: a system's number, kept for the run of calls that ask about one system (`stretched` asks for every planet and moon in a row). */
+const SYSTEM_AT = { system: null as StarSystem | null, k: -1 };
+function systemIndex(state: StarState, system: StarSystem): number {
+  if (SYSTEM_AT.system !== system || state.systems[SYSTEM_AT.k] !== system) {
+    SYSTEM_AT.system = system;
+    SYSTEM_AT.k = state.systems.indexOf(system);
+  }
+  return SYSTEM_AT.k;
+}
 /** Whose hang STRETCH_HANG holds. */
 const STRETCH_HUNG = { planet: null as Planet | null, size: NaN, omega: false };
 /** A planet's own place: nothing hangs off it. */
@@ -1092,7 +1103,10 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   STRETCH_SUN.x = sx;
   STRETCH_SUN.y = sy;
   STRETCH_SUN.z = sz;
-  STRETCH_SUN.radius = system.radius * size;
+  // G2: the sun's own radius as it is drawn (grown by what it swallowed, a dwarf's small one: `sunRadiusOf`, as its disc), the ramp's 2 sun
+  // radii counted from there. SUN as shipped is 1, where the radius moves nothing and the made one is kept (no cost, no change).
+  const sun = RATIOS.SUN;
+  STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, systemIndex(state, system)) * size;
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
   // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
   if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
@@ -1107,14 +1121,19 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
     STRETCH_HANG.firstMoon = Math.max(first, ringEdge * 1.05);
   }
   // (In the drawing's frame every system is at today's size: G1, `drawStars`.)
-  STRETCH_RATIOS.STARS = IN_FRAME.on ? 1 : shrinkOf(state);
-  STRETCH_RATIOS.SUN = RATIOS.SUN;
+  // G2: in the system's own ruler (the frame, or the camera inside the system) bodies keep today's sizes, so with SUN on nothing divides
+  // by it there (`FRAME`); in the galaxy's ruler the whole system is divided by STARS x SUN. SUN 1: as it was.
+  const frame = IN_FRAME.on || (sun !== 1 && shrinkOf(state) === 1);
+  STRETCH_RATIOS.STARS = frame ? 1 : shrinkOf(state);
+  STRETCH_RATIOS.SUN = sun;
   STRETCH_RATIOS.MOONS = RATIOS.MOONS;
+  STRETCH_RATIOS.FRAME = frame && sun !== 1;
   return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out, STRETCH_RATIOS);
 }
 
 /** G1: STARS as this galaxy draws it (outside OMEGA always 1, so plain STARFIELDPLUS never moves a dot). */
-const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS : 1);
+// (The frame's spread: STARS x SUN, as SCALE-STRETCH 17.3 divides a system's drawing by both; SUN is TRUE BODIES' own switch, 1 as shipped.)
+const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1);
 /** G1: whose ruler a visit puts the camera in: the followed system's; the galaxy's for a heart, a spot, no visit, the gear off. */
 function rulerWanted(state: StarState): number {
   const visit = state.visit;
@@ -1328,7 +1347,7 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   const size = 0.5 + 0.5 * num(values, 'size');
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
   let extent: number;
-  if (visit.planet < 0) extent = system.reach * 1.1 + system.radius * size * 2;
+  if (visit.planet < 0) extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
   else {
     const planet = system.planets[visit.planet];
     const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * 1.15 : 0;
@@ -4497,9 +4516,9 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     // and in between a glare that keeps its size on the screen, `bloomStretch`.)
     const glowBy = gearG === 1 ? 1 : bloomStretch(Math.hypot(bx - camera.x, by - camera.y, bz - camera.z), Math.max(system.reach, 6), gearG);
     if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, Math.max(system.reach, 6) * glowBy, system.radius * glowBy, how === DWARF ? white : sunColour(system.heat, (system.heat * 7.3) % 1, k), Math.min(1, glow * 1.8) * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
-    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;
+    const reachOnScreen = depth > NEAR_PLANE ? (system.reach * RATIOS.SUN * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide)
     // Behind the camera and not reaching round it, or too far: not drawn.
-    if (depth < -system.reach || gd > farSys) {
+    if (depth < -system.reach * RATIOS.SUN || gd > farSys) {
       state.lastX[k] = Number.NaN;
       state.stageShown[k] = Number.NaN;
       continue;
@@ -4678,7 +4697,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
       if (planet.gone === true) continue;
       // The orbit, dotted, once it is a few cells across: more dots the bigger it is on the screen.
-      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * focal) / depth : 400;
+      const orbitOnScreen = depth > NEAR_PLANE ? (planet.a * RATIOS.SUN * focal) / depth : 400;
       // Under the far stages it fades in from 3 cells across and dims past the old reach (`orbitFade`), never popping out.
       const shownFor = (staged ? orbitFade(orbitOnScreen, near, fade) : 1) * airy;
       if (orbitsShown > 0 && orbitOnScreen > 3 && shownFor > 0.02) {
@@ -4686,7 +4705,12 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
         const orbitCol = mix(black, sunCol, (0.12 + orbitsShown * 0.32) * shownFor);
         for (let d = 0; d < dots; d += 1) {
           pointOnEllipse(planet, (d / dots) * Math.PI * 2, at);
-          project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
+          // (G2: through the same law as the world on it, so the dotted orbit passes through the world; SUN 1: the old line, exactly.)
+          if (RATIOS.SUN === 1) project(camera, bx + at.x, by + at.y, bz + at.z, w, h, where);
+          else {
+            stretched(state, system, planet, bx, by, bz, at, NO_MOON, orbitDot);
+            project(camera, orbitDot.x, orbitDot.y, orbitDot.z, w, h, where);
+          }
           if (where.depth < NEAR_PLANE || where.depth / gearG > farSys) continue;
           where.sx += bentX;
           where.sy += bentY;

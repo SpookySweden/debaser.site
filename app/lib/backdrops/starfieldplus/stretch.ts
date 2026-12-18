@@ -25,6 +25,12 @@ export type Ratios = {
   SUN: number;
   /** How much further out the moons are against their planet (18, giants 6). */
   MOONS: number;
+  /**
+   * G2: drawn in the system's own ruler (the frame, or the camera inside the system), where bodies keep today's sizes: the orbits and
+   * moons are widened by their ramps and NOTHING divides by SUN (and STARS is 1 there). Absent or false: the galaxy's ruler, where the
+   * whole system, sizes included, is divided by STARS x SUN.
+   */
+  FRAME?: boolean;
 };
 
 /** The three rulers. All 1 for G0; the owning lane sets them (G1 STARS, G2 SUN, G3 MOONS). */
@@ -83,7 +89,7 @@ export type Hang = { ringEdge: number; firstMoon: number };
  * input's, coordinate for coordinate.
  */
 export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec, k: Ratios = RATIOS): Vec {
-  const shrink = k.STARS * k.SUN;
+  const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;
   const ro = Math.sqrt(orbit.x * orbit.x + orbit.y * orbit.y + orbit.z * orbit.z);
   const s = sunRamp(ro, sun.radius, k.SUN);
   const rm = Math.sqrt(moon.x * moon.x + moon.y * moon.y + moon.z * moon.z);
@@ -99,5 +105,16 @@ export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec,
 
 /** A length of a system's own (a body's radius, a ring's width) as drawn in galaxy units: divided by STARS x SUN. */
 export function sizeSeen(length: number, k: Ratios = RATIOS): number {
-  return length / (k.STARS * k.SUN);
+  return length / (k.FRAME === true ? k.STARS : k.STARS * k.SUN);
+}
+
+/** SCALE-STRETCH G2 THE TRUE SUN: the SUN ruler's true value (17.1: the orbits 52 times wider against the bodies; 18 rolls). */
+export const SUN_TRUE = 52;
+/**
+ * G2's own switch, apart from the STARS gear's (`gearStars`): `RATIOS.SUN` is 1 as shipped (the drawing as it was, with the gear on or off),
+ * and `trueSun(true)` sets it to `SUN_TRUE`. Everything that reads the ruler (`seen`, `stretched`, the frame's spread `starsOf`) reads
+ * `RATIOS.SUN`, so this one call turns them all on together. It is meant for the STARS gear on (the roll budget counts both).
+ */
+export function trueSun(on: boolean): void {
+  RATIOS.SUN = on ? SUN_TRUE : 1;
 }

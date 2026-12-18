@@ -122,6 +122,15 @@ export function mockExportTables(me: string): Tables {
     music_playlists: [{ id: 'mock-playlist', owner_id: me, name: 'YOUR PLAYLIST', items: [], is_public: false, created_at: at(2) }],
     beatbox_songs: [{ id: 'mock-beat', owner: me, title: 'YOUR BEAT', song: '{}', created_at: at(2), updated_at: at(2) }],
     user_history: [{ person: me, kind: 'song', ref: 'mock-song', title: 'A SONG', maker: 'SOMEBODY', action: 'played', first_at: at(3), last_at: at(4) }],
+    user_visits: [
+      { id: 1, person: me, source: 'youtube', browser: '', address: 'https://www.youtube.com/watch?v=mockvideo01', site: 'youtube.com', title: 'A VIDEO YOU WATCHED', maker: 'A CHANNEL', visited_at: at(3), day_only: false },
+      { id: 2, person: other, source: 'youtube', browser: '', address: 'https://www.youtube.com/watch?v=theirs0001', site: 'youtube.com', title: 'THEIR VIDEO', maker: 'THEIR CHANNEL', visited_at: at(3), day_only: false },
+    ],
+    user_site_rules: [{ person: me, site: 'example.com', rule: 'dont-learn', made_at: at(3) }],
+    watch_later: [
+      { person: me, address: 'https://www.youtube.com/watch?v=mocklater01', source: 'youtube', kind: 'video', title: '', maker: '', added_at: at(2), removed_at: null },
+      { person: me, address: 'https://www.youtube.com/watch?v=mockgone001', source: 'youtube', kind: 'video', title: '', maker: '', added_at: at(2), removed_at: at(3) },
+    ],
     music_likes: [
       { user_id: me, track_id: 'mock-song', liked_at: at(3) },
       { user_id: other, track_id: 'mock-song', liked_at: at(3) },

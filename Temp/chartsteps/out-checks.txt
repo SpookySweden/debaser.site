@@ -1,0 +1,5 @@
+ok   check-omega-chart-hookup.cjs       giants (charted ball seats / trunk lines / OUTLIERs): 10b/10t/29o 12b/13t/18o 13b/13t/31o 10b/11t/29o 11b/10t/25o; HUBs a dealt spiral: 17 17 17 22 14 15 17 16 12 11
+ok   check-omega-chart.cjs              the whole chart a galaxy, ms (printed, not judged; the stub layouts, whatever else the machine is doing): median 3.70, worst 16.80
+2/2 checks passed
+ok   check-structure.cjs                structure checks passed
+1/1 checks passed
