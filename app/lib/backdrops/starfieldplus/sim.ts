@@ -160,6 +160,12 @@ export type StarDots = {
   tone: ArrayLike<number>;
   /** How bright, from 0 (not drawn) to 1. */
   light: ArrayLike<number>;
+  /**
+   * G1 THE STAR GULF: which system each dot is round (its index in the galaxy's systems), or -1 for none. With the gear on a
+   * dot round a system moves with its sun (each system at today's size, STARS times as far apart); one round none is a point
+   * of the galaxy, as far out as the rest. Left out: every dot round none.
+   */
+  system?: ArrayLike<number>;
 };
 
 export type StarState = {
@@ -3607,8 +3613,9 @@ function sortDots(n: number): void {
   // (An even number of passes: the sorted order is back in dotOrder.)
 }
 
-function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number): number {
-  const { camera } = state;
+function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number, rf: Vec | null = null, gearG = 1): number {
+  const { camera, sb } = state;
+  const rulerSun = state.ruler.of;
   for (let k = 0; k < DOT_TONES; k += 1) dotTones[k] = colourOf((k + 0.5) / DOT_TONES);
   const { x, y, z, tone, light } = dots;
   const most = Math.min(dots.count, x.length);
@@ -3617,6 +3624,22 @@ function listDots(state: StarState, dots: StarDots, w: number, h: number, colour
     const lit = light[k];
     if (!(lit > 0)) continue;
     seenAt(state, x[k], y[k], z[k], dotSeen);
+    if (rf !== null) {
+      // (G1: into the frame, with its system's sun, or as a point of the galaxy.)
+      const j = dots.system === undefined ? -1 : dots.system[k];
+      if (j >= 0 && j < state.systems.length) {
+        if (j !== rulerSun) {
+          const s = state.systems[j];
+          dotSeen.x += (gearG - 1) * (s.x + sb.off[j * 3] - rf.x);
+          dotSeen.y += (gearG - 1) * (s.y + sb.off[j * 3 + 1] - rf.y);
+          dotSeen.z += (gearG - 1) * (s.z + sb.off[j * 3 + 2] - rf.z);
+        }
+      } else {
+        dotSeen.x = rf.x + (dotSeen.x - rf.x) * gearG;
+        dotSeen.y = rf.y + (dotSeen.y - rf.y) * gearG;
+        dotSeen.z = rf.z + (dotSeen.z - rf.z) * gearG;
+      }
+    }
     project(camera, dotSeen.x, dotSeen.y, dotSeen.z, w, h, layerWhere);
     const gx = Math.floor(layerWhere.sx), gy = Math.floor(layerWhere.sy);
     if (!(layerWhere.depth >= NEAR_PLANE && gx >= 0 && gx < w && gy >= 0 && gy < h)) continue;
@@ -4811,7 +4834,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     }
   };
   // The handed dots (C6), as far as this depth: each covers what is behind it, as a satellite's light does.
-  let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black) : 0;
+  let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   const handedTo = (depth: number) => {
     for (; handed > 0; handed -= 1) {
       const d = dotOrder[handed - 1];

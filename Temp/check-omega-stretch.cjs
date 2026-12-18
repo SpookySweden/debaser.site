@@ -14,8 +14,10 @@
 //   7. THE HEART IS THE GALAXY'S: in HOME, a visit to the heart (by its court's first sun, from the open) flies the same way with
 //      the gear on as off (the camera in the galaxy's ruler, where it is each frame to a millionth of the way, arrived in the same frame).
 //   8. THE KEYS MEASURE THE GALAXY: in a sun's visit pulled right back, NEAREST and NEXT pick the same suns with the gear on as off.
+//   9. THE HANDED DOTS GO WITH THEIR SUNS (C6): arrived at a sun, a dot round it draws on the same cell with the gear on as off,
+//      and a dot round another sun (some of its reach out) draws on that sun's own cell, within a cell and a half.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), dots (every handed dot a point of the galaxy, none with its sun: 9), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -39,6 +41,7 @@ if (PLANT) {
   else if (PLANT === 'frame') swap(': rulerSun >= 0 ? { ...rulerAt(state, rulerSun) } : { x: gcam.x, y: gcam.y, z: gcam.z };', ': rulerSun >= 0 ? { ...rulerAt(state, rulerSun) } : null;');
   else if (PLANT === 'heart') swap('  syncRuler(state, undefined, -1);\n  const visit = state.visit as Visit;', '  const visit = state.visit as Visit;');
   else if (PLANT === 'keys') swap('  if (state.ruler.of >= 0) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;', '  if (false) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;');
+  else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -202,6 +205,44 @@ for (const kind of ['sun', 'out']) {
   };
   const off = picks(false), on = picks(true);
   ok(off.every((k) => k >= 0) && on.join() === off.join(), `8. THE KEYS: NEAREST and NEXT pick ${on.join(', ')} with the gear on, ${off.join(', ')} off`);
+}
+// 9. The handed dots.
+{
+  const one = (state, at, system) => ({ count: 1, x: [at[0]], y: [at[1]], z: [at[2]], tone: [0.3], light: [1], system: [system] });
+  // The cells a dot adds to the picture, and where (their middle).
+  const dotCell = (state, k, dots) => {
+    state.dots = null;
+    const bare = draw(state, k).pixels;
+    state.dots = dots;
+    const withDot = draw(state, k).pixels;
+    state.dots = null;
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < bare.length; i += 1) if (bare[i] !== withDot[i]) [n, sx, sy] = [n + 1, sx + (i % W) + 0.5, sy + Math.floor(i / W) + 0.5];
+    return n === 0 ? null : [sx / n, sy / n];
+  };
+  const on = visit(true, true, 'sun'), offGear = visit(false, true, 'sun');
+  const k = on.k;
+  const planetAt = (state) => {
+    const [x, y, z] = sunAt(state, k);
+    const r = state.systems[k].reach * 0.35;
+    return [x + r, y + r * 0.2, z - r * 0.5];
+  };
+  const homeOn = dotCell(on.state, k, one(on.state, planetAt(on.state), k));
+  const homeOff = dotCell(offGear.state, k, one(offGear.state, planetAt(offGear.state), k));
+  const homeMoved = homeOn === null || homeOff === null ? Infinity : Math.hypot(homeOn[0] - homeOff[0], homeOn[1] - homeOff[1]);
+  // Another sun drawn on the screen (STARS times as far: a small body), not at its edge, and a dot a fifth of its reach out from it.
+  draw(on.state, k);
+  const far = Array.from(on.state.lastX).flatMap((x, j) => (j !== k && x > 8 && x < W - 8 && on.state.lastY[j] > 8 && on.state.lastY[j] < H - 8 ? [[j, x, on.state.lastY[j]]] : []));
+  let worst = far.length === 0 ? Infinity : 0, tried = 0;
+  for (const [j, fx, fy] of far.slice(0, 4)) {
+    const s = on.state.systems[j];
+    const r = s.reach * 0.2;
+    const sun = [s.x + on.state.sb.off[j * 3], s.y + on.state.sb.off[j * 3 + 1], s.z + on.state.sb.off[j * 3 + 2]];
+    const cell = dotCell(on.state, k, one(on.state, [sun[0] + r, sun[1] - r * 0.4, sun[2] + r * 0.7], j));
+    tried += 1;
+    worst = Math.max(worst, cell === null ? Infinity : Math.hypot(cell[0] - fx, cell[1] - fy));
+  }
+  ok(homeMoved < 0.01 && worst < 1.5, `9. THE HANDED DOTS: round the visited sun ${homeMoved.toFixed(3)} cells from the gear-off cell; round ${tried} other suns at most ${worst.toFixed(2)} cells from their sun`);
 }
 SR.gearStars(false);
 
