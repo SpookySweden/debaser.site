@@ -23,6 +23,9 @@ import type { Kind } from './layout';
 /** The switch every drawn part of GALAXY MEANING sits behind until Luke has seen M0's sheet (off: OMEGA as before). */
 export const CHART = { on: false };
 
+/** M4d (R12): stage two (the dial's extra suns) pauses after every this many of them. */
+export const EXTRAS_PER_PIECE = 16;
+
 /**
  * The lane rules (`GALAXY-MEANING.md` M4's table), in the galaxy's own units. `step`: how far apart the uncharted part is read
  * along a line; `ease`: the units over which M1's `roughAt` climbs from 0 to 1, so between two readings it can rise by no more
@@ -105,12 +108,43 @@ function clearOfRough(skeleton: ChartSkeleton, u: Pt, v: Pt): boolean {
   const length = Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z);
   const steps = Math.max(4, Math.ceil(length / LANES.step));
   const rise = length / steps / 2 / LANES.ease;
+  if (readings.length <= steps) readings = new Float64Array(2 * steps + 2);
   let last = 0;
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const r = skeleton.roughAt(u.x + (v.x - u.x) * t, u.y + (v.y - u.y) * t, u.z + (v.z - u.z) * t);
+    readings[i] = r; // kept for `clearOfEdge`'s second reading, so no point is read twice
     if (r >= LANES.rough || (i > 0 && (last + r) / 2 + rise >= LANES.rough)) return false;
     last = r;
+  }
+  return true;
+}
+
+/** The first reading's values, left by `clearOfRough` for the reading that follows it at once (no pause lies between the two). */
+let readings = new Float64Array(64);
+
+/**
+ * M4d, R12: `clearOfRough` first (so a chart it passed is what it was), then a second reading of the way. The trusted slope of the edge
+ * (`LANES.ease`) is true of a plain edge, but across a wound arm the edge is steeper: M1's `roughAt` climbs by at most 1.5 x |arg| / 120 a unit
+ * (the easing's steepest part, 1.5), where |arg|, the climb of the edge's argument a unit, is at most 1 / sin(pitch) = 5.24 at the arms' least
+ * pitch (11 degrees, `layout.ts` clamps an arm to 11..28) and at most about 6.7 with the arms' differing pitches (an arm's neighbour's gap):
+ * 0.084 a unit at the worst. A bump reaching `rough` (0.5, argument 60) needs about 60 / 6.7 = 9 units each side of its crest, so 18 or more wide.
+ * Two zero readings 20 apart can hide one (a 19-wide bump between them); two 10 apart cannot. So: every reading `LANES.step / 2` or less
+ * (the first reading's points and the midpoints between), and where either end of such a gap is above 0, one more at its middle (every 5 units
+ * or less). A line that never comes near the uncharted part or the heart's gulf is read only at the midpoints. It can only refuse a line that
+ * truly crosses; the hook-up check's 21 galaxies lose none.
+ */
+function clearOfEdge(skeleton: ChartSkeleton, u: Pt, v: Pt): boolean {
+  if (!clearOfRough(skeleton, u, v)) return false;
+  const steps = Math.max(4, Math.ceil(Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z) / LANES.step));
+  const [dx, dy, dz] = [v.x - u.x, v.y - u.y, v.z - u.z];
+  const at = (t: number): number => skeleton.roughAt(u.x + dx * t, u.y + dy * t, u.z + dz * t);
+  for (let i = 0; i < steps; i += 1) {
+    const [r0, r1] = [readings[i], readings[i + 1]];
+    const mid = at((i + 0.5) / steps);
+    if (mid >= LANES.rough) return false;
+    if ((r0 > 0 || mid > 0) && at((i + 0.25) / steps) >= LANES.rough) return false;
+    if ((mid > 0 || r1 > 0) && at((i + 0.75) / steps) >= LANES.rough) return false;
   }
   return true;
 }
@@ -129,8 +163,25 @@ const d2 = (p: Pt, q: Pt): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z 
 /** The same in the disc's plane (x and z; y is a galaxy's thin side in `layout.ts`). */
 const flat2 = (p: Pt, q: Pt): number => (p.x - q.x) ** 2 + (p.z - q.z) ** 2;
 
-/** The chart of a laid-out galaxy (M4). About 2 ms for a spiral's 224 suns. */
+/** The chart of a laid-out galaxy (M4), made all at once: `chartSteps` run to its end (the checks and the sheet; the build pauses). */
 export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
+  const steps = chartSteps(layout, skeleton);
+  for (;;) {
+    const step = steps.next();
+    if (step.done === true) return step.value;
+  }
+}
+
+/** A chart being made, a small piece at a time (as `Building` in `structure.ts`): the last piece hands it over. */
+export type ChartBuilding = Generator<void, Chart, void>;
+
+/**
+ * The chart of a laid-out galaxy (M4, M4d R12), in pieces with a pause between: after the neighbour search; the trunks and lanes; the traces; then
+ * after every `EXTRAS_PER_PIECE` extra suns of stage two; then the arrays and tiers come with the last piece. Each piece is about a
+ * millisecond (measured by `Temp/chartsteps/time.cjs`), so the sky never misses a frame for the chart. Nothing is kept between pieces but this
+ * walk's own variables: the chart is the same, byte for byte, however it is paused.
+ */
+export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): ChartBuilding {
   const { systems, holes, seats, charted } = layout;
   // M4c: stage one is the chart of the galaxy's own suns (the first `n`), exactly as before; stage two (below) adds each extra sun's twig.
   const all = systems.length;
@@ -181,6 +232,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     }
     within.push(found);
   }
+  yield;
 
   // The trunks first: consecutive seats of each run, charted at both ends and clear of the uncharted part.
   const lines: { a: number; b: number; kind: number }[] = [];
@@ -190,7 +242,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     for (let i = 0; i + 1 < run.length; i += 1) {
       const [a, b] = [seats[run[i]] ?? -1, seats[run[i + 1]] ?? -1];
       if (a < 0 || b < 0 || a === b || !ok(a) || !ok(b) || taken.has(pair(a, b))) continue;
-      if (!clearOfRough(skeleton, systems[a], systems[b])) continue;
+      if (!clearOfEdge(skeleton, systems[a], systems[b])) continue;
       taken.add(pair(a, b));
       lines.push({ a, b, kind: LINE.trunk });
     }
@@ -221,7 +273,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
         break;
       }
     }
-    if (!empty || !clearOfHoles(holes, u, v) || !clearOfRough(skeleton, u, v)) continue;
+    if (!empty || !clearOfHoles(holes, u, v) || !clearOfEdge(skeleton, u, v)) continue;
     lanes.push({ a, b, length: Math.sqrt(d2(u, v)) });
   }
   // At most `most` lanes a sun: the longest go first.
@@ -242,6 +294,8 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   lanes.forEach((l, i) => {
     if (kept[i] === 1) lines.push({ a: l.a, b: l.b, kind: LINE.lane });
   });
+
+  yield;
 
   // Who reaches an anchor by trunks and lanes (with no charted anchor: any charted seat).
   const isSeat = new Uint8Array(all); // 1 a seat, 2 an anchor seat
@@ -278,6 +332,26 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     }
   };
   const targets = anchors.length > 0 ? anchors : [...isSeat.keys()].filter((k) => isSeat[k] > 0 && ok(k));
+  // M4d repair 1 (R12): a galaxy with no charted anchor and no charted seat to start from (a dwarf whose seats all stand in the uncharted part
+  // but which has a full web of lanes) starts from its largest group of suns joined by trunks and lanes (ties: the group holding the lowest
+  // list place). Its suns are PLACEs; smaller groups get their bridging trace to it, as any island does. No ring, no name: not an anchor.
+  if (targets.length === 0) {
+    const seen = new Uint8Array(n);
+    let best: number[] = [];
+    for (let k = 0; k < n; k += 1) {
+      if (seen[k] === 1 || joined[k].length === 0) continue;
+      const group = [k];
+      seen[k] = 1;
+      for (let q = 0; q < group.length; q += 1)
+        for (const c of joined[group[q]])
+          if (seen[c] === 0) {
+            seen[c] = 1;
+            group.push(c);
+          }
+      if (group.length > best.length) best = group;
+    }
+    targets.push(...best);
+  }
   spread(targets);
   const laned = (k: number): boolean => joined[k].length > 0;
 
@@ -290,7 +364,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
       if (gap <= LANES.trace * LANES.trace) near.push({ c, gap });
     }
     near.sort((p, q) => p.gap - q.gap || p.c - q.c);
-    for (const lead of near) if (clearOfHoles(holes, systems[k], systems[lead.c]) && clearOfRough(skeleton, systems[k], systems[lead.c])) return lead;
+    for (const lead of near) if (clearOfHoles(holes, systems[k], systems[lead.c]) && clearOfEdge(skeleton, systems[k], systems[lead.c])) return lead;
     return null;
   };
   const traces: { a: number; b: number }[] = [];
@@ -322,6 +396,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     joined[t.a].push(t.b);
     joined[t.b].push(t.a);
   }
+  yield;
 
   // Stage two (M4c, R10): the dial's extra suns, one at a time in list order, each with at most one line to an EARLIER sun that has a
   // trunk or a lane (never a REMOTE sun or one whose only line is a trace): a lane to the nearest within reach that the holes, the
@@ -331,17 +406,8 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   if (all > n) {
     const solid = new Uint8Array(all); // has a trunk or a lane
     for (const l of lines) if (l.kind !== LINE.trace) solid[l.a] = solid[l.b] = 1;
-    // A twig's way is read as finely as the hook-up check reads it (every 5 units), on top of `clearOfRough`: long twigs (a trace reaches 900) can
-    // otherwise climb over the uncharted part's edge between two readings 20 apart (stage one's lines are not read again, so they stay as they were).
-    const clearFine = (u: Pt, v: Pt): boolean => {
-      const steps = Math.max(4, Math.ceil(Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z) / 5));
-      for (let i = 0; i <= steps; i += 1) {
-        const s = i / steps;
-        if (skeleton.roughAt(u.x + (v.x - u.x) * s, u.y + (v.y - u.y) * s, u.z + (v.z - u.z) * s) >= LANES.rough) return false;
-      }
-      return true;
-    };
-    const clearWay = (k: number, c: number): boolean => clearOfHoles(holes, systems[k], systems[c]) && clearOfRough(skeleton, systems[k], systems[c]) && clearFine(systems[k], systems[c]);
+    // A twig's way is read as every line's is (M4d): `clearOfEdge`, the coarse reading and then the finer one only near the uncharted part.
+    const clearWay = (k: number, c: number): boolean => clearOfHoles(holes, systems[k], systems[c]) && clearOfEdge(skeleton, systems[k], systems[c]);
     const crossesAny = (u: Pt, v: Pt, skip: number): boolean => {
       const side = (p: Pt, q: Pt, r: Pt): number => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
       for (const l of lines) {
@@ -352,6 +418,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
       return false;
     };
     for (let k = n; k < all; k += 1) {
+      if (k > n && (k - n) % EXTRAS_PER_PIECE === 0) yield;
       if (!ok(k)) continue;
       const near: { c: number; gap: number }[] = [];
       for (let c = 0; c < k; c += 1) {
@@ -474,6 +541,9 @@ export function hopsFrom(chart: Chart, k: number): Int16Array {
 /** A route: the suns in order (`from` first), the lines ridden, and the seconds by M10's table (not yet squeezed to 14: M10's). */
 export type Route = { stops: number[]; lines: number[]; seconds: number };
 
+/** Two routes within this many seconds are of equal time (`routeOf`). */
+const TIE = 1e-9;
+
 /** The quickest way from sun `from` to sun `to` by the chart's lines; null when either has no line or no way joins them. */
 export function routeOf(chart: Chart, from: number, to: number): Route | null {
   const n = chart.first.length - 1;
@@ -522,6 +592,9 @@ export function routeOf(chart: Chart, from: number, to: number): Route | null {
     }
     return top;
   };
+  // M4d repair 2 (R12): of two routes of equal time (within a nano-second) the one with fewer stops, then the one through the sun of the lower
+  // list place: a route between two suns then does not depend on which other suns exist (the dial's extras), nor on the heap's order.
+  const stops = new Int32Array(n);
   best[from] = 0;
   push(0, from);
   while (heapT.length > 0) {
@@ -532,11 +605,19 @@ export function routeOf(chart: Chart, from: number, to: number): Route | null {
     for (let j = chart.first[s]; j < chart.first[s + 1]; j += 1) {
       const line = chart.link[j];
       const c = chart.a[line] === s ? chart.b[line] : chart.a[line];
+      if (done[c] === 1) continue;
       const t = best[s] + chart.seconds[line];
-      if (t < best[c]) {
+      if (t < best[c] - TIE) {
         best[c] = t;
         via[c] = line;
+        stops[c] = stops[s] + 1;
         push(t, c);
+      } else if (t <= best[c] + TIE) {
+        const through = chart.a[via[c]] === c ? chart.b[via[c]] : chart.a[via[c]];
+        if (stops[s] + 1 < stops[c] || (stops[s] + 1 === stops[c] && s < through)) {
+          via[c] = line;
+          stops[c] = stops[s] + 1;
+        }
       }
     }
   }
