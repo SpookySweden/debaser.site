@@ -7,6 +7,7 @@
  * UNITS. A galaxy's own: lengths in the layout's units (a spiral's radius is 2,200), mass in units where G = 1 (`TIDE.G`), and
  * time in the unit those make (length^1.5 / mass^0.5). A disc of mass 1 and radius 2,200 turns its rim once in about 6.6e5.
  * `length` (an event's length) is in that time. Moments `f` run 0 to 1 over the event.
+ * Both `fold` and `mean` (the path's own mean disc radius) are REQUIRED arguments of the make: there is no default for either (GALAXY-LIFE 20.8).
  *
  * THE FRAMES. The pass lies in the world's x-z plane (y up, as a galaxy's own disc does). A disc's own frame is the one
  * grains.ts lays it out in (the disc in x and z, angle atan2(z, x), the heart at the origin); the world sees it as
@@ -112,6 +113,7 @@ export type Tide = {
 };
 
 const TAU = Math.PI * 2;
+const PLAN_SLICE = 8; // walks of the path in the key plan's search between two hand-backs (about 1 ms each time)
 const STEP_UNIT = 74; // GL7's step count was a multiple of this: the new steps are never longer than those were.
 
 /** Rotate (x, y, z) about y so the angle atan2(z, x) grows by `a`. */
@@ -135,9 +137,9 @@ function stepsFor(m: number, h: number, eps: number, length: number, fold: numbe
 }
 
 /** The key plan: M ticks over 0..fold, `a` the last tick (a multiple of 4) the hearts are still more than `nearApart` mean radii
- * apart, keys at ticks 0, a/4, a/2, 3a/4 and every tick from a to M; M the largest with at most `TIDE.keys` of them. Keys are in
+ * apart (the path's own mean; looked for only on the way in: the walk stops at the first tick that is not apart), keys at ticks 0, a/4, a/2, 3a/4 and every tick from a to M; M the largest with at most `TIDE.keys` of them. Keys are in
  * half ticks (so 2 M of them make the span, and a twice-keys run can sit its midpoints on whole half ticks). */
-function planKeys(sep: (f: number) => number, fold: number, mean: number): { M: number; a: number; units: number[] } {
+function* planKeys(sep: (f: number) => number, fold: number, mean: number): Generator<number, { M: number; a: number; units: number[] }, void> {
   const build = (M: number): { a: number; units: number[] } => {
     let last = -1;
     for (let t = 0; t <= M; t += 1) {
@@ -152,6 +154,8 @@ function planKeys(sep: (f: number) => number, fold: number, mean: number): { M: 
   let M = 4;
   for (let m = 400; m >= 4; m -= 1) {
     if (build(m).units.length <= TIDE.keys) { M = m; break; }
+    // the search is some 300 walks of the path (30 ms in one go, the worst slice of GL7b's first make): hand the turn back every few
+    if (m % PLAN_SLICE === 0) yield 0;
   }
   const { a, units } = build(M);
   if (TIDE.refine !== 2) return { M, a, units };
@@ -182,7 +186,9 @@ function toOwn(d: TideDisc, x: number, y: number, z: number, out: number[]): voi
  * Make the tide. A generator: it yields (the star-steps done so far) after every `perSlice` star-steps and returns the Tide.
  * `b.radius` 0 is a tearing (B is a hole: heavy point B, no disc); `b.mass` 0 is a lone disc; `stars` false gives a disc no test
  * stars. `length` is the event's length in the discs' own time; `fold` the moment the make stops (the end of the last pass's stage,
- * `swingPath(...).moments.fold`; 1 makes the whole event). It asks `path` for no moment past `fold`.
+ * `swingPath(...).moments.fold`; 1 makes the whole event); `mean` the mean disc radius the PATH was built with (`swingPath(...).mean`:
+ * the key plan's measure of "apart", never worked out from these discs, so a hole has no say). Both are required, with no default.
+ * It asks `path` for no moment past `fold`.
  */
 export function* makeTide(
   a: TideDisc,
@@ -190,16 +196,16 @@ export function* makeTide(
   path: TidePath,
   length: number,
   perSlice: number,
-  riders: readonly TideRider[] = [],
-  fold: number = 1,
+  riders: readonly TideRider[],
+  fold: number,
+  mean: number,
 ): Generator<number, Tide, void> {
-  const meanR = ((a.radius || b.radius) + (b.radius || a.radius)) / 2; // a hole (radius 0) takes its partner's, as the softening does
+  const sep6 = new Float64Array(6);
   const sepOf = (f: number): number => {
-    const q = new Float64Array(6);
-    path(f, q);
-    return Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]);
+    path(f, sep6);
+    return Math.hypot(sep6[3] - sep6[0], sep6[4] - sep6[1], sep6[5] - sep6[2]);
   };
-  const plan = planKeys(sepOf, fold, meanR);
+  const plan = yield* planKeys(sepOf, fold, mean);
   const K = plan.units.length;
   const twoM = 2 * plan.M;
   const keyF = new Float64Array(K);
@@ -432,8 +438,8 @@ export function* makeTide(
 }
 
 /** Run a make to its end (a caller that does not slice). */
-export function runTide(a: TideDisc, b: TideDisc, path: TidePath, length: number, riders: readonly TideRider[] = [], fold: number = 1): Tide {
-  const it = makeTide(a, b, path, length, 1e9, riders, fold);
+export function runTide(a: TideDisc, b: TideDisc, path: TidePath, length: number, riders: readonly TideRider[], fold: number, mean: number): Tide {
+  const it = makeTide(a, b, path, length, 1e9, riders, fold, mean);
   for (;;) {
     const r = it.next();
     if (r.done) return r.value;
@@ -645,6 +651,8 @@ export type SwingOpts = {
 export type Swing = {
   path: TidePath;
   length: number;
+  /** The mean disc radius the path was built with, (a.radius + b.radius) / 2: hand it to the make beside `fold`. */
+  mean: number;
   /** The moments the path was built on, the closest gap and the farthest, the period of its swing, and the long way round. */
   moments: { pass1: number; apo: number; pass2: number; meet: number; /** the hearts come within a mean disc radius after the last pass: the tide is trustworthy before this */ reliable: number; /** where the last pass's stage ends in the stage table: the tide is made to here, and holds its last key after it */ fold: number };
   gap: number;
@@ -742,5 +750,5 @@ export function swingPath(opts: SwingOpts): Swing {
     else hi = x;
   }
   const reliable = lastPass + ((lo + hi) / 2) * (fm - lastPass);
-  return { path, length: T, moments: { pass1: f1, apo: fa, pass2: f2, meet: fm, reliable, fold: oneFrom }, gap: q, farthest: Q, period: P };
+  return { path, length: T, mean, moments: { pass1: f1, apo: fa, pass2: f2, meet: fm, reliable, fold: oneFrom }, gap: q, farthest: Q, period: P };
 }
