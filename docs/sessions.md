@@ -40,14 +40,17 @@ status), `reuse-first` (finding what already exists before building).
 - **Delegates:** all building, reading of long files and checks. It reads reports and hand-overs, not code.
 - **Restart (Luke, 2026-11-27: "Auto-shrink", at "300k tokens"; raised 2026-12-18: "overide the higher priority override
   and set the autocompact to 1m tokens now"):** every session on this repo is compacted automatically when its
-  conversation reaches 1,000,000 tokens (`autoCompactWindow` in `.claude/settings.json`; a model with a smaller window
-  compacts at its own limit), and not while it sits idle (`idleCompaction: false`, same file). The context hook reads
-  the same setting and warns 100,000 before it (at 900,000): bring your notes up to date now. After the compaction it
+  conversation nears 1,000,000 tokens (`autoCompactWindow` in `.claude/settings.json`; Claude Code compacts about
+  33,000 under it, near 967,000; a model with a smaller window compacts at its own limit), and not while it sits idle
+  (`idleCompaction: false`, same file). A running session keeps the window it started with: a change here reaches only
+  sessions started after it (on 2026-12-18 the coordinator went on compacting near 268,000 after the file said 1M). The
+  context hook reads the same setting, or the session's own last automatic compaction when that came lower, and warns
+  100,000 before it (near 867,000; 45,000 before at 300k): bring your notes up to date now. After the compaction it
   tells the session to re-read `docs/STATE.md` and its own notes or hand-over before carrying on. Sub-sessions stay
   nested and keep reporting; it works over Remote Control. The cost: every reply re-reads the whole conversation (the
   first coordinator ran past 750,000 tokens, which is why it was 300k), so long sessions use more of the allowance;
   Luke chose the room. `/autocompact` typed in a session saves to the user's own settings, which this file outranks:
-  change the number here instead (worktrees and Lane 2 get it when they rebase).
+  change the number here instead (worktrees and Lane 2 get it when they rebase, and each session when it restarts).
 - **Starting fresh instead** (a new day of work, or a compaction that lost the thread): write the notes, then start a
   new coordinator with `start_session` (fresh, no worktree), brief: "You are the DEBASER coordinator. Read
   docs/sessions.md, docs/STATE.md and <notes folder>\coordinator-notes.md, then carry on from its NEXT list." Running

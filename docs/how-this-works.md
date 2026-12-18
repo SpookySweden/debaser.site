@@ -34,8 +34,9 @@ Now there are three layers:
 
 ## Your choices, now in place
 - **Auto-shrink at 1M tokens** (raised from 300k on 2026-12-18): every session on the site is summarised
-  automatically when its conversation reaches 1,000,000 tokens, and no longer while it sits idle. At 900,000 it is told
-  once to bring its notes up to date first, and right after the shrink it is told to re-read them. You'll see a
+  automatically when its conversation nears 1,000,000 tokens (at about 967,000), and no longer while it sits idle.
+  About 100,000 before that it is told once to bring its notes up to date first, and right after the shrink it is told
+  to re-read them. A session already running keeps its old point (about 268,000) until it is restarted. You'll see a
   "compacted" line in its chat. The trade: sessions keep far more of what they knew, and each reply re-reads more, so
   long sessions use more of your weekly allowance than at 300k.
 - **Questions all go through the coordinator,** always as multiple-choice boxes like the ones you answered: my
