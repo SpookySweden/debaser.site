@@ -24,7 +24,7 @@ import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles
 /** The helper threads (never more). */
 export const BAKE_HELPERS = 2;
 /** Tiles out with one helper at once (few, so a coarser tile wanted a frame later is not queued behind a long line). */
-const PER_HELPER = 2;
+const PER_HELPER = 8;
 /** A pool nobody has used for this long ends its helpers (the terrain was left: nothing calls `bakeSome` any more). */
 const IDLE_MS = 2500;
 /** A helper that has had a tile out this long without an answer is given up (its tiles go back to the page). */
