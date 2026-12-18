@@ -520,9 +520,8 @@ function blocks(pixels, w = W, h = H) {
   assert.ok(G.grand.on, 'the hole bends the sky there');
   const cells = N.CLOUDS_DREW.cells;
   const skyWas = G.skyX.reduce((s, v) => s + (v !== 0 ? 1 : 0), 0);
-  G.skyX.fill(0);
-  G.skyY.fill(0);
-  G.skyZ.fill(0);
+  // (The sky is not wiped here any more: since GRAND SPEED (74243556) a picture of the very same view keeps the sky it worked
+  // out, so the picture below leaves it as the sim's own for this view, which the bent clouds are drawn with.)
   // (Fewer since LIVING SKY part 2 deals them by the field: 672 at its heart; 2,000 before.)
   assert.ok(real.length > 0 && cells > 400, `clouds are seen round it: ${cells} cells`);
   // (The same clouds, the same camera, with no hole: not the same picture.)
