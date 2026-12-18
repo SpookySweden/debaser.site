@@ -3671,12 +3671,17 @@ function sortDots(n: number): void {
  * the galaxy, `gearG` times as far from `rf`.
  */
 function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number, reachOfRuler: number): void {
-  const sb = state.sb;
   let j = b.kind === PLANET && b.of !== undefined ? b.of >> 4 : -1;
   if (j < 0 && reachOfRuler > 0) {
     const f = rulerAt(state, rulerSun);
     if (Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z) < reachOfRuler) j = rulerSun;
   }
+  shiftInFrame(state, at, j, rf, gearG, rulerSun);
+}
+
+/** G1: `at`, a point of system `j`'s (-1: a galaxy point), moved to where the frame draws it (its system `gearG` times as far round `rf`, at today's size). */
+function shiftInFrame(state: StarState, at: Vec, j: number, rf: Vec, gearG: number, rulerSun: number): void {
+  const sb = state.sb;
   if (j >= 0 && j < state.systems.length) {
     if (j === rulerSun) return;
     const s = state.systems[j];
@@ -3688,6 +3693,23 @@ function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number,
   at.x = rf.x + (at.x - rf.x) * gearG;
   at.y = rf.y + (at.y - rf.y) * gearG;
   at.z = rf.z + (at.z - rf.z) * gearG;
+}
+
+/**
+ * G1, THE ONE SHARED PROJECTION HELPER (coordinator-1218's rule 2): a point (x, y, z) of system `k`'s (-1: a point of the galaxy's
+ * own), in the numbers it is drawn in for `state.camera`, into `out`: project it with `state.camera` and it lands where the
+ * picture has it (its system at today's size, the galaxy STARS times as far), whichever ruler. Gear off, or `k` the ruler's
+ * own system: as it is. A caller that projects a system's body itself (FATED's press, seen and rail) asks here first.
+ */
+export function inFrameOf(state: StarState, x: number, y: number, z: number, k: number, out: Vec): Vec {
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  const rulerSun = state.ruler.of;
+  const gearG = rulerSun >= 0 ? state.ruler.g : starsOf(state);
+  if (gearG === 1) return out;
+  shiftInFrame(state, out, k, rulerSun >= 0 ? rulerAt(state, rulerSun) : state.camera, gearG, rulerSun);
+  return out;
 }
 
 function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number, rf: Vec | null = null, gearG = 1): number {

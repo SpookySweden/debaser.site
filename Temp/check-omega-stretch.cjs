@@ -34,8 +34,12 @@
 //  16. THE ROLL BY THE GALAXY (R12's outer.p, the sky's whole look on the way out): in a sun's visit pulled out to the same
 //      galaxy distance (STARS times the zoom in its ruler) the roll is where it is with the gear off (1e-6), 50 times out from the system, a
 //      third and two thirds of the way out; and pulled out STARS times from the system it has not begun (the gulf).
+//  17. THE SHARED HELPER (inFrameOf, coordinator-1218's rule 2): every sun drawn, its own place handed through inFrameOf and
+//      projected with the camera, lands on the cell the picture drew it in (half a cell; 95% of them, a hole may bend a few),
+//      in the galaxy's ruler, in another system's ruler and for the ruler's own sun, and with the gear off; and FATED's dotted
+//      rail, drawn round a held body of a system not the ruler's, is drawn there too.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -51,11 +55,11 @@ if (PLANT) {
   fs.rmSync(copy, { recursive: true, force: true });
   fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(copy, 'lib'), { recursive: true });
   const f = path.join(copy, 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
-  let t = fs.readFileSync(f, 'utf8');
+  let t = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('plant anchor: ' + a); t = t.replace(a, () => b); };
   const swapIn = (file, a, b) => {
     const p = path.join(copy, 'lib', 'backdrops', file);
-    const u = fs.readFileSync(p, 'utf8');
+    const u = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
     if (u.split(a).length !== 2) throw new Error('plant anchor: ' + a);
     fs.writeFileSync(p, u.replace(a, () => b));
   };
@@ -72,6 +76,8 @@ if (PLANT) {
   else if (PLANT === 'drift') swap('    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });', '');
   else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
   else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
+  else if (PLANT === 'helper') swap('  if (gearG === 1) return out;\n  shiftInFrame(', '  if (gearG !== 0) return out;\n  shiftInFrame(');
+  else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', '    project(galaxy.camera, at.x, at.y, at.z, w, h, where);', '    project(galaxy.camera, p.x, p.y, p.z, w, h, where);');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -485,6 +491,76 @@ const nearestSystem = (state) => {
   const gulf = rollAt(true, ST.ZOOM_SYSTEM);
   KS.gearStars(false);
   ok(worst < 1e-6 && rows.some((r) => !r.startsWith('0.000')) && gulf < 1e-9, `16. THE ROLL: off/on at the same galaxy distance ${rows.join(', ')} (worst ${worst.toExponential(1)}); STARS times out from the system ${gulf.toFixed(4)}`);
+}
+// 17. The shared helper.
+{
+  const FH = at('cyclical/fated-hookup.js');
+  const FL = at('cyclical/fated-live.js');
+  const U17 = at('starfieldplus/universe.js');
+  const where = { sx: 0, sy: 0, depth: 0 };
+  const sunPlace = (state, j) => [state.systems[j].x + state.sb.off[j * 3], state.systems[j].y + state.sb.off[j * 3 + 1], state.systems[j].z + state.sb.off[j * 3 + 2]];
+  // Every sun drawn on the screen (not the ruler's own unless `own`): how many land within half a cell.
+  const landed = (state, only = -1) => {
+    const pixels = new Uint32Array(W * H);
+    engine.render(state, V, pixels, palette, env);
+    let [drawn, on] = [0, 0];
+    const p = { x: 0, y: 0, z: 0 };
+    state.systems.forEach((_, j) => {
+      if (only >= 0 && j !== only) return;
+      const [lx, ly] = [state.lastX[j], state.lastY[j]];
+      if (!(lx >= 0 && lx < W && ly >= 0 && ly < H)) return;
+      drawn += 1;
+      const [x, y, z] = sunPlace(state, j);
+      ST.inFrameOf(state, x, y, z, j, p);
+      U17.project(state.camera, p.x, p.y, p.z, W, H, where);
+      if (where.depth > 0 && Math.hypot(where.sx - lx, where.sy - ly) < 0.5) on += 1;
+    });
+    return { drawn, on };
+  };
+  const fine = (r) => r.drawn >= 1 && r.on >= Math.ceil(r.drawn * 0.95);
+  const galaxyR = drift(true);
+  const inGalaxy = landed(galaxyR);
+  // (A system's ruler with the camera far from its sun, a sun's visit pulled half way out (logarithmically), so raw and framed differ: near the ruler's
+  // sun, or in the galaxy's ruler, they project alike, the frame being a stretch about the eye.)
+  const outVisit = visit(true, true, 'sun');
+  const ruled = outVisit.state;
+  const k = outVisit.k;
+  {
+    const z = Math.sqrt(ST.ZOOM_SYSTEM * ST.zoomMost(ruled, ruled.visit, V));
+    Object.assign(ruled.visit, { zoom: z, shown: z, swing: 0 });
+    for (let n = 0; n < 240; n += 1) engine.step(ruled, V, env, 1 / 60);
+  }
+  const inRuler = landed(ruled);
+  // (The ruler's own sun: in its visit, where it is in view; its place there takes the visit's offset.)
+  const sunVisit = visit(true, true, 'sun');
+  const own = (() => {
+    const st = sunVisit.state;
+    const pixels = new Uint32Array(W * H);
+    engine.render(st, V, pixels, palette, env);
+    const [x, y, z] = sunAt(st, sunVisit.k);
+    const p = ST.inFrameOf(st, x, y, z, sunVisit.k, { x: 0, y: 0, z: 0 });
+    U17.project(st.camera, p.x, p.y, p.z, W, H, where);
+    const [lx, ly] = [st.lastX[sunVisit.k], st.lastY[sunVisit.k]];
+    const drawn = lx >= 0 && lx < W && ly >= 0 && ly < H && st.ruler.of === sunVisit.k ? 1 : 0;
+    return { drawn, on: drawn === 1 && Math.hypot(where.sx - lx, where.sy - ly) < 0.5 ? 1 : 0 };
+  })();
+  // FATED's rail round a body of another system's, drawn where its system is (one point: its sun's own place).
+  let j = -1;
+  ruled.systems.forEach((_, n) => { if (j < 0 && n !== k && ruled.lastX[n] >= 2 && ruled.lastX[n] < W - 2 && ruled.lastY[n] >= 2 && ruled.lastY[n] < H - 2) j = n; });
+  const railRail = FL.heldRail;
+  const [jx, jy, jz] = sunPlace(ruled, j);
+  FL.heldRail = () => [{ x: jx, y: jy, z: jz }];
+  FH.FATED_OF.set(ruled, { hold: { key: 'x', event: { system: j }, size: 1 } });
+  const railPixels = new Uint32Array(W * H);
+  FH.drawFated(ruled, railPixels, palette, W, H);
+  FL.heldRail = railRail;
+  FH.FATED_OF.delete(ruled);
+  const lit = railPixels.findIndex((c) => c !== 0);
+  const railOff = lit < 0 ? Infinity : Math.hypot((lit % W) + 0.5 - ruled.lastX[j], Math.floor(lit / W) + 0.5 - ruled.lastY[j]);
+  const offR = landed(drift(false));
+  SR.gearStars(false);
+  ok(fine(inGalaxy) && fine(inRuler) && own.drawn === 1 && own.on === 1 && fine(offR) && railOff < 1,
+    `17. THE SHARED HELPER: suns on their drawn cell in the galaxy's ruler ${inGalaxy.on}/${inGalaxy.drawn}, in system ${k}'s pulled out (ruler ${ruled.ruler.of}) ${inRuler.on}/${inRuler.drawn}, its own (a visit) ${own.on}/${own.drawn}, gear off ${offR.on}/${offR.drawn}; FATED's rail round system ${j} ${railOff.toFixed(2)} cells from its sun`);
 }
 SR.gearStars(false);
 
