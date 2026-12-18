@@ -117,6 +117,57 @@ const step = async (name, fn) => {
     assert.equal(takeout.readTakeoutFile('Watch later-videos.csv', 'a,b\n1,2').ok, false);
   });
 
+  await step('HTML times: zone words read (BST, CET, JST...), IST refused rather than guessed, a JSON hint when any line was unreadable', () => {
+    const cell = (date, id) => `<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched <a href="https://www.youtube.com/watch?v=${id}">T ${id}</a><br><a href="https://www.youtube.com/channel/UCxxxx">C</a><br>${date}</div>`;
+    const html = (...cells) => `<html><body><div class="mdl-grid">${cells.join('')}</div></body></html>`;
+    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 PM BST'), Date.parse('2024-07-01T21:15:30Z'), 'BST is an hour ahead of UTC');
+    assert.equal(takeout.htmlTime('Jan 1, 2024, 10:15:30 PM CET'), Date.parse('2024-01-01T21:15:30Z'));
+    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM JST'), Date.parse('2024-06-30T01:15:30Z'));
+    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM ACST'), Date.parse('2024-07-01T00:45:30Z'), 'half-hour zones');
+    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM GMT'), Date.parse('2024-07-01T10:15:30Z'));
+    assert.ok(Number.isNaN(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM IST')), 'three different zones: not guessed');
+    const ok = takeout.readTakeoutFile('watch-history.html', html(cell('Jul 1, 2024, 10:15:30\u202fPM BST', 'iiiiiiiiiii')));
+    assert.equal(ok.lines.length, 1);
+    assert.equal(ok.lines[0].at, Date.parse('2024-07-01T21:15:30Z'));
+    assert.equal(ok.hint, undefined);
+    const mixed = takeout.readTakeoutFile('watch-history.html', html(cell('Jul 1, 2024, 10:15:30 PM BST', 'jjjjjjjjjjj'), cell('Jul 1, 2024, 10:15:30 PM IST', 'kkkkkkkkkkk')));
+    assert.equal(mixed.lines.length, 1);
+    assert.equal(mixed.unreadable, 1);
+    assert.match(mixed.hint, /SET HISTORY TO JSON/, 'the hint fires when some lines were unreadable, not only when none came in');
+  });
+
+  await step('HTML then JSON is one line: times are compared at whole seconds', () => {
+    const jsonFile = takeout.readTakeoutFile('watch-history.json', JSON.stringify([entry({ time: '2026-12-01T10:00:00.757Z' })]));
+    assert.equal(jsonFile.lines[0].at % 1000, 0);
+    const cell = '<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched <a href="https://www.youtube.com/watch?v=aaaaaaaaaaa">Lathe basics</a><br><a href="https://www.youtube.com/channel/UCx">Bench Notes</a><br>Dec 1, 2026, 10:00:00 AM GMT</div>';
+    const htmlFile = takeout.readTakeoutFile('watch-history.html', '<html><body><div class="mdl-grid">' + cell + '</div></body></html>');
+    assert.equal(htmlFile.lines[0].at, jsonFile.lines[0].at);
+    let { state } = core.addVisits(core.EMPTY_STATE, htmlFile.lines.map((l) => ({ ...l })), NOW);
+    const again = core.addVisits(state, [{ source: 'youtube', address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'T', maker: 'M', at: Date.parse('2026-12-01T10:00:00.757Z') }], NOW);
+    assert.deepEqual(again.result, { added: 0, had: 1, refused: 0 }, 'a raw millisecond time from anywhere makes no second line');
+  });
+
+  await step('Watch Later keeps PAUSE and FORGET like the watches: refused when paused, none from a forgotten site, FORGET takes the site\'s lines, a removed marker stays', () => {
+    const lines = [{ address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', addedAt: 1 }, { address: 'https://www.youtube.com/watch?v=bbbbbbbbbbb', addedAt: 2 }];
+    let done = core.addLater([], lines, []);
+    assert.deepEqual(done.result, { added: 2, had: 0, refused: 0 });
+    assert.deepEqual(core.addLater(done.rows, lines, []).result, { added: 0, had: 2, refused: 0 });
+    const marker = done.rows.map((row, n) => (n === 0 ? { ...row, removed: true } : row));
+    assert.deepEqual(core.addLater(marker, lines, []).result, { added: 0, had: 2, refused: 0 }, 'a line taken away is never brought back');
+    const forgotten = core.addLater([], lines, [{ site: 'youtube.com', rule: 'forget' }]);
+    assert.deepEqual(forgotten.result, { added: 0, had: 0, refused: 2 });
+    assert.deepEqual(core.addLater([], lines, [{ site: 'youtube.com', rule: 'dont-learn' }]).result, { added: 2, had: 0, refused: 0 }, "DON'T LEARN keeps lines");
+    assert.equal(core.laterWithoutSite(done.rows, 'youtube.com').length, 0, 'FORGET takes the site\'s Watch Later lines');
+    assert.equal(core.laterWithoutSite(done.rows, 'example.com').length, 2);
+    const repo = repoOver();
+    repo.pause(true);
+    return run.runImport(repo, [fileOf('Watch later-videos.csv', 'Video ID,Playlist video creation timestamp\naaaaaaaaaaa,2026-11-01T10:00:00Z\n')], () => undefined, () => false).then((sum) => {
+      assert.equal(sum.paused, true);
+      assert.equal(sum.added, 0);
+      assert.equal(repo.later.length, 0, 'nothing written while paused');
+    });
+  });
+
   const empty = core.EMPTY_STATE;
   const line = (over) => ({ source: 'youtube', address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'T', maker: 'M', at: Date.parse('2026-12-01T10:00:00Z'), ...over });
 
@@ -157,6 +208,7 @@ const step = async (name, fn) => {
   const repoOver = (initial) => {
     let state = initial ?? core.EMPTY_STATE;
     let paused = false;
+    let later = [];
     const calls = { add: 0 };
     return {
       get state() { return state; },
@@ -169,7 +221,13 @@ const step = async (name, fn) => {
         state = done.state;
         return done.result;
       },
-      async addSaved(lines) { return { added: lines.length, had: 0, refused: 0 }; },
+      async addSaved(lines) {
+        if (paused) throw new types.HistoryPaused('paused');
+        const done = core.addLater(later, lines, state.rules);
+        later = done.rows;
+        return done.result;
+      },
+      get later() { return later; },
     };
   };
   const fileOf = (name, text) => ({ name, size: text.length, text: async () => text });
@@ -281,6 +339,11 @@ const step = async (name, fn) => {
     assert.match(privacy, /Other pages are never used\./);
     assert.match(privacy, /They stay in your browser for a week, under your account, and are never sent to or stored by the site[^']*\(This is only that key\./, 'READ WATCH LATER says what its promise covers');
     assert.match(privacy, /not used to suggest anything yet/);
+    assert.match(privacy, /its address and the time you added it/, 'the exact time is kept, and /privacy says so');
+    assert.doesNotMatch(privacy, /the day you added it/);
+    assert.match(read('app/components/HistoryWindow.tsx'), /erases your whole log, every line you brought in and your Watch Later lines/, "[ ERASE ]'s words cover what it erases");
+    assert.match(read('app/components/HistoryBrought.tsx'), /HISTORY IS PAUSED, SO NOTHING IS TAKEN/, 'the drop box refuses while paused too');
+    assert.match(read('app/components/HistoryWindow.tsx'), /SHOWING THE NEWEST \$\{visits\.length\} OF \$\{visitsTotal\} BROUGHT-IN LINES/, 'an honest line when older lines are not shown');
     for (const file of ['import-run.ts', 'takeout-visits.ts', 'visits-core.ts', 'arrange.ts']) assert.doesNotMatch(read(`app/lib/history/visits/${file}`), /\bfetch\(|XMLHttpRequest|sendBeacon/, `${file} sends nothing`);
     const window = read('app/components/HistoryWindow.tsx');
     for (const mark of ['<BringIn', '<ArrangeShow', 'VisitRow', 'data-history-visit-play', 'data-history-visit-queue', 'data-history-visit-bar', 'eraseVisits(null)']) assert.ok(window.includes(mark), mark);

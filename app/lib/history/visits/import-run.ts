@@ -47,6 +47,7 @@ export async function runImport(repo: VisitsRepository, files: readonly ImportFi
       continue;
     }
     summary.unreadable += read.unreadable;
+    if (read.kind === 'history' && read.hint !== undefined) summary.problems.push(read.hint);
     const total = read.lines.length;
     onProgress({ file: file.name, done: 0, total });
     try {

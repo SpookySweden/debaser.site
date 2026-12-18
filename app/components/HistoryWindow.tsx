@@ -10,7 +10,7 @@ import { erasePlays, historyKeptInBrowser, readPlays, readPlaysPaused, removePla
 import { clockOf, foldLog, howLine, howMark, LOG_FILTERS, passes, placeOf, sessionHow, type LogFilter, type PlaySession } from '../lib/history/sessions';
 import type { Play } from '../lib/history/types';
 import { arrange, arrangeDays, lineOfPlay, lineOfVisit, passesShow, showIsAll, SHOW_ALL, type ArrangeBy, type LineKind, type LineSource, type LogLine, type Show } from '../lib/history/visits/arrange';
-import { eraseVisits, readVisits, removeVisit, subscribeVisits } from '../lib/history/visits/client';
+import { countVisits, eraseVisits, readVisits, removeVisit, subscribeVisits } from '../lib/history/visits/client';
 import { SOURCE_WORDS, MOST_LINES, type BroughtSource, type Visit } from '../lib/history/visits/types';
 import { openBarPrompt } from '../lib/ui/bar-drop';
 import { browserHref } from '../lib/seeing/address';
@@ -186,6 +186,7 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
   const [browserOnly, setBrowserOnly] = useState(false);
   const [filter, setFilter] = useState<LogFilter>('all');
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [visitsTotal, setVisitsTotal] = useState(0);
   const [by, setBy] = useState<ArrangeBy>('day');
   const [show, setShow] = useState<Show>(SHOW_ALL);
   const [openGroups, setOpenGroups] = useState<string[]>([]);
@@ -198,9 +199,10 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
   const wide = by !== 'day' || !showIsAll(show);
   const load = useCallback(async () => {
     const limit = wide ? MOST_LINES : shown.current;
-    const [read, brought, isPaused, inBrowser] = await Promise.all([readPlays(limit), readVisits(limit).catch(() => [] as Visit[]), readPlaysPaused(), historyKeptInBrowser()]);
+    const [read, brought, total, isPaused, inBrowser] = await Promise.all([readPlays(limit), readVisits(limit).catch(() => [] as Visit[]), countVisits().catch(() => 0), readPlaysPaused(), historyKeptInBrowser()]);
     setPlays(read);
     setVisits(brought);
+    setVisitsTotal(total);
     setOlder(!wide && (read.length >= limit || brought.length >= limit));
     setPaused(isPaused);
     setBrowserOnly(inBrowser);
@@ -272,7 +274,7 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
           ))}
         </span>
         <BringIn canKeep={!paused} held={held} signedOut={browserOnly} />
-        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={`${PLATE} ml-auto`} data-history-erase {...explain(confirming ? 'Erases every line of your log now.' : 'Asks first, then erases your whole log.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
+        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={`${PLATE} ml-auto`} data-history-erase {...explain(confirming ? 'Erases every line of your log now, every line you brought in and your Watch Later lines.' : 'Asks first, then erases your whole log, every line you brought in and your Watch Later lines.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
           {confirming ? '[ YES, ERASE ALL ]' : '[ ERASE ]'}
         </button>
       </div>
@@ -292,6 +294,11 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
       {said !== null ? (
         <p role="status" className="text-label font-bold text-ink" data-history-said>
           {said}
+        </p>
+      ) : null}
+      {wide && visitsTotal > visits.length ? (
+        <p className="text-label text-ink-quiet" data-history-visits-most>
+          {`SHOWING THE NEWEST ${visits.length} OF ${visitsTotal} BROUGHT-IN LINES. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE YET: FROM, TO, SEARCH AND ARRANGE SEE ONLY THESE.`}
         </p>
       ) : null}
       {wide && (plays?.length ?? 0) >= MOST_LINES ? (

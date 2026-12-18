@@ -16,9 +16,33 @@ export type VisitLine = { source: VisitSource; address: string; title: string; m
 export type SavedLine = { address: string; addedAt: number };
 
 export type TakeoutFile =
-  | { ok: true; kind: 'history'; lines: VisitLine[]; unreadable: number }
+  | { ok: true; kind: 'history'; lines: VisitLine[]; unreadable: number; hint?: string }
   | { ok: true; kind: 'watch-later'; lines: SavedLine[]; unreadable: number }
   | { ok: false; problem: string };
+
+/** Whole seconds: the JSON file's times carry milliseconds and the HTML's do not, so the same watch from both is one line. */
+const wholeSeconds = (at: number): number => Math.floor(at / 1000) * 1000;
+
+/**
+ * The zone words Takeout's HTML ends its times with, as hours from UTC. `Date.parse` knows only GMT, UTC and the US ones, so a UK
+ * summer file (BST) or a CET one would be all unreadable. IST (India, Ireland and Israel) is left out on purpose: it is three
+ * different zones, so a line ending in it is "could not be read" rather than a guess.
+ */
+const ZONES: Readonly<Record<string, number>> = {
+  GMT: 0, UTC: 0, UT: 0, Z: 0, WET: 0, BST: 1, WEST: 1, CET: 1, CEST: 2, EET: 2, EEST: 3, MSK: 3, SAST: 2, PKT: 5, SGT: 8, HKT: 8, AWST: 8, JST: 9, KST: 9, ACST: 9.5, AEST: 10, AEDT: 11, NZST: 12, NZDT: 13,
+};
+
+/** An HTML time ("Jul 1, 2024, 10:15:30 PM BST") as milliseconds, or NaN when its zone word is not one we know. */
+export function htmlTime(text: string): number {
+  const zone = /\s([A-Z]{1,5})$/.exec(text)?.[1];
+  if (zone === undefined) return Date.parse(text);
+  const hours = ZONES[zone];
+  if (hours === undefined) return Date.parse(text);
+  const sign = hours < 0 ? '-' : '+';
+  const whole = Math.floor(Math.abs(hours));
+  const minutes = Math.round((Math.abs(hours) - whole) * 60);
+  return Date.parse(text.slice(0, -zone.length) + `GMT${sign}${String(whole).padStart(2, '0')}${String(minutes).padStart(2, '0')}`);
+}
 
 const clean = (text: unknown, max: number): string => (typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
@@ -68,7 +92,7 @@ function fromJson(text: string): { lines: VisitLine[]; unreadable: number } | nu
       continue;
     }
     const maker = Array.isArray(subtitles) ? clean((subtitles[0] as { name?: unknown } | undefined)?.name, 100) : '';
-    lines.push({ source: music ? 'youtube-music' : 'youtube', address, title: untitled(clean(title, 330)).slice(0, 300), maker, at });
+    lines.push({ source: music ? 'youtube-music' : 'youtube', address, title: untitled(clean(title, 330)).slice(0, 300), maker, at: wholeSeconds(at) });
   }
   return { lines, unreadable };
 }
@@ -98,14 +122,14 @@ function fromHtml(text: string): { lines: VisitLine[]; unreadable: number } | nu
     }
     const channel = /<a href="https:\/\/www\.youtube\.com\/(?:channel\/|@|user\/|c\/)[^"]*">([\s\S]*?)<\/a>/.exec(body);
     const parts = body.split(/<br\s*\/?>/i).map((line) => plain(line).replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const at = Date.parse(parts.at(-1) ?? '');
+    const at = htmlTime(parts.at(-1) ?? '');
     const address = canonicalVideo(plain(video[1]).trim(), music);
     if (address === null || !Number.isFinite(at)) {
       unreadable += 1;
       continue;
     }
     const isMusic = address.startsWith('https://music.');
-    lines.push({ source: isMusic ? 'youtube-music' : 'youtube', address, title: clean(plain(video[2]), 300), maker: channel === null ? '' : clean(plain(channel[1]), 100), at });
+    lines.push({ source: isMusic ? 'youtube-music' : 'youtube', address, title: clean(plain(video[2]), 300), maker: channel === null ? '' : clean(plain(channel[1]), 100), at: wholeSeconds(at) });
   }
   return { lines, unreadable };
 }
@@ -145,5 +169,7 @@ export function readTakeoutFile(name: string, text: string): TakeoutFile {
   const history = start.startsWith('[') ? fromJson(text) : fromHtml(text);
   if (history === null) return { ok: false, problem: `${name.toUpperCase()} IS NOT A WATCH HISTORY FILE FROM GOOGLE TAKEOUT. CHOOSE THE FILE NAMED WATCH-HISTORY, OR WATCH LATER-VIDEOS.` };
   if (history.lines.length === 0 && history.unreadable === 0) return { ok: false, problem: `NO WATCHED VIDEOS COULD BE READ FROM ${name.toUpperCase()}. IN TAKEOUT, SET HISTORY TO JSON AND TRY AGAIN.` };
-  return { ok: true, kind: 'history', ...history };
+  // An HTML file whose dates could not all be read: JSON has no such problem, and it can be dropped on top without doubling a line.
+  const hint = !start.startsWith('[') && history.unreadable > 0 ? `SOME LINES IN ${name.toUpperCase()} COULD NOT BE READ (THEIR DATES). IN TAKEOUT, SET HISTORY TO JSON AND DROP THAT FILE: NOTHING COMES IN TWICE.` : undefined;
+  return { ok: true, kind: 'history', ...history, ...(hint === undefined ? {} : { hint }) };
 }

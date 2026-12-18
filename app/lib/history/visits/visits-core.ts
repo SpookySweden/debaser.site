@@ -32,7 +32,8 @@ export function readyLine(line: VisitIn, now: number): (Omit<Visit, 'id' | 'visi
     site: siteOfAddress(address),
     title: squash(line.title, 300),
     maker: squash(line.maker, 100),
-    at: Math.round(line.at),
+    // Whole seconds: the same watch read from Takeout's JSON (with milliseconds) and its HTML (without) is one line.
+    at: Math.floor(line.at / 1000) * 1000,
     dayOnly: line.dayOnly === true,
   };
 }
@@ -74,6 +75,37 @@ export function addVisits(state: VisitsState, lines: readonly VisitIn[], now: nu
   }
   return { state: { ...state, visits, next }, result };
 }
+
+/** A Watch Later line, kept or (once taken away) a marker. */
+export type LaterRow = { address: string; addedAt: number; removed: boolean };
+
+/** Watch Later lines in: one per address (a line taken away stays a marker, so it never comes back), none from a forgotten site. */
+export function addLater(rows: readonly LaterRow[], lines: readonly { address: string; addedAt: number }[], rules: readonly SiteRule[]): { rows: LaterRow[]; result: AddResult } {
+  const kept = [...rows];
+  const result: AddResult = { added: 0, had: 0, refused: 0 };
+  for (const line of lines) {
+    const address = visitAddress(line.address);
+    if (address === null || !address.startsWith('https://') || neverBroughtIn(address)) {
+      result.refused += 1;
+      continue;
+    }
+    const site = siteOfAddress(address);
+    if (rules.some((rule) => rule.rule === 'forget' && siteUnder(site, rule.site))) {
+      result.refused += 1;
+      continue;
+    }
+    if (kept.some((row) => row.address === address)) {
+      result.had += 1;
+      continue;
+    }
+    kept.push({ address, addedAt: line.addedAt, removed: false });
+    result.added += 1;
+  }
+  return { rows: kept, result };
+}
+
+/** FORGET THIS SITE takes that site's Watch Later lines too. */
+export const laterWithoutSite = (rows: readonly LaterRow[], site: string): LaterRow[] => rows.filter((row) => !siteUnder(siteOfAddress(row.address), site));
 
 /** FORGET THIS SITE or DON'T LEARN FROM THIS SITE: the rule is kept, and for FORGET the site's lines (and its sub-sites') go. */
 export function setRule(state: VisitsState, siteName: string, rule: SiteRule['rule']): { state: VisitsState; gone: number } {

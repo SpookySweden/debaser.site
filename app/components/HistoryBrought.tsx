@@ -42,6 +42,10 @@ export function BringIn({ canKeep, held, signedOut }: { canKeep: boolean; held: 
 
   const take = async (list: FileList | null | undefined) => {
     if (list === undefined || list === null || list.length === 0 || busy) return;
+    if (!canKeep) {
+      setSaid({ fault: true, words: ['HISTORY IS PAUSED, SO NOTHING IS TAKEN. PRESS RESUME, THEN DROP THE FILES AGAIN.'] });
+      return;
+    }
     const repo = await visitsFor();
     if (repo === null) {
       setSaid({ fault: true, words: ['LOG IN TO BRING YOUR HISTORY IN: IT IS KEPT ON YOUR ACCOUNT, FOR YOU ALONE.'] });
@@ -273,7 +277,7 @@ export function SiteKeys({ site, onDone }: { site: string; onDone: (words: strin
   };
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <button type="button" onClick={() => void forget()} onBlur={() => setConfirming(false)} className={PLATE} data-history-forget-site {...explain(confirming ? `Erases every ${site} line and never takes another.` : `Asks first, then erases every ${site} line and never takes another.`, 'Press again to confirm; clicking anywhere else cancels. TAKE BACK is in BRING IN YOUR HISTORY.', NOTE.undo)}>
+      <button type="button" onClick={() => void forget()} onBlur={() => setConfirming(false)} className={PLATE} data-history-forget-site {...explain(confirming ? `Erases every ${site} line, and the lines of any site under it (youtube.com takes music.youtube.com too), with your Watch Later lines, and never takes another.` : `Asks first, then erases every ${site} line, and the lines of any site under it (youtube.com takes music.youtube.com too), with your Watch Later lines, and never takes another.`, 'Press again to confirm; clicking anywhere else cancels. TAKE BACK is in BRING IN YOUR HISTORY.', NOTE.undo)}>
         {confirming ? '[ YES, FORGET THIS SITE ]' : '[ FORGET THIS SITE ]'}
       </button>
       <button type="button" onClick={() => void dontLearn()} className={PLATE} data-history-dont-learn {...explain(`Keeps ${site} in your log but stops it steering suggestions.`, 'Its lines stay; the rule can be taken back.')}>

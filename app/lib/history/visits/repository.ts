@@ -3,7 +3,7 @@ import { getSupabaseBrowserClient } from '../../supabase/client';
 import { HISTORY_DATA_SOURCE } from '../repository';
 import type { SavedLine } from './takeout-visits';
 import { CHUNK, HistoryPaused, MOST_LINES, type AddResult, type BroughtSource, type SiteRule, type Visit, type VisitIn } from './types';
-import { addVisits, EMPTY_STATE, setRule as setRuleIn, type VisitsState } from './visits-core';
+import { addLater, addVisits, EMPTY_STATE, laterWithoutSite, setRule as setRuleIn, type LaterRow, type VisitsState } from './visits-core';
 
 /**
  * Where the lines brought in are kept (`user_visits`, `user_site_rules`, `watch_later`; migration 20261217161318). Both halves answer
@@ -55,8 +55,14 @@ function keep(state: VisitsState): boolean {
 /** Newest first, the way the account's index reads them. */
 const newestFirst = (a: Visit, b: Visit) => Date.parse(b.visitedAt) - Date.parse(a.visitedAt) || Number(b.id) - Number(a.id);
 
-/** A mock Watch Later line: address, when added, and a marker once taken away. */
-type LaterRow = { address: string; addedAt: number; removed: boolean };
+function readLater(): LaterRow[] {
+  try {
+    const rows = JSON.parse(window.localStorage.getItem(MOCK_LATER) ?? '[]') as LaterRow[];
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
 
 function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
   return {
@@ -67,20 +73,9 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
       return result;
     },
     async addSaved(lines) {
-      let rows: LaterRow[] = [];
-      try {
-        rows = JSON.parse(window.localStorage.getItem(MOCK_LATER) ?? '[]') as LaterRow[];
-      } catch {
-        rows = [];
-      }
-      const result: AddResult = { added: 0, had: 0, refused: 0 };
-      for (const line of lines) {
-        if (rows.some((row) => row.address === line.address)) result.had += 1;
-        else {
-          rows.push({ address: line.address, addedAt: line.addedAt, removed: false });
-          result.added += 1;
-        }
-      }
+      // Like the watches: a paused history takes nothing, and a forgotten site is never taken again.
+      if (await paused()) throw new HistoryPaused('history is paused');
+      const { rows, result } = addLater(readLater(), lines, readState().rules);
       window.localStorage.setItem(MOCK_LATER, JSON.stringify(rows));
       return result;
     },
@@ -96,7 +91,7 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
     },
     async erase(source) {
       const state = readState();
-      if (source === null) window.localStorage.removeItem(MOCK_LATER);
+      if (source === null || source === 'youtube') window.localStorage.removeItem(MOCK_LATER);
       return keep({ ...state, visits: source === null ? [] : state.visits.filter((visit) => visit.source !== source) });
     },
     async rules() {
@@ -105,6 +100,7 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
     async setRule(site, rule) {
       try {
         const { state, gone } = setRuleIn(readState(), site, rule);
+        if (rule === 'forget') window.localStorage.setItem(MOCK_LATER, JSON.stringify(laterWithoutSite(readLater(), state.rules[state.rules.length - 1].site)));
         return keep(state) ? gone : null;
       } catch {
         return null;
@@ -119,6 +115,8 @@ function createMockVisits(paused: () => Promise<boolean>): VisitsRepository {
 
 /* --- the account's tables ------------------------------------------------------------------------- */
 
+/** Rows asked for in one request (the server's own cap is a thousand). */
+const PAGE = 1000;
 const COLUMNS = 'id, source, browser, address, site, title, maker, visited_at, day_only';
 
 function toVisit(row: Record<string, unknown>): Visit {
@@ -135,12 +133,12 @@ function toVisit(row: Record<string, unknown>): Visit {
   };
 }
 
-function createSupabaseVisits(client: SupabaseClient): VisitsRepository {
+function createSupabaseVisits(client: SupabaseClient, paused: () => Promise<boolean>): VisitsRepository {
   return {
     async add(lines) {
       const total: AddResult = { added: 0, had: 0, refused: 0 };
       for (let at = 0; at < lines.length; at += CHUNK) {
-        const { data, error } = await client.rpc('user_visits_add', { p_lines: lines.slice(at, at + CHUNK).map((line) => ({ source: line.source, browser: line.browser ?? '', address: line.address, title: line.title, maker: line.maker, at: line.at, dayOnly: line.dayOnly === true })) });
+        const { data, error } = await client.rpc('user_visits_add', { p_lines: lines.slice(at, at + CHUNK).map((line) => ({ source: line.source, browser: line.browser ?? '', address: line.address, title: line.title, maker: line.maker, at: Math.floor(line.at / 1000) * 1000, dayOnly: line.dayOnly === true })) });
         if (error !== null) {
           if (/paused/i.test(error.message)) throw new HistoryPaused('history is paused');
           throw new Error('could not keep');
@@ -156,9 +154,17 @@ function createSupabaseVisits(client: SupabaseClient): VisitsRepository {
       const { data } = await client.auth.getSession();
       const person = data.session?.user.id;
       if (!person) throw new Error('sign in first');
+      // The table has no pause or site rule of its own, so both are kept here, before anything is written.
+      if (await paused()) throw new HistoryPaused('history is paused');
+      const { data: ruled, error: ruleError } = await client.from('user_site_rules').select('site, rule').eq('rule', 'forget');
+      if (ruleError !== null) throw new Error('could not keep');
+      const rules = (ruled ?? []).map((row) => ({ site: String(row.site), rule: 'forget' }) as SiteRule);
       const total: AddResult = { added: 0, had: 0, refused: 0 };
       for (let at = 0; at < lines.length; at += CHUNK) {
-        const chunk = lines.slice(at, at + CHUNK);
+        const allowed = addLater([], lines.slice(at, at + CHUNK), rules);
+        total.refused += allowed.result.refused;
+        const chunk = allowed.rows.map((row) => ({ address: row.address, addedAt: row.addedAt }));
+        if (chunk.length === 0) continue;
         // ignoreDuplicates: a line already there, or taken away (its marker), is left exactly as it is.
         const { data: put, error } = await client
           .from('watch_later')
@@ -171,9 +177,22 @@ function createSupabaseVisits(client: SupabaseClient): VisitsRepository {
       return total;
     },
     async list(limit) {
-      const { data, error } = await client.from('user_visits').select(COLUMNS).order('visited_at', { ascending: false }).order('id', { ascending: false }).limit(Math.min(limit, MOST_LINES));
-      if (error !== null) throw new Error('could not read');
-      return (data ?? []).map((row) => toVisit(row as Record<string, unknown>));
+      // The server answers at most a thousand rows at a time (its own cap), so a longer read goes page by page, newest first.
+      const want = Math.min(limit, MOST_LINES);
+      const rows: Visit[] = [];
+      while (rows.length < want) {
+        const { data, error } = await client
+          .from('user_visits')
+          .select(COLUMNS)
+          .order('visited_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(rows.length, Math.min(rows.length + PAGE, want) - 1);
+        if (error !== null) throw new Error('could not read');
+        const page = (data ?? []).map((row) => toVisit(row as Record<string, unknown>));
+        rows.push(...page);
+        if (page.length === 0) break;
+      }
+      return rows;
     },
     async count() {
       const { count, error } = await client.from('user_visits').select('id', { count: 'exact', head: true });
@@ -190,7 +209,8 @@ function createSupabaseVisits(client: SupabaseClient): VisitsRepository {
       const query = client.from('user_visits').delete().eq('person', person);
       const { error } = await (source === null ? query : query.eq('source', source));
       if (error !== null) return false;
-      if (source !== null) return true;
+      // Watch Later lines are YouTube's: erasing YouTube (or everything) takes them too.
+      if (source !== null && source !== 'youtube') return true;
       return (await client.from('watch_later').delete().eq('person', person)).error === null;
     },
     async rules() {
@@ -200,7 +220,17 @@ function createSupabaseVisits(client: SupabaseClient): VisitsRepository {
     },
     async setRule(site, rule) {
       const { data, error } = await client.rpc('user_site_rule_set', { p_site: site, p_rule: rule });
-      return error === null ? Number(data ?? 0) : null;
+      if (error !== null) return null;
+      if (rule === 'forget') {
+        // The rule's own delete covers the lines in the log only; the member may delete their own Watch Later rows.
+        const name = site.trim().toLowerCase().replace(/^www\./, '');
+        if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) {
+          const { data: session } = await client.auth.getSession();
+          const person = session.session?.user.id;
+          if (person) await client.from('watch_later').delete().eq('person', person).or(`address.like.https://${name}/*,address.like.https://*.${name}/*`);
+        }
+      }
+      return Number(data ?? 0);
     },
     async clearRule(site) {
       const { data } = await client.auth.getSession();
@@ -220,5 +250,5 @@ export function visitsRepository(signedIn: boolean, paused: () => Promise<boolea
   if (HISTORY_DATA_SOURCE === 'mock') return (mock ??= createMockVisits(paused));
   const client = getSupabaseBrowserClient();
   if (!signedIn || client === null) return null;
-  return (account ??= createSupabaseVisits(client));
+  return (account ??= createSupabaseVisits(client, paused));
 }
