@@ -303,7 +303,7 @@ const slotInfo = (page, name) =>
   page.evaluate((n) => {
     const slot = document.querySelector(`[data-bar-slot="${n}"]`);
     if (slot === null) return null;
-    const r = slot.getBoundingClientRect();
+    const r = (slot.querySelector('[data-bar-body]') ?? slot).getBoundingClientRect();
     return { floating: slot.getAttribute('data-bar-floating') === 'true', carried: slot.getAttribute('data-bar-carried') === 'true', left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) };
   }, name);
 const centre = (page, selector) => page.$eval(selector, (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
@@ -365,7 +365,9 @@ async function dragEdge(page, name, edge, dx) {
   await shot(page, 'float-2-personal-floating.png');
 
   console.log('F2. resize by the edges');
+  await dragGrip(page, 'personal', { x: 700, y: 420 });
   p = await slotInfo(page, 'personal');
+  check(p !== null && p.left > 300, 'the bar was moved clear of the left edge first (room to widen leftwards)', JSON.stringify(p));
   await dragEdge(page, 'personal', 'left', -140);
   let q = await slotInfo(page, 'personal');
   check(q !== null && p !== null && Math.abs(q.width - (p.width + 140)) <= 4 && Math.abs(q.right - p.right) <= 2, 'the left edge dragged left: wider, the right edge stays', JSON.stringify({ p, q }));
@@ -375,7 +377,7 @@ async function dragEdge(page, name, edge, dx) {
   check(q !== null && p !== null && Math.abs(q.width - (p.width + 60)) <= 4 && Math.abs(q.left - p.left) <= 2, 'the right edge dragged right: wider, the left edge stays', JSON.stringify({ p, q }));
   await dragEdge(page, 'personal', 'right', -900);
   q = await slotInfo(page, 'personal');
-  check(q !== null && q.width === 360, 'it stops at the minimum width (360)', String(q?.width));
+  check(q !== null && q.width === 500, 'it stops at the minimum width (500)', String(q?.width));
   const prob = await problems(page);
   check(prob.filter((x) => /personal/.test(x)).length === 0, 'at the minimum width no key or display overlaps another or leaves the bar', JSON.stringify(prob));
   await page.focus('[data-bar-resize-for="personal"][data-bar-resize="right"]');

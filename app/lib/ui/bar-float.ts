@@ -28,7 +28,7 @@ export type BarFloatState = Record<BarKey, BarFloat>;
 const KEY = 'debaser.bar-float.v1';
 
 /** The narrowest a floating bar goes: its display keeps a title and a time readable. */
-export const FLOAT_MIN_W = 360;
+export const FLOAT_MIN_W = 500;
 /** Where a bar first floats, and how wide. */
 export const FLOAT_DEFAULT_W = 560;
 /** How far above the foot's top a carried bar may be before it is lifted off (below this line it is over the foot). */
@@ -77,7 +77,8 @@ export function halfAt(pointerX: number, viewportW: number): 0 | 1 {
 /** An edge dragged by `dx`: the left edge moves the bar and its width together (the right edge stays), the right edge changes the width only. */
 export function resizeEdge(place: FloatPlace, edge: 'left' | 'right', dx: number, viewport: Viewport, top: number, height: number): FloatPlace {
   if (edge === 'right') return fitPlace({ ...place, w: place.w + dx }, viewport, top, height);
-  const w = clamp(Math.round(place.w - dx), Math.min(FLOAT_MIN_W, viewport.w), viewport.w);
+  // The left edge never goes past the left of the window: the bar widens only as far as there is room, and the right edge stays.
+  const w = clamp(Math.round(place.w - dx), Math.min(FLOAT_MIN_W, viewport.w), Math.min(viewport.w, place.x + place.w));
   return fitPlace({ ...place, x: place.x + place.w - w, w }, viewport, top, height);
 }
 

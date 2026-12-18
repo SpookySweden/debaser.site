@@ -52,7 +52,7 @@ import {
  * windows"): a bar picked up by its name and carried up off the foot floats, following the pointer like a window; carried back down over
  * the foot it docks again, and the foot opens its space for it as it comes (the columns move, the space stays outlined). Let go over the
  * foot: it docks in the half it is over. Let go anywhere else: it floats there, resized by its left and right edges (the bar's height is
- * its own frame). Esc puts everything back. A floating bar's slot is the SAME element, taken out of the grid by `position: fixed`, so
+ * its own frame). Esc puts everything back. A floating bar's body is the SAME element, taken out of the grid by `position: fixed`, so
  * floating and docking never restart what a bar is showing. Keys for all of it: FLOAT/DOCK on the name strip, arrows on a floating
  * name strip move it, arrows on an edge resize it.
  */
@@ -167,6 +167,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
   const topLimit = () => layoutTop();
 
+  /** A bar's own height (its body's), or the tallest the foot has had. */
+  const bodyHeight = (name: BarName): number => foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"] [data-bar-body]`)?.offsetHeight || footHeight.current;
+
   const measure = useCallback(() => {
     const element = foot.current;
     if (element === null) return;
@@ -279,7 +282,7 @@ export default function BarsFoot({ personal, room }: Props) {
       if (start === undefined || slotEl === null || slotEl === undefined) return;
       event.preventDefault();
       const from = event.clientX;
-      const height = slotEl.offsetHeight;
+      const height = bodyHeight(name);
       const move = (e: PointerEvent) => setBar(name, resizeEdge(start, edge, e.clientX - from, viewport(), topLimit(), height), false);
       const up = () => {
         window.removeEventListener('pointermove', move);
@@ -299,8 +302,9 @@ export default function BarsFoot({ personal, room }: Props) {
     const element = foot.current;
     const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (element === undefined || element === null || slot === null || slot === undefined) return;
-    const slotBox = slot.getBoundingClientRect();
     measure();
+    // The bar's body, wherever it is: in its half, or floating (its slot then holds only the empty column).
+    const slotBox = (slot.querySelector<HTMLElement>('[data-bar-body]') ?? slot).getBoundingClientRect();
     const was = barFloatState()[name];
     carry.current = {
       name,
@@ -372,7 +376,7 @@ export default function BarsFoot({ personal, room }: Props) {
         const place = placeOf(barFloatState(), name);
         const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
         if (barFloatState()[name].mode !== 'floating' || place === undefined || slot === null || slot === undefined) return;
-        setBar(name, fitPlace({ ...place, x: place.x + dx, y: place.y + dy }, viewport(), topLimit(), slot.offsetHeight), true);
+        setBar(name, fitPlace({ ...place, x: place.x + dx, y: place.y + dy }, viewport(), topLimit(), bodyHeight(name)), true);
       },
     };
     return () => {
@@ -388,7 +392,7 @@ export default function BarsFoot({ personal, room }: Props) {
         const place = placeOf(barFloatState(), name);
         const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
         if (state.mode !== 'floating' || place === undefined || slot === null || slot === undefined) continue;
-        const fitted = fitPlace(place, viewport(), topLimit(), slot.offsetHeight);
+        const fitted = fitPlace(place, viewport(), topLimit(), bodyHeight(name));
         if (fitted.x !== place.x || fitted.y !== place.y || fitted.w !== place.w) setBar(name, fitted, true);
       }
     };
@@ -408,17 +412,19 @@ export default function BarsFoot({ personal, room }: Props) {
     const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (step === 0 || place === undefined || slot === null || slot === undefined) return;
     event.preventDefault();
-    setBar(name, resizeEdge(place, edge, step, viewport(), topLimit(), slot.offsetHeight), true);
+    setBar(name, resizeEdge(place, edge, step, viewport(), topLimit(), bodyHeight(name)), true);
   };
 
   if (!any) return null;
 
   const slotStyle = (name: BarName): React.CSSProperties => {
-    const base: React.CSSProperties = { order: halfOf(name, layout.order) };
-    if (!isFloating(name)) return base;
-    // Floating: the same element, out of the grid, at its own place and width.
+    return { order: halfOf(name, layout.order) };
+  };
+  /** Floating: the bar's body (the same element, never a copy) leaves the grid by position: fixed, at its own place and width; its slot keeps an empty column. */
+  const bodyStyle = (name: BarName): React.CSSProperties | undefined => {
+    if (!isFloating(name)) return undefined;
     const place = placeOf(floats, name);
-    return place === undefined ? { ...base, position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W } : { ...base, position: 'fixed', left: place.x, top: place.y, width: place.w };
+    return place === undefined ? { position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W } : { position: 'fixed', left: place.x, top: place.y, width: place.w };
   };
 
   return (
@@ -447,23 +453,25 @@ export default function BarsFoot({ personal, room }: Props) {
             data-bar-carried={layout.carrying === name ? 'true' : undefined}
             data-bar-floating={isFloating(name) ? 'true' : undefined}
           >
-            {body === null ? null : <SlotBody half={half}>{body}</SlotBody>}
-            {isFloating(name) ? (
-              <>
-                {(['left', 'right'] as const).map((edge) => (
-                  <span
-                    key={edge}
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label={`Resize the ${name === 'personal' ? 'personal' : 'room'} bar by its ${edge} edge`}
-                    tabIndex={0}
-                    data-bar-resize={edge}
-                    data-bar-resize-for={name}
-                    className={`bars-resize bars-resize-${edge}`}
-                  />
-                ))}
-              </>
-            ) : null}
+            {body === null ? null : (
+              <SlotBody half={half} style={bodyStyle(name)}>
+                {body}
+                {isFloating(name)
+                  ? (['left', 'right'] as const).map((edge) => (
+                      <span
+                        key={edge}
+                        role="separator"
+                        aria-orientation="vertical"
+                        aria-label={`Resize the ${name === 'personal' ? 'personal' : 'room'} bar by its ${edge} edge`}
+                        tabIndex={0}
+                        data-bar-resize={edge}
+                        data-bar-resize-for={name}
+                        className={`bars-resize bars-resize-${edge}`}
+                      />
+                    ))
+                  : null}
+              </SlotBody>
+            )}
           </div>
         );
       })}
@@ -472,10 +480,10 @@ export default function BarsFoot({ personal, room }: Props) {
 }
 
 /** A bar that arrives after the foot is settled slides in from its own edge. */
-function SlotBody({ half, children }: { half: 0 | 1; children: ReactNode }) {
+function SlotBody({ half, style, children }: { half: 0 | 1; style?: React.CSSProperties; children: ReactNode }) {
   const [slides] = useState(() => footSettled);
   return (
-    <div className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} data-bar-body>
+    <div className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={style} data-bar-body>
       {children}
     </div>
   );

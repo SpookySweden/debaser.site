@@ -60,6 +60,7 @@ step('resizing by an edge: left keeps the right edge, right changes the width, b
   assert.deepEqual(f.resizeEdge(place, 'left', -100, vp, TOP, H), { x: 300, y: 300, w: 660 }, 'the left edge moved left: wider, right edge unchanged (960)');
   assert.equal(f.resizeEdge(place, 'left', -100, vp, TOP, H).x + f.resizeEdge(place, 'left', -100, vp, TOP, H).w, 960);
   assert.equal(f.resizeEdge(place, 'right', -9999, vp, TOP, H).w, f.FLOAT_MIN_W, 'right edge stops at the minimum');
+  assert.deepEqual(f.resizeEdge({ x: 0, y: 300, w: 560 }, 'left', -140, vp, TOP, H), { x: 0, y: 300, w: 560 }, 'a bar at the left of the window cannot widen leftwards: the left edge never leaves the window');
   const narrow = f.resizeEdge(place, 'left', 9999, vp, TOP, H);
   assert.equal(narrow.w, f.FLOAT_MIN_W, 'left edge stops at the minimum');
   assert.equal(narrow.x + narrow.w, 960, 'and the right edge did not move');
@@ -123,7 +124,7 @@ step('an unreadable memory means both bars docked', () => {
 
 step('the files: floating is the same slot taken out of the grid, and every mouse action has a key', () => {
   const foot = fs.readFileSync(path.join(root, 'app/components/BarsFoot.tsx'), 'utf8');
-  assert.match(foot, /position: 'fixed', left: place\.x, top: place\.y, width: place\.w/, 'the same slot, position: fixed');
+  assert.match(foot, /position: 'fixed', left: place\.x, top: place\.y, width: place\.w/, 'the same body, position: fixed (its slot keeps an empty column)');
   assert.doesNotMatch(foot, /createPortal/, 'no second copy of a bar');
   assert.match(foot, /data-bar-resize=\{edge\}/);
   assert.match(foot, /tabIndex=\{0\}/, 'an edge can be focused');
