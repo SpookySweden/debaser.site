@@ -1362,6 +1362,16 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   return Math.max(ZOOM_SYSTEM, ((state.rushing ? PULL_FAR_RUSH : farthest) * g) / Math.max(1e-6, unit));
 }
 
+/**
+ * R12's roll, 0 to 1, at zoom `shown` of a visit whose pull-back ends at `most`: by how far out the camera is in the GALAXY
+ * (G1: a sun's visit zooms in its system's ruler, the galaxy STARS times as far, so its zooms are taken back to the galaxy's;
+ * the first STARS times out from the system is the gulf, the roll not begun). The gear off: `outwards` as it was.
+ */
+export function outOf(state: StarState, visit: Visit, shown: number, most: number): number {
+  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) : 1;
+  return outwards(shown / g, ZOOM_SYSTEM, most / g);
+}
+
 /** R12: how far out the view is now: by the zoom drawn, and eased across from the last visit's through a flight (or back to the drift's loop). */
 function outerStep(state: StarState, values: Values): number {
   const { outer, visit, portrait } = state;
@@ -1370,7 +1380,7 @@ function outerStep(state: StarState, values: Values): number {
   if (state.rushing) outer.p = 0;
   else if (visit === null) outer.p = outer.from * ease(Math.max(0, state.back / BACK_SECONDS));
   else {
-    const p = visit.planet >= 0 ? 0 : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));
+    const p = visit.planet >= 0 ? 0 : outOf(state, visit, visit.shown, zoomMost(state, visit, values));
     outer.p = outer.from + (p - outer.from) * ease(visit.arrive);
     // (OMEGA's road: another sun followed is a little differently far out; made up over a few steps, so nothing jumps.)
     if (outer.slip !== undefined && outer.slip !== 0) {

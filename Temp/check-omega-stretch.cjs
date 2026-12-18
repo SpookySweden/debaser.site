@@ -31,8 +31,11 @@
 //      camera where it was (1e-6 of its distance), as with the gear off.
 //  15. CRASH-GO (X3) WITH ITS SYSTEM ATTENDED: out in the drift, a flight to a crash of two bodies in a system frames them on
 //      from as near, the bodies as big on the screen, as with the gear off (2%).
+//  16. THE ROLL BY THE GALAXY (R12's outer.p, the sky's whole look on the way out): in a sun's visit pulled out to the same
+//      galaxy distance (STARS times the zoom in its ruler) the roll is where it is with the gear off (1e-6), 50 times out from the system, a
+//      third and two thirds of the way out; and pulled out STARS times from the system it has not begun (the gulf).
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -68,6 +71,7 @@ if (PLANT) {
   else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length ? k : -1;', '    return k >= 0 && k < 0 ? k : -1;');
   else if (PLANT === 'drift') swap('    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });', '');
   else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
+  else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -447,6 +451,40 @@ const nearestSystem = (state) => {
   const on = go(true), offGear = go(false);
   ok(on.of >= 0 && Math.abs(on.far / offGear.far - 1) < 0.02 && Math.abs(on.size / offGear.size - 1) < 0.02,
     `15. CRASH-GO: in the ruler ${on.of}, the camera ${on.far.toFixed(2)} from the crash, a body ${on.size.toFixed(2)} cells across (gear off ${offGear.far.toFixed(2)}, ${offGear.size.toFixed(2)})`);
+}
+// 16. The roll by the galaxy: HOME (the roll needs a galaxy's portrait), through the portrait kit, which reads sim.ts from the
+// planted copy when there is one.
+{
+  if (PLANT) process.env.SIM_SRC = path.join(REPO, 'Temp', 'stretch-plant-src', 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
+  const kit = require(path.join(REPO, 'Temp', 'omega-crowd', 'portrait-kit.cjs'));
+  const KS = kit.of('starfieldplus', 'stretch.ts');
+  const values = kit.VALUES({ orbits: 0 });
+  const { world } = kit.galaxy('spiral', 1998, { home: true, tilt: 0.12 });
+  const rollAt = (gear, zoomOff) => {
+    KS.gearStars(gear);
+    const { state, e } = kit.stateAt(world, W, H, values, 3, 0);
+    const z = zoomOff * (gear ? G : 1);
+    for (let i = 0; i < 40; i += 1) {
+      Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
+      kit.ST.starfieldplusEngine.step(state, values, e);
+    }
+    return state.outer.p;
+  };
+  KS.gearStars(false);
+  const most = kit.ST.zoomMost(kit.stateAt(world, W, H, values, 3, 0).state, kit.stateAt(world, W, H, values, 3, 0).state.visit, values);
+  const reachZoom = ST.ZOOM_SYSTEM * 50;
+  const zooms = [reachZoom, ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (1 / 3), ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (2 / 3)];
+  let worst = 0;
+  const rows = [];
+  for (const z of zooms) {
+    const on = rollAt(true, z), offP = rollAt(false, z);
+    worst = Math.max(worst, Math.abs(on - offP));
+    rows.push(`${offP.toFixed(3)}/${on.toFixed(3)}`);
+  }
+  // The gulf: STARS times out from the system's arrival in its ruler (the galaxy's zoom ZOOM_SYSTEM): not yet rolling.
+  const gulf = rollAt(true, ST.ZOOM_SYSTEM);
+  KS.gearStars(false);
+  ok(worst < 1e-6 && rows.some((r) => !r.startsWith('0.000')) && gulf < 1e-9, `16. THE ROLL: off/on at the same galaxy distance ${rows.join(', ')} (worst ${worst.toExponential(1)}); STARS times out from the system ${gulf.toFixed(4)}`);
 }
 SR.gearStars(false);
 
