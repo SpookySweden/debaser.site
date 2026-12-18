@@ -50,7 +50,7 @@ const cards = [
   { title: 'Lighthouse Song', site: 'music.youtube.com', kind: 'music' },
   { title: 'Kept: lighthouse notes', site: 'example.org', kind: 'page' },
 ];
-const ask = (over) => ({ words: [], type: 'all', sourceWord: 'all', creators: 0, lang: false, live: false, ...over });
+const ask = (over) => ({ words: [], type: 'all', source: 'all', creators: 0, lang: false, live: false, ...over });
 const titles = (list) => list.map((c) => c.title);
 const pick = (over) => titles(o.cardsFor(cards, ask(over), (c) => o.kindOfCard(c.kind)));
 same(pick({}).length, 4, 'no filter keeps every card');
@@ -59,8 +59,28 @@ same(pick({ type: 'audio' }), ['Lighthouse Song'], 'WHAT KIND audio keeps the so
 same(pick({ type: 'video' }), ['Big Buck Bunny', 'A lighthouse documentary'], 'WHAT KIND video keeps the videos only');
 same(pick({ type: 'text' }), ['Kept: lighthouse notes'], 'WHAT KIND text keeps the pages only');
 same(pick({ type: 'image' }), [], 'a kind no card is keeps none');
-same(pick({ sourceWord: 'vimeo' }), ['A lighthouse documentary'], 'WHERE FROM keeps the cards from that site');
-same(pick({ sourceWord: 'youtube', words: o.wordsOf('song') }), ['Lighthouse Song'], 'source, words and kind combine');
+same(pick({ source: 'vimeo' }), ['A lighthouse documentary'], 'WHERE FROM keeps the cards from that source');
+same(pick({ source: 'youtube', words: o.wordsOf('song') }), ['Lighthouse Song'], 'source, words and kind combine');
+/* WHERE FROM is the card's source, by the hosts the source is allowed, not a word in the host */
+same(o.sourceOfSite('archive.org'), 'internet_archive', 'archive.org is INTERNET ARCHIVE');
+same(o.sourceOfSite('www.youtube.com'), 'youtube', 'www.youtube.com is YOUTUBE');
+same(o.sourceOfSite('music.youtube.com'), 'youtube', 'music.youtube.com is YOUTUBE');
+same(o.sourceOfSite('commons.wikimedia.org'), 'wikimedia_commons', 'commons.wikimedia.org is WIKIMEDIA COMMONS');
+same(o.sourceOfSite('example.org'), null, 'a site no source claims is no source');
+same(o.sourceOfSite('notarchive.org'), null, 'a host that only ends in another source\'s name is not that source');
+const archiveCards = [{ title: 'A Prelinger film', site: 'archive.org', kind: 'video' }, { title: 'Other', site: 'example.org', kind: 'page' }];
+same(titles(o.cardsFor(archiveCards, ask({ source: 'internet_archive' }), (c) => o.kindOfCard(c.kind))), ['A Prelinger film'], 'INTERNET ARCHIVE keeps the archive.org page (the in: word is not in the host)');
+same(o.cardsFor(archiveCards, ask({ source: 'kino' }), (c) => o.kindOfCard(c.kind)), [], 'KINO keeps no browsed card');
+/* the reader's own kept pages show, private or not; other people's only when not private */
+const pages = [{ id: 'a', private: true, ownerId: 'me' }, { id: 'b', private: false, ownerId: 'me' }, { id: 'c', private: true, ownerId: 'you' }, { id: 'd', private: false, ownerId: 'you' }];
+same(o.keptVisible(pages, 'me').map((p) => p.id), ['a', 'b', 'd'], 'own kept pages show private or not; another person\'s only when not private');
+same(o.keptVisible(pages, null).map((p) => p.id), ['b', 'd'], 'signed out: only the pages that are not private');
+/* the result area waits for the browsing read on an ORIGIN page */
+ok(o.originHeld('browsing', false, true, null) === true, 'an ORIGIN page waits while the signed-in switch is still being read');
+ok(o.originHeld('kept', true, false, null) === true, 'and while the account is still being read');
+ok(o.originHeld('browsing', false, true, true) === false, 'it stops waiting once the switch has answered');
+ok(o.originHeld('all', true, true, null) === false, 'ALL never waits');
+ok(o.originHeld('browsing', false, false, null) === false, 'signed out does not wait for a read that will not come');
 for (const [name, over] of [['a creator', { creators: 1 }], ['a language', { lang: true }], ['ON NOW', { live: true }]]) {
   same(pick(over), [], name + ' is a filter a card cannot answer: none, never every card');
   same(o.originUnfit(ask(over)).length, 1, name + ' is named as the filter a card cannot answer');

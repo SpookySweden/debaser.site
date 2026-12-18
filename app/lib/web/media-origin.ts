@@ -6,6 +6,8 @@
  * Pure: `scripts/check-media-origin.cjs` holds it. Kept in the address as `origin=` (nothing for ALL).
  */
 
+import { PLATFORM_HOSTS } from './hosts';
+
 export type Origin = 'all' | 'browsing' | 'kept' | 'media';
 
 export const ORIGINS: readonly { value: Origin; label: string; says: string }[] = [
@@ -63,8 +65,8 @@ export type OriginAsk = {
   words: readonly string[];
   /** WHAT KIND: 'all', 'video', 'audio', 'image' or 'text'. */
   type: string;
-  /** WHERE FROM, as the word typed after in: ('all' for none). */
-  sourceWord: string;
+  /** WHERE FROM as MEDIA's source value (`youtube`, `internet_archive`...), 'all' for none. */
+  source: string;
   /** How many creators (from:) the box names, whether it asks a language, whether it asks ON NOW. */
   creators: number;
   lang: boolean;
@@ -82,6 +84,33 @@ export function kindOfCard(kind: string): 'video' | 'audio' | 'text' {
 }
 
 /**
+ * Which MEDIA source a page's site belongs to, by the hosts each source is allowed (hosts.ts PLATFORM_HOSTS), not by a word in the host:
+ * `archive.org` is INTERNET ARCHIVE, `commons.wikimedia.org` WIKIMEDIA COMMONS. A site no source claims (a blog, KINO's TMDB, a reading feed) is null,
+ * so a WHERE FROM key keeps only the cards that really are from that source.
+ */
+export function sourceOfSite(site: string): string | null {
+  const host = site.toLowerCase().replace(/^(www|m|music)\./, '');
+  for (const [platform, addresses] of Object.entries(PLATFORM_HOSTS)) {
+    const hosts = [...addresses.hosts, ...(addresses.pageHosts ?? [])].map((one) => one.toLowerCase().replace(/^(www|m|music)\./, ''));
+    if (hosts.some((one) => host === one || host.endsWith('.' + one))) return platform;
+  }
+  return null;
+}
+
+/** KEPT IN BROWSER's pages: anyone's that are not private, and the reader's own whether private or not (private only hides a page from OTHER people). */
+export function keptVisible<T extends { private: boolean; ownerId: string }>(pages: readonly T[], me: string | null): T[] {
+  return pages.filter((page) => !page.private || (me !== null && page.ownerId === me));
+}
+
+/**
+ * Whether the result area waits for the browsing read: an ORIGIN page (a link, a reload, the return to MEDIA) must not draw ALL first and
+ * then jump to the list when the switch read answers. Held while the account is still being read, or while a signed-in reader's switch is.
+ */
+export function originHeld(origin: Origin, authLoading: boolean, signedIn: boolean, on: boolean | null): boolean {
+  return origin !== 'all' && (authLoading || (signedIn && on === null));
+}
+
+/**
  * The reader's own cards that answer the box: every typed word in the title or site, the WHAT KIND chosen, the WHERE FROM chosen (the site
  * names it), and none at all while a filter is set that a card cannot answer (creator, language, ON NOW), so the list never claims
  * a filter it ignored.
@@ -92,6 +121,6 @@ export function cardsFor<T extends { title: string; site: string }>(items: reado
     (item) =>
       matchesWords([item.title, item.site], ask.words) &&
       (ask.type === 'all' || kindOf(item) === ask.type) &&
-      (ask.sourceWord === 'all' || item.site.toLowerCase().includes(ask.sourceWord.toLowerCase())),
+      (ask.source === 'all' || sourceOfSite(item.site) === ask.source),
   );
 }

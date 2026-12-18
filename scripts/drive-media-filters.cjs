@@ -11,8 +11,9 @@
  *      coming back to plain /media (FORUM then the MEDIA key) keeps ORIGIN; MEDIA SOURCES folds no browsed card into the feed while ALL does;
  *   3. signed in, switch OFF: the dim line and a key to HISTORY's switch, and no ORIGIN keys;
  *   4. NOTHING IS TURNED ON with keys that each change the box (in:books type:video; is:live type:audio), the SOURCE group and the shut keys outlined;
- *   5. 390 wide, in the theme, signed out and signed in with FROM YOUR BROWSING open: the page's own scroll pane (not the document) does not scroll sideways;
- *   6. the dock MEDIA window's search box at 390 is at least 150px wide.
+ *   5. 390 wide, in the theme, signed out and signed in with FROM YOUR BROWSING open: the page's own scroll pane (not the document) does not scroll sideways
+ *      (the cards are taken out of the measure: a card's date is 44px over at 390, SCAN's, listed in the hand-over; the figure with them is printed);
+ *   6. the dock MEDIA window's search box at 390 is at least 150px wide, and the window's own scrolling body does not scroll sideways.
  * `--shots` keeps pictures in Temp/l2/shots/ (filters-<theme>-<state>.png).
  */
 const { mkdirSync } = require('node:fs');
@@ -88,6 +89,16 @@ const paneOver = (page) =>
     const pane = document.querySelector('[data-scroll-pane="page"]');
     return { pane: pane === null ? null : pane.scrollWidth - pane.clientWidth, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
+/** The pane's own sideways overflow with the cards taken out (they are SCAN's): everything else this piece draws, the panel, the origin line, the nothing-on keys. */
+const paneOverNoCards = async (page) => {
+  await page.addStyleTag({ content: 'li[data-view], [data-origin-list] ul { display: none !important; }', id: 'drive-no-cards' }).catch(() => {});
+  const over = await page.evaluate(() => {
+    const pane = document.querySelector('[data-scroll-pane="page"]');
+    return pane === null ? null : pane.scrollWidth - pane.clientWidth;
+  });
+  await page.evaluate(() => document.getElementById('drive-no-cards')?.remove());
+  return over;
+};
 /** The FILTERS panel's own elements that reach past the page pane's right edge (the panel is what this piece draws; the cards below it are SCAN's). */
 const panelOver = (page) =>
   page.evaluate(() => {
@@ -137,6 +148,24 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       check(await page.$eval('#media-group-source', (n) => n.hidden), 'SOURCE stays folded after a reload');
       await page.click('[data-group-key="source"]');
       check(!(await page.$eval('#media-group-source', (n) => n.hidden)), 'SOURCE opens again');
+      // the ORDER press moves nothing above it: from plain /media (no SHOWING line yet), with CONTENT and SOURCE folded so the keys are in view
+      await page.click('[data-group-key="content"]');
+      await page.click('[data-group-key="source"]');
+      await page.waitForTimeout(300);
+      const pressTop = () => page.$eval('#media-group-order button[aria-label="Order: NEWEST FIRST"]', (n) => Math.round(n.getBoundingClientRect().top));
+      const orderTop = () => page.$eval('[data-group-key="order"]', (n) => Math.round(n.getBoundingClientRect().top));
+      const [pressBefore, headBefore] = [await pressTop(), await orderTop()];
+      await page.click('#media-group-order button[aria-label="Order: NEWEST FIRST"]');
+      await page.waitForTimeout(900);
+      const [pressAfter, headAfter] = [await pressTop(), await orderTop()];
+      check(pressBefore === pressAfter && headBefore === headAfter, `pressing an order key moves nothing above it (key ${pressBefore} -> ${pressAfter}, heading ${headBefore} -> ${headAfter})`);
+      check(urlParam(page, 'sort') === 'date', 'and it writes the order in the address');
+      await page.click('#media-group-order button[aria-label="Order: BEST MATCH"]');
+      await page.waitForTimeout(900);
+      check((await pressTop()) === pressBefore, 'putting the order back moves nothing either');
+      await page.click('[data-group-key="content"]');
+      await page.click('[data-group-key="source"]');
+      await page.waitForTimeout(300);
       // a filter key writes the address; the page then draws its own list, and the kind keys carry numbers
       await page.click('#media-group-content button[aria-label="Type: VIDEO"]');
       await page.waitForTimeout(1500);
@@ -157,16 +186,9 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await page.fill('[data-source-find]', '');
       await page.waitForTimeout(300);
       check((await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length)) === before, 'an empty box brings the whole list back');
-      // the ORDER group: its keys stand in the group; pressing one moves nothing above it
+      // the ORDER group holds the four keys
       const orderKeys = await page.$$eval('#media-group-order button[aria-label^="Order:"]', (n) => n.length);
       check(orderKeys === 4, `the ORDER group holds the four order keys (${orderKeys})`);
-      const top = () => page.$eval('[data-group-key="order"]', (n) => Math.round(n.getBoundingClientRect().top - document.getElementById('media-filters-panel').getBoundingClientRect().top));
-      const topBefore = await top();
-      const orderHidden = await page.$eval('#media-order-panel', (n) => n.hidden);
-      await page.click('#media-group-order button[aria-label="Order: NEWEST FIRST"]');
-      await page.waitForTimeout(800);
-      check((await top()) === topBefore && (await page.$eval('#media-order-panel', (n) => n.hidden)) === orderHidden, `pressing an order key moves nothing above it (${topBefore} -> ${await top()})`);
-      check(urlParam(page, 'sort') === 'date', 'and it writes the order in the address');
       await close(session);
     }
 
@@ -254,12 +276,49 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await page.click('[data-reset-filters]');
       await page.waitForTimeout(1200);
       check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'RESET FILTERS takes ORIGIN out too');
-      // no browsed list while a pick is on
-      await page.click('[data-origin="browsing"]');
-      await page.waitForTimeout(600);
+      // a pick, then an ORIGIN key: the key leaves the pick (it never only lights over a list it does not apply to)
       await page.click('[data-picks="RECOMMENDED"]');
+      await page.waitForTimeout(1200);
+      await page.click('[data-origin="browsing"]');
+      await page.waitForTimeout(1500);
+      check((await page.$('[data-origin-list="browsing"]')) !== null && urlParam(page, 'list') === null, 'an ORIGIN key pressed under RECOMMENDED leaves it and shows the browsing list');
+      check(!(await page.$eval('[data-picks="RECOMMENDED"]', (n) => n.getAttribute('aria-pressed') === 'true')), 'and RECOMMENDED is no longer lit');
+      // the other way round: a pick takes ORIGIN off
+      await page.click('[data-picks="DISCOVER"]');
       await page.waitForTimeout(1000);
-      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'a pick leaves ORIGIN (no key stays lit behind a list that is not drawn)');
+      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null && !(await page.$eval('[data-origin="browsing"]', (n) => n.getAttribute('aria-pressed') === 'true')), 'a pick takes ORIGIN off, and no ORIGIN key stays lit');
+      // PRESETS ALL and KINO clear ORIGIN
+      await page.click('[data-origin="browsing"]');
+      await page.waitForTimeout(1200);
+      await page.click('#media-filters-panel [data-quick-picks] button[aria-label="Preset: everything"]');
+      await page.waitForTimeout(1500);
+      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'the PRESETS ALL key takes ORIGIN off');
+      await page.click('[data-origin="browsing"]');
+      await page.waitForTimeout(1200);
+      await page.click('#media-filters-panel [data-quick-picks] button[aria-label="Preset: videos from every source"]');
+      await page.waitForTimeout(1200);
+      check((await page.$('[data-origin-list="browsing"]')) !== null, 'a kind preset keeps ORIGIN and narrows it');
+      await page.click('[data-all-key]');
+      await page.waitForTimeout(1200);
+      // WHERE FROM keeps the cards from that source (the browsed videos are YouTube's)
+      await page.click('[data-origin="browsing"]');
+      await page.waitForTimeout(1200);
+      await page.click('#media-group-source button[aria-label="Source: YOUTUBE"]');
+      await page.waitForTimeout(1500);
+      check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 2, 'WHERE FROM: YOUTUBE keeps the two YouTube videos');
+      await page.click('#media-group-source button[aria-label="Source: INTERNET ARCHIVE"]');
+      await page.waitForTimeout(1500);
+      check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 0, 'WHERE FROM: INTERNET ARCHIVE keeps none of them');
+      await page.click('[data-reset-filters]');
+      await page.waitForTimeout(1200);
+      // a pasted link has its own result: no ORIGIN row, no origin in SHOWING
+      await page.fill('#web-search', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+      await page.press('#web-search', 'Enter');
+      await page.waitForTimeout(1500);
+      check((await page.$('[data-origin]')) === null, 'a pasted link offers no ORIGIN keys over its own result');
+      await page.fill('#web-search', '');
+      await page.press('#web-search', 'Enter');
+      await page.waitForTimeout(1000);
       // a link with origin=browsing opens on it
       await visit(page, `${BASE}/media?origin=browsing`, 6000);
       check((await page.$('[data-origin-list="browsing"]')) !== null, 'a link with origin=browsing opens on it');
@@ -306,7 +365,8 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await openFilters(page);
       const out = await paneOver(page);
       const panelPast = await panelOver(page);
-      check(out.pane !== null && panelPast === 0, `390 wide, FILTERS open: nothing of the panel reaches past the page pane (${panelPast} elements; the pane itself reads ${out.pane}px over, document ${out.doc})`);
+      const bare = await paneOverNoCards(page);
+      check(bare !== null && bare <= 1 && panelPast === 0, `390 wide, FILTERS open: the page pane does not scroll sideways without the cards (${bare}px over) and nothing of the panel reaches past it (${panelPast}); with the cards it reads ${out.pane}px, document ${out.doc}`);
       if (out.pane > 1) {
         const wide = await page.evaluate(() => {
           const pane = document.querySelector('[data-scroll-pane="page"]');
@@ -325,7 +385,8 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await openFilters(inn.page);
       const over = await paneOver(inn.page);
       const innPast = await panelOver(inn.page);
-      check(over.pane !== null && innPast === 0 && (await inn.page.$('[data-origin-list="browsing"]')) !== null, `390 wide, signed in, FROM YOUR BROWSING open: the panel stays inside the pane (${innPast} elements; the pane reads ${over.pane}px over)`);
+      const innBare = await paneOverNoCards(inn.page);
+      check(innBare !== null && innBare <= 1 && innPast === 0 && (await inn.page.$('[data-origin-list="browsing"]')) !== null, `390 wide, signed in, FROM YOUR BROWSING open: the pane does not scroll sideways without the cards (${innBare}px over), the panel stays inside (${innPast}); with the cards ${over.pane}px`);
       if (SHOTS) await inn.page.screenshot({ path: join(SHOTS, `filters-${theme}-390-signedin.png`), fullPage: false });
       await close(inn);
     }
@@ -341,8 +402,12 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       const box = await page.$eval('[data-media-window-search] input', (n) => Math.round(n.getBoundingClientRect().width)).catch(() => -1);
       console.log(`  -- window search box: ${box}px wide at 390`);
       check(box >= 150, 'the MEDIA window search box is at least 150px wide at 390 (not squeezed)');
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      check(over <= 1, `the MEDIA window at 390: no sideways scroll (${over}px over)`);
+      // The window is position:fixed with its own scrolling body, so the document cannot show its sideways scroll: measure the body itself.
+      const bodyOver = await page.evaluate(() => {
+        const box = document.querySelector('[data-media-window-scroll]') ?? document.querySelector('[data-media-window]');
+        return box === null ? null : box.scrollWidth - box.clientWidth;
+      });
+      check(bodyOver !== null && bodyOver <= 1, `the MEDIA window's own body at 390: no sideways scroll (${bodyOver}px over)`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-window-390.png`) });
       await close(session);
     }

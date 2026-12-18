@@ -37,7 +37,6 @@ import {
   searchAddress,
   sortOf,
   SOURCE_OPTIONS,
-  sourceWord,
   sourceGroups,
   TYPE_OPTIONS,
   withAuthor,
@@ -70,7 +69,7 @@ const KIND_WORDS: Record<string, string> = {
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
 import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
-import { cardsFor, kindOfCard, ORIGINS, originFrom, originOffLine, originShown, originUnfit, withOrigin, wordsOf, type Origin, type OriginAsk } from '../lib/web/media-origin';
+import { cardsFor, keptVisible, kindOfCard, ORIGINS, originFrom, originHeld, originOffLine, originShown, originUnfit, withOrigin, wordsOf, type Origin, type OriginAsk } from '../lib/web/media-origin';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { openHistory } from '../lib/history/history-window';
 import { useAuth } from './AuthProvider';
@@ -314,7 +313,7 @@ export default function WebStream() {
   const [art, setArt] = useState(() => back?.art ?? params.get('art') === '1');
   /** YOUR YOUTUBE's own view (Luke, 2026-11-14: "the youtube homepage as header options"), `?home=youtube`. Any search leaves it. */
   const [home, setHome] = useState(() => back?.home ?? params.get('home') === 'youtube');
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   // RECOMMENDED and DISCOVER (SPEC-discover.md): lists in their own right, blank until the pool is large enough.
   const [picked, setPicked] = useState<'recommended' | 'discover' | null>(() => {
     if (back !== undefined) return back.picked;
@@ -568,8 +567,9 @@ export default function WebStream() {
     if (!alreadyShowing(next)) restart(next);
   };
 
-  /** A quick pick: WHERE FROM and WHAT KIND written into the box together, and one search. */
+  /** A quick pick: WHERE FROM and WHAT KIND written into the box together, and one search. PRESETS ALL says "everything", so it takes ORIGIN off too. */
   const pickQuick = (pick: (typeof QUICK_PICKS)[number]) => {
+    if (pick.label === 'ALL') setOrigin('all');
     applyBox(formatWebSearch({ ...parseWebSearch(draft), source: pick.source, type: pick.type }));
   };
 
@@ -606,8 +606,21 @@ export default function WebStream() {
     const next = withFilter(draft, 'in', 'kino');
     setDraft(next);
     const leaving = art || home || picked !== null;
+    setOrigin('all');
     setPicked(null);
     if (leaving || JSON.stringify(requestFor(next)) !== JSON.stringify(shown)) restart(next);
+  };
+
+  /** An ORIGIN key: it leaves RECOMMENDED / DISCOVER, YOUR YOUTUBE and STREAM ART (lists of their own) so the key never only lights up over a list it does not apply to. */
+  const chooseOrigin = (next: Origin) => {
+    const leaving = art || home || picked !== null;
+    setOrigin(next);
+    if (!leaving) return;
+    setPicked(null);
+    setHome(false);
+    setArt(false);
+    if (art || JSON.stringify(requestFor(draft)) !== JSON.stringify(shown)) restart(draft);
+    else window.history.replaceState(window.history.state, '', withOrigin(searchAddress(parseWebSearch(draft)), next));
   };
 
   /** [ YOUR YOUTUBE ] at the top: the reader's YouTube in a view of its own; pressed again, back to the list. */
@@ -702,6 +715,8 @@ export default function WebStream() {
   const originOn = originShown(signedIn, fromBrowsing.on);
   const originOff = originOffLine(signedIn, fromBrowsing.on);
   const originNow: Origin = originOn ? origin : 'all';
+  /** An ORIGIN page waits for the browsing read: nothing is drawn as ALL first and then replaced. */
+  const originWaiting = originHeld(origin, authStatus === 'loading', signedIn, fromBrowsing.on);
   const keptNow = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
   const meId = user?.id ?? null;
   useEffect(() => {
@@ -717,11 +732,11 @@ export default function WebStream() {
   // source chosen. A pasted link has its own one result, so ORIGIN does not apply to it. A creator, a language or ON NOW cannot be answered by a card: none.
   const originApplies = shown.kind !== 'link';
   const originAsk = useMemo((): OriginAsk => {
-    if (shown.kind === 'link') return { words: [], type: 'all', sourceWord: 'all', creators: 0, lang: false, live: false };
+    if (shown.kind === 'link') return { words: [], type: 'all', source: 'all', creators: 0, lang: false, live: false };
     return {
       words: wordsOf(shown.kind === 'search' && shown.picked !== true ? shown.query : ''),
       type: shown.filters.type,
-      sourceWord: shown.filters.source === 'all' ? 'all' : sourceWord(shown.filters.source),
+      source: shown.filters.source,
       creators: authorsOf(shown.filters).length,
       lang: shown.filters.lang !== undefined,
       live: shown.filters.live === true,
@@ -730,15 +745,15 @@ export default function WebStream() {
   const originUnfitWords = originUnfit(originAsk);
   // Every one of the reader's own rows, not only the newest 18 the feed takes: the key says it searches their browsing.
   const browsingCards = useMemo(() => cardsFor(fromBrowsing.every ?? [], originAsk, (card) => kindOfCard(card.kind)), [fromBrowsing.every, originAsk]);
-  // Kept pages: anyone's non-private page that answers the box. The reader's own are among them; nothing is hidden because a browsed card shares its address.
+  // Kept pages: anyone's page that is not private, and the reader's own whether private or not (keptVisible); nothing is hidden because a browsed card shares its address.
   const keptCards = useMemo(
     () =>
       cardsFor(
-        keptNow.filter((page) => !page.private),
+        keptVisible(keptNow, meId),
         originAsk,
         () => 'text',
       ),
-    [keptNow, originAsk],
+    [keptNow, originAsk, meId],
   );
   /** The count badges: of the page's own read (list.shown). They are drawn only while that list is the one on the screen (see `badgesOn`). */
   const counts = countRows(list.shown);
@@ -768,8 +783,8 @@ export default function WebStream() {
   const nothingOn = nothingOnBase && nextSeed === null;
   const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
   /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
-  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && originNow === 'all';
-  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || originNow !== 'all')) || boxFilters.sort !== undefined;
+  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && (originNow === 'all' || !originApplies);
+  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || (originNow !== 'all' && originApplies))) || boxFilters.sort !== undefined;
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -980,22 +995,6 @@ export default function WebStream() {
             {`[ ORDER: ${orderLabel(boxSort)} ]`}
           </button>
         </div>
-        {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. */}
-        {inUse ? (
-          <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
-            <p className="text-key text-ink wrap-anywhere">
-            <span className="text-accent-ink">SHOWING: </span>
-            {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
-            {originNow !== 'all' && !home && !art && picked === null ? ` · ${ORIGINS.find((choice) => choice.value === originNow)?.label ?? ''}` : ''}
-            {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
-          </p>
-            {hasFilters(boxFilters) || art || picked !== null || originNow !== 'all' ? (
-            <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
-              [ RESET FILTERS ]
-            </button>
-          ) : null}
-          </div>
-        ) : null}
         <div id="media-view-panel" hidden={!folds.has('media-view')} className="py-1">
           <WebViewKey />
         </div>
@@ -1015,7 +1014,7 @@ export default function WebStream() {
           <div role="group" aria-label="Presets" className="flex flex-wrap items-center gap-1 py-1" data-quick-picks>
             <span className="text-key text-ink-quiet">PRESETS</span>
             {QUICK_PICKS.map((pick) => {
-              const on = !art && boxFilters.source === pick.source && boxFilters.type === pick.type;
+              const on = !art && boxFilters.source === pick.source && boxFilters.type === pick.type && (pick.label !== 'ALL' || originNow === 'all');
               return (
                 <button key={pick.label} type="button" onClick={() => pickQuick(pick)} aria-pressed={on} aria-label={`Preset: ${pick.name}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(`Shows ${pick.name}, in one press.`, 'Sets WHERE FROM and WHAT KIND together and searches once. The commonest choices, kept at the top.')}>
                   {on ? pick.label : `[ ${pick.label} ]`}
@@ -1159,19 +1158,19 @@ export default function WebStream() {
               })}
             </FilterRow>
             {/* ORIGIN (Q19): only for a signed-in reader with the browser-suggestions switch on; otherwise one dim line. */}
-            {originOn ? (
+            {originOn && originApplies ? (
               <FilterRow label="ORIGIN">
                 {ORIGINS.map((choice) => {
                   const on = originNow === choice.value;
                   const number = choice.value === 'browsing' ? badge(browsingCards.length) : choice.value === 'kept' ? badge(keptCards.length) : choice.value === 'media' && badgesOn ? badge(list.shown.length) : '';
                   return (
-                    <button key={choice.value} type="button" onClick={() => setOrigin(choice.value)} aria-pressed={on} aria-label={`Origin: ${choice.label}. ${choice.says}`} title={choice.says} className={on ? FILTER_KEY_ON : FILTER_KEY} data-origin={choice.value} {...explain(choice.says, 'ORIGIN says where a card comes from. FROM YOUR BROWSING and KEPT IN BROWSER are the only ways to see them inside a search or a filter; the numbers are what matches the words searched.')}>
+                    <button key={choice.value} type="button" onClick={() => chooseOrigin(choice.value)} aria-pressed={on} aria-label={`Origin: ${choice.label}. ${choice.says}`} title={choice.says} className={on ? FILTER_KEY_ON : FILTER_KEY} data-origin={choice.value} {...explain(choice.says, 'ORIGIN says where a card comes from. FROM YOUR BROWSING and KEPT IN BROWSER are the only ways to see them inside a search or a filter; the numbers are what matches the words searched.')}>
                       {on ? `${choice.label}${number}` : `[ ${choice.label}${number} ]`}
                     </button>
                   );
                 })}
               </FilterRow>
-            ) : originOff !== null ? (
+            ) : originOff !== null && !originOn ? (
               <FilterRow label="ORIGIN">
                 <span className="text-label text-ink-quiet" data-origin-off>
                   {originOff}
@@ -1203,9 +1202,29 @@ export default function WebStream() {
             <span className="text-label text-ink-quiet">LATER: NOT EVERY SOURCE SAYS LENGTH, DATE OR LICENCE</span>
           </div>
         </div>
+        {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. It stands BELOW the panels, so it appearing moves nothing the reader just pressed above it. */}
+        {inUse ? (
+          <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
+            <p className="text-key text-ink wrap-anywhere">
+            <span className="text-accent-ink">SHOWING: </span>
+            {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
+            {originNow !== 'all' && originApplies && !home && !art && picked === null ? ` · ${ORIGINS.find((choice) => choice.value === originNow)?.label ?? ''}` : ''}
+            {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
+          </p>
+            {hasFilters(boxFilters) || art || picked !== null || originNow !== 'all' ? (
+            <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
+              [ RESET FILTERS ]
+            </button>
+          ) : null}
+          </div>
+        ) : null}
       </div>
 
-      {home ? youtubeHome() : originList ? originBlock() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
+      {home ? youtubeHome() : originWaiting ? (
+        <p role="status" className="text-label font-bold text-ink" data-origin-waiting>
+          READING YOUR BROWSING...
+        </p>
+      ) : originList ? originBlock() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
       {/* DEBASER.SITE first: the site's own files the search finds. Keyed by the search, so ALL n FILES starts shut. */}
       {/* This site's live rooms, first of all (SPEC-live-streams.md: "prioritises user rooms"): under a search, or the LIVE key. */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && (shown.filters.live === true || mixOn))) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0 ? (
