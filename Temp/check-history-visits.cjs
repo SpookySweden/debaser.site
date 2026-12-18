@@ -1,0 +1,297 @@
+/*
+ * HISTORY, lines brought in (SPEC-bring-your-history.md, step 1; l2-history-1): the Takeout reader, the keeping rules, the
+ * import run, ARRANGE BY and SHOW, and the promises in /privacy and DOWNLOAD MY THINGS, proved by running them.
+ *   npx tsc app/lib/history/visits/visit-address.ts app/lib/history/visits/takeout-visits.ts app/lib/history/visits/visits-core.ts app/lib/history/visits/import-run.ts app/lib/history/visits/arrange.ts app/lib/export/contents.ts --rootDir app/lib --outDir Temp/history-visits-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
+ *   node Temp/check-history-visits.cjs
+ *
+ * - the never-brought-in site lists are the extension's own, line for line
+ * - an address loses its #, its keys and sign-in codes; this computer, the home network, bare numbers and bank/sign-in sites are refused
+ * - the Takeout reader: watch-history JSON and HTML, YouTube and YouTube Music, adverts and removed videos passed over, Watch Later's CSV
+ *   (only by its name), a playlist CSV that is not Watch Later and a wrong file are refused in plain words
+ * - keeping: the same line twice is one; overlapping files make no second line; a line known only by its day gives way to its time;
+ *   FORGET refuses later lines; DON'T LEARN keeps them
+ * - the run: progress, STOP, a second import adds nothing, PAUSED stops it, the summary counts came in / already there / could not be read
+ * - ARRANGE BY groups with counts of the person's own lines; SHOW chips add up and come off one at a time; a search reads title, maker and site
+ * - the files: /privacy says what is true, the three tables are export parts (owner only, no one else's rows), nothing here uploads a file
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const out = path.join(__dirname, 'history-visits-out');
+const visits = require(path.join(out, 'history/visits/visit-address.js'));
+const takeout = require(path.join(out, 'history/visits/takeout-visits.js'));
+const core = require(path.join(out, 'history/visits/visits-core.js'));
+const run = require(path.join(out, 'history/visits/import-run.js'));
+const arr = require(path.join(out, 'history/visits/arrange.js'));
+const exportContents = require(path.join(out, 'export/contents.js'));
+const types = require(path.join(out, 'history/visits/types.js'));
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const NOW = Date.parse('2026-12-18T12:00:00Z');
+let steps = 0;
+const step = async (name, fn) => {
+  await fn();
+  steps += 1;
+  console.log(`  ok  ${name}`);
+};
+
+(async () => {
+  await step('the never-brought-in lists are the extension\'s own', () => {
+    const sites = read('extension/sites.js');
+    const grab = (name) => [...sites.match(new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\];`))[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const ours = require(path.join(out, 'history/visits/never-sites.js'));
+    assert.deepEqual([...ours.NEVER_HOSTS], grab('NEVER_HOSTS'));
+    assert.deepEqual([...ours.NEVER_NAMES], grab('NEVER_NAMES'));
+  });
+
+  await step('an address is cleaned, and what must not be kept is refused', () => {
+    assert.equal(visits.visitAddress('https://example.com/a?b=1#top'), 'https://example.com/a?b=1', 'no # part');
+    assert.equal(visits.visitAddress('https://example.com/a?token=abc&x=1&sessionid=2&q=ok'), 'https://example.com/a?x=1&q=ok', 'keys and sign-in codes dropped, the rest kept');
+    assert.equal(visits.visitAddress('https://example.com/a?code=1'), 'https://example.com/a', 'a query of only secrets is gone');
+    for (const bad of ['http://localhost:3000/', 'http://127.0.0.1/x', 'http://192.168.1.4/router', 'https://nas.local/files', 'https://printer.home/', 'https://x.ts.net/a', 'https://nodot/a', 'https://user:pw@example.com/', 'ftp://example.com/a', 'javascript:alert(1)', 'https://example.com/\n', 5, null])
+      assert.equal(visits.visitAddress(bad), null, String(bad));
+    assert.equal(visits.neverBroughtIn('https://accounts.google.com/signin'), true);
+    assert.equal(visits.neverBroughtIn('https://www.paypal.com/myaccount'), true);
+    assert.equal(visits.neverBroughtIn('https://secure.barclays.co.uk/x'), true, 'a bank, by name');
+    assert.equal(visits.neverBroughtIn('https://github.com/login'), true);
+    assert.equal(visits.neverBroughtIn('https://github.com/user/repo'), false);
+    assert.equal(visits.neverBroughtIn('https://www.youtube.com/watch?v=abc'), false);
+    assert.equal(visits.siteOfAddress('https://www.Example.com/x'), 'example.com');
+    assert.equal(visits.siteUnder('music.youtube.com', 'youtube.com'), true);
+    assert.equal(visits.siteUnder('notyoutube.com', 'youtube.com'), false);
+  });
+
+  const entry = (over) => ({ header: 'YouTube', title: 'Watched Lathe basics', titleUrl: 'https://www.youtube.com/watch?v=aaaaaaaaaaa&list=PLx&t=30', subtitles: [{ name: 'Bench Notes', url: 'https://www.youtube.com/channel/UCx' }], time: '2026-12-01T10:00:00.000Z', products: ['YouTube'], ...over });
+  const json = JSON.stringify([
+    entry({}),
+    entry({ title: 'Watched A song', header: 'YouTube Music', titleUrl: 'https://music.youtube.com/watch?v=bbbbbbbbbbb', subtitles: [{ name: 'Tape Loop - Topic' }], time: '2026-12-02T10:00:00.000Z' }),
+    entry({ title: 'Watched An advert', titleUrl: 'https://www.youtube.com/watch?v=ccccccccccc', details: [{ name: 'From Google Ads' }] }),
+    { header: 'YouTube', title: 'Watched a video that has been removed', time: '2026-12-03T10:00:00.000Z' },
+    entry({ time: 'yesterday-ish', titleUrl: 'https://www.youtube.com/watch?v=ddddddddddd' }),
+    entry({ title: 'Watched a Short', titleUrl: 'https://www.youtube.com/shorts/eeeeeeeeeee', time: '2026-12-04T10:00:00.000Z', subtitles: undefined }),
+    { header: 'Search', title: 'Searched for lathes', time: '2026-12-01T10:00:00.000Z' },
+    'junk',
+  ]);
+
+  await step('watch-history.json: watches in, adverts and other products passed over, removed videos counted as unreadable', () => {
+    const file = takeout.readTakeoutFile('watch-history.json', json);
+    assert.equal(file.ok, true);
+    assert.equal(file.kind, 'history');
+    assert.equal(file.lines.length, 3);
+    assert.deepEqual(file.lines[0], { source: 'youtube', address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'Lathe basics', maker: 'Bench Notes', at: Date.parse('2026-12-01T10:00:00.000Z') }, 'list and time-in-video dropped; "Watched" is Google\'s word, not the title\'s');
+    assert.equal(file.lines[1].source, 'youtube-music');
+    assert.equal(file.lines[1].address, 'https://music.youtube.com/watch?v=bbbbbbbbbbb');
+    assert.equal(file.lines[2].address, 'https://www.youtube.com/shorts/eeeeeeeeeee');
+    assert.equal(file.lines[2].maker, '');
+    assert.equal(file.unreadable, 2, 'the removed video and the undated watch');
+  });
+
+  await step('watch-history.html reads the same way', () => {
+    const cell = (title, channel, date, id) => `<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched&nbsp;<a href="https://www.youtube.com/watch?v=${id}">${title}</a><br><a href="https://www.youtube.com/channel/UCxxxx">${channel}</a><br>${date}</div>`;
+    const html = `<html><body><div class="mdl-grid">${cell('Rusty &amp; true', 'Workshop Wanda', 'Oct 1, 2026, 12:34:56&#8239;PM GMT', 'fffffffffff')}${cell('Second', 'Bench Notes', 'Oct 2, 2026, 1:00:00 PM GMT', 'ggggggggggg')}</div></body></html>`;
+    const file = takeout.readTakeoutFile('watch-history.html', html);
+    assert.equal(file.ok, true);
+    assert.equal(file.lines.length, 2);
+    assert.equal(file.lines[0].title, 'Rusty & true');
+    assert.equal(file.lines[0].maker, 'Workshop Wanda');
+    assert.equal(file.lines[0].address, 'https://www.youtube.com/watch?v=fffffffffff');
+  });
+
+  await step('Watch Later: only the file named for it, with Google\'s header; a playlist or a wrong file is refused in words', () => {
+    const csv = 'Video ID,Playlist video creation timestamp\r\naaaaaaaaaaa,2026-11-01T10:00:00+00:00\r\nhhhhhhhhhhh,2026-11-02T10:00:00+00:00\r\nbad id!,2026-11-02T10:00:00+00:00\r\n';
+    const file = takeout.readTakeoutFile('Watch later-videos.csv', csv);
+    assert.equal(file.ok, true);
+    assert.equal(file.kind, 'watch-later');
+    assert.equal(file.lines.length, 2);
+    assert.equal(file.lines[0].address, 'https://www.youtube.com/watch?v=aaaaaaaaaaa');
+    assert.equal(file.unreadable, 1);
+    const playlist = takeout.readTakeoutFile('Favourites-videos.csv', csv);
+    assert.equal(playlist.ok, false);
+    assert.match(playlist.problem, /PLAYLIST, NOT YOUR WATCH LATER/);
+    assert.equal(takeout.readTakeoutFile('notes.txt', 'hello').ok, false);
+    assert.equal(takeout.readTakeoutFile('watch-history.json', '[]').ok, false, 'an empty list says what to do');
+    assert.match(takeout.readTakeoutFile('watch-history.json', '[]').problem, /SET HISTORY TO JSON/);
+    assert.equal(takeout.readTakeoutFile('watch-history.json', '{"a":1}').ok, false);
+    assert.equal(takeout.readTakeoutFile('Watch later-videos.csv', 'a,b\n1,2').ok, false);
+  });
+
+  const empty = core.EMPTY_STATE;
+  const line = (over) => ({ source: 'youtube', address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', title: 'T', maker: 'M', at: Date.parse('2026-12-01T10:00:00Z'), ...over });
+
+  await step('keeping: the same line twice is one, overlapping lines add only what is new, refusals are counted', () => {
+    let { state, result } = core.addVisits(empty, [line({}), line({}), line({ at: line({}).at + 60000 })], NOW);
+    assert.deepEqual(result, { added: 2, had: 1, refused: 0 });
+    ({ state, result } = core.addVisits(state, [line({}), line({ address: 'https://www.youtube.com/watch?v=zzzzzzzzzzz' })], NOW));
+    assert.deepEqual(result, { added: 1, had: 1, refused: 0 });
+    ({ result } = core.addVisits(state, [line({ address: 'http://localhost:3000/' }), line({ address: 'https://accounts.google.com/x' }), line({ at: NOW + 3 * 86_400_000 }), line({ at: 5 }), line({ source: 'tv' })], NOW));
+    assert.deepEqual(result, { added: 0, had: 0, refused: 5 }, 'this computer, a sign-in site, the far future, before 2000, an unknown source');
+    assert.equal(state.visits.length, 3);
+  });
+
+  await step('a line known only by its day gives way to the same address with its time; its day does not double a timed line', () => {
+    const day = line({ dayOnly: true, at: Date.parse('2026-12-01T00:00:00Z') });
+    let { state } = core.addVisits(empty, [day], NOW);
+    assert.equal(state.visits.length, 1);
+    ({ state } = core.addVisits(state, [line({})], NOW));
+    assert.equal(state.visits.length, 1, 'the day line made way');
+    assert.equal(state.visits[0].dayOnly, false);
+    const { result } = core.addVisits(state, [day], NOW);
+    assert.deepEqual(result, { added: 0, had: 1, refused: 0 });
+  });
+
+  await step('FORGET erases a site (and what is under it) and refuses it later; DON\'T LEARN keeps its lines', () => {
+    let { state } = core.addVisits(empty, [line({}), line({ address: 'https://music.youtube.com/watch?v=bbbbbbbbbbb', source: 'youtube-music' }), line({ address: 'https://example.com/a', source: 'browser' })], NOW);
+    const made = core.setRule(state, 'www.YouTube.com', 'forget');
+    assert.equal(made.gone, 2);
+    assert.deepEqual(made.state.visits.map((visit) => visit.site), ['example.com']);
+    const again = core.addVisits(made.state, [line({})], NOW);
+    assert.deepEqual(again.result, { added: 0, had: 0, refused: 1 }, 'never taken again');
+    const quiet = core.setRule(state, 'example.com', 'dont-learn');
+    assert.equal(quiet.gone, 0);
+    assert.equal(quiet.state.visits.length, 3);
+    assert.throws(() => core.setRule(state, 'not a site', 'forget'));
+  });
+
+  const repoOver = (initial) => {
+    let state = initial ?? core.EMPTY_STATE;
+    let paused = false;
+    const calls = { add: 0 };
+    return {
+      get state() { return state; },
+      pause(on) { paused = on; },
+      calls,
+      async add(lines) {
+        calls.add += 1;
+        if (paused) throw new types.HistoryPaused('paused');
+        const done = core.addVisits(state, lines, NOW);
+        state = done.state;
+        return done.result;
+      },
+      async addSaved(lines) { return { added: lines.length, had: 0, refused: 0 }; },
+    };
+  };
+  const fileOf = (name, text) => ({ name, size: text.length, text: async () => text });
+  const many = JSON.stringify(Array.from({ length: 1300 }, (_, n) => entry({ titleUrl: `https://www.youtube.com/watch?v=v${String(n).padStart(10, '0')}`, time: new Date(Date.parse('2026-01-01T00:00:00Z') + n * 60000).toISOString() })));
+
+  await step('the run: progress in chunks, a second import adds nothing, the summary counts', async () => {
+    const repo = repoOver();
+    const seen = [];
+    const first = await run.runImport(repo, [fileOf('watch-history.json', many), fileOf('Watch later-videos.csv', 'Video ID,Playlist video creation timestamp\naaaaaaaaaaa,2026-11-01T10:00:00Z\n')], (p) => seen.push(`${p.file}:${p.done}/${p.total}`), () => false);
+    assert.equal(first.added, 1300 + 1);
+    assert.equal(first.had, 0);
+    assert.equal(first.unreadable, 0);
+    assert.deepEqual(seen.filter((s) => s.startsWith('watch-history')), ['watch-history.json:0/1300', 'watch-history.json:500/1300', 'watch-history.json:1000/1300', 'watch-history.json:1300/1300']);
+    const second = await run.runImport(repo, [fileOf('watch-history.json', many)], () => undefined, () => false);
+    assert.deepEqual([second.added, second.had], [0, 1300], 'importing twice never makes a second line');
+    assert.equal(repo.state.visits.length, 1300);
+    assert.match(run.summaryWords(second), /0 CAME IN, 1300 WERE ALREADY THERE, 0 COULD NOT BE READ/);
+    const fresh = await run.runImport(repo, [fileOf('watch-history.json', json)], () => undefined, () => false);
+    assert.deepEqual([fresh.added, fresh.had, fresh.unreadable], [3, 0, 2], 'a file with new lines adds them');
+    const overlap = await run.runImport(repo, [fileOf('watch-history.json', json), fileOf('watch-history.json', many)], () => undefined, () => false);
+    assert.deepEqual([overlap.added, overlap.had], [0, 1303], 'files that overlap, in any order, add only what is new');
+  });
+
+  await step('STOP leaves what came in; PAUSED stops with a say; a bad or huge file is named and the rest carry on', async () => {
+    const repo = repoOver();
+    let calls = 0;
+    const stopped = await run.runImport(repo, [fileOf('watch-history.json', many)], () => (calls += 1), () => calls >= 2);
+    assert.equal(stopped.stopped, true);
+    assert.equal(stopped.added, 500, 'one chunk came in before STOP');
+    assert.match(run.summaryWords(stopped), /^STOPPED\. 500 CAME IN/);
+    const paused = repoOver();
+    paused.pause(true);
+    const wait = await run.runImport(paused, [fileOf('watch-history.json', many)], () => undefined, () => false);
+    assert.equal(wait.paused, true);
+    assert.equal(wait.added, 0);
+    assert.match(run.summaryWords(wait), /HISTORY IS PAUSED/);
+    const mixed = await run.runImport(repoOver(), [fileOf('nonsense.txt', 'hello'), { name: 'huge.json', size: 300 * 1024 * 1024, text: async () => '' }, fileOf('watch-history.json', json)], () => undefined, () => false);
+    assert.equal(mixed.problems.length, 2);
+    assert.match(mixed.problems[1], /TOO BIG/);
+    assert.equal(mixed.added, 3, 'the good file was still read');
+  });
+
+  const play = (id, over) => ({ id, kind: 'song', ref: '/assets/audio/a.mp3', title: 'A SONG', maker: 'ME', picture: null, how: 'yourself', whereLabel: '', whereHref: null, addedBy: null, addedByName: '', roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: '2026-12-01T09:00:00.000Z', stoppedAt: null, leftAtSeconds: null, lengthSeconds: null, ...over });
+  const visit = (id, over) => ({ id, source: 'youtube', browser: '', address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', site: 'youtube.com', title: 'Lathe basics', maker: 'Bench Notes', visitedAt: '2026-12-01T10:00:00.000Z', dayOnly: false, ...over });
+  const lines = [
+    arr.lineOfPlay(play('1')),
+    arr.lineOfPlay(play('2', { kind: 'video', ref: 'https://www.twitch.tv/x', title: 'A STREAM', leftAtSeconds: 95, lengthSeconds: 100 })),
+    arr.lineOfPlay(play('3', { kind: 'video', ref: 'https://vimeo.com/1', title: 'HALF', leftAtSeconds: 10, lengthSeconds: 100 })),
+    arr.lineOfVisit(visit('1')),
+    arr.lineOfVisit(visit('2', { title: 'Rusty lathe', visitedAt: '2026-12-02T10:00:00.000Z' })),
+    arr.lineOfVisit(visit('3', { source: 'youtube-music', title: 'A tune', maker: 'Tape Loop', site: 'music.youtube.com', visitedAt: '2026-12-02T11:00:00.000Z' })),
+    arr.lineOfVisit(visit('4', { source: 'browser', site: 'example.com', title: 'A page', maker: '', visitedAt: '2026-12-03T10:00:00.000Z' })),
+  ];
+
+  await step('ARRANGE BY: groups of the person\'s own lines, counted, the biggest first; DAY keeps plays and lines under one heading', () => {
+    const now = new Date('2026-12-04T12:00:00');
+    const bySource = arr.arrange(lines, 'source', now);
+    assert.deepEqual(bySource.map((g) => [g.label, g.lines.length]), [['DEBASER', 3], ['YOUTUBE', 2], ['BROWSER PAGE', 1], ['YOUTUBE MUSIC', 1]]);
+    assert.deepEqual(arr.arrange(lines, 'kind', now).map((g) => [g.label, g.lines.length]), [['VIDEO', 4], ['MUSIC', 2], ['PAGE', 1]]);
+    assert.deepEqual(arr.arrange(lines, 'site', now).find((g) => g.label === 'YOUTUBE.COM').lines.length, 2);
+    assert.equal(arr.arrange(lines, 'maker', now).find((g) => g.label === 'NO NAME GIVEN').lines.length, 1);
+    assert.equal(bySource[0].lines[0].at >= bySource[0].lines[1].at, true, 'newest first inside a group');
+    const days = arr.arrangeDays(lines, now);
+    assert.deepEqual(days.map((d) => d.key), ['2026-12-03', '2026-12-02', '2026-12-01']);
+    assert.equal(days.reduce((n, d) => n + d.entries.length, 0), 7);
+    assert.ok(days[2].entries.some((e) => e.kind === 'visit') && days[2].entries.some((e) => e.kind === 'play'), 'one day holds both');
+  });
+
+  await step('SHOW: chips add up, come off one at a time; finished only for plays that know; dates and words narrow', () => {
+    const show = (over) => ({ ...arr.SHOW_ALL, ...over });
+    const count = (s) => lines.filter((l) => arr.passesShow(l, s)).length;
+    assert.equal(count(arr.SHOW_ALL), 7);
+    assert.equal(count(show({ sources: ['youtube'] })), 2);
+    assert.equal(count(show({ sources: ['youtube', 'browser'] })), 3, 'sources add up');
+    assert.equal(count(show({ sources: ['youtube', 'site'], kinds: ['video'] })), 4, 'and narrow with a kind');
+    assert.equal(count(show({ finished: 'yes' })), 1);
+    assert.equal(count(show({ finished: 'no' })), 1, 'a line that never says is neither');
+    assert.equal(count(show({ text: 'lathe' })), 2);
+    assert.equal(count(show({ text: 'bench lathe' })), 2, 'all the words, in title, maker or site');
+    assert.equal(count(show({ text: 'example' })), 1, 'a site');
+    assert.equal(count(show({ from: '2026-12-02', to: '2026-12-02' })), 2);
+    const combined = show({ sources: ['youtube'], kinds: ['video'], finished: 'no', text: 'x' });
+    const chips = arr.showChips(combined);
+    assert.equal(chips.length, 4);
+    for (const chip of chips) assert.equal(arr.showChips(chip.without).length, 3, `${chip.label} comes off alone`);
+    assert.equal(arr.showIsAll(arr.SHOW_ALL), true);
+    assert.deepEqual(arr.toggled(['a'], 'b'), ['a', 'b']);
+    assert.deepEqual(arr.toggled(['a', 'b'], 'a'), ['b']);
+  });
+
+  await step('DOWNLOAD MY THINGS: lines, site rules and Watch Later are parts, owner only, a removed Watch Later line left out', () => {
+    for (const [key, table] of [['visits', 'user_visits'], ['site-rules', 'user_site_rules'], ['watch-later', 'watch_later']]) {
+      const part = exportContents.EXPORT_PARTS.find((each) => each.key === key);
+      assert.ok(part, key);
+      assert.equal(part.table, table);
+      assert.equal(part.owner, 'person');
+      assert.equal(part.side, 'kept');
+    }
+    assert.equal(exportContents.EXPORT_PARTS.find((p) => p.key === 'watch-later').liveOnly, 'removed_at');
+    assert.match(exportContents.EXPORT_PARTS.find((p) => p.key === 'history-settings').columns, /learn_from_visits/);
+    assert.doesNotThrow(() => exportContents.gatherPlan());
+  });
+
+  await step('the files: /privacy says what is true, the import never uploads a file, the window is wired', () => {
+    const privacy = read('app/privacy/page.tsx');
+    assert.match(privacy, /BRING IN YOUR HISTORY \(only if you choose to\)/);
+    assert.match(privacy, /never uploaded as files/);
+    assert.match(privacy, /This summary holds no videos, titles or times/, 'the summary import\'s promise now names itself');
+    assert.match(privacy, /Other pages are never used\./);
+    assert.match(privacy, /They stay in your browser for a week, under your account, and are never sent to or stored by the site[^']*\(This is only that key\./, 'READ WATCH LATER says what its promise covers');
+    assert.match(privacy, /not used to suggest anything yet/);
+    for (const file of ['import-run.ts', 'takeout-visits.ts', 'visits-core.ts', 'arrange.ts']) assert.doesNotMatch(read(`app/lib/history/visits/${file}`), /\bfetch\(|XMLHttpRequest|sendBeacon/, `${file} sends nothing`);
+    const window = read('app/components/HistoryWindow.tsx');
+    for (const mark of ['<BringIn', '<ArrangeShow', 'VisitRow', 'data-history-visit-play', 'data-history-visit-queue', 'data-history-visit-bar', 'eraseVisits(null)']) assert.ok(window.includes(mark), mark);
+    assert.match(read('app/components/HistoryPanel.tsx'), /eraseVisits\(null\)/, "PRIVACY's ERASE clears what was brought in too");
+    const brought = read('app/components/HistoryBrought.tsx');
+    for (const mark of ['data-history-bring-stop', 'data-history-forget-site', 'data-history-dont-learn', 'LEARN FROM BROUGHT-IN HISTORY', 'ERASE ALL BROUGHT IN']) assert.ok(brought.includes(mark), mark);
+    assert.match(brought, /from '\.\/WebFilterFold'/, 'the shared key look');
+  });
+
+  console.log(`check-history-visits: ${steps} steps green`);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

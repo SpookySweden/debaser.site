@@ -100,7 +100,7 @@ export default function ImportYouTubeHistory({ keyClass = PLATE }: { keyClass?: 
               <span className="text-key text-ink">OR DROP IT HERE</span>
             </div>
             <p className="text-key text-ink">
-              THE FILE IS READ IN YOUR BROWSER AND NEVER UPLOADED. ONLY A SUMMARY IS KEPT ON YOUR ACCOUNT, FOR A YEAR: CHANNEL NAMES WITH HOW MUCH YOU WATCH THEM, AND TOPIC WORDS. NO VIDEOS, TITLES OR TIMES. ONLY YOU CAN SEE IT.
+              THE FILE IS READ IN YOUR BROWSER AND NEVER UPLOADED. ONLY A SUMMARY IS KEPT ON YOUR ACCOUNT, FOR A YEAR: CHANNEL NAMES WITH HOW MUCH YOU WATCH THEM, AND TOPIC WORDS. NO VIDEOS, TITLES OR TIMES. ONLY YOU CAN SEE IT. (DROPPING THE SAME FILE ON HISTORY INSTEAD KEEPS EACH WATCH: SEE PRIVACY.)
             </p>
             {said !== null ? (
               <p role={said.fault ? 'alert' : 'status'} className={said.fault ? 'w-fit bg-bubble-pale px-1 text-key text-ink-bar' : 'text-key text-ink'} data-youtube-import-said>

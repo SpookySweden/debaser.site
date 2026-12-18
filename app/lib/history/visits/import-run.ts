@@ -1,7 +1,6 @@
 import type { VisitsRepository } from './repository';
-import { HistoryPaused } from './repository';
 import { readTakeoutFile } from './takeout-visits';
-import { CHUNK, type VisitIn } from './types';
+import { CHUNK, HistoryPaused, type VisitIn } from './types';
 
 /**
  * Bringing a Takeout file in (SPEC-bring-your-history.md: "A big file shows its progress, can be stopped, and says at the end how

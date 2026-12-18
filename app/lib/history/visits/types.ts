@@ -34,6 +34,9 @@ export const SOURCE_WORDS: Record<BroughtSource | 'site', string> = {
   browser: 'BROWSER PAGE',
 };
 
+/** History is paused: nothing more is taken. */
+export class HistoryPaused extends Error {}
+
 /** Lines sent in one request: the database takes at most 1000. */
 export const CHUNK = 500;
 /** The most lines read for the log at once. */

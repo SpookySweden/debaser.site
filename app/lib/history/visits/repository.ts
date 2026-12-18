@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../../supabase/client';
 import { HISTORY_DATA_SOURCE } from '../repository';
 import type { SavedLine } from './takeout-visits';
-import { CHUNK, MOST_LINES, type AddResult, type BroughtSource, type SiteRule, type Visit, type VisitIn } from './types';
+import { CHUNK, HistoryPaused, MOST_LINES, type AddResult, type BroughtSource, type SiteRule, type Visit, type VisitIn } from './types';
 import { addVisits, EMPTY_STATE, setRule as setRuleIn, type VisitsState } from './visits-core';
 
 /**
@@ -27,7 +27,7 @@ export type VisitsRepository = {
   clearRule(site: string): Promise<boolean>;
 };
 
-export class HistoryPaused extends Error {}
+export { HistoryPaused };
 
 /* --- the mock site's copy ------------------------------------------------------------------------- */
 
