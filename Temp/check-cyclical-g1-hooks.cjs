@@ -304,5 +304,39 @@ ok(!c1.after.go && c1.after.attend === -1 && c1.after.of === -1, `5. any other k
 ok(c0.going && c0.during.of === -1 && c0.after.of === -1, `5. the gear off: the ruler never changes (${c0.during.of}, ${c0.after.of})`);
 ok(cs.going && cs.during.attend === -1 && cs.during.of === -1, `5. a crash of two suns stays in the galaxy's numbers (attended ${cs.during.attend}, ruler ${cs.during.of})`);
 
+/* ------------------------------------------------------------------ 6. FATED's sky */
+// (fated-hookup's sky: `frame` is inFrameOf, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)
+{
+  const FH = at('cyclical/fated-hookup.js');
+  const read = (gear, ruled) => {
+    const galaxy = visitAt(gear, K0, ruled ? 0 : 0.5, ruled ? 'system' : 'galaxy');
+    // (Out in the drift, no visit: the galaxy's ruler.)
+    if (!ruled) {
+      ST.leaveVisit(galaxy);
+      for (let i = 0; i < 600 && galaxy.visit !== null; i += 1) step();
+      step(5);
+    }
+    const sky = FH.fatedSky(galaxy);
+    const k = (K0 + 1) % galaxy.systems.length;
+    const sun = galaxy.systems[k];
+    const p = { x: sun.x + 1.5, y: sun.y - 0.5, z: sun.z + 2 };
+    const want = ST.inFrameOf(galaxy, p.x, p.y, p.z, k, { x: 0, y: 0, z: 0 });
+    const got = { ...p };
+    sky.frame?.(got, k);
+    const mine = { ...p };
+    sky.frame?.(mine, galaxy.ruler.of);
+    return { gear, ruled, of: galaxy.ruler.of, geared: sky.geared?.() ?? null, moved: Math.hypot(want.x - p.x, want.y - p.y, want.z - p.z), off: Math.hypot(got.x - want.x, got.y - want.y, got.z - want.z), own: Math.hypot(mine.x - p.x, mine.y - p.y, mine.z - p.z) };
+  };
+  const f1 = read(true, true);
+  const f2 = read(true, false);
+  const f0 = read(false, true);
+  say(`fated sky: ${JSON.stringify([f1, f2, f0])}`);
+  ok(f1.geared === true && f2.geared === true && f0.geared === false, `6. FATED's sky says the gear is on only with it on (${f1.geared}, ${f2.geared}, ${f0.geared})`);
+  ok(f1.moved > 1 && f1.off < 1e-9 && f2.moved > 1 && f2.off < 1e-9, `6. FATED's frame is inFrameOf: another system's point moved as the picture moves it, in a sun's ruler and in the galaxy's (${f1.moved.toFixed(1)}, ${f2.moved.toFixed(1)} units; off by ${f1.off}, ${f2.off})`);
+  ok(f2.of === -1, `6. (the second read out in the drift, in the galaxy's ruler: ${f2.of})`);
+  ok(f1.of === K0 && f1.own === 0, `6. and a point of the ruler's own system stays as it is (${f1.own})`);
+  ok(f0.moved === 0 && f0.off === 0, `6. GEAR OFF: FATED's frame moves nothing (${f0.off})`);
+}
+
 SR.gearStars(false);
 process.stdout.write(`check-cyclical-g1-hooks: ${passed} claims passed\n`);

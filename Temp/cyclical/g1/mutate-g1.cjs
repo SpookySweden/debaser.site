@@ -23,6 +23,11 @@ const PLANTS = {
   'a crash of suns attended': [D, "  const k = c.who.some((w) => w[0] === 'f') ? c.system : -1;", '  const k = c.system;'],
   'a key keeps the ruler': [D, '    goLetGo(state.galaxy);\n    if (state.galaxy !== null) glideBack(state.galaxy);', '    if (state.galaxy !== null) glideBack(state.galaxy);'],
 };
+const FH = 'backdrops/cyclical/fated-hookup.ts';
+PLANTS['fated given no frame'] = [FH, '      frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); },\n', ''];
+PLANTS['fated framed as the galaxy'] = [FH, 'frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); }', 'frame: (p) => { inFrameOf(galaxy, p.x, p.y, p.z, -1, p); }'];
+PLANTS['fated never geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => false,'];
+PLANTS['fated always geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => true,'];
 const only = process.argv[2];
 let bad = 0;
 const lib = path.join(ROOT, 'Temp', 'g1-hooks-plant-lib');

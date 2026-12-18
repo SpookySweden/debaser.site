@@ -1,0 +1,14 @@
+const fs = require('fs');
+const f = require('path').join(__dirname, '..', '..', '..', 'docs', 'STATE.md');
+const raw = fs.readFileSync(f, 'utf8');
+const crlf = raw.includes('\r\n');
+let s = raw.replace(/\r\n/g, '\n');
+const a = s.indexOf('<<<<<<< HEAD\n'), m = s.indexOf('=======\n', a), b = s.indexOf('>>>>>>> origin/main\n', m);
+if (a < 0 || m < 0 || b < 0) throw new Error('no conflict');
+let theirs = s.slice(m + 8, b);
+const old = 'frame. Left: the turn-on (after CYCLICAL\'s road.ts/dive.ts wiring; the glow look is Luke\'s D15), G2 onward.';
+if (!theirs.includes(old)) throw new Error('theirs moved');
+theirs = theirs.replace(old, "frame. CYCLICAL's road.ts/dive.ts wiring (2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` gear on\n  against off, 15 plants). Left: fated-live's framing through inFrameOf, the turn-on (the glow look is Luke's D15), G2 onward.");
+s = s.slice(0, a) + theirs + s.slice(b + '>>>>>>> origin/main\n'.length);
+fs.writeFileSync(f, crlf ? s.replace(/\n/g, '\r\n') : s);
+console.log('ok');
