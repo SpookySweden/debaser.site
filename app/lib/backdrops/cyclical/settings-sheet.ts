@@ -47,7 +47,7 @@ export const OMEGA_COLUMNS: readonly Column[] = [
             label: 'SOUND',
             rows: [
               { type: 'range', key: 'skysound', label: 'PLANET WIND', help: 'Wind, storms and thunder heard down in a planet’s air. 0 is silent. Space is silent unless SPACE SOUND is on.' },
-              { type: 'range', key: 'spacesound', label: 'SPACE SOUND', help: 'Space itself, from the gas where you are: a low wash inside a cloud, a faint hiss in the gaps. 0 is silent, and it is how it comes. Planet wind is separate.' },
+              { type: 'range', key: 'spacesound', label: 'SPACE SOUND', help: 'Space from the gas where you are: a low wash in a cloud, a faint hiss in the gaps. 0 is silent (as it comes).' },
               { type: 'range', key: 'music', label: 'MOVES TO MUSIC', help: 'The glow and drift swell and fall with the song you are playing. 0, or no song: the sky as usual.' },
             ],
           },

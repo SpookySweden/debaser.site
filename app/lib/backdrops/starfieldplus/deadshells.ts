@@ -7,7 +7,7 @@
  * cycle, so a shell grows for a while after the sun goes out and fades as the galaxy ages on. Every sun here is under 8 suns in
  * mass (`universe.ts`: 0.6 to 3.2), so each leaves a shell and a small ring, as a white dwarf does.
  */
-import { remnantsOf, type RemnantGalaxy } from '../cyclical/remnants';
+import { remnantsOf, type RemnantGalaxy, type RemnantSun } from '../cyclical/remnants';
 import type { Cloud } from './nebulae';
 
 /** The share of the cycle a galaxy's whole age (0 to 1) is taken as: 50 billion years. */
@@ -43,7 +43,7 @@ export function withShells(d: DeadSuns, clouds: readonly Cloud[], input: DeadInp
   if (!(age !== undefined && age > 0)) return clouds;
   if (d.systems !== systems || d.galaxy === null || d.galaxy.seed !== input.seed) {
     const count = Math.min(systems.length, input.count);
-    const suns = [];
+    const suns: RemnantSun[] = [];
     for (let k = 0; k < count; k += 1) {
       const s = systems[k];
       suns.push({ x: s.x, y: s.y, z: s.z, mass: s.mass, fate: { ignite: 0, tau: (input.drawOf(k) / input.dwarfs) * DEAD_SPAN, swallow: Infinity } });
