@@ -103,7 +103,7 @@ const openFilters = async (page) => {
       await page.waitForTimeout(300);
       check((await page.$('[data-source-none]')) !== null, 'a word no source has says so');
       await page.click('[data-source-find-clear]');
-      check((await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length)) === before, 'CLEAR brings the whole list back');
+      check((await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length)) === before, 'EMPTY THE BOX brings the whole list back');
       await close(session);
     }
 

@@ -1054,7 +1054,7 @@ export default function WebStream() {
               />
               {sourceText !== '' ? (
                 <button type="button" onClick={() => setSourceText('')} className={FILTER_KEY} data-source-find-clear {...explain('Empties the source box and shows every source again.', 'The box only narrows the list of sources; nothing is searched by it.')}>
-                  [ CLEAR ]
+                  [ EMPTY THE BOX ]
                 </button>
               ) : null}
             </div>
