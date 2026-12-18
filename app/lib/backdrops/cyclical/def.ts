@@ -30,6 +30,7 @@ const DEFAULTS: Values = {
   pointer: 'friction',
   // SKY SOUND (R1205-18; Luke, 2026-12-05: "Build it, off by default (Recommended)"): silent unless turned up.
   skysound: 0,
+  spacesound: 0,
   // COLOURS MIX (Luke, 2026-12-11: "also yes make colours mix the default"): the suns and planets as SKY, the rest as RAINBOW.
   colours: 'mix',
 };
@@ -133,7 +134,10 @@ const OWN: BackdropDef = {
     { kind: 'range', key: 'sky', tab: 'look', label: 'SKY', tip: 'HOW MUCH SKY THERE IS, FROM SPARSE (LEFT) TO RICH (RIGHT): FAR STARS, WISPS OF GAS, CLOUDS AND SUNS TOGETHER. IT NEVER MOVES ANYTHING, ONLY HOW MUCH SHOWS', min: 0, max: 100, step: 5, unit: '%', party: [50, 50] },
     // SKY SOUND (R1205-18, STARFIELD's, OMEGA only: STARFIELDPLUS is frozen): wind, storm and thunder down in a planet's air, from
     // its own weather (the galaxy states' `features.skySound`, dive.ts). 0 is silent; PARTY never turns it up.
-    { kind: 'range', key: 'skysound', tab: 'look', label: 'SKY SOUND', tip: 'DOWN IN A PLANET’S AIR, ITS WIND, ITS STORMS AND THUNDER AFTER EACH FLASH, FROM ITS OWN WEATHER, AS LOUD AS THIS. SILENT IN SPACE AND IN CALM AIR. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },
+    { kind: 'range', key: 'skysound', tab: 'look', label: 'SKY SOUND', tip: 'DOWN IN A PLANET’S AIR, ITS WIND, ITS STORMS AND THUNDER AFTER EACH FLASH, FROM ITS OWN WEATHER, AS LOUD AS THIS. SILENT IN SPACE (SEE SPACE SOUND) AND IN CALM AIR. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },
+    // SPACE SOUND (LIVING SKY; Luke, 2026-12-13: "Separate knob, off (Recommended)"): space itself, from the gas where the camera is
+    // (`starfieldplus/spacesound.ts`, `cyclical/placesound.ts`). 0 is silent and is how it comes; PARTY never turns it up.
+    { kind: 'range', key: 'spacesound', tab: 'look', label: 'SPACE SOUND', tip: 'SPACE ITSELF, FROM THE GAS WHERE YOU ARE: A LOW WASH INSIDE A CLOUD, A FAINT HISS IN THE GAPS, A LITTLE SHIMMER WHERE OLD STARS CROWD, AS LOUD AS THIS. DOWN IN A PLANET’S AIR IT GOES QUIET. 0: SILENT', min: 0, max: 100, step: 5, unit: '%', party: [0, 0] },
   ],
   widgets: [],
   actions: [

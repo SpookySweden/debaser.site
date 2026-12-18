@@ -28,6 +28,8 @@ export type Cloud = {
   readonly kind: CloudKind;
   /** One the SKY dial adds past 50: the galaxy's own are given the picture's samples first. */
   readonly extra?: boolean;
+  /** Not bent round a hole: one so small that working the whole screen for it (as a bent one behind the hole is) would crowd the rest out (`deadshells.ts`). */
+  readonly unbent?: boolean;
   /** Its middle, in the galaxy's units, and its size. */
   readonly x: number;
   readonly y: number;
@@ -632,7 +634,7 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
     if (away <= cloud.reach * 2) [xs, ys] = lobeSpans(cloud, right, up, ahead, camera, w, h);
     // Behind a hole that bends the sky: how much of the bend it has (all of it, as far off as the sky), and how far that moves it.
     let bend = 0;
-    if (look.sky !== undefined && look.sky !== null) {
+    if (look.sky !== undefined && look.sky !== null && cloud.unbent !== true) {
       const { hole } = look.sky;
       const along = dx * hole.ex + dy * hole.ey + dz * hole.ez;
       const past = along - hole.distance;
@@ -1428,7 +1430,7 @@ const seenWisp = new Float64Array(NEAR.lobes * 4);
  * `NEAR.step` cells, put down in the site's dots on the empty sky (or over fainter gas) and nowhere nearer than the gas's own.
  * Behind the systems, over the great clouds: they are the gas nearest you.
  */
-export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: Pick<CloudLook, 'ground' | 'clock'>): void {
+export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Camera, wisps: Wisps, look: Pick<CloudLook, 'ground' | 'clock'> & { hush?: { x: number; y: number; z: number; to: number; from: number } | null }): void {
   const table = cloudNoise();
   const { focal, rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
   let [drawn, worked, cells] = [0, 0, 0];
@@ -1436,7 +1438,10 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
   WISP_EACH.light.fill(0);
   for (let i = 0; i < wisps.count; i += 1) {
     const wisp = wisps.list[i];
-    if (wisp.light <= 0.0005 || wisp.ink === 0) continue;
+    // LIVING SKY part 8: round a heart there is no still cloud (`heartveil.ts`); it fades as it comes to that reach, so none vanishes.
+    const hush = look.hush;
+    const light = hush ? wisp.light * smooth(hush.to, hush.from, Math.hypot(wisp.x - hush.x, wisp.y - hush.y, wisp.z - hush.z)) : wisp.light;
+    if (light <= 0.0005 || wisp.ink === 0) continue;
     const cx = wisp.x - camera.x;
     const cy = wisp.y - camera.y;
     const cz = wisp.z - camera.z;
@@ -1476,7 +1481,7 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
     if (i1 < i0 || j1 < j0) continue;
     drawn += 1;
     // Its ink comes up from the empty sky's colour as its light does: the dither's first dots come all at once, so they come unseen.
-    const bright = (0.3 + wisp.light) * smooth(0, FIRST_LIGHT, wisp.light);
+    const bright = (0.3 + light) * smooth(0, FIRST_LIGHT, light);
     const ink = mix(look.ground, wisp.ink, bright);
     const inkSum = (ink & 255) + ((ink >>> 8) & 255) + ((ink >>> 16) & 255);
     const groundSum = (look.ground & 255) + ((look.ground >>> 8) & 255) + ((look.ground >>> 16) & 255);
@@ -1523,7 +1528,7 @@ export function drawWisps(pixels: Uint32Array, w: number, h: number, camera: Cam
         const gas = dense * (0.35 + 1.3 * heardA) - 0.55 + 0.4 * heardB;
         if (gas <= 0) continue;
         // Its dots: at most half the cells, the thinner the fewer (and fewer still the fainter it is).
-        const cover = Math.min(0.5, gas * 1.4) * (wisp.light / NEAR.light) * 255;
+        const cover = Math.min(0.5, gas * 1.4) * (light / NEAR.light) * 255;
         for (let y = j * step, ye = Math.min(h, y + step); y < ye; y += 1) {
           for (let x = k * step, xe = Math.min(w, x + step); x < xe; x += 1) {
             if (cover <= DITHER[(x & 7) | ((y & 7) << 3)]) continue;

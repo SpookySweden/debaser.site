@@ -46,7 +46,7 @@ assert.ok(def, 'CYCLICAL OMEGA is registered');
 // ONE LOOK (Luke, 2026-12-12): there is one default, UNSEEN's: written out here on purpose, not read from the def or from looks.ts.
 // THEME is not in it: whether the backgrounds wear the site's theme is one preference (theme-pref.ts), not part of a look or a default.
 const ONE = {
-  detail: 'high', cell: 4, readout: 'on', skysound: 0, music: 50,
+  detail: 'high', cell: 4, readout: 'on', skysound: 0, spacesound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
   systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'mix',
   sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
