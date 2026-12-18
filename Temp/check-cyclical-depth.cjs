@@ -17,6 +17,7 @@ const path = require('node:path');
 const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+require(path.join(OUT, 'cyclical', 'stream-look.js')).STREAMS.on = false; // The web's own share of the void: the streams (GL10) are drawn in the void too and have their own checks (check-stream-look, check-cyclical).
 require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const P = require(path.join(OUT, 'cyclical', 'places.js'));
 const E = require(path.join(OUT, 'engine.js'));

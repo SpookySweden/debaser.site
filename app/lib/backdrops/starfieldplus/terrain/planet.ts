@@ -23,7 +23,8 @@
  */
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
-import { GRAD, hash32, makeNoise, snoise, stream, type Noise } from './noise';
+import { R8, REUSE, finishOver, scaleEight } from './finish';
+import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
 export const RELIEF = 0.0012;
@@ -81,6 +82,8 @@ export type World = {
   sea: number;
   landScale: number;
   seaScale: number;
+  /** Made with round eight's switch on (finish.ts): its tiles and frames are drawn that way. */
+  eight: boolean;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -257,9 +260,11 @@ export function* worldSteps(
     sea: 0,
     landScale: 1,
     seaScale: 1,
+    eight: R8.on,
   };
   yield;
   yield* bakeLevels(world);
+  if (world.eight) scaleEight(world);
   return world;
 }
 
@@ -309,6 +314,7 @@ function* bakeLevels(w: World): Generator<undefined, void> {
  * (1 meeting: a range; -1 parting: a rift); 6 the plate's own lift (raised continent over 0, sunk under).
  */
 export const OUT = new Float64Array(7);
+const finished = finishOver(sampleRaw, OUT);
 
 /** How many octaves at most (the finest near the ground is about 2^17 waves round the planet). */
 const HILL_OCTAVES = 18;
@@ -347,6 +353,11 @@ const smoothSlope = (edge0: number, edge1: number, x: number): number => {
  * height. Without `withSlope` the slope in OUT is left as it was (cheaper: the tiles work it out from their neighbours).
  */
 export function sample(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
+  return w.eight ? finished(w, x, y, z, footprint, withSlope) : sampleRaw(w, x, y, z, footprint, withSlope);
+}
+
+/** The noise ground itself, under round eight's finish (finish.ts). */
+function sampleRaw(w: World, x: number, y: number, z: number, footprint: number, withSlope = true): number {
   const raw = rawHeight(w, x, y, z, footprint, withSlope, false);
   const scale = raw >= w.sea ? w.landScale : w.seaScale;
   let lin = (raw - w.sea) * scale;
@@ -362,7 +373,7 @@ export function sample(w: World, x: number, y: number, z: number, footprint: num
     for (let o = 0; o < COAST_OCTAVES; o += 1) {
       const fade = fadeOf(f, footprint);
       if (fade <= 0) break;
-      sum += amp * fade * snoise(w.contNoise, x * f + 7.7, y * f - 4.1, z * f + 2.9, withSlope);
+      sum += amp * fade * nz(w.contNoise, x * f + 7.7, y * f - 4.1, z * f + 2.9, withSlope, 32 + o);
       if (withSlope) {
         const g = amp * fade * f * q * q;
         cx += g * GRAD[0];
@@ -416,6 +427,49 @@ const COAST_OCTAVES = 10;
 /** Land heights are bent by this power (over 1: wide lowlands by the sea, tall peaks kept); worlds with a sea only. */
 const LAND_BEND = 1.7;
 
+/**
+ * Round eight, speed T5: a second read at the SAME point with a coarser footprint (finish.ts's calm slope) uses the very
+ * same noise values, only each octave's fade differs, so the first read keeps its octaves' values and the second takes
+ * them back instead of running the noise again. REUSE[0]: 0 off, 1 keep, 2 take back; REUSE[1]: which read's values.
+ * (Same numbers: a value taken back is the one that was computed.)
+ */
+const KEPT = new Float64Array(42 * 4);
+const KEPT_AT = new Int32Array(42);
+function nz(noise: Noise, x: number, y: number, z: number, slope: boolean, slot: number): number {
+  const mode = REUSE[0];
+  NZ[0] = x;
+  NZ[1] = y;
+  NZ[2] = z;
+  if (mode === 0) {
+    snoiseCore(noise, slope);
+    return NZ[3];
+  }
+  const k = slot * 4;
+  if (mode === 2) {
+    if (KEPT_AT[slot] === REUSE[1]) {
+      GRAD[0] = KEPT[k + 1];
+      GRAD[1] = KEPT[k + 2];
+      GRAD[2] = KEPT[k + 3];
+      return KEPT[k];
+    }
+    snoiseCore(noise, slope);
+    return NZ[3];
+  }
+  snoiseCore(noise, slope);
+  const n = NZ[3];
+  KEPT[k] = n;
+  KEPT[k + 1] = GRAD[0];
+  KEPT[k + 2] = GRAD[1];
+  KEPT[k + 3] = GRAD[2];
+  KEPT_AT[slot] = slope ? REUSE[1] : 0;
+  return n;
+}
+
+/** Whether plates i and j meet (a range) and do not part (a rift). (A plain function: a closure made in every height read was most of what a bake allocated.) */
+function meetingOf(w: World, i: number, j: number): boolean {
+  return hash32(i < j ? i : j, i < j ? j : i, w.seed) / 4294967296 < w.meeting;
+}
+
 /** The gradient `rawHeight` builds (raw units per unit of space). */
 const S = new Float64Array(3);
 /** Scratch for the plates near a point: each plate's closeness, the near ones, their edge distances and its slope. */
@@ -436,11 +490,11 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   let gz = 0;
   // The warp: where the continents and ranges are sampled.
   const wf = WARP_FREQ;
-  const wx = snoise(w.warpNoise, x * wf, y * wf, z * wf, slope);
+  const wx = nz(w.warpNoise, x * wf, y * wf, z * wf, slope, 0);
   if (slope) J.set(GRAD, 0);
-  const wy = snoise(w.warpNoise, x * wf + 31.4, y * wf + 17.2, z * wf - 9.1, slope);
+  const wy = nz(w.warpNoise, x * wf + 31.4, y * wf + 17.2, z * wf - 9.1, slope, 1);
   if (slope) J.set(GRAD, 3);
-  const wz = snoise(w.warpNoise, x * wf - 22.6, y * wf + 8.3, z * wf + 41.7, slope);
+  const wz = nz(w.warpNoise, x * wf - 22.6, y * wf + 8.3, z * wf + 41.7, slope, 2);
   if (slope) J.set(GRAD, 6);
   const qx = x + w.warpAmp * wx;
   const qy = y + w.warpAmp * wy;
@@ -453,7 +507,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   for (let o = 0; o < CONT_OCTAVES; o += 1) {
     const fade = fadeOf(f, fp);
     if (fade <= 0) break;
-    const n = snoise(w.contNoise, qx * f, qy * f, qz * f, slope);
+    const n = nz(w.contNoise, qx * f, qy * f, qz * f, slope, 3 + o);
     height += amp * fade * n;
     if (slope) {
       gx += amp * fade * f * GRAD[0];
@@ -527,10 +581,8 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
       gz += dl * DE[i * 3 + 2];
     }
   }
-  const meetingOf = (i: number, j: number): boolean =>
-    hash32(i < j ? i : j, i < j ? j : i, w.seed) / 4294967296 < w.meeting;
   OUT[4] = edge;
-  OUT[5] = meetingOf(a, b) ? 1 : -1;
+  OUT[5] = meetingOf(w, a, b) ? 1 : -1;
   OUT[6] = w.lift[a];
 
   // How much range and how much rift: 1 - the product of (1 - each pair's share), so pairs add up but never past 1.
@@ -562,7 +614,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
         py = si * DE[i * 3 + 1] + sj * DE[j * 3 + 1];
         pz = si * DE[i * 3 + 2] + sj * DE[j * 3 + 2];
       }
-      if (meetingOf(pi, pj)) {
+      if (meetingOf(w, pi, pj)) {
         // Two raised plates meeting make the tallest ranges; a raised and a sunk one, coastal ranges; two sunk, island arcs.
         const both = w.lift[pi] > 0 && w.lift[pj] > 0 ? 1 : w.lift[pi] > 0 || w.lift[pj] > 0 ? 0.45 : 0.3;
         const share = pair * both;
@@ -596,7 +648,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
     for (let o = 0; o < RIDGE_OCTAVES; o += 1) {
       const fade = fadeOf(fr, fp);
       if (fade <= 0) break;
-      const n = snoise(w.ridgeNoise, qx * fr, qy * fr, qz * fr, slope);
+      const n = nz(w.ridgeNoise, qx * fr, qy * fr, qz * fr, slope, 8 + o);
       const v = 1 - Math.abs(n);
       const ridge = v * v * weight;
       height += k * ampR * fade * ridge;
@@ -655,7 +707,7 @@ function rawHeight(w: World, x: number, y: number, z: number, fp: number, slope:
   for (let o = 0; o < HILL_OCTAVES; o += 1) {
     const fade = fadeOf(f, fp);
     if (fade <= 0) break;
-    const n = snoise(w.hillNoise, x * f + 5.2, y * f - 1.3, z * f + 8.8, true);
+    const n = nz(w.hillNoise, x * f + 5.2, y * f - 1.3, z * f + 8.8, true, 14 + o);
     dx += GRAD[0];
     dy += GRAD[1];
     dz += GRAD[2];
