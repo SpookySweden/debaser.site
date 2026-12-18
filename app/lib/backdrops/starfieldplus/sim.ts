@@ -572,6 +572,8 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
   if (!state.rushing) {
     // Picked up from wherever the drift left the camera, at the drift's own speed.
     state.rushing = true;
+    // (G1: into the galaxy's ruler before the first step of it, if a system was attended.)
+    syncRuler(state);
     state.velocity = (num(values, 'drift') / 100) * 30;
     state.flyBy = -1;
     state.flyRest = FLY_REST;
@@ -1118,8 +1120,9 @@ function rulerWanted(state: StarState): number {
   const visit = state.visit;
   if (starsOf(state) === 1) return -1;
   if (visit === null) {
+    // (RUSH flies, and leans to its fly-bys, in the galaxy's numbers: an attended system waits until it is over.)
     const k = state.ruler.attend;
-    return k >= 0 && k < state.systems.length ? k : -1;
+    return k >= 0 && k < state.systems.length && !state.rushing ? k : -1;
   }
   if (visit.heart !== undefined || visit.spot !== undefined) return -1;
   return visit.system;

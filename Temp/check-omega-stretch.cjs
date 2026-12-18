@@ -38,8 +38,11 @@
 //      projected with the camera, lands on the cell the picture drew it in (half a cell; 95% of them, a hole may bend a few),
 //      in the galaxy's ruler, in another system's ruler and for the ruler's own sun, and with the gear off; and FATED's dotted
 //      rail, drawn round a held body of a system not the ruler's, is drawn there too.
+//  18. RUSH WHILE ATTENDED: a system attended in the drift, then RUSH for 2 s: the ruler is the galaxy's while it flies, the
+//      galaxy camera where an unattended twin's is (1e-6 of the way flown) and the pictures alike (25 cells); the rush over,
+//      the attended system's ruler again.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -78,6 +81,7 @@ if (PLANT) {
   else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
   else if (PLANT === 'helper') swap('  if (gearG === 1) return out;\n  shiftInFrame(', '  if (gearG !== 0) return out;\n  shiftInFrame(');
   else if (PLANT === 'rail') swapIn('cyclical/fated-hookup.ts', '    project(galaxy.camera, at.x, at.y, at.z, w, h, where);', '    project(galaxy.camera, p.x, p.y, p.z, w, h, where);');
+  else if (PLANT === 'rush') swap(' && !state.rushing ? k : -1;', ' ? k : -1;');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -561,6 +565,29 @@ const nearestSystem = (state) => {
   SR.gearStars(false);
   ok(fine(inGalaxy) && fine(inRuler) && own.drawn === 1 && own.on === 1 && fine(offR) && railOff < 1,
     `17. THE SHARED HELPER: suns on their drawn cell in the galaxy's ruler ${inGalaxy.on}/${inGalaxy.drawn}, in system ${k}'s pulled out (ruler ${ruled.ruler.of}) ${inRuler.on}/${inRuler.drawn}, its own (a visit) ${own.on}/${own.drawn}, gear off ${offR.on}/${offR.drawn}; FATED's rail round system ${j} ${railOff.toFixed(2)} cells from its sun`);
+}
+// 18. RUSH while attended.
+{
+  const a = drift(true), b = drift(true);
+  const k = nearestSystem(a);
+  ST.attendTo(a, k);
+  const attended = a.ruler.of;
+  const RV = { ...V, mode: 'rush' };
+  let rushRuler = -2;
+  for (let i = 0; i < 120; i += 1) {
+    [a, b].forEach((st) => engine.step(st, RV, env, 1 / 60));
+    if (i === 60) rushRuler = a.ruler.of;
+  }
+  const ga = ST.galaxyCameraOf(a), gb = ST.galaxyCameraOf(b);
+  const apart = Math.hypot(ga.x - gb.x, ga.y - gb.y, ga.z - gb.z);
+  const pa = new Uint32Array(W * H), pb = new Uint32Array(W * H);
+  engine.render(a, RV, pa, palette, env);
+  engine.render(b, RV, pb, palette, env);
+  const differ = changed(pa, pb);
+  for (let i = 0; i < 3; i += 1) engine.step(a, V, env, 1 / 60);
+  const after = a.ruler.of;
+  ok(attended === k && rushRuler === -1 && apart < 1e-3 && differ <= 25 && after === k,
+    `18. RUSH WHILE ATTENDED: ruler ${attended} (system ${k}), ${rushRuler} while rushing; the galaxy camera ${apart.toExponential(1)} from an unattended twin's, ${differ} cells differ; the rush over, ruler ${after}`);
 }
 SR.gearStars(false);
 
