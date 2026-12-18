@@ -18,7 +18,8 @@ import { offsetOf, SPARK_AT, sparkWeight } from './stages';
 
 /**
  * The BEACON and the MOON HALO drawn in OMEGA's sky (`sim.ts`); off, a small world is drawn as before L1 (a check's before and
- * after). The GLARE is not drawn yet: it waits on G0's rulers (`stretch.ts`), and with STARS at 1 it is never shown anyway.
+ * after). The GLARE (`glareFor`) is built (TRUE BODIES, 2026-12-18) but its call in `sim.ts` waits for G1: with STARS at 1 it is
+ * never shown anyway.
  */
 export const BEACONS = { on: true };
 
@@ -85,6 +86,55 @@ export function glareOf(radius: number, kelvin: number, fall: number): Glare {
     arm: ARM_LEAST + (ARM_MOST - ARM_LEAST) * own * (0.35 + 0.65 * near),
     light: GLARE_LIGHT_FROM + (GLARE_LIGHT_TO - GLARE_LIGHT_FROM) * near * (0.6 + 0.4 * own),
   };
+}
+
+/**
+ * The cells of a GLARE's cross (SCALE-STRETCH 17.2, drawn by TRUE BODIES): `dx`, `dy` the offset of each from the sun's own cell
+ * (never (0, 0): the sun's cell is the sun's), `w` how much of the sun's colour it shows (0 to 1). Kept by the caller, filled in
+ * place, so nothing is made a frame.
+ */
+export type GlareCells = { dx: Int32Array; dy: Int32Array; w: Float32Array };
+/** Four arms of at most `ARM_MOST` cells. */
+export const GLARE_MOST = 4 * Math.ceil(ARM_MOST);
+export const newGlareCells = (): GlareCells => ({ dx: new Int32Array(GLARE_MOST), dy: new Int32Array(GLARE_MOST), w: new Float32Array(GLARE_MOST) });
+/** The cross the sky draws (one at a time: `glareFor` fills it, the caller draws it at once). */
+export const GLARE_CELLS: GlareCells = newGlareCells();
+const ARM_WAYS: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+/**
+ * A cross of `arm` cells on each of its four arms, with `strength` (0 to 1) of the sun's colour at its brightest, written into
+ * `out`; the number of cells. An arm's last cell is lit by the part of it the arm reaches (so a growing arm brightens that cell
+ * in, never switches it on), and the light falls along the arm, strongest next to the sun's cell, a little left at the tip.
+ */
+export function glareCross(out: GlareCells, arm: number, strength: number): number {
+  let n = 0;
+  if (!(arm > 0) || !(strength > 0)) return 0;
+  const reach = Math.min(Math.ceil(arm), Math.ceil(ARM_MOST));
+  for (const [ax, ay] of ARM_WAYS) {
+    for (let s = 1; s <= reach; s += 1) {
+      const cover = Math.min(1, arm - (s - 1));
+      if (cover <= 0) break;
+      out.dx[n] = ax * s;
+      out.dy[n] = ay * s;
+      out.w[n] = strength * cover * (1 - (s - 0.5) / (arm + 0.5));
+      n += 1;
+    }
+  }
+  return n;
+}
+
+/**
+ * The GLARE of the sun of system `k` of `radius` (the Sun's) and `kelvin`, whose system is `r` cells across on the screen, drawn
+ * `stars` times smaller in its galaxy: its cross written into `out`, the number of cells. None while STARS is 1 (the ladder is
+ * today's exactly) and none while the sun is wholly a SPARK or wholly open (`sunTiers`: the cross comes in as the SPARK goes and
+ * goes as the HALO opens, so no cell switches).
+ */
+export function glareFor(r: number, k: number, stars: number, radius: number, kelvin: number, out: GlareCells): number {
+  if (stars <= 1) return 0;
+  const tiers = sunTiers(r, k, stars);
+  if (tiers.glare <= 0) return 0;
+  const g = glareOf(radius, kelvin, fallOf(r, k, stars));
+  return glareCross(out, g.arm, tiers.glare * g.light);
 }
 
 /** A world's or moon's look: one cell in its own ink (BEACON) or its drawn disc (DISC); they sum to 1. */
