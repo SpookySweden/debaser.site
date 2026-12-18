@@ -1,0 +1,209 @@
+// check-omega-stretch (SCALE-STRETCH card 5, G1 THE STAR GULF, step 1: STARS = 211 behind its switch, 2026-12-18): with the gear
+// on (`stretch.ts` gearStars(true), as the turn-on will), OMEGA's systems are drawn 211 times smaller in the same galaxy, the
+// camera working in the followed system's own numbers during a visit (`sim.ts` syncRuler, galaxyCamera):
+//   1. THE SWITCH MOVES NOTHING: the camera put from the system's ruler into the galaxy's, where it is, draws the same picture
+//      (arrived at a sun, and pulled right back): the followed sun where it was to a tenth of a cell, no more than 25 cells changed.
+//   2. LIGHT BY TRUE DISTANCE: in the system's ruler the far suns drawn are the galaxy ruler's (none lost to the stretched
+//      distance: the sky does not go out), and pulled right back they are the gear-off sky's, the same ones.
+//   3. THE SYSTEM KEEPS TODAY'S LOOK: arrived at a sun, its worlds are where and as big as with the gear off, to a tenth of a cell.
+//   4. THE PULL-BACK REACHES THE SAME GALAXY: pulled right back, the galaxy camera is as far from the sun (within 2%) as the
+//      camera is with the gear off.
+//   5. THE GULF: arrived at a sun, the other suns shown as bodies are some of those shown with the gear off (each now STARS
+//      times smaller on the screen, so one whose glow only reached in from off the screen is not).
+//   6. STARFIELDPLUS: with OMEGA off the gear changes nothing, cell for cell.
+//   7. THE HEART IS THE GALAXY'S: in HOME, a visit to the heart (by its court's first sun, from the open) flies the same way with
+//      the gear on as off (the camera in the galaxy's ruler, where it is each frame to a millionth of the way, arrived in the same frame).
+//   8. THE KEYS MEASURE THE GALAXY: in a sun's visit pulled right back, NEAREST and NEXT pick the same suns with the gear on as off.
+// Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
+// not STARS longer: 4), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const REPO = process.cwd();
+const PLANT = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : '';
+let lib = path.join(REPO, 'app', 'lib');
+if (PLANT) {
+  const copy = path.join(REPO, 'Temp', 'stretch-plant-src');
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.cpSync(path.join(REPO, 'app', 'lib'), path.join(copy, 'lib'), { recursive: true });
+  const f = path.join(copy, 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
+  let t = fs.readFileSync(f, 'utf8');
+  const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('plant anchor: ' + a); t = t.replace(a, () => b); };
+  if (PLANT === 'light') swap('    const gd = depth / gearG;', '    const gd = depth;');
+  else if (PLANT === 'zoom') swap('((state.rushing ? PULL_FAR_RUSH : farthest) * g) /', '((state.rushing ? PULL_FAR_RUSH : farthest) * 1) /');
+  else if (PLANT === 'flight') swap(' / (same ? 1 : state.ruler.g);', ';');
+  else if (PLANT === 'frame') swap(': rulerSun >= 0 ? { ...rulerAt(state, rulerSun) } : { x: gcam.x, y: gcam.y, z: gcam.z };', ': rulerSun >= 0 ? { ...rulerAt(state, rulerSun) } : null;');
+  else if (PLANT === 'heart') swap('  syncRuler(state, undefined, -1);\n  const visit = state.visit as Visit;', '  const visit = state.visit as Visit;');
+  else if (PLANT === 'keys') swap('  if (state.ruler.of >= 0) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;', '  if (false) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;');
+  else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
+  else throw new Error('no plant ' + PLANT);
+  fs.writeFileSync(f, t);
+  lib = path.join(copy, 'lib');
+}
+const OUT_DIR = path.join(REPO, 'Temp', PLANT ? 'stretch-plant-out' : 'stretch-out');
+fs.rmSync(OUT_DIR, { recursive: true, force: true });
+execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'),
+  ...['starfieldplus/sim.ts', 'starfieldplus/def.ts', 'knobs.ts', 'engine.ts', 'cyclical/structure.ts', 'cyclical/places.ts'].map((f) => path.join(lib, 'backdrops', f)),
+  '--outDir', OUT_DIR, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strict', '--jsx', 'react-jsx'], { stdio: 'inherit' });
+const at = (f) => require(path.join(OUT_DIR, 'backdrops', f));
+const ST = at('starfieldplus/sim.js');
+const SR = at('starfieldplus/stretch.js');
+const D = at('starfieldplus/def.js');
+const K = at('knobs.js');
+const E = at('engine.js');
+const SC = at('cyclical/structure.js');
+const P = at('cyclical/places.js');
+
+const [W, H] = [480, 270];
+const V = K.parseValues(D.STARFIELD_PLUS_DEF, {});
+const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
+const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+const engine = ST.starfieldplusEngine;
+const fails = [];
+const ok = (yes, what) => {
+  if (!yes) fails.push(what);
+  console.log(`  ${yes ? 'ok  ' : 'FAIL'} ${what}`);
+};
+
+// A visit to the first sun with three worlds, arrived (`out`: then pulled right back), with the gear as given.
+const visit = (gear, omega, kind) => {
+  SR.gearStars(gear);
+  const state = ST.newStars(W, H, { atlas: null, features: { omega, terrain: false, skySound: false } });
+  let k = 0;
+  while (k < state.systems.length && state.systems[k].planets.length < 3) k += 1;
+  ST.goTo(state, k, V);
+  for (let n = 0; n < 1500 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
+  for (let n = 0; n < 60; n += 1) engine.step(state, V, env, 1 / 60);
+  if (kind === 'out') {
+    const z = ST.zoomMost(state, state.visit, V);
+    Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
+    for (let n = 0; n < 240; n += 1) engine.step(state, V, env, 1 / 60);
+  }
+  return { state, k };
+};
+const draw = (state, k) => {
+  const pixels = new Uint32Array(W * H);
+  engine.render(state, V, pixels, palette, env);
+  const picks = Array.from({ length: state.systems[k].planets.length }, (_, p) => [state.pickX[p], state.pickY[p], state.pickR[p]]);
+  return { pixels, far: ST.farStarsDrawn().map(([fk, x, y]) => [fk, x, y]), sun: [state.lastX[k], state.lastY[k]], picks };
+};
+const changed = (a, b) => {
+  let n = 0;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1;
+  return n;
+};
+const sunAt = (state, k) => {
+  const sys = state.systems[k];
+  return [sys.x + state.sb.off[k * 3] + state.visit.ox, sys.y + state.sb.off[k * 3 + 1] + state.visit.oy, sys.z + state.sb.off[k * 3 + 2] + state.visit.oz];
+};
+const off = (state, k) => {
+  const [x, y, z] = sunAt(state, k);
+  return Math.hypot(state.camera.x - x, state.camera.y - y, state.camera.z - z);
+};
+const G = SR.STARS_TRUE;
+
+// 1 + 2. The switch: the same moment drawn from the system's ruler and from the galaxy's.
+for (const kind of ['sun', 'out']) {
+  const { state, k } = visit(true, true, kind);
+  const inSystem = draw(state, k);
+  const rulerWas = state.ruler.of;
+  ST.syncRuler(state, undefined, -1);
+  const inGalaxy = draw(state, k);
+  // (Both not drawn as a body, pulled right back: nothing moved.)
+  const bothOff = Number.isNaN(inSystem.sun[0]) && Number.isNaN(inGalaxy.sun[0]);
+  const moved = bothOff ? 0 : Math.hypot(inSystem.sun[0] - inGalaxy.sun[0], inSystem.sun[1] - inGalaxy.sun[1]);
+  const cells = changed(inSystem.pixels, inGalaxy.pixels);
+  ok(rulerWas === k && state.ruler.of === -1 && moved < 0.1 && cells <= 25, `1. THE SWITCH (${kind}): ruler ${rulerWas} to ${state.ruler.of}, the sun moved ${moved.toFixed(4)} cells, ${cells} cells differ of ${W * H}`);
+  const farSys = new Set(inSystem.far.map(([fk]) => fk)), farGal = new Set(inGalaxy.far.map(([fk]) => fk));
+  const lost = [...farGal].filter((fk) => !farSys.has(fk)).length;
+  ok((kind === 'sun' || farGal.size >= 10) && lost === 0, `2. LIGHT BY TRUE DISTANCE (${kind}): far suns ${farSys.size} in the system's ruler, ${farGal.size} in the galaxy's, ${lost} lost`);
+}
+
+// 3 + 5. Arrived at a sun: its worlds as with the gear off; the other suns far.
+{
+  const on = visit(true, true, 'sun');
+  const a = draw(on.state, on.k);
+  const offGear = visit(false, true, 'sun');
+  const b = draw(offGear.state, offGear.k);
+  let most = 0;
+  for (let p = 0; p < a.picks.length; p += 1) {
+    const [x1, y1, r1] = a.picks[p], [x2, y2, r2] = b.picks[p];
+    if (Number.isNaN(x1) !== Number.isNaN(x2)) most = Infinity;
+    else if (!Number.isNaN(x1)) most = Math.max(most, Math.hypot(x1 - x2, y1 - y2), Math.abs(r1 - r2));
+  }
+  const sunMoved = Math.hypot(a.sun[0] - b.sun[0], a.sun[1] - b.sun[1]);
+  ok(most < 0.1 && sunMoved < 0.1, `3. THE SYSTEM KEEPS TODAY'S LOOK: its worlds off by ${most.toFixed(4)} cells at most, its sun ${sunMoved.toFixed(4)}`);
+  // (Near enough to be a body: with the gear on none but the visited sun is; off, at least one other is.)
+  const shown = (st, kk) => Array.from(st.lastX).flatMap((x, n) => (n !== kk && !Number.isNaN(x) ? [n] : []));
+  const bodiesOn = shown(on.state, on.k), bodiesOff = new Set(shown(offGear.state, offGear.k));
+  const extra = bodiesOn.filter((n) => !bodiesOff.has(n)).length;
+  ok(bodiesOn.length >= 1 && extra === 0, `5. THE GULF: other suns shown as bodies ${bodiesOn.length} (gear off: ${bodiesOff.size}), ${extra} not shown with the gear off`);
+}
+
+// 4. Pulled right back: the galaxy camera as far from the sun as the camera with the gear off.
+{
+  const on = visit(true, true, 'out');
+  const offGear = visit(false, true, 'out');
+  const galaxyOff = off(on.state, on.k) / G, plainOff = off(offGear.state, offGear.k);
+  const farOn = new Set(draw(on.state, on.k).far.map(([fk]) => fk)), farOff = new Set(draw(offGear.state, offGear.k).far.map(([fk]) => fk));
+  const odd = [...farOn].filter((fk) => !farOff.has(fk)).length + [...farOff].filter((fk) => !farOn.has(fk)).length;
+  ok(farOff.size >= 10 && odd === 0, `2. LIGHT BY TRUE DISTANCE (out): far suns ${farOn.size} with the gear on, ${farOff.size} off, ${odd} in one and not the other`);
+  ok(Math.abs(galaxyOff / plainOff - 1) < 0.02, `4. THE PULL-BACK: the galaxy camera ${galaxyOff.toFixed(2)} from the sun, the gear off ${plainOff.toFixed(2)}`);
+}
+
+// 6. STARFIELDPLUS: OMEGA off, the gear on and off draw the same.
+for (const kind of ['sun', 'out']) {
+  const a = visit(true, false, kind), b = visit(false, false, kind);
+  const cells = changed(draw(a.state, a.k).pixels, draw(b.state, b.k).pixels);
+  ok(cells === 0 && a.state.ruler.of === -1, `6. STARFIELDPLUS (${kind}): ${cells} cells differ with the gear on, the ruler ${a.state.ruler.of}`);
+}
+// 7. The heart's flight.
+{
+  const fly = (gear) => {
+    SR.gearStars(gear);
+    const home = SC.homeBuilt(P.HOME_HEART);
+    const state = ST.newStars(W, H, { systems: home.systems, holes: home.holes, span: home.span, portrait: home.portrait, atlas: null, features: { omega: true, terrain: false, skySound: false } });
+    if (!state.holes.some((hole) => hole.giant === true)) return null;
+    for (let n = 0; n < 30; n += 1) engine.step(state, V, env, 1 / 60);
+    ST.goToHeart(state, home.structure.court[0], V);
+    const path = [];
+    for (let n = 0; n < 1500 && state.visit.arrive < 1; n += 1) {
+      engine.step(state, V, env, 1 / 60);
+      path.push([state.camera.x, state.camera.y, state.camera.z, state.ruler.of]);
+    }
+    return path;
+  };
+  const off = fly(false), on = fly(true);
+  if (off === null) ok(false, "7. THE HEART: this galaxy has a heart to visit");
+  else {
+    let most = 0, ruler = -1;
+    const span = Math.max(1, ...off.map(([x, y, z]) => Math.hypot(x - off[0][0], y - off[0][1], z - off[0][2])));
+    for (let n = 0; n < Math.min(on.length, off.length); n += 1) {
+      most = Math.max(most, Math.hypot(on[n][0] - off[n][0], on[n][1] - off[n][1], on[n][2] - off[n][2]) / span);
+      ruler = Math.max(ruler, on[n][3]);
+    }
+    ok(on.length === off.length && most < 1e-6 && ruler === -1, `7. THE HEART: arrived in ${on.length} frames (gear off ${off.length}), the camera off by ${most.toExponential(1)} of the way at most, ruler ${ruler}`);
+  }
+}
+// 8. The keys.
+{
+  const picks = (gear) => {
+    const got = [];
+    for (const key of ['nearest', 'next']) {
+      const copy = visit(gear, true, 'out').state;
+      ST.actOn(copy, key, V, env);
+      got.push(copy.visit?.system ?? -1);
+    }
+    return got;
+  };
+  const off = picks(false), on = picks(true);
+  ok(off.every((k) => k >= 0) && on.join() === off.join(), `8. THE KEYS: NEAREST and NEXT pick ${on.join(', ')} with the gear on, ${off.join(', ')} off`);
+}
+SR.gearStars(false);
+
+assert.equal(fails.length, 0, `${fails.length} failed: ${fails.join(' | ')}`);
+console.log('check-omega-stretch: STARS 211 on: the ruler switch moves nothing, light by true distance, the system as today, the pull-back reaches the galaxy, STARFIELDPLUS untouched');
