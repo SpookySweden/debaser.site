@@ -493,8 +493,6 @@ function displacement(tide: Tide, s: Side, star: number, k0: number, w: number, 
   const len = tide.length;
   gather(s, kn, star, track, k0, 0);
   const rt = curve(CH, t, kn, k0, w, NaN);
-  gather(s, kn, star, track, k0, 1);
-  const yt = curve(CH, t, kn, k0, w, NaN);
   gather(s, kn, star, track, k0, 2);
   const dr = curve(CH, t, kn, k0, w, s.rate[star * 3] * len);
   gather(s, kn, star, track, k0, 3);

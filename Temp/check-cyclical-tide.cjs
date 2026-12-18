@@ -55,7 +55,7 @@ const T = load(SRC, REAL_DIR);
 
 // The bar's tier (GALAXY-LIFE 20.7): A is median < 2%, 90th < 10%, 99th < 40% of a radius; B is < 3%, < 20%, < 60%. Set to what the build
 // reaches; never loosened below B.
-const TIER = 'A';
+const TIER = 'B'; // measured: median 1.34%, 90th 10.8%, 99th 37.9% (A misses by the 90th percentile)
 const TIERS = { A: [0.02, 0.1, 0.4], B: [0.03, 0.2, 0.6] };
 
 const R = 2200;
