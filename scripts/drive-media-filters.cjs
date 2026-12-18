@@ -545,7 +545,12 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await page.evaluate(() => document.querySelector('a[href="/media"]')?.click());
       await page.waitForURL(/\/media/, { timeout: 30000 }).catch(() => {});
       await page.waitForSelector('[data-origin-list="browsing"] [data-browsed-card]', { timeout: 30000 }).catch(() => {});
-      await page.waitForTimeout(2500);
+      const trail = [];
+      for (const ms of [300, 700, 1500, 2500]) {
+        await page.waitForTimeout(ms);
+        trail.push(await paneTop());
+      }
+      console.log(`  -- after the return: ${page.url()} cards ${await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)} scroll over time ${trail.join(' ')}`);
       const now = await paneTop();
       check(count >= 12 && was > 200, `the browsing list is long enough to scroll (${count} cards, scrolled to ${was})`);
       check(Math.abs(now - was) <= 12, `coming back puts the scroll place back (was ${was}, now ${now})`);
