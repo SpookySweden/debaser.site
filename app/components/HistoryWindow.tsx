@@ -530,7 +530,7 @@ function VisitRow({ visit, open, onToggle, onSaid }: { visit: Visit; open: boole
     if (!(await removeVisit(visit.id))) setFault('COULD NOT TAKE IT OUT.');
   };
   return (
-    <li className="rule-pixel py-1" data-history-line={`v:${visit.id}`} data-history-source={visit.source}>
+    <li className="rule-pixel py-1" data-history-line={`v:${visit.id}`} data-history-from={visit.source}>
       <div className="flex items-center gap-1">
         <button type="button" onClick={onToggle} aria-expanded={open} {...explain(open ? 'Folds this line shut again.' : 'Folds this line open: where it came from, and keys for its site.', 'To forget the site or stop it steering suggestions.')} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 text-left hover:bg-chrome-dark">
           <span className="w-12 shrink-0 font-mono text-label text-ink">{time}</span>
