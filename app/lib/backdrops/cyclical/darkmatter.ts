@@ -1620,14 +1620,54 @@ export function openingHead(flight: number, lead: number): number {
   const r = 1 - m;
   return 1 - r * r * r;
 }
-/** The pale flash of the floor (0.25 at the burst, 0.12 as the flight ends, then dying away over the infant minute): it never steps. */
-export function openingFlash(flight: number, infant: number): number {
-  return flight < 1 ? 0.12 + 0.13 * (1 - ease(flight)) : 0.12 * (1 - ease(infant)) ** 3;
+/**
+ * The pale flash of the floor: 0.25 at the burst, easing away (today's own smooth curve, so the backdrop darkens on today's clock
+ * whatever the knots do) and gone, exactly 0, at `OPENING_FLASH_END` of the flight (1: the flight's end, 14.4 s); never a floor left
+ * over, never a step. Nothing of it is left once the flight is over, so the infant minute and everything after it are today's, to the pixel.
+ */
+export const OPENING_FLASH_END = 1;
+export function openingFlash(flight: number): number {
+  return 0.25 * (1 - ease(clamp01(flight / OPENING_FLASH_END)));
 }
-/** How wide (6 to 13 squares) a pulsing area has swelled over the infant minute: fast at first, slowing into its size, never back. */
+/** How wide (6 to 13 squares) a pulsing area has swelled over the infant minute: today's own clock (the stages after the flight keep it). */
 export function openingSwell(infant: number): number {
-  const r = 1 - clamp01(infant);
-  return 6 + 7 * (1 - r * r * r);
+  return 6 + 7 * ease(infant);
+}
+/**
+ * How much of its own pulsing area's light a knot has when it is `head` of the way to its place: none until 0.8, then growing, a
+ * smooth S, to all of it as it arrives (so the flight's last frame is the infant minute's first, with no pop of light at the hand-over).
+ */
+export function openingGlow(head: number): number {
+  const g = clamp01((head - 0.8) / 0.2);
+  return g * g * (3 - 2 * g);
+}
+/** How much of the new universe's first faint matter is shown at `flight`: none until 0.6, then coming in over the rest (a smooth S) to all of it as the flight ends. */
+export function openingMatter(flight: number): number {
+  const g = clamp01((flight - 0.6) / 0.4);
+  return g * g * (3 - 2 * g);
+}
+/**
+ * A knot whose place is off the picture leaves it cleanly: within `OPENING_EDGE` cells of the frame's edge it dwindles to nothing
+ * (1 well inside, 0 at the edge itself), never sliced off at full size. `dist`: its cells from the nearest edge.
+ */
+export const OPENING_EDGE = 12;
+export function openingEdge(dist: number): number {
+  const g = clamp01(dist / OPENING_EDGE);
+  return g * g * (3 - 2 * g);
+}
+/** Where a knot is on the picture when it is `u` of the way along its turning path (0 the middle, 1 its place), its place `dx`, `dy` from the middle (`mx`, `my`). */
+export function openingKnot(dx: number, dy: number, mx: number, my: number, u: number): [number, number] {
+  const q = 1 - u;
+  const fall = FALL[(q * STEPS) | 0];
+  const turn = q * 1.5 * Math.log(1 + mx / (Math.sqrt(dx * dx + dy * dy) * fall + 24));
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return [mx + (dx * c - dy * s) * fall, my + (dx * s + dy * c) * fall];
+}
+/** How much of itself a knot shows: 1 for one whose place is on the picture, and for one whose place is off it, dwindling to 0 at the edge ('openingEdge' of its head's cells from the edge). */
+export function openingFade(px: number, py: number, w: number, h: number, head: number): number {
+  if (px >= 0 && py >= 0 && px < w && py < h) return 1;
+  const [hx, hy] = openingKnot(px - w / 2, py - h / 2, w / 2, h / 2, head);
+  return openingEdge(Math.min(hx, hy, w - 1 - hx, h - 1 - hy));
 }
 function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, cycle: Cycle & HolePlaces, rails: RailState, palette: Palette, ground: number, rest: number, clock: number, calm: boolean): void {
   const f = rails.f;
@@ -1641,7 +1681,7 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const deep = dye(palette, 'royal-blue');
   // The floor flashes pale at the burst, cools to a deep blue, to the ground through the infant minute, to what lies behind as it thins.
   const dusk = mix(ground, deep, 0.35);
-  const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, calm ? 0 : openingFlash(flight, infant)); // calm: no pale wash (as before the bounce)
+  const floor = mix(flight < 1 ? dusk : mix(mix(dusk, ground, ease(infant)), rest, ease(thin)), white, openingFlash(flight)); // calm: flight 1, so no wash
   // Each place's inks: none, then its four, the palest its heart.
   const ramp = new Uint32Array(places.length * 5);
   for (let k = 0; k < places.length; k += 1) {
@@ -1668,25 +1708,142 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
   const beat = Math.sin(flow * 5);
   const [mx, my] = [w / 2, h / 2];
 
+  // The pulsing areas (the infant minute's picture); `glows` (per place, 0 to 1) only while the flight's last knots arrive: a preview of its first frame, no state kept.
+  const areas = (glows: Float32Array | null): void => {
+    // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
+    // squares), its heart the palest ink while it lasts; the heat going as it pours.
+    const reach = 512;
+    const spread = openingSwell(infant);
+    const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
+    const heart = (1 + 0.25 * beat) * (1 - ease(t / 0.6)) * (1 - thin);
+    const lit = new Float32Array(reach);
+    const lift = new Float32Array(reach);
+    const rims = new Float32Array(reach);
+    const power = ease(t / 0.3) * (1 - 0.25 * thin);
+    for (let d = 0; d < reach; d += 1) {
+      lit[d] = heat * Math.exp(-d / spread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
+      const wave = Math.sin(d * 0.085 - flow);
+      lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - thin));
+      rims[d] = Math.exp(-d / 12) * (1 - ease(t / 0.9));
+    }
+    // The bloom's own light: it keeps its colour, widening, while the pour would be pouring, and thins with it (the strip, 2026-12-12:
+    // on the pour's falling heat a page scrubbed to 02:30 showed the bloom all but gone).
+    const bloomSpread = spread + 9 * ease(t);
+    const bloomLit = new Float32Array(reach);
+    for (let d = 0; d < reach; d += 1) bloomLit[d] = (1.35 - 0.35 * ease(t)) * (1 - ease(thin)) * Math.exp(-d / bloomSpread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
+    const over = new Uint32Array(ramp.length);
+    for (let k = 0; k < ramp.length; k += 1) over[k] = k % 5 === 0 ? 0 : k % 5 < 3 ? mix(ramp[k], white, 0.35 * (1 - thin)) : ramp[k];
+
+    // Not made yet (a page opened in the middle of it, or WATCH THE CYCLE from the bounce): the bloom; once made, the bloom gives
+    // way to it over `OPENING.handover` frames, scattered cell by cell (never the whole picture in one frame).
+    let hand = HANDOVER.get(cycle);
+    if (hand === undefined && glows === null) HANDOVER.set(cycle, (hand = { bloomed: false, since: -1 }));
+    if (pour === null || pour.places.length === 0) {
+      if (glows !== null) {
+        // The flight's preview, the pour not made: each place's plain bloom at its own glow (nothing of the hand-over touched).
+        for (let k = 0; k < places.length; k += 1) {
+          if (glows[k] <= 0) continue;
+          const scaled = bloomLit.map((v) => v * glows[k]);
+          drawBloom(pixels, w, h, view, [places[k]], ramp.subarray(k * 5, k * 5 + 5), scaled, bloomSpread, floor);
+        }
+        return;
+      }
+      if (hand !== undefined) hand.bloomed = true;
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+      return;
+    }
+    if (hand !== undefined && hand.bloomed && hand.since < OPENING.handover) hand.since += 1;
+    const arrive = glows !== null || hand === undefined || hand.since < 0 ? 1 : clamp01(hand.since / OPENING.handover);
+    if (arrive < 1) {
+      if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
+      handBefore.set(pixels);
+      drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
+      handBloom.set(pixels);
+      pixels.set(handBefore);
+    }
+
+    if (acrossAt.length !== w) acrossAt = new Int32Array(w);
+    for (let x = 0; x < w; x += 1) acrossAt[x] = Math.floor(fold((view.cx + (x + 0.5 - w / 2) / view.s) / W, 1) * PW) % PW;
+    // SEAMS.blur (for Luke to choose, off as it was): the borders between places scattered over about three cells either side.
+    const blurred = SEAMS.blur;
+    const jitter = Math.max(0.5, PW / (view.s * W));
+    const front = 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
+    for (let y = 0; y < h; y += 1) {
+      const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;
+      const row = across * PW;
+      for (let x = 0; x < w; x += 1) {
+        const c = y * w + x;
+        let g = row + acrossAt[x];
+        if (blurred && pour.blend[g] > 0) {
+          // Near a border between two places, looked up a few cells off, by this cell's own luck: a scatter, not a line.
+          const own = luckOf[c];
+          const gx = Math.round(acrossAt[x] + (((own >>> 8) & 7) - 3.5) * jitter);
+          const gy = Math.round(across + (((own >>> 12) & 7) - 3.5) * jitter);
+          g = (((gy % PH) + PH) % PH) * PW + (((gx % PW) + PW) % PW);
+        }
+        const far = pour.far[g];
+        const had = pixels[c];
+        const luck = luckOf[c];
+        // The flight's preview: a square is shown only once its place's glow has come up to its own luck.
+        if (glows !== null && ((luck >>> 4) & 4095) / 4096 >= glows[pour.owner[g]]) continue;
+        const level = pour.level[g];
+        // Thinning: the voids first, then along the threads, the knots last, each point in its own time. Nothing winds back.
+        if (thin > 0 && 0.5 * ((luck & 4095) / 4096) + 0.5 * level < thin * 1.02) {
+          if (had === 0) pixels[c] = floor;
+          continue;
+        }
+        const d = far < reach ? far | 0 : reach - 1;
+        const age = t <= 0 ? -1 : front - far;
+        let v = lit[d];
+        if (age >= 0) {
+          const rim = age < reach ? rims[age | 0] : 0;
+          const edge = age < 16 ? age / 16 : 1;
+          v += edge * (level * lift[d] + rim * (0.16 + 0.5 * level));
+        }
+        const n = v * 4 + ditherOf[c];
+        const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
+        if (step === 0) {
+          if (had === 0) pixels[c] = floor;
+          continue;
+        }
+        const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
+        pixels[c] = had !== 0 ? over[whose * 5 + step] : ramp[whose * 5 + step];
+      }
+    }
+    if (arrive < 1) for (let c = 0; c < pixels.length; c += 1) if (((luckOf[c] >>> 4) & 4095) / 4096 >= arrive) pixels[c] = handBloom[c];
+  };
+
   if (flight < 1) {
     // THE BOUNCE: out of the point, along the turning paths the pinch went in by, run backwards; each a knot of its own colours.
-    for (let i = 0; i < pixels.length; i += 1) pixels[i] = floor;
+    // The new universe's first faint matter, which the infant minute's first frame has all over the floor, comes in speck by speck over the
+    // flight's last part (openingMatter) instead of all at once as the flight ends; nothing of it earlier.
+    const mf = openingMatter(flight);
+    for (let i = 0; i < pixels.length; i += 1) if (mf <= 0 || pixels[i] === 0 || ((luckOf[i] >>> 20) & 4095) / 4096 >= mf) pixels[i] = 0;
+    const heads = new Float32Array(places.length);
+    const shown = places.map((p) => screenOf(p.x, p.y, view, w, h));
     for (let k = 0; k < places.length; k += 1) {
-      const [px, py] = screenOf(places[k].x, places[k].y, view, w, h);
+      const [dx, dy] = [shown[k][0] - mx, shown[k][1] - my];
+      heads[k] = openingHead(flight, Math.min(1, Math.hypot(dx, dy) / mx));
+    }
+    // The light of each pulsing area comes up as its knot arrives (the last flight frame is the infant minute's first, with no pop):
+    // the infant minute's own picture, drawn in preview, each square of it shown by its place's glow.
+    const glows = heads.map(openingGlow);
+    if (glows.some((g) => g > 0)) areas(glows);
+    for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = floor;
+    for (let k = 0; k < places.length; k += 1) {
+      const [px, py] = shown[k];
       const [dx, dy] = [px - mx, py - my];
       // The near ones lead and the far ones follow; each leaves fast and slows into its place from one side only, its streak
       // long while it is fast and short as it slows.
-      const head = openingHead(flight, Math.min(1, Math.hypot(dx, dy) / mx));
+      const head = heads[k];
       const gap = 0.03 + 0.07 * (1 - head) ** 2;
+      // A knot whose place is off the picture dwindles to nothing as it nears the edge (its whole streak with it), not sliced off at full size.
+      const fade = openingFade(px, py, w, h, head);
+      if (fade <= 0) continue;
       for (let tail = 3; tail >= 0; tail -= 1) {
         const u = clamp01(head - tail * gap);
-        const q = 1 - u;
-        const fall = FALL[(q * STEPS) | 0];
-        const turn = q * 1.5 * Math.log(1 + mx / (Math.sqrt(dx * dx + dy * dy) * fall + 24));
-        const [c, s] = [Math.cos(turn), Math.sin(turn)];
-        const x = mx + (dx * c - dy * s) * fall;
-        const y = my + (dx * s + dy * c) * fall;
-        const size = tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat);
+        const [x, y] = openingKnot(dx, dy, mx, my, u);
+        const size = fade * (tail > 0 ? 0.8 : (1.2 + 1.6 * u) * (1 + 0.2 * beat));
         for (let cy = Math.floor(y - size); cy <= y + size; cy += 1) {
           for (let cx = Math.floor(x - size); cx <= x + size; cx += 1) {
             if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
@@ -1699,95 +1856,4 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
     }
     return;
   }
-
-  // Each area: the light round its heart, rings running outward on the beat, swelling as the infant minute goes (6 to 13
-  // squares), its heart the palest ink while it lasts; the heat going as it pours.
-  const reach = 512;
-  const spread = openingSwell(infant);
-  const heat = 1.05 * (1 - ease(t / 0.55)) + 0.3 * (1 - thin);
-  const heart = (1 + 0.25 * beat) * (1 - ease(t / 0.6)) * (1 - thin);
-  const lit = new Float32Array(reach);
-  const lift = new Float32Array(reach);
-  const rims = new Float32Array(reach);
-  const power = ease(t / 0.3) * (1 - 0.25 * thin);
-  for (let d = 0; d < reach; d += 1) {
-    lit[d] = heat * Math.exp(-d / spread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
-    const wave = Math.sin(d * 0.085 - flow);
-    lift[d] = power * (1.02 + 0.16 * (wave > 0.4 ? wave - 0.4 : 0) * (1 - thin));
-    rims[d] = Math.exp(-d / 12) * (1 - ease(t / 0.9));
-  }
-  // The bloom's own light: it keeps its colour, widening, while the pour would be pouring, and thins with it (the strip, 2026-12-12:
-  // on the pour's falling heat a page scrubbed to 02:30 showed the bloom all but gone).
-  const bloomSpread = spread + 9 * ease(t);
-  const bloomLit = new Float32Array(reach);
-  for (let d = 0; d < reach; d += 1) bloomLit[d] = (1.35 - 0.35 * ease(t)) * (1 - ease(thin)) * Math.exp(-d / bloomSpread) * (1 + 0.35 * Math.sin(d * 0.6 - flow * 5) * Math.exp(-d / 30)) + (d < 5 ? 1.1 * heart : 0);
-  const over = new Uint32Array(ramp.length);
-  for (let k = 0; k < ramp.length; k += 1) over[k] = k % 5 === 0 ? 0 : k % 5 < 3 ? mix(ramp[k], white, 0.35 * (1 - thin)) : ramp[k];
-
-  // Not made yet (a page opened in the middle of it, or WATCH THE CYCLE from the bounce): the bloom; once made, the bloom gives
-  // way to it over `OPENING.handover` frames, scattered cell by cell (never the whole picture in one frame).
-  let hand = HANDOVER.get(cycle);
-  if (hand === undefined) HANDOVER.set(cycle, (hand = { bloomed: false, since: -1 }));
-  if (pour === null || pour.places.length === 0) {
-    hand.bloomed = true;
-    drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
-    return;
-  }
-  if (hand.bloomed && hand.since < OPENING.handover) hand.since += 1;
-  const arrive = hand.since < 0 ? 1 : clamp01(hand.since / OPENING.handover);
-  if (arrive < 1) {
-    if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
-    handBefore.set(pixels);
-    drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
-    handBloom.set(pixels);
-    pixels.set(handBefore);
-  }
-
-  if (acrossAt.length !== w) acrossAt = new Int32Array(w);
-  for (let x = 0; x < w; x += 1) acrossAt[x] = Math.floor(fold((view.cx + (x + 0.5 - w / 2) / view.s) / W, 1) * PW) % PW;
-  // SEAMS.blur (for Luke to choose, off as it was): the borders between places scattered over about three cells either side.
-  const blurred = SEAMS.blur;
-  const jitter = Math.max(0.5, PW / (view.s * W));
-  const front = 210 * (1 - (1 - clamp01(t / 0.62)) ** 2.4) * clamp01(t * 60);
-  for (let y = 0; y < h; y += 1) {
-    const across = Math.floor(fold((view.cy + (y + 0.5 - h / 2) / view.s) / H, 1) * PH) % PH;
-    const row = across * PW;
-    for (let x = 0; x < w; x += 1) {
-      const c = y * w + x;
-      let g = row + acrossAt[x];
-      if (blurred && pour.blend[g] > 0) {
-        // Near a border between two places, looked up a few cells off, by this cell's own luck: a scatter, not a line.
-        const own = luckOf[c];
-        const gx = Math.round(acrossAt[x] + (((own >>> 8) & 7) - 3.5) * jitter);
-        const gy = Math.round(across + (((own >>> 12) & 7) - 3.5) * jitter);
-        g = (((gy % PH) + PH) % PH) * PW + (((gx % PW) + PW) % PW);
-      }
-      const far = pour.far[g];
-      const had = pixels[c];
-      const luck = luckOf[c];
-      const level = pour.level[g];
-      // Thinning: the voids first, then along the threads, the knots last, each point in its own time. Nothing winds back.
-      if (thin > 0 && 0.5 * ((luck & 4095) / 4096) + 0.5 * level < thin * 1.02) {
-        if (had === 0) pixels[c] = floor;
-        continue;
-      }
-      const d = far < reach ? far | 0 : reach - 1;
-      const age = t <= 0 ? -1 : front - far;
-      let v = lit[d];
-      if (age >= 0) {
-        const rim = age < reach ? rims[age | 0] : 0;
-        const edge = age < 16 ? age / 16 : 1;
-        v += edge * (level * lift[d] + rim * (0.16 + 0.5 * level));
-      }
-      const n = v * 4 + ditherOf[c];
-      const step = n < 1 ? 0 : n > 4 ? 4 : n | 0;
-      if (step === 0) {
-        if (had === 0) pixels[c] = floor;
-        continue;
-      }
-      const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
-      pixels[c] = had !== 0 ? over[whose * 5 + step] : ramp[whose * 5 + step];
-    }
-  }
-  if (arrive < 1) for (let c = 0; c < pixels.length; c += 1) if (((luckOf[c] >>> 4) & 4095) / 4096 >= arrive) pixels[c] = handBloom[c];
-}
+  areas(null);}
