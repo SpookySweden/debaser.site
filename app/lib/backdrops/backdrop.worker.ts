@@ -53,7 +53,7 @@ export type FromBackdropThread =
   | { type: 'probed'; id: number; text: string | null };
 
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
-if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot');
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
 
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
