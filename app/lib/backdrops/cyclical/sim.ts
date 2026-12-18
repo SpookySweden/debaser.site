@@ -9,6 +9,8 @@ import { HOME_HEART, KIND_IDS, PLACE_IDS, SUNS_PER_MASS as SEAT_SUNS_PER_MASS, h
 import { galaxySeed, HOME_SEED, isHomePatch, patchOf, patchSeed } from './galaxies';
 import { secondLine, skeletonFor } from './words';
 import { visitedSeeds } from './map-marks';
+import { bendWebToHoles, type UniverseFrame } from './web-bend';
+import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
@@ -1896,6 +1898,9 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     }
   }
   if (DARK.look === 'goo') pixels.set(state.gooLayer);
+  // UV3b: the web's threads bend toward a hole that is taking something (web-bend.ts), on the goo alone, before anything else is laid.
+  const unvFrame: UniverseFrame = { cycle, rails, s, ox, oy, ws, hs, free, discOf, copiesOf };
+  if (DARK.look === 'goo') bendWebToHoles(pixels, w, h, unvFrame);
 
   // OMEGA GRAND part 4: the far galaxies behind the web and each galaxy's companions (`deepfield.ts`), under the galaxies.
   if (view.z > DEEP.from) {
@@ -1951,6 +1956,8 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
+  // GL10: a galaxy in its last three minutes is a dotted stream of its own colour winding into its hole (stream-look.ts), under the holes' light.
+  if (DARK.look === 'goo') drawStreams(pixels, w, h, unvFrame, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1], pixel(255, 250, 235), (i) => i === homeDotOf(cycle));
   // Never from POINT B on: the universe holds truly still there (B3, B7).
   const lit = rails.f < STILL_FROM ? pulse * PULSE : 0;
   const bright = dye(palette, PULSE_DYE);
