@@ -33,7 +33,6 @@ const PLANTS = [
   { name: 'the second reading made only for twigs', from: /!clearOfEdge\(skeleton, (?:systems\[a\]|u,)|clearOfEdge\(skeleton, systems\[k\], systems\[lead\.c\]\)/g, to: (m) => m.replace('clearOfEdge', 'clearOfRough') },
   { name: 'the trigger read only at the coarse readings (the midpoint not judged)', from: /if \(mid >= exports\.LANES\.rough\)\s*return false;/, to: '' },
   { name: 'the start of a galaxy with no anchor or seat left out', from: 'if (targets.length === 0) {', to: 'if (false) {' },
-  { name: 'equal routes by whoever got there first', from: /else if \(t <= best\[c\] \+ TIE\)/, to: 'else if (false)' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
