@@ -17,6 +17,8 @@ import { hash, type Cycle, type RailState } from './rails';
  * PORTABLE: pure, no clock, no browser, no `Math.random`; only writes the pixels it is given (and its own scratch copy of them).
  */
 
+/** The switch (the strips draw each moment with and without it; off, nothing here draws). */
+export const BEND = { on: true };
 /** How far out the pull reaches, in discs (of the hole's disc), at most half the screen's height. */
 export const REACH = 7;
 export const REACH_FRAME = 0.5;
@@ -143,7 +145,7 @@ export function bendWeb(pixels: Uint32Array, copy: Uint32Array, w: number, h: nu
 export const MOST = 24;
 export function bendWebToHoles(pixels: Uint32Array, w: number, h: number, frame: UniverseFrame): number {
   const { cycle, rails } = frame;
-  if (rails.f >= STILL_FROM || rails.f < LIT_FROM) return 0;
+  if (!BEND.on || rails.f >= STILL_FROM || rails.f < LIT_FROM) return 0;
   const holes = cycle.holes.length;
   let list: { k: number; pull: number; r: number }[] | null = null;
   for (let k = 0; k < holes; k += 1) {

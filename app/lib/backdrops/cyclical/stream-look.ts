@@ -20,6 +20,8 @@ import type { UniverseFrame } from './web-bend';
  * PORTABLE: pure, no clock, no browser, no `Math.random`; it only writes the pixels it is given.
  */
 
+/** The switch (the strips draw each moment with and without it; off, no stream is drawn). */
+export const STREAMS = { on: true };
 /** The three minutes before a take, as a share of the cycle (rails.ts' FALL, 0.012, is 43 s of it). */
 export const LEAD = 0.05;
 /** The stages' ends, seconds before the take, of a 180 s lead: the lean, the stream, the core. */
@@ -171,7 +173,7 @@ type Candidate = { i: number; k: number; left: number };
  */
 export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: UniverseFrame, colourOf: (i: number) => number, white: number, skip?: (i: number) => boolean, pair?: (i: number) => number): number {
   const { cycle, rails } = frame;
-  if (rails.f >= STILL_FROM || rails.f < LIT_FROM) return 0;
+  if (!STREAMS.on || rails.f >= STILL_FROM || rails.f < LIT_FROM) return 0;
   const n = cycle.matter.n;
   const t = rails.t;
   const swallow = cycle.swallow;
