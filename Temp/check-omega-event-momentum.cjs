@@ -24,7 +24,6 @@ const { spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const LIB = process.env.MOMENTUM_LIB || path.join(ROOT, 'app', 'lib');
 const TMP = path.join(ROOT, 'Temp', 'omega-event-momentum-tmp' + (process.env.MOMENTUM_LIB ? '-plant' : ''));
-const BASE = 'eaf7d4d3'; // this branch's start: TODAY's sim.ts
 const tsc = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 
 function compile(lib, out) {
@@ -37,9 +36,14 @@ fs.rmSync(TMP, { recursive: true, force: true });
 fs.mkdirSync(TMP, { recursive: true });
 const todayLib = path.join(TMP, 'today-lib');
 fs.cpSync(path.join(ROOT, 'app', 'lib'), todayLib, { recursive: true });
-const old = spawnSync('git', ['show', `${BASE}:app/lib/backdrops/cyclical/sim.ts`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
-assert.equal(old.status, 0, 'git show of today\'s sim.ts failed');
-fs.writeFileSync(path.join(todayLib, 'backdrops', 'cyclical', 'sim.ts'), old.stdout);
+// TODAY (CYCLICAL 2026-12-18): the real sim.ts with only the carry-on's hook undone (the pulse read as `realmPulse`, no wave), so
+// the comparison stays right as the rest of sim.ts changes (a pinned old sim.ts went stale as soon as main moved on).
+{
+  const todaySim = path.join(todayLib, 'backdrops', 'cyclical', 'sim.ts');
+  const text = fs.readFileSync(todaySim, 'utf8');
+  assert.ok(text.includes('realmGlow(real)') && /wave\.strength = [^;]*;/.test(text), "sim.ts has the carry-on's hook (realmGlow(real), wave.strength)");
+  fs.writeFileSync(todaySim, text.replace('realmGlow(real)', 'realmPulse(real)').replace(/wave\.strength = [^;]*;/, 'wave.strength = 0;'));
+}
 const todayOut = path.join(TMP, 'today-out');
 const mineOut = path.join(TMP, 'mine-out');
 compile(todayLib, todayOut);
