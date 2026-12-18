@@ -42,7 +42,9 @@ const PLANTS = [
   { name: "the default is no longer big and gassy", from: "keep: 'gassy' as KeepPolicy,", to: "keep: 0.1 as KeepPolicy," },
   { name: "out at reach 1, not 1.5 (the hold ignores outAt)", from: "const holdTrue = reachTrue * GREAT.outAt;", to: "const holdTrue = reachTrue;" },
   { name: "a merged galaxy meets again", from: "    merged[WEIGHT[places.kind[m.i]] < WEIGHT[places.kind[m.j]] ? m.i : m.j] = 1;\n", to: "" },
-  { name: "one still open at POINT B counted as a meeting", from: "  // Any still open at POINT B never reached", to: "  for (const m of open.values()) close(m, true);\n  // Any still open at POINT B never reached" },
+  // NOT A PLANT (CYCLICAL 2026-12-18): "one still open at POINT B counted as a meeting" cannot change anything. A meeting begins only if it
+  // fits before either galaxy is taken (great.ts: f + lenAt(f) <= min swallow), every swallow is at most rails.ts LAST_SWALLOW 0.845,
+  // and the search runs to 0.85, so a fitting meeting always reaches its length and closes before POINT B: none is ever open there.
   { name: "gassy takes dwarfs too", from: "m.lighter >= 1 && m.youngest < GREAT.gas", to: "m.lighter >= 0 && m.youngest < GREAT.gas" },
   { name: "gassy ignores the gas (any age)", from: "m.lighter >= 1 && m.youngest < GREAT.gas", to: "m.lighter >= 1" },
   { name: "the B's all kept (not thinned, before section 19)", from: "(m.tally === 'B' || gassy(m)) && luck(m) < GREAT.thin", to: "m.tally === 'B' || (gassy(m) && luck(m) < GREAT.thin)" },
