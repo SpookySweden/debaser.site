@@ -483,6 +483,7 @@ function gather(s: Side, kn: number, star: number, track: number, k0: number, c:
     const j = k0 - 1 + q;
     if (j < 0 || j >= kn) CH[q] = 0;
     else if (c < 2) CH[q] = s.twin[(j * s.tracks + track) * 3 + (c === 0 ? 0 : 2)];
+    else if (c === 5) CH[q] = s.twin[(j * s.tracks + track) * 3 + 1]; // GL8a TIDE LINE: the twin's turning so far (unwrapped, radians)
     else if (c === 2) CH[q] = s.scale * s.dr[j * s.count + star];
     else if (c === 3) CH[q] = s.scale * s.dy[j * s.count + star];
     else CH[q] = s.dpsi[j * s.count + star];
@@ -618,6 +619,94 @@ export function tideAt(tide: Tide, f: number, disc: 0 | 1, radius: number, angle
       out[1] += wStar * d[1];
       out[2] += wStar * d[2];
     }
+  }
+  return out;
+}
+
+/**
+ * GL8a TIDE LINE (GALAXY-LIFE 20.9): a labelled star's REAL place at moment `f`, in its disc's own frame (x, y, z, heart at the origin),
+ * between keys as at them: the curve through the keys for the twin's radius, its turning and its height, and for the star's own three
+ * kept numbers, so x = rho cos(theta0 + psi + turning), z = rho sin(...), y = the twin's height + the star's, rho = max(0, the twin's
+ * radius + the star's). At a key it is `placeOf`. Ring stars and riders both. Held at the last key past `fold`.
+ */
+export function starReal(tide: Tide, f: number, disc: 0 | 1, star: number, out: number[] | Float64Array): number[] | Float64Array {
+  const s = tide.sides[disc];
+  out[0] = out[1] = out[2] = 0;
+  if (!s || star >= s.count) return out;
+  const { k0, w } = timeOf(tide, f);
+  const track = star >= s.stars ? (s.stars > 0 ? TIDE.rings : 0) + (star - s.stars) : Math.floor(star / TIDE.round);
+  const kn = tide.keys;
+  const t = tide.keyF;
+  const len = tide.length;
+  gather(s, kn, star, track, k0, 0);
+  const rt = curve(CH, t, kn, k0, w, NaN);
+  gather(s, kn, star, track, k0, 1);
+  const yt = curve(CH, t, kn, k0, w, NaN);
+  gather(s, kn, star, track, k0, 5);
+  const turn = curve(CH, t, kn, k0, w, NaN);
+  gather(s, kn, star, track, k0, 2);
+  const dr = curve(CH, t, kn, k0, w, s.rate[star * 3] * len);
+  gather(s, kn, star, track, k0, 3);
+  const dyy = curve(CH, t, kn, k0, w, s.rate[star * 3 + 2] * len);
+  gather(s, kn, star, track, k0, 4);
+  const psi = curve(CH, t, kn, k0, w, s.rate[star * 3 + 1] * len);
+  const rho = Math.max(0, rt + dr);
+  const ang = s.theta0[star] + psi + turn;
+  out[0] = rho * Math.cos(ang);
+  out[1] = yt + dyy;
+  out[2] = rho * Math.sin(ang);
+  return out;
+}
+
+/**
+ * GL8a TIDE LINE (GALAXY-LIFE 20.9): how far a grain at (`radius`, `angle`) has moved at moment `f`, as the picture really is: add it to
+ * the grain's own place. `tideAt` turns every star's shift back by its own ring's turning, which keeps a quiet disc still but pulls a tail
+ * apart ring by ring (each piece whirling at its ring's rate); this one does not. On each of its two rings the grain finds that ring's own
+ * turning so far (its twin's, curved through the keys), takes the shift of the star that is really at its angle now (the one that started
+ * at `angle - turning`: two neighbours round, each a curve through the keys, as `tideAt` takes it), turns that shift FORWARD by the same
+ * turning, and blends the two rings. A grain is a place in the picture, not one star followed: the stars pass through it. Inside the
+ * first ring and past the last, as `tideAt`. A disc with no stars gives 0. Nothing stored; the tide is not made again.
+ */
+export function tideReal(tide: Tide, f: number, disc: 0 | 1, radius: number, angle: number, out: number[] | Float64Array): number[] | Float64Array {
+  out[0] = out[1] = out[2] = 0;
+  const s = tide.sides[disc];
+  if (!s || s.stars === 0) return out;
+  const { k0, w } = timeOf(tide, f);
+  const kn = tide.keys;
+  const t = tide.keyF;
+  const rf = Math.min(TIDE.rings - 1, Math.max(0, (radius - s.ringR[0]) / ((s.ringR[TIDE.rings - 1] - s.ringR[0]) / (TIDE.rings - 1))));
+  const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
+  const r0 = Math.min(TIDE.rings - 2, Math.floor(rf));
+  const wr = rf - r0;
+  const step = TAU / TIDE.round;
+  const d = [0, 0, 0];
+  for (let q = 0; q < 2; q += 1) {
+    const ring = r0 + q;
+    const wRing = q === 0 ? 1 - wr : wr;
+    if (wRing === 0) continue;
+    gather(s, kn, 0, ring, k0, 5);
+    const turn = curve(CH, t, kn, k0, w, NaN);
+    const u = (angle - turn - s.ringOff[ring]) / step;
+    const j0 = Math.floor(u);
+    const wa = u - j0;
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (let p = 0; p < 2; p += 1) {
+      const j = (((j0 + p) % TIDE.round) + TIDE.round) % TIDE.round;
+      const wStar = p === 0 ? 1 - wa : wa;
+      if (wStar === 0) continue;
+      displacement(tide, s, ring * TIDE.round + j, k0, w, d);
+      sx += wStar * d[0];
+      sy += wStar * d[1];
+      sz += wStar * d[2];
+    }
+    const c = Math.cos(turn);
+    const sn = Math.sin(turn);
+    const wt = wRing * fade;
+    out[0] += wt * (sx * c - sz * sn);
+    out[1] += wt * sy;
+    out[2] += wt * (sx * sn + sz * c);
   }
   return out;
 }

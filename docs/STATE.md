@@ -309,6 +309,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
   after a cycle starts before hovers show it. `check-cyclical-great` (36 plants) + `check-cyclical-great-hover` (11 plants). Nothing
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
+  GL7 / GL7b THE TIDE and its TIDE LINE (2026-12-18, nothing reads it yet): tide.ts is Toomre and Toomre's method for a colliding pair,
+  kept as at most 56 keys under 1.5 MB. `tideAt` turns each star's shift back by its ring's turning (a quiet disc stays still) but that
+  pulls a tail apart ring by ring, so as drawn it had none; GL8a's TIDE LINE adds `tideReal` / `starReal` (a grain takes the shift of the
+  star really at its place, turned forward): the tails are back (sheet and film in the handovers, tide-real-sheet.png and
+  tide-real-film.gif). `check-cyclical-tide-real` (4 proofs) + 9 plants in Temp/cyclical/mutate-tide-real.cjs; GL8 and GL8a read the
+  real one.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.

@@ -7,6 +7,8 @@
  * Under the rows a strip of the blend's error by moment: for the first row's pair, against a run with twice the keys at every
  * interval's middle, the median (blue) and 90th percentile (gold) of the stars' error in per cent of a radius, 0 to 40%, the keys
  * as ticks. Simulation dots and a chart: no artwork. What each still is, is printed. Writes a PNG with no browser (its own encoder).
+ * GL8a TIDE LINE (GALAXY-LIFE 20.9): the rows draw each star where it REALLY is (`starReal`), so Toomre's tails are in them; the blend-error
+ * panels under them are star by star in the turned-back numbers, as the blend's bar was measured, and are unchanged.
  * Run: node scripts/omega-tide-sheet.cjs [out.png]      (default Temp/tide/tide-sheet.png)
  */
 const fs = require('node:fs');
@@ -86,10 +88,9 @@ ROWS.forEach(([ta, tb, name], row) => {
     for (let side = 0; side < 2; side += 1) {
       const s = tide.sides[side];
       for (let i = 0; i < s.stars; i += 1) {
-        T.starAt(tide, f, side, i, o);
-        const ring = Math.floor(i / T.TIDE.round);
-        const dx = s.ringR[ring] * Math.cos(s.theta0[i]) + o[0];
-        const dz = s.ringR[ring] * Math.sin(s.theta0[i]) + o[2];
+        T.starReal(tide, f, side, i, o); // GL8a TIDE LINE (20.9): where the star REALLY is, not its shift turned back by its ring's turning (that pulled a tail apart)
+        const dx = o[0];
+        const dz = o[2];
         if (side === 0 && Math.hypot(dx, o[1], dz) > 2 * R) beyond += 1;
         const [a, b] = to((side === 0 ? p6[0] : p6[3]) + dx, (side === 0 ? p6[2] : p6[5]) + dz);
         if (a >= x0 && a < x0 + SIDE && b >= y0 && b < y0 + SIDE) put(a, b, INK[side]); // each still is drawn inside its own square
