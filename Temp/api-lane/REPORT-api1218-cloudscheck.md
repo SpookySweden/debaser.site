@@ -21,3 +21,5 @@ STATE: done
 5. Branch claude/api1218-cloudscheck; one commit (check + this report + Temp/cloudscheck/make-plants.cjs). Not pushed.
 
 6. Not proved: the whole suite; mutate-clouds.cjs plants. No questions. Per the diagnosis: this check belonged to LIVING SKY, which has finished; the coordinator should note the change of owner.
+
+7. End-of-turn typecheck hook: 16 errors, all `Cannot find name PageProps/LayoutProps` in app/layout.tsx and app/m/**/page.tsx|layout.tsx. These are Next's generated route types, which this worktree lacks (no node_modules, no .next types; api-common says to judge only changed files). I changed no .ts/.tsx file, so none are mine and I left them alone.
