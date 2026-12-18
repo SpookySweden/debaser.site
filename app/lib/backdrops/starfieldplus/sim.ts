@@ -87,8 +87,8 @@ import {
   type StarSystem,
   type Vec,
 } from './universe';
-import { RATIOS, seen, sunRamp, type Ratios } from './stretch';
-import { seenNear, type Anchor } from './spheres';
+import { RATIOS, seen, sunRamp, type Hang, type Ratios } from './stretch';
+import { moonsOf, seenNear, type Anchor } from './spheres';
 import {
   addFree,
   clearSandbox,
@@ -1061,7 +1061,11 @@ export function terrainAway(state: StarState): number | null {
 
 /** What `stretched` hands `seen` (kept: nothing is made a frame). */
 const STRETCH_SUN = { x: 0, y: 0, z: 0, radius: 0 };
-const STRETCH_HANG = { ringEdge: 0, firstMoon: 0 };
+const STRETCH_HANG: Hang = { ringEdge: 0, firstMoon: 0 };
+/** G3: the ramp's flat part ends this share of the first moon's distance (a moon inside it would never move out). */
+const MOON_FLAT = 0.97;
+/** G3: how many times as far out a world's moons are drawn (its own: a giant's 6; 1 as shipped, MOONS off). */
+const moonScaleOf = (planet: Planet): number => (RATIOS.MOONS === 1 ? 1 : moonsOf(planet.radius, RATIOS.MOONS));
 /** The rulers `stretched` hands `seen`: STARS as the camera's numbers have it (G1, `shrinkOf`), the rest as they are. */
 const STRETCH_RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };
 /**
@@ -1120,7 +1124,7 @@ function systemIndex(state: StarState, system: StarSystem): number {
   return SYSTEM_AT.k;
 }
 /** Whose hang STRETCH_HANG holds. */
-const STRETCH_HUNG = { planet: null as Planet | null, size: NaN, omega: false };
+const STRETCH_HUNG = { planet: null as Planet | null, size: NaN, omega: false, moons: NaN };
 /** A planet's own place: nothing hangs off it. */
 const NO_MOON: Vec = { x: 0, y: 0, z: 0 };
 /** How far out a ring reaches, in its world's radii (the rings drawn, closeup.ts and body.ts, end inside this). */
@@ -1142,16 +1146,18 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
   STRETCH_SUN.radius = sun === 1 ? system.radius * size : sunRadiusOf(state.sb, system, systemIndex(state, system)) * size;
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
   // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
-  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
+  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true) || STRETCH_HUNG.moons !== RATIOS.MOONS)) {
     STRETCH_HUNG.planet = planet;
+    STRETCH_HUNG.moons = RATIOS.MOONS;
+    STRETCH_HANG.moons = RATIOS.MOONS === 1 ? undefined : moonsOf(planet.radius, RATIOS.MOONS);
     STRETCH_HUNG.size = size;
     STRETCH_HUNG.omega = state.features.omega === true;
     const ringEdge = planet.radius * size * (planet.ring ? RING_REACH : 1);
     const out1 = state.features.omega ? moonsOut(planet, size) : 0;
     let first = Infinity;
     for (const m of planet.moons) first = Math.min(first, m.a + out1);
-    STRETCH_HANG.ringEdge = ringEdge;
-    STRETCH_HANG.firstMoon = Math.max(first, ringEdge * 1.05);
+    STRETCH_HANG.ringEdge = RATIOS.MOONS === 1 ? ringEdge : Math.min(ringEdge, first * MOON_FLAT);
+    STRETCH_HANG.firstMoon = RATIOS.MOONS === 1 ? Math.max(first, ringEdge * 1.05) : first;
   }
   // (In the drawing's frame every system is at today's size: G1, `drawStars`.)
   // G2: in the system's own ruler (the frame, or the camera inside the system) bodies keep today's sizes, so with SUN on nothing divides
@@ -1383,7 +1389,7 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   if (visit.planet < 0) extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
   else {
     const planet = system.planets[visit.planet];
-    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * 1.15 : 0;
+    const moons = values.moons === true && planet.moons.length > 0 ? (planet.moons[planet.moons.length - 1].a + (state.features.omega ? moonsOut(planet, size) : 0)) * moonScaleOf(planet) * 1.15 : 0;
     extent = Math.max(planet.radius * size * 3.5, moons) + 0.3;
   }
   // Far enough out that it fits the bare patch of desk it is shown in (`room`: that patch's half-width, in dots).
@@ -3449,6 +3455,12 @@ const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOS
 export function pairDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: pairPick.n }, (_, n) => [pairPick.k[n], pairPick.sx[n], pairPick.sy[n]] as const);
 }
+/** G3: where the last picture drew each moon (a disc's centre) and how far from its world's drawn centre (in space, not on the screen), as [system, planet, moon, x, y, apart], for checks; at most MOON_PICKS. */
+const MOON_PICKS = 96;
+const moonPick = { at: new Float32Array(MOON_PICKS * 6), n: 0 };
+export function moonsDrawn(): Array<readonly [number, number, number, number, number, number]> {
+  return Array.from({ length: moonPick.n }, (_, n) => [moonPick.at[n * 6], moonPick.at[n * 6 + 1], moonPick.at[n * 6 + 2], moonPick.at[n * 6 + 3], moonPick.at[n * 6 + 4], moonPick.at[n * 6 + 5]] as const);
+}
 const pairPicked = (k: number, x: number, y: number) => {
   if (pairPick.n >= pairPick.k.length) return;
   pairPick.k[pairPick.n] = k;
@@ -4414,6 +4426,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   state.pickX.fill(Number.NaN);
   farPick.n = 0;
   pairPick.n = 0;
+  moonPick.n = 0;
   state.sunR = 0;
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
@@ -4836,12 +4849,13 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       s.wz[drawn] = pz;
       drawn += 1;
       const out = state.features.omega ? moonsOut(planet, size) : 0;
+      const moonScale = moonScaleOf(planet); // (G3: the moons' rails and halo are drawn that many times as far out: x1 as shipped)
       if (LAYERS.on && k === visiting) {
         // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
         // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
         if (moons) {
-          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, 1 + out / moon.a, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
-          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, 1 + out / rail.a, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const moon of planet.moons) layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
+          for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black);
         }
         if (values.manmade === true) {
           const scale = planet.radius * size;
@@ -4865,7 +4879,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       if (BEACONS.on && moons && rad < 0.6 && state.features.omega && planet.moons.length > 0) {
         // SCALE STRETCH L1, the MOON HALO (OMEGA): too small for its moons to be drawn, a world shows them as cells round it, at
         // least a cell out, coming in as their rounds open on the screen (as a system's HALO does round its sun).
-        const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * focal) / where.depth, k * 16 + p + 1);
+        const shown = moonHaloWeight(((planet.moons[planet.moons.length - 1].a + out) * moonScale * focal) / where.depth, k * 16 + p + 1);
         if (shown > 0.02) {
           for (const moon of planet.moons) {
             placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
@@ -4873,6 +4887,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
             const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
             project(camera, mh.x, mh.y, mh.z, w, h, haloAt);
             if (haloAt.depth < NEAR_PLANE) continue;
+            if (moonPick.n < MOON_PICKS) {
+              const at6 = moonPick.n * 6;
+              [moonPick.at[at6], moonPick.at[at6 + 1], moonPick.at[at6 + 2], moonPick.at[at6 + 3], moonPick.at[at6 + 4], moonPick.at[at6 + 5]] = [k, p, planet.moons.indexOf(moon), haloAt.sx + bentX, haloAt.sy + bentY, Math.hypot(mh.x - px, mh.y - py, mh.z - pz)];
+              moonPick.n += 1;
+            }
             let dx = haloAt.sx + bentX - where.sx, dy = haloAt.sy + bentY - where.sy;
             const gap = Math.hypot(dx, dy);
             if (gap < 1e-6) continue;
@@ -4892,6 +4911,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
         const mp = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
         project(camera, mp.x, mp.y, mp.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;
+        if (moonPick.n < MOON_PICKS) {
+          const at6 = moonPick.n * 6;
+          [moonPick.at[at6], moonPick.at[at6 + 1], moonPick.at[at6 + 2], moonPick.at[at6 + 3], moonPick.at[at6 + 4], moonPick.at[at6 + 5]] = [k, p, moonNo, where.sx + bentX, where.sy + bentY, Math.hypot(mp.x - px, mp.y - py, mp.z - pz)];
+          moonPick.n += 1;
+        }
         where.sx += bentX;
         where.sy += bentY;
         const mcol = planetColour(moon.tone * 0.3 + 0.55, k);
