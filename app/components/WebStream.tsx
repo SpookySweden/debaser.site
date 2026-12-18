@@ -635,11 +635,6 @@ export default function WebStream() {
 
   /** The FILTERS groups: open unless their own fold word is kept. */
   const groupShut = (id: FilterGroupId) => folds.has(shutId(id));
-  /** The count badges: of the rows listed now (never a total a source did not give). */
-  const counts = countRows(list.shown);
-  const originCountsNow = originCounts({ browsing: browsingCards.length, kept: keptCards.length, media: list.shown.length });
-  /** Every source filtered off (a kind no chosen source can give, or LIVE with no live source): NOTHING IS TURNED ON. */
-  const nothingOn = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
 
   /** A WHERE FROM key: writes `in:` into the box. While STREAM ART shows, it is the one source key on. */
   const sourceKey = (option: { value: SourceValue; label: string }) => (
@@ -710,6 +705,11 @@ export default function WebStream() {
     const had = new Set(browsingCards.map((card) => linkKey(card.open)));
     return keptNow.filter((page) => !page.private && !had.has(linkKey(page.address)) && matchesWords([page.title, page.site], originWords));
   }, [keptNow, browsingCards, originWords]);
+  /** The count badges: of the rows listed now (never a total a source did not give). */
+  const counts = countRows(list.shown);
+  const originCountsNow = originCounts({ browsing: browsingCards.length, kept: keptCards.length, media: list.shown.length });
+  /** Every source filtered off (a kind no chosen source can give, or LIVE with no live source): NOTHING IS TURNED ON. */
+  const nothingOn = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
   const empty = list.shown.length === 0 && list.held.length === 0;
   // By date, only once the first top-up has been decided, so the related sections start below a settled list.
   if (!busy && !firstRoundDone && (!sortedByDate || toppedUp)) setFirstRoundDone(true);
