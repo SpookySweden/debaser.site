@@ -133,6 +133,18 @@ async function runView(w, spot, away, pool, { waitReady = true } = {}) {
   return { tiles: tileHashes(wt), frame: sha(px), took, frames, wt, ts, v, px, basis, setClock: (c) => (clock = c) };
 }
 
+/** A fresh terrain state and the view for a frame (rivers baked in slices as a page does, not at once): for time.cjs. */
+function freshView(w, spot, away) {
+  const basis = cameraOf(spot, away);
+  const l = [HALF[0] * basis.rx + HALF[1] * basis.dx + HALF[2] * basis.fx, HALF[0] * basis.ry + HALF[1] * basis.dy + HALF[2] * basis.fy, HALF[0] * basis.rz + HALF[1] * basis.dz + HALF[2] * basis.fz];
+  const ll = Math.hypot(...l);
+  const ts = T.makeTerrainState();
+  const px = new Uint32Array(W * H);
+  let clock = 100;
+  const v = (bakeMs) => ({ cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: l[0] / ll, ly: l[1] / ll, lz: l[2] / ll, spin: 0.9, tilt: 0.2, colour: palette[TINTS[w.kind] ?? 'light-blue'], sun: palette.flavine, airHeight: 0.04, palette, clock: (clock += 1 / 60), fovHalf: FOV, camera: basis, bakeMs, weather: CALM, frame: IDENTITY });
+  return { v, ts, px };
+}
+
 /** What differs between two runs: [] when they are the same to the bit. */
 function diff(a, b) {
   const out = [];
@@ -150,4 +162,4 @@ function diff(a, b) {
   return out;
 }
 
-module.exports = { T, TL, FIN, B, E, palette, SPOTS, VIEWS, W, H, worldsOf, runView, diff, tileHashes, sleep, sha, load };
+module.exports = { T, TL, FIN, B, E, palette, SPOTS, VIEWS, W, H, worldsOf, runView, freshView, diff, tileHashes, sleep, sha, load };
