@@ -1,5 +1,5 @@
-// Plants for check-omega-stretch-seam (G0): each copies app/lib to Temp/stretch-seam-plants/<name>, breaks one centre so it
-// skips `seen`, runs the check against it and wants it to FAIL. Run from the repo: node Temp/stretch-seam-plant.cjs
+// Plants for check-omega-stretch-seam (G0, restated to G1's frame 2026-12-18): each copies app/lib to
+// Temp/stretch-seam-plants/<name>, breaks one centre (G0's shrink back in the drawing, or in the camera's target alone), runs the check against it and wants it to FAIL. Run from the repo: node Temp/stretch-seam-plant.cjs
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,8 +8,8 @@ const { spawnSync } = require('node:child_process');
 const REPO = process.cwd();
 const SIM = path.join('backdrops', 'starfieldplus', 'sim.ts');
 const PLANTS = [
-  ['planet-drawn-skips-seen', 'const pp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);\n      const px = pp.x, py = pp.y, pz = pp.z;', 'const px = bx + at.x, py = by + at.y, pz = bz + at.z;'],
-  ['camera-target-skips-seen', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);', 'out.x += orbitAt.x;\n    out.y += orbitAt.y;\n    out.z += orbitAt.z;'],
+  ['frame-dropped', 'STRETCH_RATIOS.STARS = IN_FRAME.on ? 1 : shrinkOf(state);', 'STRETCH_RATIOS.STARS = RATIOS.STARS;'],
+  ['camera-target-g0-shrink', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);', 'orbitAt.x /= RATIOS.STARS;\n    orbitAt.y /= RATIOS.STARS;\n    orbitAt.z /= RATIOS.STARS;\n    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);'],
 ];
 let bad = 0;
 for (const [name, from, to] of PLANTS) {
