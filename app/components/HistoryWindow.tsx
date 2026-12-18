@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { threadDomId } from '../lib/forum/anchors';
 import { closeHistory, HISTORY_HREF, historyRequested, historyWindowServerState, historyWindowState, openHistory, subscribeToHistoryWindow } from '../lib/history/history-window';
 import { accountName, loadAccountNames } from '../lib/history/names';
-import { erasePlays, historyKeptInBrowser, readPlays, readPlaysPaused, removePlay, setPlaysPaused, subscribePlays } from '../lib/history/plays';
+import { erasePlays, historyKeptInBrowser, readPlays, readPlaysPaged, readPlaysPaused, removePlay, setPlaysPaused, subscribePlays } from '../lib/history/plays';
 import { clockOf, foldLog, howLine, howMark, LOG_FILTERS, passes, placeOf, sessionHow, type LogFilter, type PlaySession } from '../lib/history/sessions';
 import type { Play } from '../lib/history/types';
 import { arrange, arrangeDays, lineOfPlay, lineOfVisit, passesShow, showIsAll, SHOW_ALL, type ArrangeBy, type LineKind, type LineSource, type LogLine, type Show } from '../lib/history/visits/arrange';
@@ -199,7 +199,7 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
   const wide = by !== 'day' || !showIsAll(show);
   const load = useCallback(async () => {
     const limit = wide ? MOST_LINES : shown.current;
-    const [read, brought, total, isPaused, inBrowser] = await Promise.all([readPlays(limit), readVisits(limit).catch(() => [] as Visit[]), countVisits().catch(() => 0), readPlaysPaused(), historyKeptInBrowser()]);
+    const [read, brought, total, isPaused, inBrowser] = await Promise.all([wide ? readPlaysPaged(limit) : readPlays(limit), readVisits(limit).catch(() => [] as Visit[]), countVisits().catch(() => 0), readPlaysPaused(), historyKeptInBrowser()]);
     setPlays(read);
     setVisits(brought);
     setVisitsTotal(total);
@@ -296,14 +296,14 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
           {said}
         </p>
       ) : null}
-      {wide && visitsTotal > visits.length ? (
+      {(wide || !older) && visitsTotal > visits.length ? (
         <p className="text-label text-ink-quiet" data-history-visits-most>
-          {`SHOWING THE NEWEST ${visits.length} OF ${visitsTotal} BROUGHT-IN LINES. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE YET: FROM, TO, SEARCH AND ARRANGE SEE ONLY THESE.`}
+          {`SHOWING THE NEWEST ${visits.length} OF ${visitsTotal} BROUGHT-IN LINES. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE: FROM, TO, SEARCH AND ARRANGE SEE ONLY THESE.`}
         </p>
       ) : null}
       {wide && (plays?.length ?? 0) >= MOST_LINES ? (
         <p className="text-label text-ink-quiet" data-history-most>
-          {`SHOWING THE NEWEST ${MOST_LINES} OF EACH. NARROW WITH SHOW TO REACH OLDER LINES.`}
+          {`SHOWING THE NEWEST ${MOST_LINES} PLAYS ON THE SITE. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE.`}
         </p>
       ) : null}
 

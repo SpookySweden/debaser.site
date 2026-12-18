@@ -203,19 +203,20 @@ let server = null;
     const left = await page.locator('[data-history-line^="v:"]').count();
     pass(`V4 [ X ] took one line out (23 left); FORGET THIS SITE asked twice then left ${left} lines`);
     await page.locator('[data-history-bring]').click();
-    await bring([sample.history]);
+    await bring([sample.history, sample.later]);
     const refused = await said().textContent();
-    assert.match(refused, /0 CAME IN/, `after FORGET nothing comes in again: ${refused}`);
+    assert.match(refused, /0 CAME IN, 0 WERE ALREADY THERE/, `after FORGET nothing comes in again, Watch Later included: ${refused}`);
     pass(`V4b the same file after FORGET: "${refused.trim()}"`);
 
     // V5: pause.
     await page.locator('[data-history-bring]').click();
     await page.locator('[data-history-pause]').click();
     await page.locator('[data-history-bring]').click();
-    await bring([sample.history]);
+    await bring([sample.history, sample.later]);
+    await page.waitForFunction(() => document.querySelector('[data-history-bring-said]')?.textContent.includes('PAUSED'), null, { timeout: 10_000 });
     const paused = await said().textContent();
-    assert.match(paused, /HISTORY IS PAUSED/, paused);
-    assert.match(paused, /0 CAME IN/, paused);
+    assert.match(paused, /HISTORY IS PAUSED, SO NOTHING IS TAKEN/, paused);
+    assert.doesNotMatch(paused, /CAME IN/, 'a paused drop box reads nothing, Watch Later included');
     pass(`V5 a file dropped while paused says so and keeps nothing: "${paused.trim()}"`);
     await context.close();
   } finally {

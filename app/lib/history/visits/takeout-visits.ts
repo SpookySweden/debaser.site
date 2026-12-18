@@ -84,7 +84,8 @@ function fromJson(text: string): { lines: VisitLine[]; unreadable: number } | nu
     // "From Google Ads": an advert that played, not something they chose. Not theirs, so not counted either.
     if (Array.isArray(details) && details.length > 0) continue;
     const music = header === 'YouTube Music';
-    const address = canonicalVideo(titleUrl, music);
+    // From the link alone (as the HTML reader does), so the same watch is the same line from either file.
+    const address = canonicalVideo(titleUrl, false);
     const at = typeof time === 'string' ? Date.parse(time) : NaN;
     // A video since removed, a post, a search: no address to keep.
     if (address === null || !Number.isFinite(at)) {
@@ -108,30 +109,38 @@ const plain = (html: string): string =>
       return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole;
     });
 
-function fromHtml(text: string): { lines: VisitLine[]; unreadable: number } | null {
+function fromHtml(text: string): { lines: VisitLine[]; unreadable: number; badDates: number } | null {
   if (!/content-cell/.test(text)) return null;
   const lines: VisitLine[] = [];
   let unreadable = 0;
-  const music = /YouTube Music/.test(text.slice(0, 4000)) && !/<a href="https:\/\/www\.youtube\.com\/watch/.test(text.slice(0, 20000));
-  for (const block of text.split(/<div class="content-cell[^"]*mdl-cell--6-col[^"]*"[^>]*>/).slice(1)) {
+  let badDates = 0;
+  const cells = [...text.matchAll(/<div class="content-cell[^"]*mdl-cell--6-col[^"]*"[^>]*>/g)];
+  for (let n = 0; n < cells.length; n += 1) {
+    const at0 = cells[n].index ?? 0;
+    const block = text.slice(at0 + cells[n][0].length, n + 1 < cells.length ? (cells[n + 1].index ?? text.length) : text.length);
+    // The entry's own header ("YouTube" or "YouTube Music") sits in the cell before its content.
+    const header = [...text.slice(Math.max(0, at0 - 800), at0).matchAll(/mdl-typography--title">\s*([^<]*)/g)].at(-1)?.[1]?.trim();
     const body = block.slice(0, block.indexOf('</div>') === -1 ? undefined : block.indexOf('</div>'));
     const video = /<a href="(https:\/\/(?:www|music)\.youtube\.com\/(?:watch\?v=|shorts\/)[^"]*)">([\s\S]*?)<\/a>/.exec(body);
     if (video === null) {
+      // A video since removed: nothing to keep, and not a date problem.
       if (/Watched|Listened/.test(body)) unreadable += 1;
       continue;
     }
     const channel = /<a href="https:\/\/www\.youtube\.com\/(?:channel\/|@|user\/|c\/)[^"]*">([\s\S]*?)<\/a>/.exec(body);
     const parts = body.split(/<br\s*\/?>/i).map((line) => plain(line).replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
     const at = htmlTime(parts.at(-1) ?? '');
-    const address = canonicalVideo(plain(video[1]).trim(), music);
+    // The address comes from the link alone, as in the JSON reader, so the same watch is the same line from either file.
+    const address = canonicalVideo(plain(video[1]).trim(), false);
     if (address === null || !Number.isFinite(at)) {
       unreadable += 1;
+      badDates += 1;
       continue;
     }
-    const isMusic = address.startsWith('https://music.');
+    const isMusic = header === 'YouTube Music' || address.startsWith('https://music.');
     lines.push({ source: isMusic ? 'youtube-music' : 'youtube', address, title: clean(plain(video[2]), 300), maker: channel === null ? '' : clean(plain(channel[1]), 100), at: wholeSeconds(at) });
   }
-  return { lines, unreadable };
+  return { lines, unreadable, badDates };
 }
 
 /** `Video ID,Playlist video creation timestamp` rows. */
@@ -169,7 +178,8 @@ export function readTakeoutFile(name: string, text: string): TakeoutFile {
   const history = start.startsWith('[') ? fromJson(text) : fromHtml(text);
   if (history === null) return { ok: false, problem: `${name.toUpperCase()} IS NOT A WATCH HISTORY FILE FROM GOOGLE TAKEOUT. CHOOSE THE FILE NAMED WATCH-HISTORY, OR WATCH LATER-VIDEOS.` };
   if (history.lines.length === 0 && history.unreadable === 0) return { ok: false, problem: `NO WATCHED VIDEOS COULD BE READ FROM ${name.toUpperCase()}. IN TAKEOUT, SET HISTORY TO JSON AND TRY AGAIN.` };
-  // An HTML file whose dates could not all be read: JSON has no such problem, and it can be dropped on top without doubling a line.
-  const hint = !start.startsWith('[') && history.unreadable > 0 ? `SOME LINES IN ${name.toUpperCase()} COULD NOT BE READ (THEIR DATES). IN TAKEOUT, SET HISTORY TO JSON AND DROP THAT FILE: NOTHING COMES IN TWICE.` : undefined;
+  // An HTML file with dates that could not be read: JSON has no such problem, and can be dropped on top without doubling a line. A removed video is not a date problem.
+  const badDates = 'badDates' in history ? history.badDates : 0;
+  const hint = badDates > 0 ? `${badDates} LINES IN ${name.toUpperCase()} HAD A DATE THAT COULD NOT BE READ (ITS TIME ZONE OR LANGUAGE). IN TAKEOUT, SET HISTORY TO JSON AND DROP THAT FILE TOO: NOTHING COMES IN TWICE.` : undefined;
   return { ok: true, kind: 'history', ...history, ...(hint === undefined ? {} : { hint }) };
 }

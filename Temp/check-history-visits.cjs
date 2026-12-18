@@ -147,6 +147,26 @@ const step = async (name, fn) => {
     assert.deepEqual(again.result, { added: 0, had: 1, refused: 0 }, 'a raw millisecond time from anywhere makes no second line');
   });
 
+  await step('a removed video is not a date problem; a YouTube Music watch is the same line from the JSON and the HTML', () => {
+    const cell = (header, date, id, extra = '') => `<div class="outer-cell mdl-cell"><div class="mdl-grid"><div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">${header}<br></p></div><div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched <a href="https://www.youtube.com/watch?v=${id}">T ${id}</a><br><a href="https://www.youtube.com/channel/UCx">C</a><br>${date}${extra}</div></div></div>`;
+    const removed = '<div class="outer-cell mdl-cell"><div class="mdl-grid"><div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">YouTube<br></p></div><div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched a video that has been removed<br>Dec 1, 2026, 10:00:00 AM GMT</div></div></div>';
+    const html = takeout.readTakeoutFile('watch-history.html', '<html><body>' + cell('YouTube', 'Dec 1, 2026, 10:00:00 AM GMT', 'vvvvvvvvvvv') + cell('YouTube Music', 'Dec 2, 2026, 10:00:00 AM GMT', 'mmmmmmmmmmm') + removed + '</body></html>');
+    assert.equal(html.lines.length, 2);
+    assert.equal(html.unreadable, 1, 'the removed video is counted');
+    assert.equal(html.hint, undefined, 'and is not blamed on dates');
+    assert.equal(html.lines[1].source, 'youtube-music', "the entry's own header says it is music");
+    const json = takeout.readTakeoutFile('watch-history.json', JSON.stringify([
+      entry({ titleUrl: 'https://www.youtube.com/watch?v=vvvvvvvvvvv', time: '2026-12-01T10:00:00.412Z' }),
+      entry({ header: 'YouTube Music', titleUrl: 'https://www.youtube.com/watch?v=mmmmmmmmmmm', time: '2026-12-02T10:00:00.9Z' }),
+    ]));
+    assert.deepEqual(json.lines.map((l) => l.address), html.lines.map((l) => l.address), 'the same address from either reader');
+    let { state } = core.addVisits(core.EMPTY_STATE, html.lines, NOW);
+    const both = core.addVisits(state, json.lines, NOW);
+    assert.deepEqual(both.result, { added: 0, had: 2, refused: 0 }, 'HTML then JSON adds nothing, music included');
+    const bad = takeout.readTakeoutFile('watch-history.html', '<html><body>' + cell('YouTube', 'Dec 1, 2026, 10:00:00 AM IST', 'wwwwwwwwwww') + '</body></html>');
+    assert.match(bad.hint, /1 LINES .* HAD A DATE THAT COULD NOT BE READ/, 'a real date problem still says so');
+  });
+
   await step('Watch Later keeps PAUSE and FORGET like the watches: refused when paused, none from a forgotten site, FORGET takes the site\'s lines, a removed marker stays', () => {
     const lines = [{ address: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', addedAt: 1 }, { address: 'https://www.youtube.com/watch?v=bbbbbbbbbbb', addedAt: 2 }];
     let done = core.addLater([], lines, []);
