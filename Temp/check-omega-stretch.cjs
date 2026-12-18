@@ -48,9 +48,11 @@
 //      of where the galaxy's point halfway between them is drawn.
 //  20. STARS x SUN: the frame spreads the systems by both rulers: with SUN forced to 52 (TRUE BODIES' G2, off as shipped) a
 //      sun's visit takes the ruler at 211 x 52; SUN back at 1, at 211.
+//  21. THE LOOSE BODIES WIDEN WITH SUN (TRUE BODIES' widenFree, in freeInFrame): with SUN at 1 a loose body in a sun's visit
+//      pulled half out is drawn where it was; with SUN forced to 52 the blended one (no world let loose) moves.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
 // not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), band (a loose body put in the gulf at once past 1.5 reaches: 19), loose (only the ruler's sun takes a loose body in: 19), share (two systems' pulls added up, not shared out: 19), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
-// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6), sun (the spread by STARS alone: 20).
+// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6), sun (the spread by STARS alone: 20), widen (the blended loose bodies left unwidened: 21).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -93,6 +95,7 @@ if (PLANT) {
   else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
   else if (PLANT === 'share') swap('  const by = sum > 1 ? 1 / sum : 1;', '  const by = 1;');
   else if (PLANT === 'sun') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(state.features.omega === true ? RATIOS.STARS : 1)');
+  else if (PLANT === 'widen') swap('    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);\n', '');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(RATIOS.STARS * RATIOS.SUN)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -700,6 +703,28 @@ const nearestSystem = (state) => {
   }
   const without = visit(true, true, 'sun').state.ruler.g;
   ok(withSun === G * 52 && without === G, `20. STARS x SUN: with SUN at 52 the visit's ruler at ${withSun} (${G} x 52 = ${G * 52}); SUN at 1, ${without}`);
+}
+// 21. The loose bodies widen with SUN.
+{
+  const pv = visit(true, true, 'sun');
+  const ps = pv.state, pk = pv.k;
+  const z = Math.sqrt(ST.ZOOM_SYSTEM * ST.zoomMost(ps, ps.visit, V));
+  Object.assign(ps.visit, { zoom: z, shown: z, swing: 0 });
+  for (let n = 0; n < 240; n += 1) engine.step(ps, V, env, 1 / 60);
+  const [x, y, z0] = sunAt(ps, pk);
+  const r = ps.systems[pk].reach * 0.5;
+  const loose = PW.addFree(ps.sb, PW.PLANET, { x: x + r, y, z: z0 + r * 0.3 }, { x: 0, y: 0, z: 0 }, 1e-9, 0.3, 0.4, 0);
+  const px = new Uint32Array(W * H);
+  const placeAt = () => { engine.render(ps, V, px, palette, env); return [loose.sx, loose.sy]; };
+  const before = placeAt();
+  SR.RATIOS.SUN = 1;
+  const atOne = placeAt();
+  let at52;
+  SR.RATIOS.SUN = 52;
+  try { at52 = placeAt(); } finally { SR.RATIOS.SUN = 1; }
+  const still = Math.hypot(atOne[0] - before[0], atOne[1] - before[1]);
+  const moved = Number.isNaN(at52[0]) ? Infinity : Math.hypot(at52[0] - before[0], at52[1] - before[1]);
+  ok(still === 0 && moved > 1, `21. THE LOOSE BODIES WIDEN WITH SUN: at SUN 1 moved ${still} cells, at SUN 52 ${moved.toFixed(2)} cells`);
 }
 SR.gearStars(false);
 

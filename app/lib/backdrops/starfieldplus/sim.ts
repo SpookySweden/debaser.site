@@ -3740,6 +3740,7 @@ const looseOver: number[] = [];
  */
 function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number): void {
   if (b.kind === PLANET && b.of !== undefined) {
+    if (RATIOS.SUN !== 1) widenFree(state, b.of >> 4, b, at);
     shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);
     return;
   }
@@ -3761,6 +3762,7 @@ function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number,
     if (u >= 1 || v >= 1) continue;
     const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));
     [looseAt.x, looseAt.y, looseAt.z] = [x, y, z];
+    if (RATIOS.SUN !== 1) widenFree(state, n, b, looseAt);
     shiftInFrame(state, looseAt, n, rf, gearG, rulerSun);
     [wx, wy, wz, sum] = [wx + t * (looseAt.x - gx), wy + t * (looseAt.y - gy), wz + t * (looseAt.z - gz), sum + t];
   }
