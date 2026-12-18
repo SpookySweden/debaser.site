@@ -19,7 +19,7 @@ const PLANTS = [
   { name: '(b) a helper skips the river net', file: 'bake', edits: [['net = msg.net;', 'net = null;']] },
   { name: '(c) an answer applied to the wrong tile (the next job\'s)', file: 'bake', edits: [['const p = pending.get(d.id);', 'const p = pending.get(d.id + 1) ?? pending.get(d.id);']] },
   { name: '(d) the world copy drops a noise table (hillNoise zeroed)', file: 'bake', edits: [["world: wt.world, net: wt.rivers } satisfies ToBake", "world: { ...wt.world, hillNoise: { ...wt.world.hillNoise, perm: new Uint8Array(wt.world.hillNoise.perm.length) } }, net: wt.rivers } satisfies ToBake"]] },
-  { name: "(e) the parent's data has not arrived (a zeroed biome slope is sent)", file: 'bake', edits: [['const parentSlope = (t.parent as Tile).biomeSlope.slice();', 'const parentSlope = new Float32Array(289);']] },
+  { name: "(e) the parent's data has not arrived (a zeroed biome slope is sent)", file: 'bake', edits: [['const parentSlope = t.parent === null ? new Float32Array(0) : t.parent.biomeSlope.slice();', 'const parentSlope = new Float32Array(289);']] },
   { name: '(f) a late answer after teardown is applied (end keeps the jobs, the answer is let in)', file: 'bake', edits: [['    pending.clear();\n    outNow.clear();\n    inbox = [];\n    bound = null;', '    bound = null;'], ['    if (!workers.includes(w)) return;\n', '']] },
   { name: '(g) a helper left running at the end (terminate not called)', file: 'bake', edits: [['      w.terminate();\n', '']] },
   { name: '(h) `eight` not carried to the helper (its tiles made without the raw arrays)', file: 'bake', edits: [['world.eight)', 'false)']], all: true },
@@ -44,6 +44,7 @@ try {
     process.exit(1);
   }
   for (const p of PLANTS) {
+    if (process.env.ONLY && !p.name.startsWith(`(${process.env.ONLY})`)) continue;
     let text = SOURCES[p.file];
     let missing = false;
     for (const [from, to] of p.edits) {
