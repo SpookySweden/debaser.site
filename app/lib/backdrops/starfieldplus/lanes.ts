@@ -101,11 +101,12 @@ export type LanesOut = {
   colour: Uint32Array;
   kind: Uint8Array;
   count: number;
-  /** On-screen cells asked for by kind before thinning and before the body test, and dots planned by kind. */
+  /** On-screen cells asked for by kind (after the body test, before thinning), and dots planned by kind. */
   demand: Int32Array;
   planned: Int32Array;
-  /** Scratch (the suns' own cells). */
+  /** Scratch (the suns' own cells, and which asked cells a body or a sun blocks). */
   table: Int32Array;
+  blocked: Uint8Array;
 };
 
 export function makeLanes(capacity: number = LANE_LOOK.budget): LanesOut {
@@ -120,6 +121,7 @@ export function makeLanes(capacity: number = LANE_LOOK.budget): LanesOut {
     demand: new Int32Array(KINDS),
     planned: new Int32Array(KINDS),
     table: new Int32Array(1024),
+    blocked: new Uint8Array(4096),
   };
 }
 
@@ -157,8 +159,8 @@ function fadeOf(hops: Int16Array, a: number, b: number): number {
  * Plans one galaxy's dots for one frame into `out` (returned). Only cells on the screen are planned and counted; a line is walked
  * over its on-screen stretch only, its dots kept at their places counted from its `a` end, so a clipped line's dots do not crawl
  * as the view moves. Two passes with the same walk: the first counts the on-screen cells of each kind, the budget is shared out
- * from those counts (every kind keeps its share, at least one dot while it has any), the second plans, thinning evenly, and drops
- * what stands on a body. A line is planned only while both its suns are shown, not gone and in front of the camera; a ring or
+ * from those counts, which leave out the cells a body or a sun's own cell blocks (every kind keeps its share, at least one dot while
+ * it has any), the second plans, thinning evenly. A line is planned only while both its suns are shown, not gone and in front of the camera; a ring or
  * bright cell only while its own sun is. A sun index at or past `chart.tier.length` gets nothing.
  */
 export function planLanes(input: LanesInput, out: LanesOut): LanesOut {
@@ -213,18 +215,30 @@ export function planLanes(input: LanesInput, out: LanesOut): LanesOut {
   const keep = new Float64Array(KINDS); // dots to keep of each kind (pass 2)
   const seen = new Int32Array(KINDS); // dots of each kind met so far (pass 2)
   let emit = false;
+  let seq = 0; // the on-screen cell met so far in this pass: both passes meet the same cells in the same order
 
-  /** One on-screen cell of `kind`: counted in the first pass, in the second thinned, tested and planned. */
+  /**
+   * One on-screen cell of `kind`. The first pass tests it against the suns and the bodies (once) and counts it if it is free;
+   * the second thins the free ones evenly and plans them: so a kind that asked for any cell keeps at least one free one.
+   */
   const dot = (kind: number, x: number, y: number, ink: number, colour: number, body: boolean): void => {
     if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const at = seq++;
     if (!emit) {
-      out.demand[kind] += 1;
+      if (at >= out.blocked.length) {
+        const grown = new Uint8Array(out.blocked.length * 2);
+        grown.set(out.blocked);
+        out.blocked = grown;
+      }
+      const blocked = body && (isSun(x, y) || input.onBody(x, y));
+      out.blocked[at] = blocked ? 1 : 0;
+      if (!blocked) out.demand[kind] += 1;
       return;
     }
+    if (out.blocked[at] === 1) return;
     const j = seen[kind]++;
     const share = keep[kind] / out.demand[kind];
     if (share < 1 && Math.floor((j + 1) * share) <= Math.floor(j * share)) return;
-    if (body && (isSun(x, y) || input.onBody(x, y))) return;
     if (out.count >= budget) return;
     const i = out.count++;
     out.x[i] = x;
@@ -322,6 +336,7 @@ export function planLanes(input: LanesInput, out: LanesOut): LanesOut {
     }
   }
   emit = true;
+  seq = 0;
   pass();
   return out;
 }

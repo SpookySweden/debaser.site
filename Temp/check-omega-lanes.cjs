@@ -131,8 +131,8 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
   ok(t48 !== null && near(t48[0], 0.55) && near(t48[1], 0.55), `a trunk is at full ink 0.55 at span 48 (${t48})`);
   const t90 = ink(90, DOT.trunk);
   ok(t90 !== null && near(t90[0], 0.55) && near(t90[1], 0.55), 'a trunk stays at 0.55 beyond span 48');
-  const r44 = ink(44, DOT.ring);
-  ok(r44 !== null && near(r44[1], 0.55 * 0.5), `an anchor ring's ink eases in too (${r44})`);
+  const r44 = of(at(44).dots, DOT.ring).filter((d) => d.y < 30 && d.x < 60);
+  ok(r44.length > 0 && r44.every((d) => near(d.ink, 0.55 * 0.5)), `an anchor ring's ink eases in too (${r44.length ? r44[0].ink : 'none'})`);
   const bright26 = ink(26.4, DOT.bright);
   ok(bright26 !== null && near(bright26[0], 0.5), `the bright cell's ink eases in: half at span 26.4 (${bright26})`);
   const bright29 = ink(29, DOT.bright);
@@ -171,7 +171,8 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
   ok(ln.length > 20 && ln.every((d, i) => i === 0 || d.x - ln[i - 1].x === 3) && ln.every((d) => d.colour === ASH), 'lane dots stand every 3 cells, in ash');
   // A trace is pairs of dots: neighbouring cells, pairs 6 apart.
   const tp = tr8.sort((p, q) => p.x - q.x);
-  ok(tp.length >= 20 && tp.every((d, i) => (i % 2 === 0 ? i === 0 || d.x - tp[i - 1].x === 5 : d.x - tp[i - 1].x === 1)), 'trace dots come in pairs on neighbouring cells, pairs 6 apart');
+  const gaps = tp.slice(1).map((d, i) => d.x - tp[i].x);
+  ok(tp.length >= 20 && gaps.every((g, i) => g === (i % 2 === 0 ? gaps[0] : 6 - gaps[0])) && (gaps[0] === 1 || gaps[0] === 5), `trace dots come in pairs on neighbouring cells, pairs 6 apart (gaps ${gaps.slice(0, 6)})`);
   // The rings: only on the anchor (from span 40) and the hubs (from u<20), exactly dottedRing's cells less sun cells.
   const rings = (span, u) => {
     const r = plan(H1, P1, { u, span, w: 300, h: 200 });
@@ -311,7 +312,7 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
   ok(kinds.every((k) => of(full.dots, k).length > 0), 'the control case holds every kind of dot');
   for (const budget of [200, 60, 25, 10]) {
     const t = plan(H1, P1, { u: 8, span: 100, budget });
-    ok(t.dots.length <= budget && t.dots.length > 0.8 * budget, `budget ${budget}: ${t.dots.length} dots planned`);
+    ok(t.dots.length <= budget && t.dots.length >= budget - 5, `budget ${budget}: ${t.dots.length} dots planned`);
     ok(kinds.every((k) => of(t.dots, k).length > 0), `budget ${budget}: every kind is still present (${kinds.map((k) => of(t.dots, k).length).join('/')})`);
   }
   const t60 = plan(H1, P1, { u: 8, span: 100, budget: 60 });
@@ -338,7 +339,7 @@ const lineDots = (dots) => dots.filter((d) => d.kind <= DOT.trace);
 {
   // The ring rule, against dottedRing itself: sim.ts's text is read, transpiled and run on a pixel buffer (never imported or edited).
   const src = fs.readFileSync(path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sim.ts'), 'utf8');
-  const m = src.match(/function dottedRing\([^)]*\): void \{[\s\S]*?\n\}\n/);
+  const m = src.match(/function dottedRing\([^)]*\): void \{[\s\S]*?\r?\n\}\r?\n/);
   ok(m !== null, 'dottedRing is found in sim.ts');
   if (m !== null) {
     const ts = require('typescript');
