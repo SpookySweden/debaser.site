@@ -248,7 +248,23 @@ for (const [kind, seed, own] of jobs) {
     near[chart.b[i]].push(chart.a[i]);
   }
   const seen = new Uint8Array(n);
-  const queue = chart.anchors.length > 0 ? [...chart.anchors] : [...new Set(Array.from(places).filter((k) => k >= 0 && k < n && charted(k)))];
+  const chartedSeats = [...new Set(Array.from(places).filter((k) => k >= 0 && k < n && charted(k)))];
+  // M4d repair 1: with no charted anchor and no charted seat, the start is the largest group of own suns joined by trunks and lanes (ties: the lowest list place).
+  const groupStart = () => {
+    const joinedBy = Array.from({ length: core }, () => []);
+    for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] !== LINE.trace && chart.a[i] < core && chart.b[i] < core) (joinedBy[chart.a[i]].push(chart.b[i]), joinedBy[chart.b[i]].push(chart.a[i]));
+    const got = new Uint8Array(core);
+    let best = [];
+    for (let k = 0; k < core; k += 1) {
+      if (got[k] || joinedBy[k].length === 0) continue;
+      const group = [k];
+      got[k] = 1;
+      for (let q = 0; q < group.length; q += 1) for (const c of joinedBy[group[q]]) if (!got[c]) (got[c] = 1, group.push(c));
+      if (group.length > best.length) best = group;
+    }
+    return best;
+  };
+  const queue = chart.anchors.length > 0 ? [...chart.anchors] : chartedSeats.length > 0 ? chartedSeats : groupStart();
   for (const k of queue) seen[k] = 1;
   for (let q = 0; q < queue.length; q += 1) for (const c of near[queue[q]]) if (!seen[c]) (seen[c] = 1), queue.push(c);
   let unreached = 0;

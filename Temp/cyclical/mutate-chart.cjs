@@ -27,7 +27,13 @@ const PLANTS = [
   { name: 'a trace-only sun a PLACE', from: 'reached[k] === 1 && placed(k)', to: 'reached[k] === 1' },
   { name: 'a trunk ridden as slowly as a lane', from: 'return 0.6 + (0.2 * length) / 250;', to: 'return Math.min(3.2, 1.4 + (0.5 * length) / 250);' },
   { name: 'hops counted twice', from: 'hops[c] = hops[s] + 1;', to: 'hops[c] = hops[s] + 2;' },
-  { name: 'the route the first found, not the quickest', from: 'if (t < best[c]) {', to: 'if (best[c] === Infinity) {' },
+  { name: 'the route the first found, not the quickest', from: 'if (t < best[c] - TIE) {', to: 'if (best[c] === Infinity) {' },
+  // M4d (R12)
+  { name: 'the second reading skipped (the coarse reading only)', from: 'function clearOfEdge(skeleton, u, v) {', to: 'function clearOfEdge(skeleton, u, v) {\n    return clearOfRough(skeleton, u, v);' },
+  { name: 'the second reading made only for twigs', from: /clearOfEdge\(skeleton, (systems\[a\]|u|systems\[k\])/g, to: (m, a) => 'clearOfRough(skeleton, ' + a },
+  { name: 'the trigger read only at the coarse readings (the midpoint not judged)', from: /if \(mid >= exports\.LANES\.rough\)\s*return false;/, to: '' },
+  { name: 'the start of a galaxy with no anchor or seat left out', from: 'if (targets.length === 0) {', to: 'if (false) {' },
+  { name: 'equal routes by whoever got there first', from: '} else if (t <= best[c] + TIE) {', to: '} else if (false) {' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
@@ -39,7 +45,7 @@ for (const p of wanted) {
   if (p.from) {
     const file = path.join(TO, CH);
     const text = fs.readFileSync(file, 'utf8');
-    const next = text.replace(p.from, () => p.to);
+    const next = text.replace(p.from, typeof p.to === 'function' ? p.to : () => p.to);
     if (next === text) throw new Error(`mutate-chart: nothing to break for "${p.name}"`);
     fs.writeFileSync(file, next);
   }

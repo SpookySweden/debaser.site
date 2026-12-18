@@ -38,6 +38,12 @@ const PLANTS = [
   { name: 'the six-line limit off', file: CH, from: /joined\[c\]\.length >= 6/, to: 'false' },
   { name: 'an extra a HUB', file: CH, from: /: reached\[k\] === 1 && placed\(k\)/, to: ': k >= n && joined[k].length > 0 ? exports.TIER.hub : reached[k] === 1 && placed(k)' },
   { name: 'core not carried', file: ST, from: ', core: lay.core }', to: ' }' },
+  // M4d (R12)
+  { name: 'equal routes by whoever got there first (the old rule): proof 4 by stops', file: CH, from: '} else if (t <= best[c] + TIE) {', to: '} else if (false) {' },
+  { name: 'equal routes by the list place alone, the fewer-stops rule dropped (an equivalent mutant: the result is as canonical)', equivalent: true, file: CH, from: 'hops[s] + 1 < hops[c] || (hops[s] + 1 === hops[c] && s < through)', to: 's < through' },
+  { name: 'the start of a galaxy with no anchor or seat left out', file: CH, from: 'if (targets.length === 0) {', to: 'if (false) {' },
+  { name: 'a pause that leaves work behind (the extras\' marks kept between walks)', file: CH, from: /const solid = new Uint8Array\(all\);/, to: 'const solid = (exports.__solid ??= new Uint8Array(all));' },
+  { name: 'a pause that reorders the work (one extra sun passed over at every pause)', file: CH, from: /if \(k > n && \(k - n\) % exports\.EXTRAS_PER_PIECE === 0\)\s*yield;/, to: 'if (k > n && (k - n) % exports.EXTRAS_PER_PIECE === 0) { yield; k += 1; if (k >= all) break; }' },
   { name: 'the extras charted to the nearest of any kind (a trace twig over 900)', file: CH, from: /if \(gap <= exports\.LANES\.trace \* exports\.LANES\.trace\)\s*near\.push\(\{ c, gap \}\);\s*\}\s*near\.sort/, to: 'near.push({ c, gap });\n}\nnear.sort' },
 ];
 
@@ -50,13 +56,13 @@ for (const p of wanted) {
   if (p.from) {
     const file = path.join(TO, p.file);
     const text = fs.readFileSync(file, 'utf8');
-    const next = text.replace(p.from, () => p.to);
+    const next = text.replace(p.from, typeof p.to === 'function' ? p.to : () => p.to);
     if (next === text) throw new Error(`mutate-chart-hookup: nothing to break for "${p.name}"`);
     fs.writeFileSync(file, next);
   }
   const r = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', env: { ...process.env, CHART_HOOKUP_OUT: TO } });
   const failed = r.status !== 0;
-  const should = p.from !== undefined;
+  const should = p.from !== undefined && p.equivalent !== true;
   const as = failed === should;
   if (as) right += 1;
   const said = `${r.stdout}\n${r.stderr}`.split('\n').find((l) => l.startsWith('  - ') || /Error/.test(l)) || (r.stdout.trim().split('\n').pop() || '');

@@ -204,7 +204,7 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
   ok([1, 2, 3, 4].every((k) => web.chart.tier[k] === TIER.place), `no anchor: the largest group of suns joined by lanes starts the chart: its suns are PLACEs (${[1, 2, 3, 4].map((k) => web.chart.tier[k])})`);
   ok(web.chart.tier[5] === TIER.place && lineOf(web.chart, 4, 5) >= 0 && web.chart.kind[lineOf(web.chart, 4, 5)] === LINE.trace, 'no anchor: the smaller group gets its one bridging trace to it');
   // Ties: the group holding the lowest list place (two groups of two).
-  const tie = make([[2000, 2000], [0, 0], [200, 0], [1300, 0], [1500, 0]], { rough: inside, seats: [0], anchors: [0] });
+  const tie = make([[2000, 2000], [0, 0], [200, 0], [1000, 0], [1200, 0]], { rough: inside, seats: [0], anchors: [0] });
   const bridge = lineOf(tie.chart, 2, 3);
   ok(bridge >= 0 && tie.chart.a[bridge] === 3 && tie.chart.tier[1] === TIER.place, 'no anchor: of two groups of the same size the one holding the lowest list place is the start (the island, 3, leads to 2)');
 }
@@ -472,7 +472,8 @@ const worstCross = Math.max(...facts.crossShare.filter(([k]) => k !== 'giant').m
 ok(worstCross < 0.02, `lanes crossing in the plane under 2% in spirals and dwarfs (worst galaxy ${(100 * worstCross).toFixed(2)}%)`);
 const sorted = [...facts.ms].sort((p, q) => p - q);
 const median = sorted[Math.floor(sorted.length / 2)];
-ok(median < 6, `about 2 ms a galaxy (median ${median.toFixed(2)} ms, worst ${sorted[sorted.length - 1].toFixed(2)} ms; ceiling 6)`);
+// M4d (R12): the whole chart's time is printed, not judged; what binds is any one piece between two pauses (Temp/chartsteps/time.cjs, run alone).
+console.log(`  the whole chart a galaxy, ms (printed, not judged; the stub layouts, whatever else the machine is doing): median ${median.toFixed(2)}, worst ${sorted[sorted.length - 1].toFixed(2)}`);
 const routeMean = facts.routeMs.reduce((p, q) => p + q, 0) / facts.routeMs.length;
 ok(routeMean < 0.1, `a route under 0.1 ms (mean ${routeMean.toFixed(4)} ms over ${routes})`);
 ok(routes - nullRoutes > routes * 0.5, `most routes found (${routes - nullRoutes} of ${routes})`);
