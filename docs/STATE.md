@@ -293,7 +293,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
-  under 640 wide with the rest of the readout. The picture spreading with it is GL6b (plan: Temp/cyclical/gl6/plan-gl6b.md).
+  under 640 wide with the rest of the readout.
+  GL6b THE PICTURE SPREADS (2026-12-18, 39438f9, live): from minute 4:48 to POINT B the galaxies drift apart, 3x at minute 36,
+  each keeping its size, and back; the dark matter and web stretch into big swirls (D11). Rolled all the way out is the whole
+  spread universe (zoom 1/k); the resting view stays zoom 1. `cosmology.ts` SPREAD.on is the way back. check-cyclical-spread
+  (9 claims, 11 plants in Temp/cyclical/mutate-spread.cjs); the older zoom checks run with it off. Left: GL6c (the far deep
+  field, the threads laid anew ~18 times over the spread), the goo keeping its grain (Luke's option two, off switch).
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by

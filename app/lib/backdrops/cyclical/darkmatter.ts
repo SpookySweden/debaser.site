@@ -791,10 +791,11 @@ function drawTween(now: Laid, was: Laid, e: number, share: number, wide: number,
   const oy = fold(view.oy, view.hs);
   const kept = light < FADES ? Math.floor(((light - LEAST) / (FADES - LEAST)) * 256) : 256;
   const cut = Math.floor(e * 256);
+  const amp = scatterOf(view);
   const put = (X: number, Y: number, ink: number, key: number): void => {
-    let cx = Math.floor((X + 0.5) * by - ox);
+    let cx = Math.floor((X + 0.5 + amp * (spot(key, 0) - 0.5)) * by - ox);
     if (cx < 0) cx += ws;
-    let cy = Math.floor((Y + 0.5) * by - oy);
+    let cy = Math.floor((Y + 0.5 + amp * (spot(key, 1) - 0.5)) * by - oy);
     if (cy < 0) cy += hs;
     if (cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1) return;
     const i = cy * w + cx;
@@ -912,11 +913,29 @@ function* layThreads(out: Laid, field: Field, wide: number, tall: number): Gener
   }
 }
 
+/**
+ * GL6b, the other look for Luke (off: D11, 2026-12-18, keeps the swirls): the dark matter keeps its own grain as space spreads.
+ * On, the threads are laid as at today's distances and placed spread, as the far light is: today's specks, drifting apart
+ * like the galaxies, thinner as space grows (and never laid anew as the spread steps). Off, they are laid at the spread's own
+ * size, a speck a cell, so they trace the stretched flow into big smooth swirls.
+ */
+export const GRAIN = { on: false };
+
+/** With GRAIN, where in its spread cell a laid speck sits (0 to 1, its own), so today's specks drawn apart are not a lattice. */
+const spot = (key: number, axis: number): number => (Math.imul(key + 1, axis === 0 ? 0x7feb352d : 0x9e3779b1) >>> 22) / 1024;
+/** How far the specks scatter in their cells: none without GRAIN or the spread, all of a cell from k 2. */
+const scatterOf = (view: DarkView): number => (GRAIN.on ? Math.min(1, (view.k ?? 1) - 1) : 0);
+
+/** The grid the threads are laid on: a cell a screen cell at the place zoom, or with GRAIN at the size zoom (today's). */
+export function threadGrid(view: DarkView): [number, number] {
+  const keep = GRAIN.on ? (view.k ?? 1) : 1;
+  return [Math.round((W * view.s) / view.z / keep), Math.round((H * view.s) / view.z / keep)];
+}
+
 function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, field: Field, f: number, inks: Inks, light: number): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
-  let wide = Math.round((W * view.s) / view.z);
-  let tall = Math.round((H * view.s) / view.z);
+  let [wide, tall] = threadGrid(view);
   // GL6b: as the spread steps (a 512th at a time), the threads laid stay, drawn where the spread puts them (`by` is the screen's
   // width over the grid's): laid anew only when the grid is an eighth off the screen's, not at every step.
   if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125 && Math.abs(tall / own.tall - 1) < 0.125) [wide, tall] = [own.wide, own.tall];
@@ -956,10 +975,11 @@ function drawLaid(laid: Laid, least: number, share: number, wide: number, pixels
     const [ws, hs] = [Math.round(view.ws), Math.round(view.hs)];
     const ox = fold(view.ox, view.ws);
     const oy = fold(view.oy, view.hs);
+    const amp = scatterOf(view);
     for (let k = 0; k < n; k += 1) {
-      let cx = Math.floor((x[k] + 0.5) * by - ox);
+      let cx = Math.floor((x[k] + 0.5 + amp * (spot(k, 0) - 0.5)) * by - ox);
       if (cx < 0) cx += ws;
-      let cy = Math.floor((y[k] + 0.5) * by - oy);
+      let cy = Math.floor((y[k] + 0.5 + amp * (spot(k, 1) - 0.5)) * by - oy);
       if (cy < 0) cy += hs;
       cell[k] = cx < 1 || cx >= w - 1 || cy < 1 || cy >= h - 1 ? -1 : cy * w + cx;
     }
