@@ -1062,6 +1062,12 @@ export function terrainAway(state: StarState): number | null {
 /** What `stretched` hands `seen` (kept: nothing is made a frame). */
 const STRETCH_SUN = { x: 0, y: 0, z: 0, radius: 0 };
 const STRETCH_HANG: Hang = { ringEdge: 0, firstMoon: 0 };
+/**
+ * How big suns, planets and moons are drawn (the SIZE knob's 0.5 to 3), and 1, true size, while G2's `trueSun` is on in OMEGA whatever the knob says
+ * (SCALE-STRETCH 17.2 rule 1: the fat chart look retires from OMEGA; the ramps are for touching, so a body falling in meets the disc it is drawn
+ * with). `RATIOS.SUN` is 1 as shipped: the knob as it always was. Plain STARFIELDPLUS (not OMEGA) always keeps it.
+ */
+const sizeOf = (state: StarState, values: Values): number => (state.features.omega === true && RATIOS.SUN !== 1 ? 1 : 0.5 + 0.5 * num(values, 'size'));
 /** G3: the ramp's flat part ends this share of the first moon's distance (a moon inside it would never move out). */
 const MOON_FLAT = 0.97;
 /** G3: how many times as far out a world's moons are drawn (its own: a giant's 6; 1 as shipped, MOONS off). */
@@ -1383,7 +1389,7 @@ function visitDistance(state: StarState, visit: Visit, values: Values, room: num
   // GRAND (`./grand.ts`): so many of the hole's own radii, farther for a small bare patch of desk.
   if (visit.heart !== undefined && grandly(state)) return radiiOff(grandRadius(visit.heart.r), ARRIVE_AT) * Math.max(1, Math.min(state.w, state.h) / 2 / Math.max(8, room)) * zoom;
   if (visit.heart !== undefined) return ((visit.heart.r * state.camera.focal) / (heartShare(visit.heart.r) * Math.min(state.w / 2, (room * state.w) / Math.min(state.w, state.h)))) * zoom;
-  const size = 0.5 + 0.5 * num(values, 'size');
+  const size = sizeOf(state, values);
   // How far from its middle what is shown reaches: the whole system, or a planet and its moons.
   let extent: number;
   if (visit.planet < 0) extent = system.reach * RATIOS.SUN * 1.1 + system.radius * size * 2; // (G2: the system drawn SUN times as wide)
@@ -1467,7 +1473,7 @@ const ZOOM_NEAREST = 0.2;
 const LIMB_FROM = 4;
 
 /** A planet's radius as drawn (its SIZE knob counted). */
-const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * (0.5 + 0.5 * num(values, 'size'));
+const radiusOf = (state: StarState, visit: Visit, values: Values): number => state.systems[visit.system].planets[visit.planet].radius * sizeOf(state, values);
 
 /** How near the wheel may take this visit: 0.2 for a sun, and for a planet as near as SKYLINE (nearer than 0.2). */
 export function zoomLeast(state: StarState, visit: Visit, values: Values): number {
@@ -1792,7 +1798,7 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
   // (How far out it will be by then: one that goes round fast has gone a good way.)
   placeOnOrbit(planet, simTime(state) + visit.seconds * (values.backwards === true ? -1 : 1) * (state.simRate ?? num(values, 'time')), sunward);
   const out = Math.max(1e-6, Math.hypot(sunward.x, sunward.y, sunward.z));
-  const size = 0.5 + 0.5 * num(values, 'size');
+  const size = sizeOf(state, values);
   // The bare patch and the view's width as they will be followed (flown straight to from roaming, neither is set yet).
   const room = Number.isNaN(state.aim.x) ? Math.min(state.w, state.h) / 2 : state.aim.r;
   const usual = visitDistance(state, visit, values, room, 1) * ((Math.max(state.w, state.h) * 0.55) / state.camera.focal);
@@ -1811,7 +1817,7 @@ function toDaySide(state: StarState, visit: Visit, values: Values): void {
 function swallowed(state: StarState, k: number, n: number, values: Values, room = 1.1): boolean {
   const system = state.systems[k];
   const planet = system.planets[n];
-  return planet.a * (1 - planet.e) < system.radius * (0.5 + 0.5 * num(values, 'size')) * room;
+  return planet.a * (1 - planet.e) < system.radius * sizeOf(state, values) * room;
 }
 
 /** The way round from one heading to another, the short way. */
@@ -2428,7 +2434,7 @@ function keepOver(state: StarState, visit: Visit, terrain: TerrainView, values: 
   // Never up against the sun: as far round as keeps the camera clear of it.
   const out = Math.hypot(sunward.x, sunward.y, sunward.z);
   const distance = awayOf(c) * radiusOf(state, visit, values);
-  const clear = state.systems[terrain.system].radius * (0.5 + 0.5 * num(values, 'size')) * 1.6;
+  const clear = state.systems[terrain.system].radius * sizeOf(state, values) * 1.6;
   let least = DAY_ASIDE;
   while (least < 1.35 && Math.hypot(Math.cos(least) * out - distance, Math.sin(least) * out) < clear) least += 0.05;
   const round = Math.min(terrain.late, (DOWN_TURN / 60) * held, Math.max(0, angleOf(c.g, sun) - least));
@@ -4064,7 +4070,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
   };
   const white = dye(palette, 'white');
-  const size = 0.5 + 0.5 * num(values, 'size');
+  const size = sizeOf(state, values);
   state.drawnSize = size;
   STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;

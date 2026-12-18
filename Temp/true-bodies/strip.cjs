@@ -65,7 +65,7 @@ const PLACES = [
   { name: 'a world (the arrival framing)', at: SMALL, zoom: null },
   { name: 'a world and its moons (rolled out)', at: SMALL, zoom: 'most' },
   { name: 'a giant and its moons (rolled out)', at: GIANT, zoom: 'most' },
-  { name: 'a world let loose lying on its sun', at: [SUN_K, -1], zoom: null, loose: true },
+  { name: 'a world let loose lying on its sun (the camera near the sun)', at: [SUN_K, -1], zoom: null, loose: true, close: true },
 ];
 
 const scene = (place, after) => {
@@ -87,13 +87,20 @@ const scene = (place, after) => {
       Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
       for (let n = 0; n < 240; n += 1) frame();
     }
+    if (place.close) {
+      // (Near the sun: the same camera distance in each pair. With SUN on the system is 52 times as wide, so its default framing is 52 times as far.)
+      const z = state.visit.zoom / (after ? 52 : 1) / 6;
+      Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
+      for (let n = 0; n < 200; n += 1) frame();
+    }
     if (place.loose) {
       const system = state.systems[k];
       const off = state.sb.off;
-      const size = 0.5 + 0.5 * Number(V.size);
+      const size = after ? 1 : 0.5 + 0.5 * Number(V.size); // (SUN on: bodies true size)
       const r = 0.3;
       const body = POW.addFree(state.sb, POW.PLANET, { x: system.x + off[k * 3] + system.radius * size + r * size, y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] }, { x: 0, y: 0, z: 0 }, 0.0001, r, 0.5, 0.5);
       body.of = k * 16;
+      frame();
     }
     const px = new Uint32Array(W * H);
     engine.render(state, V, px, palette, env);
