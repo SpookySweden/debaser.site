@@ -933,7 +933,10 @@ export default function WebStream() {
       </form>
       <div className="mb-1">
         <ReadAsLine box={draft} />
-        <SearchChips box={draft} onBox={applyBox} />
+        {/* While FILTERS is open the chips row keeps its room (one row) in both states, so a filter key pressed below it never moves when its chip appears or goes. */}
+        <div className={folds.has('media-filters') ? 'min-h-12' : ''}>
+          <SearchChips box={draft} onBox={applyBox} />
+        </div>
         {advanced ? <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} /> : null}
         {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
       </div>
