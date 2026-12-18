@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { pickSeed } from '../lib/web/recommend';
@@ -67,7 +67,12 @@ const KIND_WORDS: Record<string, string> = {
   image: 'Shows only pictures.',
   text: 'Shows only reading: books, papers, articles and posts.',
 };
-import { FILTER_KEY, FILTER_KEY_ON, FilterRow, FOLD_KEY } from './WebFilterFold';
+import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
+import { badge, countRows, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
+import { matchesWords, ORIGINS, originCounts, originFrom, originOffLine, originShown, withOrigin, wordsOf, type Origin } from '../lib/web/media-origin';
+import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
+import { linkKey } from '../lib/web/feed-fold';
+import { openHistory } from '../lib/history/history-window';
 import { useAuth } from './AuthProvider';
 import { addressWithView, DEFAULT_VIEW, layoutView, setMediaView, useMediaView, viewFromParam, viewLabel, viewListClass } from '../lib/web/media-view';
 import { forgetMedia, keepMedia, keptFor } from '../lib/web/media-keep';
@@ -191,7 +196,7 @@ const PICKS: readonly { value: 'recommended' | 'discover' | null; label: string;
   { value: 'discover', label: 'DISCOVER', line: 'ODDER FINDS THAT FIT YOUR DISCOVER SETTINGS.' },
 ];
 
-const FOLD_IDS = ['media-filters', 'media-view', 'media-order', 'media-options', 'media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view'];
+const FOLD_IDS = ['media-filters', 'media-view', 'media-order', 'media-options', 'media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view', ...GROUP_FOLD_IDS];
 
 /**
  * The quick picks at the top of the FILTERS panel (Luke, 2026-11-14: "more optimised"): the commonest choices in one press
@@ -314,6 +319,10 @@ export default function WebStream() {
     const list = params.get('list');
     return list === 'recommended' || list === 'discover' ? list : null;
   });
+  /** ORIGIN (Q19, media-origin.ts): ALL, FROM YOUR BROWSING, KEPT IN BROWSER or MEDIA SOURCES; `origin=` in the address. */
+  const [origin, setOrigin] = useState<Origin>(() => originFrom(params.get('origin')));
+  /** The text in the SOURCE group's own search box. */
+  const [sourceText, setSourceText] = useState('');
   /** "Did you mean" and related topics for the search shown (related.ts), once they arrive. */
   const [related, setRelated] = useState<Related | null>(() => back?.related ?? null);
   /** Every source has answered the search's first page once: only then may a related section load. */
@@ -624,6 +633,14 @@ export default function WebStream() {
     noteSettingChanged('mediaFolds');
   };
 
+  /** The FILTERS groups: open unless their own fold word is kept. */
+  const groupShut = (id: FilterGroupId) => folds.has(shutId(id));
+  /** The count badges: of the rows listed now (never a total a source did not give). */
+  const counts = countRows(list.shown);
+  const originCountsNow = originCounts({ browsing: browsingCards.length, kept: keptCards.length, media: list.shown.length });
+  /** Every source filtered off (a kind no chosen source can give, or LIVE with no live source): NOTHING IS TURNED ON. */
+  const nothingOn = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
+
   /** A WHERE FROM key: writes `in:` into the box. While STREAM ART shows, it is the one source key on. */
   const sourceKey = (option: { value: SourceValue; label: string }) => (
     <button
@@ -635,7 +652,10 @@ export default function WebStream() {
       className={!art && boxFilters.source === option.value ? FILTER_KEY_ON : FILTER_KEY}
       {...explain(option.value === 'all' ? 'Searches every source at once.' : `Searches only ${option.label}.`, `WHERE FROM: which platform or site the results come from. Each filter key just writes a word into the search box (you can type it too), and the search runs again.`)}
     >
-      {!art && boxFilters.source === option.value ? (option.value === 'all' ? 'ALL SOURCES' : option.label) : `[ ${option.value === 'all' ? 'ALL SOURCES' : option.label} ]`}
+      {(() => {
+        const number = badge(option.value === 'all' ? undefined : counts.platform[option.value]);
+        return !art && boxFilters.source === option.value ? `${option.value === 'all' ? 'ALL SOURCES' : option.label}${number}` : `[ ${option.value === 'all' ? 'ALL SOURCES' : option.label}${number} ]`;
+      })()}
     </button>
   );
 
@@ -667,6 +687,29 @@ export default function WebStream() {
     openedAt,
     focus: setFocusId,
   });
+  // ORIGIN (Q19): the keys exist only for a signed-in reader whose browser-suggestions switch is on. Pressed, FROM YOUR BROWSING and
+  // KEPT IN BROWSER show their cards INSIDE the search or filter on purpose, read by title from the reader's own browsing only.
+  const signedIn = user !== null;
+  const originOn = originShown(signedIn, fromBrowsing.on);
+  const originOff = originOffLine(signedIn, fromBrowsing.on);
+  const originNow: Origin = originOn ? origin : 'all';
+  const keptNow = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
+  const meId = user?.id ?? null;
+  useEffect(() => {
+    if (originOn && meId !== null) void openKeptPagesOf(meId);
+  }, [originOn, meId]);
+  useEffect(() => {
+    // The address carries it: written after every search that rewrote the address without it (shareable, one place).
+    const now = `${window.location.pathname}${window.location.search}`;
+    const next = withOrigin(now, origin);
+    if (next !== now) window.history.replaceState(window.history.state, '', next);
+  }, [origin, draft, shown, picked, art, home]);
+  const originWords = useMemo(() => wordsOf(shown.kind === 'search' ? shown.query : ''), [shown]);
+  const browsingCards = useMemo(() => (fromBrowsing.cards ?? []).filter((card) => matchesWords([card.title, card.site], originWords)), [fromBrowsing.cards, originWords]);
+  const keptCards = useMemo(() => {
+    const had = new Set(browsingCards.map((card) => linkKey(card.open)));
+    return keptNow.filter((page) => !page.private && !had.has(linkKey(page.address)) && matchesWords([page.title, page.site], originWords));
+  }, [keptNow, browsingCards, originWords]);
   const empty = list.shown.length === 0 && list.held.length === 0;
   // By date, only once the first top-up has been decided, so the related sections start below a settled list.
   if (!busy && !firstRoundDone && (!sortedByDate || toppedUp)) setFirstRoundDone(true);
@@ -718,7 +761,44 @@ export default function WebStream() {
     if (shown.kind === 'stream') return null;
     return `NOTHING ${siteFiles.length > 0 || finds.rows.length > 0 ? 'ELSE ' : ''}MATCHES ${searchWordsShown(shown.query, shown.filters)}.`;
   };
-  const emptyLine = empty && !failed ? emptyWords() : null;
+  const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords()) : null;
+  // MEDIA SOURCES: only the sources' own rows, so none of the reader's browsing is folded in, even in their feed.
+  const foldedShown = folded !== null && originNow === 'media' ? folded.filter((entry) => entry.kind === 'feed') : folded;
+  /** FROM YOUR BROWSING or KEPT IN BROWSER pressed: their cards stand in the results, found by the words searched (originWords). */
+  const originList = (originNow === 'browsing' || originNow === 'kept') && !home && !art && picked === null;
+  const originBlock = () => {
+    const wordsLine = shown.kind === 'search' ? ` MATCHING ${searchWordsShown(shown.query, shown.filters)}` : '';
+    const label = originNow === 'browsing' ? 'FROM YOUR BROWSING' : 'KEPT IN BROWSER';
+    const cards = originNow === 'browsing' ? browsingCards : keptCards;
+    return (
+      <div data-origin-list={originNow} className="flex flex-col gap-1">
+        <p role="status" className="text-label font-bold text-ink wrap-anywhere" data-origin-line>
+          {cards.length === 0 ? `NOTHING ${label}${wordsLine}.` : `${label}${wordsLine}: ${cards.length} SHOWN.`}
+        </p>
+        {cards.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-1 py-1">
+            <button type="button" onClick={() => setOrigin('all')} className={FILTER_KEY} data-origin-all {...explain('Goes back to everything MEDIA finds.', 'Takes the ORIGIN choice off; the words stay.')}>
+              [ ALL ORIGINS ]
+            </button>
+          </div>
+        ) : (
+          <ul className={viewListClass(view)} aria-label={label}>
+            {originNow === 'browsing'
+              ? browsingCards.map((card) => <FoldedCard key={`browsed:${card.key}`} card={browsedFold(card, 0, fromBrowsing)} />)
+              : keptCards.map((page) => <FoldedCard key={`kept:${page.id}`} card={keptFold(page, 0, (href) => router.push(href))} />)}
+          </ul>
+        )}
+      </div>
+    );
+  };
+  const nothingOnKey =
+    nothingOn && shown.kind !== 'search' ? (
+      <div className="flex flex-wrap items-center gap-1 py-1" data-nothing-on-keys>
+        <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} {...explain('Searches every source again.', 'Takes in: out of the search box.')}>
+          [ ALL SOURCES ]
+        </button>
+      </div>
+    ) : null;
   const resultIds = new Set(list.shown.map((item) => item.id));
 
   /** One row, drawn by the component for its kind: a media server's title, a KINO title, or anything else. */
@@ -880,113 +960,201 @@ export default function WebStream() {
           })}
         </div>
         <div id="media-filters-panel" data-filter-panel hidden={!folds.has('media-filters')}>
-          <div role="group" aria-label="Quick picks" className="flex flex-wrap items-center gap-1 py-1" data-quick-picks>
+          {/* PRESETS: the commonest choices in one press each (WHERE FROM and WHAT KIND together, or the LIVE key). */}
+          <div role="group" aria-label="Presets" className="flex flex-wrap items-center gap-1 py-1" data-quick-picks>
+            <span className="text-key text-ink-quiet">PRESETS</span>
             {QUICK_PICKS.map((pick) => {
               const on = !art && boxFilters.source === pick.source && boxFilters.type === pick.type;
               return (
-                <button key={pick.label} type="button" onClick={() => pickQuick(pick)} aria-pressed={on} aria-label={`Quick pick: ${pick.name}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(`Shows ${pick.name}, in one press.`, 'Sets WHERE FROM and WHAT KIND together and searches once. The commonest choices, kept at the top.')}>
+                <button key={pick.label} type="button" onClick={() => pickQuick(pick)} aria-pressed={on} aria-label={`Preset: ${pick.name}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(`Shows ${pick.name}, in one press.`, 'Sets WHERE FROM and WHAT KIND together and searches once. The commonest choices, kept at the top.')}>
                   {on ? pick.label : `[ ${pick.label} ]`}
                 </button>
               );
             })}
           </div>
-          {/* Every choice at once, one labelled row each (Luke, 2026-11-14: "more space efficient, showing all the selectable
-              filters organised but not needing so many clicks"): one press opens FILTERS, one more picks anything. */}
-          <FilterRow label="PICKS">
-            {PICKS.map((choice) => {
-              const on = !art && !home && picked === choice.value;
-              return (
-                <button key={choice.label} type="button" onClick={() => choosePicks(choice.value)} aria-pressed={on} aria-label={`Picks: ${choice.label}. ${choice.line}`} title={choice.line} {...explain(`Switches the list to ${choice.label}: ${choice.line.toLowerCase()}`, 'PICKS chooses whose choice the list follows. RECOMMENDED and DISCOVER filter themselves from the box, so nothing new is asked for.')} className={on ? FILTER_KEY_ON : FILTER_KEY} data-picks={choice.label}>
-                  {on ? choice.label : `[ ${choice.label} ]`}
+          {/* CONTENT: what it is. The numbers are of the rows listed below now, never a total the sources did not say. */}
+          <FilterGroup id="content" label={FILTER_GROUPS[0].label} says={FILTER_GROUPS[0].says} shut={groupShut('content')} onToggle={() => toggleFold(shutId('content'))}>
+            <FilterRow label="WHAT KIND">
+              {TYPE_OPTIONS.map((option) => {
+                const on = boxFilters.type === option.value;
+                const number = badge(option.value === 'all' ? list.shown.length : counts.kind[option.value]);
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => pickFilter('type', option.value)}
+                    aria-pressed={on}
+                    aria-label={`Type: ${option.label}`}
+                    className={on ? FILTER_KEY_ON : FILTER_KEY}
+                    {...explain(KIND_WORDS[option.value] ?? `Shows only ${option.label.toLowerCase()}.`, `WHAT KIND of thing the results are. Each filter key just writes a word into the search box (you can type it too), and the search runs again.`)}
+                  >
+                    {on ? `${option.value === 'all' ? 'ALL KINDS' : option.label}${number}` : `[ ${option.value === 'all' ? 'ALL KINDS' : option.label}${number} ]`}
+                  </button>
+                );
+              })}
+            </FilterRow>
+            {/* LANGUAGE (Luke's list, 2026-11-14, M13: "allow search by language among the filters"), typed `lang:fr` too. The
+                Archive, BOOKS and PeerTube are asked for it; every other source's rows show only when their language is known
+                (language.ts `inLanguage`), which the line under the keys says. */}
+            <FilterRow label="LANGUAGE">
+              {[{ value: 'all', label: 'ANY' }, ...LANGUAGE_OPTIONS].map((option) => {
+                const on = (boxFilters.lang ?? 'all') === option.value;
+                return (
+                  <button key={option.value} type="button" onClick={() => pickFilter('lang', option.value)} aria-pressed={on} aria-label={`Language: ${option.label}`} {...explain(option.value === 'all' ? 'Shows results in any language.' : `Shows only results in ${option.label}.`, 'The Internet Archive, books and PeerTube are asked by language; other sites show a row only when their language is known. Writes lang: into the box.')} className={on ? FILTER_KEY_ON : FILTER_KEY} data-lang-key={option.value}>
+                    {on ? option.label : `[ ${option.label} ]`}
+                  </button>
+                );
+              })}
+              {boxFilters.lang !== undefined && !LANGUAGE_OPTIONS.some((option) => option.value === boxFilters.lang) ? (
+                <span className={FILTER_KEY_ON}>{languageLabel(boxFilters.lang)}</span>
+              ) : null}
+              <span className="text-label text-ink-quiet">ARCHIVE, BOOKS AND PEERTUBE ARE ASKED; OTHER SITES SHOW A ROW ONLY WHEN ITS LANGUAGE IS KNOWN</span>
+            </FilterRow>
+            {/* MOOD SEARCH (VIBE): mood and tag words ("cosy", "80s horror") instead of exact words (search-intent.ts). */}
+            <FilterRow label="MOOD SEARCH">
+              {(['off', 'on'] as const).map((value) => {
+                const on = (value === 'on') === (boxFilters.vibe === true);
+                return (
+                  <button key={value} type="button" onClick={() => pickFilter('vibe', value)} aria-pressed={on} aria-label={`Mood search: ${value}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(value === 'on' ? 'Turns MOOD SEARCH on: your words are read as a mood or a tag, not exact words.' : 'Turns MOOD SEARCH off: your words are matched as they are written.', 'On, a search like cosy or 80s horror finds things described that way rather than titled that way. Writes vibe: into the box.')}>
+                    {on ? value.toUpperCase() : `[ ${value.toUpperCase()} ]`}
+                  </button>
+                );
+              })}
+              <span className="text-label text-ink-quiet">MOODS, TAGS, GENRES AND DECADES, NOT EXACT WORDS</span>
+            </FilterRow>
+          </FilterGroup>
+          {/* SOURCE: where it is from, with a box that narrows the long list. */}
+          <FilterGroup id="source" label={FILTER_GROUPS[1].label} says={FILTER_GROUPS[1].says} shut={groupShut('source')} onToggle={() => toggleFold(shutId('source'))} attention={nothingOn}>
+            <div className="flex flex-wrap items-center gap-2 py-1">
+              <label htmlFor="media-source-find" className="text-key text-ink-quiet">FIND A SOURCE</label>
+              <input
+                id="media-source-find"
+                type="search"
+                value={sourceText}
+                onChange={(event) => setSourceText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && sourceText !== '') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setSourceText('');
+                  }
+                }}
+                placeholder="YOUTUBE, BOOKS, SOUND..."
+                autoComplete="off"
+                className={`${FIELD_TIGHT} min-w-0 max-w-full`}
+                data-source-find
+              />
+              {sourceText !== '' ? (
+                <button type="button" onClick={() => setSourceText('')} className={FILTER_KEY} data-source-find-clear>
+                  [ CLEAR ]
                 </button>
-              );
-            })}
-          </FilterRow>
-          <FilterRow label="WHERE FROM">
-            {sourceKey(SOURCE_OPTIONS[0])}
-            {sourceGroups().map((group) => (
-              <span key={group.heading} className="contents">
-                <span className="text-label text-ink-quiet">{`${group.heading}:`}</span>
-                {group.options.map(sourceKey)}
-              </span>
-            ))}
-            <span className="text-label text-ink-quiet">THIS SITE:</span>
-            <button
-              type="button"
-              onClick={() => {
-                setArt(true);
-                setPicked(null);
-                setHome(false);
-                window.history.replaceState(window.history.state, '', '?art=1');
-              }}
-              aria-pressed={art}
-              aria-label="Source: stream art, the saved room canvases"
-              className={art ? FILTER_KEY_ON : FILTER_KEY}
-              {...explain('Shows STREAM ART: the canvases people drew and saved in this site\'s rooms.', 'A source of this site\'s own, instead of the outside platforms.')}
-              data-stream-art-key
-            >
-              [ STREAM ART ]
-            </button>
-          </FilterRow>
-          <FilterRow label="WHAT KIND">
-            {TYPE_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => pickFilter('type', option.value)}
-                aria-pressed={boxFilters.type === option.value}
-                aria-label={`Type: ${option.label}`}
-                className={boxFilters.type === option.value ? FILTER_KEY_ON : FILTER_KEY}
-                {...explain(KIND_WORDS[option.value] ?? `Shows only ${option.label.toLowerCase()}.`, `WHAT KIND of thing the results are. Each filter key just writes a word into the search box (you can type it too), and the search runs again.`)}
-              >
-                {boxFilters.type === option.value ? (option.value === 'all' ? 'ALL KINDS' : option.label) : `[ ${option.value === 'all' ? 'ALL KINDS' : option.label} ]`}
+              ) : null}
+            </div>
+            <FilterRow label="WHERE FROM">
+              {sourceText === '' ? sourceKey(SOURCE_OPTIONS[0]) : null}
+              {narrowSources(sourceGroups(), sourceText).map((group) => (
+                <span key={group.heading} className="contents">
+                  <span className="text-label text-ink-quiet">{`${group.heading}:`}</span>
+                  {group.options.map(sourceKey)}
+                </span>
+              ))}
+              {sourceText === '' || 'stream art'.includes(sourceText.trim().toLowerCase()) ? (
+                <>
+                  <span className="text-label text-ink-quiet">THIS SITE:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setArt(true);
+                      setPicked(null);
+                      setHome(false);
+                      window.history.replaceState(window.history.state, '', '?art=1');
+                    }}
+                    aria-pressed={art}
+                    aria-label="Source: stream art, the saved room canvases"
+                    className={art ? FILTER_KEY_ON : FILTER_KEY}
+                    {...explain('Shows STREAM ART: the canvases people drew and saved in this site\'s rooms.', 'A source of this site\'s own, instead of the outside platforms.')}
+                    data-stream-art-key
+                  >
+                    [ STREAM ART ]
+                  </button>
+                </>
+              ) : null}
+              {sourceText !== '' && narrowSources(sourceGroups(), sourceText).length === 0 && !'stream art'.includes(sourceText.trim().toLowerCase()) ? (
+                <span role="status" className="text-label text-ink-quiet" data-source-none>
+                  {`NO SOURCE IS CALLED "${sourceText.trim().toUpperCase()}".`}
+                </span>
+              ) : null}
+            </FilterRow>
+          </FilterGroup>
+          {/* ORDER: its keys wait under the ORDER key above, so there is one list of them; this group says what is chosen and opens it. */}
+          <FilterGroup id="order" label={FILTER_GROUPS[2].label} says={FILTER_GROUPS[2].says} shut={groupShut('order')} onToggle={() => toggleFold(shutId('order'))}>
+            <FilterRow label="ORDERED BY">
+              <span className="text-key text-ink">{orderLabel(boxSort)}</span>
+              <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FILTER_KEY} data-order-from-filters {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results.', 'The same ORDER keys as in OPTIONS: best match, popular, newest or oldest first.')}>
+                {folds.has('media-order') ? '[ HIDE THE ORDER KEYS ]' : '[ CHOOSE THE ORDER ]'}
+              </button>
+            </FilterRow>
+          </FilterGroup>
+          {/* PERSONAL: what is yours. */}
+          <FilterGroup id="personal" label={FILTER_GROUPS[3].label} says={FILTER_GROUPS[3].says} shut={groupShut('personal')} onToggle={() => toggleFold(shutId('personal'))}>
+            <FilterRow label="PICKS">
+              {PICKS.map((choice) => {
+                const on = !art && !home && picked === choice.value;
+                return (
+                  <button key={choice.label} type="button" onClick={() => choosePicks(choice.value)} aria-pressed={on} aria-label={`Picks: ${choice.label}. ${choice.line}`} title={choice.line} {...explain(`Switches the list to ${choice.label}: ${choice.line.toLowerCase()}`, 'PICKS chooses whose choice the list follows. RECOMMENDED and DISCOVER filter themselves from the box, so nothing new is asked for.')} className={on ? FILTER_KEY_ON : FILTER_KEY} data-picks={choice.label}>
+                    {on ? choice.label : `[ ${choice.label} ]`}
+                  </button>
+                );
+              })}
+            </FilterRow>
+            {/* ORIGIN (Q19): only for a signed-in reader with the browser-suggestions switch on; otherwise one dim line. */}
+            {originOn ? (
+              <FilterRow label="ORIGIN">
+                {ORIGINS.map((choice) => {
+                  const on = originNow === choice.value;
+                  const number = badge(originCountsNow[choice.value]);
+                  return (
+                    <button key={choice.value} type="button" onClick={() => setOrigin(choice.value)} aria-pressed={on} aria-label={`Origin: ${choice.label}. ${choice.says}`} title={choice.says} className={on ? FILTER_KEY_ON : FILTER_KEY} data-origin={choice.value} {...explain(choice.says, 'ORIGIN says where a card comes from. FROM YOUR BROWSING and KEPT IN BROWSER are the only ways to see them inside a search or a filter; the numbers are what matches the words searched.')}>
+                      {on ? `${choice.label}${number}` : `[ ${choice.label}${number} ]`}
+                    </button>
+                  );
+                })}
+              </FilterRow>
+            ) : originOff !== null ? (
+              <FilterRow label="ORIGIN">
+                <span className="text-label text-ink-quiet" data-origin-off>
+                  {originOff}
+                </span>
+                <button type="button" onClick={openHistory} className={FILTER_KEY} data-origin-switch {...explain('Opens HISTORY, where the browser-suggestions switch is.', 'Turn it on there and ORIGIN appears here.')}>
+                  [ OPEN HISTORY'S SWITCH ]
+                </button>
+              </FilterRow>
+            ) : null}
+            {/* CREATOR (`from:`): shown once one is chosen, by a creator's name on a row or typed. */}
+            {authorsOf(boxFilters).length > 0 ? (
+              <FilterRow label="CREATOR">
+                {authorsOf(boxFilters).map((name) => (
+                  <button key={name} type="button" onClick={() => applyBox(withoutAuthor(draft, name))} aria-label={`Stop showing only ${name}`} className={FILTER_KEY} {...explain(`Stops showing only things by ${name}.`, 'Takes this creator out of the search box. Pressing a creator\'s name on a row is how they get here.')}>
+                    {`[ × ${name.toUpperCase()} ]`}
+                  </button>
+                ))}
+              </FilterRow>
+            ) : null}
+          </FilterGroup>
+          {/* ATTRIBUTES: not built yet (the sources do not all say), so greyed and not pressable, in words. */}
+          <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1 opacity-60" data-attributes-later>
+            <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">ATTRIBUTES</span>
+            {LATER_ATTRIBUTES.map((attribute) => (
+              <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`}>
+                {`[ ${attribute.label} · LATER ]`}
               </button>
             ))}
-          </FilterRow>
-          {/* LANGUAGE (Luke's list, 2026-11-14, M13: "allow search by language among the filters"), typed `lang:fr` too. The
-              Archive, BOOKS and PeerTube are asked for it; every other source's rows show only when their language is known
-              (language.ts `inLanguage`), which the line under the keys says. */}
-          <FilterRow label="LANGUAGE">
-            {[{ value: 'all', label: 'ANY' }, ...LANGUAGE_OPTIONS].map((option) => {
-              const on = (boxFilters.lang ?? 'all') === option.value;
-              return (
-                <button key={option.value} type="button" onClick={() => pickFilter('lang', option.value)} aria-pressed={on} aria-label={`Language: ${option.label}`} {...explain(option.value === 'all' ? 'Shows results in any language.' : `Shows only results in ${option.label}.`, 'The Internet Archive, books and PeerTube are asked by language; other sites show a row only when its language is known. Writes lang: into the box.')} className={on ? FILTER_KEY_ON : FILTER_KEY} data-lang-key={option.value}>
-                  {on ? option.label : `[ ${option.label} ]`}
-                </button>
-              );
-            })}
-            {boxFilters.lang !== undefined && !LANGUAGE_OPTIONS.some((option) => option.value === boxFilters.lang) ? (
-              <span className={FILTER_KEY_ON}>{languageLabel(boxFilters.lang)}</span>
-            ) : null}
-            <span className="text-label text-ink-quiet">ARCHIVE, BOOKS AND PEERTUBE ARE ASKED; OTHER SITES SHOW A ROW ONLY WHEN ITS LANGUAGE IS KNOWN</span>
-          </FilterRow>
-          {/* ORDER has its own key beside VIEW (Luke, 2026-11-14), so it is not a row here. */}
-          {/* MOOD SEARCH (VIBE): mood and tag words ("cosy", "80s horror") instead of exact words (search-intent.ts). */}
-          <FilterRow label="MOOD SEARCH">
-            {(['off', 'on'] as const).map((value) => {
-              const on = (value === 'on') === (boxFilters.vibe === true);
-              return (
-                <button key={value} type="button" onClick={() => pickFilter('vibe', value)} aria-pressed={on} aria-label={`Mood search: ${value}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(value === 'on' ? 'Turns MOOD SEARCH on: your words are read as a mood or a tag, not exact words.' : 'Turns MOOD SEARCH off: your words are matched as they are written.', 'On, a search like cosy or 80s horror finds things described that way rather than titled that way. Writes vibe: into the box.')}>
-                  {on ? value.toUpperCase() : `[ ${value.toUpperCase()} ]`}
-                </button>
-              );
-            })}
-            <span className="text-label text-ink-quiet">MOODS, TAGS, GENRES AND DECADES, NOT EXACT WORDS</span>
-          </FilterRow>
-          {/* CREATOR (`from:`): shown once one is chosen, by a creator's name on a row or typed. */}
-          {authorsOf(boxFilters).length > 0 ? (
-            <FilterRow label="CREATOR">
-              {authorsOf(boxFilters).map((name) => (
-                <button key={name} type="button" onClick={() => applyBox(withoutAuthor(draft, name))} aria-label={`Stop showing only ${name}`} className={FILTER_KEY} {...explain(`Stops showing only things by ${name}.`, 'Takes this creator out of the search box. Pressing a creator\'s name on a row is how they get here.')}>
-                  {`[ × ${name.toUpperCase()} ]`}
-                </button>
-              ))}
-            </FilterRow>
-          ) : null}
+            <span className="text-label text-ink-quiet">LATER: NOT EVERY SOURCE SAYS LENGTH, DATE OR LICENCE</span>
+          </div>
         </div>
       </div>
 
-      {home ? youtubeHome() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
+      {home ? youtubeHome() : originList ? originBlock() : picked !== null && !art ? <WebPickedList key={boxFilters.lang ?? 'any'} list={picked} sort={pickSortOf(boxFilters)} filters={boxFilters} renderRow={(item) => renderRow({ ...item, alsoOn: [] } as WebStreamItem)} /> : art ? <StreamArtShelf /> : <>
       {/* DEBASER.SITE first: the site's own files the search finds. Keyed by the search, so ALL n FILES starts shut. */}
       {/* This site's live rooms, first of all (SPEC-live-streams.md: "prioritises user rooms"): under a search, or the LIVE key. */}
       {(shown.kind === 'search' || (shown.kind === 'stream' && (shown.filters.live === true || mixOn))) && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'video') && authorsOf(shown.filters).length === 0 ? (
@@ -1005,6 +1173,7 @@ export default function WebStream() {
           {emptyLine}
         </p>
       ) : null}
+      {nothingOn && emptyLine !== null ? nothingOnKey : null}
       {/* NO RESULTS: a way out of every kind of nothing (SPEC-media-redesign.md phase 2): take a filter off, widen, or search again. */}
       {empty && !failed && !busy && shown.kind === 'search' && !browsing ? (
         <div data-no-results-keys className="flex flex-wrap items-center gap-1 py-1">
@@ -1098,8 +1267,8 @@ export default function WebStream() {
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
-          {folded !== null
-            ? folded.map((entry) =>
+          {foldedShown !== null
+            ? foldedShown.map((entry) =>
                 entry.kind === 'feed' ? (
                   renderRow(entry.row.item, entry.row.lane, { why: entry.row.why, people: entry.row.people ?? [], block: entry.row.block })
                 ) : entry.kind === 'browsed' ? (
