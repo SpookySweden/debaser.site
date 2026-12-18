@@ -147,6 +147,80 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// M4d (R12): the way of a line read in two levels, the chart in pieces, the group start, equal routes.
+{
+  // The edge of the uncharted part as steep as the skeleton can make it: M1's `roughAt` is `ease(argument / 120)` (smoothstep), the argument of a
+  // wound band climbing at most 1 / sin(pitch) = 5.24 a unit at the arms' least pitch (11 degrees) and about 6.7 with the arms' differing pitches,
+  // so r climbs at most 1.5 x 6.7 / 120 = 0.084 a unit: far steeper than the 1 / 120 the coarse read trusts. A ridge `w` each side of `c`.
+  const ease = (t) => { const q = clamp01(t); return q < 1e-9 ? 0 : q * q * (3 - 2 * q); };
+  const ridge = (c, w, slope = 6.7) => (x) => ease((slope * (w - Math.abs(x - c))) / 120);
+  const across = (line, extra) => make([[0, 0], [80, 0], ...(extra ?? [])], { rough: (x) => line(x) });
+  // 4. A ridge too steep for the coarse read: the readings 20 apart are 0.34 and 0 (mean plus the allowed rise 0.25, under 0.5), the crest between is 0.75.
+  const steep = ridge(25, 12);
+  ok(steep(20) > 0 && steep(40) === 0 && (steep(20) + steep(40)) / 2 + 20 / 2 / 120 < 0.5 && steep(25) > 0.5, 'steep edge: the made-up ridge passes the coarse reading and crests above 0.5');
+  ok(lineOf(across(steep).chart, 0, 1) < 0, 'steep edge: a stage-one lane across it is refused');
+  // ...and a twig across it: the galaxy's own suns are 0 and 1 (no ridge between them), the extra sun stands beyond the ridge.
+  const twigIn = make([[0, 0], [0, 300], [80, 0]], { rough: (x) => steep(x) });
+  twigIn.layout.core = 2;
+  const twigChart = C.chartOf(twigIn.layout, twigIn.skeleton);
+  ok(linesAt(twigChart, 2) === 0 && twigChart.tier[2] === TIER.remote, 'steep edge: a twig (lane or trace) across it is refused');
+  // 5. A corner clipped: both readings either side are 0 (the ridge, 19 wide, lies between readings 20 apart), the crest 0.54.
+  const clip = ridge(30, 9.5);
+  ok(clip(20) === 0 && clip(40) === 0 && clip(30) > 0.5, 'clipped corner: the made-up ridge lies between two zero readings and crests above 0.5');
+  ok(lineOf(across(clip).chart, 0, 1) < 0, 'clipped corner: a line that clips it is refused though the readings either side are 0');
+  const clipTwig = make([[0, 0], [0, 300], [80, 0]], { rough: (x) => clip(x) });
+  clipTwig.layout.core = 2;
+  ok(linesAt(C.chartOf(clipTwig.layout, clipTwig.skeleton), 2) === 0, 'clipped corner: a twig that clips it is refused');
+  // A plain line well clear of the ridge is kept (the second reading removes only what truly crosses).
+  ok(lineOf(across((x) => ridge(500, 9.5)(x)).chart, 0, 1) >= 0, 'second reading: a line clear of the uncharted part is kept');
+}
+{
+  // 1. Pieces: driven to its end, one step at a time (two walks taking turns), and from `chartOf`: the same bytes.
+  const sameChart = (x, y) => ['a', 'b', 'kind', 'length', 'seconds', 'first', 'link', 'tier'].every((f) => x[f].length === y[f].length && x[f].every((v, i) => v === y[f][i])) && x.anchors.join() === y.anchors.join() && x.hidden.join() === y.hidden.join() && x.core === y.core;
+  const a = make([[0, 0], [300, 0], [150, 250], [1000, 0], [0, 600], [400, 400], [-300, 100], [700, 300], [900, 700]]);
+  const b = make([[0, 0], [250, 50], [500, 0], [250, 400]], { kind: 'giant' });
+  const plain = C.chartOf(a.layout, a.skeleton);
+  const [ga, gb] = [C.chartSteps(a.layout, a.skeleton), C.chartSteps(b.layout, b.skeleton)];
+  let [ra, rb, pieces] = [null, null, 0];
+  while (ra === null || rb === null) {
+    if (ra === null) { const s = ga.next(); pieces += s.done ? 0 : 1; if (s.done) ra = s.value; }
+    if (rb === null) { const s = gb.next(); if (s.done) rb = s.value; }
+  }
+  ok(sameChart(plain, ra) && sameChart(C.chartOf(b.layout, b.skeleton), rb), 'pieces: chartSteps taken turn by turn with another galaxy\'s is the chart chartOf makes');
+  ok(pieces === 3, `pieces: a galaxy with no extra suns pauses three times (${pieces})`);
+  // Twenty extra suns: three pauses, then one after every 16 extras (one here, between the 16th and the 17th).
+  const many = make([[0, 0], [300, 0], [150, 250], ...Array.from({ length: 20 }, (_, i) => [60 * i - 300, 700 + 30 * (i % 3)])]);
+  many.layout.core = 3;
+  const g = C.chartSteps(many.layout, many.skeleton);
+  let seen = 0;
+  for (let s = g.next(); !s.done; s = g.next()) seen += 1;
+  ok(seen === 4, `pieces: 20 extra suns make three pauses and one after the first 16 (${seen})`);
+}
+{
+  // Repair 1: no charted anchor and no charted seat (the only seat lies inside the uncharted part): the start is the largest group of suns joined by lanes.
+  const inside = (x, z) => clamp01(0.5 + (150 - Math.hypot(x - 2000, z - 2000)) / 120);
+  const web = make([[2000, 2000], [0, 0], [200, 0], [400, 0], [600, 0], [1300, 0], [1500, 0]], { rough: inside, seats: [0], anchors: [0] });
+  ok(web.chart.anchors.length === 0 && web.chart.hidden.join() === '0', 'no anchor: the only seat is hidden, no charted anchor');
+  ok([1, 2, 3, 4].every((k) => web.chart.tier[k] === TIER.place), `no anchor: the largest group of suns joined by lanes starts the chart: its suns are PLACEs (${[1, 2, 3, 4].map((k) => web.chart.tier[k])})`);
+  ok(web.chart.tier[5] === TIER.place && lineOf(web.chart, 4, 5) >= 0 && web.chart.kind[lineOf(web.chart, 4, 5)] === LINE.trace, 'no anchor: the smaller group gets its one bridging trace to it');
+  // Ties: the group holding the lowest list place (two groups of two).
+  const tie = make([[2000, 2000], [0, 0], [200, 0], [1000, 0], [1200, 0]], { rough: inside, seats: [0], anchors: [0] });
+  const bridge = lineOf(tie.chart, 2, 3);
+  ok(bridge >= 0 && tie.chart.a[bridge] === 3 && tie.chart.tier[1] === TIER.place, 'no anchor: of two groups of the same size the one holding the lowest list place is the start (the island, 3, leads to 2)');
+}
+{
+  // Repair 2: two routes of equal time (the diamond: 250 each way round), the one through the sun of the lower list place, either way round.
+  for (const [pts, want] of [[[[0, 0], [400, 0], [200, 150], [200, -150]], '0,2,1'], [[[0, 0], [400, 0], [200, -150], [200, 150]], '0,2,1']]) {
+    const d = make(pts);
+    const r = C.routeOf(d.chart, 0, 1);
+    ok(r !== null && r.stops.join() === want, `equal routes: the diamond rides through the lower list place (${r && r.stops.join()})`);
+    // With one more sun beyond the diamond's corner, in the heap's way, the same stops.
+    const more = make([...pts, [600, 0]]);
+    const q = C.routeOf(more.chart, 0, 1);
+    ok(q !== null && q.stops.join() === want, `equal routes: the same stops with a further sun laid (${q && q.stops.join()})`);
+  }
+}
+
 // 2. Today's layouts with a skeleton stub (M1's shapes by hand: the court's ring, a trunk an arm, balls joined as a tree, the
 //    uncharted part as a wound band of one arm that is not the lead one).
 const TAU = Math.PI * 2;
@@ -398,7 +472,8 @@ const worstCross = Math.max(...facts.crossShare.filter(([k]) => k !== 'giant').m
 ok(worstCross < 0.02, `lanes crossing in the plane under 2% in spirals and dwarfs (worst galaxy ${(100 * worstCross).toFixed(2)}%)`);
 const sorted = [...facts.ms].sort((p, q) => p - q);
 const median = sorted[Math.floor(sorted.length / 2)];
-ok(median < 6, `about 2 ms a galaxy (median ${median.toFixed(2)} ms, worst ${sorted[sorted.length - 1].toFixed(2)} ms; ceiling 6)`);
+// M4d (R12): the whole chart's time is printed, not judged; what binds is any one piece between two pauses (Temp/chartsteps/time.cjs, run alone).
+console.log(`  the whole chart a galaxy, ms (printed, not judged; the stub layouts, whatever else the machine is doing): median ${median.toFixed(2)}, worst ${sorted[sorted.length - 1].toFixed(2)}`);
 const routeMean = facts.routeMs.reduce((p, q) => p + q, 0) / facts.routeMs.length;
 ok(routeMean < 0.1, `a route under 0.1 ms (mean ${routeMean.toFixed(4)} ms over ${routes})`);
 ok(routes - nullRoutes > routes * 0.5, `most routes found (${routes - nullRoutes} of ${routes})`);

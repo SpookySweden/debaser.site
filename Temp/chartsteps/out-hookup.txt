@@ -1,0 +1,13 @@
+== check-omega-chart-hookup.cjs exit 0
+  extras a spiral (laid: PLACE/OUTLIER/REMOTE/UNCHARTED): 96: 77P/1O/0R/18U (pushed 31 farther, 0 to a trace); 96: 57P/0O/0R/39U (pushed 19 farther, 0 to a trace); 96: 92P/1O/3R/0U (pushed 18 farther, 0 to a trace); 96: 79P/2O/0R/15U (pushed 23 farther, 2 to a trace); 96: 78P/2O/0R/16U (pushed 21 fa
+  extras a dwarf: 48: 46P/0O/0R/2U (pushed 9 farther, 0 to a trace); 48: 43P/0O/0R/5U (pushed 11 farther, 0 to a trace); 48: 44P/0O/0R/4U (pushed 8 farther, 0 to a trace); 48: 41P/2O/0R/5U (pushed 8 farther, 0 to a trace); 48: 0P/0O/0R/48U (pushed 0 farther, 0 to a trace)
+  chartOf on the galaxy's own suns alone, ms: mean 4.58; 7.9 5.1 6.4 5.5 3.5 3.0 2.4 2.6 2.7 2.7 6.6 6.7 6.2 7.1 8.0 4.2 3.9 2.1 2.0 0.0 7.6
+  chartOf on every laid sun, ms (printed, not judged; 21 galaxies, mean 6.51, worst 11.57): 11.6 8.7 10.4 10.2 6.2 6.5 5.6 6.5 5.6 5.1 6.0 8.4 5.1 7.4 7.1 6.4 5.8 3.0 3.6 0.1 7.3
+  M4d repair 1, galaxies with lines and no charted anchor or seat (own suns): dwarf 3989127: 73P/2O of 96, largest group 68 (71%)
+OK check-omega-chart-hookup: 40 claims (the chart built with the galaxy on 20 dealt galaxies and HOME, judged by the gate answers)
+== check-omega-chart.cjs exit 0
+  the whole chart a galaxy, ms (printed, not judged; the stub layouts, whatever else the machine is doing): median 4.04, worst 17.21
+OK check-omega-chart: 66 claims (the chart: lanes, trunks, traces, tiers, hopsFrom, routeOf; hand-made layouts and 20 of today's with a skeleton stub)
+worker: tidy: the unused copy API1218-TWIGS goes
+remote lane: kept this folder's own copy of 5 file(s) the worker also sent back (Temp/chartsteps/chk.cjs, Temp/chartsteps/plant-compare.cjs, Temp/check-omega-chart-hookup.cjs, ...): git tracks it
+heavy-step: ran on the GAMING PC in 16s (exit 0); your uncommitted work was sent over; 54 file(s) it wrote under Temp/ are back in this folder
