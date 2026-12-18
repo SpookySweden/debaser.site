@@ -126,7 +126,8 @@ for (const file of AWAITING_LUKE) {
 // (MARK AND GO, the API lane markgo2) waits for STARFIELD's G1, and great-stages.ts (the API lane greatstages: a meeting's stages)
 // waits for GL5 to draw them; all four
 // and checked (check-cyclical-great, check-cyclical-width-words); GL2b's and GL6's hookups (sim.ts) take them off.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/width-words.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
+// GL2b took great.ts off (the hover, 2026-12-18) and GL6a width-words.ts (the readout's width line, readout.ts, the same day).
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
