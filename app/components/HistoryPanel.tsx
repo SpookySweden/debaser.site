@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { eraseHistory, forgetOne, readBrowserSuggests, readHistory, readPaused, setBrowserSuggests, setPaused, subscribeHistory } from '../lib/recommender/history';
 import type { HistoryKind, HistoryRow } from '../lib/recommender/types';
 import { erasePlays } from '../lib/history/plays';
+import { eraseVisits } from '../lib/history/visits/client';
 import { clearTabWatches } from '../lib/watch/tab-watches';
 import { eraseThumbs } from '../lib/watch/up-next-thumbs';
 import { PLATE, PLATE_PRESSED } from '../lib/ui/controls';
@@ -86,8 +87,8 @@ export default function HistoryPanel() {
     setConfirming(false);
     setFault(null);
     // The HISTORY window's log goes too (SPEC-history.md: PRIVACY's ERASE removes both), UP NEXT's thumbs, and media played in tabs.
-    const [kept, plays, thumbs, tabs] = await Promise.all([eraseHistory(), erasePlays(), eraseThumbs(), clearTabWatches()]);
-    if (!kept || !plays || !thumbs || !tabs) setFault('COULD NOT ERASE IT. TRY AGAIN.');
+    const [kept, plays, thumbs, tabs, brought] = await Promise.all([eraseHistory(), erasePlays(), eraseThumbs(), clearTabWatches(), eraseVisits(null)]);
+    if (!kept || !plays || !thumbs || !tabs || !brought) setFault('COULD NOT ERASE IT. TRY AGAIN.');
   };
 
   return (
@@ -95,7 +96,7 @@ export default function HistoryPanel() {
       <h3 id="history-title" className="title-line text-accent-ink text-title">
         HISTORY
       </h3>
-      <p className="text-key text-ink">WHAT YOU OPEN, PLAY AND READ HERE, KEPT 90 DAYS. ONLY YOU CAN SEE IT. FOR YOU PICKS FROM IT. PAUSE AND ERASE ALSO COVER THE HISTORY WINDOW&apos;S LOG. ERASE ALSO CLEARS YOUR UP NEXT THUMBS AND THE MEDIA PLAYED IN YOUR TABS.</p>
+      <p className="text-key text-ink">WHAT YOU OPEN, PLAY AND READ HERE, KEPT 90 DAYS. ONLY YOU CAN SEE IT. FOR YOU PICKS FROM IT. PAUSE AND ERASE ALSO COVER THE HISTORY WINDOW&apos;S LOG. ERASE ALSO CLEARS YOUR UP NEXT THUMBS, THE MEDIA PLAYED IN YOUR TABS, AND EVERYTHING YOU BROUGHT IN FROM YOUTUBE (YOUR WATCH LATER LINES TOO). THE SITES YOU SET ASIDE STAY SET ASIDE.</p>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" onClick={() => void flipPause()} aria-pressed={paused} className={paused ? PLATE_PRESSED : PLATE} data-history-pause {...explain(paused ? 'Starts keeping your history again.' : 'Stops keeping what you open, play and read until you resume.', 'What is kept stays. It pauses the HISTORY window\'s log too.')}>
           {paused ? 'PAUSED: [ RESUME HISTORY ]' : '[ PAUSE HISTORY ]'}
