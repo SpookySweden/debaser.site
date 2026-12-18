@@ -206,8 +206,10 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
   const D = load(path.join(APP, 'def.ts'));
   const E = load(path.join(APP, '..', 'engine.ts'));
   const K = load(path.join(APP, '..', 'knobs.ts'));
-  // With the STARS gear on (G1) only the followed system is drawn at today's size and the rest of the galaxy is spread far, so far fewer small worlds
-  // sit under a cell in these two views: the claim then asks for 3 specks, not 20 (the beacon unwired still lights none: its plant stays red).
+  // With the STARS gear on (G1; SCALE-STRETCH 17.1: systems drawn 211 times smaller in the same galaxy, in the frame only the followed system keeps today's
+  // size and every other is spread far) far fewer small worlds sit under a cell in these two views, so the claim then asks for 3 specks, not 20. The beacon
+  // unwired still lights none, so its plant (BEACONS_PLANT=unwired) stays red under the gear (0 brighter at zoom 8). STARFIELD, 2026-12-18: "Also yours: beacons
+  // claim 6 ... I'm leaving it to you unless you say it's mine."
   const GEAR = load(path.join(APP, 'stretch.ts')).RATIOS.STARS > 1;
   const [W, H] = [320, 180];
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
