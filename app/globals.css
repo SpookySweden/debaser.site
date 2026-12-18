@@ -4133,6 +4133,18 @@ html[data-theme='signal'] .title-line {
 .bars-foot > .bars-slot > [data-bar-body] > .bars-key-hint {
   height: auto;
 }
+/* The missing bar's space, open for a carried card (step 4): named, dashed, the foot's own height. */
+.bars-space {
+  display: grid;
+  height: 100%;
+  min-height: calc(var(--spacing) * 24);
+  place-content: center;
+  gap: var(--spacing);
+  border: var(--border-width-line) dashed var(--color-ink);
+  background: var(--color-sun-pale);
+  color: var(--color-ink);
+  text-align: center;
+}
 .bars-resize {
   position: absolute;
   top: 0;

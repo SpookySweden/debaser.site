@@ -51,6 +51,7 @@ import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
 import BarsFoot, { barGripKey, toggleBarFloat } from './BarsFoot';
+import BarCarry from './BarCarry';
 import { useFloatModes } from '../lib/ui/bar-float';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
@@ -276,7 +277,7 @@ export default function MusicPlayer() {
   const options = () => setSettingsOpen(true);
   const both = roomId !== null && personalInUse;
   // Side by side (the swap key) only while neither is plucked off; a floating bar is drawn in the half frame too.
-  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name], swap: both && !floats.personal && !floats.room, floating: floats[name] });
+  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name], swap: both && !floats.personal && !floats.room, floating: floats[name], sendTo: both ? (name === 'personal' ? 'room' : 'personal') : null });
 
   return (
     <>
@@ -301,6 +302,7 @@ export default function MusicPlayer() {
 
       {/* The queue ran out: UP NEXT's cards above the bar. Not over the folded tile; they are there when it is opened. */}
       <BarUpNext />
+      {twoBars ? <BarCarry /> : null}
 
       {shelfOpen ? <ShelfWindow onClose={() => setShelfOpen(false)} /> : null}
       {settingsOpen ? <MusicOptionsPrompt onClose={() => setSettingsOpen(false)} /> : null}
@@ -309,7 +311,7 @@ export default function MusicPlayer() {
 }
 
 /** A bar standing in the foot (./BarsFoot.tsx) rather than fixed along the edge on its own; `both` is whether the other one shows too. */
-type Docked = { both: boolean; swap: boolean; floating: boolean };
+type Docked = { both: boolean; swap: boolean; floating: boolean; /** The other bar, when both are in use: the key that sends what is playing across. */ sendTo: 'personal' | 'room' | null };
 
 /** The bar's name strip: what it is, and (with both showing) the place to pick it up by, with the ⇄ key beside it. */
 function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; label: string; swap: boolean; floating: boolean }) {
@@ -436,7 +438,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
         data-room-look={look ?? 'none'}
         data-surface={look === null ? 'shell' : undefined}
       >
-        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry swap={docked.swap} floating={docked.floating} onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
+        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry swap={docked.swap} floating={docked.floating} sendTo={docked.sendTo} onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
           {/* The room draws its display and its keys into this box; the box takes no place of its own, so they are the frame's lines 2 and 3. */}
           <div ref={target} className="contents" data-bar-halves="" />
         </BarHalf>
@@ -817,7 +819,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
     return (
       <div ref={strip} className="half-plain relative border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
         <BarrNotice anchor={strip} />
-        <BarHalf name="personal" label="♪ PERSONAL" carry swap={docked.swap} floating={docked.floating} onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
+        <BarHalf name="personal" label="♪ PERSONAL" carry swap={docked.swap} floating={docked.floating} sendTo={docked.sendTo} onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
           <BarDisplay
             graph={<SoundGraph />}
             picture={<UploaderPicture src={track?.src ?? null} size={30} />}
