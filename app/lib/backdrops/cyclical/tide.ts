@@ -193,7 +193,7 @@ export function* makeTide(
   riders: readonly TideRider[] = [],
   fold: number = 1,
 ): Generator<number, Tide, void> {
-  const meanR = (a.radius + b.radius) / 2;
+  const meanR = ((a.radius || b.radius) + (b.radius || a.radius)) / 2; // a hole (radius 0) takes its partner's, as the softening does
   const sepOf = (f: number): number => {
     const q = new Float64Array(6);
     path(f, q);
