@@ -198,7 +198,6 @@ const gapsOf = (S) => {
 claim('2. THE SUN IS SMALL: with SUN on, worlds are 52 times as far from the sun in its own radii (within 20 %: an eccentric world is at another place on its orbit when the camera has flown farther)', () => {
   const off = gapsOf(scene(WM, true, false, 'in'));
   const on = gapsOf(scene(WM, true, true, 'in'));
-  if (process.env.SUN_DEBUG) console.log('off', JSON.stringify(off.map((g) => [g.e.toFixed(2), g.ratio])), 'on', JSON.stringify(on.map((g) => g.ratio)));
   let counted = 0;
   for (let i = 0; i < off.length; i += 1) {
     if (off[i].e > 0.31 || !(off[i].ratio > 0.5) || Number.isNaN(on[i].ratio)) continue;
@@ -236,17 +235,18 @@ claim('4. A WORLD LET LOOSE and lying on its sun is drawn meeting it (a falling 
   const S = scene(WM, true, true, 'in', V, (state, k) => {
     const system = state.systems[k];
     const off = state.sb.off;
-    const sunR = system.radius * state.drawnSize;
-    const r = 0.06;
+    const size = 0.5 + 0.5 * Number(V.size); // (drawnSize is set by the first picture: not yet)
+    const sunR = system.radius * size;
+    const r = 0.3; // (a planet-sized world: the ramp alone would draw it 12 times too far out; a small one would hide inside the cells' tolerance)
     // a world let loose from this system (kind PLANET, of = system x 16 + planet), at rest, one sun radius and its own radius out along the sun's x
-    body = POW.addFree(state.sb, POW.PLANET, { x: system.x + off[k * 3] + sunR + r * state.drawnSize, y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] }, { x: 0, y: 0, z: 0 }, 0.0001, r, 0.5, 0.5);
+    body = POW.addFree(state.sb, POW.PLANET, { x: system.x + off[k * 3] + sunR + r * size, y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] }, { x: 0, y: 0, z: 0 }, 0.0001, r, 0.5, 0.5);
     body.of = k * 16;
   });
   assert.ok(!Number.isNaN(body.sx) && !Number.isNaN(S.sun[0]), `the body (${body.sx}, ${body.sy}) and the sun (${S.sun[0]}) were drawn`);
   const R = sunRadiusCells(S);
   const apart = Math.hypot(body.sx - S.sun[0], body.sy - S.sun[1]);
   const touching = R + body.sr;
-  assert.ok(Math.abs(apart - touching) <= Math.max(1.5, 0.15 * touching), `the body is ${apart.toFixed(1)} cells from the sun's middle, the two radii are ${touching.toFixed(1)} (the sun ${R.toFixed(1)}, the body ${body.sr.toFixed(1)})`);
+  assert.ok(Math.abs(apart - touching) <= Math.max(0.5, 0.15 * touching), `the body is ${apart.toFixed(1)} cells from the sun's middle, the two radii are ${touching.toFixed(1)} (the sun ${R.toFixed(1)}, the body ${body.sr.toFixed(1)})`);
 });
 
 console.log(fails.length === 0 ? 'claims: all green' : `claims: ${fails.length} failed`);
