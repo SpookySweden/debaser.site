@@ -41,6 +41,8 @@ if (process.env.TB_CHILD !== '1') {
     { name: 'angle-helper-off', file: 'spheres', from: '(distance * sunRamp(distance, sunRadius, k.SUN)) / shrink', to: 'distance * sunRamp(distance, sunRadius, k.SUN)', expect: /SUN: the helper agrees/, what: 'the sun-angle helper not dividing by STARS x SUN' },
     { name: 'touching-off-surface', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = a.reach;', expect: /TOUCHING: a body falling into the sun/, what: 'a body touching the sun drawn off its surface (the sphere all-in only to the centre on the surface)' },
     { name: 'reach-halved', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = (a.reach + radius) / 2;', expect: /SPHERES: two touching worlds drawn touching/, what: 'the sphere\'s reach wrong by 2x' },
+    { name: 'frame-divided-by-sun-anyway', file: 'stretch', from: 'const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;', to: 'const shrink = k.STARS * k.SUN;', expect: /FRAME: in the system's own ruler/, what: 'the frame flag ignored: the system drawn divided by SUN (the orbit stays as today)' },
+    { name: 'sun-on-as-shipped', file: 'stretch', from: 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', to: 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', expect: /FRAME: SUN has its own switch/, what: 'SUN 52 as shipped (the live picture moving with no look first)' },
     { name: 'rings-widened', file: 'stretch', from: 'if (!(r > ringEdge)) return 1;', to: 'if (!(r > ringEdge / 2.2)) return 1;', expect: /TOUCHING: rings stay/, what: 'rings widened with the moons' },
     { name: 'sun-step', file: 'stretch', from: 'return 1 + (sun - 1) * ease((r - sunRadius) / (end - sunRadius));', to: 'return sun;', expect: /TOUCHING: a body falling into the sun/, what: 'a body falling into its sun not drawn meeting it' },
   ];
@@ -96,7 +98,7 @@ function load(file) {
 }
 const ST = load(STRETCH);
 const SP = load(SPHERES);
-const { seen, sizeSeen } = ST;
+const { seen, sizeSeen, trueSun } = ST;
 const { TRUE_RATIOS, GIANT_MOONS, moonsOf, seenNear, sphereWeight, SPHERE_SPAN, sunAngleAt, moonAngleFromGround, planetAngleFromMoon, angleOf } = SP;
 
 const fails = [];
@@ -144,6 +146,36 @@ claim('SUN: the helper agrees with the drawing at every orbit from 3.3 to 6 sun 
     before = drawn;
   }
   assert.ok(before > 0.3 && before < 0.6, `at 6 radii ${before}`);
+});
+
+// ---- 1b. THE SYSTEM'S OWN RULER (G2: the frame, where bodies keep today's sizes) ----
+claim('FRAME: in the system\'s own ruler the orbit is widened by SUN and nothing divides by it: the sun is 0.53 degrees from 4.13 radii, sizes untouched', () => {
+  const R = SUN_AT.radius;
+  const kf = { STARS: 1, SUN: K.SUN, MOONS: K.MOONS, FRAME: true };
+  for (const ratio of [3.3, 3.8, 4.13, 4.5, 6]) {
+    const world = placed(V(ratio * R), V(), NO_HANG, kf);
+    near(gap(world, SUN_AT), ratio * R * K.SUN, 1e-9, `the world ${ratio} radii out is drawn ${K.SUN} times as far, undivided`);
+    rel(angleOf(sizeSeen(R, kf), gap(world, SUN_AT)), 2 * Math.atan(1 / (ratio * K.SUN)) * (180 / Math.PI), 0.01, `the law at ${ratio} radii in the frame`);
+  }
+  near(sizeSeen(R, kf), R, 0, 'a length in the frame is today\'s');
+  const one = placed(V(4.13 * R), V(), NO_HANG, { STARS: 1, SUN: 1, MOONS: 1 });
+  near(gap(one, SUN_AT), 4.13 * R, 1e-12, 'with SUN 1 nothing moves');
+  const at413 = angleOf(R, gap(placed(V(4.13 * R), V(), NO_HANG, kf), SUN_AT));
+  near(at413, 0.534, 0.053, `the sun's angle from 4.13 radii in the frame ${at413.toFixed(3)} deg`);
+});
+claim('FRAME: SUN has its own switch: 1 as shipped (dark, gear on or off), trueSun(true) makes it 52, trueSun(false) puts it back', () => {
+  const R0 = ST.RATIOS;
+  const was = R0.SUN;
+  try {
+    assert.equal(was, 1, 'RATIOS.SUN is 1 as shipped');
+    assert.equal(ST.SUN_TRUE, 52);
+    R0.STARS = 211; // (the STARS gear on does not turn SUN on)
+    assert.equal(R0.SUN, 1, 'the STARS gear on leaves SUN at 1');
+    trueSun(true);
+    assert.equal(R0.SUN, 52, 'trueSun(true)');
+    trueSun(false);
+    assert.equal(R0.SUN, 1, 'trueSun(false)');
+  } finally { R0.SUN = was; R0.STARS = 1; }
 });
 
 // ---- 2. MOONS ----

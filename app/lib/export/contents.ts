@@ -94,9 +94,13 @@ export const EXPORT_PARTS: readonly ExportPart[] = [
   { key: 'notifications', title: 'WHAT THE BELL TELLS YOU', side: 'made', table: 'notification_prefs', owner: 'person', order: ['person'], columns: 'replies,letters,live,comic,invites,balloons,weekly_email,updated_at' },
   // What the site keeps about you (Luke, 2026-12-05: "Made + what's about you").
   { key: 'history', title: 'WHAT YOU OPENED, PLAYED AND READ', side: 'kept', table: 'user_history', owner: 'person', order: ['kind', 'ref'], columns: 'kind,ref,title,maker,words,action,first_at,last_at' },
-  { key: 'history-settings', title: 'YOUR HISTORY SETTINGS', side: 'kept', table: 'user_history_settings', owner: 'person', order: ['person'], columns: 'paused,browser_media_suggests,changed_at' },
+  { key: 'history-settings', title: 'YOUR HISTORY SETTINGS', side: 'kept', table: 'user_history_settings', owner: 'person', order: ['person'], columns: 'paused,browser_media_suggests,learn_from_visits,changed_at' },
   { key: 'plays', title: 'EVERY PLAY', side: 'kept', table: 'user_plays', owner: 'person', order: ['id'], columns: 'id,kind,ref,title,maker,picture,how,where_label,where_href,added_by_name,played_at,stopped_at,left_at_seconds,length_seconds' },
   { key: 'browsed', title: 'PAGES YOU VISITED IN BROWSER', side: 'kept', table: 'browse_history', owner: 'person', order: ['id'], columns: 'id,address,title,came_from,at' },
+  // Brought in from elsewhere (SPEC-bring-your-history.md): your YouTube and browser lines, the sites you set aside, and what you saved for later.
+  { key: 'visits', title: 'WHAT YOU BROUGHT IN FROM YOUTUBE AND YOUR BROWSER', side: 'kept', table: 'user_visits', owner: 'person', order: ['id'], columns: 'id,source,browser,address,site,title,maker,visited_at,day_only' },
+  { key: 'site-rules', title: 'SITES YOU FORGOT OR STOPPED LEARNING FROM', side: 'kept', table: 'user_site_rules', owner: 'person', order: ['site'], columns: 'site,rule,made_at' },
+  { key: 'watch-later', title: 'YOUR WATCH LATER', side: 'kept', table: 'watch_later', owner: 'person', liveOnly: 'removed_at', order: ['address'], columns: 'address,source,kind,title,maker,picture,length_seconds,added_at,place,done_at,gone_at' },
   { key: 'likes', title: 'SONGS YOU LIKED', side: 'kept', table: 'music_likes', owner: 'user_id', order: ['track_id'], columns: 'track_id,liked_at' },
   { key: 'up-next', title: 'YOUR UP NEXT THUMBS', side: 'kept', table: 'up_next_ratings', owner: 'person', order: ['ref', 'format'], columns: 'ref,format,title,maker,up,rated_at' },
   { key: 'reading-places', title: 'WHERE YOU ARE IN EACH BOOK', side: 'kept', table: 'book_places', owner: 'person', order: ['book_ref'], columns: 'book_ref,work_ref,title,place,cfi,progress,finished_at,updated_at' },

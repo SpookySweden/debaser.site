@@ -6,9 +6,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { threadDomId } from '../lib/forum/anchors';
 import { closeHistory, HISTORY_HREF, historyRequested, historyWindowServerState, historyWindowState, openHistory, subscribeToHistoryWindow } from '../lib/history/history-window';
 import { accountName, loadAccountNames } from '../lib/history/names';
-import { erasePlays, historyKeptInBrowser, readPlays, readPlaysPaused, removePlay, setPlaysPaused, subscribePlays } from '../lib/history/plays';
+import { erasePlays, historyKeptInBrowser, readPlays, readPlaysPaged, readPlaysPaused, removePlay, setPlaysPaused, subscribePlays } from '../lib/history/plays';
 import { clockOf, foldLog, howLine, howMark, LOG_FILTERS, passes, placeOf, sessionHow, type LogFilter, type PlaySession } from '../lib/history/sessions';
 import type { Play } from '../lib/history/types';
+import { arrange, arrangeDays, lineOfPlay, lineOfVisit, passesShow, showIsAll, SHOW_ALL, type ArrangeBy, type LineKind, type LineSource, type LogLine, type Show } from '../lib/history/visits/arrange';
+import { countVisits, eraseVisits, readVisits, removeVisit, subscribeVisits } from '../lib/history/visits/client';
+import { SOURCE_WORDS, MOST_LINES, type BroughtSource, type Visit } from '../lib/history/visits/types';
+import { openBarPrompt } from '../lib/ui/bar-drop';
+import { browserHref } from '../lib/seeing/address';
 import { openLetter } from '../lib/letters/letter-window';
 import { getLettersRepository } from '../lib/letters/repository';
 import type { Letter, LetterItem } from '../lib/letters/types';
@@ -24,6 +29,7 @@ import type { WatchLink, WatchQueueEntry, WatchRoomRead } from '../lib/watch/typ
 import { openWatch } from '../lib/watch/watch-window';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useAuth } from './AuthProvider';
+import { ArrangeShow, BringIn, SiteKeys } from './HistoryBrought';
 import DockWindow from './DockWindow';
 import MediaThumb from './media-card/MediaThumb';
 import { useMusicPlayer, type MusicPlayerValue } from './MusicPlayerProvider';
@@ -179,28 +185,49 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
   const [paused, setPaused] = useState(false);
   const [browserOnly, setBrowserOnly] = useState(false);
   const [filter, setFilter] = useState<LogFilter>('all');
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [visitsTotal, setVisitsTotal] = useState(0);
+  const [by, setBy] = useState<ArrangeBy>('day');
+  const [show, setShow] = useState<Show>(SHOW_ALL);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [fault, setFault] = useState<string | null>(null);
   const shown = useRef(STEP);
 
+  // Arranging any way but by day, or narrowing with SHOW, reads the whole of what is kept (the newest MOST_LINES of each); a plain day log reads a page at a time.
+  const wide = by !== 'day' || !showIsAll(show);
   const load = useCallback(async () => {
-    const [read, isPaused, inBrowser] = await Promise.all([readPlays(shown.current), readPlaysPaused(), historyKeptInBrowser()]);
+    const limit = wide ? MOST_LINES : shown.current;
+    const [read, brought, total, isPaused, inBrowser] = await Promise.all([wide ? readPlaysPaged(limit) : readPlays(limit), readVisits(limit).catch(() => [] as Visit[]), countVisits().catch(() => 0), readPlaysPaused(), historyKeptInBrowser()]);
     setPlays(read);
-    setOlder(read.length >= shown.current);
+    setVisits(brought);
+    setVisitsTotal(total);
+    setOlder(!wide && (read.length >= limit || brought.length >= limit));
     setPaused(isPaused);
     setBrowserOnly(inBrowser);
-  }, []);
+  }, [wide]);
 
   const signedInAs = user?.id ?? null;
   useEffect(() => {
     void loadAccountNames();
     const reload = () => void load().catch(() => setFault('COULD NOT READ YOUR LOG. TRY AGAIN.'));
     reload();
-    return subscribePlays(reload);
+    const offPlays = subscribePlays(reload);
+    const offVisits = subscribeVisits(reload);
+    return () => {
+      offPlays();
+      offVisits();
+    };
   }, [load, signedInAs]);
 
-  const days = useMemo(() => foldLog((plays ?? []).filter((play) => passes(play, filter)), new Date()), [plays, filter]);
+  const everyLine = useMemo(() => [...(plays ?? []).filter((play) => passes(play, filter)).map(lineOfPlay), ...visits.filter((visit) => visitPasses(visit, filter)).map(lineOfVisit)], [plays, visits, filter]);
+  const lines = useMemo(() => everyLine.filter((line) => passesShow(line, show)), [everyLine, show]);
+  const present = useMemo(() => ({ sources: [...new Set(everyLine.map((line) => line.source))] as LineSource[], kinds: [...new Set(everyLine.map((line) => line.kind))] as LineKind[] }), [everyLine]);
+  const held = useMemo(() => Object.fromEntries([...new Set(visits.map((visit) => visit.source))].map((source) => [source, 1])) as Partial<Record<BroughtSource, number>>, [visits]);
+  const days = useMemo(() => (by === 'day' ? arrangeDays(lines, new Date()) : []), [lines, by]);
+  const groups = useMemo(() => (by === 'day' ? [] : arrange(lines, by, new Date())), [lines, by]);
+  const [said, setSaid] = useState<string | null>(null);
 
   const flipPause = async () => {
     setFault(null);
@@ -213,7 +240,8 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
     }
     setConfirming(false);
     setFault(null);
-    if (!(await erasePlays())) setFault('COULD NOT ERASE IT. TRY AGAIN.');
+    const [plays, brought] = await Promise.all([erasePlays(), eraseVisits(null)]);
+    if (!plays || !brought) setFault('COULD NOT ERASE IT. TRY AGAIN.');
   };
   const showOlder = () => {
     shown.current += STEP;
@@ -245,10 +273,13 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
             </button>
           ))}
         </span>
-        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={`${PLATE} ml-auto`} data-history-erase {...explain(confirming ? 'Erases every line of your log now.' : 'Asks first, then erases your whole log.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
+        <BringIn canKeep={!paused} held={held} signedOut={browserOnly} />
+        <button type="button" onClick={() => void erase()} onBlur={() => setConfirming(false)} className={`${PLATE} ml-auto`} data-history-erase {...explain(confirming ? 'Erases every line of your log now, every line you brought in and your Watch Later lines.' : 'Asks first, then erases your whole log, every line you brought in and your Watch Later lines.', 'Press again to confirm; clicking anywhere else cancels.', NOTE.undo)}>
           {confirming ? '[ YES, ERASE ALL ]' : '[ ERASE ]'}
         </button>
       </div>
+
+      <ArrangeShow by={by} onBy={setBy} show={show} onShow={setShow} present={present} />
 
       {paused ? (
         <p className="text-label font-bold text-ink" data-history-paused>
@@ -260,13 +291,47 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
           {fault}
         </p>
       ) : null}
+      {said !== null ? (
+        <p role="status" className="text-label font-bold text-ink" data-history-said>
+          {said}
+        </p>
+      ) : null}
+      {(wide || !older) && visitsTotal > visits.length ? (
+        <p className="text-label text-ink-quiet" data-history-visits-most>
+          {`SHOWING THE NEWEST ${visits.length} OF ${visitsTotal} BROUGHT-IN LINES. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE: FROM, TO, SEARCH AND ARRANGE SEE ONLY THESE.`}
+        </p>
+      ) : null}
+      {wide && (plays?.length ?? 0) >= MOST_LINES ? (
+        <p className="text-label text-ink-quiet" data-history-most>
+          {`SHOWING THE NEWEST ${MOST_LINES} PLAYS ON THE SITE. THE OLDER ONES ARE KEPT BUT NOT SHOWN HERE.`}
+        </p>
+      ) : null}
 
       {plays === null ? (
         <p className="p-2 text-label font-bold text-ink">READING YOUR LOG...</p>
-      ) : days.length === 0 ? (
+      ) : lines.length === 0 ? (
         <p className="p-2 text-label text-ink" data-history-empty>
-          {filter === 'all' ? 'NOTHING IN THE LOG YET. PRESS PLAY ANYWHERE ON THE SITE AND IT IS WRITTEN DOWN HERE.' : 'NOTHING OF THAT KIND IN THE LOG.'}
+          {filter === 'all' && showIsAll(show) ? 'NOTHING IN THE LOG YET. PRESS PLAY ANYWHERE ON THE SITE AND IT IS WRITTEN DOWN HERE, OR BRING IN YOUR YOUTUBE HISTORY WITH THE KEY ABOVE.' : 'NOTHING OF THAT KIND IN THE LOG.'}
         </p>
+      ) : by !== 'day' ? (
+        groups.map((group) => {
+          const shut = groups.length > 1 && !openGroups.includes(group.key);
+          return (
+            <section key={group.key} aria-label={group.label} data-history-group={group.key}>
+              <h3 className={TITLE_BAR_INACTIVE}>
+                <button type="button" aria-expanded={!shut} onClick={() => setOpenGroups((now) => (now.includes(group.key) ? now.filter((each) => each !== group.key) : [...now, group.key]))} className="flex w-full cursor-pointer items-center justify-between text-left" {...explain(shut ? `Folds the ${group.label.toLowerCase()} group open to show its lines.` : `Folds the ${group.label.toLowerCase()} group shut and hides its lines.`, 'The number is how many of your own lines the group holds.')}>
+                  <span>{group.label}</span>
+                  <span>{`${group.lines.length} ${group.lines.length === 1 ? 'LINE' : 'LINES'} ${shut ? '[ + ]' : '[ − ]'}`}</span>
+                </button>
+              </h3>
+              {shut ? null : (
+                <ul>
+                  {group.lines.map((line) => (line.play !== null ? <PlayLine key={line.key} play={line.play} me={me} /> : <VisitRow key={line.key} visit={line.visit as Visit} open={open === line.key} onToggle={() => toggle(line.key)} onSaid={setSaid} />))}
+                </ul>
+              )}
+            </section>
+          );
+        })
       ) : (
         days.map((day) => (
           <section key={day.key} aria-label={day.stamp} data-history-day={day.key}>
@@ -275,7 +340,9 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
             </h3>
             <ul>
               {day.entries.map((entry) =>
-                entry.kind === 'play' ? (
+                entry.kind === 'visit' ? (
+                  <VisitRow key={entry.key} visit={entry.visit} open={open === entry.key} onToggle={() => toggle(entry.key)} onSaid={setSaid} />
+                ) : entry.kind === 'play' ? (
                   <PlayLine key={entry.play.id} play={entry.play} me={me} open={open === entry.play.id} onToggle={() => toggle(entry.play.id)} />
                 ) : (
                   <SessionLine key={entry.key} session={entry} me={me} open={open === entry.key} onToggle={() => toggle(entry.key)} />
@@ -286,7 +353,7 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
         ))
       )}
 
-      {older && plays !== null && plays.length > 0 ? (
+      {older && plays !== null && (plays.length > 0 || visits.length > 0) ? (
         <button type="button" onClick={showOlder} className={`${PLATE} self-start`} data-history-older {...explain('Reads 50 more lines further back in your log.', 'The log starts with the most recent lines only.')}>
           [ SHOW OLDER ]
         </button>
@@ -410,6 +477,114 @@ function SessionLine({ session, me, open, onToggle }: { session: PlaySession; me
             ))}
           </ul>
           <RoomFold roomId={session.roomId} plays={session.plays} me={me} />
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/* --- a line brought in from elsewhere ------------------------------------------------------------- */
+
+/** The log's quick filters, read for a line brought in: YouTube is a video, YouTube Music is music, a page is neither. */
+function visitPasses(visit: Visit, filter: LogFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'music') return visit.source === 'youtube-music';
+  if (filter === 'video') return visit.source === 'youtube';
+  return false;
+}
+
+/** The thing to play for a YouTube line: its link, or null for a page. */
+function visitLink(visit: Visit): WatchLink | null {
+  if (visit.source === 'browser') return null;
+  const verdict = recognizeLink(visit.address);
+  return verdict.ok ? { ...verdict.link, title: visit.title || verdict.link.title } : null;
+}
+
+/** A line brought in: its time, its source in words, and, for YouTube, the same keys a media card has. A page opens in BROWSER. */
+function VisitRow({ visit, open, onToggle, onSaid }: { visit: Visit; open: boolean; onToggle: () => void; onSaid: (words: string) => void }) {
+  const player = useMusicPlayer();
+  const onRoom = useContext(RoomOpener);
+  const [fault, setFault] = useState<string | null>(null);
+  const link = useMemo(() => visitLink(visit), [visit]);
+  const what = visit.maker.trim() === '' ? visit.title || visit.site.toUpperCase() : `${visit.title || visit.site.toUpperCase()} — ${visit.maker}`;
+  const music = link !== null && isSongLink(link);
+  const time = visit.dayOnly ? 'DAY' : clockOf(visit.visitedAt);
+  const playNow = () => {
+    if (link === null) return;
+    const title = link.title;
+    if (isSongLink(link)) playSong(player, link, null);
+    else videoInRoom({ link }, title, null, onRoom);
+  };
+  const queue = () => {
+    const session = ownRoomState().session;
+    if (link === null || session === null) {
+      setFault('OPEN YOUR ROOM FIRST: THE QUEUE IS THE ROOM\'S.');
+      return;
+    }
+    try {
+      session.enqueue(link, 'end');
+      setFault(null);
+    } catch {
+      setFault('YOUR QUEUE IS FULL.');
+    }
+  };
+  const toBar = (element: HTMLElement | null) => {
+    if (link === null) return;
+    openBarPrompt({ title: link.title, music: null, stream: { queue, playNow } }, 'stream', element);
+  };
+  const take = async () => {
+    setFault(null);
+    if (!(await removeVisit(visit.id))) setFault('COULD NOT TAKE IT OUT.');
+  };
+  return (
+    <li className="rule-pixel py-1" data-history-line={`v:${visit.id}`} data-history-from={visit.source}>
+      <div className="flex items-center gap-1">
+        <button type="button" onClick={onToggle} aria-expanded={open} {...explain(open ? 'Folds this line shut again.' : 'Folds this line open: where it came from, and keys for its site.', 'To forget the site or stop it steering suggestions.')} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-1 text-left hover:bg-chrome-dark">
+          <span className="w-12 shrink-0 font-mono text-label text-ink">{time}</span>
+          <span aria-hidden="true" className="flex h-9 w-16 shrink-0 items-center justify-center border border-ink-plate bg-paper text-label text-accent-ink">
+            {visit.source === 'browser' ? 'PAGE' : visit.source === 'youtube-music' ? ICON_MUSIC : ICON_MEDIA}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-label font-bold text-ink">{what}</span>
+            <span className="block truncate text-label text-ink">
+              <span className="text-accent-ink">{SOURCE_WORDS[visit.source]}</span> · {visit.site.toUpperCase()}
+              {visit.browser !== '' ? ` · ${visit.browser.toUpperCase()}` : ''}
+            </span>
+          </span>
+        </button>
+        {link !== null ? (
+          <>
+            <button type="button" onClick={playNow} className={PLATE} aria-label={`Play ${visit.title || 'it'}`} data-history-visit-play {...explain(music ? 'Plays this song in the music bar.' : 'Plays this video in your room.', 'The same play a MEDIA card does.')}>
+              [ ▶ ]
+            </button>
+            <button type="button" onClick={queue} className={PLATE} data-history-visit-queue {...explain('Adds this to the end of your room\'s queue.', 'Open your room first.')}>
+              [ + QUEUE ]
+            </button>
+            <button type="button" onClick={(event) => toBar(event.currentTarget)} className={PLATE} data-history-visit-bar data-bar-send {...explain('Opens the choice to put this on the player bar.', 'The same key a MEDIA card has.')}>
+              [ TO BAR ]
+            </button>
+          </>
+        ) : (
+          <a href={browserHref(visit.address)} className={PLATE} data-history-visit-open {...explain('Opens this page in BROWSER, inside the site.', 'Nothing is fetched until you press GO there.')}>
+            [ OPEN ]
+          </a>
+        )}
+        <button type="button" onClick={() => void take()} className={PLATE} aria-label={`Take ${visit.title || 'this line'} out of your history`} data-history-remove {...explain('Takes this one line out of your log.', 'The rest of your log stays as it is.', NOTE.undo)}>
+          [ X ]
+        </button>
+      </div>
+      {fault !== null ? (
+        <p role="alert" className="w-fit bg-bubble-pale px-1 text-label text-ink-bar">
+          {fault}
+        </p>
+      ) : null}
+      {open ? (
+        <div className={FOLD} data-history-fold="visit">
+          <p className="text-label text-ink">
+            {`${SOURCE_WORDS[visit.source]} · ${visit.site.toUpperCase()}`}
+            {visit.dayOnly ? ' · ONLY THE DAY IS KNOWN' : ''}
+          </p>
+          <SiteKeys site={visit.site} onDone={onSaid} />
         </div>
       ) : null}
     </li>
