@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: The one shape for a DEBASER_OS session's hand-over and status note, the coordinator's notes, and wrapping up. Use when Luke says "wrap up", when the context hook warns the conversation is near 300k tokens, when a task ends or pauses, or when keeping a *-handover.md or coordinator-notes.md current.
+description: The one shape for a DEBASER_OS session's hand-over and status note, the coordinator's notes, and wrapping up. Use when Luke says "wrap up", when the context hook warns the conversation is near its automatic compaction (1M tokens), when a task ends or pauses, or when keeping a *-handover.md or coordinator-notes.md current.
 ---
 
 # Hand-overs and status
@@ -48,7 +48,7 @@ Brief: <file>. Spec: <SPEC file, section>. Worktree: <path>, branch <name>.
 - <test data your drives created, with ids: deleting them waits for Luke>
 ```
 
-## When the context hook warns (near 300k tokens)
+## When the context hook warns (near the 1M-token compaction)
 Bring this file up to date now, in full: after the automatic compaction you will be told to re-read it, and anything not
 in it or in git is gone. Then carry on.
 
