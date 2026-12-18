@@ -42,6 +42,7 @@ export type ToBake =
 export type FromBake =
   | { type: 'ready'; epoch: number }
   | { type: 'net'; epoch: number; net: NetData }
+  | { type: 'failed' }
   | { type: 'done'; id: number; height: Float32Array; slope: Float32Array; raw: Float32Array | null; biome: Uint8Array; biomeSlope: Float32Array };
 
 /* ------------------------------------------------------------------ the helper's side */
@@ -89,6 +90,21 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
   };
 }
 
+/**
+ * The helper as the worker entry runs it: any error inside answers 'failed' (the pool then ends every helper and the page bakes
+ * alone) instead of reaching the thread's uncaught-error report.
+ */
+export function makeSafeHelper(): (msg: ToBake) => { reply: FromBake; transfer: ArrayBuffer[] } | null {
+  const handle = makeBakeHelper();
+  return (msg) => {
+    try {
+      return handle(msg);
+    } catch {
+      return { reply: { type: 'failed' }, transfer: [] };
+    }
+  };
+}
+
 /* ------------------------------------------------------------------ the page's side */
 
 export type BakePool = BakeHand & {
@@ -104,7 +120,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   const helpers = options.helpers ?? BAKE_HELPERS;
   const idleMs = options.idleMs ?? IDLE_MS;
   const silentMs = options.silentMs ?? SILENT_MS;
-  const now = options.now ?? Date.now;
+  const now = options.now ?? (typeof performance !== 'undefined' ? () => performance.now() : Date.now);
   let workers: Worker[] = [];
   let failed = false;
   let epoch = 0;
@@ -118,6 +134,8 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   const pending = new Map<number, Pending>();
   const outNow = new Set<Tile>();
   let inbox: Extract<FromBake, { type: 'done' }>[] = [];
+  /** When each helper last said anything (a silent helper is one that has said nothing for SILENT_MS, not one whose tile is old). */
+  let heard: number[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const touch = (): void => {
@@ -132,12 +150,14 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     for (const w of workers) {
       w.onmessage = null;
       w.onerror = null;
+      w.onmessageerror = null;
       w.terminate();
     }
     workers = [];
     pending.clear();
     outNow.clear();
     inbox = [];
+    heard = [];
     bound = null;
     readyCount = 0;
     hasNet = [];
@@ -153,8 +173,11 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   }
 
   const hear = (w: Worker, data: FromBake): void => {
-    if (!workers.includes(w)) return;
-    if (data.type === 'ready') {
+    const at = workers.indexOf(w);
+    if (at < 0) return;
+    heard[at] = now();
+    if (data.type === 'failed') fail();
+    else if (data.type === 'ready') {
       if (data.epoch === epoch) readyCount += 1;
     } else if (data.type === 'net') {
       if (data.epoch === epoch) netIn = data;
@@ -169,7 +192,12 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         for (let n = 0; n < helpers; n += 1) {
           const w = start();
           w.onmessage = (e: MessageEvent<FromBake>) => hear(w, e.data);
-          w.onerror = () => fail();
+          // (An error is taken here and not passed on: left alone it climbs to the page's own error report, and the page restarts the sky.)
+          w.onerror = (e: ErrorEvent) => {
+            e.preventDefault?.();
+            fail();
+          };
+          w.onmessageerror = () => fail();
           workers.push(w);
         }
       } catch {
@@ -177,6 +205,7 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         return false;
       }
       bound = null;
+      heard = workers.map(() => now());
     }
     if (bound === null || bound.wt !== wt || bound.world !== wt.world || bound.net !== wt.rivers) {
       epoch += 1;
@@ -203,20 +232,28 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   return {
     alive: () => !failed,
     ready(wt) {
-      return bind(wt) && readyCount === workers.length;
+      if (!bind(wt) || readyCount !== workers.length) return false;
+      // The page baked the rivers while the helpers were starting (they were not ready, so it did them itself): the helpers that
+      // lack the net are given it now, or no tile would ever be sent to them.
+      if (wt.rivers.baked && bound !== null && bound.net === wt.rivers && hasNet.some((h) => !h)) {
+        const data: Record<string, unknown> = { ...wt.rivers };
+        delete data.world;
+        delete data.noise;
+        try {
+          workers.forEach((w, n) => {
+            if (!hasNet[n]) w.postMessage({ type: 'netin', epoch, net: data as NetData } satisfies ToBake);
+          });
+        } catch {
+          fail();
+          return false;
+        }
+        hasNet = workers.map(() => true);
+        netIn = null;
+        riversAt = -1;
+      }
+      return true;
     },
     land(wt) {
-      const at = now();
-      if (riversAt >= 0 && !wt.rivers.baked && at - riversAt > silentMs) {
-        fail();
-        return 0;
-      }
-      for (const p of pending.values()) {
-        if (at - p.at > silentMs) {
-          fail();
-          return 0;
-        }
-      }
       if (netIn !== null && bound !== null && bound.net === wt.rivers) {
         const got = netIn;
         netIn = null;
@@ -256,6 +293,18 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         for (let n = 0; n < wt.stale.length; n += 1) if (!landed.has(wt.stale[n])) wt.stale[to++] = wt.stale[n];
         wt.stale.length = to;
         touch();
+      }
+      // Silence is judged after the answers are in, and from the last thing each helper said (a long sleep of the page is not a silence).
+      const at = now();
+      if (riversAt >= 0 && !wt.rivers.baked && at - Math.max(riversAt, heard[0] ?? 0) > silentMs) {
+        fail();
+        return landed.size;
+      }
+      for (const p of pending.values()) {
+        if (at - Math.max(p.at, heard[p.helper] ?? 0) > silentMs) {
+          fail();
+          return landed.size;
+        }
       }
       return landed.size;
     },

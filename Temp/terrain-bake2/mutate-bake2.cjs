@@ -20,13 +20,16 @@ const PLANTS = [
   { name: '(c) an answer applied to the wrong tile (the next job\'s)', file: 'bake', edits: [['const p = pending.get(d.id);', 'const p = pending.get(d.id + 1) ?? pending.get(d.id);']] },
   { name: '(d) the world copy drops a noise table (hillNoise zeroed)', file: 'bake', edits: [["world: wt.world, net: wt.rivers } satisfies ToBake", "world: { ...wt.world, hillNoise: { ...wt.world.hillNoise, perm: new Uint8Array(wt.world.hillNoise.perm.length) } }, net: wt.rivers } satisfies ToBake"]] },
   { name: "(e) the parent's data has not arrived (a zeroed biome slope is sent)", file: 'bake', edits: [['const parentSlope = t.parent === null ? new Float32Array(0) : t.parent.biomeSlope.slice();', 'const parentSlope = new Float32Array(289);']] },
-  { name: '(f) a late answer after teardown is applied (end keeps the jobs, the answer is let in)', file: 'bake', edits: [['    pending.clear();\n    outNow.clear();\n    inbox = [];\n    bound = null;', '    bound = null;'], ['    if (!workers.includes(w)) return;\n', '']] },
+  { name: '(f) a late answer after teardown is applied (end keeps the jobs, the answer is let in)', file: 'bake', edits: [['    pending.clear();\n    outNow.clear();\n    inbox = [];\n    heard = [];\n    bound = null;', '    bound = null;'], ['    if (at < 0) return;\n', '']] },
   { name: '(g) a helper left running at the end (terminate not called)', file: 'bake', edits: [['      w.terminate();\n', '']] },
   { name: '(h) `eight` not carried to the helper (its tiles made without the raw arrays)', file: 'bake', edits: [['world.eight)', 'false)']], all: true },
   { name: '(i) three helpers instead of two', file: 'bake', edits: [['export const BAKE_HELPERS = 2;', 'export const BAKE_HELPERS = 3;']] },
   { name: '(k) a child sent with a parent slope of the wrong tile (the grandparent-less zero for every non-root)', file: 'bake', edits: [['const parentSlope = t.parent === null ? new Float32Array(0) : t.parent.biomeSlope.slice();', 'const parentSlope = t.parent === null || t.parent.parent !== null ? new Float32Array(289) : t.parent.biomeSlope.slice();']] },
   { name: '(l) a helper does not bake the river net (answers with it unbaked)', file: 'bake', edits: [['      bakeRiversSome(net, Infinity);\n', '']] },
   { name: '(m) the second helper is never given the baked river net (its tiles baked dry)', file: 'bake', edits: [['for (let n = 1; n < workers.length; n += 1) workers[n].postMessage({ type: \'netin\'', 'for (let n = 1; n < 1; n += 1) workers[n].postMessage({ type: \'netin\'']] },
+  { name: "(o) a helper's ErrorEvent is not cancelled (it climbs to the page's backdrop worker)", file: 'bake', edits: [['e.preventDefault?.();', '']] },
+  { name: "(p) the rivers baked by the page before the helpers were ready: the helpers are not given the net", file: 'bake', edits: [['if (wt.rivers.baked && bound !== null && bound.net === wt.rivers && hasNet.some((h) => !h)) {', 'if (false as boolean) {']] },
+  { name: "(q) a helper that answered failed is not believed", file: 'bake', edits: [["if (data.type === 'failed') fail();", "if (data.type === 'failed') void 0;"]] },
   { name: '(n) a re-baked tile dated by the frame, not by its birth', file: 'tiles', edits: [['hand.send(wt, t, t.born);', 'hand.send(wt, t, clock);']] },
 ];
 

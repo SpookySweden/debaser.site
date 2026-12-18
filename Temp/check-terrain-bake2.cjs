@@ -149,6 +149,82 @@ async function main() {
     log('DRAWN    a finished world drawn every frame lets its helpers idle out; a tile wanted afterwards still gets baked (they start again)');
   }
 
+  /* ------------------------------------------------------------------ ERRORS: an error event is cancelled, a thrown error is answered */
+  // (Reviewed 2026-12-18, B1: a helper's uncaught error left alone climbs to the page's backdrop worker, which restarts the sky on
+  // the page thread for good. The shim hands the pool a real-looking ErrorEvent and counts the ones nobody cancelled.)
+  {
+    const w = worlds[0];
+    const [spot, away] = views[0];
+    const one = await D.runView(w, spot, away, null);
+    const esc0 = stats.escaped;
+    // (a) an ErrorEvent as a browser raises it (a script that 404s, a crash): cancelled, the pool fails, the page bakes alone
+    const Dying = makeShim(2);
+    const dying = D.B.createBakePool(() => new Dying());
+    const a = await D.runView(w, spot, away, dying);
+    assert.deepEqual(D.diff(one, a).slice(0, 5), [], 'ERRORS: the frame after a helper error event');
+    assert.equal(dying.alive(), false);
+    assert.equal(stats.escaped, esc0, 'ERRORS: a helper\'s ErrorEvent was left to climb on (no preventDefault)');
+    // (b) a helper whose code threw answers 'failed' (makeSafeHelper): the same, with no error event at all
+    const Failing = makeShim(2, false, { answerFailed: true });
+    const failing = D.B.createBakePool(() => new Failing(), { silentMs: 600000 }); // (no give-up by silence: only the answer can fail it)
+    const b = await D.runView(w, spot, away, failing);
+    assert.deepEqual(D.diff(one, b).slice(0, 5), [], 'ERRORS: the frame after a helper answered failed');
+    assert.equal(failing.alive(), false, 'ERRORS: a helper that answered failed did not fail the pool');
+    assert.equal(failing.live(), 0);
+    // (c) the helper's own entry turns a throw into that answer: init with a broken world, then ask for a tile
+    const handle = D.B.makeSafeHelper();
+    handle({ type: 'init', epoch: 1, world: { eight: true }, net: {} });
+    const out = handle({ type: 'job', id: 1, face: 0, level: 0, i: 0, j: 0, clock: 0, parentSlope: new Float32Array(0) });
+    assert.ok(out !== null && out.reply.type === 'failed', 'ERRORS: a helper that threw did not answer failed');
+    log('ERRORS  a helper\'s ErrorEvent is cancelled (0 left to climb), a helper that threw answers failed and fails the pool, the page bakes alone and the frame is the single thread\'s');
+  }
+
+  /* ------------------------------------------------------------------ LATE READY: the rivers baked by the page before both helpers said ready */
+  // (Reviewed 2026-12-18, A1: the page baked the net while the helpers were starting, none held it, and no tile was ever sent again.)
+  {
+    const w = worlds.find((x) => x.kind === 'temperate'); // (a world with rivers: an airless one has none, its net is baked from the start)
+    const [spot, away] = views[0];
+    const Held = makeShim(Infinity, false, { holdReady: true });
+    const made = [];
+    class HeldShim extends Held {
+      constructor() {
+        super();
+        made.push(this);
+      }
+    }
+    const p5 = D.B.createBakePool(() => new HeldShim());
+    // One frame (the world's tiles made, the first asked for) with the helpers started but their 'ready' held back.
+    const fw = D.freshOf(w);
+    const fresh = D.freshView(fw, spot, away);
+    D.TL.bakeHand.start = () => p5;
+    D.T.terrainDraw(fresh.ts, fw, fresh.px, D.W, D.H, fresh.v(0));
+    const world2 = [...fresh.ts.seen.values()][0];
+    const wt2 = world2.tiles;
+    assert.ok(wt2.wanted.length > 0, 'LATE READY: nothing was wanted');
+    assert.ok(!wt2.rivers.baked, 'LATE READY: the world\'s rivers were baked from the start (no late-ready case to test)');
+    assert.equal(p5.ready(wt2), false);
+    assert.equal(p5.live(), 2);
+    // The page bakes the rivers itself (the helpers not being ready), with the wanted tiles set aside so none is baked yet.
+    const aside = wt2.wanted.splice(0);
+    for (let n = 0; n < 400 && !wt2.rivers.baked; n += 1) D.TL.bakeSome(wt2, 100, 50, () => 0, 1);
+    assert.ok(wt2.rivers.baked, 'LATE READY: the page did not bake the rivers');
+    wt2.wanted.push(...aside);
+    for (const s of made) s.release();
+    for (let n = 0; n < 4000 && !p5.ready(wt2); n += 1) await D.sleep(5);
+    assert.ok(p5.ready(wt2), 'LATE READY: the helpers never became ready');
+    const jobs0 = stats.jobs;
+    let frames = 0;
+    for (; frames < 4000 && (wt2.wanted.length > 0 || wt2.stale.length > 0); frames += 1) {
+      D.TL.bakeSome(wt2, 100, 4, () => Date.now(), 1);
+      await D.sleep(2);
+    }
+    assert.ok(wt2.wanted.length === 0 && wt2.stale.length === 0, `LATE READY: after the rivers were baked before 'ready', ${wt2.wanted.length} tiles stayed wanted for good (the helpers were never given the net)`);
+    assert.ok(stats.jobs > jobs0, 'LATE READY: the helpers baked nothing');
+    p5.end();
+    D.TL.bakeHand.start = null;
+    log(`LATE READY the rivers baked by the page before both helpers were ready: the helpers are given the net and bake the ${stats.jobs - jobs0} tiles that were wanted (no dead state)`);
+  }
+
   /* ------------------------------------------------------------------ FALLBACK */
   {
     const w = worlds[0];
@@ -171,6 +247,7 @@ async function main() {
     assert.equal(dying.alive(), false, 'FALLBACK: the pool still says it is alive after a helper died');
     assert.equal(dying.live(), 0, 'FALLBACK: helpers left running after one died');
     assert.equal(stats.started - before, 2);
+    assert.equal(stats.escaped, 0, 'FALLBACK: a helper\'s error was not cancelled (it would climb to the page\'s backdrop worker and restart the sky)');
     // (c) a helper dies when asked to bake the rivers: the page bakes them itself
     const DyingRivers = makeShim(Infinity, true);
     const dr = D.B.createBakePool(() => new DyingRivers());
@@ -180,6 +257,7 @@ async function main() {
     assert.deepEqual(D.diff(oneWet, c).slice(0, 5), [], 'FALLBACK: a helper that died on the rivers');
     assert.equal(dr.alive(), false);
     assert.equal(dr.live(), 0);
+    assert.equal(stats.escaped, 0, 'FALLBACK: an error of a helper that died on the rivers was not cancelled');
     log(`FALLBACK a pool that refuses to start, and a helper that dies on its third tile, a helper that dies on the rivers: ${one.tiles.size} tiles and the frame equal to the single thread's; no helper left`);
   }
 
