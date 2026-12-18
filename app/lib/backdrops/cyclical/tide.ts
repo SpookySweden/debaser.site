@@ -1,0 +1,585 @@
+/**
+ * GL7, THE TIDE (GALAXY-LIFE sections 7.1 and 7.2; `thinkers/OMEGA-STRUCTURE/GALAXY-LIFE.md`). Toomre and Toomre's method
+ * (1972), written for the house: two heavy points on a FATED path, and massless test stars that feel both and never each other,
+ * stepped once by leapfrog and kept as keyframes. A pure module: no clock, no random, no DOM, and no input is ever changed.
+ * Nothing on the site reads it yet: GL8 (a colliding galaxy's grains moved by it) and GL12a (HOME's suns riding it) will.
+ *
+ * UNITS. A galaxy's own: lengths in the layout's units (a spiral's radius is 2,200), mass in units where G = 1 (`TIDE.G`), and
+ * time in the unit those make (length^1.5 / mass^0.5). A disc of mass 1 and radius 2,200 turns its rim once in about 6.6e5.
+ * `length` (an event's length) is in that time. Moments `f` run 0 to 1 over the event.
+ *
+ * THE FRAMES. The pass lies in the world's x-z plane (y up, as a galaxy's own disc does). A disc's own frame is the one
+ * grains.ts lays it out in (the disc in x and z, angle atan2(z, x), the heart at the origin); the world sees it as
+ * Ry(bearing) . Rx(tilt) . own. `turn` 1 is the way the angle grows. Each disc is stepped in its OWN frame and its OWN heart's
+ * frame: a star feels its heart's pull, plus the other heart's pull less that same pull at its own heart (so a fated path that
+ * is not free fall never pulls a disc off its heart).
+ *
+ * WHAT IS KEPT. Per disc, per key, per star: the star's place minus where its undisturbed twin is, turned back by the twin's
+ * angle so it reads in the star's own starting frame, as three Int16 (x, y, z) with one fixed scale a disc's own
+ * (`TIDE.span` radii over 32767, so 0.54 of a unit on a spiral; a star thrown past 14 radii is held at 14). 1,536 stars x 3 x 2
+ * bytes x 40 keys = 369 kB a disc, 737 kB a pair: under the 1 MB. Beside it, per ring, the undisturbed twin's place at every key
+ * (Float64), so a star's place can be rebuilt (`placeOf`). The twin is stepped with the stars, never taken from a formula:
+ * leapfrog's circle runs a little off the formula's and over many inner turns a formula's drifts a radian away.
+ *
+ * THE LIMIT (measured, see the report). This is the RESTRICTED problem: two heavy points on a fated path and massless stars. It is
+ * Toomre's, and right for the passes, the tails, the bridge and the swing apart. It is NOT right once the visitor sinks into the
+ * disc: an equal-mass point inside the disc, hung on a path that is not a free fall, flings most of the disc out (and a real
+ * remnant is made by the stars pulling back, which a test star never does). `swingPath` says when that begins (`moments.reliable`,
+ * the moment the hearts come within a mean disc radius after the last pass); read the tide up to there and the merger rule's own
+ * remnant after it. The visitor's pull is softened wider than the own well (`TIDE.reach`, a galaxy is not a point).
+ *
+ * STEPS. Each ring takes its own step (stars never feel each other, so nothing ties them): `TIDE.perOrbit` steps to one of its
+ * own turns, rounded up to a whole number a key interval can share (a multiple of 74, so a run with twice the keys has the
+ * same steps and the same bytes at the shared keys). Inner rings turn about 9.5 times as fast as the outer.
+ */
+import { hash } from './rails';
+
+export const TIDE = {
+  G: 1,
+  rings: 24,
+  round: 64,
+  /** Where the first ring is, as a share of the radius (the last ring is at 1). */
+  inner: 0.2,
+  /** Steps to one turn of a ring's own. */
+  perOrbit: 12,
+  /** The fewest steps any ring takes (the pass lasts only about a sixth of an outer turn, and must be stepped finely). */
+  least: 780,
+  /** Keyframes, both ends included. */
+  keys: 38,
+  /** The softening, as a share of a disc's own radius (7.1 gives none; this is an estimate). */
+  soft: 0.1,
+  /** The softening of a heavy point as a VISITOR, as a share of its disc's radius: a galaxy's pull on a star it passes through is not
+   * a point's (a point of 0.1 R flings every star of a disc it sinks into out to 8 radii); the own well (`soft`) stays 0.1. */
+  reach: 0.5,
+  /** How far, in radii, a kept displacement can reach. */
+  span: 14,
+};
+
+export type TideDisc = { mass: number; radius: number; turn: 1 | -1; tilt: number; bearing: number; seed: number; stars?: boolean };
+/** A moment `f` (0 to 1) to the two heavy points' places: x, y, z of A, then of B. */
+export type TidePath = (f: number, out: Float64Array) => void;
+/** A rider: an extra test particle through the same pass, at a place in disc `disc`'s own frame. */
+export type TideRider = { disc: 0 | 1; x: number; y: number; z: number };
+
+type Side = {
+  disc: TideDisc;
+  /** Stars (rings x round) then riders. */
+  count: number;
+  stars: number;
+  /** Radii of the rings; each ring's start offset (radians). */
+  ringR: Float64Array;
+  ringOff: Float64Array;
+  /** Per key and star: radius and height past the twin's (Int16, `scale`), and the angle past the twin's turning (Float32, unwrapped). */
+  dr: Int16Array;
+  dy: Int16Array;
+  dpsi: Float32Array;
+  /** Each star's starting angle. */
+  theta0: Float64Array;
+  /** The twin at each key: [key][track][3] = its radius, its turning so far (unwrapped, radians) and its height; tracks are the rings, then the riders. */
+  twin: Float64Array;
+  tracks: number;
+  scale: number;
+};
+export type Tide = {
+  length: number;
+  keys: number;
+  rings: number;
+  round: number;
+  sides: [Side | null, Side | null];
+  /** How many bytes the keyframes take. */
+  bytes: number;
+};
+
+const TAU = Math.PI * 2;
+const STEP_UNIT = 74; // twice 37 key intervals: a run at 75 keys shares every step (and a key interval is a whole number of 2-step angle checks).
+
+/** Rotate (x, y, z) about y so the angle atan2(z, x) grows by `a`. */
+function rotY(x: number, z: number, a: number, out: number[], at: number): void {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  out[at] = x * c - z * s;
+  out[at + 2] = x * s + z * c;
+}
+
+function soften(self: TideDisc, other: TideDisc, share: number = TIDE.soft): number {
+  return share * (self.radius > 0 ? self.radius : other.radius);
+}
+
+/** Steps for a track whose orbit turns at horizontal radius `h` in the well of mass `m`, softened by `eps`, over `length`. */
+function stepsFor(m: number, h: number, eps: number, length: number): number {
+  const omega = Math.sqrt((TIDE.G * m) / Math.pow(h * h + eps * eps, 1.5));
+  const raw = Math.max(TIDE.least, (length * omega * TIDE.perOrbit) / TAU);
+  return STEP_UNIT * Math.max(1, Math.ceil(raw / STEP_UNIT));
+}
+
+/** Own-frame inverse of Ry(bearing) . Rx(tilt): rotate a world vector into the disc's frame. */
+function toOwn(d: TideDisc, x: number, y: number, z: number, out: number[]): void {
+  const cb = Math.cos(d.bearing);
+  const sb = Math.sin(d.bearing);
+  // Ry(-bearing)
+  const x1 = x * cb - z * sb;
+  const z1 = x * sb + z * cb;
+  // Rx(-tilt)
+  const ct = Math.cos(d.tilt);
+  const st = Math.sin(d.tilt);
+  out[0] = x1;
+  out[1] = y * ct + z1 * st;
+  out[2] = -y * st + z1 * ct;
+}
+
+/**
+ * Make the tide. A generator: it yields (the star-steps done so far) after every `perSlice` star-steps and returns the Tide.
+ * `b.radius` 0 is a tearing (B is a hole: heavy point B, no disc); `b.mass` 0 is a lone disc; `stars` false gives a disc no test
+ * stars. `length` is the event's length in the discs' own time.
+ */
+export function* makeTide(
+  a: TideDisc,
+  b: TideDisc,
+  path: TidePath,
+  length: number,
+  perSlice: number,
+  riders: readonly TideRider[] = [],
+): Generator<number, Tide, void> {
+  const K = TIDE.keys;
+  const discs: [TideDisc, TideDisc] = [a, b];
+  const sides: [Side | null, Side | null] = [null, null];
+  const slice = Math.max(1, Math.floor(perSlice));
+  const state = { work: 0, done: 0 };
+  const pos = new Float64Array(6);
+  const own = [0, 0, 0];
+  const tmp = [0, 0, 0];
+
+  for (let side = 0 as 0 | 1; side < 2; side = (side + 1) as 0 | 1) {
+    const self = discs[side];
+    const other = discs[1 - side];
+    if (side === 1 && b.radius === 0) continue;
+    const wantStars = self.stars !== false;
+    const mine = riders.filter((r) => r.disc === side);
+    if (!wantStars && mine.length === 0) continue;
+    const stars = wantStars ? TIDE.rings * TIDE.round : 0;
+    const count = stars + mine.length;
+    const tracks = (wantStars ? TIDE.rings : 0) + mine.length;
+    const sd: Side = {
+      disc: self,
+      count,
+      stars,
+      ringR: new Float64Array(TIDE.rings),
+      ringOff: new Float64Array(TIDE.rings),
+      dr: new Int16Array(K * count),
+      dy: new Int16Array(K * count),
+      dpsi: new Float32Array(K * count),
+      theta0: new Float64Array(count),
+      twin: new Float64Array(K * tracks * 3),
+      tracks,
+      scale: (self.radius * TIDE.span) / 32767,
+    };
+    sides[side] = sd;
+    const epsSelf = soften(self, other);
+    const epsOther = soften(other, self, TIDE.reach);
+    const mSelf = self.mass;
+    const mOther = other.mass;
+    const G = TIDE.G;
+
+    let track = 0;
+    let starAt = 0;
+    const jobs: { base: number[]; angles: number[]; start: number[]; track: number; star0: number }[] = [];
+    if (wantStars) {
+      for (let k = 0; k < TIDE.rings; k += 1) {
+        const r = self.radius * (TIDE.inner + ((1 - TIDE.inner) * k) / (TIDE.rings - 1));
+        sd.ringR[k] = r;
+        sd.ringOff[k] = (hash(self.seed, k) / 4294967296) * TAU;
+        const angles: number[] = [];
+        for (let j = 0; j < TIDE.round; j += 1) angles.push(sd.ringOff[k] + (TAU * j) / TIDE.round);
+        jobs.push({ base: [r, 0, 0], angles, start: angles, track, star0: starAt });
+        track += 1;
+        starAt += TIDE.round;
+      }
+    }
+    for (const r of mine) {
+      jobs.push({ base: [r.x, r.y, r.z], angles: [0], start: [Math.atan2(r.z, r.x)], track, star0: starAt });
+      track += 1;
+      starAt += 1;
+    }
+
+    for (const job of jobs) {
+      const n = job.angles.length;
+      const m = n + 1; // the last is the twin
+      const x = new Float64Array(m);
+      const y = new Float64Array(m);
+      const z = new Float64Array(m);
+      const vx = new Float64Array(m);
+      const vy = new Float64Array(m);
+      const vz = new Float64Array(m);
+      const ax = new Float64Array(m);
+      const ay = new Float64Array(m);
+      const az = new Float64Array(m);
+      const adv = new Float64Array(m); // how far each has turned about the heart so far (unwrapped)
+      const last = new Float64Array(m);
+      const [bx, by, bz] = job.base;
+      const h0 = Math.hypot(bx, bz);
+      const rho2 = h0 * h0 + by * by;
+      const steps = stepsFor(mSelf, h0, epsSelf, length);
+      const perKey = steps / (K - 1);
+      const dt = length / steps;
+      const hdt = 0.5 * dt;
+      // The speed of leapfrog's own exact circle: the discrete map then turns by 2 asin(omega dt / 2) a step and keeps the
+      // radius to rounding (the formula speed omega r would leave an oval a few percent wide).
+      const omega = Math.sqrt((G * mSelf) / Math.pow(rho2 + epsSelf * epsSelf, 1.5));
+      const vc = (h0 * Math.sin(2 * Math.asin(Math.min(1, (omega * dt) / 2)))) / dt;
+      for (let i = 0; i < m; i += 1) {
+        const ang = i < n ? job.angles[i] : 0;
+        rotY(bx, bz, ang, tmp, 0);
+        x[i] = tmp[0];
+        y[i] = by;
+        z[i] = tmp[2];
+        const hh = Math.hypot(x[i], z[i]) || 1;
+        vx[i] = (-z[i] / hh) * vc * self.turn;
+        vy[i] = 0;
+        vz[i] = (x[i] / hh) * vc * self.turn;
+      }
+      let dx = 0;
+      let dy = 0;
+      let dz = 0;
+      let D0 = 0;
+      let dhx = 0;
+      let dhy = 0;
+      let dhz = 0;
+      /** The other heart, in this disc's frame, at moment f: sets dx, dy, dz and the pull at the heart. */
+      const visitor = (f: number): void => {
+        path(f, pos);
+        const rx = side === 0 ? pos[3] - pos[0] : pos[0] - pos[3];
+        const ry = side === 0 ? pos[4] - pos[1] : pos[1] - pos[4];
+        const rz = side === 0 ? pos[5] - pos[2] : pos[2] - pos[5];
+        toOwn(self, rx, ry, rz, own);
+        dx = own[0];
+        dy = own[1];
+        dz = own[2];
+        D0 = Math.pow(dx * dx + dy * dy + dz * dz + epsOther * epsOther, 1.5);
+        // the other heart's pull at this heart (to be taken off every star's)
+        dhx = mOther === 0 ? 0 : (G * mOther * dx) / D0;
+        dhy = mOther === 0 ? 0 : (G * mOther * dy) / D0;
+        dhz = mOther === 0 ? 0 : (G * mOther * dz) / D0;
+      };
+      const accel = (): void => {
+        for (let i = 0; i < m; i += 1) {
+          const px = x[i];
+          const py = y[i];
+          const pz = z[i];
+          const q2 = px * px + py * py + pz * pz + epsSelf * epsSelf;
+          const q = q2 * Math.sqrt(q2);
+          let gx = (-G * mSelf * px) / q;
+          let gy = (-G * mSelf * py) / q;
+          let gz = (-G * mSelf * pz) / q;
+          // a star feels the two hearts and nothing else; the twin feels only its own
+          if (i < n && mOther !== 0) {
+            const ex = px - dx;
+            const ey = py - dy;
+            const ez = pz - dz;
+            const e2 = ex * ex + ey * ey + ez * ez + epsOther * epsOther;
+            const w = (-G * mOther) / (e2 * Math.sqrt(e2));
+            gx += w * ex - dhx;
+            gy += w * ey - dhy;
+            gz += w * ez - dhz;
+          }
+          ax[i] = gx;
+          ay[i] = gy;
+          az[i] = gz;
+        }
+      };
+      const lim = 32767;
+      const clip = (q: number): number => Math.max(-lim, Math.min(lim, Math.round(q)));
+      const keep = (key: number): void => {
+        const tw = (key * sd.tracks + job.track) * 3;
+        sd.twin[tw] = Math.hypot(x[n], z[n]);
+        sd.twin[tw + 1] = adv[n];
+        sd.twin[tw + 2] = y[n];
+        for (let i = 0; i < n; i += 1) {
+          const at = key * count + job.star0 + i;
+          sd.dr[at] = clip((Math.hypot(x[i], z[i]) - sd.twin[tw]) / sd.scale);
+          sd.dy[at] = clip((y[i] - y[n]) / sd.scale);
+          sd.dpsi[at] = adv[i] - adv[n];
+        }
+      };
+      for (let i = 0; i < m; i += 1) last[i] = Math.atan2(z[i], x[i]);
+      for (let i = 0; i < n; i += 1) sd.theta0[job.star0 + i] = job.start[i];
+      visitor(0);
+      accel();
+      keep(0);
+      for (let step = 0; step < steps; step += 1) {
+        for (let i = 0; i < m; i += 1) {
+          vx[i] += hdt * ax[i];
+          vy[i] += hdt * ay[i];
+          vz[i] += hdt * az[i];
+          x[i] += dt * vx[i];
+          y[i] += dt * vy[i];
+          z[i] += dt * vz[i];
+        }
+        visitor(((step + 1) * dt) / length);
+        accel();
+        for (let i = 0; i < m; i += 1) {
+          vx[i] += hdt * ax[i];
+          vy[i] += hdt * ay[i];
+          vz[i] += hdt * az[i];
+        }
+        const isKey = (step + 1) % perKey === 0;
+        if (step % 2 === 1 || isKey) {
+          // unwrap each one's turning about the heart (every second step, and at a key: under a radian each while a star keeps near its circle)
+          for (let i = 0; i < m; i += 1) {
+            const ang = Math.atan2(z[i], x[i]);
+            let d = ang - last[i];
+            if (d > Math.PI) d -= TAU;
+            else if (d < -Math.PI) d += TAU;
+            adv[i] += d;
+            last[i] = ang;
+          }
+        }
+        if (isKey) keep((step + 1) / perKey);
+        state.work += m;
+        state.done += m;
+        if (state.work >= slice) {
+          state.work = 0;
+          yield state.done;
+        }
+      }
+    }
+  }
+  let bytes = 0;
+  for (const s of sides) if (s) bytes += s.dr.byteLength + s.dy.byteLength + s.dpsi.byteLength + s.twin.byteLength;
+  return { length, keys: K, rings: TIDE.rings, round: TIDE.round, sides, bytes };
+}
+
+/** Run a make to its end (a caller that does not slice). */
+export function runTide(a: TideDisc, b: TideDisc, path: TidePath, length: number, riders: readonly TideRider[] = []): Tide {
+  const it = makeTide(a, b, path, length, 1e9, riders);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Where star `star` stands at moment `f` (between keys `k0` and `k0 + 1`, weight `w`) in the turned-back frame: polar offsets from
+ * its twin blended in time (they run smoothly even for a star thrown out, which a Cartesian vector in this frame does not),
+ * then set against where it started. Writes the displacement (turned back, from its starting place) into `out`. */
+function displacement(s: Side, star: number, k0: number, w: number, out: number[] | Float64Array): void {
+  const track = star >= s.stars ? (s.stars > 0 ? TIDE.rings : 0) + (star - s.stars) : Math.floor(star / TIDE.round);
+  const a = k0 * s.count + star;
+  const b = a + s.count;
+  const ta = (k0 * s.tracks + track) * 3;
+  const tb = ta + s.tracks * 3;
+  const rt = s.twin[ta] * (1 - w) + s.twin[tb] * w;
+  const yt = s.twin[ta + 2] * (1 - w) + s.twin[tb + 2] * w;
+  const rho = rt + s.scale * (s.dr[a] * (1 - w) + s.dr[b] * w);
+  const psi = s.dpsi[a] * (1 - w) + s.dpsi[b] * w;
+  const yy = yt + s.scale * (s.dy[a] * (1 - w) + s.dy[b] * w);
+  const th = s.theta0[star];
+  out[0] = rho * Math.cos(th + psi) - rt * Math.cos(th);
+  out[1] = yy - yt;
+  out[2] = rho * Math.sin(th + psi) - rt * Math.sin(th);
+}
+
+/** The kept displacement of star `star` (rings x round first, then riders) at key `key`, in the disc's own frame, turned back to its
+ * starting angle. Zeros for a disc with nothing kept. */
+export function keyOf(tide: Tide, disc: 0 | 1, key: number, star: number, out: number[] | Float64Array): number[] | Float64Array {
+  const s = tide.sides[disc];
+  if (!s || star >= s.count) {
+    out[0] = out[1] = out[2] = 0;
+    return out;
+  }
+  if (key >= tide.keys - 1) displacement(s, star, key - 1, 1, out);
+  else displacement(s, star, key, 0, out);
+  return out;
+}
+
+/** The star's whole place at a key, in the disc's own frame (not turned back): where it really is. */
+export function placeOf(tide: Tide, disc: 0 | 1, key: number, star: number, out: number[] | Float64Array): number[] | Float64Array {
+  const s = tide.sides[disc];
+  if (!s || star >= s.count) {
+    out[0] = out[1] = out[2] = 0;
+    return out;
+  }
+  const track = star >= s.stars ? (s.stars > 0 ? TIDE.rings : 0) + (star - s.stars) : Math.floor(star / TIDE.round);
+  const tw = (key * s.tracks + track) * 3;
+  const at = key * s.count + star;
+  const rho = s.twin[tw] + s.scale * s.dr[at];
+  const ang = s.theta0[star] + s.dpsi[at] + s.twin[tw + 1];
+  out[0] = rho * Math.cos(ang);
+  out[1] = s.twin[tw + 2] + s.scale * s.dy[at];
+  out[2] = rho * Math.sin(ang);
+  return out;
+}
+
+function timeOf(tide: Tide, f: number): { k0: number; w: number } {
+  const t = Math.min(1, Math.max(0, Number.isFinite(f) ? f : 0)) * (tide.keys - 1);
+  const k0 = Math.min(tide.keys - 2, Math.floor(t));
+  return { k0, w: t - k0 };
+}
+
+/**
+ * How far a still grain at (`radius`, `angle`) of disc `disc` has moved at moment `f`: the test star's place minus where the
+ * same star is on its undisturbed (stepped) circle, turned back to its starting angle, so a lone disc reads 0 everywhere. Add it
+ * to the grain's own place. `radius`, `angle` and `out` are in the disc's own frame (tilt and bearing undone).
+ * The four grid neighbours (two rings, two stars round) and the two keyframes are blended. Inside the first ring (0.2 of the
+ * radius) the first ring's value fades to 0 at the heart; past the last ring the last ring's value is held. A disc with no
+ * stars gives 0.
+ */
+export function tideAt(tide: Tide, f: number, disc: 0 | 1, radius: number, angle: number, out: number[] | Float64Array): number[] | Float64Array {
+  out[0] = out[1] = out[2] = 0;
+  const s = tide.sides[disc];
+  if (!s || s.stars === 0) return out;
+  const { k0, w } = timeOf(tide, f);
+  const rf = Math.min(TIDE.rings - 1, Math.max(0, (radius - s.ringR[0]) / ((s.ringR[TIDE.rings - 1] - s.ringR[0]) / (TIDE.rings - 1))));
+  const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
+  const r0 = Math.min(TIDE.rings - 2, Math.floor(rf));
+  const wr = rf - r0;
+  const step = TAU / TIDE.round;
+  const d = [0, 0, 0];
+  for (let q = 0; q < 2; q += 1) {
+    const ring = r0 + q;
+    const wRing = q === 0 ? 1 - wr : wr;
+    if (wRing === 0) continue;
+    const u = (angle - s.ringOff[ring]) / step;
+    const j0 = Math.floor(u);
+    const wa = u - j0;
+    for (let p = 0; p < 2; p += 1) {
+      const j = (((j0 + p) % TIDE.round) + TIDE.round) % TIDE.round;
+      const wStar = (p === 0 ? 1 - wa : wa) * wRing * fade;
+      if (wStar === 0) continue;
+      displacement(s, ring * TIDE.round + j, k0, w, d);
+      out[0] += wStar * d[0];
+      out[1] += wStar * d[1];
+      out[2] += wStar * d[2];
+    }
+  }
+  return out;
+}
+
+/** A rider's displacement at moment `f` (its own twin, read as a test star is): add it to the rider's dealt place. */
+export function riderAt(tide: Tide, f: number, disc: 0 | 1, index: number, out: number[] | Float64Array): number[] | Float64Array {
+  const s = tide.sides[disc];
+  out[0] = out[1] = out[2] = 0;
+  if (!s || s.stars + index >= s.count) return out;
+  const { k0, w } = timeOf(tide, f);
+  displacement(s, s.stars + index, k0, w, out);
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The default path.
+
+/** Stage lengths in minutes (copied from the stage table, never imported): the shares of an event. */
+const LONG = { approach: 100, first: 40, tails: 100, second: 30, one: 210 };
+const SHORT = { approach: 60, first: 30, one: 150 };
+
+export type SwingOpts = {
+  a: { mass: number; radius: number };
+  b: { mass: number; radius: number };
+  /** The way B goes round A: 1 is the way the angle grows (a disc with `turn` 1 turns WITH the pass). */
+  sense: 1 | -1;
+  form?: 'long' | 'short';
+  /** The first pass's closest gap, in mean disc radii (default 1.5). */
+  gap?: number;
+  /** How far apart they swing between the passes, in disc widths (default 3). */
+  apart?: number;
+};
+export type Swing = {
+  path: TidePath;
+  length: number;
+  /** The moments the path was built on, the closest gap and the farthest, the period of its swing, and the long way round. */
+  moments: { pass1: number; apo: number; pass2: number; meet: number; /** the hearts come within a mean disc radius after the last pass: the tide is trustworthy before this */ reliable: number };
+  gap: number;
+  farthest: number;
+  period: number;
+};
+
+function kepler(M: number, e: number): number {
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 8; i += 1) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+
+/**
+ * The default fated path: the two heavy points swing past each other (first pass), apart to about `apart` disc widths, back
+ * (second pass) and meet; the LONG form has all four, the SHORT only the pass and the meeting. The shapes are two-body arcs
+ * (Kepler) of the summed mass, so the speed near a pass is the two-body speed at that gap (a bound pass, a little under the
+ * parabolic one); the time between is bent a little so the shares of the stage table hold. Before the first pass the time is
+ * stretched (it starts at rest at the far end, and meets the pass at the two-body speed); after the last pass the gap closes
+ * to 0 at the meeting as a smooth spiral. Both heavy points sit on the line through the barycentre.
+ */
+export function swingPath(opts: SwingOpts): Swing {
+  const { a, b, sense } = opts;
+  const long = (opts.form ?? 'long') === 'long';
+  const mean = (a.radius + b.radius) / 2;
+  const q = (opts.gap ?? 1.5) * mean;
+  const Q = Math.max((opts.apart ?? 3) * 2 * mean, q * 1.5);
+  const mu = TIDE.G * (a.mass + b.mass);
+  const sma = (q + Q) / 2;
+  const e = (Q - q) / (Q + q);
+  const P = TAU * Math.sqrt((sma * sma * sma) / mu);
+  const total = long ? LONG.approach + LONG.first + LONG.tails + LONG.second + LONG.one : SHORT.approach + SHORT.first + SHORT.one;
+  const f1 = long ? (LONG.approach + LONG.first / 2) / total : (SHORT.approach + SHORT.first / 2) / total;
+  const fa = long ? (LONG.approach + LONG.first + LONG.tails / 2) / total : f1;
+  const f2 = long ? (LONG.approach + LONG.first + LONG.tails + LONG.second / 2) / total : f1;
+  const oneFrom = long ? (LONG.approach + LONG.first + LONG.tails + LONG.second) / total : (SHORT.approach + SHORT.first) / total;
+  const fm = oneFrom + 0.52 * (1 - oneFrom);
+  // The event's length: the swing's own period sets it where there are two passes; else the approach takes 0.5625 of a half period's lead.
+  const T = long ? P / (f2 - f1) : P / 2 / (0.5625 * f1);
+  const half = P / 2;
+  const t1 = f1 * T;
+  // Before the pass: tau (time from the closest gap) = -half + c1 t + c2 t^2, with tau(t1) = 0 and tau'(t1) = 1.
+  const ratio = half / t1;
+  const quad = ratio > 0.5 && ratio < 1;
+  const c2 = quad ? (1 - ratio) / t1 : 0;
+  const c1 = quad ? 2 * ratio - 1 : ratio;
+  const vPass = Math.sqrt((mu * (1 + e)) / q);
+  const omegaPass = vPass / q;
+  const lastPass = long ? f2 : f1;
+  const span = (fm - lastPass) * T;
+  const Phi = Math.min(5 * Math.PI, Math.max(Math.PI, (omegaPass * span) / 2));
+  const fA = -b.mass / (a.mass + b.mass);
+  const fB = a.mass / (a.mass + b.mass);
+  const rel = (f: number, out: number[]): void => {
+    let r: number;
+    let ang: number;
+    if (f >= fm) {
+      r = 0;
+      ang = 0;
+    } else if (f > lastPass) {
+      const x = (f - lastPass) / (fm - lastPass);
+      r = q * (1 - x) * (1 - x) * (1 + 2 * x);
+      ang = sense * (long ? 2 * Math.PI : 0) + sense * Phi * (1 - (1 - x) * (1 - x));
+    } else {
+      let tau: number;
+      if (f <= f1) {
+        const t = f * T;
+        tau = quad ? -half + c1 * t + c2 * t * t : -half * (1 - f / f1);
+      } else if (f <= fa) tau = (half * (f - f1)) / (fa - f1);
+      else tau = half + (half * (f - fa)) / (f2 - fa);
+      const E = kepler((TAU * tau) / P, e);
+      r = sma * (1 - e * Math.cos(E));
+      ang = sense * 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
+    }
+    out[0] = r * Math.cos(ang);
+    out[1] = r * Math.sin(ang);
+  };
+  const v = [0, 0];
+  const path: TidePath = (f, out) => {
+    rel(Math.min(1, Math.max(0, Number.isFinite(f) ? f : 0)), v);
+    // the relative vector lies in x-z (y up)
+    out[0] = fA * v[0];
+    out[1] = 0;
+    out[2] = fA * v[1];
+    out[3] = fB * v[0];
+    out[4] = 0;
+    out[5] = fB * v[1];
+  };
+  // where the closing spiral first comes within one mean radius (r(x) falls from q to 0): bisect
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 40; i += 1) {
+    const x = (lo + hi) / 2;
+    if (q * (1 - x) * (1 - x) * (1 + 2 * x) > mean) lo = x;
+    else hi = x;
+  }
+  const reliable = lastPass + ((lo + hi) / 2) * (fm - lastPass);
+  return { path, length: T, moments: { pass1: f1, apo: fa, pass2: f2, meet: fm, reliable }, gap: q, farthest: Q, period: P };
+}

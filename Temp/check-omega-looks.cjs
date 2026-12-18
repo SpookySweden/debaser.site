@@ -45,8 +45,9 @@ assert.ok(def, 'CYCLICAL OMEGA is registered');
 /* -------------------------------------------------------------- 1. one default, frozen */
 // ONE LOOK (Luke, 2026-12-12): there is one default, UNSEEN's: written out here on purpose, not read from the def or from looks.ts.
 // THEME is not in it: whether the backgrounds wear the site's theme is one preference (theme-pref.ts), not part of a look or a default.
+// D5 (Luke, 2026-12-18): DETAIL comes AUTO again (it steps down by itself on a slow machine); from ONE LOOK until then it came HIGH.
 const ONE = {
-  detail: 'high', cell: 4, readout: 'on', skysound: 0, spacesound: 0, music: 50,
+  detail: 'auto', cell: 4, readout: 'on', skysound: 0, spacesound: 0, music: 50,
   minutes: 60, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'friction',
   systems: 320, planets: 7, size: 5, crowd: 60, holes: 50, orbits: 35, moons: true, manmade: false, colours: 'mix',
   sky: 50, stars: 360, galaxy: 60, glow: 100, twinkle: 100, dust: 0, dustlight: 50, moments: 50,
@@ -54,7 +55,10 @@ const ONE = {
 };
 // What a list of saved settings written before ONE LOOK was stored lean against: OMEGA as it came on 2026-12-11 (commit db017243), CLASSIC.
 const OLD_CLASSIC = { ...ONE, theme: true, detail: 'auto', cell: 3, colours: 'rainbow' };
+// What a list written from ONE LOOK until D5 was stored lean against: the one default as it was, DETAIL HIGH.
+const ONE_LOOK = { ...ONE, detail: 'high' };
 assert.deepEqual(looks.OMEGA_DEFAULT, ONE, 'the one default is frozen: every value as OMEGA came on 2026-12-12 (UNSEEN\'s)');
+assert.deepEqual(looks.OMEGA_ONE_LOOK_BASE, ONE_LOOK, 'what the lists of ONE LOOK\'s days were stored against is frozen: the one default with DETAIL HIGH');
 assert.deepEqual(looks.OMEGA_OLD_SAVED_BASE, OLD_CLASSIC, 'what the old saved lists were stored against is frozen: CLASSIC as it was');
 assert.equal(looks.CLASSIC, undefined, 'CLASSIC is gone');
 assert.equal(looks.UNSEEN, undefined, 'and UNSEEN is not a look any more: it is the default');
@@ -257,7 +261,7 @@ assert.equal(saving.cleanName('x'.repeat(40), 1).length, saving.SAVED_NAME_MAX);
 // Stored lean against the one default (THEME is not an entry's setting), read back exact: the default itself is a name and a colour.
 const DEFAULT_ENTRY = { ...ONE, theme: true };
 const stored = saving.savedObject([{ name: 'A', colour: 'mint', values: DEFAULT_ENTRY }, { name: 'B', colour: 'coral', values: CLASSIC }], def, looks.OMEGA_DEFAULT);
-assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { detail: 'auto', cell: 3, colours: 'rainbow' } }], 'an entry is its name, its colour and what is not the default (never THEME)');
+assert.deepEqual(stored, [{ n: 'A', c: 'mint', v: {} }, { n: 'B', c: 'coral', v: { cell: 3, colours: 'rainbow' } }], 'an entry is its name, its colour and what is not the default (never THEME)');
 const back = saving.parseSaved(def, JSON.parse(JSON.stringify(stored)), looks.OMEGA_DEFAULT);
 assert.deepEqual(back.map((e) => [e.name, e.colour]), [['A', 'mint'], ['B', 'coral']]);
 assert.deepEqual(onKnobs(back[0].values), DEFAULT_ENTRY, 'a saved default reads back as the default');
@@ -296,12 +300,58 @@ assert.deepEqual(onKnobs(loaded[2].values), { ...CLASSIC, stars: 120, cell: 5, m
 assert.deepEqual(onKnobs(loaded[3].values), { ...CLASSIC, stars: 200 }, 'and one that held a NEBULAE loads without it, the rest as it was');
 // Written again it is stamped, stored against the new base, and reads back with the same values.
 const rewritten = store.rowObject(store.parseSavedBackdrops(JSON.parse(JSON.stringify(oldRow))));
-assert.equal(rewritten.scenes.cyclical._sb, 2, 'a list written now carries its base stamp');
+assert.equal(rewritten.scenes.cyclical._sb, 3, 'a list written now carries its base stamp (3 since D5)');
 assert.doesNotMatch(JSON.stringify(rewritten.scenes.cyclical._saved), /theme/, 'and no entry stores THEME');
 const again = store.parseSavedBackdrops(JSON.parse(JSON.stringify(rewritten))).scenes.cyclical.extras.saved;
 assert.deepEqual(again.map((e) => ({ ...onKnobs(e.values), theme: 0 })), loaded.map((e) => ({ ...onKnobs(e.values), theme: 0 })), 'read back the same after it has been rewritten');
 // The same plant read the wrong way (against the new default) would change the values: the stamp is what keeps them.
 assert.notDeepEqual(onKnobs(saving.parseSaved(def, oldList, looks.OMEGA_DEFAULT)[0].values), CLASSIC, 'plant: without the old base an old CLASSIC entry would load as something else');
+// D5 (Luke, 2026-12-18): DETAIL comes AUTO again, in code, nothing in the database. Every way a stored copy can come:
+{
+  const read = (scene) => store.parseSavedBackdrops(JSON.parse(JSON.stringify({ v: 2, scenes: { cyclical: scene } }))).scenes.cyclical;
+  const fresh = store.parseSavedBackdrops({}).scenes.cyclical.values;
+  assert.equal(fresh.detail, 'auto', 'D5: somebody with nothing stored starts on AUTO');
+  assert.equal(read({}).values.detail, 'auto', 'D5: and so does an empty copy');
+  // A copy written from ONE LOOK until D5 carried `_d: 2` when it held a knob, and left DETAIL out while it was HIGH.
+  const oneLook = read({ _d: 2, stars: 120 });
+  assert.deepEqual([oneLook.values.detail, oneLook.values.stars], ['high', 120], 'D5: a copy of ONE LOOK\'s days that moved anything keeps HIGH');
+  assert.equal(read({ _d: 2, stars: 120, detail: 'low' }).values.detail, 'low', 'D5: and one that chose a DETAIL keeps it');
+  assert.equal(read({ _d: 2, stars: 120, detail: 'auto' }).values.detail, 'auto', 'D5: AUTO chosen then is AUTO');
+  // The limit, tested: a copy that moved nothing holds no knob (and was never stamped), so it reads as the new default.
+  assert.equal(read({ _d: 2 }).values.detail, 'auto', 'D5: a copy of those days that moved nothing starts on AUTO (the limit ONE LOOK named)');
+  assert.equal(read({ _d: 2, _locks: ['stars'] }).values.detail, 'auto', 'D5: a lock alone is not a moved setting');
+  // A copy written before ONE LOOK (no stamp) was written while DETAIL came AUTO: AUTO it is.
+  assert.equal(read({ stars: 120 }).values.detail, 'auto', 'D5: a copy from before ONE LOOK reads AUTO, as it was written');
+  // One written since D5 carries `_d: 3` and reads as written.
+  assert.equal(read({ _d: 3, stars: 120 }).values.detail, 'auto', 'D5: a copy stamped 3 that left DETAIL out is AUTO');
+  assert.equal(read({ _d: 3, stars: 120, detail: 'high' }).values.detail, 'high', 'D5: and one stamped 3 holding HIGH is HIGH');
+  // Written again, a copy of ONE LOOK's days is stamped 3, holds HIGH itself, and reads back the same.
+  const rewrote = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { cyclical: { _d: 2, stars: 120 } } })).scenes.cyclical;
+  assert.deepEqual([rewrote._d, rewrote.detail, rewrote.stars], [3, 'high', 120], 'D5: rewritten it carries _d 3 and DETAIL HIGH itself');
+  assert.equal(read(rewrote).values.detail, 'high', 'D5: and reads back HIGH');
+  assert.equal(store.rowObject(store.parseSavedBackdrops({})).scenes?.cyclical?._d, undefined, 'D5: the row of somebody who moved nothing carries no stamp');
+  // The saved settings: a list stamped `_sb: 2` was stored lean against the one default with DETAIL HIGH.
+  const list2 = read({ _sb: 2, _saved: [{ n: 'LEAN', c: 'mint', v: { stars: 120 } }, { n: 'AUTO', c: 'coral', v: { detail: 'auto' } }] }).extras.saved;
+  assert.deepEqual(list2.map((e) => e.values.detail), ['high', 'auto'], 'D5: a saved entry of ONE LOOK\'s days loads HIGH, and one saved on AUTO loads AUTO');
+  assert.deepEqual(onKnobs(list2[0].values), { ...ONE_LOOK, stars: 120, theme: true }, 'D5: every value as it was saved');
+  const list3 = read({ _sb: 3, _saved: [{ n: 'NEW', c: 'mint', v: { stars: 120 } }] }).extras.saved;
+  assert.equal(list3[0].values.detail, 'auto', 'D5: one stamped 3 that left DETAIL out is AUTO');
+  const relist = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { cyclical: { _sb: 2, _saved: [{ n: 'LEAN', c: 'mint', v: { stars: 120 } }] } } })).scenes.cyclical;
+  assert.deepEqual([relist._sb, relist._saved[0].v.detail], [3, 'high'], 'D5: rewritten the list carries _sb 3 and the entry holds HIGH itself');
+  assert.equal(read(relist).extras.saved[0].values.detail, 'high', 'D5: and loads HIGH again');
+  // STARFIELDPLUS is untouched: its own stamp stays 2, read and written as before (its old defaults: DRIFT 25, today's 76).
+  const sfp = BACKDROP_DEFS.find((d) => d.id === 'starfieldplus');
+  const readSfp = (scene) => store.parseSavedBackdrops(JSON.parse(JSON.stringify({ v: 2, scenes: { starfieldplus: scene } }))).scenes.starfieldplus.values;
+  assert.equal(readSfp({ speed: 60 }).drift, 25, 'STARFIELDPLUS: an unstamped copy holding a knob reads its old defaults, as before');
+  assert.equal(readSfp({ _d: 2, speed: 60 }).drift, sfp.defaults.drift, 'STARFIELDPLUS: one stamped 2 reads today\'s, as before');
+  assert.equal(readSfp({ _d: 3, speed: 60 }).drift, 25, 'STARFIELDPLUS: a stamp it never wrote is not its own (read as before ONE LOOK, as the old code did)');
+  assert.equal(readSfp({}).drift, sfp.defaults.drift, 'STARFIELDPLUS: nothing stored, today\'s');
+  const sfpRow = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { starfieldplus: { _d: 2, speed: 60 } } })).scenes.starfieldplus;
+  assert.deepEqual(sfpRow, { speed: 60, _d: 2 }, 'STARFIELDPLUS: written back byte for byte as it came (its stamp 2)');
+  const sfpOld = store.rowObject(store.parseSavedBackdrops({ v: 2, scenes: { starfieldplus: { speed: 60 } } })).scenes.starfieldplus;
+  assert.deepEqual([sfpOld.speed, sfpOld.drift, sfpOld._d], [60, 25, 2], 'STARFIELDPLUS: an old copy rewritten holds its old DRIFT and stamp 2, as before');
+  console.log('D5: fresh AUTO; ONE LOOK copies that moved something keep HIGH, those that moved nothing start on AUTO; saved lists of those days load HIGH; STARFIELDPLUS as it was');
+}
 // The account's row (store.ts: the one `user_aquarium` row, `_saved` beside `_locks` and `_sway`; no database change).
 const blank = store.parseSavedBackdrops({});
 const worst = (n) => Array.from({ length: n }, (_, i) => ({ name: 'SETTING (' + (i + 1) + ')', colour: 'mint', values: Object.fromEntries(def.knobs.map((k) => [k.key, k.kind === 'range' ? k.max : k.kind === 'choice' ? k.options.at(-1).value : !CLASSIC[k.key]])) }));

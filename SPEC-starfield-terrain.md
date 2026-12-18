@@ -33,6 +33,10 @@ the code: it was cheaper (range 1.01 about 2.6 ms a frame, the bake about 20% le
 shadow shapes (strip: `I:\DEBASER\sessions\handovers\terrain-t6-strip.png`; 39 to 43% of the close cells differ).
 (2) D9, the bake gate means the ground LOOKS complete within about a second, built with two helper threads and the picture as
 judged; the total bake work may stay about 1.4 s.
+ROUND EIGHT, two more (Luke, 2026-12-18 about 11:24Z, "you have all approvals", settling his list with its recommended answers, relayed by coordinator-1218):
+(3) D10, the frame cost: keep the close-up ground's detail at about 3 ms more a frame (measured alone on the gaming PC: range 1.01 12.2 ms against
+8.7, valley 1.004 12.6 against 10.3). `R8.on` goes on after B2 is wired and proved in a browser, on the coordinator's word.
+(4) D3, the four ground looks as recommended: Q10 three planes and edge lines; Q11 look down longer; Q14 solid blocks; Q15 names and a few captions.
 
 ## What Luke will see
 Following a rocky world with air, the wheel goes down through five stages. Each loads coarse first and sharpens in

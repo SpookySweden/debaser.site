@@ -338,18 +338,21 @@ export function drawCompanions(pixels: Uint32Array, w: number, h: number, z: num
  * (`wider` of the margin, from `sooner` of the zoom), so none is missing between listings.
  */
 export const LIST = { every: 30, wider: 1.5, sooner: 0.7 } as const;
-const near = { cycle: null as Cycle | null, w: 0, age: 0, x: 0, y: 0, height: 1, n: 0, dot: new Int32Array(0) };
+const near = { cycle: null as Cycle | null, w: 0, age: 0, x: 0, y: 0, height: 1, k: 1, n: 0, dot: new Int32Array(0) };
 
 /** `placeDots` for the companions: the galaxies seen at a zoom that has them, `COMPANIONS.margin` past the edges, from the list. */
 export function placeStand(out: Lifted, cycle: Cycle, rails: RailState, view: LiftView): void {
-  const cells = baseOf(view.w, view.h) / view.height;
+  // GL6c: at the spread's `k` a step of the camera moves the galaxies k times as far, and as `k` steps back they come in from
+  // past the list: so it counts, as the height does.
+  const k = view.k ?? 1;
+  const cells = (baseOf(view.w, view.h) / view.height) * k;
   const moved = Math.hypot(fold(view.x - near.x + W / 2, W) - W / 2, fold(view.y - near.y + H / 2, H) - H / 2) * cells;
   near.age += 1;
-  if (near.cycle !== cycle || near.w !== view.w || near.age >= LIST.every || moved > COMPANIONS.margin / 4 || Math.abs(view.height / near.height - 1) > 0.08) {
+  if (near.cycle !== cycle || near.w !== view.w || near.age >= LIST.every || moved > COMPANIONS.margin / 4 || Math.abs(view.height / near.height - 1) > 0.08 || Math.abs(k / near.k - 1) > 0.08) {
     placeDots(out, cycle, rails, view, COMPANIONS.margin * LIST.wider, COMPANIONS.from * LIST.sooner);
     if (near.dot.length < out.dot.length) near.dot = new Int32Array(out.dot.length);
     near.dot.set(out.dot.subarray(0, out.n));
-    Object.assign(near, { cycle, w: view.w, age: 0, x: view.x, y: view.y, height: view.height, n: out.n });
+    Object.assign(near, { cycle, w: view.w, age: 0, x: view.x, y: view.y, height: view.height, k, n: out.n });
   }
   placeDots(out, cycle, rails, view, COMPANIONS.margin, COMPANIONS.from, near);
 }

@@ -79,7 +79,32 @@ export type WorldTiles = {
    */
   rivers: RiverNet;
   stale: Tile[];
+  /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
+  hand?: BakeHand | null;
 };
+
+/**
+ * BAKE2: the hand-off to helper threads (bake-thread.ts). A tile asked for stays in `wanted` while it is out with a helper
+ * (so "something is still coming" reads the same everywhere); its answer is put into it at the start of a `bakeSome`.
+ */
+export type BakeHand = {
+  /** False once a helper has failed: `bakeSome` then bakes on the page's thread as it always did. */
+  alive(): boolean;
+  /** Whether the helpers hold this world and its baked rivers and can be sent tiles (false while they start). */
+  ready(wt: WorldTiles): boolean;
+  /** Put every answer that has come back into its tile (and out of `wanted`). Returns how many tiles. */
+  land(wt: WorldTiles): number;
+  /** How many more tiles may be sent now. */
+  room(wt: WorldTiles): number;
+  /** Whether this tile is out with a helper. */
+  out(t: Tile): boolean;
+  /** Ask a helper to bake this world's river net (once; its answer comes through `land`, which makes the net baked). */
+  rivers(wt: WorldTiles): void;
+  /** Send a tile (its parent is baked) to a helper. */
+  send(wt: WorldTiles, t: Tile, clock: number): void;
+};
+/** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
+export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
@@ -132,7 +157,7 @@ export function faceOf(x: number, y: number, z: number): void {
  */
 export const footprintAt = (level: number, a: number, b: number): number => (2 / (1 << level) / STEPS) / Math.sqrt(1 + a * a + b * b);
 
-function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null, eight: boolean): Tile {
+export function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null, eight: boolean): Tile {
   const side = 2 / (1 << level);
   const n = TILE * TILE;
   return {
@@ -455,42 +480,126 @@ export function bakeAgain(wt: WorldTiles): void {
   wt.stale = all;
 }
 
+/** The helpers for this world, asked for the first time a tile is wanted once its rivers are baked (null: none, or one has failed). */
+function handOf(wt: WorldTiles): BakeHand | null {
+  if (wt.hand === undefined) {
+    if ((wt.wanted.length === 0 && wt.stale.length === 0 && wt.rivers.baked) || bakeHand.start === null) return null;
+    try {
+      wt.hand = bakeHand.start(wt);
+    } catch {
+      wt.hand = null;
+    }
+  }
+  if (wt.hand === null || wt.hand === undefined) return null;
+  // Nothing wanted (a tile out with a helper stays in `wanted`), nothing stale, the rivers baked: the helpers are not asked, so their
+  // idle stop can run (asking is what keeps them alive; found in a real browser: they stayed up for as long as the world was drawn).
+  if (wt.wanted.length === 0 && wt.stale.length === 0 && wt.rivers.baked) return null;
+  if (!wt.hand.alive()) {
+    wt.hand = null;
+    return null;
+  }
+  return wt.hand;
+}
+
 /** A wish whose parent has not been drawn for this many frames is dropped (the camera moved on). */
 const STALE_FRAMES = 30;
+
+/** Send the wanted tiles, then the stale ones, to the helpers with room (coarsest first: the caller sorted `wanted`). */
+function sendWanted(wt: WorldTiles, hand: BakeHand, clock: number, frame: number): void {
+  let room = hand.room(wt);
+  for (let n = 0; n < wt.wanted.length && room > 0; ) {
+    const t = wt.wanted[n];
+    if (hand.out(t)) {
+      n += 1;
+      continue;
+    }
+    const parent = t.parent as Tile;
+    if (parent.used < frame - STALE_FRAMES) {
+      parent.children[parent.children.indexOf(t)] = null;
+      wt.count -= 1;
+      wt.wanted.splice(n, 1);
+      continue;
+    }
+    hand.send(wt, t, clock);
+    room -= 1;
+    n += 1;
+  }
+  // (The tiles baked before the rivers were, again, keeping when they were born.)
+  for (let n = 0; n < wt.stale.length && room > 0; ) {
+    const t = wt.stale[n];
+    if (t.parent !== null && t.parent.children.indexOf(t) < 0) {
+      wt.stale.splice(n, 1);
+      continue;
+    }
+    if (hand.out(t)) {
+      n += 1;
+      continue;
+    }
+    hand.send(wt, t, t.born);
+    room -= 1;
+    n += 1;
+  }
+}
+
+/**
+ * BAKE2: the same sending, once more at the end of a draw, after its wishes were made: a child asked for by the draw leaves in
+ * the frame its parent landed in, not one frame later (a hop of the descent's chain was ~50 ms, one frame of it this). Nothing is
+ * sent unless the helpers are up, hold the net and have room; it drops a wish whose parent was left, as `bakeSome`'s own sending does.
+ */
+export function sendMore(wt: WorldTiles, clock: number, frame: number): void {
+  if (wt.hand === undefined || wt.hand === null || !wt.rivers.baked) return;
+  const hand = handOf(wt);
+  if (hand === null || !hand.ready(wt)) return;
+  wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
+  sendWanted(wt, hand, clock, frame);
+}
 
 /**
  * Bake wanted tiles, coarsest first, until `ms` milliseconds are spent (at least one, if any is wanted). Returns how many.
  * `frame` is the frame being drawn (for dropping stale wishes).
  */
 export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => number, frame: number): number {
-  // T5: the rivers take half this budget until done (the tiles the rest); then every tile baked dry waits to be baked again.
-  if (!wt.rivers.baked && ms > 0) {
+  // BAKE2: with helper threads ready, they bake the world's rivers (in one go), then the wanted tiles and the stale ones
+  // (coarsest first), and the page's thread only puts the answers in. Tiles wait for the rivers rather than being baked dry.
+  const hand = handOf(wt);
+  const helped = hand !== null && hand.ready(wt);
+  let baked = 0;
+  if (hand !== null && helped) {
+    const dry = !wt.rivers.baked;
+    baked += hand.land(wt);
+    if (dry && wt.rivers.baked) bakeAgain(wt);
+    if (!wt.rivers.baked) hand.rivers(wt);
+  } else if (!wt.rivers.baked && ms > 0) {
+    // T5: the rivers take half this budget until done (the tiles the rest); then every tile baked dry waits to be baked again.
     ms /= 2;
     if (bakeRiversSome(wt.rivers, ms)) bakeAgain(wt);
   }
-  if (wt.wanted.length === 0 && wt.stale.length === 0) return 0;
+  if (wt.wanted.length === 0 && wt.stale.length === 0) return baked;
   // Coarsest first (a coarse tile covers more of the screen), then the most recently used.
   wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
   const start = now();
-  let baked = 0;
-  while (wt.wanted.length > 0) {
-    const t = wt.wanted.shift() as Tile;
-    const parent = t.parent as Tile;
-    if (parent.used < frame - STALE_FRAMES) {
-      parent.children[parent.children.indexOf(t)] = null;
-      wt.count -= 1;
-      continue;
+  if (hand !== null && helped) {
+    if (wt.rivers.baked) sendWanted(wt, hand, clock, frame);
+  } else {
+    while (wt.wanted.length > 0) {
+      const t = wt.wanted.shift() as Tile;
+      const parent = t.parent as Tile;
+      if (parent.used < frame - STALE_FRAMES) {
+        parent.children[parent.children.indexOf(t)] = null;
+        wt.count -= 1;
+        continue;
+      }
+      bakeTile(wt.world, t, clock, wt.rivers);
+      baked += 1;
+      if (now() - start >= ms) break;
     }
-    bakeTile(wt.world, t, clock, wt.rivers);
-    baked += 1;
-    if (now() - start >= ms) break;
-  }
-  // T5: then the tiles baked before the rivers were, again (keeping when they were born: the water just appears).
-  while (wt.stale.length > 0 && (baked === 0 || now() - start < ms)) {
-    const t = wt.stale.shift() as Tile;
-    if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
-    bakeTile(wt.world, t, t.born, wt.rivers);
-    baked += 1;
+    // T5: then the tiles baked before the rivers were, again (keeping when they were born: the water just appears).
+    while (wt.stale.length > 0 && (baked === 0 || now() - start < ms)) {
+      const t = wt.stale.shift() as Tile;
+      if (t.parent !== null && t.parent.children.indexOf(t) < 0) continue;
+      bakeTile(wt.world, t, t.born, wt.rivers);
+      baked += 1;
+    }
   }
   if (wt.count > MOST_TILES) letGo(wt);
   return baked;
