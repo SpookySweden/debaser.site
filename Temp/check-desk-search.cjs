@@ -74,6 +74,11 @@ const fresh = deskFitRect({ current: { x: 1032, y: 64, w: 400, h: 360 }, fresh: 
 assert.deepEqual(fresh, { x: 662, y: 99, w: 400, h: 212 }, 'fresh: beside the panel, its top level with it, as tall as what it holds');
 const moved = deskFitRect({ current: { x: 300, y: 200, w: 380, h: 360 }, fresh: false, panel: { left: 1070, top: 91 }, contentHeight: 900, top: 40, floor: 800 });
 assert.deepEqual(moved, { x: 300, y: 200, w: 380, h: 592 }, 'already placed: it stays put and grows only to the bar');
+// PANEL-1: a panel stuck to the left of the window has the desk on its right, never under it; one on the right as before.
+const leftPanel = deskFitRect({ current: { x: 1032, y: 64, w: 400, h: 360 }, fresh: true, panel: { left: 100, right: 388, top: 91, viewportW: 2400 }, contentHeight: 212, top: 40, floor: 800 });
+assert.equal(leftPanel.x, 396, 'a panel on the left: the desk stands just right of it');
+const rightPanel = deskFitRect({ current: { x: 1032, y: 64, w: 400, h: 360 }, fresh: true, panel: { left: 1070, right: 1358, top: 91, viewportW: 1440 }, contentHeight: 212, top: 40, floor: 800 });
+assert.equal(rightPanel.x, fresh.x, 'a panel on the right: just left of it, as before');
 assert.equal(deskFitRect({ current: { x: 0, y: 64, w: 400, h: 360 }, fresh: true, panel: null, contentHeight: 20, top: 40, floor: 800 }).h, 140, 'never shorter than its least size');
 assert.equal(deskRequested('?view=gallery&desk=1'), true);
 assert.equal(searchRequested('?search=1'), true);
