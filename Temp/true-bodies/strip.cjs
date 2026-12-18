@@ -39,7 +39,8 @@ const K = at('../knobs.ts');
 const E = at('../engine.ts');
 
 const [W, H, S, GAP] = [240, 150, 2, 4];
-const V = K.parseValues(D.STARFIELD_PLUS_DEF, {});
+// STRIP_SIZE: the SIZE knob (1 to 5). Default 5 as the page comes (bodies drawn 3 times the true size); 1 is true proportions.
+const V = K.parseValues(D.STARFIELD_PLUS_DEF, process.env.STRIP_SIZE ? { size: Number(process.env.STRIP_SIZE) } : {});
 const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel(60 + ((n * 97) % 180), 60 + ((n * 57) % 180), 60 + ((n * 151) % 180))]));
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
 const engine = ST.starfieldplusEngine;
@@ -69,19 +70,22 @@ const PLACES = [
 
 const scene = (place, after) => {
   SR.gearStars(true);
-  SR.trueSun(after);
-  SR.trueMoons(after);
+  SR.trueSun(after && process.env.STRIP_SWITCH !== 'moons');
+  SR.trueMoons(after && process.env.STRIP_SWITCH !== 'sun');
   try {
     const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
     const [k, p] = place.at;
     ST.goTo(state, k, V, p);
     // (Arrived by the visit's own flight, as in life: a camera put at the end of a flight 52 times as long is not yet at its world after a fixed number of steps.)
-    for (let n = 0; n < 6000 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
-    for (let n = 0; n < 120; n += 1) engine.step(state, V, env, 1 / 60);
+    // (A picture every step, as the app draws: the sizes the stretch reads are the drawn ones, set by the picture.)
+    const px0 = new Uint32Array(W * H);
+    const frame = () => { engine.step(state, V, env, 1 / 60); engine.render(state, V, px0, palette, env); };
+    for (let n = 0; n < 6000 && (n < 1 || state.visit.arrive < 1); n += 1) frame();
+    for (let n = 0; n < 120; n += 1) frame();
     if (place.zoom === 'most') {
       const z = ST.zoomMost(state, state.visit, V);
       Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
-      for (let n = 0; n < 240; n += 1) engine.step(state, V, env, 1 / 60);
+      for (let n = 0; n < 240; n += 1) frame();
     }
     if (place.loose) {
       const system = state.systems[k];
@@ -93,6 +97,7 @@ const scene = (place, after) => {
     }
     const px = new Uint32Array(W * H);
     engine.render(state, V, px, palette, env);
+    if (process.env.STRIP_PROBE) console.log('probe', place.name, after ? 'AFTER' : 'before', JSON.stringify({ o: [state.visit.ox, state.visit.oy, state.visit.oz].map((v) => +v.toFixed(2)), sun: [state.systems[k].x + state.sb.off[k * 3], state.systems[k].y + state.sb.off[k * 3 + 1], state.systems[k].z + state.sb.off[k * 3 + 2]].map((v) => +v.toFixed(2)), a: p >= 0 ? state.systems[k].planets[p].a : 0, arrive: state.visit.arrive, zoom: state.visit.zoom, pick: p >= 0 ? [state.pickX[p], state.pickY[p], state.pickR[p]] : null, cam: [state.camera.x, state.camera.y, state.camera.z].map((v) => +v.toFixed(2)) }));
     return px;
   } finally {
     SR.gearStars(false);
@@ -100,6 +105,7 @@ const scene = (place, after) => {
     SR.trueMoons(false);
   }
 };
+if (process.env.STRIP_ONLY) { const pl = PLACES[Number(process.env.STRIP_ONLY) - 1]; scene(pl, false); scene(pl, true); process.exit(0); }
 const rows = [PLACES.map((pl) => scene(pl, false)), PLACES.map((pl) => scene(pl, true))];
 
 const SW = (W * S + GAP) * PLACES.length - GAP;

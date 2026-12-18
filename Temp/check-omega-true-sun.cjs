@@ -32,6 +32,8 @@ const PLANTS = {
   // The ramp's sun radius not the drawn one is not seen from here (a pure claim holds it); this one stops the world's widening.
   // A loose body widened but not laid on the sun (the sphere bypassed).
   'sphere-bypassed': ['sim.ts', 'seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);', 'at.x = FREE_OWN.x; at.y = FREE_OWN.y; at.z = FREE_OWN.z;', /4\. A WORLD LET LOOSE/],
+  // The camera's target for a visited world left at today's place while the world is drawn widened (it misses the world).
+  'target-not-widened': ['sim.ts', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);', 'out.x += orbitAt.x; out.y += orbitAt.y; out.z += orbitAt.z;', /5\. THE SIX PLACES/],
   'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
 };
 
@@ -238,6 +240,59 @@ claim('4. A WORLD LET LOOSE and lying on its sun is drawn meeting it (a falling 
   const apart = Math.hypot(body.sx - S.sun[0], body.sy - S.sun[1]);
   const touching = R + body.sr;
   assert.ok(Math.abs(apart - touching) <= Math.max(0.5, 0.15 * touching), `the body is ${apart.toFixed(1)} cells from the sun's middle, the two radii are ${touching.toFixed(1)} (the sun ${R.toFixed(1)}, the body ${body.sr.toFixed(1)})`);
+});
+
+// The strip's six places, drawn as the app draws them (a picture every step, so the sizes the stretch reads are the drawn ones), at true
+// proportions (SIZE 1: at the fat default a sun is 3 times too big and the inner worlds sit inside its ramp, which is its own finding).
+const V1 = WM.K.parseValues(WM.D.STARFIELD_PLUS_DEF, { size: 1 });
+const live = (X, on, [k, p], out) => {
+  X.SR.gearStars(true);
+  if (on) { X.SR.trueSun(true); if (X.SR.trueMoons) X.SR.trueMoons(true); }
+  try {
+    const engine = X.ST.starfieldplusEngine;
+    const state = X.ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
+    X.ST.goTo(state, k, V1, p);
+    const pixels = new Uint32Array(W * H);
+    const frame = () => { engine.step(state, V1, env, 1 / 60); engine.render(state, V1, pixels, palette, env); };
+    for (let n = 0; n < 6000 && (n < 1 || state.visit.arrive < 1); n += 1) frame();
+    for (let n = 0; n < 120; n += 1) frame();
+    if (out) {
+      const z = X.ST.zoomMost(state, state.visit, V1);
+      Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
+      for (let n = 0; n < 240; n += 1) frame();
+    }
+    return { state, p, pick: p >= 0 ? [state.pickX[p], state.pickY[p], state.pickR[p]] : null, cam: [state.camera.x, state.camera.y, state.camera.z] };
+  } finally {
+    X.SR.gearStars(false);
+    X.SR.trueSun(false);
+    if (X.SR.trueMoons) X.SR.trueMoons(false);
+  }
+};
+claim('5. THE SIX PLACES (SUN and MOONS on, as the app draws them): no camera or pick value is NaN or Infinity, and a world\'s arrival frames the world on the screen', () => {
+  const probe5 = WM.ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
+  const find5 = (giant) => {
+    for (let k = 0; k < probe5.systems.length; k += 1) for (let p = 0; p < probe5.systems[k].planets.length; p += 1) {
+      const pl = probe5.systems[k].planets[p];
+      if (pl.moons.length >= 2 && pl.radius > 0.34 && giant === pl.radius > 0.6) return [k, p];
+    }
+    return null;
+  };
+  let sunK = 0;
+  while (sunK < probe5.systems.length && (probe5.systems[sunK].planets.length < 4 || probe5.systems[sunK].planets.some((q) => q.e > 0.5))) sunK += 1;
+  const SMALL5 = find5(false);
+  const GIANT5 = find5(true);
+  const places = [['system opening', [sunK, -1], false], ['system rolled out', [sunK, -1], true], ['world arrival', SMALL5, false], ['world rolled out', SMALL5, true], ['giant rolled out', GIANT5, true], ['sun again', [sunK, -1], false]];
+  for (const [name, at, out] of places) {
+    const R = live(WM, true, at, out);
+    for (const v of R.cam) assert.ok(Number.isFinite(v), `${name}: the camera is finite (${R.cam})`);
+    if (R.pick !== null) for (const v of R.pick) assert.ok(Number.isFinite(v), `${name}: the world's pick is finite (${R.pick})`);
+    if (name === 'world arrival') {
+      const today = live(WM, false, at, out);
+      const [x, y, r] = R.pick;
+      assert.ok(Math.abs(x - W / 2) < W / 6 && Math.abs(y - H / 2) < H / 6, `${name}: the world's middle (${x.toFixed(0)}, ${y.toFixed(0)}) is in the middle third of the screen`);
+      assert.ok(r >= 0.25 * today.pick[2], `${name}: the world's drawn radius ${r.toFixed(1)} is at least a quarter of today's ${today.pick[2].toFixed(1)}`);
+    }
+  }
 });
 
 console.log(fails.length === 0 ? 'claims: all green' : `claims: ${fails.length} failed`);
