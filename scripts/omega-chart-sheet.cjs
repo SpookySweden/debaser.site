@@ -112,10 +112,10 @@ const rows = GALAXIES.map((g) => {
 // charted suns, at most 40 traces, and at most 3.6 lines a charted sun. The smallest reach that meets it is the pick (null: none does).
 const REACHES = [520, 620, 720, 820];
 const withReach = (r, reach) => {
-  const keep = CH.LANES.reach;
-  CH.LANES.reach = reach;
+  const keep = CH.LANES.reachGiant;
+  CH.LANES.reachGiant = reach;
   const c = CH.chartOf(r.lay, r.sk);
-  CH.LANES.reach = keep;
+  CH.LANES.reachGiant = keep;
   return c;
 };
 const giantRows = rows.filter((r) => r.g.kind === 'giant');
@@ -175,7 +175,7 @@ rows.forEach((r) => {
 // R5 1: the tier counts by the new rules, the M0 ones beside them.
 {
   ty += 40;
-  T(14, ty, 'M0 -> M0b (trace 900, reach 520). Each cell: before > after. Rule changes: trunks from every skeleton link; a trace-joined group is PLACEs; a HUB is a seat only.', '#e8c05a', 13);
+  T(14, ty, `M0 -> M0b (trace 900, reach 520, a giant's ${CH.LANES.reachGiant}). Each cell: before > after. Rule changes: trunks from every skeleton link; a trace-joined group is PLACEs; a HUB is a seat only.`, '#e8c05a', 13);
   const cols = ['trunk', 'trace', 'anchor', 'hub', 'place', 'outlier', 'remote'];
   ty += 20;
   T(14, ty, 'galaxy'.padEnd(27) + cols.map((c) => c.padStart(10)).join(''), '#9a96b0', 13, 'xml:space="preserve"');
@@ -354,7 +354,8 @@ rows.forEach((r, row) => {
   giantRows.forEach((r, i) => {
     const shown = reachPick ?? 820;
     const swept = reachSweep.find((s) => s.reach === shown).per[i].chart;
-    row(1 + i, `L2: ${r.g.name}`, [`reach 520 against reach ${shown}${reachPick === null ? ' (none met the target: the widest shown)' : ''}`, `520: ${lineCounts(r.chart)}`, `${shown}: ${lineCounts(swept)}`, '(a) balls joined by a few long trunks, the cloud on short lanes', '(b) longer lanes: one web, lines crossing from above'], { r, chart: r.chart }, { r, chart: swept }, ['reach 520', `reach ${shown}`]);
+    const base = reachSweep[0].per[i].chart; // reach 520, the spiral's own
+    row(1 + i, `L2: ${r.g.name}`, [`reach 520 against reach ${shown}${reachPick === null ? ' (none met the target: the widest shown)' : ''}`, `520: ${lineCounts(base)}`, `${shown}: ${lineCounts(swept)}`, '(a) balls joined by a few long trunks, the cloud on short lanes', '(b) longer lanes: one web, lines crossing from above'], { r, chart: base }, { r, chart: swept }, ['reach 520', `reach ${shown}`]);
   });
 }
 add('</svg>');

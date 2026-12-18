@@ -28,7 +28,9 @@ export const CHART = { on: false };
  * along a line; `ease`: the units over which M1's `roughAt` climbs from 0 to 1, so between two readings it can rise by no more
  * than the gap over `ease`, and a line kept is under `rough` everywhere along it, not only where it was read.
  */
-export const LANES = { near: 6, reach: 520, most: 5, rough: 0.5, clear: 120, step: 20, ease: 120, trace: 900 };
+// `reachGiant` (M4b, R3's rule): a giant's cloud suns stand further apart than a spiral's, so its lanes reach further; the smallest of
+// 620 / 720 / 820 that meets M0b's target (OUTLIER at most 15%, at most 40 traces, at most 3.6 lines a sun) is 620.
+export const LANES = { near: 6, reach: 520, reachGiant: 620, most: 5, rough: 0.5, clear: 120, step: 20, ease: 120, trace: 900 };
 
 /** What a line is. */
 export const LINE = { trunk: 0, lane: 1, trace: 2 } as const;
@@ -130,7 +132,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
 
   // Neighbours from a grid of `reach`-wide cells in the disc's plane: every sun within `reach` of each charted sun (as seen
   // from above where the ball is read so, in space in a giant): all a lane's ball can hold. Nearest in space first.
-  const R = LANES.reach;
+  const R = layout.kind === 'giant' ? LANES.reachGiant : LANES.reach;
   const cells = new Map<number, number[]>();
   const cellOf = (p: Pt): [number, number] => [Math.floor(p.x / R), Math.floor(p.z / R)];
   const cellKey = (i: number, l: number): number => (i + 4096) * 8192 + (l + 4096);

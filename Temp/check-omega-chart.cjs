@@ -295,7 +295,7 @@ for (const [kind, seed] of GALAXIES) {
     lanes += 1;
     lanesAt[chart.a[i]] += 1;
     lanesAt[chart.b[i]] += 1;
-    if (chart.length[i] > 520 + 1e-3) note('no lane over 520', at);
+    if (chart.length[i] > (kind === 'giant' ? C.LANES.reachGiant : C.LANES.reach) + 1e-3) note('no lane over 520', at); // 520, a giant's 620
     const [p, q] = [sys[chart.a[i]], sys[chart.b[i]]];
     for (const h of s.layout.holes) {
       if (h.giant) continue;

@@ -51,7 +51,7 @@ const crosses = (p, q, r, s) => {
   return side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0;
 };
 
-const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], offShare: [], hubs: [] };
+const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [] };
 const first = {};
 const note = (what, where) => {
   first[what] ??= where;
@@ -85,7 +85,7 @@ for (const [kind, seed, own] of jobs) {
     if (a < 0 || b < 0 || a >= n || b >= n) note('2: its lines name suns of the galaxy', at);
     else {
       if (!charted(a) || !charted(b)) note('2: no line touches an uncharted sun', `${at} line ${i}`);
-      if (chart.kind[i] === LINE.lane && chart.length[i] > LANES.reach + 1e-3) note('2: no lane over reach', at);
+      if (chart.kind[i] === LINE.lane && chart.length[i] > (kind === 'giant' ? LANES.reachGiant : LANES.reach) + 1e-3) note('2: no lane over reach', at);
       const steps = Math.ceil(chart.length[i] / 5);
       for (let j = 0; j <= steps; j += 1) {
         const t = j / steps;
@@ -179,6 +179,11 @@ for (const [kind, seed, own] of jobs) {
   if (kind === 'giant') {
     const balls = new Set(skeleton.seats.map((_, i) => places[i]).filter((k) => k >= 0 && k < n && charted(k)));
     facts.giants.push(`${balls.size}b/${trunkLines.size}t/${Array.from(chart.tier).filter((t) => t === TIER.outlier).length}o`);
+    let chartedSuns = 0;
+    for (let k = 0; k < n; k += 1) if (charted(k)) chartedSuns += 1;
+    facts.giantOut.push(Array.from(chart.tier).filter((t) => t === TIER.outlier).length / Math.max(1, chartedSuns));
+    facts.giantTraces.push(Array.from(chart.kind).filter((q) => q === LINE.trace).length);
+    facts.giantPerSun.push((2 * chart.count) / Math.max(1, chartedSuns));
     if (balls.size >= 2 && trunkLines.size === 0) note('8: a giant with two or more charted ball seats has a trunk line', at);
   }
   // 9. (R2 proof 5) REMOTE and OUTLIER together are at most 14% of a dealt spiral's charted suns (HOME printed, not judged).
@@ -217,6 +222,8 @@ ok(worstCross < 0.02, `(b) lanes crossing in the plane, spirals and dwarfs, unde
 ok(facts.remote.every((r) => r >= REMOTE_LIMITS.least && r <= REMOTE_LIMITS.most), `(c) REMOTE in a spiral inside ${REMOTE_LIMITS.least}..${REMOTE_LIMITS.most} (${facts.remote.join(' ')})`);
 
 ok(facts.offShare.every((s) => s <= 0.14), `(c2) REMOTE + OUTLIER at most 14% of a dealt spiral's charted suns (${facts.offShare.map((s) => (100 * s).toFixed(1) + '%').join(' ')})`);
+const mean = (xs) => xs.reduce((p, q) => p + q, 0) / Math.max(1, xs.length);
+ok(mean(facts.giantOut) <= 0.15 && mean(facts.giantTraces) <= 40 && mean(facts.giantPerSun) <= 3.6, `(d) giants, mean of ${facts.giantOut.length}: OUTLIER at most 15% (${(100 * mean(facts.giantOut)).toFixed(1)}%), at most 40 traces (${mean(facts.giantTraces).toFixed(1)}), at most 3.6 lines a sun (${mean(facts.giantPerSun).toFixed(2)})`);
 console.log(`  giants (charted ball seats / trunk lines / OUTLIERs): ${facts.giants.join(' ')}; HUBs a dealt spiral: ${facts.hubs.join(' ')}`);
 console.log(`  REMOTE a spiral: ${facts.remote.join(' ')} (HOME, 320 suns: ${facts.homeRemote}); dwarfs wholly uncharted ${facts.dwarfBare} of ${facts.dwarfs}; lines ${facts.lanes.map(([k, v]) => `${k[0]}${v}`).join(' ')}`);
 console.log(`  lane crossing shares: ${facts.cross.map(([k, v]) => `${k[0]}${(100 * v).toFixed(1)}`).join(' ')}; PLACE suns reaching no anchor: ${facts.unreached.join(' ')}`);

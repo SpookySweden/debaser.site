@@ -23,6 +23,8 @@ const PLANTS = [
   { name: 'the lanes clause put back for HUB', file: CH, from: /isSeat\[k\] > 0\s*\?\s*exports\.TIER\.hub/, to: 'isSeat[k] > 0 || joined[k].length >= 4 ? exports.TIER.hub' },
   { name: 'tiers judged before the traces', file: CH, from: /reached\.fill\(0\);\s*spread\(targets\);/, to: '' },
   { name: 'a trace-only sun a PLACE', file: CH, from: 'reached[k] === 1 && placed(k)', to: 'reached[k] === 1' },
+  { name: 'a giant on a spiral\'s reach', file: CH, from: /layout\.kind === 'giant' \? exports\.LANES\.reachGiant : exports\.LANES\.reach/, to: 'exports.LANES.reach' },
+  { name: 'the ball test off', file: CH, from: 'if (!empty || !clearOfHoles(holes, u, v)', to: 'if (!clearOfHoles(holes, u, v)' },
   { name: 'lanes half the reach', file: CH, from: /reach: 520/, to: 'reach: 260' },
   { name: 'no anchor', file: ST, from: 'seats: skeleton.seats,', to: 'seats: skeleton.seats.map(() => ({ anchor: false })),' },
   { name: 'lanes without a reach', file: CH, from: /reach: 520/, to: 'reach: 5200' },
