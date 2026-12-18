@@ -386,6 +386,17 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
     root.style.setProperty('--sp-h', `${drawn.h}px`);
   }, [place, settled, kept, screenTick]);
 
+  // A page with no panel carries none of its marks (the boot script writes them on every page, from the first frame).
+  useLayoutEffect(() => {
+    return () => {
+      const root = document.documentElement;
+      root.removeAttribute('data-panel-place');
+      root.removeAttribute('data-panel-collapsed');
+      root.removeAttribute('data-panel-slide');
+      for (const name of ['--sp-x', '--sp-y', '--sp-w', '--sp-h']) root.style.removeProperty(name);
+    };
+  }, []);
+
   // Whether there is room for the panel beside the window, on each side: measured on the window, as the screen and the window change.
   useEffect(() => {
     const measure = () => setRoom(roomFor(frameBox(), { w: window.innerWidth, h: window.innerHeight }, panelWidth(window.innerWidth)));

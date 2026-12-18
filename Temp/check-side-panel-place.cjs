@@ -87,7 +87,8 @@ for (const from of [attachedRight, { ...attachedRight, collapsed: true }, { ...a
 same(afterDrop(HOME_KEPT, 'attached-left', null), { kept: { place: 'attached', side: 'left', collapsed: false, box: null }, homeOpen: null }, 'a drop on an edge');
 same(afterDrop(floating, 'attached-right', null).kept.box, floating.box, 'the floating box is kept when it sticks, for later');
 const dropped = afterDrop({ ...floating, collapsed: true }, 'floating', { x: 10, y: 20, w: 288, h: 500 });
-same([dropped.kept.place, dropped.kept.collapsed, dropped.kept.box], ['floating', true, { x: 10, y: 20, w: 288, h: 500 }], 'moved while shaded: stays shaded');
+// A folded floating panel is its title line alone: what was measured is not its height, so the unfolded height is kept.
+same([dropped.kept.place, dropped.kept.collapsed, dropped.kept.box], ['floating', true, { x: 10, y: 20, w: 288, h: floating.box.h }], 'moved while shaded: stays shaded, keeps its unfolded height');
 same(afterDrop(attachedRight, 'floating', { x: 10, y: 20, w: 288, h: 500 }).kept.collapsed, false, 'coming out of a tab opens it');
 // A press that never travelled is not a drag, and a drag from HOME that ends on its own spot is not a move.
 same(afterDrop(HOME_KEPT, 'home', null, true), { kept: HOME_KEPT, homeOpen: null }, 'from HOME onto its own spot: nothing changes');

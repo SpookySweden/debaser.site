@@ -85,7 +85,12 @@ export function whenClosed(_kept: Kept): { kept: Kept; homeOpen: boolean | null 
  */
 export function afterDrop(kept: Kept, where: Where, box: WindowRect | null, startedAtHome = false): { kept: Kept; homeOpen: boolean | null } {
   if (where === 'home') return startedAtHome ? { kept, homeOpen: null } : whenClosed(kept);
-  if (where === 'floating') return { kept: { place: 'floating', side: kept.side, collapsed: kept.place === 'floating' ? kept.collapsed : false, box }, homeOpen: null };
+  if (where === 'floating') {
+    const collapsed = kept.place === 'floating' ? kept.collapsed : false;
+    // A folded floating panel is its title line alone, so what was measured is not its height: keep the height it had unfolded.
+    const whole = collapsed && box && kept.box ? { ...box, h: kept.box.h } : box;
+    return { kept: { place: 'floating', side: kept.side, collapsed, box: whole }, homeOpen: null };
+  }
   return { kept: { place: 'attached', side: where === 'attached-left' ? 'left' : 'right', collapsed: false, box: kept.box }, homeOpen: null };
 }
 
