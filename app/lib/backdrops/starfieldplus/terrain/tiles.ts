@@ -504,6 +504,56 @@ function handOf(wt: WorldTiles): BakeHand | null {
 /** A wish whose parent has not been drawn for this many frames is dropped (the camera moved on). */
 const STALE_FRAMES = 30;
 
+/** Send the wanted tiles, then the stale ones, to the helpers with room (coarsest first: the caller sorted `wanted`). */
+function sendWanted(wt: WorldTiles, hand: BakeHand, clock: number, frame: number): void {
+  let room = hand.room(wt);
+  for (let n = 0; n < wt.wanted.length && room > 0; ) {
+    const t = wt.wanted[n];
+    if (hand.out(t)) {
+      n += 1;
+      continue;
+    }
+    const parent = t.parent as Tile;
+    if (parent.used < frame - STALE_FRAMES) {
+      parent.children[parent.children.indexOf(t)] = null;
+      wt.count -= 1;
+      wt.wanted.splice(n, 1);
+      continue;
+    }
+    hand.send(wt, t, clock);
+    room -= 1;
+    n += 1;
+  }
+  // (The tiles baked before the rivers were, again, keeping when they were born.)
+  for (let n = 0; n < wt.stale.length && room > 0; ) {
+    const t = wt.stale[n];
+    if (t.parent !== null && t.parent.children.indexOf(t) < 0) {
+      wt.stale.splice(n, 1);
+      continue;
+    }
+    if (hand.out(t)) {
+      n += 1;
+      continue;
+    }
+    hand.send(wt, t, t.born);
+    room -= 1;
+    n += 1;
+  }
+}
+
+/**
+ * BAKE2: the same sending, once more at the end of a draw, after its wishes were made: a child asked for by the draw leaves in
+ * the frame its parent landed in, not one frame later (a hop of the descent's chain was ~50 ms, one frame of it this). Nothing is
+ * sent unless the helpers are up, hold the net and have room; no wish is made or dropped here beyond what `bakeSome` does.
+ */
+export function sendMore(wt: WorldTiles, clock: number, frame: number): void {
+  if (wt.hand === undefined || wt.hand === null || !wt.rivers.baked) return;
+  const hand = handOf(wt);
+  if (hand === null || !hand.ready(wt)) return;
+  wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
+  sendWanted(wt, hand, clock, frame);
+}
+
 /**
  * Bake wanted tiles, coarsest first, until `ms` milliseconds are spent (at least one, if any is wanted). Returns how many.
  * `frame` is the frame being drawn (for dropping stale wishes).
@@ -529,41 +579,7 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
   wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
   const start = now();
   if (hand !== null && helped) {
-    if (wt.rivers.baked) {
-      let room = hand.room(wt);
-      for (let n = 0; n < wt.wanted.length && room > 0; ) {
-        const t = wt.wanted[n];
-        if (hand.out(t)) {
-          n += 1;
-          continue;
-        }
-        const parent = t.parent as Tile;
-        if (parent.used < frame - STALE_FRAMES) {
-          parent.children[parent.children.indexOf(t)] = null;
-          wt.count -= 1;
-          wt.wanted.splice(n, 1);
-          continue;
-        }
-        hand.send(wt, t, clock);
-        room -= 1;
-        n += 1;
-      }
-      // (The tiles baked before the rivers were, again, keeping when they were born.)
-      for (let n = 0; n < wt.stale.length && room > 0; ) {
-        const t = wt.stale[n];
-        if (t.parent !== null && t.parent.children.indexOf(t) < 0) {
-          wt.stale.splice(n, 1);
-          continue;
-        }
-        if (hand.out(t)) {
-          n += 1;
-          continue;
-        }
-        hand.send(wt, t, t.born);
-        room -= 1;
-        n += 1;
-      }
-    }
+    if (wt.rivers.baked) sendWanted(wt, hand, clock, frame);
   } else {
     while (wt.wanted.length > 0) {
       const t = wt.wanted.shift() as Tile;
