@@ -140,8 +140,10 @@ async function main() {
     // (c) a helper dies when asked to bake the rivers: the page bakes them itself
     const DyingRivers = makeShim(Infinity, true);
     const dr = D.B.createBakePool(() => new DyingRivers());
-    const c = await D.runView(w, spot, away, dr);
-    assert.deepEqual(D.diff(one, c).slice(0, 5), [], 'FALLBACK: a helper that died on the rivers');
+    const wet = worlds.find((x) => x.kind === 'temperate');
+    const oneWet = await D.runView(wet, spot, away, null);
+    const c = await D.runView(wet, spot, away, dr);
+    assert.deepEqual(D.diff(oneWet, c).slice(0, 5), [], 'FALLBACK: a helper that died on the rivers');
     assert.equal(dr.alive(), false);
     assert.equal(dr.live(), 0);
     log(`FALLBACK a pool that refuses to start, and a helper that dies on its third tile, a helper that dies on the rivers: ${one.tiles.size} tiles and the frame equal to the single thread's; no helper left`);
