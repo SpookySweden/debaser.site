@@ -14,6 +14,10 @@
  *   5. 390 wide, in the theme, signed out and signed in with FROM YOUR BROWSING open: the page's own scroll pane (not the document) does not scroll sideways
  *      (the cards are taken out of the measure: a card's date is 44px over at 390, SCAN's, listed in the hand-over; the figure with them is printed);
  *   6. the dock MEDIA window's search box at 390 is at least 150px wide, and the window's own scrolling body does not scroll sideways.
+ *   7. (first theme only) a reader who has searched before (RECENT seeded) sees nothing above the pressed key move, at 1440 and 1280, with the pane at its top:
+ *      [ + FILTERS ] then [ - FILTERS ]; PRESETS VIDEO then ALL; WHAT KIND VIDEO then ALL; [ KINO ] then ALL; NEWEST FIRST then BEST MATCH (the key and the top row within 1px);
+ *   8. (first theme only) KEPT IN BROWSER with seeded pages: one KEEP PAGE page (private, no copy) and one OWN WEB page for SEE ANN: it reads 1 and draws exactly one card;
+ *   9. (first theme only) coming back to a long FROM YOUR BROWSING list keeps the scroll place (a slow read does not lose it).
  * `--shots` keeps pictures in Temp/l2/shots/ (filters-<theme>-<state>.png).
  */
 const { mkdirSync } = require('node:fs');
@@ -414,6 +418,137 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       });
       check(windowOver !== null && windowOver.past === 0 && windowOver.win <= 1, `the MEDIA window at 390: nothing in its search row reaches past it, and it does not scroll sideways (past ${windowOver?.past}, window ${windowOver?.win}px; its card body reads ${windowOver?.body}px)`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-window-390.png`) });
+      await close(session);
+    }
+  }
+  // 7, 8 and 9: once, in the first theme
+  {
+    const theme = THEMES[0];
+    // 7. nothing above the pressed key moves, for a reader with RECENT searches
+    for (const [width, height] of [[1440, 1000], [1280, 800]]) {
+      console.log(`recent, ${width}:`);
+      const session = await open({ size: [width, height], reducedMotion: true });
+      const { page } = session;
+      await routeOutside(page, true);
+      await page.addInitScript(
+        ({ id }) => {
+          try {
+            if (id !== 'fresh' && localStorage.getItem('debaser.site.theme.v3') === null) localStorage.setItem('debaser.site.theme.v3', id);
+            localStorage.setItem('debaser.media.recent-searches.v1', JSON.stringify(['cats in:youtube', 'trains']));
+          } catch {}
+        },
+        { id: theme },
+      );
+      await visit(page, `${BASE}/media`, 4000);
+      const tops = (sel) => page.evaluate((selector) => ({ key: Math.round(document.querySelector(selector).getBoundingClientRect().top), row: Math.round(document.querySelector('[data-top-row]').getBoundingClientRect().top) }), sel);
+      const pair = async (name, first, second) => {
+        const a = await tops(first);
+        await page.click(first);
+        await page.waitForTimeout(1300);
+        const b = await tops(first);
+        const c = await tops(second);
+        await page.click(second);
+        await page.waitForTimeout(1300);
+        const d = await tops(second);
+        const moved = [Math.abs(a.key - b.key), Math.abs(a.row - b.row), Math.abs(c.key - d.key), Math.abs(c.row - d.row)];
+        check(moved.every((n) => n <= 1), `${width}: ${name}: the key and the top row stay put (${moved.join('/')}px)`);
+      };
+      // the FILTERS key, from OPTIONS open and FILTERS shut
+      await page.click('[data-options-key]');
+      await page.waitForTimeout(400);
+      await pair('[ + FILTERS ] then [ - FILTERS ]', '[data-filters-key]', '[data-filters-key]');
+      await page.click('[data-filters-key]');
+      await page.waitForTimeout(500);
+      await pair('PRESETS VIDEO then ALL', '#media-filters-panel [data-quick-picks] button[aria-label="Preset: videos from every source"]', '#media-filters-panel [data-quick-picks] button[aria-label="Preset: everything"]');
+      await pair('WHAT KIND VIDEO then ALL', '#media-group-content button[aria-label="Type: VIDEO"]', '#media-group-content button[aria-label="Type: ALL"]');
+      await pair('[ KINO ] then ALL', '[data-top-row] button[data-kino-key]', '[data-all-key]');
+      await page.click('[data-group-key="content"]');
+      await page.click('[data-group-key="source"]');
+      await page.waitForTimeout(400);
+      await pair('NEWEST FIRST then BEST MATCH', '#media-group-order button[aria-label="Order: NEWEST FIRST"]', '#media-group-order button[aria-label="Order: BEST MATCH"]');
+      if (SHOTS && width === 1440) await page.screenshot({ path: join(SHOTS, `filters-${theme}-recent.png`) });
+      await close(session);
+    }
+
+    // 8. KEPT IN BROWSER: seeded pages in the mock store
+    {
+      console.log('kept pages:');
+      const session = await signedInSession(theme, true);
+      const { page } = session;
+      await visit(page, `${BASE}/media`, 5000);
+      await page.evaluate(async () => {
+        const ann = '11111111-1111-4111-8111-111111111111';
+        const row = (id, address, title, tags, at) => ({ id, ownerId: ann, ownerLabel: 'SEE ANN', address, title, description: '', picture: null, language: 'en', date: '', at, tags, note: '', quotes: [], hasCopy: false, private: true });
+        const rows = [row('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'https://example.org/kept-on-purpose', 'A page kept on purpose', [], Date.now() - 1000), row('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'https://example.org/own-web-page', 'An OWN WEB page', ['OWN WEB'], Date.now() - 2000)];
+        await new Promise((resolve, reject) => {
+          const request = indexedDB.open('debaser-seeing', 1);
+          request.onupgradeneeded = () => {
+            for (const name of ['pages', 'copies']) if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' });
+          };
+          request.onsuccess = () => {
+            const tx = request.result.transaction(['pages'], 'readwrite');
+            for (const one of rows) tx.objectStore('pages').put(one);
+            tx.oncomplete = () => resolve(undefined);
+            tx.onerror = () => reject(tx.error);
+          };
+          request.onerror = () => reject(request.error);
+        });
+      });
+      await visit(page, `${BASE}/media`, 5000);
+      await openFilters(page);
+      await page.waitForSelector('[data-origin="kept"]', { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const keptKey = await page.$eval('[data-origin="kept"]', (n) => n.textContent).catch(() => null);
+      check(/\b1\b/.test(keptKey ?? ''), `KEPT IN BROWSER reads 1, the page kept on purpose, not the OWN WEB one (${keptKey})`);
+      await page.click('[data-origin="kept"]');
+      await page.waitForTimeout(1200);
+      const cards = await page.$$eval('[data-origin-list="kept"] [data-kept-card]', (n) => n.length);
+      check(cards === 1, `and it draws exactly one card (${cards})`);
+      await close(session);
+    }
+
+    // 9. the place on a long list is kept on the way back
+    {
+      console.log('scroll place:');
+      const session = await open({ size: [1440, 700], reducedMotion: true });
+      const { page } = session;
+      await routeOutside(page, true);
+      await page.addInitScript(
+        ({ id, source }) => {
+          if (window.top !== window || sessionStorage.getItem('filters.seeded') !== null) return;
+          sessionStorage.setItem('filters.seeded', '1');
+          try {
+            if (id !== 'fresh') localStorage.setItem('debaser.site.theme.v3', id);
+          } catch {}
+          // eslint-disable-next-line no-new-func
+          new Function('on', `(${source})(on)`)(true);
+          const ann = '11111111-1111-4111-8111-111111111111';
+          const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+          const rows = Array.from({ length: 40 }, (_, i) => ({ address: `https://www.youtube.com/watch?v=${alphabet[i % 26]}${alphabet[(i * 7) % 26]}${String(i).padStart(2, '0')}abcdefg`.slice(0, 43), title: `Scroll video ${i} - YouTube`, at: Date.now() - i * 60000, from: null }));
+          localStorage.setItem(`debaser-seeing-history-v1:${ann}`, JSON.stringify(rows));
+        },
+        { id: theme, source: seedAnn.toString() },
+      );
+      await visit(page, `${BASE}/media?origin=browsing`, 7000);
+      await page.waitForSelector('[data-origin-list="browsing"] [data-browsed-card]', { timeout: 30000 }).catch(() => {});
+      const count = await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length);
+      const paneTop = () => page.evaluate(() => document.querySelector('[data-scroll-pane="page"]').scrollTop);
+      await page.evaluate(() => {
+        const pane = document.querySelector('[data-scroll-pane="page"]');
+        pane.scrollTop = Math.min(900, pane.scrollHeight - pane.clientHeight);
+      });
+      await page.waitForTimeout(600);
+      const was = await paneTop();
+      await page.evaluate(() => document.querySelector('a[href="/forum"]')?.click());
+      await page.waitForURL(/\/forum/, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => document.querySelector('a[href="/media"]')?.click());
+      await page.waitForURL(/\/media/, { timeout: 30000 }).catch(() => {});
+      await page.waitForSelector('[data-origin-list="browsing"] [data-browsed-card]', { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+      const now = await paneTop();
+      check(count >= 12 && was > 200, `the browsing list is long enough to scroll (${count} cards, scrolled to ${was})`);
+      check(Math.abs(now - was) <= 12, `coming back puts the scroll place back (was ${was}, now ${now})`);
       await close(session);
     }
   }
