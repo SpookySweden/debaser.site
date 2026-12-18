@@ -39,6 +39,7 @@ function seed({ person, plays }) {
     'debaser.auth.mock.v1',
     JSON.stringify({ users: [{ id: person, email: 'test-mock@debaser.site', displayName: 'TEST ACCOUNT (MOCK)', createdAt: '2026-11-14T00:00:00.000Z', salt: '', secretHash: '', hidden: true }], sessionUserId: person, bannedIds: [] }),
   );
+  window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [person]: { userId: person, displayName: 'TEST ACCOUNT (MOCK)', bio: '', tags: [], comments: [], updatedAt: '2026-11-14T00:00:00.000Z', privacySeen: true } } }));
   if (window.localStorage.getItem('drive.seeded') === '1') return;
   window.localStorage.setItem('drive.seeded', '1');
   window.localStorage.setItem('debaser.plays.mock.v1', JSON.stringify(plays));
