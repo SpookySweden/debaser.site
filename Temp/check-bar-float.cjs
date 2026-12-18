@@ -128,7 +128,7 @@ step('the files: floating is the same slot taken out of the grid, and every mous
   assert.match(foot, /data-bar-resize=\{edge\}/);
   assert.match(foot, /tabIndex=\{0\}/, 'an edge can be focused');
   assert.match(foot, /ArrowLeft/, 'an edge takes the arrow keys');
-  assert.match(foot, /event\.key !== 'Escape'/, 'Esc while carrying puts it back');
+  assert.match(foot, /e\.key !== 'Escape'/, 'Esc while carrying puts it back');
   const half = fs.readFileSync(path.join(root, 'app/components/BarHalf.tsx'), 'utf8');
   assert.match(half, /data-bar-float-key/, 'a FLOAT / DOCK key on the bar');
   assert.match(half, /ArrowUp/, 'arrows move a floating bar');
