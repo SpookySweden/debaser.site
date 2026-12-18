@@ -17,7 +17,6 @@ $ErrorActionPreference = 'SilentlyContinue'
 $steam = (Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').RunningAppID
 $league = [bool](Get-Process 'League of Legends')
 $crimson = [bool](Get-Process 'CrimsonDesert')
-$hearth = [bool](Get-Process 'Hearthstone')
 $ollama = [bool](Get-Process 'ollama')
 $vram = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1)
 $heat = "$(nvidia-smi --query-gpu=temperature.gpu,fan.speed --format=csv,noheader,nounits | Select-Object -First 1)" -split ','
@@ -32,7 +31,7 @@ foreach ($f in @(Get-ChildItem 'G:\\debaser-worker\\slots\\*.lock') + @(Get-Item
 $away = Get-Content 'G:\\debaser-worker\\model-given-away.json' -Raw | ConvertFrom-Json
 $awayLeft = 0
 if ($away -and $away.until) { $awayLeft = [int](($away.until - [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000) }
-Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; crimson = $crimson; hearth = $hearth; ollama = $ollama; vram = [int]$vram; gpuTemp = $gpuTemp; gpuFan = $gpuFan; guard = $guard; jobs = $jobs; awayLeft = $awayLeft } | ConvertTo-Json -Compress))
+Write-Output ('FM ' + (@{ steam = [int]$steam; league = $league; crimson = $crimson; ollama = $ollama; vram = [int]$vram; gpuTemp = $gpuTemp; gpuFan = $gpuFan; guard = $guard; jobs = $jobs; awayLeft = $awayLeft } | ConvertTo-Json -Compress))
 `;
 
 const ssh = (command, input, timeout = 20_000) => spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', HOST, command], { encoding: 'utf8', timeout, windowsHide: true, input });
@@ -69,7 +68,7 @@ export const cardTooHot = (probe) => {
 
 export const gamingPc = {
   /**
-   * `{ steam, league, crimson, hearth, ollama, vram, guard: { state, age, fan, fanSince } | null, jobs, awayLeft }`, or null when the PC cannot be
+   * `{ steam, league, crimson, ollama, vram, guard: { state, age, fan, fanSince } | null, jobs, awayLeft }`, or null when the PC cannot be
    * reached. fan: the guard's fan watch, 'ok' or 'stopped' since fanSince (R1204-22).
    * jobs: heavy-step jobs running on the PC now; awayLeft: seconds the lane's "model gives way" hold has left (R1130-36).
    */

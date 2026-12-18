@@ -1,7 +1,7 @@
 /*
  * FREE MODELS, a prereview of a big diff read in chunks by file, the PC's model first (scripts/free-models/prereview.mjs,
  * switchboard.mjs chunkDiff and PREREVIEW_CHUNK_CHAIN; TOOLING-1218, 2026-12-18), plus two things beside it:
- *   - the PC's model skips Crimson Desert and Hearthstone as it skips a League match (providers.mjs, pc.mjs probe)
+ *   - the PC's model skips Crimson Desert (started by any launcher) as it skips a League match (providers.mjs, pc.mjs probe)
  *   - the ledger says what KIND of thing the guard refused and in which file, never the value
  * Also the "drop the last chunk" PLANT: the same prereview.mjs with the last chunk left out must fail the "nothing lost" check.
  * No network: stand-in providers and a little repository of its own.
@@ -152,15 +152,15 @@ const code = (tag, kb) => Array.from({ length: Math.ceil((kb * 1000) / 40) }, (_
   ok('PLANT: with the last chunk dropped, some file of the range is missing from the merged review (the check above would catch it)', !input.files.every((f) => lost.text.includes(f)), 'every file still there: the plant did not bite');
 
   // ---- the game pause on the PC's route: a game running means the PC's model is skipped and the chain moves on
-  for (const [what, state] of [['a League match', { league: true }], ['a Steam game', { steam: 3321460 }], ['Crimson Desert', { crimson: true }], ['Hearthstone', { hearth: true }]]) {
+  for (const [what, state] of [['a League match', { league: true }], ['a Steam game', { steam: 3321460 }], ['Crimson Desert', { crimson: true }]]) {
     let asked = 0;
-    const pc = { probe: async () => ({ steam: 0, league: false, crimson: false, hearth: false, ollama: false, vram: 0, gpuTemp: 40, gpuFan: 0, guard: null, jobs: 0, awayLeft: 0, ...state }), start: async () => { asked += 1; return true; }, stop: async () => {}, tunnel: async () => { asked += 1; return null; } };
+    const pc = { probe: async () => ({ steam: 0, league: false, crimson: false, ollama: false, vram: 0, gpuTemp: 40, gpuFan: 0, guard: null, jobs: 0, awayLeft: 0, ...state }), start: async () => { asked += 1; return true; }, stop: async () => {}, tunnel: async () => { asked += 1; return null; } };
     const gpuDir = join(base, `gpu-${what.replace(/\W/g, '')}`);
     mkdirSync(gpuDir, { recursive: true });
     const local = localProvider({ pc, stateDir: gpuDir, gpuWaitMs: 1000 });
     let skipped = null;
     try { await local.ask({ system: 's', prompt: 'p', maxMs: 5000, estTokens: 100 }); } catch (error) { skipped = error; }
-    ok(`${what} on the PC: the local model is skipped FOR THAT (never started, never asked)`, skipped instanceof Skip && asked === 0 && /League|Steam|Crimson|Hearthstone/.test(skipped.message), skipped && skipped.message);
+    ok(`${what} on the PC: the local model is skipped FOR THAT (never started, never asked)`, skipped instanceof Skip && asked === 0 && /League|Steam|Crimson/.test(skipped.message), skipped && skipped.message);
   }
   // and the chain moves on: a Skip from "local" means the next one answers
   calls.length = 0;
