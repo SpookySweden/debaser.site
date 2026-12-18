@@ -31,6 +31,7 @@ const S = require(path.join(OUT, 'cyclical/sim.js'));
 require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const B = require(path.join(OUT, 'cyclical/sandbox.js'));
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
+const M = require(path.join(OUT, 'cyclical/momentum.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
 const D = require(path.join(OUT, 'cyclical/def.js'));
 const E = require(path.join(OUT, 'engine.js'));
@@ -58,7 +59,7 @@ S.AUTO.on = false;
 /** A real moment just after a pulse of the realm, with 30 s of quiet after it (nothing lights the holes in between). */
 function quietAfter(t) {
   const slot = Math.floor((t - C.CYCLE_EPOCH) / S.REALM.slot);
-  return C.CYCLE_EPOCH + S.realmStart(slot) + S.REALM.lasts + 50;
+  return C.CYCLE_EPOCH + S.realmStart(slot) + M.SETTLE + 50; // CYCLICAL 2026-12-18: past the pulse's carry-on (momentum.ts), not only its third of a second
 }
 
 /** A sky started at real time `real` (the calm background), its clock then set to `real` for each step. */
@@ -94,7 +95,7 @@ const count = (s) => {
 };
 /** The picture straight at sim moment `sim`, as the calm background draws it then (after two whole rounds of goo slices). */
 function straight(sim, v = low) {
-  assert.equal(S.realmPulse(sim), 0, 'the moment compared is not during a pulse of the realm (pick another)');
+  assert.equal(S.realmGlow(sim), 0, 'the moment compared is not during a pulse of the realm or its carry-on (pick another)');
   const s = sky(sim, v);
   for (let k = 0; k < 2 * S.GOO_PARTS; k += 1) frame(s, sim);
   return s;
