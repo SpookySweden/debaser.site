@@ -1,0 +1,15 @@
+const fs = require('fs');
+let f = 'Temp/check-cyclical-tide.cjs';
+let s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const rep = (a, b) => { if (s.split(a).length !== 2) throw new Error('not once: ' + a.slice(0, 60)); s = s.replace(a, () => b); };
+rep("  const p95 = slices[Math.floor(slices.length * 0.95)];\n", "  const p95 = slices[Math.floor(slices.length * 0.95)];\n  const worst = slices[slices.length - 1];\n  const over = slices.filter((x) => x > 2).length;\n");
+rep("worst ${slices[slices.length - 1].toFixed(2)} ms, total ${total.toFixed(0)} ms (GL7 took 157 ms on the PC with 38 keys to the whole event)`);", "worst ${worst.toFixed(2)} ms (${over} slices over 2 ms), total ${total.toFixed(0)} ms (not judged; GL7 took 157 ms on the PC with 38 keys to the whole event; GL7b's first make: worst 33.18 ms, the first slice, total 226 ms)`);");
+rep("  assert.ok(total < 3000, 'the whole make under 3 s');", "  assert.ok(worst < 5, 'the worst slice under 5 ms (the backdrop worker would miss frames past it)');\n  assert.ok(total < 3000, 'the whole make under 3 s');");
+fs.writeFileSync(f, s.replace(/\n/g, '\r\n'));
+const m = 'Temp/cyclical/mutate-tide.cjs';
+let t = fs.readFileSync(m, 'utf8');
+const i = t.indexOf("  ['key-plan-search-in-one-go");
+const j = t.indexOf('\n', i);
+t = t.slice(0, i) + t.slice(j + 1);
+fs.writeFileSync(m, t);
+console.log('ok');

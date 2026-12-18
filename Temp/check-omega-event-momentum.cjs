@@ -177,9 +177,21 @@ const PEAK = AFTER.rise / 2;
   const hG = harness(rel(glowOut), CYCLE, SIZE);
   const pulseAt = C.CYCLE_EPOCH + S.realmStart(Math.floor((C.CYCLE_EPOCH + CYCLE * LEN + 0.56 * LEN - C.CYCLE_EPOCH) / 80_000) + 1);
   const first = pulseAt - 600;
-  hA.atMs(first);
-  hB.atMs(first);
-  hG.atMs(first);
+  // (GL6b, 2026-12-18: the resting view is the middle third of a universe spread three times apart, and at this pulse no hole
+  // is in it. The camera goes to the biggest hole there, in all three copies alike, as a drag would take it.)
+  const aim = (hh) => {
+    hh.atMs(first - 1200);
+    const { root, rails } = hh.state.cosmos;
+    let big = -1;
+    for (let k = 0; k < rails.holeMass.length; k += 1) if (rails.holeMass[k] > 0 && (big < 0 || rails.holeMass[k] > rails.holeMass[big])) big = k;
+    assert.ok(big >= 0, 'no hole born to aim at');
+    const to = { ...root.cam, x: rails.holeX[big], y: rails.holeY[big] };
+    Object.assign(root, { cam: { ...to }, camTo: { ...to }, glide: null, roamed: true });
+    hh.atMs(first);
+    return big;
+  };
+  const aimed = [hA, hB, hG].map(aim);
+  assert.ok(aimed[0] === aimed[1] && aimed[1] === aimed[2], `the three copies aim at different holes (${aimed})`);
   const FR = 16;
   const energy = [];
   const cells = [];

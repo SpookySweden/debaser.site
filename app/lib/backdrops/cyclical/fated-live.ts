@@ -25,7 +25,11 @@ import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLiv
  * sandbox and time through `FatedSky`, so the check drives it on a sandbox of its own.
  */
 
-export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number };
+/**
+ * The galaxy as fate reads it. G1: `frame` moves a point of system `k`'s to where the picture draws it for the camera
+ * (`inFrameOf`: with the gear on, its system STARS times as far, at today's size); `geared` says the gear is on.
+ */
+export type FatedSky = { systems: StarSystem[]; sb: Sandbox; time: () => number; frame?: (p: Vec, k: number) => void; geared?: () => boolean };
 
 /** A comet is a body for this long before its moment (real seconds). */
 export const COMET_S = 40;
@@ -277,6 +281,12 @@ function placeOf(sky: FatedSky, b: BodyFate, out: Vec, parent: Vec): boolean {
 const where = { sx: 0, sy: 0, depth: 0 };
 const hand: Vec = { x: 0, y: 0, z: 0 };
 
+/** G1: a body's place and its parent's (from `placeOf`), moved to where the picture draws its system. */
+const framed = (sky: FatedSky, k: number): void => {
+  sky.frame?.(at, k);
+  sky.frame?.(centre, k);
+};
+
 /**
  * A press at (`x`, `y`) on a SINKING body takes hold of it (only those, so nothing else a press does changes): true when it
  * did, and the press goes no further. Tested before the press reaches the sandbox, as EDIT's pick is.
@@ -286,6 +296,7 @@ export function fatedPress(live: FatedLive, sky: FatedSky, x: number, y: number,
   let gap = Infinity;
   for (const b of live.state.bodies.values()) {
     if (b.gone || sky.sb.how[b.system] !== WHOLE || !placeOf(sky, b, at, centre)) continue;
+    framed(sky, b.system);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth <= 0) continue;
     const system = sky.systems[b.system];
@@ -383,6 +394,7 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
   const bodies: Record<string, unknown>[] = []; // typed: the checks compiled without --strict read a bare [] as never[]
   for (const b of live.state.bodies.values()) {
     if (b.gone || !placeOf(sky, b, at, centre)) continue;
+    framed(sky, b.system);
     project(camera, at.x, at.y, at.z, w, h, where);
     const near = where.depth;
     project(camera, centre.x, centre.y, centre.z, w, h, where);
@@ -391,7 +403,8 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
     bodies.push({ id: b.event.id, key: b.key, kind: b.event.kind, at: seenOf(at, camera, w, h), parent: seenOf(centre, camera, w, h), reach, front: near < where.depth, whole: sky.sb.how[b.system] === WHOLE, size: b.size });
   }
   return {
-    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },    bodies,
+    // (G1: with the gear on, the comet is where it is drawn: a loose body's place in the frame is the picture's own.)
+    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: sky.geared?.() === true ? (Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy }) : seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },    bodies,
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,
@@ -402,6 +415,7 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
       centreOf(sky.sb, sky.systems[e.system], e.system, centre);
       placeOnOrbit(planet, sky.time(), at);
       [at.x, at.y, at.z] = [centre.x + at.x, centre.y + at.y, centre.z + at.z];
+      sky.frame?.(at, e.system);
       return { id: e.id, at: seenOf(at, camera, w, h), moons: planet.moons.length, u: spikeU(e, live.s, live.minutes), stopped: live.stopped.has(e.id) };
     }),
   };
@@ -426,6 +440,8 @@ function holdStep(live: FatedLive, sky: FatedSky, opts: StepOpts): void {
   const planet = sky.systems[b.system].planets[b.planet];
   const orbit = b.moon >= 0 ? (live.moons.get(planet) ?? planet.moons)[b.moon] : planet;
   if (orbit === undefined || !placeOf(sky, b, at, centre)) return;
+  // (G1: the parent where the picture has it, so the hand's ray, from the camera as drawn, meets the orbit drawn.)
+  framed(sky, b.system);
   // The hand's ray against the orbit's plane (through the parent, across p and q).
   const c = opts.camera;
   underScreen(c, opts.w, opts.h, pointer.x, pointer.y, 1, hand);

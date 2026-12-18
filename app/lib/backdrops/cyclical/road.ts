@@ -1,7 +1,7 @@
 import type { Values } from '../knobs';
 import { GONE } from '../starfieldplus/powers';
-import { endPitchOf, farEnd, outwards, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { heartStep, keptAt, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
+import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -67,6 +67,14 @@ function rayOf(camera: Camera, w: number, h: number, sx: number, sy: number): Ve
 /** The turn the road gave each galaxy's camera last (a line and an angle), let go gently when the road ends (a flight begins). */
 const TURNS = new WeakMap<StarState, { x: number; y: number; z: number; angle: number }>();
 const bare = newCamera();
+/**
+ * G1: the camera in the galaxy's own numbers (`galaxyCameraOf`), for every measure against a galaxy place (a sun, a spot, the
+ * ground). Its turn is the camera's own, so turns are made on the camera; the gear off, the camera as it is.
+ */
+const GALAXY_CAM = newCamera();
+const galaxyCam = (galaxy: StarState): Camera => galaxyCameraOf(galaxy, GALAXY_CAM);
+/** G1: how much nearer sun `k` is in the galaxy's numbers than in the camera's: G for the sun whose ruler it is in, else 1 (a near test keeps its meaning). */
+const nearBy = (galaxy: StarState, k: number): number => (k >= 0 && k === galaxy.ruler.of ? galaxy.ruler.g : 1);
 
 /** `StarState.turn`: what is followed on the road put where it was pointed at, by the camera's own frame (a yaw and a pitch cannot near straight down). */
 export function turnCamera(galaxy: StarState): void {
@@ -84,7 +92,8 @@ export function turnCamera(galaxy: StarState): void {
   Object.assign(bare, camera);
   rollCamera(camera, (visit.twist ?? 0) * kept);
   const to = followed(galaxy, visit);
-  const [dx, dy, dz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
+  const at = galaxyCam(galaxy);
+  const [dx, dy, dz] = [to.x - at.x, to.y - at.y, to.z - at.z];
   const away = Math.hypot(dx, dy, dz);
   if (!(away > 0)) return;
   const off = offAt(visit, away);
@@ -93,7 +102,7 @@ export function turnCamera(galaxy: StarState): void {
   // 2026-12-12: "i need the scale to be entirely retained"). Behind the camera or level with it (under NEAR_PLANE, as project has it), it has no spot now: as before.
   let [wantX, wantY] = [aim.x + off.x * kept, aim.y + off.y * kept];
   const ahead = dx * camera.fx + dy * camera.fy + dz * camera.fz;
-  if (ahead > NEAR_PLANE) {
+  if (ahead * nearBy(galaxy, galaxy.ruler.of) > NEAR_PLANE) {
     const nowX = w / 2 + ((dx * camera.rx + dy * camera.ry + dz * camera.rz) / ahead) * camera.focal;
     const nowY = h / 2 - ((dx * camera.ux + dy * camera.uy + dz * camera.uz) / ahead) * camera.focal;
     [wantX, wantY] = [nowX + (wantX - nowX) * kept, nowY + (wantY - nowY) * kept];
@@ -134,7 +143,8 @@ const shownOf = (galaxy: StarState, values: Values): number => Math.min(galaxy.s
 
 /** The sun drawn nearest a cell, within `reach` cells; -1: none. */
 function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach: number): number {
-  const { camera, w, h } = galaxy;
+  const { w, h } = galaxy;
+  const camera = galaxyCam(galaxy);
   let best = -1;
   let bestGap = reach;
   const count = shownOf(galaxy, values);
@@ -142,7 +152,7 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
     if (galaxy.sb.how[k] === GONE) continue;
     const at = sunAt(galaxy, k);
     project(camera, at.x, at.y, at.z, w, h, seen);
-    if (seen.depth < 1) continue;
+    if (seen.depth * nearBy(galaxy, k) < 1) continue;
     const gap = Math.hypot(seen.sx - x, seen.sy - y);
     if (gap <= bestGap) [best, bestGap] = [k, gap];
   }
@@ -165,7 +175,8 @@ function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
 
 /** Where the line through a cell meets the galaxy's disc; its middle, when that is past its rim, behind, or nowhere. */
 function spotUnder(galaxy: StarState, x: number, y: number): Vec {
-  const { camera, w, h } = galaxy;
+  const { w, h } = galaxy;
+  const camera = galaxyCam(galaxy);
   const a = (x - w / 2) / camera.focal;
   const b = (h / 2 - y) / camera.focal;
   const dx = camera.fx + camera.rx * a + camera.ux * b;
@@ -178,7 +189,10 @@ function spotUnder(galaxy: StarState, x: number, y: number): Vec {
 }
 
 /** How far the camera is from what is followed. */
-const awayFrom = (galaxy: StarState, to: Vec): number => Math.hypot(to.x - galaxy.camera.x, to.y - galaxy.camera.y, to.z - galaxy.camera.z);
+const awayFrom = (galaxy: StarState, to: Vec): number => {
+  const at = galaxyCam(galaxy);
+  return Math.hypot(to.x - at.x, to.y - at.y, to.z - at.z);
+};
 
 /** What a visit follows, when that is a sun or a spot. */
 const followed = (galaxy: StarState, visit: Visit): Vec => visit.spot ?? (visit.heart !== undefined ? { x: visit.heart.x, y: visit.heart.y, z: visit.heart.z } : sunAt(galaxy, visit.system));
@@ -191,10 +205,11 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   const { camera, w, h, portrait } = galaxy;
   if (portrait === null || k < 0) return false;
   const to = spot ?? sunAt(galaxy, k);
-  project(camera, to.x, to.y, to.z, w, h, seen);
-  if (seen.depth < 1 || Math.abs(seen.sx - w / 2) > w * 1.5 || Math.abs(seen.sy - h / 2) > h * 1.5) return false;
+  const at = galaxyCam(galaxy);
+  project(at, to.x, to.y, to.z, w, h, seen);
+  if (seen.depth * nearBy(galaxy, spot === undefined ? k : -1) < 1 || Math.abs(seen.sx - w / 2) > w * 1.5 || Math.abs(seen.sy - h / 2) > h * 1.5) return false;
   const { sx, sy } = seen;
-  const [lx, ly, lz] = [to.x - camera.x, to.y - camera.y, to.z - camera.z];
+  const [lx, ly, lz] = [to.x - at.x, to.y - at.y, to.z - at.z];
   const away = Math.hypot(lx, ly, lz);
   const asked = visit.zoom / visit.shown;
   // What the picks before have moved the cell by as it is seen now; and this one's.
@@ -234,7 +249,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.turned = settled(galaxy.outer.p);
   visit.off = off;
   visit.trail = trail;
-  galaxy.outer.slip = galaxy.outer.p - outwards(visit.shown, ZOOM_SYSTEM, far);
+  galaxy.outer.slip = galaxy.outer.p - outOf(galaxy, visit, visit.shown, far);
   if (!galaxy.visited.includes(k) && spot === undefined) galaxy.visited.push(k);
   return true;
 }
@@ -316,14 +331,15 @@ export function toMiddle(galaxy: StarState, values: Values): boolean {
 
 /** How deep in the web's own zoom the galaxy's picture is, the web's deepest `zoom`: past it inside, less past the far end. */
 export function webZoom(galaxy: StarState, values: Values, zoom: number): number {
-  const { visit, portrait, camera } = galaxy;
+  const { visit, portrait } = galaxy;
+  const camera = galaxyCam(galaxy);
   if (portrait !== null) return (zoom * farEnd(portrait, camera.focal)) / Math.max(1, Math.hypot(camera.x, camera.y, camera.z));
   return visit === null ? zoom : (zoom * zoomMost(galaxy, visit, values)) / visit.shown;
 }
 
 /** The cell the galaxy's middle is drawn at (the bare patch's middle, when that is behind the camera). */
 export function middleCell(galaxy: StarState): { x: number; y: number } {
-  project(galaxy.camera, 0, 0, 0, galaxy.w, galaxy.h, seen);
+  project(galaxyCam(galaxy), 0, 0, 0, galaxy.w, galaxy.h, seen);
   if (galaxy.portrait === null || seen.depth < 1) return { x: galaxy.aim.x, y: galaxy.aim.y };
   return { x: seen.sx, y: seen.sy };
 }

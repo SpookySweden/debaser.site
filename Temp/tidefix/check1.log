@@ -1,0 +1,61 @@
+
+heavy-step: LOW DISK: C: has 13.4 GB free (under 15 GB). Under 6 GB new builds, verifies and dev servers are refused. What could go: node "C:\Users\lukek\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383\heavy-step.cjs" --tidy
+
+heavy-step: remote lane: running on the GAMING PC (the GAMING PC can take it: 2 of 3 running, 5.0 GB memory available)
+remote lane: sent b2974e4 (as a bundle) + 12 changed/new file(s), 0 deleted, to the GAMING PC
+BUSY: the gaming PC can't take it now (3 of 3 jobs already running).
+heavy-step: remote lane: the GAMING PC could not take it after all; waiting for SERVER and asking again
+heavy-step: API1218-TIDEFIX has the turn, running: node Temp/check-cyclical-tide.cjs
+pass 1: f 0.2500, gap 1.500 R, speed 3.058e-2, parabolic 3.482e-2, ratio 0.878
+pass 2: f 0.5313, gap 1.500 R, speed 3.174e-2, parabolic 3.482e-2, ratio 0.912
+event length 1.184e+7 = 18.1 outer-ring turns; closest gap 1.50 R, farthest 6.00 R (three widths = 6 R); period of the swing 3.329e+6
+LONG stage ends: how much of the first gap is closed here (the stage table has 0.55, 1.05, 0.6, 1.04, 1): 0.42 0.40 0.47 0.76 1.00
+SHORT: length 9.470e+6, pass at 0.313, meet 0.700; gap closed at its stage ends (table 0.6, 1.03, 1): 0.36 0.77 1.00
+PLAN: fold at moment 0.5625; M 83 ticks, a = 32 (the last tick the hearts are more than 3 mean radii apart); 56 keys (at most 56): ticks 0 8 16 24 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83
+each ring's step count (A, rings 0 to 23; one step size a ring, a multiple of 2M = 166): 1328 996 996 830 664 664 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498
+no ring's step is longer than GL7's was: the longest is 0.9612 of it
+5 keys cover the approach; 52 keys lie 0.123 outer turns apart
+TOOMRE: key 30 (hearts 6.00 R apart): beyond 2R with the pass 28.2%, against 0.00%, ratio 433.0
+keyframes: 56 keys, 24 rings x 64 stars; a keyframe per star is its radius and height past its twin's (Int16 each, a disc's own scale) and its angle past its twin's (Float32), and at the last key three rates (Float32 each); one event is 1477632 bytes (1.478 MB; A 738816, B the same); the rates alone 36864
+the make asked the path for moments up to 0.5625 (fold 0.5625)
+same twice, same at slice 977 and 123457, seeds differ, A unchanged by B's stars: sha1 f275192846de
+tideAt at a key vs the key: worst 6.22e-11 (R 2200)
+tideAt at the fold, 0.8 and 1 against the last key: worst 4.56e-11
+one step size a ring: the moments the stepper asked differ from an even run by 0.00e+0 of the fold at most; the twice-keys moments fall 2.27e-13 of a step from a whole one at most
+THE BAR (tide against a run with twice the keys at every interval's middle; stars held at 14 radii left out: 2023; every 5th star of both discs; tier B):
+  EQUAL approach             (2464 samples): weighted median 0.25% 90th 4.7% 99th 16.2% of a radius; unweighted 0.25% 4.7% 16.2%
+  EQUAL first pass's stage   (6765 samples): weighted median 1.69% 90th 11.6% 99th 51.4% of a radius; unweighted 1.69% 11.6% 51.4%
+  EQUAL time apart           (17721 samples): weighted median 3.43% 90th 15.1% 99th 39.4% of a radius; unweighted 3.43% 15.1% 39.4%
+  EQUAL second pass's stage  (4907 samples): weighted median 3.01% 90th 17.9% 99th 58.4% of a radius; unweighted 3.01% 17.9% 58.4%
+  EQUAL last half turn       (2176 samples): weighted median 2.51% 90th 21.5% 99th 70.6% of a radius; unweighted 2.51% 21.5% 70.6%
+  EQUAL all, 0 to fold       (31857 samples): weighted median 1.34% 90th 10.8% 99th 37.9% of a radius; unweighted 2.51% 14.1% 43.2%
+  tier B wants median < 3%, 90th < 20%, 99th < 60%: got 1.34%, 10.8%, 37.9%
+SMOOTH: at 54 inner keys, 11222 stars: the speed just after a key less the speed just before, at most 2.05e-8 of the outer ring's speed
+FOLDSTART: the three rates against the slope of the parabola through the twice-keys run's last three keys, in outer-ring circle speeds (2.132e-2): ALL 1346 stars (turning counted as turning times the star's own radius; the three parts one speed; stars held at 14 radii left out): median 0.0956, 90th 0.4484, 99th 4.684 (asserted: median < 0.2, 90th < 1.0); beside, not asserted, the steady witnesses (outer rings 12 to 23, 425 stars): median 0.0430, 90th 0.1011, 99th 0.219
+  worst: err 18.93 ring 13 star 888 e(out,turn,height) -0.14 -18.93 0.00; rate out 6.59 turn -9.33; parabola out 6.73 turn 9.60
+  worst: err 17.02 ring 12 star 828 e(out,turn,height) -1.93 16.91 0.00; rate out 4.12 turn -3.15; parabola out 6.04 turn -20.06
+  worst: err 16.24 ring 16 star 1070 e(out,turn,height) -1.75 16.15 0.00; rate out 3.80 turn -2.17; parabola out 5.55 turn -18.31
+  worst: err 13.44 ring 11 star 757 e(out,turn,height) -0.18 13.43 0.00; rate out 4.97 turn -8.26; parabola out 5.16 turn -21.69
+  worst: err 9.73 ring 9 star 595 e(out,turn,height) 1.20 -9.65 0.00; rate out 3.39 turn -1.76; parabola out 2.19 turn 7.90
+  worst: err 6.70 ring 14 star 920 e(out,turn,height) -0.98 -6.63 0.00; rate out 1.43 turn -0.76; parabola out 2.41 turn 5.87
+lone disc: stars off their circles by at most 2.00e-12%; tideAt at most 1.18e-10% of R; outer ring turns at 0.9933 of sqrt(GM/R) (softened 0.1 R)
+frozen inputs untouched; a tearing equals the same B with A's radius and stars off
+a tearing on its own path (mean radius 1100): M 83, a 32, 56 keys; the equal pair M 83, a 32; the check's tearing (the equal pair's path and mean) M 83, a 32; the comparison make M 83, a 32; the unequal pair M 83, a 32
+rider at a star's start: worst difference at the keys 0.000 units (a unit of the keyframes' rounding is 0.940)
+REQUIRED ARGUMENTS: tsc refuses a call that leaves out fold or the mean radius (or passes undefined for one) on lines 5 6 8 9 10 11 12 of the scratch file, and accepts the two whole calls (4 and 7)
+no Date.now, performance.now or Math.random: every make ran with throwers in place
+(untimed make: 317 ms here; run with --time through heavy-step --worker-only for the cost)
+UNEQUAL PAIR (visitor at half the radius and a third of the mass; printed, not judged): fold 0.5625, M 83, a 32, 56 keys, ring steps A 996 498 498 498 ... B 1660 664 498 498
+  DISC A approach             (1232 samples): weighted median 0.34% 90th 3.8% 99th 10.4% of a radius; unweighted 0.33% 3.8% 10.4%
+  DISC A first pass's stage   (3388 samples): weighted median 0.81% 90th 5.8% 99th 27.4% of a radius; unweighted 0.81% 5.8% 27.4%
+  DISC A time apart           (9333 samples): weighted median 1.78% 90th 7.4% 99th 27.3% of a radius; unweighted 1.78% 7.4% 27.3%
+  DISC A second pass's stage  (2643 samples): weighted median 1.81% 90th 9.8% 99th 33.4% of a radius; unweighted 1.81% 9.8% 33.4%
+  DISC A last half turn       (1173 samples): weighted median 1.61% 90th 11.4% 99th 45.4% of a radius; unweighted 1.61% 11.4% 45.4%
+  DISC A all, 0 to fold       (16596 samples): weighted median 0.90% 90th 6.1% 99th 21.2% of a radius; unweighted 1.41% 7.2% 27.9%
+  DISC B (the visitor) approach             (1232 samples): weighted median 0.18% 90th 3.4% 99th 13.7% of a radius; unweighted 0.18% 3.4% 13.7%
+  DISC B (the visitor) first pass's stage   (3373 samples): weighted median 2.24% 90th 17.5% 99th 79.3% of a radius; unweighted 2.24% 17.5% 79.3%
+  DISC B (the visitor) time apart           (8402 samples): weighted median 3.30% 90th 17.5% 99th 49.0% of a radius; unweighted 3.29% 17.5% 49.0%
+  DISC B (the visitor) second pass's stage  (2332 samples): weighted median 3.07% 90th 21.7% 99th 78.6% of a radius; unweighted 3.07% 21.7% 78.6%
+  DISC B (the visitor) last half turn       (1036 samples): weighted median 2.77% 90th 25.0% 99th 95.3% of a radius; unweighted 2.77% 25.0% 95.3%
+  DISC B (the visitor) all, 0 to fold       (15339 samples): weighted median 0.91% 90th 12.5% 99th 48.3% of a radius; unweighted 2.50% 17.1% 57.2%
+check-cyclical-tide: all claims hold
