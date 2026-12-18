@@ -34,7 +34,7 @@ import { makeRayGrid, raycastGrid, type RayGrid } from './raycast';
 import { GLOWS, TONES, huedPaletteOf } from './palette';
 import { hueOf, shareAt } from './hue';
 import { RELIEF, makeWorld, worldSteps, type World } from './planet';
-import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, showsThrough } from './skycover';
+import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, auroraUp, coverFrame, depthStrength, extOf, hiddenMask, showsThrough } from './skycover';
 import { restStep, type Rest } from './rest';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, readTile, tilesSteps, type Tile, type WorldTiles } from './tiles';
@@ -1966,13 +1966,24 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       }
       return;
     }
+    // Round eight (exact): a block whose lights are all too dim to get past the sky is told so by one OR and one mask.
+    let blockSees = covered;
+    if (covered) {
+      const hide = hiddenMask(vis, ext);
+      let any = 0;
+      for (let y = ys; y <= ye; y += 1) {
+        const i0 = y * width;
+        for (let x = xs; x <= xe; x += 1) any |= pixels[i0 + x];
+      }
+      if ((any & hide) === 0) blockSees = false;
+    }
     for (let y = ys; y <= ye; y += 1) {
       const row = (y & 3) << 2;
       let i = y * width + xs;
       for (let x = xs; x <= xe; x += 1, i += 1) {
         const bayer = dither[(x & 3) + row];
         if (covered) {
-          if (pixels[i] !== 0 && showsThrough(i, pixels[i], vis, ext, bayer)) continue;
+          if (blockSees && pixels[i] !== 0 && showsThrough(i, pixels[i], vis, ext, bayer)) continue;
         } else if (!under && bayer >= least && pixels[i] !== 0) continue;
         if (bayer >= up1) pixels[i] = c1;
         else if (c0 !== 0) pixels[i] = c0;
@@ -2553,9 +2564,38 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
       for (let x = xs; x <= xe; x += 1, t += dt, st += ds, gu += dgu, gv += dgv, sl += dsl) {
         const at = ((gv & 63) << 6) | (gu & 63);
         const at2 = (((gv * 2) & 63) << 6) | ((gu * 2) & 63);
-        const g1 = grainMap[at] * (1 - rise) + grainMap[at2] * rise;
+        const ga = grainMap[at];
+        const g1 = ga * (1 - rise) + grainMap[at2] * rise;
         // (Round eight: two scales of grain folded together, coarser than today's.)
-        const g = eight ? grainAt(gu * 0.5, gv * 0.5) * 0.6 * (1 - rise) + grainAt(gu, gv) * 0.6 * rise + sl : g1;
+        let g = g1;
+        if (eight) {
+          // Speed E2 (exact): grainAt(gu, gv) and grainAt(gu / 2, gv / 2) from one pair of floors: the first read is `ga`, and the half
+          // scale's cell is the full scale's halved, its fraction ((fu0 - 2 * half) + fu) / 2, exact in doubles (see the hand-over).
+          const fu0 = Math.floor(gu);
+          const fv0 = Math.floor(gv);
+          const fu = gu - fu0;
+          const fv = gv - fv0;
+          const x0 = fu0 & 63;
+          const x1 = (x0 + 1) & 63;
+          const y0 = (fv0 & 63) << 6;
+          const y1 = (y0 + 64) & 4095;
+          const b = grainMap[y1 + x0];
+          const top = ga + (grainMap[y0 + x1] - ga) * fu;
+          const full = top + (b + (grainMap[y1 + x1] - b) * fu - top) * fv;
+          const hu = fu0 >> 1;
+          const hv = fv0 >> 1;
+          const hfu = (fu0 - (hu << 1) + fu) * 0.5;
+          const hfv = (fv0 - (hv << 1) + fv) * 0.5;
+          const hx0 = hu & 63;
+          const hx1 = (hx0 + 1) & 63;
+          const hy0 = (hv & 63) << 6;
+          const hy1 = (hy0 + 64) & 4095;
+          const ha = grainMap[hy0 + hx0];
+          const hb = grainMap[hy1 + hx0];
+          const htop = ha + (grainMap[hy0 + hx1] - ha) * hfu;
+          const half = htop + (hb + (grainMap[hy1 + hx1] - hb) * hfu - htop) * hfv;
+          g = half * 0.6 * (1 - rise) + full * 0.6 * rise + sl;
+        }
         const off = (BAYER4[(x & 3) + by] - 0.5) * dith;
         const steep = st - g * (eight ? 1.3 : 0.4) * crisp + off * 0.5;
         const fu = (x - xs) * perSN + g * 0.25;
