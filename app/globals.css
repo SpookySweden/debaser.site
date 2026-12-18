@@ -4099,6 +4099,36 @@ html[data-theme='signal'] .title-line {
 .bars-foot [data-bar-grip] {
   border: var(--border-width-line) dashed transparent;
 }
+/* A bar plucked off the foot (step 3): the same slot, taken out of the grid by position: fixed, framed like a window, with a grab at
+   each side edge (the bar's height is its own frame, so only the width changes). */
+.bars-slot[data-bar-floating] {
+  z-index: 50;
+  border: var(--border-width-line) solid var(--color-ink);
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+.bars-slot[data-bar-floating][data-bar-carried] {
+  outline: none;
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+.bars-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.bars-resize-left {
+  left: -5px;
+}
+.bars-resize-right {
+  right: -5px;
+}
+.bars-resize:hover,
+.bars-resize:focus-visible {
+  background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
 .bars-foot [data-bar-grip]:hover {
   border-color: var(--color-ink);
 }

@@ -50,7 +50,8 @@ import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
-import BarsFoot from './BarsFoot';
+import BarsFoot, { nudgeBar, toggleBarFloat } from './BarsFoot';
+import { NUDGE, useFloatModes } from '../lib/ui/bar-float';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
@@ -191,6 +192,7 @@ export default function MusicPlayer() {
   const player = useMusicPlayer();
   const compact = useCompactViewport();
   const twoBars = useTwoBarsHere();
+  const floats = useFloatModes();
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -273,13 +275,15 @@ export default function MusicPlayer() {
   const hide = () => setBarOpen(false);
   const options = () => setSettingsOpen(true);
   const both = roomId !== null && personalInUse;
+  // Side by side (the swap key) only while neither is plucked off; a floating bar is drawn in the half frame too.
+  const dockedFor = (name: 'personal' | 'room'): Docked => ({ both: both || floats[name], swap: both && !floats.personal && !floats.room, floating: floats[name] });
 
   return (
     <>
       {twoBars ? (
         <BarsFoot
-          personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
-          room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={{ both }} /> : null}
+          personal={personalInUse ? <DockedBar roomId={roomId} onHide={hide} onSettings={options} docked={dockedFor('personal')} /> : null}
+          room={roomId !== null ? <StreamStrip roomId={roomId} onHide={hide} onSettings={options} docked={dockedFor('room')} /> : null}
         />
       ) : roomId !== null && streamOn ? (
         <StreamStrip roomId={roomId} onHide={() => setBarOpen(false)} onSettings={() => setSettingsOpen(true)} />
@@ -305,21 +309,42 @@ export default function MusicPlayer() {
 }
 
 /** A bar standing in the foot (./BarsFoot.tsx) rather than fixed along the edge on its own; `both` is whether the other one shows too. */
-type Docked = { both: boolean };
+type Docked = { both: boolean; swap: boolean; floating: boolean };
 
 /** The bar's name strip: what it is, and (with both showing) the place to pick it up by, with the ⇄ key beside it. */
-function BarGrip({ name, label, both }: { name: 'personal' | 'room'; label: string; both: boolean }) {
+function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; label: string; swap: boolean; floating: boolean }) {
+  const onKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {
+    if (!floating) return;
+    const dx = event.key === 'ArrowLeft' ? -NUDGE : event.key === 'ArrowRight' ? NUDGE : 0;
+    const dy = event.key === 'ArrowUp' ? -NUDGE : event.key === 'ArrowDown' ? NUDGE : 0;
+    if (dx === 0 && dy === 0) return;
+    event.preventDefault();
+    nudgeBar(name, dx, dy);
+  };
   return (
     <span className="flex items-center gap-1">
       <span
-        className={`px-1 text-label ${both ? 'cursor-grab touch-none select-none' : ''}`}
-        data-bar-grip={both ? name : undefined}
+        className="cursor-grab touch-none select-none px-1 text-label"
+        data-bar-grip={name}
         data-bar-name={name}
-        title={both ? 'Pick this bar up by its name to move it' : undefined}
+        tabIndex={floating ? 0 : undefined}
+        onKeyDown={onKeyDown}
+        title="Pick this bar up by its name to move it"
       >
         {label}
       </span>
-      {both ? (
+      <button
+        type="button"
+        onClick={() => toggleBarFloat(name)}
+        className={PLATE_HARDWARE}
+        aria-label={floating ? 'Dock the bar back on the foot' : 'Float the bar like a window'}
+        aria-pressed={floating}
+        data-bar-float-key
+        {...explain(floating ? 'Puts the bar back on the foot of the screen.' : 'Lifts the bar off the foot so it floats like a window.', 'You can also pick a bar up by its name and drag it. A floating bar keeps its place; its arrow keys move it.')}
+      >
+        {floating ? '↙' : '↗'}
+      </button>
+      {swap ? (
         <button
           type="button"
           onClick={swapBars}
@@ -419,7 +444,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
         data-room-look={look ?? 'none'}
         data-surface={look === null ? 'shell' : undefined}
       >
-        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
+        <BarHalf mark={<ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />} name="room" label="ROOM" carry swap={docked.swap} floating={docked.floating} onHide={onHide} onSettings={onSettings} headKeys={keys} optionsAttr="data-stream-bar-options">
           {/* The room draws its display and its keys into this box; the box takes no place of its own, so they are the frame's lines 2 and 3. */}
           <div ref={target} className="contents" data-bar-halves="" />
         </BarHalf>
@@ -442,7 +467,7 @@ function StreamStrip({ roomId, onHide, onSettings, docked }: { roomId: string; o
           {docked !== undefined ? (
             <>
               <ArtMark src={TV_MARK_SRC} size={TV_MARK_SIZE} fallback="[ TV ]" />
-              <BarGrip name="room" label="ROOM" both={docked.both} />
+              <BarGrip name="room" label="ROOM" swap={docked.swap} floating={docked.floating} />
             </>
           ) : (
           <button
@@ -800,7 +825,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
     return (
       <div ref={strip} className="half-plain relative border-t-line border-ink bg-sun-pale px-2 py-1 font-mono text-ink" data-tour="music" data-surface="shell" data-bar-drop="music" data-bar-playing={playing ? 'true' : 'false'} data-bar-track={track?.src ?? ''}>
         <BarrNotice anchor={strip} />
-        <BarHalf name="personal" label="♪ PERSONAL" carry onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
+        <BarHalf name="personal" label="♪ PERSONAL" carry swap={docked.swap} floating={docked.floating} onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
           <BarDisplay
             graph={<SoundGraph />}
             picture={<UploaderPicture src={track?.src ?? null} size={30} />}
@@ -869,7 +894,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
               Kept in one recess so the two read as a unit. `♪ PLAYER`, not `♪ DEBASER PLAYER`: the
               site's name is already on the window above it. */}
           <span ref={nameKeys} className="flex items-center gap-1">
-            {docked !== undefined ? <BarGrip name="personal" label="♪ PERSONAL" both={docked.both} /> : <PlayerName roomId={roomId} className="px-1 text-label text-ink" />}
+            {docked !== undefined ? <BarGrip name="personal" label="♪ PERSONAL" swap={docked.swap} floating={docked.floating} /> : <PlayerName roomId={roomId} className="px-1 text-label text-ink" />}
 
             <button
               type="button"

@@ -3,6 +3,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useEdgeReserve } from '../lib/ui/use-edge-reserve';
 import {
+  barFloatState,
+  fitPlace,
+  FLOAT_DEFAULT_W,
+  followPointer,
+  halfAt,
+  keepFloat,
+  NUDGE,
+  overFoot,
+  placeOf,
+  resizeEdge,
+  restoreBar,
+  setBar,
+  subscribeToBarFloat,
+  type BarFloat,
+  type BarKey,
+  type FloatPlace,
+} from '../lib/ui/bar-float';
+import { layoutTop } from '../lib/ui/window-layout';
+import {
   barLayoutState,
   halfOf,
   setBarCarrying,
@@ -28,11 +47,32 @@ import {
  * swap never restarts what a bar is showing: only `order` and `transform` move.
  *
  * It also publishes how much of the screen the foot covers (`--bottom-bar`, `--music-top`) for both bars at once.
+ *
+ * PLUCKING (step 3; Luke, 2026-12-16: "plucked from its position and resized and moved around the screen"; 12-17: "just dragging like
+ * windows"): a bar picked up by its name and carried up off the foot floats, following the pointer like a window; carried back down over
+ * the foot it docks again, and the foot opens its space for it as it comes (the columns move, the space stays outlined). Let go over the
+ * foot: it docks in the half it is over. Let go anywhere else: it floats there, resized by its left and right edges (the bar's height is
+ * its own frame). Esc puts everything back. A floating bar's slot is the SAME element, taken out of the grid by `position: fixed`, so
+ * floating and docking never restart what a bar is showing. Keys for all of it: FLOAT/DOCK on the name strip, arrows on a floating
+ * name strip move it, arrows on an edge resize it.
  */
 
 const SLIDE_MS = 220;
 /** A press on a name strip becomes a carry after this many pixels. */
 const CARRY_AFTER = 6;
+
+/** The foot's own hands for the keys on the bars (FLOAT/DOCK, arrows), set while a foot is drawn. */
+let footApi: { toggle: (name: BarKey) => void; nudge: (name: BarKey, dx: number, dy: number) => void } | null = null;
+
+/** The FLOAT / DOCK key on a bar's name strip: a docked bar floats where it stood, a floating bar docks. */
+export function toggleBarFloat(name: BarKey): void {
+  footApi?.toggle(name);
+}
+
+/** An arrow key on a floating bar's name strip: it moves by one step. */
+export function nudgeBar(name: BarKey, dx: number, dy: number): void {
+  footApi?.nudge(name, dx, dy);
+}
 
 /** Whether the foot has stood once already: a bar that mounts after that slides in; the ones there at the start just stand. */
 let footSettled = false;
@@ -45,8 +85,18 @@ type Props = {
 export default function BarsFoot({ personal, room }: Props) {
   const foot = useRef<HTMLDivElement>(null);
   const layout = useSyncExternalStore(subscribeToBarLayout, barLayoutState, barLayoutState);
+  const floats = useSyncExternalStore(subscribeToBarFloat, barFloatState, barFloatState);
+  const bodies: Record<BarKey, ReactNode | null> = { personal, room };
   const both = personal !== null && room !== null;
   const any = personal !== null || room !== null;
+  /** A bar is docked when it is there and not floating; only docked bars take a column of the foot. */
+  const isDocked = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'docked';
+  const isFloating = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'floating';
+  const dockedBoth = isDocked('personal') && isDocked('room');
+  // What is in use, as the carry's handlers (made once) need to read it.
+  const inUse = useRef({ personal: false, room: false });
+  inUse.current = { personal: personal !== null, room: room !== null };
+  const dockedNow = (name: BarName) => inUse.current[name] && barFloatState()[name].mode === 'docked';
 
   useEffect(() => {
     footSettled = true;
@@ -59,6 +109,7 @@ export default function BarsFoot({ personal, room }: Props) {
   useEdgeReserve(foot, '--bottom-bar', any);
   useEdgeReserve(foot, '--music-top', any);
 
+  // Both in use (docked or floating): the sound rules between the two bars follow what is in use, not where the bars stand.
   useEffect(() => {
     setBarsShape(both);
     return () => setBarsShape(false);
@@ -66,7 +117,7 @@ export default function BarsFoot({ personal, room }: Props) {
 
   // The columns: the first-in-order bar's column is 1fr while it is there, 0fr while it is not.
   const first: BarName = layout.order === 'personal-left' ? 'personal' : 'room';
-  const present = (name: BarName) => (name === 'personal' ? personal !== null : room !== null);
+  const present = (name: BarName) => isDocked(name);
   const second: BarName = first === 'personal' ? 'room' : 'personal';
   const columns = `${present(first) ? '1fr' : '0fr'} ${present(second) ? '1fr' : '0fr'}`;
 
@@ -95,7 +146,44 @@ export default function BarsFoot({ personal, room }: Props) {
 
   /* --- carrying a bar by its name strip ------------------------------------------------------------------------ */
 
-  const carry = useRef<{ name: BarName; start: { x: number; y: number }; grab: number; was: 'personal-left' | 'room-left'; live: boolean; x: number; y: number } | null>(null);
+  type Carry = {
+    name: BarName;
+    start: { x: number; y: number };
+    /** Where in the bar the pointer took hold, from its top-left corner. */
+    grab: { x: number; y: number };
+    was: 'personal-left' | 'room-left';
+    wasFloat: BarFloat;
+    live: boolean;
+    x: number;
+    y: number;
+    /** The bar's own height, and its width when it floats. */
+    h: number;
+    w: number;
+  };
+  const carry = useRef<Carry | null>(null);
+  /** The tallest a docked bar stood: the foot's height even when nothing is docked (the zone a carried bar docks in). */
+  const footHeight = useRef(0);
+
+  const viewport = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const topLimit = () => layoutTop();
+
+  const measure = useCallback(() => {
+    const element = foot.current;
+    if (element === null) return;
+    for (const name of ['personal', 'room'] as const) {
+      const slot = element.querySelector<HTMLElement>(`[data-bar-slot="${name}"] [data-bar-body]`);
+      if (slot !== null && slot.offsetHeight > 0) footHeight.current = Math.max(footHeight.current, slot.offsetHeight);
+    }
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+  });
+
+  /** The half order that puts `name` in `half`. */
+  const orderFor = (name: BarName, half: 0 | 1): 'personal-left' | 'room-left' => ((name === 'personal') === (half === 0) ? 'personal-left' : 'room-left');
+
+  /** The width a bar floats at: the one remembered for this screen shape, else its half of the foot (but not under the minimum). */
+  const widthFor = (name: BarName): number => placeOf(barFloatState(), name)?.w ?? FLOAT_DEFAULT_W;
 
   const place = useCallback(() => {
     const state = carry.current;
@@ -103,25 +191,46 @@ export default function BarsFoot({ personal, room }: Props) {
     if (state === null || !state.live || element === null) return;
     const slot = element.querySelector<HTMLElement>(`[data-bar-slot="${state.name}"]`);
     if (slot === null) return;
-    const box = element.getBoundingClientRect();
-    const half = halfOf(state.name, barLayoutState().order);
-    const middle = box.left + box.width / 2;
-    if ((half === 0 && state.x > middle) || (half === 1 && state.x < middle)) {
-      swapBars();
-      return; // the layout change calls place again
-    }
-    // The body lifts and follows; its slot stays where it is, outlined, as the space it will land in.
     const body = slot.querySelector<HTMLElement>('[data-bar-body]');
     if (body === null) return;
-    // Never off the foot: the carry stays between its edges.
-    const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
-    const dx = state.x - state.grab - (box.left + slot.offsetLeft);
-    body.style.transform = `translateX(${clamp(dx, -slot.offsetLeft, box.width - slot.offsetLeft - body.offsetWidth)}px)`;
+    const vp = viewport();
+    const footTop = vp.h - Math.max(footHeight.current, state.h);
+    const docked = barFloatState()[state.name].mode === 'docked';
+    if (overFoot(state.y, footTop)) {
+      // Over the foot: the bar docks (its space opens as it comes), in the half the pointer is over.
+      if (!docked) {
+        body.style.transform = '';
+        setBar(state.name, null, false);
+        setBarOrder(orderFor(state.name, halfAt(state.x, vp.w)));
+        return; // the layout change calls place again
+      }
+      const box = element.getBoundingClientRect();
+      const half = halfOf(state.name, barLayoutState().order);
+      const middle = box.left + box.width / 2;
+      const other = state.name === 'personal' ? 'room' : 'personal';
+      if (dockedNow(other) && ((half === 0 && state.x > middle) || (half === 1 && state.x < middle))) {
+        swapBars();
+        return;
+      }
+      if (!dockedNow(other)) {
+        // Alone on the foot: the half it is over is the half it takes next time another bar docks; the body just follows sideways.
+        const want = orderFor(state.name, halfAt(state.x, vp.w));
+        if (want !== barLayoutState().order) setBarOrder(want);
+      }
+      // The body lifts and follows sideways; its slot stays where it is, outlined, as the space it will land in.
+      const clampX = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
+      const dx = state.x - state.grab.x - (box.left + slot.offsetLeft);
+      body.style.transform = `translateX(${clampX(dx, -slot.offsetLeft, box.width - slot.offsetLeft - body.offsetWidth)}px)`;
+      return;
+    }
+    // Anywhere else: the bar is a floating window and follows the pointer.
+    body.style.transform = '';
+    setBar(state.name, followPointer({ x: state.x, y: state.y }, state.grab, state.w, vp, topLimit(), state.h), false);
   }, []);
 
   useLayoutEffect(() => {
     place();
-  }, [layout.order, place]);
+  }, [layout.order, floats.personal.mode, floats.room.mode, place]);
 
   const endCarry = useCallback((put: boolean) => {
     const state = carry.current;
@@ -129,7 +238,14 @@ export default function BarsFoot({ personal, room }: Props) {
     if (state === null) return;
     const element = foot.current;
     const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${state.name}"]`) ?? null;
-    if (put) setBarOrder(state.was);
+    if (put) {
+      setBarOrder(state.was);
+      restoreBar(state.name, state.wasFloat);
+    } else if (state.live) {
+      // Let go: docked stays docked (kept), floating keeps its place.
+      if (barFloatState()[state.name].mode === 'docked') setBar(state.name, null, true);
+      else keepFloat();
+    }
     if (state.live) {
       setBarCarrying(null);
       const body = slot?.querySelector<HTMLElement>('[data-bar-body]') ?? null;
@@ -145,28 +261,58 @@ export default function BarsFoot({ personal, room }: Props) {
   // Ends a carry that is under way from outside it: the other bar went away (the room ended), or the foot itself is leaving.
   const stopCarry = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!both) stopCarry.current?.();
-  }, [both]);
+    if (!any) stopCarry.current?.();
+  }, [any]);
   useEffect(() => () => stopCarry.current?.(), []);
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !both) return;
+    if (event.button !== 0) return;
     const target = event.target as HTMLElement;
+
+    // An edge of a floating bar: resize it.
+    const edgeHandle = target.closest<HTMLElement>('[data-bar-resize]');
+    if (edgeHandle !== null) {
+      const name = edgeHandle.getAttribute('data-bar-resize-for') as BarName;
+      const edge = edgeHandle.getAttribute('data-bar-resize') as 'left' | 'right';
+      const start = placeOf(barFloatState(), name);
+      const slotEl = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+      if (start === undefined || slotEl === null || slotEl === undefined) return;
+      event.preventDefault();
+      const from = event.clientX;
+      const height = slotEl.offsetHeight;
+      const move = (e: PointerEvent) => setBar(name, resizeEdge(start, edge, e.clientX - from, viewport(), topLimit(), height), false);
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        keepFloat();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      return;
+    }
+
     const grip = target.closest<HTMLElement>('[data-bar-grip]');
     if (grip === null || target.closest('button, a, input, select') !== null) return;
     const name = grip.getAttribute('data-bar-grip') as BarName;
     const element = foot.current;
     const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
     if (element === undefined || element === null || slot === null || slot === undefined) return;
-    const box = element.getBoundingClientRect();
+    const slotBox = slot.getBoundingClientRect();
+    measure();
+    const was = barFloatState()[name];
     carry.current = {
       name,
       start: { x: event.clientX, y: event.clientY },
-      grab: event.clientX - (box.left + slot.offsetLeft),
+      grab: { x: event.clientX - slotBox.left, y: event.clientY - slotBox.top },
       was: barLayoutState().order,
+      wasFloat: { mode: was.mode, places: { ...was.places } },
       live: false,
       x: event.clientX,
       y: event.clientY,
+      h: slot.querySelector<HTMLElement>('[data-bar-body]')?.offsetHeight || footHeight.current,
+      w: was.mode === 'floating' ? slotBox.width : widthFor(name),
     };
     const move = (e: PointerEvent) => {
       const state = carry.current;
@@ -203,18 +349,88 @@ export default function BarsFoot({ personal, room }: Props) {
     window.addEventListener('keydown', key, true);
   };
 
+  // The keys on the bars: FLOAT / DOCK, arrows on a floating name strip, arrows on an edge.
+  useEffect(() => {
+    footApi = {
+      toggle(name) {
+        const element = foot.current;
+        const slot = element?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+        if (barFloatState()[name].mode === 'floating') {
+          setBar(name, null, true);
+          return;
+        }
+        if (slot === null || slot === undefined) return;
+        measure();
+        const box = slot.getBoundingClientRect();
+        const body = slot.querySelector<HTMLElement>('[data-bar-body]');
+        const height = body?.offsetHeight || footHeight.current;
+        const remembered = placeOf(barFloatState(), name);
+        const place = remembered !== undefined ? fitPlace(remembered, viewport(), topLimit(), height) : fitPlace({ x: box.left, y: window.innerHeight - height - 24 - height, w: Math.min(FLOAT_DEFAULT_W, Math.max(box.width, 360)) }, viewport(), topLimit(), height);
+        setBar(name, place, true);
+      },
+      nudge(name, dx, dy) {
+        const place = placeOf(barFloatState(), name);
+        const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+        if (barFloatState()[name].mode !== 'floating' || place === undefined || slot === null || slot === undefined) return;
+        setBar(name, fitPlace({ ...place, x: place.x + dx, y: place.y + dy }, viewport(), topLimit(), slot.offsetHeight), true);
+      },
+    };
+    return () => {
+      footApi = null;
+    };
+  }, [measure]);
+
+  // The window changes size: a floating bar is kept on screen, and under the top.
+  useEffect(() => {
+    const keep = () => {
+      for (const name of ['personal', 'room'] as const) {
+        const state = barFloatState()[name];
+        const place = placeOf(barFloatState(), name);
+        const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+        if (state.mode !== 'floating' || place === undefined || slot === null || slot === undefined) continue;
+        const fitted = fitPlace(place, viewport(), topLimit(), slot.offsetHeight);
+        if (fitted.x !== place.x || fitted.y !== place.y || fitted.w !== place.w) setBar(name, fitted, true);
+      }
+    };
+    keep();
+    window.addEventListener('resize', keep);
+    return () => window.removeEventListener('resize', keep);
+  }, [any]);
+
+  // A resize handle's arrow keys: one step per press.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const handle = (event.target as HTMLElement).closest<HTMLElement>('[data-bar-resize]');
+    if (handle === null) return;
+    const name = handle.getAttribute('data-bar-resize-for') as BarName;
+    const edge = handle.getAttribute('data-bar-resize') as 'left' | 'right';
+    const step = event.key === 'ArrowLeft' ? -NUDGE : event.key === 'ArrowRight' ? NUDGE : 0;
+    const place = placeOf(barFloatState(), name);
+    const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
+    if (step === 0 || place === undefined || slot === null || slot === undefined) return;
+    event.preventDefault();
+    setBar(name, resizeEdge(place, edge, step, viewport(), topLimit(), slot.offsetHeight), true);
+  };
+
   if (!any) return null;
 
-  const slotStyle = (name: BarName): React.CSSProperties => ({ order: halfOf(name, layout.order) });
+  const slotStyle = (name: BarName): React.CSSProperties => {
+    const base: React.CSSProperties = { order: halfOf(name, layout.order) };
+    if (!isFloating(name)) return base;
+    // Floating: the same element, out of the grid, at its own place and width.
+    const place = placeOf(floats, name);
+    return place === undefined ? { ...base, position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W } : { ...base, position: 'fixed', left: place.x, top: place.y, width: place.w };
+  };
 
   return (
     <div
       ref={foot}
       onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
       style={{ gridTemplateColumns: columns }}
       data-bars-foot
-      data-bars={both ? 'both' : personal !== null ? 'personal' : 'room'}
+      data-bars={dockedBoth ? 'both' : isDocked('personal') ? 'personal' : isDocked('room') ? 'room' : 'none'}
+      data-bars-in-use={both ? 'both' : personal !== null ? 'personal' : 'room'}
       data-bars-order={layout.order}
       data-bars-carrying={layout.carrying ?? undefined}
     >
@@ -229,8 +445,25 @@ export default function BarsFoot({ personal, room }: Props) {
             data-bar-slot={name}
             data-bar-half={half}
             data-bar-carried={layout.carrying === name ? 'true' : undefined}
+            data-bar-floating={isFloating(name) ? 'true' : undefined}
           >
             {body === null ? null : <SlotBody half={half}>{body}</SlotBody>}
+            {isFloating(name) ? (
+              <>
+                {(['left', 'right'] as const).map((edge) => (
+                  <span
+                    key={edge}
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`Resize the ${name === 'personal' ? 'personal' : 'room'} bar by its ${edge} edge`}
+                    tabIndex={0}
+                    data-bar-resize={edge}
+                    data-bar-resize-for={name}
+                    className={`bars-resize bars-resize-${edge}`}
+                  />
+                ))}
+              </>
+            ) : null}
           </div>
         );
       })}
