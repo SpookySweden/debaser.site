@@ -28,6 +28,8 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = opt('--base', 'http://localhost:3362');
 const THEMES = opt('--themes', 'default').split(',');
+/** `--only-scroll`: step 9 alone (the plant runner slows the browsing read, which would disturb the other steps' timings). */
+const ONLY9 = args.includes('--only-scroll');
 const SHOTS = args.includes('--shots') ? join('Temp', 'l2', 'shots') : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -118,7 +120,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     console.log(`${theme}:`);
 
     // 1. signed out
-    {
+    if (!ONLY9) {
       const session = await open({ size: [1440, 1000], reducedMotion: true });
       const { page } = session;
       await routeOutside(page, true);
@@ -197,7 +199,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     }
 
     // 2 and 3. signed in, switch on and off
-    for (const on of [true, false]) {
+    for (const on of ONLY9 ? [] : [true, false]) {
       const session = await signedInSession(theme, on);
       const { page } = session;
       console.log(`  signed in, switch ${on ? 'ON' : 'OFF'}:`);
@@ -330,7 +332,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     }
 
     // 4. nothing is turned on
-    {
+    if (!ONLY9) {
       const session = await open({ size: [1440, 1000], reducedMotion: true });
       const { page } = session;
       await routeOutside(page, false);
@@ -360,7 +362,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     }
 
     // 5. phone width, in the theme: the page's own pane, signed out and signed in with the browsing list open
-    {
+    if (!ONLY9) {
       const session = await open({ size: [390, 844], reducedMotion: true });
       const { page } = session;
       await routeOutside(page, false);
@@ -396,7 +398,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     }
 
     // 6. R1206-15: the MEDIA window's search box at 390 keeps a usable width (it wraps to its own line, never squeezed)
-    {
+    if (!ONLY9) {
       const session = await open({ size: [390, 844], reducedMotion: true });
       const { page } = session;
       await routeOutside(page, false);
@@ -425,7 +427,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
   {
     const theme = THEMES[0];
     // 7. nothing above the pressed key moves, for a reader with RECENT searches
-    for (const [width, height] of [[1440, 1000], [1280, 800]]) {
+    for (const [width, height] of ONLY9 ? [] : [[1440, 1000], [1280, 800]]) {
       console.log(`recent, ${width}:`);
       const session = await open({ size: [width, height], reducedMotion: true });
       const { page } = session;
@@ -471,7 +473,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
     }
 
     // 8. KEPT IN BROWSER: seeded pages in the mock store
-    {
+    if (!ONLY9) {
       console.log('kept pages:');
       const session = await signedInSession(theme, true);
       const { page } = session;
