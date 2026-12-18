@@ -138,7 +138,7 @@ export default function BarsFoot({ personal, room }: Props) {
   const dockedBoth = isDocked('personal') && isDocked('room');
   /** The floating bar last touched stands on top, its whole key row in view; and the bar whose name strip or edge has the keyboard, for the words on screen. */
   const [touched, setTouched] = useState<BarName | null>(null);
-  const [hint, setHint] = useState<{ name: BarName; words: string } | null>(null);
+  const [hint, setHint] = useState<{ name: BarName; edge: boolean } | null>(null);
   // What is in use, as the carry's handlers (made once) need to read it.
   const inUse = useRef({ personal: false, room: false });
   useLayoutEffect(() => {
@@ -494,8 +494,8 @@ export default function BarsFoot({ personal, room }: Props) {
         const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
         if (slotName !== 'personal' && slotName !== 'room') return;
         setTouched(slotName);
-        if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, words: KEY_HINT.edge });
-        else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, words: isFloating(slotName) ? KEY_HINT.floating : KEY_HINT.docked });
+        if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, edge: true });
+        else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, edge: false });
       }}
       onBlur={() => setHint(null)}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
@@ -526,7 +526,7 @@ export default function BarsFoot({ personal, room }: Props) {
                 {body}
                 {hint?.name === name ? (
                   <span role="note" data-bar-key-hint className="bars-key-hint">
-                    {hint.words}
+                    {hint.edge ? KEY_HINT.edge : isFloating(name) ? KEY_HINT.floating : KEY_HINT.docked}
                   </span>
                 ) : null}
                 {isFloating(name)
