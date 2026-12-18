@@ -13,7 +13,11 @@ status), `reuse-first` (finding what already exists before building).
   It does not build. It keeps one notes file (below) and `docs/STATE.md`'s "Sessions now" line current.
 - **Builders** each do one task from a brief, in their own git worktree, editing only the files their brief gives them,
   and report back. A builder that needs another session's file asks that session (or the coordinator), never edits it.
-- **Agents** (`.claude/agents/`) do contained jobs inside a session; at most 10 a session.
+- **Agents** (`.claude/agents/`) do contained jobs inside a session; at most 10 a session (`.claude/hooks/agent-limit.cjs`
+  refuses the 11th). Which for what (moved from `.claude/rules/core.md`, "Delegating to agents", 2026-12-18):
+  `code-reviewer` after larger work (the diff against the plan, fresh context); `test-runner` when a long log fails;
+  `mechanic` (Haiku) for spelled-out bulk edits, then look them over; `ui-ux-auditor`, `seo-metadata-analyzer`,
+  `api-performance-monitor`, `systems-researcher`: read-only reports.
 
 ## Notes: one folder, one shape
 - **One folder since 2026-11-30: `I:\DEBASER\sessions`** on SERVER, outside the repo, the same path for every session
@@ -29,8 +33,8 @@ status), `reuse-first` (finding what already exists before building).
   status and hand-over, one file per task, kept current as items land), `<task>-report.md` (a long finding), and the
   coordinator's own `coordinator-notes.md`. Drafts of SQL: `<task>-<what>-draft.sql`.
 - Every brief and hand-over starts with one line: `STATE: working | waiting on Luke | waiting on <session> | done`.
-- The hand-over shape is in the `handoff` skill. `docs/STATE.md` holds what is true for the whole site; the hand-over
-  holds one task's progress. git log is the truth for what landed.
+- The hand-over shape is in the `handoff` skill (it replaced HANDOFF.md, 2026-11-27). `docs/STATE.md` holds what is true
+  for the whole site; the hand-over holds one task's progress. git log is the truth for what landed.
 
 ## The coordinator
 - **Keeps:** the board ("Batches" below) for every request, and `I:\DEBASER\sessions\coordinator-notes.md` for the rest: who is running (name, id, lane, worktree), what each waits on,
@@ -179,6 +183,12 @@ A session's `free-models` server is started once, from the main checkout, and ke
 to `scripts/free-models/` reaches a session only when it reconnects that server or restarts (R1130-32, 2026-12-01: six
 servers kept the old code; nobody restarts another session's). Meanwhile `npm run ask -- explain` from the worktree runs
 the new code.
+**Which tool for which job** (moved from `.claude/rules/core.md`, "Use everything", 2026-12-18; the rule stays there):
+reading first, `fm_find` and `fm_map` (the code map: free, instant) before searching or opening files; `fm_explain` for a
+long file or a failed log; `fm_summarise` for long text. Without those tools, or for a failed log: `npm run ask`,
+`code-map.mjs`, `fm:drafts -- why` (`docs/commands.md`). Drafts of docs, tests, repetitive edits and simple fixes:
+`npm run fm:drafts` (`docs/commands.md`); free models never commit. What they did and saved, for a hand-over:
+`npm run ask -- ledger`.
 
 ## Questions and approvals
 - Luke chose (2026-11-27): "Everything via coordinator". A builder never asks Luke itself. It sends the coordinator its
@@ -207,6 +217,9 @@ the new code.
   was proved, and what wasn't. Never "should work".
 
 ## The heavy-step turn (ONE AT A TIME ON SERVER, 2026-11-27)
+**In one line** (moved from `.claude/rules/core.md`, "How to work", 2026-12-18; the rule to use the turn stays there):
+SERVER runs two at once while it has 6 GB of memory free, else one, plus light steps beside them; the PC takes its full
+slots (2026-12-04, Luke: "we can significantly ramp up usage now on the pc and server").
 **The card (2026-12-06, from the queue audit `I:\DEBASER\sessions\scouts\efficiency-2026-12-05.md`; the history below
 explains each line).** On 2026-12-05, 71% of job time was waiting, and most of it came from how steps were asked:
 1. A red-first proof is ONE call: one script runs red, green and every planted bug (one 20-second check was queued 27
@@ -643,3 +656,27 @@ the first try.
   20 minutes. `node I:\DEBASER\sessions\tools\ledger-sum.cjs --long <heavy-step.ledger.jsonl>` lists the holds over 10
   minutes per day and lane. A timing step that must not be measured on SERVER adds `--worker-only` (since lane commit
   935d7ed): it waits for a worker outside SERVER's queue, and is refused (exit 2) when the lane cannot move it.
+
+## Two accounts, one repo (the Parallel Worktree Lanes, moved here whole from `CLAUDE.md` on 2026-12-18; `CLAUDE.md` keeps a short summary)
+- **Where sessions run:** both accounts' sessions run on SERVER, the one machine with the code, `.env.local`/`.env.test`,
+  the database and the heavy-step turn ("Which machine does what" above). Laptop, phone and the gaming PC are only windows
+  onto SERVER (Remote Control or Tailscale); no session builds on them. The gaming PC is the heavy lane: heavy-step sends
+  `verify`, `verify:clean`, `checks`, shots and GPU/Ollama work there first, SERVER as fallback. Never start a lane's
+  session or build by hand on the PC.
+- **Primary account:** works in `G:\debaser.site` (`main`, or its own task branches/worktrees under `.claude/worktrees/`).
+- **Secondary account:** works only in `G:\debaser-lane2` on `lane2-work`, never in `G:\debaser.site`. These paths are
+  SERVER's (`G:` = `C:\DRIVES\G`); the same folders reached from another machine are the same files, never a second
+  clone.
+- **Branch locks:** git refuses one branch checked out in two worktrees, so a lane never checks out another lane's
+  branch. Run git only inside your own folder. Use `git worktree list` to see who holds what before starting.
+- **Setup of a lane (once):** `.env.local` and `.env.test` are copied from `G:\debaser.site` if missing (never printed or
+  committed); `npm ci` if `node_modules` is missing.
+- **No overlapping edits:** each lane names the files or area it owns before starting; if both need the same file, one
+  finishes and merges first. Heavy steps from both lanes queue through heavy-step, so never run `npm run verify`,
+  `checks` or a dev server around it.
+- **Sync:** `git fetch origin`, then `git rebase origin/main` in your own lane. Commits reach `main` only by one lane at a
+  time, then `npm run deploy-status`. Uncommitted work is not deployed.
+- **Token routing:** the Pro account orchestrates on Sonnet; bulk reading and drafts go to the PC's Ollama or OpenRouter,
+  heavy overflow to the business API key, via `scripts/claude-route/` (`claude-pro`, `claude-local`, `claude-or`,
+  `claude-api`). Rules: `.claude/rules/core.md`, "Token routing"; the launchers in full, the Lane 2 how-to and SERVER's
+  local-state map: `.claude/lane2-playbook.md`.
