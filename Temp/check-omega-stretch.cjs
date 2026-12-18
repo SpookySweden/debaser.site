@@ -16,8 +16,11 @@
 //   8. THE KEYS MEASURE THE GALAXY: in a sun's visit pulled right back, NEAREST and NEXT pick the same suns with the gear on as off.
 //   9. THE HANDED DOTS GO WITH THEIR SUNS (C6): arrived at a sun, a dot round it draws on the same cell with the gear on as off,
 //      and a dot round another sun (some of its reach out) draws on that sun's own cell, within a cell and a half.
+//  10. THE GALAXY CAMERA PAIR (for CYCLICAL and the camera's other callers): in a sun's visit galaxyCameraOf is the camera the
+//      galaxy is drawn from, as far from the sun as with the gear off; setGalaxyCamera of it puts the camera back where it was
+//      (to 1e-9); moved by one galaxy unit it moves G units in the system's ruler; with the gear off both are the camera as it is.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), dots (every handed dot a point of the galaxy, none with its sun: 9), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -42,6 +45,7 @@ if (PLANT) {
   else if (PLANT === 'heart') swap('  syncRuler(state, undefined, -1);\n  const visit = state.visit as Visit;', '  const visit = state.visit as Visit;');
   else if (PLANT === 'keys') swap('  if (state.ruler.of >= 0) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;', '  if (false) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;');
   else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
+  else if (PLANT === 'pair') swap('  c.x = f.x + (x - f.x) * ruler.g;', '  c.x = x;');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -243,6 +247,28 @@ for (const kind of ['sun', 'out']) {
     worst = Math.max(worst, cell === null ? Infinity : Math.hypot(cell[0] - fx, cell[1] - fy));
   }
   ok(homeMoved < 0.01 && worst < 1.5, `9. THE HANDED DOTS: round the visited sun ${homeMoved.toFixed(3)} cells from the gear-off cell; round ${tried} other suns at most ${worst.toFixed(2)} cells from their sun`);
+}
+// 10. The galaxy camera pair.
+{
+  const on = visit(true, true, 'out'), offGear = visit(false, true, 'out');
+  const g = ST.galaxyCameraOf(on.state);
+  const fromSun = (cam, state, k) => {
+    const s = state.systems[k];
+    return Math.hypot(cam.x - (s.x + state.sb.off[k * 3]), cam.y - (s.y + state.sb.off[k * 3 + 1]), cam.z - (s.z + state.sb.off[k * 3 + 2]));
+  };
+  const farOn = fromSun(g, on.state, on.k), farOff = fromSun(offGear.state.camera, offGear.state, offGear.k);
+  const was = { ...on.state.camera };
+  ST.setGalaxyCamera(on.state, g);
+  const back = Math.max(Math.abs(on.state.camera.x - was.x), Math.abs(on.state.camera.y - was.y), Math.abs(on.state.camera.z - was.z));
+  ST.setGalaxyCamera(on.state, { ...g, x: g.x + 1 });
+  const step = on.state.camera.x - was.x;
+  ST.setGalaxyCamera(on.state, g);
+  const o = offGear.state.camera, og = ST.galaxyCameraOf(offGear.state);
+  const same = og !== o && og.x === o.x && og.y === o.y && og.z === o.z && og.fx === o.fx;
+  ST.setGalaxyCamera(offGear.state, { x: o.x + 1, y: o.y, z: o.z });
+  const offStep = offGear.state.camera.x - og.x;
+  ok(on.state.ruler.of === on.k && Math.abs(farOn / farOff - 1) < 0.02 && back < 1e-9 && Math.abs(step - G) < 1e-6 && same && Math.abs(offStep - 1) < 1e-12,
+    `10. THE PAIR: the galaxy camera ${farOn.toFixed(1)} from the sun (gear off ${farOff.toFixed(1)}), back to ${back.toExponential(1)}, one galaxy unit is ${step.toFixed(3)} in the ruler; gear off a copy (${same}), one unit ${offStep.toFixed(3)}`);
 }
 SR.gearStars(false);
 

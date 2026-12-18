@@ -1187,6 +1187,29 @@ function galaxyCamera(state: StarState): Camera {
   return GALAXY_CAMERA;
 }
 
+/**
+ * G1: the camera in the galaxy's own numbers, whichever ruler it works in: a copy (into `out`, else a new one), for code
+ * that measures it against the galaxy's places (suns, holes, the cosmos). The gear off or no system's ruler: the camera as it is.
+ */
+export function galaxyCameraOf(state: StarState, out?: Camera): Camera {
+  return Object.assign(out ?? ({} as Camera), galaxyCamera(state));
+}
+/**
+ * G1: put the camera at a place given in the galaxy's own numbers (with any turn or lens given beside it, as they are):
+ * into the followed system's ruler when it works in one. The gear off or no system's ruler: set as given.
+ */
+export function setGalaxyCamera(state: StarState, pose: Pick<Camera, 'x' | 'y' | 'z'> & Partial<Camera>): void {
+  const c = state.camera;
+  const [x, y, z] = [pose.x, pose.y, pose.z];
+  Object.assign(c, pose);
+  const ruler = state.ruler;
+  if (ruler.of < 0 || ruler.g === 1) return;
+  const f = rulerAt(state, ruler.of);
+  c.x = f.x + (x - f.x) * ruler.g;
+  c.y = f.y + (y - f.y) * ruler.g;
+  c.z = f.z + (z - f.z) * ruler.g;
+}
+
 /** How many of its radii the camera is from the planet followed (Infinity: none followed). */
 const followedAt: Vec = { x: 0, y: 0, z: 0 };
 function followedRadii(state: StarState, size: number, camera: Camera = state.camera): number {
