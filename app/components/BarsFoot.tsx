@@ -18,7 +18,6 @@ import {
   subscribeToBarFloat,
   type BarFloat,
   type BarKey,
-  type FloatPlace,
 } from '../lib/ui/bar-float';
 import { layoutTop } from '../lib/ui/window-layout';
 import {
@@ -95,7 +94,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const dockedBoth = isDocked('personal') && isDocked('room');
   // What is in use, as the carry's handlers (made once) need to read it.
   const inUse = useRef({ personal: false, room: false });
-  inUse.current = { personal: personal !== null, room: room !== null };
+  useLayoutEffect(() => {
+    inUse.current = { personal: personal !== null, room: room !== null };
+  });
   const dockedNow = (name: BarName) => inUse.current[name] && barFloatState()[name].mode === 'docked';
 
   useEffect(() => {
