@@ -1,7 +1,8 @@
 /**
  * ROUND EIGHT (TERRAIN-LOOK; Luke, 2026-12-13, to "Planet ground, round 8 ... each frame costs nearly twice as much. Go
- * ahead?": "yes, once its fast, we need thinkers on this one because optimisation is a complicated art"), behind a switch,
- * OFF until its frame is within 20% of today's (I:\DEBASER\sessions\thinkers\OPTIMISE\DESIGN.md, step 0).
+ * ahead?": "yes, once its fast, we need thinkers on this one because optimisation is a complicated art"), behind a switch.
+ * ON since 2026-12-18 (Luke's D10: keep the close-up detail at about 3 ms more a frame, after the bake went to helper threads: terrain/bake-thread.ts;
+ * I:\DEBASER\sessions\thinkers\OPTIMISE\DESIGN.md, step 0). Off, the world is made on today's noise ground.
  *
  * This file holds the switch and the FINISH over the noise ground (planet.ts's `sample`): steep or high ground cut in flat
  * planes, finer planes inside them as the ground comes closer, and brushes (crags, mesas, canyons, craters) by the world's
@@ -11,10 +12,16 @@
 import { snoise } from './noise';
 import type { World } from './planet';
 
-export const R8 = { on: false };
+/**
+ * `on`: round eight's ground. Shipped OFF (coordinator-1218, 2026-12-18): the one-line flip to true waits for Luke's answer (D17). `rescale`: its round-four scales (the next function): true ships; false keeps today's hills and ranges under the
+ * planes and brushes, which keeps today's rivers and coasts (98% of the river cells on a temperate, an ice and a desert world; Temp/zz-keep.txt) and
+ * drops the bigger look Luke asked for in round four. A world keeps what both were when it was made.
+ */
+export const R8 = { on: false, rescale: true };
 
 /** Round eight's scales over the plates' world (set after its sea level is found, as the judged sheet had them). */
 export function scaleEight(w: World): void {
+  if (!R8.rescale) return;
   w.rangeWidth *= 1;
   w.rangeAmp *= 0.65;
   w.ridgeFreq *= 1.4;
