@@ -192,6 +192,9 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     }
     return v;
   };
+  // The galaxy too: the stream shows first at the galaxy's end (it grows in from there), so a galaxy on screen with its hole far off still streams.
+  const showsGalaxy = (i: number): boolean =>
+    frame.copiesOf(rails.matterX[i] * s - ox, ws, w, SEE, free).some((c) => near(c, w)) && frame.copiesOf(rails.matterY[i] * s - oy, hs, h, SEE, free).some((c) => near(c, h));
   let list: Candidate[] | null = null;
   for (let i = 0; i < n; i += 1) {
     const left = swallow[i] - t;
@@ -199,7 +202,7 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     const k = cycle.owner[i];
     if (!(rails.holeMass[k] > 0)) continue;
     if (skip !== undefined && skip(i)) continue;
-    if (!showsHole(k)) continue;
+    if (!showsHole(k) && !showsGalaxy(i)) continue;
     (list ??= []).push({ i, k, left });
   }
   if (list === null) return 0;

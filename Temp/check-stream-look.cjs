@@ -233,6 +233,32 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     must(near > 20, `7b: ${due.length} streams due in the universe, ${pick[1]} at the hole in view (none among the soonest ${SL.MOST}), and ${near} grains round it`);
     facts.push(`7b: ${due.length} galaxies due in the universe; the view of a hole with ${pick[1]} of them, none among the soonest ${SL.MOST}, still draws its stream (${near} grains within 60 cells)`);
   }
+  // 7c: a galaxy on screen whose hole is far off the screen still streams (the stream grows in from the galaxy's end): the cull is the hole OR the galaxy
+  {
+    const cycle = R.makeCycle(0, 211, { detail: 'low' });
+    const state = R.stateAt(cycle, 0.7);
+    const s = 1000;
+    let best = -1;
+    let far = 0;
+    for (let i = 0; i < cycle.matter.n; i += 1) {
+      const left = cycle.swallow[i] - state.t;
+      const k = cycle.owner[i];
+      if (!(left > 0 && left < SL.LEAD * (SL.STAGE_S.stream / SL.STAGE_S.lead)) || !(state.holeMass[k] > 0)) continue;
+      const d = Math.hypot(state.matterX[i] - state.holeX[k], state.matterY[i] - state.holeY[k]) * s;
+      if (d > far) { far = d; best = i; }
+    }
+    must(best >= 0 && far > SCREEN.w + 200, `7c: needs a due galaxy far from its hole (${far.toFixed(0)} cells)`);
+    const i = best;
+    const cx = SCREEN.w / 2;
+    const cy = SCREEN.h / 2;
+    const frame = { cycle, rails: state, s, ox: state.matterX[i] * s - cx, oy: state.matterY[i] * s - cy, ws: 1e9, hs: 1e9, free: false, discOf, copiesOf };
+    const px = new Uint32Array(SCREEN.w * SCREEN.h);
+    SL.drawStreams(px, SCREEN.w, SCREEN.h, frame, () => rgb(120, 160, 255), WHITE);
+    let near = 0;
+    for (let q = 0; q < px.length; q += 1) if (px[q] !== 0 && Math.hypot((q % SCREEN.w) - cx, Math.floor(q / SCREEN.w) - cy) < 40) near += 1;
+    must(near > 5, `7c: the galaxy is in view, its hole ${far.toFixed(0)} cells off, and ${near} grains round the galaxy`);
+    facts.push(`7c: a due galaxy in view with its hole ${far.toFixed(0)} cells away still streams (${near} grains within 40 cells of it)`);
+  }
   facts.push(`7: three real cycles: grains drawn for the galaxies in their last three minutes (${streamed} in all, at most ${most} a frame); none at dawn - 0.01 or past POINT B, none for a skipped dot`);
 }
 

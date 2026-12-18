@@ -7,7 +7,8 @@ const plants = [
   ['a stream at the take itself', (t) => t.replace('if (!(left > 0) || left > LEAD) return null;', 'if (left > LEAD) return null;')],
   ['a grain on the disc (the ring end moved inside it and the guard gone)', (t) => t.replace('if ((x - hx) * (x - hx) + (y - hy) * (y - hy) <= (r + 1) * (r + 1)) continue;', '').replace('export const END_AT = 3;', 'export const END_AT = -4;')],
   // (POINT B and dawn: every swallow is over by 0.845, so the guard there is a second lock on data that already says none; no plant can show it.)
-  ['the cap picks from the whole universe (a hole off screen counts)', (t) => t.replace('if (!showsHole(k)) continue;', '')],
+  ['the cap picks from the whole universe (a hole off screen counts)', (t) => t.replace('if (!showsHole(k) && !showsGalaxy(i)) continue;', '')],
+  ['the cull looks at the hole only (a galaxy in view with its hole off screen draws nothing)', (t) => t.replace('if (!showsHole(k) && !showsGalaxy(i)) continue;', 'if (!showsHole(k)) continue;')],
   ['skip ignored (HOME torn)', (t) => t.replace('if (skip !== undefined && skip(i)) continue;', '')],
   ['a solid line (every slot kept)', (t) => t.replace('if (luck(id * 7 + 1, j) >= keep) continue;', '')],
   ['a pair is one colour', (t) => t.replace('strand = luck(id * 7 + 4, j) < 0.5 ? 0 : 1;', 'strand = 0;')],
