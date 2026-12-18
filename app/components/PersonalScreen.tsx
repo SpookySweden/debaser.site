@@ -31,12 +31,13 @@ export default function PersonalScreen() {
   if (!state.open) return null;
   return (
     <DockWindow title="PERSONAL SCREEN" onClose={closePersonalScreen} id="personal-screen" defaultSize={WINDOW.size} minSize={WINDOW.min} status="YOUR OWN VIDEO">
-      <Screen />
+      <PersonalScreenInside />
     </DockWindow>
   );
 }
 
-function Screen() {
+/** The window's inside, on its own for a render check (server rendering always sees the window shut). */
+export function PersonalScreenInside() {
   const entry = useSyncExternalStore(subscribeToFloating, () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null), () => null);
   const clock = useSyncExternalStore(subscribeToFloatingClock, floatingClock, noClock);
   const [said, setSaid] = useState<string | null>(null);
