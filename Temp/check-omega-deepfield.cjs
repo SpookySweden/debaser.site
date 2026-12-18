@@ -42,6 +42,8 @@ const S = load(SIM);
 const E = load(path.join(BD, 'engine.ts'));
 const C = load(path.join(CY, 'cycle.ts'));
 const L = load(path.join(CY, 'lift.ts'));
+// GL6b: the picture spreads by k (cosmology.ts), so a check placing the galaxies itself places them as the engine does.
+const Y = load(path.join(CY, 'cosmology.ts'));
 
 let fail = 0;
 const must = (ok, what) => {
@@ -310,7 +312,7 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
       draw();
       // Every galaxy standing now, where it is and how big it is drawn: a cell on one may name it, no other cell may name any.
       const cam = state.root.cam;
-      L.placeDots(standing, cycle, rails, { w, h, x: cam.x, y: cam.y, height: L.heightOf(cam.z, cam.lift ?? 0), seen: cam.z }, 1200);
+      L.placeDots(standing, cycle, rails, { w, h, x: cam.x, y: cam.y, height: L.heightOf(cam.z, cam.lift ?? 0), seen: cam.z, k: Y.spreadAt(rails.f) }, 1200);
       const stood = [];
       for (let n = 0; n < standing.n; n += 1) {
         const half = S.smudgeRadius(standing.zoom[n], traits[standing.dot[n]]) * (1 + S.SMUDGE.longer);
@@ -354,6 +356,34 @@ const places = [[0.21, 0.13], [0.5, 0.25], [0.77, 0.41], [0.02, 0.47]];
     compared += 1;
   }
   must(cellsLit > 500 && unlike === 0, `4. the listed dots draw the same companions as every dot placed (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
+  // GL6c: and as the picture spreads (`k`, GL6b): a pan at k 3, then the spread stepping back to 1, as a scrub back in time does.
+  [compared, cellsLit, unlike] = [0, 0, 0];
+  // And the list itself: the galaxies listed are every one a whole placing finds at the same margin and zoom, frame by frame.
+  const direct = L.newLifted();
+  let [listedAll, listMissed] = [0, 0];
+  // (At claim 4's zoom 40, so the height never moves, over the crowd claim 4 jumps to: a slow drag at k 3, then k back to 1 with
+  // the camera still.)
+  [x, y] = [rails.matterX[stoodAt[3]], rails.matterY[stoodAt[3]]];
+  for (let n = 0; n < 240; n += 1) {
+    const z = 40;
+    const k = n < 90 ? 3 : Math.max(1, 3 - (n - 90) / 45);
+    x += n < 90 ? 0.3 / z : 0;
+    const view = { w, h, x, y, height: L.heightOf(z, 0), seen: z, k };
+    D.placeStand(listed, cycle, rails, view);
+    L.placeDots(full, cycle, rails, view, D.COMPANIONS.margin);
+    L.placeDots(direct, cycle, rails, view, D.COMPANIONS.margin, D.COMPANIONS.from);
+    const have = new Set(Array.from(listed.dot.subarray(0, listed.n)));
+    for (let i = 0; i < direct.n; i += 1) if (!have.has(direct.dot[i])) listMissed += 1;
+    listedAll += direct.n;
+    const [a, b] = [lit(listed), lit(full)];
+    for (let i = 0; i < a.length; i += 1) {
+      if (b[i] !== 0) cellsLit += 1;
+      if (a[i] !== b[i]) unlike += 1;
+    }
+    compared += 1;
+  }
+  must(cellsLit > 500 && unlike === 0, `4. with the spread too: a pan at k 3, then k back to 1 (${compared} pictures, ${cellsLit} cells, ${unlike} unlike)`);
+  must(listedAll > 1000 && listMissed === 0, `4. and with the spread no galaxy that stands is left off the list (${listedAll} stood, ${listMissed} missed)`);
   must(tally.field > 100 && tally.companions > 5, `8. the hooked-up engine draws both (${tally.field} field cells and ${tally.companions} companion cells tried, clear of every galaxy)`);
   must(picked.field === 0 && picked.companions === 0, `8. none of them picks anything (${picked.field} field, ${picked.companions} companion cells named a galaxy)`);
   console.log(`  tried ${tally.field} field and ${tally.companions} companion cells; ${picked.field + picked.companions} picked`);

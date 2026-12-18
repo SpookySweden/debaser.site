@@ -620,8 +620,9 @@ function straight(sim, v = low) {
   const realPerf = S.CYCLICAL_CLOCK.perf;
   // The made-up clock runs on across runs, as the page's does; a run may be a sky started again (a new grid).
   let p = 0;
-  // (DETAIL comes as HIGH since ONE LOOK, 2026-12-12; AUTO's ladder is what this section tests, so it is asked for.)
-  const AUTO_VALUES = { ...values, detail: 'auto' };
+  // D5 (Luke, 2026-12-18): DETAIL comes AUTO again, so the ladder below runs on the default itself, as a fresh visitor's sky does.
+  assert.equal(values.detail, 'auto', 'DETAIL comes AUTO (D5): the default steps down on a slow machine');
+  const AUTO_VALUES = values;
   S.CYCLICAL_CLOCK.perf = () => p;
   const real = base + 0.4 * LENGTH;
   const run = (cost, seconds, v = AUTO_VALUES, s = sky(real, v)) => {
