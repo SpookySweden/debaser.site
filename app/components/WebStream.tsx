@@ -453,8 +453,14 @@ export default function WebStream() {
       };
       window.requestAnimationFrame(put);
       restorePlace.current = () => {
-        tries = 0;
-        window.requestAnimationFrame(put);
+        // The box that scrolls is found again: while the list was held the page was one short line and had none (the first `box` is the document).
+        let again = 0;
+        const putAgain = () => {
+          scrollBox(root.current).scrollTop = restored.scroll;
+          again += 1;
+          if (again < 10) window.requestAnimationFrame(putAgain);
+        };
+        window.requestAnimationFrame(putAgain);
       };
       // RELATED and DID YOU MEAN had not answered when the page went: asked for again (only they; askRelated skips a non-search).
       if (restored.state.related === null) askRelated(generation.current, restored.state.shown, isCurrent);
