@@ -164,6 +164,26 @@ export async function readPlays(limit: number, before?: string): Promise<Play[]>
   return playsRepository(await signedInForHistory()).list(limit, before);
 }
 
+/** The newest `limit` lines read page by page, so a server that answers at most a thousand rows still gives them all. */
+export async function readPlaysPaged(limit: number): Promise<Play[]> {
+  const PAGE = 500;
+  const all: Play[] = [];
+  const seen = new Set<string>();
+  let before: string | undefined;
+  while (all.length < limit) {
+    const asked = Math.min(PAGE, limit - all.length);
+    const page = await readPlays(asked, before);
+    if (page.length === 0) break;
+    for (const play of page) if (!seen.has(play.id)) {
+      seen.add(play.id);
+      all.push(play);
+    }
+    before = page[page.length - 1].playedAt;
+    if (page.length < asked) break;
+  }
+  return all;
+}
+
 export async function removePlay(id: string): Promise<boolean> {
   const done = await playsRepository(await signedInForHistory()).remove(id);
   changed();

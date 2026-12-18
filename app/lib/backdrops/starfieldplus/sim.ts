@@ -572,6 +572,8 @@ function fly(state: StarState, values: Values, env: EngineEnv, dt: number): void
   if (!state.rushing) {
     // Picked up from wherever the drift left the camera, at the drift's own speed.
     state.rushing = true;
+    // (G1: into the galaxy's ruler before the first step of it, if a system was attended.)
+    syncRuler(state);
     state.velocity = (num(values, 'drift') / 100) * 30;
     state.flyBy = -1;
     state.flyRest = FLY_REST;
@@ -1136,8 +1138,9 @@ function rulerWanted(state: StarState): number {
   const visit = state.visit;
   if (starsOf(state) === 1) return -1;
   if (visit === null) {
+    // (RUSH flies, and leans to its fly-bys, in the galaxy's numbers: an attended system waits until it is over.)
     const k = state.ruler.attend;
-    return k >= 0 && k < state.systems.length ? k : -1;
+    return k >= 0 && k < state.systems.length && !state.rushing ? k : -1;
   }
   if (visit.heart !== undefined || visit.spot !== undefined) return -1;
   return visit.system;
@@ -3684,17 +3687,56 @@ function sortDots(n: number): void {
 }
 
 /**
- * G1: a loose body's place (`at`, the galaxy's) into the frame, in place: with its system (the one a planet was let loose
- * from, by `of`; or the followed system, when it is within that system's reach) moved with that system's sun, else a point of
- * the galaxy, `gearG` times as far from `rf`.
+ * G1: a loose body is wholly a system's out to LOOSE_IN of its reaches (and 2) from its sun, a point of the galaxy's past
+ * LOOSE_OUT (OMEGA's suns are only a few reaches apart in the galaxy's numbers); a system whose edge is LOOSE_SHARE reaches
+ * further off than the nearest one's has no part of it. Shared evenly between two suns' edges, it is drawn between the two
+ * systems as drawn, as the galaxy's point halfway between them is.
  */
-function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number, reachOfRuler: number): void {
-  const sb = state.sb;
-  let j = b.kind === PLANET && b.of !== undefined ? b.of >> 4 : -1;
-  if (j < 0 && reachOfRuler > 0) {
-    const f = rulerAt(state, rulerSun);
-    if (Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z) < reachOfRuler) j = rulerSun;
+const LOOSE_IN = 1.5;
+const LOOSE_OUT = 2;
+const LOOSE_SHARE = 0.5;
+const looseAt: Vec = { x: 0, y: 0, z: 0 };
+const looseOver: number[] = [];
+/**
+ * G1: a loose body's place (`at`, the galaxy's) into the frame, in place: a planet let loose from a system (`of`) with that
+ * system, moved with its sun; anything else a point of the galaxy (`gearG` times as far from `rf`) pulled with each system it
+ * is in or near, by any sun (so the ruler's switch never moves it): wholly within LOOSE_IN reaches, easing off to nothing at
+ * LOOSE_OUT, shared out where two systems' edges meet (their suns are only a few reaches apart in the galaxy's numbers), so
+ * that it never jumps as it goes from one to the gulf or the next.
+ */
+function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number): void {
+  if (b.kind === PLANET && b.of !== undefined) {
+    shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);
+    return;
   }
+  const { systems, sb } = state;
+  const [x, y, z] = [at.x, at.y, at.z];
+  shiftInFrame(state, at, -1, rf, gearG, rulerSun);
+  const [gx, gy, gz] = [at.x, at.y, at.z];
+  let [wx, wy, wz, sum, least] = [0, 0, 0, 0, Infinity];
+  for (let n = 0; n < systems.length; n += 1) {
+    const s = systems[n];
+    const c = n === rulerSun ? rulerAt(state, n) : null;
+    const d = c !== null ? Math.hypot(x - c.x, y - c.y, z - c.z) : Math.hypot(x - s.x - sb.off[n * 3], y - s.y - sb.off[n * 3 + 1], z - s.z - sb.off[n * 3 + 2]);
+    looseOver[n] = sb.how[n] === GONE ? Infinity : (d - 2) / Math.max(s.reach, 1e-6);
+    least = Math.min(least, looseOver[n]);
+  }
+  for (let n = 0; n < systems.length; n += 1) {
+    const u = (Math.max(looseOver[n], LOOSE_IN) - LOOSE_IN) / (LOOSE_OUT - LOOSE_IN);
+    const v = (looseOver[n] - least) / LOOSE_SHARE;
+    if (u >= 1 || v >= 1) continue;
+    const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));
+    [looseAt.x, looseAt.y, looseAt.z] = [x, y, z];
+    shiftInFrame(state, looseAt, n, rf, gearG, rulerSun);
+    [wx, wy, wz, sum] = [wx + t * (looseAt.x - gx), wy + t * (looseAt.y - gy), wz + t * (looseAt.z - gz), sum + t];
+  }
+  const by = sum > 1 ? 1 / sum : 1;
+  [at.x, at.y, at.z] = [gx + wx * by, gy + wy * by, gz + wz * by];
+}
+
+/** G1: `at`, a point of system `j`'s (-1: a galaxy point), moved to where the frame draws it (its system `gearG` times as far round `rf`, at today's size). */
+function shiftInFrame(state: StarState, at: Vec, j: number, rf: Vec, gearG: number, rulerSun: number): void {
+  const sb = state.sb;
   if (j >= 0 && j < state.systems.length) {
     if (j === rulerSun) return;
     const s = state.systems[j];
@@ -3706,6 +3748,23 @@ function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number,
   at.x = rf.x + (at.x - rf.x) * gearG;
   at.y = rf.y + (at.y - rf.y) * gearG;
   at.z = rf.z + (at.z - rf.z) * gearG;
+}
+
+/**
+ * G1, THE ONE SHARED PROJECTION HELPER (coordinator-1218's rule 2): a point (x, y, z) of system `k`'s (-1: a point of the galaxy's
+ * own), in the numbers it is drawn in for `state.camera`, into `out`: project it with `state.camera` and it lands where the
+ * picture has it (its system at today's size, the galaxy STARS times as far), whichever ruler. Gear off, or `k` the ruler's
+ * own system: as it is. A caller that projects a system's body itself (FATED's press, seen and rail) asks here first.
+ */
+export function inFrameOf(state: StarState, x: number, y: number, z: number, k: number, out: Vec): Vec {
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  const rulerSun = state.ruler.of;
+  const gearG = rulerSun >= 0 ? state.ruler.g : starsOf(state);
+  if (gearG === 1) return out;
+  shiftInFrame(state, out, k, rulerSun >= 0 ? rulerAt(state, rulerSun) : state.camera, gearG, rulerSun);
+  return out;
 }
 
 function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number, rf: Vec | null = null, gearG = 1): number {
@@ -4842,12 +4901,11 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
   IN_FRAME.on = false;
   camera = rf === null ? gcam : realCamera;
   const holeColour = chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
-  const reachOfRuler = rulerSun >= 0 && rulerSun < state.systems.length ? state.systems[rulerSun].reach * 1.5 + 2 : -1;
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
     seenAt(state, b.x, b.y, b.z, at);
-    if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun, reachOfRuler);
+    if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun);
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
     const rad = (b.r * size * focal) / where.depth;
