@@ -43,4 +43,12 @@ same(g.narrowSources(groups, 'tube'), [{ heading: 'FILMS AND VIDEO', options: [{
 same(g.narrowSources(groups, 'sound').map((x) => `${x.heading}:${x.options.length}`), ['SOUND:2'], 'a word in a heading keeps its whole group');
 same(g.narrowSources(groups, 'zzz'), [], 'nothing matches');
 
+/* R1206-13: the site's own files stand at the top only when their read had answered before anything was drawn */
+same(g.siteFilesSpot(null, true, 0), null, 'still reading, nothing drawn: not decided');
+same(g.siteFilesSpot(null, false, 0), true, 'answered first: at the top');
+same(g.siteFilesSpot(null, false, 12), true, 'answered by the time the rows draw: at the top');
+same(g.siteFilesSpot(null, true, 12), false, 'rows drawn while still reading: under the list');
+same(g.siteFilesSpot(false, false, 12), false, 'once under the list it stays there (nothing moves)');
+same(g.siteFilesSpot(true, true, 0), true, 'once at the top it stays there');
+
 done();

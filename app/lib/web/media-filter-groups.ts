@@ -50,3 +50,14 @@ export function narrowSources<T extends { label: string }>(groups: readonly { he
     return options.length === 0 ? [] : [{ heading: group.heading, options }];
   });
 }
+
+/**
+ * R1206-13: where the site's own files (DEBASER.SITE) stand in a search. They come from a read that can answer after the first rows are
+ * drawn; a late answer put above the cards pushed them down. Decided once per search: `true` = at the top (the read had answered by the
+ * time anything could be drawn), `false` = under the list (it came late), `null` = not decided yet (nothing drawn, still reading).
+ */
+export function siteFilesSpot(decided: boolean | null, readStillGoing: boolean, rowsDrawn: number): boolean | null {
+  if (decided !== null) return decided;
+  if (!readStillGoing || rowsDrawn > 0) return !readStillGoing;
+  return null;
+}

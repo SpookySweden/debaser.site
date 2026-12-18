@@ -68,7 +68,7 @@ const KIND_WORDS: Record<string, string> = {
   text: 'Shows only reading: books, papers, articles and posts.',
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
-import { badge, countRows, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
+import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
 import { matchesWords, ORIGINS, originCounts, originFrom, originOffLine, originShown, withOrigin, wordsOf, type Origin } from '../lib/web/media-origin';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
 import { linkKey } from '../lib/web/feed-fold';
@@ -390,7 +390,7 @@ export default function WebStream() {
   const siteKey = shown.kind === 'search' ? searchAddress({ ...shown.filters, text: shown.query }) : '';
   const [siteSpot, setSiteSpot] = useState<{ key: string; top: boolean | null }>({ key: siteKey, top: null });
   if (siteSpot.key !== siteKey) setSiteSpot({ key: siteKey, top: null });
-  else if (siteSpot.top === null && (!catalogue.loading || list.shown.length > 0)) setSiteSpot({ key: siteKey, top: !catalogue.loading });
+  else if (siteSpot.top === null && siteFilesSpot(null, catalogue.loading, list.shown.length) !== null) setSiteSpot({ key: siteKey, top: siteFilesSpot(null, catalogue.loading, list.shown.length) });
   const siteFilesTop = siteSpot.top !== false;
 
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
