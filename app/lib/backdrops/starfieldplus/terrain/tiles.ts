@@ -79,7 +79,30 @@ export type WorldTiles = {
    */
   rivers: RiverNet;
   stale: Tile[];
+  /** Helper threads that bake the wanted tiles (bake-thread.ts): undefined until asked for, null where there are none. */
+  hand?: BakeHand | null;
 };
+
+/**
+ * BAKE2: the hand-off to helper threads (bake-thread.ts). A tile asked for stays in `wanted` while it is out with a helper
+ * (so "something is still coming" reads the same everywhere); its answer is put into it at the start of a `bakeSome`.
+ */
+export type BakeHand = {
+  /** False once a helper has failed: `bakeSome` then bakes on the page's thread as it always did. */
+  alive(): boolean;
+  /** Whether the helpers hold this world and its baked rivers and can be sent tiles (false while they start). */
+  ready(wt: WorldTiles): boolean;
+  /** Put every answer that has come back into its tile (and out of `wanted`). Returns how many tiles. */
+  land(wt: WorldTiles): number;
+  /** How many more tiles may be sent now. */
+  room(wt: WorldTiles): number;
+  /** Whether this tile is out with a helper. */
+  out(t: Tile): boolean;
+  /** Send a tile (its parent is baked) to a helper. */
+  send(wt: WorldTiles, t: Tile, clock: number): void;
+};
+/** Set by `registerBakeThreads` (bake-thread.ts): how a world gets its helpers. Null: none, the page bakes alone. */
+export const bakeHand: { start: ((wt: WorldTiles) => BakeHand | null) | null } = { start: null };
 
 /** What the last riverAt found (bakeTile's scratch; a literal, not makeRiverOut: rivers.ts imports this file, so its exports are not there yet when this runs). */
 const RO: RiverOut = { river: 0, flow: 0, width: 0, lake: 0, level: 0, carve: 0 };
@@ -132,7 +155,7 @@ export function faceOf(x: number, y: number, z: number): void {
  */
 export const footprintAt = (level: number, a: number, b: number): number => (2 / (1 << level) / STEPS) / Math.sqrt(1 + a * a + b * b);
 
-function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null, eight: boolean): Tile {
+export function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null, eight: boolean): Tile {
   const side = 2 / (1 << level);
   const n = TILE * TILE;
   return {
@@ -455,6 +478,24 @@ export function bakeAgain(wt: WorldTiles): void {
   wt.stale = all;
 }
 
+/** The helpers for this world, asked for the first time a tile is wanted once its rivers are baked (null: none, or one has failed). */
+function handOf(wt: WorldTiles): BakeHand | null {
+  if (wt.hand === undefined) {
+    if (wt.wanted.length === 0 || !wt.rivers.baked || bakeHand.start === null) return null;
+    try {
+      wt.hand = bakeHand.start(wt);
+    } catch {
+      wt.hand = null;
+    }
+  }
+  if (wt.hand === null || wt.hand === undefined) return null;
+  if (!wt.hand.alive()) {
+    wt.hand = null;
+    return null;
+  }
+  return wt.hand;
+}
+
 /** A wish whose parent has not been drawn for this many frames is dropped (the camera moved on). */
 const STALE_FRAMES = 30;
 
@@ -473,6 +514,29 @@ export function bakeSome(wt: WorldTiles, clock: number, ms: number, now: () => n
   wt.wanted.sort((p, q) => p.level - q.level || (q.parent?.used ?? 0) - (p.parent?.used ?? 0));
   const start = now();
   let baked = 0;
+  // BAKE2: with helper threads ready, the wanted tiles go to them (coarsest first) and the page's thread only puts the answers in.
+  const hand = handOf(wt);
+  if (hand !== null && hand.ready(wt)) {
+    baked += hand.land(wt);
+    let room = hand.room(wt);
+    for (let n = 0; n < wt.wanted.length && room > 0; ) {
+      const t = wt.wanted[n];
+      if (hand.out(t)) {
+        n += 1;
+        continue;
+      }
+      const parent = t.parent as Tile;
+      if (parent.used < frame - STALE_FRAMES) {
+        parent.children[parent.children.indexOf(t)] = null;
+        wt.count -= 1;
+        wt.wanted.splice(n, 1);
+        continue;
+      }
+      hand.send(wt, t, clock);
+      room -= 1;
+      n += 1;
+    }
+  } else
   while (wt.wanted.length > 0) {
     const t = wt.wanted.shift() as Tile;
     const parent = t.parent as Tile;
