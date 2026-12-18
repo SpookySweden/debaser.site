@@ -19,8 +19,11 @@
 //  10. THE GALAXY CAMERA PAIR (for CYCLICAL and the camera's other callers): in a sun's visit galaxyCameraOf is the camera the
 //      galaxy is drawn from, as far from the sun as with the gear off; setGalaxyCamera of it puts the camera back where it was
 //      (to 1e-9); moved by one galaxy unit it moves G units in the system's ruler; with the gear off both are the camera as it is.
+//  11. THE ADDED BODIES GO WITH THEIR SYSTEMS (POWERS, G1 step 2): arrived at a sun, a loose planet in its reach draws on the
+//      same cell with the gear on as off, and one let loose from another sun's system (its `of`) draws on that sun's own cell,
+//      within a cell and a half; one in the open between them is a point of the galaxy (drawn where the galaxy camera sees it).
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -46,6 +49,7 @@ if (PLANT) {
   else if (PLANT === 'keys') swap('  if (state.ruler.of >= 0) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;', '  if (false) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;');
   else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
   else if (PLANT === 'pair') swap('  c.x = f.x + (x - f.x) * ruler.g;', '  c.x = x;');
+  else if (PLANT === 'free') swap('    if (rf !== null) freeInFrame(', '    if (rf !== null && gearG < 0) freeInFrame(');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -269,6 +273,55 @@ for (const kind of ['sun', 'out']) {
   const offStep = offGear.state.camera.x - og.x;
   ok(on.state.ruler.of === on.k && Math.abs(farOn / farOff - 1) < 0.02 && back < 1e-9 && Math.abs(step - G) < 1e-6 && same && Math.abs(offStep - 1) < 1e-12,
     `10. THE PAIR: the galaxy camera ${farOn.toFixed(1)} from the sun (gear off ${farOff.toFixed(1)}), back to ${back.toExponential(1)}, one galaxy unit is ${step.toFixed(3)} in the ruler; gear off a copy (${same}), one unit ${offStep.toFixed(3)}`);
+}
+// 11. The added bodies.
+{
+  const PW = at('starfieldplus/powers.js');
+  // The cells a loose planet adds to the picture, and where (their middle).
+  const bodyCell = (state, k, place, of) => {
+    const bare = draw(state, k).pixels;
+    const b = PW.addFree(state.sb, PW.PLANET, { x: place[0], y: place[1], z: place[2] }, { x: 0, y: 0, z: 0 }, 1e-6, 0.3, 0.4, 0);
+    if (of !== undefined) b.of = of;
+    const withBody = draw(state, k).pixels;
+    state.sb.free.splice(state.sb.free.indexOf(b), 1);
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < bare.length; i += 1) if (bare[i] !== withBody[i]) [n, sx, sy] = [n + 1, sx + (i % W) + 0.5, sy + Math.floor(i / W) + 0.5];
+    return n === 0 ? null : [sx / n, sy / n];
+  };
+  const on = visit(true, true, 'sun'), offGear = visit(false, true, 'sun');
+  const k = on.k;
+  const near = (state) => {
+    const [x, y, z] = sunAt(state, k);
+    const r = state.systems[k].reach * 0.35;
+    return [x + r, y + r * 0.2, z - r * 0.5];
+  };
+  const homeOn = bodyCell(on.state, k, near(on.state)), homeOff = bodyCell(offGear.state, k, near(offGear.state));
+  const homeMoved = homeOn === null || homeOff === null ? Infinity : Math.hypot(homeOn[0] - homeOff[0], homeOn[1] - homeOff[1]);
+  draw(on.state, k);
+  const far = Array.from(on.state.lastX).flatMap((x, j) => (j !== k && x > 8 && x < W - 8 && on.state.lastY[j] > 8 && on.state.lastY[j] < H - 8 ? [[j, x, on.state.lastY[j]]] : []));
+  let worst = far.length === 0 ? Infinity : 0, tried = 0;
+  for (const [j, fx, fy] of far.slice(0, 4)) {
+    const s = on.state.systems[j];
+    const r = s.reach * 0.2;
+    const sun = [s.x + on.state.sb.off[j * 3], s.y + on.state.sb.off[j * 3 + 1], s.z + on.state.sb.off[j * 3 + 2]];
+    const cell = bodyCell(on.state, k, [sun[0] + r, sun[1] - r * 0.4, sun[2] + r * 0.7], j * 16);
+    tried += 1;
+    worst = Math.max(worst, cell === null ? Infinity : Math.hypot(cell[0] - fx, cell[1] - fy));
+  }
+  // In the open: halfway from the visited sun to the first far one, drawn where the galaxy camera sees that place.
+  let open = Infinity;
+  if (far.length > 0) {
+    const [j] = far[0];
+    const s = on.state.systems[j];
+    const [ax, ay, az] = sunAt(on.state, k);
+    const mid = [(ax + s.x + on.state.sb.off[j * 3]) / 2, (ay + s.y + on.state.sb.off[j * 3 + 1]) / 2, (az + s.z + on.state.sb.off[j * 3 + 2]) / 2];
+    const cell = bodyCell(on.state, k, mid);
+    const where = { sx: 0, sy: 0, depth: 0 };
+    at('starfieldplus/universe.js').project(ST.galaxyCameraOf(on.state), mid[0], mid[1], mid[2], W, H, where);
+    // (Drawn STARS times smaller there: a cell at most, so its middle is within one of the point.)
+    open = cell === null ? (where.depth > 0 && (where.sx < 0 || where.sx >= W || where.sy < 0 || where.sy >= H) ? 0 : Infinity) : Math.hypot(cell[0] - where.sx, cell[1] - where.sy);
+  }
+  ok(homeMoved < 0.01 && worst < 1.5 && open < 1.5, `11. THE ADDED BODIES: in the visited system ${homeMoved.toFixed(3)} cells from the gear-off cell; let loose from ${tried} other suns at most ${worst.toFixed(2)} cells from their sun; in the open ${open.toFixed(2)} cells from the galaxy's point`);
 }
 SR.gearStars(false);
 

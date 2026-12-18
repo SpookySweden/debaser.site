@@ -3636,6 +3636,31 @@ function sortDots(n: number): void {
   // (An even number of passes: the sorted order is back in dotOrder.)
 }
 
+/**
+ * G1: a loose body's place (`at`, the galaxy's) into the frame, in place: with its system (the one a planet was let loose
+ * from, by `of`; or the followed system, when it is within that system's reach) moved with that system's sun, else a point of
+ * the galaxy, `gearG` times as far from `rf`.
+ */
+function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number, reachOfRuler: number): void {
+  const sb = state.sb;
+  let j = b.kind === PLANET && b.of !== undefined ? b.of >> 4 : -1;
+  if (j < 0 && reachOfRuler > 0) {
+    const f = rulerAt(state, rulerSun);
+    if (Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z) < reachOfRuler) j = rulerSun;
+  }
+  if (j >= 0 && j < state.systems.length) {
+    if (j === rulerSun) return;
+    const s = state.systems[j];
+    at.x += (gearG - 1) * (s.x + sb.off[j * 3] - rf.x);
+    at.y += (gearG - 1) * (s.y + sb.off[j * 3 + 1] - rf.y);
+    at.z += (gearG - 1) * (s.z + sb.off[j * 3 + 2] - rf.z);
+    return;
+  }
+  at.x = rf.x + (at.x - rf.x) * gearG;
+  at.y = rf.y + (at.y - rf.y) * gearG;
+  at.z = rf.z + (at.z - rf.z) * gearG;
+}
+
 function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number, rf: Vec | null = null, gearG = 1): number {
   const { camera, sb } = state;
   const rulerSun = state.ruler.of;
@@ -4751,24 +4776,27 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     return sb.how[k] === DWARF || state.features.omega ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
   });
 
-  // What was added (POWERS): suns, planets and black holes, in among the rest (G1: the galaxy's, from its camera).
+  // What was added (POWERS): suns, planets and black holes, in among the rest. G1, in the frame (as the dots): a body
+  // with its system (a planet let loose from one, or one within the followed system's reach) at its place there, moved
+  // with that system's sun; the rest points of the galaxy. (Gear off: the galaxy's camera, which is the camera.)
   IN_FRAME.on = false;
-  camera = gcam;
+  camera = rf === null ? gcam : realCamera;
   const holeColour = chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
+  const reachOfRuler = rulerSun >= 0 && rulerSun < state.systems.length ? state.systems[rulerSun].reach * 1.5 + 2 : -1;
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
     seenAt(state, b.x, b.y, b.z, at);
+    if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun, reachOfRuler);
     project(camera, at.x, at.y, at.z, w, h, where);
-    if (where.depth < NEAR_PLANE || where.depth > far) continue;
+    if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
     const rad = (b.r * size * focal) / where.depth;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
     [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
     s.sx[drawn] = where.sx;
     s.sy[drawn] = where.sy;
-    // (Into the drawing order in the camera's own numbers.)
-    if (rf !== null) [at.x, at.y, at.z] = [rf.x + (at.x - rf.x) * gearG, rf.y + (at.y - rf.y) * gearG, rf.z + (at.z - rf.z) * gearG];
-    s.depth[drawn] = terrainNow === null ? where.depth * gearG : depthBehind(realCamera, at.x, at.y, at.z, where.depth * gearG);
+    // (Into the drawing order in the camera's own numbers: `at` is in the frame already.)
+    s.depth[drawn] = terrainNow === null ? where.depth : depthBehind(realCamera, at.x, at.y, at.z, where.depth);
     s.rad[drawn] = rad;
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;

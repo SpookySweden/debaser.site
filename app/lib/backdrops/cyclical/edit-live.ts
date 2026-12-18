@@ -4,7 +4,7 @@ import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
-import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
+import { bodyUnder, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
@@ -373,7 +373,8 @@ export function letCameraGo(live: EditLive, galaxy: StarState): void {
 
 /** The camera glides from where it is back to the sky's own flight. */
 export function glideBack(galaxy: StarState): void {
-  const cam = galaxy.camera;
+  // G1: the flight back is in the galaxy's numbers (as STARFIELDPLUS's own leaveVisit, after its ruler is the galaxy's).
+  const cam = galaxyCameraOf(galaxy);
   galaxy.backFrom = { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch };
   galaxy.back = GLIDE_BACK;
 }
