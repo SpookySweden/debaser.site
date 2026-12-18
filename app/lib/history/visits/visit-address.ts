@@ -16,7 +16,8 @@ const SECRET_PART = /(token|code|key|secret|session|sid|auth|sig|pass|pwd|otp|ti
 export function visitAddress(address: unknown): string | null {
   if (typeof address !== 'string') return null;
   let v = address.split('#')[0];
-  if (v.length < 9 || v.length > 8000 || !/^https?:\/\/[^/?@\s]+([/?]|$)/.test(v)) return null;
+  // A space or line break anywhere is refused here (the database is looser; this side is stricter, which is safe).
+  if (v.length < 9 || v.length > 8000 || /\s/.test(v) || !/^https?:\/\/[^/?@\s]+([/?]|$)/.test(v)) return null;
   const host = /^https?:\/\/([^/:?]+)/.exec(v)?.[1]?.toLowerCase();
   if (host === undefined || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /^[0-9.]+$/.test(host) || /\.(local|lan|home|internal|localhost|test|arpa|ts\.net)$/.test(host)) return null;
   const mark = v.indexOf('?');

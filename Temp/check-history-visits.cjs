@@ -50,7 +50,7 @@ const step = async (name, fn) => {
     assert.equal(visits.visitAddress('https://example.com/a?b=1#top'), 'https://example.com/a?b=1', 'no # part');
     assert.equal(visits.visitAddress('https://example.com/a?token=abc&x=1&sessionid=2&q=ok'), 'https://example.com/a?x=1&q=ok', 'keys and sign-in codes dropped, the rest kept');
     assert.equal(visits.visitAddress('https://example.com/a?code=1'), 'https://example.com/a', 'a query of only secrets is gone');
-    for (const bad of ['http://localhost:3000/', 'http://127.0.0.1/x', 'http://192.168.1.4/router', 'https://nas.local/files', 'https://printer.home/', 'https://x.ts.net/a', 'https://nodot/a', 'https://user:pw@example.com/', 'ftp://example.com/a', 'javascript:alert(1)', 'https://example.com/\n', 5, null])
+    for (const bad of ['http://my.localhost/', 'http://127.0.0.1/x', 'http://192.168.1.4/router', 'https://nas.local/files', 'https://printer.home/', 'https://x.ts.net/a', 'https://nodot/a', 'https://user:pw@example.com/', 'ftp://example.com/a', 'javascript:alert(1)', 'https://example.com/\n', 5, null])
       assert.equal(visits.visitAddress(bad), null, String(bad));
     assert.equal(visits.neverBroughtIn('https://accounts.google.com/signin'), true);
     assert.equal(visits.neverBroughtIn('https://www.paypal.com/myaccount'), true);
@@ -125,7 +125,7 @@ const step = async (name, fn) => {
     assert.deepEqual(result, { added: 2, had: 1, refused: 0 });
     ({ state, result } = core.addVisits(state, [line({}), line({ address: 'https://www.youtube.com/watch?v=zzzzzzzzzzz' })], NOW));
     assert.deepEqual(result, { added: 1, had: 1, refused: 0 });
-    ({ result } = core.addVisits(state, [line({ address: 'http://localhost:3000/' }), line({ address: 'https://accounts.google.com/x' }), line({ at: NOW + 3 * 86_400_000 }), line({ at: 5 }), line({ source: 'tv' })], NOW));
+    ({ result } = core.addVisits(state, [line({ address: 'http://my.localhost/' }), line({ address: 'https://accounts.google.com/x' }), line({ at: NOW + 3 * 86_400_000 }), line({ at: 5 }), line({ source: 'tv' })], NOW));
     assert.deepEqual(result, { added: 0, had: 0, refused: 5 }, 'this computer, a sign-in site, the far future, before 2000, an unknown source');
     assert.equal(state.visits.length, 3);
   });
