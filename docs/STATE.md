@@ -202,12 +202,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   --alone): gear on is cheaper, map 11.9 -> 6.2 ms, region 7.7 -> 3.5, visit 7.4 -> 4.7. CYCLICAL's road.ts/dive.ts/fated-live wiring is
   built (2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` 36 claims, 22 plants; `Temp/check-cyclical-g1-fated.cjs`
   15 claims, 9 plants). Left: the turn-on (the glow look is Luke's D15), then G2 (TRUE BODIES).
-  TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers, unwired) and L1's GLARE (`beacons.ts` `glareFor`, drawn in
-  `sim.ts` behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK: `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1 as shipped,
-  never called, so the live picture is as it was with the gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
-  (`Ratios.FRAME`), and the system's extent, the camera's framing and the dotted orbits follow SUN. Left: STARFIELD's `starsOf` x SUN line, falling
-  bodies through the spheres (`freeInFrame`), then trueSun(true) with a still pair for Luke; G3 (MOONS 18). Proof: `Temp/check-omega-true-bodies.cjs`
-  (11 plants), `Temp/check-omega-glare.cjs` (8), `Temp/check-omega-true-sun.cjs` (5; dark = origin/main cell for cell).
+  TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers) and L1's GLARE (`beacons.ts` `glareFor`, drawn in `sim.ts`
+  behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK (live 5d302b4a, 6ddc75e0): `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1
+  as shipped, never called: the live picture is as it was, gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
+  (`Ratios.FRAME`); the system's extent, the camera's framing and the dotted orbits follow SUN; `widenFree` draws a loose world by the SUN law and lays it
+  on the sun where it touches (the spheres wired; STARFIELD's `freeInFrame` calls it). G3 THE TRUE MOONS is wired DARK the same way: `trueMoons(on)`
+  (`RATIOS.MOONS` 1 as shipped), a giant's 6 and the rest's 18 per world (`Hang.moons`, `spheres.ts` `moonsOf`), the moons' rails, halo and a planet
+  visit's framing follow it (the planet-only arrival framing is unchanged: roll out to see the moons); `moonsDrawn()` is a read-out for checks.
+  Left: STARFIELD's G1 turn-on, then `trueSun(true)` and `trueMoons(true)` with the six-place before/after strip for Luke. Proof:
+  `Temp/check-omega-true-bodies.cjs` (11 plants), `-glare` (8), `-true-sun` (6), `-true-moons` (5): dark = origin/main cell for cell.
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
