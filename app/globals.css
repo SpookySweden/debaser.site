@@ -1237,6 +1237,12 @@ html[data-site-hidden='on'] [data-site-window='desk'] {
   }
 }
 
+/* Out of its spot the panel is a window like any other (`data-surface="window"`, the material's own face) and wears a solid fill of its
+   own: at its spot the window's glass is its fill (constitution.css makes it clear there), with nothing behind it that would show through. */
+html:root body [data-side-panel][data-surface='window'] {
+  background-color: var(--color-sun-pale);
+}
+
 /* Its title line is the handle: dotted between the keys (a repeating dither, no drawing), a hand while it is carried. */
 .side-grip-dots {
   background-image: repeating-conic-gradient(var(--color-ink) 0 25%, transparent 0 50%);

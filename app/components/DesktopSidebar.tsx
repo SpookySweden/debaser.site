@@ -403,6 +403,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
   // Leaving its spot open, the page takes the panel's width at once, with one short slide (the stylesheet drops it under reduced motion).
   const wasHomeOpen = useRef(false);
   useEffect(() => {
+    if (place === placeServerSnapshot()) return; // The first draw on the way to hydration is not a move.
     const homeOpenNow = !out && isOpen;
     const root = document.documentElement;
     if (wasHomeOpen.current && out) {
@@ -410,7 +411,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
       window.setTimeout(() => root.removeAttribute('data-panel-slide'), 220);
     }
     wasHomeOpen.current = homeOpenNow;
-  }, [out, isOpen]);
+  }, [place, out, isOpen]);
   const musicState = useSyncExternalStore(subscribeToMusicWindow, musicWindowState, musicWindowState);
   const musicOpen = musicState.open;
   const arcadeState = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
@@ -543,6 +544,7 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
       className={`${out || lifting !== null ? 'frame' : 'border-l-line border-ink'} hidden shrink-0 flex-col bg-sun-pale md:flex ${tab ? 'w-7' : 'w-60 lg:w-72'}`}
       data-side-panel
       data-side-panel-in={settled.where}
+      data-surface={out || lifting !== null ? 'window' : undefined}
     >
       {tab ? (
         // ATTACHED and folded: a slim tab stuck to the window's edge; pressing it opens the panel again.
