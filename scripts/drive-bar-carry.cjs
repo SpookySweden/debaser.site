@@ -406,7 +406,8 @@ async function carryDisplay(page, from, toSelector) {
     await page.mouse.up();
     const asked = await page.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
     check(asked, 'a song card dropped on the ROOM bar asks QUEUE or PLAY NOW');
-    if (asked) await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+    if (asked) console.log('  .. the prompt:', JSON.stringify(await page.$eval('[data-bar-prompt]', (n) => ({ text: n.textContent.replace(/\s+/g, ' ').trim().slice(0, 200), keys: [...n.querySelectorAll('button')].map((b) => b.getAttribute('data-bar-prompt-key') + ':' + b.textContent.trim()) }))));
+    if (asked) await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]', { timeout: 5000 }).catch(() => undefined);
     const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 80);
     check(two !== null, "the room's song plays on its own channel beside yours", JSON.stringify(await audiosOf(page)));
     const before = await audiosOf(page);
