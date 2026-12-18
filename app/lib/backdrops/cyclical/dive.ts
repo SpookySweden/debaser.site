@@ -12,13 +12,16 @@ import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '..
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
-import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOfDot, sunOf, workAhead } from './galaxies';
+import { enterGalaxy, galaxyMade, galaxySeed, HOME_SEED, leaveGalaxy, makeAhead, rememberGalaxy, specOf, specOfDot, sunOf, workAhead } from './galaxies';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
+import { CHART } from './chart';
+import { chartedCount, sunWords, systemChart } from './chart-words';
+import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
 import { bodiesOf } from '../starfieldplus/layers';
 import { worldBasics } from '../starfieldplus/terrain/planet';
 import type { WorldFacts } from '../../life/where';
-import { armsOf, type Kind, LY_PER_UNIT } from './layout';
+import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
 import { HOME_HEART, patchIndexOf } from './places';
@@ -1458,6 +1461,10 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   const [k, p] = under;
   const system = galaxy.systems[k];
   if (system === undefined) return null;
+  // GALAXY MEANING M8a: with the chart on, a sun's hover reads it (`chart-words.ts`): its tier or sort, its worlds, and how many
+  // lanes away it is from the visited sun, over the whole chart (R10). Off, as before.
+  const charted = p < 0 && CHART.on ? chartSunWords(galaxy, k) : null;
+  if (charted !== null) return charted;
   if (p < 0) return `${system.name} · SUN · ${system.planets.length} ${system.planets.length === 1 ? 'PLANET' : 'PLANETS'}`;
   const planet = system.planets[p];
   if (planet === undefined) return null;
@@ -1468,6 +1475,57 @@ export function probeGalaxy(galaxy: StarState, x: number, y: number, home = fals
   // HOME ARRIVAL (card 1b-2): in HOME, the one line about that world (`worldLine`).
   const line = home ? homeWorldLine(galaxy, k, p) : null;
   return line === null ? words : `${words} · ${line}`;
+}
+
+/** M8a: the visited sun a galaxy's words count from (-1: none; TO THE HEART counts as none). */
+function visitedSun(galaxy: StarState): number {
+  const visit = galaxy.visit;
+  return visit === null || visit.heart !== undefined ? -1 : visit.system;
+}
+
+/** M8a: the hover of sun `k` by the galaxy's chart (null: no chart, or one that does not hold it). */
+function chartSunWords(galaxy: StarState, k: number): string | null {
+  const structure = STRUCTURE_OF.get(galaxy);
+  return structure === undefined ? null : sunWords(structure.chart, galaxy.systems, k, visitedSun(galaxy));
+}
+
+/** M8a: the skeleton a galaxy was laid on, made again as `structure.ts` `buildSteps` makes it (from its kind, seed and heart), kept for the one asked last. */
+const SKELETON: { seed: number; kind: Kind | null; skeleton: Skeleton | null } = { seed: NaN, kind: null, skeleton: null };
+function chartSkeleton(seed: number, kind: Kind): Skeleton {
+  if (SKELETON.seed !== seed || SKELETON.kind !== kind || SKELETON.skeleton === null) {
+    const spec = specOf(seed);
+    const heartR = kind === 'dwarf' ? 0 : (spec.heart?.r ?? heartRadius(kind, seed));
+    Object.assign(SKELETON, { seed, kind, skeleton: skeletonOf(kind, seed, RADIUS[kind], heartR) });
+  }
+  return SKELETON.skeleton as Skeleton;
+}
+
+/**
+ * M8a: what the corner says of the chart, as quiet readings (`readout.ts` `whereLine`): the charted suns on show and the anchor seats
+ * for the GALAXY line; for the SYSTEM line where the visited sun stands (`chart-words.ts` `systemChart`), with the nearest
+ * anchor's name in `chart-to`'s label. None while `CHART.on` is off.
+ */
+function chartReadings(seed: number, galaxy: StarState, structure: { kind: Kind; chart: import('./chart').Chart }, shown: number): Reading[] {
+  if (!CHART.on) return [];
+  const quiet = true as const;
+  const skeleton = chartSkeleton(seed, structure.kind);
+  // R12: the charted suns on show (the dial's first `shown`).
+  const suns = chartedCount(structure.chart, shown);
+  const out: Reading[] = [
+    { id: 'chart-suns', label: 'CHARTED', value: suns, most: Math.max(1, structure.chart.tier.length), quiet },
+    { id: 'chart-anchors', label: 'ANCHORS', value: skeleton.anchors.length, most: Math.max(1, skeleton.anchors.length), quiet },
+  ];
+  const at = visitedSun(galaxy);
+  const c = at < 0 ? null : systemChart(structure.chart, galaxy.systems, skeleton, at);
+  if (c === null) return out;
+  out.push(
+    { id: 'chart-at', label: 'CHART', value: c.at, most: 2, quiet },
+    { id: 'chart-trunk', label: 'TRUNK', value: c.trunk, most: 70, quiet },
+    { id: 'chart-anchor', label: 'ANCHOR', value: c.anchor, most: 1, quiet },
+    { id: 'chart-to', label: c.name, value: c.to, most: Math.max(1, c.to), quiet },
+    { id: 'chart-lane', label: 'NEAREST LANE', value: c.lane, most: Math.max(1, c.lane), quiet },
+  );
+  return out;
 }
 
 /** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
@@ -1519,6 +1577,8 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
     out.push(...structureReadings(structure, galaxy.systems, galaxy.visit, shown));
     // SCALE-STRETCH M2: how crowded or quiet the visited sun's place is (`quiet.ts`, the layout's `lonely`), for the same line.
     out.push(...quietReadings(galaxy.systems, galaxy.visit, shown));
+    // GALAXY MEANING M8a: the chart in the corner (none while `CHART.on` is off).
+    out.push(...chartReadings(state.seed, galaxy, structure, shown));
     // HOME ARRIVAL (card 1b): HOME's own facts for its description (`home-arrival.ts`'s HOME_READINGS).
     if (state.seed === HOME_SEED) out.push(...homeReadings(structure.kind, shown, scaleOf(state) === 3 ? galaxy.visit : null));
   }
