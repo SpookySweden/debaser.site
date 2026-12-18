@@ -9,14 +9,14 @@ import type { Values } from '../knobs';
  * FROZEN. Every setting written out in full, never read from `CYCLICAL_DEF.defaults`, so a later change of a default (a new
  * starting value for NEBULAE, say) never moves what SAVED SETTINGS are stored against, and `Temp/check-omega-looks.cjs` goes red
  * if the def and this ever part (a deliberate change to the default changes both). It is OMEGA as it came on 2026-12-12: OMEGA's
- * own colours on the site's NIGROSINE ground, DETAIL HIGH, GRID 4 px, COLOURS MIX (the suns and planets as SKY, the rest as
+ * own colours on the site's NIGROSINE ground, DETAIL AUTO (D5, 2026-12-18; it was HIGH from 12-12: `OMEGA_ONE_LOOK_BASE`), GRID 4 px, COLOURS MIX (the suns and planets as SKY, the rest as
  * RAINBOW). (No NEBULAE: the clouds come from the place, LIVING SKY part 2; an old entry holding one loads without it.) THEME is not in it: whether the backgrounds wear the site's theme is one preference for every
  * background (`../theme-pref.ts`, APPLY THEME TO BACKDROPS in PREFERENCES), and no default, look or RESET carries it.
  * The dark matter is not a setting (`DARK.look = 'unseen'`, darkmatter.ts): the one there is.
  */
 export const OMEGA_DEFAULT: Values = {
   // How it is drawn.
-  detail: 'high',
+  detail: 'auto',
   cell: 4,
   readout: 'on',
   skysound: 0,
@@ -84,7 +84,21 @@ export const OMEGA_OLD_SAVED_BASE: Values = {
 };
 
 /**
- * What the one default differs by from the defaults a copy written before ONE LOOK was read against: DETAIL came AUTO, now HIGH.
- * A stored copy holding any setting keeps its DETAIL as it was (`store.ts`, `MOVED_DEFAULTS`); one holding none starts on HIGH.
+ * What the one default differs by from the defaults a copy written before ONE LOOK was read against: DETAIL came AUTO, then HIGH
+ * (and since D5, 2026-12-18, AUTO again, so nothing). A stored copy holding any setting keeps its DETAIL as it was (`store.ts`,
+ * `MOVED_DEFAULTS`); one holding none starts on the default.
  */
 export const OMEGA_OLD_DEFAULTS: Values = { detail: 'auto' };
+
+/**
+ * D5 (Luke, 2026-12-18): DETAIL comes AUTO again, as it did before ONE LOOK. What the defaults were from ONE LOOK until then, where
+ * they differ from today's: a stored copy written in those days (`_d: 2`, `store.ts`) that holds any setting left DETAIL out
+ * when it was HIGH, and keeps HIGH.
+ */
+export const OMEGA_ONE_LOOK_DEFAULTS: Values = { detail: 'high' };
+
+/**
+ * What a list of SAVED SETTINGS written from ONE LOOK until D5 (`_sb: 2`) was stored lean against: the one default as it was then,
+ * DETAIL HIGH. FROZEN like `OMEGA_DEFAULT`, so every such entry loads with exactly the values it had.
+ */
+export const OMEGA_ONE_LOOK_BASE: Values = { ...OMEGA_DEFAULT, ...OMEGA_ONE_LOOK_DEFAULTS };

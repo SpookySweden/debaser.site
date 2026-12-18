@@ -299,6 +299,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   spread universe (zoom 1/k); the resting view stays zoom 1. `cosmology.ts` SPREAD.on is the way back. check-cyclical-spread
   (9 claims, 11 plants in Temp/cyclical/mutate-spread.cjs); the older zoom checks run with it off. Left: GL6c (the far deep
   field, the threads laid anew ~18 times over the spread), the goo keeping its grain (Luke's option two, off switch).
+  GL6b: GRAIN (88fa3ff, live) is the goo keeping its grain, off (D11's swirls stay); Luke's choice. GL6c (62bacda): the threads go in
+  over the old as space stretches, never the whole web re-dealt; the far galaxies' near-list follows k (check-cyclical-spread 11,
+  check-omega-deepfield 4 and 8).
+  D5 DETAIL AUTO (2026-12-18, 62bacda): OMEGA's DETAIL comes AUTO again (HIGH since ONE LOOK 12-12): a slow machine drops a
+  level after a few slow seconds and climbs back; a hand-picked DETAIL is kept. store.ts: OMEGA's defaults stamp is 3
+  (STARFIELDPLUS keeps 2); an OMEGA copy stamped 2 that moved a knob keeps HIGH; saved lists _sb 3, _sb 2 read on ONE LOOK's base.
+  check-omega-looks D5 block, 7 plants (Temp/cyclical/d5/mutate-d5.cjs), mock drive Temp/cyclical/d5/drive-d5.cjs.
   check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by

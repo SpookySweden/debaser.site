@@ -69,6 +69,8 @@ const G = require(OUT + '/starfieldplus/grand.js');
 const { CYCLICAL_DEF } = require(OUT + '/cyclical/def.js');
 const { CLASSIC } = require(OUT + '/cyclical/looks.js');
 S.AUTO.on = false;
+// GL6b: the picture spreads by the hour; this check is the unlit gas's, read at today's distances (check-cyclical-spread has the spread).
+require(OUT + '/cyclical/cosmology.js').SPREAD.on = false;
 
 const [W, H] = [240, 135];
 // The site's own dyes (app/theme/tokens.css), so the strip looks as the page does; white where a dye is not listed.

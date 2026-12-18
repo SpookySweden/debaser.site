@@ -62,7 +62,7 @@ import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from '
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
-import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
+import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from './beacons';
 import { DIM_COST } from '../cyclical/two-suns';
 import { kelvinOf } from '../cyclical/variety';
 import type { Companion, VariedSystem } from '../cyclical/variety';
@@ -4412,7 +4412,7 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     // The far stages: how much HALO and SPARK this system shows at its size on screen, and its own colour from SPARK on.
     const loud = quiet === null ? 1 : 1 - (1 - wave) * quiet[k];
     const halo = how === DWARF || !sunInFront || !staged ? 0 : loud * haloWeight(stageR, k);
-    const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;
+    const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;
     let signature = sunCol;
     // (OMEGA: TRUE COLOUR, a sun is its own colour from afar.)
     if (spark > 0 && how !== DWARF && !state.features.omega) {
@@ -4476,6 +4476,14 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
       farCell(farCells, pixels, w, h, cx + 1, cy, armCol);
       farCell(farCells, pixels, w, h, cx, cy - 1, armCol);
       farCell(farCells, pixels, w, h, cx, cy + 1, armCol);
+    }
+    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and
+    // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn
+    // gearG times farther in the frame (`spread`: the gear on, not the followed sun); gear off, nothing here runs.
+    if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {
+      const cells = glareFor(stageR, k, gearG, system.radius, kelvinOf(system.heat), GLARE_CELLS);
+      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);
+      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));
     }
     if (halo > 0.02) {
       // The HALO: each planet one cell of its colour where it is on its orbit, at least a cell out from the sun.
