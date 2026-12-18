@@ -8,7 +8,7 @@ tsc([`${src}/cyclical/structure.ts`, `${src}/cyclical/chart.ts`, `${src}/cyclica
 tsc([`${src}/cyclical/chart.ts`, `${src}/cyclical/layout.ts`, `${src}/starfieldplus/universe.ts`], 'Temp/omega-chart-out', ['--rootDir', 'app/lib', '--strict']);
 for (const f of ['check-omega-chart-hookup.cjs', 'check-omega-chart.cjs']) {
   const r = spawnSync(process.execPath, [`Temp/${f}`], { cwd: ROOT, encoding: 'utf8' });
-  const lines = `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /^(FAIL|OK)|^  - |Error|^\s+at /.test(l));
+  const lines = `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /^(FAIL|OK)|^  - |Error|^  (M4d|extras|chartOf|the whole)/.test(l));
   console.log(`== ${f} exit ${r.status}`);
-  console.log(lines.slice(0, 14).map((l) => l.slice(0, 300)).join('\n'));
+  console.log(lines.slice(0, 30).map((l) => l.slice(0, 300)).join('\n'));
 }
