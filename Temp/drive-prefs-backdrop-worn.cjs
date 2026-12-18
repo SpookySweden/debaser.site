@@ -93,6 +93,17 @@ const rows = (page) =>
     }),
   );
 
+/** Scroll PREFERENCES so the BACKGROUND list (the rows with data-backdrop-option) sits at the top of what is seen. */
+async function showBackground(page) {
+  await page.evaluate(() => {
+    const first = document.querySelector('[data-backdrop-option]');
+    if (first) first.scrollIntoView({ block: 'start' });
+    const section = first && first.closest('section, fieldset, [data-prefs-section]');
+    if (section) section.scrollIntoView({ block: 'start' });
+  });
+  await sleep(400);
+}
+
 let failed = 0;
 async function step(what, run) {
   try {
@@ -120,7 +131,9 @@ async function step(what, run) {
       assert.deepEqual(before.filter((r) => r.shown).map((r) => r.id), [THEIR_LOOK.backdrop]);
       assert.ok(before.every((r) => r.tag), 'every row has its tag box');
     });
+    await showBackground(page);
     await page.screenshot({ path: join(OUT, 'worn-1366.png') });
+    await page.locator('[data-dock-window="preferences"]').screenshot({ path: join(OUT, 'worn-1366-window.png') });
 
     await step('pressing his own row ends the worn background; the theme and material stay worn', async () => {
       await page.locator(`[data-backdrop-option="${OWN_BACKDROP}"]`).click();
@@ -135,6 +148,10 @@ async function step(what, run) {
       const heights = (rowsList) => JSON.stringify(rowsList.map((r) => [r.id, r.height]));
       assert.equal(heights(list), heights(before), `no row changed height: ${heights(before)} then ${heights(list)}`);
     });
+    // The second picture: nothing worn in the list any more (his own background pressed, no THEIR LOOK tag), every row's label.
+    await showBackground(page);
+    await page.screenshot({ path: join(OUT, 'unworn-1366.png') });
+    await page.locator('[data-dock-window="preferences"]').screenshot({ path: join(OUT, 'unworn-1366-window.png') });
     await context.close();
 
     const narrow = await open(browser, { width: 390, height: 800 });
