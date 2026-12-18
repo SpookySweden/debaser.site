@@ -187,6 +187,9 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
+  `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
+  plants, the pinned STARFIELDPLUS pictures). Left: G1 the star gulf (with CYCLICAL; sizes and toDaySide's camera distance), G2 onward.
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
   T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
   T5 below). TURNS-AND-CRASHES.md's TURNS half.
