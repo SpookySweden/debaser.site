@@ -50,4 +50,21 @@ const none = besidePanelRect({ x: 0, y: 64, w: 736, h: 600 }, 300, 420);
 assert.deepEqual(none, { x: 0, y: 64, w: 736, h: 600 }, 'with no room it keeps its width from the left edge');
 passed += 1;
 
+// PANEL-1: the panel can stand anywhere, and the windows go to the side of it that has the room.
+const { besidePanelBox } = require(path.join(OUT, 'lib', 'ui', 'beside-panel.js'));
+const rightOf = besidePanelBox({ x: 1000, y: 64, w: 576, h: 700 }, { left: 1900, right: 2188 }, 2400, 380);
+assert.equal(rightOf.x + rightOf.w, 1900 - 8, 'a panel on the right edge: the window ends 8px left of it');
+passed += 1;
+const leftOf = besidePanelBox({ x: 0, y: 64, w: 576, h: 700 }, { left: 100, right: 388 }, 2400, 380);
+assert.equal(leftOf.x, 388 + 8, 'a panel on the left: the window starts 8px right of it');
+assert.equal(leftOf.w, 576, 'as wide as it was');
+assert.equal(leftOf.y, 64, 'at the same height');
+passed += 1;
+const leftTight = besidePanelBox({ x: 0, y: 64, w: 900, h: 700 }, { left: 0, right: 288 }, 1000, 380);
+assert.deepEqual(leftTight, { x: 296, y: 64, w: 696, h: 700 }, 'it narrows to the room right of the panel');
+passed += 1;
+const noRoomLeft = besidePanelBox({ x: 0, y: 64, w: 900, h: 700 }, { left: 0, right: 288 }, 1100, 380);
+assert.equal(noRoomLeft.x + noRoomLeft.w <= 1100, true, 'with no room it still ends on the screen');
+passed += 1;
+
 console.log(`check-beside-panel: ${passed} passed`);
