@@ -308,8 +308,10 @@ const slotInfo = (page, name) =>
   }, name);
 const centre = (page, selector) => page.$eval(selector, (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.bar-float.v1') ?? 'null'));
+const probe = (page, x, y) => page.evaluate(([px, py]) => { const chain = document.elementsFromPoint(px, py).slice(0, 4).map((n) => n.tagName.toLowerCase() + (n.getAttribute('data-bar-grip') ? '[grip=' + n.getAttribute('data-bar-grip') + ']' : '') + (n.getAttribute('data-bar-resize') ? '[resize=' + n.getAttribute('data-bar-resize') + ']' : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.split(' ')[0] : '')); return chain.join(' > '); }, [x, y]);
 async function dragGrip(page, name, to, { release = true } = {}) {
   const from = await centre(page, `[data-bar-grip="${name}"]`);
+  console.log('  .. grip', name, 'at', Math.round(from.x), Math.round(from.y), 'hits', await probe(page, from.x, from.y));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   const steps = 16;
@@ -323,6 +325,7 @@ async function dragGrip(page, name, to, { release = true } = {}) {
 }
 async function dragEdge(page, name, edge, dx) {
   const p = await centre(page, `[data-bar-resize-for="${name}"][data-bar-resize="${edge}"]`);
+  console.log('  .. edge', name, edge, 'at', Math.round(p.x), Math.round(p.y), 'hits', await probe(page, p.x, p.y));
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   for (let i = 1; i <= 10; i += 1) await page.mouse.move(p.x + (dx * i) / 10, p.y);
