@@ -50,8 +50,8 @@ import MusicOptionsPrompt from './MusicOptionsPrompt';
 import PopoutWindow from './PopoutWindow';
 import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
-import BarsFoot, { nudgeBar, toggleBarFloat } from './BarsFoot';
-import { NUDGE, useFloatModes } from '../lib/ui/bar-float';
+import BarsFoot, { barGripKey, toggleBarFloat } from './BarsFoot';
+import { useFloatModes } from '../lib/ui/bar-float';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
 import { noticePress, soundWaiting, subscribeSoundGate } from '../lib/watch/sound-gate';
@@ -313,21 +313,14 @@ type Docked = { both: boolean; swap: boolean; floating: boolean };
 
 /** The bar's name strip: what it is, and (with both showing) the place to pick it up by, with the ⇄ key beside it. */
 function BarGrip({ name, label, swap, floating }: { name: 'personal' | 'room'; label: string; swap: boolean; floating: boolean }) {
-  const onKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {
-    if (!floating) return;
-    const dx = event.key === 'ArrowLeft' ? -NUDGE : event.key === 'ArrowRight' ? NUDGE : 0;
-    const dy = event.key === 'ArrowUp' ? -NUDGE : event.key === 'ArrowDown' ? NUDGE : 0;
-    if (dx === 0 && dy === 0) return;
-    event.preventDefault();
-    nudgeBar(name, dx, dy);
-  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => barGripKey(event, name, { floating, swap });
   return (
     <span className="flex items-center gap-1">
       <span
         className="cursor-grab touch-none select-none px-1 text-label"
         data-bar-grip={name}
         data-bar-name={name}
-        tabIndex={floating ? 0 : undefined}
+        tabIndex={0}
         onKeyDown={onKeyDown}
         title="Pick this bar up by its name to move it"
       >

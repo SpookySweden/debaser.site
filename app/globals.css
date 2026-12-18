@@ -4113,6 +4113,20 @@ html[data-theme='signal'] .title-line {
 .bars-slot[data-bar-floating][data-bar-carried] > [data-bar-body] {
   box-shadow: 6px 6px 0 var(--color-ink);
 }
+/* The words for the keys, drawn just above a bar while its name strip or an edge has the keyboard. */
+.bars-key-hint {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: var(--spacing);
+  max-width: 100%;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  border: var(--border-width-line) solid var(--color-ink);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  pointer-events: none;
+}
 .bars-resize {
   position: absolute;
   top: 0;

@@ -5,8 +5,7 @@ import { PLATE } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { swapBars } from '../lib/ui/bar-layout';
 import AboveAnchor from './AboveAnchor';
-import { NUDGE } from '../lib/ui/bar-float';
-import { nudgeBar, toggleBarFloat } from './BarsFoot';
+import { barGripKey, toggleBarFloat } from './BarsFoot';
 import { WindowKey } from './WindowKey';
 
 /**
@@ -82,15 +81,8 @@ export function BarHalf({
             className={`truncate px-1 text-label ${carry ? 'cursor-grab touch-none select-none' : ''}`}
             data-bar-grip={carry ? name : undefined}
             data-bar-name={name}
-            tabIndex={carry && floating ? 0 : undefined}
-            onKeyDown={(event) => {
-              if (!floating) return;
-              const dx = event.key === 'ArrowLeft' ? -NUDGE : event.key === 'ArrowRight' ? NUDGE : 0;
-              const dy = event.key === 'ArrowUp' ? -NUDGE : event.key === 'ArrowDown' ? NUDGE : 0;
-              if (dx === 0 && dy === 0) return;
-              event.preventDefault();
-              nudgeBar(name, dx, dy);
-            }}
+            tabIndex={carry ? 0 : undefined}
+            onKeyDown={(event) => barGripKey(event, name, { floating, swap })}
             title={carry ? 'Pick this bar up by its name to move it' : undefined}
           >
             {label}

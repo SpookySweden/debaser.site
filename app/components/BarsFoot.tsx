@@ -65,7 +65,7 @@ const CARRY_AFTER = 6;
 installModulesBarStore();
 
 /** The foot's own hands for the keys on the bars (FLOAT/DOCK, arrows), set while a foot is drawn. */
-let footApi: { toggle: (name: BarKey) => void; nudge: (name: BarKey, dx: number, dy: number) => void } | null = null;
+let footApi: { toggle: (name: BarKey) => void; nudge: (name: BarKey, dx: number, dy: number) => void; widen: (name: BarKey, dx: number) => void } | null = null;
 
 /** The FLOAT / DOCK key on a bar's name strip: a docked bar floats where it stood, a floating bar docks. */
 export function toggleBarFloat(name: BarKey): void {
@@ -76,6 +76,46 @@ export function toggleBarFloat(name: BarKey): void {
 export function nudgeBar(name: BarKey, dx: number, dy: number): void {
   footApi?.nudge(name, dx, dy);
 }
+
+/**
+ * The keys on a bar's name strip, which every bar has (SPEC rule: everything the mouse does has a key). ENTER or SPACE: a docked bar is
+ * lifted off the foot and floats; a floating bar docks again. A floating bar: the ARROWS move it, SHIFT with LEFT or RIGHT makes it
+ * narrower or wider (its left edge stays, the bar's height is its own frame), ESC leaves the strip. Side by side on the foot: LEFT or RIGHT
+ * swaps the two. The words for these are on screen while the strip has the focus (`BarKeyHint`).
+ */
+export function barGripKey(event: React.KeyboardEvent, name: BarKey, state: { floating: boolean; swap: boolean }): void {
+  const key = event.key;
+  if (key === 'Enter' || key === ' ') {
+    event.preventDefault();
+    toggleBarFloat(name);
+    return;
+  }
+  if (state.floating) {
+    const step = key === 'ArrowLeft' ? -NUDGE : key === 'ArrowRight' ? NUDGE : 0;
+    if (event.shiftKey && step !== 0) {
+      event.preventDefault();
+      footApi?.widen(name, step);
+      return;
+    }
+    const dy = key === 'ArrowUp' ? -NUDGE : key === 'ArrowDown' ? NUDGE : 0;
+    if (step !== 0 || dy !== 0) {
+      event.preventDefault();
+      nudgeBar(name, step, dy);
+    }
+    return;
+  }
+  if (state.swap && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    event.preventDefault();
+    swapBars();
+  }
+}
+
+/** The words for the keys, on screen while a bar's name strip or an edge has the focus. */
+export const KEY_HINT = {
+  docked: 'ENTER LIFTS THE BAR OFF THE FOOT. WITH TWO SIDE BY SIDE, LEFT OR RIGHT SWAPS THEM.',
+  floating: 'ARROWS MOVE. SHIFT + LEFT OR RIGHT NARROWS OR WIDENS. ENTER DOCKS IT AGAIN.',
+  edge: 'LEFT OR RIGHT ARROW MAKES THE BAR NARROWER OR WIDER.',
+} as const;
 
 /** Whether the foot has stood once already: a bar that mounts after that slides in; the ones there at the start just stand. */
 let footSettled = false;
@@ -96,6 +136,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const isDocked = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'docked';
   const isFloating = (name: BarKey) => bodies[name] !== null && floats[name].mode === 'floating';
   const dockedBoth = isDocked('personal') && isDocked('room');
+  /** The floating bar last touched stands on top, its whole key row in view; and the bar whose name strip or edge has the keyboard, for the words on screen. */
+  const [touched, setTouched] = useState<BarName | null>(null);
+  const [hint, setHint] = useState<{ name: BarName; words: string } | null>(null);
   // What is in use, as the carry's handlers (made once) need to read it.
   const inUse = useRef({ personal: false, room: false });
   useLayoutEffect(() => {
@@ -276,6 +319,8 @@ export default function BarsFoot({ personal, room }: Props) {
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement;
+    const touchedName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
+    if (touchedName === 'personal' || touchedName === 'room') setTouched(touchedName);
 
     // An edge of a floating bar: resize it.
     const edgeHandle = target.closest<HTMLElement>('[data-bar-resize]');
@@ -377,6 +422,11 @@ export default function BarsFoot({ personal, room }: Props) {
         const place = remembered !== undefined ? fitPlace(remembered, viewport(), topLimit(), height) : fitPlace({ x: box.left, y: window.innerHeight - height - 24 - height, w: Math.min(FLOAT_DEFAULT_W, Math.max(box.width, 360)) }, viewport(), topLimit(), height);
         setBar(name, place, true);
       },
+      widen(name, dx) {
+        const place = placeOf(barFloatState(), name);
+        if (barFloatState()[name].mode !== 'floating' || place === undefined) return;
+        setBar(name, resizeEdge(place, 'right', dx, viewport(), topLimit(), bodyHeight(name)), true);
+      },
       nudge(name, dx, dy) {
         const place = placeOf(barFloatState(), name);
         const slot = foot.current?.querySelector<HTMLElement>(`[data-bar-slot="${name}"]`);
@@ -429,7 +479,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const bodyStyle = (name: BarName): React.CSSProperties | undefined => {
     if (!isFloating(name)) return undefined;
     const place = placeOf(floats, name);
-    return place === undefined ? { position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W } : { position: 'fixed', left: place.x, top: place.y, width: place.w };
+    // The one touched last is on top (the other a layer lower), so its whole key row is always in view.
+    const zIndex = touched === name || touched === null ? 'var(--z-index-float)' : 'calc(var(--z-index-float) - 1)';
+    return place === undefined ? { position: 'fixed', left: 24, top: 120, width: FLOAT_DEFAULT_W, zIndex } : { position: 'fixed', left: place.x, top: place.y, width: place.w, zIndex };
   };
 
   return (
@@ -437,6 +489,15 @@ export default function BarsFoot({ personal, room }: Props) {
       ref={foot}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
+      onFocus={(event) => {
+        const target = event.target as HTMLElement;
+        const slotName = target.closest('[data-bar-slot]')?.getAttribute('data-bar-slot');
+        if (slotName !== 'personal' && slotName !== 'room') return;
+        setTouched(slotName);
+        if (target.closest('[data-bar-resize]') !== null) setHint({ name: slotName, words: KEY_HINT.edge });
+        else if (target.closest('[data-bar-grip]') !== null) setHint({ name: slotName, words: isFloating(slotName) ? KEY_HINT.floating : KEY_HINT.docked });
+      }}
+      onBlur={() => setHint(null)}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
       // A fixed foot is a stacking layer of its own, so a floating bar inside it is only as high as the foot: with one floating the foot
       // stands over the docked windows (which reach 98), as the floating video does; docked, the foot stays where it always was.
@@ -461,8 +522,13 @@ export default function BarsFoot({ personal, room }: Props) {
             data-bar-floating={isFloating(name) ? 'true' : undefined}
           >
             {body === null ? null : (
-              <SlotBody half={half} style={bodyStyle(name)}>
+              <SlotBody half={half} style={bodyStyle(name)} lift={hint?.name === name && !isFloating(name)}>
                 {body}
+                {hint?.name === name ? (
+                  <span role="note" data-bar-key-hint className="bars-key-hint">
+                    {hint.words}
+                  </span>
+                ) : null}
                 {isFloating(name)
                   ? (['left', 'right'] as const).map((edge) => (
                       <span
@@ -487,10 +553,10 @@ export default function BarsFoot({ personal, room }: Props) {
 }
 
 /** A bar that arrives after the foot is settled slides in from its own edge. */
-function SlotBody({ half, style, children }: { half: 0 | 1; style?: React.CSSProperties; children: ReactNode }) {
+function SlotBody({ half, style, lift, children }: { half: 0 | 1; style?: React.CSSProperties; /** A docked bar showing its key words stands as the place they are drawn from. */ lift: boolean; children: ReactNode }) {
   const [slides] = useState(() => footSettled);
   return (
-    <div className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={style} data-bar-body>
+    <div className={slides ? (half === 0 ? 'bars-in-left' : 'bars-in-right') : undefined} style={lift && style === undefined ? { position: 'relative' } : style} data-bar-body>
       {children}
     </div>
   );

@@ -307,7 +307,8 @@ const slotInfo = (page, name) =>
     return { floating: slot.getAttribute('data-bar-floating') === 'true', carried: slot.getAttribute('data-bar-carried') === 'true', left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) };
   }, name);
 const centre = (page, selector) => page.$eval(selector, (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
-const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('debaser.bar-float.v1') ?? 'null'));
+// The places are the saved module choices' `bars` part (the dock's pattern); the browser's copy of them is what a drive can read.
+const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('debaser-modules-v2') ?? 'null')?.bars ?? null);
 const probe = (page, x, y) => page.evaluate(([px, py]) => { const chain = document.elementsFromPoint(px, py).slice(0, 4).map((n) => n.tagName.toLowerCase() + (n.getAttribute('data-bar-grip') ? '[grip=' + n.getAttribute('data-bar-grip') + ']' : '') + (n.getAttribute('data-bar-resize') ? '[resize=' + n.getAttribute('data-bar-resize') + ']' : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.split(' ')[0] : '')); return chain.join(' > '); }, [x, y]);
 async function dragGrip(page, name, to, { release = true } = {}) {
   const from = await centre(page, `[data-bar-grip="${name}"]`);
@@ -364,7 +365,7 @@ async function dragEdge(page, name, edge, dx) {
   check(p !== null && p.top > 100 && p.bottom < 900 && p.left >= 0 && p.right <= 1440, 'the floating bar is inside the window, above the foot', JSON.stringify(p));
   f = await foot(page);
   check(f !== null && f.swapKeys === 0, 'the swap key goes while one floats (nothing side by side)', String(f?.swapKeys));
-  check((await stored(page))?.personal?.mode === 'floating', 'the place is stored in this browser (debaser.bar-float.v1)');
+  check((await stored(page))?.personal?.mode === 'floating', "the place is saved with the module choices (their browser copy: debaser-modules-v2 .bars)");
   await shot(page, 'float-2-personal-floating.png');
 
   console.log('F2. resize by the edges');
@@ -478,10 +479,71 @@ async function dragEdge(page, name, edge, dx) {
   q = await slotInfo(page, 'personal');
   check(q !== null && at !== null && q.left === at.left - 24 && q.top === at.top + 24, 'arrow keys on the floating name move it by 24', JSON.stringify({ at, q }));
 
+  console.log('F9. the keyboard alone: lift, move in four directions, narrow and widen, dock; the words on screen; the one touched last on top');
+  // Both bars docked first.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await sleep(600);
+  if ((await slotInfo(page, 'personal'))?.floating) await page.click('[data-bar-slot="personal"] [data-bar-float-key]');
+  await sleep(400);
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  const hintDocked = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');
+  check(/ENTER LIFTS THE BAR/.test(hintDocked), 'with the name strip focused the words for the keys are on screen', hintDocked);
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  p = await slotInfo(page, 'personal');
+  check(p !== null && p.floating === true, 'ENTER lifts the docked bar off the foot (it floats)', JSON.stringify(p));
+  check(await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') === 'personal'), 'and the focus stays on its name strip');
+  const hintFloating = await page.evaluate(() => document.querySelector('[data-bar-key-hint]')?.textContent ?? '');
+  check(/ARROWS MOVE/.test(hintFloating) && /ENTER DOCKS/.test(hintFloating), 'now the words say how to move, resize and dock it', hintFloating);
+  const k0 = await slotInfo(page, 'personal');
+  const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); await sleep(200); return slotInfo(page, 'personal'); };
+  let k1 = await press('ArrowLeft');
+  check(k1.left === k0.left - 24 && k1.top === k0.top, 'ARROW LEFT moves it 24 left', JSON.stringify({ k0, k1 }));
+  let k2 = await press('ArrowRight', 'ArrowRight');
+  check(k2.left === k1.left + 48, 'ARROW RIGHT moves it right', JSON.stringify({ k1, k2 }));
+  let k3 = await press('ArrowUp');
+  check(k3.top === k2.top - 24, 'ARROW UP moves it up', JSON.stringify({ k2, k3 }));
+  let k4 = await press('ArrowDown', 'ArrowDown');
+  check(k4.top === k3.top + 48, 'ARROW DOWN moves it down', JSON.stringify({ k3, k4 }));
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  await sleep(200);
+  const k5 = await slotInfo(page, 'personal');
+  check(k5.width === k4.width + 24 && k5.left === k4.left, 'SHIFT + RIGHT widens it (its left edge stays)', JSON.stringify({ k4: k4.width, k5: k5.width }));
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.up('Shift');
+  await sleep(200);
+  const k6 = await slotInfo(page, 'personal');
+  check(k6.width === k5.width - 48, 'SHIFT + LEFT narrows it', JSON.stringify({ k5: k5.width, k6: k6.width }));
+  // The one touched last is on top.
+  if ((await slotInfo(page, 'room'))?.floating !== true) await page.click('[data-bar-slot="room"] [data-bar-float-key]');
+  await sleep(500);
+  const z = (name) => page.evaluate((n) => Number.parseInt(getComputedStyle(document.querySelector('[data-bar-slot="' + n + '"] [data-bar-body]')).zIndex, 10), name);
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  await sleep(200);
+  const zp = await z('personal');
+  const zr = await z('room');
+  check(zp > zr, 'the bar touched last (focused) is on top of the other', JSON.stringify({ personal: zp, room: zr }));
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  await sleep(200);
+  check((await z('room')) > (await z('personal')), 'and when the other is touched it comes to the top', JSON.stringify({ personal: await z('personal'), room: await z('room') }));
+  await page.focus('[data-bar-slot="personal"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
+  p = await slotInfo(page, 'personal');
+  check(p !== null && p.floating === false, 'ENTER docks it again', JSON.stringify(p));
+  check(await page.evaluate(() => document.activeElement?.getAttribute('data-bar-grip') === 'personal'), 'the focus is still on its name strip');
+  await page.focus('[data-bar-slot="room"] [data-bar-grip]');
+  await page.keyboard.press('Enter');
+  await sleep(500);
   console.log('F8. 390 wide');
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(800);
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)), 'no sideways scroll at 390 wide');
+  check((await page.locator('[data-bars-foot]').count()) === 0, 'at 390 wide there is no foot of bars at all: nothing floats (switch only under 1000 px, the SPEC)');
   await shot(page, 'float-6-390.png');
   await page.setViewportSize({ width: 1440, height: 900 });
   await sleep(600);
