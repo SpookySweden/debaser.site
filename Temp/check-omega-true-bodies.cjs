@@ -2,10 +2,14 @@
  * TRUE BODIES (SCALE-STRETCH cards 7 and 9, G2 THE TRUE SUN / G3 THE TRUE MOONS), the pure part: starfieldplus/spheres.ts with
  * stretch.ts's ramps at the true ratios (STARS 211, SUN 52, MOONS 18, giants 6). No sim, no browser, no clock.
  *
- *   1. SUN: through `seen`, the sun is 0.53 degrees (within 10 %) from an Earth-like orbit (4.13 sun radii), the helper agrees
- *      with the drawing for every orbit of 3.3 to 6 radii, and a farther world sees a smaller sun.
- *   2. MOONS: a big moon (radius 0.12) from the ground of a world 0.33 to 0.6 across is 0.4 to 0.7 degrees; a giant (0.62 to
- *      0.89) from its first moon fills 6 to 8.5 degrees; `moonsOf` gives giants 6 and the rest 18.
+ *   1. SUN: through `seen`, the sun is within 10 % of 0.53 degrees from orbits of 3.8 to 4.5 sun radii (the Earth-like ones,
+ *      4.13 is true; coordinator-1218's reading of "within a tenth of true": the first worlds of universe.ts sit at 3.3 to 5 radii
+ *      and see 0.66 to 0.42, so a tenth of 0.53 can only be asked of the middle), and for EVERY orbit of 3.3 to 6 radii the drawn
+ *      angle is the law's own, 2 atan(R / (d x SUN)), within 1 % (the law does not depend on where the world is). The helper
+ *      agrees with the drawing, and a farther world sees a smaller sun.
+ *   2. MOONS: a big moon (radius 0.12) from the ground of a world 0.33 to 0.6 across is 0.4 to 0.8 degrees; a giant (0.62 to
+ *      0.89) from its first moon fills 6 to 8.5 degrees; `moonsOf` gives giants 6 and the rest 18. "Giant" is planet radius > 0.6,
+ *      the line universe.ts:166 already uses (`radius > 0.6 ? 4 : 2.5` moons): `GIANT_RADIUS` in spheres.ts.
  *   3. TOUCHING: a body at the sun's surface is drawn touching the drawn sun; a moon at the ring edge, or spiralling in to the
  *      world's surface, is drawn touching it; rings stay at the same place in their world's radii (2.2) at MOONS 1 and 6.
  *   4. SPHERES: two worlds that touch (at 10 sun radii out, where the ordinary law draws them 52 radii apart) are drawn touching;
@@ -35,6 +39,8 @@ if (process.env.TB_CHILD !== '1') {
     { name: 'smaller-anchors', file: 'spheres', from: 'if (!(a.sun === true || a.radius > radius || (a.radius === radius && a.id < id))) continue;', to: '', expect: /SPHERES: the biggest is never moved/, what: 'the smaller world anchors the bigger' },
     { name: 'giants-told-18', file: 'spheres', from: 'return planetRadius > GIANT_RADIUS ? Math.min(moons, GIANT_MOONS) : moons;', to: 'return moons;', expect: /MOONS: a giant/, what: 'a giant given the 18 of the rest' },
     { name: 'angle-helper-off', file: 'spheres', from: '(distance * sunRamp(distance, sunRadius, k.SUN)) / shrink', to: 'distance * sunRamp(distance, sunRadius, k.SUN)', expect: /SUN: the helper agrees/, what: 'the sun-angle helper not dividing by STARS x SUN' },
+    { name: 'touching-off-surface', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = a.reach;', expect: /TOUCHING: a body falling into the sun/, what: 'a body touching the sun drawn off its surface (the sphere all-in only to the centre on the surface)' },
+    { name: 'reach-halved', file: 'spheres', from: 'const inner = a.reach + radius;', to: 'const inner = (a.reach + radius) / 2;', expect: /SPHERES: two touching worlds drawn touching/, what: 'the sphere\'s reach wrong by 2x' },
     { name: 'rings-widened', file: 'stretch', from: 'if (!(r > ringEdge)) return 1;', to: 'if (!(r > ringEdge / 2.2)) return 1;', expect: /TOUCHING: rings stay/, what: 'rings widened with the moons' },
     { name: 'sun-step', file: 'stretch', from: 'return 1 + (sun - 1) * ease((r - sunRadius) / (end - sunRadius));', to: 'return sun;', expect: /TOUCHING: a body falling into the sun/, what: 'a body falling into its sun not drawn meeting it' },
   ];
@@ -114,11 +120,18 @@ const NO_HANG = { ringEdge: 0.5, firstMoon: 1 };
 const placed = (orbit, moon, hang, k) => seen(SUN_AT, orbit, moon, hang, V(), k);
 
 // ---- 1. SUN ----
-claim('SUN: 0.53 degrees from an Earth-like orbit (4.13 sun radii)', () => {
+claim('SUN: within 10 % of 0.53 degrees from orbits of 3.8 to 4.5 sun radii, and the law\'s own angle within 1 % at every orbit of 3.3 to 6', () => {
   const R = SUN_AT.radius;
-  const world = placed(V(4.13 * R), V(), NO_HANG, K);
-  const angle = angleOf(sizeSeen(R, K), gap(world, SUN_AT));
-  near(angle, 0.53, 0.053, `the sun's angle ${angle.toFixed(3)} deg`);
+  for (let ratio = 3.8; ratio <= 4.5001; ratio += 0.1) {
+    const world = placed(V(ratio * R), V(), NO_HANG, K);
+    const angle = angleOf(sizeSeen(R, K), gap(world, SUN_AT));
+    near(angle, 0.53, 0.053, `the sun's angle ${angle.toFixed(3)} deg at ${ratio.toFixed(1)} radii`);
+  }
+  for (let ratio = 3.3; ratio <= 6.0001; ratio += 0.1) {
+    const world = placed(V(ratio * R), V(), NO_HANG, K);
+    const angle = angleOf(sizeSeen(R, K), gap(world, SUN_AT));
+    rel(angle, 2 * Math.atan(1 / (ratio * K.SUN)) * (180 / Math.PI), 0.01, `the law at ${ratio.toFixed(1)} radii`);
+  }
 });
 claim('SUN: the helper agrees with the drawing at every orbit from 3.3 to 6 sun radii, and a farther world sees a smaller sun', () => {
   const R = SUN_AT.radius;
