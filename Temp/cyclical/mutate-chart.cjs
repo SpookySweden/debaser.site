@@ -16,7 +16,7 @@ const PLANTS = [
   { name: 'the ball read in space in a spiral', from: "const flat = layout.kind !== 'giant';", to: 'const flat = false;' },
   { name: 'a lane past a small hole', from: '|| !clearOfHoles(holes, u, v) || !clearOfEdge(skeleton, u, v))', to: '|| !clearOfEdge(skeleton, u, v))' },
   { name: 'a lane through the uncharted part', from: '|| !clearOfHoles(holes, u, v) || !clearOfEdge(skeleton, u, v))', to: '|| !clearOfHoles(holes, u, v))' },
-  { name: 'the uncharted part read only where it is read', from: 'const rise = length / steps / 2 / exports.LANES.ease;', to: 'const rise = -1;' },
+  { name: 'the uncharted part read only where it is read (and the second reading skipped)', from: 'const rise = length / steps / 2 / exports.LANES.ease;', to: 'const rise = -1;', also: [['function clearOfEdge(skeleton, u, v) {', 'function clearOfEdge(skeleton, u, v) {\n    return clearOfRough(skeleton, u, v);']] },
   { name: 'a trunk through the uncharted part', from: /if \(!clearOfEdge\(skeleton, systems\[a\], systems\[b\]\)\)\s*continue;/, to: '' },
   { name: 'trunks through the suns beside the seats', from: 'const [a, b] = [seats[run[i]] ?? -1, seats[run[i + 1]] ?? -1];', to: 'const [a, b] = [((seats[run[i]] ?? -2) + 1) % n, ((seats[run[i + 1]] ?? -2) + 1) % n];' },
   { name: 'no most a sun', from: /if \(lanesAt\[a\] <= exports\.LANES\.most && lanesAt\[b\] <= exports\.LANES\.most\)/, to: 'if (true)' },
@@ -33,7 +33,7 @@ const PLANTS = [
   { name: 'the second reading made only for twigs', from: /!clearOfEdge\(skeleton, (?:systems\[a\]|u,)|clearOfEdge\(skeleton, systems\[k\], systems\[lead\.c\]\)/g, to: (m) => m.replace('clearOfEdge', 'clearOfRough') },
   { name: 'the trigger read only at the coarse readings (the midpoint not judged)', from: /if \(mid >= exports\.LANES\.rough\)\s*return false;/, to: '' },
   { name: 'the start of a galaxy with no anchor or seat left out', from: 'if (targets.length === 0) {', to: 'if (false) {' },
-  { name: 'equal routes by whoever got there first', from: '} else if (t <= best[c] + TIE) {', to: '} else if (false) {' },
+  { name: 'equal routes by whoever got there first', from: /else if \(t <= best\[c\] \+ TIE\)/, to: 'else if (false)' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
@@ -45,7 +45,8 @@ for (const p of wanted) {
   if (p.from) {
     const file = path.join(TO, CH);
     const text = fs.readFileSync(file, 'utf8');
-    const next = text.replace(p.from, typeof p.to === 'function' ? p.to : () => p.to);
+    let next = text.replace(p.from, typeof p.to === 'function' ? p.to : () => p.to);
+    for (const [x, y] of p.also ?? []) next = next.replace(x, () => y);
     if (next === text) throw new Error(`mutate-chart: nothing to break for "${p.name}"`);
     fs.writeFileSync(file, next);
   }
