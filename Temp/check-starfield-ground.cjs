@@ -42,10 +42,12 @@ const inNaturalColours = (Hu, world) => {
 
 function claims(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
-  // ROUND EIGHT is ON in the site (finish.ts, TERRAIN-2, 2026-12-18). This check judges the noise ground it was written for: pinned OFF here, named,
-  // so its numbers (the pinned world, relief, streams, crispness) keep guarding that ground; round eight's own proof is check-terrain-bake2 (every tile bit-for-bit)
-  // and the pictures Luke judged.
-  require(path.join(dir, 'terrain', 'finish.js')).R8.on = false;
+  // ROUND EIGHT (finish.ts R8.on) ships OFF until Luke's answer (D17), then flips ON in its own push. This check judges the noise ground it was written for: pinned
+  // OFF here, named. Round eight's own proof: check-terrain-bake2 (every tile bit for bit) and check-terrain-r8-look. Run with R8_ON=1 (TERRAIN-2, 2026-12-18) it
+  // shows four reds, each named: the far ground's colour (natural world, sun 40 degrees: 82.4 from the horizon's colour against 90.9) and its lightness (desert, sun 6
+  // degrees: 9.2 against 4.2): round eight's own ground colours, by design (the desert colours Luke judged); its slopes lit from the side at night (930 cells brighter,
+  // 10868 darker) and crests bright with their backs dark (73 and 13): flatter planes shade the side light about a quarter as much, by design and carried by r8-look SLOPES.
+  if (!process.env.R8_ON) require(path.join(dir, 'terrain', 'finish.js')).R8.on = false; // R8_ON=1: see what round eight does to its claims (measured, not kept)
   const T = require(path.join(dir, 'terrain', 'index.js'));
   const B = require(path.join(dir, 'bodies.js'));
   const U = require(path.join(dir, 'universe.js'));
@@ -346,7 +348,7 @@ function claims(root) {
     const Hp = require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'hue.js'));
     const real = Hp.hueOf;
     Hp.hueOf = (w) => (w === worlds.natural ? { ...real(worlds.temperate), look: 'not' } : real(w));
-    require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'finish.js')).R8.on = false;
+    if (!process.env.R8_ON) require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'finish.js')).R8.on = false;
     return require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'index.js'));
   }
   function drawnBy(T0, world, v, under) {

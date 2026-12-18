@@ -505,20 +505,26 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE HUE RULE (TERRAIN P4, a6aaaaf, live 2026-12-13; Luke: "some that are fully hued some gardually some not", "By age, air
   and water"): an OMEGA world's land is fully its own colour, graded from natural into it, or natural, by its age, air and water
   (`terrain/hue.ts`); it reads as one colour from orbit and close up, and under the haze inside its air it keeps its own hue.
-  ROUND EIGHT'S GROUND (TERRAIN, code c44dccae, SWITCHED ON 2026-12-18 by `R8.on` true in `terrain/finish.ts`; Luke's D9/D10): the ground is
-  cut in flat-plane facets with finer detail planes inside them and brushes by world kind (crags, mesas, canyons, craters); its look was approved by Luke.
-  A world keeps the switch it was made with. Frame cost on against off, gaming PC alone, moving camera: range 1.01 7.7 -> 10.8 ms (1.41x), range 1.004
-  1.10x, valley 1.004 1.20x, valley 1.1 0.97x (D10: kept). Landing: with a second or more in the sky first the ground looks complete about 0.75 s after the
-  jump to it; landing straight onto the ground with no time in the sky (a page load onto a planet) takes 1.2 to 1.6 s on a first visit (cold) and about
-  1.0 s once the helpers are up. `check-starfield-terrain` and `check-starfield-ground` judge TODAY's noise ground and pin R8 OFF in their own code
-  (named in each); round eight is proved by `check-terrain-bake2` (every tile and frame bit for bit) and `check-terrain-r8-look` (2026-12-18,
-  five plants): RIVERS (every sample the river map says is water is drawn water, on a temperate, an ice and a desert world, rivers and streams
-  close in), COAST (land or sea the same as today's at 95 / 92 / 98%), SLOPES (a slope lit from the left and from the right, 3% each way,
-  temperate and airless). The first R8.on drew NO river or stream on snow, ice or bare rock, which took every river off an ice world (the old claims
-  read ice rivers 0, 2021 of 3209 stream samples dry): fixed, a frozen channel shows on snow and ice again; only bare rock draws none (tiles.ts
-  `BARE`). What R8 changes, said honestly: rivers run where the new ground leads them (the river map is made on the finished ground: about a
-  third of the old river cells are still river cells), the continents stay; desert and ice ground shade the side light about a quarter as much
-  as today's (flatter planes). Pairs: I:\DEBASER\sessions\handovers\r8-rivers-*.png. Spec: SPEC-starfield-terrain.md.
+  ROUND EIGHT'S GROUND (TERRAIN, code c44dccae; SHIPPED OFF 2026-12-18: `R8.on` false in `terrain/finish.ts`, its one-line flip to true waits for Luke's
+  D17 answer and is its own push): the ground is cut in flat-plane facets with finer detail planes inside them and brushes by world kind (crags, mesas, canyons,
+  craters). Luke saw and approved it on a temperate world and on a desert mesa field at 1.03 / 1.01, one sun; he has not seen ice, airless, volcanic, ocean or metal
+  under it, a desert close-up or a low sun (pictures for him: I:\DEBASER\sessions\handovers\r8-kinds.png, r8-rivers-choice.png, r8-two-changes.png). A world keeps
+  the switch it was made with. WHY THE RIVERS MOVE: round eight rescales the hills and ranges (`scaleEight`, applied in planet.ts after the sea level is set: hills
+  1.67x broader and 1.5x taller, ranges 0.65x as tall with ridges 1.4x finer: the round-four scale-up Luke asked for), so the rivers, which run down the ground, run
+  elsewhere; the river map reading the finished ground is not the cause. Measured on a temperate, an ice and a desert world (Temp/zz-keep.txt): of today's river cells
+  (flow 5 or more) round eight keeps 27 / 24 / 7%; keeping today's hills (`R8.rescale` false, shipped true) keeps 98% and the coasts 100%, and loses the bigger look.
+  'No coast, biome edge or river changes place' was THINK OMEGA-STRUCTURE's promise (TERRAIN-LOOK.md:191-193), not Luke's. Water above its tile's middle height:
+  today 48 / 33 / 36%, round eight 29 / 41 / 27%. Frame cost on against off, gaming PC alone, moving camera: range 1.01 7.7 -> 10.8 ms (1.41x), range 1.004 1.10x,
+  valley 1.004 1.20x, valley 1.1 0.97x (D10: kept); about 3 ms is the gaming PC's figure and a weak 1366x768 laptop is unmeasured against Luke's "at most 4ms more per
+  frame" (SPEC-starfield-descent.md:32). Measured alone (frame ms, moving camera, R8 off then on): gaming PC range 1.01 7.9->11.0 (+3.1), range 1.004 9.5->10.2 (+0.7), valley 1.004 10.7->11.8 (+1.1), valley 1.1 6.1->6.0 (0); SERVER range 1.01 9.6->13.1 (+3.5), range 1.004 10.9->12.2 (+1.3), valley 1.004 12.1->13.8 (+1.7), valley 1.1 7.4->7.1 (0); the dearest view (range at 1.01) is about +3.1 / +3.5 ms, inside the 4 ms. Coasts: ocean-world islands sink under R8's rescale (land stays land 76/66/80% on three ocean worlds, volcanic 98%, temperate 79-88%; metal and airless have no sea): a line for D17. Landing: with a second or more in the sky first the ground looks complete about 0.75 s after the
+  jump to it; landing straight onto the ground with no time in the sky takes 1.2 to 1.6 s on a first visit (cold) and about 1.0 s once the helpers are up.
+  Under round eight: no river or stream is drawn on bare rock, nor on snow and ice but on an ice world (frozen streams on temperate snow showed as dotted flecks);
+  dunes are lit fully (they were 15% in the judged sheet: Luke is asked). `check-starfield-terrain`, `check-starfield-ground` and `check-terrain-subrivers` judge
+  TODAY's noise ground and pin R8 off; run with R8_ON=1 the first two show ten reds and subrivers one, each named in its pin comment (SAME, RELIEF, CRISP and the ground
+  colours and side light are by design; GLOBE, STREAMS, the stream density and the side light are carried by r8-look's COAST, RIVERS, DENSITY and SLOPES; GLINT is the far
+  sea at that frame's horizon, I:\DEBASER\sessions\handovers\r8-glint-frame.png). Round eight is proved by `check-terrain-bake2` (every tile and frame bit for bit) and
+  `check-terrain-r8-look` (AIMED, SHIPPED, RIVERS, DENSITY, COAST, STEEP, KEEPS, SLOPES; ten plants, each saved to Temp/r8look-plants.txt by `--plants`). Not proved:
+  the rule that no water is drawn on bare rock (over nine worlds the river map never meets a bare-rock cell: `info ROCK`). Spec: SPEC-starfield-terrain.md.
   BAKE2 (TERRAIN, live 9c629b4c, 2026-12-18): a planet's ground is baked by two helper threads beside the sky (`terrain/bake-thread.ts`, wired by
   `bake-boot.ts` and one guarded line in `backdrop.worker.ts`); the picture is the same to the bit (check-terrain-bake2: sha1 of every tile and
   frame), so today's ground fills in faster even with R8 off. No Worker or an error: the page bakes alone as before. Helpers end 2.5 s after the

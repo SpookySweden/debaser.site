@@ -83,9 +83,10 @@ const TL = load(path.join(TERRAIN, 'tiles.ts'));
 const NO = load(path.join(TERRAIN, 'noise.ts'));
 const BO = load(path.join(SF, 'bodies.ts'));
 const UN = load(path.join(SF, 'universe.ts'));
-// ROUND EIGHT is ON in the site (finish.ts, TERRAIN-2, 2026-12-18). Its river map is made on its own finished ground, so the densest patch
-// of streams differs (22% against this limit of 20%): this check judges the noise ground it was written for, pinned OFF here, named.
-// Round eight's rivers and streams are proved by check-terrain-r8-look.
+// ROUND EIGHT (finish.ts R8.on) ships OFF until Luke's answer (D17). This check judges the noise ground's stream density it was written for, pinned OFF here, named. Under
+// round eight the densest patch of streams reads 22% against this limit of 20%, because round eight rescales its hills (finish.ts scaleEight: broader and taller hills,
+// finer and lower ranges), so the same streams fall on different ground; the river map is not the cause. Carried by check-terrain-r8-look DENSITY (temperate 25.4% against the
+// noise ground's own 21.3%, ice 17.2% against 27.4%; none over 30%).
 load(path.join(TERRAIN, 'finish.ts')).R8.on = false;
 
 /* ------------------------------------------------------------------ worlds and bakes */
