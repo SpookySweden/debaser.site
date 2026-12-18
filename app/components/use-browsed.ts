@@ -21,6 +21,8 @@ export type Browsed = {
   me: string | null;
   /** The cards, newest first; null until the read has answered (a signed-out reader has none at once: `[]`). */
   cards: readonly BrowsedCard[] | null;
+  /** The reader's "browser suggestions" switch: null until it has been read (and for a signed-out reader). */
+  on: boolean | null;
   /** Where the room key sends (the place BROWSER's MEDIA tray last went: QUEUE to begin with). */
   place: 'play' | 'queue';
   said: Readonly<Record<string, SentWords | 'sending'>>;
@@ -99,5 +101,5 @@ export function useBrowsed(): Browsed {
     setHiddenHere((now) => new Set([...now, card.key]));
     void notForMe({ kind: 'media', ref: card.ref, title: card.title, maker: '', words: wordsIn(card.title) });
   };
-  return { me, cards, place, said, open, send, hide };
+  return { me, cards, on: me === null || read === null ? null : read.on, place, said, open, send, hide };
 }
