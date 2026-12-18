@@ -17,6 +17,9 @@ const PLANTS = {
   'skyNow hands the sky no spread': ['backdrops/cyclical/dive.ts', ', k: spreadAt(cosmos.rails.f) };', ' };'],
   'the laid threads floored twice (drawLaid)': ['backdrops/cyclical/darkmatter.ts', '    const ox = fold(view.ox, view.ws);\n    const oy = fold(view.oy, view.hs);', '    const ox = Math.floor(fold(view.ox, view.ws));\n    const oy = Math.floor(fold(view.oy, view.hs));'],
   'the threads laid anew at every step of the spread': ['backdrops/cyclical/darkmatter.ts', 'if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125', 'if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0'],
+  'GRAIN laid at the spread\'s size all the same': ['backdrops/cyclical/darkmatter.ts', 'const keep = GRAIN.on ? (view.k ?? 1) : 1;', 'const keep = 1;'],
+  'GRAIN without the scatter (a lattice)': ['backdrops/cyclical/darkmatter.ts', 'const scatterOf = (view: DarkView): number => (GRAIN.on ? Math.min(1, (view.k ?? 1) - 1) : 0);', 'const scatterOf = (view: DarkView): number => 0 * (view.k ?? 1);'],
+  'GRAIN on as shipped': ['backdrops/cyclical/darkmatter.ts', 'export const GRAIN = { on: false };', 'export const GRAIN = { on: true };'],
 };
 const only = process.argv[2];
 let bad = 0;

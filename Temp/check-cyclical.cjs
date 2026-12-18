@@ -486,6 +486,9 @@ S.AUTO.on = false;
   // frame sequence read from the goo layer each frame shows (`state.gooLayer`, what goes under the matter), with the goo moving
   // fast (ten seconds a frame): a frame either keeps the goo as it was or changes it all over at once, about once a round of
   // bands; never a band of rows a frame creeping down the screen. CYCLICAL_GOO_STRIP=1 prints the strip (frame:rows changed).
+  // (At today's distances, GL6b: minute 18 is spread, and at ten seconds a frame the spread steps between every two, so the
+  // goo is counted afresh each frame, all at once. Live the spread steps every two seconds, a round of bands is a quarter.)
+  SPREAD.on = false;
   {
     const env = { w, h, pointer: null, solids: [], random: Math.random, ground: 0 };
     const start = base + 0.3 * minutes * 60_000;
@@ -521,6 +524,7 @@ S.AUTO.on = false;
     assert.ok(changing.length <= frames / S.GOO_PARTS + 1, `the goo on the screen changes about once a round of ${S.GOO_PARTS} bands, not a band every frame (${changing.length} frames of ${frames} changed: ${where})`);
     for (const c of changing) assert.ok(c.bottom - c.top > 2 * band, `a frame that changes the goo changes it top to bottom at once, not one band of ${band} rows (frame ${c.k}: rows ${c.top} to ${c.bottom})`);
   }
+  SPREAD.on = true;
 
   // 9. The zoom into the next cycle (push 3): from POINT B's stillness the universe shrinks to a sixteenth, tiled (it is
   // periodic), the next cycle shows through it square by square, and the new cycle spreads back out. Watched a frame at a
