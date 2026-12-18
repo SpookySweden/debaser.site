@@ -1005,6 +1005,8 @@ export function terrainAway(state: StarState): number | null {
 /** What `stretched` hands `seen` (kept: nothing is made a frame). */
 const STRETCH_SUN = { x: 0, y: 0, z: 0, radius: 0 };
 const STRETCH_HANG = { ringEdge: 0, firstMoon: 0 };
+/** Whose hang STRETCH_HANG holds. */
+const STRETCH_HUNG = { planet: null as Planet | null, size: NaN, omega: false };
 /** A planet's own place: nothing hangs off it. */
 const NO_MOON: Vec = { x: 0, y: 0, z: 0 };
 /** How far out a ring reaches, in its world's radii (the rings drawn, closeup.ts and body.ts, end inside this). */
@@ -1022,7 +1024,11 @@ function stretched(state: StarState, system: StarSystem, planet: Planet, sx: num
   STRETCH_SUN.z = sz;
   STRETCH_SUN.radius = system.radius * size;
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
-  if (moon !== NO_MOON) {
+  // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
+  if (moon !== NO_MOON && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
+    STRETCH_HUNG.planet = planet;
+    STRETCH_HUNG.size = size;
+    STRETCH_HUNG.omega = state.features.omega === true;
     const ringEdge = planet.radius * size * (planet.ring ? RING_REACH : 1);
     const out1 = state.features.omega ? moonsOut(planet, size) : 0;
     let first = Infinity;
@@ -3563,6 +3569,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
   state.drawnSize = size;
+  STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
   const twinkle = num(values, 'twinkle') / 100;
