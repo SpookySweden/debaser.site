@@ -83,6 +83,10 @@ const TL = load(path.join(TERRAIN, 'tiles.ts'));
 const NO = load(path.join(TERRAIN, 'noise.ts'));
 const BO = load(path.join(SF, 'bodies.ts'));
 const UN = load(path.join(SF, 'universe.ts'));
+// ROUND EIGHT is ON in the site (finish.ts, TERRAIN-2, 2026-12-18). Its river map is made on its own finished ground, so the densest patch
+// of streams differs (22% against this limit of 20%): this check judges the noise ground it was written for, pinned OFF here, named.
+// Round eight's rivers and streams are proved by check-terrain-r8-look.
+load(path.join(TERRAIN, 'finish.ts')).R8.on = false;
 
 /* ------------------------------------------------------------------ worlds and bakes */
 
