@@ -76,6 +76,10 @@ const HEATS = 16;
 const HEAT = new Uint32Array(2 * HEATS);
 const SEG_N = 64;
 const SEG_AT = new Uint8Array(SEG_N);
+/** Which stretch of the arc can touch the screen (its box, grown by the scatter across it): the rest is never worked out. */
+const SEG_ON = new Uint8Array(ARC);
+/** The most a grain sits off the line: the widest scatter (0.9 + 2.6 + the biggest 7 for a big hole) plus the braid, and a cell for rounding. */
+const OFF_LINE = 13;
 
 /**
  * Draws one stream into `pixels` (`w` by `h`). The arc is a spiral from the galaxy's cell in to the hole's ring (`END_AT` cells off the disc),
@@ -117,6 +121,20 @@ export function drawStream(pixels: Uint32Array, w: number, h: number, st: Stream
       SEG_AT[q] = at;
     }
   }
+  {
+    let any = 0;
+    for (let i = 0; i < ARC; i += 1) {
+      const ax = hx + PX[i];
+      const ay = hy + PY[i];
+      const bx = hx + PX[i + 1];
+      const by = hy + PY[i + 1];
+      const on = Math.max(ax, bx) + OFF_LINE >= 0 && Math.min(ax, bx) - OFF_LINE < w && Math.max(ay, by) + OFF_LINE >= 0 && Math.min(ay, by) - OFF_LINE < h ? 1 : 0;
+      SEG_ON[i] = on;
+      any |= on;
+    }
+    // Nothing of it on the screen.
+    if (any === 0) return 0;
+  }
   for (let c = 0; c < (st.colours.length === 2 ? 2 : 1); c += 1) for (let q = 0; q < HEATS; q += 1) HEAT[c * HEATS + q] = mix(st.colours[c], st.white, (q + 0.5) / HEATS);
   const spacing = Math.min(2.2, Math.max(0.6, 0.5 + r * 0.03));
   const slots = Math.min(SLOTS, Math.max(6, Math.floor(length / spacing)));
@@ -130,15 +148,16 @@ export function drawStream(pixels: Uint32Array, w: number, h: number, st: Stream
     let u = (j + flow) / slots;
     if (u >= 1) u -= 1;
     if (u < showing.rear || u > showing.front) continue;
-    // The stream thins at both ends of what shows, so neither is a cut.
-    const edge = Math.min((u - showing.rear) / 0.08, (showing.front - u) / 0.08, 1);
-    const keep = (0.7 + 0.25 * u) * showing.strength * (edge < 1 ? Math.max(0, edge) : 1);
-    if (luck(id * 7 + 1, j) >= keep) continue;
     const a = u * length;
     // The segment: guessed from the table of where each 1/64th of the length falls, then walked to (a step or two).
     seg = SEG_AT[Math.min(SEG_N - 1, Math.floor(u * SEG_N))];
     while (seg > 0 && LENGTHS[seg] > a) seg -= 1;
     while (seg < ARC - 1 && LENGTHS[seg + 1] < a) seg += 1;
+    if (SEG_ON[seg] === 0) continue;
+    // The stream thins at both ends of what shows, so neither is a cut.
+    const edge = Math.min((u - showing.rear) / 0.08, (showing.front - u) / 0.08, 1);
+    const keep = (0.7 + 0.25 * u) * showing.strength * (edge < 1 ? Math.max(0, edge) : 1);
+    if (luck(id * 7 + 1, j) >= keep) continue;
     const span = LENGTHS[seg + 1] - LENGTHS[seg];
     const q = span > 0 ? (a - LENGTHS[seg]) / span : 0;
     const px = PX[seg] + (PX[seg + 1] - PX[seg]) * q;
