@@ -61,19 +61,25 @@ same(pick({ type: 'text' }), ['Kept: lighthouse notes'], 'WHAT KIND text keeps t
 same(pick({ type: 'image' }), [], 'a kind no card is keeps none');
 same(pick({ source: 'vimeo' }), ['A lighthouse documentary'], 'WHERE FROM keeps the cards from that source');
 same(pick({ source: 'youtube', words: o.wordsOf('song') }), ['Lighthouse Song'], 'source, words and kind combine');
-/* WHERE FROM is the card's source, by the hosts the source is allowed, not a word in the host */
-same(o.sourceOfSite('archive.org'), 'internet_archive', 'archive.org is INTERNET ARCHIVE');
-same(o.sourceOfSite('www.youtube.com'), 'youtube', 'www.youtube.com is YOUTUBE');
-same(o.sourceOfSite('music.youtube.com'), 'youtube', 'music.youtube.com is YOUTUBE');
-same(o.sourceOfSite('commons.wikimedia.org'), 'wikimedia_commons', 'commons.wikimedia.org is WIKIMEDIA COMMONS');
-same(o.sourceOfSite('example.org'), null, 'a site no source claims is no source');
-same(o.sourceOfSite('notarchive.org'), null, 'a host that only ends in another source\'s name is not that source');
-const archiveCards = [{ title: 'A Prelinger film', site: 'archive.org', kind: 'video' }, { title: 'Other', site: 'example.org', kind: 'page' }];
+/* WHERE FROM is the card's source, by the hosts the source is allowed, not a word in the host; a site may be in more than one source */
+const has = (site, source) => o.sourcesOfSite(site).includes(source);
+ok(has('archive.org', 'internet_archive'), 'archive.org is INTERNET ARCHIVE');
+ok(has('www.youtube.com', 'youtube') && has('music.youtube.com', 'youtube'), 'www. and music. YouTube are YOUTUBE');
+ok(has('commons.wikimedia.org', 'wikimedia_commons'), 'commons.wikimedia.org is WIKIMEDIA COMMONS');
+ok(has('www.themoviedb.org', 'kino'), 'www.themoviedb.org is KINO (a kept TMDB page is a KINO card)');
+ok(has('www.theguardian.com', 'news'), 'www.theguardian.com is NEWS');
+ok(has('arxiv.org', 'paper') && has('europepmc.org', 'paper'), 'arxiv.org and europepmc.org are PAPERS');
+ok(has('annas-archive.gd', 'anna') && has('annas-archive.pk', 'anna'), "an Anna's Archive mirror is ANNA'S ARCHIVE");
+ok(has('openlibrary.org', 'books') && has('standardebooks.org', 'books') && has('4everland.io', 'books'), 'BOOKS keeps openlibrary.org, standardebooks.org and 4everland.io');
+same(o.sourcesOfSite('example.org'), [], 'a site no source claims is in no source');
+same(o.sourcesOfSite('notarchive.org'), [], "a host that only ends in another source's name is not that source");
+const archiveCards = [{ title: 'A Prelinger film', site: 'archive.org', kind: 'video' }, { title: 'Other', site: 'example.org', kind: 'page' }, { title: 'A Guardian piece', site: 'www.theguardian.com', kind: 'page' }, { title: 'A TMDB page', site: 'www.themoviedb.org', kind: 'page' }];
 same(titles(o.cardsFor(archiveCards, ask({ source: 'internet_archive' }), (c) => o.kindOfCard(c.kind))), ['A Prelinger film'], 'INTERNET ARCHIVE keeps the archive.org page (the in: word is not in the host)');
-same(o.cardsFor(archiveCards, ask({ source: 'kino' }), (c) => o.kindOfCard(c.kind)), [], 'KINO keeps no browsed card');
+same(titles(o.cardsFor(archiveCards, ask({ source: 'news' }), (c) => o.kindOfCard(c.kind))), ['A Guardian piece'], 'NEWS keeps the Guardian page');
+same(titles(o.cardsFor(archiveCards, ask({ source: 'kino' }), (c) => o.kindOfCard(c.kind))), ['A TMDB page'], 'KINO keeps a themoviedb.org card');
 /* the reader's own kept pages show, private or not; other people's only when not private */
-const pages = [{ id: 'a', private: true, ownerId: 'me' }, { id: 'b', private: false, ownerId: 'me' }, { id: 'c', private: true, ownerId: 'you' }, { id: 'd', private: false, ownerId: 'you' }];
-same(o.keptVisible(pages, 'me').map((p) => p.id), ['a', 'b', 'd'], 'own kept pages show private or not; another person\'s only when not private');
+const pages = [{ id: 'a', private: true, ownerId: 'me', tags: [] }, { id: 'b', private: false, ownerId: 'me', tags: [] }, { id: 'c', private: true, ownerId: 'you', tags: [] }, { id: 'd', private: false, ownerId: 'you', tags: [] }, { id: 'e', private: true, ownerId: 'me', tags: ['OWN WEB'] }, { id: 'f', private: true, ownerId: 'me', tags: ['OWN WEB', 'OWN EYE'] }, { id: 'g', private: false, ownerId: 'you', tags: ['OWN WEB'] }];
+same(o.keptVisible(pages, 'me').map((p) => p.id), ['a', 'b', 'd'], 'own KEEP PAGE pages show private or not; another person\'s only when not private; OWN WEB pages, the reader\'s own or not, are their own list: left out');
 same(o.keptVisible(pages, null).map((p) => p.id), ['b', 'd'], 'signed out: only the pages that are not private');
 /* the result area waits for the browsing read on an ORIGIN page */
 ok(o.originHeld('browsing', false, true, null) === true, 'an ORIGIN page waits while the signed-in switch is still being read');

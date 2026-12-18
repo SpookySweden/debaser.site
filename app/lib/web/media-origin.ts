@@ -6,6 +6,8 @@
  * Pure: `scripts/check-media-origin.cjs` holds it. Kept in the address as `origin=` (nothing for ALL).
  */
 
+import { ANNAS_HOSTS } from './annas-hosts';
+import { ARXIV_PAGE_HOST, articleHosts, EUROPE_PMC_PAGE_HOST, WIKIPEDIA_HOST } from './brief/feeds';
 import { PLATFORM_HOSTS } from './hosts';
 
 export type Origin = 'all' | 'browsing' | 'kept' | 'media';
@@ -83,23 +85,40 @@ export function kindOfCard(kind: string): 'video' | 'audio' | 'text' {
   return kind === 'video' ? 'video' : kind === 'music' ? 'audio' : 'text';
 }
 
+const bare = (host: string) => host.toLowerCase().replace(/^(www|m|music)\./, '');
+const on = (host: string, hosts: readonly string[]) => hosts.some((one) => host === bare(one) || host.endsWith('.' + bare(one)));
+
 /**
- * Which MEDIA source a page's site belongs to, by the hosts each source is allowed (hosts.ts PLATFORM_HOSTS), not by a word in the host:
- * `archive.org` is INTERNET ARCHIVE, `commons.wikimedia.org` WIKIMEDIA COMMONS. A site no source claims (a blog, KINO's TMDB, a reading feed) is null,
- * so a WHERE FROM key keeps only the cards that really are from that source.
+ * Which MEDIA sources a page's site belongs to (a site may belong to more than one), by the hosts each source is allowed, never by a word in the
+ * host: `archive.org` is INTERNET ARCHIVE, `commons.wikimedia.org` WIKIMEDIA COMMONS, `www.themoviedb.org` KINO. The platforms come from hosts.ts; the READING sources
+ * (PAPERS, NEWS, LONG READS, TECH) from the pages their feeds link to (brief/feeds.ts, the same lists brief/addresses.ts checks rows against, kept out of
+ * hosts.ts on purpose: adding them there broke the layout's prerender); ANNA'S ARCHIVE from its mirrors (annas-hosts.ts); BOOKS also takes Standard Ebooks and
+ * IPFS pages, as MEDIA's own in:books keeps those rows. A site no source claims (a blog) is in none, so a WHERE FROM key never shows it.
  */
-export function sourceOfSite(site: string): string | null {
-  const host = site.toLowerCase().replace(/^(www|m|music)\./, '');
+export function sourcesOfSite(site: string): string[] {
+  const host = bare(site);
+  const found = new Set<string>();
   for (const [platform, addresses] of Object.entries(PLATFORM_HOSTS)) {
-    const hosts = [...addresses.hosts, ...(addresses.pageHosts ?? [])].map((one) => one.toLowerCase().replace(/^(www|m|music)\./, ''));
-    if (hosts.some((one) => host === one || host.endsWith('.' + one))) return platform;
+    if (on(host, [...addresses.hosts, ...(addresses.pageHosts ?? [])])) found.add(platform);
   }
-  return null;
+  if (found.has('standard_ebooks') || found.has('ipfs')) found.add('books');
+  if (on(host, [ARXIV_PAGE_HOST, EUROPE_PMC_PAGE_HOST])) found.add('paper');
+  if (on(host, [...articleHosts('news').pages, WIKIPEDIA_HOST])) found.add('news');
+  if (on(host, [...articleHosts('longread').pages, WIKIPEDIA_HOST])) found.add('longread');
+  if (on(host, articleHosts('tech').pages)) found.add('tech');
+  if (on(host, ANNAS_HOSTS)) found.add('anna');
+  return [...found];
 }
 
-/** KEPT IN BROWSER's pages: anyone's that are not private, and the reader's own whether private or not (private only hides a page from OTHER people). */
-export function keptVisible<T extends { private: boolean; ownerId: string }>(pages: readonly T[], me: string | null): T[] {
-  return pages.filter((page) => !page.private || (me !== null && page.ownerId === me));
+/** The tag OWN WEB's automatic keeps carry (the same word as own-web.ts \`OWN_WEB_TAG\`, copied: that file reads the store). */
+export const OWN_WEB_WORD = 'OWN WEB';
+
+/**
+ * KEPT IN BROWSER's pages: anyone's that are not private, and the reader's own KEEP PAGE pages whether private or not (private only hides a page from OTHER
+ * people). OWN WEB's automatic pages (every page the owner opens, once a day, always private) are their own list, as in BROWSER's own KEPT: left out.
+ */
+export function keptVisible<T extends { private: boolean; ownerId: string; tags: readonly string[] }>(pages: readonly T[], me: string | null): T[] {
+  return pages.filter((page) => !page.tags.includes(OWN_WEB_WORD) && (!page.private || (me !== null && page.ownerId === me)));
 }
 
 /**
@@ -121,6 +140,6 @@ export function cardsFor<T extends { title: string; site: string }>(items: reado
     (item) =>
       matchesWords([item.title, item.site], ask.words) &&
       (ask.type === 'all' || kindOf(item) === ask.type) &&
-      (ask.source === 'all' || sourceOfSite(item.site) === ask.source),
+      (ask.source === 'all' || sourcesOfSite(item.site).includes(ask.source)),
   );
 }

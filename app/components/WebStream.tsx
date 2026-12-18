@@ -438,6 +438,8 @@ export default function WebStream() {
     setMediaDensity(stop);
   };
   useGridArrows(root, chosenView === 'grid');
+  /** Puts M14's scroll place back again (set by the restore below), for an ORIGIN list that was held back while the browsing read answered. */
+  const restorePlace = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (restored !== null) {
       if (params.toString() === '' && restored.address !== '') window.history.replaceState(window.history.state, '', `?${restored.address}`);
@@ -450,6 +452,10 @@ export default function WebStream() {
         if (tries < 10) window.requestAnimationFrame(put);
       };
       window.requestAnimationFrame(put);
+      restorePlace.current = () => {
+        tries = 0;
+        window.requestAnimationFrame(put);
+      };
       // RELATED and DID YOU MEAN had not answered when the page went: asked for again (only they; askRelated skips a non-search).
       if (restored.state.related === null) askRelated(generation.current, restored.state.shown, isCurrent);
       return;
@@ -726,6 +732,13 @@ export default function WebStream() {
   const originNow: Origin = originOn ? origin : 'all';
   /** An ORIGIN page waits for the browsing read: nothing is drawn as ALL first and then replaced. */
   const originWaiting = originHeld(origin, authStatus === 'loading', signedIn, fromBrowsing.on);
+  // M14 on the way back to an ORIGIN list: the held page was one short line, so the place put back in the first frames was clamped to the top.
+  // Once the hold ends and the list is drawn, put it back again (once).
+  useEffect(() => {
+    if (originWaiting || restorePlace.current === null || restored === null || restored.state.origin === 'all') return;
+    restorePlace.current();
+    restorePlace.current = null;
+  }, [originWaiting, restored]);
   const keptNow = useSyncExternalStore(subscribeToKeptPages, keptPages, keptPagesOnServer);
   const meId = user?.id ?? null;
   useEffect(() => {
@@ -940,15 +953,11 @@ export default function WebStream() {
         </button>
         {/* No CLEAR key (Luke, 2026-11-14: "Remove both"): RESET FILTERS clears the filters, and the box empties by hand. */}
       </form>
-      <div className="mb-1">
-        <ReadAsLine box={draft} />
-        {/* While FILTERS is open the chips row keeps its room (one row) in both states, so a filter key pressed below it never moves when its chip appears or goes. */}
-        <div className={folds.has('media-filters') ? 'min-h-12' : ''}>
-          <SearchChips box={draft} onBox={applyBox} />
+      {advanced ? (
+        <div className="mb-1">
+          <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} />
         </div>
-        {advanced ? <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} /> : null}
-        {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
-      </div>
+      ) : null}
 
       {/* The one row (Luke, 2026-12-17: "search plus one row"): what to look at, the CALM / DENSE key, and OPTIONS, behind which FILTERS, VIEW and ORDER wait. */}
       <div className="mb-2 space-y-1">
@@ -1230,6 +1239,13 @@ export default function WebStream() {
           ) : null}
           </div>
         ) : null}
+        {/* READ AS, the removable chips and RECENT stand here, under the panels with the SHOWING line, never above them: they come and go with what is typed or pressed
+            (a filter written into the box takes RECENT away and brings a chip), so above the keys they moved everything under them. Behind OPTIONS they sit right under the top row. */}
+        <div className="mb-1" data-search-state>
+          <ReadAsLine box={draft} />
+          <SearchChips box={draft} onBox={applyBox} />
+          {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+        </div>
       </div>
 
       {home ? youtubeHome() : originWaiting ? (
