@@ -188,8 +188,8 @@ const openFilters = async (page) => {
       if (hit !== null) {
         const words = await page.$eval('body', (n) => n.innerText.includes('NOTHING IS TURNED ON'));
         check(words, 'the words NOTHING IS TURNED ON');
-        const all = await page.$$eval('button', (n) => n.some((b) => /ALL SOURCES/.test(b.textContent ?? '')));
-        check(all, 'an ALL SOURCES key');
+        const all = await page.$$eval('button', (n) => n.some((b) => /ALL SOURCES/.test(b.textContent ?? '') && b.getClientRects().length > 0));
+        check(all, 'a VISIBLE ALL SOURCES key');
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-nothing.png`) });
       }
       await close(session);

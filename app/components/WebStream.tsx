@@ -800,7 +800,7 @@ export default function WebStream() {
     );
   };
   const nothingOnKey =
-    nothingOn && shown.kind !== 'search' ? (
+    nothingOn && !(empty && !failed && !busy && shown.kind === 'search' && !browsing) ? (
       <div className="flex flex-wrap items-center gap-1 py-1" data-nothing-on-keys>
         <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} {...explain('Searches every source again.', 'Takes in: out of the search box.')}>
           [ ALL SOURCES ]
@@ -910,7 +910,7 @@ export default function WebStream() {
             [ READ YOUR OWN BOOK ]
           </button>
           <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
-          <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={FOLD_KEY} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
+          <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={`${FOLD_KEY} ${nothingOn && !folds.has('media-options') ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
             {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
           </button>
         </div>
@@ -920,7 +920,7 @@ export default function WebStream() {
             onClick={() => toggleFold('media-filters')}
             aria-expanded={folds.has('media-filters')}
             aria-controls="media-filters-panel"
-            className={FOLD_KEY}
+            className={`${FOLD_KEY} ${nothingOn && !folds.has('media-filters') ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`}
             data-filters-key
             {...explain(folds.has('media-filters') ? 'Folds the filters away.' : 'Folds open every filter: quick picks, picks, where from, what kind, language, mood search and creator.', 'To narrow what MEDIA shows. The line beside it says what is chosen now. Whether it is open is saved to your account.')}
           >
