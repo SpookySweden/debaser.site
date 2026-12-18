@@ -1,15 +1,18 @@
 /*
  * MEDIA FILTERS (L2-FILTERS-1, piece 3, 2026-12-18), on a local dev server with mock data:
  *   node Temp/run-mock-drive.cjs scripts/drive-media-filters.cjs [--shots] [--themes default,signal,dark,fresh]
- *   1. signed out: OPTIONS then FILTERS open four groups CONTENT / SOURCE / ORDER / PERSONAL in order; ATTRIBUTES greyed as LATER (disabled);
- *      no ORIGIN row and no dim line; a group folds and stays folded after a reload; a filter key writes the address (type=video);
- *      count badges appear on keys; the SOURCE box narrows the list, says so when nothing is called that, and clears;
- *   2. signed in with the browser switch ON and two watched videos: ORIGIN keys ALL / FROM YOUR BROWSING / KEPT IN BROWSER / MEDIA SOURCES with counts;
- *      FROM YOUR BROWSING shows the browsed cards in the results, `origin=browsing` in the address, a search narrows them by title, and a word
- *      that matches nothing says so with an ALL ORIGINS key; MEDIA SOURCES folds no browsed card in; a reload keeps the choice;
- *   3. signed in with the switch OFF: the dim line BROWSER SUGGESTIONS ARE OFF and a key to HISTORY's switch, and no ORIGIN keys;
- *   4. NOTHING IS TURNED ON with its ALL SOURCES key for an impossible source and kind, SOURCE highlighted;
- *   5. 390 wide: the panel open does not scroll sideways.
+ *   1. signed out: OPTIONS then FILTERS open four groups CONTENT / SOURCE / ORDER / PERSONAL in order; ATTRIBUTES at full strength (no opacity: the
+ *      4.5:1 rule) and disabled, marked LATER; no ORIGIN row and no dim line; a group folds and stays folded after a reload; a kind key writes the
+ *      address; count badges show only while the page's own list is the one drawn (none in the ranked feed, some under type=video); the SOURCE box
+ *      narrows, says so when nothing is called that, and has no CLEAR key; the ORDER group holds the order keys, and pressing one moves nothing above it;
+ *   2. signed in, switch ON, two watched videos: ORIGIN keys with counts (ALL has none); FROM YOUR BROWSING shows the cards in the results, in the
+ *      address; a search narrows them by title; WHAT KIND narrows them too (video keeps, audio says nothing); a creator is said to be unanswerable;
+ *      a pasted link is not replaced; the top ALL key is not lit while an origin is, SHOWING says it, and ALL puts it back and takes it out of the address;
+ *      coming back to plain /media (FORUM then the MEDIA key) keeps ORIGIN; MEDIA SOURCES folds no browsed card into the feed while ALL does;
+ *   3. signed in, switch OFF: the dim line and a key to HISTORY's switch, and no ORIGIN keys;
+ *   4. NOTHING IS TURNED ON with keys that each change the box (in:books type:video; is:live type:audio), the SOURCE group and the shut keys outlined;
+ *   5. 390 wide, in the theme, signed out and signed in with FROM YOUR BROWSING open: the page's own scroll pane (not the document) does not scroll sideways;
+ *   6. the dock MEDIA window's search box at 390 is at least 150px wide.
  * `--shots` keeps pictures in Temp/l2/shots/ (filters-<theme>-<state>.png).
  */
 const { mkdirSync } = require('node:fs');
@@ -54,6 +57,39 @@ const openFilters = async (page) => {
   if (await page.$('#media-filters-panel[hidden]')) await page.click('[data-filters-key]');
   await page.waitForTimeout(300);
 };
+const routeOutside = (page, withPictures) =>
+  page.route((url) => url.hostname !== 'localhost', (route) => (withPictures && route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PICTURE }).catch(() => {}) : route.abort().catch(() => {})));
+const themeScript = (id) => {
+  try {
+    if (id !== 'fresh' && localStorage.getItem('debaser.site.theme.v3') === null) localStorage.setItem('debaser.site.theme.v3', id);
+  } catch {}
+};
+const signedInSession = async (theme, isOn, size = [1440, 1000]) => {
+  const session = await open({ size, reducedMotion: true });
+  const { page } = session;
+  await routeOutside(page, true);
+  await page.addInitScript(
+    ({ id, source, on }) => {
+      if (window.top !== window || sessionStorage.getItem('filters.seeded') !== null) return;
+      sessionStorage.setItem('filters.seeded', '1');
+      try {
+        if (id !== 'fresh') localStorage.setItem('debaser.site.theme.v3', id);
+      } catch {}
+      // eslint-disable-next-line no-new-func
+      new Function('on', `(${source})(on)`)(on);
+    },
+    { id: theme, source: seedAnn.toString(), on: isOn },
+  );
+  return session;
+};
+/** The page's own scroll pane: /media scrolls inside it, so sideways scroll shows there and not on the document. */
+const paneOver = (page) =>
+  page.evaluate(() => {
+    const pane = document.querySelector('[data-scroll-pane="page"]');
+    return { pane: pane === null ? null : pane.scrollWidth - pane.clientWidth, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
+
 (async () => {
   await fetch(`${BASE}/media`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text());
   for (const theme of THEMES) {
@@ -63,23 +99,28 @@ const openFilters = async (page) => {
     {
       const session = await open({ size: [1440, 1000], reducedMotion: true });
       const { page } = session;
-      await page.route((url) => url.hostname !== 'localhost', (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PICTURE }).catch(() => {}) : route.abort().catch(() => {})));
-      await page.addInitScript((id) => {
-        try {
-          if (id !== 'fresh' && localStorage.getItem('debaser.site.theme.v3') === null) localStorage.setItem('debaser.site.theme.v3', id);
-        } catch {}
-      }, theme);
+      await routeOutside(page, true);
+      await page.addInitScript(themeScript, theme);
       await visit(page, `${BASE}/media`);
       await openFilters(page);
       const groups = await page.$$eval('[data-filter-group]', (nodes) => nodes.map((n) => n.getAttribute('data-filter-group')));
       check(JSON.stringify(groups) === JSON.stringify(['content', 'source', 'order', 'personal']), `four groups in order (${groups.join(',')})`);
       const later = await page.$$eval('[data-attributes-later] button', (nodes) => nodes.map((n) => ({ t: n.textContent, d: n.disabled })));
       check(later.length === 3 && later.every((b) => b.d && b.t.includes('LATER')), 'ATTRIBUTES: LENGTH, DATE, LICENCE are disabled and say LATER');
+      const faded = await page.$eval('[data-attributes-later]', (el) => {
+        let node = el;
+        let lowest = 1;
+        while (node !== null) {
+          lowest = Math.min(lowest, Number(getComputedStyle(node).opacity));
+          node = node.parentElement;
+        }
+        return lowest;
+      });
+      check(faded === 1, `ATTRIBUTES is at full strength, no opacity over its words (${faded})`);
       check((await page.$('[data-origin]')) === null && (await page.$('[data-origin-off]')) === null, 'signed out: no ORIGIN row, no dim line');
       check((await page.$$eval('[data-picks]', (n) => n.length)) >= 2, 'PICKS in PERSONAL');
-      const badges = await page.$$eval('#media-group-content button[aria-label^="Type:"]', (n) => n.map((b) => b.textContent));
-      console.log(`  -- kind keys: ${badges.join(' ')}`);
-      check(badges.some((t) => /\d/.test(t)), 'count badges show on the kind keys');
+      const feedBadges = await page.$$eval('#media-group-content button[aria-label^="Type:"]', (n) => n.map((b) => b.textContent));
+      check(feedBadges.every((t) => !/\d/.test(t)), `the ranked feed is not the list the badges count: no numbers on the kind keys (${feedBadges.join(' ')})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-signedout.png`) });
       // a group folds, and stays folded after a reload
       await page.click('[data-group-key="source"]');
@@ -89,10 +130,13 @@ const openFilters = async (page) => {
       check(await page.$eval('#media-group-source', (n) => n.hidden), 'SOURCE stays folded after a reload');
       await page.click('[data-group-key="source"]');
       check(!(await page.$eval('#media-group-source', (n) => n.hidden)), 'SOURCE opens again');
-      // a filter key writes the address
+      // a filter key writes the address; the page then draws its own list, and the kind keys carry numbers
       await page.click('#media-group-content button[aria-label="Type: VIDEO"]');
-      await page.waitForTimeout(800);
-      check(new URL(page.url()).searchParams.get('type') === 'video', 'a kind key writes type=video in the address');
+      await page.waitForTimeout(1500);
+      check(urlParam(page, 'type') === 'video', 'a kind key writes type=video in the address');
+      const withBadges = await page.$$eval('#media-group-content button[aria-label^="Type:"]', (n) => n.map((b) => b.textContent));
+      console.log(`  -- kind keys under type=video: ${withBadges.join(' ')}`);
+      check(withBadges.some((t) => /\d/.test(t)), 'under a filter the page draws its own list, and the kind keys carry numbers');
       // the source box
       const before = await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length);
       await page.fill('[data-source-find]', 'tube');
@@ -102,28 +146,27 @@ const openFilters = async (page) => {
       await page.fill('[data-source-find]', 'zzzzzz');
       await page.waitForTimeout(300);
       check((await page.$('[data-source-none]')) !== null, 'a word no source has says so');
-      await page.click('[data-source-find-clear]');
-      check((await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length)) === before, 'EMPTY THE BOX brings the whole list back');
+      check((await page.$('[data-source-find-clear]')) === null, 'no CLEAR key on MEDIA (Luke, 2026-11-14)');
+      await page.fill('[data-source-find]', '');
+      await page.waitForTimeout(300);
+      check((await page.$$eval('#media-group-source button[aria-label^="Source:"]', (n) => n.length)) === before, 'an empty box brings the whole list back');
+      // the ORDER group: its keys stand in the group; pressing one moves nothing above it
+      const orderKeys = await page.$$eval('#media-group-order button[aria-label^="Order:"]', (n) => n.length);
+      check(orderKeys === 4, `the ORDER group holds the four order keys (${orderKeys})`);
+      const top = () => page.$eval('[data-group-key="order"]', (n) => Math.round(n.getBoundingClientRect().top + window.scrollY));
+      const topBefore = await top();
+      const orderHidden = await page.$eval('#media-order-panel', (n) => n.hidden);
+      await page.click('#media-group-order button[aria-label="Order: NEWEST FIRST"]');
+      await page.waitForTimeout(800);
+      check((await top()) === topBefore && (await page.$eval('#media-order-panel', (n) => n.hidden)) === orderHidden, `pressing an order key moves nothing above it (${topBefore} -> ${await top()})`);
+      check(urlParam(page, 'sort') === 'date', 'and it writes the order in the address');
       await close(session);
     }
 
     // 2 and 3. signed in, switch on and off
     for (const on of [true, false]) {
-      const session = await open({ size: [1440, 1000], reducedMotion: true });
+      const session = await signedInSession(theme, on);
       const { page } = session;
-      await page.route((url) => url.hostname !== 'localhost', (route) => (route.request().resourceType() === 'image' ? route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PICTURE }).catch(() => {}) : route.abort().catch(() => {})));
-      await page.addInitScript(
-        ({ id, source, isOn }) => {
-          if (window.top !== window || sessionStorage.getItem('filters.seeded') !== null) return;
-          sessionStorage.setItem('filters.seeded', '1');
-          try {
-            if (id !== 'fresh') localStorage.setItem('debaser.site.theme.v3', id);
-          } catch {}
-          // eslint-disable-next-line no-new-func
-          new Function('on', `(${source})(on)`)(isOn);
-        },
-        { id: theme, source: seedAnn.toString(), isOn: on },
-      );
       console.log(`  signed in, switch ${on ? 'ON' : 'OFF'}:`);
       await visit(page, `${BASE}/media`, 6000);
       await openFilters(page);
@@ -131,7 +174,7 @@ const openFilters = async (page) => {
         check((await page.$('[data-origin]')) === null, 'no ORIGIN keys');
         const line = await page.$eval('[data-origin-off]', (n) => n.textContent).catch(() => null);
         check(line === 'BROWSER SUGGESTIONS ARE OFF', `the dim line says so (${line})`);
-        check((await page.$('[data-origin-switch]')) !== null, 'a key to HISTORY\'s switch');
+        check((await page.$('[data-origin-switch]')) !== null, "a key to HISTORY's switch");
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-off.png`) });
         await close(session);
         continue;
@@ -140,31 +183,74 @@ const openFilters = async (page) => {
       const keys = await page.$$eval('[data-origin]', (n) => n.map((b) => b.textContent));
       console.log(`  -- origin keys: ${keys.join(' | ')}`);
       check(keys.length === 4 && /ALL/.test(keys[0]) && /FROM YOUR BROWSING/.test(keys[1]) && /KEPT IN BROWSER/.test(keys[2]) && /MEDIA SOURCES/.test(keys[3]), 'four ORIGIN keys in order');
+      check(!/\d/.test(keys[0]), 'ALL has no number (it lists no sum)');
       check(/\b2\b/.test(keys[1]), 'FROM YOUR BROWSING counts its two videos');
+      // ALL folds a browsed card into the feed; MEDIA SOURCES folds none (the same page, so the second is not just "nothing was ever folded")
+      await page.waitForFunction(() => document.querySelectorAll('[data-browsed-card]').length > 0, null, { timeout: 30000 }).catch(() => {});
+      const folded = await page.$$eval('[data-browsed-card]', (n) => n.length);
+      check(folded > 0, `ALL folds browsed cards into the feed (${folded})`);
+      await page.click('[data-origin="media"]');
+      await page.waitForTimeout(800);
+      check((await page.$$eval('[data-browsed-card]', (n) => n.length)) === 0, 'MEDIA SOURCES then folds none, on the same page');
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-on.png`) });
       await page.click('[data-origin="browsing"]');
       await page.waitForTimeout(800);
-      check(new URL(page.url()).searchParams.get('origin') === 'browsing', 'origin=browsing in the address');
+      check(urlParam(page, 'origin') === 'browsing', 'origin=browsing in the address');
       check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 2, 'the two browsed cards stand in the results');
+      check(!(await page.$eval('[data-all-key]', (n) => n.getAttribute('aria-pressed') === 'true')), 'the top ALL key is not lit while an origin is chosen');
+      check((await page.$eval('[data-filters-summary]', (n) => n.textContent)).includes('FROM YOUR BROWSING'), 'SHOWING says the origin');
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-browsing.png`) });
+      // WHAT KIND narrows them
+      await page.click('#media-group-content button[aria-label="Type: AUDIO"]');
+      await page.waitForTimeout(1200);
+      const audioLine = await page.$eval('[data-origin-line]', (n) => n.textContent).catch(() => null);
+      check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 0 && /NOTHING FROM YOUR BROWSING/.test(audioLine ?? ''), `the kind chosen narrows them: audio keeps none (${audioLine})`);
+      await page.click('#media-group-content button[aria-label="Type: VIDEO"]');
+      await page.waitForTimeout(1200);
+      check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 2, 'video keeps both');
+      // a creator cannot be answered by a card
+      await page.fill('#web-search', 'from:prelinger');
+      await page.press('#web-search', 'Enter');
+      await page.waitForTimeout(1500);
+      const creatorLine = await page.$eval('[data-origin-line]', (n) => n.textContent).catch(() => null);
+      check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 0 && /CREATOR/.test(creatorLine ?? ''), `a creator is said to be unanswerable, no card claimed (${creatorLine})`);
+      // a pasted link keeps its own result
+      await page.fill('#web-search', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
+      await page.press('#web-search', 'Enter');
+      await page.waitForTimeout(1500);
+      check((await page.$('[data-origin-list]')) === null, 'a pasted link is not replaced by the browsed cards');
       // inside a search, by title
-      await page.fill('#web-search', 'bunny');
+      await page.fill('#web-search', 'bunny type:video');
       await page.press('#web-search', 'Enter');
       await page.waitForTimeout(1500);
       check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 1, 'a search for "bunny" finds the one browsed card by its title');
-      check(new URL(page.url()).searchParams.get('origin') === 'browsing' && new URL(page.url()).searchParams.get('q') === 'bunny', 'the address holds the words and the origin together');
-      await page.fill('#web-search', 'qqqzzz');
-      await page.press('#web-search', 'Enter');
-      await page.waitForTimeout(1500);
-      const none = await page.$eval('[data-origin-line]', (n) => n.textContent).catch(() => null);
-      check(none !== null && /NOTHING FROM YOUR BROWSING/.test(none), `no match says so (${none})`);
-      await page.click('[data-origin-all]');
+      check(urlParam(page, 'origin') === 'browsing' && urlParam(page, 'q') === 'bunny', 'the address holds the words and the origin together');
+      // coming back to plain /media keeps ORIGIN (the top bar's MEDIA key, M14)
+      await page.evaluate(() => document.querySelector('a[href="/forum"]')?.click());
+      await page.waitForURL(/\/forum/, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => document.querySelector('a[href="/media"]')?.click());
+      await page.waitForURL(/\/media/, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+      check(urlParam(page, 'origin') === 'browsing' && (await page.$('[data-origin-list="browsing"]')) !== null, `returning to MEDIA keeps ORIGIN (${page.url()})`);
+      // ALL puts it back and takes it out of the address
+      await page.click('[data-all-key]');
+      await page.waitForTimeout(1200);
+      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'ALL takes ORIGIN out of the list and the address');
+      // RESET does too
+      await openFilters(page);
+      await page.click('[data-origin="browsing"]');
+      await page.waitForTimeout(800);
+      await page.click('[data-reset-filters]');
+      await page.waitForTimeout(1200);
+      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'RESET FILTERS takes ORIGIN out too');
+      // no browsed list while a pick is on
+      await page.click('[data-origin="browsing"]');
       await page.waitForTimeout(600);
-      check((await page.$('[data-origin-list]')) === null && new URL(page.url()).searchParams.get('origin') === null, 'ALL ORIGINS goes back and takes origin out of the address');
-      // MEDIA SOURCES: no browsed card among the feed
-      await page.fill('#web-search', '');
-      await visit(page, `${BASE}/media?origin=media`, 6000);
-      check((await page.$$eval('[data-browsed-card]', (n) => n.length)) === 0, 'MEDIA SOURCES folds no browsed card in');
+      await page.click('[data-picks="RECOMMENDED"]');
+      await page.waitForTimeout(1000);
+      check((await page.$('[data-origin-list]')) === null && urlParam(page, 'origin') === null, 'a pick leaves ORIGIN (no key stays lit behind a list that is not drawn)');
+      // a link with origin=browsing opens on it
       await visit(page, `${BASE}/media?origin=browsing`, 6000);
       check((await page.$('[data-origin-list="browsing"]')) !== null, 'a link with origin=browsing opens on it');
       await close(session);
@@ -174,44 +260,59 @@ const openFilters = async (page) => {
     {
       const session = await open({ size: [1440, 1000], reducedMotion: true });
       const { page } = session;
-      await page.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
-      let hit = null;
-      for (const q of ['in=books&type=video', 'in=anna&type=audio', 'in=vimeo&type=text', 'in=twitch&type=audio']) {
-        await visit(page, `${BASE}/media?${q}`, 2500);
-        if ((await page.$('[data-needs-attention]')) !== null) {
-          hit = q;
-          break;
-        }
+      await routeOutside(page, false);
+      await page.addInitScript(themeScript, theme);
+      await visit(page, `${BASE}/media?in=books&type=video`, 3500);
+      const words = await page.$eval('body', (n) => n.innerText.includes('NOTHING IS TURNED ON'));
+      check(words, 'an impossible source and kind says NOTHING IS TURNED ON');
+      const visible = (sel) => page.$$eval(sel, (n) => n.some((b) => b.getClientRects().length > 0));
+      check((await visible('[data-nothing-on-sources]')) && (await visible('[data-nothing-on-kinds]')), 'visible keys for the source and the kind');
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-nothing.png`) });
+      const kindKey = await page.$('[data-nothing-on-kinds]');
+      if (kindKey !== null) {
+        await kindKey.click();
+        await page.waitForTimeout(1500);
+        check(urlParam(page, 'type') === null, 'its ALL KINDS key changes the box (type= is gone)');
       }
-      console.log(`  -- nothing-on address: ${hit}`);
-      check(hit !== null, 'an impossible source and kind says NOTHING IS TURNED ON and marks the SOURCE group');
-      if (hit !== null) {
-        const words = await page.$eval('body', (n) => n.innerText.includes('NOTHING IS TURNED ON'));
-        check(words, 'the words NOTHING IS TURNED ON');
-        const all = await page.$$eval('button', (n) => n.some((b) => /ALL SOURCES/.test(b.textContent ?? '') && b.getClientRects().length > 0));
-        check(all, 'a VISIBLE ALL SOURCES key');
-        if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-nothing.png`) });
+      await visit(page, `${BASE}/media?live=1&type=audio`, 3500);
+      const liveKey = await page.$('[data-nothing-on-live]');
+      check(liveKey !== null, 'ON NOW with a kind that is not video offers [ ON NOW OFF ], not a key that does nothing');
+      check((await page.$('[data-nothing-on-sources]')) === null, 'and no ALL SOURCES key while the source is already ALL');
+      if (liveKey !== null) {
+        await liveKey.click();
+        await page.waitForTimeout(1500);
+        check(urlParam(page, 'live') === null, 'ON NOW OFF takes is:live out of the box');
       }
       await close(session);
     }
 
-    // 5. phone width
+    // 5. phone width, in the theme: the page's own pane, signed out and signed in with the browsing list open
     {
       const session = await open({ size: [390, 844], reducedMotion: true });
       const { page } = session;
-      await page.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
+      await routeOutside(page, false);
+      await page.addInitScript(themeScript, theme);
       await visit(page, `${BASE}/media`, 3000);
       await openFilters(page);
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      check(wide <= 1, `390 wide: FILTERS open, no sideways scroll (${wide}px over)`);
+      const out = await paneOver(page);
+      check(out.pane !== null && out.pane <= 1, `390 wide, FILTERS open: the page pane does not scroll sideways (pane ${out.pane}, document ${out.doc})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-390.png`), fullPage: false });
       await close(session);
+      const inn = await signedInSession(theme, true, [390, 844]);
+      await visit(inn.page, `${BASE}/media?origin=browsing`, 6000);
+      await openFilters(inn.page);
+      const over = await paneOver(inn.page);
+      check(over.pane !== null && over.pane <= 1 && (await inn.page.$('[data-origin-list="browsing"]')) !== null, `390 wide, signed in, FROM YOUR BROWSING open: no sideways scroll (pane ${over.pane})`);
+      if (SHOTS) await inn.page.screenshot({ path: join(SHOTS, `filters-${theme}-390-signedin.png`), fullPage: false });
+      await close(inn);
     }
+
     // 6. R1206-15: the MEDIA window's search box at 390 keeps a usable width (it wraps to its own line, never squeezed)
     {
       const session = await open({ size: [390, 844], reducedMotion: true });
       const { page } = session;
-      await page.route((url) => url.hostname !== 'localhost', (route) => route.abort().catch(() => {}));
+      await routeOutside(page, false);
+      await page.addInitScript(themeScript, theme);
       await visit(page, `${BASE}/forum?mediawin=1`, 4000);
       await page.waitForSelector('[data-media-window-search]', { timeout: 30000 }).catch(() => {});
       const box = await page.$eval('[data-media-window-search] input', (n) => Math.round(n.getBoundingClientRect().width)).catch(() => -1);

@@ -21,6 +21,8 @@ export type Browsed = {
   me: string | null;
   /** The cards, newest first; null until the read has answered (a signed-out reader has none at once: `[]`). */
   cards: readonly BrowsedCard[] | null;
+  /** Every one of the reader's own browsed cards, newest first, not just the newest 18 (ORIGIN's title search reads them all). */
+  every: readonly BrowsedCard[] | null;
   /** The reader's "browser suggestions" switch: null until it has been read (and for a signed-out reader). */
   on: boolean | null;
   /** Where the room key sends (the place BROWSER's MEDIA tray last went: QUEUE to begin with). */
@@ -76,6 +78,13 @@ export function useBrowsed(): Browsed {
     return browsedCards(read.rows, kept, me, hidden);
   }, [me, read, kept, hiddenHere]);
 
+  const every = useMemo((): readonly BrowsedCard[] | null => {
+    if (me === null) return [];
+    if (read === null) return null;
+    if (!read.on) return [];
+    return browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
+  }, [me, read, kept, hiddenHere]);
+
   const send = (card: BrowsedCard) => {
     if (me === null || card.item === null) return;
     // R1201-25: a card whose send is still going keeps it, as BROWSER's keys do: a second press sends nothing and says so.
@@ -101,5 +110,5 @@ export function useBrowsed(): Browsed {
     setHiddenHere((now) => new Set([...now, card.key]));
     void notForMe({ kind: 'media', ref: card.ref, title: card.title, maker: '', words: wordsIn(card.title) });
   };
-  return { me, cards, on: me === null || read === null ? null : read.on, place, said, open, send, hide };
+  return { me, cards, every, on: me === null || read === null ? null : read.on, place, said, open, send, hide };
 }

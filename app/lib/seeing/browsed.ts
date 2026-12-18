@@ -57,7 +57,8 @@ function playable(address: string, title: string, picture?: string | null): (Tra
  * The cards, newest first, each thing once: the video and music pages of the history (the hosts UP NEXT hears, and only what the room
  * plays) and the person's own kept pages. `hidden`: FOR YOU's names of what they said NOT FOR ME to.
  */
-export function browsedCards(rows: readonly BrowsedRow[], kept: readonly SeenPage[], me: string, hidden: ReadonlySet<string>): BrowsedCard[] {
+/** `most`: how many, newest first (the feed and FOR YOU take 18; ORIGIN's search reads them all, by passing Infinity). */
+export function browsedCards(rows: readonly BrowsedRow[], kept: readonly SeenPage[], me: string, hidden: ReadonlySet<string>, most: number = BROWSED_MOST): BrowsedCard[] {
   const all: BrowsedCard[] = [];
   for (const row of rows) {
     const format = mediaPage(row.address)?.format ?? null;
@@ -80,5 +81,5 @@ export function browsedCards(rows: readonly BrowsedRow[], kept: readonly SeenPag
       seen.add(card.key);
       return true;
     })
-    .slice(0, BROWSED_MOST);
+    .slice(0, most);
 }

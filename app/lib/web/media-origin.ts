@@ -57,7 +57,41 @@ export function matchesWords(parts: readonly string[], words: readonly string[])
   return words.every((word) => hay.includes(word));
 }
 
-/** The counts on the keys. `media` is what MEDIA's own sources show on the page now. */
-export function originCounts(input: { browsing: number; kept: number; media: number }): Record<Origin, number> {
-  return { all: input.browsing + input.kept + input.media, browsing: input.browsing, kept: input.kept, media: input.media };
+/** What the box asks that a browsed card can be tested against: the kind and the source; the rest a card cannot answer. */
+export type OriginAsk = {
+  /** The words the reader typed (never a seed the page picked). */
+  words: readonly string[];
+  /** WHAT KIND: 'all', 'video', 'audio', 'image' or 'text'. */
+  type: string;
+  /** WHERE FROM, as the word typed after in: ('all' for none). */
+  sourceWord: string;
+  /** How many creators (from:) the box names, whether it asks a language, whether it asks ON NOW. */
+  creators: number;
+  lang: boolean;
+  live: boolean;
+};
+
+/** The filters a browsed card carries nothing to answer (no creator, language or on-now mark): said in words when one is set. */
+export function originUnfit(ask: Pick<OriginAsk, 'creators' | 'lang' | 'live'>): string[] {
+  return [...(ask.creators > 0 ? ['A CREATOR'] : []), ...(ask.lang ? ['A LANGUAGE'] : []), ...(ask.live ? ['ON NOW'] : [])];
+}
+
+/** A browsed card's kind as MEDIA's WHAT KIND words it: a video, a song (audio), or a page (text). */
+export function kindOfCard(kind: string): 'video' | 'audio' | 'text' {
+  return kind === 'video' ? 'video' : kind === 'music' ? 'audio' : 'text';
+}
+
+/**
+ * The reader's own cards that answer the box: every typed word in the title or site, the WHAT KIND chosen, the WHERE FROM chosen (the site
+ * names it), and none at all while a filter is set that a card cannot answer (creator, language, ON NOW), so the list never claims
+ * a filter it ignored.
+ */
+export function cardsFor<T extends { title: string; site: string }>(items: readonly T[], ask: OriginAsk, kindOf: (item: T) => 'video' | 'audio' | 'text'): T[] {
+  if (originUnfit(ask).length > 0) return [];
+  return items.filter(
+    (item) =>
+      matchesWords([item.title, item.site], ask.words) &&
+      (ask.type === 'all' || kindOf(item) === ask.type) &&
+      (ask.sourceWord === 'all' || item.site.toLowerCase().includes(ask.sourceWord.toLowerCase())),
+  );
 }

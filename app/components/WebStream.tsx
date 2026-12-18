@@ -37,6 +37,7 @@ import {
   searchAddress,
   sortOf,
   SOURCE_OPTIONS,
+  sourceWord,
   sourceGroups,
   TYPE_OPTIONS,
   withAuthor,
@@ -69,9 +70,8 @@ const KIND_WORDS: Record<string, string> = {
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterGroup, FilterRow, FOLD_KEY } from './WebFilterFold';
 import { badge, countRows, siteFilesSpot, FILTER_GROUPS, GROUP_FOLD_IDS, LATER_ATTRIBUTES, narrowSources, shutId, type FilterGroupId } from '../lib/web/media-filter-groups';
-import { matchesWords, ORIGINS, originCounts, originFrom, originOffLine, originShown, withOrigin, wordsOf, type Origin } from '../lib/web/media-origin';
+import { cardsFor, kindOfCard, ORIGINS, originFrom, originOffLine, originShown, originUnfit, withOrigin, wordsOf, type Origin, type OriginAsk } from '../lib/web/media-origin';
 import { keptPages, keptPagesOnServer, openKeptPagesOf, subscribeToKeptPages } from '../lib/seeing/pages-store';
-import { linkKey } from '../lib/web/feed-fold';
 import { openHistory } from '../lib/history/history-window';
 import { useAuth } from './AuthProvider';
 import { addressWithView, DEFAULT_VIEW, layoutView, setMediaView, useMediaView, viewFromParam, viewLabel, viewListClass } from '../lib/web/media-view';
@@ -247,6 +247,8 @@ type KeptMedia = {
   firstRoundDone: boolean;
   tried: ReadonlySet<string>;
   mineShown: number;
+  /** ORIGIN, so coming back to plain /media brings it back with the search. */
+  origin: Origin;
 };
 
 /** The box the page scrolls in: the nearest parent that scrolls, else the page itself. */
@@ -320,7 +322,7 @@ export default function WebStream() {
     return list === 'recommended' || list === 'discover' ? list : null;
   });
   /** ORIGIN (Q19, media-origin.ts): ALL, FROM YOUR BROWSING, KEPT IN BROWSER or MEDIA SOURCES; `origin=` in the address. */
-  const [origin, setOrigin] = useState<Origin>(() => originFrom(params.get('origin')));
+  const [origin, setOrigin] = useState<Origin>(() => (params.get('origin') !== null ? originFrom(params.get('origin')) : (back?.origin ?? 'all')));
   /** The text in the SOURCE group's own search box. */
   const [sourceText, setSourceText] = useState('');
   /** "Did you mean" and related topics for the search shown (related.ts), once they arrive. */
@@ -456,7 +458,7 @@ export default function WebStream() {
     // The MEDIA window's `?mediawin=1` is not the page's: kept, plain /media would take it back after OPEN IN OS (R1202-12).
     const address = window.location.pathname === '/media' ? pageAddress(window.location.search) : (latest.current?.address ?? '');
     latest.current = {
-      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown },
+      state: { art, home, picked, draft, shown, list, pulls, toppedUp, liveIds, cursors, problems, linkOutcome, failed, refusal, related, firstRoundDone, tried, mineShown, origin },
       asking: asking.length,
       address,
       scroll: latest.current?.scroll ?? 0,
@@ -575,15 +577,18 @@ export default function WebStream() {
   const resetFilters = () => {
     const next = withoutFilters(draft);
     setDraft(next);
-    // PICKS is a filter too (Luke, 2026-11-14): RESET goes back to ALL.
+    // PICKS is a filter too (Luke, 2026-11-14): RESET goes back to ALL. So is ORIGIN.
     if (picked !== null) setPicked(null);
+    setOrigin('all');
     if (art || JSON.stringify(requestFor(next)) !== JSON.stringify(shown)) restart(next);
-    else window.history.replaceState(window.history.state, '', searchAddress(parseWebSearch(next)));
+    else window.history.replaceState(window.history.state, '', withOrigin(searchAddress(parseWebSearch(next)), 'all'));
   };
 
   /** PICKS (Luke, 2026-11-14: "the reccomended and discover need to also be filters"): ALL, RECOMMENDED or DISCOVER. */
   const choosePicks = (next: 'recommended' | 'discover' | null) => {
     if (next === picked && !art && !home) return;
+    // RECOMMENDED and DISCOVER are lists of their own: ORIGIN does not stand behind them.
+    if (next !== null) setOrigin('all');
     setPicked(next);
     setArt(false);
     setHome(false);
@@ -608,6 +613,7 @@ export default function WebStream() {
   /** [ YOUR YOUTUBE ] at the top: the reader's YouTube in a view of its own; pressed again, back to the list. */
   const toggleHome = () => {
     const next = !home;
+    if (next) setOrigin('all');
     setHome(next);
     setArt(false);
     setPicked(null);
@@ -656,7 +662,7 @@ export default function WebStream() {
       {...explain(option.value === 'all' ? 'Searches every source at once.' : `Searches only ${option.label}.`, `WHERE FROM: which platform or site the results come from. Each filter key just writes a word into the search box (you can type it too), and the search runs again.`)}
     >
       {(() => {
-        const number = badge(option.value === 'all' ? undefined : counts.platform[option.value]);
+        const number = badgesOn ? badge(option.value === 'all' ? undefined : counts.platform[option.value]) : '';
         return !art && boxFilters.source === option.value ? `${option.value === 'all' ? 'ALL SOURCES' : option.label}${number}` : `[ ${option.value === 'all' ? 'ALL SOURCES' : option.label}${number} ]`;
       })()}
     </button>
@@ -707,17 +713,37 @@ export default function WebStream() {
     const next = withOrigin(now, origin);
     if (next !== now) window.history.replaceState(window.history.state, '', next);
   }, [origin, draft, shown, picked, art, home]);
-  const originWords = useMemo(() => wordsOf(shown.kind === 'search' ? shown.query : ''), [shown]);
-  const browsingCards = useMemo(() => (fromBrowsing.cards ?? []).filter((card) => matchesWords([card.title, card.site], originWords)), [fromBrowsing.cards, originWords]);
-  const keptCards = useMemo(() => {
-    const had = new Set(browsingCards.map((card) => linkKey(card.open)));
-    return keptNow.filter((page) => !page.private && !had.has(linkKey(page.address)) && matchesWords([page.title, page.site], originWords));
-  }, [keptNow, browsingCards, originWords]);
-  /** The count badges: of the rows listed now (never a total a source did not give). */
+  // What the box asks, for the reader's own cards (media-origin.ts `cardsFor`): the words they typed (never a seed the page picked), the kind and the
+  // source chosen. A pasted link has its own one result, so ORIGIN does not apply to it. A creator, a language or ON NOW cannot be answered by a card: none.
+  const originApplies = shown.kind !== 'link';
+  const originAsk = useMemo((): OriginAsk => {
+    if (shown.kind === 'link') return { words: [], type: 'all', sourceWord: 'all', creators: 0, lang: false, live: false };
+    return {
+      words: wordsOf(shown.kind === 'search' && shown.picked !== true ? shown.query : ''),
+      type: shown.filters.type,
+      sourceWord: shown.filters.source === 'all' ? 'all' : sourceWord(shown.filters.source),
+      creators: authorsOf(shown.filters).length,
+      lang: shown.filters.lang !== undefined,
+      live: shown.filters.live === true,
+    };
+  }, [shown]);
+  const originUnfitWords = originUnfit(originAsk);
+  // Every one of the reader's own rows, not only the newest 18 the feed takes: the key says it searches their browsing.
+  const browsingCards = useMemo(() => cardsFor(fromBrowsing.every ?? [], originAsk, (card) => kindOfCard(card.kind)), [fromBrowsing.every, originAsk]);
+  // Kept pages: anyone's non-private page that answers the box. The reader's own are among them; nothing is hidden because a browsed card shares its address.
+  const keptCards = useMemo(
+    () =>
+      cardsFor(
+        keptNow.filter((page) => !page.private),
+        originAsk,
+        () => 'text',
+      ),
+    [keptNow, originAsk],
+  );
+  /** The count badges: of the page's own read (list.shown). They are drawn only while that list is the one on the screen (see `badgesOn`). */
   const counts = countRows(list.shown);
-  const originCountsNow = originCounts({ browsing: browsingCards.length, kept: keptCards.length, media: list.shown.length });
-  /** Every source filtered off (a kind no chosen source can give, or LIVE with no live source): NOTHING IS TURNED ON. */
-  const nothingOn = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
+  /** No source can give what is asked (a kind no chosen source has, or ON NOW with a kind that is not video); said only once no seed word is still being tried. */
+  const nothingOnBase = !art && !home && picked === null && shown.kind !== 'link' && sourcesFor(shown).length === 0;
   const empty = list.shown.length === 0 && list.held.length === 0;
   // By date, only once the first top-up has been decided, so the related sections start below a settled list.
   if (!busy && !firstRoundDone && (!sortedByDate || toppedUp)) setFirstRoundDone(true);
@@ -739,10 +765,11 @@ export default function WebStream() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextSeed]);
 
+  const nothingOn = nothingOnBase && nextSeed === null;
   const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
   /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
-  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null;
-  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null)) || boxFilters.sort !== undefined;
+  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null && originNow === 'all';
+  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null || originNow !== 'all')) || boxFilters.sort !== undefined;
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -773,15 +800,17 @@ export default function WebStream() {
   // MEDIA SOURCES: only the sources' own rows, so none of the reader's browsing is folded in, even in their feed.
   const foldedShown = folded !== null && originNow === 'media' ? folded.filter((entry) => entry.kind === 'feed') : folded;
   /** FROM YOUR BROWSING or KEPT IN BROWSER pressed: their cards stand in the results, found by the words searched (originWords). */
-  const originList = (originNow === 'browsing' || originNow === 'kept') && !home && !art && picked === null;
+  const originList = (originNow === 'browsing' || originNow === 'kept') && originApplies && !home && !art && picked === null;
+  /** The badges count the page's own read, so only while that read is the list on the screen: not the ranked feed, a pick, YOUR YOUTUBE, STREAM ART or an ORIGIN list. */
+  const badgesOn = folded === null && !home && !art && picked === null && !originList;
   const originBlock = () => {
-    const wordsLine = shown.kind === 'search' ? ` MATCHING ${searchWordsShown(shown.query, shown.filters)}` : '';
+    const wordsLine = shown.kind === 'search' && shown.picked !== true ? ` MATCHING ${searchWordsShown(shown.query, shown.filters)}` : '';
     const label = originNow === 'browsing' ? 'FROM YOUR BROWSING' : 'KEPT IN BROWSER';
     const cards = originNow === 'browsing' ? browsingCards : keptCards;
     return (
       <div data-origin-list={originNow} className="flex flex-col gap-1">
         <p role="status" className="text-label font-bold text-ink wrap-anywhere" data-origin-line>
-          {cards.length === 0 ? `NOTHING ${label}${wordsLine}.` : `${label}${wordsLine}: ${cards.length} SHOWN.`}
+          {originUnfitWords.length > 0 ? `NOTHING ${label}: ${originUnfitWords.join(' AND ')} CANNOT BE ANSWERED FROM YOUR BROWSING.` : cards.length === 0 ? `NOTHING ${label}${wordsLine}.` : `${label}${wordsLine}: ${cards.length} SHOWN.`}
         </p>
         {cards.length === 0 ? (
           <div className="flex flex-wrap items-center gap-1 py-1">
@@ -799,12 +828,25 @@ export default function WebStream() {
       </div>
     );
   };
+  /** Only the keys that change what is asked: ON NOW off, every kind, every source. Never one that would put the same box back. */
   const nothingOnKey =
     nothingOn && !(empty && !failed && !busy && shown.kind === 'search' && !browsing) ? (
       <div className="flex flex-wrap items-center gap-1 py-1" data-nothing-on-keys>
-        <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} {...explain('Searches every source again.', 'Takes in: out of the search box.')}>
-          [ ALL SOURCES ]
-        </button>
+        {boxFilters.live === true ? (
+          <button type="button" onClick={() => pickFilter('is', 'all')} className={FILTER_KEY} data-nothing-on-live {...explain('Stops asking for only what is on now.', 'Takes is:live out of the search box.')}>
+            [ ON NOW OFF ]
+          </button>
+        ) : null}
+        {boxFilters.type !== 'all' ? (
+          <button type="button" onClick={() => pickFilter('type', 'all')} className={FILTER_KEY} data-nothing-on-kinds {...explain('Asks for every kind again.', 'Takes type: out of the search box.')}>
+            [ ALL KINDS ]
+          </button>
+        ) : null}
+        {boxFilters.source !== 'all' ? (
+          <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} data-nothing-on-sources {...explain('Searches every source again.', 'Takes in: out of the search box.')}>
+            [ ALL SOURCES ]
+          </button>
+        ) : null}
       </div>
     ) : null;
   const resultIds = new Set(list.shown.map((item) => item.id));
@@ -944,9 +986,10 @@ export default function WebStream() {
             <p className="text-key text-ink wrap-anywhere">
             <span className="text-accent-ink">SHOWING: </span>
             {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
+            {originNow !== 'all' && !home && !art && picked === null ? ` · ${ORIGINS.find((choice) => choice.value === originNow)?.label ?? ''}` : ''}
             {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
           </p>
-            {hasFilters(boxFilters) || art || picked !== null ? (
+            {hasFilters(boxFilters) || art || picked !== null || originNow !== 'all' ? (
             <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
               [ RESET FILTERS ]
             </button>
@@ -985,7 +1028,7 @@ export default function WebStream() {
             <FilterRow label="WHAT KIND">
               {TYPE_OPTIONS.map((option) => {
                 const on = boxFilters.type === option.value;
-                const number = badge(option.value === 'all' ? list.shown.length : counts.kind[option.value]);
+                const number = badgesOn ? badge(option.value === 'all' ? list.shown.length : counts.kind[option.value]) : '';
                 return (
                   <button
                     key={option.value}
@@ -1052,11 +1095,6 @@ export default function WebStream() {
                 className={`${FIELD_TIGHT} w-64 min-w-0 max-w-full`}
                 data-source-find
               />
-              {sourceText !== '' ? (
-                <button type="button" onClick={() => setSourceText('')} className={FILTER_KEY} data-source-find-clear {...explain('Empties the source box and shows every source again.', 'The box only narrows the list of sources; nothing is searched by it.')}>
-                  [ EMPTY THE BOX ]
-                </button>
-              ) : null}
             </div>
             <FilterRow label="WHERE FROM">
               {sourceText === '' ? sourceKey(SOURCE_OPTIONS[0]) : null}
@@ -1073,6 +1111,7 @@ export default function WebStream() {
                     type="button"
                     onClick={() => {
                       setArt(true);
+                      setOrigin('all');
                       setPicked(null);
                       setHome(false);
                       window.history.replaceState(window.history.state, '', '?art=1');
@@ -1094,13 +1133,17 @@ export default function WebStream() {
               ) : null}
             </FilterRow>
           </FilterGroup>
-          {/* ORDER: its keys wait under the ORDER key above, so there is one list of them; this group says what is chosen and opens it. */}
+          {/* ORDER: the same four keys as under OPTIONS' ORDER key, standing here in the group, so pressing one moves nothing above it. */}
           <FilterGroup id="order" label={FILTER_GROUPS[2].label} says={FILTER_GROUPS[2].says} shut={groupShut('order')} onToggle={() => toggleFold(shutId('order'))}>
             <FilterRow label="ORDERED BY">
-              <span className="text-key text-ink">{orderLabel(boxSort)}</span>
-              <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FILTER_KEY} data-order-from-filters {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results.', 'The same ORDER keys as in OPTIONS: best match, popular, newest or oldest first.')}>
-                {folds.has('media-order') ? '[ HIDE THE ORDER KEYS ]' : '[ CHOOSE THE ORDER ]'}
-              </button>
+              {ORDER_KEYS.map((key) => {
+                const on = boxSort.sort === key.choice.sort && boxSort.dir === key.choice.dir;
+                return (
+                  <button key={key.label} type="button" onClick={() => pickSort(key.choice)} aria-pressed={on} aria-label={`Order: ${key.label}`} className={on ? FILTER_KEY_ON : FILTER_KEY} {...explain(ORDER_WORDS[key.label] ?? `Orders the results: ${key.label.toLowerCase()}.`, 'Writes sort: into the search box and searches again. The filled key is the order in use.')}>
+                    {on ? key.label : `[ ${key.label} ]`}
+                  </button>
+                );
+              })}
             </FilterRow>
           </FilterGroup>
           {/* PERSONAL: what is yours. */}
@@ -1120,7 +1163,7 @@ export default function WebStream() {
               <FilterRow label="ORIGIN">
                 {ORIGINS.map((choice) => {
                   const on = originNow === choice.value;
-                  const number = badge(originCountsNow[choice.value]);
+                  const number = choice.value === 'browsing' ? badge(browsingCards.length) : choice.value === 'kept' ? badge(keptCards.length) : choice.value === 'media' && badgesOn ? badge(list.shown.length) : '';
                   return (
                     <button key={choice.value} type="button" onClick={() => setOrigin(choice.value)} aria-pressed={on} aria-label={`Origin: ${choice.label}. ${choice.says}`} title={choice.says} className={on ? FILTER_KEY_ON : FILTER_KEY} data-origin={choice.value} {...explain(choice.says, 'ORIGIN says where a card comes from. FROM YOUR BROWSING and KEPT IN BROWSER are the only ways to see them inside a search or a filter; the numbers are what matches the words searched.')}>
                       {on ? `${choice.label}${number}` : `[ ${choice.label}${number} ]`}
@@ -1150,7 +1193,7 @@ export default function WebStream() {
             ) : null}
           </FilterGroup>
           {/* ATTRIBUTES: not built yet (the sources do not all say), so greyed and not pressable, in words. */}
-          <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1 opacity-60" data-attributes-later>
+          <div role="group" aria-label="Attributes, later" className="rule-pixel flex flex-wrap items-center gap-x-2 gap-y-1 py-1" data-attributes-later>
             <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">ATTRIBUTES</span>
             {LATER_ATTRIBUTES.map((attribute) => (
               <button key={attribute.label} type="button" disabled aria-disabled="true" title={attribute.says} className={`${FILTER_KEY} cursor-not-allowed`} {...explain(`${attribute.label} is not built yet.`, attribute.says)}>
@@ -1172,7 +1215,7 @@ export default function WebStream() {
       {shown.kind === 'search' && shown.filters.live !== true && siteFilesTop ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
       {/* FROM YOUR BROWSING and the newest kept pages are cards among the feed now (R1201-19, `folded` above). */}
       {/* Pages people kept in BROWSER that a search finds (SPEC-seeing-machine.md, answer 13). */}
-      {shown.kind === 'search' && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
+      {shown.kind === 'search' && originNow !== 'media' && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
         <KeptPagesLane key={shown.query} search={shown.query} />
       ) : null}
 
