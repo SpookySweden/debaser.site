@@ -496,6 +496,6 @@ async function dragEdge(page, name, edge, dx) {
   await browser.close();
   process.exit(failed === 0 ? 0 : 1);
 })().catch((error) => {
-  console.error('DRIVE FAILED:', error.message);
+  console.error('DRIVE FAILED:', error.message, JSON.stringify(pageErrors.slice(0, 5)));
   process.exit(1);
 });
