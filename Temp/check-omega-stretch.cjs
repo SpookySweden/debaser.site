@@ -46,9 +46,11 @@
 //      sun moves at most half a cell when the camera starts attending that sun (the ruler's switch); between a sun and its
 //      nearest neighbour, where their edges are equally near, in that sun's visit pulled half out, it is drawn within 2 cells
 //      of where the galaxy's point halfway between them is drawn.
+//  20. STARS x SUN: the frame spreads the systems by both rulers: with SUN forced to 52 (TRUE BODIES' G2, off as shipped) a
+//      sun's visit takes the ruler at 211 x 52; SUN back at 1, at 211.
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
 // not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), helper (inFrameOf hands back the point raw: 17), rush (RUSH flown in an attended system's numbers: 18), band (a loose body put in the gulf at once past 1.5 reaches: 19), loose (only the ruler's sun takes a loose body in: 19), share (two systems' pulls added up, not shared out: 19), rail (FATED's rail projected raw: 17), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
-// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
+// the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6), sun (the spread by STARS alone: 20).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -90,7 +92,8 @@ if (PLANT) {
   else if (PLANT === 'band') swap('    const t = (1 - u * u * (3 - 2 * u)) * (1 - v * v * (3 - 2 * v));', '    const t = (u <= 0 ? 1 : 0) * (1 - v * v * (3 - 2 * v));');
   else if (PLANT === 'loose') swap('    const u = (Math.max(looseOver[n], LOOSE_IN)', '    if (n !== rulerSun) continue;\n    const u = (Math.max(looseOver[n], LOOSE_IN)');
   else if (PLANT === 'share') swap('  const by = sum > 1 ? 1 / sum : 1;', '  const by = 1;');
-  else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
+  else if (PLANT === 'sun') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(state.features.omega === true ? RATIOS.STARS : 1)');
+  else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1)', '(RATIOS.STARS * RATIOS.SUN)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
   lib = path.join(copy, 'lib');
@@ -685,6 +688,18 @@ const nearestSystem = (state) => {
   SR.gearStars(false);
   ok(coarse > 0 && fineStep <= coarse * 0.6 && moved < 0.5 && between < 2 && edge < 1.5,
     `19. A LOOSE BODY: out through its system's edge, its biggest step on the screen ${coarse.toFixed(2)} cells in 150 steps, ${fineStep.toFixed(2)} in 300; beside sun ${j}, the ruler's switch (${a.ruler.of}) moved it ${moved.toFixed(3)} cells; between suns ${pk} and ${pj} (${edge.toFixed(2)} reaches from each edge), ${between.toFixed(2)} cells from the galaxy's halfway`);
+}
+// 20. STARS x SUN.
+{
+  SR.RATIOS.SUN = 52;
+  let withSun;
+  try {
+    withSun = visit(true, true, 'sun').state.ruler.g;
+  } finally {
+    SR.RATIOS.SUN = 1;
+  }
+  const without = visit(true, true, 'sun').state.ruler.g;
+  ok(withSun === G * 52 && without === G, `20. STARS x SUN: with SUN at 52 the visit's ruler at ${withSun} (${G} x 52 = ${G * 52}); SUN at 1, ${without}`);
 }
 SR.gearStars(false);
 

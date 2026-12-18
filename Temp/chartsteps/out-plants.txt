@@ -1,0 +1,56 @@
+== mutate-chart.cjs exit 0
+ok   nothing broken: passed
+ok   the ball not read: - the ball: a sun inside the ball between two keeps them from a lane
+ok   the ball read in space in a spiral: - the ball: in a spiral it is read in the plane (a sun above the middle keeps them apart)
+ok   a lane past a small hole: - holes: a small hole 100 from the line takes it
+ok   a lane through the uncharted part: - rough: no lane through the uncharted part
+ok   the uncharted part read only where it is read (and the second reading skipped): - steep edge: a stage-one lane across it is refused
+ok   a trunk through the uncharted part: - rough: a trunk across the uncharted part is cut, its two seats charted
+ok   trunks through the suns beside the seats: - trunk: consecutive seats 800 apart are joined
+ok   no most a sun: - most: the middle keeps its five nearest lanes (1,2,3,4,5,6,7,8)
+ok   no traces: - trace: a lone sun within 900 is led to the nearest laned one
+ok   no lead from an island: - island: joined to the web by a trace, its laned suns are PLACEs (3, 3)
+ok   the lanes clause put back for HUB: - tiers: a sun with five lanes that is no seat is a PLACE, not a HUB (1)
+ok   tiers judged before the traces: - island: joined to the web by a trace, its laned suns are PLACEs (3, 3)
+ok   a trace-only sun a PLACE: - trace: it is an OUTLIER (2)
+ok   a trunk ridden as slowly as a lane: - times: M10 table (lane 300 2.0 s, trunk 450 0.96 s, trace 1.6 x, at most 3.2)
+ok   hops counted twice: - hopsFrom: lines away, -1 where none leads (0,2,4,6,-1)
+ok   the route the first found, not the quickest: - routeOf equals a brute search (20 galaxies): first at spiral 1000 185->5: 6.375026283081983 against 6.37146068075349
+ok   the second reading skipped (the coarse reading only): - steep edge: a stage-one lane across it is refused
+ok   the second reading made only for twigs: - steep edge: a stage-one lane across it is refused
+ok   the trigger read only at the coarse readings (the midpoint not judged): - clipped corner: a line that clips it is refused though the readings either side are 0
+ok   the start of a galaxy with no anchor or seat left out: - no anchor: the largest group of suns joined by lanes starts the chart: its suns are PLACEs (3,3,3,3)
+mutate-chart: 21 of 21 as they should be
+== mutate-chart-hookup.cjs exit 0
+ok   nothing broken: passed
+ok   the chart not carried on the structure: TypeError: Cannot read properties of undefined (reading 'a')
+ok   every sun counted charted: - 3: a dwarf with no charted sun has no line and no anchor (20 galaxies): first at dwarf 5288836
+ok   no sun on any seat: - 4: an OUTLIER is trace-only or cut off from every anchor (20 galaxies): first at giant 259458 sun 8
+ok   the uncharted part never read: - 6: giants and HOME: the chart is the one built on its own suns alone (20 galaxies): first at giant 50000
+ok   no trunks handed in: - 8: a giant with two or more charted ball seats has a trunk line (20 galaxies): first at giant 50000
+ok   the runs handed in place of the edges: - 8: a giant with two or more charted ball seats has a trunk line (20 galaxies): first at giant 50000
+ok   the first edge only: - 6: giants and HOME: the chart is the one built on its own suns alone (20 galaxies): first at giant 50000
+ok   the lanes clause put back for HUB: - 4: no HUB off a seat (20 galaxies): first at spiral 1000 sun 26
+ok   tiers judged before the traces: - 4: an OUTLIER is trace-only or cut off from every anchor (20 galaxies): first at spiral 1000 sun 224
+ok   a trace-only sun a PLACE: - 4: a PLACE has a trunk or a lane (20 galaxies): first at spiral 1000 sun 30
+ok   a giant on a spiral's reach: - (d) giants, mean of 5: OUTLIER at most 15% (22.7%), at most 40 traces (50.0), at most 3.6 lines a sun (2.94)
+ok   the ball test off: - (b) lanes crossing in the plane, spirals and dwarfs, under 2% (worst 37.58%)
+ok   lanes half the reach: - (c2) REMOTE + OUTLIER at most 14% of a dealt spiral's charted suns (11.6% 10.6% 10.3% 14.4% 9.1% 10.0% 9.8% 13.8% 11.7% 9.9%)
+ok   no anchor: - 6: giants and HOME: the chart is the one built on its own suns alone (20 galaxies): first at giant 50000
+ok   lanes without a reach: - (c) REMOTE in a spiral inside 3..18 (0 1 0 2 0 1 0 1 2 0)
+ok   the ball test reading the extras (stage one on every laid sun): - 6: core is the galaxy's own suns (20 galaxies): first at spiral 1000 (core 320, own 224)
+ok   a twig to a later sun: - 1: the tiers of the galaxy's own suns are the chart built on its own suns alone (20 galaxies): first at spiral 1000
+ok   a twig to a sun with no trunk or lane: - 1: the tiers of the galaxy's own suns are the chart built on its own suns alone (20 galaxies): first at spiral 1000
+ok   the uncharted test skipped in the extras tiers: - 3: an extra sun in the uncharted part has no line and the tier UNCHARTED (20 galaxies): first at spiral 1000 sun 229
+ok   two lines to an extra sun: - 2: an extra sun has at most one line to an earlier sun (20 galaxies): first at spiral 1000 sun 224 (2)
+ok   the crossing test off: - 2: a twig lane crosses no other line seen from above (20 galaxies): first at spiral 1000 (39)
+ok   the six-line limit off: - 2: a twig lane goes to a sun with fewer than 6 lines (20 galaxies): first at spiral 1000 line 340 (6)
+ok   an extra a HUB: - 4: no HUB off a seat (20 galaxies): first at spiral 1000 sun 224
+ok   core not carried: - 6: core is the galaxy's own suns (20 galaxies): first at spiral 1000 (core 320, own 224)
+ok   equal routes by whoever got there first (the old rule): proof 4 by stops: - 4: routeOf between the galaxy's own suns is the same with and without the extras (20 galaxies): first at spiral 8919 (1
+ok   equal routes by the list place alone, the fewer-stops rule dropped (an equivalent mutant: the result is as canonical): passed
+ok   the start of a galaxy with no anchor or seat left out: - 4: an OUTLIER is trace-only or cut off from every anchor (20 galaxies): first at dwarf 3989127 sun 5
+ok   a pause that leaves work behind (the extras' marks kept between walks): - 1: the tiers of the galaxy's own suns are the chart built on its own suns alone (20 galaxies): first at spiral 16838
+ok   the extras charted to the nearest of any kind (a trace twig over 900): - (c) REMOTE in a spiral inside 3..18 (3 7 0 4 3 3 0 0 7 0)
+mutate-chart-hookup: 30 of 30 as they should be
+heavy-step: ran on the GAMING PC in 216s (exit 0); your uncommitted work was sent over; 54 file(s) it wrote under Temp/ are back in this folder

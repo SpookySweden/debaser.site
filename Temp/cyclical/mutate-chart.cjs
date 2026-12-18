@@ -14,10 +14,10 @@ const PLANTS = [
   { name: 'nothing broken' },
   { name: 'the ball not read', from: 'if (!empty || !clearOfHoles(holes, u, v)', to: 'if (!clearOfHoles(holes, u, v)' },
   { name: 'the ball read in space in a spiral', from: "const flat = layout.kind !== 'giant';", to: 'const flat = false;' },
-  { name: 'a lane past a small hole', from: '|| !clearOfHoles(holes, u, v) || !clearOfRough(skeleton, u, v))', to: '|| !clearOfRough(skeleton, u, v))' },
-  { name: 'a lane through the uncharted part', from: '|| !clearOfHoles(holes, u, v) || !clearOfRough(skeleton, u, v))', to: '|| !clearOfHoles(holes, u, v))' },
-  { name: 'the uncharted part read only where it is read', from: 'const rise = length / steps / 2 / exports.LANES.ease;', to: 'const rise = -1;' },
-  { name: 'a trunk through the uncharted part', from: /if \(!clearOfRough\(skeleton, systems\[a\], systems\[b\]\)\)\s*continue;/, to: '' },
+  { name: 'a lane past a small hole', from: '|| !clearOfHoles(holes, u, v) || !clearOfEdge(skeleton, u, v))', to: '|| !clearOfEdge(skeleton, u, v))' },
+  { name: 'a lane through the uncharted part', from: '|| !clearOfHoles(holes, u, v) || !clearOfEdge(skeleton, u, v))', to: '|| !clearOfHoles(holes, u, v))' },
+  { name: 'the uncharted part read only where it is read (and the second reading skipped)', from: 'const rise = length / steps / 2 / exports.LANES.ease;', to: 'const rise = -1;', also: [['function clearOfEdge(skeleton, u, v) {', 'function clearOfEdge(skeleton, u, v) {\n    return clearOfRough(skeleton, u, v);']] },
+  { name: 'a trunk through the uncharted part', from: /if \(!clearOfEdge\(skeleton, systems\[a\], systems\[b\]\)\)\s*continue;/, to: '' },
   { name: 'trunks through the suns beside the seats', from: 'const [a, b] = [seats[run[i]] ?? -1, seats[run[i + 1]] ?? -1];', to: 'const [a, b] = [((seats[run[i]] ?? -2) + 1) % n, ((seats[run[i + 1]] ?? -2) + 1) % n];' },
   { name: 'no most a sun', from: /if \(lanesAt\[a\] <= exports\.LANES\.most && lanesAt\[b\] <= exports\.LANES\.most\)/, to: 'if (true)' },
   { name: 'no traces', from: 'for (const t of traces)', to: 'for (const t of [])' },
@@ -27,7 +27,12 @@ const PLANTS = [
   { name: 'a trace-only sun a PLACE', from: 'reached[k] === 1 && placed(k)', to: 'reached[k] === 1' },
   { name: 'a trunk ridden as slowly as a lane', from: 'return 0.6 + (0.2 * length) / 250;', to: 'return Math.min(3.2, 1.4 + (0.5 * length) / 250);' },
   { name: 'hops counted twice', from: 'hops[c] = hops[s] + 1;', to: 'hops[c] = hops[s] + 2;' },
-  { name: 'the route the first found, not the quickest', from: 'if (t < best[c]) {', to: 'if (best[c] === Infinity) {' },
+  { name: 'the route the first found, not the quickest', from: 'if (t < best[c] - TIE) {', to: 'if (best[c] === Infinity) {' },
+  // M4d (R12)
+  { name: 'the second reading skipped (the coarse reading only)', from: 'function clearOfEdge(skeleton, u, v) {', to: 'function clearOfEdge(skeleton, u, v) {\n    return clearOfRough(skeleton, u, v);' },
+  { name: 'the second reading made only for twigs', from: /!clearOfEdge\(skeleton, (?:systems\[a\]|u,)|clearOfEdge\(skeleton, systems\[k\], systems\[lead\.c\]\)/g, to: (m) => m.replace('clearOfEdge', 'clearOfRough') },
+  { name: 'the trigger read only at the coarse readings (the midpoint not judged)', from: /if \(mid >= exports\.LANES\.rough\)\s*return false;/, to: '' },
+  { name: 'the start of a galaxy with no anchor or seat left out', from: 'if (targets.length === 0) {', to: 'if (false) {' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
@@ -39,7 +44,8 @@ for (const p of wanted) {
   if (p.from) {
     const file = path.join(TO, CH);
     const text = fs.readFileSync(file, 'utf8');
-    const next = text.replace(p.from, () => p.to);
+    let next = text.replace(p.from, typeof p.to === 'function' ? p.to : () => p.to);
+    for (const [x, y] of p.also ?? []) next = next.replace(x, () => y);
     if (next === text) throw new Error(`mutate-chart: nothing to break for "${p.name}"`);
     fs.writeFileSync(file, next);
   }

@@ -195,7 +195,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   0a9287b9, still OFF): POWERS' added bodies in the frame; `attendTo` (the ruler follows what the camera attends to: edit-live's
   held system, fated's comet follow; the visit wins); `outOf` (R12's roll by the galaxy distance, found by the glow still pair);
   check-omega-stretch 16 claims; the seam check restated to the frame design. Gear-off cost on the dive's pull-back ~0.04 ms a
-  frame. Left: the turn-on (after CYCLICAL's road.ts/dive.ts wiring; the glow look is Luke's D15), G2 onward.
+  frame. Step 3 (live ca918f99, still OFF): `inFrameOf`, the one shared projection helper (FATED's rail through it; its press,
+  seen and hold are CYCLICAL's to wire); RUSH flies in the galaxy's ruler while attended; a loose body eases from its system into
+  the gulf over 1.5-2 reaches by any sun, shared where neighbours' edges meet (OMEGA's suns are ~2.6 reaches apart in galaxy
+  numbers); 19 claims. The frame's spread is STARS x SUN (`starsOf`, SUN TRUE BODIES' own switch, 1). Turn-on cost (SERVER,
+  --alone): gear on is cheaper, map 11.9 -> 6.2 ms, region 7.7 -> 3.5, visit 7.4 -> 4.7. Left: the turn-on (after CYCLICAL's
+  road.ts/dive.ts/fated-live wiring; the glow look is Luke's D15), then G2 (TRUE BODIES).
   TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers, unwired) and L1's GLARE (`beacons.ts` `glareFor`, drawn in
   `sim.ts` behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK: `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1 as shipped,
   never called, so the live picture is as it was with the gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
