@@ -21,6 +21,13 @@
  * (Float64), so a star's place can be rebuilt (`placeOf`). The twin is stepped with the stars, never taken from a formula:
  * leapfrog's circle runs a little off the formula's and over many inner turns a formula's drifts a radian away.
  *
+ * THE LIMIT (measured, see the report). This is the RESTRICTED problem: two heavy points on a fated path and massless stars. It is
+ * Toomre's, and right for the passes, the tails, the bridge and the swing apart. It is NOT right once the visitor sinks into the
+ * disc: an equal-mass point inside the disc, hung on a path that is not a free fall, flings most of the disc out (and a real
+ * remnant is made by the stars pulling back, which a test star never does). `swingPath` says when that begins (`moments.reliable`,
+ * the moment the hearts come within a mean disc radius after the last pass); read the tide up to there and the merger rule's own
+ * remnant after it. The visitor's pull is softened wider than the own well (`TIDE.reach`, a galaxy is not a point).
+ *
  * STEPS. Each ring takes its own step (stars never feel each other, so nothing ties them): `TIDE.perOrbit` steps to one of its
  * own turns, rounded up to a whole number a key interval can share (a multiple of 74, so a run with twice the keys has the
  * same steps and the same bytes at the shared keys). Inner rings turn about 9.5 times as fast as the outer.
@@ -41,6 +48,9 @@ export const TIDE = {
   keys: 38,
   /** The softening, as a share of a disc's own radius (7.1 gives none; this is an estimate). */
   soft: 0.1,
+  /** The softening of a heavy point as a VISITOR, as a share of its disc's radius: a galaxy's pull on a star it passes through is not
+   * a point's (a point of 0.1 R flings every star of a disc it sinks into out to 8 radii); the own well (`soft`) stays 0.1. */
+  reach: 0.5,
   /** How far, in radii, a kept displacement can reach. */
   span: 8,
 };
@@ -91,8 +101,8 @@ function rotY(x: number, z: number, a: number, out: number[], at: number): void 
   out[at + 2] = x * s + z * c;
 }
 
-function soften(self: TideDisc, other: TideDisc): number {
-  return TIDE.soft * (self.radius > 0 ? self.radius : other.radius);
+function soften(self: TideDisc, other: TideDisc, share: number = TIDE.soft): number {
+  return share * (self.radius > 0 ? self.radius : other.radius);
 }
 
 /** Steps for a track whose orbit turns at horizontal radius `h` in the well of mass `m`, softened by `eps`, over `length`. */
@@ -165,7 +175,7 @@ export function* makeTide(
     };
     sides[side] = sd;
     const epsSelf = soften(self, other);
-    const epsOther = soften(other, self);
+    const epsOther = soften(other, self, TIDE.reach);
     const mSelf = self.mass;
     const mOther = other.mass;
     const G = TIDE.G;
@@ -475,7 +485,7 @@ export type Swing = {
   path: TidePath;
   length: number;
   /** The moments the path was built on, the closest gap and the farthest, the period of its swing, and the long way round. */
-  moments: { pass1: number; apo: number; pass2: number; meet: number };
+  moments: { pass1: number; apo: number; pass2: number; meet: number; /** the hearts come within a mean disc radius after the last pass: the tide is trustworthy before this */ reliable: number };
   gap: number;
   farthest: number;
   period: number;
@@ -562,5 +572,14 @@ export function swingPath(opts: SwingOpts): Swing {
     out[4] = 0;
     out[5] = fB * v[1];
   };
-  return { path, length: T, moments: { pass1: f1, apo: fa, pass2: f2, meet: fm }, gap: q, farthest: Q, period: P };
+  // where the closing spiral first comes within one mean radius (r(x) falls from q to 0): bisect
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 40; i += 1) {
+    const x = (lo + hi) / 2;
+    if (q * (1 - x) * (1 - x) * (1 + 2 * x) > mean) lo = x;
+    else hi = x;
+  }
+  const reliable = lastPass + ((lo + hi) / 2) * (fm - lastPass);
+  return { path, length: T, moments: { pass1: f1, apo: fa, pass2: f2, meet: fm, reliable }, gap: q, farthest: Q, period: P };
 }

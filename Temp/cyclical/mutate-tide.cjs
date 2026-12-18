@@ -24,17 +24,18 @@ const PLANTS = [
   ['tideAt-from-the-starting-place', [['rho * Math.cos(th + psi)', 'rho * Math.cos(th + psi + s.twin[ta + 1] * (1 - w) + s.twin[tb + 1] * w)', 1], ['rho * Math.sin(th + psi)', 'rho * Math.sin(th + psi + s.twin[ta + 1] * (1 - w) + s.twin[tb + 1] * w)', 1]]],
   ['plain-euler-not-leapfrog', [[KICK + '          x[i] += dt * vx[i];', '          x[i] += dt * vx[i];', 1], ['          vx[i] += hdt * ax[i];\n          vy[i] += hdt * ay[i];\n          vz[i] += hdt * az[i];\n        }\n        const isKey', '          vx[i] += dt * ax[i];\n          vy[i] += dt * ay[i];\n          vz[i] += dt * az[i];\n        }\n        const isKey', 1]]],
   ['passes-twice-as-slow', [['const T = long ? P / (f2 - f1) :', 'const T = 2 * (long ? P / (f2 - f1) :', 1], ['(0.5625 * f1);', '(0.5625 * f1));', 1]]],
-  ['hole-left-unsoftened', [['return TIDE.soft * (self.radius > 0 ? self.radius : other.radius);', 'return TIDE.soft * self.radius;', 1]]],
+  ['hole-left-unsoftened', [['return share * (self.radius > 0 ? self.radius : other.radius);', 'return share * self.radius;', 1]]],
+  ['softening-ten-times-bigger [lone-disc claim, blend claim skipped]', [['  soft: 0.1,', '  soft: 1,', 1]], { TIDE_SKIP_BLEND: '1' }],
   ['circle-at-the-formula-speed', [['const vc = (h0 * Math.sin(2 * Math.asin(Math.min(1, (omega * dt) / 2)))) / dt;', 'const vc = omega * h0;', 1]]],
 ];
-const run = (file) => spawnSync(process.execPath, [CHECK], { env: { ...process.env, TIDE_SRC: file }, encoding: 'utf8' });
+const run = (file, extra = {}) => spawnSync(process.execPath, [CHECK], { env: { ...process.env, TIDE_SRC: file, ...extra }, encoding: 'utf8' });
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 fs.mkdirSync(OUT, { recursive: true });
 const base = run(REAL);
 if (base.status !== 0) { console.log('REAL tide.ts is RED:\n' + base.stderr.split('\n').slice(0, 8).join('\n')); process.exit(2); }
 console.log('real tide.ts: green');
 let bad = 0;
-for (const [name, edits] of PLANTS) {
+for (const [name, edits, extra] of PLANTS) {
   if (only && only !== name) continue;
   let text = src;
   for (const [from, to, count] of edits) {
@@ -43,9 +44,9 @@ for (const [name, edits] of PLANTS) {
     text = text.split(from).join(to);
   }
   if (text === null) continue;
-  const file = path.join(OUT, `plant-${name}.ts`);
+  const file = path.join(OUT, `plant-${name.replace(/[^a-z0-9]+/gi, '-')}.ts`);
   fs.writeFileSync(file, text);
-  const r = run(file);
+  const r = run(file, extra || {});
   const why = (r.stderr.match(/(?:AssertionError[^:]*|Error): (.*)/) || [])[1] || (r.status === 0 ? '' : r.stderr.split('\n')[0]);
   if (r.status === 0) { console.log(`PLANT ${name}: STILL GREEN (not caught)`); bad += 1; } else console.log(`PLANT ${name}: red - ${why.slice(0, 110)}`);
 }
