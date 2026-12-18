@@ -433,7 +433,8 @@ async function dragEdge(page, name, edge, dx) {
   console.log('F5. on screen, under the top, whatever the window does');
   await dragGrip(page, 'personal', { x: 400, y: 4 }, { release: true });
   p = await slotInfo(page, 'personal');
-  check(p !== null && p.floating === true && p.top >= 30, 'carried to the very top it stops under the top bar', JSON.stringify(p));
+  const topBar = await page.evaluate(() => { const b = document.querySelector('[data-top-bar]'); return b === null ? 0 : Math.ceil(b.getBoundingClientRect().bottom); });
+  check(p !== null && p.floating === true && p.top >= topBar, 'carried to the very top it stops at the top (under the guest strip when there is one, as windows do)', JSON.stringify({ p, topBar }));
   await dragGrip(page, 'personal', { x: 1430, y: 700 });
   p = await slotInfo(page, 'personal');
   check(p !== null && p.right <= 1440 && p.left >= 0, 'carried to the far right it stays on screen', JSON.stringify(p));
