@@ -21,9 +21,10 @@ const ROOT = path.join(__dirname, '..');
 const LIB = path.join(ROOT, 'app', 'lib');
 const real = (rel) => path.join(LIB, rel);
 const OVERRIDES = new Map();
-for (const [env, rel] of [['EXPORTPRESS_SRC', 'export/export-press.ts'], ['DOWNLOADLOG_SRC', 'downloads/download-log.ts'], ['DOWNLOADPRESS_SRC', 'downloads/download-press.ts']]) {
-  if (process.env[env]) OVERRIDES.set(real(rel), path.resolve(process.env[env]));
-}
+const { EXPORTPRESS_SRC, DOWNLOADLOG_SRC, DOWNLOADPRESS_SRC } = process.env;
+if (EXPORTPRESS_SRC) OVERRIDES.set(real('export/export-press.ts'), path.resolve(EXPORTPRESS_SRC));
+if (DOWNLOADLOG_SRC) OVERRIDES.set(real('downloads/download-log.ts'), path.resolve(DOWNLOADLOG_SRC));
+if (DOWNLOADPRESS_SRC) OVERRIDES.set(real('downloads/download-press.ts'), path.resolve(DOWNLOADPRESS_SRC));
 
 // ---- the fake browser ----
 const kept = new Map();
