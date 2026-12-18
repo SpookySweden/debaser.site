@@ -439,8 +439,15 @@ async function carryDisplay(page, from, toSelector) {
     const mine = await personalSrc(page);
     await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
     const n = await waitFor(async () => { const x = await noteOf(page); return x; }, 20);
-    check(n !== null && /CANNOT PLAY HERE/.test(n.text) && !n.undo, 'carried to a room whose screen is a video the bars cannot swap: nothing moves and the bar says why', JSON.stringify(n));
-    check((await personalSrc(page)) === mine, 'the personal bar is as it was');
+    // The room's own video lasts five seconds in the mock, so by now the room may have nothing on (the song then MOVES over) or still hold the video (the bars cannot swap that: nothing moves). Either is right by the table; what is checked is that what happened is what was said.
+    if (n !== null && /MOVED TO THE ROOM/.test(n.text)) {
+      const roomHas = await waitFor(async () => ((await page.evaluate(() => (document.querySelector('[data-stream-bar]')?.textContent ?? ''))).includes('Driven Sound A') ? true : null), 40);
+      check(roomHas === true && !n.undo, 'the room had nothing on: your song moved over to the room (its bar names it), and the bar says so', JSON.stringify(n));
+      check((await music(page)).paused === true, 'and the personal bar let go of it (it plays in the room now)');
+    } else {
+      check(n !== null && /CANNOT PLAY HERE/.test(n.text) && !n.undo, 'the room holds a video the bars cannot swap: nothing moves and the bar says why', JSON.stringify(n));
+      check((await personalSrc(page)) === mine, 'the personal bar is as it was');
+    }
     await ctx.close();
   }
 
