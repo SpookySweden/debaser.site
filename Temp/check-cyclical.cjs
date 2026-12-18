@@ -380,7 +380,10 @@ S.AUTO.on = false;
     // (UV3a: a feeding or blazing hole's ring, glare and jets are lit in the meal's own colour: allowed only where a hole is feeding.)
     const rails = shots[id].state.rails;
     const fed = rails.holeMass.some((m, k) => m > 0 && require(path.join(OUT, 'cyclical/hole-look.js')).holeLookOf(shots[id].state.cycle, k, rails.t, rails.f).state !== 0);
-    assert.ok(fed ? shots[id].count.other < w * h * 0.15 : shots[id].count.other === 0, `${id}: every cell is the goo, the matter, a hole or empty (nothing else is drawn; a feeding hole's light aside)`);
+    // (GL10: a galaxy in its last three minutes is a stream of grains in its own colour heated toward white: allowed only where one is due.)
+    const SLK = require(path.join(OUT, 'cyclical/stream-look.js'));
+    const streaming = shots[id].state.cycle !== undefined && rails.f >= require(path.join(OUT, 'cyclical/hole-look.js')).LIT_FROM && rails.f < C.STILL_FROM && Array.from(shots[id].state.cycle.swallow).some((sw) => sw - rails.t > 0 && sw - rails.t <= SLK.LEAD * (SLK.STAGE_S.lean / SLK.STAGE_S.lead));
+    assert.ok(fed || streaming ? shots[id].count.other < w * h * 0.15 : shots[id].count.other === 0, `${id}: every cell is the goo, the matter, a hole or empty (nothing else is drawn; a feeding hole's light aside)`);
   }
   assert.deepEqual(picture(0.33).pixels, shots.friction.pixels, 'the same moment, the same picture');
   const cells = w * h;
@@ -406,7 +409,9 @@ S.AUTO.on = false;
   // THEME recolours it and leaves its shape; the empty sky is left for the page's ground.
   const themed = picture(0.33, { palette: OTHER });
   assert.ok(differ(themed.pixels, shots.friction.pixels) > cells * 0.1, 'another theme recolours it');
-  assert.deepEqual(themed.count, friction, 'and leaves every cell what it was');
+  // (GL10: a stream's grains are the galaxy's colour heated toward white, so which of matter or other such a grain counts as depends on the palette: the sum of the two is what a theme must leave.)
+  const lit = (c) => c.matter + c.other; // (burning is a part of matter)
+  assert.deepEqual({ empty: themed.count.empty, hole: themed.count.hole, goo: themed.count.goo, lit: lit(themed.count) }, { empty: friction.empty, hole: friction.hole, goo: friction.goo, lit: lit(friction) }, 'and leaves every cell what it was');
   const grounded = picture(0.88, { ground: P('#202040') });
   assert.equal(grounded.count.empty, pointb.empty, 'the empty sky is left at 0 for the page to paint its ground');
   assert.ok(differ(grounded.pixels, shots.pointb.pixels) > 0, 'and the faint light is mixed toward that ground, not toward black');
@@ -430,8 +435,11 @@ S.AUTO.on = false;
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
   // Pinned: the six moments as drawn now (UV3a re-pinned horizon: a feeding hole's light; a change in the look turns these red on purpose: look at the pictures, then pin anew).
+  // UV3b re-pinned horizon (grand-arms-2, 2026-12-18): the bubbles a blazing hole blows in the web now show at 0.7. With drawBubbles off the
+  // picture is the old c5d7b87b exactly; on, only goo (14769 -> 12004 cells) and light (1155 -> 1715) change; holes, matter and burning do not.
+  // UV3b web bend + GL10 stream hooked up (grand-arms-2, 2026-12-18): friction 0.33 gains 266 cells of stream grains (bend 0); horizon 0.7 gains the web bending in a ring round every taking hole (2732 cells; streams 0 at this zoom). Looked at both (Temp/OMEGA-ISLANDS/look-pins.cjs).
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'c5d7b87b', pointb: 'f7ebe199' };
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '7362938e', horizon: '1c593f19', pointb: 'f7ebe199' };
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE

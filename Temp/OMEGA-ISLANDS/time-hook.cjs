@@ -1,0 +1,23 @@
+/** The check's frame (456x256, HIGH, mid FRICTION, step + picture) with the bend and streams off vs on, alternating, wall ms a frame (Windows counts processor time in 15.6 ms ticks). Run: node Temp/OMEGA-ISLANDS/time-hook.cjs <compiled-out-dir> [f] */
+const path = require('node:path');
+const OUT = path.resolve(process.argv[2]); const F = Number(process.argv[3] || 0.5);
+const C = require(path.join(OUT, 'cyclical/cycle.js')); const S = require(path.join(OUT, 'cyclical/sim.js')); const E = require(path.join(OUT, 'engine.js'));
+const D = require(path.join(OUT, 'cyclical/def.js')); const K = require(path.join(OUT, 'knobs.js'));
+const WB = require(path.join(OUT, 'cyclical/web-bend.js')); const SL = require(path.join(OUT, 'cyclical/stream-look.js'));
+require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; S.AUTO.on = false;
+const P = (hex) => E.pixelFromHex(hex);
+const palette = { 'light-blue': P('#8ecae6'), white: P('#ffffff'), daffodil: P('#ffe135'), tangerine: P('#f28500'), salmon: P('#fa8072'), 'deep-red': P('#8b0000'), ash: P('#9a9a9a'), 'moon-ink': P('#c8d0e0') };
+const values = K.parseValues(D.CYCLICAL_DEF, {});
+const [W, H] = [456, 256];
+const env = { w: W, h: H, pointer: null, solids: [], random: Math.random, ground: 0 };
+const start = C.CYCLE_EPOCH + 24 * 3_600_000 + F * 3_600_000;
+S.CYCLICAL_CLOCK.now = () => start;
+const state = S.cyclicalEngine.init(env, values);
+const pixels = new Uint32Array(W * H);
+let k = 0;
+const frame = () => { k += 1; S.CYCLICAL_CLOCK.now = () => start + k * 33; S.cyclicalEngine.step(state, values, env); S.cyclicalEngine.render(state, values, pixels, palette, env); };
+for (let i = 0; i < 10; i += 1) frame();
+const run = (bend, streams) => { WB.BEND.on = bend; SL.STREAMS.on = streams; const t = []; for (let i = 0; i < 30; i += 1) { const b = process.hrtime.bigint(); frame(); t.push(Number(process.hrtime.bigint() - b) / 1e6); } t.sort((a, b) => a - b); return t[15]; };
+const res = {};
+for (let round = 0; round < 3; round += 1) for (const [name, b, s] of [['off', false, false], ['bend', true, false], ['streams', false, true], ['both', true, true]]) (res[name] ??= []).push(run(b, s));
+for (const [n, v] of Object.entries(res)) console.log(n.padEnd(8), 'median ms per frame, 3 rounds:', v.map((x) => x.toFixed(2)).join(' '));

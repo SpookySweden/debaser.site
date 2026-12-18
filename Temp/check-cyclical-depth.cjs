@@ -17,6 +17,7 @@ const path = require('node:path');
 const OUT = process.env.DEPTH_OUT || path.join(__dirname, 'cyclical-depth-out');
 const C = require(path.join(OUT, 'cyclical', 'cycle.js'));
 const S = require(path.join(OUT, 'cyclical', 'sim.js'));
+require(path.join(OUT, 'cyclical', 'stream-look.js')).STREAMS.on = false; // The web's own share of the void: the streams (GL10) are drawn in the void too and have their own checks (check-stream-look, check-cyclical).
 require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const P = require(path.join(OUT, 'cyclical', 'places.js'));
 const E = require(path.join(OUT, 'engine.js'));
@@ -106,13 +107,13 @@ look(0.5, 0.25, 1);
 const ids = S.cyclicalMeters(state).map((r) => r.id);
 for (const id of ['view-ly', 'place', 'home-ly', 'home-in-view']) ok(ids.includes(id), `the reading ${id} is published`);
 
-// 6. hover words
+// 6. hover words (GL2b, 2026-12-18: and a last line for its meeting and its taking, great.ts meetingWords)
 let line = null;
 for (let i = 0; i < m.n && line === null; i += 7) {
   if (state.rails.matterIn[i] === 1) continue;
   line = S.galaxyLine(state, i);
 }
-ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?$/.test(line), `hover words: ${line}`);
+ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|SPENT|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?(\n((MEETS|MEETING|MET) A (DWARF|SPIRAL|GIANT) (AT|SINCE) MINUTE \d+ · A (GREAT COLLISION|QUIET JOIN)( · TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+)?|TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+))?$/.test(line), `hover words: ${line}`);
 
 // 7. the cap on behaviour: a tight cap, a view crowded enough, and no more shaped cells than the cap lets
 {

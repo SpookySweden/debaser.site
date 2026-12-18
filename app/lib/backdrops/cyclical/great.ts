@@ -98,9 +98,45 @@ export function findMeetings(cycle: Cycle & HolePlaces, reach: number = GREAT.re
   }
   const kept = byReach.get(reach);
   if (kept) return kept;
-  const found = search(cycle, reach);
-  byReach.set(reach, found);
-  return found;
+  const run = searching(cycle, reach);
+  let step = run.next();
+  while (!step.done) step = run.next();
+  byReach.set(reach, step.value);
+  BUILDING.delete(cycle.ripples);
+  return step.value;
+}
+
+/** The searches under way, one a cycle at the reach it was asked for (a sliced one, `meetingsSoon`). */
+const BUILDING = new WeakMap<Float64Array, { reach: number; run: Generator<void, Meetings, void> }>();
+
+/**
+ * The true meetings of a cycle if they are ready, else null, building them a slice at a time (GL2b's card: "made in slices
+ * under budget"): each call goes on with the search for up to `budgetMs` (by `now`), at least one step, and the finished
+ * list is cached as `findMeetings` caches it. The same list as `meetingsOf`, whatever the slices.
+ */
+export function meetingsSoon(cycle: Cycle & HolePlaces, budgetMs: number, now: () => number, reach: number = GREAT.reach): readonly Meeting[] | null {
+  const done = CACHE.get(cycle.ripples)?.get(reach);
+  if (done) return done.meetings;
+  let building = BUILDING.get(cycle.ripples);
+  if (!building || building.reach !== reach) {
+    building = { reach, run: searching(cycle, reach) };
+    BUILDING.set(cycle.ripples, building);
+  }
+  const until = now() + budgetMs;
+  for (;;) {
+    const step = building.run.next();
+    if (step.done) {
+      let byReach = CACHE.get(cycle.ripples);
+      if (!byReach) {
+        byReach = new Map();
+        CACHE.set(cycle.ripples, byReach);
+      }
+      byReach.set(reach, step.value);
+      BUILDING.delete(cycle.ripples);
+      return step.value.meetings;
+    }
+    if (now() >= until) return null;
+  }
 }
 
 /** The true meetings of a cycle at the one reach (`GREAT.reach` unless given), sorted by start. */
@@ -108,7 +144,7 @@ export function meetingsOf(cycle: Cycle & HolePlaces, reach: number = GREAT.reac
   return findMeetings(cycle, reach).meetings;
 }
 
-function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
+function* searching(cycle: Cycle & HolePlaces, reach: number): Generator<void, Meetings, void> {
   const rails = patchRailsOf(cycle);
   const places = placesOf(cycle);
   const n = rails.n;
@@ -337,6 +373,7 @@ function search(cycle: Cycle & HolePlaces, reach: number): Meetings {
     [prevWith, curWith] = [curWith, prevWith];
     [prevIn, curIn] = [curIn, prevIn];
     havePrev = true;
+    yield;
   }
   // Any still open at POINT B never reached its own length: not a meeting (nor a flyby).
   done.sort((a, b) => a.start - b.start || a.i - b.i || a.j - b.j);
@@ -387,4 +424,37 @@ export function keptOf(meetings: readonly Meeting[], policy: KeepPolicy = GREAT.
   const ranked = meetings.map((m, at) => ({ at, v: luck(m) })).sort((a, b) => a.v - b.v || a.at - b.at).slice(0, count);
   ranked.sort((a, b) => a.at - b.at);
   return ranked.map((r) => meetings[r.at]);
+}
+
+/**
+ * GL2b's hover words for one galaxy (patch `patch`) at `f`: its meeting and its taking, as
+ * `MEETS A SPIRAL AT MINUTE 41 · A GREAT COLLISION · TAKEN BY KNOT 41'S HOLE AT MINUTE 52`. The meeting said is the one under way, else
+ * the next, else the last (`MEETING ... SINCE`, `MEETS ... AT`, `MET ... AT`); a great one is one `kept` holds, the rest are quiet joins
+ * (GALAXY-LIFE 18.5). The taking is said until it happens. `minutes` is the cycle's length; a minute is counted from 0.
+ */
+export function meetingWords(
+  meetings: readonly Meeting[],
+  kept: ReadonlySet<Meeting>,
+  patch: number,
+  f: number,
+  minutes: number,
+  kindOf: (patch: number) => string,
+  takenAt: number,
+  hole: string,
+): string {
+  const minute = (x: number): number => Math.floor(x * minutes);
+  let pick: Meeting | null = null;
+  for (const m of meetings) {
+    if (m.i !== patch && m.j !== patch) continue;
+    pick = m;
+    if (m.end > f) break;
+  }
+  const parts: string[] = [];
+  if (pick !== null) {
+    const other = `A ${kindOf(pick.i === patch ? pick.j : pick.i).toUpperCase()}`;
+    const said = f < pick.start ? `MEETS ${other} AT MINUTE ${minute(pick.start)}` : f < pick.end ? `MEETING ${other} SINCE MINUTE ${minute(pick.start)}` : `MET ${other} AT MINUTE ${minute(pick.start)}`;
+    parts.push(said, kept.has(pick) ? 'A GREAT COLLISION' : 'A QUIET JOIN');
+  }
+  if (f < takenAt) parts.push(`TAKEN BY ${hole} AT MINUTE ${minute(takenAt)}`);
+  return parts.join(' · ');
 }

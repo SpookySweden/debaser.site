@@ -27,6 +27,12 @@ dithered dots on its worker; its list entry, gate, defaults and saved knobs. Art
 simulation ("A simulated background isn't artwork"); lights and trails only for anything life-made; never a silhouette of
 a city, building, boat, plane, monument or tree. Module gates are shared by every importer in a thread. No database
 change, no keys, no new package (none needed: methods are ported). Test locally.
+ROUND EIGHT, two decisions (Luke, 2026-12-18 05:29Z, "you have the yes", to his list's D8 and D9, relayed by the coordinator):
+(1) D8, "keep the detail": round eight keeps its 3-cell spacing of samples. A 4-cell spacing (T6) is out, with no switch left in
+the code: it was cheaper (range 1.01 about 2.6 ms a frame, the bake about 20% less) but the snow-rock faces lost their mid-tone
+shadow shapes (strip: `I:\DEBASER\sessions\handovers\terrain-t6-strip.png`; 39 to 43% of the close cells differ).
+(2) D9, the bake gate means the ground LOOKS complete within about a second, built with two helper threads and the picture as
+judged; the total bake work may stay about 1.4 s.
 
 ## What Luke will see
 Following a rocky world with air, the wheel goes down through five stages. Each loads coarse first and sharpens in

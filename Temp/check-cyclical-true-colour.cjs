@@ -155,12 +155,17 @@ function stand(sky, v, e, zoom, frames = 1) {
   sky.visit.zoom = sky.visit.shown = zoom;
   ST.renderStars(sky, v, pixels, palette, e);
 }
-/** The cells in a ring round a spot on the screen. */
-function within(cx, cy, r0, r1) {
+/**
+ * The cells in a ring round a spot on the screen. `others`: where the other suns of its pair were drawn (TWO SUNS, `pairDrawn`):
+ * a cell nearer one of them than this spot is that sun's, not this one's (a tie stays this one's, so another sun drawn over
+ * it still counts against it).
+ */
+function within(cx, cy, r0, r1, others = []) {
   const out = [];
   for (let y = Math.max(0, Math.floor(cy - r1)); y <= Math.min(H - 1, Math.ceil(cy + r1)); y += 1)
     for (let x = Math.max(0, Math.floor(cx - r1)); x <= Math.min(W - 1, Math.ceil(cx + r1)); x += 1) {
       const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (others.some(([, ox, oy]) => Math.hypot(x + 0.5 - ox, y + 0.5 - oy) < d)) continue;
       if (d >= r0 && d <= r1 && pixels[y * W + x] !== 0) out.push(pixels[y * W + x]);
     }
   return out;
@@ -180,10 +185,12 @@ function sunStages(galaxy, k, v, e) {
     stand(sky, v, e, z);
     U.project(sky.camera, system.x, system.y, system.z, W, H, seen);
     const r = (system.radius * 3 * sky.camera.focal) / seen.depth;
+    // TWO SUNS: a dealt pair's other suns are drawn beside it (a far cell, a disc on its rail): their cells are theirs.
+    const others = typeof ST.pairDrawn === 'function' ? ST.pairDrawn().filter(([pk]) => pk === k) : [];
     if (r < 1.2) {
-      out.push({ stage: `${way} ${seen.depth > 1100 * sky.span ? 'distant' : 'dot'} ${seen.depth.toFixed(0)}`, q: blend(within(seen.sx, seen.sy, 0, 1.2)) });
-    } else out.push({ stage: `${way} ${r > 8 ? 'close' : 'disc'} r${r.toFixed(1)}`, q: blend(within(seen.sx, seen.sy, 0, r)) });
-    if (r > 10 && r < 60) out.push({ stage: `${way} its flames r${r.toFixed(1)}`, q: blend(within(seen.sx, seen.sy, r * 1.04, r * 1.3)) });
+      out.push({ stage: `${way} ${seen.depth > 1100 * sky.span ? 'distant' : 'dot'} ${seen.depth.toFixed(0)}`, q: blend(within(seen.sx, seen.sy, 0, 1.2, others)) });
+    } else out.push({ stage: `${way} ${r > 8 ? 'close' : 'disc'} r${r.toFixed(1)}`, q: blend(within(seen.sx, seen.sy, 0, r, others)) });
+    if (r > 10 && r < 60) out.push({ stage: `${way} its flames r${r.toFixed(1)}`, q: blend(within(seen.sx, seen.sy, r * 1.04, r * 1.3, others)) });
   };
   for (const z of steps) read(z, 'in');
   for (const z of [...steps].reverse()) read(z, 'out');

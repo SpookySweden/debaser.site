@@ -3001,9 +3001,9 @@ const MUTATIONS = [
   { name: "only a cell's own streams looked for (a seam where its tree reaches past it)", file: 'subrivers.js', from: /for \(let d = 0; d < 8; d \+= 1\) \{\s*const to = /, to: 'for (let d = 0; d < 0; d += 1) { const to = ', red: ['STREAMS'] },
   // T7 CRISP and WISPS: rock and snow a cell at a time; the far clouds broken up.
   { name: 'rock and snow close in shaded smoothly again', file: 'globe.js', from: /if \(crisp > 0 && clear && day &&/, to: 'if (false && clear && day &&', red: ['CRISP'] },
-  { name: 'crisp rock and snow still dithered', file: 'globe.js', from: /const dith = \(1 - crisp\) \* 0.9;/, to: 'const dith = 0.9;', red: ['CRISP'] },
+  { name: 'crisp rock and snow still dithered', file: 'globe.js', from: /const dith = eight \? 0 : \(1 - crisp\) \* 0.9;/, to: 'const dith = 0.9;', red: ['CRISP'] },
   { name: 'crisp rock and snow from higher up', file: 'globe.js', from: /const CRISP_FROM = 0.0095;\s*const CRISP_FULL = 0.0075;/, to: 'const CRISP_FROM = 0.02; const CRISP_FULL = 0.015;', red: ['CRISP'] },
-  { name: 'no loose stones', file: 'globe.js', from: /if \(stoneMap\[at\] < loose \* \(1 - rise\) \|\| stoneMap\[at2\] < loose \* rise\)/, to: 'if (false)', red: ['CRISP'] },
+  { name: 'no loose stones', file: 'globe.js', from: /if \(loose > 0 && \(stoneMap\[at\] < loose \* \(1 - rise\) \|\| stoneMap\[at2\] < loose \* rise\)\)/, to: 'if (false)', red: ['CRISP'] },
   { name: 'the far clouds one smooth line again', file: 'globe.js', from: /const DECK_WORN = 0.45;/, to: 'const DECK_WORN = 0;', red: ['WISPS'] },
   // SQUARE EDGES: the coasts' bays, a lake's shore and a cloud's side cut off along a grid's lines.
   { name: 'coasts smooth again (drawn as straight sides and square corners)', file: 'planet.js', from: /const COAST_WANDER = 0.035;/, to: 'const COAST_WANDER = 0;', red: ['COASTS'] },

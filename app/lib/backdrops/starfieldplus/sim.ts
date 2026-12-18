@@ -5,6 +5,7 @@ import { atlasStore, type AtlasStore } from './atlas';
 import { FULL_LEVEL, loudness } from './music';
 import { photographer } from './photo';
 import { bandedDisc, BURN, cloudDisc, CLOSE, sunClose } from './closeup';
+import type { TwoLight } from './closeup';
 import { equatorOf, planetFrame, rollOf as poleRoll, turnBody } from './turns';
 import { skyAir } from './edits';
 import { BLOOM, bloomDraw, bloomKeep, bloomKeepNone, bloomStart, bloomSun } from './bloom';
@@ -61,7 +62,10 @@ import { FARSKY, lightOf, makeSky, stepSky, throughOf, tintOf, type Sky } from '
 import { twinkleOf as gasTwinkleOf } from './twinkle';
 import { cloudsFactor, coreOf, easeDial, newGovernor, shedOf, starDepth, stepGovernor, wispPlaces, type Governor } from './skydial';
 import { armReach, farCell, farFade, haloWeight, hideFar, newFarCells, orbitFade, showFar, signatureOf, sparkWeight, twinkleOf, ARM_FLOOR, ARM_LIGHT, HALO_LIGHT, NEAR_FAR, ORBIT_FADE, STAGE_FAR, STAGES, WHOLE_FROM } from './stages';
-import { beaconLight, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
+import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from './beacons';
+import { DIM_COST } from '../cyclical/two-suns';
+import { kelvinOf } from '../cyclical/variety';
+import type { Companion, VariedSystem } from '../cyclical/variety';
 import { wildAt } from './mix';
 import {
   aimCamera,
@@ -1050,7 +1054,7 @@ const RING_REACH = 2.2;
  * `moon` the moon's from the planet (with OMEGA's moons-out already in it). Every ratio 1 (G0): the very sums as before,
  * (sun + orbit) + moon, so no dot moves. Drawing, the camera's target, the flight's held-back step and the hiding ball all ask here.
  */
-function stretched(state: StarState, system: StarSystem, planet: Planet, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec): Vec {
+function stretched(state: StarState, system: StarSystem, planet: Planet | null, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec): Vec {
   const size = state.drawnSize;
   STRETCH_SUN.x = sx;
   STRETCH_SUN.y = sy;
@@ -1058,7 +1062,7 @@ function stretched(state: StarState, system: StarSystem, planet: Planet, sx: num
   STRETCH_SUN.radius = system.radius * size;
   // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
   // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
-  if (moon !== NO_MOON && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
+  if (moon !== NO_MOON && planet !== null && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
     STRETCH_HUNG.planet = planet;
     STRETCH_HUNG.size = size;
     STRETCH_HUNG.omega = state.features.omega === true;
@@ -3111,10 +3115,10 @@ function beaconed(night: number, colour: number, rad: number, id: number): numbe
  * A planet or moon: a disc lit on the side facing its sun (`lx, ly, lz`: toward the sun, in the camera's frame, screen-down
  * positive), the night side dim, the edge between dithered. Under two cells across it is one dot.
  */
-function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number): void {
+function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, two?: TwoLight): void {
   if (r < 1) {
-    // A speck: lit if most of what faces the camera is lit.
-    dot(pixels, w, h, cx - 0.5, cy - 0.5, 1, lz < 0.35 ? colour : night);
+    // A speck: lit if most of what faces the camera is lit (by either sun of a pair, the dimmer one only if not much dimmer).
+    dot(pixels, w, h, cx - 0.5, cy - 0.5, 1, lz < 0.35 || (two !== undefined && two.z < 0.35 && two.cut2 < DIM_COST / 2) ? colour : night);
     return;
   }
   const x0 = Math.max(0, Math.floor(cx - r));
@@ -3127,10 +3131,55 @@ function litDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: numb
       const nx = (x + 0.5 - cx) / r;
       const d2 = nx * nx + ny * ny;
       if (d2 > 1) continue;
-      const lit = nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      const one = nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      const lit = two === undefined ? one : Math.max(one - two.cut1, nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z - two.cut2);
       pixels[y * w + x] = lit > 0.12 ? colour : lit > -0.12 && BAYER[(x & 3) + ((y & 3) << 2)] < 0.5 ? colour : night;
     }
   }
+}
+
+/** TWO SUNS: the systems with other suns than the first (a dealt galaxy's pairs and triples; never HOME's), else null. */
+const companionsOf = (system: StarSystem): readonly Companion[] | null => {
+  const list = (system as VariedSystem).companions;
+  return list !== undefined && list.length > 0 ? list : null;
+};
+const TWO_AT: Vec = { x: 0, y: 0, z: 0 };
+const TWO: TwoLight = { x: 0, y: 0, z: 0, cut1: 0, cut2: 0 };
+/** The shape's second light for the disc drawers, or none (one sun: drawn exactly as before). */
+function twoAt(n: number): TwoLight | undefined {
+  const s = scratch;
+  if (s.two[n] !== 1) return undefined;
+  [TWO.x, TWO.y, TWO.z, TWO.cut1, TWO.cut2] = [s.l2x[n], s.l2y[n], s.l2z[n], s.cut1[n], s.cut2[n]];
+  return TWO;
+}
+type Axes = { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number };
+/**
+ * TWO SUNS: the light of a world of a pair (`at`: its place from the first sun, as its first light is worked out): the brightest
+ * of the other suns there, its direction in `fr` (the frame the first light is in), and each sun's cut for being dimmer than the
+ * brightest there (`two-suns.ts` `litValue`; a triple's dimmest other sun lights nothing).
+ */
+function twoLight(system: StarSystem, pair: readonly Companion[], at: Vec, time: number, n: number, fr: Axes): void {
+  const l1 = lightOfSun(system.radius, kelvinOf(system.heat)) / Math.max(at.x * at.x + at.y * at.y + at.z * at.z, 1e-9);
+  let [best, bx, by, bz] = [0, 0, 0, 0];
+  for (const comp of pair) {
+    placeOnOrbit(comp.orbit, time, TWO_AT);
+    const [vx, vy, vz] = [TWO_AT.x - at.x, TWO_AT.y - at.y, TWO_AT.z - at.z];
+    const d2 = vx * vx + vy * vy + vz * vz;
+    const l = lightOfSun(comp.radius, kelvinOf(comp.heat)) / Math.max(d2, 1e-9);
+    if (l > best) {
+      const d = Math.sqrt(d2) || 1;
+      [best, bx, by, bz] = [l, vx / d, vy / d, vz / d];
+    }
+  }
+  if (!(best > 0)) return;
+  const most = Math.max(l1, best);
+  const s = scratch;
+  s.two[n] = 1;
+  s.l2x[n] = bx * fr.rx + by * fr.ry + bz * fr.rz;
+  s.l2y[n] = -(bx * fr.ux + by * fr.uy + bz * fr.uz);
+  s.l2z[n] = bx * fr.fx + by * fr.fy + bz * fr.fz;
+  s.cut1[n] = (1 - l1 / most) * DIM_COST;
+  s.cut2[n] = (1 - best / most) * DIM_COST;
 }
 
 /** Which sky was drawn last into `scratch`, and how many bodies it listed (a click looks there for what is under it). */
@@ -3162,6 +3211,18 @@ export const heartAt = { x: NaN, y: NaN };
 export function farStarsDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
 }
+/** TWO SUNS: where the last picture drew each other sun of a pair, as [system, x, y] (a disc's centre, a far cell's middle; for checks). */
+const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOST_SYSTEMS * 4), sy: new Float32Array(MOST_SYSTEMS * 4), n: 0 };
+export function pairDrawn(): Array<readonly [number, number, number]> {
+  return Array.from({ length: pairPick.n }, (_, n) => [pairPick.k[n], pairPick.sx[n], pairPick.sy[n]] as const);
+}
+const pairPicked = (k: number, x: number, y: number) => {
+  if (pairPick.n >= pairPick.k.length) return;
+  pairPick.k[pairPick.n] = k;
+  pairPick.sx[pairPick.n] = x;
+  pairPick.sy[pairPick.n] = y;
+  pairPick.n += 1;
+};
 
 /** Reused every step: nothing is made anew while drawing. */
 const scratch = {
@@ -3186,6 +3247,13 @@ const scratch = {
   spun: new Float64Array(MOST_DRAWN),
   air: new Float32Array(MOST_DRAWN),
   cap: new Float32Array(MOST_DRAWN),
+  /** TWO SUNS: 1 where a world has a second sun's light (`l2x..`, its frame as `lx..`), with each sun's cut (`twoLight`). */
+  two: new Uint8Array(MOST_DRAWN),
+  l2x: new Float32Array(MOST_DRAWN),
+  l2y: new Float32Array(MOST_DRAWN),
+  l2z: new Float32Array(MOST_DRAWN),
+  cut1: new Float32Array(MOST_DRAWN),
+  cut2: new Float32Array(MOST_DRAWN),
   which: new Int32Array(MOST_DRAWN),
   system: new Int32Array(MOST_DRAWN),
   wx: new Float32Array(MOST_DRAWN),
@@ -3966,6 +4034,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   const most = Math.round(num(values, 'planets'));
   const moons = values.moons === true;
   let drawn = 0;
+  scratch.two.fill(0);
   let systemsInView = 0;
   let bodiesInView = 0;
   const s = scratch;
@@ -3992,6 +4061,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let bracketY = Number.NaN;
   state.pickX.fill(Number.NaN);
   farPick.n = 0;
+  pairPick.n = 0;
   state.sunR = 0;
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
@@ -4145,12 +4215,38 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       signature = signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
     }
     const centre = spark > 0 ? mix(sunCol, signature, spark) : sunCol;
+    // TWO SUNS (OMEGA, SCALE STRETCH V2): a pair's or triple's other suns (a dealt galaxy's; HOME has none).
+    const pair = state.features.omega && how !== DWARF ? companionsOf(system) : null;
     if (!near) {
       state.lastX[k] = Number.NaN;
       if (sunInFront) {
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
         const shine = Math.max(lit * least, fade * twinkleOf(state.t + state.heldT, k, twinkle, depth / reach, still));
         farCell(farCells, pixels, w, h, cx, cy, mix(farGround, centre, shine));
+        // TWO SUNS: far off a pair is two cells of two colours, never one: a companion's cell is where it is on the screen, stepped
+        // aside off a cell already used (`two-suns.ts` `sparkCells`'s rule), as bright as its light is to the brightest's.
+        if (pair !== null) {
+          let most = lightOfSun(system.radius, kelvinOf(system.heat));
+          for (const comp of pair) most = Math.max(most, lightOfSun(comp.radius, kelvinOf(comp.heat)));
+          let [lastX, lastY] = [0, 0];
+          for (let c = 0; c < pair.length; c += 1) {
+            const comp = pair[c];
+            placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+            const ex = ((TWO_AT.x * camera.rx + TWO_AT.y * camera.ry + TWO_AT.z * camera.rz) * focal) / depth;
+            const ey = (-(TWO_AT.x * camera.ux + TWO_AT.y * camera.uy + TWO_AT.z * camera.uz) * focal) / depth;
+            let [dx, dy] = [Math.round(ex), Math.round(ey)];
+            const alongX = Math.abs(ex) >= Math.abs(ey);
+            const sign = (alongX ? ex : ey) < 0 ? -1 : 1;
+            for (let tries = 0; tries < 4 && ((dx === 0 && dy === 0) || (c > 0 && dx === lastX && dy === lastY)); tries += 1) {
+              if (alongX) dx += sign;
+              else dy += sign;
+            }
+            [lastX, lastY] = [dx, dy];
+            const share = 0.4 + (0.6 * lightOfSun(comp.radius, kelvinOf(comp.heat))) / most;
+            farCell(farCells, pixels, w, h, cx + dx, cy + dy, mix(farGround, sunColour(comp.heat, (comp.heat * 7.3) % 1, k), shine * share));
+            pairPicked(k, cx + dx + 0.5, cy + dy + 0.5);
+          }
+        }
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
           farPick.k[farPick.n] = k;
           farPick.sx[farPick.n] = where.sx;
@@ -4219,6 +4315,34 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       state.lastY[k] = where.sy;
       if (k === visiting) state.sunR = s.rad[drawn - 1];
     } else state.lastX[k] = Number.NaN;
+    // TWO SUNS: near, each other sun is its own disc in its own heat, on its rail round the first (through `seen`, as a planet).
+    // Not a system's own sun (`system` -1: no ripple, no discovery ring, never the visit's); `which` -(k x 4 + c + 1) for its burn.
+    if (pair !== null && near) {
+      for (let c = 0; c < pair.length && drawn < MOST_DRAWN; c += 1) {
+        const comp = pair[c];
+        placeOnOrbit(comp.orbit, simTime(state), TWO_AT);
+        const cp = stretched(state, system, null, bx, by, bz, TWO_AT, NO_MOON, drawnAt);
+        project(camera, cp.x, cp.y, cp.z, w, h, where);
+        if (where.depth <= NEAR_PLANE || where.depth > farSys) continue;
+        where.sx += bentX;
+        where.sy += bentY;
+        const cr = (comp.radius * size * focal) / where.depth;
+        if (where.sx < -cr * 3 - 4 || where.sx > w + cr * 3 + 4 || where.sy < -cr * 3 - 4 || where.sy > h + cr * 3 + 4) continue;
+        const cc = sunColour(comp.heat, (comp.heat * 7.3) % 1, k);
+        s.kind[drawn] = 0;
+        s.sx[drawn] = where.sx;
+        s.sy[drawn] = where.sy;
+        s.depth[drawn] = terrainNow === null ? where.depth : depthBehind(camera, cp.x, cp.y, cp.z, where.depth);
+        s.rad[drawn] = cr;
+        s.colour[drawn] = fade < 1 ? mix(black, cc, fade) : cc;
+        s.night[drawn] = mix(cc, white, 0.6);
+        s.ring[drawn] = -1;
+        s.which[drawn] = -(k * 4 + c + 1);
+        s.system[drawn] = -1;
+        drawn += 1;
+        pairPicked(k, where.sx, where.sy);
+      }
+    }
     if (stageR < WHOLE_FROM || how === DWARF || loud <= 0) continue;
 
     const planets = Math.min(most, system.planets.length);
@@ -4313,6 +4437,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.lz[drawn] = (tx * camera.fx + ty * camera.fy + tz * camera.fz) / length;
         s.cap[drawn] = Math.PI / 2;
       }
+      // TWO SUNS: a world of a pair is lit by its brightest other sun too (two lit sides, two shadows; `two-suns.ts`).
+      if (pair !== null) twoLight(system, pair, at, simTime(state), drawn, away < LIMB_FROM ? face : camera);
       s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
       s.which[drawn] = k * 16 + p + 1;
       s.bands[drawn] = planet.radius > 0.36 ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;
@@ -4559,7 +4685,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       const entry = s.system[n] < 0 || r < 2 ? null : rungOf(state.rungs, s.which[n] * 2, state.clock, still, (was) => (over(was < 0 ? null : was >= 1, r * ah, CLOSE.sun) ? 1 : 0));
       const level = entry === null ? (r > CLOSE.sun ? 1 : 0) : entry.rung;
       const drawSun = (close: boolean) => {
-        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], state.systems[s.which[n]].heat * cool, state.systems[s.which[n]].radius, sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
+        const burning: { heat: number; radius: number } = s.which[n] < 0 ? (companionsOf(state.systems[(-s.which[n] - 1) >> 2]) ?? [])[(-s.which[n] - 1) & 3] : state.systems[s.which[n]];
+        if (close && BURN.on && state.features.omega) sunBurn(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock, s.which[n], burning.heat * cool, burning.radius, s.which[n] >= 0 && sb.how[s.which[n]] === DWARF, front >= 0 && s.depth[front] < s.depth[n] && lensDepth.every((d) => d >= s.depth[n]) ? cover : undefined);
         else if (close) sunClose(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n], state.clock * 0.05, s.which[n]);
         else if (r < 0.9) dot(pixels, w, h, s.sx[n] - 0.5, s.sy[n] - 0.5, 1, s.colour[n]);
         else sunDisc(pixels, w, h, s.sx[n], s.sy[n], r, glow, s.colour[n], s.night[n]);
@@ -4655,7 +4782,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
         });
       } else if (close) {
-        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame);
+        bandedDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], s.bands[n], s.tilt[n], spun, s.which[n], white, s.air[n], s.cap[n], frame, twoAt(n));
         if (GROUND.on) {
           // NIGHT TEXTURE (R1202-08): its patches or bands, very dim, on its night side, close up only (the planet visited: the
           // open sky as before), and not where the ground covers it all.
@@ -4668,7 +4795,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         // Its weather: the visited system's own climate once it has caught up with the clock, else the conditions rule alone.
         const weather = WEATHER.on && s.system[n] >= 0 ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
         if (weather !== null) cloudDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], white, s.bands[n] > 0 ? s.tilt[n] : 0, s.cap[n], weather.cloud, weather.storm, LAT, LON, weather.sunAt, frame);
-      } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n]);
+      } else litDisc(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], s.colour[n], s.night[n], twoAt(n));
       // THE BLOOM: its sun's colour along its lit edge (the terrain's own planets have their light from their sun already).
       if (blooming && world === null && r >= 3 && s.system[n] >= 0) sunEdge(pixels, w, h, s.sx[n], s.sy[n], r, s.lx[n], s.ly[n], s.lz[n], sunColour(state.systems[s.system[n]].heat, (state.systems[s.system[n]].heat * 7.3) % 1, s.system[n]));
       if (ring >= 0) drawRing(pixels, state, n, ring, size, false, close);

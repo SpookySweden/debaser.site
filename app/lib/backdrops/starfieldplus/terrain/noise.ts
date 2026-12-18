@@ -80,6 +80,23 @@ export const GRAD = new Float64Array(3);
  * exact, not a finite difference).
  */
 export function snoise(n: Noise, x: number, y: number, z: number, withGrad = false): number {
+  NZ[0] = x;
+  NZ[1] = y;
+  NZ[2] = z;
+  snoiseCore(n, withGrad);
+  return NZ[3];
+}
+
+/**
+ * Round eight, speed B1: the noise's own body, its point read from `NZ` (0 to 2) and its value left in `NZ[3]`. A call that passes
+ * four numbers and returns one boxes each of them (a new heap number apiece) when it is not inlined, and this is not: a bake
+ * read it five million times a panel. The same arithmetic, the same numbers.
+ */
+export const NZ = new Float64Array(4);
+export function snoiseCore(n: Noise, withGrad: boolean): void {
+  const x = NZ[0];
+  const y = NZ[1];
+  const z = NZ[2];
   const perm = n.perm;
   const grad = n.grad;
   // Skew to the simplex grid and find the cell.
@@ -211,5 +228,5 @@ export function snoise(n: Noise, x: number, y: number, z: number, withGrad = fal
     GRAD[1] = SCALE * dy;
     GRAD[2] = SCALE * dz;
   }
-  return SCALE * value;
+  NZ[3] = SCALE * value;
 }

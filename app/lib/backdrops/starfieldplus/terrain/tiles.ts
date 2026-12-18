@@ -15,6 +15,7 @@
 import { BIOME, BIOME_FOOTPRINT, biomeAt, isSea } from './biome';
 import { DUNE, dunesAt, sandOf } from './dunes';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
+import { BRUSH_ROCK, RAW } from './finish';
 import { OUT, RELIEF, sample, type World } from './planet';
 import { CARVE_K, CARVE_MAX, DISP, bakeRiversSome, riverAt, riverSteps, type RiverNet, type RiverOut } from './rivers';
 import { streamAt, streamGround, streamsNear, type SubOut } from './subrivers';
@@ -51,6 +52,8 @@ export type Tile = {
   /** Per sample: height; slope across the ground (x, y, z, heights per radian); biome; the slope the biome was read with. */
   height: Float32Array;
   slope: Float32Array;
+  /** Round eight: the noise ground's own slope beside the planes' (empty on a world without it). */
+  raw: Float32Array;
   biome: Uint8Array;
   biomeSlope: Float32Array;
   parent: Tile | null;
@@ -129,7 +132,7 @@ export function faceOf(x: number, y: number, z: number): void {
  */
 export const footprintAt = (level: number, a: number, b: number): number => (2 / (1 << level) / STEPS) / Math.sqrt(1 + a * a + b * b);
 
-function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null): Tile {
+function makeTile(face: number, level: number, i: number, j: number, parent: Tile | null, eight: boolean): Tile {
   const side = 2 / (1 << level);
   const n = TILE * TILE;
   return {
@@ -142,6 +145,7 @@ function makeTile(face: number, level: number, i: number, j: number, parent: Til
     side,
     height: new Float32Array(n),
     slope: new Float32Array(n * 3),
+    raw: eight ? new Float32Array(n * 3) : NO_RAW,
     biome: new Uint8Array(n),
     biomeSlope: new Float32Array(n),
     parent,
@@ -175,6 +179,10 @@ const MOVES = new Float64Array(TILE * TILE * 5);
 const SO: SubOut = { river: 0, flow: 0, width: 0, carve: 0, bank: 0 };
 
 const P = new Float64Array(3);
+const NO_RAW = new Float32Array(0);
+/** Round eight: the greens whose edges keep their mottle, and the ground no stream is drawn on. */
+const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
+const BARE = new Set<number>([BIOME.SNOW, BIOME.ICE, BIOME.ROCK]);
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -244,16 +252,28 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       t.slope[k * 3] = OUT[1];
       t.slope[k * 3 + 1] = OUT[2];
       t.slope[k * 3 + 2] = OUT[3];
+      if (w.eight) {
+        t.raw[k * 3] = RAW[0];
+        t.raw[k * 3 + 1] = RAW[1];
+        t.raw[k * 3 + 2] = RAW[2];
+      }
       // The biome's slope at BIOME_FOOTPRINT, whatever this tile's: its own while it is that coarse, else its parent's (which
       // was, all the way up), so a point is the same biome from orbit to the ground.
-      const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF;
+      // (Round eight reads the slope three times as steep, so its wider ridges still show their rock ribs.)
+      const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]) * RELIEF * (w.eight ? 3 : 1);
       const bs = fp >= BIOME_FOOTPRINT || t.parent === null ? own : readTile(t.parent, t.parent.biomeSlope, a, b);
       t.biomeSlope[k] = bs;
       // `sample` left the plate's edge in OUT for the volcanic worlds' lava: biomeAt reads it straight after.
       const gi = t.i * STEPS + si;
       const gj = t.j * STEPS + sj;
-      const jitter = BAYER4[(gi & 3) + ((gj & 3) << 2)];
-      const biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
+      // (Round eight: a biome's edge a narrow seam, but the full dither again between one green and another.)
+      const dither = BAYER4[(gi & 3) + ((gj & 3) << 2)];
+      const jitter = w.eight ? 0.5 + (dither - 0.5) * 0.25 : dither;
+      let biome = biomeAt(w, P[0], P[1], P[2], h, bs, jitter);
+      if (w.eight) {
+        const full = biomeAt(w, P[0], P[1], P[2], h, bs, 0.5 + (dither - 0.5) * 1.6);
+        if (GREEN.has(biome) && GREEN.has(full)) biome = full;
+      }
       // T4b: the dunes over the sand seas, added after the biome (they do not change it), from biomeAt's climate.
       const sand = sandOf(w, h, bs);
       if (sand > 0) {
@@ -266,7 +286,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
       // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
       // own Bayer, as every biome edge is), flat and lying at the lake's level; frozen in ice and snow.
-      if (wet && !isSea(t.biome[k])) {
+      if (wet && !isSea(t.biome[k]) && !(w.eight && BRUSH_ROCK[0] > 0.02)) {
         riverAt(net, P[0], P[1], P[2], fp, RO);
         if (fine) {
           // Kept for the small streams' pass (`streams`, below).
@@ -282,7 +302,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
         const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
-        if (water > jitter && !sunk) {
+        // (Round eight: no river or stream drawn on snow, ice or bare rock; lakes stay.)
+        if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && BARE.has(t.biome[k]))) {
           t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;
@@ -352,7 +373,7 @@ function streams(t: Tile, net: RiverNet): void {
     if (isSea(biome)) continue;
     // (The deeper of the two valleys, not both.)
     if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
-    if (SO.river > jitter) {
+    if (SO.river > jitter && !(net.world.eight && BARE.has(biome))) {
       t.biome[k] = FROZEN.has(biome) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;
@@ -383,7 +404,7 @@ export function* tilesSteps(w: World, riversAtOnce = false, riversOff = false): 
   } else if (riversAtOnce) bakeRiversSome(rivers, Infinity);
   const roots: Tile[] = [];
   for (let face = 0; face < 6; face += 1) {
-    const t = makeTile(face, 0, 0, 0, null);
+    const t = makeTile(face, 0, 0, 0, null, w.eight);
     yield;
     bakeTile(w, t, -Infinity, rivers);
     roots.push(t);
@@ -405,7 +426,7 @@ export function finest(wt: WorldTiles, face: number, a: number, b: number, level
     const c = ci + cj * 2;
     let child = t.children[c];
     if (child === null) {
-      child = makeTile(t.face, t.level + 1, t.i * 2 + ci, t.j * 2 + cj, t);
+      child = makeTile(t.face, t.level + 1, t.i * 2 + ci, t.j * 2 + cj, t, wt.world.eight);
       child.asked = true;
       t.children[c] = child;
       wt.wanted.push(child);
