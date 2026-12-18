@@ -491,6 +491,9 @@ function handOf(wt: WorldTiles): BakeHand | null {
     }
   }
   if (wt.hand === null || wt.hand === undefined) return null;
+  // Nothing wanted (a tile out with a helper stays in `wanted`), nothing stale, the rivers baked: the helpers are not asked, so their
+  // idle stop can run (asking is what keeps them alive; found in a real browser: they stayed up for as long as the world was drawn).
+  if (wt.wanted.length === 0 && wt.stale.length === 0 && wt.rivers.baked) return null;
   if (!wt.hand.alive()) {
     wt.hand = null;
     return null;

@@ -115,6 +115,40 @@ async function main() {
     log('TEARDOWN end() terminated both helpers (0 live); a late answer after teardown landed 0 tiles and changed nothing; they restart on demand; an idle pool ends them by itself');
   }
 
+  /* ------------------------------------------------------------------ DRAWN BUT NOT WANTING */
+  // Found in a real browser (2026-12-18): a world still drawn, with every tile baked, asked its pool "ready?" on every frame, which kept
+  // the helpers alive for as long as the world was on screen. A finished world must leave the pool alone so the idle stop can run.
+  {
+    const w = worlds[0];
+    const Sh = makeShim();
+    const made = [];
+    class Counted extends Sh {
+      constructor() {
+        super();
+        made.push(this);
+      }
+    }
+    const p4 = D.B.createBakePool(() => new Counted(), { idleMs: 80 });
+    const run = await D.runView(w, 'range', 1.004, p4);
+    assert.ok(run.wt.wanted.length === 0 && run.wt.stale.length === 0 && run.wt.rivers.baked, 'DRAWN: the view did not finish baking');
+    assert.equal(p4.live(), 2, 'DRAWN: the helpers were not up');
+    for (let n = 0; n < 40; n += 1) {
+      D.TL.bakeSome(run.wt, 0, 4, () => Date.now(), 1000 + n);
+      await D.sleep(10);
+    }
+    assert.equal(p4.live(), 0, 'DRAWN: a finished world, drawn every frame, kept its helpers alive (they never idled out)');
+    // Wanting a tile again starts them again, and the tile is baked either way.
+    const more = D.TL.makeTile(0, 1, 0, 0, run.wt.roots[0], true);
+    run.wt.wanted.push(more);
+    for (let n = 0; n < 4000 && run.wt.wanted.includes(more); n += 1) {
+      D.TL.bakeSome(run.wt, 0, 4, () => Date.now(), 2000 + n);
+      await D.sleep(5);
+    }
+    assert.ok(!run.wt.wanted.includes(more), 'DRAWN: a tile wanted after the helpers idled out was never baked');
+    p4.end();
+    log('DRAWN    a finished world drawn every frame lets its helpers idle out; a tile wanted afterwards still gets baked (they start again)');
+  }
+
   /* ------------------------------------------------------------------ FALLBACK */
   {
     const w = worlds[0];
