@@ -991,7 +991,7 @@ export default function WebStream() {
                     key={option.value}
                     type="button"
                     onClick={() => pickFilter('type', option.value)}
-                    aria-pressed={on}
+                    aria-pressed={boxFilters.type === option.value}
                     aria-label={`Type: ${option.label}`}
                     className={on ? FILTER_KEY_ON : FILTER_KEY}
                     {...explain(KIND_WORDS[option.value] ?? `Shows only ${option.label.toLowerCase()}.`, `WHAT KIND of thing the results are. Each filter key just writes a word into the search box (you can type it too), and the search runs again.`)}
