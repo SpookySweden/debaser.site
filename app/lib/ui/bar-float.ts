@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { createWindowSlot } from './window-slot';
+import { sameBarChoices, type BarChoices, type BarFloat, type BarKey, type FloatPlace } from './bar-choices';
 import { bucketFor, type ScreenBucket } from './window-layout';
 
 /**
@@ -10,22 +11,16 @@ import { bucketFor, type ScreenBucket } from './window-layout';
  *
  * Each bar is docked (in the foot, in its half) or floating (a place and a width of its own). Its height is the bar's own frame
  * (three fixed lines, app/globals.css `.bar-half`), so resizing is by the left and right edges: the bar never gets a height its keys
- * do not fit. The place is remembered per screen shape, in this browser, like the bars' order (`bar-layout.ts`); never the database.
+ * do not fit. The place is remembered per screen shape in the saved module choices (`user_modules.choices`, the dock's own pattern: see `BarStore`
+ * below and `bar-float-store.ts`), so it follows a person between machines; no schema change.
  *
  * The geometry is plain functions so a check can hold it without a browser: where a floating bar may be, how an edge moves it, and
  * whether a carried bar is over the foot (it docks there) or anywhere else (it floats there).
  */
 
-export type BarKey = 'personal' | 'room';
-
-/** A floating bar: its left and top in the window, and its width. */
-export type FloatPlace = { x: number; y: number; w: number };
-
-export type BarFloat = { mode: 'docked' | 'floating'; places: Partial<Record<ScreenBucket, FloatPlace>> };
+export type { BarKey, FloatPlace, BarFloat } from './bar-choices';
 
 export type BarFloatState = Record<BarKey, BarFloat>;
-
-const KEY = 'debaser.bar-float.v1';
 
 /** The narrowest a floating bar goes: its display keeps a title and a time readable. */
 export const FLOAT_MIN_W = 500;
@@ -84,41 +79,61 @@ export function resizeEdge(place: FloatPlace, edge: 'left' | 'right', dx: number
 
 /* --- the store ---------------------------------------------------------------------------------------------- */
 
-const EMPTY: BarFloat = { mode: 'docked', places: {} };
+/**
+ * Where the places are kept. The app installs the saved module choices (`bar-float-store.ts`: the dock's own pattern, `user_modules.choices`, with
+ * the browser's copy as the first-paint cache), so a bar's place follows a person to another machine; with none installed (a check) they are
+ * held for this visit only. Switching where they are kept is this one seam.
+ */
+export type BarStore = {
+  read(): BarChoices;
+  save(choices: BarChoices): void;
+  /** Told when what is kept changed from outside (an account's choices arriving). */
+  subscribe(listener: () => void): () => void;
+};
 
-function readStored(): BarFloatState {
-  const fresh: BarFloatState = { personal: { ...EMPTY, places: {} }, room: { ...EMPTY, places: {} } };
-  if (typeof window === 'undefined') return fresh;
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Partial<Record<BarKey, Partial<BarFloat>>> | null;
-    if (parsed === null || typeof parsed !== 'object') return fresh;
-    for (const name of ['personal', 'room'] as const) {
-      const one = parsed[name];
-      if (one === undefined || one === null || typeof one !== 'object') continue;
-      const places: BarFloat['places'] = {};
-      for (const bucket of ['tall', 'standard', 'wide'] as const) {
-        const place = (one.places ?? {})[bucket];
-        if (place !== undefined && Number.isFinite(place.x) && Number.isFinite(place.y) && Number.isFinite(place.w)) places[bucket] = { x: place.x, y: place.y, w: place.w };
-      }
-      fresh[name] = { mode: one.mode === 'floating' ? 'floating' : 'docked', places };
-    }
-  } catch {
-    // Unreadable: both bars are docked.
+const EMPTY = (): BarFloat => ({ mode: 'docked', places: {} });
+const fromChoices = (choices: BarChoices): BarFloatState => ({ personal: choices.personal ?? EMPTY(), room: choices.room ?? EMPTY() });
+
+/** Only what differs from both bars docked with no place, so the saved jsonb stays small. */
+function toChoices(state: BarFloatState): BarChoices {
+  const out: BarChoices = {};
+  for (const name of ['personal', 'room'] as const) {
+    const one = state[name];
+    if (one.mode === 'floating' || Object.keys(one.places).length > 0) out[name] = one;
   }
-  return fresh;
+  return out;
 }
 
-const slot = createWindowSlot<BarFloatState>(readStored());
+let store: BarStore | null = null;
+let stopListening: (() => void) | null = null;
+/** What was last saved or read, to tell our own change coming back from a new one. */
+let kept: BarChoices = {};
+
+const slot = createWindowSlot<BarFloatState>(fromChoices({}));
 
 export const barFloatState = slot.state;
 export const subscribeToBarFloat = slot.subscribe;
 
+/** Installs where the places are kept (or none): reads what is there now, and follows it when an account's choices replace it. */
+export function useBarStore(next: BarStore | null): void {
+  stopListening?.();
+  stopListening = null;
+  store = next;
+  if (next === null) return;
+  kept = next.read();
+  slot.set(fromChoices(kept));
+  stopListening = next.subscribe(() => {
+    const now = next.read();
+    if (sameBarChoices(now, kept)) return;
+    kept = now;
+    slot.set(fromChoices(now));
+  });
+}
+
 function remember(state: BarFloatState): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage blocked: the places hold for this visit.
-  }
+  if (store === null) return;
+  kept = toChoices(state);
+  store.save(kept);
 }
 
 const bucketNow = (): ScreenBucket => bucketFor(window.innerWidth, window.innerHeight);

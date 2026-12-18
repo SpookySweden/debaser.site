@@ -1,6 +1,6 @@
 /*
  * THE PLAYER BARS, plucked and floated (SPEC-player-bars.md, step 3; l2-bars-4): the geometry and the memory, held without a browser.
- *   npx tsc app/lib/ui/bar-float.ts --rootDir app/lib --outDir Temp/bar-float-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --jsx react-jsx
+ *   npx tsc app/lib/ui/bar-float.ts app/lib/ui/bar-choices.ts --rootDir app/lib --outDir Temp/bar-float-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --jsx react-jsx
  *   node Temp/check-bar-float.cjs
  *
  * - a floating bar is never narrower than its minimum, never wider than the window, never off an edge, never under the top bar, never
@@ -87,39 +87,59 @@ step('over the foot it docks, anywhere else it floats; the half is the pointer\'
   assert.equal(first.w, f.FLOAT_DEFAULT_W);
 });
 
-step('memory: a floating bar and its place survive a reload; docking keeps the place; another screen shape has none', () => {
-  assert.equal(f.barFloatState().personal.mode, 'docked');
-  f.setBar('personal', { x: 120, y: 340, w: 600 });
-  const raw = JSON.parse(store.get('debaser.bar-float.v1'));
-  assert.equal(raw.personal.mode, 'floating');
-  assert.deepEqual(raw.personal.places.standard, { x: 120, y: 340, w: 600 }, '1280 by 800 is the standard shape');
-  assert.equal(raw.room.mode, 'docked');
+step('memory, the dock\'s way: places are saved to the account\'s choices, survive a reload, follow the account to another machine; docking keeps the place; another screen shape has none', () => {
+  const kept = { v: {} };
+  let told = null;
+  const store = { read: () => JSON.parse(JSON.stringify(kept.v)), save: (c) => { kept.v = JSON.parse(JSON.stringify(c)); }, subscribe: (l) => { told = l; return () => { told = null; }; } };
+  const g = load();
+  g.useBarStore(store);
+  assert.equal(g.barFloatState().personal.mode, 'docked');
+  g.setBar('personal', { x: 120, y: 340, w: 600 });
+  assert.equal(kept.v.personal.mode, 'floating', 'saved to the choices at once');
+  assert.deepEqual(kept.v.personal.places.standard, { x: 120, y: 340, w: 600 }, '1280 by 800 is the standard shape');
+  assert.equal(kept.v.room, undefined, 'a bar left alone is not written');
   const again = load();
+  again.useBarStore(store);
   assert.equal(again.barFloatState().personal.mode, 'floating', 'after a reload it floats where it was');
   assert.deepEqual(again.placeOf(again.barFloatState(), 'personal'), { x: 120, y: 340, w: 600 });
   again.setBar('personal', null);
   assert.equal(again.barFloatState().personal.mode, 'docked');
   assert.deepEqual(again.placeOf(again.barFloatState(), 'personal'), { x: 120, y: 340, w: 600 }, 'docked again, the place is kept for the next time it is plucked');
+  // Another machine: the account's choices arrive and replace what this one held.
+  kept.v = { room: { mode: 'floating', places: { standard: { x: 40, y: 60, w: 640 } } } };
+  told();
+  assert.equal(again.barFloatState().room.mode, 'floating', 'the account\'s room bar floats here too');
+  assert.equal(again.barFloatState().personal.mode, 'docked');
   setWindow(800, 1280);
   const tall = load();
+  tall.useBarStore(store);
   assert.equal(tall.placeOf(tall.barFloatState(), 'personal'), undefined, 'a tall screen has no place of its own yet');
   setWindow(1280, 800);
-  tall.setBar('room', { x: 700, y: 200, w: 500 }, false);
-  assert.equal(JSON.parse(store.get('debaser.bar-float.v1')).room.mode, 'docked', 'while carried nothing is written; it is kept when let go');
-  tall.keepFloat();
-  assert.equal(JSON.parse(store.get('debaser.bar-float.v1')).room.mode, 'floating');
-  const was = { mode: 'docked', places: {} };
-  tall.restoreBar('room', was);
-  assert.equal(JSON.parse(store.get('debaser.bar-float.v1')).room.mode, 'docked', 'Esc puts it back as it was');
+  const writes = [];
+  const counting = { ...store, save: (c) => { writes.push(c); store.save(c); } };
+  const live = load();
+  live.useBarStore(counting);
+  live.setBar('room', { x: 700, y: 200, w: 500 }, false);
+  assert.equal(writes.length, 0, 'while carried nothing is written; it is kept when let go');
+  live.keepFloat();
+  assert.equal(writes.length, 1);
+  live.restoreBar('room', { mode: 'docked', places: {} });
+  assert.equal(writes[writes.length - 1].room, undefined, 'Esc puts it back as it was');
 });
 
-step('an unreadable memory means both bars docked', () => {
-  store.set('debaser.bar-float.v1', '{not json');
-  const broken = load();
-  assert.deepEqual([broken.barFloatState().personal.mode, broken.barFloatState().room.mode], ['docked', 'docked']);
-  store.set('debaser.bar-float.v1', JSON.stringify({ personal: { mode: 'floating', places: { standard: { x: 'a', y: 1, w: 2 } } } }));
-  const odd = load();
-  assert.equal(odd.placeOf(odd.barFloatState(), 'personal'), undefined, 'a place that is not numbers is dropped');
+step('unreadable choices mean both bars docked, and a place that is not numbers is dropped', () => {
+  const choices = require(path.join(out, 'ui/bar-choices.js'));
+  assert.deepEqual(choices.parseBarChoices('{not json'), {});
+  assert.deepEqual(choices.parseBarChoices(null), {});
+  const odd = choices.parseBarChoices({ personal: { mode: 'floating', places: { standard: { x: 'a', y: 1, w: 2 }, wide: { x: 1, y: 2, w: 600 } } }, room: 5 });
+  assert.equal(odd.personal.places.standard, undefined);
+  assert.deepEqual(odd.personal.places.wide, { x: 1, y: 2, w: 600 });
+  assert.equal(odd.room, undefined);
+  assert.equal(choices.sameBarChoices({ personal: odd.personal }, { personal: odd.personal }), true);
+  const modules = fs.readFileSync(path.join(root, 'app/lib/ui/modules.ts'), 'utf8');
+  assert.match(modules, /bars\?: BarChoices/);
+  assert.match(modules, /parseBarChoices\(\(stored as/, 'the saved module choices read the bars part');
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app/lib/ui/bar-float.ts'), 'utf8'), /localStorage/, 'the places are not kept by this file in the browser alone');
 });
 
 step('the files: floating is the same slot taken out of the grid, and every mouse action has a key', () => {

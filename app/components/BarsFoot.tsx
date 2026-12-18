@@ -20,6 +20,7 @@ import {
   type BarKey,
 } from '../lib/ui/bar-float';
 import { layoutTop } from '../lib/ui/window-layout';
+import { installModulesBarStore } from '../lib/ui/bar-float-store';
 import {
   barLayoutState,
   halfOf,
@@ -59,6 +60,9 @@ import {
 const SLIDE_MS = 220;
 /** A press on a name strip becomes a carry after this many pixels. */
 const CARRY_AFTER = 6;
+
+// The bars' places are kept as the dock's choices are (the saved module choices), from the first foot that stands.
+installModulesBarStore();
 
 /** The foot's own hands for the keys on the bars (FLOAT/DOCK, arrows), set while a foot is drawn. */
 let footApi: { toggle: (name: BarKey) => void; nudge: (name: BarKey, dx: number, dy: number) => void } | null = null;
