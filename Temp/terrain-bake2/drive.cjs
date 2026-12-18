@@ -26,6 +26,12 @@ const CALM = { rows: 16, cols: 32, sunAt: 0, cloud: new Float32Array(512), storm
 const palette = {};
 for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
 
+/** A world made again from its body (cold caches keyed by the world object), by the world it was first made as. */
+const AGAIN = new WeakMap();
+const freshOf = (w) => {
+  const make = AGAIN.get(w);
+  return make === undefined ? w : make();
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (a) => crypto.createHash('sha1').update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)).digest('hex');
 
@@ -43,6 +49,15 @@ function worldsOf(kinds, per, eight = true) {
       w.locked = !!b.locked;
       if (left[w.kind] > 0) {
         left[w.kind] -= 1;
+        const remake = () => {
+          FIN.R8.on = eight;
+          const n = T.makeWorld(b, e.suns[0]);
+          n.sunHeat = e.suns[0].heat;
+          n.locked = !!b.locked;
+          AGAIN.set(n, remake);
+          return n;
+        };
+        AGAIN.set(w, remake);
         out.push(w);
       }
     }
@@ -84,12 +99,14 @@ function tileHashes(wt) {
  * checks and the print scripts do). `pool` given: its helpers take the tiles; `waitReady` false leaves the start to the frames
  * (a pool that refuses to start or dies). The clock holds still while it bakes, so every tile is born at the same time either way.
  */
-async function runView(w, spot, away, pool, { waitReady = true } = {}) {
+async function runView(w, spot, away, pool, { waitReady = true, riversByHelper = true } = {}) {
+  // (A World made again each run: baking the same World object twice is NOT always the same bake, see the report: caches keyed by the world.)
+  w = freshOf(w);
   TL.bakeHand.start = pool === null ? null : () => pool;
   const basis = cameraOf(spot, away);
   const l = [HALF[0] * basis.rx + HALF[1] * basis.dx + HALF[2] * basis.fx, HALF[0] * basis.ry + HALF[1] * basis.dy + HALF[2] * basis.fy, HALF[0] * basis.rz + HALF[1] * basis.dz + HALF[2] * basis.fz];
   const ll = Math.hypot(...l);
-  const ts = Object.assign(T.makeTerrainState(), { riversAtOnce: true });
+  const ts = Object.assign(T.makeTerrainState(), { riversAtOnce: pool === null || !riversByHelper });
   const px = new Uint32Array(W * H);
   let clock = 100;
   const v = (bakeMs) => ({ cx: W / 2, cy: H / 2, r: H / 2, away: Infinity, lx: l[0] / ll, ly: l[1] / ll, lz: l[2] / ll, spin: 0.9, tilt: 0.2, colour: palette[TINTS[w.kind] ?? 'light-blue'], sun: palette.flavine, airHeight: 0.04, palette, clock, fovHalf: FOV, camera: basis, bakeMs, weather: CALM, frame: IDENTITY });
@@ -115,12 +132,12 @@ async function runView(w, spot, away, pool, { waitReady = true } = {}) {
       frames += 1;
       // Drain: the page does nothing but put answers in (a real page would draw meanwhile).
       let spins = 0;
-      while (wt.wanted.length > 0) {
+      while (wt.wanted.length > 0 || wt.stale.length > 0 || !wt.rivers.baked) {
         TL.bakeSome(wt, clock, 1e6, () => 0, ts.frame);
-        if (wt.wanted.length === 0) break;
+        if (wt.wanted.length === 0 && wt.stale.length === 0 && wt.rivers.baked) break;
         await sleep(1);
         spins += 1;
-        if (spins > 3000) throw new Error(`stuck: ${wt.wanted.length} tiles still wanted after ${spins} turns`);
+        if (spins > 3000) throw new Error(`stuck: ${wt.wanted.length} tiles still wanted, ${wt.stale.length} stale, rivers ${wt.rivers.baked ? 'in' : 'not in'} after ${spins} turns`);
       }
       if (s.wanted === 0 && s.baked === 0) break;
     }
@@ -162,4 +179,4 @@ function diff(a, b) {
   return out;
 }
 
-module.exports = { T, TL, FIN, B, E, palette, SPOTS, VIEWS, W, H, worldsOf, runView, freshView, diff, tileHashes, sleep, sha, load };
+module.exports = { T, TL, FIN, B, E, palette, SPOTS, VIEWS, W, H, worldsOf, freshOf, runView, freshView, diff, tileHashes, sleep, sha, load };

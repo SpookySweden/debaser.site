@@ -18,7 +18,7 @@
  * No helper (no `Worker`, a failed start, an error or a silent helper): `bakeSome` bakes on its own thread as before.
  */
 import type { World } from './planet';
-import type { RiverNet } from './rivers';
+import { bakeRiversSome, type RiverNet } from './rivers';
 import { bakeHand, bakeTile, makeTile, type BakeHand, type Tile, type WorldTiles } from './tiles';
 
 /** The helper threads (never more). */
@@ -32,11 +32,16 @@ const SILENT_MS = 8000;
 
 /* ------------------------------------------------------------------ the messages */
 
+/** A river net's baked data as it travels: every field but its world and its noise (which the helper already has). */
+export type NetData = Omit<RiverNet, 'world' | 'noise'>;
 export type ToBake =
   | { type: 'init'; epoch: number; world: World; net: RiverNet }
+  | { type: 'rivers'; epoch: number }
+  | { type: 'netin'; epoch: number; net: NetData }
   | { type: 'job'; id: number; face: number; level: number; i: number; j: number; clock: number; parentSlope: Float32Array };
 export type FromBake =
   | { type: 'ready'; epoch: number }
+  | { type: 'net'; epoch: number; net: NetData }
   | { type: 'done'; id: number; height: Float32Array; slope: Float32Array; raw: Float32Array | null; biome: Uint8Array; biomeSlope: Float32Array };
 
 /* ------------------------------------------------------------------ the helper's side */
@@ -51,7 +56,27 @@ export function makeBakeHelper(): (msg: ToBake) => { reply: FromBake; transfer: 
       net = msg.net;
       return { reply: { type: 'ready', epoch: msg.epoch }, transfer: [] };
     }
-    if (world === null) return null;
+    if (world === null || net === null) return null;
+    if (msg.type === 'rivers') {
+      bakeRiversSome(net, Infinity);
+      // (Copies: the helper keeps its own net to bake the tiles with.)
+      const data: Record<string, unknown> = { ...net };
+      delete data.world;
+      delete data.noise;
+      const transfer: ArrayBuffer[] = [];
+      for (const [k, v] of Object.entries(data)) {
+        if (ArrayBuffer.isView(v)) {
+          const copy = (v as Float64Array).slice();
+          data[k] = copy;
+          transfer.push(copy.buffer as ArrayBuffer);
+        }
+      }
+      return { reply: { type: 'net', epoch: msg.epoch, net: data as NetData }, transfer };
+    }
+    if (msg.type === 'netin') {
+      Object.assign(net, msg.net);
+      return null;
+    }
     // (Only the parent's biome slope is read, with its corner and side: a shell of the right place holds it.)
     const parent = msg.level > 0 ? makeTile(msg.face, msg.level - 1, msg.i >> 1, msg.j >> 1, null, world.eight) : null;
     if (parent !== null) parent.biomeSlope = msg.parentSlope;
@@ -84,6 +109,10 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
   let failed = false;
   let epoch = 0;
   let readyCount = 0;
+  /** Which helpers hold the baked river net (all at once when it was baked at the start), whether one was asked to bake it, and its answer. */
+  let hasNet: boolean[] = [];
+  let riversAt = -1;
+  let netIn: Extract<FromBake, { type: 'net' }> | null = null;
   let nextId = 0;
   let bound: { wt: WorldTiles; world: World; net: RiverNet } | null = null;
   const pending = new Map<number, Pending>();
@@ -111,6 +140,9 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     inbox = [];
     bound = null;
     readyCount = 0;
+    hasNet = [];
+    riversAt = -1;
+    netIn = null;
     epoch += 1;
   }
 
@@ -124,6 +156,8 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     if (!workers.includes(w)) return;
     if (data.type === 'ready') {
       if (data.epoch === epoch) readyCount += 1;
+    } else if (data.type === 'net') {
+      if (data.epoch === epoch) netIn = data;
     } else inbox.push(data);
   };
 
@@ -150,6 +184,9 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       pending.clear();
       outNow.clear();
       inbox = [];
+      netIn = null;
+      riversAt = -1;
+      hasNet = workers.map(() => wt.rivers.baked);
       bound = { wt, world: wt.world, net: wt.rivers };
       try {
         // (The world and its net in one message: where the net's own world is the world, it is, in the helper too.)
@@ -169,14 +206,30 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
       return bind(wt) && readyCount === workers.length;
     },
     land(wt) {
-      if (pending.size > 0) {
-        const at = now();
-        for (const p of pending.values()) {
-          if (at - p.at > silentMs) {
-            fail();
-            return 0;
-          }
+      const at = now();
+      if (riversAt >= 0 && !wt.rivers.baked && at - riversAt > silentMs) {
+        fail();
+        return 0;
+      }
+      for (const p of pending.values()) {
+        if (at - p.at > silentMs) {
+          fail();
+          return 0;
         }
+      }
+      if (netIn !== null && bound !== null && bound.net === wt.rivers) {
+        const got = netIn;
+        netIn = null;
+        try {
+          // (The others are sent a copy first: what the page takes in is its own, not shared.)
+          for (let n = 1; n < workers.length; n += 1) workers[n].postMessage({ type: 'netin', epoch, net: got.net } satisfies ToBake);
+        } catch {
+          fail();
+          return 0;
+        }
+        Object.assign(wt.rivers, got.net);
+        hasNet = workers.map(() => true);
+        touch();
       }
       const got = inbox;
       inbox = [];
@@ -199,19 +252,31 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
         let to = 0;
         for (let n = 0; n < wt.wanted.length; n += 1) if (!landed.has(wt.wanted[n])) wt.wanted[to++] = wt.wanted[n];
         wt.wanted.length = to;
+        to = 0;
+        for (let n = 0; n < wt.stale.length; n += 1) if (!landed.has(wt.stale[n])) wt.stale[to++] = wt.stale[n];
+        wt.stale.length = to;
         touch();
       }
       return landed.size;
     },
-    room: () => (failed ? 0 : Math.max(0, helpers * PER_HELPER - pending.size)),
+    room: () => (failed ? 0 : Math.max(0, hasNet.filter(Boolean).length * PER_HELPER - pending.size)),
+    rivers() {
+      if (failed || riversAt >= 0 || workers.length === 0) return;
+      riversAt = now();
+      try {
+        workers[0].postMessage({ type: 'rivers', epoch } satisfies ToBake);
+      } catch {
+        fail();
+      }
+    },
     out: (t) => outNow.has(t),
     send(wt, t, clock) {
-      const load = new Array<number>(workers.length).fill(0);
+      const load = workers.map((_, n) => (hasNet[n] ? 0 : Infinity));
       for (const p of pending.values()) load[p.helper] += 1;
       let helper = 0;
       for (let n = 1; n < load.length; n += 1) if (load[n] < load[helper]) helper = n;
       const id = (nextId += 1);
-      const parentSlope = (t.parent as Tile).biomeSlope.slice();
+      const parentSlope = t.parent === null ? new Float32Array(0) : t.parent.biomeSlope.slice();
       pending.set(id, { t, clock, helper, at: now() });
       outNow.add(t);
       try {

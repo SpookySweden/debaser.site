@@ -6,8 +6,8 @@ const { Worker: NodeWorker } = require('node:worker_threads');
 const stats = { started: 0, terminated: 0, jobs: 0, inits: 0 };
 const HELPER = path.join(__dirname, 'helper-thread.cjs');
 
-/** `failAfter`: this helper drops its nth job and reports an error instead (a helper dying mid-run). */
-function makeShim(failAfter = Infinity) {
+/** `failAfter`: this helper drops its nth job and reports an error instead (a helper dying mid-run); `failRivers`: it dies when asked for the rivers. */
+function makeShim(failAfter = Infinity, failRivers = false) {
   return class ShimWorker {
     constructor() {
       stats.started += 1;
@@ -33,6 +33,10 @@ function makeShim(failAfter = Infinity) {
     postMessage(msg, transfer) {
       if (this.dead) return;
       if (msg.type === 'init') stats.inits += 1;
+      if (msg.type === 'rivers' && failRivers) {
+        setImmediate(() => this.onerror && this.onerror(new Error('the helper died on the rivers')));
+        return;
+      }
       if (msg.type === 'job') {
         stats.jobs += 1;
         this.jobsSeen += 1;

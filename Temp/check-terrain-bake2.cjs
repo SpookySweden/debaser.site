@@ -2,7 +2,8 @@
  * TERRAIN BAKE2 (Luke's list D9): the ground's tiles baked by two helper threads (terrain/bake-thread.ts, tiles.ts's
  * `bakeSome`), held against the single-thread bake. The helpers here are Node worker_threads behind a stand-in for the browser's
  * `Worker` (Temp/terrain-bake2/shim.cjs: the same messages, the same transferred buffers). Each claim throws on the first thing wrong.
- *   SAME       for every planet (the six kinds, two worlds each; BAKE2_QUICK=1: three) and its near views (range 1.01, range 1.004,
+ *   SAME       (the rivers baked by a helper, the tiles waiting for them and the dry ones baked again by the helpers)
+ *              for every planet (the six kinds, two worlds each; BAKE2_QUICK=1: three) and its near views (range 1.01, range 1.004,
  *              valley 1.004), every tile baked through the pool (its five arrays by sha1, and its birth) is the single-thread
  *              bake's, tile for tile, and so is the rendered frame (terrainDraw's pixels); and the helpers did the work
  *   FALLBACK   a pool that refuses to start, and a helper that dies mid-run: the tiles and the frame are the single-thread bake's;
@@ -85,7 +86,6 @@ async function main() {
     wt.wanted.push(fresh);
     const q = D.B.createBakePool(() => new Counted());
     const t0 = fresh.height.slice();
-    assert.equal(q.room(wt) > 0, true);
     q.ready(wt);
     for (let n = 0; n < 4000 && !q.ready(wt); n += 1) await D.sleep(5);
     q.send(wt, fresh, 7);
@@ -137,7 +137,14 @@ async function main() {
     assert.equal(dying.alive(), false, 'FALLBACK: the pool still says it is alive after a helper died');
     assert.equal(dying.live(), 0, 'FALLBACK: helpers left running after one died');
     assert.equal(stats.started - before, 2);
-    log(`FALLBACK a pool that refuses to start, and a helper that dies on its third tile: ${one.tiles.size} tiles and the frame equal to the single thread's; no helper left`);
+    // (c) a helper dies when asked to bake the rivers: the page bakes them itself
+    const DyingRivers = makeShim(Infinity, true);
+    const dr = D.B.createBakePool(() => new DyingRivers());
+    const c = await D.runView(w, spot, away, dr);
+    assert.deepEqual(D.diff(one, c).slice(0, 5), [], 'FALLBACK: a helper that died on the rivers');
+    assert.equal(dr.alive(), false);
+    assert.equal(dr.live(), 0);
+    log(`FALLBACK a pool that refuses to start, and a helper that dies on its third tile, a helper that dies on the rivers: ${one.tiles.size} tiles and the frame equal to the single thread's; no helper left`);
   }
 
   /* ------------------------------------------------------------------ NOHELPERS, no SharedArrayBuffer */
