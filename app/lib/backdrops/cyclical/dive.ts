@@ -7,8 +7,8 @@ import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { conditionsOf, startClimate, stepClimate, stepWeather, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandStars, farSky } from '../starfieldplus/galaxy';
-import { ageStars, bodyUnder, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
-import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Projected } from '../starfieldplus/universe';
+import { ageStars, attendTo, bodyUnder, galaxyCameraOf, goTo, goToHeart, newStars, simTime, starfieldplusEngine, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { aimCamera, NEAR_PLANE, placeOnOrbit, project, type Camera, type Projected } from '../starfieldplus/universe';
 import { cycleAt, scaleAt } from './cycle';
 import { fateAt, fateOf, newFate, newPlace, STAGES, stageIntoBuf, YEARS_PER_CYCLE, type FateBuf, type Place } from './fate';
 import { drawFated, fatedAfter, fatedBefore, fatedCandidates, fatedCometPress, fatedFollowAt, fatedFollowEnd, fatedFollowing, fatedFollowStep, fatedFollowTake, fatedHolding, fatedOmega, fatedOut, fatedPressAt, fatedSpikeWords, fatedTurn } from './fated-hookup';
@@ -1014,7 +1014,10 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     }
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
     const gv = goValues(state.go, simTime(galaxy), galaxyValues(state, values));
-    if (state.rung !== 'galaxy') [state.go, state.ghost] = [undefined, undefined];
+    if (state.rung !== 'galaxy') {
+      [state.go, state.ghost] = [undefined, undefined];
+      goLetGo(galaxy);
+    }
     keepHearts(galaxy, heartOf(gv));
     const crowd = state.rung === 'galaxy' ? CROWD_OF.get(galaxy) : undefined;
     if (crowd !== undefined) {
@@ -1341,6 +1344,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   // Any other key of yours takes the camera back (the flight to a crash ends; a ghost goes on).
   if (state.go !== undefined || (state.galaxy !== null && fatedFollowEnd(state.galaxy))) { // FATED: a followed comet too
     state.go = undefined;
+    goLetGo(state.galaxy);
     if (state.galaxy !== null) glideBack(state.galaxy);
   }
   // OMEGA-STRUCTURE part 8, TO THE HEART: fly to the giant hole itself (nothing in a dwarf, or outside a galaxy).
@@ -1530,6 +1534,8 @@ function chartReadings(seed: number, galaxy: StarState, structure: { kind: Kind;
 
 /** Inside a system a galaxy unit is this many AU (`structure.ts`'s own, for its FROM SUN reading); a light-year in AU. */
 const RULER_AU_PER_UNIT = 0.25;
+/** The ruler's galaxy camera (kept). */
+const RULER_CAMERA: Camera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, focal: 1, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
 const AU_PER_LY = 63_241;
 
 /**
@@ -1541,7 +1547,9 @@ const AU_PER_LY = 63_241;
 function rulerReading(state: OmegaState, values: Values): Reading {
   const galaxy = state.galaxy;
   if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
-  const { camera, visit } = galaxy;
+  const { visit } = galaxy;
+  // (G1: inside a system its own numbers, today's AU; between suns the galaxy's, where the gulf is STARS times as far.)
+  const camera = scaleOf(state) >= 2 ? galaxy.camera : galaxyCameraOf(galaxy, RULER_CAMERA);
   const sun = visit === null ? undefined : galaxy.systems[visit.system];
   const d = Math.hypot(camera.x - (sun?.x ?? 0), camera.y - (sun?.y ?? 0), camera.z - (sun?.z ?? 0));
   const units = (galaxy.w * Math.max(1e-6, d)) / Math.max(1e-9, camera.focal);
@@ -1808,6 +1816,23 @@ function lookedIds(state: OmegaState, galaxy: StarState): number[] {
 /** Galaxy seconds a real second now (the TIME knob, or the sim's own rate). */
 const rateOf = (galaxy: StarState, values: Values): number => (galaxy.simRate === undefined ? (values.time as number) : galaxy.simRate * 60);
 
+/**
+ * G1: the system whose ruler a crash flight holds the camera in (`attendTo`): a crash with a free body in it is in its system's
+ * numbers (its bodies at today's places round their sun); one of suns or the heart, the galaxy's. Let go where the flight ends.
+ */
+const GO_RULER = new WeakMap<StarState, number>();
+function goAttend(galaxy: StarState, c: { system: number; who: readonly string[] }): void {
+  const k = c.who.some((w) => w[0] === 'f') ? c.system : -1;
+  GO_RULER.set(galaxy, k);
+  attendTo(galaxy, k);
+}
+function goLetGo(galaxy: StarState | null): void {
+  const k = galaxy === null ? undefined : GO_RULER.get(galaxy);
+  if (galaxy === null || k === undefined) return;
+  GO_RULER.delete(galaxy);
+  if (k >= 0 && galaxy.ruler.attend === k) attendTo(galaxy, -1);
+}
+
 /** A mark clicked (X3): a coming crash, the camera flies to both and follows them in; a young past one plays again as a ghost; an old one is flown to. Motion off: nothing. */
 function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv): void {
   // X4's web: a mark on a galaxy the holes take: dive to it, as the wheel does (the same aim).
@@ -1827,6 +1852,7 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
   if (c === undefined) return;
   state.ghost = undefined;
   state.go = undefined;
+  goLetGo(galaxy);
   const log = CRASHES_OF.get(galaxy);
   const rec = c.soon || log === undefined ? undefined : log.records.find((r) => `c${r.n}` === key);
   const ring = state.rewind;
@@ -1853,6 +1879,7 @@ function goOmega(state: OmegaState, key: string, values: Values, env: EngineEnv)
       return;
     }
   }
+  goAttend(galaxy, c);
   state.go = startGo(c, galaxy.camera, rateOf(galaxy, values), values.time as number);
   if (key.startsWith('fated:')) state.go.easing = false; // FATED (F2): fate keeps the CYCLE's clock, so TIME is left alone
 }
@@ -1869,6 +1896,7 @@ function goStep(state: OmegaState, galaxy: StarState, gv: Values, values: Values
   const go = state.go;
   if (go !== undefined && !stepGo(go, galaxy.sb, galaxy.systems, galaxy.camera, simTime(galaxy), 1 / 60, values.time as number, env.w)) {
     state.go = undefined;
+    goLetGo(galaxy);
     glideBack(galaxy);
   } else if (go !== undefined) {
     aimCamera(galaxy.camera);
@@ -2070,6 +2098,7 @@ export const omegaEngine: Engine<OmegaState> = {
       const comet = fatedCometPress(state.galaxy, x, y) || fatedFollowAt(state.galaxy, x, y);
       if (comet) {
         state.go = undefined;
+        goLetGo(state.galaxy);
         fatedFollowTake(state.galaxy);
       } else if (fatedFollowEnd(state.galaxy)) glideBack(state.galaxy);
       starfieldplusEngine.press?.(state.galaxy, x, y, galaxyValues(state, values), env, move === true || comet);

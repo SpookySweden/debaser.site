@@ -192,7 +192,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   plants, the pinned STARFIELDPLUS pictures). G1 THE STAR GULF step 1 (live 0fac515a, 2026-12-18): STARS 211 in code behind its OFF
   switch (`stretch.ts` gearStars; sim.ts state.ruler, syncRuler, galaxyCameraOf/setGalaxyCamera, StarDots.system), nothing on screen
   changed (8 pictures cell for cell; `Temp/check-omega-stretch.cjs` 10 claims with the gear on, 9 plants). Left: step 2 the turn-on
-  (CYCLICAL's road.ts/dive.ts wiring, crash-go/fated-hookup/edit-live through the pair, the gear-off cost on the dive's heart
+  (CYCLICAL's road.ts/dive.ts wiring built 2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` gear on against off, 15 plants;
+  fated-hookup's framing waits for inFrameOf; crash-go/edit-live through the pair, the gear-off cost on the dive's heart
   pull-back, the glow look at BLOOM_NEAR 16), G2 onward.
   TRUE BODIES (2026-12-18), built and UNWIRED, nothing on screen changes: `starfieldplus/spheres.ts` (sphere blend, sun/moon angle helpers) and
   L1's GLARE drawing in `beacons.ts` (`glareFor`; its call in `sim.ts` waits for G1: `Temp/check-omega-glare.cjs` holds the exact lines).

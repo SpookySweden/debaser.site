@@ -1,0 +1,10 @@
+const fs = require('fs');
+const f = require('path').join(__dirname, '..', '..', '..', 'docs', 'STATE.md');
+const raw = fs.readFileSync(f, 'utf8');
+const crlf = raw.includes('\r\n');
+let s = raw.replace(/\r\n/g, '\n');
+const a = "Left: step 2 the turn-on\n  (CYCLICAL's road.ts/dive.ts wiring, crash-go/fated-hookup/edit-live through the pair,";
+if (s.split(a).length !== 2) throw new Error('no fit');
+s = s.replace(a, "Left: step 2 the turn-on\n  (CYCLICAL's road.ts/dive.ts wiring built 2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` gear on against off, 15 plants;\n  fated-hookup's framing waits for inFrameOf; crash-go/edit-live through the pair,");
+fs.writeFileSync(f, crlf ? s.replace(/\n/g, '\r\n') : s);
+console.log('ok');
