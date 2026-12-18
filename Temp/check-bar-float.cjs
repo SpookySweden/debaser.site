@@ -152,7 +152,11 @@ step('the files: floating is the same slot taken out of the grid, and every mous
   assert.match(foot, /e\.key !== 'Escape'/, 'Esc while carrying puts it back');
   const half = fs.readFileSync(path.join(root, 'app/components/BarHalf.tsx'), 'utf8');
   assert.match(half, /data-bar-float-key/, 'a FLOAT / DOCK key on the bar');
-  assert.match(half, /ArrowUp/, 'arrows move a floating bar');
+  assert.match(half, /barGripKey/, 'the name strip takes the keys');
+  assert.match(foot, /ArrowUp/, 'arrows move a floating bar');
+  assert.match(foot, /event\.shiftKey/, 'shift with left or right resizes');
+  assert.match(foot, /key === 'Enter' \|\| key === ' '/, 'enter lifts and docks');
+  assert.match(foot, /KEY_HINT/, 'the words for the keys are on screen');
   const css = fs.readFileSync(path.join(root, 'app/globals.css'), 'utf8');
   assert.match(css, /\.bars-slot\[data-bar-floating\]/);
 });
