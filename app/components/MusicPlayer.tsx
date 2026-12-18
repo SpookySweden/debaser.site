@@ -52,6 +52,8 @@ import SoundGraph, { TabListenKey } from './SoundGraph';
 import PlayerTv from './PlayerTv';
 import BarsFoot, { barGripKey, toggleBarFloat } from './BarsFoot';
 import BarCarry from './BarCarry';
+import PlayerBox from './PlayerBox';
+import { openPersonalScreen } from '../lib/ui/personal-screen';
 import { useFloatModes } from '../lib/ui/bar-float';
 import { swapBars, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { explain } from '../lib/ui/explain';
@@ -733,7 +735,25 @@ function followNote(follow: FollowState): string {
   return follow.ended.length === 0 ? 'STOPPED FOLLOWING :: ' : `STOPPED FOLLOWING - ${follow.ended} :: `;
 }
 
+/** The video on the personal bar now (step 5), or null: its small live picture and the key to the PERSONAL SCREEN stand in the bar. */
+function usePersonalVideo(): FloatingEntry | null {
+  return useSyncExternalStore(subscribeToFloating, () => (floatingState().entry?.bar === 'personal' ? floatingState().entry : null), () => null);
+}
+
+/** The small picture, live, and the key that opens the window (a frame in the layer takes the presses, so the window has its own key). */
+function PersonalPicture({ entry }: { entry: FloatingEntry }) {
+  return (
+    <span className="flex items-center gap-1" data-personal-picture>
+      <PlayerBox id={entry.id} title={entry.title} className="h-8 w-14 shrink-0 bg-ink-plate" />
+      <button type="button" onClick={openPersonalScreen} className={PLATE_HARDWARE} data-personal-screen-key {...explain('Opens the video in its own window, without reloading it.', 'Closing the window puts it back in the bar and it plays on.')}>
+        SCREEN
+      </button>
+    </span>
+  );
+}
+
 function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
+  const personalVideo = usePersonalVideo();
   // The page window keeps clear of this strip (`--bottom-bar`, read by ./SiteWindow.tsx); in the foot of two bars, the foot says it.
   const strip = useRef<HTMLDivElement>(null);
   useEdgeReserve(strip, '--bottom-bar', docked === undefined);
@@ -822,7 +842,7 @@ function DockedBar({ roomId, onHide, onSettings, docked }: BarControls) {
         <BarHalf name="personal" label="♪ PERSONAL" carry swap={docked.swap} floating={docked.floating} sendTo={docked.sendTo} onHide={onHide} onSettings={onSettings} headKeys={nameKeys} optionsAttr="data-bar-options">
           <BarDisplay
             graph={<SoundGraph />}
-            picture={<UploaderPicture src={track?.src ?? null} size={30} />}
+            picture={personalVideo !== null ? <PersonalPicture entry={personalVideo} /> : <UploaderPicture src={track?.src ?? null} size={30} />}
             tip={`${followNote(follow)}${error ?? uploaderCaption(track)}`}
             first={<MarqueeText className="block min-w-0 flex-1 text-key font-bold text-acid" text={`${followNote(follow)}${error ?? title}`} />}
             second={

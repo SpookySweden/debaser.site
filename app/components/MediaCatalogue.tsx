@@ -670,7 +670,13 @@ function CatalogueRow({
   const videoQueue = useQueueHalf({ bar: null, room: item.kind === 'video' ? { mediaItemId: item.id } : undefined, playId, title: item.title });
   const barDrag = useBarDrag({
     title: item.title,
-    music: track === undefined ? null : { queue: () => barPlayer.enqueue(track, 'end'), playNow: () => onPlay(track) },
+    // A song goes by the player's own queue and play; a video (step 5) has no queue on the personal bar, only PLAY NOW, which puts it on the bar's own screen.
+    music:
+      track !== undefined
+        ? { queue: () => barPlayer.enqueue(track, 'end'), playNow: () => onPlay(track) }
+        : item.kind === 'video'
+          ? { queue: null, playNow: () => playFloating({ id: playId, title: item.title, shape: 'video', bar: 'personal', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src } }) }
+          : null,
     stream:
       item.kind === 'video' && videoQueue !== null
         ? { queue: () => videoQueue.press?.(), playNow: () => playFloating({ id: playId, title: item.title, shape: 'video', room: { mediaItemId: item.id }, player: { kind: 'file', src: item.src } }) }

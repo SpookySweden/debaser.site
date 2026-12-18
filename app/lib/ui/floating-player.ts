@@ -86,6 +86,8 @@ export type FloatingEntry = {
   home: string;
   /** How it can play in a room; left out for a video that can't, which then has no key for it. */
   room?: RoomSource;
+  /** Put on the PERSONAL bar (step 5 of SPEC-player-bars.md): its small picture stands in the bar and the PERSONAL SCREEN window shows it larger. */
+  bar?: 'personal';
   /** What the row had picked (a media server, a season), for drawing itself again when it comes back. */
   details?: unknown;
 };

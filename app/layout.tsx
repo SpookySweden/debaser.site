@@ -21,6 +21,7 @@ import MusicPlayerProvider from './components/MusicPlayerProvider';
 import MusicWindow from './components/MusicWindow';
 import QueueWindow from './components/QueueWindow';
 import HistoryWindow from './components/HistoryWindow';
+import PersonalScreen from './components/PersonalScreen';
 import DownloadsWindow from './components/DownloadsWindow';
 import PlaylistImportWindow from './components/PlaylistImportWindow';
 import DeskWindow from './components/DeskWindow';
@@ -224,6 +225,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                         <Contained name="the QUEUE window"><QueueWindow /></Contained>
                         {/* HISTORY (SPEC-history.md): the log of what you played, under QUEUE on the shelf. */}
                         <Contained name="the HISTORY window"><HistoryWindow /></Contained>
+                        {/* THE PERSONAL SCREEN (SPEC-player-bars.md step 5): the personal bar's video in its own window. */}
+                        <Contained name="the PERSONAL SCREEN"><PersonalScreen /></Contained>
                         {/* DOWNLOADS (SPEC-downloads-playlists.md part 4): under HISTORY on the shelf, and Ctrl+J. */}
                         <Contained name="the DOWNLOADS window"><DownloadsWindow /></Contained>
                         {/* IMPORT A PLAYLIST (SPEC-downloads-playlists.md part 3): from the PLAYLISTS shelf on your profile. */}

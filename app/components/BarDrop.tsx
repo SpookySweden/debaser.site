@@ -164,10 +164,12 @@ function Prompt({ prompt, boxRef, firstRef }: { prompt: NonNullable<ReturnType<t
       <div className="flex flex-wrap items-center gap-2">
         {choice !== null ? (
           <>
-            <button ref={firstRef} type="button" onClick={() => run(choice.queue)} className={PLATE} data-bar-prompt-key="queue" {...explain('Puts this at the back of the queue.', 'It plays after everything already waiting.')}>
+            {choice.queue !== null ? (
+            <button ref={firstRef} type="button" onClick={() => run(choice.queue as () => void)} className={PLATE} data-bar-prompt-key="queue" {...explain('Puts this at the back of the queue.', 'It plays after everything already waiting.')}>
               + QUEUE
             </button>
-            <button type="button" onClick={() => run(choice.playNow)} className={PLATE} data-bar-prompt-key="play-now" {...explain('Starts this now, in place of what is playing.', 'The same as its own play key.')}>
+            ) : null}
+            <button ref={choice.queue === null ? firstRef : undefined} type="button" onClick={() => run(choice.playNow)} className={PLATE} data-bar-prompt-key="play-now" {...explain('Starts this now, in place of what is playing.', 'The same as its own play key.')}>
               ▶ PLAY NOW
             </button>
           </>
