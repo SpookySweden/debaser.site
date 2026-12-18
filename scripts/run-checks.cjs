@@ -255,7 +255,7 @@ function sharedWith(dir, name, steps, outDirs) {
   const writes = /\b(writeFileSync|appendFileSync|mkdirSync|rmSync|copyFileSync|renameSync|createWriteStream)\(/.test(text);
   if (/(writeFileSync|appendFileSync|mkdirSync|rmSync|copyFileSync)\([^)]*Temp/.test(text) || (writes && /['"`]Temp(['"`]|[/\\][^'"`\s]*\.\w+['"`])/.test(text))) keys.add('temp-files');
   const header = text.slice(0, text.indexOf('*/') + 2);
-  if (/@serial\b/.test(header) || ALONE.has(name)) keys.add('alone');
+  if (/@serial\b/.test(header) || ALONE.has(name) || TIMING.has(name)) keys.add('alone');
   return keys;
 }
 
@@ -265,6 +265,23 @@ function sharedWith(dir, name, steps, outDirs) {
  * in a check's header does the same.
  */
 const ALONE = new Set(['check-tag-station-sweep.cjs', 'check-ipfs-pass.cjs', 'check-animate-regions.cjs', 'check-see-rewrite.cjs']);
+
+/**
+ * TIMING CLAIMS (TOOLING-1218, 2026-12-18, coordinator-1218's decision after the calibration: alone, the gaming PC is not
+ * slower than SERVER (benchmark 172 ms against 203), and check-cyclical and check-starfieldplus pass alone there; what fails
+ * is a check that times itself while other work runs beside it). These checks assert a time bound (a step under N ms, a
+ * frame under N ms of processor time), so they run in the ALONE part of a run, one at a time after the rest, and a red in
+ * one prints TIMING RED UNDER LOAD with the command that judges just those checks alone (below, in finishRun). Found by
+ * Temp/tooling-1218-swap/find-timing.cjs (a clock plus an assert in ms) and the known reds; a check that gains a time
+ * bound is added here by its owner, or says `@serial` in its header.
+ */
+const TIMING = new Set([
+  'check-cyclical.cjs', 'check-cyclical-dive.cjs', 'check-cyclical-crowd-seed.cjs', 'check-cyclical-crowd-wave.cjs',
+  'check-cyclical-crowd-wreckage.cjs', 'check-cyclical-edit.cjs', 'check-cyclical-great.cjs', 'check-cyclical-layout.cjs',
+  'check-cyclical-scale.cjs', 'check-cyclical-throw.cjs', 'check-cyclical-tide.cjs',
+  'check-omega-foresee.cjs', 'check-omega-darkmatter.cjs', 'check-omega-seats.cjs', 'check-omega-skeleton.cjs', 'check-omega-sorts.cjs',
+  'check-starfieldplus.cjs', 'check-starfieldplus-dots.cjs',
+]);
 
 /** The checks as chains: checks sharing anything are in one chain (in name order); chains run side by side. */
 function chains(list) {
@@ -428,6 +445,16 @@ function finishRun() {
 
   // A not-judged check is named on the last line every time, never folded into passed (R1201-08).
   const unjudged = notJudged.length ? `; ${notJudged.length} not judged: ${notJudged.map((n) => `${n.name} (${n.why})`).join(', ')}` : '';
+  // A red in a check that times itself is judged alone before it counts (coordinator-1218, 2026-12-18): the exit stays red,
+  // so nobody misses it, and the line says what settles it. It is printed whether or not this run was alone; the alone run
+  // below is the verdict. A timing red that an alone run also shows is real (a regression, not load).
+  const timingReds = failures.filter((name) => TIMING.has(name));
+  if (timingReds.length) {
+    console.log(`\nTIMING RED UNDER LOAD: judge alone: ${timingReds.join(', ')}`);
+    console.log(`  These time themselves; this run put them one at a time at its end, but other work on this machine may still have run beside them.`);
+    console.log(`  The binding verdict: heavy-step <GROUP> --alone -- npm run checks -- --names ${timingReds.join(',')}`);
+    console.log('  Red alone too: a real regression. Green alone: load. The run stays red either way until that alone run is green.');
+  }
   console.log(`\n${files.length - failures.length - notJudged.length}/${files.length} checks passed${unjudged}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }
