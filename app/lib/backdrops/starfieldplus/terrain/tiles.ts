@@ -205,9 +205,9 @@ const SO: SubOut = { river: 0, flow: 0, width: 0, carve: 0, bank: 0 };
 
 const P = new Float64Array(3);
 const NO_RAW = new Float32Array(0);
-/** Round eight: the greens whose edges keep their mottle, and the ground no stream is drawn on. */
+/** Round eight: the greens whose edges keep their mottle, and the ground no stream is drawn on (bare rock: on snow and ice a frozen one still shows). */
 const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const BARE = new Set<number>([BIOME.SNOW, BIOME.ICE, BIOME.ROCK]);
+const BARE = new Set<number>([BIOME.ROCK]);
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -327,7 +327,7 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
         const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
-        // (Round eight: no river or stream drawn on snow, ice or bare rock; lakes stay.)
+        // (Round eight: no river or stream drawn on bare rock; lakes stay. On snow and ice the frozen channel shows, as in the noise ground.)
         if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && BARE.has(t.biome[k]))) {
           t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;

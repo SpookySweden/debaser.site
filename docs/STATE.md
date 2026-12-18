@@ -502,9 +502,14 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   1.10x, valley 1.004 1.20x, valley 1.1 0.97x (D10: kept). Landing: with a second or more in the sky first the ground looks complete about 0.75 s after the
   jump to it; landing straight onto the ground with no time in the sky (a page load onto a planet) takes 1.2 to 1.6 s on a first visit (cold) and about
   1.0 s once the helpers are up. `check-starfield-terrain` and `check-starfield-ground` judge TODAY's noise ground and pin R8 OFF in their own code
-  (named in each); round eight is proved by `check-terrain-bake2` (every tile and frame bit for bit) and the pictures Luke judged. Its rivers/streams/
-  slope-light under R8 are not yet claimed by a check (the old claims read 2021 of 3209 stream samples dry, slopes lit from the side, relief 4.45 against 6.9):
-  its own item. Spec: SPEC-starfield-terrain.md.
+  (named in each); round eight is proved by `check-terrain-bake2` (every tile and frame bit for bit) and `check-terrain-r8-look` (2026-12-18,
+  five plants): RIVERS (every sample the river map says is water is drawn water, on a temperate, an ice and a desert world, rivers and streams
+  close in), COAST (land or sea the same as today's at 95 / 92 / 98%), SLOPES (a slope lit from the left and from the right, 3% each way,
+  temperate and airless). The first R8.on drew NO river or stream on snow, ice or bare rock, which took every river off an ice world (the old claims
+  read ice rivers 0, 2021 of 3209 stream samples dry): fixed, a frozen channel shows on snow and ice again; only bare rock draws none (tiles.ts
+  `BARE`). What R8 changes, said honestly: rivers run where the new ground leads them (the river map is made on the finished ground: about a
+  third of the old river cells are still river cells), the continents stay; desert and ice ground shade the side light about a quarter as much
+  as today's (flatter planes). Pairs: I:\DEBASER\sessions\handovers\r8-rivers-*.png. Spec: SPEC-starfield-terrain.md.
   BAKE2 (TERRAIN, live 9c629b4c, 2026-12-18): a planet's ground is baked by two helper threads beside the sky (`terrain/bake-thread.ts`, wired by
   `bake-boot.ts` and one guarded line in `backdrop.worker.ts`); the picture is the same to the bit (check-terrain-bake2: sha1 of every tile and
   frame), so today's ground fills in faster even with R8 off. No Worker or an error: the page bakes alone as before. Helpers end 2.5 s after the
