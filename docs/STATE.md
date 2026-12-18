@@ -187,6 +187,9 @@ coordinator's own helpers OMEGA ISLANDS, OMEGA PLACES and CROWD ONE and TWO (des
 STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OMEGA (b875ec29).
 
 ## Half-done
+- SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
+  `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
+  plants, the pinned STARFIELDPLUS pictures). Left: G1 the star gulf (with CYCLICAL; sizes and toDaySide's camera distance), G2 onward.
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
   T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
   T5 below). TURNS-AND-CRASHES.md's TURNS half.
@@ -269,6 +272,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   hour a cycle, his seven phase words), the sticky-web field, every dot's fate, holes that only grow and are carried into
   the next cycle's ripples, siblings, and his answer for the goo ("The holes take it too": by POINT B only the holes).
   `Temp/check-cyclical.cjs` (red under 8 mutations first); `node scripts/drive-cyclical.cjs` says where the universe is now.
+  THE GALAXY OPENING (2026-12-18): BOUNCE r5 live f63c3d1 (Luke: no knot moves backwards after overshooting; each eases outward
+  only), brushed up live e11e7ca (specks fade at the edge, today's flash, the faint matter speck by speck; from the flight's end the
+  picture is today's): `check-omega-opening-motion` + 25 plants. Known red on main since UV3b: check-cyclical's horizon pin.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),

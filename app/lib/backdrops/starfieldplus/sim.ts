@@ -83,6 +83,7 @@ import {
   type StarSystem,
   type Vec,
 } from './universe';
+import { seen } from './stretch';
 import {
   addFree,
   clearSandbox,
@@ -263,6 +264,8 @@ export type StarState = {
   pickY: Float32Array;
   pickR: Float32Array;
   sunR: number;
+  /** SIZE as the last picture drew it (`0.5 + 0.5 * size`): the sizes `seen` reads (stretch.ts). */
+  drawnSize: number;
   /** Where on the screen a visit is shown and how much room it has, gliding after the bare patch of desk as windows move. */
   aim: { x: number; y: number; r: number };
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
@@ -498,6 +501,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     pickY: new Float32Array(MOST_PICKED).fill(Number.NaN),
     pickR: new Float32Array(MOST_PICKED),
     sunR: 0,
+    drawnSize: 1,
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
@@ -1030,7 +1034,45 @@ export function terrainAway(state: StarState): number | null {
   return terrain === undefined || terrain === null ? null : awayOf(terrain.c);
 }
 
+/** What `stretched` hands `seen` (kept: nothing is made a frame). */
+const STRETCH_SUN = { x: 0, y: 0, z: 0, radius: 0 };
+const STRETCH_HANG = { ringEdge: 0, firstMoon: 0 };
+/** Whose hang STRETCH_HANG holds. */
+const STRETCH_HUNG = { planet: null as Planet | null, size: NaN, omega: false };
+/** A planet's own place: nothing hangs off it. */
+const NO_MOON: Vec = { x: 0, y: 0, z: 0 };
+/** How far out a ring reaches, in its world's radii (the rings drawn, closeup.ts and body.ts, end inside this). */
+const RING_REACH = 2.2;
+/**
+ * SCALE-STRETCH G0, THE SEAM: where a planet (`moon` NO_MOON) or one of its moons is drawn, into `out`: its sun at (sx, sy, sz)
+ * (that system's place, its shove and any offset of the visit, as each caller had it), `orbit` the planet's offset from it,
+ * `moon` the moon's from the planet (with OMEGA's moons-out already in it). Every ratio 1 (G0): the very sums as before,
+ * (sun + orbit) + moon, so no dot moves. Drawing, the camera's target, the flight's held-back step and the hiding ball all ask here.
+ */
+function stretched(state: StarState, system: StarSystem, planet: Planet, sx: number, sy: number, sz: number, orbit: Vec, moon: Vec, out: Vec): Vec {
+  const size = state.drawnSize;
+  STRETCH_SUN.x = sx;
+  STRETCH_SUN.y = sy;
+  STRETCH_SUN.z = sz;
+  STRETCH_SUN.radius = system.radius * size;
+  // (A planet's own place has no moon offset, so its moons' hang is never read: not worked out.)
+  // (Worked out once for a planet and its moons in a row: the same planet, size and OMEGA give the same hang.)
+  if (moon !== NO_MOON && (STRETCH_HUNG.planet !== planet || STRETCH_HUNG.size !== size || STRETCH_HUNG.omega !== (state.features.omega === true))) {
+    STRETCH_HUNG.planet = planet;
+    STRETCH_HUNG.size = size;
+    STRETCH_HUNG.omega = state.features.omega === true;
+    const ringEdge = planet.radius * size * (planet.ring ? RING_REACH : 1);
+    const out1 = state.features.omega ? moonsOut(planet, size) : 0;
+    let first = Infinity;
+    for (const m of planet.moons) first = Math.min(first, m.a + out1);
+    STRETCH_HANG.ringEdge = ringEdge;
+    STRETCH_HANG.firstMoon = Math.max(first, ringEdge * 1.05);
+  }
+  return seen(STRETCH_SUN, orbit, moon, STRETCH_HANG, out);
+}
+
 /** How many of its radii the camera is from the planet followed (Infinity: none followed). */
+const followedAt: Vec = { x: 0, y: 0, z: 0 };
 function followedRadii(state: StarState, size: number): number {
   const visit = state.visit;
   if (visit === null || visit.planet < 0) return Infinity;
@@ -1040,7 +1082,8 @@ function followedRadii(state: StarState, size: number): number {
   placeOnOrbit(planet, simTime(state), at);
   const off = state.sb.off;
   const k = visit.system * 3;
-  return Math.hypot(system.x + off[k] + at.x - state.camera.x, system.y + off[k + 1] + at.y - state.camera.y, system.z + off[k + 2] + at.z - state.camera.z) / (planet.radius * size);
+  const p = stretched(state, system, planet, system.x + off[k], system.y + off[k + 1], system.z + off[k + 2], at, NO_MOON, followedAt);
+  return Math.hypot(p.x - state.camera.x, p.y - state.camera.y, p.z - state.camera.z) / (planet.radius * size);
 }
 
 type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };
@@ -1090,10 +1133,9 @@ function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   out.z = system.z + off[visit.system * 3 + 2] + visit.oz;
   if (visit.heart !== undefined) seenAt(state, visit.heart.x, visit.heart.y, visit.heart.z, out);
   if (visit.planet >= 0) {
-    placeOnOrbit(system.planets[visit.planet], simTime(state), orbitAt);
-    out.x += orbitAt.x;
-    out.y += orbitAt.y;
-    out.z += orbitAt.z;
+    const planet = system.planets[visit.planet];
+    placeOnOrbit(planet, simTime(state), orbitAt);
+    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out);
   }
   return out;
 }
@@ -2003,6 +2045,8 @@ function heartFlight(camera: Camera, from: Pose, target: Vec, fx: number, fy: nu
  * came too near: where the line ran close to the sun's middle the push threw the camera across the ball, 11 units and 34
  * degrees in a frame, the sun 34 to 367 cells. Luke, 2026-12-12: "i need the scale to be entirely retained".)
  */
+const drawnAt: Vec = { x: 0, y: 0, z: 0 };
+const flownPast: Vec = { x: 0, y: 0, z: 0 };
 function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
   const system = state.systems[visit.system];
   const off = state.sb.off;
@@ -2045,7 +2089,8 @@ function roundSun(state: StarState, visit: Visit, camera: Camera, target: Vec, f
     if (nearer(p, q, sx, sy, sz)) return false;
     for (const planet of system.planets) {
       placeOnOrbit(planet, time, orbitAt);
-      if (nearer(p, q, sx + orbitAt.x, sy + orbitAt.y, sz + orbitAt.z)) return false;
+      const b = stretched(state, system, planet, sx, sy, sz, orbitAt, NO_MOON, flownPast);
+      if (nearer(p, q, b.x, b.y, b.z)) return false;
     }
     return true;
   };
@@ -3586,6 +3631,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   };
   const white = dye(palette, 'white');
   const size = 0.5 + 0.5 * num(values, 'size');
+  state.drawnSize = size;
+  STRETCH_HUNG.planet = null;
   const orbitsShown = num(values, 'orbits') / 100;
   const glow = (num(values, 'glow') / 100) * (1 + GLOW_SWELL * state.swell);
   const twinkle = num(values, 'twinkle') / 100;
@@ -3951,9 +3998,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   if (state.visit !== null && !rush && state.visit.planet >= 0 && state.visit.planet < most && sunOn(state, state.visit.system, count) && sb.how[state.visit.system] !== GONE) {
     const vs = state.systems[state.visit.system];
     placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
-    hider.x = vs.x + sb.off[state.visit.system * 3] + at.x;
-    hider.y = vs.y + sb.off[state.visit.system * 3 + 1] + at.y;
-    hider.z = vs.z + sb.off[state.visit.system * 3 + 2] + at.z;
+    const k3 = state.visit.system * 3;
+    stretched(state, vs, vs.planets[state.visit.planet], vs.x + sb.off[k3], vs.y + sb.off[k3 + 1], vs.z + sb.off[k3 + 2], at, NO_MOON, hider);
     hider.r = vs.planets[state.visit.planet].radius * size;
     hider.depth = projectNear(camera, hider.x, hider.y, hider.z, w, h, hiderWhere).depth;
     // Only within LIMB_FROM radii, where it is drawn at the true size of its ball. Farther out it is drawn bigger than its
@@ -4133,7 +4179,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
       for (let p = 0; p < Math.min(most, system.planets.length); p += 1) {
         const planet = system.planets[p];
         placeOnOrbit(planet, simTime(state), at);
-        project(camera, bx + at.x, by + at.y, bz + at.z, w, h, haloAt);
+        const hp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
+        project(camera, hp.x, hp.y, hp.z, w, h, haloAt);
         if (haloAt.depth < NEAR_PLANE) continue;
         haloAt.sx += bentX;
         haloAt.sy += bentY;
@@ -4203,7 +4250,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         }
       }
       placeOnOrbit(planet, simTime(state), at);
-      const px = bx + at.x, py = by + at.y, pz = bz + at.z;
+      const pp = stretched(state, system, planet, bx, by, bz, at, NO_MOON, drawnAt);
+      const px = pp.x, py = pp.y, pz = pp.z;
       // The planet followed is placed however near it is (SKYLINE brings a small one nearer than NEAR_PLANE).
       const followed = k === visiting && p === followedPlanet;
       // TERRAIN H2: through the terrain camera the planet followed fills the screen whatever its middle does (below the
@@ -4311,7 +4359,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
           for (const moon of planet.moons) {
             placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
             if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
-            project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, haloAt);
+            const mh = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
+            project(camera, mh.x, mh.y, mh.z, w, h, haloAt);
             if (haloAt.depth < NEAR_PLANE) continue;
             let dx = haloAt.sx + bentX - where.sx, dy = haloAt.sy + bentY - where.sy;
             const gap = Math.hypot(dx, dy);
@@ -4329,7 +4378,8 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         // (Farther out it goes round slower, as far things do: at its own rail's pace it would cross the sky several times as fast.)
         placeOnOrbit(moon, out > 0 ? simTime(state) * (1 + out / moon.a) ** -1.5 : simTime(state), moonAt);
         if (out > 0) for (const way of ['x', 'y', 'z'] as const) moonAt[way] *= 1 + out / moon.a;
-        project(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, w, h, where);
+        const mp = stretched(state, system, planet, bx, by, bz, at, moonAt, drawnAt);
+        project(camera, mp.x, mp.y, mp.z, w, h, where);
         if (where.depth < NEAR_PLANE) continue;
         where.sx += bentX;
         where.sy += bentY;

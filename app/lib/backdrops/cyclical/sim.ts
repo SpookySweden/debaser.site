@@ -15,6 +15,7 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
 import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
@@ -125,12 +126,27 @@ export function realmStart(slot: number): number {
   return slot * REALM.slot + REALM.from + Math.floor((hash(CYCLICAL_SEED, 21, slot) / 2 ** 32) * REALM.span);
 }
 
+/** Ms since the last realm pulse began (a pulse's slot holds all its carry-on: the next slot's pulse is 40 s or more away), or -1 before this slot's. */
+function sincePulse(nowMs: number): number {
+  const t = nowMs - CYCLE_EPOCH;
+  const into = t - realmStart(Math.floor(t / REALM.slot));
+  return into >= 0 && into < SETTLE ? into : -1;
+}
+
+/** The realm pulse with its carry-on (`./momentum.ts`): the ring's glow, 0 to 1: today's rise, then a slow cooling. */
+export function realmGlow(nowMs: number): number {
+  return glowAt(sincePulse(nowMs));
+}
+
 /** How bright the realm's pulse is at this real time, 0 (none, nearly always) to 1 (its middle). */
 export function realmPulse(nowMs: number): number {
   const t = nowMs - CYCLE_EPOCH;
   const into = t - realmStart(Math.floor(t / REALM.slot));
   return into >= 0 && into < REALM.lasts ? Math.sin((Math.PI * into) / REALM.lasts) : 0;
 }
+
+/** The wave this frame (`renderCyclical` sets it, once, for every pane): how far it has run (0 to 1) and how strong it is (0: none). */
+const wave = { run: 0, strength: 0 };
 
 /** How much a pulse lightens the ring round a hole, at its middle, next to the disc. */
 const PULSE = 0.75;
@@ -1279,7 +1295,11 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
   // The realm's pulse is read once for the frame, so it lands on the same frame in every pane. Under reduced motion there is
   // none (coordinator-1206): the one still frame (`env.still`) would otherwise keep a pulse caught in it until the next knob.
   // It stays on the real clock whatever SANDBOX's time does (coordinator-1206: no flicker sixty times a minute at x1M).
-  const pulse = env.still === true ? 0 : realmPulse(CYCLICAL_CLOCK.now());
+  const real = CYCLICAL_CLOCK.now();
+  const pulse = env.still === true ? 0 : realmGlow(real);
+  const since = env.still === true ? -1 : sincePulse(real);
+  wave.run = waveRun(since);
+  wave.strength = waveStrength(since);
   const k = panesShown(state);
   if (k === 1) {
     renderPane(state, pixels, palette, env, pulse, viewAt(env.w, env.h, camOf(state, 1)), true);
@@ -1345,7 +1365,8 @@ function copiesOf(c: number, span: number, size: number, reach: number, free: bo
  * fading out over a few cells and dithered like the goo, so it reads as light, not a drawn line; it only lights empty sky.
  * `lit`: the realm's pulse, lightening the ring toward `bright`, most next to the disc (light only).
  */
-function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number): void {
+function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lit: number, bright: number, floor: number, rippling = false): void {
+  if (rippling && wave.strength > 0) drawWave(pixels, w, h, cx, cy, r, bright, floor);
   const tones = GOO_TONES.length;
   const span = ringOf(r);
   const warm = r > BIGGEST_DISC * lensUnit && state.palette !== null ? dye(state.palette, RIM_DYE) : 0;
@@ -1374,6 +1395,40 @@ function drawHole(state: CyclicalState, pixels: Uint32Array, w: number, h: numbe
           const near = 1 - (Math.sqrt(d2) - r) / RIM_WARM;
           if (near > 0 && near * near * 1.2 > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(pixels[y * w + x] === 0 ? floor : pixels[y * w + x], warm, 0.6 * near);
         }
+      }
+    }
+  }
+}
+
+/**
+ * The wave a realm pulse leaves round a hole: one thin dotted ring (the dither, like the glow) that runs out to `AFTER.reach` discs,
+ * fast and then ever slower, thinning out as it goes (`./momentum.ts`). It lights only empty sky. Light only, no shape.
+ */
+function drawWave(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, bright: number, floor: number): void {
+  const rr = r + r * AFTER.reach * wave.run;
+  const lo = Math.max(0, rr - 1);
+  const hi = rr + 1;
+  const y0 = Math.max(0, Math.floor(cy - hi));
+  const y1 = Math.min(h - 1, Math.ceil(cy + hi));
+  const k = wave.strength * 0.5;
+  for (let y = y0; y <= y1; y += 1) {
+    const dy = y + 0.5 - cy;
+    const outer = hi * hi - dy * dy;
+    if (outer <= 0) continue;
+    const inner = lo * lo - dy * dy;
+    const xo = Math.sqrt(outer);
+    const xi = inner > 0 ? Math.sqrt(inner) : 0;
+    // The ring's two arcs on this row: left of the middle and right of it.
+    for (let side = 0; side < 2; side += 1) {
+      const a = side === 0 ? cx - xo : cx + xi;
+      const b = side === 0 ? cx - xi : cx + xo;
+      const xa = Math.max(0, Math.floor(a));
+      const xb = Math.min(w - 1, Math.ceil(b));
+      for (let x = xa; x <= xb; x += 1) {
+        if (pixels[y * w + x] !== 0) continue;
+        const dx = x + 0.5 - cx;
+        const edge = 1 - Math.abs(Math.sqrt(dx * dx + dy * dy) - rr);
+        if (edge > 0 && edge * wave.strength > BAYER[((y & 3) << 2) + (x & 3)]) pixels[y * w + x] = mix(floor, bright, k * edge);
       }
     }
   }
@@ -1902,7 +1957,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   for (const k of born) {
     const r = discOf(rails.holeMass[k], s, h);
     const reach = r + ringOf(r);
-    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
+    for (const cx of copiesOf(rails.holeX[k] * s - ox, ws, w, reach, free)) for (const cy of copiesOf(rails.holeY[k] * s - oy, hs, h, reach, free)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     const look = looks.get(k);
     // UV3b: the bubbles a blazing hole has blown, fading over a few minutes once it is quiet (a faded one in the goo's own tone).
     const bubble = bubbleOf(cycle, k, rails.t, rails.f);
@@ -1923,7 +1978,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       if (!(mass > 0)) continue;
       const r = discOf(mass, s, h);
       const reach = r + ringOf(r);
-      for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor);
+      for (const cx of copiesOf(poke.x * s - ox, ws, w, reach, true)) for (const cy of copiesOf(poke.y * s - oy, hs, h, reach, true)) drawHole(state, pixels, w, h, cx, cy, r, lit, bright, floor, rails.f < STILL_FROM);
     }
   }
 }
