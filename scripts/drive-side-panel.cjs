@@ -7,7 +7,7 @@
  * Parts: places (every place, drag in and out, x, the spot, Esc, a press that does not travel), room (smaller browser, FILL WINDOW,
  * HIDE WINDOW), keys (MOVE and the keyboard), windows (the shelf windows open beside it on either side), pages (a reload and a page
  * change in every place), themes (every place in the themes and the materials, signed in and out), screens (the four sizes),
- * pictures (the five places in signal and default at 2400x1350, with --shots). Each part measures: the panel's box against the
+ * extras (browser FULLSCREEN, a profile page, the player bars, COMMS kept while it moves), pictures (the five places in signal and default at 2400x1350, with --shots). Each part measures: the panel's box against the
  * window's, that the page gains the panel's width when it leaves, and that nothing overlaps. Mock data only; the "account" is a
  * made-up one in the browser's mock store.
  */
@@ -604,9 +604,161 @@ async function partScreens(browser) {
 
 /* ---------------------------------------------------------------------------------------------------- */
 
+/** Gets the panel to a place by dragging it there, from HOME. */
+async function goTo(page, name, width) {
+  if (name === 'home') return;
+  const frame = await rectOf(page, FRAME);
+  const where = spots(frame, width);
+  await carry(page, name === 'attached-right' ? where.right : name === 'attached-left' ? where.left : where.float);
+  await soon(`carried to ${name}`, async () => assert.equal((await marks(page)).place, name));
+}
+
+/** What the first drive left unproved: browser FULLSCREEN, a profile page, the player bars, COMMS kept while the panel moves. */
+async function partExtras(browser) {
+  console.log('EXTRAS (FULLSCREEN, a profile page, bar counts, COMMS state)');
+  const PLACES = ['home', 'attached-right', 'attached-left', 'floating'];
+
+  // FULLSCREEN in every place: the place stays, and the panel stays on screen, flush where it is stuck.
+  for (const name of PLACES) {
+    const page = await open(browser);
+    const width = (await rectOf(page, ASIDE)).w;
+    await goTo(page, name, width);
+    const before = await marks(page);
+    await page.click('[aria-label="Fullscreen"]').catch(() => undefined);
+    await sleep(800);
+    const full = await page.evaluate(() => document.fullscreenElement !== null);
+    if (!full) {
+      notes.push(`FULLSCREEN in ${name}: this headless browser refused to go fullscreen, so only the place was checked`);
+    }
+    const after = await marks(page);
+    const now = await frameAndSlot(page);
+    const viewport = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    check(`FULLSCREEN${full ? '' : ' (refused here)'} in ${name}: the place is kept`, () => assert.equal(after.place, before.place));
+    check(`FULLSCREEN in ${name}: the panel is on screen`, () => assert.ok(now.aside.x >= -1 && now.aside.r <= viewport.w + 1 && now.aside.y >= -1 && now.aside.b <= viewport.h + 1, JSON.stringify([now.aside, viewport])));
+    if (name === 'attached-right') check('FULLSCREEN: stuck right is still flush to the window', () => assert.ok(Math.abs(now.aside.x - (now.frame.r - 2)) <= 1, `${now.aside.x} vs ${now.frame.r}`));
+    if (name === 'attached-left') check('FULLSCREEN: stuck left is still flush to the window', () => assert.ok(Math.abs(now.aside.r - (now.frame.x + 2)) <= 1, `${now.aside.r} vs ${now.frame.x}`));
+    if (full) {
+      await page.keyboard.press('Escape');
+      await sleep(500);
+      const back = await frameAndSlot(page);
+      check(`FULLSCREEN left in ${name}: back where it was`, () => assert.ok(Math.abs(back.aside.x - now.aside.x) < 3 && Math.abs(back.aside.y - now.aside.y) < 3 || name === 'home', JSON.stringify([back.aside, now.aside])));
+    }
+    await page.ctx.close();
+  }
+
+  // A profile page: the panel is there in every place and does what it does elsewhere.
+  for (const name of PLACES) {
+    const page = await open(browser, { path: '/profile/drive-user' });
+    const aside = await page.$(ASIDE);
+    if (aside === null) {
+      fail(`profile page, ${name}`, 'no side panel on the profile page');
+      await page.ctx.close();
+      continue;
+    }
+    const width = (await rectOf(page, ASIDE)).w;
+    await goTo(page, name, width);
+    const now = await frameAndSlot(page);
+    const viewport = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    const paint = await page.evaluate((sel) => {
+      const element = document.querySelector(sel);
+      const style = getComputedStyle(element);
+      return { bg: style.backgroundColor, ink: style.color, border: style.borderLeftWidth };
+    }, ASIDE);
+    check(`profile page, ${name}: on screen`, () => assert.ok(now.aside.x >= -1 && now.aside.r <= viewport.w + 1 && now.aside.b <= viewport.h + 1, JSON.stringify(now.aside)));
+    if (name === 'attached-right') check('profile page: stuck right, flush to the window, same top and height', () => assert.ok(Math.abs(now.aside.x - (now.frame.r - 2)) <= 1 && Math.abs(now.aside.y - now.frame.y) <= 1 && Math.abs(now.aside.h - now.frame.h) <= 1, JSON.stringify([now.aside, now.frame])));
+    if (name === 'attached-left') check('profile page: stuck left, flush to the window', () => assert.ok(Math.abs(now.aside.r - (now.frame.x + 2)) <= 1, JSON.stringify([now.aside, now.frame])));
+    if (name !== 'home') check(`profile page, ${name}: a solid face, not see-through (${paint.bg})`, () => assert.ok(!/rgba\(.*,\s*0\)$/.test(paint.bg) && paint.bg !== 'transparent', paint.bg));
+    await shot(page, `profile-${name}`);
+    await page.ctx.close();
+  }
+
+  // The player bars: a floating panel stops above them, whatever they are (the bar's own shape, none, or taller).
+  {
+    const page = await open(browser);
+    const width = (await rectOf(page, ASIDE)).w;
+    await goTo(page, 'floating', width);
+    const reserve = () => page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      const px = (name) => Number.parseFloat(style.getPropertyValue(name)) || 0;
+      // The strips along the foot: the player bar(s), and the dock (`--start-bar`) over them; the panel stops above the biggest.
+      const reach = Math.max(px('--bottom-bar'), px('--music-top'), px('--start-bar'), px('--stream-box'));
+      return { bottom: px('--bottom-bar'), music: px('--music-top'), dock: px('--start-bar'), reach, top: px('--top-bar'), h: window.innerHeight };
+    });
+    const dragDown = async () => {
+      const grip = await rectOf(page, `${ASIDE} ${GRIP}`);
+      const dots = await page.evaluate(() => { const d = document.querySelector('[data-side-grip] .side-grip-dots').getBoundingClientRect(); return { x: d.left + d.width / 2, y: d.top + d.height / 2 }; });
+      assert.ok(grip);
+      await carry(page, { x: dots.x, y: dots.y + 1100 }, { from: dots });
+      notes.push(`bars drag: from ${Math.round(dots.x)},${Math.round(dots.y)} down 1100; kept ${JSON.stringify(await keptPlace(page))}; box ${JSON.stringify(await rectOf(page, ASIDE))}`);
+    };
+    await dragDown();
+    let bars = await reserve();
+    let box = await rectOf(page, ASIDE);
+    check(`one bar (the shelf's, ${bars.bottom}px, music ${bars.music}px, dock ${bars.dock}px): the panel went to the foot and stopped above the biggest of them`, () => {
+      const floor = bars.h - bars.reach;
+      assert.ok(box.b <= floor + 1 && box.b >= floor - 40, JSON.stringify([box, bars, floor]));
+    });
+    // Two bars (or a taller one): the page's reserve grows and the panel is pulled up clear of it.
+    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '260px'); });
+    await sleep(600);
+    bars = await reserve();
+    box = await rectOf(page, ASIDE);
+    check('two bars (a taller reserve, 260px): the panel is pulled up clear of it', () => assert.ok(box.b <= bars.h - Math.max(260, bars.reach) + 1, JSON.stringify([box, bars])));
+    // No bar.
+    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '0px'); document.documentElement.style.setProperty('--music-top', '0px'); });
+    await sleep(600);
+    await dragDown();
+    bars = await reserve();
+    box = await rectOf(page, ASIDE);
+    const await_marks = await marks(page);
+    check(`no player bar (the dock, ${bars.dock}px, stays): the panel goes down to the dock and no further`, () => assert.ok(box.b <= bars.h - bars.reach + 1 && box.b >= bars.h - bars.reach - 40, JSON.stringify([box, bars, await_marks])));
+    await page.ctx.close();
+  }
+
+  // COMMS: what is open in it stays open while the panel moves (it is one element, never two).
+  {
+    const page = await open(browser);
+    const width = (await rectOf(page, ASIDE)).w;
+    const comms = await page.$(`${ASIDE} button[aria-expanded]:has-text("COMMS")`);
+    if (comms === null) {
+      notes.push('COMMS: no expandable COMMS key in the panel (not signed in here?), so its open state was not checked');
+    } else {
+      await comms.click();
+      await sleep(300);
+      const field = await page.$(`${ASIDE} textarea, ${ASIDE} input[type="text"], ${ASIDE} input:not([type])`);
+      let typed = null;
+      if (field !== null) {
+        typed = 'half a message';
+        await field.fill(typed);
+      } else {
+        notes.push('COMMS: the panel holds no text field in this build (typing happens in the COMMS window), so the state that is kept is the open list');
+      }
+      const openOf = (sel) => [...document.querySelectorAll(sel + ' button[aria-expanded]')].find((b) => b.textContent.includes('COMMS'))?.getAttribute('aria-expanded');
+      const openBefore = await page.evaluate((fn) => eval('(' + fn + ')')('[data-side-panel]'), openOf.toString());
+      await page.evaluate(() => { window.__panelNode = document.querySelector('[data-side-panel]'); });
+      for (const name of ['attached-right', 'floating', 'attached-left']) {
+        await goTo(page, name, width);
+        const state = await page.evaluate((sel) => ({
+          open: [...document.querySelectorAll(sel + ' button[aria-expanded]')].find((b) => b.textContent.includes('COMMS'))?.getAttribute('aria-expanded'),
+          same: window.__panelNode === document.querySelector('[data-side-panel]'),
+          text: document.querySelector(sel + ' textarea, ' + sel + ' input[type="text"], ' + sel + ' input:not([type])')?.value ?? null,
+        }), ASIDE);
+        check(`COMMS kept moving to ${name}: still open, same panel${typed === null ? '' : ', typed text still there'}`, () => {
+          assert.equal(state.open, openBefore, JSON.stringify({ state, openBefore }));
+          assert.equal(state.same, true, JSON.stringify(state));
+          if (typed !== null) assert.equal(state.text, typed);
+        });
+      }
+    }
+    await page.ctx.close();
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------- */
+
 async function main() {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--use-angle=swiftshader'] });
-  const parts = { places: partPlaces, room: partRoom, keys: partKeys, windows: partWindows, pages: partPages, themes: partThemes, screens: partScreens };
+  const parts = { places: partPlaces, room: partRoom, keys: partKeys, windows: partWindows, pages: partPages, themes: partThemes, screens: partScreens, extras: partExtras };
   for (const [name, run] of Object.entries(parts)) {
     if (ONLY !== null && !ONLY.split(',').includes(name)) continue;
     try {
