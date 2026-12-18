@@ -20,6 +20,7 @@ export const OMEGA_DEFAULT: Values = {
   cell: 4,
   readout: 'on',
   skysound: 0,
+  spacesound: 0,
   music: 50,
   // The whole universe.
   minutes: 60,

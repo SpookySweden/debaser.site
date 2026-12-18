@@ -49,6 +49,7 @@ import { makeWisps, nearGas, stepWisps, WISPS, type Wisps } from './wisps';
 import { gulfOf as unlitGulf, heatOf, newUnlitGas, rippleOf as wellRipple, ringOf, speedAt, stepUnlit, UNLIT, type UnlitGas } from './unlitgas';
 import { HEARTGAS } from './heartgas';
 import { newDeadSuns, withShells } from './deadshells';
+import { easeLevels, placeLevelsOf, type PlaceLevels } from '../cyclical/placesound';
 import { drawVeils, newVeils, stepVeils, type Hush as VeilHush } from './heartveil';
 import { GASLIGHT, newNovas, shellsOf, startNova, stepNovas, type Shell } from './gaslight';
 import { newWake, stepWake } from './gasflow';
@@ -180,7 +181,7 @@ export type StarState = {
    * close the last one was (`close`, 1 nearest). The meters carry it to the page while the knob is up. `heard` is the sky's
    * scratch for it. Nothing drawn reads either.
    */
-  hear: { wind: number; storm: number; flashes: number; close: number; slot: number; slotLit: number };
+  hear: { wind: number; storm: number; flashes: number; close: number; slot: number; slotLit: number; air: number; space: PlaceLevels; spaceAt: number | null };
   heard: Heard;
   /** How many times wider than THE universe's cloud this galaxy is (`StarWorld.span`; 1: THE universe). */
   span: number;
@@ -454,7 +455,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     camera: newCamera(),
     t: 0,
     simT: 0,
-    hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0 },
+    hear: { wind: 0, storm: 0, flashes: 0, close: 0, slot: -1, slotLit: 0, air: 0, space: { wash: 0, hiss: 0, shimmer: 0 }, spaceAt: null },
     heard: { near: 0, wind: 0, storm: 0, slot: -1, lit: 0, loud: 0, far: 1 },
     span,
     heartLight: 0,
@@ -971,16 +972,44 @@ function terrainCanFollow(state: StarState, visit: Visit): boolean {
  * `state.hear`: the wind and storm where you are, as much as you are in the air; each slot's flashes counted once, also
  * those first lit on a later frame of the slot.
  */
-function takeHeard(state: StarState): void {
+export function takeHeard(state: StarState): void {
   const { hear, heard } = state;
   hear.wind = heard.near * heard.wind;
   hear.storm = heard.near * heard.storm;
+  hear.air = heard.near;
   if (heard.slot !== hear.slot) [hear.slot, hear.slotLit] = [heard.slot, 0];
   if (heard.lit > hear.slotLit) {
     hear.flashes += heard.lit - hear.slotLit;
     hear.slotLit = heard.lit;
     hear.close = 1 - heard.far;
   }
+}
+
+/** What the gas field says where there is no galaxy to read (between galaxies: empty space). */
+const NO_GAS = { at: () => ({ stars: 0, gas: 0 }) };
+const SPACE_NOW: PlaceLevels = { wash: 0, hiss: 0, shimmer: 0 };
+
+/**
+ * SPACE SOUND (Luke, 2026-12-13: "Separate knob, off (Recommended)"; OMEGA's `features.skySound` only): where the camera is, as
+ * the three voices of `../cyclical/placesound.ts` (a wash in gas, a hiss in the gaps, a shimmer where old stars crowd), eased
+ * so a jump of the camera glides. Down in a planet's air (last picture's `hear.air`) the sky hears it instead: space is
+ * silent there. With the knob at 0 nothing is read and every level is 0, so nothing sounds.
+ */
+function hearSpace(state: StarState, values: Values): void {
+  const { hear } = state;
+  if (!(state.features.skySound && state.features.omega === true && Number(values.spacesound) > 0)) {
+    [hear.space.wash, hear.space.hiss, hear.space.shimmer, hear.spaceAt] = [0, 0, 0, null];
+    return;
+  }
+  const clock = state.t + state.heldT;
+  const dt = hear.spaceAt === null ? 0 : clock - hear.spaceAt;
+  hear.spaceAt = clock;
+  const open = 1 - Math.min(1, Math.max(0, hear.air));
+  placeLevelsOf(state.portrait?.field ?? NO_GAS, state.camera, SPACE_NOW);
+  SPACE_NOW.wash *= open;
+  SPACE_NOW.hiss *= open;
+  SPACE_NOW.shimmer *= open;
+  easeLevels(hear.space, SPACE_NOW, dt, hear.space);
 }
 
 /**
@@ -3525,7 +3554,9 @@ function nightLightOf(state: StarState, system: StarSystem, palette: Palette, fa
 export function renderStars(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv): void {
   const { w, h, camera } = state;
   pixels.fill(0);
+  hearSpace(state, values);
   // SKY SOUND hears nothing until the sky over the followed planet's horizon is drawn below (out of the air: silence).
+  state.hear.air = 0;
   state.hear.wind = 0;
   state.hear.storm = 0;
   const black = pixel(0, 0, 0);
@@ -5267,6 +5298,16 @@ export function skySoundMeters(state: StarState): Reading[] {
   ];
 }
 
+/** SPACE SOUND's readings (0 to 100): the three voices where the camera is. Their ids are what `SkySound.tsx` reads. */
+export function spaceSoundMeters(state: StarState): Reading[] {
+  const { space } = state.hear;
+  return [
+    { id: 'space-wash', label: 'SPACE WASH', value: Math.round(space.wash * 100), most: 100 },
+    { id: 'space-hiss', label: 'SPACE HISS', value: Math.round(space.hiss * 100), most: 100 },
+    { id: 'space-shimmer', label: 'SPACE SHIMMER', value: Math.round(space.shimmer * 100), most: 100 },
+  ];
+}
+
 export const starfieldplusEngine: Engine<StarState> = {
   id: 'starfieldplus',
   cell: (values) => num(values, 'cell'),
@@ -5280,6 +5321,8 @@ export const starfieldplusEngine: Engine<StarState> = {
     // SKY SOUND (R1205-18): only for a state with `features.skySound` (CYCLICAL OMEGA's; STARFIELDPLUS is frozen and has no
     // knob) and while its knob is up, what the page's sound plays from (`app/components/backdrops/SkySound.tsx`).
     ...(state.features.skySound && Number(values.skysound) > 0 ? skySoundMeters(state) : []),
+    // SPACE SOUND: the three voices, only while its own knob is up (OMEGA's).
+    ...(state.features.skySound && state.features.omega === true && Number(values.spacesound) > 0 ? spaceSoundMeters(state) : []),
     { id: 'systems', label: 'SYSTEMS IN VIEW', value: state.systemsInView, most: MOST_SYSTEMS },
     { id: 'bodies', label: 'PLANETS IN VIEW', value: state.bodiesInView, most: 400 },
     {
