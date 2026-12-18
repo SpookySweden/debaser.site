@@ -363,7 +363,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   return (
     <div ref={root} className="flex h-full min-h-0 flex-col gap-2" onKeyDown={onWindowKey} data-media-window>
       <div className="flex flex-wrap items-center gap-1">
-        <form onSubmit={onSearch} className="flex min-w-0 flex-1 gap-1" role="search" data-media-window-search data-keeps-escape>
+        <form onSubmit={onSearch} className="flex min-w-48 flex-1 gap-1" role="search" data-media-window-search data-keeps-escape>
           <div className="relative min-w-0 flex-1">
             <input
               ref={field}

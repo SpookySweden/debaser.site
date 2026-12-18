@@ -385,6 +385,14 @@ export default function WebStream() {
     [catalogue.entries, shown],
   );
 
+  // R1206-13: the site's own files come from a read that can answer after the first rows are drawn. Answered first, they stand at the top,
+  // as always; answered late, they stand under the list, so no card is pushed down under the reader's eye. Decided once per search.
+  const siteKey = shown.kind === 'search' ? searchAddress({ ...shown.filters, text: shown.query }) : '';
+  const [siteSpot, setSiteSpot] = useState<{ key: string; top: boolean | null }>({ key: siteKey, top: null });
+  if (siteSpot.key !== siteKey) setSiteSpot({ key: siteKey, top: null });
+  else if (siteSpot.top === null && (!catalogue.loading || list.shown.length > 0)) setSiteSpot({ key: siteKey, top: !catalogue.loading });
+  const siteFilesTop = siteSpot.top !== false;
+
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
   const restart = useCallback(
     (box: string) => {
@@ -1041,7 +1049,7 @@ export default function WebStream() {
                 }}
                 placeholder="YOUTUBE, BOOKS, SOUND..."
                 autoComplete="off"
-                className={`${FIELD_TIGHT} min-w-0 max-w-full`}
+                className={`${FIELD_TIGHT} w-64 min-w-0 max-w-full`}
                 data-source-find
               />
               {sourceText !== '' ? (
@@ -1161,7 +1169,7 @@ export default function WebStream() {
         // Each sibling keyed by the search with its own prefix: the same key twice and React warns (R1205-10 stage 5).
         <WebLiveRooms key={`live:${searchAddress({ ...shown.filters, text: shown.kind === 'search' ? shown.query : '' })}`} query={shown.kind === 'search' ? shown.query : ''} />
       ) : null}
-      {shown.kind === 'search' && shown.filters.live !== true ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
+      {shown.kind === 'search' && shown.filters.live !== true && siteFilesTop ? <WebSiteFiles key={searchAddress({ ...shown.filters, text: shown.query })} matches={siteFiles} /> : null}
       {/* FROM YOUR BROWSING and the newest kept pages are cards among the feed now (R1201-19, `folded` above). */}
       {/* Pages people kept in BROWSER that a search finds (SPEC-seeing-machine.md, answer 13). */}
       {shown.kind === 'search' && shown.filters.live !== true && shown.filters.source === 'all' && (shown.filters.type === 'all' || shown.filters.type === 'text') && authorsOf(shown.filters).length === 0 ? (
@@ -1280,6 +1288,8 @@ export default function WebStream() {
             : drawn.map((item) => renderRow(item))}
         </ul>
       )}
+
+      {shown.kind === 'search' && shown.filters.live !== true && !siteFilesTop ? <WebSiteFiles key={`late:${siteKey}`} matches={siteFiles} /> : null}
 
       {failed ? (
         <p role="alert" className="mt-2 w-fit bg-bubble-pale px-1 text-label font-bold text-ink-bar">

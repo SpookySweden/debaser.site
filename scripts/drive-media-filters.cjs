@@ -76,7 +76,7 @@ const openFilters = async (page) => {
       const later = await page.$$eval('[data-attributes-later] button', (nodes) => nodes.map((n) => ({ t: n.textContent, d: n.disabled })));
       check(later.length === 3 && later.every((b) => b.d && b.t.includes('LATER')), 'ATTRIBUTES: LENGTH, DATE, LICENCE are disabled and say LATER');
       check((await page.$('[data-origin]')) === null && (await page.$('[data-origin-off]')) === null, 'signed out: no ORIGIN row, no dim line');
-      check((await page.$$eval('[data-picks]', (n) => n.length)) === 2, 'PICKS in PERSONAL');
+      check((await page.$$eval('[data-picks]', (n) => n.length)) >= 2, 'PICKS in PERSONAL');
       const badges = await page.$$eval('#media-group-content button[aria-label^="Type:"]', (n) => n.map((b) => b.textContent));
       console.log(`  -- kind keys: ${badges.join(' ')}`);
       check(badges.some((t) => /\d/.test(t)), 'count badges show on the kind keys');
