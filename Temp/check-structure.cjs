@@ -122,9 +122,10 @@ for (const file of AWAITING_LUKE) {
 // GALAXY MEANING 2026-12-12 (coordinator-1211's wave 1): cyclical/sorts.ts (M3) is hooked up (seats.ts reads it), so it is off this list; skeleton.ts (M1) came off with M8: words.ts reads it.
 // OMEGA GRAND 2026-12-12: cyclical/deepfield.ts is hooked up (CYCLICAL, sim.ts renderPane), so it is off this list.
 // GALAXY MEANING M4 2026-12-12: cyclical/chart.ts (THE CHART) waits for M4's hookup (structure.ts buildSteps makes the chart), which takes it off.
-// CYCLICAL GL2b 2026-12-18: cyclical/great.ts (the galaxy meetings, GALAXY-LIFE 18-19) and width-words.ts (GL6's width line) are pure
+// CYCLICAL GL2b 2026-12-18: cyclical/great.ts (the galaxy meetings, GALAXY-LIFE 18-19) and width-words.ts (GL6's width line) are pure, and mark-go.ts
+// (MARK AND GO, the API lane markgo2) waits for STARFIELD's G1; all three
 // and checked (check-cyclical-great, check-cyclical-width-words); GL2b's and GL6's hookups (sim.ts) take them off.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/great.ts', 'app/lib/backdrops/cyclical/width-words.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/chart.ts', 'app/lib/backdrops/cyclical/great.ts', 'app/lib/backdrops/cyclical/width-words.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts']);
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);
