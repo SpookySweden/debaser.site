@@ -2,7 +2,7 @@
  * TRUE BODIES: the black-hole-filling-the-view picture time of three trees, INTERLEAVED (check-starfieldplus.cjs's own scene: STARFIELDPLUS-3 step 2,
  * the sky bent at its biggest, 300 pictures a round, far stages on), so a machine that drifts slows all alike; the middle round of each is its figure.
  *   node Temp/true-bodies/speed.cjs <label=sha> <label=sha> ...   (run on the gaming PC alone: heavy-step --alone --worker-only)
- * Each tree is `git archive <sha> app/lib` into the temp folder and loaded with a transpile-only loader. It stops after LIMIT_S seconds whatever is left.
+ * Each tree is app/lib out of git (`git show` a file at a time) into the temp folder and loaded with a transpile-only loader. It stops after LIMIT_S seconds whatever is left.
  */
 'use strict';
 const fs = require('node:fs');
@@ -44,8 +44,13 @@ const loaderFor = (dir) => {
 const trees = specs.map(([label, sha]) => {
   const dir = path.join(TMP, label);
   fs.mkdirSync(dir, { recursive: true });
-  execFileSync('git', ['-C', ROOT, 'archive', sha, 'app/lib', '-o', path.join(dir, 'lib.tar')]);
-  execFileSync('tar', ['-xf', 'lib.tar'], { cwd: dir });
+  // (No tar: a worker may not have it. Each file of app/lib comes out of git by itself.)
+  const files = execFileSync('git', ['-C', ROOT, 'ls-tree', '-r', '--name-only', sha, 'app/lib'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter((f) => /\.(ts|tsx|json)$/.test(f));
+  for (const f of files) {
+    const out = path.join(dir, f);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, execFileSync('git', ['-C', ROOT, 'show', `${sha}:${f}`], { maxBuffer: 1 << 26 }));
+  }
   const at = loaderFor(dir);
   const ST = at('starfieldplus/sim.ts');
   const U = at('starfieldplus/universe.ts');
