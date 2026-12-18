@@ -55,7 +55,7 @@ const crosses = (p, q, r, s) => {
   return side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0;
 };
 
-const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [], extras: [] };
+const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [], extras: [], ms1: [] };
 const first = {};
 const note = (what, where) => {
   first[what] ??= where;
@@ -88,8 +88,11 @@ for (const [kind, seed, own] of jobs) {
   const ref = C.chartOf(ownIn, skIn);
   const fullIn = { ...ownIn, systems: sys, charted: Uint8Array.from(sys, (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0)), core };
   const t0 = performance.now();
+  C.chartOf(ownIn, skIn);
+  const t1 = performance.now();
   const refull = C.chartOf(fullIn, skIn);
-  facts.ms.push(performance.now() - t0);
+  facts.ms.push(performance.now() - t1);
+  facts.ms1.push(t1 - t0);
   const wantCore = spec.home === true ? sys.length : Math.min(sys.length, LY.COUNTS[kind]);
   const sameLine = (x, y, i) => x.a[i] === y.a[i] && x.b[i] === y.b[i] && x.kind[i] === y.kind[i];
   // 6. (giants and HOME) `core` is every sun, and the chart is the one built on its own suns alone.
@@ -135,8 +138,8 @@ for (const [kind, seed, own] of jobs) {
     for (const i of twigs) {
       if (chart.kind[i] !== LINE.lane) continue;
       const [p, q] = [sys[chart.a[i]], sys[chart.b[i]]];
-      for (let j = 0; j < chart.count; j += 1) {
-        if (j === i || chart.a[j] === chart.a[i] || chart.a[j] === chart.b[i] || chart.b[j] === chart.a[i] || chart.b[j] === chart.b[i]) continue;
+      for (let j = 0; j < i; j += 1) { // the lines already there when the twig was made (a later twig trace has no crossing test)
+        if (chart.a[j] === chart.a[i] || chart.a[j] === chart.b[i] || chart.b[j] === chart.a[i] || chart.b[j] === chart.b[i]) continue;
         if (crosses(p, q, sys[chart.a[j]], sys[chart.b[j]])) crossedTwig.push(i);
       }
     }
@@ -166,7 +169,7 @@ for (const [kind, seed, own] of jobs) {
     for (let q = 0; q < 20; q += 1) {
       const [u, v] = [draw(), draw()];
       const [r1, r2] = [C.routeOf(ref, u, v), C.routeOf(chart, u, v)];
-      if ((r1 === null) !== (r2 === null) || (r1 !== null && (r1.stops.join() !== r2.stops.join() || r1.lines.join() !== r2.lines.join() || r1.seconds !== r2.seconds))) different += 1;
+      if ((r1 === null) !== (r2 === null) || (r1 !== null && (Math.abs(r1.seconds - r2.seconds) > 1e-9 || r2.stops.some((s) => s >= core)))) different += 1; // equal-time ties (the court's ring) may be ridden the other way round
     }
     if (different > 0) note('4: routeOf between the galaxy\'s own suns is the same with and without the extras', `${at} (${different} of 20)`);
   }
@@ -178,6 +181,7 @@ for (const [kind, seed, own] of jobs) {
 
   // 2. Lines name real suns, none touches an uncharted sun, no lane over reach.
   let worstRough = 0;
+  let worstLine = -1;
   for (let i = 0; i < chart.count; i += 1) {
     const [a, b] = [chart.a[i], chart.b[i]];
     if (a < 0 || b < 0 || a >= n || b >= n) note('2: its lines name suns of the galaxy', at);
@@ -187,11 +191,12 @@ for (const [kind, seed, own] of jobs) {
       const steps = Math.ceil(chart.length[i] / 5);
       for (let j = 0; j <= steps; j += 1) {
         const t = j / steps;
-        worstRough = Math.max(worstRough, skeleton.roughAt(sys[a].x + (sys[b].x - sys[a].x) * t, sys[a].y + (sys[b].y - sys[a].y) * t, sys[a].z + (sys[b].z - sys[a].z) * t));
+        const r = skeleton.roughAt(sys[a].x + (sys[b].x - sys[a].x) * t, sys[a].y + (sys[b].y - sys[a].y) * t, sys[a].z + (sys[b].z - sys[a].z) * t);
+        if (r > worstRough) (worstRough = r), (worstLine = i);
       }
     }
   }
-  if (worstRough > 0.5) note('6: the uncharted part is under 0.5 along every line', `${at} (${worstRough.toFixed(3)})`);
+  if (worstRough > 0.5) note('6: the uncharted part is under 0.5 along every line', `${at} (${worstRough.toFixed(3)} on line ${worstLine}: kind ${chart.kind[worstLine]}, ${chart.a[worstLine]}-${chart.b[worstLine]}, core ${chart.core})`);
 
   // 3. (a) A dwarf with no charted sun: no line, no anchor, no fault.
   if (kind === 'dwarf') {
@@ -347,6 +352,7 @@ console.log(`  REMOTE a spiral: ${facts.remote.join(' ')} (HOME, 320 suns: ${fac
   const show = (rows) => rows.map(([, total, place, outlier, remote, unch, far, tr]) => `${total}: ${place}P/${outlier}O/${remote}R/${unch}U (pushed ${far} farther, ${tr} to a trace)`).join('; ');
   console.log(`  extras a spiral (laid: PLACE/OUTLIER/REMOTE/UNCHARTED): ${show(sp)}`);
   console.log(`  extras a dwarf: ${show(dw)}`);
+  console.log(`  chartOf on the galaxy's own suns alone, ms: mean ${(facts.ms1.reduce((p, q) => p + q, 0) / Math.max(1, facts.ms1.length)).toFixed(2)}; ${facts.ms1.map((m) => m.toFixed(1)).join(' ')}`);
   console.log(`  chartOf on every laid sun, ms (printed, not judged; ${facts.ms.length} galaxies, mean ${(facts.ms.reduce((p, q) => p + q, 0) / Math.max(1, facts.ms.length)).toFixed(2)}, worst ${Math.max(...facts.ms).toFixed(2)}): ${facts.ms.map((m) => m.toFixed(1)).join(' ')}`);
 }
 console.log(`  lane crossing shares: ${facts.cross.map(([k, v]) => `${k[0]}${(100 * v).toFixed(1)}`).join(' ')}; PLACE suns reaching no anchor: ${facts.unreached.join(' ')}`);

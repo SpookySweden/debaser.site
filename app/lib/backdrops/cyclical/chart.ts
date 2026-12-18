@@ -331,6 +331,17 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
   if (all > n) {
     const solid = new Uint8Array(all); // has a trunk or a lane
     for (const l of lines) if (l.kind !== LINE.trace) solid[l.a] = solid[l.b] = 1;
+    // A twig's way is read as finely as the hook-up check reads it (every 5 units), on top of `clearOfRough`: long twigs (a trace reaches 900) can
+    // otherwise climb over the uncharted part's edge between two readings 20 apart (stage one's lines are not read again, so they stay as they were).
+    const clearFine = (u: Pt, v: Pt): boolean => {
+      const steps = Math.max(4, Math.ceil(Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z) / 5));
+      for (let i = 0; i <= steps; i += 1) {
+        const s = i / steps;
+        if (skeleton.roughAt(u.x + (v.x - u.x) * s, u.y + (v.y - u.y) * s, u.z + (v.z - u.z) * s) >= LANES.rough) return false;
+      }
+      return true;
+    };
+    const clearWay = (k: number, c: number): boolean => clearOfHoles(holes, systems[k], systems[c]) && clearOfRough(skeleton, systems[k], systems[c]) && clearFine(systems[k], systems[c]);
     const crossesAny = (u: Pt, v: Pt, skip: number): boolean => {
       const side = (p: Pt, q: Pt, r: Pt): number => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
       for (const l of lines) {
@@ -353,11 +364,12 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
       let done = false;
       for (const { c, gap } of near) {
         if (gap > R * R) break;
-        if (!clearOfHoles(holes, systems[k], systems[c]) || !clearOfRough(skeleton, systems[k], systems[c])) continue;
+        // The cheap refusals first; the way (holes, uncharted part) is read once for a sun that is taken, and for a refused one only until `blocked` is known.
         if (joined[c].length >= 6 || (flat && crossesAny(systems[k], systems[c], c))) {
-          blocked = true;
+          if (!blocked && clearWay(k, c)) blocked = true;
           continue;
         }
+        if (!clearWay(k, c)) continue;
         lines.push({ a: c, b: k, kind: LINE.lane });
         joined[c].push(k);
         joined[k].push(c);
@@ -369,7 +381,7 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
       if (done) continue;
       if (blocked) pushed.toTrace += 1;
       for (const { c } of near) {
-        if (!clearOfHoles(holes, systems[k], systems[c]) || !clearOfRough(skeleton, systems[k], systems[c])) continue;
+        if (!clearWay(k, c)) continue;
         lines.push({ a: c, b: k, kind: LINE.trace });
         joined[c].push(k);
         joined[k].push(c);

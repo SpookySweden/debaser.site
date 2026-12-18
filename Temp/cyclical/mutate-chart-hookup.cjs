@@ -30,15 +30,15 @@ const PLANTS = [
   { name: 'lanes without a reach', file: CH, from: /reach: 520/, to: 'reach: 5200' },
   // M4c THE TWIGS (each is one of R10's proofs; the compile is tsc's, so `let` and `??` stay as written)
   { name: 'the ball test reading the extras (stage one on every laid sun)', file: CH, from: /const n = Math\.min\(all, [^;]*;/, to: 'const n = all;' },
-  { name: 'a twig to a later sun', file: CH, from: /for \(let c = 0; c < k; c \+= 1\) \{\s*if \(!ok\(c\) \|\| solid\[c\] === 0\) continue;/, to: 'for (let c = 0; c < all; c += 1) { if (c === k || !ok(c)) continue;' },
-  { name: 'a twig to a sun with no trunk or lane', file: CH, from: /if \(!ok\(c\) \|\| solid\[c\] === 0\) continue;/, to: 'if (!ok(c)) continue;' },
+  { name: 'a twig to a later sun', file: CH, from: /for \(let c = 0; c < k; c \+= 1\) \{\s*if \(!ok\(c\) \|\| solid\[c\] === 0\)\s*continue;/, to: 'for (let c = 0; c < all; c += 1) { if (c === k || !ok(c)) continue;' },
+  { name: 'a twig to a sun with no trunk or lane', file: CH, from: /if \(!ok\(c\) \|\| solid\[c\] === 0\)\s*continue;/, to: 'if (!ok(c)) continue;' },
   { name: 'the uncharted test skipped in the extras tiers', file: CH, from: /chart\.tier\[k\] = !ok\(k\)/, to: 'chart.tier[k] = !ok(k) && k < n' },
-  { name: 'two lines to an extra sun', file: CH, from: /solid\[k\] = 1;\s*if \(blocked\)/, to: 'solid[k] = 1; { const x = near.find((q) => q.c !== c); if (x) { lines.push({ a: x.c, b: k, kind: exports.LINE.lane }); joined[x.c].push(k); joined[k].push(x.c); } } if (blocked)' },
+  { name: 'two lines to an extra sun', file: CH, from: /solid\[k\] = 1;\s*if \(blocked\)/, to: 'solid[k] = 1; { const x = near.find((q) => q.c !== c && q.gap <= R * R); if (x) { lines.push({ a: x.c, b: k, kind: exports.LINE.lane }); joined[x.c].push(k); joined[k].push(x.c); } } if (blocked)' },
   { name: 'the crossing test off', file: CH, from: /\|\| \(flat && crossesAny\(systems\[k\], systems\[c\], c\)\)/, to: '' },
   { name: 'the six-line limit off', file: CH, from: /joined\[c\]\.length >= 6/, to: 'false' },
   { name: 'an extra a HUB', file: CH, from: /: reached\[k\] === 1 && placed\(k\)/, to: ': k >= n && joined[k].length > 0 ? exports.TIER.hub : reached[k] === 1 && placed(k)' },
   { name: 'core not carried', file: ST, from: ', core: lay.core }', to: ' }' },
-  { name: 'the extras charted to the nearest of any kind (a trace twig over 900)', file: CH, from: /if \(gap <= exports\.LANES\.trace \* exports\.LANES\.trace\) near\.push\(\{ c, gap \}\);\s*\}\s*near\.sort/, to: 'near.push({ c, gap });\n}\nnear.sort' },
+  { name: 'the extras charted to the nearest of any kind (a trace twig over 900)', file: CH, from: /if \(gap <= exports\.LANES\.trace \* exports\.LANES\.trace\)\s*near\.push\(\{ c, gap \}\);\s*\}\s*near\.sort/, to: 'near.push({ c, gap });\n}\nnear.sort' },
 ];
 
 const only = process.argv[2] ? process.argv[2].split('|') : null;
