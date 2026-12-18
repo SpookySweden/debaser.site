@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { decideCarry, SAYS, UNDO_MS, type CarryFrom, type CarryTo, type RoomStanding } from '../lib/ui/bar-carry';
 import { carryNote, noteCarry, registerCarrier, SAYS_MS, subscribeToCarryNote, takeUndo } from '../lib/ui/bar-carry-store';
 import { PLATE_HARDWARE } from '../lib/ui/controls';
@@ -35,7 +35,9 @@ export default function BarCarry() {
   const watch = useSyncExternalStore(subscribeToWatchWindow, watchWindowState, watchWindowServerState);
   const note = useSyncExternalStore(subscribeToCarryNote, carryNote, carryNote);
   const latest = useRef({ player, userId: user?.id ?? null, roomId: watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null });
-  latest.current = { player, userId: user?.id ?? null, roomId: watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null };
+  useLayoutEffect(() => {
+    latest.current = { player, userId: user?.id ?? null, roomId: watch.open && watch.focus?.kind === 'room' ? watch.focus.roomId : null };
+  });
 
   useEffect(
     () =>
