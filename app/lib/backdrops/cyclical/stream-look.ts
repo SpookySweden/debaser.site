@@ -28,6 +28,8 @@ export const LEAD = 0.05;
 export const STAGE_S = { lean: 130, stream: 60, core: 20, lead: 180 };
 /** How many streams a frame draws at most (the soonest taken first). */
 export const MOST = 64;
+/** How far outside the screen a hole may sit, in cells, and still have its stream drawn (its inner windings still cross the view). */
+const SEE = 60;
 /** Grains a stream has at most (a slot is a grain's place along it, so they flow with the moment and never flicker). */
 const SLOTS = 900;
 /** The slots the flow moves in a cycle: about one a second of an hour-long cycle. */
@@ -177,6 +179,19 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
   const n = cycle.matter.n;
   const t = rails.t;
   const swallow = cycle.swallow;
+  const { s, ox, oy, ws, hs, free } = frame;
+  // Only holes that show (a copy of one within SEE cells of the screen): the cap below keeps the soonest, and the soonest of the whole
+  // universe are mostly at holes nobody is looking at.
+  const shows = new Map<number, boolean>();
+  const near = (c: number, size: number): boolean => c + SEE >= 0 && c - SEE < size;
+  const showsHole = (k: number): boolean => {
+    let v = shows.get(k);
+    if (v === undefined) {
+      v = frame.copiesOf(rails.holeX[k] * s - ox, ws, w, SEE, free).some((c) => near(c, w)) && frame.copiesOf(rails.holeY[k] * s - oy, hs, h, SEE, free).some((c) => near(c, h));
+      shows.set(k, v);
+    }
+    return v;
+  };
   let list: Candidate[] | null = null;
   for (let i = 0; i < n; i += 1) {
     const left = swallow[i] - t;
@@ -184,11 +199,11 @@ export function drawStreams(pixels: Uint32Array, w: number, h: number, frame: Un
     const k = cycle.owner[i];
     if (!(rails.holeMass[k] > 0)) continue;
     if (skip !== undefined && skip(i)) continue;
+    if (!showsHole(k)) continue;
     (list ??= []).push({ i, k, left });
   }
   if (list === null) return 0;
   if (list.length > MOST) list = list.sort((a, b) => a.left - b.left).slice(0, MOST);
-  const { s, ox, oy, ws, hs, free } = frame;
   const used = new Set<number>();
   let set = 0;
   for (const { i, k, left } of list) {

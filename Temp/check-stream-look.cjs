@@ -205,6 +205,34 @@ facts.push('3: no grain within a cell of the disc at four sizes; a far galaxy wr
     const d = discOf(state.holeMass[k], s);
     for (let i = 0; i < px.length; i += 1) if (px[i] !== 0 && Math.hypot((i % SCREEN.w) - SCREEN.w / 2, Math.floor(i / SCREEN.w) - SCREEN.h / 2) <= d + 1) must(false, '7: a grain on a real hole');
   }
+  // 7b: the cap keeps the soonest of the holes that SHOW, not of the universe: look at a hole none of whose galaxies is among the soonest MOST
+  {
+    const cycle = R.makeCycle(0, 211, { detail: 'low' });
+    const f = 0.7;
+    const state = R.stateAt(cycle, f);
+    const due = [];
+    for (let i = 0; i < cycle.matter.n; i += 1) {
+      const left = cycle.swallow[i] - state.t;
+      if (left > 0 && left < SL.LEAD * (SL.STAGE_S.lean / SL.STAGE_S.lead)) due.push({ i, left, k: cycle.owner[i] });
+    }
+    due.sort((x, y) => x.left - y.left);
+    const soonest = new Set(due.slice(0, SL.MOST).map((d) => d.k));
+    const mine = new Map();
+    for (const d of due) if (!soonest.has(d.k)) mine.set(d.k, (mine.get(d.k) ?? 0) + 1);
+    const pick = [...mine.entries()].filter(([, c]) => c >= 3).sort((x, y) => y[1] - x[1])[0];
+    must(due.length > SL.MOST * 3 && pick !== undefined, `7b: needs far more than ${SL.MOST} streams due (${due.length}) and a hole outside the soonest`);
+    const k = pick[0];
+    const s = 1000;
+    const cx = SCREEN.w / 2;
+    const cy = SCREEN.h / 2;
+    const frame = { cycle, rails: state, s, ox: state.holeX[k] * s - cx, oy: state.holeY[k] * s - cy, ws: 1e9, hs: 1e9, free: false, discOf, copiesOf };
+    const px = new Uint32Array(SCREEN.w * SCREEN.h);
+    SL.drawStreams(px, SCREEN.w, SCREEN.h, frame, () => rgb(120, 160, 255), WHITE);
+    let near = 0;
+    for (let i = 0; i < px.length; i += 1) if (px[i] !== 0 && Math.hypot((i % SCREEN.w) - cx, Math.floor(i / SCREEN.w) - cy) < 60) near += 1;
+    must(near > 20, `7b: ${due.length} streams due in the universe, ${pick[1]} at the hole in view (none among the soonest ${SL.MOST}), and ${near} grains round it`);
+    facts.push(`7b: ${due.length} galaxies due in the universe; the view of a hole with ${pick[1]} of them, none among the soonest ${SL.MOST}, still draws its stream (${near} grains within 60 cells)`);
+  }
   facts.push(`7: three real cycles: grains drawn for the galaxies in their last three minutes (${streamed} in all, at most ${most} a frame); none at dawn - 0.01 or past POINT B, none for a skipped dot`);
 }
 

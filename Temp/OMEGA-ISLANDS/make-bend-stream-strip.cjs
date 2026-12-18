@@ -67,6 +67,9 @@ const shots = [
   { name: 'RUSH Z8 BOTH ON', f: rush.f, zoom: 8, bend: true, streams: true },
 ];
 const frames = [];
+let grains = 0;
+const realDraw = SL.drawStreams;
+SL.drawStreams = (...a) => { const r = realDraw(...a); grains += r; return r; };
 let tick = 0;
 for (const sh of shots) {
   WB.BEND.on = sh.bend;
@@ -74,6 +77,7 @@ for (const sh of shots) {
   const at = C.CYCLE_EPOCH + Math.round((n + sh.f) * 3_600_000);
   S.CYCLICAL_CLOCK.now = () => at;
   state.offset = 0;
+  tick = 0; // the same clock for every shot, so an off and an on of one moment differ only by the effect
   for (let j = 0; j < 4; j += 1) {
     S.CYCLICAL_CLOCK.now = () => at + (tick += 1) * 33;
     S.cyclicalEngine.step(state, values, env);
@@ -84,7 +88,8 @@ for (const sh of shots) {
     S.cyclicalEngine.render(state, values, pixels, palette, env);
   }
   frames.push(pixels.slice());
-  console.log(sh.name, 'rails f', state.rails.f.toFixed(3));
+  console.log(sh.name, 'rails f', state.rails.f.toFixed(3), 'stream grains in the last 4 renders', grains);
+  grains = 0;
 }
 WB.BEND.on = true;
 SL.STREAMS.on = true;
