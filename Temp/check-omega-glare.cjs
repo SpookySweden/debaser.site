@@ -8,7 +8,7 @@
  *      light, or the cross's total, by more than 1 %).
  *   2. THE GLARE: none while STARS is 1; none while the sun is wholly a SPARK or wholly open; by the sun's light, never its disc
  *      (equal light, equal cross); a hot giant's arms longer than a cool dwarf's; longer and brighter every roll nearer.
- *   3. THE SKY (OMEGA, patched sim): with STARS 1 the sky is pixel for pixel today's; with STARS 3, between the SPARK and the HALO,
+ *   3. THE SKY (OMEGA, patched sim): with the gear off the sky is pixel for pixel today's; with the gear on (`gearStars(true)`), between the SPARK and the HALO,
  *      a plus of cells lights beyond the one-cell glint (arms of 2 or more cells on a row and a column through the sun's cell), the
  *      sun's own cell untouched; BEACONS off, or plain STARFIELD (not OMEGA): untouched.
  * Run: node Temp/check-omega-glare.cjs (the clean run, then every plant: each must fail on its own claim).
@@ -24,27 +24,21 @@ const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus
 const PLANT = process.env.GLARE_PLANT || '';
 
 /** The exact lines for sim.ts (STARFIELD's, after G1): each `from` is in sim.ts exactly once, as it stands on main. */
-/**
- * What G1 brings, stood in for here so the sky can be at STARS 3 before G1 lands (both the baseline and the hooked sky get it; at
- * STARS 1 it changes nothing): the system's size on the screen shrinks with STARS (`reachOnScreen`), and `RATIOS` is read.
- */
-const BASE = [
-  ['import { seen } from \'./stretch\';', 'import { RATIOS, seen } from \'./stretch\';'],
-  ['const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;', 'const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / (depth * RATIOS.STARS) : Infinity;'],
-];
+/** G1 step 1 (0fac515a) is on main: `RATIOS` is imported and every system but the followed one is drawn `gearG` times farther in the frame, so nothing is stood in for here. */
+const BASE = [];
 const HOOK = [
   ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
   [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
-    'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && RATIOS.STARS > 1 ? sunTiers(stageR, k, RATIOS.STARS).spark : sparkWeight(stageR, k)) : 0;',
+    'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
   ],
   [
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (halo > 0.02) {',
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n' +
       '    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and\n' +
-      '    // brightening as you fall toward it (`beacons.ts` `glareFor`: none at STARS 1, in as the SPARK goes, out as the HALO opens).\n' +
-      '    if (BEACONS.on && state.features.omega && RATIOS.STARS > 1 && sunInFront && how !== DWARF) {\n' +
-      '      const cells = glareFor(stageR, k, RATIOS.STARS, system.radius, kelvinOf(system.heat), GLARE_CELLS);\n' +
+      '    // brightening as you fall toward it (`beacons.ts` `glareFor`: none with the gear off, in as the SPARK goes, out as the HALO opens).\n' +
+      '    if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {\n' +
+      '      const cells = glareFor(stageR, k, gearG, system.radius, kelvinOf(system.heat), GLARE_CELLS);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
       '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
       '    }\n' +
@@ -68,7 +62,7 @@ const PLANTS = {
   // The cross at the SPARK's weight, not the GLARE's.
   wrongtier: ['beacons.ts', 'return glareCross(out, g.arm, tiers.glare * g.light);', 'return glareCross(out, g.arm, tiers.spark * g.light);', /2\. THE GLARE: none while the sun is wholly/],
   // The hook not in the sky.
-  unwired: ['HOOK', 'RATIOS.STARS > 1 && how !== DWARF', 'false && how !== DWARF', /3\. THE SKY: a plus/],
+  unwired: ['HOOK', 'spread && sunInFront && how !== DWARF', 'false && sunInFront && how !== DWARF', /3\. THE SKY: a plus/],
 };
 
 if (process.env.GLARE_CHILD !== '1') {
@@ -267,7 +261,7 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
     const SR = load(path.join(APP, 'stretch.ts'));
     const BC = load(path.join(APP, 'beacons.ts'));
     BC.BEACONS.on = beacons;
-    SR.RATIOS.STARS = stars;
+    SR.gearStars(stars > 1);
     try {
       const engine = ST.starfieldplusEngine;
       const state = omega ? ST.newStars(W, H, { atlas: null }) : ST.newStars(W, H);
@@ -284,16 +278,16 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
       engine.render(state, V, px, palette, env);
       return px;
     } finally {
-      SR.RATIOS.STARS = 1;
+      SR.gearStars(false);
       BC.BEACONS.on = true;
     }
   };
   const same = (a, b) => a.every((p, i) => p === b[i]);
   const ZOOMS = [0.15, 0.22, 0.33, 0.5, 0.75, 1.1, 1.7, 2.5, 3.7, 5.5, 8, 12];
-  claim('3. THE SKY: with STARS 1 the sky is today\'s, pixel for pixel, at every size (the hook changes nothing)', () => {
+  claim('3. THE SKY: with the gear off the sky is today\'s, pixel for pixel, at every size (the hook changes nothing)', () => {
     for (const zoom of ZOOMS) assert.ok(same(sky(loadRaw, 1, true, true, zoom), sky(loadHooked, 1, true, true, zoom)), `zoom ${zoom} differs`);
   });
-  claim('3. THE SKY: a plus of cells lights beyond the glint with STARS 3 (arms of 2 or more on a row and a column through the sun\'s cell), the sun\'s own cell untouched', () => {
+  claim('3. THE SKY: a plus of cells lights beyond the glint with the gear on (arms of 2 or more on a row and a column through the sun\'s cell), the sun\'s own cell untouched', () => {
     let best = 0;
     let said = '';
     for (const zoom of ZOOMS) {
@@ -321,7 +315,7 @@ claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and th
     }
     assert.ok(best >= 2, `a plus of arms of 2 or more (best ${best}${said ? `: ${said}` : ''})`);
   });
-  claim('3. THE SKY: BEACONS off, and plain STARFIELD (not OMEGA), are untouched at STARS 3', () => {
+  claim('3. THE SKY: BEACONS off, and plain STARFIELD (not OMEGA), are untouched with the gear on', () => {
     for (const zoom of [0.33, 1.1, 3.7]) {
       assert.ok(same(sky(loadPlain, 3, true, false, zoom), sky(loadHooked, 3, true, false, zoom)), `beacons off at zoom ${zoom}`);
       assert.ok(same(sky(loadPlain, 3, false, true, zoom), sky(loadHooked, 3, false, true, zoom)), `plain STARFIELD at zoom ${zoom}`);
