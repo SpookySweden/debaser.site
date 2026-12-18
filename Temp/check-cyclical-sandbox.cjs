@@ -28,6 +28,9 @@ const path = require('node:path');
 // CYCLICAL_SANDBOX_OUT: only for the plants (Temp/cyclical/mutate-sandbox.cjs), never set by `npm run checks`.
 const OUT = process.env.CYCLICAL_SANDBOX_OUT || path.join(__dirname, 'cyclical-sandbox-out');
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+// GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's; this check's
+// zoom, aim and picture claims are at today's distances, so the spread is off here.
+require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD.on = false;
 require(path.join(OUT, 'cyclical/stream-look.js')).STREAMS.on = false; // The web rolling is the goo's: a stream's whole spiral is cut by the edge a hole lies over (this check masks only the disc), as its glow is; the streams have their own checks (check-stream-look, check-cyclical).
 require(path.join(OUT, 'cyclical/darkmatter.js')).DARK.look = 'goo'; // The grey goo's own drawing, kept as the way back; the unseen is check-omega-darkmatter.cjs's.
 const B = require(path.join(OUT, 'cyclical/sandbox.js'));

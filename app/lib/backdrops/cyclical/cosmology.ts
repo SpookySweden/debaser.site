@@ -30,6 +30,19 @@ export function widthAt(f: number): number {
   return 1;
 }
 
+/**
+ * GL6b, THE PICTURE SPREADS (his Q5, "(a) You see it spread"): how much further apart the galaxies are drawn than at POINT B,
+ * `widthAt` between SPREAD_TO and POINT B and 1 elsewhere (the spread and the shrink keep `scaleAt`'s own picture). Each galaxy keeps
+ * its size: the camera's zoom stays the size zoom, this times it is the place zoom (`viewAt`). In steps of 1/512, so the picture
+ * moves about a cell at the screen's edge at a time and the goo is not counted afresh every frame. `SPREAD.on` false is the way
+ * back: 1 everywhere.
+ */
+export const SPREAD = { on: true, step: 512 };
+export function spreadAt(f: number): number {
+  if (!SPREAD.on || f < SPREAD_TO || f >= STILL_FROM) return 1;
+  return Math.round(widthAt(f) * SPREAD.step) / SPREAD.step;
+}
+
 export type ActId = 'bounce' | 'infant' | 'dispersal' | 'dark-ages' | 'phase-lock' | 'dawn' | 'event-horizon' | 'point-b' | 'shrink' | 'pinch';
 /** `line`: what is said as it begins (C2 shows it). */
 export type Act = { id: ActId; from: number; name: string; line: string };

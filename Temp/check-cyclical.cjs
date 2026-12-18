@@ -439,7 +439,11 @@ S.AUTO.on = false;
   // picture is the old c5d7b87b exactly; on, only goo (14769 -> 12004 cells) and light (1155 -> 1715) change; holes, matter and burning do not.
   // UV3b web bend + GL10 stream hooked up (grand-arms-2, 2026-12-18): friction 0.33 gains 266 cells of stream grains (bend 0); horizon 0.7 gains the web bending in a ring round every taking hole (2732 cells; streams 0 at this zoom). Looked at both (Temp/OMEGA-ISLANDS/look-pins.cjs).
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '7362938e', horizon: '1c593f19', pointb: 'f7ebe199' };
+  // GL6b re-pinned dark, friction and horizon (CYCLICAL, 2026-12-18): the picture spreads (k 1.42, 2.37, 2.30 at 0.15, 0.33, 0.7);
+  // before: dark 9702172, friction 7362938e, horizon 1c593f19. With SPREAD.on false they are the old ones exactly; open, pbh and pointb are untouched.
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: 'ba6a2949', friction: '132c68d6', horizon: '805306e', pointb: 'f7ebe199' };
+  const drawnNow = Object.fromEntries(Object.keys(PINNED).map((id) => [id, fnv(shots[id].pixels)]));
+  if (JSON.stringify(drawnNow) !== JSON.stringify(PINNED)) console.log('pinned now:', JSON.stringify(drawnNow));
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE

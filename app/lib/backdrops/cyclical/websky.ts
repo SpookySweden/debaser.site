@@ -41,7 +41,8 @@ export type SkyCamera = {
 };
 
 /** The web at the dive: the screen in cells, where the camera is over the map, and its height (`lift.ts` heightOf). */
-export type SkyWeb = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number };
+/** `k`: GL6b's spread, the web's places drawn that much further apart (`spreadAt`); 1 when left out. */
+export type SkyWeb = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly k?: number };
 
 /** The shortest way round a thing that goes round. */
 const nearest = (v: number, span: number): number => v - span * Math.round(v / span);
@@ -58,7 +59,7 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   if (dot < 0 || dot >= count) return [];
   const base = baseOf(web.w, web.h);
   const open = openAt(web.height);
-  const scale = base / camera.focal;
+  const scale = (base * (web.k ?? 1)) / camera.focal;
   // Where a dot is in the web camera's frame (across, down the screen, ahead), in units where the galaxy's camera draws it alike.
   const at = (i: number): [number, number, number] => [
     nearest(matterX[i] - web.x, W) * scale,
