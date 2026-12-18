@@ -25,6 +25,8 @@ import {
 import { layoutTop } from '../lib/ui/window-layout';
 import { footFloor } from '../lib/ui/use-float-frame';
 import { installModulesBarStore } from '../lib/ui/bar-float-store';
+import { barAt, barDrag, barPrompt, setBarDrag, subscribeBarDrop } from '../lib/ui/bar-drop';
+import { requestCarry } from '../lib/ui/bar-carry-store';
 import {
   barLayoutState,
   halfOf,
@@ -153,6 +155,9 @@ export default function BarsFoot({ personal, room }: Props) {
   const layout = useSyncExternalStore(subscribeToBarLayout, barLayoutState, barLayoutState);
   const floats = useSyncExternalStore(subscribeToBarFloat, barFloatState, barFloatState);
   const bodies: Record<BarKey, ReactNode | null> = { personal, room };
+  // A media card is being carried (or its prompt is up) with only one bar up: the missing bar's space opens, named, to take the drop.
+  const cardCarried = useSyncExternalStore(subscribeBarDrop, () => barDrag() !== null || barPrompt() !== null, () => false);
+  const spaceFor = (name: BarKey): boolean => cardCarried && bodies[name] === null && (personal !== null || room !== null);
   const both = personal !== null && room !== null;
   const any = personal !== null || room !== null;
   /** A bar is docked when it is there and not floating; only docked bars take a column of the foot. */
@@ -188,7 +193,7 @@ export default function BarsFoot({ personal, room }: Props) {
 
   // The columns: the first-in-order bar's column is 1fr while it is there, 0fr while it is not.
   const first: BarName = layout.order === 'personal-left' ? 'personal' : 'room';
-  const present = (name: BarName) => isDocked(name);
+  const present = (name: BarName) => isDocked(name) || spaceFor(name);
   const second: BarName = first === 'personal' ? 'room' : 'personal';
   const columns = `${present(first) ? '1fr' : '0fr'} ${present(second) ? '1fr' : '0fr'}`;
 
@@ -374,6 +379,45 @@ export default function BarsFoot({ personal, room }: Props) {
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', up);
       return;
+    }
+
+    // The bar's picture or title carried to the other bar (step 4): both are in use, the pointer took hold of the display, not a key.
+    const display = target.closest<HTMLElement>('[data-bar-led], [data-stream-bar-screen]');
+    if (display !== null && both && target.closest('button, a, input, select, [data-no-bar-drag]') === null) {
+      const from = (display.closest('[data-bar-slot]')?.getAttribute('data-bar-slot') ?? null) as BarName | null;
+      if (from !== null) {
+        const startX = event.clientX;
+        const startY = event.clientY;
+        let dragging = false;
+        const title = (display.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        const move = (e: PointerEvent) => {
+          if (!dragging && Math.hypot(e.clientX - startX, e.clientY - startY) < CARRY_AFTER + 2) return;
+          dragging = true;
+          window.getSelection()?.removeAllRanges();
+          setBarDrag({ title, x: e.clientX, y: e.clientY, over: barAt(e.clientX, e.clientY) });
+        };
+        const end = (e: PointerEvent | null) => {
+          window.removeEventListener('pointermove', move, true);
+          window.removeEventListener('pointerup', up, true);
+          window.removeEventListener('pointercancel', cancel, true);
+          if (!dragging) return;
+          setBarDrag(null);
+          const over = e === null ? null : barAt(e.clientX, e.clientY);
+          if (e !== null) {
+            const swallow = (click: Event) => click.stopPropagation();
+            window.addEventListener('click', swallow, { capture: true, once: true });
+            window.setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+          }
+          const to: BarName | null = over === 'music' ? 'personal' : over === 'stream' ? 'room' : null;
+          if (to !== null && to !== from) requestCarry(from, to);
+        };
+        const up = (e: PointerEvent) => end(e);
+        const cancel = () => end(null);
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', cancel, true);
+        return;
+      }
     }
 
     const grip = target.closest<HTMLElement>('[data-bar-grip]');
@@ -602,6 +646,12 @@ export default function BarsFoot({ personal, room }: Props) {
             data-bar-carried={layout.carrying === name ? 'true' : undefined}
             data-bar-floating={isFloating(name) ? 'true' : undefined}
           >
+            {body === null && spaceFor(name) ? (
+              <div className="bars-space" data-bar-drop={name === 'personal' ? 'music' : 'stream'} data-bars-space={name}>
+                <span>{name === 'personal' ? '♪ PERSONAL' : 'ROOM'}</span>
+                <span>DROP IT HERE</span>
+              </div>
+            ) : null}
             {body === null ? null : (
               <SlotBody half={half} style={bodyStyle(name)} lift={hint?.name === name && !isFloating(name)}>
                 {body}
