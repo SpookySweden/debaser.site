@@ -55,8 +55,9 @@ const crosses = (p, q, r, s) => {
   return side(r, s, p) * side(r, s, q) < 0 && side(p, q, r) * side(p, q, s) < 0;
 };
 
-const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [], extras: [], ms1: [] };
+const facts = { remote: [], cross: [], dwarfBare: 0, dwarfs: 0, unreached: [], ms: [], lanes: [], giants: [], giantOut: [], giantTraces: [], giantPerSun: [], offShare: [], hubs: [], extras: [], ms1: [], noStart: [] };
 const first = {};
+let lastWalk = null;
 const note = (what, where) => {
   first[what] ??= where;
 };
@@ -93,6 +94,28 @@ for (const [kind, seed, own] of jobs) {
   const refull = C.chartOf(fullIn, skIn);
   facts.ms.push(performance.now() - t1);
   facts.ms1.push(t1 - t0);
+  // M4d 1. The chart from chartSteps driven to its end, driven one step at a time (taking turns with the walk of the galaxy before, so a walk that
+  // leaves anything behind between pauses shows), and from chartOf are the same bytes; the number of pauses is the one R12 names.
+  {
+    const sameChart = (x, y) => ['a', 'b', 'kind', 'length', 'seconds', 'first', 'link', 'tier'].every((f) => x[f].length === y[f].length && x[f].every((v, i) => v === y[f][i])) && x.anchors.join() === y.anchors.join() && x.hidden.join() === y.hidden.join() && x.core === y.core && x.pushed.farther === y.pushed.farther && x.pushed.toTrace === y.pushed.toTrace;
+    const toEnd = C.chartSteps(fullIn, skIn);
+    let ended = toEnd.next();
+    while (!ended.done) ended = toEnd.next();
+    const mine = C.chartSteps(fullIn, skIn);
+    const other = lastWalk === null ? null : C.chartSteps(lastWalk.input, lastWalk.skIn);
+    let [a, b, pauses] = [mine.next(), other === null ? { done: true, value: null } : other.next(), 0];
+    while (!a.done || !b.done) {
+      if (!a.done) {
+        pauses += 1;
+        a = mine.next();
+      }
+      if (!b.done) b = other.next();
+    }
+    const wantPauses = 3 + (sys.length > core ? Math.floor((sys.length - core - 1) / C.EXTRAS_PER_PIECE) : 0);
+    if (!sameChart(ended.value, refull) || !sameChart(a.value, refull) || (lastWalk !== null && !sameChart(b.value, lastWalk.chart))) note('M4d 1: chartSteps to its end, one step at a time, and chartOf are the same bytes', at);
+    if (pauses !== wantPauses) note('M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns', `${at} (${pauses}, wanted ${wantPauses})`);
+    lastWalk = { input: fullIn, skIn, chart: refull };
+  }
   const wantCore = spec.home === true ? sys.length : Math.min(sys.length, LY.COUNTS[kind]);
   const sameLine = (x, y, i) => x.a[i] === y.a[i] && x.b[i] === y.b[i] && x.kind[i] === y.kind[i];
   // 6. (giants and HOME) `core` is every sun, and the chart is the one built on its own suns alone.
@@ -169,7 +192,7 @@ for (const [kind, seed, own] of jobs) {
     for (let q = 0; q < 20; q += 1) {
       const [u, v] = [draw(), draw()];
       const [r1, r2] = [C.routeOf(ref, u, v), C.routeOf(chart, u, v)];
-      if ((r1 === null) !== (r2 === null) || (r1 !== null && (Math.abs(r1.seconds - r2.seconds) > 1e-9 || r2.stops.some((s) => s >= core)))) different += 1; // equal-time ties (the court's ring) may be ridden the other way round
+      if ((r1 === null) !== (r2 === null) || (r1 !== null && (Math.abs(r1.seconds - r2.seconds) > 1e-9 || r1.stops.join() !== r2.stops.join()))) different += 1; // M4d repair 2: equal times are broken by fewer stops, then the lower list place: the same stops
     }
     if (different > 0) note('4: routeOf between the galaxy\'s own suns is the same with and without the extras', `${at} (${different} of 20)`);
   }
@@ -198,6 +221,15 @@ for (const [kind, seed, own] of jobs) {
   }
   if (worstRough > 0.5) note('6: the uncharted part is under 0.5 along every line', `${at} (${worstRough.toFixed(3)} on line ${worstLine}: kind ${chart.kind[worstLine]}, ${chart.a[worstLine]}-${chart.b[worstLine]}, core ${chart.core})`);
 
+  // M4d repair 1. No charted anchor and no charted seat, but lines: the largest group of suns joined by lanes starts the chart, so there are PLACEs.
+  {
+    const seatCharted = Array.from(places).some((k) => k >= 0 && k < core && charted(k));
+    const own = Array.from(chart.tier).slice(0, core);
+    if (chart.anchors.length === 0 && !seatCharted && chart.count > 0) {
+      facts.noStart.push(`${at}: ${own.filter((t) => t === TIER.place).length}P/${own.filter((t) => t === TIER.outlier).length}O of ${own.length}`);
+      if (!own.includes(TIER.place)) note('M4d 6: a galaxy with lines and no charted anchor or seat has PLACEs (its largest group is the start)', at);
+    }
+  }
   // 3. (a) A dwarf with no charted sun: no line, no anchor, no fault.
   if (kind === 'dwarf') {
     facts.dwarfs += 1;
@@ -330,6 +362,9 @@ for (const what of [
   '3: an extra sun in the uncharted part has no line and the tier UNCHARTED',
   '3: an extra sun on the charted side is not UNCHARTED',
   '4: routeOf between the galaxy\'s own suns is the same with and without the extras',
+  'M4d 1: chartSteps to its end, one step at a time, and chartOf are the same bytes',
+  'M4d 1: the chart pauses after the search, the lanes, the traces and every 16 extra suns',
+  'M4d 6: a galaxy with lines and no charted anchor or seat has PLACEs (its largest group is the start)',
   '6: the uncharted part is under 0.5 along every line',
   '6: every trunk line joins the two seats of one skeleton edge',
   '6: every clear trunk pair is a trunk line',
@@ -355,6 +390,7 @@ console.log(`  REMOTE a spiral: ${facts.remote.join(' ')} (HOME, 320 suns: ${fac
   console.log(`  chartOf on the galaxy's own suns alone, ms: mean ${(facts.ms1.reduce((p, q) => p + q, 0) / Math.max(1, facts.ms1.length)).toFixed(2)}; ${facts.ms1.map((m) => m.toFixed(1)).join(' ')}`);
   console.log(`  chartOf on every laid sun, ms (printed, not judged; ${facts.ms.length} galaxies, mean ${(facts.ms.reduce((p, q) => p + q, 0) / Math.max(1, facts.ms.length)).toFixed(2)}, worst ${Math.max(...facts.ms).toFixed(2)}): ${facts.ms.map((m) => m.toFixed(1)).join(' ')}`);
 }
+console.log(`  M4d repair 1, galaxies with lines and no charted anchor or seat (own suns): ${facts.noStart.join('; ') || 'none'}`);
 console.log(`  lane crossing shares: ${facts.cross.map(([k, v]) => `${k[0]}${(100 * v).toFixed(1)}`).join(' ')}; PLACE suns reaching no anchor: ${facts.unreached.join(' ')}`);
 if (bad.length > 0) {
   console.log(`FAIL check-omega-chart-hookup: ${bad.length} of ${count}`);
