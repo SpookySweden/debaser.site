@@ -278,6 +278,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE REALM PULSE'S CARRY-ON (momentum.ts, live 6bee4d2, 2026-12-18): the ring's glow cools over about 6 s and a faint dotted ripple
   runs out from each hole; from 6.2 s the picture is today's (`check-omega-event-momentum` + 14 plants). mark-go.ts (MARK AND GO) is
   on main unwired, waiting for G1.
+  GL2b THE GREAT LIST (2026-12-18): a galaxy's hover ends with its meeting and its taking (`MEETS A SPIRAL AT MINUTE 19 · A GREAT
+  COLLISION · TAKEN BY KNOT 21'S HOLE AT MINUTE 37`; HOME's none, by decree). The list (great.ts, GALAXY-LIFE 18-19, thinned to
+  about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
+  after a cycle starts before hovers show it. `check-cyclical-great` (36 plants) + `check-cyclical-great-hover` (11 plants). Nothing
+  of a meeting is drawn yet (GL5); great-stages.ts waits for it.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),
