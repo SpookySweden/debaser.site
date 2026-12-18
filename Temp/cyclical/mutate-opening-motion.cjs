@@ -41,7 +41,10 @@ const PLANTS = [
   { name: 'POLISH the faint matter pops in at the flight end', file: DM, from: /const g = clamp01\(\(flight - 0\.6\) \/ 0\.4\);\n\s*return g \* g \* \(3 - 2 \* g\);/, to: 'return flight >= 1 ? 1 : 0;' },
   { name: 'POLISH the faint matter wiped through the flight as before', file: DM, from: 'const mf = openingMatter(flight);', to: 'const mf = 0;' },
   { name: 'POLISH the glow pops on at arrival', file: DM, from: /const g = clamp01\(\(head - 0\.8\) \/ 0\.2\);\n\s*return g \* g \* \(3 - 2 \* g\);/, to: 'return head >= 1 ? 1 : 0;' },
-  { name: 'POLISH every place lights at the first glow (no per-place gate)', file: DM, from: 'if (glows !== null && ((luck >>> 4) & 4095) / 4096 >= glows[pour.owner[g]])', to: 'if (false)' },
+  // NOT COVERED (CYCLICAL 2026-12-18, the polish's prereview fixes in 2aea7032): undoing either leaves this check green, so both
+  // are kept on reading alone: a border speck gated by its owner's glow instead of the ink's place, and hand.since counted during
+  // the flight after a scrub back. A claim for them needs the pour's border cells and a scrub sequence; not built.
+  { name: 'POLISH every place lights at the first glow (no per-place gate)', file: DM, from: 'if (glows !== null && ((luck >>> 4) & 4095) / 4096 >= glows[whose])', to: 'if (false)' },
   { name: 'POLISH no edge fade (always shown)', file: DM, from: /const g = clamp01\(dist \/ exports\.OPENING_EDGE\);/, to: 'const g = 1;' },
   { name: 'POLISH off-picture knots never fade (sliced at the edge)', file: DM, from: 'return openingEdge(Math.min(hx, hy, w - 1 - hx, h - 1 - hy));', to: 'return 1;' },
   { name: 'POLISH a place on the picture fades too', file: DM, from: /if \(px >= 0 && py >= 0 && px < w && py < h\)\n\s*return 1;/, to: 'if (false) return 1;' },
