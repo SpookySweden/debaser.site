@@ -576,11 +576,6 @@ const EVERY_OTHER = 24000;
 /** T7 SPEED: on a screen of so many cells, the samples so far apart while the view moves fast (rest.ts). */
 const BIG_SCREEN = 120000;
 const STRIDE_FAST = 4;
-/**
- * Round eight: the stride of its samples. 3 keeps the judged look; 4 is cheaper per frame (timing: see the hand-over) but loses the rock
- * face's mid-tone shadow shapes (strip: handovers\terrain-t6-strip.png; Luke's list D8). A one-line flip, set to 3.
- */
-const STRIDE_EIGHT = 3;
 // The tiles' constants as plain module constants (an import is read as a property each time in the cell loops).
 const TL = TILE;
 const ML = MOST_LEVEL;
@@ -1241,7 +1236,7 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
   let deepest = 0;
   // The stride for this disc: its cells on the screen, about.
   const disc = viaCam ? width * height : Math.min(Math.PI * r * r, (x1 - x0 + 1) * (y1 - y0 + 1));
-  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 ? STRIDE_FAST : eight ? STRIDE_EIGHT : STRIDE;
+  const SN = warming ? STRIDE : disc <= EVERY_CELL ? 1 : disc <= EVERY_OTHER ? 2 : disc > BIG_SCREEN && (ts.rest?.fast ?? 0) > 0 ? STRIDE_FAST : STRIDE;
 
   // 1. THE SAMPLES: every STRIDE cells, a ray onto the sphere and all that is costly about the ground there. Samples just
   // off the disc are taken at the limb (so a cell at the edge has four to blend), farther ones are not wanted.
@@ -2498,6 +2493,17 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     return yy >= line;
   };
   // CRISP: a clear day's block of rock or snow, a cell at a time (see CRISP_FROM).
+  // Speed E3 (exact): the slow grain's two reads at a block's right-hand corners are the next block's left-hand ones (same corner, same scale g0):
+  // kept here, with the corner's place, and used again when the next block starts there. (Only the blend by `rise` is its own.)
+  let kG0 = 0;
+  let kU0 = 0;
+  let kV0 = 0;
+  let kU1 = 0;
+  let kV1 = 0;
+  let kA0 = 0;
+  let kB0 = 0;
+  let kA1 = 0;
+  let kB1 = 0;
   const crispNumbers = { eight, GW, perSN, width, pal, sMu, sTv, sPart, sSteep, sGu, sGv, sUnder, BAYER4, TONES, GLOW_OF, grainMap, stoneMap, crisp, cliff };
   loosen('crisp', crispNumbers);
   const crispBlock = (xs: number, xe: number, ys: number, ye: number, s00: number): void => {
@@ -2541,10 +2547,44 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
     if (eight) {
       const lift = GRAIN_LIFT * 0.125;
       const lift4 = GRAIN_LIFT * 0.25;
-      sl00 = 0.5 * (grainAt(u00 * g0 * 0.125 + lift, v00 * g0 * 0.125 + lift) * (1 - rise) + grainAt(u00 * g0 * 0.25 + lift4, v00 * g0 * 0.25 + lift4) * rise);
-      sl10 = 0.5 * (grainAt(sGu[s10] * g0 * 0.125 + lift, sGv[s10] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s10] * g0 * 0.25 + lift4, sGv[s10] * g0 * 0.25 + lift4) * rise);
-      sl01 = 0.5 * (grainAt(sGu[s01] * g0 * 0.125 + lift, sGv[s01] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s01] * g0 * 0.25 + lift4, sGv[s01] * g0 * 0.25 + lift4) * rise);
-      sl11 = 0.5 * (grainAt(sGu[s11] * g0 * 0.125 + lift, sGv[s11] * g0 * 0.125 + lift) * (1 - rise) + grainAt(sGu[s11] * g0 * 0.25 + lift4, sGv[s11] * g0 * 0.25 + lift4) * rise);
+      const u01 = sGu[s01];
+      const v01 = sGv[s01];
+      const u10 = sGu[s10];
+      const v10 = sGv[s10];
+      const u11 = sGu[s11];
+      const v11 = sGv[s11];
+      let a00: number;
+      let b00: number;
+      let a01: number;
+      let b01: number;
+      if (g0 === kG0 && u00 === kU0 && v00 === kV0 && u01 === kU1 && v01 === kV1) {
+        a00 = kA0;
+        b00 = kB0;
+        a01 = kA1;
+        b01 = kB1;
+      } else {
+        a00 = grainAt(u00 * g0 * 0.125 + lift, v00 * g0 * 0.125 + lift);
+        b00 = grainAt(u00 * g0 * 0.25 + lift4, v00 * g0 * 0.25 + lift4);
+        a01 = grainAt(u01 * g0 * 0.125 + lift, v01 * g0 * 0.125 + lift);
+        b01 = grainAt(u01 * g0 * 0.25 + lift4, v01 * g0 * 0.25 + lift4);
+      }
+      const a10 = grainAt(u10 * g0 * 0.125 + lift, v10 * g0 * 0.125 + lift);
+      const b10 = grainAt(u10 * g0 * 0.25 + lift4, v10 * g0 * 0.25 + lift4);
+      const a11 = grainAt(u11 * g0 * 0.125 + lift, v11 * g0 * 0.125 + lift);
+      const b11 = grainAt(u11 * g0 * 0.25 + lift4, v11 * g0 * 0.25 + lift4);
+      kG0 = g0;
+      kU0 = u10;
+      kV0 = v10;
+      kU1 = u11;
+      kV1 = v11;
+      kA0 = a10;
+      kB0 = b10;
+      kA1 = a11;
+      kB1 = b11;
+      sl00 = 0.5 * (a00 * (1 - rise) + b00 * rise);
+      sl10 = 0.5 * (a10 * (1 - rise) + b10 * rise);
+      sl01 = 0.5 * (a01 * (1 - rise) + b01 * rise);
+      sl11 = 0.5 * (a11 * (1 - rise) + b11 * rise);
     }
     for (let y = ys; y <= ye; y += 1) {
       const fv = (y - ys) * perSN;
