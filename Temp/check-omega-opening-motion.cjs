@@ -17,7 +17,7 @@
  *      frame sampled to the next over the flight; and a knot has really left the point by a tenth of the flight (the near ones
  *      lead, at speed), which today's slow start did not.
  * Compiled fresh (OPENINGMOTION_OUT names another compile: Temp/cyclical/mutate-opening-motion.cjs's plants):
- *   npx tsc app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts --outDir Temp/omega-opening-motion-out ...
+ *   npx tsc app/lib/backdrops/cyclical/sim.ts app/lib/backdrops/cyclical/def.ts --outDir Temp/omega-opening-motion-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  * Run through heavy-step: node Temp/check-omega-opening-motion.cjs
  */
 const assert = require('node:assert/strict');
