@@ -32,14 +32,12 @@ const PLANTS = [
     '  key[3] = 0;\n  key[4] = 0;\n  key[5] = 0;\n  key[6] = 0;\n  key[7] = 0;\n  key[8] = 0;\n  key[9] = 0;\n  key[10] = 0;\n  key[11] = 0;']]],
   ['the sky is kept whichever way the hole lies', ...[['  key[12] = ex;\n  key[13] = ey;\n  key[14] = ez;', '  key[12] = 0;\n  key[13] = 0;\n  key[14] = 0;']]],
   // DROPPED, equivalent: sky `key[15] = epoch` is covered by `key[17] = grand.edge` (the paths are laid again only when `far` moves, and `edge` is a function of `far`).
-  ['the sky is kept whatever share it was worked out at', ...[['  key[16] = thin ? 1 : 0;', '  key[16] = 0;']]],
   ['a spare picture of nodes is made every frame', ...[['  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);', '  nodes = new Float32Array(spare + NODE * 9);']]],
   ['the sky is made anew every frame', ...[['  if (skyX.length < size + 10) {', '  if (skyX.length < size + 10 || size > 0) {']]],
   ['share 1 draws as coarse', ...[['const coarse = (look.share ?? 1) < CARE.coarse;', 'const coarse = (look.share ?? 1) < 2;']]],
   ['the corner of a block takes its neighbour\'s line of sight', ...[['exactly(x, y, coarse && x === bx && y === by ? a : -1)', 'exactly(x, y, coarse && x === bx && y === by ? b : -1)']]],
   ['the lines of sight are kept from the first sight of a view (not the second)', ...[['  tapeKeep = still;', '  tapeKeep = true;']]],
   // DROPPED, equivalent: the coarse flag `tk[18]` in the tape key is a second lock beside the guard `tape[o] === dx && tape[o + 1] === dy`: a coarse tape never matches a share-1 lay's lines past the first, and removing either alone changes nothing a picture shows.
-  ['tiles of the sky shared out whatever the middle says', ...[['cm * cm > TILE_COS * mm * cc', 'true']]],
   ['four-wide matter at every coarse share', ...[['const wide = coarse && (look.share ?? 1) < CARE.coarser;', 'const wide = coarse;']]],
   ['the dark is filled where it is not (a held-back picture fills them all)', ...[['if (!held) pixels.fill(black, y * w + bx, y * w + xEnd + 1);', 'if (true) pixels.fill(black, y * w + bx, y * w + xEnd + 1);']]],
 ];

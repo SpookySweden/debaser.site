@@ -32,7 +32,6 @@ export const newCare = (): Care => ({ share: 1, took: 0, last: 0 });
 export function careAfter(care: Care, ms: number): void {
   if (!CARE.on) {
     care.share = 1;
-    shareNow = 1;
     return;
   }
   // (One that stumbled does not count for more than a slow one, and costs nothing by itself.)
@@ -41,8 +40,6 @@ export function careAfter(care: Care, ms: number): void {
   care.took += (Math.min(ms, 3 * CARE.slow) - care.took) * (care.took === 0 ? 0.3 : 0.1);
   if (care.took > CARE.slow && both > CARE.slow) care.share = Math.max(CARE.least, care.share - 0.02);
   else if (care.took < CARE.quick) care.share = Math.min(1, care.share + 0.003);
-  // (The next picture's: the sky it is to bend is worked out before it, and goes by this.)
-  shareNow = care.share;
 }
 
 /** A hole's dark disc seen from far off, in its own radii. */
@@ -135,8 +132,6 @@ export const grand: Grand = none();
 let pathsFor = 0;
 /** Counts the times the paths were laid again: what was worked out from them before is out of date when it moves. */
 let epoch = 0;
-/** How much of its detail the next picture has (`careAfter` says; the last picture's `GrandLook.share` where that was not asked): `skyFrom` runs before the picture. */
-let shareNow = 1;
 
 const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 
@@ -345,8 +340,6 @@ export let skyZ = new Float32Array(0);
 const skyKept = new Uint8Array(1);
 const skyLast = new Float64Array(18);
 const skyKey = new Float64Array(18);
-/** A tile's middle must be the way its corners give to this much of its cosine squared (a hundredth of a radian or so). */
-const TILE_COS = 0.99995;
 /** Cells across and down that are worked out exactly; those between are shared out. */
 const GRID = 8;
 
@@ -361,8 +354,6 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   }
   const { ex, ey, ez } = grand;
   const { focal } = camera;
-  // Where less of its detail is drawn, the cells near the hole are worked out every other one (and shared out where the sky is smooth).
-  const thin = shareNow < CARE.coarse;
   // The same view as the last time (nothing moved, nothing bent differently): the cells are as they were.
   const key = skyKey;
   key[0] = w;
@@ -381,7 +372,7 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
   key[13] = ey;
   key[14] = ez;
   key[15] = epoch;
-  key[16] = thin ? 1 : 0;
+  key[16] = 0;
   key[17] = grand.edge;
   let same = skyKept[0] === 1;
   for (let k = 0; k < key.length && same; k += 1) same = key[k] === skyLast[k];
@@ -421,50 +412,6 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
     const depth = focal * (camera.fx * ex + camera.fy * ey + camera.fz * ez) + dx * (camera.rx * ex + camera.ry * ey + camera.rz * ez) - dy * (camera.ux * ex + camera.uy * ey + camera.uz * ez);
     return depth > sharp * Math.sqrt(focal * focal + dx * dx + dy * dy);
   };
-  /** A whole block, worked out in tiles: the corners of each, and its middle against what they give; shared out between them where those agree. */
-  const tiles = (gx0: number, gy0: number): void => {
-    for (let p = 0; p < 2; p += 1) {
-      // (Two kinds of row, a cell apart: each its own.) The tiles' corners, in nine spare places past the end.
-      for (let j = 0; j < 3; j += 1) for (let i = 0; i < 3; i += 1) one(gx0 + i * 4, gy0 + p + j * 4, size + j * 3 + i);
-      for (let j = 0; j < 2; j += 1) {
-        for (let i = 0; i < 2; i += 1) {
-          const ta = size + j * 3 + i, tb = ta + 1, td = ta + 3, te = ta + 4;
-          const mid = (gy0 + p + j * 4 + 2) * across + gx0 + i * 4 + 2;
-          one(gx0 + i * 4 + 2, gy0 + p + j * 4 + 2, mid);
-          const mx = (skyX[ta] + skyX[tb] + skyX[td] + skyX[te]) / 4;
-          const my = (skyY[ta] + skyY[tb] + skyY[td] + skyY[te]) / 4;
-          const mz = (skyZ[ta] + skyZ[tb] + skyZ[td] + skyZ[te]) / 4;
-          const mm = mx * mx + my * my + mz * mz;
-          const cc = skyX[mid] * skyX[mid] + skyY[mid] * skyY[mid] + skyZ[mid] * skyZ[mid];
-          const cm = skyX[mid] * mx + skyY[mid] * my + skyZ[mid] * mz;
-          // (All four corners show sky, and their middle is the way they say, to a few thousandths.)
-          let smooth = mm > 0.25 && cc > 0.25 && cm > 0 && cm * cm > TILE_COS * mm * cc;
-          for (let k = 0; k < 4 && smooth; k += 1) {
-            const at = k === 0 ? ta : k === 1 ? tb : k === 2 ? td : te;
-            smooth = skyX[at] * skyX[at] + skyY[at] * skyY[at] + skyZ[at] * skyZ[at] > 0.25;
-          }
-          for (let r = 0; r < 4; r += 2) {
-            const gy = gy0 + p + j * 4 + r;
-            const v = r / 4;
-            for (let c = 0; c < 4; c += 1) {
-              const gx = gx0 + i * 4 + c;
-              const at = gy * across + gx;
-              if (at === mid) continue;
-              if (!smooth) {
-                one(gx, gy, at);
-                continue;
-              }
-              const u = c / 4;
-              const top = 1 - u, low = u;
-              skyX[at] = (1 - v) * (top * skyX[ta] + low * skyX[tb]) + v * (top * skyX[td] + low * skyX[te]);
-              skyY[at] = (1 - v) * (top * skyY[ta] + low * skyY[tb]) + v * (top * skyY[td] + low * skyY[te]);
-              skyZ[at] = (1 - v) * (top * skyZ[ta] + low * skyZ[tb]) + v * (top * skyZ[td] + low * skyZ[te]);
-            }
-          }
-        }
-      }
-    }
-  };
   // (Two kinds of row, a cell apart: each shared out among its own.)
   for (let gy0 = 0; gy0 < down; gy0 += GRID) {
     for (let gx0 = 0; gx0 < across; gx0 += GRID) {
@@ -473,11 +420,6 @@ export function skyFrom(camera: Camera, w: number, h: number): void {
       const far = gx1 - gx0;
       if (far < GRID || gy1 - gy0 < GRID || near(gx0, gy0) || near(gx1, gy0) || near(gx0, gy1) || near(gx1, gy1) || near(gx0 + far / 2, gy0 + GRID / 2)) {
         const gxEnd = Math.min(across, gx0 + GRID);
-        // (Where less is drawn, a whole block is worked out in tiles four cells across and four rows down.)
-        if (thin && gxEnd - gx0 === GRID && gy1 - gy0 === GRID) {
-          tiles(gx0, gy0);
-          continue;
-        }
         for (let gy = gy0; gy < gy1; gy += 1) {
           const row = gy * across;
           for (let gx = gx0; gx < gxEnd; gx += 1) one(gx, gy, row + gx);
@@ -860,7 +802,6 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   view.Er = ex * camera.rx + ey * camera.ry + ez * camera.rz;
   view.Eu = ex * camera.ux + ey * camera.uy + ez * camera.uz;
   // The lines of sight are what the last picture's were if nothing they come from has moved.
-  shareNow = look.share ?? 1;
   const tk = tapeKey;
   tk[0] = view.focal;
   tk[1] = view.Ef;
