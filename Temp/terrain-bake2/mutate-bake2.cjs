@@ -24,7 +24,7 @@ const PLANTS = [
   { name: '(g) a helper left running at the end (terminate not called)', file: 'bake', edits: [['      w.terminate();\n', '']] },
   { name: '(h) `eight` not carried to the helper (its tiles made without the raw arrays)', file: 'bake', edits: [['world.eight)', 'false)']], all: true },
   { name: '(i) three helpers instead of two', file: 'bake', edits: [['export const BAKE_HELPERS = 2;', 'export const BAKE_HELPERS = 3;']] },
-  { name: '(j) no fall back to the page when a helper has failed', file: 'tiles', edits: [['  if (!wt.hand.alive()) {\n    wt.hand = null;\n    return null;\n  }\n', '']] },
+  { name: '(j) a pool that failed starts its helpers again (no stop after a helper dies)', file: 'bake', edits: [['    if (failed) return false;\n    if (workers.length === 0) {', '    if (workers.length === 0) {']] },
   { name: '(k) the child asked of its parent before the parent arrives is not waited for (tiles sent without their parent baked: parent slope read from a tile still empty)', file: 'bake', edits: [['const parentSlope = (t.parent as Tile).biomeSlope.slice();', 'const parentSlope = (t.parent as Tile).parent === null ? (t.parent as Tile).biomeSlope.slice() : new Float32Array(289);']] },
 ];
 
