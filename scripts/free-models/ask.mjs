@@ -36,6 +36,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { claudeBatches } from './claude-batch.mjs';
+import { CHUNK_CHARS, CHUNKED_MOST_CHARS, prereviewChunks } from './prereview.mjs';
 import { bestTable } from './best.mjs';
 import { ledgerLine, parseSince } from './ledger-line.mjs';
 import { claudeSpendLines, dollars } from './state.mjs';
@@ -109,7 +110,7 @@ async function review(board) {
   const answer = await board.ask('review', { question: args.join(' '), text: input.text, privacy: 'outside-ok', plan: input.what === 'plan' });
   if (!answer.ok) {
     console.log('No second opinion: no free model available; carry on without it.');
-    for (const t of answer.tried) console.log(`  ${t.provider}: ${t.why}`);
+    for (const t of [...new Map(answer.tried.map((x) => [`${x.provider}: ${x.why}`, x])).values()]) console.log(`  ${t.provider}: ${t.why}`);
     process.exitCode = 3;
     return;
   }
@@ -132,12 +133,24 @@ async function prereview(board) {
   const target = args[0] && !args[0].startsWith('--') ? args.shift() : 'origin/main..HEAD';
   let input;
   try {
-    input = reviewInput({ target });
+    input = reviewInput({ target, most: CHUNKED_MOST_CHARS });
   } catch (error) {
-    if (error instanceof Refused) board.state.record({ kind: 'prereview', caller: process.env.FM_CALLER ?? '', ok: false, why: 'refused by the guard' });
+    // The kind of thing and the file, never the value (the Refused messages hold neither a key nor an address).
+    if (error instanceof Refused) board.state.record({ kind: 'prereview', caller: process.env.FM_CALLER ?? '', ok: false, why: `refused by the guard: ${String(error.message).slice(0, 200)}` });
     throw error;
   }
-  const answer = await board.ask('prereview', { question: args.join(' '), text: input.text, privacy: 'outside-ok', plan: input.what === 'plan' });
+  // A diff over one model's window is read in chunks by file, the PC's own model first (prereview.mjs); a small one goes whole as before.
+  const chunked = input.what === 'diff' && input.text.length > CHUNK_CHARS;
+  let answer;
+  if (chunked) {
+    answer = await prereviewChunks({ board, text: input.text, question: args.join(' ') });
+    if (answer.refused) {
+      board.state.record({ kind: 'prereview', caller: process.env.FM_CALLER ?? '', ok: false, why: answer.refused.slice(0, 200) });
+      throw new Refused(answer.refused);
+    }
+  } else {
+    answer = await board.ask('prereview', { question: args.join(' '), text: input.text, privacy: 'outside-ok', plan: input.what === 'plan' });
+  }
   if (!answer.ok) {
     console.log('No pre-review: no free model available; carry on without it.');
     for (const t of answer.tried) console.log(`  ${t.provider}: ${t.why}`);
@@ -147,8 +160,9 @@ async function prereview(board) {
   const points = answer.text.split(/\r?\n/).filter((line) => /^\s*(?:[-*]|\d+[.)])\s+\S/.test(line)).length;
   const none = points === 0 && /nothing found/i.test(answer.text);
   const { file } = saveReview({ target, input, answer, dir: process.env.FM_REVIEWS_DIR || REVIEWS_DIR, caller: process.env.FM_CALLER ?? '', label: 'prereview' });
-  console.log(`Pre-review (free ${answer.provider} ${answer.model}, unchecked draft): ${none ? 'nothing found' : `${points || 'some'} point${points === 1 ? '' : 's'} to look at`}${file ? `, saved ${file}` : ''}`);
-  for (const t of answer.tried) console.log(`Passed over: ${t.provider}: ${t.why}`);
+  const chunkNote = chunked ? ` Read in ${answer.chunks} chunks by file: cross-file problems may be missed${answer.notRead ? `; ${answer.notRead} chunk(s) NOT READ, named below` : ''}.` : '';
+  console.log(`Pre-review (free ${answer.provider} ${answer.model}, unchecked draft): ${none ? 'nothing found' : `${points || 'some'} point${points === 1 ? '' : 's'} to look at`}${file ? `, saved ${file}` : ''}.${chunkNote}`);
+  for (const t of [...new Map(answer.tried.map((x) => [`${x.provider}: ${x.why}`, x])).values()]) console.log(`Passed over: ${t.provider}: ${t.why}`);
   console.log(`Sent: ${input.what === 'plan' ? `the plan (${input.text.length} characters)` : `the diff of ${input.files.length} file(s): ${input.files.join(', ')}${input.left.length ? `. Left out: ${input.left.length} file(s).` : ''}`}`);
   console.log(`
 ${answer.text}

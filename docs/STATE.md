@@ -202,12 +202,15 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   --alone): gear on is cheaper, map 11.9 -> 6.2 ms, region 7.7 -> 3.5, visit 7.4 -> 4.7. CYCLICAL's road.ts/dive.ts/fated-live wiring is
   built (2026-12-18, gear off unchanged: `Temp/check-cyclical-g1-hooks.cjs` 36 claims, 22 plants; `Temp/check-cyclical-g1-fated.cjs`
   15 claims, 9 plants). Left: the turn-on (the glow look is Luke's D15), then G2 (TRUE BODIES).
-  TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers, unwired) and L1's GLARE (`beacons.ts` `glareFor`, drawn in
-  `sim.ts` behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK: `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1 as shipped,
-  never called, so the live picture is as it was with the gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
-  (`Ratios.FRAME`), and the system's extent, the camera's framing and the dotted orbits follow SUN. Left: STARFIELD's `starsOf` x SUN line, falling
-  bodies through the spheres (`freeInFrame`), then trueSun(true) with a still pair for Luke; G3 (MOONS 18). Proof: `Temp/check-omega-true-bodies.cjs`
-  (11 plants), `Temp/check-omega-glare.cjs` (8), `Temp/check-omega-true-sun.cjs` (5; dark = origin/main cell for cell).
+  TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers) and L1's GLARE (`beacons.ts` `glareFor`, drawn in `sim.ts`
+  behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK (live 5d302b4a, 6ddc75e0): `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1
+  as shipped, never called: the live picture is as it was, gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
+  (`Ratios.FRAME`); the system's extent, the camera's framing and the dotted orbits follow SUN; `widenFree` draws a loose world by the SUN law and lays it
+  on the sun where it touches (the spheres wired; STARFIELD's `freeInFrame` calls it). G3 THE TRUE MOONS is wired DARK the same way: `trueMoons(on)`
+  (`RATIOS.MOONS` 1 as shipped), a giant's 6 and the rest's 18 per world (`Hang.moons`, `spheres.ts` `moonsOf`), the moons' rails, halo and a planet
+  visit's framing follow it (the planet-only arrival framing is unchanged: roll out to see the moons); `moonsDrawn()` is a read-out for checks.
+  Left: STARFIELD's G1 turn-on, then `trueSun(true)` and `trueMoons(true)` with the six-place before/after strip for Luke. Proof:
+  `Temp/check-omega-true-bodies.cjs` (11 plants), `-glare` (8), `-true-sun` (6), `-true-moons` (5): dark = origin/main cell for cell.
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
@@ -306,6 +309,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
   after a cycle starts before hovers show it. `check-cyclical-great` (36 plants) + `check-cyclical-great-hover` (11 plants). Nothing
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
+  GL7 / GL7b THE TIDE and its TIDE LINE (2026-12-18, nothing reads it yet): tide.ts is Toomre and Toomre's method for a colliding pair,
+  kept as at most 56 keys under 1.5 MB. `tideAt` turns each star's shift back by its ring's turning (a quiet disc stays still) but that
+  pulls a tail apart ring by ring, so as drawn it had none; GL8a's TIDE LINE adds `tideReal` / `starReal` (a grain takes the shift of the
+  star really at its place, turned forward): the tails are back (sheet and film in the handovers, tide-real-sheet.png and
+  tide-real-film.gif). `check-cyclical-tide-real` (4 proofs) + 9 plants in Temp/cyclical/mutate-tide-real.cjs; GL8 and GL8a read the
+  real one.
   GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
   LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
   under 640 wide with the rest of the readout.
