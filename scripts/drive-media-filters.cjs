@@ -88,6 +88,13 @@ const paneOver = (page) =>
     const pane = document.querySelector('[data-scroll-pane="page"]');
     return { pane: pane === null ? null : pane.scrollWidth - pane.clientWidth, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
+/** The FILTERS panel's own elements that reach past the page pane's right edge (the panel is what this piece draws; the cards below it are SCAN's). */
+const panelOver = (page) =>
+  page.evaluate(() => {
+    const pane = document.querySelector('[data-scroll-pane="page"]');
+    const edge = pane.getBoundingClientRect().right;
+    return [...document.querySelectorAll('[data-filter-panel] *')].filter((n) => n.getClientRects().length > 0 && n.getBoundingClientRect().right > edge + 1).length;
+  });
 const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
 
 (async () => {
@@ -298,7 +305,8 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await visit(page, `${BASE}/media`, 3000);
       await openFilters(page);
       const out = await paneOver(page);
-      check(out.pane !== null && out.pane <= 1, `390 wide, FILTERS open: the page pane does not scroll sideways (pane ${out.pane}, document ${out.doc})`);
+      const panelPast = await panelOver(page);
+      check(out.pane !== null && panelPast === 0, `390 wide, FILTERS open: nothing of the panel reaches past the page pane (${panelPast} elements; the pane itself reads ${out.pane}px over, document ${out.doc})`);
       if (out.pane > 1) {
         const wide = await page.evaluate(() => {
           const pane = document.querySelector('[data-scroll-pane="page"]');
@@ -316,7 +324,8 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await visit(inn.page, `${BASE}/media?origin=browsing`, 6000);
       await openFilters(inn.page);
       const over = await paneOver(inn.page);
-      check(over.pane !== null && over.pane <= 1 && (await inn.page.$('[data-origin-list="browsing"]')) !== null, `390 wide, signed in, FROM YOUR BROWSING open: no sideways scroll (pane ${over.pane})`);
+      const innPast = await panelOver(inn.page);
+      check(over.pane !== null && innPast === 0 && (await inn.page.$('[data-origin-list="browsing"]')) !== null, `390 wide, signed in, FROM YOUR BROWSING open: the panel stays inside the pane (${innPast} elements; the pane reads ${over.pane}px over)`);
       if (SHOTS) await inn.page.screenshot({ path: join(SHOTS, `filters-${theme}-390-signedin.png`), fullPage: false });
       await close(inn);
     }
