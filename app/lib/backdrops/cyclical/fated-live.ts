@@ -404,7 +404,7 @@ export function fatedSeen(live: FatedLive, sky: FatedSky, camera: Camera, w: num
   }
   return {
     // (G1: with the gear on, the comet is where it is drawn: a loose body's place in the frame is the picture's own.)
-    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: sky.geared?.() === true && !Number.isNaN(g.body.sx) ? { x: g.body.sx, y: g.body.sy } : seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },    bodies,
+    comet: g === null || g.ended || !g.body.alive ? null : { id: g.event.id, at: sky.geared?.() === true ? (Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy }) : seenOf(g.body, camera, w, h), drawn: Number.isNaN(g.body.sx) ? null : { x: g.body.sx, y: g.body.sy, r: g.body.sr } },    bodies,
     held: live.hold === null ? null : live.hold.event.id,
     stopped: [...live.stopped.entries()],
     s: live.s,

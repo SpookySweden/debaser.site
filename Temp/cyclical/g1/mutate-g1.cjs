@@ -28,6 +28,9 @@ PLANTS['fated given no frame'] = [FH, '      frame: (p, k) => { inFrameOf(galaxy
 PLANTS['fated framed as the galaxy'] = [FH, 'frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); }', 'frame: (p) => { inFrameOf(galaxy, p.x, p.y, p.z, -1, p); }'];
 PLANTS['fated never geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => false,'];
 PLANTS['fated always geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => true,'];
+PLANTS['a flight takes the held attend'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;', '  if (k < 0) return;'];
+PLANTS['a crash of suns clears the attend'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;', '  if (k < 0) { attendTo(galaxy, -1); return; }\n  if (galaxy.ruler.attend >= 0) return;'];
+PLANTS['a flight lets go an attend it never took'] = [D, '  if (k < 0 || galaxy.ruler.attend >= 0) return;\n  GO_RULER.set(galaxy, k);', '  GO_RULER.set(galaxy, k);\n  if (k < 0 || galaxy.ruler.attend >= 0) return;'];
 const only = process.argv[2];
 let bad = 0;
 const lib = path.join(ROOT, 'Temp', 'g1-hooks-plant-lib');

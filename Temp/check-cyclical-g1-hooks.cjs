@@ -264,13 +264,15 @@ for (const p of [0, 0.5]) {
 }
 
 /* ------------------------------------------------------------------ 5. a crash flight */
-function crash(gear, free) {
+/** `held`: a system someone else (EDIT) attends to before the flight. */
+function crash(gear, free, held = -1) {
   SR.gearStars(gear);
   O.dive(state, dot, v, env);
   const galaxy = state.galaxy;
   // (A dive arrives following the middle: out in the drift is with no visit.)
   ST.leaveVisit(galaxy);
   step(10);
+  if (held >= 0) ST.attendTo(galaxy, held);
   const k = K0;
   const s = sunOf(galaxy, k);
   const r = galaxy.systems[k].reach * 0.3;
@@ -292,7 +294,9 @@ function crash(gear, free) {
   const during = { attend: galaxy.ruler.attend, of: galaxy.ruler.of };
   engine.action(state, 'left', v, live);
   step();
-  return { gear, free, ruledBefore, going, during, after: { attend: galaxy.ruler.attend, of: galaxy.ruler.of, go: state.go !== undefined }, visit: galaxy.visit !== null };
+  const out = { gear, free, held, ruledBefore, going, during, after: { attend: galaxy.ruler.attend, of: galaxy.ruler.of, go: state.go !== undefined }, visit: galaxy.visit !== null };
+  if (held >= 0) ST.attendTo(galaxy, -1);
+  return out;
 }
 const c1 = crash(true, true);
 const c0 = crash(false, true);
@@ -303,6 +307,15 @@ ok(c1.during.attend === K0 && c1.during.of === K0, `5. A CRASH FLIGHT with free 
 ok(!c1.after.go && c1.after.attend === -1 && c1.after.of === -1, `5. any other key ends it and lets the ruler go (attended ${c1.after.attend}, ruler ${c1.after.of})`);
 ok(c0.going && c0.during.of === -1 && c0.after.of === -1, `5. the gear off: the ruler never changes (${c0.during.of}, ${c0.after.of})`);
 ok(cs.going && cs.during.attend === -1 && cs.during.of === -1, `5. a crash of two suns stays in the galaxy's numbers (attended ${cs.during.attend}, ruler ${cs.during.of})`);
+// Someone else's attend (EDIT holding a system) is neither taken nor let go by a flight.
+const OTHER = (K0 + 7) % 40;
+const hs = crash(true, false, OTHER);
+const ho = crash(true, true, OTHER);
+const hk = crash(true, true, K0);
+say(`crash with an attend held: suns ${JSON.stringify(hs)}; free elsewhere ${JSON.stringify(ho)}; free in it ${JSON.stringify(hk)}`);
+ok(hs.going && hs.during.attend === OTHER && hs.after.attend === OTHER, `5. EDIT's attend: a crash of suns leaves it as it is (${hs.during.attend}, ${hs.after.attend} of ${OTHER})`);
+ok(ho.going && ho.during.attend === OTHER && ho.after.attend === OTHER, `5. and a crash of free bodies in another system does not take it (${ho.during.attend}, ${ho.after.attend} of ${OTHER})`);
+ok(hk.going && hk.during.attend === K0 && hk.after.attend === K0 && hk.after.of === K0, `5. and one in the very system it holds does not let it go when it ends (${hk.during.attend}, ${hk.after.attend}, ruler ${hk.after.of})`);
 
 /* ------------------------------------------------------------------ 6. FATED's sky */
 // (fated-hookup's sky: `frame` is inFrameOf, `geared` the gear; check-cyclical-g1-fated proves fated-live reads them.)

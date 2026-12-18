@@ -1822,7 +1822,10 @@ const rateOf = (galaxy: StarState, values: Values): number => (galaxy.simRate ==
  */
 const GO_RULER = new WeakMap<StarState, number>();
 function goAttend(galaxy: StarState, c: { system: number; who: readonly string[] }): void {
+  GO_RULER.delete(galaxy);
   const k = c.who.some((w) => w[0] === 'f') ? c.system : -1;
+  // (Only when no one else holds the ruler: EDIT's held system attends through the same slot, and keeps it.)
+  if (k < 0 || galaxy.ruler.attend >= 0) return;
   GO_RULER.set(galaxy, k);
   attendTo(galaxy, k);
 }

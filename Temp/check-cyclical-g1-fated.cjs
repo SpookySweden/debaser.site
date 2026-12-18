@@ -27,8 +27,9 @@ const PLANTS = {
   'seen-body-only': [LIVE_TS, "const framed = (sky: FatedSky, k: number): void => {\n  sky.frame?.(at, k);\n  sky.frame?.(centre, k);", "const framed = (sky: FatedSky, k: number): void => {\n  sky.frame?.(at, k);"],
   'hold-unframed': [LIVE_TS, "  framed(sky, b.system);\n  // The hand's ray", "  // The hand's ray"],
   'spike-unframed': [LIVE_TS, "      sky.frame?.(at, e.system);\n", ''],
-  'comet-always-projected': [LIVE_TS, "at: sky.geared?.() === true && !Number.isNaN(g.body.sx)", "at: false && !Number.isNaN(g.body.sx)"],
-  'comet-always-drawn': [LIVE_TS, "at: sky.geared?.() === true && !Number.isNaN(g.body.sx)", "at: !Number.isNaN(g.body.sx)"],
+  'comet-always-projected': [LIVE_TS, "at: sky.geared?.() === true ? (", "at: false ? ("],
+  'comet-always-drawn': [LIVE_TS, "at: sky.geared?.() === true ? (", "at: true ? ("],
+  'comet-hidden-projected': [LIVE_TS, "(Number.isNaN(g.body.sx) ? null :", "(Number.isNaN(g.body.sx) ? seenOf(g.body, camera, w, h) :"],
   'frame-the-galaxy-way': [LIVE_TS, "  sky.frame?.(at, k);\n  sky.frame?.(centre, k);", "  sky.frame?.(at, -1);\n  sky.frame?.(centre, -1);"],
 };
 const plant = process.env.G1_FATED_PLANT;
@@ -222,12 +223,20 @@ ok(on.sizes.length === off.sizes.length && on.sizes.every((x, i) => x !== null &
 // 6. The comet: a guided one put in by hand, drawn by the galaxy at a cell of its own.
 for (const how of ['on', 'still']) {
   const w = world(how);
-  const camera = cameraOver(w.systems[RK].planets[RP].moons[0], whereOf(w).parent);
-  const body = { id: 77, alive: true, x: 0.3, y: 0.1, z: -0.2, sx: 41, sy: 23, sr: 2 };
+  const place = whereOf(w);
+  const camera = cameraOver(w.systems[RK].planets[RP].moons[0], place.parent);
+  // (In front of the camera, by the moon: projected it is on the screen, and not at the cell the galaxy drew.)
+  const body = { id: 77, alive: true, x: place.moon.x, y: place.moon.y, z: place.moon.z, sx: 41, sy: 23, sr: 2 };
+  ok(screenOf(camera, body).depth > 0, '6. (the test comet is before the camera)');
   w.live.guided = { event: { id: '5.0.9' }, ended: false, body };
   const comet = L.fatedSeen(w.live, w.sky, camera, W, H).comet;
   const projected = screenOf(camera, body);
-  if (how === 'on') ok(comet !== null && near(comet.at, { x: 41, y: 23 }), `6. THE COMET with the gear on: where the galaxy draws it (${JSON.stringify(comet?.at)})`);
+  if (how === 'on') {
+    ok(comet !== null && near(comet.at, { x: 41, y: 23 }), `6. THE COMET with the gear on: where the galaxy draws it (${JSON.stringify(comet?.at)})`);
+    body.sx = Number.NaN;
+    const hidden = L.fatedSeen(w.live, w.sky, camera, W, H).comet;
+    ok(hidden !== null && hidden.at === null && hidden.drawn === null, `6. and not drawn: nowhere on the screen (${JSON.stringify(hidden?.at)})`);
+  }
   else ok(comet !== null && (projected.depth <= 0 ? comet.at === null : near(comet.at, { x: projected.sx, y: projected.sy })), `6. and with the gear off, as before: projected (${JSON.stringify(comet?.at)})`);
 }
 
