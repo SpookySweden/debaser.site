@@ -20,11 +20,6 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.SUN_PLANT || '';
-// The one line STARFIELD adds to its `freeInFrame` (until it is in sim.ts the check puts it in a copy; once it is there this does nothing).
-const FREE_HOOK = [
-  '  if (b.kind === PLANET && b.of !== undefined) {\n    shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);',
-  '  if (b.kind === PLANET && b.of !== undefined) {\n    if (RATIOS.SUN !== 1) widenFree(state, b.of >> 4, b, at);\n    shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);',
-];
 const PLANTS = {
   // The switch's shipped state: SUN on.
   'sun-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', /1\. DARK/],
@@ -78,10 +73,6 @@ const makeLoader = (appDir, planted) => {
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-    if (planted && path.dirname(file) === appDir && path.basename(file) === 'sim.ts' && !source.includes('widenFree(state, b.of >> 4, b, at)')) {
-      assert.equal(source.split(FREE_HOOK[0]).length, 2, 'the freeInFrame hook text is in sim.ts exactly once');
-      source = source.replace(FREE_HOOK[0], FREE_HOOK[1]);
-    }
     const plant = planted ? PLANTS[PLANT] : undefined;
     if (plant !== undefined && path.dirname(file) === appDir && path.basename(file) === plant[0]) {
       assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place`);
