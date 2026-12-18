@@ -312,7 +312,7 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
           return (
             <section key={group.key} aria-label={group.label} data-history-group={group.key}>
               <h3 className={TITLE_BAR_INACTIVE}>
-                <button type="button" aria-expanded={!shut} onClick={() => setOpenGroups((now) => (now.includes(group.key) ? now.filter((each) => each !== group.key) : [...now, group.key]))} className="flex w-full cursor-pointer items-center justify-between text-left" {...explain(shut ? `Folds ${group.label.toLowerCase()} open.` : `Folds ${group.label.toLowerCase()} shut.`, 'The number is how many of your own lines the group holds.')}>
+                <button type="button" aria-expanded={!shut} onClick={() => setOpenGroups((now) => (now.includes(group.key) ? now.filter((each) => each !== group.key) : [...now, group.key]))} className="flex w-full cursor-pointer items-center justify-between text-left" {...explain(shut ? `Folds the ${group.label.toLowerCase()} group open to show its lines.` : `Folds the ${group.label.toLowerCase()} group shut and hides its lines.`, 'The number is how many of your own lines the group holds.')}>
                   <span>{group.label}</span>
                   <span>{`${group.lines.length} ${group.lines.length === 1 ? 'LINE' : 'LINES'} ${shut ? '[ + ]' : '[ − ]'}`}</span>
                 </button>
