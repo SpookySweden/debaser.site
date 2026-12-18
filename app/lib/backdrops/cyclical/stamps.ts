@@ -138,9 +138,10 @@ function grainOf(i: number, j: number, seed: number): number {
  * Put `stamp` down on `pixels` (`w` by `h`) round (`cx`, `cy`), the oval `cells` long in its long half (the stamp is read scaled to that),
  * each lit cell coloured by `ink(tone, shift)` (tone 1 an edge, 2 a middle, 3 a bright cell; shift as the stamp holds it). Dithered
  * as the oval is: a cell is lit where its thickness beats the Bayer tone of its place. Young arm grains (shift -1) show only where the
- * galaxy's own chance of one is under `young` (0 to 1), else the cell is read at shift 0. Returns the cells it lit.
+ * galaxy's own chance of one is under `young` (0 to 1), else the cell is read at shift 0. `part` (0 to 1, CYCLICAL's hook): only that
+ * share of its cells, by a grain's luck that stays put, so a galaxy coming near turns into its stamp grain by grain. Returns the cells it lit.
  */
-export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, stamp: Stamp, cells: number, ink: (tone: number, shift: number) => number, young: number): number {
+export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, stamp: Stamp, cells: number, ink: (tone: number, shift: number) => number, young: number, part = 1): number {
   const scale = stamp.half / cells;
   const cos = Math.cos(stamp.tilt);
   const sin = Math.sin(stamp.tilt);
@@ -165,6 +166,7 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       const at = j * n + i;
       const d = dens[at];
       if (d === 0 || d / 255 <= BAYER[row + (x & 3)]) continue;
+      if (part < 1 && grainOf(i, j, seed + 3) >= part) continue;
       let s = shift[at];
       if (s < 0 && grainOf(i, j, seed) >= young) s = 0;
       pixels[y * w + x] = ink(d >= 180 ? 3 : d >= 90 ? 2 : 1, s);
