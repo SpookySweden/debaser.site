@@ -1,0 +1,27 @@
+same   s1000: 398 lines / 320 suns
+same   s8919: 359 lines / 320 suns
+same   s16838: 441 lines / 320 suns
+same   s24757: 389 lines / 320 suns
+same   s32676: 389 lines / 320 suns
+same   s40595: 426 lines / 320 suns
+same   s48514: 442 lines / 320 suns
+same   s56433: 444 lines / 320 suns
+same   s64352: 395 lines / 320 suns
+same   s72271: 348 lines / 320 suns
+same   g50000: 466 lines / 320 suns
+same   g154729: 529 lines / 320 suns
+same   g259458: 459 lines / 320 suns
+same   g364187: 432 lines / 320 suns
+same   g468916: 464 lines / 320 suns
+same   d90000: 149 lines / 144 suns
+same   d1389709: 161 lines / 144 suns
+same   d2689418: 163 lines / 144 suns
+DIFFER (no anchor: repair 1) d3989127: lines 149 -> 150; own suns anchor/hub/place/outlier/remote/uncharted 0/0/0/75/0/21 -> 0/0/73/2/0/21
+same   d5288836: 0 lines / 144 suns
+same   s1998H: 411 lines / 320 suns
+COMPARE OK: 20 of 21 identical; differing: d3989127
+BAD DIFFER s1000: lines 398 -> 394; own suns anchor/hub/place/outlier/remote/uncharted 5/17/157/4/15/26 -> 5/17/157/4/15/26
+BAD DIFFER s8919: lines 359 -> 355; own suns anchor/hub/place/outlier/remote/uncharted 5/17/159/6/12/25 -> 5/17/159/6/12/25
+BAD DIFFER s16838: lines 441 -> 436; own suns anchor/hub/place/outlier/remote/uncharted 5/17/182/5/15/0 -> 5/17/182/5/15/0
+BAD DIFFER s24757: lines 389 -> 385; own suns anchor/hub/place/outlier/remote/uncharted 4/22/158/3/14/23 -> 4/22/158/3/14/23
+plant "a pause that skips an extra sun" is RED against 96bbfdf4
