@@ -272,6 +272,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE GALAXY OPENING (2026-12-18): BOUNCE r5 live f63c3d1 (Luke: no knot moves backwards after overshooting; each eases outward
   only), brushed up live e11e7ca (specks fade at the edge, today's flash, the faint matter speck by speck; from the flight's end the
   picture is today's): `check-omega-opening-motion` + 25 plants. Known red on main since UV3b: check-cyclical's horizon pin.
+  THE REALM PULSE'S CARRY-ON (momentum.ts, live 6bee4d2, 2026-12-18): the ring's glow cools over about 6 s and a faint dotted ripple
+  runs out from each hole; from 6.2 s the picture is today's (`check-omega-event-momentum` + 14 plants). mark-go.ts (MARK AND GO) is
+  on main unwired, waiting for G1.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),
