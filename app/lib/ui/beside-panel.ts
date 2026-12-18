@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { clearMainKeys } from './clear-main-keys';
+import { subscribeToPlace } from './side-panel-place';
 import {
   defaultRect,
   handMoving,
@@ -40,6 +41,18 @@ export function besidePanelRect(current: WindowRect, panelLeft: number, minW: nu
   const room = panelLeft - 2 * GAP;
   const w = room >= minW ? Math.min(current.w, room) : current.w;
   return { x: Math.max(0, Math.round(panelLeft - GAP - w)), y: current.y, w, h: current.h };
+}
+
+/**
+ * The same, with the panel anywhere (PANEL-1: it can be stuck to either edge of the window or float): a panel in the left half of the
+ * screen has its windows on its right, any other on its left, as they always were. `viewportW` bounds the right-hand side.
+ */
+export function besidePanelBox(current: WindowRect, panel: { left: number; right: number }, viewportW: number, minW: number): WindowRect {
+  if ((panel.left + panel.right) / 2 >= viewportW / 2) return besidePanelRect(current, panel.left, minW);
+  const room = viewportW - panel.right - 2 * GAP;
+  const w = room >= minW ? Math.min(current.w, room) : current.w;
+  const x = Math.max(0, Math.min(Math.round(panel.right + GAP), viewportW - w));
+  return { x, y: current.y, w, h: current.h };
 }
 
 function isRect(value: unknown): value is WindowRect {
@@ -87,7 +100,9 @@ export function useBesidePanel(id: string, spec: BesideSpec, open: boolean): voi
         if (!sameRect(live.rect, corner) && (last === undefined || !sameRect(live.rect, last))) return;
         const panel = document.querySelector<HTMLElement>('[data-side-panel]')?.getBoundingClientRect();
         if (panel === undefined || panel.width === 0) return;
-        const rect = besidePanelRect(live.rect, panel.left, min.w);
+        // A panel being carried has not landed: its windows wait for it.
+        if (document.querySelector('[data-side-panel][data-lifted]') !== null) return;
+        const rect = besidePanelBox(live.rect, panel, window.innerWidth, min.w);
         if (!sameRect(live.rect, rect)) setWindowRect(id, rect);
         // Never over the page's own main keys (+ NEW POST): it hops clear of them, as the DESK does, never higher than it
         // opened (R1204-05).
@@ -98,9 +113,14 @@ export function useBesidePanel(id: string, spec: BesideSpec, open: boolean): voi
     };
     fit();
     const stop = subscribeToWindowLayout(fit);
+    // Again when the panel lands somewhere else (it was moved, or folded, or the screen changed under it).
+    const stopPlace = subscribeToPlace(fit);
+    window.addEventListener('resize', fit);
     return () => {
       window.cancelAnimationFrame(frame);
       stop();
+      stopPlace();
+      window.removeEventListener('resize', fit);
     };
   }, [id, open, minW, minH, sizeW, sizeH, dock]);
 }

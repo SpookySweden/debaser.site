@@ -340,13 +340,14 @@ const sidebar = withProviders(element(DesktopSidebar, null));
 // (2026-10-23, SPEC-efficiency.md) No `SIDE PANEL` title line: the window is the panel. Its blocks are what it is.
 assert.doesNotMatch(sidebar, /<span>SIDE PANEL<\/span>/, 'the open panel is not titled twice');
 assert.match(sidebar, /SHELF/);
-assert.match(sidebar, /hidden w-60[^"]*md:flex lg:w-72/, 'the panel opens from a tablet and widens on a desktop');
+// PANEL-1: the class order changed (the panel's width now follows `md:flex`), the promise did not: off a phone, 15rem from a tablet, 18rem from a desktop.
+assert.match(sidebar, /hidden [^"]*md:flex w-60 lg:w-72/, 'the panel opens from a tablet and widens on a desktop');
 
 // The panel used to be `lg:` only, which left 640-1023px with no panel *and* no tab keys for the
 // arcade or the archive - `SiteNav` is `hidden sm:flex` and carries neither - so both windows were
 // unreachable on a tablet. It opens from `md` now, narrower there than on a desktop. A phone still
 // does not get it: `hidden` is the phone's answer, and the picture in the title bar is the door.
-assert.match(sidebar, /hidden w-60[^"]*md:flex/, 'and below `md` it is out of the way');
+assert.match(sidebar, /hidden [^"]*md:flex w-60/, 'and below `md` it is out of the way');
 
 // The profile card has three states, and the first paint is the *loading* one: a synchronous render
 // has not run the session read yet, so `status` is `loading` and `user` is null. That is precisely

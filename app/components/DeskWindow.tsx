@@ -35,6 +35,7 @@ import type { AppNotification } from '../lib/notifications/types';
 import { useUnreadRecommendations } from '../lib/recommendations/store';
 import { accountSettingsLoaded, serverAccountSettingsLoaded, subscribeToAccountSettingsLoaded } from '../lib/settings/account-settings';
 import { clearMainKeys } from '../lib/ui/clear-main-keys';
+import { subscribeToPlace } from '../lib/ui/side-panel-place';
 import { automatedWithoutTour, readTourSaid, subscribeToTour, tourHeld } from '../lib/ui/first-visit-tour';
 import { PLATE } from '../lib/ui/controls';
 import {
@@ -113,19 +114,24 @@ function readFit(): WindowRect | null {
 }
 
 /**
- * Where the desk goes when nobody has put it anywhere, and how tall it is: just left of the side panel, its top level with
- * the panel's, and as tall as its sections (up to the music bar). Pure, so a check can ask it.
+ * Where the desk goes when nobody has put it anywhere, and how tall it is: just left of the side panel (just right of it when the
+ * panel is stuck or floating in the left half of the screen: `right` and `viewportW` say so), its top level with the panel's, and as
+ * tall as its sections (up to the music bar). Pure, so a check can ask it.
  */
 export function deskFitRect(input: {
   current: WindowRect;
   fresh: boolean;
-  panel: { left: number; top: number } | null;
+  panel: { left: number; top: number; right?: number; viewportW?: number } | null;
   contentHeight: number;
   top: number;
   floor: number;
 }): WindowRect {
   const { current, fresh, panel, contentHeight, top, floor } = input;
-  const x = fresh && panel !== null ? Math.max(0, panel.left - GAP - current.w) : current.x;
+  const onLeft = panel !== null && panel.right !== undefined && panel.viewportW !== undefined && (panel.left + panel.right) / 2 < panel.viewportW / 2;
+  const beside = panel === null ? 0 : onLeft && panel.right !== undefined && panel.viewportW !== undefined
+    ? Math.max(0, Math.min(Math.round(panel.right + GAP), panel.viewportW - current.w))
+    : Math.max(0, panel.left - GAP - current.w);
+  const x = fresh && panel !== null ? beside : current.x;
   const y = fresh && panel !== null ? Math.max(top + GAP, panel.top + GAP) : current.y;
   const room = Math.max(DESK_MIN.h, floor - GAP - y);
   return { x, y, w: current.w, h: Math.round(Math.min(room, Math.max(DESK_MIN.h, contentHeight))) };
@@ -150,6 +156,8 @@ function useDeskFit(open: boolean) {
         const fresh = sameRect(live.rect, corner);
         const last = readFit();
         if (!fresh && (last === null || !sameRect(live.rect, last))) return;
+        // A panel being carried has not landed: the desk waits for it.
+        if (document.querySelector('[data-side-panel][data-lifted]') !== null) return;
         const aside = document.querySelector<HTMLElement>('[data-dock-window="desk"]');
         const body = aside?.querySelector<HTMLElement>('[data-desk]');
         const scroller = body?.parentElement;
@@ -158,7 +166,7 @@ function useDeskFit(open: boolean) {
         const chrome = aside.offsetHeight - scroller.clientHeight;
         const padding = Number.parseFloat(window.getComputedStyle(scroller).paddingTop) + Number.parseFloat(window.getComputedStyle(scroller).paddingBottom);
         const panelBox = document.querySelector<HTMLElement>('[data-side-panel]')?.getBoundingClientRect();
-        const panel = panelBox !== undefined && panelBox.width > 0 ? { left: panelBox.left, top: panelBox.top } : null;
+        const panel = panelBox !== undefined && panelBox.width > 0 ? { left: panelBox.left, top: panelBox.top, right: panelBox.right, viewportW: window.innerWidth } : null;
         const reach = Number.parseFloat(document.documentElement.style.getPropertyValue('--music-top'));
         const floor = window.innerHeight - (Number.isFinite(reach) ? reach : 0);
         const rect = deskFitRect({ current: live.rect, fresh, panel, contentHeight: chrome + padding + body.offsetHeight, top, floor });
@@ -177,12 +185,15 @@ function useDeskFit(open: boolean) {
     };
     fit();
     const stopLayout = subscribeToWindowLayout(fit);
+    // Again when the panel lands somewhere else.
+    const stopPlace = subscribeToPlace(fit);
     const body = document.querySelector<HTMLElement>('[data-dock-window="desk"] [data-desk]');
     const observer = typeof ResizeObserver === 'undefined' || body === null ? null : new ResizeObserver(fit);
     if (observer !== null && body !== null) observer.observe(body);
     return () => {
       window.cancelAnimationFrame(frame);
       stopLayout();
+      stopPlace();
       observer?.disconnect();
     };
   }, [open]);

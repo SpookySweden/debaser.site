@@ -151,6 +151,22 @@ export function showsThrough(i: number, c: number, bright: number, ext: number, 
 }
 
 /**
+ * T7 SPEED (round eight's frame): a mask for a whole block of sky at once. A light `c` with `(c & mask) === 0` has every colour
+ * channel under 2^k, so its light is under (2^k - 1)/255, and with that much it cannot get past `showsThrough` at any dither
+ * (the test's easiest case is need = bright * 0.6, and it fails when l * BIG <= need): the block's OR of its cells tested
+ * against the mask stands for the cell-by-cell test, with the same answer. -1: no such k (only a block of nothing skips).
+ */
+export function hiddenMask(bright: number, ext: number): number {
+  if (!(bright >= 0)) return -1;
+  const lim = (bright * 0.6 * 0.999) / (ext * VIS * BIG) * 255;
+  let k = 0;
+  while (k < 8 && (2 << k) - 1 <= lim) k += 1;
+  if (k === 0) return -1;
+  const m = 0xff & ~((1 << k) - 1);
+  return m | (m << 8) | (m << 16);
+}
+
+/**
  * THE AURORA (Luke: "Dithered curtains (Recommended)"): curtains of light round each pole, in a ring AURORA_LAT from it,
  * at AURORA_H radii up, seen at night from under or near them; folded and moving slowly. Its strength at the point a
  * ray from the camera meets that shell (planet frame, `y` the pole), 0 to 1.

@@ -131,7 +131,7 @@ export default function SiteWindow({ title, active, tip, fill = false, wide = fa
             the window's bottom edge. ./StartMenu.tsx is kept in the repo, not drawn (the strip itself, Taskbar.tsx, was deleted 2026-11-30). */}
 
         {/* Page and side panel */}
-        <div className="flex min-h-0 flex-1">
+        <div data-site-window="row" className="flex min-h-0 flex-1">
           <div
             data-scroll-pane="page"
             className={`min-w-0 flex-1 overflow-y-auto bg-paper text-ink select-text ${fill ? '' : 'p-4 sm:p-6'}`}
