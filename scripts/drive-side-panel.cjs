@@ -680,31 +680,38 @@ async function partExtras(browser) {
     const reserve = () => page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
       const px = (name) => Number.parseFloat(style.getPropertyValue(name)) || 0;
-      return { bottom: px('--bottom-bar'), music: px('--music-top'), top: px('--top-bar'), h: window.innerHeight };
+      // The strips along the foot: the player bar(s), and the dock (`--start-bar`) over them; the panel stops above the biggest.
+      const reach = Math.max(px('--bottom-bar'), px('--music-top'), px('--start-bar'), px('--stream-box'));
+      return { bottom: px('--bottom-bar'), music: px('--music-top'), dock: px('--start-bar'), reach, top: px('--top-bar'), h: window.innerHeight };
     });
     const dragDown = async () => {
       const grip = await rectOf(page, `${ASIDE} ${GRIP}`);
       const dots = await page.evaluate(() => { const d = document.querySelector('[data-side-grip] .side-grip-dots').getBoundingClientRect(); return { x: d.left + d.width / 2, y: d.top + d.height / 2 }; });
       assert.ok(grip);
-      await carry(page, { x: dots.x - 200, y: 1340 }, { from: dots });
+      await carry(page, { x: dots.x, y: dots.y + 1100 }, { from: dots });
+      notes.push(`bars drag: from ${Math.round(dots.x)},${Math.round(dots.y)} down 1100; kept ${JSON.stringify(await keptPlace(page))}; box ${JSON.stringify(await rectOf(page, ASIDE))}`);
     };
     await dragDown();
     let bars = await reserve();
     let box = await rectOf(page, ASIDE);
-    check(`one bar (the shelf's, ${bars.bottom}px, music ${bars.music}px): the panel is set down above it`, () => assert.ok(box.b <= bars.h - Math.max(bars.bottom, bars.music) + 1, JSON.stringify([box, bars])));
+    check(`one bar (the shelf's, ${bars.bottom}px, music ${bars.music}px, dock ${bars.dock}px): the panel went to the foot and stopped above the biggest of them`, () => {
+      const floor = bars.h - bars.reach;
+      assert.ok(box.b <= floor + 1 && box.b >= floor - 40, JSON.stringify([box, bars, floor]));
+    });
     // Two bars (or a taller one): the page's reserve grows and the panel is pulled up clear of it.
-    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '260px'); window.dispatchEvent(new Event('resize')); });
+    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '260px'); });
     await sleep(600);
     bars = await reserve();
     box = await rectOf(page, ASIDE);
-    check('two bars (a taller reserve, 260px): the panel is pulled up clear of it', () => assert.ok(box.b <= bars.h - 260 + 1, JSON.stringify([box, bars])));
+    check('two bars (a taller reserve, 260px): the panel is pulled up clear of it', () => assert.ok(box.b <= bars.h - Math.max(260, bars.reach) + 1, JSON.stringify([box, bars])));
     // No bar.
-    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '0px'); document.documentElement.style.setProperty('--music-top', '0px'); window.dispatchEvent(new Event('resize')); });
+    await page.evaluate(() => { document.documentElement.style.setProperty('--bottom-bar', '0px'); document.documentElement.style.setProperty('--music-top', '0px'); });
     await sleep(600);
     await dragDown();
     bars = await reserve();
     box = await rectOf(page, ASIDE);
-    check('no bar: the panel may go to the foot of the screen', () => assert.ok(box.b <= bars.h + 1 && box.b > bars.h - 120, JSON.stringify([box, bars])));
+    const await_marks = await marks(page);
+    check(`no player bar (the dock, ${bars.dock}px, stays): the panel goes down to the dock and no further`, () => assert.ok(box.b <= bars.h - bars.reach + 1 && box.b >= bars.h - bars.reach - 40, JSON.stringify([box, bars, await_marks])));
     await page.ctx.close();
   }
 
@@ -712,7 +719,7 @@ async function partExtras(browser) {
   {
     const page = await open(browser);
     const width = (await rectOf(page, ASIDE)).w;
-    const comms = await page.$(`${ASIDE} [aria-expanded]`);
+    const comms = await page.$(`${ASIDE} button[aria-expanded]:has-text("COMMS")`);
     if (comms === null) {
       notes.push('COMMS: no expandable COMMS key in the panel (not signed in here?), so its open state was not checked');
     } else {
@@ -726,18 +733,19 @@ async function partExtras(browser) {
       } else {
         notes.push('COMMS: the panel holds no text field in this build (typing happens in the COMMS window), so the state that is kept is the open list');
       }
-      const openBefore = await page.evaluate((sel) => document.querySelector(sel + ' [aria-expanded]').getAttribute('aria-expanded'), ASIDE);
+      const openOf = (sel) => [...document.querySelectorAll(sel + ' button[aria-expanded]')].find((b) => b.textContent.includes('COMMS'))?.getAttribute('aria-expanded');
+      const openBefore = await page.evaluate((fn) => eval('(' + fn + ')')('[data-side-panel]'), openOf.toString());
       await page.evaluate(() => { window.__panelNode = document.querySelector('[data-side-panel]'); });
       for (const name of ['attached-right', 'floating', 'attached-left']) {
         await goTo(page, name, width);
         const state = await page.evaluate((sel) => ({
-          open: document.querySelector(sel + ' [aria-expanded]')?.getAttribute('aria-expanded'),
+          open: [...document.querySelectorAll(sel + ' button[aria-expanded]')].find((b) => b.textContent.includes('COMMS'))?.getAttribute('aria-expanded'),
           same: window.__panelNode === document.querySelector('[data-side-panel]'),
           text: document.querySelector(sel + ' textarea, ' + sel + ' input[type="text"], ' + sel + ' input:not([type])')?.value ?? null,
         }), ASIDE);
         check(`COMMS kept moving to ${name}: still open, same panel${typed === null ? '' : ', typed text still there'}`, () => {
-          assert.equal(state.open, openBefore);
-          assert.equal(state.same, true);
+          assert.equal(state.open, openBefore, JSON.stringify({ state, openBefore }));
+          assert.equal(state.same, true, JSON.stringify(state));
           if (typed !== null) assert.equal(state.text, typed);
         });
       }
