@@ -430,8 +430,10 @@ S.AUTO.on = false;
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
   // Pinned: the six moments as drawn now (UV3a re-pinned horizon: a feeding hole's light; a change in the look turns these red on purpose: look at the pictures, then pin anew).
+  // UV3b re-pinned horizon (grand-arms-2, 2026-12-18): the bubbles a blazing hole blows in the web now show at 0.7. With drawBubbles off the
+  // picture is the old c5d7b87b exactly; on, only goo (14769 -> 12004 cells) and light (1155 -> 1715) change; holes, matter and burning do not.
   // Push 3: OPEN and PBH are drawn small (the new cycle spreading out of the zoom), and the goo's tones are softer.
-  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'c5d7b87b', pointb: 'f7ebe199' };
+  const PINNED = { open: '97f53ff8', pbh: '4815c4fa', dark: '9702172', friction: '74e41dcc', horizon: 'b76e13a9', pointb: 'f7ebe199' };
   for (const id of Object.keys(PINNED)) assert.equal(fnv(shots[id].pixels), PINNED[id], `${id}: the picture is the one pinned`);
 
   // The frame: step and picture at 1366 x 768 on the 3-pixel grid, HIGH, in processor time. The budget (median 4 ms ALONE
