@@ -326,7 +326,9 @@ fixed drive letter for `C:\DRIVES\G`, and the database came back from `backup.cj
   while SERVER watching itself still worked. Fixed by `C:\DEBASER-SETUP\RUN-ME-engine-firewall.cmd` (rules "DEBASER engine
   real path (home network) TCP/UDP" for `C:\DRIVES\G\...\debaser-engine.exe`, local subnet only), run by Luke; he
   confirmed it connects. `allow-engine-firewall.ps1` now uses the real path too.
-- RAM: 16 GB since 2026-11-22 22:08 (Windows reports 15.8).
+- RAM: 16 GB since 2026-11-22 22:08 (Windows reports 15.8). Since 2026-12-04: 32 GB, and SERVER runs Windows 11 Pro
+  (docs/STATE.md, "Where things run", is the current picture; the Windows 10 Home and 16 GB lines in this SPEC are as
+  they were at setup).
 
 ## The way back (rollback)
 - Nothing on the cloud is deleted or changed: the Supabase project and the Vercel project stay exactly as they are for
