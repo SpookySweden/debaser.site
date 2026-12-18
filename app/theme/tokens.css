@@ -304,6 +304,10 @@
   /* The AQUARIUM background: under the page itself, over nothing but the canvas. */
   --z-index-backdrop: -1;
   --z-index-menu: 70;
+  /* The side panel out of its spot (PANEL-1): stuck to the window's edge, just over it; floating or carried, under every window
+     (the docked windows start at 90), the cues drawn while it is carried between the two. */
+  --z-index-panel-stuck: 2;
+  --z-index-panel-float: 88;
   --z-index-dock: 90;
   --z-index-banner: 95;
   /* The side panel's SETTINGS list, open: over a docked window that overlaps the panel (ARCADE), as a menu should be

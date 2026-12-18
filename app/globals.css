@@ -1162,6 +1162,107 @@ html[data-site-hidden='on'] [data-site-window='desk'] {
   pointer-events: none;
 }
 
+/* THE SIDE PANEL OUT OF ITS SPOT (PANEL-1, DesktopSidebar.tsx, app/lib/ui/side-panel-place.ts; Luke, 2026-12-17). It is one element, never
+   two: where it stands is laid out here from two marks on `<html>`, written before the first paint like FILL WINDOW's (`data-panel-place`:
+   attached-left, attached-right or floating; `data-panel-collapsed` when its tab or window is folded). At its spot, neither is there and
+   nothing here applies. ATTACHED hangs off the window's own edge, with the window's top and height and one outline with it, so the page
+   keeps the whole row; it is drawn only where the screen is wide enough for the panel beside a window of the usual size (1280px and 288px
+   each side): the panel measures the real window after that and folds itself to its spot where there is no room. FLOATING is a window of
+   its own, kept on the screen whatever size it was kept in. */
+:root {
+  --side-panel-w: 15rem;
+}
+
+@media (width >= theme(--breakpoint-lg)) {
+  :root {
+    --side-panel-w: 18rem;
+  }
+}
+
+@media (width >= 1856px) {
+  html[data-panel-place^='attached']:not([data-site-fill='on']) [data-site-window='frame'] {
+    position: relative;
+  }
+
+  html[data-panel-place^='attached']:not([data-site-fill='on']) [data-side-panel] {
+    position: absolute;
+    top: calc(var(--border-width-line) * -1);
+    bottom: calc(var(--border-width-line) * -1);
+    height: auto;
+    z-index: var(--z-index-panel-stuck);
+  }
+
+  html[data-panel-place='attached-right']:not([data-site-fill='on']) [data-side-panel] {
+    left: 100%;
+  }
+
+  html[data-panel-place='attached-left']:not([data-site-fill='on']) [data-side-panel] {
+    right: 100%;
+  }
+
+  html[data-panel-place^='attached'][data-panel-collapsed]:not([data-site-fill='on']) [data-side-panel] {
+    width: calc(var(--spacing) * 7);
+    overflow: hidden;
+  }
+}
+
+@media (width >= theme(--breakpoint-md)) {
+  html[data-panel-place='floating'] [data-side-panel] {
+    position: fixed;
+    z-index: var(--z-index-panel-float);
+    width: min(var(--sp-w, var(--side-panel-w)), 100vw);
+    height: min(var(--sp-h, 30rem), calc(100dvh - var(--top-bar, 0px) - var(--bottom-bar, 0px)));
+    left: max(0px, min(var(--sp-x, 0px), calc(100vw - var(--sp-w, var(--side-panel-w)))));
+    top: max(var(--top-bar, 0px), var(--sp-y, 0px));
+  }
+
+  html[data-panel-place='floating'][data-panel-collapsed] [data-side-panel] {
+    height: auto;
+  }
+
+  html[data-panel-place='floating'][data-panel-collapsed] [data-side-panel] > :not([data-side-grip]) {
+    display: none;
+  }
+
+  /* HIDE WINDOW puts the site window away; a floating panel is a window of its own and stays (an attached one hangs off the window and goes with it). */
+  html[data-site-hidden='on'][data-panel-place='floating'] [data-site-window='frame'] {
+    display: flex;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html[data-site-hidden='on'][data-panel-place='floating'] [data-side-panel] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+
+/* Its title line is the handle: dotted between the keys (a repeating dither, no drawing), a hand while it is carried. */
+.side-grip-dots {
+  background-image: repeating-conic-gradient(var(--color-ink) 0 25%, transparent 0 50%);
+  background-size: calc(var(--border-width-line) * 2) calc(var(--border-width-line) * 2);
+}
+
+[data-side-panel][data-lifted] .side-grip {
+  cursor: grabbing;
+}
+
+/* Leaving its spot open, the page takes the panel's width at once and slides into it in a few steps. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-panel-slide] [data-scroll-pane='page'] {
+    animation: side-panel-slide 160ms steps(4) both;
+  }
+}
+
+@keyframes side-panel-slide {
+  from {
+    margin-right: var(--side-panel-w);
+  }
+  to {
+    margin-right: 0;
+  }
+}
+
 /* The key's own mark follows the same one (FullWindowKey.tsx): the big frame when normal, the two frames when filled. */
 html:not([data-site-fill='on']) .fill-key-on,
 html[data-site-fill='on'] .fill-key-off {

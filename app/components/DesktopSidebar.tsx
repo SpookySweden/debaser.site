@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from './AuthProvider';
 import { useForum } from './ForumProvider';
@@ -35,6 +35,25 @@ import { downloadsAddressSpentByClose, downloadsWindowServerState, downloadsWind
 import { useDownloadBadge } from '../lib/downloads/use-download-badge';
 import { TITLE_BAR_BUTTON, TITLE_BAR_INACTIVE } from '../lib/ui/controls';
 import { pagePanelOpen, setPagePanelOpen, subscribeToPagePanel } from '../lib/ui/side-panel-page';
+import {
+  marksFor,
+  menuMove,
+  openHomeForNow,
+  panelWidth,
+  placeServerSnapshot,
+  placeSnapshot,
+  pulledIn,
+  roomFor,
+  setKept,
+  setRoom,
+  subscribeToPlace,
+  whenClosed,
+  type Kept,
+  type Where,
+} from '../lib/ui/side-panel-place';
+import { floatLimits, frameBox, useSidePanelDrag } from '../lib/ui/use-side-panel-drag';
+import SidePanelCues from './SidePanelCues';
+import SidePanelGrip from './SidePanelGrip';
 import { ICON_BROWSER, ICON_LEAGUE, ICON_LIVE, ICON_READ, ICON_REMOTE } from '../lib/ui/icons';
 import { remoteInMainRoom } from '../lib/watch/main-room-play';
 import { useModeration } from './ModerationProvider';
@@ -289,13 +308,109 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
   const remembered = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const openHere = useSyncExternalStore(subscribeToPagePanel, pagePanelOpen, () => false);
   const mediaOpen = useSyncExternalStore(subscribeToMediaPanel, mediaPanelOpen, () => false);
-  const isOpen = foldedOnThisPage ? openHere : mediaFold ? mediaOpen : remembered;
+  // Where the panel is (PANEL-1, `../lib/ui/side-panel-place.ts`). The pages that fold it by themselves fold only a panel that is at
+  // HOME: one that is out stays as the reader put it.
+  const place = useSyncExternalStore(subscribeToPlace, placeSnapshot, placeServerSnapshot);
+  const { settled, kept } = place;
+  const out = settled.where !== 'home';
+  const homeAnswer = foldedOnThisPage ? openHere : mediaFold ? mediaOpen : remembered;
+  const isOpen = out ? !settled.collapsed : homeAnswer && !settled.homeFolded;
   const setOpen = foldedOnThisPage ? setPagePanelOpen : mediaFold ? setMediaPanelOpen : setSidebarOpen;
   // Coming back to the page finds it folded again.
   useEffect(() => {
     if (!foldedOnThisPage) return;
     return () => setPagePanelOpen(false);
   }, [foldedOnThisPage]);
+  /** The key on the HOME strip. Where an ATTACHED panel has no room it opens the panel there for now, whatever is kept. */
+  const openHome = useCallback(() => {
+    setOpen(true);
+    if (settled.homeFolded) openHomeForNow();
+  }, [setOpen, settled.homeFolded]);
+  const aside = useRef<HTMLElement | null>(null);
+  /** What a move does to what is kept; HOME's own answer is the old key, on this page's store too. */
+  const land = useCallback(
+    (result: { kept: Kept; homeOpen: boolean | null }) => {
+      setKept(result.kept);
+      if (result.homeOpen === null) return;
+      setSidebarOpen(result.homeOpen);
+      setOpen(result.homeOpen);
+    },
+    [setOpen],
+  );
+  const { lifting, handlers } = useSidePanelDrag({ settled, kept, apply: land });
+  const moveTo = useCallback(
+    (where: Where) => {
+      const from = aside.current?.getBoundingClientRect();
+      const { top, floor } = floatLimits();
+      const box = from === undefined ? { x: 0, y: top, w: panelWidth(window.innerWidth), h: 400 } : { x: from.left, y: from.top, w: from.width, h: from.height };
+      land(menuMove(kept, where, box, { w: window.innerWidth, h: window.innerHeight }, top, floor));
+    },
+    [kept, land],
+  );
+  const foldHere = useCallback(() => {
+    if (out) setKept({ ...kept, collapsed: !kept.collapsed });
+    else setOpen(false);
+  }, [out, kept, setOpen]);
+  const closeHere = useCallback(() => land(whenClosed(kept)), [kept, land]);
+
+  // The marks on <html> the stylesheet places the panel by (the boot script writes the same before the first paint). A floating
+  // box is pulled onto the screen as the other windows are, whatever size the browser has become.
+  const [screenTick, setScreenTick] = useState(0);
+  useEffect(() => {
+    const onResize = () => setScreenTick((tick) => tick + 1);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useLayoutEffect(() => {
+    if (place === placeServerSnapshot()) return;
+    const root = document.documentElement;
+    const marks = marksFor(settled, kept);
+    if (marks.place === null) {
+      root.removeAttribute('data-panel-place');
+      root.removeAttribute('data-panel-collapsed');
+      for (const name of ['--sp-x', '--sp-y', '--sp-w', '--sp-h']) root.style.removeProperty(name);
+      return;
+    }
+    root.setAttribute('data-panel-place', marks.place);
+    if (marks.collapsed) root.setAttribute('data-panel-collapsed', '');
+    else root.removeAttribute('data-panel-collapsed');
+    if (marks.box === null) {
+      for (const name of ['--sp-x', '--sp-y', '--sp-w', '--sp-h']) root.style.removeProperty(name);
+      return;
+    }
+    const { top, floor } = floatLimits();
+    const drawn = pulledIn(marks.box, { w: window.innerWidth, h: window.innerHeight }, top, floor);
+    root.style.setProperty('--sp-x', `${drawn.x}px`);
+    root.style.setProperty('--sp-y', `${drawn.y}px`);
+    root.style.setProperty('--sp-w', `${drawn.w}px`);
+    root.style.setProperty('--sp-h', `${drawn.h}px`);
+  }, [place, settled, kept, screenTick]);
+
+  // Whether there is room for the panel beside the window, on each side: measured on the window, as the screen and the window change.
+  useEffect(() => {
+    const measure = () => setRoom(roomFor(frameBox(), { w: window.innerWidth, h: window.innerHeight }, panelWidth(window.innerWidth)));
+    measure();
+    window.addEventListener('resize', measure);
+    const frame = document.querySelector('[data-site-window="frame"]');
+    const watcher = frame === null || typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (frame !== null) watcher?.observe(frame);
+    return () => {
+      window.removeEventListener('resize', measure);
+      watcher?.disconnect();
+    };
+  }, []);
+
+  // Leaving its spot open, the page takes the panel's width at once, with one short slide (the stylesheet drops it under reduced motion).
+  const wasHomeOpen = useRef(false);
+  useEffect(() => {
+    const homeOpenNow = !out && isOpen;
+    const root = document.documentElement;
+    if (wasHomeOpen.current && out) {
+      root.setAttribute('data-panel-slide', '');
+      window.setTimeout(() => root.removeAttribute('data-panel-slide'), 220);
+    }
+    wasHomeOpen.current = homeOpenNow;
+  }, [out, isOpen]);
   const musicState = useSyncExternalStore(subscribeToMusicWindow, musicWindowState, musicWindowState);
   const musicOpen = musicState.open;
   const arcadeState = useSyncExternalStore(subscribeToArcadeWindow, arcadeWindowState, arcadeWindowState);
@@ -386,12 +501,14 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
   const pressDesk = useCallback(() => pressShelf(deskWindowState().open, () => false, toggleDesk), [pressShelf]);
 
 
-  if (!isOpen && foldedOnThisPage) {
+  const tab = settled.where.startsWith('attached') && settled.collapsed;
+
+  if (!isOpen && !out && foldedOnThisPage) {
     // The one key that brings it back, as big as the rail itself.
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openHome}
         title="Open the side panel (\\)"
         {...explain('Opens the side panel again: your profile, the shelf, comms and the directory.', 'Folded away on this page to give the page more room. The backslash key (\\) does the same.')}
         className="hidden w-7 shrink-0 cursor-pointer items-center justify-center border-l-line border-ink bg-sun-pale text-title font-bold text-ink [writing-mode:vertical-rl] hover:bg-ink hover:text-paper md:flex"
@@ -401,10 +518,10 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
     );
   }
 
-  if (!isOpen) {
+  if (!isOpen && !out) {
     return (
       <div className="hidden w-7 shrink-0 flex-col items-center gap-2 border-l-line border-ink bg-sun-pale py-2 md:flex">
-        <button type="button" onClick={() => setOpen(true)} title="Open the side panel" className={TITLE_BAR_BUTTON} {...explain('Opens the side panel again: your profile, the shelf, comms and the directory.', 'You folded it away for more room. It stays the way you leave it on every page.')}>
+        <button type="button" onClick={openHome} title="Open the side panel" className={TITLE_BAR_BUTTON} {...explain('Opens the side panel again: your profile, the shelf, comms and the directory.', 'You folded it away for more room. It stays the way you leave it on every page.')}>
           {'<'}
         </button>
         <span className="text-label font-bold text-ink [writing-mode:vertical-rl]">SIDE PANEL</span>
@@ -417,21 +534,41 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
     // third of a 700px one. Both the rail and the panel open from `md`, not `lg` - below `md` the
     // phone rule holds (the picture in the title bar is the only door), and from `md` the archive and
     // the arcade would otherwise be unreachable, since `SiteNav`'s keys do not carry them.
-    <aside className="hidden w-60 shrink-0 flex-col border-l-line border-ink bg-sun-pale md:flex lg:w-72" data-side-panel>
-      {/* No `SIDE PANEL` title (SPEC-efficiency.md): the panel is plainly the panel. The fold key keeps
-          the top right corner on its own, where the title line used to end. */}
-      <div className="flex justify-end px-2 pt-1">
+    <>
+      {/* While it is carried from its spot, a blank of its width keeps the page where it is until it lands. */}
+      {lifting !== null && lifting.fromHome ? <div aria-hidden="true" data-side-panel-spot className="hidden w-60 shrink-0 md:block lg:w-72" /> : null}
+      {lifting === null ? null : <SidePanelCues lifting={lifting} />}
+    <aside
+      ref={aside}
+      className={`${out || lifting !== null ? 'frame' : 'border-l-line border-ink'} hidden shrink-0 flex-col bg-sun-pale md:flex ${tab ? 'w-7' : 'w-60 lg:w-72'}`}
+      data-side-panel
+      data-side-panel-in={settled.where}
+    >
+      {tab ? (
+        // ATTACHED and folded: a slim tab stuck to the window's edge; pressing it opens the panel again.
         <button
           type="button"
-          onClick={() => setOpen(false)}
-          title="Collapse the side panel"
-          className={TITLE_BAR_BUTTON}
-          {...explain('Folds the side panel away to a thin strip at the edge.', 'Gives the page the whole width. The < key on the strip brings the panel back, and it stays the way you leave it on every page.')}
+          onClick={foldHere}
+          title="Open the side panel"
+          aria-label="Open the side panel"
+          className="flex-1 cursor-pointer text-title font-bold text-ink [writing-mode:vertical-rl] hover:bg-ink hover:text-paper"
+          {...explain('Opens the side panel again: your profile, the shelf, comms and the directory.', 'It stays stuck to this edge of the window. The x on its title line puts it back in its spot.')}
         >
-          {'>'}
+          [ SIDE PANEL ]
         </button>
-      </div>
+      ) : (
+        <SidePanelGrip
+          where={settled.where}
+          folded={settled.where === 'floating' && settled.collapsed}
+          room={place.room}
+          handlers={handlers}
+          onMove={moveTo}
+          onFold={foldHere}
+          onClose={closeHere}
+        />
+      )}
 
+      {tab || (settled.where === 'floating' && settled.collapsed) ? null : (
       <div className="flex-1 space-y-2 overflow-y-auto p-2">
         <SidebarProfile />
 
@@ -494,6 +631,8 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
 
         <UserDirectory compact />
       </div>
+      )}
     </aside>
+    </>
   );
 }
