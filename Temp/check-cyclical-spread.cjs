@@ -17,6 +17,7 @@
  *      by the spread's own sub-cell move (under 30% of its cells a step, 45% at worst; the double floor was 65% and 83%).
  *  10. THE GOO KEEPING ITS GRAIN (GRAIN, off as shipped): on, the threads are laid on today's grid at any spread and,
  *      drawn k apart, scattered in their cells, not a lattice.
+ *  11. CARRIED, NOT LAID AFRESH (GL6c): on to k 3 past where the threads' grid is an eighth off, no step moves most of them (the next goes in over the old).
  *   (The older zoom, aim and dive checks run with the spread off: these are theirs with it on.)
  * Run: node Temp/check-cyclical-spread.cjs  (compiles itself)
  */
@@ -333,6 +334,31 @@ for (const zoom of [1.5, 6]) {
     const most = Math.max(...shares);
     assert.ok(prev.size > 1000 && mean < 0.3 && most < 0.45, `the far light holds still as the spread steps: ${(mean * 100).toFixed(1)}% of its cells a step, ${(most * 100).toFixed(1)}% at worst (${prev.size} cells)`);
     console.log(`9. the far light, 40 steps of the spread with the camera still: ${(mean * 100).toFixed(1)}% of its ${prev.size} cells a step, ${(most * 100).toFixed(1)}% at worst`);
+    // 11. GL6c: on past where the threads' grid is an eighth off the screen's (k from 2.73 to 3, a 512th a step): carried to
+    // the new grid, not laid afresh, so the step that moves them is like the others (a fresh lay re-dealt the web: most of it at once).
+    const across = [];
+    let first = v0.k + 40 / 512;
+    for (let n = 1; first + n / 512 <= 3; n += 1) {
+      const next = drawn(first + n / 512);
+      let moved = 0;
+      for (const i of prev) if (!next.has(i)) moved += 1;
+      for (const i of next) if (!prev.has(i)) moved += 1;
+      across.push(moved / Math.max(1, prev.size));
+      prev = next;
+    }
+    const worst = Math.max(...across);
+    assert.ok(across.length > 100 && worst < 0.5, `past an eighth the threads go in over the old, never laid afresh at once: ${(worst * 100).toFixed(1)}% of the cells at the worst of ${across.length} steps`);
+    // (and, the review's gap: the clock moving on within the one moment the field is made for (a 400th of the cycle), the next set is
+    // laid on the new grid and goes in, never the old drawn stretched past an eighth until the moment turns.)
+    const view3 = { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, 3), seen: 1, tick: v0.tick };
+    const [gridAt3] = D.threadGrid(view3);
+    const [, , , cycle0, rails0, ...after] = cap.rest;
+    // (past a turn of the threads (a 500th) from the frame drawn, and short of the moment's end)
+    const [lo, hi] = [rails0.f + 1 / 500 + 1e-6, (Math.floor(rails0.f * 400) + 1) / 400];
+    assert.ok(hi - lo > 2e-4, `the moment has room past a turn (${rails0.f})`);
+    for (let n = 0; n < 30; n += 1) real(Uint32Array.from(cap.before), w, h, view3, cycle0, { ...rails0, f: lo + ((hi - lo) * n) / 31 }, ...after);
+    assert.ok(D.DREW.grid === D.DREW.keeps && Math.abs(D.DREW.keeps / gridAt3 - 1) < 0.125, `within one moment the threads go in on the grid kept, an eighth of the screen's at most (${D.DREW.grid} shown, ${D.DREW.keeps} kept, the screen's ${gridAt3})`);
+    console.log(`11. on to k 3 (${across.length} steps, the threads' grid an eighth off on the way): ${(worst * 100).toFixed(1)}% at worst; shown on grid ${D.DREW.grid} for ${gridAt3}`);
   } finally {
     D.drawUnseen = real;
     D.HOW.sparks = sparks;

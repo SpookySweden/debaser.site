@@ -4,7 +4,7 @@ import { reaches, resetLook, setLook, type Look } from '../starfieldplus/edits';
 import { bodiesOf } from '../starfieldplus/layers';
 import { FATED_COMETS } from './fated-live';
 import { addFree, centreOf, G, GONE, HOLE, massOf, PLANET, SUN, sunRadiusOf, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
-import { bodyUnder, simTime, type StarState } from '../starfieldplus/sim';
+import { attendTo, bodyUnder, galaxyCameraOf, simTime, type StarState } from '../starfieldplus/sim';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
@@ -289,6 +289,9 @@ function take(live: EditLive, galaxy: StarState): void {
     if (f !== undefined && planet !== undefined) linkMoon(sb, f, { planet, system: bodies, k });
   }
   live.taken = true;
+  // G1: the camera held on the system in its ruler (taken, the system is GONE and the visit ends; the hold goes on in the
+  // system's own numbers, as the visit was).
+  attendTo(galaxy, k);
   // BODY EDITOR F1: the camera held on the planet the visit was on (it was drawn up close), else on the sun.
   const visit = galaxy.visit;
   const on = visit !== null && visit.system === k && visit.planet >= 0 && live.bound.has(`s${k}p${visit.planet}`) ? `s${k}p${visit.planet}` : `s${k}`;
@@ -314,7 +317,11 @@ export function heldBody(live: EditLive, galaxy: StarState): Free | null {
  */
 export function holdCamera(live: EditLive, galaxy: StarState): void {
   const hold = live.hold;
-  if (hold === null || hold === undefined || !live.taken || live.k < 0) return;
+  if (hold === null || hold === undefined || !live.taken || live.k < 0) {
+    // (No hold: the system's ruler let go, if it was this one's.)
+    if (live.k >= 0 && galaxy.ruler.attend === live.k) attendTo(galaxy, -1);
+    return;
+  }
   let on = heldBody(live, galaxy);
   if (on === null && hold.id !== `s${live.k}`) {
     const sun = live.bound.get(`s${live.k}`);
@@ -341,6 +348,8 @@ export function followLive(live: EditLive, galaxy: StarState): void {
   const f = live.bound.get(live.id);
   const system = galaxy.systems[live.k];
   if (!alive(galaxy.sb, f) || system === undefined) return;
+  // G1: stood off at today's sizes in the system's own ruler.
+  attendTo(galaxy, live.k);
   const cam = galaxy.camera;
   const extent = /p\d+/.test(live.id) ? f.r * 3.5 + 0.3 : system.reach * 1.1 + f.r * 2;
   const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
@@ -368,12 +377,14 @@ const GLIDE_BACK = 2.2;
 export function letCameraGo(live: EditLive, galaxy: StarState): void {
   if (live.hold === null || live.hold === undefined) return;
   live.hold = null;
+  if (galaxy.ruler.attend === live.k) attendTo(galaxy, -1);
   glideBack(galaxy);
 }
 
 /** The camera glides from where it is back to the sky's own flight. */
 export function glideBack(galaxy: StarState): void {
-  const cam = galaxy.camera;
+  // G1: the flight back is in the galaxy's numbers (as STARFIELDPLUS's own leaveVisit, after its ruler is the galaxy's).
+  const cam = galaxyCameraOf(galaxy);
   galaxy.backFrom = { x: cam.x, y: cam.y, z: cam.z, yaw: cam.yaw, pitch: cam.pitch };
   galaxy.back = GLIDE_BACK;
 }
@@ -523,6 +534,7 @@ export function resetLive(live: EditLive, galaxy: StarState): void {
   for (const f of live.bound.values()) f.alive = false;
   live.bound.clear();
   live.hold = null;
+  if (galaxy.ruler.attend === live.k) attendTo(galaxy, -1);
   if (live.taken) sb.how[live.k] = WHOLE;
   live.taken = false;
   resetLook(galaxy.systems, live.k);

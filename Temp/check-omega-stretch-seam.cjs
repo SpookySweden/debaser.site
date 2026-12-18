@@ -3,15 +3,18 @@
 // check-starfieldplus-*, hold that dot for dot); here the STARS ratio is turned up to 3 in the check alone (a whole system
 // drawn a third the size in the same galaxy: every orbit a third as far from its sun), so a centre that skips `seen` shows:
 // it stays where it was. (Not SUN: past 2 sun radii SUN widens an orbit by SUN and divides it by SUN, so it stays put.)
+// G1 THE STAR GULF (2026-12-18, SCALE-STRETCH 17.2: "frame, not shrink") changed what STARS means on the screen: a system is
+// drawn at today's size and the rest of the galaxy STARS times as far, so claim 1 now holds the frame (x1.00), and its plant is
+// G0's shrink coming back; claim 2's plant is the camera's target shrunk by G0's law while the drawing is framed.
 //
 // Claims:
-//   1. SYSTEM: looking at a system whole, every planet drawn more than 2 cells from its sun is drawn about a third as far
-//      from it at STARS 3 as at STARS 1 (0.2 to 0.5 of it: the view is in perspective).
+//   1. SYSTEM (G1, frame not shrink): looking at a system whole, every planet drawn more than 2 cells from its sun is drawn
+//      as far from it at STARS 3 as at STARS 1 (x1.00, within 2%): the system at today's size.
 //   2. FOLLOWED: flown to a planet with STARS 3, the camera follows it where it is drawn: it sits on the visit's spot (`aim`),
 //      within 3 cells, as it does at STARS 1.
 //   3. UNTOUCHED: as shipped, RATIOS is all 1.
-// Plants (Temp/stretch-seam-plant.cjs): the planet drawn skipping `seen` (claim 1 fails); the camera's target skipping it
-// (claim 2 fails).
+// Plants (Temp/stretch-seam-plant.cjs): the frame dropped, G0's shrink in the drawing (claim 1 fails); the camera's target
+// shrunk by G0's law while the drawing is framed (claim 2 fails).
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -76,7 +79,7 @@ for (let p = 0; p < one.gaps.length; p += 1) {
   if (!(one.gaps[p] > 2) || Number.isNaN(three.gaps[p])) continue;
   counted += 1;
   const grew = three.gaps[p] / one.gaps[p];
-  ok(grew > 0.2 && grew < 0.5, `1. system ${k} planet ${p}: drawn ${one.gaps[p].toFixed(1)} cells from its sun at STARS 1, ${three.gaps[p].toFixed(1)} at STARS 3 (x${grew.toFixed(2)})`);
+  ok(Math.abs(grew - 1) < 0.02, `1. system ${k} planet ${p}: drawn ${one.gaps[p].toFixed(1)} cells from its sun at STARS 1, ${three.gaps[p].toFixed(1)} at STARS 3 (x${grew.toFixed(2)}, today's size)`);
 }
 ok(counted >= 2, `1. enough planets to judge (${counted})`);
 

@@ -2,7 +2,7 @@ import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { BACKDROPS, DEFAULT_BACKDROP, backdropState, savedBackdropState, setBackdrop, subscribeToSavedBackdrop, wearBackdrop, type BackdropId } from '../ui/backdrop-slot';
 import { createWindowSlot } from '../ui/window-slot';
-import { OMEGA_DEFAULT, OMEGA_OLD_DEFAULTS, OMEGA_OLD_SAVED_BASE } from './cyclical/looks';
+import { OMEGA_DEFAULT, OMEGA_OLD_DEFAULTS, OMEGA_OLD_SAVED_BASE, OMEGA_ONE_LOOK_BASE, OMEGA_ONE_LOOK_DEFAULTS } from './cyclical/looks';
 import { parseSaved, savedObject, SAVED_MAX, type SavedSetting } from './cyclical/saved-settings';
 import { parseLocks, parseSway, parseValues, sameValues, type BackdropDef, type Values } from './knobs';
 import { BACKDROP_DEFS, backdropDef } from './registry';
@@ -55,26 +55,40 @@ export const NO_EXTRAS: Extras = { locks: [], sway: {} };
  */
 // CYCLICAL OMEGA (ONE LOOK, Luke, 2026-12-12: one default, UNSEEN's): DETAIL now comes HIGH where it came AUTO. Somebody who had moved
 // anything keeps the DETAIL they had; somebody who had moved nothing starts on the one default.
-const MOVED_DEFAULTS: Readonly<Record<string, Values>> = { starfieldplus: STARFIELD_PLUS_OLD_DEFAULTS, cyclical: OMEGA_OLD_DEFAULTS };
-const DEFAULTS_STAMP = 2;
+// D5 (Luke, 2026-12-18): DETAIL comes AUTO again. A copy stamped `_d: 2` was written while it came HIGH, and keeps HIGH; OMEGA's
+// copies written since carry `_d: 3`. Each background has its own stamp (STARFIELDPLUS's stays 2), and what a copy holding knobs
+// was written against, by the stamp it carries (`other`: no stamp, or any but these).
+const DEFAULTS_STAMPS: Readonly<Record<string, number>> = { starfieldplus: 2, cyclical: 3 };
+const MOVED_DEFAULTS: Readonly<Record<string, { readonly other: Values; readonly [stamp: number]: Values }>> = {
+  starfieldplus: { other: STARFIELD_PLUS_OLD_DEFAULTS },
+  cyclical: { other: OMEGA_OLD_DEFAULTS, 2: OMEGA_ONE_LOOK_DEFAULTS },
+};
+/** What a stored copy holding knobs was written lean against, where it differs from the def's defaults now; none for one up to date. */
+function movedFor(id: string, held: Record<string, unknown>): Values | undefined {
+  const moved = MOVED_DEFAULTS[id];
+  if (moved === undefined || held._d === DEFAULTS_STAMPS[id]) return undefined;
+  return (typeof held._d === 'number' ? moved[held._d] : undefined) ?? moved.other;
+}
 
 /**
  * The backgrounds that keep a list of SAVED SETTINGS beside their knobs (`_saved`), each entry stored lean against this frozen set of
  * values and not against the def's defaults, so a default that moves later moves nothing the person saved.
  * ONE LOOK (2026-12-12): the frozen set is now the one default. A list written before it (no `_sb` stamp) was stored lean against
- * CLASSIC, and is read against that: every entry loads with exactly the values it had. A list written since carries `_sb: 2`.
+ * CLASSIC, and is read against that: every entry loads with exactly the values it had. A list written from then carried `_sb: 2`,
+ * read against the one default as it was until D5 (2026-12-18, DETAIL HIGH); one written since carries `_sb: 3`.
  */
 const SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_DEFAULT };
+const ONE_LOOK_SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_ONE_LOOK_BASE };
 const LEGACY_SAVED_BASES: Readonly<Record<string, Values>> = { cyclical: OMEGA_OLD_SAVED_BASE };
-const SAVED_BASE_STAMP = 2;
+const SAVED_BASE_STAMP = 3;
 
 /** A background's stored object read back: its values, and its locks and sways. */
 function parseScene(def: BackdropDef, raw: unknown): Scene {
   const held = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const old = MOVED_DEFAULTS[def.id];
-  const before = old !== undefined && held._d !== DEFAULTS_STAMP && def.knobs.some((knob) => knob.key in held);
+  const old = movedFor(def.id, held);
+  const before = old !== undefined && def.knobs.some((knob) => knob.key in held);
   // Over the registry's defaults, which carry what every background is given beside its own knobs ([ THEME ]).
-  const base = held._sb === SAVED_BASE_STAMP ? SAVED_BASES[def.id] : (LEGACY_SAVED_BASES[def.id] ?? SAVED_BASES[def.id]);
+  const base = held._sb === SAVED_BASE_STAMP ? SAVED_BASES[def.id] : held._sb === 2 ? (ONE_LOOK_SAVED_BASES[def.id] ?? SAVED_BASES[def.id]) : (LEGACY_SAVED_BASES[def.id] ?? SAVED_BASES[def.id]);
   const saved = base === undefined ? [] : parseSaved(def, held._saved, base);
   const parsed = parseValues(before ? { ...def, defaults: { ...def.defaults, ...old } } : def, raw);
   // THEME is the one preference's now (`./theme-pref.ts`), whatever a stored copy says: it reads as the default, so "untouched" holds.
@@ -104,7 +118,7 @@ function sceneObject(scene: Scene, lean?: BackdropDef, keepSaved = SAVED_MAX): R
   }
   // Written against the new defaults (see MOVED_DEFAULTS), so it is never read against the old ones. A copy holding no knob
   // needs no stamp: it reads as the new defaults either way, and the row of somebody who moved nothing stays two words.
-  if (lean !== undefined && MOVED_DEFAULTS[lean.id] !== undefined && lean.knobs.some((knob) => knob.key in stored)) stored._d = DEFAULTS_STAMP;
+  if (lean !== undefined && MOVED_DEFAULTS[lean.id] !== undefined && lean.knobs.some((knob) => knob.key in stored)) stored._d = DEFAULTS_STAMPS[lean.id];
   return stored;
 }
 

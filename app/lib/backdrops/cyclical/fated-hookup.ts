@@ -1,6 +1,6 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { goTo, simTime, type StarState } from '../starfieldplus/sim';
+import { galaxyCameraOf, goTo, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import type { Free } from '../starfieldplus/powers';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
@@ -132,7 +132,8 @@ export function fatedFollowAt(galaxy: StarState, x: number, y: number): boolean 
 export function fatedFollowTake(galaxy: StarState): void {
   const b = followed(galaxy) ?? FATED_OF.get(galaxy)?.guided?.body ?? null;
   if (b === null || !b.alive || b.id === undefined || FOLLOWS.get(galaxy)?.id === b.id) return;
-  FOLLOWS.set(galaxy, newFollow(b.id, galaxy.camera, b));
+  // G1: the comet is followed in the galaxy's own numbers (it flies in the open between systems).
+  FOLLOWS.set(galaxy, newFollow(b.id, galaxyCameraOf(galaxy), b));
 }
 
 /** Whether a comet is being followed (HOME's drift leaves the view to the follow). */
@@ -144,7 +145,7 @@ export function fatedFollowEnd(galaxy: StarState): boolean {
 }
 
 function putFollow(galaxy: StarState, f: Follow): void {
-  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });
+  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });
   aimCamera(galaxy.camera);
 }
 
