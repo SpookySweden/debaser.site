@@ -179,7 +179,7 @@ export function readTakeoutFile(name: string, text: string): TakeoutFile {
   if (history === null) return { ok: false, problem: `${name.toUpperCase()} IS NOT A WATCH HISTORY FILE FROM GOOGLE TAKEOUT. CHOOSE THE FILE NAMED WATCH-HISTORY, OR WATCH LATER-VIDEOS.` };
   if (history.lines.length === 0 && history.unreadable === 0) return { ok: false, problem: `NO WATCHED VIDEOS COULD BE READ FROM ${name.toUpperCase()}. IN TAKEOUT, SET HISTORY TO JSON AND TRY AGAIN.` };
   // An HTML file with dates that could not be read: JSON has no such problem, and can be dropped on top without doubling a line. A removed video is not a date problem.
-  const badDates = 'badDates' in history ? history.badDates : 0;
+  const badDates: number = 'badDates' in history ? (history as { badDates: number }).badDates : 0;
   const hint = badDates > 0 ? `${badDates} LINES IN ${name.toUpperCase()} HAD A DATE THAT COULD NOT BE READ (ITS TIME ZONE OR LANGUAGE). IN TAKEOUT, SET HISTORY TO JSON AND DROP THAT FILE TOO: NOTHING COMES IN TWICE.` : undefined;
-  return { ok: true, kind: 'history', ...history, ...(hint === undefined ? {} : { hint }) };
+  return { ok: true, kind: 'history', lines: history.lines, unreadable: history.unreadable, ...(hint === undefined ? {} : { hint }) };
 }
