@@ -205,17 +205,17 @@ export function ArrangeShow({ by, onBy, show, onShow, present }: { by: ArrangeBy
         <span className="text-label text-ink-quiet">SHOW</span>
         {LINE_SOURCES.filter((source) => present.sources.includes(source)).map((source) => (
           <button key={source} type="button" onClick={() => onShow({ ...show, sources: toggled(show.sources, source) })} aria-pressed={show.sources.includes(source)} className={show.sources.includes(source) ? FILTER_KEY_ON : FILTER_KEY} data-history-source={source} {...explain(`Shows only lines from ${SOURCE_WORDS[source].toLowerCase()}.`, 'Chips add up; take one off to widen the log again.')}>
-            {SOURCE_WORDS[source]}
+            {show.sources.includes(source) ? SOURCE_WORDS[source] : `[ ${SOURCE_WORDS[source]} ]`}
           </button>
         ))}
         {LINE_KINDS.filter((kind) => present.kinds.includes(kind)).map((kind) => (
           <button key={kind} type="button" onClick={() => onShow({ ...show, kinds: toggled(show.kinds, kind) })} aria-pressed={show.kinds.includes(kind)} className={show.kinds.includes(kind) ? FILTER_KEY_ON : FILTER_KEY} data-history-kind={kind} {...explain(`Shows only ${KIND_WORDS[kind].toLowerCase()} lines.`, 'Chips add up; take one off to widen the log again.')}>
-            {KIND_WORDS[kind]}
+            {show.kinds.includes(kind) ? KIND_WORDS[kind] : `[ ${KIND_WORDS[kind]} ]`}
           </button>
         ))}
         {(['yes', 'no'] as const).map((one) => (
           <button key={one} type="button" onClick={() => onShow({ ...show, finished: show.finished === one ? 'any' : one })} aria-pressed={show.finished === one} className={show.finished === one ? FILTER_KEY_ON : FILTER_KEY} data-history-finished={one} {...explain(one === 'yes' ? 'Shows only what you played to the end.' : 'Shows only what you left before the end.', 'Only plays on the site know this: YouTube and page lines never say.')}>
-            {one === 'yes' ? 'FINISHED' : 'NOT FINISHED'}
+            {show.finished === one ? (one === 'yes' ? 'FINISHED' : 'NOT FINISHED') : one === 'yes' ? '[ FINISHED ]' : '[ NOT FINISHED ]'}
           </button>
         ))}
       </div>

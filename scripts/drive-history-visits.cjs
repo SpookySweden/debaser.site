@@ -7,7 +7,7 @@
  *   V3. ARRANGE BY SOURCE / SITE: groups fold and count the person's own lines; a SHOW chip narrows and comes off alone; search narrows.
  *   V4. [ X ] takes one line out; FORGET THIS SITE (two presses) erases the site's lines and the file brought again brings none of them.
  *   V5. PAUSE: a file dropped while paused says so and keeps nothing.
- *   V6. Pictures: HISTORY at 1280 and 390 wide, the dark theme and another, into Temp/browse/history-visits-*.png (judged by eye).
+ *   V6. Pictures: HISTORY at 1280 and 390 wide, the dark theme and a light one, into Temp/browse/history-visits-*.png (judged by eye).
  *
  *   node scripts/drive-history-visits.cjs [--out <folder>]     (its own mock server on 3353, stopped after)
  */
@@ -185,8 +185,8 @@ let server = null;
       await page.setViewportSize({ width: 1280, height: 900 });
     };
     await pictures('dark');
-    await pictures('default');
-    pass('V6 pictures taken (dark and default, 1280 and 390), no sideways scroll at 390');
+    await pictures('sherbet-pink');
+    pass('V6 pictures taken (dark and sherbet-pink, 1280 and 390), no sideways scroll at 390');
 
     // V4: [ X ] and FORGET THIS SITE.
     await page.evaluate(() => window.localStorage.setItem('debaser.site.theme.v3', 'dark'));
