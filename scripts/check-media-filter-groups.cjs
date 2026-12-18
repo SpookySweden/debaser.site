@@ -1,5 +1,5 @@
 /*
- * MEDIA FILTERS groups (piece 3; run by `npm run checks:web`): offline rules in app/lib/web/media-filter-groups.ts.
+ * MEDIA FILTERS groups (piece 3; run by `npm run checks -- --only check-media-f`, and in checks:changed): offline rules in app/lib/web/media-filter-groups.ts.
  *   npx tsc app/lib/web/media-filter-groups.ts --outDir Temp/out-media-filter-groups --rootDir app --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop --moduleResolution node
  *
  * - four groups in the designed order, each with its own fold word, all distinct
