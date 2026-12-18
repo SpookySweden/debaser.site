@@ -190,6 +190,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 - SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
   `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
   plants, the pinned STARFIELDPLUS pictures). Left: G1 the star gulf (with CYCLICAL; sizes and toDaySide's camera distance), G2 onward.
+  TRUE BODIES (2026-12-18), built and UNWIRED, nothing on screen changes: `starfieldplus/spheres.ts` (sphere blend, sun/moon angle helpers) and
+  L1's GLARE drawing in `beacons.ts` (`glareFor`; its call in `sim.ts` waits for G1: `Temp/check-omega-glare.cjs` holds the exact lines).
+  Proof: `Temp/check-omega-true-bodies.cjs` (9 plants), `Temp/check-omega-glare.cjs` (8 plants). Left: G2 (SUN 52) and G3 (MOONS 18) wiring after G1.
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).

@@ -30,7 +30,9 @@ const PLANTS = [
   { name: 'the dots are not drawn', file: HOOK, from: '  galaxy.dots = dots;', to: '' },
   { name: 'the dots stay once the crowd is gone', file: HOOK, from: '  galaxy.dots = null;\n', to: '' },
   { name: 'every dot twice', file: HOOK, from: '    dots.x[n] = x;', to: '    dots.x[n] = x;\n    n += 1;' },
-  { name: 'the dots go with the galaxy out to the web', file: DIVE, from: '  galaxy.dots = null;\n', to: '' },
+  // (Dropped, 2026-12-18: 'the dots go with the galaxy out to the web' planted `galaxy.dots = null;` in dive.ts, a line 36a7bf4b and d5fe04d2 took out. Today
+  // dive.ts draws the crowd only in the galaxy rung (CROWD_OF is read behind `state.rung === 'galaxy'`), and `crowdDots` clears `galaxy.dots` itself
+  // (hookup.ts: 'the dots stay once the crowd is gone', above), so no line of dive.ts does that job any more.)
   { name: 'a crash leaves no grains', file: HOOK, from: '    if (home === null || perLump === 0) return true;', to: '    return true;' },
   { name: 'a crash leaves no lumps', file: HOOK, from: '    for (const lump of wreck.lumps) addFree(', to: '    for (const lump of wreck.lumps.slice(12)) addFree(' },
   { name: 'the struck one lives on', file: HOOK, from: '    small.alive = false;\n', to: '' },
@@ -42,11 +44,11 @@ const PLANTS = [
   { name: 'the crash hook never set', file: DIVE, from: '  galaxy.sb.crash = crowdCrash(crowd, galaxy);\n', to: '' },
   { name: 'the rewind leaves the crowd', file: DIVE, from: 'if (crowd !== undefined) crowdBack(crowd, galaxy, REWIND_S);', to: '' },
   { name: 'the rewind leaves what came into view since', file: HOOK, from: "  rehome(c, galaxy);\n  keepSuns(c, galaxy, simTime(galaxy));\n}", to: '}' },
-  { name: 'the still has the crowd\'s first moment', file: DIVE, from: ', 60);\n      crowdDots(', to: ', 1 / 60);\n      crowdDots(' },
+  { name: 'the still has the crowd\'s first moment', file: DIVE, from: ', 60);\n    crowdDots(', to: ', 1 / 60);\n    crowdDots(' },
   { name: 'the reading is the dots', file: DIVE, from: "label: 'GRAINS', value: light.count", to: "label: 'GRAINS', value: 1 + light.count" },
   { name: 'the label says no grains', file: 'cyclical/readout.ts', from: "const grains = Math.round(of('galaxy-grains') ?? 0);", to: 'const grains = 0;' },
   { name: 'part 9: the heart never handed over', file: DIVE, from: 'makeLiveStepper({ hearts: heartsOf(galaxy) })', to: 'makeLiveStepper()' },
-  { name: 'part 9: no heart with BLACK HOLES at 0', file: DIVE, from: 'keepHearts(galaxy);', to: 'if (gv.holes !== 0) keepHearts(galaxy);' },
+  { name: 'part 9: no heart with BLACK HOLES at 0', file: DIVE, from: 'keepHearts(galaxy, heartOf(gv));', to: 'if (gv.holes !== 0) keepHearts(galaxy, heartOf(gv));' },
   { name: "part 9: any hole is a heart", file: 'cyclical/hearts.ts', from: '    if (hole.giant !== true) continue;\n', to: '' },
   { name: "part 9: the aim's line flies on through the heart", file: 'cyclical/aim-path.ts', from: ' || !mine.alive', to: '' },
   { name: "part 9: the aim knows no heart", file: 'cyclical/aim-path.ts', from: 'makeLiveStepper({ hearts, quiet: true })', to: 'makeLiveStepper()' },

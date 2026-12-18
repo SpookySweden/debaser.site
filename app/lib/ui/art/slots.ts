@@ -1119,6 +1119,19 @@ export const ART_SLOTS = [
     fallback: 'the kind\'s symbol built from blocks (`media-marks.ts`), glowing the same way (`MediaKindMark`); no file asked for until the build finds it (`artOnDisk`)',
     brief: 'What a MEDIA result is, in the middle of the placeholder frame where it has no picture. Nine files: video, audio, image, text, book, film, live, signin, other. 24x18, one colour on clear: the drawing is a mask, as the envelope is, painted in the theme\'s accent ink with a glow and shown at 1, 2 or 3 times in whole pixels.',
   },
+  {
+    id: 'share-picture',
+    label: 'SHARE PICTURE',
+    // 'portrait': the registry's kind for a whole picture shown as drawn (no 9-slice, no tile, no mask); no check differs by kind.
+    kind: 'portrait',
+    // The same string as `SHARE_PICTURE` in `../share-meta.ts` (no import here: this file stands alone); Temp/check-share-picture.cjs holds them equal.
+    path: 'assets/share/share-card.png',
+    shown: [[1200, 630]],
+    k: 1,
+    fit: 'contain',
+    fallback: "no picture: a shared link shows the page's own title and words",
+    brief: 'The picture a shared debaser.site link shows in WhatsApp, Discord and the like.',
+  },
 ] as const satisfies readonly ArtSlot[];
 
 /**
