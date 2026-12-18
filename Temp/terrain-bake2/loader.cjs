@@ -13,6 +13,7 @@ function envOverrides() {
   const o = {};
   if (process.env.BAKE_SRC) o[path.join(TERRAIN, 'bake-thread.ts')] = process.env.BAKE_SRC;
   if (process.env.TILES_SRC) o[path.join(TERRAIN, 'tiles.ts')] = process.env.TILES_SRC;
+  if (process.env.SRC_OVERRIDES) for (const [from, to] of Object.entries(JSON.parse(process.env.SRC_OVERRIDES))) o[path.join(TERRAIN, from)] = to;
   return o;
 }
 

@@ -39,6 +39,8 @@ export const CHAINS = {
 // No prototype: `ask -- constructor` is an unknown kind, not a lookup that finds Object's own.
 /** Lever E 3 (2026-12-05): the lane's own first read of its diff before a push line. Free hosted models only (never Claude's credit, not Gemini's review day, which only second opinions spend; Gemini answers last), fast ones first. */
 export const PREREVIEW_CHAIN = ['groq', 'cloudflare', 'openrouter', 'ollama-cloud', 'gemini'];
+/** TOOLING-1218, 2026-12-18 (coordinator-1218): a prereview read in chunks (ask.mjs/prereview.mjs) tries the PC's own model first (free, inside the house, 11 s median; its window is about 37,000 characters, so a chunk is 30,000), then the hosted ones as before. */
+export const PREREVIEW_CHUNK_CHAIN = ['local', ...PREREVIEW_CHAIN];
 export const OPINION_CHAINS = Object.assign(Object.create(null), { gpt: ['cloudflare', 'groq'], deepseek: ['cloudflare'] });
 /** What an answer of these kinds is, said in its own words wherever it is shown or kept. */
 export function opinionLabel(kind, model = '') {
@@ -225,11 +227,11 @@ const namesAccounts = (top, ends, path) => {
  * file's value anywhere in the range, an address, or (in a plan) quoted words of Luke or a test account. It cannot know
  * people's names or lore: a plan must be written without them.
  */
-export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets = knownSecrets(envFiles(root, mainRoot(root))) }) {
+export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets = knownSecrets(envFiles(root, mainRoot(root))), most = REVIEW_MOST_CHARS }) {
   const outsideOk = (text) => {
     const seen = inspect({ text, wanted: 'outside-ok', root, secrets });
     if (seen.privacy !== 'outside-ok') throw new Refused(`this may not leave the house: ${seen.reasons.join('; ')}`);
-    if (text.length > REVIEW_MOST_CHARS) throw new Refused(`too big to review (${text.length} characters, ${REVIEW_MOST_CHARS} at most): give a smaller part`);
+    if (text.length > most) throw new Refused(`too big to review (${text.length} characters, ${most} at most): give a smaller part`);
     return text;
   };
   const wanted = String(target ?? '');
@@ -263,11 +265,62 @@ export function reviewInput({ target, root = ROOT, cwd = process.cwd(), secrets 
   if (env) throw new Refused(`the range touches ${env}, an env file: nothing is sent`);
   // The whole range first, files that would be left out and removed lines included.
   const found = secretIn(diff([range, '--']), secrets);
-  if (found) throw new Refused(`the range holds ${found}: nothing is sent`);
+  if (found) {
+    // Which file (a name, never the value): found per file, only now that it is refused anyway.
+    const where = names.find((name) => secretIn(diff([range, '--', `:(literal)${name}`]), secrets));
+    throw new Refused(`the range holds ${found}${where ? ` in ${where}` : ''}: nothing is sent`);
+  }
   const files = names.filter((name) => reviewable(name) && !namesAccounts(top, ends, name));
   if (files.length === 0) throw new Refused('there is no program code in this range: nothing to review');
   const text = outsideOk(diff(['--unified=8', range, '--', ...files.map((name) => `:(literal)${name}`)]));
   return { what: 'diff', text, files, left: names.filter((name) => !files.includes(name)) };
+}
+
+/**
+ * A diff cut into pieces of at most `max` characters for a model with a small window (TOOLING-1218): whole files first (at
+ * each "diff --git" line, files kept together while they fit); a file over `max` alone is cut at its "@@" hunks, the file's
+ * own header lines repeated on every piece. Returns [{ files: [name], text }]. Nothing is dropped or sent twice.
+ */
+export function chunkDiff(text, max = 30_000) {
+  const parts = String(text).split(/^(?=diff --git )/m).filter(Boolean);
+  const nameOf = (part) => /^diff --git a\/(.+?) b\//.exec(part)?.[1] ?? 'unknown';
+  const pieces = [];
+  for (const part of parts) {
+    if (part.length <= max) { pieces.push({ files: [nameOf(part)], text: part }); continue; }
+    const hunks = part.split(/^(?=@@ )/m);
+    const head = hunks.length > 1 && !hunks[0].startsWith('@@ ') ? hunks.shift() : '';
+    // A single hunk over the limit (a new file of 60,000 characters is one hunk) is cut at line ends; each piece keeps the file's
+    // header and says it continues, so the reader is not shown a bare run of lines.
+    const room = Math.max(1000, max - head.length - 60);
+    for (let i = 0; i < hunks.length; i += 1) {
+      if (hunks[i].length <= room) continue;
+      const lines = hunks[i].split(/(?<=\n)/);
+      const cut = [];
+      let run = '';
+      for (const line of lines) {
+        if (run.length + line.length > room && run) { cut.push(run); run = ''; }
+        run += line;
+      }
+      if (run) cut.push(run);
+      hunks.splice(i, 1, ...cut.map((piece, k) => (k === 0 ? piece : `@@ continued: a later part of the same hunk @@\n${piece}`)));
+      i += cut.length - 1;
+    }
+    let cur = head;
+    for (const hunk of hunks) {
+      if (cur.length > head.length && cur.length + hunk.length > max) { pieces.push({ files: [nameOf(part)], text: cur }); cur = head; }
+      cur += hunk;
+    }
+    if (cur.length > head.length) pieces.push({ files: [nameOf(part)], text: cur });
+  }
+  const groups = [];
+  for (const piece of pieces) {
+    const last = groups[groups.length - 1];
+    if (last && last.text.length + piece.text.length <= max) {
+      last.text += piece.text;
+      for (const name of piece.files) if (!last.files.includes(name)) last.files.push(name);
+    } else groups.push({ files: [...piece.files], text: piece.text });
+  }
+  return groups;
 }
 
 /** In a range, what holds data, accounts or stand-ins for people. A second opinion near any of it is not sent at all. */
@@ -458,16 +511,16 @@ export function makeSwitchboard({ root = ROOT, state = makeState(), providers, s
      * `{ ok: true, text, provider, model, seconds, privacy }` or `{ ok: false, why: 'no free model available', tried }`.
      * Throws `Refused` when the guard will not have it given to any model.
      */
-    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = (kind === 'review' && claude ? CLAUDE_REVIEW_MS - REVIEW_MS : 0) + (secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000), race = false, plan = false } = {}) {
+    async ask(kind, { question = '', text = '', files = [], privacy, cwd, maxMs, totalMs = (kind === 'review' && claude ? CLAUDE_REVIEW_MS - REVIEW_MS : 0) + (secondLook(kind) && agy ? AGY_MS + REVIEW_MS : 240_000), race = false, plan = false, localFirst = false } = {}) {
       // `review` asks Claude first; `gemini` (the named second opinion) stays Gemini's.
-      const own = OPINION_CHAINS[kind] ?? (kind === 'prereview' ? PREREVIEW_CHAIN : undefined);
+      const own = OPINION_CHAINS[kind] ?? (kind === 'prereview' ? (localFirst ? PREREVIEW_CHUNK_CHAIN : PREREVIEW_CHAIN) : undefined);
       const chain = own ?? (kind === 'review' ? reviewChain : secondLook(kind) ? reviewChain.filter((name) => name !== 'claude') : CHAINS[kind]);
       if (!chain) throw new Error(`unknown kind "${kind}" (${Object.keys(CHAINS).join(', ')})`);
       let seen;
       try {
         seen = inspect({ files, text, question, wanted: privacy, root, cwd, secrets: known });
       } catch (error) {
-        if (error instanceof Refused) state.record({ kind, caller, ok: false, why: 'refused by the guard' });
+        if (error instanceof Refused) state.record({ kind, caller, ok: false, why: `refused by the guard: ${String(error.message).slice(0, 200)}` });
         throw error;
       }
 

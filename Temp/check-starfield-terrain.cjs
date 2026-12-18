@@ -195,6 +195,14 @@ const FOG_SPOTS = [
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
+  // ROUND EIGHT (finish.ts R8.on) ships OFF until Luke's answer (D17), then flips ON in its own push. This check judges the noise ground it was written for: pinned
+  // OFF here, named, so its numbers keep guarding that ground. Round eight's own proof: check-terrain-bake2 (every tile bit for bit) and check-terrain-r8-look.
+  // Run with R8_ON=1 (TERRAIN-2, 2026-12-18) it shows six reds, each named: SAME the pinned fingerprint is a different ground (by design); GLOBE 3 cells wrong
+  // away from a coast against 2 allowed, all three within 0.03 of sea level (the planes move a coast a cell or two; carried by r8-look COAST); RELIEF an airless
+  // world's sunlit highland relief from orbit 4.45 against 6.9 (flatter planes and ranges 0.65x as tall: by design); STREAMS 172 of 3209 stream samples dry (round
+  // eight draws no stream on bare rock, nor on snow and ice but on an ice world: carried by r8-look RIVERS, which counts those left out); CRISP no checkerboard
+  // (its flat tones: by design); GLINT 25 glint cells over the 'land' view against 13 allowed (the far horizon of that frame shows sea: I:\DEBASER\sessions\handovers\r8-glint-frame.png).
+  if (!process.env.R8_ON) require(path.join(dir, 'terrain', 'finish.js')).R8.on = false; // R8_ON=1: see what round eight does to its claims (measured, not kept)
   return {
     // T5: every terrain state here bakes a world's rivers in one go on arrival, so no frame depends on the machine's speed
     // (RIVERS tests the sliced way on its own state).

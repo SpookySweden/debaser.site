@@ -1,0 +1,10 @@
+// scratch (TRUE BODIES G3): moonsDrawn() carries the moon's drawn 3D separation from its world's drawn centre (view-independent), as the 6th value.
+const fs = require('node:fs');
+const file = require('node:path').join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
+let s = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+const swap = (a, b) => { if (s.split(a).length !== 2) throw new Error('not exactly once: ' + a.slice(0, 90)); s = s.replace(a, b); };
+swap("/** G3: where the last picture drew each moon (a disc's centre), as [system, planet, moon, x, y], for checks; at most MOON_PICKS. */\nconst MOON_PICKS = 96;\nconst moonPick = { at: new Float32Array(MOON_PICKS * 5), n: 0 };\nexport function moonsDrawn(): Array<readonly [number, number, number, number, number]> {\n  return Array.from({ length: moonPick.n }, (_, n) => [moonPick.at[n * 5], moonPick.at[n * 5 + 1], moonPick.at[n * 5 + 2], moonPick.at[n * 5 + 3], moonPick.at[n * 5 + 4]] as const);\n}",
+"/** G3: where the last picture drew each moon (a disc's centre) and how far from its world's drawn centre (in space, not on the screen), as [system, planet, moon, x, y, apart], for checks; at most MOON_PICKS. */\nconst MOON_PICKS = 96;\nconst moonPick = { at: new Float32Array(MOON_PICKS * 6), n: 0 };\nexport function moonsDrawn(): Array<readonly [number, number, number, number, number, number]> {\n  return Array.from({ length: moonPick.n }, (_, n) => [moonPick.at[n * 6], moonPick.at[n * 6 + 1], moonPick.at[n * 6 + 2], moonPick.at[n * 6 + 3], moonPick.at[n * 6 + 4], moonPick.at[n * 6 + 5]] as const);\n}");
+swap("          const at5 = moonPick.n * 5;\n          [moonPick.at[at5], moonPick.at[at5 + 1], moonPick.at[at5 + 2], moonPick.at[at5 + 3], moonPick.at[at5 + 4]] = [k, p, moonNo, where.sx + bentX, where.sy + bentY];",
+"          const at6 = moonPick.n * 6;\n          [moonPick.at[at6], moonPick.at[at6 + 1], moonPick.at[at6 + 2], moonPick.at[at6 + 3], moonPick.at[at6 + 4], moonPick.at[at6 + 5]] = [k, p, moonNo, where.sx + bentX, where.sy + bentY, Math.hypot(mp.x - px, mp.y - py, mp.z - pz)];");
+fs.writeFileSync(file, s);
