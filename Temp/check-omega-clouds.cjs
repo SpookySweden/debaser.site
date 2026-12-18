@@ -210,7 +210,23 @@ const facts = [];
     const { state, e } = kit.stateAt({ ...world, portrait }, w, h, values, k, 0);
     return kit.picture(state, values, w, h, e);
   };
-  const [withField, without] = [seen(world.portrait), seen({ ...world.portrait, field: undefined })];
+  // The heart veils (LIVING SKY part 8) hush every still wisp within three gulfs of a galaxy's heart, by design, and this sun
+  // (503 units from HOME's heart) sits inside that hush. That claim lives in check-omega-heartveil; here only the wiring from the
+  // field to the drawn wisps is on trial, so for these two pictures the hush centre is moved far away after the real stepVeils.
+  const HV = kit.of('starfieldplus', 'heartveil.ts');
+  const realStep = HV.stepVeils;
+  HV.stepVeils = (v, input) => {
+    const gas = realStep(v, input);
+    v.hush.x = v.hush.y = v.hush.z = 1e12;
+    return gas;
+  };
+  let withField;
+  let without;
+  try {
+    [withField, without] = [seen(world.portrait), seen({ ...world.portrait, field: undefined })];
+  } finally {
+    HV.stepVeils = realStep;
+  }
   let apart = 0;
   for (let n = 0; n < withField.length; n += 1) if (withField[n] !== without[n]) apart += 1;
   facts.push(`the sim at sun ${k}: ${apart} cells are the wisps'`);
