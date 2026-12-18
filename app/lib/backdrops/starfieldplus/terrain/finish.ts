@@ -1,7 +1,8 @@
 /**
  * ROUND EIGHT (TERRAIN-LOOK; Luke, 2026-12-13, to "Planet ground, round 8 ... each frame costs nearly twice as much. Go
- * ahead?": "yes, once its fast, we need thinkers on this one because optimisation is a complicated art"), behind a switch,
- * OFF until its frame is within 20% of today's (I:\DEBASER\sessions\thinkers\OPTIMISE\DESIGN.md, step 0).
+ * ahead?": "yes, once its fast, we need thinkers on this one because optimisation is a complicated art"), behind a switch.
+ * ON since 2026-12-18 (Luke's D10: keep the close-up detail at about 3 ms more a frame, after the bake went to helper threads: terrain/bake-thread.ts;
+ * I:\DEBASER\sessions\thinkers\OPTIMISE\DESIGN.md, step 0). Off, the world is made on today's noise ground.
  *
  * This file holds the switch and the FINISH over the noise ground (planet.ts's `sample`): steep or high ground cut in flat
  * planes, finer planes inside them as the ground comes closer, and brushes (crags, mesas, canyons, craters) by the world's
@@ -11,7 +12,7 @@
 import { snoise } from './noise';
 import type { World } from './planet';
 
-export const R8 = { on: false };
+export const R8 = { on: true };
 
 /** Round eight's scales over the plates' world (set after its sea level is found, as the judged sheet had them). */
 export function scaleEight(w: World): void {

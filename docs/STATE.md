@@ -490,18 +490,20 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE HUE RULE (TERRAIN P4, a6aaaaf, live 2026-12-13; Luke: "some that are fully hued some gardually some not", "By age, air
   and water"): an OMEGA world's land is fully its own colour, graded from natural into it, or natural, by its age, air and water
   (`terrain/hue.ts`); it reads as one colour from orbit and close up, and under the haze inside its air it keeps its own hue.
-  ROUND EIGHT'S GROUND (TERRAIN, c44dccae, in the code 2026-12-18, SWITCHED OFF: `R8.on` false in `terrain/finish.ts`, so nothing
-  shows): flat-plane facets, finer detail planes, brushes; its look was approved by Luke. It goes live only after the bake lands
-  (B2: two helper threads so the ground looks complete in about a second, Luke's D9) and on the coordinator's word. Frame cost
-  with it on, gaming PC alone, against today's: range 1.01 12.2 ms (1.40x), valley 1.004 12.6 ms (1.22x), the rest inside 1.2x
-  (D10, Luke's choice: keep the 3-cell detail and accept it). Exact speed-ups to today's code also went in (sky blocks skipped when
-  too dim to show, the grain's floors shared, the noise through a scratch); the 17-view pictures are identical. Spec:
-  SPEC-starfield-terrain.md.
+  ROUND EIGHT'S GROUND (TERRAIN, code c44dccae, SWITCHED ON 2026-12-18 by `R8.on` true in `terrain/finish.ts`; Luke's D9/D10): the ground is
+  cut in flat-plane facets with finer detail planes inside them and brushes by world kind (crags, mesas, canyons, craters); its look was approved by Luke.
+  A world keeps the switch it was made with. Frame cost on against off, gaming PC alone, moving camera: range 1.01 7.7 -> 10.8 ms (1.41x), range 1.004
+  1.10x, valley 1.004 1.20x, valley 1.1 0.97x (D10: kept). Landing: with a second or more in the sky first the ground looks complete about 0.75 s after the
+  jump to it; landing straight onto the ground with no time in the sky (a page load onto a planet) takes 1.2 to 1.6 s on a first visit (cold) and about
+  1.0 s once the helpers are up. `check-starfield-terrain` and `check-starfield-ground` judge TODAY's noise ground and pin R8 OFF in their own code
+  (named in each); round eight is proved by `check-terrain-bake2` (every tile and frame bit for bit) and the pictures Luke judged. Its rivers/streams/
+  slope-light under R8 are not yet claimed by a check (the old claims read 2021 of 3209 stream samples dry, slopes lit from the side, relief 4.45 against 6.9):
+  its own item. Spec: SPEC-starfield-terrain.md.
   BAKE2 (TERRAIN, live 9c629b4c, 2026-12-18): a planet's ground is baked by two helper threads beside the sky (`terrain/bake-thread.ts`, wired by
   `bake-boot.ts` and one guarded line in `backdrop.worker.ts`); the picture is the same to the bit (check-terrain-bake2: sha1 of every tile and
   frame), so today's ground fills in faster even with R8 off. No Worker or an error: the page bakes alone as before. Helpers end 2.5 s after the
-  terrain is left or settles (browser: 3 workers to 1 within ~1 s of leaving, back to 3 on return). Looks-complete is NOT yet about a second
-  (Node emulation: 1.3 s warm, 1.8 s cold, 10.8 s on one thread); the descent's parent-first order (~0.85 s) is the step before `R8.on`.
+  terrain is left or settles (browser: 3 workers to 1 within ~1 s of leaving, back to 3 on return). Step 2a (2514f768) sends a child in the frame its parent lands: looks-complete
+  warm 1.03 s, cold 1.7 s from nothing (Node emulation; 10.7 s on one thread); the rest is the helpers' own bake work.
   Known reds not from it: starfieldplus-grand, -nebulae, -portrait (same on main's terrain code).
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x

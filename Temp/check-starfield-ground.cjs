@@ -42,6 +42,10 @@ const inNaturalColours = (Hu, world) => {
 
 function claims(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
+  // ROUND EIGHT is ON in the site (finish.ts, TERRAIN-2, 2026-12-18). This check judges the noise ground it was written for: pinned OFF here, named,
+  // so its numbers (the pinned world, relief, streams, crispness) keep guarding that ground; round eight's own proof is check-terrain-bake2 (every tile bit-for-bit)
+  // and the pictures Luke judged.
+  require(path.join(dir, 'terrain', 'finish.js')).R8.on = false;
   const T = require(path.join(dir, 'terrain', 'index.js'));
   const B = require(path.join(dir, 'bodies.js'));
   const U = require(path.join(dir, 'universe.js'));
@@ -342,6 +346,7 @@ function claims(root) {
     const Hp = require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'hue.js'));
     const real = Hp.hueOf;
     Hp.hueOf = (w) => (w === worlds.natural ? { ...real(worlds.temperate), look: 'not' } : real(w));
+    require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'finish.js')).R8.on = false;
     return require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'index.js'));
   }
   function drawnBy(T0, world, v, under) {

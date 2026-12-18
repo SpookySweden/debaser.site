@@ -195,6 +195,10 @@ const FOG_SPOTS = [
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
+  // ROUND EIGHT is ON in the site (finish.ts, TERRAIN-2, 2026-12-18). This check judges the noise ground it was written for: pinned OFF here, named,
+  // so its numbers (the pinned world, relief, streams, crispness) keep guarding that ground; round eight's own proof is check-terrain-bake2 (every tile bit-for-bit)
+  // and the pictures Luke judged.
+  require(path.join(dir, 'terrain', 'finish.js')).R8.on = false;
   return {
     // T5: every terrain state here bakes a world's rivers in one go on arrival, so no frame depends on the machine's speed
     // (RIVERS tests the sliced way on its own state).
