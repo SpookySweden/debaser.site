@@ -394,8 +394,21 @@ async function carryDisplay(page, from, toSelector) {
     await playSong(page);
     await openRoom(page);
     await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
-    check(await sendSong(page, 'Driven Sound B', 'queue'), "a song is put on in the room (the host's own press)");
-    await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 ? a : null; }, 60);
+    // The room's screen holds a video (the room was opened with one): a song card carried onto the ROOM bar, then PLAY NOW, puts the song on the room's screen.
+    const rowB = page.locator('li.rule-pixel:has-text("Driven Sound B")').first();
+    await sendSongRowReady(page, rowB);
+    const rb = await rowB.evaluate((n) => { const b = n.getBoundingClientRect(); return { x: b.left + 120, y: b.top + b.height / 2 }; });
+    const rt = await page.$eval('[data-bar-slot="room"] [data-bar-body]', (n) => { const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    await page.mouse.move(rb.x, rb.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 14; i += 1) await page.mouse.move(rb.x + ((rt.x - rb.x) * i) / 14, rb.y + ((rt.y - rb.y) * i) / 14);
+    await sleep(300);
+    await page.mouse.up();
+    const asked = await page.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
+    check(asked, 'a song card dropped on the ROOM bar asks QUEUE or PLAY NOW');
+    if (asked) await page.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+    const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 80);
+    check(two !== null, "the room's song plays on its own channel beside yours", JSON.stringify(await audiosOf(page)));
     const before = await audiosOf(page);
     const mineBefore = await personalSrc(page);
     check(/t-rex-roar\.mp3$/.test(mineBefore) && sounding(before, 'room=1'), 'your song plays on the personal bar and the room has its own', JSON.stringify({ mineBefore, before }));
