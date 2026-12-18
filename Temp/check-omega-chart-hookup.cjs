@@ -3,7 +3,7 @@
  * Temp/check-omega-chart-hookup.cjs after
  *   npx tsc app/lib/backdrops/cyclical/structure.ts app/lib/backdrops/cyclical/chart.ts app/lib/backdrops/cyclical/skeleton.ts --outDir Temp/chart-hookup-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop
  * (CHART_HOOKUP_OUT names a planted compile: Temp/cyclical/mutate-chart-hookup.cjs). Held on real galaxies built the way the
- * cosmos builds them (10 spirals, 5 giants, 5 dwarfs, and the same seeds again), judged with GRAND ARMS' gate answers (a) to (d)
+ * cosmos builds them (10 spirals, 5 giants, 5 dwarfs, and HOME; each built twice), judged with GRAND ARMS' gate answers (a) to (d)
  * (2026-12-12; the card of 2026-12-18):
  *   1. the chart rides on the built galaxy (`structure.chart`) and is the same twice;
  *   2. its lines name suns of the galaxy, and no line touches an uncharted sun; no lane longer than `LANES.reach`;
@@ -43,6 +43,8 @@ const jobs = [];
 for (let i = 0; i < 10; i += 1) jobs.push(['spiral', 1000 + 7919 * i]);
 for (let i = 0; i < 5; i += 1) jobs.push(['giant', 50000 + 104729 * i]);
 for (let i = 0; i < 5; i += 1) jobs.push(['dwarf', 90000 + 1299709 * i]);
+// HOME: the universe's own systems and its own heart (places.ts HOME_HEART), the path the 20 above never take.
+jobs.push(['spiral', 1998, { kind: 'spiral', heart: { r: 10, suns: 4000000 }, home: true, tilt: 0 }]);
 
 const crosses = (p, q, r, s) => {
   const side = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
@@ -55,22 +57,23 @@ const note = (what, where) => {
   first[what] ??= where;
 };
 
-for (const [kind, seed] of jobs) {
-  const at = `${kind} ${seed}`;
-  const built = build({ kind, heart: null }, seed);
+for (const [kind, seed, own] of jobs) {
+  const spec = own ?? { kind, heart: null };
+  const at = `${kind} ${seed}${own ? ' (HOME)' : ''}`;
+  const built = build(spec, seed);
   const chart = built.structure.chart;
   const same = (() => {
-    const again = build({ kind, heart: null }, seed).structure.chart;
+    const again = build(spec, seed).structure.chart;
     return ['a', 'b', 'kind', 'tier', 'length'].every((f) => chart[f].length === again[f].length && chart[f].every((v, i) => v === again[f][i])) && chart.anchors.join() === again.anchors.join();
   })();
   if (chart === undefined || !same) {
     note('1: the chart rides on the built galaxy, the same twice', at);
     continue;
   }
-  const heartR = kind === 'dwarf' ? 0 : LY.heartRadius(kind, seed);
+  const heartR = kind === 'dwarf' ? 0 : spec.heart ? spec.heart.r : LY.heartRadius(kind, seed);
   const skeleton = SK.skeletonOf(kind, seed, LY.RADIUS[kind], heartR);
   const sys = built.systems;
-  const places = SE.seatPlaces(skeleton, Math.min(sys.length, LY.COUNTS[kind]));
+  const places = SE.seatPlaces(skeleton, spec.home === true ? sys.length : Math.min(sys.length, LY.COUNTS[kind]));
   const n = chart.tier.length;
   if (n > sys.length) note('2: its lines name suns of the galaxy', at);
   const charted = (k) => skeleton.roughAt(sys[k].x, sys[k].y, sys[k].z) < 0.5;
@@ -133,8 +136,8 @@ for (const [kind, seed] of jobs) {
   }
   facts.lanes.push([kind, chart.count]);
 
-  // 5. (c) REMOTE in a spiral.
-  if (kind === 'spiral') facts.remote.push(Array.from(chart.tier).filter((t) => t === TIER.remote).length);
+  // 5. (c) REMOTE in a dealt spiral (HOME's 320 suns are counted and printed, not judged against a 224-sun spiral's range).
+  if (kind === 'spiral') (own ? (facts.homeRemote = Array.from(chart.tier).filter((t) => t === TIER.remote).length) : facts.remote.push(Array.from(chart.tier).filter((t) => t === TIER.remote).length));
 
   // 6. Every trunk line joins two consecutive seats of a skeleton run (the sun on each seat is the layout's own place).
   const pairs = new Set();
@@ -178,7 +181,7 @@ const worstCross = Math.max(0, ...facts.cross.map(([, v]) => v));
 ok(worstCross < 0.02, `(b) lanes crossing in the plane, spirals and dwarfs, under 2% (worst ${(100 * worstCross).toFixed(2)}%)`);
 ok(facts.remote.every((r) => r >= REMOTE_LIMITS.least && r <= REMOTE_LIMITS.most), `(c) REMOTE in a spiral inside ${REMOTE_LIMITS.least}..${REMOTE_LIMITS.most} (${facts.remote.join(' ')})`);
 
-console.log(`  REMOTE a spiral: ${facts.remote.join(' ')}; dwarfs wholly uncharted ${facts.dwarfBare} of ${facts.dwarfs}; lines ${facts.lanes.map(([k, v]) => `${k[0]}${v}`).join(' ')}`);
+console.log(`  REMOTE a spiral: ${facts.remote.join(' ')} (HOME, 320 suns: ${facts.homeRemote}); dwarfs wholly uncharted ${facts.dwarfBare} of ${facts.dwarfs}; lines ${facts.lanes.map(([k, v]) => `${k[0]}${v}`).join(' ')}`);
 console.log(`  lane crossing shares: ${facts.cross.map(([k, v]) => `${k[0]}${(100 * v).toFixed(1)}`).join(' ')}; PLACE suns reaching no anchor: ${facts.unreached.join(' ')}`);
 if (bad.length > 0) {
   console.log(`FAIL check-omega-chart-hookup: ${bad.length} of ${count}`);
@@ -186,4 +189,4 @@ if (bad.length > 0) {
   process.exit(1);
 }
 assert.ok(count > 0);
-console.log(`OK check-omega-chart-hookup: ${count} claims (the chart built with the galaxy on 20 real galaxies, judged by the gate answers)`);
+console.log(`OK check-omega-chart-hookup: ${count} claims (the chart built with the galaxy on 20 dealt galaxies and HOME, judged by the gate answers)`);
