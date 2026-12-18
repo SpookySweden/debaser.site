@@ -28,6 +28,20 @@ const SEPIA = 'sepiasearch.org';
 export const PT_SEARCH_HOSTS = [SEPIA] as const;
 export const PT_SEARCH_COUNT = 20;
 const MAX_START = 1000;
+
+/** Sepia's own copy of a picture, for a video whose server gave no thumbnail path (newer servers): sepiasearch.org only, nothing after the path. */
+const SEPIA_PICTURE = /^\/images-proxy\/[A-Za-z0-9_-]{16,32}\/[A-Za-z0-9_-]{4,200}\/[A-Za-z0-9_-]{8,700}$/;
+function sepiaPicture(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 1100) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  const clean = url.protocol === 'https:' && url.hostname === SEPIA && url.port === '' && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && !value.includes('?');
+  return clean && SEPIA_PICTURE.test(url.pathname) ? `https://${SEPIA}${url.pathname}` : undefined;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const THUMB_PATH = /^\/(lazy-static|static)\/thumbnails\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp))$/;
 const PUBLIC = 1;
@@ -97,6 +111,8 @@ export function toWebItem(doc: unknown, allowed: ReadonlySet<string>, fetchedAt:
 
   const page = buildUrl(host, ['videos', 'watch', uuid]);
   const thumb = str(video.thumbnailPath)?.match(THUMB_PATH);
+  // Only when the server's own path is missing; a path that is present but not the exact shape stays refused.
+  const sepia = !thumb && !str(video.thumbnailPath) ? sepiaPicture(video.thumbnailUrl) : undefined;
   const title = sanitiseText(str(video.name), 300) || uuid;
   const creator =
     sanitiseText(str(record(video.channel)?.displayName) ?? str(record(video.account)?.displayName), 200) || undefined;
@@ -115,7 +131,7 @@ export function toWebItem(doc: unknown, allowed: ReadonlySet<string>, fetchedAt:
     title,
     ...(creator ? { creator } : {}),
     ...(description ? { description } : {}),
-    ...(thumb ? { thumbnailUrl: buildUrl(host, [thumb[1], 'thumbnails', thumb[2]]) } : {}),
+    ...(thumb ? { thumbnailUrl: buildUrl(host, [thumb[1], 'thumbnails', thumb[2]]) } : sepia ? { thumbnailUrl: sepia } : {}),
     embedUrl: buildUrl(host, ['videos', 'embed', uuid]),
     ...(licence ? { licenseUrl: licence } : {}),
     ...(language ? { language } : {}),

@@ -13,6 +13,7 @@ import {
 } from '../lib/moderation/types';
 import { useAuth } from './AuthProvider';
 import { roleKnown } from '../lib/moderation/role-known';
+import { writeBlockedCache } from '../lib/moderation/blocked-cache';
 
 /**
  * Who the reader is to moderation (SPEC-moderation.md): a moderator or not, banned or not, and whom they have blocked.
@@ -90,7 +91,7 @@ function writeToolsShown(person: string, shown: boolean): void {
 const ModerationContext = createContext<ModerationContextValue>(NOBODY);
 
 export function ModerationProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, status: authStatus } = useAuth();
   const me = user?.id ?? null;
   // What was read, and for whom: a different reader (or nobody) reads as no role, good standing, nobody blocked, until their own
   // answer lands.
@@ -104,6 +105,11 @@ export function ModerationProvider({ children }: { children: ReactNode }) {
       setRead((was) => (was === null || was.me !== me ? was : { ...was, blocked: change(was.blocked) })),
     [me],
   );
+  // Kept for the next page's first paint (R1206-21): a profile decides "blocked" before it paints the owner's look.
+  const knownNow = authStatus !== 'loading' && roleKnown(me, read);
+  useEffect(() => {
+    if (knownNow) writeBlockedCache(blocked);
+  }, [knownNow, blocked]);
   const [marks, setMarks] = useState<Record<string, HiddenMark>>({});
   const [version, setVersion] = useState(0);
   const [asked, setAsked] = useState(0);

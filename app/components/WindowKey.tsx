@@ -46,7 +46,14 @@ type WindowKeyProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' |
   mark: KeyMarkId;
   /** Its full word, for a screen reader and the pointer's tip: `Close FORUM`. */
   'aria-label': string;
+  /** Drawn in place of the one mark, for a key whose mark the stylesheet picks (FullWindowKey.tsx). */
+  drawing?: ReactNode;
 };
+
+/** One key mark on its own: the art slot, and the pixel blocks that stand in for it. */
+export function KeyMark({ mark }: { mark: KeyMarkId }) {
+  return <ArtMark src={keyMarkFile(mark)} size={KEY_MARK_PX} fallback={<PixelMark grid={KEY_MARKS[mark]} blocks={KEY_GRID} />} />;
+}
 
 /**
  * One window key: a chunky tile carrying its pixel-block mark in the key's ink (`KEY_MARKS`), the art slot's stand-in until
@@ -54,7 +61,7 @@ type WindowKeyProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' |
  * line it sits in.
  */
 // The rest is the caller's button props with its EXPLAIN words (`{...explain(...)}`, check-explain reads the spread's name).
-export function WindowKey({ mark, className = '', ...keyAndExplainProps }: WindowKeyProps) {
+export function WindowKey({ mark, drawing, className = '', ...keyAndExplainProps }: WindowKeyProps) {
   return (
     <button
       type="button"
@@ -65,7 +72,7 @@ export function WindowKey({ mark, className = '', ...keyAndExplainProps }: Windo
       // Its display and size are utilities, so a caller's `max-sm:hidden` still wins over them (the tile's look is globals.css).
       className={`window-key key hit inline-grid cursor-pointer place-items-center leading-none max-sm:min-h-tap max-sm:min-w-tap${className === '' ? '' : ` ${className}`}`}
     >
-      <ArtMark src={keyMarkFile(mark)} size={KEY_MARK_PX} fallback={<PixelMark grid={KEY_MARKS[mark]} blocks={KEY_GRID} />} />
+      {drawing ?? <KeyMark mark={mark} />}
     </button>
   );
 }

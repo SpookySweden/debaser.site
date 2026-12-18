@@ -71,6 +71,8 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
   const generation = useRef(0);
   /** Whether `asked` is still the search on screen. */
   const isCurrent = useCallback((asked: number) => asked === generation.current, []);
+  /** Cancels the requests of the search on screen when a newer one starts (the `generation` guard stays: a late answer is still dropped). */
+  const controller = useRef<AbortController | null>(null);
 
   /** What is in the field (the one truth for the filters too), and what the list shows. */
   const [draft, setDraft] = useState(() => back?.draft ?? boxFromAddress(params));
@@ -165,7 +167,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
   /** Asks one source (a page of it), and settles it whatever happens. */
   const ask = useCallback(
     (asked: number, source: Source, what: Shown, after: string | null, end: boolean) => {
-      void readSource(source, what, after, undefined, true)
+      void readSource(source, what, after, undefined, true, (controller.current ??= new AbortController()).signal)
         .then((page) => settle(asked, source, what, page, end))
         .catch((failure: unknown) => {
           if (asked !== generation.current) return;
@@ -183,6 +185,9 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     (next: Shown, box: string | null) => {
       generation.current += 1;
       const asked = generation.current;
+      // The old search's requests are cancelled, so a quick second search never waits behind or shows the first one's rows.
+      controller.current?.abort();
+      controller.current = new AbortController();
       setShown(next);
       setLiveIds(new Set());
       setList(emptyLive(orderFor(next)));
@@ -208,6 +213,16 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
       }
     },
     [ask, isCurrent],
+  );
+
+  /** RETRY on a source that did not answer: its line goes and it is asked again for the search on screen (the others' rows stay). */
+  const retry = useCallback(
+    (source: Source) => {
+      setProblems((current) => current.filter((line) => line.platform !== source));
+      setAsking((current) => (current.includes(source) ? current : [...current, source]));
+      ask(generation.current, source, shown, null, false);
+    },
+    [ask, shown],
   );
 
   /** A box searched: the words tried for an empty stream start again. */
@@ -350,6 +365,7 @@ export function useMediaSearch(params: { get(name: string): string | null; getAl
     busy,
     start,
     restart,
+    retry,
     browseWith,
     loadMore,
     showMore,

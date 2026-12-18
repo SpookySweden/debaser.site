@@ -8,7 +8,7 @@ import { sendFind } from '../../lib/seeing/send-find';
 import { PLATE, TITLE_BAR_INACTIVE } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
 import { useAuth } from '../AuthProvider';
-import MediaKindMark from '../MediaKindMark';
+import MediaThumb from '../media-card/MediaThumb';
 import SplitKey from '../SplitKey';
 
 /** Rows shown under the top find before MORE (the ADHD rules, SPEC-browser-hooked-in.md: small chunks, about six). */
@@ -88,17 +88,11 @@ export default function SeeingTray({ items, keysSite = null }: { items: readonly
 }
 
 function TrayPicture({ item, big, press }: { item: TrayItem; big: boolean; press: (() => void) | null }) {
-  const [failed, setFailed] = useState(false);
-  const picture = failed ? null : item.picture;
+  const picture = item.picture;
   return (
     <span className={`relative block shrink-0 overflow-hidden border border-ink-plate bg-paper ${big ? 'aspect-video w-full' : 'h-12 w-16'}`} data-tray-picture={picture === null ? 'none' : 'shown'}>
-      {picture !== null ? (
-        // A picture the page or the platform holds, shown from where it lives: a plain <img>, no referrer (as MEDIA's rows).
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={picture} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
-      ) : (
-        <MediaKindMark kind={item.kind === 'SOUND' ? 'audio' : 'video'} size={big ? 'card' : 'small'} />
-      )}
+      {/* A picture the page or the platform holds, shown from where it lives: a plain <img>, no referrer (as MEDIA's rows). */}
+      <MediaThumb src={picture} kind={item.kind === 'SOUND' ? 'audio' : 'video'} size={big ? 'card' : 'small'} />
       {press !== null ? (
         // The pointer's way only: the keys beside it are the keyboard's and a screen reader's, so this is not a second stop for them.
         <button

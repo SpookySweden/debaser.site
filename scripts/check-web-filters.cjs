@@ -168,7 +168,7 @@ ok(/<FilterSuggestions /.test(page) && /className="absolute top-full right-0 lef
 const listPiece = readFileSync(join(ROOT, 'app/components/FilterSuggestions.tsx'), 'utf8');
 const listHook = readFileSync(join(ROOT, 'app/lib/web/use-filter-suggestions.ts'), 'utf8');
 ok(/max-sm:min-h-tap/.test(listPiece.slice(listPiece.indexOf('role="option"'))), 'a suggestion row is 44px tall on a phone');
-ok(/choose\(suggestions\[[^\]]*\]\.word, event\.key === 'Enter'\)/.test(listHook) && /if \(search\) onSearch\(next\);/.test(listHook) && /onSearch: restart,/.test(page), 'Enter on a suggestion fills it in and searches (one Enter always searches)');
+ok(/choose\(suggestions\[[^\]]*\]\.word, event\.key === 'Enter'\)/.test(listHook) && /if \(search\) onSearch\(next\);/.test(listHook) && /onSearch: \(box: string\) => \{\s*rememberSearch\(box\);\s*restart\(box\);/.test(page), 'Enter on a suggestion fills it in and searches (one Enter always searches)');
 // The type is followed by VIBE and a related keyword since 2026-11-02, so `type,` as well as `type)`.
 ok(/authorsOf\(what\.filters\)\[0\] \?\? null, what\.filters\.type[,)]/.test(page), 'each live source is told the type, so it can search for that kind itself');
 const client = readFileSync(join(ROOT, 'app/lib/web/everywhere-client.ts'), 'utf8');

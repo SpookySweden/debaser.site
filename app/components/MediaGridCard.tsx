@@ -31,7 +31,9 @@ import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
 import { yearOfDate } from '../lib/web/search-intent';
 import { useAuth } from './AuthProvider';
 import HoverPreview from './HoverPreview';
-import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
+import { useBarDrag } from './BarDrop';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
 import { canWatch } from './WebBridgeKeys';
@@ -92,7 +94,6 @@ export default function MediaGridCard({
   const signedIn = user !== null && status === 'signed-in';
   const resting = useSyncExternalStore(subscribeToResting, restingCard, restingCardOnServer);
   const grown = canGrow && resting === item.id;
-  const [thumbFailed, setThumbFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -108,7 +109,7 @@ export default function MediaGridCard({
   const addresses = reading ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
   const { link, embed } = addresses;
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
-  const thumb = thumbFailed ? null : addresses.thumb;
+  const thumb = addresses.thumb;
   const inBar = playsInBar(item);
   const pictureAddress = item.kind === 'image' ? addresses.thumb : null;
   const roomLink = canWatch(item) ? watchLinkForItem(item) : pictureAddress !== null && pictureAddress !== undefined ? pictureLink(pictureAddress, item.title, item.creator) : null;
@@ -117,6 +118,19 @@ export default function MediaGridCard({
   const barPlay = useBarPlay(item, opened);
   const barItem = inBar && isBarAudioPlatform(item.platform) ? { platform: item.platform, externalId: item.externalId } : null;
   const queueHalf = useQueueHalf({ bar: barItem, room: roomSource, playId, title: item.title, onPress: opened });
+  // DRAG TO THE BAR (SPEC-player-bars.md, step 1): each bar's own queue half and play, the card's keys' own calls.
+  const musicQueue = useQueueHalf({ bar: barItem, room: undefined, playId, title: item.title, onPress: opened });
+  const streamQueue = useQueueHalf({ bar: null, room: roomSource, playId, title: item.title, onPress: opened });
+  const barDrag = useBarDrag({
+    title: item.title,
+    music: barItem !== null && musicQueue !== null ? { queue: () => musicQueue.press?.(), playNow: () => (barPlay.pressed ? undefined : barPlay.press?.()) } : null,
+    stream:
+      roomSource !== undefined && streamQueue !== null && embed !== null && embed !== undefined && floats
+        ? { queue: () => streamQueue.press?.(), playNow: () => { opened(); startPlayer(); if (item.kind === 'video') onWatch?.(item, why); } }
+        : roomSource !== undefined && streamQueue !== null
+          ? { queue: () => streamQueue.press?.(), playNow: () => queueHalf?.press?.() }
+          : null,
+  });
   const hiddenShort = useHiddenShort(item);
   const seriesCount = useSeriesCount(item);
   const titled = item.media !== undefined && (item.media.type === 'movie' || item.media.type === 'tv') && onTitle !== undefined;
@@ -244,6 +258,9 @@ export default function MediaGridCard({
       if (!canDownload) return;
       event.preventDefault();
       download();
+    } else if (key === 'b' || key === 'B') {
+      event.preventDefault();
+      barDrag.send(document.getElementById(mediaCardTitleId(item.id)));
     } else if (key === 'm' || key === 'M' || key === 'ContextMenu') {
       event.preventDefault();
       setCopied(false);
@@ -286,17 +303,10 @@ export default function MediaGridCard({
   const titleKind = media === undefined || (media.type !== 'movie' && media.type !== 'tv') ? null : [media.type === 'tv' ? 'SHOW' : 'FILM', titleYear].filter((part) => part !== null).join(' · ');
 
   return (
-    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
+    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey} {...barDrag.grip}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
-          {thumb !== null ? (
-            // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host, as MEDIA's rows are
-            <img src={thumb} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center">
-              <MediaKindMark kind={mediaMarkKind(item)} size="card" />
-            </span>
-          )}
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" />
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">
@@ -350,7 +360,7 @@ export default function MediaGridCard({
             onBlur={endRest}
             className={`min-w-0 flex-1 cursor-pointer text-left ${KEY_FOCUS}`}
             data-media-card-title-key
-            {...explain(pressWhat, 'Keys: arrows move, Enter plays, N up next, D download, M the menu.')}
+            {...explain(pressWhat, 'Keys: arrows move, Enter plays, N up next, B to the bar, D download, M the menu.')}
           >
             <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere" data-media-card-title>
               {item.title}
@@ -400,6 +410,22 @@ export default function MediaGridCard({
             >
               DETAILS
             </button>
+            {barItem !== null || roomSource !== undefined ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  barDrag.send(document.getElementById(titleId));
+                }}
+                className={`${PLATE} text-left`}
+                data-media-menu-item="to-bar"
+                data-bar-send
+                {...explain('Sends this to the bar at the foot of the screen: you choose QUEUE or PLAY NOW. You can also drag the card onto the bar.', 'Key: B.')}
+              >
+                TO THE BAR
+              </button>
+            ) : null}
             <button
               type="button"
               role="menuitem"

@@ -13,7 +13,7 @@ const argument = (name, fallback) => {
   const at = process.argv.indexOf(name);
   return at === -1 ? fallback : process.argv[at + 1];
 };
-const BASE = argument('--url', 'http://localhost:3210');
+const BASE = argument('--url', argument('--base', 'http://localhost:3210'));
 const OUT = argument('--out', path.join(__dirname, 'browse', 'full-window'));
 fs.mkdirSync(OUT, { recursive: true });
 const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((file) => fs.existsSync(file));
@@ -47,6 +47,27 @@ const isFilled = async (page) => {
   return box.width >= width - 1;
 };
 const keyBox = (page) => page.locator(KEY).boundingBox();
+/** Which of the fill key's two marks is drawn. */
+const marks = (page) => page.evaluate((selector) => [...document.querySelectorAll(`${selector} [class*="fill-key-"]`)].filter((each) => each.getBoundingClientRect().width > 0).map((each) => (each.classList.contains('fill-key-on') ? 'restore' : 'fill')), KEY);
+/** The three keys: in order, whole, on the title line or the tabs' line, and over nothing that line holds. */
+async function inCorner(page, line) {
+  const seen = await page.evaluate((where) => {
+    const box = (element) => element.getBoundingClientRect();
+    const host = document.querySelector(where === 'title' ? '[data-site-window="title"]' : '[data-site-window="head"] > [data-surface="band"]');
+    const keys = ['[data-hide-window-key]', '[data-full-window-key]', '[data-site-fullscreen-key]'].map((each) => document.querySelector(each)).filter(Boolean);
+    const h = box(host);
+    const hits = [...host.querySelectorAll('a, button, span, img')].filter((each) => box(each).width > 0 && keys.some((key) => box(key).left < box(each).right && box(key).right > box(each).left && box(key).top < box(each).bottom && box(key).bottom > box(each).top));
+    return {
+      inside: keys.every((key) => box(key).top >= h.top - 1 && box(key).bottom <= h.bottom + 1 && box(key).right <= h.right + 1),
+      order: keys.every((key, at) => at === 0 || box(key).left >= box(keys[at - 1]).right),
+      pressed: keys.every((key) => key.contains(document.elementFromPoint(box(key).left + box(key).width / 2, box(key).top + box(key).height / 2))),
+      over: hits.map((each) => each.outerHTML.slice(0, 80)),
+      keys: keys.map((key) => [Math.round(box(key).left), Math.round(box(key).top), Math.round(box(key).width), Math.round(box(key).height)]),
+      line: [Math.round(h.top), Math.round(h.bottom)],
+    };
+  }, line);
+  assert.ok(seen.inside && seen.order && seen.pressed && seen.over.length === 0, `the keys on the ${line}: ${JSON.stringify(seen)}`);
+}
 const stored = (page) => page.evaluate((key) => localStorage.getItem(key), STORE);
 
 async function test(name, run) {
@@ -71,8 +92,10 @@ async function test(name, run) {
 
   // Changed on purpose 2026-11-14 (Luke: "the 'fill in the window' button in the top right is pretty buggy and not very obvious so fix
   // that"). The key was four corner characters, in the title line when normal and in the top bar when filled, and filling folded the
-  // side panel. It is now one worded key at the far end of the top bar in both states, and it changes the window's size only.
-  await test('the key: one worded key at the far end of the top bar, a full tap target; it fills, and collapses from the same bar', async () => {
+  // side panel. It then became one worded key at the far end of the top bar, which changes the window's size only.
+  // Changed on purpose 2026-12-17 (Luke: "a lot less jarring and placed more reasonably, make them symbols too"): a window key like
+  // every other window's, in the window's corner; at the end of the tabs while filled, where there is no title line.
+  await test('the key: a tile in the window corner, on the title line; it fills, and collapses from the end of the tabs', async () => {
     const { context, page } = await fresh();
     await go(page, '/forum');
     assert.equal(await isFilled(page), false, 'normal to begin with');
@@ -80,12 +103,12 @@ async function test(name, run) {
     assert.equal(await key.count(), 1, 'one key');
     assert.equal(await key.getAttribute('aria-label'), 'Fill window');
     assert.equal(await key.getAttribute('aria-pressed'), 'false');
-    assert.equal((await key.innerText()).trim(), '[ FILL WINDOW ]', 'it says what a press will do');
-    assert.equal(await page.locator(`nav[aria-label="Modules"] ${KEY}`).count(), 1, 'it sits in the top bar');
+    assert.deepEqual(await marks(page), ['fill'], 'its mark: the big frame');
+    await inCorner(page, 'title');
     const before = await frame(page);
     const box = await keyBox(page);
-    assert.ok(box.width >= 44 && box.height >= 44, `a full target: ${box.width}x${box.height}`);
-    assert.ok(box.x + box.width <= before.right + 1 && before.right - (box.x + box.width) < 24, 'at the right of the window');
+    assert.ok(box.width >= 20 && box.height >= 20, `a whole tile: ${box.width}x${box.height}`);
+    assert.ok(box.x + box.width <= before.right + 1 && before.right - (box.x + box.width) < 60, 'at the right of the window');
     assert.ok(box.y - before.y < 60, 'in the bar at the top of it');
     const panelBefore = await page.locator('aside').count();
     assert.equal(panelBefore, 1, 'the side panel is open to begin with');
@@ -99,11 +122,10 @@ async function test(name, run) {
     const on = await keyBox(page);
     assert.equal(await page.locator(KEY).getAttribute('aria-label'), 'Shrink window');
     assert.equal(await page.locator(KEY).getAttribute('aria-pressed'), 'true');
-    assert.equal((await page.locator(KEY).innerText()).trim(), '[ SHRINK WINDOW ]', 'and now says how to get back');
-    assert.equal(await page.locator(`nav[aria-label="Modules"] ${KEY}`).count(), 1, 'still in the top bar');
-    assert.ok(on.x + on.width <= after.right + 1 && after.right - (on.x + on.width) < 24, 'still at the right');
+    assert.deepEqual(await marks(page), ['restore'], 'and now shows the way back');
+    await inCorner(page, 'band');
+    assert.ok(on.x + on.width <= after.right + 1 && after.right - (on.x + on.width) < 60, 'still at the right');
     assert.ok(on.y - after.y < 16, 'at the very top now: the title line has stood aside');
-    assert.ok(on.width >= 44 && on.height >= 44);
     assert.equal(await page.evaluate((selector) => document.activeElement === document.querySelector(selector), KEY), true, 'the cursor stays on the key');
     assert.equal(await page.locator('aside').count(), panelBefore, 'the side panel stays as it was: the key changes the size of the window and nothing else');
     await page.screenshot({ path: path.join(OUT, 'filled-1440.png') });
@@ -153,7 +175,7 @@ async function test(name, run) {
     const narrowest = Math.min(...widths);
     assert.ok(widths.length > 10, `sampled ${widths.length} frames`);
     assert.ok(narrowest >= page.viewportSize().width - 1, `filled from the first frame: the narrowest frame drawn was ${narrowest}px of ${page.viewportSize().width}`);
-    assert.equal((await page.locator(KEY).innerText()).trim(), '[ SHRINK WINDOW ]');
+    assert.deepEqual(await marks(page), ['restore']);
     for (const where of ['/media', '/users', '/stream', '/projects', '/files']) {
       await go(page, where);
       assert.equal(await isFilled(page), true, `on ${where}`);
@@ -225,10 +247,10 @@ async function test(name, run) {
     await go(second.page, '/forum');
     await second.page.locator(KEY).click();
     await second.page.waitForTimeout(100);
-    await second.page.getByRole('button', { name: 'MODULOS' }).click();
+    await second.page.getByRole('button', { name: 'MODULOS', exact: true }).click();
     await second.page.waitForTimeout(200);
     await second.page.screenshot({ path: path.join(OUT, 'filled-modules.png') });
-    assert.ok(await second.page.getByRole('button', { name: 'MODULOS' }).first().getAttribute('aria-expanded') === 'true', 'the modules list opens');
+    assert.ok(await second.page.getByRole('button', { name: 'MODULOS', exact: true }).first().getAttribute('aria-expanded') === 'true', 'the modules list opens');
     await second.context.close();
   });
 

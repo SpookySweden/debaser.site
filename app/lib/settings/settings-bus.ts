@@ -29,6 +29,8 @@ export const SYNCED_KEYS = {
   hideMade: 'debaser.forum.hide-made.v1',
   mediaFolds: 'debaser.media.filter-folds.v1',
   mediaView: 'debaser.media.view.v1',
+  // MEDIA's DENSITY, one stop per theme (Luke, 2026-12-16; `../web/media-density-store.ts`).
+  mediaDensity: 'debaser.media.density.v1',
   playerBar: 'debaser.audio.bar.v1',
   // FIRSTVISIT: the desktop tour seen or skipped (`../ui/first-visit-tour.ts`), so a second computer doesn't tour again. `tour2`,
   // not the first day's `tour`, so an account's mark from before no longer counts (Luke, 2026-11-20: everyone once more).

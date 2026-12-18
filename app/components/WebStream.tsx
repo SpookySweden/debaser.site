@@ -1,45 +1,29 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { FIELD_TIGHT, PLATE, PLATE_LINK, PLATE_MAIN } from '../lib/ui/controls';
-import { TwitchSignInNote } from './TwitchSignInNote';
-import { pictureLink } from '../lib/watch/pictures';
-import { seriesMark } from '../lib/watch/series';
-import { useArchiveRowSubtitles, useSeriesCount } from '../lib/watch/series-client';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { FIELD_TIGHT, PLATE, PLATE_MAIN } from '../lib/ui/controls';
 import type { WebStreamItem } from '../lib/web/dedupe';
 import { pickSeed } from '../lib/web/recommend';
-import { noteOpened, readTaste } from '../lib/web/taste-store';
+import { readTaste } from '../lib/web/taste-store';
 import { useYourYouTube } from '../lib/web/use-your-youtube';
 import { plainFilters, useRankedFeed } from '../lib/web/use-ranked-feed';
 import { readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
 import { useMediaSearch, usePicksOrder } from '../lib/web/use-media-search';
-import type { FeedLane, Person } from '../lib/web/feed-rank';
-import { usePublicProfile } from '../lib/profile/use-public-profile';
-import ProfileAvatarLink from './ProfileAvatarLink';
-import { noteOpenedRow } from '../lib/web/passed-over';
-import { isReadingKind, openLinkSite } from '../lib/web/brief/feeds';
-import { readingRowAddresses } from '../lib/web/brief/addresses';
+import type { FeedLane } from '../lib/web/feed-rank';
 import { YOUTUBE_LINK_ON } from '../lib/web/youtube-link';
 import WebYouTubeHome from './WebYouTubeHome';
 import { loadRelated, type LinkOutcome, type ProviderLine, type Related } from '../lib/web/everywhere-client';
 import { MAX_LINK_LENGTH } from '../lib/web/link-shape';
 import { arrive, EMPTY_LIVE, moreResultsLabel, type LiveList } from '../lib/web/live-merge';
-import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
-import { embedWithPlace, timeSourceOf } from '../lib/web/embed-time';
-import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-player';
-import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
-import SplitKey, { type Half } from './SplitKey';
-import { useQueueHalf } from './QueueHalf';
-import { LetterPlaylistKey, MoreArrow, ThumbInfo } from './WebRowKeys';
-import PopoutWindow from './PopoutWindow';
-import { formatMediaTime } from '../lib/watch/rules';
 import FeedbackKey from './FeedbackKey';
-import Link from 'next/link';
-import { isReadable } from '../lib/books/types';
-import { editionCount } from '../lib/books/editions';
-import { recordOpened, SAVE_OPENED } from '../lib/web/save-opened';
-import { authorWords } from '../lib/web/search';
+import { DensityDrawn, KindShapes } from './media-card/card-parts';
+import { GRID_HINT_ID, useGridArrows } from './media-card/use-grid-arrows';
+import { densityDrawn, densityFrom, NARROW_PX, type MediaDensity } from '../lib/web/media-density';
+import { densityNow, setMediaDensity, themeOpeningDensity, useMediaDensity } from '../lib/web/media-density-store';
+import { openQueues } from '../lib/audio/queue-window';
+import WebDensityKey from './WebDensityKey';
+import SplitKey from './SplitKey';
 import { splitYear } from '../lib/web/search-intent';
 import {
   authorsOf,
@@ -64,7 +48,7 @@ import {
   type TypeValue,
   type WebSearch,
 } from '../lib/web/web-filters';
-import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
+import { PLATFORM_LABELS } from '../lib/web/types';
 import { ORDER_KEYS, orderLabel, type SortChoice } from '../lib/web/web-sort';
 import { explain, NOTE } from '../lib/ui/explain';
 
@@ -84,29 +68,25 @@ const KIND_WORDS: Record<string, string> = {
   text: 'Shows only reading: books, papers, articles and posts.',
 };
 import { FILTER_KEY, FILTER_KEY_ON, FilterRow, FOLD_KEY } from './WebFilterFold';
-import { noteHistory } from '../lib/recommender/history';
-import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { useAuth } from './AuthProvider';
-import { useMediaView, viewLabel, viewListClass, type MediaView } from '../lib/web/media-view';
+import { addressWithView, DEFAULT_VIEW, layoutView, setMediaView, useMediaView, viewFromParam, viewLabel, viewListClass } from '../lib/web/media-view';
 import { forgetMedia, keepMedia, keptFor } from '../lib/web/media-keep';
 import { pageAddress } from '../lib/web/media-window';
 import WebViewKey from './WebViewKey';
 import { hiddenKeys, tasteFromHistory } from '../lib/recommender/engine';
 import { useHistoryRows } from '../lib/recommender/use-history';
 import type { HistoryRow } from '../lib/recommender/types';
-import { contentLanguage } from '../lib/web/language';
-import { burnedInSubtitles } from '../lib/web/subtitles';
-import { isBarAudioPlatform, parseWebAudioSrc, playsInBar, webAudioFilePath, webTrackId } from '../lib/web/web-audio';
-import { loadWebItem } from '../lib/web/web-track-lookup';
 import { useCatalogue } from '../lib/media/catalogue';
 import { siteFileMatches } from '../lib/web/site-server';
-import { useMusicPlayer } from './MusicPlayerProvider';
 import WebPickedList from './WebPickedList';
-import AudioSubsFlags from './AudioSubsFlags';
 import WebMediaRow, { isKinoRow, isMediaRow, KinoRow } from './WebMediaRow';
 import WebCatalogueFinds, { CatalogueLine, useCatalogueFinds } from './WebCatalogueFinds';
 import DidYouMean from './DidYouMean';
 import FilterSuggestions from './FilterSuggestions';
+import { AdvancedSearch, ReadAsLine, RecentSearches, SearchChips } from './media-search/SearchPieces';
+import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
+import { useOnline } from '../lib/web/use-online';
+import { chipsOf } from '../lib/web/search-panel';
 import { comboboxProps, useFilterSuggestions } from '../lib/web/use-filter-suggestions';
 import KeptPagesLane from './KeptPagesLane';
 import { useBrowsed } from './use-browsed';
@@ -120,13 +100,16 @@ import { wordsIn } from './ForYouParts';
 import WebSiteFiles from './WebSiteFiles';
 import WebLiveRooms from './WebLiveRooms';
 import StreamArtShelf from './StreamArtShelf';
-import { watchLinkForItem } from '../lib/web/bridges';
-import { canWatch, WebDiscussKey } from './WebBridgeKeys';
-import WebDownloadKey, { WebKeepKey } from './WebDownloadKey';
-import { KeptMark } from './KeepOfflineKey';
-import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
-import SeeKey from './SeeKey';
+import type { MediaMarkKind } from './MediaKindMark';
+import LoadingCards from './media-card/LoadingCards';
+import MediaThumb from './media-card/MediaThumb';
 import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/settings-bus';
+import { WebRow } from './media-card/MediaCard';
+import { CREATOR_ONE_LINE, GRID_SLOTS, ROW_LAYOUT, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type FeedWhy } from './media-card/card-parts';
+
+// The row and its DETAILS window live in ./media-card/ now; the other pages still reach them from here.
+export { WebRow };
+export { WebDetails } from './media-card/WebDetails';
 
 /**
  * WEB: one stream of media from other platforms, newest first (SPEC-web.md).
@@ -160,74 +143,7 @@ import { noteSettingChanged, subscribeToAccountSettings } from '../lib/settings/
  * They come from the catalogue already read in this browser, never from the merge above.
  */
 
-const KIND_LABELS: Record<WebItem['kind'], string> = {
-  audio: 'AUDIO',
-  video: 'VIDEO',
-  image: 'IMAGE',
-  text: 'TEXT',
-  other: 'OTHER',
-};
 
-/**
- * VIEW (Luke, 2026-11-14; media-view.ts): how a row is laid out. LIST is today's row. GRID is a YouTube-style card, a big
- * 16:9 picture over its title (two lines, then cut). LARGE is one big card, a wide picture beside its words. COMPACT is a
- * small picture and the title with the main keys. A video still never plays in its row (PlayerBox, playFloating).
- */
-/**
- * GRID's lines (MEDIADETAILS, Luke 2026-11-20: "make all the "play queue" interactable buttons align across each row on grid
- * view"): a card shares its row's lines (`.media-card`, a subgrid in app/globals.css), each part of it on its own line, so
- * across a row every title starts at one height, every creator, every facts line and every PLAY / QUEUE key too, and an
- * opened card's area makes its line taller for the whole row rather than pushing only its own keys. The other views have
- * no lines: empty classes, and the wrappers keep their own layout.
- */
-const GRID_SLOTS = {
-  grid: { thumb: 'row-start-1 mb-2', title: 'row-start-2', creator: 'row-start-3', facts: 'row-start-4 mt-1', keys: 'row-start-5 mt-1', more: 'row-start-6', player: 'row-start-7' },
-  other: { thumb: '', title: '', creator: '', facts: '', keys: '', more: '', player: '' },
-} as const;
-
-/**
- * The date on a row (MEDIADETAILS, Luke 2026-11-20: "make the date text a little smaller too"): the facts line is already
- * the house's smallest size (13px, `text-label`), so the date reads quieter instead: the caption ink at 75%, which keeps it
- * 4.5:1 or better on the window in every theme (scripts/drive-media-details.cjs measures it).
- */
-const DATE_INK = 'text-ink-quiet/75';
-
-const ROW_LAYOUT: Record<MediaView, string> = {
-  list: 'flex items-start gap-2',
-  // GRID's card lays itself out on its row's lines (GRID_SLOTS), so this wrapper steps aside.
-  grid: 'contents',
-  large: 'flex items-start gap-3 max-sm:flex-col',
-  compact: 'flex items-center gap-2',
-};
-const THUMB_BOX: Record<MediaView, string> = {
-  list: 'h-18 w-24',
-  grid: 'aspect-video w-full',
-  large: 'aspect-video w-80 max-sm:w-full',
-  compact: 'h-9 w-12',
-};
-const TITLE_CLASS: Record<MediaView, string> = {
-  list: 'text-sm',
-  grid: 'text-sm line-clamp-2',
-  large: 'text-title',
-  compact: 'text-sm line-clamp-1',
-};
-
-/**
- * A GRID card's creator on one line, cut with "…" when long (MEDIACARD, 2026-11-17), so a card's facts, why-line and keys
- * stand at the same height as its neighbours'. The whole name is the key's tip and its name for a screen reader.
- */
-const CREATOR_ONE_LINE = 'block max-w-full truncate';
-
-
-/** Why a row of the default feed is here (feed-rank.ts), and the people who are the reason. */
-type FeedWhy = { why: string; people: readonly Person[]; block: number };
-
-/** One face beside a why-line: the person's picture, named by their profile when the pick didn't say (a room's queue). */
-function FeedFace({ person }: { person: Person }) {
-  const { profile } = usePublicProfile(person.id);
-  const name = person.name || profile?.displayName || '';
-  return <ProfileAvatarLink author={{ id: person.id, displayName: name }} size={20} showName={false} variant="plain" className="shrink-0" />;
-}
 
 const LINK_WORDS: Record<LinkOutcome, string> = {
   found: 'FROM THE LINK',
@@ -275,7 +191,7 @@ const PICKS: readonly { value: 'recommended' | 'discover' | null; label: string;
   { value: 'discover', label: 'DISCOVER', line: 'ODDER FINDS THAT FIT YOUR DISCOVER SETTINGS.' },
 ];
 
-const FOLD_IDS = ['media-filters', 'media-view', 'media-order','media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view'];
+const FOLD_IDS = ['media-filters', 'media-view', 'media-order', 'media-options', 'media-filter-picks', 'media-filter-source', 'media-filter-type', 'media-filter-order', 'media-filter-vibe', 'media-filter-creator', 'media-filter-view'];
 
 /**
  * The quick picks at the top of the FILTERS panel (Luke, 2026-11-14: "more optimised"): the commonest choices in one press
@@ -351,6 +267,38 @@ function pickSortOf(filters: Parameters<typeof sortOf>[0]): 'best' | 'newest' | 
 export default function WebStream() {
   const params = useSearchParams();
   const router = useRouter();
+  // `view=` in the address (MEDIA redesign phase 1): a link opens in that view (an unknown value is ignored), and the view in use is
+  // written back beside the search, so the address says how the page looks. Plain /media stays plain while the view is the default.
+  const chosenView = useMediaView();
+  const askedView = useRef(viewFromParam(params.get('view')));
+  // DENSITY the same way (`density=`): plain while it is the stop this theme opens at.
+  const chosenDensity = useMediaDensity();
+  const askedDensity = useRef(densityFrom(params.get('density')));
+  useEffect(() => {
+    const asked = askedView.current;
+    if (asked !== null) {
+      askedView.current = null;
+      // Always set: while the page wakes `chosenView` is still the server's GRID, not yet what this browser kept.
+      setMediaView(asked);
+      return;
+    }
+    const inAddress = new URLSearchParams(window.location.search);
+    if (inAddress.get('view') === chosenView || (!inAddress.has('view') && chosenView === DEFAULT_VIEW)) return;
+    window.history.replaceState(window.history.state, '', addressWithView(`${window.location.pathname}${window.location.search}`, chosenView));
+  }, [chosenView, params]);
+  useEffect(() => {
+    const asked = askedDensity.current;
+    if (asked !== null) {
+      askedDensity.current = null;
+      setMediaDensity(asked);
+      return;
+    }
+    // While the page wakes this is still the server's STANDARD, not yet the theme's or his own stop: nothing to write.
+    if (chosenDensity !== densityNow()) return;
+    const inAddress = new URLSearchParams(window.location.search).get('density');
+    if (inAddress === chosenDensity || (inAddress === null && chosenDensity === themeOpeningDensity())) return;
+    window.history.replaceState(window.history.state, '', addressWithView(`${window.location.pathname}${window.location.search}`, chosenDensity, 'density'));
+  }, [chosenDensity, params]);
   // M14 (Luke's list, 2026-11-14: "retains the way it was when you switch around tabs"): coming back to MEDIA at the address
   // it left, or at plain /media, shows what it showed, at once, with nothing asked (media-keep.ts). Read once, in the browser.
   const [restored] = useState(() => (typeof window === 'undefined' ? null : keptFor<KeptMedia>(params.toString())));
@@ -393,7 +341,7 @@ export default function WebStream() {
   // The search and its live merge (use-media-search.ts, shared with the phone's MEDIA screen; R1204-10): the box, what shows,
   // the rows as each source answers, LOAD MORE and the by-date top-up. Back on the page as it was left (M14), it starts as it
   // was and asks nothing. Any new search leaves STREAM ART and YOUR YOUTUBE and drops RELATED, which is asked again beside it.
-  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, browseWith, loadMore, showMore } = useMediaSearch(params, {
+  const { draft, setDraft, shown, list, pulls, toppedUp, liveIds, cursors, asking, problems, linkOutcome, failed, refusal, announcement, focusId, setFocusId, tried, generation, isCurrent, extraHosts, searching, sortedByDate, busy, restart: restartSearch, retry, browseWith, loadMore, showMore } = useMediaSearch(params, {
     subscribed,
     initial: back,
     onStart: (asked, next, current) => {
@@ -440,6 +388,29 @@ export default function WebStream() {
   // The first answer: the address's search, or the stream, asked by the search hook; RELATED beside it, here. Back on the page
   // as it was left (M14): nothing is asked; plain /media takes back the address it left at, and the page its scroll.
   const root = useRef<HTMLElement>(null);
+  // A narrow window steps the density down to CALM by itself; a stop pressed while it is narrow wins (Luke, 2026-12-16, Q14).
+  const [narrow, setNarrow] = useState(false);
+  const [pressedNarrow, setPressedNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (box === null || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      // Folded away (no width) is not narrow.
+      if (box.clientWidth > 0) setNarrow(box.clientWidth < NARROW_PX);
+    };
+    // Once before anything is painted: a narrow window never shows the fuller stop first.
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  const density = densityDrawn(chosenDensity, narrow, pressedNarrow);
+  const stepped = density !== chosenDensity;
+  const pickDensity = (stop: MediaDensity) => {
+    if (narrow) setPressedNarrow(true);
+    setMediaDensity(stop);
+  };
+  useGridArrows(root, chosenView === 'grid');
   useEffect(() => {
     if (restored !== null) {
       if (params.toString() === '' && restored.address !== '') window.history.replaceState(window.history.state, '', `?${restored.address}`);
@@ -496,14 +467,43 @@ export default function WebStream() {
     draft,
     setDraft,
     creators: () => list.shown.flatMap((item) => (item.creator ? [item.creator] : [])),
-    onSearch: restart,
+    // A search made from a suggestion is a search made: RECENT keeps it, as it keeps one made with SEARCH.
+    onSearch: (box: string) => {
+      rememberSearch(box);
+      restart(box);
+    },
     focus: () => document.getElementById('web-search')?.focus(),
   });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     suggest.close();
+    rememberSearch(draft);
     restart(draft);
+  };
+
+  // SEARCH, phase 2 (SPEC-media-redesign.md): simple by default, an ADVANCED workspace on a key, the filters as chips, RECENT.
+  const [advanced, setAdvanced] = useState(false);
+  const recent = useRecentSearches();
+  const online = useOnline();
+  // `/` anywhere on the page (not while typing in a field) puts the keyboard in the box.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target !== null && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      event.preventDefault();
+      document.getElementById('web-search')?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  /** Esc in the box (the suggestion list has already had its turn): the workspace shuts, else the words clear. */
+  const boxEscape = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    if (advanced) setAdvanced(false);
+    else if (draft !== '') setDraft('');
   };
 
   /** A SOURCE or TYPE key: the filter is written into the box (so the two never disagree) and the search runs. */
@@ -606,7 +606,8 @@ export default function WebStream() {
   };
 
   /** Which filter sections are open: shut on the server's draw, then what this browser kept. */
-  const [folds, setFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const [savedFolds, setFolds] = useState<ReadonlySet<string>>(() => new Set());
+  const folds = savedFolds;
   useEffect(() => {
     // Read after the first draw so the server's page and the browser's agree; nothing else sets it on mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -615,7 +616,7 @@ export default function WebStream() {
     return subscribeToAccountSettings(() => setFolds(readFolds()));
   }, []);
   const toggleFold = (id: string) => {
-    const next = new Set(folds);
+    const next = new Set(savedFolds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     keepFolds(next);
@@ -641,6 +642,8 @@ export default function WebStream() {
   const boxFilters = parseWebSearch(draft);
   /** VIEW (media-view.ts): how the lists below are laid out, kept in this browser. */
   const view = useMediaView();
+  /** The kind whose cards the reader sent back to the uniform grid (null: none). */
+  const [uniformFor, setUniformFor] = useState<string | null>(null);
   const boxSort = sortOf(boxFilters);
   const unsorted = unsortedFor(shown);
   // The plain stream under BEST MATCH, ordered for this reader a page at a time (use-media-search.ts `usePicksOrder`).
@@ -686,6 +689,9 @@ export default function WebStream() {
   }, [nextSeed]);
 
   const kinoOn = !art && !home && picked === null && boxFilters.source === 'kino';
+  /** ALL is on when nothing narrows the page; SHOWING says what does, once something does. */
+  const allOn = !home && !kinoOn && !hasFilters(boxFilters) && !art && picked === null;
+  const inUse = (!home && (hasFilters(boxFilters) || art || picked !== null)) || boxFilters.sort !== undefined;
 
   /**
    * YOUR YOUTUBE's view (Luke, 2026-11-14; WebYouTubeHome.tsx): the reader's YouTube, laid out by VIEW (GRID by choice),
@@ -735,8 +741,19 @@ export default function WebStream() {
   // A year in the words (search-intent.ts): said once, so the reader knows why older titles show.
   const yearWord = shown.kind === 'search' ? splitYear(shown.query).year : null;
 
+  // KIND SHAPES (Luke, 2026-12-16): the mixed GRID is uniform, every card in one frame, for ease of clicking and mouse movement.
+  // When ONE kind is searched (a kind chip or `type:`, or WHERE FROM BOOKS) the cards take that kind's shape (a book tall, a recording
+  // square), and a key goes back to the uniform grid. EDITORIAL takes the shapes itself (useMediaRow).
+  const oneKind = boxFilters.type !== 'all' || boxFilters.source === 'books';
+  const kindKey = boxFilters.source === 'books' && boxFilters.type === 'all' ? 'books' : boxFilters.type;
+  const shapesOn = oneKind && uniformFor !== kindKey;
   return (
-    <section ref={root} aria-label="Media stream">
+    <KindShapes.Provider value={shapesOn}>
+    <DensityDrawn.Provider value={density}>
+    <section ref={root} aria-label="Media stream" data-media-density={density} data-media-narrow={narrow ? '' : undefined} data-media-stepped={stepped ? '' : undefined}>
+      <p id={GRID_HINT_ID} hidden>
+        Arrows move between cards. Enter goes to this card&apos;s keys, Escape comes back.
+      </p>
       <form role="search" aria-label="Search media" onSubmit={submit} className="mb-1 flex flex-wrap items-center gap-2">
         <label htmlFor="web-search" className="text-label font-bold text-ink">
           SEARCH:
@@ -749,7 +766,9 @@ export default function WebStream() {
             value={draft}
             onChange={(event) => suggest.typed(event.target.value, event.target.selectionStart ?? event.target.value.length)}
             onSelect={(event) => suggest.setCaret(event.currentTarget.selectionStart ?? 0)}
-            onKeyDown={(event) => void suggest.onKeyDown(event)}
+            onKeyDown={(event) => {
+              if (!suggest.onKeyDown(event)) boxEscape(event);
+            }}
             onBlur={suggest.close}
             maxLength={MAX_LINK_LENGTH}
             placeholder="Words, a link, in:youtube, type:audio, from:name..."
@@ -762,57 +781,32 @@ export default function WebStream() {
         <button type="submit" className={PLATE} {...explain('Searches for what is in the box, with its filter words.', 'Words find titles and creators; filter words like in:archive or type:video narrow it. Enter in the box does the same.')}>
           [ SEARCH ]
         </button>
+        <button type="button" onClick={() => setAdvanced((open) => !open)} aria-expanded={advanced} aria-controls="media-advanced-search" className={PLATE} data-advanced-key {...explain(advanced ? 'Shuts the advanced search.' : 'Opens the advanced search: pickers for where from, what kind, creator, language and order.', 'Each picker writes the same words into the box that you could type (in:youtube, type:audio, from:name, lang:fr, sort:newest).')}>
+          {advanced ? '[ − ADVANCED ]' : '[ + ADVANCED ]'}
+        </button>
         {/* No CLEAR key (Luke, 2026-11-14: "Remove both"): RESET FILTERS clears the filters, and the box empties by hand. */}
       </form>
+      <div className="mb-1">
+        <ReadAsLine box={draft} />
+        <SearchChips box={draft} onBox={applyBox} />
+        {advanced ? <AdvancedSearch id="media-advanced-search" box={draft} onBox={applyBox} /> : null}
+        {draft.trim() === '' ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+      </div>
 
-      {/* The filters, as keys. Each writes its filter into the box above, which stays the one truth. */}
+      {/* The one row (Luke, 2026-12-17: "search plus one row"): what to look at, the CALM / DENSE key, and OPTIONS, behind which FILTERS, VIEW and ORDER wait. */}
       <div className="mb-2 space-y-1">
-        {/* The top row (Luke, 2026-11-14): three big keys, each its own view. RECOMMENDED and DISCOVER are PICKS in FILTERS. */}
-        <div className="flex flex-wrap justify-center gap-2" data-top-row>
-          <button type="button" onClick={openKino} aria-pressed={kinoOn} aria-label="KINO: films and shows, and where to watch them" className={kinoOn ? FILTER_KEY_ON : FILTER_KEY} data-kino-key {...explain('Shows KINO: films and shows, and every way to watch each one.', 'Each title\'s WATCH key lists friends\' servers that have it, free copies, and free services. Search for a title, or browse what is there.')}>
-            {kinoOn ? 'KINO' : '[ KINO ]'}
+        <div className="flex flex-wrap items-center gap-2" data-top-row>
+          <button type="button" onClick={resetFilters} aria-pressed={allOn} className={allOn ? FILTER_KEY_ON : FILTER_KEY} data-all-key {...explain('Shows everything: no filter, no pick, not KINO or YOUR YOUTUBE.', 'Takes you back to the whole of MEDIA, keeping the words in the search box.')}>
+            {allOn ? 'ALL' : '[ ALL ]'}
           </button>
           {YOUTUBE_LINK_ON ? (
             <button type="button" onClick={toggleHome} aria-pressed={home} aria-label="Your YouTube: new videos from your channels, and your likes" {...explain(home ? 'Leaves YOUR YOUTUBE, back to the search or feed.' : 'Shows YOUR YOUTUBE: new videos from the channels you follow there, and your likes.', 'Read from your own YouTube once you link it. Only you see it.', NOTE.account)} className={home ? FILTER_KEY_ON : FILTER_KEY} data-youtube-home-key>
               {home ? 'YOUR YOUTUBE' : '[ YOUR YOUTUBE ]'}
             </button>
           ) : null}
-          {/* Luke, 2026-11-11: your own PDF or EPUB in the site's reader, opened in the browser, never uploaded. */}
-          {/* A move within the site, never a fresh page load: that took a room and what was playing down with it (Luke,
-              2026-11-16). Nothing to prefetch for a page that only opens a file picker. */}
-          <button type="button" onClick={() => router.push('/read')} className={FILTER_KEY} data-own-book-key {...explain('Goes to READ, to open a PDF or EPUB from your own computer in the site\'s reader.', 'The file stays in your browser: it is never uploaded. The site matches it to its book where it can.')}>
-            [ READ YOUR OWN BOOK ]
+          <button type="button" onClick={openKino} aria-pressed={kinoOn} aria-label="KINO: films and shows, and where to watch them" className={kinoOn ? FILTER_KEY_ON : FILTER_KEY} data-kino-key {...explain('Shows KINO: films and shows, and every way to watch each one.', 'Each title\'s WATCH key lists friends\' servers that have it, free copies, and free services. Search for a title, or browse what is there.')}>
+            {kinoOn ? 'KINO' : '[ KINO ]'}
           </button>
-        </div>
-        {/* The filter panel (Luke, 2026-11-13: "expandable, organised and much clearer"): one plain line of what is
-            chosen, RESET, and a section for each filter that folds open and shut. Every key still only writes its
-            filter into the box above, which stays the one truth. */}
-        <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
-          {/* The one fold (Luke, 2026-11-14: "one initial expansion"): every filter section sits inside it. Shut on a first
-              visit; this browser remembers it after that. */}
-          <button
-            type="button"
-            onClick={() => toggleFold('media-filters')}
-            aria-expanded={folds.has('media-filters')}
-            aria-controls="media-filters-panel"
-            className={FOLD_KEY}
-            data-filters-key
-            {...explain(folds.has('media-filters') ? 'Folds the filters away.' : 'Folds open every filter: quick picks, picks, where from, what kind, language, mood search and creator.', 'To narrow what MEDIA shows. The line beside it says what is chosen now. Whether it is open is saved to your account.')}
-          >
-            {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
-          </button>
-          {/* VIEW, its own key beside FILTERS (Luke, 2026-11-14: "separate the view button as a separate button next to the
-              filters"): it says the view, and folds the four choices open under this row. */}
-          <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
-            {`[ VIEW: ${viewLabel(view)} ]`}
-          </button>
-          {/* ORDER, its own key to the right of VIEW (Luke, 2026-11-14: "make the order settings be a separate expandable button to
-              the right of view and filters"): it says the order, and folds its four choices open under this row. */}
-          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
-            {`[ ORDER: ${orderLabel(boxSort)} ]`}
-          </button>
-          {/* LIVE, beside ORDER (SPEC-live-streams.md, Luke 2026-11-17, 1A): only what is on now, this site's live rooms first, then
-              Twitch and YouTube. Typed `is:live` too; it only writes that into the box, like every filter key. */}
           <button
             type="button"
             onClick={() => pickFilter('is', boxFilters.live === true ? 'all' : 'live')}
@@ -824,17 +818,53 @@ export default function WebStream() {
           >
             {boxFilters.live === true ? '● LIVE' : '[ ● LIVE ]'}
           </button>
-          <p className="text-key text-ink wrap-anywhere">
+          <button type="button" onClick={() => router.push('/read')} className={FILTER_KEY} data-own-book-key {...explain('Goes to READ, to open a PDF or EPUB from your own computer in the site\'s reader.', 'The file stays in your browser: it is never uploaded. The site matches it to its book where it can.')}>
+            [ READ YOUR OWN BOOK ]
+          </button>
+          <WebDensityKey drawn={density} stepped={stepped} onPick={pickDensity} />
+          <button type="button" onClick={() => toggleFold('media-options')} aria-expanded={folds.has('media-options')} aria-controls="media-options-panel" className={FOLD_KEY} data-options-key {...explain(folds.has('media-options') ? 'Folds the options away.' : 'Opens FILTERS, VIEW and ORDER.', 'Everything that narrows, lays out or orders the page, kept out of the way until you want it.')}>
+            {`[ ${folds.has('media-options') ? '−' : '+'} OPTIONS ]`}
+          </button>
+        </div>
+        <div id="media-options-panel" hidden={!folds.has('media-options')} className="flex flex-wrap items-center gap-2 py-1" data-options-panel>
+          <button
+            type="button"
+            onClick={() => toggleFold('media-filters')}
+            aria-expanded={folds.has('media-filters')}
+            aria-controls="media-filters-panel"
+            className={FOLD_KEY}
+            data-filters-key
+            {...explain(folds.has('media-filters') ? 'Folds the filters away.' : 'Folds open every filter: quick picks, picks, where from, what kind, language, mood search and creator.', 'To narrow what MEDIA shows. The line beside it says what is chosen now. Whether it is open is saved to your account.')}
+          >
+            {`[ ${folds.has('media-filters') ? '−' : '+'} FILTERS ]`}
+          </button>
+          <button type="button" onClick={() => toggleFold('media-view')} aria-expanded={folds.has('media-view')} aria-controls="media-view-panel" className={FOLD_KEY} data-view-toggle {...explain(folds.has('media-view') ? 'Folds the view choices away.' : 'Folds open the ways to lay out the results.', 'The word after VIEW is the one in use. It changes only how rows look, not what is found. Saved to your account.')}>
+            {`[ VIEW: ${viewLabel(view)} ]`}
+          </button>
+          {view === 'grid' && oneKind ? (
+            <button type="button" onClick={() => setUniformFor(shapesOn ? kindKey : null)} aria-pressed={!shapesOn} className={FOLD_KEY} data-shapes-key {...explain(shapesOn ? 'Puts every card in the same frame again, so they line up.' : 'Gives each card the shape of what it is: a book tall, a recording square.', 'Only while one kind is searched. The mixed results are always the uniform grid.')}>
+              {shapesOn ? '[ UNIFORM GRID ]' : '[ SHAPE BY KIND ]'}
+            </button>
+          ) : null}
+          <button type="button" onClick={() => toggleFold('media-order')} aria-expanded={folds.has('media-order')} aria-controls="media-order-panel" className={FOLD_KEY} data-order-toggle data-order-set={boxFilters.sort === undefined ? undefined : ''} {...explain(folds.has('media-order') ? 'Folds the order choices away.' : 'Folds open the ways to order the results: best match, popular, newest or oldest first.', 'The word after ORDER is the one in use. Changing it writes sort: into the box and searches again.')}>
+            {`[ ORDER: ${orderLabel(boxSort)} ]`}
+          </button>
+        </div>
+        {/* What narrows or orders the page, in one line, with its way off; nothing when nothing does. */}
+        {inUse ? (
+          <div className="flex flex-wrap items-center gap-2 py-1" data-filters-summary>
+            <p className="text-key text-ink wrap-anywhere">
             <span className="text-accent-ink">SHOWING: </span>
             {home ? 'YOUR YOUTUBE' : filtersInWords(boxFilters, art)}
             {picked !== null && !home ? ` · ${picked.toUpperCase()}` : ''}
           </p>
-          {hasFilters(boxFilters) || art || picked !== null ? (
+            {hasFilters(boxFilters) || art || picked !== null ? (
             <button type="button" onClick={resetFilters} className={FILTER_KEY} data-reset-filters {...explain('Puts every filter back to its start, keeping the words you searched for.', 'Where from, what kind, language, mood, creator, picks and STREAM ART all go back to ALL.')}>
               [ RESET FILTERS ]
             </button>
           ) : null}
-        </div>
+          </div>
+        ) : null}
         <div id="media-view-panel" hidden={!folds.has('media-view')} className="py-1">
           <WebViewKey />
         </div>
@@ -975,6 +1005,38 @@ export default function WebStream() {
           {emptyLine}
         </p>
       ) : null}
+      {/* NO RESULTS: a way out of every kind of nothing (SPEC-media-redesign.md phase 2): take a filter off, widen, or search again. */}
+      {empty && !failed && !busy && shown.kind === 'search' && !browsing ? (
+        <div data-no-results-keys className="flex flex-wrap items-center gap-1 py-1">
+          {chipsOf(draft).map((chip) => (
+            <button key={chip.id} type="button" onClick={() => applyBox(chip.removed)} className={FILTER_KEY} {...explain(`Takes ${chip.label} out and searches again.`, 'One filter off, the words and the other filters kept.')}>
+              {`[ REMOVE ${chip.label} ]`}
+            </button>
+          ))}
+          {boxFilters.source !== 'all' ? (
+            <button type="button" onClick={() => pickFilter('in', 'all')} className={FILTER_KEY} {...explain('Searches every source again, not just the one chosen.', 'Takes in: out of the search box.')}>
+              [ ALL SOURCES ]
+            </button>
+          ) : null}
+          {boxFilters.type !== 'all' ? (
+            <button type="button" onClick={() => pickFilter('type', 'all')} className={FILTER_KEY} {...explain('Searches every kind again, not just the one chosen.', 'Takes type: out of the search box.')}>
+              [ ALL KINDS ]
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {empty && !failed && !busy && shown.kind === 'search' && !browsing && draft.trim() !== '' && recent.length > 0 ? <RecentSearches recent={recent} onPick={(box) => { rememberSearch(box); setDraft(box); restart(box); }} onForget={forgetSearch} onForgetAll={forgetAllSearches} /> : null}
+      {!online && (failed || problems.length > 0 || empty) ? (
+        <p role="status" data-offline className="text-label font-bold text-ink wrap-anywhere">
+          YOU ARE OFFLINE. WHAT IS SHOWN STAYS; PRESS TRY AGAIN WHEN THE NETWORK IS BACK.
+        </p>
+      ) : null}
+      {refusal !== null && /too many|slow|rate|limit/i.test(refusal) ? (
+        <p role="status" data-rate-limited className="text-label font-bold text-ink wrap-anywhere">
+          SLOWING DOWN: THE SITE ASKED FOR A PAUSE. WAIT A MOMENT, THEN TRY AGAIN.
+        </p>
+      ) : null}
+      {emptyLine === 'READING MEDIA...' ? <LoadingCards view={view} /> : null}
       {!empty && shown.kind !== 'stream' && !browsing ? (
         <p className="text-label font-bold text-ink-quiet wrap-anywhere">
           {shown.kind === 'link'
@@ -1009,8 +1071,14 @@ export default function WebStream() {
             </li>
           ))}
           {problems.map((line, index) => (
-            <li key={`${line.platform}-${index}`} className="text-label font-bold text-ink-quiet">
+            <li key={`${line.platform}-${index}`} className="flex flex-wrap items-center gap-1 text-label font-bold text-ink-quiet">
               {`${line.label}: ${line.problem}`}
+              {/* The others' rows stay; only this source is asked again. */}
+              {line.problem === 'NO ANSWER' || line.problem === 'COULD NOT READ' ? (
+                <button type="button" onClick={() => retry(line.platform)} disabled={busy} className={FILTER_KEY} data-retry-source={line.platform} aria-label={`Retry ${line.label}`} {...explain(`Asks ${line.label} again for this search.`, 'The other sources keep their rows.')}>
+                  [ RETRY ]
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -1083,6 +1151,8 @@ export default function WebStream() {
         : null}
       </>}
     </section>
+    </DensityDrawn.Provider>
+    </KindShapes.Provider>
   );
 }
 
@@ -1200,621 +1270,9 @@ function RelatedSection({
   );
 }
 
-/**
- * YouTube's player refuses to start without knowing which site embeds it ("Error 153: video player configuration
- * error", live-checked 2026-10-31 with no-referrer), so it alone is told our origin - strict-origin: the site's address
- * only, never the page path, and nothing over plain http.
- */
-function embedReferrer(platform: WebItem['platform']): 'strict-origin' | 'no-referrer' {
-  return platform === 'youtube' ? 'strict-origin' : 'no-referrer';
-}
 
-/**
- * Live-checked 2026-10-31: the Archive's player needs its scripts, and its own origin to fetch the files it plays; it
- * drew and played with exactly these two. allow-same-origin keeps it on archive.org's origin, never ours (it is
- * cross-origin). No popups, forms or top navigation. Autoplay: the player starts on the reader's own press of PLAY.
- */
-const EMBED_SANDBOX = 'allow-scripts allow-same-origin';
 
-/**
- * A reading row's key out (SPEC-media-feed.md): the site the link goes to. A paper names arXiv or Europe PMC, where it
- * opens (decision 3A); a Hacker News or Lobsters story names the story's own site (decision 2A); anything else its outlet.
- */
-function readingKeyLabel(item: WebItem, link: string): string {
-  const host = new URL(link).hostname;
-  if (item.platform === 'paper') return host === 'arxiv.org' ? 'ARXIV' : 'EUROPE PMC';
-  if (item.platform === 'tech' && (item.outlet === 'HACKER NEWS' || item.outlet === 'LOBSTERS')) return openLinkSite(link);
-  return item.outlet ?? openLinkSite(link);
-}
 
-/** The id of a row's title, which takes focus after LOAD MORE. Item ids are `platform:identifier`. */
-function rowTitleId(itemId: string): string {
-  return `web-row-${itemId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
-}
-
-/**
- * `found`: a result of a search everywhere or a pasted link, not (yet) in the stream. Opening one (PLAY,
- * DISCUSS, WATCH) asks for it to be saved into the stream (save-opened.ts); DISCUSS is offered only while that
- * saving is on, so a thread is never filed under an item that will not arrive.
- */
-export function WebRow({
-  item,
-  extraHosts,
-  found,
-  onCreator,
-  feedLane,
-  feedWhy,
-}: {
-  item: WebStreamItem;
-  extraHosts: ExtraHosts;
-  found: boolean;
-  /** In MEDIA's default feed: which of its sources placed this row (feed-mix.ts), as a data attribute only. */
-  feedLane?: FeedLane;
-  /** In MEDIA's default feed: why this row is here, in plain words, and the faces of the people who are the reason. */
-  feedWhy?: FeedWhy;
-  /** The creator's name is a key: everything from them (`from:`), like a name on the forum. */
-  onCreator: (name: string) => void;
-}) {
-  /** A reader (a book's page-turner) stays in its row; a video or a sound is the site's one floating player. */
-  const floats = item.kind === 'video' || item.kind === 'audio';
-  const playId = `web:${item.id}`;
-  const playingHere = usePlayingHere(playId);
-  const [readerOpen, setReaderOpen] = useState(false);
-  const playing = floats ? playingHere : readerOpen;
-  const [thumbFailed, setThumbFailed] = useState(false);
-  const opened = () => {
-    noteOpened(item, item.pickWords ?? []);
-    // FOR YOU's private history (SPEC-recommender.md): kept on the account, owner only, 90 days.
-    noteHistory({ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? []), ...(item.pickWords ?? [])], action: floats ? 'played' : 'opened' });
-    if (found) void recordOpened(item);
-    noteOpenedRow(item.id);
-  };
-
-  const source = PLATFORM_LABELS[item.platform];
-  // A reading row is checked against the reading lists (brief/addresses.ts); every other row against its platform's.
-  const addresses = isReadingKind(item.platform) ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
-  const { link, embed, licence } = addresses;
-  // A book the site's reader opens (Luke, 2026-11-13: "any book can be read in the ereader"): every Open Library work,
-  // every Internet Archive text (free, lent or unknown), and every book on IPFS. The reader resolves a bare OL work ref
-  // to its best copy server-side, opens the Archive's viewer for lent items, and shows a "no free copy" page inside its
-  // own frame when nothing opens.
-  const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
-  const bookPage = item.platform === 'books' && item.book?.edition ? `/media/book/edition:${item.book.edition}` : `/media/book/${item.id}`;
-  const thumb = thumbFailed ? null : addresses.thumb;
-  const inBar = playsInBar(item);
-  const date = item.publishedAt.slice(0, 10);
-  const view = useMediaView();
-  /** COMPACT shows the title and the main keys only. */
-  const full = view !== 'compact';
-  // An Archive item with two or more videos is a series (SPEC-stream-series.md): marked here, ticked in a room's queue.
-  const seriesCount = useSeriesCount(item);
-  const archiveSubtitles = useArchiveRowSubtitles(item);
-
-  /**
-   * How this row can play in a room: it has the key only if it can. A picture result takes its turn as a picture
-   * (SPEC-rooms-queues.md, phase 5): the same hotlinked picture the row shows, from the platform's own picture host,
-   * held on the screen until NEXT.
-   */
-  const pictureAddress = item.kind === 'image' ? addresses.thumb : null;
-  const roomLink = canWatch(item) ? watchLinkForItem(item) : pictureAddress !== null && pictureAddress !== undefined ? pictureLink(pictureAddress, item.title, item.creator) : null;
-  // `webRef`: the queue item keeps which result it is, so this row's DISCUSS page finds the room chat said over it.
-  const roomSource = roomLink === null ? undefined : { link: roomLink, webRef: item.id };
-
-  /** Starts the platform's own player: the reader has just pressed PLAY, and only then does anything of theirs load. */
-  const startPlayer = () => {
-    if (embed === null) return;
-    if (!floats) {
-      setReaderOpen(true);
-      return;
-    }
-    const timeFrom = timeSourceOf(item.platform);
-    playFloating({
-      id: playId,
-      title: item.title,
-      shape: item.kind === 'audio' ? 'audio' : 'video',
-      room: roomSource,
-      player: {
-        kind: 'frame',
-        src: embedWithPlace(startingEmbed(embed, item.platform, contentLanguage(item)), timeFrom, placeOf(playId), window.location.origin),
-        frameTitle: `${source} player: ${item.title}`,
-        referrerPolicy: embedReferrer(item.platform),
-        sandbox: EMBED_SANDBOX,
-        allow: item.kind === 'video' ? 'autoplay; fullscreen' : 'autoplay',
-        allowFullScreen: false,
-        timeFrom,
-      },
-    });
-  };
-  const stopPlayer = () => {
-    if (floats) closeFloatingIfMine(playId);
-    else setReaderOpen(false);
-  };
-
-  // PLAY / + QUEUE, one key of two halves (Luke's list, 2026-11-14, M6 and his ROOMS answer 7A). PLAY is the bar's key for
-  // audio it plays, else the platform's own player; the second half is QueueHalf.tsx's to say. Audio the bar plays never
-  // falls back to the platform's player in the row (list 4): with no file it says so and offers the platform's own page.
-  const barPlay = useBarPlay(item, opened, link === null ? null : { href: link, source });
-  const barItem = inBar && isBarAudioPlatform(item.platform) ? { platform: item.platform, externalId: item.externalId } : null;
-  const queueHalf = useQueueHalf({ bar: barItem, room: roomSource, playId, title: item.title, onPress: opened });
-  const playHalf: Half | null = readable
-    ? null
-    : inBar && !playing
-      ? barPlay
-      : embed
-        ? {
-            words: playing ? '■ CLOSE' : '▶ PLAY',
-            // The visible word leads the name (PLAY / CLOSE), so a voice command for what is on screen works.
-            label: playing ? `Close the ${source} player for "${item.title}"` : `Play "${item.title}" (loads the ${source} player)`,
-            explain: playing
-              ? { what: `Stops this and closes the ${source} player.`, why: 'The row stays; PLAY opens it again.' }
-              : { what: `Plays this here, in ${source}\'s own player.`, why: 'It plays in your room, so it keeps going as you move round the site.' },
-            press: () => {
-              if (playing) {
-                stopPlayer();
-                return;
-              }
-              opened();
-              startPlayer();
-            },
-            expanded: playing,
-            on: playing,
-            data: 'play',
-          }
-        : null;
-  // The picture's press (ROOMBARS): PLAY's, for a video or a sound that is not playing yet; a playing one stays as it is (the
-  // picture never closes it), and a book, a picture or a reading row keeps a plain picture.
-  const thumbPlay = floats && !playing && playHalf !== null && playHalf.press !== undefined && playHalf.disabled !== true && playHalf.draw === undefined ? playHalf.press : null;
-  // GRID (Luke, 2026-11-17: "fitting the < . > on the end of the play and queue buttons"): the arrow is the last part of the
-  // PLAY / QUEUE key, so a card about 160px wide keeps them on one line. Other views keep the arrow as its own key.
-  const keyHoldsArrow: { label: string; first: Half; second: Half | null } | null =
-    view !== 'grid' || !full
-      ? null
-      : playHalf !== null
-        ? { label: `Play or queue "${item.title}"`, first: playHalf, second: queueHalf }
-        : queueHalf !== null && !readable
-          ? { label: `Queue "${item.title}"`, first: queueHalf, second: null }
-          : null;
-  const arrowInKey =
-    keyHoldsArrow === null
-      ? undefined
-      : (arrow: React.ReactNode) => <SplitKey label={keyHoldsArrow.label} first={keyHoldsArrow.first} second={keyHoldsArrow.second} end={arrow} tight />;
-  // What the arrow opens (MEDIACARD, Luke 2026-11-17: "with the source also only showing on expansion"): an area of its own
-  // under the keys, each row starting shut.
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreId = `${rowTitleId(item.id)}-more`;
-  // DETAILS behind the picture's `i` (MEDIADETAILS): open or shut, and the focus back on the `i` once it shuts.
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const infoKey = useRef<HTMLButtonElement>(null);
-  const closeDetails = () => {
-    setDetailsOpen(false);
-    infoKey.current?.focus();
-  };
-  const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
-  // The row's thing for a playlist (playlist-adding.ts): what the bar plays, by its first file's id; otherwise a video,
-  // kept whole by the same link a room would queue (SPEC-rooms-queues.md, phase 4: ADD TO PLAYLIST takes a video).
-  const playlistThing =
-    barItem !== null
-      ? { title: item.title, link: { url: webAudioFilePath(barItem.platform, barItem.externalId, 0), kind: 'audio' as const, title: item.title }, trackId: webTrackId(barItem.platform, barItem.externalId, 0) }
-      : roomLink !== null
-        ? { title: item.title, link: roomLink }
-        : null;
-  // M7: the other copies fold open from a key that stands before PLAY.
-  const [alsoOpen, setAlsoOpen] = useState(false);
-  const alsoId = `${rowTitleId(item.id)}-also`;
-  // A paper, news story, long read or tech link (SPEC-media-feed.md): its kind and outlet in the facts, and a key out to
-  // the outlet in a new tab. Never saved into the stream, so no thread, letter or playlist hangs off it.
-  const reading = isReadingKind(item.platform);
-  // MEDIACARD (Luke, 2026-11-17: "with the source also only showing on expansion"): shut, a row says what it is and when
-  // (a reading row's kind is its platform's name: PAPER, NEWS, LONG READ, TECH); where it is from waits behind the arrow:
-  // the platform, or for a reading row its outlet and the site its key opens.
-  const kind = reading ? source : KIND_LABELS[item.kind];
-  const outletKey = !reading || link === null ? null : readingKeyLabel(item, link);
-  const from = reading ? [...new Set([item.outlet ?? '', outletKey ?? ''].filter(Boolean))] : [source];
-  // No YouTube Shorts anywhere in MEDIA (shorts-client.ts; Luke, 2026-11-14): the last net for rows from the picks, the tagged
-  // catalogue and YOUR YOUTUBE. A marked Short never draws; one YouTube confirms goes; an unsure one (and music) stays.
-  const hiddenShort = useHiddenShort(item);
-  if (hiddenShort) return null;
-
-  return (
-    <li className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`} data-view={view} data-feed-lane={feedLane} data-feed-block={feedWhy?.block} data-feed-why={feedWhy?.why} data-reading={reading ? item.platform : undefined}>
-      <div className={ROW_LAYOUT[view]}>
-        {/* A fixed box, so a slow or missing picture never moves the row. DETAILS (`i`) sits in its top right corner, where
-            OPEN's `↗` was (M8; MEDIADETAILS). */}
-        <span className={`relative block ${THUMB_BOX[view]} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
-          {/* A hotlinked third-party thumbnail: a plain <img> sends no referrer and costs no Vercel image
-              optimisation, where next/image would proxy (and count) every one. Hence the one lint exception. */}
-          {thumb ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={thumb}
-              alt=""
-              width={96}
-              height={72}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setThumbFailed(true)}
-              className="block h-full w-full object-cover"
-            />
-          ) : (
-            <MediaKindMark kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
-          )}
-          {/* ROOMBARS (Luke, 2026-11-21: "Allowing clicking on the thumbnail in media tab to auto open the video in the room"): a
-              press on the picture is PLAY, into your room as PLAY goes. Under the `i`, which keeps its own press. A pointer's way
-              only: the PLAY key beside it is the keyboard's and a screen reader's, so this one is not a second stop for them. */}
-          {thumbPlay !== null ? (
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-hidden="true"
-              onClick={thumbPlay}
-              title="Play"
-              className="absolute inset-0 cursor-pointer"
-              {...explain('Plays this, the same as the PLAY key beside it.', 'It plays in your room, in its platform\'s own player.')}
-              data-thumb-play
-            />
-          ) : null}
-          <ThumbInfo ref={infoKey} label={`Details of "${item.title}"`} open={detailsOpen} onPress={() => setDetailsOpen(true)} />
-        </span>
-
-        {/* M5: the title in the one heavier weight; who made it and the small facts in the caption ink; the description in
-            plain ink between them. No words say which is which. COMPACT is one line: the title, then its keys. */}
-        <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
-          <p id={rowTitleId(item.id)} tabIndex={-1} className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>
-            {item.title}
-            <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
-${item.description}` : item.title)} className="ml-1.5" />
-            {full ? null : <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />}
-          </p>
-          {!full ? null : item.creator && authorWords(item.creator) !== null ? (
-            <p className={slot.creator}>
-              <button
-                type="button"
-                onClick={() => onCreator(item.creator ?? '')}
-                aria-label={`Search for more from ${item.creator}`}
-                title={view === 'grid' ? `More from ${item.creator}` : 'More from this creator'}
-                {...explain(`Searches for more from ${item.creator}.`, 'Adds the creator to the search box, so the list shows only their things. A × key under CREATOR takes it out again.')}
-                className={`cursor-pointer text-left text-label text-ink-quiet wrap-anywhere hover:underline max-sm:min-h-tap ${view === 'grid' ? CREATOR_ONE_LINE : ''}`}
-              >
-                {item.creator}
-              </button>
-            </p>
-          ) : item.creator ? (
-            <p className={`text-label text-ink-quiet wrap-anywhere ${view === 'grid' ? CREATOR_ONE_LINE : ''} ${slot.creator}`} title={view === 'grid' ? item.creator : undefined}>
-              {item.creator}
-            </p>
-          ) : null}
-          {item.description && full && view !== 'grid' ? (
-            <p className={`mt-1 ${view === 'large' ? 'line-clamp-6 text-key' : 'line-clamp-2 text-label'} text-ink wrap-anywhere`}>{item.description}</p>
-          ) : null}
-
-          {/* The small facts, then the keys on the same line (M11): fewer lines, so more results fit. */}
-          <div className={full && view !== 'grid' ? 'mt-1 flex flex-wrap items-center gap-x-3 gap-y-1' : 'contents'}>
-            {/* MEDIACARD (Luke, 2026-11-17: "the media stuff needs to be significantly neater, with the source also only
-                showing on expansion"): shut, the facts are what it is and when, KIND · DATE (● LIVE for one on now), always
-                whole, never cut with "…". GRID keeps them on one line with tight dots (GRIDCARD: "the details of the video ...
-                should take one line"); a series mark, too long for a narrow card's line, takes the next one whole. Where it is
-                from, its licence and a book's editions are behind the arrow. */}
-            {full ? (
-              <p className={`flex flex-wrap items-center text-label text-ink-quiet ${view === 'grid' ? 'w-full whitespace-nowrap' : 'gap-x-1.5'} ${slot.facts}`} data-row-facts>
-                <span>{kind}</span>
-                {seriesCount === null ? null : (
-                  <span className={`bg-acid px-1 font-bold text-ink-plate ${view === 'grid' ? 'ml-1' : ''}`} data-series-mark>
-                    {seriesMark(seriesCount)}
-                  </span>
-                )}
-                {view === 'grid' ? <TightDot /> : <span aria-hidden="true">·</span>}
-                {item.live ? (
-                  <>
-                    {/* On now (SPEC-live-streams.md): where a date goes, the same LIVE mark the room lists use. */}
-                    <span className="bg-acid px-1 font-bold text-ink-plate" data-live-mark>
-                      ● LIVE
-                    </span>
-                    {/* Twitch shows this one only after a sign-in (labelled for certain audiences; Luke, 2026-11-18). */}
-                    {item.signInToWatch === true ? (
-                      <span className="ml-1 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" title="Twitch asks you to sign in to Twitch before it shows this stream" data-sign-in-mark>
-                        18+ · SIGN IN
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  // MEDIADETAILS (Luke, 2026-11-20: "make the date text a little smaller too"): already the 13px floor, so it
-                  // reads quieter instead: the caption ink, faded (`DATE_INK`), still 4.5:1 or better in every theme.
-                  <time dateTime={item.publishedAt} className={DATE_INK}>
-                    {date}
-                  </time>
-                )}
-                {/* KEPT on the line that is always whole (the title is cut on a card): SPEC-listen-offline.md push 2. */}
-                <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5" />
-              </p>
-            ) : null}
-
-            {/* Why it is here (SPEC-media-feed-v2.md, decision 4A) is in the DETAILS window now, behind the picture's `i`
-                (MEDIADETAILS, Luke 2026-11-20: "i want removed the BECAUSE YOU FINISHED ... now only visible with an "i""). */}
-
-            <div className={`flex flex-wrap items-center gap-1 ${view === 'list' || view === 'large' ? 'ml-auto' : ''} ${slot.keys}`} data-row-keys>
-              {/* A book (SPEC-books.md, SPEC-reader.md) opens in the site's reader at /read (Luke, 2026-11-11), for a
-                  Gutenberg book and for an Internet Archive one (its EPUB in the reader, or the Archive's own viewer there). */}
-              {readable ? (
-                <Link href={`/read/${item.id}`} onClick={opened} className={PLATE} {...explain('Opens this book in the site\'s reader.', 'Read it here, page by page, with your place and highlights kept.')}>
-                  [ READ ]
-                </Link>
-              ) : null}
-              {/* A reading row's way out, to the outlet in a new tab. Its name waits behind the arrow with the other sources
-                  (MEDIACARD): `[ QUANTA MAGAZINE ↗ ]` broke inside its brackets on a card about 160px wide. */}
-              {outletKey !== null && link !== null ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  onClick={opened}
-                  aria-label={`Read "${item.title}" on ${outletKey} (new tab)`}
-                  className={PLATE_LINK}
-                  {...explain(`Opens this story on ${outletKey}, where it was published.`, 'Reading rows link to the story\'s own site.', NOTE.leaves)}
-                  data-outlet-key
-                >
-                  [ READ ↗ ]
-                </a>
-              ) : null}
-              {outletKey !== null && link !== null ? <SeeKey href={link} /> : null}
-              {/* Audio the bar can play goes there (web-audio.ts); the platform's player is the fallback. In GRID the arrow
-                  is the key's last part instead (`[ ▶ PLAY│+ QUEUE│▾ ]`, below), so it fits the card's one line. */}
-              {keyHoldsArrow !== null ? null : playHalf !== null ? (
-                <SplitKey label={`Play or queue "${item.title}"`} first={playHalf} second={queueHalf} />
-              ) : queueHalf !== null && !readable ? (
-                <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
-              ) : null}
-              {floats && playing ? <PipKey id={playId} title={item.title} /> : null}
-              {/* The rest behind one arrow on the same line (Luke, 2026-11-16: "only play and queue, with an arrow on the same
-                  row beside them that reveals the rest of the options"). COMPACT keeps to the main keys, as it always has. */}
-              {full ? <MoreArrow title={item.title} open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} controls={moreId} inKey={arrowInKey} /> : null}
-            </div>
-          </div>
-
-          {/* What the arrow opens (MEDIACARD, Luke 2026-11-17: "significantly neater, with the source also only showing on
-              expansion"), the same in every view: an area of its own under the keys, tied to them by the open rule down its
-              left (`fold-body`). First where it is from (the platform, or a reading row's outlet), a book's editions and the
-              licence, as words; then the keys, every one whole (no key breaks inside its brackets), starting at one left
-              edge: one to a line in a GRID card (the pen and the feedback key share one), along one line in LIST and LARGE. */}
-          {full && moreOpen ? (
-            <div id={moreId} className={`fold-body mt-1 flex flex-col items-start gap-1 ${slot.more}`} data-row-more>
-              <p className="flex flex-wrap items-center gap-x-3 text-label text-ink-quiet" data-row-source>
-                {from.map((name) => (
-                  <span key={name} className="whitespace-nowrap">
-                    {name}
-                  </span>
-                ))}
-                {item.platform === 'books' && item.book && item.book.editions > 0 ? <span className="whitespace-nowrap">{editionCount(item.book.editions)}</span> : null}
-                {licence ? (
-                  <a href={licence} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Licence for "${item.title}" (new tab)`} className="hit whitespace-nowrap underline hover:text-ink" data-licence-key>
-                    LICENCE ↗
-                  </a>
-                ) : null}
-              </p>
-              {/* `-ml-1`: a key's own side padding, given back, so its bracket stands under the first letter of the words above. */}
-              <div className={`-ml-1 whitespace-nowrap ${view === 'grid' ? 'flex flex-col items-start gap-1' : 'flex flex-wrap items-center gap-1'}`} data-row-more-keys>
-                {/* M7: several copies of the work fold open from here. */}
-                {item.alsoOn.length > 0 ? (
-                  <button type="button" onClick={() => setAlsoOpen(!alsoOpen)} aria-expanded={alsoOpen} aria-controls={alsoId} className={PLATE} {...explain(alsoOpen ? 'Folds the other copies away.' : 'Folds open the other places this same work is found.', 'The same video, song or book on other platforms, each with its own link.')}>
-                    {`[ ALSO ON ${alsoOpen ? '▴' : '▾'} ]`}
-                  </button>
-                ) : null}
-                {/* M9: `[ + LETTER│PLAYLIST ]`; in a GRID card the two apart, as the joined key is wider than the card. */}
-                {!reading ? <LetterPlaylistKey letter={{ kind: 'web', ref: item.id, title: item.title, picture: addresses.thumb ?? undefined }} playlist={playlistThing} apart={view === 'grid'} /> : null}
-                {!reading ? <WebDownloadKey item={item} /> : null}
-                <span className="flex items-center gap-1 empty:hidden">
-                  {/* The bridges (Phase 5): the item's forum thread, now a small pen (M6). */}
-                  {!reading && (!found || SAVE_OPENED) ? <WebDiscussKey item={item} onOpen={opened} short /> : null}
-                  {/* NOT FOR ME, SHOW LESS FROM THIS CHANNEL, MORE LIKE THIS (the YOUR YOUTUBE session's key, Luke 2026-11-14:
-                      "a single expandable clear button"); it draws nothing signed out. */}
-                  <FeedbackKey item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? []), ...(item.pickWords ?? [])] }} why={feedWhy?.why ?? null} />
-                </span>
-                {item.platform === 'books' ? (
-                  <Link href={bookPage} aria-label={`Editions of "${item.title}": every one Open Library lists`} className={PLATE} {...explain('Goes to this book\'s page, with every edition Open Library lists.', 'Pick a translation, a year or a version to read, where a copy can be found.')}>
-                    [ EDITIONS ]
-                  </Link>
-                ) : item.platform === 'audiobooks' ? (
-                  <Link href={`/media/book/${item.id}`} className={PLATE} {...explain('Goes to this audiobook\'s book page.', 'The book behind the recording, with its details and ways to read it.')}>
-                    [ BOOK PAGE ]
-                  </Link>
-                ) : null}
-              </div>
-              {item.alsoOn.length > 0 ? <AlsoOn item={item} id={alsoId} open={alsoOpen} /> : null}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Nothing from the platform loads until the reader asks: the player exists only while open. A video or a sound
-          plays in the site's one layer, which sits over this box (FloatingPlayer.tsx); a reader stays in its row. In GRID
-          these take the card's last line, under everything else (`slot.player`). */}
-      <div className={slot.player === '' ? 'contents' : slot.player}>
-      {playing && embed && floats ? (
-        <PlayerBox id={playId} title={item.title} className={`mt-2 w-full border border-ink-plate bg-paper ${item.kind === 'video' ? 'aspect-video' : 'h-[44px]'}`} />
-      ) : null}
-      {/* Why Twitch's player asks to log in, and the two ways on (Luke, 2026-11-18: "Mark, explain, list playable first").
-          Signed in to Twitch in this browser, its player shows the stream here too, where the browser lets it. */}
-      {playing && item.signInToWatch === true ? <TwitchSignInNote channelPage={link} place="row" linkClass={PLATE_LINK} /> : null}
-      {playing && embed && !floats ? (
-        <iframe
-          src={startingEmbed(embed, item.platform, contentLanguage(item))}
-          title={`${source} player: ${item.title}`}
-          loading="lazy"
-          referrerPolicy={embedReferrer(item.platform)}
-          sandbox={EMBED_SANDBOX}
-          allow="autoplay"
-          className={`mt-2 block w-full border border-ink-plate bg-paper ${item.kind === 'text' ? 'h-[360px]' : 'h-[44px]'}`}
-        />
-      ) : null}
-      </div>
-      {detailsOpen ? (
-        <WebDetails
-          item={item}
-          kind={kind}
-          date={date}
-          from={from}
-          link={link}
-          goName={reading ? (outletKey ?? source) : source}
-          licence={licence}
-          why={feedWhy}
-          keys={
-            readable ? (
-              <Link href={`/read/${item.id}`} onClick={opened} className={PLATE} {...explain('Opens this book in the site\'s reader.', 'Read it here, page by page, with your place and highlights kept.')}>
-                [ READ ]
-              </Link>
-            ) : playHalf !== null ? (
-              // PLAY closes the window, so the player it starts is in view.
-              <SplitKey label={`Play or queue "${item.title}"`} first={{ ...playHalf, press: () => { playHalf.press?.(); closeDetails(); } }} second={queueHalf} />
-            ) : queueHalf !== null ? (
-              <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
-            ) : null
-          }
-          onClose={closeDetails}
-        />
-      ) : null}
-    </li>
-  );
-}
-
-/**
- * DETAILS (MEDIADETAILS, Luke 2026-11-20: "the i icon shows a pop up window with video details, recommendation details,
- * description, go to etc."): the row's facts in full, why it is here, the description, and the keys, in the site's one
- * pop-up window (PopoutWindow: X, Escape or a click outside closes it, and it takes the focus). Metadata only, as everywhere
- * in MEDIA: never a count or a rating. The platform's words are plain text, line breaks kept, never HTML.
- */
-export function WebDetails({
-  item,
-  kind,
-  date,
-  from,
-  link,
-  goName,
-  licence,
-  why,
-  keys,
-  onClose,
-}: {
-  item: WebStreamItem;
-  kind: string;
-  date: string;
-  from: readonly string[];
-  /** The way out to the platform: the row's own checked address (rowAddresses), never a new one. */
-  link: string | null;
-  goName: string;
-  licence: string | null | undefined;
-  why: FeedWhy | undefined;
-  keys: React.ReactNode;
-  onClose: () => void;
-}) {
-  const length = item.durationSeconds !== undefined && item.durationSeconds > 0 ? formatMediaTime(item.durationSeconds) : null;
-  const facts: { name: string; value: string; data?: string }[] = [
-    { name: 'KIND', value: kind },
-    { name: item.live ? 'NOW' : 'DATE', value: item.live ? '● LIVE' : date },
-    ...(length === null ? [] : [{ name: 'LENGTH', value: length }]),
-    { name: 'FROM', value: from.join(' · '), data: 'from' },
-  ];
-  const faces = why?.people.filter((person) => !person.id.startsWith('anon:')).slice(0, 3) ?? [];
-  // Escape shuts this window only: a row drawn inside another window (a letter's popout, LetterItemPopout.tsx) would otherwise
-  // shut both, as every PopoutWindow listens on the document. Heard first, on the way down, and stopped there.
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
-  return (
-    <PopoutWindow title="DETAILS" onClose={onClose} maxWidth="max-w-md" centred>
-      <div className="flex flex-col gap-3" data-details>
-        <div>
-          <p className="text-sm font-strong text-ink wrap-anywhere">{item.title}</p>
-          {item.creator ? <p className="text-label text-ink wrap-anywhere">{item.creator}</p> : null}
-        </div>
-        <dl className="flex flex-col gap-0.5 text-label">
-          {facts.map((fact) => (
-            <div key={fact.name} className="flex gap-2" data-details-from={fact.data === 'from' ? '' : undefined}>
-              <dt className="w-16 shrink-0 text-ink">{fact.name}</dt>
-              <dd className="min-w-0 font-strong text-ink wrap-anywhere">{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-        {why === undefined ? null : (
-          <div className="flex flex-col gap-0.5" data-details-why>
-            <p className="text-label text-ink">WHY IT IS HERE</p>
-            <p className="flex min-w-0 flex-wrap items-center gap-1 text-label font-strong text-ink">
-              {faces.map((person) => (
-                <FeedFace key={person.id} person={person} />
-              ))}
-              <span className="min-w-0 break-words">{why.why}</span>
-            </p>
-          </div>
-        )}
-        {item.description ? (
-          <p className="whitespace-pre-line text-label text-ink wrap-anywhere" data-details-description>
-            {item.description}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-1">
-          {keys}
-          {/* KEEP OFFLINE: a MEDIA window card has it here, not on its picture (R1206-18). */}
-          <WebKeepKey item={item} />
-          {link === null ? null : (
-            <a href={link} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open "${item.title}" on ${goName} (new tab)`} className={PLATE_LINK} data-details-go {...explain(`Opens this on ${goName}, its own site.`, 'For what the site does not show here: comments, the full page, the platform\'s own player.', NOTE.leaves)}>
-              {`[ GO TO ${goName} ↗ ]`}
-            </a>
-          )}
-          {licence ? (
-            <a href={licence} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Licence for "${item.title}" (new tab)`} className={PLATE_LINK} {...explain('Opens the licence this work is shared under.', 'Says how it may be used and shared, and who to credit.', NOTE.leaves)}>
-              [ LICENCE ↗ ]
-            </a>
-          ) : null}
-        </div>
-      </div>
-    </PopoutWindow>
-  );
-}
-
-/**
- * The other copies of this work (dedupe.ts): each one's own source name and its own link, so every
- * source a row stands for is still one press away. A copy whose address fails its checks shows its name only.
- */
-// Folded under its `[ ALSO ON ▾ ]` key (M7): drawn while shut too (`hidden`), so opening it moves nothing above it.
-function AlsoOn({ item, id, open }: { item: WebStreamItem; id: string; open: boolean }) {
-  return (
-    <div id={id} hidden={!open} className="mt-1">
-      <ul aria-label={`Other copies of "${item.title}"`} className="flex flex-wrap items-center gap-1">
-        {item.alsoOn.map((copy) => {
-          const source = PLATFORM_LABELS[copy.platform];
-          const { link } = rowAddresses(copy);
-          return (
-            <li key={copy.id} className="contents">
-              {link ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  aria-label={`Open "${copy.title}" on ${source} (new tab)`}
-                  className={PLATE_LINK}
-                  {...explain(`Opens this copy on ${source}.`, 'Another place the same work is found.', NOTE.leaves)}
-                >
-                  [ {source} ↗ ]
-                </a>
-              ) : (
-                <span className="bg-ice-pale px-1 text-label font-bold text-ink">{source}</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-/** GRID's dot between the facts: the face's own middle dot, which sits centred in its letter's width, with no more room round it. */
-function TightDot() {
-  return <span aria-hidden="true">·</span>;
-}
 
 /** A card from BROWSER among the feed (R1201-19): what it shows and what its keys do, the same shape for both kinds. */
 type FoldCard = {
@@ -1882,15 +1340,15 @@ function keptFold(page: SeenPage, block: number, go: (href: string) => void): Fo
 
 /** One card from BROWSER, drawn on the feed's own lines (GRID_SLOTS) in every view, with keys like its neighbours'. */
 function FoldedCard({ card }: { card: FoldCard }) {
-  const view = useMediaView();
+  const shown = useMediaView();
+  const view = layoutView(shown);
   const full = view !== 'compact';
   const slot = GRID_SLOTS[view === 'grid' ? 'grid' : 'other'];
-  const [pictureFailed, setPictureFailed] = useState(false);
   const said = card.room?.said;
   return (
     <li
       className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`}
-      data-view={view}
+      data-view={shown}
       data-feed-lane={card.lane}
       data-feed-block={card.block}
       data-feed-why={card.why}
@@ -1898,13 +1356,8 @@ function FoldedCard({ card }: { card: FoldCard }) {
       data-kept-card={card.lane === 'kept' ? '' : undefined}
     >
       <div className={ROW_LAYOUT[view]}>
-        <span className={`relative block ${THUMB_BOX[view]} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
-          {card.picture !== null && !pictureFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.picture} alt="" width={96} height={72} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setPictureFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <MediaKindMark kind={card.markKind} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
-          )}
+        <span className={`relative block ${thumbBox(view, 'video')} shrink-0 overflow-hidden border border-ink-plate bg-paper ${slot.thumb}`}>
+          <MediaThumb src={card.picture} kind={card.markKind} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} />
         </span>
         <div className={view === 'grid' ? 'contents' : full ? 'min-w-0 flex-1' : 'flex min-w-0 flex-1 items-center gap-2'}>
           <p className={`${TITLE_CLASS[view]} font-strong text-ink wrap-anywhere ${full ? '' : 'min-w-0 flex-1'} ${slot.title}`}>{card.title}</p>
@@ -1924,25 +1377,53 @@ function FoldedCard({ card }: { card: FoldCard }) {
                 </span>
               </p>
             ) : null}
+            {/* GRID (Luke, 2026-12-16: one row of keys in every card, so every card in a row is as tall as its neighbours): OPEN,
+                the queue key and the picks key are ONE key, `[ OPEN│+ QUEUE│⋯ ]`, on one line; its list opens over this card. */}
+            {view === 'grid' ? (
+              <div className={`flex flex-nowrap items-center gap-1 ${slot.keys}`} data-row-keys>
+                <SplitKey
+                  label={`Open or queue "${card.title}"`}
+                  tight
+                  first={{ words: 'OPEN', label: `Open "${card.title}" in BROWSER`, press: card.open, explain: { what: card.openTip, note: 'Where you saw it before: nothing opens in a new tab.' } }}
+                  second={
+                    card.room === null
+                      ? null
+                      : {
+                          words: card.room.place === 'play' ? '▶ PLAY' : '+ QUEUE',
+                          label: `${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`,
+                          disabled: said === 'sending',
+                          data: 'browsed-room',
+                          draw: (className, text) => (
+                            <button type="button" onClick={card.room?.send} disabled={said === 'sending'} aria-label={`${card.room?.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`} className={className} data-browsed-room={card.room?.place} {...explain(card.room?.place === 'play' ? 'Plays this in your room.' : 'Adds this to your room\'s queue.', 'Your room is the stream room you are in; the video plays there for everyone in it.')}>
+                              {text}
+                            </button>
+                          ),
+                        }
+                  }
+                  end={card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} inCard inKey /> : undefined}
+                />
+              </div>
+            ) : (
             <div className={`flex flex-wrap items-center gap-1 ${view === 'list' || view === 'large' ? 'ml-auto' : ''} ${slot.keys}`} data-row-keys>
-              <button type="button" onClick={card.open} aria-label={`Open "${card.title}" in BROWSER`} className={PLATE} {...explain(card.openTip, 'Where you saw it before: nothing opens in a new tab.')}>
-                [ OPEN ]
-              </button>
-              {card.room !== null ? (
-                <button
-                  type="button"
-                  onClick={card.room.send}
-                  disabled={said === 'sending'}
-                  aria-label={`${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
-                  className={PLATE}
-                  data-browsed-room={card.room.place}
-                  {...explain(card.room.place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
-                >
-                  {card.room.place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
+                <button type="button" onClick={card.open} aria-label={`Open "${card.title}" in BROWSER`} className={PLATE} {...explain(card.openTip, 'Where you saw it before: nothing opens in a new tab.')}>
+                  [ OPEN ]
                 </button>
-              ) : null}
-              {card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} /> : null}
-            </div>
+                {card.room !== null ? (
+                  <button
+                    type="button"
+                    onClick={card.room.send}
+                    disabled={said === 'sending'}
+                    aria-label={`${card.room.place === 'play' ? 'Play in your room' : 'Add to your queue'}: ${card.title}`}
+                    className={PLATE}
+                    data-browsed-room={card.room.place}
+                    {...explain(card.room.place === 'play' ? 'Plays this in your room now.' : 'Adds this to your queue.', "The same as BROWSER's MEDIA key: it goes where that last sent things.", NOTE.others)}
+                  >
+                    {card.room.place === 'play' ? '[ ▶ PLAY ]' : '[ + QUEUE ]'}
+                  </button>
+                ) : null}
+                {card.feedback !== null ? <FeedbackKey item={card.feedback.item} why={card.why} onNotForMe={card.feedback.hide} inCard /> : null}
+              </div>
+            )}
           </div>
           {said !== undefined && said !== 'sending' ? (
             <p role="status" className={`${said.fault ? 'w-fit bg-bubble-pale px-1 text-label text-ink-bar' : 'px-1 text-label text-ink'} ${slot.more}`} data-browsed-said={card.room?.place}>
@@ -1955,77 +1436,4 @@ function FoldedCard({ card }: { card: FoldCard }) {
   );
 }
 
-/** Where the bar's globe sends a listener back to, for a track started here: the archive (WEB until 2026-11-03). */
-const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
-
-/**
- * PLAY for audio the site's music bar can play (web-audio.ts): asks our route for the item's files, then
- * hands them to the bar - one file, or a book's chapters in order - where every feature of the bar applies.
- * While this item is the one on the bar the key pauses and resumes it. When no file can be found (an item the
- * platform only lends, or one it would not answer for), the row says so and offers the platform's own page in a new
- * tab (`elsewhere`). It used to open the platform's player in the row, under a key that said "in the music player",
- * while the bar kept the old track (list 4, item 6).
- */
-function useBarPlay(item: WebStreamItem, onOpen: () => void, elsewhere: { href: string; source: string } | null): Half {
-  /** The row's own checked address (rowAddresses), the only kind an outbound link here may use. */
-  const link = elsewhere?.href ?? null;
-  const player = useMusicPlayer();
-  const [state, setState] = useState<'idle' | 'finding' | 'none'>('idle');
-  const onBar = player.track ? parseWebAudioSrc(player.track.src) : null;
-  const mine = onBar !== null && onBar.platform === item.platform && onBar.externalId === item.externalId;
-  const sounding = mine && player.playing;
-
-  const press = async () => {
-    if (mine) {
-      player.toggle();
-      return;
-    }
-    if (!playsInBar(item) || state === 'finding') return;
-    onOpen();
-    setState('finding');
-    // The shared lookup (web-track-lookup.ts): the answer is kept, so likes, lists and followers find it too.
-    const tracks = isBarAudioPlatform(item.platform) ? await loadWebItem(item.platform, item.externalId) : null;
-    if (tracks) {
-      setState('idle');
-      player.playList(tracks, WEB_ORIGIN);
-      return;
-    }
-    setState('none');
-  };
-
-  return {
-    words: state === 'finding' ? '… FINDING' : sounding ? '❚❚ PAUSE' : '▶ PLAY',
-    // The visible word leads the name, so a voice command for what is on screen works.
-    label: sounding ? `Pause "${item.title}" in the music player` : `Play "${item.title}" in the music player`,
-    explain: sounding
-      ? { what: 'Pauses this in the music bar.', why: 'Press again to carry on from the same place.' }
-      : { what: 'Plays this sound in the music bar at the foot of the screen.', why: 'Streamed straight from the platform, and it keeps playing as you move round the site.' },
-    press: () => void press(),
-    pressed: sounding,
-    busy: state === 'finding',
-    on: sounding,
-    data: 'bar-play',
-    after:
-      state === 'none' ? (
-        <>
-          <span role="status" className="text-label font-bold text-ink">
-            NO PLAYABLE FILE
-          </span>
-          {elsewhere !== null && link !== null ? (
-            <a
-              href={link}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              aria-label={`Open "${item.title}" on ${elsewhere.source} (new tab)`}
-              className={PLATE_LINK}
-              {...explain(`Opens this on ${elsewhere.source}, which can play it.`, 'This copy has no file the site can play, but that platform has one.', NOTE.leaves)}
-              data-bar-play-elsewhere
-            >
-              {`[ OPEN ON ${elsewhere.source} ↗ ]`}
-            </a>
-          ) : null}
-        </>
-      ) : null,
-  };
-}
 

@@ -54,7 +54,8 @@ assert.match(css, /html\[data-site-hidden='on'\] \[data-site-window='frame'\] \{
 assert.match(css, /html\[data-site-hidden='on'\] \[data-site-window='desk'\] \{\s*pointer-events: none;/, 'and the empty desk lets the pointer through');
 const key = read('app/components/FullWindowKey.tsx');
 assert.match(key, /onClick=\{\(\) => setSiteHidden\(true\)\}/, 'HIDE WINDOW puts it away');
-assert.ok(key.includes('[ HIDE WINDOW ]'));
+// Changed on purpose 2026-12-17 (Luke: "make them symbols too"): the fold mark, its words in its name.
+assert.match(key, /mark="fold"\s+data-hide-window-key=""\s+aria-label="Hide window"/, 'its mark, and its words for a screen reader');
 assert.equal(fs.existsSync(path.join(ROOT, 'app/components/CornerShelf.tsx')), false, 'the corner shelf is gone');
 const dock = read('app/components/dock/Dock.tsx');
 assert.match(dock, /os: \(\) => setSiteHidden\(!hidden\)/, 'OS puts the window away and brings it back');

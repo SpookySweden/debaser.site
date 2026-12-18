@@ -283,7 +283,7 @@ function AlwaysOn({ signedIn }: { signedIn: boolean }) {
     { key: 'search', label: '⌕ SEARCH', where: 'ON THE BAR · CTRL+K' },
     ...(role.moderator ? [{ key: 'reports', label: 'REPORTS', where: 'ON THE BAR · MODERATORS' }] : []),
     ...(signedIn ? [{ key: 'desk', label: '▭ DESK', where: 'SIDE PANEL, ABOVE THE BELL' }] : []),
-    { key: 'window', label: 'HIDE / FILL WINDOW', where: 'END OF THE BAR' },
+    { key: 'window', label: 'HIDE / FILL WINDOW', where: 'TOP RIGHT OF THE WINDOW' },
   ];
   return (
     <Group title="ALWAYS ON">

@@ -33,7 +33,7 @@ assert.match(block, /roomSounding = screen !== null && screen\.element !== null 
 console.log('  ok    the room keeper pauses whichever gave way');
 
 /* 3. An audio row's PLAY never opens the platform's player in the list --------------------------------------------- */
-const stream = fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8');
+const stream = fs.readFileSync(path.join(__dirname, '..', 'app', 'components', 'WebStream.tsx'), 'utf8') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
 const bar = stream.slice(stream.indexOf('function useBarPlay('), stream.indexOf('function useBarPlay(') + 3500);
 assert.ok(bar.length > 500, 'useBarPlay is where it was');
 assert.doesNotMatch(bar, /onFallback/, "no fallback to the platform's player in the row");
