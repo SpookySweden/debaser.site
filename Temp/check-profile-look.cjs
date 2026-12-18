@@ -254,7 +254,8 @@ step('the profile page wears the look through the hook, and a blocked profile le
   const page = read('app/components/PublicProfileWindow.tsx');
   // Updated on purpose (R1205-11 push 3b, SPEC-profile-pages.md): until the window has read the profile itself it wears the
   // look the server read for the first paint; a blocked profile still lends none, first or after.
-  assert.match(page, /useWearProfileLook\(blockedHere \? null : read \? \(profile\.look \?\? null\) : firstLook\)/);
+  // Updated on purpose (R1206-21): while the reader's blocks are unread the look waits unless this browser's kept list already clears the owner.
+  assert.match(page, /const worn = read \? \(profile\.look \?\? null\) : firstLook;[\s\S]*useWearProfileLook\(blockedHere \|\| \(waiting && !clearBefore\) \? null : worn\)/);
 });
 step('the backgrounds\' save listens to the saved choice only, never to a worn one', () => {
   const store = read('app/lib/backdrops/store.ts');

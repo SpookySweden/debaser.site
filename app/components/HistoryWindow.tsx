@@ -25,6 +25,7 @@ import { openWatch } from '../lib/watch/watch-window';
 import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useAuth } from './AuthProvider';
 import DockWindow from './DockWindow';
+import MediaThumb from './media-card/MediaThumb';
 import { useMusicPlayer, type MusicPlayerValue } from './MusicPlayerProvider';
 import { NOTE, explain } from '../lib/ui/explain';
 
@@ -297,17 +298,12 @@ export function HistoryLog({ onRoom }: { onRoom?: (roomId: string) => void } = {
 
 /* --- one line ------------------------------------------------------------------------------------ */
 
-/** The picture box, a fixed size so a slow or missing picture never moves the line: the thumbnail, or the line's mark. */
+/** The picture box, a fixed size so a slow or missing picture never moves the line: the thumbnail over the placeholder frame (how it
+    reached you is the mark in the line's own words). */
 function LineBox({ play }: { play: Play }) {
-  const [failed, setFailed] = useState(false);
   return (
-    <span className="flex h-9 w-16 shrink-0 items-center justify-center overflow-hidden border border-ink-plate bg-paper text-title text-ink" aria-hidden="true">
-      {play.picture && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform, never proxied or copied (SPEC-web.md)
-        <img src={play.picture} alt="" width={64} height={36} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
-      ) : (
-        howMark(play)
-      )}
+    <span className="block h-9 w-16 shrink-0 overflow-hidden border border-ink-plate bg-paper" aria-hidden="true">
+      <MediaThumb src={play.picture} kind={liveChannel(play) !== null ? 'live' : play.kind === 'song' ? 'audio' : play.kind} size="tiny" />
     </span>
   );
 }

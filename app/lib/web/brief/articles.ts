@@ -15,7 +15,7 @@ import { MAX_TEXT_LENGTH, plausibleIsoDate, sanitiseText } from '../sanitise';
 import type { WebItem } from '../types';
 import { child, childText, children, parseXml, type XmlElement } from '../adapters/xml';
 import { creatorName } from '../adapters/podcast';
-import { openLink, openLinkSite, type ArticleFeed } from './feeds';
+import { openLink, openLinkSite, thumbOn, thumbRulesOf, type ArticleFeed, type ThumbShape } from './feeds';
 
 export const ARTICLES_PER_FEED = 40;
 
@@ -52,25 +52,54 @@ export function articleLink(value: string | undefined, feed: ArticleFeed): strin
   return `https://${url.hostname.toLowerCase()}${url.pathname}`;
 }
 
-/** The entry's picture on the feed's picture host and path, rebuilt without its query; else undefined. */
+/** The width a card is happiest with: a picture nearest to it is taken, never the largest blindly. */
+const WANTED_WIDTH = 700;
+
+/** The `<img>` pictures inside an entry's own text (its summary or content), with the width each names. */
+function pictureTags(html: string | undefined): { url: string | undefined; width: number | undefined }[] {
+  if (!html) return [];
+  const found: { url: string | undefined; width: number | undefined }[] = [];
+  for (const tag of html.match(/<img\b[^>]*>/gi)?.slice(0, 30) ?? []) {
+    const src = tag.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+    const width = tag.match(/\swidth\s*=\s*["']?([0-9]{1,5})/i);
+    found.push({ url: (src?.[1] ?? src?.[2])?.replace(/&amp;/g, '&'), width: width ? Number(width[1]) : undefined });
+  }
+  return found;
+}
+
+/**
+ * The entry's picture on the feed's picture shapes, or undefined: the feed's own picture tags first in order, then the
+ * pictures inside the entry's text. Of those that pass, the one nearest 700 wide wins (the first on a tie; one with no
+ * width named comes last). A shape that names a query keeps it whole; otherwise the query is dropped.
+ */
 export function articlePicture(entry: XmlElement, feed: ArticleFeed): string | undefined {
-  if (!feed.thumbHost || !feed.thumbPath) return undefined;
-  const candidates = [
-    child(entry, 'media:thumbnail')?.attrs.url,
+  const rules = thumbRulesOf(feed);
+  if (rules.length === 0) return undefined;
+  const shapes: ThumbShape[] = rules.map((rule) => ({
+    host: rule.host,
+    path: new RegExp(`^(?:${rule.path})$`),
+    query: new RegExp(`^(?:${rule.query ?? ''})$`),
+    keep: rule.query !== undefined,
+  }));
+  const widthOf = (value: string | undefined) => (value && /^[0-9]{1,5}$/.test(value) ? Number(value) : undefined);
+  const candidates: { url: string | undefined; width: number | undefined }[] = [
+    ...children(entry, 'media:thumbnail').map((one) => ({ url: one.attrs.url, width: widthOf(one.attrs.width) })),
     ...children(entry, 'media:content')
       .filter((one) => one.attrs.medium === 'image' || (one.attrs.type ?? '').startsWith('image/') || (one.attrs.medium === undefined && one.attrs.type === undefined))
-      .map((one) => one.attrs.url),
+      .map((one) => ({ url: one.attrs.url, width: widthOf(one.attrs.width) })),
     ...children(entry, 'enclosure')
       .filter((one) => (one.attrs.type ?? '').startsWith('image/'))
-      .map((one) => one.attrs.url),
+      .map((one) => ({ url: one.attrs.url, width: undefined })),
+    ...['content:encoded', 'content', 'description', 'summary'].flatMap((name) => pictureTags(childText(entry, name))),
   ];
-  const shape = new RegExp(`^(?:${feed.thumbPath})$`);
+  let best: { url: string; gap: number } | undefined;
   for (const candidate of candidates) {
-    if (!isAllowedUrl(candidate, [feed.thumbHost])) continue;
-    const url = new URL(candidate);
-    if (shape.test(url.pathname)) return `https://${feed.thumbHost}${url.pathname}`;
+    const url = thumbOn(candidate.url, shapes, 'read');
+    if (!url) continue;
+    const gap = candidate.width === undefined ? Number.MAX_SAFE_INTEGER : Math.abs(candidate.width - WANTED_WIDTH);
+    if (!best || gap < best.gap) best = { url, gap };
   }
-  return undefined;
+  return best?.url;
 }
 
 /** The entry's own words: RSS `<category>` text or Atom `<category term>`, when the feed is marked for them. */

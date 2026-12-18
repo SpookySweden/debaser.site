@@ -95,7 +95,7 @@ export default function TrackDetails({
  * uploader and shows the site's default picture - deliberately the same "nobody chose one" picture a
  * person without a profile picture gets.
  */
-function UploaderPicture({ src, size }: { src: string | null; size: number }) {
+export function UploaderPicture({ src, size }: { src: string | null; size: number }) {
   const uploaderId = src === null ? null : uploaderIdFromSrc(src);
   const { profile, ready } = usePublicProfile(uploaderId);
   const name = uploaderId === null ? 'DEBASER.SITE' : ready ? profile.displayName : '...';

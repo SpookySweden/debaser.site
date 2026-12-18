@@ -64,7 +64,7 @@ ok('the switches: the host in ROOM SETTINGS, the person in PRIVACY, both on by d
 });
 
 ok('rows label what they queue; DISCUSS asks by that label and by the address', () => {
-  assert.ok(read('app/components/WebStream.tsx').includes('const roomSource = roomLink === null ? undefined : { link: roomLink, webRef: item.id };'));
+  assert.ok((read('app/components/WebStream.tsx') + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n')).includes('const roomSource = roomLink === null ? undefined : { link: roomLink, webRef: item.id };'));
   const card = read('app/components/WebMediaRow.tsx');
   // Updated on purpose 2026-11-16 (list 3, ROOMS item 2): PLAY on a server row opens it in your room, labelled the same way,
   // so a third: WATCH IN ROOM's one video, its whole series, and PLAY.

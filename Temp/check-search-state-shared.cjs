@@ -53,9 +53,9 @@ test('the hook exists and holds the search state and its work', () => {
 });
 
 test("the hook asks each source the main list's way (in SORT order, no keyword), as both screens did", () => {
-  const calls = hook.match(/readSource\([^)]*\)/g) ?? [];
+  const calls = hook.match(/readSource\([^\n]*/g) ?? [];
   assert.ok(calls.length > 0, 'the hook never calls readSource');
-  for (const call of calls) assert.match(call, /, undefined, true\)$/, `${call} is not the main list's way`);
+  for (const call of calls) assert.match(call, /^readSource\([^()]*, undefined, true[,)]/, `${call} is not the main list's way`);
 });
 
 test('a kept search (M14) asks nothing, and starts as it was left', () => {

@@ -5,8 +5,8 @@ import { explain } from '../lib/ui/explain';
 import { FILTER_KEY, FILTER_KEY_ON } from './WebFilterFold';
 
 /**
- * MEDIA's VIEW choices (Luke, 2026-11-14), the inside of the VIEW section in the FILTERS panel: LIST, GRID, LARGE and
- * COMPACT as big labelled keys, each with a tiny preview made of text characters and a line saying what it looks like.
+ * MEDIA's VIEW choices (Luke, 2026-11-14), the inside of the VIEW section in the FILTERS panel: LIST, GRID, LARGE,
+ * EDITORIAL and DENSE as big labelled keys, each with a tiny preview made of text characters and a line saying what it looks like.
  * The chosen view is kept in this browser (media-view.ts). Changing it asks nothing of any source: only the layout changes.
  */
 export default function WebViewKey() {

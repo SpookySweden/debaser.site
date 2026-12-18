@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from 'react';
 import { moduleBarColour, useWornConstitution, WipTag } from './ModulesWindow';
 import { glassBars } from '../lib/ui/glass';
 import SiteArrows from './SiteArrows';
@@ -312,7 +312,7 @@ function pageWordRules(key: string, colourId: string): string {
 }
 
 // No profile key (Luke, 2026-11-03): the reader's own profile is reached from the side panel.
-export default function SiteNav({ active, endKey }: { active?: NavKey; /** A key for the far end of the band, when this is the top of the window. */ endKey?: ReactNode }) {
+export default function SiteNav({ active }: { active?: NavKey }) {
   const choices = useSyncExternalStore(subscribeToModules, modulesState, serverModules);
   const listOpen = useSyncExternalStore(subscribeToModulesWindow, modulesWindowOpen, serverModulesWindowOpen);
   const { id: themeId } = useSyncExternalStore(subscribeToTheme, themeState, themeState);
@@ -357,7 +357,6 @@ export default function SiteNav({ active, endKey }: { active?: NavKey; /** A key
         );
       })}
       <TopBarWindowKeys hover={{ '--module-ink': moduleHoverInk(MODULES.find((module) => module.key === 'modules') ?? MODULES[0], choices, bar) } as CSSProperties} />
-      {endKey ? <span className="ml-auto flex items-center">{endKey}</span> : null}
     </nav>
   );
 }

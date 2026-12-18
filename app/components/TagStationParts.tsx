@@ -1,6 +1,7 @@
 'use client';
 
-import MediaKindMark, { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 import Link from 'next/link';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { StationIndex } from '../lib/tag-station/query';
@@ -101,16 +102,10 @@ export function WordChip({
 
 /** A hotlinked picture from the platform, in a fixed box so nothing moves when it arrives or fails. */
 export function Thumb({ src, kind, wide }: { src: string | null; kind: MediaMarkKind; wide?: boolean }) {
-  const [failed, setFailed] = useState(false);
   const box = wide ? 'h-36 w-48' : 'h-12 w-16';
   return (
     <span className={`block shrink-0 overflow-hidden border border-ink-plate bg-paper ${box}`}>
-      {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform, never proxied (see WebStream).
-        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
-      ) : (
-        <MediaKindMark kind={kind} size={wide ? 'card' : 'small'} />
-      )}
+      <MediaThumb src={src} kind={kind} size={wide ? 'card' : 'small'} />
     </span>
   );
 }

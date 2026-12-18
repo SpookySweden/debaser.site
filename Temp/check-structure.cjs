@@ -248,7 +248,8 @@ const DATA_CHARTS = new Set(['app/components/LeagueChart.tsx']);
 const PAGE_COPIES = new Set(['app/lib/seeing/server/keep.ts']);
 // (2026-12-04) The window keys' and the dock's pixel-block marks (Luke's exception, .claude/rules/art.md, SPEC-dock.md step 2):
 // square blocks on a grid from app/lib/ui/art/pixel-marks.ts, so this one may draw only `<rect>` blocks, nothing else.
-const PIXEL_MARKS = new Set(['app/components/PixelMark.tsx']);
+// (2026-12-17) MEDIA's nine placeholder symbols the same way (Luke's exception, art.md; app/lib/ui/art/media-marks.ts).
+const PIXEL_MARKS = new Set(['app/components/PixelMark.tsx', 'app/components/MediaKindMark.tsx']);
 for (const [file, text] of sources) {
   if (DATA_CHARTS.has(file)) {
     if (/<(path|circle|rect|ellipse|polygon|image|text)[\s>]/.test(text)) fail(file, 'a data chart may draw only lines');

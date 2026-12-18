@@ -11,6 +11,7 @@ import { getMusicRepository } from '../lib/audio/repository';
 import type { AudioTrack } from '../lib/audio/tracks';
 import { LOCAL_TRACKS, buildQueue } from '../lib/audio/tracks';
 import { useAuth } from './AuthProvider';
+import { twoBarsHere, useTwoBarsHere } from '../lib/ui/bar-layout';
 import { prepareForAnalysis, reloadingPlainly, willReloadPlainly } from '../lib/watch/audio-tap';
 import { noteHistory } from '../lib/recommender/history';
 import { radioState } from '../lib/audio/radio';
@@ -197,10 +198,25 @@ export type MusicPlayerValue = {
   bindRoom: (binding: RoomBinding | null) => void;
   /** The room bound now, for the bar's words; null outside a room. */
   room: RoomBinding | null;
-  /** The room puts a song row on: from `start`, playing or held (`play` false), without leaving the room or ending anything. */
-  cue: (track: AudioTrack, start?: PlayStart, play?: boolean) => void;
-  /** The one audio element, for the room's sync to read, seek and listen to as it does a `<video>`. */
+  /**
+   * The song on this player is the bound room's (it put it there with `cue`), not yours: the two bars (SPEC-player-bars.md, step 2)
+   * leave it to the ROOM bar. False for your own music, even while you are in a live room.
+   */
+  roomSong: boolean;
+  /**
+   * The room puts a song row on: from `start`, playing or held (`play` false), without leaving the room or ending anything.
+   * From 1000 px up, in a bound room, it goes on the ROOM'S OWN channel and your own song is left alone (SPEC-player-bars.md,
+   * step 2b); narrower, or with `onBar` (the song your bar is already on, carried into the room), it is the bar's own player.
+   */
+  cue: (track: AudioTrack, start?: PlayStart, play?: boolean, onBar?: boolean) => void;
+  /** Your own player's element (the bar's song): the listen log, the sound graph and the room keeper read it. */
   audioElement: () => HTMLAudioElement | null;
+  /** The element the room's song is on: the room's own channel while it has the song, else the bar's (narrow, or carried in). */
+  roomAudioElement: () => HTMLAudioElement | null;
+  /** The address of the song on the room's channel, or null: changes when the room's sound moves to or from it. */
+  roomChannelSrc: string | null;
+  /** The room's song is over or gave way to a picture: its channel falls silent and is let go. */
+  releaseRoomSong: () => void;
   /**
    * Your own room (SPEC-rooms-queues.md), bound by its keeper (`MusicRoomKeeper.tsx`), or null. Unlike a live room it
    * changes nothing about how the bar plays: the bar starts things at once, as it always did, and the room is told
@@ -509,6 +525,10 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
   const followingHost = useSyncExternalStore(subscribeToFollow, followState, followState).hostId !== null;
   /** The room bound now (`bindRoom`), as state for the render and as a ref for the handlers. */
   const [roomBinding, setRoomBinding] = useState<RoomBinding | null>(null);
+  /** The address of the song a room last cued here; it is the room's song while it is still the one on the bar. */
+  const [roomCued, setRoomCued] = useState<string | null>(null);
+  /** The song on the room's own channel (step 2b, below), or null. */
+  const [roomChannel, setRoomChannel] = useState<{ track: AudioTrack } | null>(null);
   const roomRef = useRef<RoomBinding | null>(null);
   /** The loop of the room you host (`roomLoop`): off whenever a different room, or none, is bound. */
   const [roomLoop, setRoomLoop] = useState(false);
@@ -1166,7 +1186,8 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       'previoustrack',
       mine(() => setIndex((current) => previousIndex(current, queue.length))),
     );
-  }, [playUpNext, playing, queue.length, track, touchAutoplayed]);
+    // `roomChannel`: these keys are taken back when the room's song lets go of them (its own effect, further down).
+  }, [playUpNext, playing, queue.length, track, touchAutoplayed, roomChannel]);
 
 
   const bindRoom = useCallback((binding: RoomBinding | null) => {
@@ -1380,17 +1401,187 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
     [hostingRoom, startTracks],
   );
 
+  /* --- the room's own channel (SPEC-player-bars.md, step 2b) ----------------------------------------------------------
+   * A second element, for the song a room has on while you are in it, from 1000 px up: your own song goes on beside it.
+   * It has no bar of its own here: the room's sync drives it (WatchRoom.tsx), and its volume and mute are the room's. */
+  const wide = useTwoBarsHere();
+  const roomAudioRef = useRef<HTMLAudioElement | null>(null);
+  const roomChannelRef = useRef<{ track: AudioTrack } | null>(null);
+  /** Where the next song on the channel starts, spent when it loads. */
+  const roomStart = useRef<{ src: string; at: number | undefined; play: boolean } | null>(null);
+  const [roomPlaying, setRoomPlaying] = useState(false);
+  /** The bar's own player still holds a song a room cued on it (narrow, then widened): the next cue stops it. */
+  const roomOnBar = useRef(false);
+  useEffect(() => {
+    roomOnBar.current = roomBinding !== null && roomCued !== null && track?.src === roomCued;
+  }, [roomBinding, roomCued, track]);
+
+  useEffect(() => {
+    const audio = new Audio();
+    audio.preload = 'metadata';
+    roomAudioRef.current = audio;
+    const sync = () => setRoomPlaying(!audio.paused && !audio.ended);
+    const types = ['play', 'pause', 'ended', 'emptied'];
+    for (const type of types) audio.addEventListener(type, sync);
+    return () => {
+      for (const type of types) audio.removeEventListener(type, sync);
+      audio.pause();
+      audio.src = '';
+      roomAudioRef.current = null;
+    };
+  }, []);
+
+  const roomSrc = roomChannel?.track.src ?? null;
+  // The channel's file, loaded and started the way the bar's own is: kept copy first, the sound graph's ears asked for, a start
+  // the room named spent on load, a refusal of sound held until a press (sound-gate.ts) with the muted start tried first.
+  useEffect(() => {
+    const audio = roomAudioRef.current;
+    if (audio === null) return;
+    if (roomSrc === null) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      return;
+    }
+    const kept = keptAddress({ url: roomSrc, thingId: thingOfAddress(roomSrc) }, 'audio');
+    const address = kept?.address ?? roomSrc;
+    if (kept !== null) playedFromKeep(kept.key);
+    const start = roomStart.current !== null && roomStart.current.src === roomSrc ? roomStart.current : null;
+    roomStart.current = null;
+    const wantsPlay = start === null || start.play;
+    const onMetadata = () => {
+      if (start === null || start.at === undefined || !Number.isFinite(start.at)) return;
+      const end = Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 0.5) : start.at;
+      audio.currentTime = Math.max(0, Math.min(start.at, end));
+    };
+    audio.addEventListener('loadedmetadata', onMetadata);
+    let release: (() => void) | null = null;
+    const waitForPress = () => {
+      if (release !== null) return;
+      const go = () => {
+        release?.();
+        void audio.play().catch(() => undefined);
+      };
+      window.addEventListener('pointerdown', go, { once: true });
+      window.addEventListener('keydown', go, { once: true });
+      release = () => {
+        window.removeEventListener('pointerdown', go);
+        window.removeEventListener('keydown', go);
+        release = null;
+      };
+    };
+    const begin = () => {
+      if (!wantsPlay) return;
+      void audio.play().catch((refusal: unknown) => {
+        if (refusal instanceof Error && refusal.name === 'AbortError') return;
+        if (refusal instanceof Error && refusal.name === 'NotAllowedError' && !everPressed()) {
+          soundRefused();
+          if (!audio.muted) {
+            audio.muted = true;
+            void audio.play().catch(waitForPress);
+            return;
+          }
+        }
+        waitForPress();
+      });
+    };
+    prepareForAnalysis(audio, address, begin);
+    audio.src = address;
+    audio.load();
+    begin();
+    return () => {
+      audio.removeEventListener('loadedmetadata', onMetadata);
+      release?.();
+    };
+  }, [roomSrc]);
+
+  // The listen log and FOR YOU's history count what the channel plays, as the bar's own counter does for the bar.
+  useEffect(() => {
+    const audio = roomAudioRef.current;
+    if (audio === null) return;
+    const repository = getMusicRepository();
+    const counter = createListenCounter((src) => {
+      if (listenerId === null) return;
+      void repository.logListen(listenerId, src);
+      const heard = roomChannelRef.current?.track;
+      if (heard !== undefined && heard.src === src) noteHistory({ kind: 'song', ref: src, title: heard.title, maker: heard.credit, words: heard.kind ? [heard.kind] : [], action: 'played' });
+    });
+    const onTime = () => counter.time(roomChannelRef.current?.track.src ?? null, audio.currentTime, audio.duration, audio.muted, false);
+    const onEnded = () => counter.ended(false);
+    audio.addEventListener('timeupdate', onTime);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('timeupdate', onTime);
+      audio.removeEventListener('ended', onEnded);
+    };
+  }, [listenerId]);
+
+  // Headset keys and the lock screen follow your own player if it plays, else the room's song.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || roomChannel === null || playing) return;
+    const audio = roomAudioRef.current;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: roomChannel.track.title,
+      artist: roomChannel.track.credit.length === 0 ? 'DEBASER.SITE' : roomChannel.track.credit,
+      album: roomChannel.track.kind,
+    });
+    navigator.mediaSession.playbackState = roomPlaying ? 'playing' : 'paused';
+    navigator.mediaSession.setActionHandler('play', () => void audio?.play().catch(() => undefined));
+    navigator.mediaSession.setActionHandler('pause', () => audio?.pause());
+  }, [roomChannel, roomPlaying, playing]);
+
+  const releaseRoomSong = useCallback(() => {
+    roomChannelRef.current = null;
+    setRoomChannel(null);
+  }, []);
+  // Leaving the room, or the room ending, mid-song: the channel falls silent with it.
+  useEffect(() => {
+    if (roomBinding === null && roomChannelRef.current !== null) releaseRoomSong();
+  }, [roomBinding, releaseRoomSong]);
+  // A window narrowed under 1000 px with the room's song on its channel: one thing sounds at a time, so the song moves to the
+  // bar from the same second (replacing what your own player had, as opening a room does there).
+  useEffect(() => {
+    const song = roomChannelRef.current?.track;
+    if (wide || song === undefined) return;
+    const audio = roomAudioRef.current;
+    const at = audio !== null && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    const wasPlaying = audio !== null && !audio.paused;
+    releaseRoomSong();
+    autoplayWanted.current = false;
+    setRoomCued(song.src);
+    startTracks(song, [], undefined, { at, follow: true });
+    if (!wasPlaying) setPlaying(false);
+  }, [wide, roomChannel, releaseRoomSong, startTracks]);
+
   const cue = useCallback(
-    (wanted: AudioTrack, start?: PlayStart, play = true) => {
+    (wanted: AudioTrack, start?: PlayStart, play = true, onBar = false) => {
       // A song another device or a host put on is not a hand-over still waiting for its first touch.
       autoplayWanted.current = false;
+      if (!onBar && roomRef.current !== null && twoBarsHere()) {
+        // The room's own channel: your own song is not touched (a room song left on your player by a narrower moment is stopped).
+        if (roomOnBar.current) setPlaying(false);
+        const audio = roomAudioRef.current;
+        if (audio !== null && roomChannelRef.current?.track.src === wanted.src) {
+          if (start?.at !== undefined && Number.isFinite(start.at)) audio.currentTime = Math.max(0, start.at);
+          if (play) void audio.play().catch(() => undefined);
+          else audio.pause();
+          return;
+        }
+        roomStart.current = { src: wanted.src, at: start?.at, play };
+        roomChannelRef.current = { track: wanted };
+        setRoomChannel({ track: wanted });
+        return;
+      }
+      if (roomChannelRef.current !== null) releaseRoomSong();
+      setRoomCued(wanted.src);
       startTracks(wanted, [], undefined, { ...start, follow: true });
       if (!play) setPlaying(false);
     },
-    [startTracks],
+    [startTracks, releaseRoomSong],
   );
 
   const audioElement = useCallback(() => audioRef.current, []);
+  const roomAudioElement = useCallback(() => (roomChannelRef.current !== null ? roomAudioRef.current : audioRef.current), []);
 
   const playAnyway = useCallback(() => {
     if (track !== undefined) setAllowedSrc(track.src);
@@ -1725,8 +1916,12 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       barrMuted:playing && gate === 'mute',
       bindRoom,
       room: roomBinding,
+      roomSong: roomBinding !== null && roomCued !== null && track?.src === roomCued,
       cue,
       audioElement,
+      roomAudioElement,
+      roomChannelSrc: roomSrc,
+      releaseRoomSong,
       bindOwnRoom,
     }),
     [
@@ -1776,9 +1971,13 @@ export default function MusicPlayerProvider({ children }: { children: React.Reac
       skipBarred,
       bindRoom,
       roomBinding,
+      roomCued,
       ownBinding,
       cue,
       audioElement,
+      roomAudioElement,
+      roomSrc,
+      releaseRoomSong,
       bindOwnRoom,
       touchAutoplayed,
       playProfileSong,

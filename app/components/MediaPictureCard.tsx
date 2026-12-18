@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { KEY_FOCUS } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
-import MediaKindMark, { type MediaMarkKind } from './MediaKindMark';
+import type { MediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 
 /**
  * A card in the MEDIA window's grid look for something that is not a MEDIA result: a thing on your room's queue, a playlist,
@@ -42,8 +42,6 @@ export default function MediaPictureCard({
   data?: Record<`data-${string}`, string>;
   titleData?: Record<`data-${string}`, string>;
 }) {
-  const [failed, setFailed] = useState(false);
-  const shown = failed ? null : picture;
   return (
     <li className="min-w-0" data-picture-card={id} {...data}>
       <button
@@ -56,14 +54,7 @@ export default function MediaPictureCard({
         {...explain(what, why)}
       >
         <span className={`relative block aspect-video w-full overflow-hidden border bg-paper ${pressed === true ? 'border-ink' : 'border-ink-plate'}`}>
-          {shown !== null ? (
-            // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host (or carried in the card), as MEDIA's rows are
-            <img src={shown} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center">
-              <MediaKindMark kind={mark} size="card" />
-            </span>
-          )}
+          <MediaThumb src={picture} kind={mark} size="card" />
           {badge !== undefined ? <span className="pointer-events-none absolute bottom-1 right-1 border border-ink-plate bg-paper px-0.5 text-label font-strong text-ink">{badge}</span> : null}
         </span>
         <span className="line-clamp-2 pt-1 text-title font-strong text-ink wrap-anywhere" data-picture-card-title {...titleData}>

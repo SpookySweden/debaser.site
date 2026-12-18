@@ -20,7 +20,8 @@ import { rowAddresses, type ExtraHosts } from '../lib/web/row-addresses';
 import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
 import { matchesFilters, withAuthor } from '../lib/web/web-filters';
 import MediaGridCard from './MediaGridCard';
-import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import { mediaMarkKind } from './MediaKindMark';
+import MediaThumb from './media-card/MediaThumb';
 import MediaPictureCard from './MediaPictureCard';
 
 /** DETAILS is the MEDIA page's own pop-up, read only when it is asked for (MediaGridCard's way). */
@@ -66,7 +67,6 @@ export default function MediaWatching({
   const area = useRef<HTMLDivElement>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [alsoOpen, setAlsoOpen] = useState(false);
-  const [thumbFailed, setThumbFailed] = useState(false);
   // MORE FROM sits under RELATED: it waits for RELATED's last answer before it asks by itself, so RELATED's late cards never push it down.
   const [relatedSettled, setRelatedSettled] = useState(() => relatedQuery(watched.item.title).length === 0);
   const own = useSyncExternalStore(subscribeToOwnRoom, ownRoomState, ownRoomState);
@@ -84,7 +84,7 @@ export default function MediaWatching({
   const reading = isReadingKind(item.platform);
   const addresses = reading ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
   const link = addresses.link ?? null;
-  const thumb = thumbFailed ? null : addresses.thumb;
+  const thumb = addresses.thumb;
   const date = item.publishedAt.slice(0, 10);
   const goName = reading ? (item.outlet ?? source) : source;
   const quiet = [item.creator, goName, date].filter((part) => typeof part === 'string' && part.length > 0).join(' · ');
@@ -116,14 +116,7 @@ export default function MediaWatching({
 
         <div className="flex min-w-0 flex-wrap gap-3 pt-3">
           <div className="relative aspect-video w-full max-w-sm shrink-0 overflow-hidden border border-ink-plate bg-paper sm:w-2/5">
-            {thumb !== null && thumb !== undefined ? (
-              // eslint-disable-next-line @next/next/no-img-element -- hotlinked from the platform's own picture host, as MEDIA's rows are
-              <img src={thumb} alt="" decoding="async" referrerPolicy="no-referrer" onError={() => setThumbFailed(true)} className="block h-full w-full object-cover" />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center">
-                <MediaKindMark kind={mediaMarkKind(item)} size="card" />
-              </span>
-            )}
+            <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="text-heading font-strong text-ink wrap-anywhere" data-media-watching-title>

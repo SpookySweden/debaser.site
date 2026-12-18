@@ -49,7 +49,10 @@ export const SHELF_LIFE_MS: Readonly<Record<ReadingKind, number>> = {
  * - `open`: Hacker News and Lobsters link anywhere on the web (Luke's decision 2A, 2026-11-16): the story's own address
  *   is kept when `openLink` passes it, and the row names that site. Never fetched, never framed, never a picture.
  * - `thumbHost` + `thumbPath`: the one picture host and path shape a feed's picture may have; anything else is dropped
- *   and the row draws no picture. Left out where a feed's pictures carry signatures or sizes in their query.
+ *   and the row draws no picture. The picture's query is dropped too, unless `thumbQuery` (a pattern for the whole
+ *   query, anchored when used) names the exact `?` part its pictures need: the Guardian's signed one (cut, it answers
+ *   401), Aeon's size, Nautilus's width. Then that part is kept whole and the page's re-check wants exactly it.
+ *   `thumbExtra`: further host, path and query shapes the same feed's pictures take (MAKE: has two).
  * - `words`: whether the entries' own categories are kept as the row's words (they steer the feed, never shown).
  */
 export type ArticleFeed = {
@@ -64,14 +67,25 @@ export type ArticleFeed = {
   open?: boolean;
   thumbHost?: string;
   thumbPath?: string;
+  thumbQuery?: string;
+  thumbExtra?: readonly ThumbRule[];
   words?: boolean;
 };
+
+/** One picture address shape: a host, a path pattern and (when it needs one) the whole query pattern; each anchored when used. */
+export type ThumbRule = { host: string; path: string; query?: string };
+
+/** Every picture shape a feed's pictures may have. */
+export function thumbRulesOf(feed: ArticleFeed): ThumbRule[] {
+  const own = feed.thumbHost && feed.thumbPath ? [{ host: feed.thumbHost, path: feed.thumbPath, ...(feed.thumbQuery ? { query: feed.thumbQuery } : {}) }] : [];
+  return [...own, ...(feed.thumbExtra ?? [])];
+}
 
 const SLUG = '[A-Za-z0-9][A-Za-z0-9._~-]{0,300}';
 const YYYY = '20[0-9]{2}';
 const MM = '[01][0-9]';
 const DD = '[0-3][0-9]';
-const WP_UPLOAD = `/wp-content/uploads/${YYYY}/${MM}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}\\.(?:jpg|jpeg|png|webp)`;
+const WP_UPLOAD = `/wp-content/uploads/${YYYY}/${MM}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}\\.(?:jpg|jpeg|png|webp|gif|avif)`;
 
 /** Every endpoint answered 200 with no key on 2026-11-16 (SPEC-media-feed.md, "New reading sources"). */
 export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
@@ -127,6 +141,9 @@ export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
     feedUrl: 'https://www.theguardian.com/world/rss',
     linkHosts: ['www.theguardian.com'],
     linkPath: `/[a-z-]{2,40}(?:/[a-z-]{2,40})?/${YYYY}/[a-z]{3}/${DD}/${SLUG}`,
+    thumbHost: 'i.guim.co.uk',
+    thumbPath: '/img/media/[0-9a-f]{40}/[0-9]{1,5}_[0-9]{1,5}_[0-9]{1,5}_[0-9]{1,5}/master/[0-9]{2,5}\\.(?:jpg|jpeg|png|webp)',
+    thumbQuery: 'width=[0-9]{2,4}&quality=[0-9]{1,3}&auto=format&fit=max&s=[0-9a-f]{32}',
     words: true,
   },
   {
@@ -147,6 +164,9 @@ export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
     feedUrl: 'https://aeon.co/feed.rss',
     linkHosts: ['aeon.co'],
     linkPath: `/(?:essays|videos|ideas)/${SLUG}`,
+    thumbHost: 'images.aeonmedia.co',
+    thumbPath: '/images/[0-9a-f-]{36}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}\\.(?:jpg|jpeg|png|webp)',
+    thumbQuery: 'width=[0-9]{2,4}&quality=[0-9]{1,3}&format=auto',
   },
   {
     // `/feed/` answers 308 to here, and safe-fetch follows no redirects (live-checked 2026-11-16).
@@ -156,6 +176,9 @@ export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
     feedUrl: 'https://nautil.us/feed',
     linkHosts: ['nautil.us'],
     linkPath: `/${SLUG}/?`,
+    thumbHost: 'lede-admin.nautil.us',
+    thumbPath: `/wp-content/uploads/sites/[0-9]{1,3}/${YYYY}/${MM}/[A-Za-z0-9][A-Za-z0-9._-]{0,200}\\.(?:jpg|jpeg|png|webp|avif)`,
+    thumbQuery: 'w=[0-9]{2,4}',
     words: true,
   },
   {
@@ -165,6 +188,8 @@ export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
     feedUrl: 'https://ourworldindata.org/atom.xml',
     linkHosts: ['ourworldindata.org'],
     linkPath: `/${SLUG}`,
+    thumbHost: 'ourworldindata.org',
+    thumbPath: '/cdn-cgi/imagedelivery/[A-Za-z0-9_-]{10,40}/[0-9a-f-]{36}/w=[0-9]{2,4}',
   },
   {
     // The front page in its own order. Only the title and the story's address are read: no points, no comment counts,
@@ -205,6 +230,11 @@ export const ARTICLE_FEEDS: readonly ArticleFeed[] = [
     feedUrl: 'https://makezine.com/feed/',
     linkHosts: ['makezine.com'],
     linkPath: `/(?:article|projects)/${SLUG}(?:/${SLUG}){0,4}/?`,
+    // WordPress's picture service in front of the site's own uploads (with its size), or the upload itself.
+    thumbHost: 'i0.wp.com',
+    thumbPath: '/makezine\\.com' + WP_UPLOAD,
+    thumbQuery: 'fit=[0-9]{2,4}%2C[0-9]{2,4}&ssl=1',
+    thumbExtra: [{ host: 'makezine.com', path: WP_UPLOAD }],
     words: true,
   },
 ];
@@ -275,15 +305,62 @@ export function articleHosts(kind: ArticleFeed['kind']): { fetch: string[]; page
   return {
     fetch: unique(feeds.map((feed) => new URL(feed.feedUrl).hostname)),
     pages: unique(feeds.flatMap((feed) => feed.linkHosts)),
-    thumbs: unique(feeds.flatMap((feed) => (feed.thumbHost ? [feed.thumbHost] : []))),
+    thumbs: unique(feeds.flatMap((feed) => thumbRulesOf(feed).map((rule) => rule.host))),
   };
 }
 
-/** One kind's article path shapes as one anchored pattern (`hosts.ts`); '(?!)' when it has none. */
-export function articlePaths(kind: ArticleFeed['kind'], which: 'link' | 'thumb'): RegExp {
-  const parts = ARTICLE_FEEDS.filter((feed) => feed.kind === kind && !feed.open).flatMap((feed) => {
-    const part = which === 'link' ? feed.linkPath : feed.thumbPath;
-    return part ? [part] : [];
-  });
+/** One kind's article link shapes as one anchored pattern (`addresses.ts`); '(?!)' when it has none. */
+export function articlePaths(kind: ArticleFeed['kind']): RegExp {
+  const parts = ARTICLE_FEEDS.filter((feed) => feed.kind === kind && !feed.open).map((feed) => feed.linkPath);
   return new RegExp(`^(?:${parts.join('|') || '(?!)'})$`);
+}
+
+/** A picture shape ready to test: the host, the anchored path, and the anchored query (empty means no `?` at all). */
+export type ThumbShape = { host: string; path: RegExp; query: RegExp; keep: boolean };
+
+/** Every picture shape a kind's rows may carry: its feeds' own, and Wikipedia's for news and long reads. */
+export function articleThumbShapes(kind: ArticleFeed['kind']): ThumbShape[] {
+  const rules = ARTICLE_FEEDS.filter((feed) => feed.kind === kind && !feed.open).flatMap(thumbRulesOf);
+  const shapes = rules.map((rule) => ({ host: rule.host, path: new RegExp(`^(?:${rule.path})$`), query: new RegExp(`^(?:${rule.query ?? ''})$`), keep: rule.query !== undefined }));
+  return kind === 'tech' ? shapes : [...shapes, ...WIKIPEDIA_THUMBS];
+}
+
+/**
+ * A Wikipedia entry's picture: Wikimedia's own scaled copy (`thumb/`, its size in the file name) or, for a small original it
+ * sends unscaled, the file itself. A JPEG, PNG or WebP only: never an SVG (nor the picture drawn from one, whose name
+ * still says `.svg`). The tracking query Wikimedia adds (`?utm_source=...`) is dropped and refused.
+ */
+const WIKI_FILE = "(?!.*\\.svg)[A-Za-z0-9_.%()!~*'-]{1,200}\\.(?:jpg|jpeg|png|webp)";
+const WIKI_PROJECT = '(?:commons|en)';
+const WIKI_DIRS = '[0-9a-f]/[0-9a-f]{2}';
+export const WIKIPEDIA_THUMBS: readonly ThumbShape[] = ['thumb.wikimedia.org', 'upload.wikimedia.org'].map((host) => ({
+  host,
+  path: new RegExp(`^/wikipedia/${WIKI_PROJECT}/(?:thumb/${WIKI_DIRS}/${WIKI_FILE}/[0-9]{2,4}px-${WIKI_FILE}|${WIKI_DIRS}/${WIKI_FILE})$`),
+  query: /^$/,
+  keep: false,
+}));
+
+/**
+ * A picture address on one of `shapes`: https, that host, that path, or null. Reading a feed ('read'), a shape that names
+ * a query keeps it whole (it must match) and any other shape drops the query (an outlet's tracking, never kept); at the
+ * page ('check'), the query must be exactly what the shape names, and none at all where it names none.
+ */
+export function thumbOn(value: unknown, shapes: readonly ThumbShape[], mode: 'read' | 'check'): string | null {
+  if (typeof value !== 'string' || value.length > 600) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '' || url.hash !== '') return null;
+  const host = url.hostname.toLowerCase();
+  if (url.search === '?' || value.includes('?') !== (url.search !== '')) return null;
+  const query = url.search.slice(1);
+  for (const shape of shapes) {
+    if (shape.host !== host || !shape.path.test(url.pathname)) continue;
+    const kept = mode === 'read' && !shape.keep ? '' : query;
+    if (shape.query.test(kept)) return `https://${host}${url.pathname}${kept ? `?${kept}` : ''}`;
+  }
+  return null;
 }

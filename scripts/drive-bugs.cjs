@@ -302,7 +302,7 @@ async function spread(browser) {
   check(usual.double === usual.room && usual.double > usual.single + 200, 'and the spread takes the whole width, well wider', said(usual));
   await page.screenshot({ path: (process.env.SPREAD_SHOT || 'Temp/bugs-spread.png').replace('.png', '-usual.png') });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.locator('button', { hasText: '[ FILL WINDOW ]' }).click();
+  await page.locator('[data-full-window-key]').click();
   await sleep(800);
   const filled = await widths();
   check(filled.single === 640 && filled.double === filled.room && filled.double > 1400, 'with FILL WINDOW at 1920 the spread is more than twice a single page', said(filled));

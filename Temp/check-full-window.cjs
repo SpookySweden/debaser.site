@@ -72,7 +72,10 @@ assert.ok(read('app/layout.tsx').includes('siteFillBootScript()'), 'the mark is 
 assert.ok(site.includes('foldedOnThisPage={fill}'), "only a page's own fill folds the side panel, never the reader's choice");
 // Updated on purpose 2026-11-16 (Luke: a key "to the left of the fill window button that collapses the main site window"): HIDE WINDOW
 // stands just before it (Temp/check-hide-window.cjs).
-assert.ok(site.includes('endKey={<>{fill ? null : (<><HideWindowKey /><FullWindowKey on={chosen} /></>)}<SiteFullscreenKey /></>}'), 'one key, at the end of the top bar in both states, HIDE WINDOW before it');
+// Changed on purpose 2026-12-17 (Luke: "a lot less jarring and placed more reasonably, make them symbols too"): window keys in the
+// window's own corner, no longer bracket words at the end of the tabs. Still one set of keys for both states.
+assert.match(site, /data-site-window="keys"[\s\S]*<WindowKeys>\s*\{fill \? null : \(\s*<>\s*<HideWindowKey \/>\s*<FullWindowKey on=\{chosen\} \/>\s*<\/>\s*\)\}\s*<SiteFullscreenKey \/>\s*<\/WindowKeys>/, 'one set of keys, HIDE, FILL, FULLSCREEN');
+assert.equal((site.match(/<FullWindowKey/g) ?? []).length, 1, 'drawn once, so the cursor stays on it when the window changes size');
 // The mark itself: set and cleared with the choice, and the boot script reads the same key.
 const marks = new Map();
 global.document = { documentElement: { setAttribute: (name, value) => void marks.set(name, value), removeAttribute: (name) => void marks.delete(name) } };

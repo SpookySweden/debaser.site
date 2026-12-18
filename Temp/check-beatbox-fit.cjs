@@ -124,8 +124,8 @@ assert.equal(scrollToShow(440, 44, 440, 25), 44 * 26 - 440, 'below: only as far 
   assert.doesNotMatch(read('app/lib/ui/side-panel-page.ts'), /\b(localStorage|sessionStorage|setSidebarOpen)\b/, 'never written down');
   // The window only asks for it when a page does; every other page keeps the reader's own answer.
   const sidebar = read('app/components/DesktopSidebar.tsx');
-  assert.match(sidebar, /const isOpen = foldedOnThisPage \? openHere : remembered/);
-  assert.match(sidebar, /const setOpen = foldedOnThisPage \? setPagePanelOpen : setSidebarOpen/);
+  assert.match(sidebar, /const isOpen = foldedOnThisPage \? openHere : mediaFold \? mediaOpen : remembered/);
+  assert.match(sidebar, /const setOpen = foldedOnThisPage \? setPagePanelOpen : mediaFold \? setMediaPanelOpen : setSidebarOpen/);
   assert.match(read('app/beatbox/page.tsx'), /<SiteWindow[^>]*\bfill\b/, 'the beat box fills the window');
 }
 

@@ -12,7 +12,7 @@ import { safeFetchJson, type FetchLike } from '../safe-fetch';
 import { buildUrl } from '../urls';
 import { MAX_TEXT_LENGTH, sanitiseText } from '../sanitise';
 import type { WebItem } from '../types';
-import { WIKIPEDIA_HOST, WIKIPEDIA_PAGE_PATH, type BriefRow } from './feeds';
+import { thumbOn, WIKIPEDIA_HOST, WIKIPEDIA_PAGE_PATH, WIKIPEDIA_THUMBS, type BriefRow } from './feeds';
 
 export const ITN_MAX = 8;
 
@@ -33,7 +33,10 @@ export function articlePage(title: unknown): string | null {
   return WIKIPEDIA_PAGE_PATH.test(new URL(page).pathname) ? page : null;
 }
 
-type Article = { title?: unknown; titles?: { canonical?: unknown; normalized?: unknown }; extract?: unknown };
+type Article = { title?: unknown; titles?: { canonical?: unknown; normalized?: unknown }; extract?: unknown; thumbnail?: { source?: unknown } };
+
+/** The article's picture: Wikimedia's own scaled copy (`thumbnail`), its tracking query dropped; null when it is not a plain picture on the listed shape. */
+const pictureOf = (article: Article | undefined): string | null => thumbOn(article?.thumbnail?.source, WIKIPEDIA_THUMBS, 'read');
 
 const canonical = (article: Article | undefined): unknown => article?.titles?.canonical ?? article?.title;
 const shown = (article: Article | undefined): string => sanitiseText(article?.titles?.normalized ?? String(article?.title ?? '').replace(/_/g, ' '), 300);
@@ -58,6 +61,7 @@ export function parseFeatured(body: unknown, fetchedAt: string): BriefRow[] {
     const externalId = `wiki-${createHash('sha256').update(title).digest('hex').slice(0, 32)}`;
     const description = sanitiseText(links[0]?.extract, MAX_TEXT_LENGTH) || undefined;
     const tags = [...new Set(links.map((link) => shown(link).toLowerCase()).filter(Boolean))].slice(0, 6);
+    const picture = pictureOf(links[0]);
     const item: WebItem = {
       id: `news:${externalId}`,
       platform: 'news',
@@ -68,6 +72,7 @@ export function parseFeatured(body: unknown, fetchedAt: string): BriefRow[] {
       title,
       ...(description ? { description } : {}),
       ...(tags.length > 0 ? { tags } : {}),
+      ...(picture ? { thumbnailUrl: picture } : {}),
       outlet: 'WIKIPEDIA',
       publishedAt,
       fetchedAt,
@@ -80,6 +85,7 @@ export function parseFeatured(body: unknown, fetchedAt: string): BriefRow[] {
   if (page && title) {
     const externalId = `wikitfa-${createHash('sha256').update(page).digest('hex').slice(0, 32)}`;
     const description = sanitiseText(tfa?.extract, MAX_TEXT_LENGTH) || undefined;
+    const picture = pictureOf(tfa);
     rows.push({
       kind: 'longread',
       item: {
@@ -91,6 +97,7 @@ export function parseFeatured(body: unknown, fetchedAt: string): BriefRow[] {
         canonicalUrl: page,
         title,
         ...(description ? { description } : {}),
+        ...(picture ? { thumbnailUrl: picture } : {}),
         outlet: 'WIKIPEDIA',
         publishedAt,
         fetchedAt,

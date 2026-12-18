@@ -1,0 +1,348 @@
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
+import Link from 'next/link';
+import { PLATE, PLATE_LINK } from '../../lib/ui/controls';
+import { explain, NOTE } from '../../lib/ui/explain';
+import { seriesMark } from '../../lib/watch/series';
+import { authorWords } from '../../lib/web/search';
+import { contentLanguage } from '../../lib/web/language';
+import { burnedInSubtitles } from '../../lib/web/subtitles';
+import { editionCount } from '../../lib/books/editions';
+import { SAVE_OPENED } from '../../lib/web/save-opened';
+import AudioSubsFlags from '../AudioSubsFlags';
+import FeedbackKey from '../FeedbackKey';
+import { KeptMark } from '../KeepOfflineKey';
+import { mediaMarkKind } from '../MediaKindMark';
+import PlayerBox, { PipKey } from '../PlayerBox';
+import SeeKey from '../SeeKey';
+import SplitKey from '../SplitKey';
+import { SendToBarKey } from '../BarDrop';
+import { TwitchSignInNote } from '../TwitchSignInNote';
+import WebDownloadKey from '../WebDownloadKey';
+import { WebDiscussKey } from '../WebBridgeKeys';
+import { LetterPlaylistKey } from '../WebRowKeys';
+import { startingEmbed } from '../../lib/web/row-addresses';
+import { AlsoOn, DATE_INK, embedReferrer, EMBED_SANDBOX, lengthOf, rowTitleId, thumbBox, TITLE_CLASS, TightDot, type CardKind } from './card-parts';
+import MediaThumb from './MediaThumb';
+import { WebDetails } from './WebDetails';
+import type { FeedLane } from '../../lib/web/feed-rank';
+import type { useMediaRow } from './use-media-row';
+
+export type RowModel = ReturnType<typeof useMediaRow> & { feedLane?: FeedLane };
+
+/** The picture box: the picture over its placeholder frame, the press-to-play cover, the + that queues it while the card is under the pointer, and the length. */
+export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
+  // A fixed box, so a slow or missing picture never moves the row. DETAILS lives behind the card's three dots now (Luke, 2026-12-17: no `i` on the picture).
+  const length = m.view === 'compact' ? null : lengthOf(m.item);
+  // The uniform frame (16:9, every card alike) unless this card takes its kind's own shape (KindShapes).
+  const shape: CardKind = m.kindShapes ? kind : 'video';
+  const { item, view, thumb, thumbPlay, queueHalf } = m;
+  // A square or tall picture stands whole on a dark matte in the 16:9 frame; YouTube's own pictures carry their bars, so they fill it.
+  const fit = shape === 'image' ? 'contain' : view === 'grid' && item.platform !== 'youtube' ? 'auto' : 'cover';
+  const queued = queueHalf !== null && queueHalf.words.startsWith('✓');
+  return (
+        <span data-card-thumb className={`relative block ${thumbBox(view, shape)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${m.slot.thumb}`}>
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit={fit} />
+          {/* ROOMBARS (Luke, 2026-11-21): a press on the picture is PLAY, into your room as PLAY goes. A pointer's way only:
+              the PLAY key behind the dots is the keyboard's and a screen reader's, so this one is not a second stop for them. */}
+          {thumbPlay !== null ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={thumbPlay}
+              title="Play"
+              className="absolute inset-0 cursor-pointer"
+              {...explain('Plays this, the same as the PLAY key behind the dots.', 'It plays in your room, in its platform\'s own player.')}
+              data-thumb-play
+            />
+          ) : null}
+          {/* The length, on a plate of the paper's ink so it reads over any picture; never hidden behind a hover. */}
+          {length === null ? null : (
+            <span className="absolute bottom-0 right-0 bg-paper px-1 text-label font-strong text-ink" data-length-badge>
+              {length}
+            </span>
+          )}
+          {/* GRID's words are one line: Twitch's sign-in mark stands on the picture instead. */}
+          {item.live && item.signInToWatch === true && view === 'grid' ? (
+            <span className="absolute bottom-0 left-0 whitespace-nowrap bg-paper px-1 text-label font-bold text-ink" title="Twitch asks you to sign in to Twitch before it shows this stream" data-sign-in-mark>
+              18+ · SIGN IN
+            </span>
+          ) : null}
+          {/* + QUEUE on the picture's top right while the pointer or the keyboard is on the card (Luke, 2026-12-17: "i actually do want the
+              ability to queue when hovering on the video"). One press queues and says so; it never plays. Where there is no pointer to
+              hover with, the dots hold it. Always there in the page, so nothing moves when it shows (`[data-queue-hover]` in globals.css). */}
+          {queueHalf !== null && queueHalf.press !== undefined ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                queueHalf.press?.();
+              }}
+              disabled={queueHalf.disabled}
+              aria-label={queueHalf.label ?? `Queue "${item.title}"`}
+              title="Queue"
+              className="absolute right-1 top-1 cursor-pointer bg-paper px-1.5 py-0.5 text-label font-strong leading-none text-ink hover:bg-accent-ink hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring disabled:cursor-not-allowed"
+              data-queue-hover
+              data-queue-state={queued ? 'queued' : undefined}
+              {...explain(queueHalf.explain?.what ?? 'Adds this to your queue.', queueHalf.explain?.why ?? 'It plays after what is already waiting.')}
+            >
+              {queueHalf.words === '+ QUEUE' ? '+' : queueHalf.words}
+            </button>
+          ) : null}
+        </span>
+  );
+}
+
+/** The title with its three dots, and (list and large) the description. The words line is CardWords. */
+export function CardTitle({ m, snippet = false }: { m: RowModel; onCreator?: (name: string) => void; snippet?: boolean }) {
+  const { item, view, full, slot } = m;
+  // A document's words (an article's opening, from its description): in GRID they share the title's line, so the lines stay shared.
+  const snippetInGrid = snippet && m.kindShapes && view === 'grid' && !!item.description;
+  return (
+    <>
+          {snippetInGrid ? <div className={`${slot.title} min-w-0`}>{titleLine(m, false)}<p dir="auto" lang={langOf(item)} className="mt-1 line-clamp-3 text-label text-ink wrap-anywhere" data-card-snippet>{item.description}</p></div> : titleLine(m, true)}
+          {item.description && full && view !== 'grid' ? (
+            <p dir="auto" lang={langOf(item)} className={`mt-1 ${view === 'large' ? 'line-clamp-6 text-key' : 'line-clamp-2 text-label'} text-ink wrap-anywhere`}>{item.description}</p>
+          ) : null}
+    </>
+  );
+}
+
+function titleLine(m: RowModel, onLine: boolean) {
+  const { item, view, full, slot, archiveSubtitles, link, moreOpen, setMoreOpen, moreId, infoKey } = m;
+  const own = onLine ? slot.title : '';
+  const title = (
+          <p id={rowTitleId(item.id)} data-card-title dir="auto" lang={langOf(item)} title={view === 'grid' ? item.title : undefined} tabIndex={-1} className={`${TITLE_CLASS[view]} ${full ? 'font-media-text font-semibold' : 'font-strong'} text-ink wrap-anywhere min-w-0 flex-1`}>
+            {item.title}
+            <AudioSubsFlags audio={contentLanguage(item)} subs={archiveSubtitles} burnedIn={burnedInSubtitles(item.description ? `${item.title}
+${item.description}` : item.title)} className="ml-1.5" />
+            {full ? null : <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 text-label" />}
+          </p>
+  );
+  if (!full) return title;
+  // The three dots at the end of the title: everything else a card can do waits behind them (Luke, 2026-12-17).
+  return (
+    <div className={`flex min-w-0 items-start gap-1 ${own}`} data-card-titlerow>
+      {title}
+      <button
+        ref={infoKey}
+        type="button"
+        onClick={() => setMoreOpen(!moreOpen)}
+        aria-expanded={moreOpen}
+        aria-haspopup="true"
+        aria-controls={moreOpen ? moreId : undefined}
+        aria-label={`More for "${item.title}"`}
+        title="More"
+        className="shrink-0 cursor-pointer px-1 text-key font-strong leading-none text-ink-quiet hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring max-sm:min-h-tap max-sm:min-w-tap"
+        {...explain('Opens this card\'s keys: queue, play, send to the bar, playlist, letter, download, discuss, feedback and details.', 'Kept behind the dots so the page stays quiet.')}
+        data-card-dots
+        data-more-keys={moreOpen ? 'open' : 'shut'}
+      >
+        ···
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The words line (Luke, 2026-12-17: "One line, short"): `channel · source · age`, the age as "2 yr" with the full date on hover. Where
+ * the picture does not say what a thing is (an article, a paper, a book) its kind leads. No channel, no date: nothing is made up.
+ */
+export function CardWords({ m, onCreator, kindWord }: { m: RowModel; onCreator: (name: string) => void; kindWord: string | null }) {
+  const { item, view, slot, source, reading, seriesCount, link, date, age } = m;
+  const from = reading ? (item.outlet ?? source) : source;
+  const searchable = item.creator && authorWords(item.creator) !== null;
+  const parts: ReactNode[] = [];
+  if (kindWord !== null) parts.push(<span key="kind" className="shrink-0 text-ink-quiet" data-card-kind>{kindWord}</span>);
+  if (item.creator) {
+    parts.push(
+      searchable ? (
+        <button key="who" type="button" onClick={() => onCreator(item.creator ?? '')} aria-label={`Search for more from ${item.creator}`} title={`More from ${item.creator}`} {...explain('Searches for more from this channel or author.', 'The search above fills in with their name.')} dir="auto" className="min-w-0 cursor-pointer truncate text-left font-media-text text-ink-quiet hover:underline max-sm:min-h-tap" data-card-creator>
+          {item.creator}
+        </button>
+      ) : (
+        <span key="who" dir="auto" title={item.creator} className="min-w-0 truncate font-media-text text-ink-quiet" data-card-creator>{item.creator}</span>
+      ),
+    );
+  }
+  if (from.trim() !== '' && from !== kindWord) parts.push(<span key="from" className="min-w-0 max-w-[45%] shrink-0 truncate" data-card-source>{from}</span>);
+  if (item.live) {
+    parts.push(<span key="when" className="shrink-0 bg-acid px-1 font-bold text-ink-plate" data-live-mark>● LIVE</span>);
+    if (item.signInToWatch === true && view !== 'grid') parts.push(<span key="signin" className="shrink-0 whitespace-nowrap border border-ink-plate px-1 font-bold text-ink" data-sign-in-mark>18+ · SIGN IN</span>);
+  } else if (age !== null) {
+    parts.push(<time key="when" dateTime={item.publishedAt} title={date} suppressHydrationWarning className={`shrink-0 whitespace-nowrap ${DATE_INK}`}>{age}</time>);
+  }
+  return (
+    <p className={`flex min-w-0 items-center gap-x-1 whitespace-nowrap text-label text-ink-quiet ${slot.creator}`} data-row-facts data-card-words>
+      {parts.flatMap((part, index) => (index === 0 ? [part] : [<TightDot key={`dot${index}`} />, part]))}
+      {seriesCount === null ? null : <span className="ml-1 shrink-0 bg-acid px-1 font-bold text-ink-plate" data-series-mark>{seriesMark(seriesCount)}</span>}
+      <KeptMark ask={{ thingId: item.id, url: link ?? null }} className="ml-1.5 shrink-0" />
+    </p>
+  );
+}
+
+/** The language a title's letters are in, for the browser's choice of face. */
+const langOf = (item: RowModel['item']): string | undefined => contentLanguage(item) ?? undefined;
+
+/**
+ * What the three dots open (Luke, 2026-12-17): + QUEUE, PLAY (or READ), TO BAR, playlist and letter, DOWNLOAD, DISCUSS, the feedback
+ * keys, DETAILS. In GRID it lies over its own card, from the top of the picture to the foot of the words, and scrolls inside, so no
+ * card grows and no neighbour is covered; in the other views it opens under the row. Esc shuts it and the focus goes back to the dots.
+ */
+export function CardMore({ m }: { m: RowModel }) {
+  const { item, view, full, bookPage, moreOpen, setMoreOpen, moreId, slot, alsoOpen, setAlsoOpen, alsoId, reading, addresses, playlistThing, found, opened, feedWhy, barItem, roomSource, barDrag, readable, outletKey, link, playHalf, queueHalf, floats, playing, playId, setDetailsOpen, infoKey } = m;
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Opened by the keyboard, the first key takes the focus; opened by a pointer it stays where it is.
+    if (moreOpen && infoKey.current?.matches(':focus-visible')) area.current?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus();
+  }, [moreOpen, infoKey]);
+  if (!full || !moreOpen) return null;
+  const close = () => {
+    setMoreOpen(false);
+    infoKey.current?.focus();
+  };
+  return (
+    <div
+      ref={area}
+      id={moreId}
+      role="group"
+      aria-label={`Keys for "${item.title}"`}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+      className={`fold-body mt-1 ${view === 'grid' ? 'grid grid-cols-2 justify-items-start' : 'flex flex-wrap'} content-start items-start gap-1 ${slot.more}`}
+      data-row-more
+    >
+      {queueHalf !== null ? <SplitKey label={queueHalf.label ?? `Queue "${item.title}"`} first={queueHalf} second={null} /> : null}
+      {readable ? (
+        <Link href={`/read/${item.id}`} onClick={opened} className={PLATE} {...explain('Opens this book in the site\'s reader.', 'Read it here, page by page, with your place and highlights kept.')}>
+          [ READ ]
+        </Link>
+      ) : playHalf !== null ? (
+        <SplitKey label={playHalf.label ?? `Play "${item.title}"`} first={playHalf} second={null} />
+      ) : null}
+      {outletKey !== null && link !== null ? (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          onClick={opened}
+          aria-label={`Read "${item.title}" on ${outletKey} (new tab)`}
+          className={PLATE_LINK}
+          {...explain(`Opens this story on ${outletKey}, where it was published.`, 'Reading rows link to the story\'s own site.', NOTE.leaves)}
+          data-outlet-key
+        >
+          [ READ ↗ ]
+        </a>
+      ) : null}
+      {outletKey !== null && link !== null ? <SeeKey href={link} /> : null}
+      {floats && playing ? <PipKey id={playId} title={item.title} /> : null}
+      {barItem !== null || roomSource !== undefined ? <SendToBarKey title={item.title} onSend={(from) => barDrag.send(from)} /> : null}
+      {!reading ? <LetterPlaylistKey letter={{ kind: 'web', ref: item.id, title: item.title, picture: addresses.thumb ?? undefined }} playlist={playlistThing} apart /> : null}
+      {!reading ? <WebDownloadKey item={item} /> : null}
+      {/* The bridges (Phase 5): the item's forum thread, a small pen (M6). */}
+      {!reading && (!found || SAVE_OPENED) ? <WebDiscussKey item={item} onOpen={opened} short /> : null}
+      {/* NOT FOR ME, SHOW LESS FROM THIS CHANNEL, MORE LIKE THIS (Luke 2026-11-14: "a single expandable clear button"); nothing signed out. */}
+      <FeedbackKey item={{ kind: 'media', ref: item.id, title: item.title, maker: item.creator ?? '', words: [...(item.tags ?? []), ...(item.pickWords ?? [])] }} why={feedWhy?.why ?? null} inCard />
+      <button type="button" onClick={() => { setMoreOpen(false); setDetailsOpen(true); }} aria-haspopup="dialog" aria-label={`Details of "${item.title}"`} className={PLATE} {...explain('Opens this result\'s details: title, creator, description, date, kind and licence.', 'With the keys to play it, go to its own site or see its licence.')} data-menu-details>
+        [ DETAILS ]
+      </button>
+      {item.alsoOn.length > 0 ? (
+        <button type="button" onClick={() => setAlsoOpen(!alsoOpen)} aria-expanded={alsoOpen} aria-controls={alsoId} className={PLATE} {...explain(alsoOpen ? 'Folds the other copies away.' : 'Folds open the other places this same work is found.', 'The same video, song or book on other platforms, each with its own link.')}>
+          {`[ ALSO ON ${alsoOpen ? '▴' : '▾'} ]`}
+        </button>
+      ) : null}
+      {item.platform === 'books' ? (
+        <Link href={bookPage} aria-label={`Editions of "${item.title}": every one Open Library lists`} className={PLATE} {...explain('Goes to this book\'s page, with every edition Open Library lists.', 'Pick a translation, a year or a version to read, where a copy can be found.')}>
+          [ EDITIONS ]
+        </Link>
+      ) : item.platform === 'audiobooks' ? (
+        <Link href={`/media/book/${item.id}`} className={PLATE} {...explain('Goes to this audiobook\'s book page.', 'The book behind the recording, with its details and ways to read it.')}>
+          [ BOOK PAGE ]
+        </Link>
+      ) : null}
+      {item.alsoOn.length > 0 ? <AlsoOn item={item} id={alsoId} open={alsoOpen} /> : null}
+    </div>
+  );
+}
+
+/** How many tags a card shows; the rest wait in DETAILS (progressive disclosure, MEDIA redesign phase 1). */
+export const TAGS_SHOWN = 3;
+
+/** The item's own tags, few: `+N IN DETAILS` says there are more. Only what the platform gave: none made up. */
+export function TagsLine({ item }: { item: RowModel['item'] }) {
+  const tags = (item.tags ?? []).filter((tag) => tag.trim() !== '');
+  if (tags.length === 0) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-label text-ink-quiet" data-row-tags>
+      {tags.slice(0, TAGS_SHOWN).map((tag) => (
+        <span key={tag} className="whitespace-nowrap">{tag}</span>
+      ))}
+      {tags.length > TAGS_SHOWN ? <span className="whitespace-nowrap">{`+${tags.length - TAGS_SHOWN} IN DETAILS`}</span> : null}
+    </p>
+  );
+}
+
+/** The player slots: the floating player's box, Twitch's note, a reader's own frame. */
+export function CardPlayers({ m }: { m: RowModel }) {
+  const { item, floats, playing, embed, playId, link, source, slot } = m;
+  return (
+    <>
+      <div className={slot.player === '' ? 'contents' : slot.player}>
+      {playing && embed && floats ? (
+        <PlayerBox id={playId} title={item.title} className={`mt-2 w-full border border-ink-plate bg-paper ${item.kind === 'video' ? 'aspect-video' : 'h-[44px]'}`} />
+      ) : null}
+      {/* Why Twitch's player asks to log in, and the two ways on (Luke, 2026-11-18: "Mark, explain, list playable first").
+          Signed in to Twitch in this browser, its player shows the stream here too, where the browser lets it. */}
+      {playing && item.signInToWatch === true ? <TwitchSignInNote channelPage={link} place="row" linkClass={PLATE_LINK} /> : null}
+      {playing && embed && !floats ? (
+        <iframe
+          src={startingEmbed(embed, item.platform, contentLanguage(item))}
+          title={`${source} player: ${item.title}`}
+          loading="lazy"
+          referrerPolicy={embedReferrer(item.platform)}
+          sandbox={EMBED_SANDBOX}
+          allow="autoplay"
+          className={`mt-2 block w-full border border-ink-plate bg-paper ${item.kind === 'text' ? 'h-[360px]' : 'h-[44px]'}`}
+        />
+      ) : null}
+      </div>
+    </>
+  );
+}
+
+/** The DETAILS window, while it is open. */
+export function CardDetails({ m }: { m: RowModel }) {
+  const { item, kind, date, from, link, reading, outletKey, source, licence, feedWhy, readable, opened, playHalf, queueHalf, closeDetails, detailsOpen } = m;
+  if (!detailsOpen) return null;
+  return (
+        <WebDetails
+          item={item}
+          kind={kind}
+          date={date}
+          from={from}
+          link={link}
+          goName={reading ? (outletKey ?? source) : source}
+          licence={licence}
+          why={feedWhy}
+          keys={
+            readable ? (
+              <Link href={`/read/${item.id}`} onClick={opened} className={PLATE} {...explain('Opens this book in the site\'s reader.', 'Read it here, page by page, with your place and highlights kept.')}>
+                [ READ ]
+              </Link>
+            ) : playHalf !== null ? (
+              // PLAY closes the window, so the player it starts is in view.
+              <SplitKey label={`Play or queue "${item.title}"`} first={{ ...playHalf, press: () => { playHalf.press?.(); closeDetails(); } }} second={queueHalf} />
+            ) : queueHalf !== null ? (
+              <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
+            ) : null
+          }
+          onClose={closeDetails}
+        />
+  );
+}

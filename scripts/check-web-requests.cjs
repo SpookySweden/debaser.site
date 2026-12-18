@@ -154,7 +154,7 @@ const sqlCode = (text) => text.replace(/--.*$/gm, '').toLowerCase();
   ok(!/\.from\(/.test(save), 'the page touches no table');
   // Switched on once the table existed (pushed with Luke's OK, 2026-10-31). Before that this asserted the opposite.
   ok(/^NEXT_PUBLIC_WEB_SAVE_OPENED=on$/m.test(read('.env.production').replace(/\r/g, '')), 'production switches saving on (the table exists)');
-  const stream = read('app/components/WebStream.tsx');
+  const stream = read('app/components/WebStream.tsx') + '\n' + require('fs').readdirSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card')).map((f) => require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'components', 'media-card', f), 'utf8')).join('\n');
   // Updated on purpose 2026-11-14 (VIEW, media-view.ts): COMPACT shows the main keys only, so DISCUSS also waits on `full`.
   // Updated on purpose 2026-11-14 (Luke's list M6, "comment option smaller"): the row's key is the short pen.
   // Updated on purpose 2026-11-16 (SPEC-media-feed.md): a reading row (paper, news, long read, tech link) is never saved

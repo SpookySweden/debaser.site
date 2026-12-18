@@ -32,12 +32,21 @@ const toPlanet = (hx, hy, hz) => {
   return [rx * cs + fz * ss, ry, -rx * ss + fz * cs];
 };
 
+/** THE HUE RULE (P4): a copy of `world` drawn in natural colours (by the given compiled hue.js), as it was before the rule. */
+const inNaturalColours = (Hu, world) => {
+  const copy = { ...world };
+  const real = Hu.hueOf;
+  Hu.hueOf = (w) => (w === copy ? { ...real(world), look: 'not' } : real(w));
+  return copy;
+};
+
 function claims(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
   const T = require(path.join(dir, 'terrain', 'index.js'));
   const B = require(path.join(dir, 'bodies.js'));
   const U = require(path.join(dir, 'universe.js'));
   const E = require(path.join(root, 'backdrops', 'engine.js'));
+  const Hu = require(path.join(dir, 'terrain', 'hue.js'));
   const themes = require(path.join(root, 'ui', 'themes.js'));
   const palette = {};
   for (const [name, hex] of Object.entries(themes.DYES)) palette[name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)] = E.pixelFromHex(hex);
@@ -58,6 +67,9 @@ function claims(root) {
     }
     if (worlds.temperate && worlds.airless && worlds.desert) break;
   }
+
+  // (And the temperate one left in natural colours: a natural world's haze still takes the horizon's colour.)
+  worlds.natural = inNaturalColours(Hu, worlds.temperate);
 
   /* The place: looking along `f` from `up`, tipped down a little; the sun `high` degrees over it, ahead. */
   const up = un([0.3, 0.5, 0.81]);
@@ -128,8 +140,11 @@ function claims(root) {
   if (SC) SC.depth = 1;
   const plain = load0(root);
   ok(plain !== null, `the haze can be switched off in a copy (farHaze in globe.js)`);
-  for (const kind of ['temperate', 'desert', 'airless']) {
+  for (const kind of ['natural', 'temperate', 'desert', 'airless']) {
     const world = worlds[kind];
+    ok(world !== undefined, `there is a ${kind} world to measure`);
+    if (world === undefined) continue;
+    const tinted = Hu.hueOf(world).look !== 'not';
     const airHeight = kind === 'airless' ? 0 : 0.04;
     const bands = bandsOf(groundOf(world));
     for (const high of [40, 6]) {
@@ -143,8 +158,22 @@ function claims(root) {
         continue;
       }
       const horizon = mean(now, bands.sky);
-      const [a, b] = [gap(mean(now, bands.far), horizon), gap(mean(was, bands.far), horizon)];
-      ok(a < b * (high > 20 ? 0.72 : 0.95), `${kind}, the sun ${high} degrees up: the far ground is nearer the horizon's colour than it was (${a.toFixed(1)} from it, ${b.toFixed(1)} without; ${[mean(now, bands.far), mean(was, bands.far), horizon].map((c) => c.map(Math.round)).join(' / ')})`);
+      const [farNow, farWas] = [mean(now, bands.far), mean(was, bands.far)];
+      const shown = [farNow, farWas, horizon].map((c) => c.map(Math.round)).join(' / ');
+      if (!tinted) {
+        const [a, b] = [gap(farNow, horizon), gap(farWas, horizon)];
+        ok(a < b * (high > 20 ? 0.72 : 0.95), `${kind}, the sun ${high} degrees up: the far ground is nearer the horizon's colour than it was (${a.toFixed(1)} from it, ${b.toFixed(1)} without; ${shown})`);
+      } else {
+        // THE HUE RULE (coordinator-1211, 12-13: "keep the far ground's own hue, and haze it by lightness and distance
+        // only"): a tinted world's far ground goes off in the horizon's lightness, and stays its own colour.
+        const light = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+        const [a, b] = [Math.abs(light(farNow) - light(horizon)), Math.abs(light(farWas) - light(horizon))];
+        // (Under a low sun the two can already be as light as each other: then haze may not push them apart.)
+        ok(a < b * (high > 20 ? 0.72 : 0.95) || (high <= 20 && b < 12 && a < b + 1), `${kind}, the sun ${high} degrees up: the far ground is nearer the horizon's lightness than it was (${a.toFixed(1)} from it, ${b.toFixed(1)} without; ${shown})`);
+        const hueOfRgb = ([r, g, b]) => (Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180) / Math.PI;
+        const turned = Math.abs(((hueOfRgb(farNow) - hueOfRgb(farWas) + 540) % 360) - 180);
+        ok(turned < 8, `${kind}, the sun ${high} degrees up: the far ground keeps its own hue (turned ${turned.toFixed(1)} degrees; ${shown})`);
+      }
       const under = gap(mean(now, bands.near), mean(was, bands.near));
       ok(under < 10, `${kind}, the sun ${high} degrees up: the ground underfoot is the colour it was (${under.toFixed(1)} from it)`);
     }
@@ -309,6 +338,10 @@ function claims(root) {
     if (!/HAZE_MOST = 0\.7;/.test(text)) return null;
     fs.writeFileSync(file, text.replace(/HAZE_MOST = 0\.7;/, 'HAZE_MOST = 0;'));
     for (const k of Object.keys(require.cache)) if (k.startsWith(copy)) delete require.cache[k];
+    // (The copy has its own hue.js: the natural world is natural there too.)
+    const Hp = require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'hue.js'));
+    const real = Hp.hueOf;
+    Hp.hueOf = (w) => (w === worlds.natural ? { ...real(worlds.temperate), look: 'not' } : real(w));
     return require(path.join(copy, 'backdrops', 'starfieldplus', 'terrain', 'index.js'));
   }
   function drawnBy(T0, world, v, under) {

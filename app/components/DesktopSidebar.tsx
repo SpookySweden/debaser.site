@@ -101,6 +101,35 @@ function setSidebarOpen(next: boolean): void {
   for (const listener of listeners) listener();
 }
 
+/**
+ * MEDIA's own fold of the panel (Luke, 2026-12-17: "wider, panel folded"): on /media the panel starts folded to its > key and what he
+ * chooses there is kept for MEDIA alone, so no other page changes. Folded on the server's draw, so the page never jumps wider on load.
+ */
+const MEDIA_PANEL_KEY = 'debaser.shell.sidebar.media.v1';
+const mediaListeners = new Set<() => void>();
+
+function mediaPanelOpen(): boolean {
+  try {
+    return window.localStorage.getItem(MEDIA_PANEL_KEY) === 'open';
+  } catch {
+    return false;
+  }
+}
+
+function subscribeToMediaPanel(listener: () => void): () => void {
+  mediaListeners.add(listener);
+  return () => void mediaListeners.delete(listener);
+}
+
+function setMediaPanelOpen(next: boolean): void {
+  try {
+    window.localStorage.setItem(MEDIA_PANEL_KEY, next ? 'open' : 'closed');
+  } catch {
+    // Storage unavailable: it opens and shuts for this visit only.
+  }
+  for (const listener of mediaListeners) listener();
+}
+
 /** REMOTE, on the shelf of the site's owner only: nobody else is told there is anything to control (SPEC-screens.md). */
 function RemoteKey() {
   const { role } = useModeration();
@@ -256,11 +285,12 @@ function GoLiveKey({ user }: { user: AccountUser }) {
  *
  * Collapsed, it leaves a rail with the button that brings it back.
  */
-export default function DesktopSidebar({ foldedOnThisPage = false }: { foldedOnThisPage?: boolean }) {
+export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = false }: { foldedOnThisPage?: boolean; /** MEDIA: folded unless he opened it there, kept for MEDIA only. */ mediaFold?: boolean }) {
   const remembered = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const openHere = useSyncExternalStore(subscribeToPagePanel, pagePanelOpen, () => false);
-  const isOpen = foldedOnThisPage ? openHere : remembered;
-  const setOpen = foldedOnThisPage ? setPagePanelOpen : setSidebarOpen;
+  const mediaOpen = useSyncExternalStore(subscribeToMediaPanel, mediaPanelOpen, () => false);
+  const isOpen = foldedOnThisPage ? openHere : mediaFold ? mediaOpen : remembered;
+  const setOpen = foldedOnThisPage ? setPagePanelOpen : mediaFold ? setMediaPanelOpen : setSidebarOpen;
   // Coming back to the page finds it folded again.
   useEffect(() => {
     if (!foldedOnThisPage) return;

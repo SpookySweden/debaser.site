@@ -15,6 +15,7 @@ import { rowAddresses } from '../lib/web/row-addresses';
 import type { WebItem } from '../lib/web/types';
 import { parseWebAudioSrc } from '../lib/web/web-audio';
 import { useAuth } from './AuthProvider';
+import MediaThumb, { MediaFrame } from './media-card/MediaThumb';
 import PopoutWindow from './PopoutWindow';
 import ProfileAvatar from './ProfileAvatar';
 import SpriteSlot from './SpriteSlot';
@@ -49,12 +50,14 @@ export default function SongCoverCard({ track, fit }: { track: AudioTrack; fit: 
     <div className={`flex flex-col items-center justify-center gap-2 bg-cover-card p-4 text-center ${fit}`} data-watch-song data-cover-card>
       <span className="block shrink-0 overflow-hidden" style={{ width: COVER, height: COVER }}>
         {picture !== null ? (
-          // eslint-disable-next-line @next/next/no-img-element -- an archive thumbnail is hotlinked (SPEC-web.md); an uploader's picture is the site's own image
-          <img src={picture} alt="" width={COVER} height={COVER} referrerPolicy="no-referrer" className="block h-full w-full object-cover" data-cover-picture />
+          // An archive thumbnail is hotlinked (SPEC-web.md); an uploader's picture is the site's own image.
+          <span className="block h-full w-full border border-ink-plate bg-paper">
+            <MediaThumb src={picture} kind="audio" size="card" data={{ 'data-cover-picture': '' }} />
+          </span>
         ) : owner !== null ? (
           <UploaderFace userId={owner} />
         ) : (
-          <SpriteSlot src={NO_COVER_SRC} alt="" width={COVER} height={COVER} title="No cover yet" fallback={<span aria-hidden="true" className="flex h-full w-full items-center justify-center text-label text-cover-card-ink">NO COVER</span>} />
+          <SpriteSlot src={NO_COVER_SRC} alt="" width={COVER} height={COVER} title="No cover yet" fallback={<span className="relative block h-full w-full border border-ink-plate bg-paper"><MediaFrame kind="audio" size="card" state="missing" /></span>} />
         )}
       </span>
       <span className="text-key font-bold text-cover-card-title">♪ {track.title}</span>
