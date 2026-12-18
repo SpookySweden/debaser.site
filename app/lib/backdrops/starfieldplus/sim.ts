@@ -3149,6 +3149,18 @@ export const heartAt = { x: NaN, y: NaN };
 export function farStarsDrawn(): Array<readonly [number, number, number]> {
   return Array.from({ length: farPick.n }, (_, n) => [farPick.k[n], farPick.sx[n], farPick.sy[n]] as const);
 }
+/** TWO SUNS: where the last picture drew each other sun of a pair, as [system, x, y] (a disc's centre, a far cell's middle; for checks). */
+const pairPick = { k: new Int32Array(MOST_SYSTEMS * 4), sx: new Float32Array(MOST_SYSTEMS * 4), sy: new Float32Array(MOST_SYSTEMS * 4), n: 0 };
+export function pairDrawn(): Array<readonly [number, number, number]> {
+  return Array.from({ length: pairPick.n }, (_, n) => [pairPick.k[n], pairPick.sx[n], pairPick.sy[n]] as const);
+}
+const pairPicked = (k: number, x: number, y: number) => {
+  if (pairPick.n >= pairPick.k.length) return;
+  pairPick.k[pairPick.n] = k;
+  pairPick.sx[pairPick.n] = x;
+  pairPick.sy[pairPick.n] = y;
+  pairPick.n += 1;
+};
 
 /** Reused every step: nothing is made anew while drawing. */
 const scratch = {
@@ -3983,6 +3995,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
   let bracketY = Number.NaN;
   state.pickX.fill(Number.NaN);
   farPick.n = 0;
+  pairPick.n = 0;
   state.sunR = 0;
   const sb = state.sb;
   // THE 7a SWEEP, B9: the planet followed, as a ball, where this drawing puts it (none in RUSH, whose repeats move it).
@@ -4161,6 +4174,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
             [lastX, lastY] = [dx, dy];
             const share = 0.4 + (0.6 * lightOfSun(comp.radius, kelvinOf(comp.heat))) / most;
             farCell(farCells, pixels, w, h, cx + dx, cy + dy, mix(farGround, sunColour(comp.heat, (comp.heat * 7.3) % 1, k), shine * share));
+            pairPicked(k, cx + dx + 0.5, cy + dy + 0.5);
           }
         }
         if (cx >= 0 && cx < w && cy >= 0 && cy < h && farPick.n < MOST_SYSTEMS) {
@@ -4256,6 +4270,7 @@ export function renderStars(state: StarState, values: Values, pixels: Uint32Arra
         s.which[drawn] = -(k * 4 + c + 1);
         s.system[drawn] = -1;
         drawn += 1;
+        pairPicked(k, where.sx, where.sy);
       }
     }
     if (stageR < WHOLE_FROM || how === DWARF || loud <= 0) continue;
