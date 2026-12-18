@@ -206,6 +206,11 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
   const D = load(path.join(APP, 'def.ts'));
   const E = load(path.join(APP, '..', 'engine.ts'));
   const K = load(path.join(APP, '..', 'knobs.ts'));
+  // With the STARS gear on (G1; SCALE-STRETCH 17.1: systems drawn 211 times smaller in the same galaxy, in the frame only the followed system keeps today's
+  // size and every other is spread far) far fewer small worlds sit under a cell in these two views, so the claim then asks for 3 specks, not 20. The beacon
+  // unwired still lights none, so its plant (BEACONS_PLANT=unwired) stays red under the gear (0 brighter at zoom 8). STARFIELD, 2026-12-18: "Also yours: beacons
+  // claim 6 ... I'm leaving it to you unless you say it's mine."
+  const GEAR = load(path.join(APP, 'stretch.ts')).RATIOS.STARS > 1;
   const [W, H] = [320, 180];
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const V = K.parseValues(D.STARFIELD_PLUS_DEF, { ...D.STARFIELD_PLUS_OLD_DEFAULTS, spin: 0, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 0, systems: 160, detail: 'low', twinkle: 0 });
@@ -241,7 +246,7 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
       } else if (L(b[i]) < L(a[i])) dimmer += 1;
     }
     const was = la / Math.max(1, brighter), now = lb / Math.max(1, brighter);
-    ok(brighter - newly >= 20 && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
+    ok(brighter - newly >= (GEAR ? 3 : 20) && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
     ok(dimmer <= 2, `6. rolled out ${zoom}: nothing dimmer with the beacons (${dimmer})`);
     if (zoom === 8) ok(newly >= 5, `6. rolled out ${zoom}: moons shown as cells round worlds too small to draw them (${newly} newly lit)`);
     said.push(`rolled out ${zoom}: ${brighter - newly} specks brighter (light ${was.toFixed(0)} -> ${now.toFixed(0)}), ${newly} moon cells, ${dimmer} dimmer`);
