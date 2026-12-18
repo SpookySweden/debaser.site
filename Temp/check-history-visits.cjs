@@ -122,7 +122,7 @@ const step = async (name, fn) => {
     const html = (...cells) => `<html><body><div class="mdl-grid">${cells.join('')}</div></body></html>`;
     assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 PM BST'), Date.parse('2024-07-01T21:15:30Z'), 'BST is an hour ahead of UTC');
     assert.equal(takeout.htmlTime('Jan 1, 2024, 10:15:30 PM CET'), Date.parse('2024-01-01T21:15:30Z'));
-    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM JST'), Date.parse('2024-06-30T01:15:30Z'));
+    assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM JST'), Date.parse('2024-07-01T01:15:30Z'));
     assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM ACST'), Date.parse('2024-07-01T00:45:30Z'), 'half-hour zones');
     assert.equal(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM GMT'), Date.parse('2024-07-01T10:15:30Z'));
     assert.ok(Number.isNaN(takeout.htmlTime('Jul 1, 2024, 10:15:30 AM IST')), 'three different zones: not guessed');
@@ -159,13 +159,6 @@ const step = async (name, fn) => {
     assert.deepEqual(core.addLater([], lines, [{ site: 'youtube.com', rule: 'dont-learn' }]).result, { added: 2, had: 0, refused: 0 }, "DON'T LEARN keeps lines");
     assert.equal(core.laterWithoutSite(done.rows, 'youtube.com').length, 0, 'FORGET takes the site\'s Watch Later lines');
     assert.equal(core.laterWithoutSite(done.rows, 'example.com').length, 2);
-    const repo = repoOver();
-    repo.pause(true);
-    return run.runImport(repo, [fileOf('Watch later-videos.csv', 'Video ID,Playlist video creation timestamp\naaaaaaaaaaa,2026-11-01T10:00:00Z\n')], () => undefined, () => false).then((sum) => {
-      assert.equal(sum.paused, true);
-      assert.equal(sum.added, 0);
-      assert.equal(repo.later.length, 0, 'nothing written while paused');
-    });
   });
 
   const empty = core.EMPTY_STATE;
@@ -268,6 +261,16 @@ const step = async (name, fn) => {
     assert.equal(mixed.problems.length, 2);
     assert.match(mixed.problems[1], /TOO BIG/);
     assert.equal(mixed.added, 3, 'the good file was still read');
+  });
+
+  await step('a paused history takes no Watch Later line either, whatever the file order', async () => {
+    const repo = repoOver();
+    repo.pause(true);
+    await run.runImport(repo, [fileOf('Watch later-videos.csv', 'Video ID,Playlist video creation timestamp\naaaaaaaaaaa,2026-11-01T10:00:00Z\n')], () => undefined, () => false).then((sum) => {
+      assert.equal(sum.paused, true);
+      assert.equal(sum.added, 0);
+      assert.equal(repo.later.length, 0, 'nothing written while paused');
+    });
   });
 
   const play = (id, over) => ({ id, kind: 'song', ref: '/assets/audio/a.mp3', title: 'A SONG', maker: 'ME', picture: null, how: 'yourself', whereLabel: '', whereHref: null, addedBy: null, addedByName: '', roomId: null, queueEntryId: null, letterId: null, sourceRef: null, playedAt: '2026-12-01T09:00:00.000Z', stoppedAt: null, leftAtSeconds: null, lengthSeconds: null, ...over });
