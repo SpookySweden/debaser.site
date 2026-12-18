@@ -150,6 +150,7 @@ async function main() {
   }
 
   /* ------------------------------------------------------------------ ERRORS: an error event is cancelled, a thrown error is answered */
+  if (process.env.BAKE2_SKIP !== 'errors') // (BAKE2_SKIP=errors: to see FALLBACK red or green on its own)
   // (Reviewed 2026-12-18, B1: a helper's uncaught error left alone climbs to the page's backdrop worker, which restarts the sky on
   // the page thread for good. The shim hands the pool a real-looking ErrorEvent and counts the ones nobody cancelled.)
   {
@@ -209,6 +210,13 @@ async function main() {
     for (let n = 0; n < 400 && !wt2.rivers.baked; n += 1) D.TL.bakeSome(wt2, 100, 50, () => 0, 1);
     assert.ok(wt2.rivers.baked, 'LATE READY: the page did not bake the rivers');
     wt2.wanted.push(...aside);
+    // Both helpers' 'ready' held until now (the rivers are baked already): they are released only once both are waiting.
+    for (let n = 0; n < 4000 && !made.every((s) => s.held.length === 1); n += 1) {
+      p5.ready(wt2);
+      await D.sleep(5);
+    }
+    assert.ok(made.every((s) => s.held.length === 1), 'LATE READY: the helpers never said ready');
+    assert.equal(p5.ready(wt2), false, 'LATE READY: ready counted before it was let through');
     for (const s of made) s.release();
     for (let n = 0; n < 4000 && !p5.ready(wt2); n += 1) await D.sleep(5);
     assert.ok(p5.ready(wt2), 'LATE READY: the helpers never became ready');
@@ -223,6 +231,89 @@ async function main() {
     p5.end();
     D.TL.bakeHand.start = null;
     log(`LATE READY the rivers baked by the page before both helpers were ready: the helpers are given the net and bake the ${stats.jobs - jobs0} tiles that were wanted (no dead state)`);
+  }
+
+  /* ------------------------------------------------------------------ SILENCE: answers in before silence is judged; silence from the last word heard */
+  // (Reviewed 2026-12-18, N1: a page asleep for a minute must not fail helpers whose answers are already in; a helper that keeps
+  // answering is not silent because its other tile is old.) A stand-in worker said to by hand, a clock moved by hand.
+  {
+    class Stub {
+      constructor() {
+        this.sent = [];
+        this.onmessage = null;
+        this.onerror = null;
+        this.onmessageerror = null;
+      }
+      postMessage(m) {
+        this.sent.push(m);
+      }
+      terminate() {}
+      say(data) {
+        if (this.onmessage) this.onmessage({ data });
+      }
+    }
+    const w = worlds.find((x) => x.kind === 'airless'); // (its net is baked from the start: no rivers to wait for)
+    const fw = D.freshOf(w);
+    const fresh = D.freshView(fw, 'range', 1.01);
+    D.TL.bakeHand.start = null;
+    D.T.terrainDraw(fresh.ts, fw, fresh.px, D.W, D.H, fresh.v(0));
+    const wt = [...fresh.ts.seen.values()][0].tiles;
+    assert.ok(wt.rivers.baked, 'SILENCE: the airless world\'s net is not baked');
+    const tilesOf = () => [0, 1, 2].map((n) => D.TL.makeTile(0, 1, n & 1, n >> 1, wt.roots[0], true));
+    const make = () => {
+      const clock = { v: 0 };
+      const stubs = [];
+      const pool = D.B.createBakePool(
+        () => {
+          const s = new Stub();
+          stubs.push(s);
+          return s;
+        },
+        { now: () => clock.v, silentMs: 8000, idleMs: 1e8 },
+      );
+      assert.equal(pool.ready(wt), false);
+      for (const s of stubs) s.say({ type: 'ready', epoch: s.sent.find((m) => m.type === 'init').epoch });
+      assert.equal(pool.ready(wt), true, 'SILENCE: the stand-in helpers are not ready');
+      const done = (t) => {
+        for (const s of stubs) {
+          const m = s.sent.find((q) => q.type === 'job' && q.face === t.face && q.level === t.level && q.i === t.i && q.j === t.j);
+          if (m) return s.say({ type: 'done', id: m.id, height: new Float32Array(1), slope: new Float32Array(1), raw: null, biome: new Uint8Array(1), biomeSlope: new Float32Array(1) });
+        }
+        throw new Error('SILENCE: no job for the tile');
+      };
+      return { clock, pool, done, stubs };
+    };
+    // (a) the page slept a minute with an answer waiting: the answer lands, nobody is called silent
+    {
+      const { clock, pool, done } = make();
+      const [t] = tilesOf();
+      pool.send(wt, t, 1);
+      clock.v = 60000;
+      done(t);
+      assert.equal(pool.land(wt), 1, 'SILENCE: an answer already in was not landed after a long sleep');
+      assert.equal(pool.alive(), true, 'SILENCE: a page that slept a minute failed helpers whose answers were already in');
+      pool.end();
+    }
+    // (b) a helper that keeps answering is not silent because another tile it holds is old; one that says nothing is
+    {
+      const { clock, pool, done } = make();
+      const [a, b, c] = tilesOf();
+      pool.send(wt, a, 1); // helper 0
+      pool.send(wt, b, 1); // helper 1
+      pool.send(wt, c, 1); // helper 0 again
+      clock.v = 5000;
+      done(a);
+      done(b);
+      assert.equal(pool.land(wt), 2);
+      clock.v = 10000; // c has waited 10 s, but its helper spoke 5 s ago
+      pool.land(wt);
+      assert.equal(pool.alive(), true, 'SILENCE: a helper that had answered 5 s ago was called silent for the age of its other tile');
+      clock.v = 14000; // 9 s since it last spoke
+      pool.land(wt);
+      assert.equal(pool.alive(), false, 'SILENCE: a helper silent for 9 s was not given up');
+      pool.end();
+    }
+    log('SILENCE a page asleep a minute with answers already in fails no helper; a helper is silent after 8 s of nothing from it, not after its tile is old');
   }
 
   /* ------------------------------------------------------------------ FALLBACK */
@@ -275,6 +366,9 @@ async function main() {
       assert.ok(!/SharedArrayBuffer|Atomics/.test(text), `${f} uses SharedArrayBuffer or Atomics`);
       assert.ok(!/import\.meta/.test(text), `${f} has import.meta (Node-compiled checks load it)`);
     }
+    // The real worker entry (the Node check helper is a copy): it must run the helper that answers a throw, not the bare one.
+    const entry = fs.readFileSync(process.env.WORKER_SRC || path.join(TERRAIN, 'bake-thread.worker.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    assert.ok(/makeSafeHelper\(\)/.test(entry) && !/makeBakeHelper/.test(entry), 'ENTRY: bake-thread.worker.ts does not run makeSafeHelper (a throw in a helper would climb to the page)');
     log('NOHELPERS with no pool no job is sent and the bake is the single thread\'s; TWO helpers; no SharedArrayBuffer, Atomics or import.meta');
   }
   log('check-terrain-bake2: all claims held');

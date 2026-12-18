@@ -149,7 +149,9 @@ export function createBakePool(start: () => Worker, options: { helpers?: number;
     timer = null;
     for (const w of workers) {
       w.onmessage = null;
-      w.onerror = null;
+      // (Only cancelled, never acted on: Chromium still delivers an error a helper raised before this stop, e.g. both 404ing at once after a
+      // deploy, and with no handler it would climb to the page, which restarts the sky. A late report must not fail the pool either.)
+      w.onerror = (e: ErrorEvent) => e.preventDefault?.();
       w.onmessageerror = null;
       w.terminate();
     }

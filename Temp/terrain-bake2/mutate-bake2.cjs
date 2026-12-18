@@ -10,7 +10,7 @@ setTimeout(() => process.exit(3), 60 * 60_000).unref();
 const TERRAIN = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfieldplus', 'terrain');
 const CHECK = path.join(__dirname, '..', 'check-terrain-bake2.cjs');
 const read = (f) => fs.readFileSync(path.join(TERRAIN, f), 'utf8').replace(/\r\n/g, '\n');
-const SOURCES = { bake: read('bake-thread.ts'), tiles: read('tiles.ts') };
+const SOURCES = { bake: read('bake-thread.ts'), tiles: read('tiles.ts'), worker: read('bake-thread.worker.ts') };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bake2-plant-'));
 
 /** `edits`: [from, to] pairs, every one must be found; `file`: bake or tiles. */
@@ -30,6 +30,10 @@ const PLANTS = [
   { name: "(o) a helper's ErrorEvent is not cancelled (it climbs to the page's backdrop worker)", file: 'bake', edits: [['e.preventDefault?.();', '']] },
   { name: "(p) the rivers baked by the page before the helpers were ready: the helpers are not given the net", file: 'bake', edits: [['if (wt.rivers.baked && bound !== null && bound.net === wt.rivers && hasNet.some((h) => !h)) {', 'if (false as boolean) {']] },
   { name: "(q) a helper that answered failed is not believed", file: 'bake', edits: [["if (data.type === 'failed') fail();", "if (data.type === 'failed') void 0;"]] },
+  { name: "(r) end() leaves its helpers no error handler (an error the other helper raised before the stop climbs to the page)", file: 'bake', edits: [['w.onerror = (e: ErrorEvent) => e.preventDefault?.();', 'w.onerror = null;']] },
+  { name: "(s) the real worker entry runs the bare helper (a throw is not answered)", file: 'worker', edits: [['makeSafeHelper', 'makeBakeHelper']], all: true },
+  { name: "(t) silence judged before the answers in the inbox are landed", file: 'bake', edits: [['    land(wt) {\n', '    land(wt) {\n      { const at0 = now(); for (const p of pending.values()) if (at0 - p.at > silentMs) { fail(); return 0; } }\n']] },
+  { name: "(u) a helper called silent for the age of its tile, not for its own silence", file: 'bake', edits: [['at - Math.max(p.at, heard[p.helper] ?? 0) > silentMs', 'at - p.at > silentMs']] },
   { name: '(n) a re-baked tile dated by the frame, not by its birth', file: 'tiles', edits: [['hand.send(wt, t, t.born);', 'hand.send(wt, t, clock);']] },
 ];
 
@@ -64,7 +68,7 @@ try {
     }
     const file = path.join(dir, `${p.file}-plant.ts`);
     fs.writeFileSync(file, text);
-    const r = run(p.file === 'bake' ? { BAKE_SRC: file } : { TILES_SRC: file });
+    const r = run(p.file === 'bake' ? { BAKE_SRC: file } : p.file === 'worker' ? { WORKER_SRC: file } : { TILES_SRC: file });
     if (r.status === 0) bad += 1;
     console.log(`${r.status === 0 ? 'STILL GREEN' : 'red'}  ${p.name}: ${why(r).slice(0, 200)}`);
   }
