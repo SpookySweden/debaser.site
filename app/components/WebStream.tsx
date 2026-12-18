@@ -773,7 +773,7 @@ export default function WebStream() {
   const originUnfitWords = originUnfit(originAsk);
   // Every one of the reader's own rows, not only the newest 18 the feed takes: the key says it searches their browsing.
   const browsingCards = useMemo(() => cardsFor(fromBrowsing.every ?? [], originAsk, (card) => kindOfCard(card.kind)), [fromBrowsing.every, originAsk]);
-  // Kept pages: anyone's page that is not private, and the reader's own whether private or not (keptVisible); nothing is hidden because a browsed card shares its address.
+  // Kept pages (keptVisible): anyone's page that is not private, and the reader's own KEEP PAGE pages whether private or not. OWN WEB's automatic pages are left out, as in BROWSER's own KEPT.
   const keptCards = useMemo(
     () =>
       cardsFor(
