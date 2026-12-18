@@ -1,0 +1,34 @@
+
+heavy-step: LOW DISK: C: has 13.4 GB free (under 15 GB). Under 6 GB new builds, verifies and dev servers are refused. What could go: node "C:\Users\lukek\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_4199eda8-86da-45a4-a7de-3c7b0c1c4383\heavy-step.cjs" --tidy
+
+heavy-step: remote lane: running on SERVER (the GAMING PC: 3 of 3 jobs already running; switches in force: laptop.off (set 6 days ago))
+heavy-step: API1218-TIDEFIX has the turn, running: node Temp/cyclical/mutate-tide.cjs
+real tide.ts: green
+PLANT turning-senses-swapped: red - with the pass at least 10% beyond twice the radius
+PLANT pull-between-test-stars: red - with the pass at least 3 times the share against it
+PLANT same-seed-for-two-pairs: red - a different seed gives different keyframes
+PLANT blend-reads-wrong-keyframe: red - tideAt at a keyframe moment is the keyframe
+PLANT clock-read: red - Date.now was read
+PLANT math-random-call: red - Math.random was read
+PLANT visitor-pull-left-out: red - with the pass at least 10% beyond twice the radius
+PLANT softening-ten-times-bigger: red - a lone disc's outer ring goes round within 2% of sqrt(GM/R)
+PLANT slice-boundary-skips-a-step: red - slice size 977 gives the same A
+PLANT tideAt-from-the-starting-place: red - a run with twice the keys shares the keys
+PLANT plain-euler-not-leapfrog: red - foldStart's rates agree with the slope of the twice-keys run's last three keys over all stars (median under 0.
+PLANT passes-twice-as-slow: red - pass 1 speed within 20% of the two-body speed
+PLANT hole-left-unsoftened: red - a tearing gives A the same bytes as B given the same radius with stars off
+PLANT softening-ten-times-bigger [lone-disc claim, blend claim skipped]: red - a lone disc's outer ring goes round within 2% of sqrt(GM/R)
+PLANT circle-at-the-formula-speed: red - a lone disc keeps its stars on their circles within 1%
+PLANT straight-blend-put-back: red - the blended path has the same speed just before and just after every key
+PLANT keys-spread-evenly-from-0: red - at most 8 keys (0, a/4, a/2, 3a/4 and the up to 3 ticks a rounds down by) on the way in while the hearts are m
+PLANT stepped-past-the-end-no-key-kept: red - the make asks the path for no moment past fold
+PLANT run-on-past-the-last-key: red - tideAt past the fold gives the last key
+PLANT second-step-size-in-one-stretch: red - every ring keeps one step size for the whole make
+PLANT rates-per-moment-not-per-time: red - the blended path has the same speed just before and just after every key
+PLANT rates-from-the-two-keys-before-the-last: red - foldStart's rates agree with the slope of the twice-keys run's last three keys over all stars (median under 0.
+PLANT fold-given-a-default-again: red - a make or run that leaves out fold or the mean radius does not compile; one that gives both does
+PLANT mean-radius-given-a-default-again: red - a make or run that leaves out fold or the mean radius does not compile; one that gives both does
+PLANT hole-takes-its-partners-radius-again: red - every pair, and a tearing, plans the same M and a (the mean radius is the path's own)
+PLANT rates-wrong-on-the-inner-rings (a proof over the outer ones alone would miss it): red - foldStart's rates agree with the slope of the twice-keys run's last three keys over all stars (median under 0.
+PLANT key-plan-search-in-one-go (the first slice would take its 30 ms): STILL GREEN (not caught)
+1 plant(s) not red

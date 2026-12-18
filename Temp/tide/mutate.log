@@ -1,0 +1,12 @@
+heavy-step: a light step: it may run in SERVER's light lane beside the turn
+heavy-step: remote lane: running on SERVER (an OMEGA step is first for the next free worker (CYCLICAL: node Temp/cyclical/gl6/grain-strip.cjs))
+heavy-step: API1218-TIDEKEYS runs in SERVER's LIGHT LANE beside the turn: node Temp/cyclical/mutate-tide.cjs
+REAL tide.ts is RED:
+node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: a lone disc keeps its stars on their circles within 1%
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\check-cyclical-tide.cjs:270:10)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)

@@ -2,6 +2,7 @@ import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { galaxyCameraOf, goTo, inFrameOf, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import type { Free } from '../starfieldplus/powers';
+import { RATIOS } from '../starfieldplus/stretch';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
 import { type Fate } from './fate';
@@ -27,7 +28,14 @@ const WRITTEN = new WeakMap<object, FatedLive>();
 export function fatedSky(galaxy: StarState): FatedSky {
   let sky = SKIES.get(galaxy);
   if (sky === undefined) {
-    sky = { get systems() { return galaxy.systems; }, get sb() { return galaxy.sb; }, time: () => simTime(galaxy) };
+    // (G1: `frame` and `geared`, so a press, the hold, the drive window's marks land where the picture draws each system.)
+    sky = {
+      get systems() { return galaxy.systems; },
+      get sb() { return galaxy.sb; },
+      time: () => simTime(galaxy),
+      frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); },
+      geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,
+    };
     SKIES.set(galaxy, sky);
   }
   return sky;

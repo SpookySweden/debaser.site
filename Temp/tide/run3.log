@@ -1,0 +1,83 @@
+heavy-step: remote lane: running on SERVER (the GAMING PC: a speed-measuring step (TOOLING1218) has waited for the machine alone since 14:35:29Z: no new jobs until it has run; switches in force: laptop.off (set 6 days ago))
+heavy-step: second lane: not yet (a step that measures speed waits for this lane to empty (beside it: this step has no measured run on SERVER))
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (5 asked before this one); INTEGRATOR1218 has held the turn 20 min, 10 over the 10-minute mark
+heavy-step: second lane: not yet (a step that measures speed waits for this lane to empty (beside it: this step has no measured run on SERVER))
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (5 asked before this one); INTEGRATOR1218 has held the turn 21 min, 11 over the 10-minute mark
+heavy-step: second lane: not yet (a step that measures speed waits for this lane to empty (beside it: this step has no measured run on SERVER))
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (6 asked before this one); INTEGRATOR1218 has held the turn 22 min, 12 over the 10-minute mark
+heavy-step: remote lane: the GAMING PC can take it now; moving this step there (the GAMING PC can take it: 1 of 3 running, 5.0 GB memory available)
+remote lane: sent 025e4c8 (as a bundle) + 4 changed/new file(s), 0 deleted, to the GAMING PC
+BUSY: the gaming PC can't take it now (2.8 GB memory available; another job needs 3 GB and 2 GB stays free).
+heavy-step: remote lane: the GAMING PC could not take it after all; back in SERVER's queue, same place
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (5 asked before this one); INTEGRATOR1218 has held the turn 23 min, 13 over the 10-minute mark
+heavy-step: the site's own build is running (process 6084, since 14:42:41Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: second lane: not yet (a step that measures speed waits for this lane to empty (beside it: this step has no measured run on SERVER))
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (7 asked before this one); INTEGRATOR1218 has held the turn 25 min, 15 over the 10-minute mark
+heavy-step: second lane: not yet (the step holding the turn measures speed)
+heavy-step: waiting, STARFIELD is running: node Temp/zz-g1-bench.cjs --prof (7 asked before this one)
+heavy-step: waiting, CYCLICAL is running: npm run checks -- --names check-omega-darkmatter.cjs,check-omega-thread-field.cjs,check-omega-unlit-gas.cjs,check-cyclical-spread.cjs (5 asked before this one)
+heavy-step: remote lane: the GAMING PC can take it now; moving this step there (the GAMING PC can take it: 1 of 3 running, 5.6 GB memory available)
+remote lane: sent 025e4c8 (as a bundle) + 4 changed/new file(s), 0 deleted, to the GAMING PC
+BUSY: the gaming PC can't take it now (3.9 GB memory available; another job needs 3 GB and 2 GB stays free).
+heavy-step: remote lane: the GAMING PC could not take it after all; back in SERVER's queue, same place
+heavy-step: second lane: not yet (a step that measures speed waits for this lane to empty (beside it: this step has no measured run on SERVER))
+heavy-step: waiting, CYCLICAL is running: npm run checks -- --names check-omega-darkmatter.cjs,check-omega-thread-field.cjs,check-omega-unlit-gas.cjs,check-cyclical-spread.cjs (4 asked before this one)
+heavy-step: second lane: not yet (the step holding the turn measures speed)
+heavy-step: waiting, STARFIELD is running: node Temp/zz-g1-bench.cjs (3 asked before this one)
+heavy-step: second lane: not yet (the second lane is in use (API1218-TWIGS))
+heavy-step: waiting, TERRAIN2 is running: env BAKE2_QUICK=1 node Temp/check-terrain-bake2.cjs
+heavy-step: API1218-TIDEKEYS has the turn, running: node Temp/check-cyclical-tide.cjs
+pass 1: f 0.2500, gap 1.500 R, speed 3.058e-2, parabolic 3.482e-2, ratio 0.878
+pass 2: f 0.5313, gap 1.500 R, speed 3.174e-2, parabolic 3.482e-2, ratio 0.912
+event length 1.184e+7 = 18.1 outer-ring turns; closest gap 1.50 R, farthest 6.00 R (three widths = 6 R); period of the swing 3.329e+6
+LONG stage ends: how much of the first gap is closed here (the stage table has 0.55, 1.05, 0.6, 1.04, 1): 0.42 0.40 0.47 0.76 1.00
+SHORT: length 9.470e+6, pass at 0.313, meet 0.700; gap closed at its stage ends (table 0.6, 1.03, 1): 0.36 0.77 1.00
+PLAN: fold at moment 0.5625; M 83 ticks, a = 32 (the last tick the hearts are more than 3 mean radii apart); 56 keys (at most 56): ticks 0 8 16 24 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83
+each ring's step count (A, rings 0 to 23; one step size a ring, a multiple of 2M = 166): 1328 996 996 830 664 664 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498
+no ring's step is longer than GL7's was: the longest is 0.9612 of it
+5 keys cover the approach; 52 keys lie 0.123 outer turns apart
+TOOMRE: key 30 (hearts 6.00 R apart): beyond 2R with the pass 28.2%, against 0.00%, ratio 433.0
+keyframes: 56 keys, 24 rings x 64 stars; a keyframe per star is its radius and height past its twin's (Int16 each, a disc's own scale) and its angle past its twin's (Float32), and at the last key three rates (Float32 each); one event is 1477632 bytes (1.478 MB; A 738816, B the same); the rates alone 36864
+the make asked the path for moments up to 0.5625 (fold 0.5625)
+same twice, same at slice 977 and 123457, seeds differ, A unchanged by B's stars: sha1 f275192846de
+tideAt at a key vs the key: worst 6.22e-11 (R 2200)
+tideAt at the fold, 0.8 and 1 against the last key: worst 4.56e-11
+one step size a ring: the moments the stepper asked differ from an even run by 0.00e+0 of the fold at most; the twice-keys moments fall 2.27e-13 of a step from a whole one at most
+THE BAR (tide against a run with twice the keys at every interval's middle; stars held at 14 radii left out: 2023; every 5th star of both discs; tier A):
+  EQUAL approach             (2464 samples): weighted median 0.25% 90th 4.7% 99th 16.2% of a radius; unweighted 0.25% 4.7% 16.2%
+  EQUAL first pass's stage   (6765 samples): weighted median 1.69% 90th 11.6% 99th 51.4% of a radius; unweighted 1.69% 11.6% 51.4%
+  EQUAL time apart           (17721 samples): weighted median 3.43% 90th 15.1% 99th 39.4% of a radius; unweighted 3.43% 15.1% 39.4%
+  EQUAL second pass's stage  (4907 samples): weighted median 3.01% 90th 17.9% 99th 58.4% of a radius; unweighted 3.01% 17.9% 58.4%
+  EQUAL last half turn       (2176 samples): weighted median 2.51% 90th 21.5% 99th 70.6% of a radius; unweighted 2.51% 21.5% 70.6%
+  EQUAL all, 0 to fold       (31857 samples): weighted median 1.34% 90th 10.8% 99th 37.9% of a radius; unweighted 2.51% 14.1% 43.2%
+  tier A wants median < 2%, 90th < 10%, 99th < 40%: got 1.34%, 10.8%, 37.9%
+node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: the blend meets tier A of the bar
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\check-cyclical-tide.cjs:319:44)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.21.0
+
+heavy-step: the step failed (exit 1); a free model's guess at why, UNCHECKED (a draft to check, not the result):
+FREE-MODEL GUESS (unchecked, openrouter nvidia/nemotron-3-ultra-550b-a55b:free, 2.5 s):
+**Cause:** Test assertion failure in `check-cyclical-tide.cjs:319` — the 90th percentile (10.8%) exceeds the tier A threshold of <10%.
+**File/Line:** `Temp/check-cyclical-tide.cjs:319`
+**Look at first:** The assertion at line 319 checking `the blend meets tier A of the bar` — the 90th percentile metric (10.8%) is slightly over the 10% limit. Check the BAR output above for the exact weighted median/90th/99th values.
+(also in C:\Users\lukek\AppData\Local\Temp\heavy-step-why\API1218-TIDEKEYS.log.cause.txt)
+EXIT 1

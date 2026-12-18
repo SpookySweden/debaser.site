@@ -1,0 +1,13 @@
+const fs = require('fs');
+const f = require('path').join(__dirname, 'mutate-g1.cjs');
+let s = fs.readFileSync(f, 'utf8');
+const a = "const only = process.argv[2];";
+if (s.split(a).length !== 2) throw new Error('no fit');
+s = s.replace(a, () => `const FH = 'backdrops/cyclical/fated-hookup.ts';
+PLANTS['fated given no frame'] = [FH, '      frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); },\\n', ''];
+PLANTS['fated framed as the galaxy'] = [FH, 'frame: (p, k) => { inFrameOf(galaxy, p.x, p.y, p.z, k, p); }', 'frame: (p) => { inFrameOf(galaxy, p.x, p.y, p.z, -1, p); }'];
+PLANTS['fated never geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => false,'];
+PLANTS['fated always geared'] = [FH, "geared: () => galaxy.features.omega === true && RATIOS.STARS !== 1,", 'geared: () => true,'];
+${a}`);
+fs.writeFileSync(f, s);
+console.log('ok');
