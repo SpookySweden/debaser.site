@@ -194,9 +194,12 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   changed (8 pictures cell for cell; `Temp/check-omega-stretch.cjs` 10 claims with the gear on, 9 plants). Left: step 2 the turn-on
   (CYCLICAL's road.ts/dive.ts wiring, crash-go/fated-hookup/edit-live through the pair, the gear-off cost on the dive's heart
   pull-back, the glow look at BLOOM_NEAR 16), G2 onward.
-  TRUE BODIES (2026-12-18), built and UNWIRED, nothing on screen changes: `starfieldplus/spheres.ts` (sphere blend, sun/moon angle helpers) and
-  L1's GLARE drawing in `beacons.ts` (`glareFor`; its call in `sim.ts` waits for G1: `Temp/check-omega-glare.cjs` holds the exact lines).
-  Proof: `Temp/check-omega-true-bodies.cjs` (9 plants), `Temp/check-omega-glare.cjs` (8 plants). Left: G2 (SUN 52) and G3 (MOONS 18) wiring after G1.
+  TRUE BODIES (2026-12-18): `starfieldplus/spheres.ts` (sphere blend, angle helpers, unwired) and L1's GLARE (`beacons.ts` `glareFor`, drawn in
+  `sim.ts` behind the gear, live 473b8e10). G2 THE TRUE SUN is wired DARK: `stretch.ts` `trueSun(on)` is its own switch (`RATIOS.SUN` 1 as shipped,
+  never called, so the live picture is as it was with the gear on or off); `stretched` gives the ramp the sun's drawn radius and the system's own ruler
+  (`Ratios.FRAME`), and the system's extent, the camera's framing and the dotted orbits follow SUN. Left: STARFIELD's `starsOf` x SUN line, falling
+  bodies through the spheres (`freeInFrame`), then trueSun(true) with a still pair for Luke; G3 (MOONS 18). Proof: `Temp/check-omega-true-bodies.cjs`
+  (11 plants), `Temp/check-omega-glare.cjs` (8), `Temp/check-omega-true-sun.cjs` (5; dark = origin/main cell for cell).
   TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
