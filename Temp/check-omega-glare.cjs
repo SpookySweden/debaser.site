@@ -25,7 +25,7 @@ const PLANT = process.env.GLARE_PLANT || '';
 
 /** The exact lines for sim.ts (STARFIELD's, after G1): each `from` is in sim.ts exactly once, as it stands on main. */
 /** G1 step 1 (0fac515a) is on main: `RATIOS` is imported and every system but the followed one is drawn `gearG` times farther in the frame, so nothing is stood in for here. */
-const BASE = [];
+const BASE = []; // (unused now: the hook is in sim.ts itself)
 const HOOK = [
   ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
   [
@@ -36,7 +36,8 @@ const HOOK = [
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (halo > 0.02) {',
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n' +
       '    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and\n' +
-      '    // brightening as you fall toward it (`beacons.ts` `glareFor`: none with the gear off, in as the SPARK goes, out as the HALO opens).\n' +
+      '    // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn\n' +
+      '    // gearG times farther in the frame (`spread`: the gear on, not the followed sun); gear off, nothing here runs.\n' +
       '    if (BEACONS.on && state.features.omega && spread && sunInFront && how !== DWARF) {\n' +
       '      const cells = glareFor(stageR, k, gearG, system.radius, kelvinOf(system.heat), GLARE_CELLS);\n' +
       '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
@@ -99,10 +100,12 @@ const makeLoader = (mode) => {
     let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     const base = path.basename(file);
     const here = path.dirname(file) === APP;
-    if (here && base === 'sim.ts' && mode !== 'raw') {
-      for (const [from, to] of hooked ? [...BASE, ...HOOK] : BASE) {
-        assert.equal(source.split(from).length, 2, `the hook line is in sim.ts exactly once: ${from.slice(0, 60)}`);
-        source = source.replace(from, to);
+    // sim.ts as it stands holds the hook (TRUE BODIES pushed it with this check). The baseline world is sim.ts with the hook taken
+    // back out (each `to` put back as its `from`), so the two skies differ by the hook alone.
+    if (here && base === 'sim.ts' && !hooked) {
+      for (const [from, to] of HOOK) {
+        assert.equal(source.split(to).length, 2, `the hook is in sim.ts exactly once: ${to.slice(0, 60)}`);
+        source = source.replace(to, from);
       }
     }
     const plant = PLANTS[PLANT];
