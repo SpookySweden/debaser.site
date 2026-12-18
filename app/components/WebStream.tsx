@@ -390,8 +390,17 @@ export default function WebStream() {
   // as always; answered late, they stand under the list, so no card is pushed down under the reader's eye. Decided once per search.
   const siteKey = shown.kind === 'search' ? searchAddress({ ...shown.filters, text: shown.query }) : '';
   const [siteSpot, setSiteSpot] = useState<{ key: string; top: boolean | null }>({ key: siteKey, top: null });
-  if (siteSpot.key !== siteKey) setSiteSpot({ key: siteKey, top: null });
-  else if (siteSpot.top === null && siteFilesSpot(null, catalogue.loading, list.shown.length) !== null) setSiteSpot({ key: siteKey, top: siteFilesSpot(null, catalogue.loading, list.shown.length) });
+  // Decided in an effect, not while drawing (no extra pass of the page): the files are undrawn until they arrive, so nothing shows at the top before it is decided.
+  useEffect(() => {
+    if (siteSpot.key !== siteKey) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSiteSpot({ key: siteKey, top: siteFilesSpot(null, catalogue.loading, list.shown.length) });
+      return;
+    }
+    const decided = siteFilesSpot(siteSpot.top, catalogue.loading, list.shown.length);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (decided !== siteSpot.top) setSiteSpot({ key: siteKey, top: decided });
+  }, [siteKey, siteSpot, catalogue.loading, list.shown.length]);
   const siteFilesTop = siteSpot.top !== false;
 
   /** A box searched. Anything that runs a search leaves RECOMMENDED or DISCOVER, or its results would sit behind the list. */
