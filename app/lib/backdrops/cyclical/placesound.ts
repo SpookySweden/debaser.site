@@ -11,11 +11,13 @@
  * says how loud each voice is. All the tunable numbers are in the one exported `PLACE_SOUND`.
  */
 
+import type { FieldAt } from './field';
+
 /** The three voices, 0 to 1. */
 export type PlaceLevels = { wash: number; hiss: number; shimmer: number };
 
 /** What `placeLevelsOf` reads of a galaxy's field (`cyclical/field.ts`'s `Field` satisfies it). */
-export type SoundField = { at: (x: number, y: number, z: number, out?: { stars: number; gas: number }) => { stars: number; gas: number } };
+export type SoundField = { at: (x: number, y: number, z: number, out?: FieldAt) => { gas: number; stars?: number } };
 
 export const PLACE_SOUND = {
   /** Gas below this makes no wash (a gap is hushed, not silent: the hiss is there). */
@@ -41,9 +43,9 @@ export const PLACE_SOUND = {
 /** The most a level may move in one frame at 60 fps (what the check holds the easing to). */
 export const MAX_STEP_AT_60 = PLACE_SOUND.maxRate / 60;
 
-const unit = (v: number): number => (Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0);
+const unit = (v: number | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0);
 
-const SCRATCH = { stars: 0, gas: 0 };
+const SCRATCH: FieldAt = { stars: 0, gas: 0, dust: 0, young: 0, arm: 0 };
 
 /**
  * The target levels at a point. Never NaN: a field that answers NaN or nothing counts as empty space (hiss only).
