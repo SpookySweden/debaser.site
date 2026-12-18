@@ -14,8 +14,9 @@ import { heartBornOf, seedStage, seedSuns, shownSuns } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, phaseAt, STILL_FROM } from './cycle';
-import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+import { advance, CYCLICAL_SEED, H, hash, IGNITE, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
+import { keptOf, meetingsOf, meetingsSoon, meetingWords, type Meeting } from './great';
 import { DARK, drawEnding, drawUnseen, shownScale as scaleAt } from './darkmatter';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
@@ -2597,7 +2598,55 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // The second line (GALAXY MEANING M8, `words.ts`): what it has left, its anchors, how much is uncharted, whether you went there.
   const seed = galaxySeed(state.u, state.n, q, dot);
   const second = secondLine(skeletonFor(KIND_IDS[places.kind[patch]], seed, home), state.rails.potential[dot], visitedSeeds().has(seed));
-  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}${near === null ? '' : `\n${near}`}`;
+  // GL2b: its meeting and its taking (not HOME's: its meeting is by decree, GALAXY-LIFE 13.1, and HOME is never taken).
+  const great = home ? null : greatLine(state, patch);
+  return `${home ? 'HOME · ' : ''}GALAXY · ${kind} · ${place}${stage} · ${heartLine(state, dot, home)}\n${second}${near === null ? '' : `\n${near}`}${great === null ? '' : `\n${great}`}`;
+}
+
+/**
+ * GL2b: the great list of a cycle (every true meeting, and the ones the hour shows: `great.ts`), or null while it is being made.
+ * In a page it is made in idle time, a slice at a time, never inside a frame (one cycle is about a second of work); where there
+ * is no idle time to wait for (a check in node) it is made at once. The hover asks again until it is there.
+ */
+const GREAT_LISTS = new WeakMap<Float64Array, { all: readonly Meeting[]; kept: ReadonlySet<Meeting> }>();
+let greatBuilding: (Cycle & HolePlaces) | null = null;
+function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } | null {
+  const have = GREAT_LISTS.get(cycle.ripples);
+  if (have) return have;
+  const made = (all: readonly Meeting[]): { all: readonly Meeting[]; kept: ReadonlySet<Meeting> } => {
+    const list = { all, kept: new Set(keptOf(all)) };
+    GREAT_LISTS.set(cycle.ripples, list);
+    return list;
+  };
+  if (typeof window === 'undefined') return made(meetingsOf(cycle));
+  if (greatBuilding !== cycle) {
+    greatBuilding = cycle;
+    const later = (go: (left: number) => void): void => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => go(d.timeRemaining()));
+      else window.setTimeout(() => go(8), 50);
+    };
+    const go = (left: number): void => {
+      if (greatBuilding !== cycle) return;
+      const all = meetingsSoon(cycle, Math.max(1, left - 1), () => performance.now());
+      if (all === null) later(go);
+      else {
+        made(all);
+        greatBuilding = null;
+      }
+    };
+    later(go);
+  }
+  return null;
+}
+
+/** GL2b's hover line for a galaxy: its meeting and its taking (`MEETS A SPIRAL AT MINUTE 41 · A GREAT COLLISION · TAKEN BY ...`), or null. */
+function greatLine(state: CyclicalState, patch: number): string | null {
+  const cycle = state.cycle;
+  const list = greatListOf(cycle);
+  if (list === null) return null;
+  const places = placesOf(cycle);
+  const words = meetingWords(list.all, list.kept, patch, state.rails.f, state.minutes, (p) => KIND_IDS[places.kind[p]], patchRailsOf(cycle).swallow[patch], `KNOT ${knotNumber(cycle, patch)}'S HOLE`);
+  return words === '' ? null : words;
 }
 
 /** X4's web marks: whose hole a galaxy falls to (`KNOT 41'S HOLE`) and what kind of galaxy it is (`SPIRAL`). */
