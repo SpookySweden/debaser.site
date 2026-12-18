@@ -153,7 +153,7 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       // the ORDER group: its keys stand in the group; pressing one moves nothing above it
       const orderKeys = await page.$$eval('#media-group-order button[aria-label^="Order:"]', (n) => n.length);
       check(orderKeys === 4, `the ORDER group holds the four order keys (${orderKeys})`);
-      const top = () => page.$eval('[data-group-key="order"]', (n) => Math.round(n.getBoundingClientRect().top + window.scrollY));
+      const top = () => page.$eval('[data-group-key="order"]', (n) => Math.round(n.getBoundingClientRect().top - document.getElementById('media-filters-panel').getBoundingClientRect().top));
       const topBefore = await top();
       const orderHidden = await page.$eval('#media-order-panel', (n) => n.hidden);
       await page.click('#media-group-order button[aria-label="Order: NEWEST FIRST"]');
@@ -225,14 +225,17 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await page.waitForTimeout(1500);
       check((await page.$$eval('[data-origin-list] [data-browsed-card]', (n) => n.length)) === 1, 'a search for "bunny" finds the one browsed card by its title');
       check(urlParam(page, 'origin') === 'browsing' && urlParam(page, 'q') === 'bunny', 'the address holds the words and the origin together');
-      // coming back to plain /media keeps ORIGIN (the top bar's MEDIA key, M14)
+      // coming back to plain /media keeps ORIGIN (the top bar's MEDIA key, M14; a search that has answered is kept, so the stream with a kind, no words)
+      await page.fill('#web-search', 'type:video');
+      await page.press('#web-search', 'Enter');
+      await page.waitForTimeout(2500);
       await page.evaluate(() => document.querySelector('a[href="/forum"]')?.click());
       await page.waitForURL(/\/forum/, { timeout: 30000 }).catch(() => {});
       await page.waitForTimeout(1200);
       await page.evaluate(() => document.querySelector('a[href="/media"]')?.click());
       await page.waitForURL(/\/media/, { timeout: 30000 }).catch(() => {});
       await page.waitForTimeout(2500);
-      check(urlParam(page, 'origin') === 'browsing' && (await page.$('[data-origin-list="browsing"]')) !== null, `returning to MEDIA keeps ORIGIN (${page.url()})`);
+      check(urlParam(page, 'origin') === 'browsing' && (await page.$('[data-origin-list="browsing"]')) !== null, `returning to MEDIA keeps ORIGIN (${page.url()}; box "${await page.$eval('#web-search', (n) => n.value).catch(() => '?')}")`);
       // ALL puts it back and takes it out of the address
       await page.click('[data-all-key]');
       await page.waitForTimeout(1200);
@@ -296,6 +299,17 @@ const urlParam = (page, name) => new URL(page.url()).searchParams.get(name);
       await openFilters(page);
       const out = await paneOver(page);
       check(out.pane !== null && out.pane <= 1, `390 wide, FILTERS open: the page pane does not scroll sideways (pane ${out.pane}, document ${out.doc})`);
+      if (out.pane > 1) {
+        const wide = await page.evaluate(() => {
+          const pane = document.querySelector('[data-scroll-pane="page"]');
+          const edge = pane.getBoundingClientRect().right;
+          return [...pane.querySelectorAll('*')]
+            .filter((n) => n.getClientRects().length > 0 && n.getBoundingClientRect().right > edge + 1)
+            .slice(0, 8)
+            .map((n) => `${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}[${(n.getAttribute('data-group-key') ?? n.getAttribute('data-filter-row') ?? n.getAttribute('aria-label') ?? '').slice(0, 24)}] +${Math.round(n.getBoundingClientRect().right - edge)}`);
+        });
+        console.log('  -- wider than the pane:', wide.join(' | '));
+      }
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `filters-${theme}-390.png`), fullPage: false });
       await close(session);
       const inn = await signedInSession(theme, true, [390, 844]);
