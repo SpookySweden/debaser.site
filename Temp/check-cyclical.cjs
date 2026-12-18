@@ -730,7 +730,8 @@ S.AUTO.on = false;
         S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts / 2;
         const during = new Uint32Array(w * h);
         S.cyclicalEngine.render(state, v, during, PALETTE, env);
-        S.CYCLICAL_CLOCK.now = () => pulseAt + S.REALM.lasts + 50;
+        // (After its carry-on, momentum.ts: the ring cools slowly and the wave runs on for SETTLE after the pulse begins.)
+        S.CYCLICAL_CLOCK.now = () => pulseAt + require(path.join(OUT, 'cyclical/momentum.js')).SETTLE + 50;
         const after = new Uint32Array(w * h);
         S.cyclicalEngine.render(state, v, after, PALETTE, env);
         const panes = [state, ...state.panes];
