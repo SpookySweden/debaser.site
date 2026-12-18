@@ -17,6 +17,12 @@ import { seeded } from './universe';
 export const CLOSE = { sun: 8, planet: 5 };
 /** OMEGA's suns close up burn (`suns.ts`); off, they are STARFIELDPLUS's, for the checks that hold OMEGA's picture to its dot for dot (`cover`: that nothing is drawn where the planet followed covers it). */
 export const BURN = { on: true, cover: true };
+/**
+ * TWO SUNS (OMEGA, SCALE STRETCH V2, `cyclical/two-suns.ts`): a second sun's light on a world, in the same frame as `lx, ly, lz`,
+ * and how much each sun's lit side is cut back for being dimmer than the brightest there (`DIM_COST` times one less its share
+ * of the brightest's light): the lit number is the most of the two. Absent for a world of one sun: lit exactly as before.
+ */
+export type TwoLight = { x: number; y: number; z: number; cut1: number; cut2: number };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -304,7 +310,7 @@ function makeCap(cap: number): void {
  * With `cap` (the angle from the middle of what is seen to its edge, under a right angle when closer than a few radii): lit as
  * that much of the ball, so close up the ground under the camera is lit when it is day there.
  */
-export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2, frame?: ArrayLike<number>): void {
+export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, lx: number, ly: number, lz: number, colour: number, night: number, bands: number, tilt: number, spin: number, which: number, white: number, air = 0, cap = Math.PI / 2, frame?: ArrayLike<number>, two?: TwoLight): void {
   const black = pixel(0, 0, 0);
   const dark = mix(black, colour, 0.74);
   const darker = mix(black, colour, 0.55);
@@ -354,7 +360,8 @@ export function bandedDisc(pixels: Uint32Array, w: number, h: number, cx: number
         continue;
       }
       const bin = capped ? Math.min(CAP_BINS, (d2 * CAP_BINS) | 0) : 0;
-      const brightness = capped ? capSin[bin] * (nx * lx + ny * ly) - capCos[bin] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      const one = capped ? capSin[bin] * (nx * lx + ny * ly) - capCos[bin] * lz : nx * lx + ny * ly - Math.sqrt(1 - d2) * lz;
+      const brightness = two === undefined ? one : Math.max(one - two.cut1, (capped ? capSin[bin] * (nx * two.x + ny * two.y) - capCos[bin] * two.z : nx * two.x + ny * two.y - Math.sqrt(1 - d2) * two.z) - two.cut2);
       const bayer = BAYER[(x & 3) + ((y & 3) << 2)];
       if (thick > 0) {
         // Inside the edge on the sunny side, the air seen edge-on: a lit haze band, its inner edge dithered.
