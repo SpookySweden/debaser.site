@@ -359,7 +359,22 @@ export default function DesktopSidebar({ foldedOnThisPage = false, mediaFold = f
   useEffect(() => {
     const onResize = () => setScreenTick((tick) => tick + 1);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    // The player bars change the room at the foot (a second bar, a taller one) without the browser resizing: a floating panel is pulled
+    // clear of them then too. Only their own marks count, not the panel's own (it writes `--sp-*` to the same place).
+    const root = document.documentElement;
+    const reserves = () => ['--top-bar', '--bottom-bar', '--music-top', '--start-bar', '--stream-box'].map((name) => root.style.getPropertyValue(name)).join('|');
+    let last = reserves();
+    const watcher = new MutationObserver(() => {
+      const now = reserves();
+      if (now === last) return;
+      last = now;
+      setScreenTick((tick) => tick + 1);
+    });
+    watcher.observe(root, { attributes: true, attributeFilter: ['style'] });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      watcher.disconnect();
+    };
   }, []);
   useLayoutEffect(() => {
     if (place === placeServerSnapshot()) return;

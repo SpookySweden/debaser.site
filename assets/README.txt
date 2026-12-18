@@ -16,6 +16,8 @@ assets/flags/        the country flags a profile may wear (ISO 3166-1 alpha-2 na
 assets/sprites/      the looping avatar sprites used by the taskbar
 assets/profiles/     public profile pictures (the default pfp avatar-default.png,
                      and uploads/ written by the app itself)
+assets/share/        share-card.png, 1200 x 630: the picture a shared debaser.site link shows
+                     (app/layout.tsx adds it to the og and twitter tags once the file exists)
 
 There is no `placeholders/` folder, deliberately: a drawing that does not exist
 yet is not represented by a stand-in picture (CLAUDE.md - "no CSS/SVG art", and
