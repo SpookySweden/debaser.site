@@ -206,6 +206,9 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
   const D = load(path.join(APP, 'def.ts'));
   const E = load(path.join(APP, '..', 'engine.ts'));
   const K = load(path.join(APP, '..', 'knobs.ts'));
+  // With the STARS gear on (G1) only the followed system is drawn at today's size and the rest of the galaxy is spread far, so far fewer small worlds
+  // sit under a cell in these two views: the claim then asks for 3 specks, not 20 (the beacon unwired still lights none: its plant stays red).
+  const GEAR = load(path.join(APP, 'stretch.ts')).RATIOS.STARS > 1;
   const [W, H] = [320, 180];
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const V = K.parseValues(D.STARFIELD_PLUS_DEF, { ...D.STARFIELD_PLUS_OLD_DEFAULTS, spin: 0, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 0, systems: 160, detail: 'low', twinkle: 0 });
@@ -241,7 +244,7 @@ const CROWD = Array.from({ length: 40 }, (_, k) => k * 7 + 3);
       } else if (L(b[i]) < L(a[i])) dimmer += 1;
     }
     const was = la / Math.max(1, brighter), now = lb / Math.max(1, brighter);
-    ok(brighter - newly >= 20 && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
+    ok(brighter - newly >= (GEAR ? 3 : 20) && now >= 2 * was, `6. rolled out ${zoom}: small worlds' specks lit in their own ink (${brighter - newly} brighter, their light ${was.toFixed(0)} -> ${now.toFixed(0)})`);
     ok(dimmer <= 2, `6. rolled out ${zoom}: nothing dimmer with the beacons (${dimmer})`);
     if (zoom === 8) ok(newly >= 5, `6. rolled out ${zoom}: moons shown as cells round worlds too small to draw them (${newly} newly lit)`);
     said.push(`rolled out ${zoom}: ${brighter - newly} specks brighter (light ${was.toFixed(0)} -> ${now.toFixed(0)}), ${newly} moon cells, ${dimmer} dimmer`);
