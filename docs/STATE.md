@@ -462,6 +462,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   THE HUE RULE (TERRAIN P4, a6aaaaf, live 2026-12-13; Luke: "some that are fully hued some gardually some not", "By age, air
   and water"): an OMEGA world's land is fully its own colour, graded from natural into it, or natural, by its age, air and water
   (`terrain/hue.ts`); it reads as one colour from orbit and close up, and under the haze inside its air it keeps its own hue.
+  ROUND EIGHT'S GROUND (TERRAIN, c44dccae, in the code 2026-12-18, SWITCHED OFF: `R8.on` false in `terrain/finish.ts`, so nothing
+  shows): flat-plane facets, finer detail planes, brushes; its look was approved by Luke. It goes live only after the bake lands
+  (B2: two helper threads so the ground looks complete in about a second, Luke's D9) and on the coordinator's word. Frame cost
+  with it on, gaming PC alone, against today's: range 1.01 12.2 ms (1.40x), valley 1.004 12.6 ms (1.22x), the rest inside 1.2x
+  (D10, Luke's choice: keep the 3-cell detail and accept it). Exact speed-ups to today's code also went in (sky blocks skipped when
+  too dim to show, the grain's floors shared, the noise through a scratch); the 17-view pictures are identical. Spec:
+  SPEC-starfield-terrain.md.
   THE GIANT HOLE'S ZOOM (STARFIELD, 027c8fc1; Luke, 2026-12-11: "in a single zoom it goes from one to the other"): close to a
   galaxy's giant hole the wheel goes in and out alike, its notch growing smoothly from the heart's slow one to the sky's by 3x
   ARRIVE_AT (`heartStep`, sim.ts and cyclical/road.ts), and the close-in look (streaks, twice the matter) comes over 6 to 14
