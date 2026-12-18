@@ -1,0 +1,187 @@
+heavy-step: remote lane: running on SERVER (Temp/tide/all.cjs needs it starts cmd, which the lane cannot be sure a worker has)
+heavy-step: the site's own build is running (process 27184, since 14:56:45Z): SERVER's turn and second lane take no new step until it ends (60 min of it at most); this step keeps its place
+heavy-step: API1218-TIDEKEYS has the turn, running: node Temp/tide/all.cjs
+
+===== CHECK: node Temp/check-cyclical-tide.cjs
+pass 1: f 0.2500, gap 1.500 R, speed 3.058e-2, parabolic 3.482e-2, ratio 0.878
+pass 2: f 0.5313, gap 1.500 R, speed 3.174e-2, parabolic 3.482e-2, ratio 0.912
+event length 1.184e+7 = 18.1 outer-ring turns; closest gap 1.50 R, farthest 6.00 R (three widths = 6 R); period of the swing 3.329e+6
+LONG stage ends: how much of the first gap is closed here (the stage table has 0.55, 1.05, 0.6, 1.04, 1): 0.42 0.40 0.47 0.76 1.00
+SHORT: length 9.470e+6, pass at 0.313, meet 0.700; gap closed at its stage ends (table 0.6, 1.03, 1): 0.36 0.77 1.00
+PLAN: fold at moment 0.5625; M 83 ticks, a = 32 (the last tick the hearts are more than 3 mean radii apart); 56 keys (at most 56): ticks 0 8 16 24 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83
+each ring's step count (A, rings 0 to 23; one step size a ring, a multiple of 2M = 166): 1328 996 996 830 664 664 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498
+no ring's step is longer than GL7's was: the longest is 0.9612 of it
+5 keys cover the approach; 52 keys lie 0.123 outer turns apart
+TOOMRE: key 30 (hearts 6.00 R apart): beyond 2R with the pass 28.2%, against 0.00%, ratio 433.0
+keyframes: 56 keys, 24 rings x 64 stars; a keyframe per star is its radius and height past its twin's (Int16 each, a disc's own scale) and its angle past its twin's (Float32), and at the last key three rates (Float32 each); one event is 1477632 bytes (1.478 MB; A 738816, B the same); the rates alone 36864
+the make asked the path for moments up to 0.5625 (fold 0.5625)
+same twice, same at slice 977 and 123457, seeds differ, A unchanged by B's stars: sha1 f275192846de
+tideAt at a key vs the key: worst 6.22e-11 (R 2200)
+tideAt at the fold, 0.8 and 1 against the last key: worst 4.56e-11
+one step size a ring: the moments the stepper asked differ from an even run by 0.00e+0 of the fold at most; the twice-keys moments fall 2.27e-13 of a step from a whole one at most
+THE BAR (tide against a run with twice the keys at every interval's middle; stars held at 14 radii left out: 2023; every 5th star of both discs; tier B):
+  EQUAL approach             (2464 samples): weighted median 0.25% 90th 4.7% 99th 16.2% of a radius; unweighted 0.25% 4.7% 16.2%
+  EQUAL first pass's stage   (6765 samples): weighted median 1.69% 90th 11.6% 99th 51.4% of a radius; unweighted 1.69% 11.6% 51.4%
+  EQUAL time apart           (17721 samples): weighted median 3.43% 90th 15.1% 99th 39.4% of a radius; unweighted 3.43% 15.1% 39.4%
+  EQUAL second pass's stage  (4907 samples): weighted median 3.01% 90th 17.9% 99th 58.4% of a radius; unweighted 3.01% 17.9% 58.4%
+  EQUAL last half turn       (2176 samples): weighted median 2.51% 90th 21.5% 99th 70.6% of a radius; unweighted 2.51% 21.5% 70.6%
+  EQUAL all, 0 to fold       (31857 samples): weighted median 1.34% 90th 10.8% 99th 37.9% of a radius; unweighted 2.51% 14.1% 43.2%
+  tier B wants median < 3%, 90th < 20%, 99th < 60%: got 1.34%, 10.8%, 37.9%
+SMOOTH: at 54 inner keys, 11222 stars: the speed just after a key less the speed just before, at most 2.05e-8 of the outer ring's speed
+FOLDSTART: the three rates against the slope of the parabola through the twice-keys run's last three keys, in outer-ring circle speeds (2.132e-2): median 0.0596, 90th 0.4609, 99th 6.072
+STDERR: node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: foldStart's rates agree with the slope of the twice-keys run's last three keys (90th percentile within a tenth of the outer ring's circle speed)
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\check-cyclical-tide.cjs:393:12)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.21.0
+
+===== CHECK: exit 1
+
+===== CHECK --time: node Temp/check-cyclical-tide.cjs --time
+pass 1: f 0.2500, gap 1.500 R, speed 3.058e-2, parabolic 3.482e-2, ratio 0.878
+pass 2: f 0.5313, gap 1.500 R, speed 3.174e-2, parabolic 3.482e-2, ratio 0.912
+event length 1.184e+7 = 18.1 outer-ring turns; closest gap 1.50 R, farthest 6.00 R (three widths = 6 R); period of the swing 3.329e+6
+LONG stage ends: how much of the first gap is closed here (the stage table has 0.55, 1.05, 0.6, 1.04, 1): 0.42 0.40 0.47 0.76 1.00
+SHORT: length 9.470e+6, pass at 0.313, meet 0.700; gap closed at its stage ends (table 0.6, 1.03, 1): 0.36 0.77 1.00
+PLAN: fold at moment 0.5625; M 83 ticks, a = 32 (the last tick the hearts are more than 3 mean radii apart); 56 keys (at most 56): ticks 0 8 16 24 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83
+each ring's step count (A, rings 0 to 23; one step size a ring, a multiple of 2M = 166): 1328 996 996 830 664 664 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498
+no ring's step is longer than GL7's was: the longest is 0.9612 of it
+5 keys cover the approach; 52 keys lie 0.123 outer turns apart
+TOOMRE: key 30 (hearts 6.00 R apart): beyond 2R with the pass 28.2%, against 0.00%, ratio 433.0
+keyframes: 56 keys, 24 rings x 64 stars; a keyframe per star is its radius and height past its twin's (Int16 each, a disc's own scale) and its angle past its twin's (Float32), and at the last key three rates (Float32 each); one event is 1477632 bytes (1.478 MB; A 738816, B the same); the rates alone 36864
+the make asked the path for moments up to 0.5625 (fold 0.5625)
+same twice, same at slice 977 and 123457, seeds differ, A unchanged by B's stars: sha1 f275192846de
+tideAt at a key vs the key: worst 6.22e-11 (R 2200)
+tideAt at the fold, 0.8 and 1 against the last key: worst 4.56e-11
+one step size a ring: the moments the stepper asked differ from an even run by 0.00e+0 of the fold at most; the twice-keys moments fall 2.27e-13 of a step from a whole one at most
+THE BAR (tide against a run with twice the keys at every interval's middle; stars held at 14 radii left out: 2023; every 5th star of both discs; tier B):
+  EQUAL approach             (2464 samples): weighted median 0.25% 90th 4.7% 99th 16.2% of a radius; unweighted 0.25% 4.7% 16.2%
+  EQUAL first pass's stage   (6765 samples): weighted median 1.69% 90th 11.6% 99th 51.4% of a radius; unweighted 1.69% 11.6% 51.4%
+  EQUAL time apart           (17721 samples): weighted median 3.43% 90th 15.1% 99th 39.4% of a radius; unweighted 3.43% 15.1% 39.4%
+  EQUAL second pass's stage  (4907 samples): weighted median 3.01% 90th 17.9% 99th 58.4% of a radius; unweighted 3.01% 17.9% 58.4%
+  EQUAL last half turn       (2176 samples): weighted median 2.51% 90th 21.5% 99th 70.6% of a radius; unweighted 2.51% 21.5% 70.6%
+  EQUAL all, 0 to fold       (31857 samples): weighted median 1.34% 90th 10.8% 99th 37.9% of a radius; unweighted 2.51% 14.1% 43.2%
+  tier B wants median < 3%, 90th < 20%, 99th < 60%: got 1.34%, 10.8%, 37.9%
+SMOOTH: at 54 inner keys, 11222 stars: the speed just after a key less the speed just before, at most 2.05e-8 of the outer ring's speed
+FOLDSTART: the three rates against the slope of the parabola through the twice-keys run's last three keys, in outer-ring circle speeds (2.132e-2): median 0.0596, 90th 0.4609, 99th 6.072
+STDERR: node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: foldStart's rates agree with the slope of the twice-keys run's last three keys (90th percentile within a tenth of the outer ring's circle speed)
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\check-cyclical-tide.cjs:393:12)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.21.0
+
+===== CHECK --time: exit 1
+
+===== PLANTS: node Temp/cyclical/mutate-tide.cjs
+REAL tide.ts is RED:
+node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: foldStart's rates agree with the slope of the twice-keys run's last three keys (90th percentile within a tenth of the outer ring's circle speed)
+    at Object.<anonymous> (C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\check-cyclical-tide.cjs:393:12)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+===== PLANTS: exit 2
+
+===== SHEET: node scripts/omega-tide-sheet.cjs
+the tide is made to the fold, moment 0.5625 (the end of the last pass's stage); the last still of each row is the hand-over to it
+inks: disc A gold, disc B blue; a dot a test star (1,536 a disc); a faint dot every 2 radii; each still 16 radii across, from above, centred on the centre of mass
+row 1 (BOTH WITH) still 1: APPROACH, moment 0.0800, hearts 5.90 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 2: APPROACH, moment 0.2000, hearts 3.86 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 3: FIRST PASS, moment 0.2500, hearts 1.50 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 4: TIME APART, moment 0.3300, hearts 5.09 R apart, 27.5% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 5: TIME APART, moment 0.4200, hearts 5.86 R apart, 28.5% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 6: SECOND PASS, moment 0.5000, hearts 3.16 R apart, 29.2% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 7: SECOND PASS, moment 0.5400, hearts 1.49 R apart, 25.3% of A's stars beyond 2 R of its heart
+row 1 (BOTH WITH) still 8: FOLD, moment 0.5625, hearts 1.44 R apart, 35.8% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 1: APPROACH, moment 0.0800, hearts 5.90 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 2: APPROACH, moment 0.2000, hearts 3.86 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 3: FIRST PASS, moment 0.2500, hearts 1.50 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 4: TIME APART, moment 0.3300, hearts 5.09 R apart, 27.5% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 5: TIME APART, moment 0.4200, hearts 5.86 R apart, 28.5% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 6: SECOND PASS, moment 0.5000, hearts 3.16 R apart, 29.2% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 7: SECOND PASS, moment 0.5400, hearts 1.49 R apart, 25.3% of A's stars beyond 2 R of its heart
+row 2 (ONE EACH) still 8: FOLD, moment 0.5625, hearts 1.44 R apart, 35.8% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 1: APPROACH, moment 0.0800, hearts 5.90 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 2: APPROACH, moment 0.2000, hearts 3.86 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 3: FIRST PASS, moment 0.2500, hearts 1.50 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 4: TIME APART, moment 0.3300, hearts 5.09 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 5: TIME APART, moment 0.4200, hearts 5.86 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 6: SECOND PASS, moment 0.5000, hearts 3.16 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 7: SECOND PASS, moment 0.5400, hearts 1.49 R apart, 0.0% of A's stars beyond 2 R of its heart
+row 3 (BOTH AGAINST) still 8: FOLD, moment 0.5625, hearts 1.44 R apart, 0.0% of A's stars beyond 2 R of its heart
+blend error by moment (middle of each key interval: moment, median %, 90th %): 0.027:0.14/2.4 0.081:0.17/2.4 0.136:0.16/3.5 0.190:1.71/11.1 0.220:0.79/1.2 0.227:0.80/1.3 0.234:1.28/2.2 0.241:2.39/4.5 0.247:4.43/9.1 0.254:4.68/16.1 0.261:3.62/20.8 0.268:3.59/18.2 0.274:3.78/25.3 0.281:2.69/18.5 0.288:3.25/16.5 0.295:4.18/15.7 0.302:3.51/16.5 0.308:3.29/18.4 0.315:3.79/13.7 0.322:3.62/16.4 0.329:3.31/17.4 0.335:3.54/12.9 0.342:3.63/15.7 0.349:3.20/19.3 0.356:3.24/15.0 0.363:3.27/14.3 0.369:3.46/15.1 0.376:3.28/15.0 0.383:3.54/15.2 0.390:3.42/15.7 0.396:3.36/15.2 0.403:3.58/15.4 0.410:3.52/16.2 0.417:3.37/13.0 0.424:3.35/14.1 0.430:3.46/13.5 0.437:3.51/15.1 0.444:3.63/16.0 0.451:3.55/14.5 0.457:3.28/15.0 0.464:3.53/14.7 0.471:3.24/15.5 0.478:3.53/13.6 0.485:3.85/15.3 0.491:3.42/17.6 0.498:3.45/15.6 0.505:3.60/13.9 0.512:3.43/16.1 0.518:3.74/14.7 0.525:3.62/16.6 0.532:3.19/21.5 0.539:4.58/24.9 0.546:3.54/26.9 0.552:1.80/22.9 0.559:1.57/12.1
+wrote C:\DRIVES\G\debaser.site\.claude\worktrees\api1218-tidekeys\Temp\tide\tide-sheet.png (1974x920)
+===== SHEET: exit 0
+
+===== STRUCTURE: node Temp/check-structure.cjs
+structure checks passed
+  modules   : 2004 files, all reachable from a page or read by a tracked tool
+  controls  : 32 shared class strings, each declared once
+  client    : every file using hooks or handlers says so
+  artwork   : no <svg> and no data: images anywhere
+  pages     : every page renders through SiteWindow, with metadata
+  names     : every default export matches its file name
+  covered   : all 576 components are rendered by a check
+===== STRUCTURE: exit 0
+
+===== TSC: npx tsc --noEmit -p .
+app/layout.tsx(105,50): error TS2304: Cannot find name 'LayoutProps'.
+app/m/[...rest]/page.tsx(11,52): error TS2304: Cannot find name 'PageProps'.
+app/m/[...rest]/page.tsx(17,55): error TS2304: Cannot find name 'PageProps'.
+app/m/comic/[chapter]/[page]/page.tsx(13,62): error TS2304: Cannot find name 'PageProps'.
+app/m/comic/[chapter]/page.tsx(10,65): error TS2304: Cannot find name 'PageProps'.
+app/m/docs/[id]/page.tsx(10,56): error TS2304: Cannot find name 'PageProps'.
+app/m/layout.tsx(31,51): error TS2304: Cannot find name 'LayoutProps'.
+app/m/letters/[id]/page.tsx(7,59): error TS2304: Cannot find name 'PageProps'.
+app/m/lore/[slug]/page.tsx(11,52): error TS2304: Cannot find name 'PageProps'.
+app/m/lore/[slug]/page.tsx(20,61): error TS2304: Cannot find name 'PageProps'.
+app/m/media/book/[ref]/page.tsx(14,57): error TS2304: Cannot find name 'PageProps'.
+app/m/profile/[userId]/page.tsx(7,52): error TS2304: Cannot find name 'PageProps'.
+app/m/profile/[userId]/page.tsx(13,60): error TS2304: Cannot find name 'PageProps'.
+app/m/read/[ref]/page.tsx(14,61): error TS2304: Cannot find name 'PageProps'.
+app/m/room/[id]/page.tsx(6,57): error TS2304: Cannot find name 'PageProps'.
+app/m/thread/[id]/page.tsx(7,59): error TS2304: Cannot find name 'PageProps'.
+===== TSC: exit 2
+
+===== ESLINT: npx eslint app/lib/backdrops/cyclical/tide.ts
+
+===== ESLINT: exit 0
+(node:18536) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+EXIT 0
