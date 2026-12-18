@@ -1,6 +1,6 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
-import { goTo, simTime, type StarState } from '../starfieldplus/sim';
+import { galaxyCameraOf, goTo, inFrameOf, setGalaxyCamera, simTime, type StarState } from '../starfieldplus/sim';
 import type { Free } from '../starfieldplus/powers';
 import { aimCamera, NEAR_PLANE, project } from '../starfieldplus/universe';
 import { CROWD_OF, crowdGrains } from './crowd/hookup';
@@ -132,7 +132,8 @@ export function fatedFollowAt(galaxy: StarState, x: number, y: number): boolean 
 export function fatedFollowTake(galaxy: StarState): void {
   const b = followed(galaxy) ?? FATED_OF.get(galaxy)?.guided?.body ?? null;
   if (b === null || !b.alive || b.id === undefined || FOLLOWS.get(galaxy)?.id === b.id) return;
-  FOLLOWS.set(galaxy, newFollow(b.id, galaxy.camera, b));
+  // G1: the comet is followed in the galaxy's own numbers (it flies in the open between systems).
+  FOLLOWS.set(galaxy, newFollow(b.id, galaxyCameraOf(galaxy), b));
 }
 
 /** Whether a comet is being followed (HOME's drift leaves the view to the follow). */
@@ -144,7 +145,7 @@ export function fatedFollowEnd(galaxy: StarState): boolean {
 }
 
 function putFollow(galaxy: StarState, f: Follow): void {
-  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });
+  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });
   aimCamera(galaxy.camera);
 }
 
@@ -216,8 +217,12 @@ export function drawFated(galaxy: StarState, pixels: Uint32Array, palette: Palet
   if (live === undefined || live.hold === null) return;
   const white = dye(palette, 'white');
   const where = { sx: 0, sy: 0, depth: 0 };
+  // (G1: the rail where the picture has its system, whichever ruler the camera is in: `inFrameOf`.)
+  const k = live.hold.event.system;
+  const at = { x: 0, y: 0, z: 0 };
   for (const p of heldRail(live, fatedSky(galaxy), 96)) {
-    project(galaxy.camera, p.x, p.y, p.z, w, h, where);
+    inFrameOf(galaxy, p.x, p.y, p.z, k, at);
+    project(galaxy.camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE) continue;
     const [x, y] = [Math.floor(where.sx), Math.floor(where.sy)];
     if (x < 0 || x >= w || y < 0 || y >= h) continue;

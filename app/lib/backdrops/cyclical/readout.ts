@@ -2,6 +2,7 @@ import { actAt, ageWords, yearsAt } from './cosmology';
 import { CYCLE_EPOCH, CYCLE_MINUTES, STILL_FROM, cycleAt } from './cycle';
 import { STAGES, wordsOf } from './fate';
 import { widthLine } from './width-words';
+import { galaxyWords, systemWords } from './chart-lines';
 
 /**
  * CYCLICAL OMEGA's corner readout, in words (SPEC-starfield-2.md, "The phase readout", Luke's "CYCLICAL OMEGA + phase
@@ -284,11 +285,15 @@ export function widthReadout(nowMs: number, minutes: number, meters: readonly { 
 }
 
 /** The line for the scale in view, or null when a reading it needs has not come. */
-export function whereLine(meters: readonly { id: string; value: number }[]): string | null {
+export function whereLine(meters: readonly { id: string; value: number; label?: string }[]): string | null {
   const of = (id: string): number | null => {
     const value = meters.find((meter) => meter.id === id)?.value;
     return value === undefined || !Number.isFinite(value) ? null : value;
   };
+  // GALAXY MEANING M8a: the chart's words, when the galaxy sends them (only while `CHART.on`: `dive.ts` `chartReadings`).
+  const chartAt = of('chart-at');
+  const chartSystem = (): string | null =>
+    chartAt === null ? null : systemWords({ at: chartAt, trunk: of('chart-trunk') ?? -1, anchor: of('chart-anchor') ?? 0, to: of('chart-to') ?? -1, name: meters.find((meter) => meter.id === 'chart-to')?.label ?? '', lane: of('chart-lane') ?? -1 });
   const scale = of('scale');
   if (scale === null) return null;
   const kindOf = of('kind');
@@ -315,7 +320,10 @@ export function whereLine(meters: readonly { id: string; value: number }[]): str
     const line = `${kind} · ${lyWords(across)} ACROSS · ${heart > 0 ? `HEART ${sunsWords(heart)}` : 'NO HEART'}`;
     // GL1: where the galaxy is, after what it is.
     const place = placeLine(of);
-    return place === null ? line : `${line} · ${place}`;
+    const placed = place === null ? line : `${line} · ${place}`;
+    // M8a: `171 CHARTED SUNS OF 200 BILLION · 7 ANCHORS`.
+    const suns = of('chart-suns');
+    return suns === null ? placed : `${placed} · ${galaxyWords(kind.toLowerCase() as Lowercase<typeof kind>, suns, of('chart-anchors') ?? 0)}`;
   }
   if (scale === 2 || scale === 3) {
     const heart = of('heart-ly');
@@ -323,11 +331,18 @@ export function whereLine(meters: readonly { id: string; value: number }[]): str
     if (scale === 3) {
       const au = of('sun-au');
       if (au === null || !(au >= 0)) return null;
+      // M8a: inside the uncharted part there is no fix, so no heart figure.
+      if (chartAt === 2) return `${auWords(au)} FROM ITS SUN · UNCHARTED · NO FIX`;
       return from === null ? `${auWords(au)} FROM ITS SUN` : `${auWords(au)} FROM ITS SUN · ${from}`;
     }
+    // M8a: `UNCHARTED · NO FIX`, and then no heart or next-sun figure.
+    if (chartAt === 2) return 'UNCHARTED · NO FIX';
     if (from === null) return null;
     const next = of('next-ly');
-    return next === null ? from : `${from} · NEAREST SUN ${lyWords(next)}${quietWords(of('lonely'), next, of('near3-ly'))}`;
+    const system = next === null ? from : `${from} · NEAREST SUN ${lyWords(next)}${quietWords(of('lonely'), next, of('near3-ly'))}`;
+    // M8a: `ON THE LEAD ARM'S TRUNK · 3 LANES TO KESH`, `OFF THE LANES · NEAREST LANE 4,100 LY`.
+    const charted = chartSystem();
+    return charted === null ? system : `${system} · ${charted}`;
   }
   return null;
 }
