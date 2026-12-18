@@ -69,12 +69,15 @@ import MediaWarm from './components/MediaWarm';
 import { themeBootScript } from './lib/ui/theme-slot';
 import { FACE_VARIABLES } from './theme/fonts';
 import { remoteHintOnce } from './lib/screens/host-server';
+import { shareMetadata } from './lib/ui/share-meta';
+import { sharePictureOn } from './lib/ui/share-picture-on';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: 'DEBASER.SITE',
   description:
     "An archive of comic book lore and concept art, run like a Web 1.0 desktop: a board, an account directory, comms and the debaser project's shelves.",
+  ...shareMetadata(sharePictureOn(process.cwd())),
 };
 
 /**

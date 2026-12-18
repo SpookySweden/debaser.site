@@ -153,6 +153,11 @@ Product decisions for one feature stay in its SPEC; this file is for the ones th
   when you stand still?": "Yes, smooth while rolling (Recommended)", whose option read: the speed limit is tested while you
   roll in as well as when you stand still). The grand check's speed section gets a rolling pass held to the same 17 ms
   (design: THINK OPTIMISE, H3).
+- **OMEGA's dark matter swirls as space stretches** (Luke, 2026-12-18, D11, "you have all approvals" to coordinator-1218's list,
+  recommended answer): while GL6b spreads the galaxies up to 3x apart, the goo and the web stretch with space into big smooth swirls; the
+  alternative (the goo keeps its own grain while its places spread) is not built. Galaxies and black holes keep their size.
+- **OMEGA's AUTO detail steps down on slow machines** (Luke, 2026-12-18, D5, the same answer): when the frame rate drops, AUTO lowers the
+  detail by itself again (ONE LOOK had made it start at HIGH and never step down). A card after GL6b and G1 (governor.ts may come back).
 
 - **The OS window's keys are symbols in its corner** (Luke, 2026-12-17: "the hide window, fill window and fullscreen buttons in the
   debaser os window need to be a lot less jarring and placed more reasonably, make them symbols too"): the same small tiles as every

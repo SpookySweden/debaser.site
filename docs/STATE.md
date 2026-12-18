@@ -190,6 +190,13 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 - SCALE STRETCH (STARFIELD, G0 live 0aa39f04, 2026-12-18): every planet and moon centre drawn, followed or clicked goes through
   `starfieldplus/stretch.ts` seen, with the three rulers at 1, so nothing on screen changed (proof: `Temp/check-omega-stretch-seam.cjs` + its
   plants, the pinned STARFIELDPLUS pictures). Left: G1 the star gulf (with CYCLICAL; sizes and toDaySide's camera distance), G2 onward.
+  TRUE BODIES (2026-12-18), built and UNWIRED, nothing on screen changes: `starfieldplus/spheres.ts` (sphere blend, sun/moon angle helpers) and
+  L1's GLARE drawing in `beacons.ts` (`glareFor`; its call in `sim.ts` waits for G1: `Temp/check-omega-glare.cjs` holds the exact lines).
+  Proof: `Temp/check-omega-true-bodies.cjs` (9 plants), `Temp/check-omega-glare.cjs` (8 plants). Left: G2 (SUN 52) and G3 (MOONS 18) wiring after G1.
+  TWO SUNS (STARFIELD, live 223798c2, 2026-12-18; OMEGA, dealt galaxies only, HOME has none): a pair's other suns drawn as their own
+  discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
+  yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
+  Proof: Temp/check-omega-two-suns-drawn.cjs + 4 plants; check-cyclical-true-colour samples a sun's own cells (pairDrawn, 3 plants).
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
   T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
   T5 below). TURNS-AND-CRASHES.md's TURNS half.
@@ -283,6 +290,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
   after a cycle starts before hovers show it. `check-cyclical-great` (36 plants) + `check-cyclical-great-hover` (11 plants). Nothing
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
+  GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
+  LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
+  under 640 wide with the rest of the readout. The picture spreading with it is GL6b (plan: Temp/cyclical/gl6/plan-gl6b.md).
+  check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),

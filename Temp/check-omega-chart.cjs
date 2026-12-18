@@ -98,9 +98,11 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
   const hers = [];
   for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] === LINE.lane && (chart.a[i] === 0 || chart.b[i] === 0)) hers.push(chart.a[i] + chart.b[i]);
   ok(hers.sort().join() === '1,2,3,4,5', `most: the middle keeps its five nearest lanes (${hers.sort().join()})`);
-  // The middle not a seat: four lanes or more make it a HUB all the same.
+  // The middle not a seat (M4b): five lanes do not make it a HUB. A hub is a seat only; it is a PLACE (laned, reaching the anchor).
   const notSeat = make(ring, { seats: [1] });
-  ok(notSeat.chart.tier[0] === TIER.hub, `tiers: a sun with four lanes or more is a HUB, seat or not (${notSeat.chart.tier[0]})`);
+  ok(notSeat.chart.tier[0] === TIER.place, `tiers: a sun with five lanes that is no seat is a PLACE, not a HUB (${notSeat.chart.tier[0]})`);
+  const seatTiers = make(ring, { seats: [1, 0], anchors: [0] });
+  ok(seatTiers.chart.tier[1] === TIER.anchor && seatTiers.chart.tier[0] === TIER.hub, `tiers: a charted seat that is no anchor is a HUB (${seatTiers.chart.tier[0]})`);
 }
 {
   // Traces and the remote: a lone sun 700 from the web gets one trace to the nearest; one 1,500 away gets nothing.
@@ -110,9 +112,10 @@ const linesAt = (chart, k) => chart.first[k + 1] - chart.first[k];
   ok(chart.tier[3] === TIER.outlier, `trace: it is an OUTLIER (${chart.tier[3]})`);
   ok(chart.tier[4] === TIER.remote && linesAt(chart, 4) === 0, 'remote: a sun with nothing within 900 has no line');
   ok(chart.tier[1] === TIER.place && chart.tier[0] === TIER.anchor, 'tiers: the anchor and a PLACE');
-  // An island: laned to itself, reaching no anchor: OUTLIERs, joined by one trace when the web is within 900.
+  // An island: laned to itself, reaching no anchor by lanes: one trace joins it to the web when that is within 900, and then (M4b,
+  // tiers judged after the traces) its laned suns are PLACEs; out of a trace's reach they stay OUTLIERs (below).
   const isle = make([[0, 0], [300, 0], [150, 250], [1100, 0], [1400, 0]]);
-  ok(isle.chart.tier[3] === TIER.outlier && isle.chart.tier[4] === TIER.outlier, 'island: its suns are OUTLIERs');
+  ok(isle.chart.tier[3] === TIER.place && isle.chart.tier[4] === TIER.place, `island: joined to the web by a trace, its laned suns are PLACEs (${isle.chart.tier[3]}, ${isle.chart.tier[4]})`);
   const bridge = lineOf(isle.chart, 1, 3);
   ok(bridge >= 0 && isle.chart.kind[bridge] === LINE.trace, 'island: one trace from its nearest member to the web');
   const far = make([[0, 0], [300, 0], [150, 250], [2100, 0], [2400, 0]]);
@@ -292,7 +295,7 @@ for (const [kind, seed] of GALAXIES) {
     lanes += 1;
     lanesAt[chart.a[i]] += 1;
     lanesAt[chart.b[i]] += 1;
-    if (chart.length[i] > 520 + 1e-3) note('no lane over 520', at);
+    if (chart.length[i] > (kind === 'giant' ? C.LANES.reachGiant : C.LANES.reach) + 1e-3) note('no lane over 520', at); // 520, a giant's 620
     const [p, q] = [sys[chart.a[i]], sys[chart.b[i]]];
     for (const h of s.layout.holes) {
       if (h.giant) continue;
@@ -305,12 +308,14 @@ for (const [kind, seed] of GALAXIES) {
   if (Math.max(...lanesAt) > 5) note('at most five lanes a sun', at);
   facts.lanes.push([kind, lanes]);
 
-  // (3) Every PLACE reaches an anchor (or, with none charted, a seat) by trunks and lanes.
+  // (3) Every PLACE reaches an anchor (or, with none charted, a seat) by the lines, traces too (M4b); a HUB is on a seat.
   const byLanes = Array.from({ length: n }, () => []);
-  for (let i = 0; i < chart.count; i += 1) if (chart.kind[i] !== LINE.trace) {
+  for (let i = 0; i < chart.count; i += 1) {
     byLanes[chart.a[i]].push(chart.b[i]);
     byLanes[chart.b[i]].push(chart.a[i]);
   }
+  const onSeat = new Set(s.layout.seats.filter((k) => k >= 0));
+  for (let k = 0; k < n; k += 1) if (chart.tier[k] === TIER.hub && !onSeat.has(k)) note('no HUB off a seat', `${at} sun ${k}`);
   const start = chart.anchors.length > 0 ? chart.anchors : s.layout.seats.filter((k) => s.charted[k] === 1);
   const seen = new Uint8Array(n);
   const queue = [...start];
@@ -386,7 +391,7 @@ for (const [kind, seed] of GALAXIES) {
   }
 }
 
-for (const what of ['same seed, same chart', 'no line touches an uncharted sun', 'no lane over 520', 'no lane within 120 of a small hole', 'at most five lanes a sun', 'every PLACE reaches an anchor by lanes', 'every trunk line joins two consecutive seats', 'routeOf equals a brute search'])
+for (const what of ['same seed, same chart', 'no line touches an uncharted sun', 'no lane over 520', 'no lane within 120 of a small hole', 'at most five lanes a sun', 'every PLACE reaches an anchor by lanes', 'no HUB off a seat', 'every trunk line joins two consecutive seats', 'routeOf equals a brute search'])
   ok(fails[what] === undefined, `${what} (20 galaxies)${fails[what] ? `: first at ${fails[what]}` : ''}`);
 ok(facts.worstRough <= 0.5, `the uncharted part is at most 0.5 anywhere along a line (worst ${facts.worstRough.toFixed(3)})`);
 const worstCross = Math.max(...facts.crossShare.filter(([k]) => k !== 'giant').map(([, v]) => v));

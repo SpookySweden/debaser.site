@@ -1,0 +1,64 @@
+
+// 9. THE FAR LIGHT HOLDS STILL: the camera still at minute 24 (k about 2.65), forty neighbouring steps of the spread (a 512th
+// each, about two seconds apart) redraw the dark matter's light (`drawUnseen`: its far light and laid threads) with only the
+// spread's own move: under a quarter of a cell, so a speck crosses into the next cell now and then (about a sixth of them a step),
+// never most of it at once. (Not "no cell at all": a move of a fraction of a cell still crosses cell edges. Two floors, the
+// screen's offset and each speck's place apart, slid whole bands a cell at once: 65% a step, 83% at worst.)
+{
+  const D = require(OUT + '/cyclical/darkmatter.js');
+  const real = D.drawUnseen;
+  let cap = null;
+  D.drawUnseen = (pixels, ...rest) => {
+    cap = { before: Uint32Array.from(pixels), rest };
+    real(pixels, ...rest);
+  };
+  const sparks = D.HOW.sparks;
+  D.HOW.sparks = 0;
+  try {
+    const [w, h] = [640, 360];
+    const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+    const v = { minutes: 60, detail: 'high', cell: 3, parallel: 'off', spread: 'spread', pbh: 'middle', pointer: 'ignore' };
+    const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0, still: false };
+    let now = C.CYCLE_EPOCH + (158 + 0.4) * 3_600_000;
+    S.CYCLICAL_CLOCK.now = () => now;
+    const state = S.cyclicalEngine.init(env, v);
+    Object.assign(state.root.cam, { x: 0.42, y: 0.24, z: 1 });
+    Object.assign(state.root.camTo, { x: 0.42, y: 0.24, z: 1 });
+    const px = new Uint32Array(w * h);
+    for (let n = 0; n < 3; n += 1) {
+      S.CYCLICAL_CLOCK.now = () => now;
+      S.cyclicalEngine.step(state, v, env);
+      px.fill(0);
+      S.cyclicalEngine.render(state, v, px, palette, env);
+      now += 100;
+    }
+    assert.ok(cap !== null, 'the dark matter drew');
+    const v0 = cap.rest[2];
+    assert.ok(v0.k > 2.5, `minute 24 is spread (${v0.k})`);
+    const drawn = (k) => {
+      const [pw, ph, , ...more] = cap.rest;
+      const out = Uint32Array.from(cap.before);
+      real(out, pw, ph, { ...S.viewAt(w, h, { x: v0.cx, y: v0.cy, z: 1 }, k), seen: 1, tick: v0.tick }, ...more);
+      const lit = new Set();
+      for (let i = 0; i < w * h; i += 1) if (out[i] !== cap.before[i]) lit.add(i);
+      return lit;
+    };
+    const shares = [];
+    let prev = drawn(v0.k);
+    for (let n = 1; n <= 40; n += 1) {
+      const next = drawn(v0.k + n / 512);
+      let moved = 0;
+      for (const i of prev) if (!next.has(i)) moved += 1;
+      for (const i of next) if (!prev.has(i)) moved += 1;
+      shares.push(moved / Math.max(1, prev.size));
+      prev = next;
+    }
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    const most = Math.max(...shares);
+    assert.ok(prev.size > 1000 && mean < 0.3 && most < 0.45, `the far light holds still as the spread steps: ${(mean * 100).toFixed(1)}% of its cells a step, ${(most * 100).toFixed(1)}% at worst (${prev.size} cells)`);
+    console.log(`9. the far light, 40 steps of the spread with the camera still: ${(mean * 100).toFixed(1)}% of its ${prev.size} cells a step, ${(most * 100).toFixed(1)}% at worst`);
+  } finally {
+    D.drawUnseen = real;
+    D.HOW.sparks = sparks;
+  }
+}

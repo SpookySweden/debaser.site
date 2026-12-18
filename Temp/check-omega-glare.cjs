@@ -1,0 +1,333 @@
+/**
+ * TRUE BODIES, L1's GLARE DRAWN (SCALE-STRETCH 17.2, card 4's last part): `beacons.ts` `glareCross` / `glareFor`, and the exact
+ * lines that put it in the sky, proved on a PATCHED COPY of `sim.ts` held in this file (`HOOK`: sim.ts is STARFIELD's until G1
+ * lands; the same lines go in then, from the hand-over). Nothing here changes a pixel of the shipped sky.
+ *
+ *   1. THE CROSS: four equal arms, `ceil(arm)` cells each, never the sun's own cell; the light is at most the strength, falls along
+ *      the arm, and a growing arm brightens its last cell in (no cell switches on: no step of a thousandth of a cell moves a cell's
+ *      light, or the cross's total, by more than 1 %).
+ *   2. THE GLARE: none while STARS is 1; none while the sun is wholly a SPARK or wholly open; by the sun's light, never its disc
+ *      (equal light, equal cross); a hot giant's arms longer than a cool dwarf's; longer and brighter every roll nearer.
+ *   3. THE SKY (OMEGA, patched sim): with STARS 1 the sky is pixel for pixel today's; with STARS 3, between the SPARK and the HALO,
+ *      a plus of cells lights beyond the one-cell glint (arms of 2 or more cells on a row and a column through the sun's cell), the
+ *      sun's own cell untouched; BEACONS off, or plain STARFIELD (not OMEGA): untouched.
+ * Run: node Temp/check-omega-glare.cjs (the clean run, then every plant: each must fail on its own claim).
+ */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const { execFileSync } = require('node:child_process');
+
+const APP = path.join(__dirname, '..', 'app', 'lib', 'backdrops', 'starfieldplus');
+const PLANT = process.env.GLARE_PLANT || '';
+
+/** The exact lines for sim.ts (STARFIELD's, after G1): each `from` is in sim.ts exactly once, as it stands on main. */
+/**
+ * What G1 brings, stood in for here so the sky can be at STARS 3 before G1 lands (both the baseline and the hooked sky get it; at
+ * STARS 1 it changes nothing): the system's size on the screen shrinks with STARS (`reachOnScreen`), and `RATIOS` is read.
+ */
+const BASE = [
+  ['import { seen } from \'./stretch\';', 'import { RATIOS, seen } from \'./stretch\';'],
+  ['const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / depth : Infinity;', 'const reachOnScreen = depth > NEAR_PLANE ? (system.reach * focal) / (depth * RATIOS.STARS) : Infinity;'],
+];
+const HOOK = [
+  ['import { beaconLight, lightOfSun, moonHaloWeight, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';', 'import { beaconLight, glareFor, GLARE_CELLS, lightOfSun, moonHaloWeight, sunTiers, worldTiers, BEACONS, DISC_FULL } from \'./beacons\';'],
+  [
+    'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
+    'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && RATIOS.STARS > 1 ? sunTiers(stageR, k, RATIOS.STARS).spark : sparkWeight(stageR, k)) : 0;',
+  ],
+  [
+    '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (halo > 0.02) {',
+    '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n' +
+      '    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and\n' +
+      '    // brightening as you fall toward it (`beacons.ts` `glareFor`: none at STARS 1, in as the SPARK goes, out as the HALO opens).\n' +
+      '    if (BEACONS.on && state.features.omega && RATIOS.STARS > 1 && sunInFront && how !== DWARF) {\n' +
+      '      const cells = glareFor(stageR, k, RATIOS.STARS, system.radius, kelvinOf(system.heat), GLARE_CELLS);\n' +
+      '      const gx = Math.round(where.sx - 0.5), gy = Math.round(where.sy - 0.5);\n' +
+      '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
+      '    }\n' +
+      '    if (halo > 0.02) {',
+  ],
+];
+
+const PLANTS = {
+  // The cross: an arm's last cell switched on whole.
+  step: ['beacons.ts', 'out.w[n] = strength * cover * (1 - (s - 0.5) / (arm + 0.5));', 'out.w[n] = strength * (1 - (s - 1) / Math.ceil(arm));', /1\. THE CROSS: no step/],
+  // The glare sized by the disc, not the light.
+  disc: ['beacons.ts', '  const light = lightOfSun(radius, kelvin);\n  // The faintest', '  const light = radius * radius;\n  // The faintest', /2\. THE GLARE: equal light/],
+  // The light not falling along the arm.
+  flat: ['beacons.ts', 'out.w[n] = strength * cover * (1 - (s - 0.5) / (arm + 0.5));', 'out.w[n] = strength * cover;', /1\. THE CROSS: the light falls/],
+  // One arm gone.
+  lopsided: ['beacons.ts', '[[1, 0], [-1, 0], [0, 1], [0, -1]]', '[[1, 0], [-1, 0], [0, 1]]', /1\. THE CROSS: four equal arms/],
+  // The sun's own cell taken into the cross.
+  centre: ['beacons.ts', 'for (let s = 1; s <= reach; s += 1) {', 'for (let s = 0; s <= reach; s += 1) {', /1\. THE CROSS: four equal arms/],
+  // STARS 1 not left alone.
+  stars1: ['beacons.ts', '  if (stars <= 1) return 0;\n  const tiers = sunTiers(r, k, stars);', '  const tiers = sunTiers(r, k, 211);', /2\. THE GLARE: none while STARS is 1/],
+  // The cross at the SPARK's weight, not the GLARE's.
+  wrongtier: ['beacons.ts', 'return glareCross(out, g.arm, tiers.glare * g.light);', 'return glareCross(out, g.arm, tiers.spark * g.light);', /2\. THE GLARE: none while the sun is wholly/],
+  // The hook not in the sky.
+  unwired: ['HOOK', 'RATIOS.STARS > 1 && how !== DWARF', 'false && how !== DWARF', /3\. THE SKY: a plus/],
+};
+
+if (process.env.GLARE_CHILD !== '1') {
+  const run = (env) => {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [__filename], { env: { ...process.env, ...env, GLARE_CHILD: '1' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
+    } catch (error) {
+      return { code: error.status ?? 1, out: String(error.stdout ?? '') + String(error.stderr ?? '') };
+    }
+  };
+  const clean = run({});
+  process.stdout.write(clean.out);
+  assert.equal(clean.code, 0, 'the clean run is green');
+  let caught = 0;
+  for (const [name, plant] of Object.entries(PLANTS)) {
+    const result = run({ GLARE_PLANT: name });
+    const failed = result.out.split('\n').filter((line) => line.includes('FAIL'));
+    const ok = result.code !== 0 && failed.some((line) => plant[3].test(line));
+    console.log(`  ${ok ? 'red ' : 'MISS'} plant ${name}: ${failed.length} claim(s) failed${ok ? '' : ` — expected ${plant[3]}; got: ${failed.join(' | ') || result.out.slice(-300)}`}`);
+    if (ok) caught += 1;
+  }
+  assert.equal(caught, Object.keys(PLANTS).length, `every plant is caught by its own claim (${caught} of ${Object.keys(PLANTS).length})`);
+  console.log(`check-omega-glare: green, and ${caught} of ${Object.keys(PLANTS).length} plants red`);
+  process.exit(0);
+}
+
+// ---- The child. ----
+const ts = require('typescript');
+const makeLoader = (mode) => {
+  const hooked = mode === 'hooked';
+  const cache = new Map();
+  const load = (file) => {
+    if (cache.has(file)) return cache.get(file).exports;
+    let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    const base = path.basename(file);
+    const here = path.dirname(file) === APP;
+    if (here && base === 'sim.ts' && mode !== 'raw') {
+      for (const [from, to] of hooked ? [...BASE, ...HOOK] : BASE) {
+        assert.equal(source.split(from).length, 2, `the hook line is in sim.ts exactly once: ${from.slice(0, 60)}`);
+        source = source.replace(from, to);
+      }
+    }
+    const plant = PLANTS[PLANT];
+    if (plant !== undefined && here) {
+      if (plant[0] === base) {
+        assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place`);
+        source = source.replace(plant[1], plant[2]);
+      } else if (plant[0] === 'HOOK' && base === 'sim.ts' && hooked) {
+        assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place in the hook`);
+        source = source.replace(plant[1], plant[2]);
+      }
+    }
+    const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
+    const mod = { exports: {} };
+    cache.set(file, mod);
+    const near = Module.createRequire(file);
+    const req = (spec) => {
+      if (!spec.startsWith('.')) return near(spec);
+      const target = path.resolve(path.dirname(file), spec);
+      for (const f of [`${target}.ts`, `${target}.tsx`, path.join(target, 'index.ts'), target]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return f.endsWith('.json') ? near(f) : load(f);
+      throw new Error(`cannot resolve ${spec} from ${file}`);
+    };
+    new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
+    return mod.exports;
+  };
+  return load;
+};
+// The pure parts are tested in the hooked world too (one beacons.ts instance there); the unhooked world is the baseline sky.
+const loadHooked = makeLoader('hooked');
+const loadPlain = makeLoader('base');
+const loadRaw = makeLoader('raw');
+const B = loadHooked(path.join(APP, 'beacons.ts'));
+const S = loadHooked(path.join(APP, 'stages.ts'));
+
+const fails = [];
+const claim = (name, fn) => {
+  try {
+    fn();
+    console.log(`  ok   ${name}`);
+  } catch (error) {
+    fails.push(name);
+    console.log(`  FAIL ${name}: ${String(error.message).split('\n')[0]}`);
+  }
+};
+
+const STARS = 211;
+const cellsOf = (out, n) => Array.from({ length: n }, (_, i) => ({ dx: out.dx[i], dy: out.dy[i], w: out.w[i] }));
+const crossOf = (arm, strength) => {
+  const out = B.newGlareCells();
+  return cellsOf(out, B.glareCross(out, arm, strength));
+};
+const total = (cells) => cells.reduce((sum, c) => sum + c.w, 0);
+
+// ---- 1. THE CROSS ----
+claim('1. THE CROSS: four equal arms of ceil(arm) cells, never the sun\'s own cell', () => {
+  for (const arm of [1, 1.2, 2.5, 3, 6.9, 7]) {
+    const cells = crossOf(arm, 1);
+    assert.equal(cells.length, 4 * Math.ceil(arm), `arm ${arm}: ${cells.length} cells`);
+    assert.ok(cells.every((c) => c.dx !== 0 || c.dy !== 0), `arm ${arm}: the sun's own cell is not in the cross`);
+    const arms = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ax, ay]) => cells.filter((c) => c.dx * ax + c.dy * ay > 0 && (ax === 0 ? c.dx === 0 : c.dy === 0)));
+    for (const one of arms) {
+      assert.equal(one.length, Math.ceil(arm), `arm ${arm}: each arm has ${Math.ceil(arm)} cells`);
+      near(total(one), total(arms[0]), 1e-6, `arm ${arm}: the arms are as bright as each other`);
+    }
+  }
+  assert.equal(crossOf(0, 1).length, 0);
+  assert.equal(crossOf(3, 0).length, 0);
+});
+function near(got, want, tolerance, what) {
+  assert.ok(Math.abs(got - want) <= tolerance, `${what}: ${got} is not within ${tolerance} of ${want}`);
+}
+claim('1. THE CROSS: the light falls along the arm, never past the strength', () => {
+  for (const arm of [2, 3.5, 6]) {
+    const cells = crossOf(arm, 0.8);
+    const right = cells.filter((c) => c.dy === 0 && c.dx > 0).sort((a, b) => a.dx - b.dx);
+    for (let i = 0; i < right.length; i += 1) {
+      assert.ok(right[i].w <= 0.8 + 1e-6 && right[i].w > 0, `arm ${arm}, cell ${i + 1}: ${right[i].w}`);
+      if (i > 0) assert.ok(right[i].w < right[i - 1].w, `arm ${arm}: cell ${i + 1} is dimmer than cell ${i}`);
+    }
+  }
+});
+claim('1. THE CROSS: no step: a growing arm brightens its last cell in; no thousandth of a cell moves a cell or the total by over 1 %', () => {
+  let before = null;
+  for (let arm = 1; arm <= 7; arm += 0.001) {
+    const cells = crossOf(arm, 1);
+    if (before !== null) {
+      assert.ok(Math.abs(total(cells) - total(before.cells)) <= 0.01 * Math.max(1, total(before.cells)), `the total steps at arm ${arm.toFixed(3)}`);
+      const was = new Map(before.cells.map((c) => [`${c.dx},${c.dy}`, c.w]));
+      for (const c of cells) {
+        // (A cell that comes in does so from nothing: it was not there, and its first light is under 1 %.)
+        const had = was.get(`${c.dx},${c.dy}`) ?? 0;
+        assert.ok(Math.abs(c.w - had) <= 0.01, `cell (${c.dx}, ${c.dy}) steps at arm ${arm.toFixed(3)}: ${had} to ${c.w}`);
+      }
+    }
+    before = { arm, cells };
+  }
+});
+
+// ---- 2. THE GLARE ----
+const kelvinHot = 30000;
+const kelvinCool = 3500;
+const out = B.newGlareCells();
+const glareAt = (r, k, stars, radius, kelvin) => cellsOf(out, B.glareFor(r, k, stars, radius, kelvin, out));
+claim('2. THE GLARE: none while STARS is 1, at any size on the screen', () => {
+  for (let r = 0.001; r < 50; r *= 1.05) assert.equal(glareAt(r, 3, 1, 1, 5772).length, 0, `size ${r}`);
+});
+claim('2. THE GLARE: none while the sun is wholly a SPARK or wholly open; some between', () => {
+  const k = 7;
+  const middle = S.SPARK_AT * (1 + S.offsetOf(k));
+  assert.equal(glareAt(middle * 0.7 / STARS, k, STARS, 1, 5772).length, 0, 'wholly a SPARK');
+  assert.equal(glareAt(middle * 1.5, k, STARS, 1, 5772).length, 0, 'wholly open');
+  assert.ok(glareAt(middle / Math.sqrt(STARS) * 0.9, k, STARS, 1, 5772).length > 0, 'between');
+});
+claim('2. THE GLARE: equal light, equal cross (by its light, never its disc); a hot giant\'s arms longer than a cool dwarf\'s', () => {
+  const k = 9;
+  const middle = S.SPARK_AT * (1 + S.offsetOf(k));
+  const r = middle * 0.45;
+  // (A sun twice the size at 0.5**0.5 ... the Sun's light is radius^2 x (T / 5772)^4: radius 2 at T/sqrt(2) shines as radius 1 at T.)
+  const a = glareAt(r, k, STARS, 1, 5772);
+  const b = glareAt(r, k, STARS, 2, 5772 / Math.SQRT2);
+  assert.equal(a.length, b.length, 'the same number of cells');
+  for (let i = 0; i < a.length; i += 1) near(a[i].w, b[i].w, 1e-5, `cell ${i} of equal light`);
+  const hot = glareAt(r, k, STARS, 6, kelvinHot);
+  const cool = glareAt(r, k, STARS, 0.5, kelvinCool);
+  assert.ok(hot.length > cool.length, `a hot giant's cross (${hot.length} cells) is longer than a cool dwarf's (${cool.length})`);
+});
+claim('2. THE GLARE: longer and brighter with every roll nearer (the arm, and the cell next to the sun, between the two hand-overs)', () => {
+  const k = 4;
+  let lastArm = 0;
+  const arms = [];
+  for (let r = 1.5 / STARS; r <= 0.95; r *= 1.25) {
+    const cells = glareAt(r, k, STARS, 4, 9000);
+    arms.push(cells.length / 4);
+  }
+  // (Where the cross is in, in its middle: the length never shortens while the sun grows on the screen.)
+  const inside = arms.slice(2, arms.length - 2);
+  for (const n of inside) {
+    assert.ok(n >= lastArm, `the arm shortens (${lastArm} to ${n}): ${arms.join(' ')}`);
+    lastArm = n;
+  }
+  assert.ok(inside[inside.length - 1] > inside[0], `the arm lengthens over the fall: ${arms.join(' ')}`);
+});
+
+// ---- 3. THE SKY ----
+{
+  const E = loadHooked(path.join(APP, '..', 'engine.ts'));
+  const D = loadHooked(path.join(APP, 'def.ts'));
+  const K = loadHooked(path.join(APP, '..', 'knobs.ts'));
+  const [W, H] = [320, 180];
+  const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
+  const V = K.parseValues(D.STARFIELD_PLUS_DEF, { ...D.STARFIELD_PLUS_OLD_DEFAULTS, spin: 0, dust: 0, moments: 0, music: 0, nebulae: 0, galaxy: 0, glow: 0, stars: 0, systems: 160, detail: 'low', twinkle: 0 });
+  const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
+  const L = (p) => (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255);
+  const sky = (load, stars, omega, beacons, zoom) => {
+    const ST = load(path.join(APP, 'sim.ts'));
+    const SR = load(path.join(APP, 'stretch.ts'));
+    const BC = load(path.join(APP, 'beacons.ts'));
+    BC.BEACONS.on = beacons;
+    SR.RATIOS.STARS = stars;
+    try {
+      const engine = ST.starfieldplusEngine;
+      const state = omega ? ST.newStars(W, H, { atlas: null }) : ST.newStars(W, H);
+      engine.step(state, V, env, 1 / 60);
+      const k = state.systems.findIndex((s, i) => i < V.systems && s.planets.length >= 3);
+      ST.goTo(state, k, V, -1);
+      for (let n = 0; n < 900 && state.visit.arrive < 1; n += 1) engine.step(state, V, env, 1 / 60);
+      for (let n = 0; n < 30; n += 1) {
+        state.visit.zoom = zoom;
+        state.visit.shown = zoom;
+        engine.step(state, V, env, 1 / 60);
+      }
+      const px = new Uint32Array(W * H);
+      engine.render(state, V, px, palette, env);
+      return px;
+    } finally {
+      SR.RATIOS.STARS = 1;
+      BC.BEACONS.on = true;
+    }
+  };
+  const same = (a, b) => a.every((p, i) => p === b[i]);
+  const ZOOMS = [0.15, 0.22, 0.33, 0.5, 0.75, 1.1, 1.7, 2.5, 3.7, 5.5, 8, 12];
+  claim('3. THE SKY: with STARS 1 the sky is today\'s, pixel for pixel, at every size (the hook changes nothing)', () => {
+    for (const zoom of ZOOMS) assert.ok(same(sky(loadRaw, 1, true, true, zoom), sky(loadHooked, 1, true, true, zoom)), `zoom ${zoom} differs`);
+  });
+  claim('3. THE SKY: a plus of cells lights beyond the glint with STARS 3 (arms of 2 or more on a row and a column through the sun\'s cell), the sun\'s own cell untouched', () => {
+    let best = 0;
+    let said = '';
+    for (const zoom of ZOOMS) {
+      const a = sky(loadPlain, 3, true, true, zoom);
+      const b = sky(loadHooked, 3, true, true, zoom);
+      const lit = new Set();
+      for (let i = 0; i < a.length; i += 1) if (L(b[i]) > L(a[i])) lit.add(i);
+      // The sun's cell: an unchanged lit cell with changed (newly lit) cells running out from it on all four sides.
+      for (let i = 0; i < a.length; i += 1) {
+        if (lit.has(i) || L(a[i]) === 0) continue;
+        const [x, y] = [i % W, Math.floor(i / W)];
+        const arm = (dx, dy) => {
+          let n = 0;
+          while (n < 8 && lit.has((y + dy * (n + 1)) * W + x + dx * (n + 1))) n += 1;
+          return n;
+        };
+        const arms = [arm(1, 0), arm(-1, 0), arm(0, 1), arm(0, -1)];
+        const score = Math.min(...arms);
+        if (score > best) {
+          best = score;
+          said = `zoom ${zoom}: arms ${arms.join(',')} about (${x}, ${y})`;
+        }
+        if (arms.every((n) => n >= 1) && b[i] !== a[i]) throw new Error(`the sun's own cell changed at (${x}, ${y})`);
+      }
+    }
+    assert.ok(best >= 2, `a plus of arms of 2 or more (best ${best}${said ? `: ${said}` : ''})`);
+  });
+  claim('3. THE SKY: BEACONS off, and plain STARFIELD (not OMEGA), are untouched at STARS 3', () => {
+    for (const zoom of [0.33, 1.1, 3.7]) {
+      assert.ok(same(sky(loadPlain, 3, true, false, zoom), sky(loadHooked, 3, true, false, zoom)), `beacons off at zoom ${zoom}`);
+      assert.ok(same(sky(loadPlain, 3, false, true, zoom), sky(loadHooked, 3, false, true, zoom)), `plain STARFIELD at zoom ${zoom}`);
+    }
+  });
+}
+
+console.log(fails.length === 0 ? 'claims: all green' : `claims: ${fails.length} failed`);
+process.exit(fails.length === 0 ? 0 : 1);

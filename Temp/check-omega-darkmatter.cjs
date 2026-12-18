@@ -31,6 +31,10 @@ const path = require('node:path');
 // DARKMATTER_OUT: only for the plants (Temp/cyclical/mutate-darkmatter.cjs), never set by `npm run checks`.
 const OUT = process.env.DARKMATTER_OUT || path.join(__dirname, 'omega-darkmatter-out');
 const S = require(path.join(OUT, 'cyclical/sim.js'));
+// GL6b (2026-12-18): the spread (galaxies drawn up to 3x further apart, minute 4:48 to POINT B) is check-cyclical-spread's,
+// its far light too (claim 9: still as the spread steps but for its own sub-cell drift); this check's still-camera far light
+// at zoom 24 (10% a frame) is at today's distances, so the spread is off here.
+require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD.on = false;
 const C = require(path.join(OUT, 'cyclical/cycle.js'));
 const R = require(path.join(OUT, 'cyclical/rails.js'));
 const { LIFT } = require(path.join(OUT, 'cyclical/lift.js'));

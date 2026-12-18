@@ -91,6 +91,11 @@ export type CloudLook = {
   samples?: number;
   /** LIVING SKY: a cloud the samples have no room for goes out, and comes back, over `CLOUD_FADE` seconds, not in one picture (OMEGA's). */
   fade?: boolean;
+  /**
+   * Whose picture this is (the sky's `StarState`): what the fades and the kept gas remember is of one sky and one visit, so a new
+   * one begins from nothing, not from where the last visit's clouds were. Omit it and nothing is forgotten (a drawing with no visits).
+   */
+  owner?: object;
 };
 
 /** A sample of the gas every this many cells; every other one for a cloud wider on the screen than `COARSE_FROM` cells each way. */
@@ -525,9 +530,25 @@ const placed: Placed[] = [];
 const CLOUD_FADE = 1.5;
 const HOLD = 1.25;
 /** How much of each cloud is shown (0 to 1; by its lobes, which every copy of it shares), which had room last, and where and when that was. */
-const SHOWN = new WeakMap<object, number>();
-const ROOM = new WeakSet<object>();
+let SHOWN = new WeakMap<object, number>();
+let ROOM = new WeakSet<object>();
 const shownAt = { clock: 0, x: 0, y: 0, z: 0 };
+/** Whose picture the fades and the kept gas above and below are of (`CloudLook.owner`). */
+let remembered: object | null = null;
+/** A new sky or visit: every cloud's fade, who had room, the picture just before and the gas kept from it, all forgotten (as `novasHeld` is). */
+function forgetClouds(): void {
+  SHOWN = new WeakMap();
+  ROOM = new WeakSet();
+  Object.assign(shownAt, { clock: -Infinity, x: 0, y: 0, z: 0 });
+  laid = new Map();
+  laying = new Map();
+  last.clouds = null;
+  last.times = 0;
+  making.on = false;
+  making.cloud = 0;
+  making.row = -1;
+  making.placed.length = 0;
+}
 /** The clouds the last picture had on the screen, and how much of each (`show`): read by the flight's meter. */
 export const cloudsShown = (): ReadonlyArray<{ readonly cloud: Cloud; readonly show: number; readonly x0: number; readonly x1: number; readonly y0: number; readonly y1: number }> => placed;
 
@@ -608,6 +629,10 @@ export function cloudsAt(clouds: readonly Cloud[], gas: number, young: number, f
 export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Camera, clouds: readonly Cloud[], look: CloudLook): void {
   CLOUDS_DREW.samples = CLOUDS_DREW.clouds = CLOUDS_DREW.cells = CLOUDS_DREW.blotted = CLOUDS_DREW.flowed = 0;
   CLOUDS_DREW.kept = false;
+  if (look.owner !== undefined && look.owner !== remembered) {
+    forgetClouds();
+    remembered = look.owner;
+  }
   const { focal } = camera;
   const out = Math.hypot(camera.x, camera.y, camera.z);
   // On the way to the far end the cosmos's own picture of it takes over: they go as it comes to twice the oval.
