@@ -83,6 +83,8 @@ const SPACING = ['w-0.5', 'w-1', 'w-2', 'w-3', 'w-4', 'w-6', 'w-8', 'w-12', 'w-1
 const LAYERS = [
   ['z-backdrop', 'the AQUARIUM background, under the page itself'],
   ['z-menu', 'the start menu'],
+  ['z-panel-stuck', "the side panel stuck outside the window's edge (just over the window)"],
+  ['z-panel-float', 'the side panel floating as a window of its own, under the docked windows'],
   ['z-dock', 'a docked window'],
   ['z-banner', "the guest's alarm banner"],
   ['z-panel-menu', "the side panel's SETTINGS list, open over a docked window"],

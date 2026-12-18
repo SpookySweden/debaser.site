@@ -224,6 +224,8 @@ async function partPlaces(browser) {
     assert.equal(k1.side, 'right');
   });
   await shot(page, 'attached-right-open');
+  // One panel, never two copies: the very same element goes through every move below (so what was typed in COMMS stays).
+  await page.evaluate(() => { window.__panelNode = document.querySelector('[data-side-panel]'); });
 
   // Collapse: a slim tab flush to the edge.
   await page.click(`${ASIDE} [aria-label="Fold the side panel"]`);
@@ -269,6 +271,10 @@ async function partPlaces(browser) {
   now = await frameAndSlot(page);
   check('FLOATING folded: its title line alone', () => assert.ok(now.aside.h < 60 && now.aside.w > 200, JSON.stringify(now.aside)));
   await shot(page, 'floating-collapsed');
+  await soon('one panel, never two copies: the same element through attach, fold, open, the other edge and floating', async () => {
+    const same = await page.evaluate(() => ({ same: window.__panelNode === document.querySelector('[data-side-panel]'), count: document.querySelectorAll('[data-side-panel]').length }));
+    assert.deepEqual(same, { same: true, count: 1 });
+  });
   await page.click(`${ASIDE} [aria-label="Open the side panel"]`);
   await sleep(300);
   // x: HOME collapsed, from every place.
@@ -549,7 +555,8 @@ async function partScreens(browser) {
   const only = opt('--size', null);
   for (const [w, h] of [[2400, 1350], [1920, 1080], [1440, 900], [1280, 800]]) {
     if (only !== null && Number(only) !== w) continue;
-    const page = await open(browser, { w, h });
+    // Signed out at 1280: the first-visit PRIVACY card (a window of its own, shown once per account) lies over the panel's head there.
+    const page = await open(browser, { w, h, signedIn: w > 1300 });
     const under = await page.evaluate(() => {
       const dots = document.querySelector('[data-side-grip] .side-grip-dots').getBoundingClientRect();
       const top = document.elementFromPoint(dots.left + dots.width / 2, dots.top + dots.height / 2);

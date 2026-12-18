@@ -78,7 +78,8 @@ for (const control of glyphs) {
 // archive keys, since `SiteNav` is `hidden sm:flex` and carries neither.
 const sidebarSource = fs.readFileSync(path.join('app', 'components', 'DesktopSidebar.tsx'), 'utf8');
 assert.match(sidebarSource, /hidden w-7[^"]*md:flex/, 'the rail opens from a tablet');
-assert.match(sidebarSource, /hidden w-60[^"]*md:flex lg:w-72/, 'and the panel with it, wider on a desktop');
+// PANEL-1: the open panel's width sits in one ternary beside the tab's (`tab ? 'w-7' : 'w-60 lg:w-72'`), after the `hidden ... md:flex` that keeps it off a phone.
+assert.match(sidebarSource, /hidden [^"`]*md:flex \$\{tab \? 'w-7' : 'w-60 lg:w-72'\}/, 'and the panel with it, wider on a desktop');
 
 // The title bar's picture is the phone's whole navigation, so it has to be a thumb's size there.
 const profileSource = fs.readFileSync(path.join('app', 'components', 'ProfileControl.tsx'), 'utf8');
