@@ -1114,7 +1114,8 @@ function stretched(state: StarState, system: StarSystem, planet: Planet | null, 
 }
 
 /** G1: STARS as this galaxy draws it (outside OMEGA always 1, so plain STARFIELDPLUS never moves a dot). */
-const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS : 1);
+// (The frame's spread: STARS x SUN, as SCALE-STRETCH 17.3 divides a system's drawing by both; SUN is TRUE BODIES' own switch, 1 as shipped.)
+const starsOf = (state: StarState): number => (state.features.omega === true ? RATIOS.STARS * RATIOS.SUN : 1);
 /** G1: whose ruler a visit puts the camera in: the followed system's; the galaxy's for a heart, a spot, no visit, the gear off. */
 function rulerWanted(state: StarState): number {
   const visit = state.visit;
