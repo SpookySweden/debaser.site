@@ -1,0 +1,62 @@
+heavy-step: remote lane: running on SERVER (the GAMING PC: a speed-measuring step has the machine alone; switches in force: laptop.off (set 6 days ago))
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (4 asked before this one)
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (4 asked before this one)
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (4 asked before this one)
+heavy-step: waiting, INTEGRATOR1218 is running: npm run checks:changed (4 asked before this one)
+heavy-step: remote lane: the GAMING PC can take it now; moving this step there (the GAMING PC can take it: 0 of 3 running, 5.5 GB memory available)
+remote lane: sent 025e4c8 (as a bundle) + 4 changed/new file(s), 0 deleted, to the GAMING PC
+worker: started beside 0 other job(s) on the gaming PC (0 of 3 running, 5.1 GB memory available)
+worker (the gaming PC, lane copy API1218-TIDEKEYS) at 025e4c8: GL7 THE TIDE: report, eslint status
+package-lock.json changed since this copy was installed (or it is new): npm ci
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm warn deprecated core-js@2.6.12: core-js@<3.23.3 is no longer maintained and not recommended for usage due to the number of issues. Because of the V8 engine whims, feature detection in old core-js versions could cause a slowdown up to 100x even if nothing is polyfilled. Some versions have web compatibility issues. Please, upgrade your dependencies to the actual version of core-js.
+
+added 547 packages in 26s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   core-js@2.6.12 (postinstall: node -e "try{require('./postinstall')}catch(e){}")
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+worker: running on THE GAMING PC: node -e "eval(Buffer.from('Y29uc3QgcD1KU09OLnBhcnNlKEJ1ZmZlci5mcm9tKCdleUpoY21kMklqcGJJbFJsYlhBdlkyaGxZMnN0WTNsamJHbGpZV3d0ZEdsa1pTNWphbk1pWFN3aWMyVjBJanA3SWs1RldGUmZVRlZDVEVsRFgxTlZVRUZDUVZORlgxVlNUQ0k2SWlJc0lrNUZXRlJmVUZWQ1RFbERYMU5WVUVGQ1FWTkZYMEZPVDA1ZlMwVlpJam9pSWl3aVRrVllWRjlRVlVKTVNVTmZRVlZVU0Y5Q1FVTkxSVTVFSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwWlBVbFZOWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMUJTVDBaSlRFVmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlEwOU5UVk5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZTRWxUVkU5U1dWOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5TlZWTkpRMTlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOU5SVVJKUVY5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlYUVZSRFNGOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5TVQxSkZYMFJCVkVGZlUwOVZVa05GSWpvaWJXOWpheUlzSWs1RldGUmZVRlZDVEVsRFgwNVBWRWxHU1VOQlZFbFBUbE5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZSMEZOUlZOZlJFRlVRVjlUVDFWU1EwVWlPaUp0YjJOcklpd2lUa1ZZVkY5UVZVSk1TVU5mUVU1SlRVRlVSVjlFUVZSQlgxTlBWVkpEUlNJNkltMXZZMnNpTENKT1JWaFVYMUJWUWt4SlExOUJVVlZCVWtsVlRWOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5Q1JVRlVRazlZWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlJc0lrNUZXRlJmVUZWQ1RFbERYMEpQVDB0VFgwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDBOQlVrUkNUMVJmUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZVRkpQUmtsTVJWOURTRUZTUVVOVVJWSmZSRUZVUVY5VFQxVlNRMFVpT2lKdGIyTnJJaXdpVGtWWVZGOVFWVUpNU1VOZlEwOU5TVU5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZSRTlEVTE5RVFWUkJYMU5QVlZKRFJTSTZJbTF2WTJzaUxDSk9SVmhVWDFCVlFreEpRMTlNUlVGSFZVVkNUMVJmUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZURVZVVkVWU1UxOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5U1JVTlBUVTFGVGtSQlZFbFBUbE5mUkVGVVFWOVRUMVZTUTBVaU9pSnRiMk5ySWl3aVRrVllWRjlRVlVKTVNVTmZVMFZGU1U1SFgwUkJWRUZmVTA5VlVrTkZJam9pYlc5amF5SXNJazVGV0ZSZlVGVkNURWxEWDFkRlFsOUVRVlJCWDFOUFZWSkRSU0k2SW0xdlkyc2lMQ0pPUlZoVVgxQlZRa3hKUTE5WFNVNUVUMWRUWDBSQlZFRmZVMDlWVWtORklqb2liVzlqYXlKOWZRPT0nLCdiYXNlNjQnKS50b1N0cmluZygpKTtjb25zdCBlPXsuLi5wcm9jZXNzLmVudn07Zm9yKGNvbnN0IGsgb2YgT2JqZWN0LmtleXMoZSkpaWYoL1NVUEFCQVNFfFBPU1RHUkVTfFBHUEFTU3xEQVRBQkFTRV9VUkx8U0VSVklDRV9ST0xFfFNFQ1JFVHxQQVNTV09SRHxUT0tFTnxBUElfS0VZfF9LRVkkfFBSSVZBVEVfS0VZfEFDQ0VTU19LRVkvaS50ZXN0KGspKWVba109Jyc7T2JqZWN0LmFzc2lnbihlLHAuc2V0KTtjb25zdCByPXJlcXVpcmUoJ2NoaWxkX3Byb2Nlc3MnKS5zcGF3blN5bmMocHJvY2Vzcy5leGVjUGF0aCxwLmFyZ3Yse3N0ZGlvOidpbmhlcml0JyxlbnY6ZX0pO3Byb2Nlc3MuZXhpdChyLnN0YXR1cz09PW51bGw/MTpyLnN0YXR1cyk=','base64').toString())"
+pass 1: f 0.2500, gap 1.500 R, speed 3.058e-2, parabolic 3.482e-2, ratio 0.878
+pass 2: f 0.5313, gap 1.500 R, speed 3.174e-2, parabolic 3.482e-2, ratio 0.912
+event length 1.184e+7 = 18.1 outer-ring turns; closest gap 1.50 R, farthest 6.00 R (three widths = 6 R); period of the swing 3.329e+6
+LONG stage ends: how much of the first gap is closed here (the stage table has 0.55, 1.05, 0.6, 1.04, 1): 0.42 0.40 0.47 0.76 1.00
+SHORT: length 9.470e+6, pass at 0.313, meet 0.700; gap closed at its stage ends (table 0.6, 1.03, 1): 0.36 0.77 1.00
+PLAN: fold at moment 0.5625; M 83 ticks, a = 32 (the last tick the hearts are more than 3 mean radii apart); 56 keys (at most 56): ticks 0 8 16 24 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83
+each ring's step count (A, rings 0 to 23; one step size a ring, a multiple of 2M = 166): 1328 996 996 830 664 664 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498 498
+no ring's step is longer than GL7's was: the longest is 0.9612 of it
+node:internal/assert/utils:77
+    throw err;
+    ^
+
+AssertionError [ERR_ASSERTION]: at most 8 keys (0, a/4, a/2, 3a/4 and the up to 4 ticks a rounds down by) while the hearts are more than 3 mean radii apart
+    at Object.<anonymous> (G:\debaser-worker\lane\API1218-TIDEKEYS\Temp\check-cyclical-tide.cjs:130:10)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Object..js (node:internal/modules/cjs/loader:2060:10)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.21.0
+worker: tidy: the unused copy l2-filters-1b goes
+worker: tidy: the unused copy l2-filters-1 goes
+heavy-step: ran on the GAMING PC in 1s (npm ci 26s, exit 1); your uncommitted work was sent over
+
+heavy-step: the step failed (exit 1); a free model's guess at why, UNCHECKED (a draft to check, not the result):
+FREE-MODEL GUESS (unchecked, groq qwen/qwen3.8-27b, 1.3 s):
+Not sure if this is a build or a specific simulation test failure, but the log shows an explicit `ERR_ASSERTION` rather than a generic build error.
+File: `G:\debaser-worker\lane\API1218-TIDEKEYS\Temp\check-cyclical-tide.cjs` line 130.
+Cause: Assertion failed for "at most 8 keys... while the hearts are more than 3 mean radii apart," but the PLAN log lists 56 keys.
+Look at: The logic generating the 56 keys versus the assertion expecting ≤8 keys; the condition count or key generation logic is mismatched.
+Context: The failure happened after `npm ci` succeeded; this is a runtime assertion in the check script, not a dependency issue.
+(also in C:\Users\lukek\AppData\Local\Temp\heavy-step-why\API1218-TIDEKEYS.log.cause.txt)
+EXIT 1

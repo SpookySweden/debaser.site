@@ -1,0 +1,16 @@
+heavy-step: remote lane: running on SERVER (an OMEGA step is first for the next free worker (CYCLICAL: node Temp/run-mock-drive.cjs Temp/cyclical/d5/drive-d5.cjs))
+heavy-step: waiting, l2-drives-1b is running: node scripts/drive-downloads.cjs --serve (2 asked before this one)
+heavy-step: waiting, TERRAIN2 is running: node Temp/terrain-bake2/mutate-bake2.cjs (1 asked before this one)
+heavy-step: remote lane: the GAMING PC can take it now; moving this step there (the GAMING PC can take it: 2 of 3 running, 5.2 GB memory available)
+remote lane: sent d1d34d8 (as a bundle) + 0 changed/new file(s), 0 deleted, to the GAMING PC
+BUSY: the gaming PC can't take it now (3 of 3 jobs already running).
+heavy-step: remote lane: the GAMING PC could not take it after all; back in SERVER's queue, same place
+heavy-step: waiting, TERRAIN2 is running: node Temp/terrain-bake2/mutate-bake2.cjs (1 asked before this one)
+heavy-step: remote lane: the GAMING PC can take it now; moving this step there (the GAMING PC can take it: 2 of 3 running, 5.8 GB memory available)
+remote lane: sent d1d34d8 (as a bundle) + 0 changed/new file(s), 0 deleted, to the GAMING PC
+BUSY: the gaming PC can't take it now (3 of 3 jobs already running).
+heavy-step: remote lane: the GAMING PC could not take it after all; back in SERVER's queue, same place
+heavy-step: API1218-TIDEKEYS runs in SERVER's SECOND LANE beside the turn: node Temp/cyclical/mutate-tide.cjs --only clock-read
+real tide.ts: green
+PLANT clock-read: red - Date.now was read
+all 1 plants red
