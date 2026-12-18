@@ -2,7 +2,7 @@ import { AUTH_BACKEND } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { playlistFile, plainList, zipAsk } from '../playlists/export';
 import { safeFileName } from '../web/download-plan';
-import { lineFor, settleLine, type DownloadAgain, type DownloadLine, type PlaylistAgain, type PressResult } from './download-log';
+import { exportJobId, isExportJob, lineFor, settleLine, type DownloadAgain, type DownloadLine, type PlaylistAgain, type PressResult } from './download-log';
 import { logDownload, updateLine } from './download-log-store';
 
 /**
@@ -45,6 +45,18 @@ async function signIn(userId: string): Promise<Record<string, string>> {
 function handOver(ticket: string, name: string): void {
   const link = document.createElement('a');
   link.href = `/api/web/download?ticket=${encodeURIComponent(ticket)}`;
+  link.download = name;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+/** DOWNLOAD MY THINGS's file: its own address, with the claim cookie the ticket came with. */
+function handOverExport(ticket: string, name: string): void {
+  const link = document.createElement('a');
+  link.href = `/api/account/export?ticket=${encodeURIComponent(ticket)}`;
   link.download = name;
   link.rel = 'noopener';
   link.style.display = 'none';
@@ -127,12 +139,16 @@ async function ask(again: DownloadAgain, userId: string, deliver: (ticket: strin
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Asks how far a job is until it ends: the browser handed the file, or the words why not. */
-async function follow(job: string, userId: string, onStep: JobProgress, deliver: (ticket: string, name: string) => void = handOver): Promise<PressOutcome> {
+async function follow(job: string, userId: string, onStep: JobProgress, deliverTo?: (ticket: string, name: string) => void): Promise<PressOutcome> {
+  // An export job (`export:<id>`) is the export desk's, asked at its own route without the mark.
+  const mine = isExportJob(job);
+  const asked = mine ? `/api/account/export?job=${encodeURIComponent(exportJobId(job))}` : `/api/web/download/jobs?job=${encodeURIComponent(job)}`;
+  const deliver = deliverTo ?? (mine ? handOverExport : handOver);
   const until = Date.now() + WATCH_AT_MOST_MS;
   let misses = 0;
   while (Date.now() < until) {
     try {
-      const response = await fetch(`/api/web/download/jobs?job=${encodeURIComponent(job)}`, { headers: await signIn(userId), cache: 'no-store' });
+      const response = await fetch(asked, { headers: await signIn(userId), cache: 'no-store' });
       const answer = (await response.json().catch(() => null)) as { state?: unknown; words?: unknown; percent?: unknown; ticket?: unknown; name?: unknown; error?: unknown } | null;
       // A server hiccup (5xx, e.g. while the site restarts) is a miss, asked again; a plain no (signed out, lost) ends it.
       if (response.status >= 500) throw new Error(`server ${response.status}`);
@@ -175,7 +191,7 @@ function stopWhenLeaving(job: string, userId: string): () => void {
   // comes back, the server stops the zip nobody asks about after 90 seconds.
   const leave = (event: PageTransitionEvent) => {
     if (headers === null || event.persisted) return;
-    void fetch(`/api/playlists/zip?job=${encodeURIComponent(job)}`, { method: 'DELETE', headers, keepalive: true }).catch(() => undefined);
+    void fetch(isExportJob(job) ? `/api/account/export?job=${encodeURIComponent(exportJobId(job))}` : `/api/playlists/zip?job=${encodeURIComponent(job)}`, { method: 'DELETE', headers, keepalive: true }).catch(() => undefined);
   };
   window.addEventListener('pagehide', leave);
   return () => window.removeEventListener('pagehide', leave);

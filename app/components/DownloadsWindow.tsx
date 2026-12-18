@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { openHref, whenWords, type DownloadLine } from '../lib/downloads/download-log';
+import { fetchAgain, openHref, whenWords, type DownloadLine } from '../lib/downloads/download-log';
 import { clearDownloads, downloadLogServerState, downloadLogState, forgetDownload, loadDownloadLog, subscribeToDownloadLog } from '../lib/downloads/download-log-store';
 import { pressDownload, watchJob } from '../lib/downloads/download-press';
 import {
@@ -15,6 +15,7 @@ import {
   subscribeToDownloadsWindow,
   toggleDownloads,
 } from '../lib/downloads/downloads-window';
+import { pressMyThings } from '../lib/export/export-press';
 import { keptAccountOf } from '../lib/kept/kept';
 import { useBesidePanel } from '../lib/ui/beside-panel';
 import { PLATE } from '../lib/ui/controls';
@@ -156,7 +157,7 @@ export function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: 
   const again = async () => {
     setAsking(true);
     try {
-      await pressDownload(line.again, userId, line.id);
+      await fetchAgain(line, userId, { pressDownload, pressMyThings });
     } finally {
       setAsking(false);
     }
@@ -168,7 +169,7 @@ export function DownloadLineRow({ line, userId }: { line: DownloadLine; userId: 
         {openHref(line) === null ? (
           <span className="block truncate text-label font-bold text-ink">{line.title}</span>
         ) : (
-          <Link href={openHref(line) ?? ''} className="block truncate text-label font-bold text-ink hover:underline focus-visible:underline" data-downloads-open {...explain('Finds this on MEDIA, searched by its title.', 'To play it or see it where it lives.')}>
+          <Link href={openHref(line) ?? ''} className="block truncate text-label font-bold text-ink hover:underline focus-visible:underline" data-downloads-open {...(line.again.thing === 'export' ? explain('Opens your ACCOUNT page, where DOWNLOAD MY THINGS is.', 'To make the file again.') : explain('Finds this on MEDIA, searched by its title.', 'To play it or see it where it lives.'))}>
             {line.title}
           </Link>
         )}
