@@ -45,6 +45,15 @@ const out = process.argv.slice(2).find((a) => !a.startsWith('--')) || 'I:/DEBASE
 
 // ---- which galaxies ----
 const spiralWhere = (from, want) => { for (let s = from; s < from + 2000; s += 1) { if (want(LY.armsOf('spiral', s))) return s; } return from; };
+/** A dwarf whose uncharted part is all of it (M1's third dwarf case), the first one found in the same seed run as dwarf B's. */
+function dwarfAll() {
+  for (let i = 1; i < 400; i += 1) {
+    const seed = 90000 + 1299709 * i;
+    const sk = SK.skeletonOf('dwarf', seed, LY.RADIUS.dwarf, 0);
+    if (sk.uncharted && sk.uncharted.shape === 'all') return seed;
+  }
+  return 90000 + 1299709;
+}
 const GALAXIES = [
   { name: 'HOME', kind: 'spiral', seed: 1998, spec: { kind: 'spiral', heart: { r: 10, suns: 4000000 }, home: true, tilt: 0 }, home: true },
   { name: 'barred spiral', kind: 'spiral', seed: spiralWhere(1, (a) => a.bar > 0) },
@@ -54,8 +63,20 @@ const GALAXIES = [
   { name: 'giant A', kind: 'giant', seed: 50000 },
   { name: 'giant B', kind: 'giant', seed: 50000 + 104729 },
   { name: 'dwarf A', kind: 'dwarf', seed: 90000 },
-  { name: 'dwarf B', kind: 'dwarf', seed: 90000 + 1299709 },
+  { name: 'dwarf C (wholly uncharted)', kind: 'dwarf', seed: dwarfAll() },
 ];
+// M0 (the first sheet, before M4b): per galaxy [trunk, lane, trace, anchor, hub, place, outlier, remote], read off the M0 run of this script.
+const BEFORE = {
+  HOME: [12, 386, 6, 6, 88, 167, 7, 22],
+  'barred spiral': [9, 287, 3, 4, 69, 114, 3, 11],
+  'three-armed spiral': [14, 296, 5, 5, 82, 97, 6, 13],
+  'two-armed spiral': [8, 285, 3, 7, 66, 110, 3, 9],
+  'two-armed spiral B': [7, 289, 0, 6, 67, 116, 0, 7],
+  'giant A': [0, 371, 57, 5, 101, 52, 135, 1],
+  'giant B': [0, 441, 42, 4, 123, 69, 116, 8],
+  'dwarf A': [0, 100, 3, 1, 16, 46, 8, 0],
+  'dwarf B': [0, 118, 0, 0, 25, 56, 0, 0],
+};
 const TRACES = [900, 1000, 1100, 1200, 1400];
 
 // ---- build every galaxy, and the sweep ----
@@ -65,7 +86,7 @@ const adapter = (g, built, skeleton) => {
   const systems = built.systems.slice(0, count);
   const seats = SE.seatPlaces(skeleton, count);
   const charted = Uint8Array.from(systems, (s) => (skeleton.roughAt(s.x, s.y, s.z) < 0.5 ? 1 : 0));
-  return [{ kind: g.kind, systems, holes: built.holes, seats, charted }, { seats: skeleton.seats, trunks: skeleton.trunks.flatMap((t) => t.runs), roughAt: skeleton.roughAt }, charted];
+  return [{ kind: g.kind, systems, holes: built.holes, seats, charted }, { seats: skeleton.seats, trunks: skeleton.edges.map(([a, b]) => [a, b]), roughAt: skeleton.roughAt }, charted];
 };
 const rows = GALAXIES.map((g) => {
   const spec = g.spec || { kind: g.kind, heart: null };
@@ -84,8 +105,34 @@ const rows = GALAXIES.map((g) => {
   });
   const own = built.structure.chart;
   const same = sweep[0].remote === tierCount(own, CH.TIER.remote) && own.count === CH.chartOf(lay, sk).count;
-  return { g, built, skeleton, lay, charted, chart: own, sweep, same, buildMs, heartR };
+  return { g, built, skeleton, lay, sk, charted, chart: own, sweep, same, buildMs, heartR };
 });
+
+// R3's giant reach sweep: the lane reach of a giant at 520 (today), 620, 720, 820. Target (mean of the giants): OUTLIER at most 15% of
+// charted suns, at most 40 traces, and at most 3.6 lines a charted sun. The smallest reach that meets it is the pick (null: none does).
+const REACHES = [520, 620, 720, 820];
+const withReach = (r, reach) => {
+  const keep = CH.LANES.reach;
+  CH.LANES.reach = reach;
+  const c = CH.chartOf(r.lay, r.sk);
+  CH.LANES.reach = keep;
+  return c;
+};
+const giantRows = rows.filter((r) => r.g.kind === 'giant');
+const reachSweep = REACHES.map((reach) => {
+  const per = giantRows.map((r) => {
+    const c = withReach(r, reach);
+    const chartedN = r.charted.reduce((a, b) => a + b, 0);
+    const trunk = Array.from(c.kind).filter((k) => k === CH.LINE.trunk).length;
+    const traces = Array.from(c.kind).filter((k) => k === CH.LINE.trace).length;
+    return { chart: c, outlier: tierCount(c, CH.TIER.outlier), remote: tierCount(c, CH.TIER.remote), hub: tierCount(c, CH.TIER.hub), trunk, traces, perSun: (2 * c.count) / Math.max(1, chartedN), share: tierCount(c, CH.TIER.outlier) / Math.max(1, chartedN) };
+  });
+  const mean = (f) => per.reduce((a, p) => a + f(p), 0) / per.length;
+  const m = { share: mean((p) => p.share), traces: mean((p) => p.traces), perSun: mean((p) => p.perSun), outlier: mean((p) => p.outlier) };
+  return { reach, per, m, meets: m.share <= 0.15 && m.traces <= 40 && m.perSun <= 3.6 };
+});
+const reachPick = (reachSweep.find((s) => s.meets) || {}).reach ?? null;
+const pickSweep = reachSweep.find((s) => s.reach === (reachPick ?? 520));
 
 // ---- drawing ----
 const SORT_INK = { anchor: '#ffe27a', full: '#f4ecd0', giants: '#ff9a3c', barren: '#9a9088', dim: '#d2553d' };
@@ -95,9 +142,11 @@ const f1 = (n) => (Math.round(n * 10) / 10).toString();
 const MAP = 520, OVAL64 = 3, OVAL28 = 6;
 const COLW = { text: 370, map: MAP + 24, o64: 2 * 64 * OVAL64 + 24, o28: 2 * 28 * OVAL28 + 24 };
 const CARD_H = MAP + 40;
-const TOP = 70 + 36 + (rows.length + 2) * 20 + 30;
+const HEAD2 = (rows.length + 4) * 20 + (REACHES.length + 4) * 20 + 30; // the before/after table and the giants' reach table
+const TOP = 70 + 36 + (rows.length + 2) * 20 + 30 + HEAD2;
+const EXTRA_ROWS = 3; // one spiral at trace 900 and 1400; each giant at 520 and at the sweep's pick
 const W = COLW.text + COLW.map + COLW.o64 + COLW.o28 + 20;
-const H = TOP + rows.length * CARD_H + 20;
+const H = TOP + (rows.length + EXTRA_ROWS) * CARD_H + 20;
 const parts = [];
 const add = (s) => parts.push(s);
 add(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`);
@@ -106,7 +155,7 @@ add(`<rect width="${W}" height="${H}" fill="#0e0c16"/>`);
 const T = (x, y, s, fill = '#d8d4e8', size = 13, extra = '') => add(`<text x="${x}" y="${y}" font-family="Consolas, monospace" font-size="${size}" fill="${fill}" ${extra}>${esc(s)}</text>`);
 
 // header and the sweep table
-T(14, 26, 'GALAXY MEANING M0: THE SHEET (the chart of nine galaxies from above, CHART.on still off)', '#ffe27a', 18);
+T(14, 26, 'GALAXY MEANING M0b: THE SHEET AGAIN (the chart after M4b: every skeleton link a trunk, tiers judged after the traces, a HUB a seat only; CHART.on still off)', '#ffe27a', 18);
 T(14, 46, 'sort: anchor gold, full cream, giants orange, barren grey, dim red (HOME unsorted: pale blue). trunk white, lane cyan, trace magenta dashed, anchor ringed (hidden: dashed), uncharted hatched, REMOTE red ring, OUTLIER orange ring.', '#9a96b0', 12);
 T(14, 64, 'ovals: the same skeleton in the universe map\u2019s oval, long half 64 and 28 cells, one cell a square; the galaxy\u2019s own flatness and tilt.', '#9a96b0', 12);
 let ty = 70 + 36;
@@ -123,16 +172,43 @@ rows.forEach((r) => {
   T(14, ty, 'mean of the 4 spirals'.padEnd(22) + TRACES.map((_, i) => `${f1(sp.reduce((a, r) => a + r.sweep[i].remote, 0) / sp.length)}/${f1(sp.reduce((a, r) => a + r.sweep[i].outlier, 0) / sp.length)}`.padStart(9)).join('') + '    (M4 table asked REMOTE 3 to 9)', '#ffe27a', 13, 'xml:space="preserve"');
 }
 
+// R5 1: the tier counts by the new rules, the M0 ones beside them.
+{
+  ty += 40;
+  T(14, ty, 'M0 -> M0b (trace 900, reach 520). Each cell: before > after. Rule changes: trunks from every skeleton link; a trace-joined group is PLACEs; a HUB is a seat only.', '#e8c05a', 13);
+  const cols = ['trunk', 'trace', 'anchor', 'hub', 'place', 'outlier', 'remote'];
+  ty += 20;
+  T(14, ty, 'galaxy'.padEnd(27) + cols.map((c) => c.padStart(10)).join(''), '#9a96b0', 13, 'xml:space="preserve"');
+  rows.forEach((r) => {
+    ty += 20;
+    const b = BEFORE[r.g.name];
+    const kinds = [0, 1, 2].map((q) => Array.from(r.chart.kind).filter((k) => k === q).length);
+    const now = [kinds[0], kinds[2], r.chart.anchors.length, tierCount(r.chart, 1), tierCount(r.chart, 2), tierCount(r.chart, 3), tierCount(r.chart, 4)];
+    const was = b ? [b[0], b[2], b[3], b[4], b[5], b[6], b[7]] : null;
+    T(14, ty, r.g.name.padEnd(27) + now.map((v, i) => (was ? `${was[i]}>${v}` : `${v}`).padStart(10)).join(''), r.g.kind === 'giant' ? '#ffb070' : '#d8d4e8', 13, 'xml:space="preserve"');
+  });
+  ty += 20;
+  T(14, ty, 'expected after (R3): spiral trunks 20 to 30, spiral HUBs 15 to 25, giant OUTLIERs 30 to 50. Dwarf C replaces dwarf B (all of it uncharted, so no lines).', '#6a6680', 12);
+}
+// R5 3: the giants' reach sweep.
+{
+  ty += 40;
+  T(14, ty, `GIANTS' LANE REACH (R3): mean of the two giants on the sheet; target OUTLIER at most 15% of charted suns, at most 40 traces, at most 3.6 lines a sun. Pick: ${reachPick === null ? 'NONE of 520/620/720/820 meets it' : reachPick}`, '#e8c05a', 13);
+  ty += 20;
+  T(14, ty, 'reach'.padEnd(8) + ['trunks', 'OUTLIER A/B', 'OUTLIER %', 'traces', 'lines/sun', 'REMOTE A/B', 'meets'].map((c) => c.padStart(14)).join(''), '#9a96b0', 13, 'xml:space="preserve"');
+  reachSweep.forEach((s) => {
+    ty += 20;
+    T(14, ty, String(s.reach).padEnd(8) + [s.per.map((p) => p.trunk).join('/'), s.per.map((p) => p.outlier).join('/'), f1(s.m.share * 100) + '%', f1(s.m.traces), f1(s.m.perSun), s.per.map((p) => p.remote).join('/'), s.meets ? 'YES' : 'no'].map((c) => String(c).padStart(14)).join(''), s.meets ? '#9be39b' : '#d8d4e8', 13, 'xml:space="preserve"');
+  });
+}
+
 // each galaxy
-rows.forEach((r, row) => {
-  const { g, built, skeleton, lay, charted, chart } = r;
-  const y0 = TOP + row * CARD_H;
-  const n = lay.systems.length;
+const drawMap = (r, chart, mx, my, label) => {
+  const { g, skeleton, lay, charted } = r;
   // extent: the map shows the whole of the galaxy's own suns
   let ext = skeleton.radius;
   for (const s of lay.systems) ext = Math.max(ext, Math.abs(s.x), Math.abs(s.z));
   const span = ext * 1.06;
-  const mx = COLW.text + 12, my = y0 + 8;
   const sx = (x) => mx + ((x / span) * 0.5 + 0.5) * MAP;
   const sy = (z) => my + ((z / span) * 0.5 + 0.5) * MAP;
   add(`<rect x="${mx}" y="${my}" width="${MAP}" height="${MAP}" fill="#12101c" stroke="#2c2840"/>`);
@@ -178,6 +254,14 @@ rows.forEach((r, row) => {
   });
   // scale bar
   T(mx + 6, my + MAP - 8, `frame ${Math.round(span)} each side; ${f1(skeleton.radius)} = disc radius`, '#6a6680', 11);
+  if (label) T(mx + 6, my + 16, label, '#ffe27a', 14);
+};
+
+rows.forEach((r, row) => {
+  const { g, built, skeleton, lay, charted, chart } = r;
+  const y0 = TOP + row * CARD_H;
+  const n = lay.systems.length;
+  drawMap(r, chart, COLW.text + 12, y0 + 8);
 
   // the text block
   const lines = [];
@@ -188,11 +272,13 @@ rows.forEach((r, row) => {
   lines.push([r.g.name, '#ffe27a', 17]);
   lines.push([`${g.kind}, seed ${g.seed}${g.home ? ' (THE universe)' : ''}`, '#d8d4e8', 13]);
   lines.push([`${skeleton.arms.arms} arm${skeleton.arms.arms === 1 ? '' : 's'}${skeleton.arms.bar > 0 ? ' + bar' : ''}, heart r ${f1(r.heartR)}`, '#9a96b0', 12]);
-  lines.push([`suns ${n}; charted ${n - unch}; uncharted ${unch} (${f1((unch / n) * 100)}%)${wholly ? ' WHOLLY' : ''}`, '#d8d4e8', 13]);
+  lines.push([`suns ${n}; charted ${n - unch}; uncharted ${unch} suns (${f1((unch / n) * 100)}%)${wholly ? ' WHOLLY' : ''}`, '#d8d4e8', 13]);
+  lines.push([`skeleton's own share of the disc: ${skeleton.uncharted ? f1(skeleton.uncharted.share * 100) + '%' : '0% (wholly charted)'}`, '#d8d4e8', 13]);
   lines.push([`skeleton says: ${skeleton.words}`, '#9a96b0', 12]);
   lines.push([`lines ${chart.count}: trunk ${kinds[0]}, lane ${kinds[1]}, trace ${kinds[2]}`, '#d8d4e8', 13]);
   lines.push([`lines a sun: ${f1((2 * chart.count) / Math.max(1, n - unch))} (charted suns)`, '#d8d4e8', 13]);
-  tiers.forEach((t, q) => lines.push([t, q === 4 ? '#ff6b6b' : q === 3 ? '#ffb070' : '#d8d4e8', 13]));
+  const was = BEFORE[g.name];
+  tiers.forEach((t, q) => lines.push([was && q >= 1 && q <= 4 ? `${t}  (was ${was[3 + q]})` : t, q === 4 ? '#ff6b6b' : q === 3 ? '#ffb070' : '#d8d4e8', 13]));
   lines.push([`anchors lit ${chart.anchors.length}, hidden ${chart.hidden.length}`, '#ffe27a', 13]);
   lines.push([`REMOTE by trace: ` + r.sweep.map((s) => `${s.trace}:${s.remote}`).join(' '), '#ff6b6b', 12]);
   lines.push([`chart built in the galaxy ${r.same ? 'matches the rebuild' : 'DOES NOT MATCH the rebuild'}; galaxy ${f1(r.buildMs)} ms`, r.same ? '#6a6680' : '#ff3b3b', 11]);
@@ -225,7 +311,17 @@ rows.forEach((r, row) => {
       const steps = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) * 2));
       for (let q = 0; q <= steps; q += 1) cellsOn.add(`${Math.floor(u0 + ((u1 - u0) * q) / steps)},${Math.floor(v0 + ((v1 - v0) * q) / steps)}`);
     }
-    for (const key of cellsOn) { const [u, v] = key.split(',').map(Number); add(`<rect x="${cx + u * cp}" y="${cy + v * cp}" width="${cp}" height="${cp}" fill="#ffffff" fill-opacity="0.85"/>`); }
+    // R7: on an oval under 40 cells long, the bite and the anchors as single bright cells only; never a trunk, never a ring.
+    const small = cells < 40;
+    if (!small) for (const key of cellsOn) { const [u, v] = key.split(',').map(Number); add(`<rect x="${cx + u * cp}" y="${cy + v * cp}" width="${cp}" height="${cp}" fill="#ffffff" fill-opacity="0.85"/>`); }
+    if (small) {
+      skeleton.anchors.forEach((si) => {
+        const s = skeleton.seats[si], [u, v] = toOval(s.x, s.z);
+        if (!s.hidden) add(`<rect x="${cx + Math.floor(u) * cp}" y="${cy + Math.floor(v) * cp}" width="${cp}" height="${cp}" fill="#fff6c0"/>`);
+      });
+      T(cx - half + 4, cy + half - 6, `${cells} cells: bite + anchors only`, '#6a6680', 11);
+      return;
+    }
     skeleton.seats.forEach((s, si) => {
       const [u, v] = toOval(s.x, s.z);
       const lit = !s.hidden && skeleton.roughAt(s.x, s.y, s.z) < 0.5;
@@ -238,6 +334,29 @@ rows.forEach((r, row) => {
     T(cx - half + 4, cy + half - 6, `${cells} cells`, '#6a6680', 11);
   });
 });
+// R5 2 and 3: one spiral twice (trace 900 and 1400, for L1), and each giant at reach 520 and at the sweep's pick (for L2).
+{
+  const mx1 = COLW.text + 12, mx2 = COLW.text + COLW.map + 12;
+  const spiral = rows.find((r) => r.g.name === 'three-armed spiral');
+  const keepTrace = CH.LANES.trace;
+  CH.LANES.trace = 1400;
+  const long = CH.chartOf(spiral.lay, spiral.sk);
+  CH.LANES.trace = keepTrace;
+  const row = (i, title, note, left, right, labels) => {
+    const y = TOP + (rows.length + i) * CARD_H;
+    T(14, y + 24, title, '#ffe27a', 17);
+    note.forEach((s, q) => T(14, y + 48 + q * 20, s, '#9a96b0', 12));
+    drawMap(left.r, left.chart, mx1, y + 8, labels[0]);
+    drawMap(right.r, right.chart, mx2, y + 8, labels[1]);
+  };
+  const lineCounts = (c) => `lines ${c.count}, traces ${Array.from(c.kind).filter((k) => k === CH.LINE.trace).length}, REMOTE ${tierCount(c, CH.TIER.remote)}, OUTLIER ${tierCount(c, CH.TIER.outlier)}`;
+  row(0, 'L1: the lonely suns', ['three-armed spiral, side by side.', `trace 900: ${lineCounts(spiral.chart)}`, `trace 1400: ${lineCounts(long)}`, '(a) no line: a dark crossing at twice the time', '(b) one long faint lead each: fewer lineless,', 'long dashed lines at the edge'], { r: spiral, chart: spiral.chart }, { r: spiral, chart: long }, ['trace 900', 'trace 1400']);
+  giantRows.forEach((r, i) => {
+    const shown = reachPick ?? 820;
+    const swept = reachSweep.find((s) => s.reach === shown).per[i].chart;
+    row(1 + i, `L2: ${r.g.name}`, [`reach 520 against reach ${shown}${reachPick === null ? ' (none met the target: the widest shown)' : ''}`, `520: ${lineCounts(r.chart)}`, `${shown}: ${lineCounts(swept)}`, '(a) balls joined by a few long trunks, the cloud on short lanes', '(b) longer lanes: one web, lines crossing from above'], { r, chart: r.chart }, { r, chart: swept }, ['reach 520', `reach ${shown}`]);
+  });
+}
 add('</svg>');
 
 fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -245,6 +364,8 @@ const svg = parts.join('\n');
 fs.writeFileSync(out.replace(/\.png$/i, '.svg'), svg);
 sharp(Buffer.from(svg), { limitInputPixels: false }).png().toFile(out).then((info) => {
   console.log(`wrote ${out} (${info.width}x${info.height}) and the .svg beside it`);
+  console.log(`giant reach sweep (pick ${reachPick}):`);
+  reachSweep.forEach((s) => console.log(`  reach ${s.reach}: trunks ${s.per.map((p) => p.trunk).join('/')} OUTLIER ${s.per.map((p) => p.outlier).join('/')} (${f1(s.m.share * 100)}%) traces ${f1(s.m.traces)} lines/sun ${f1(s.m.perSun)} REMOTE ${s.per.map((p) => p.remote).join('/')} meets ${s.meets}`));
   console.log('galaxy'.padEnd(22) + TRACES.map((t) => `trace ${t}`.padStart(12)).join(''));
   rows.forEach((r) => console.log(r.g.name.padEnd(22) + r.sweep.map((s) => `${s.remote} REM/${s.outlier} OUT`.padStart(12)).join('') + `   uncharted ${r.lay.systems.length - r.charted.reduce((a, b) => a + b, 0)} of ${r.lay.systems.length}; chart ${r.same ? 'matches' : 'MISMATCH'}`));
 });

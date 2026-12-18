@@ -28,7 +28,7 @@ export const CHART = { on: false };
  * along a line; `ease`: the units over which M1's `roughAt` climbs from 0 to 1, so between two readings it can rise by no more
  * than the gap over `ease`, and a line kept is under `rough` everywhere along it, not only where it was read.
  */
-export const LANES = { near: 6, reach: 520, most: 5, rough: 0.5, clear: 120, step: 20, ease: 120, trace: 900, hubLanes: 4 };
+export const LANES = { near: 6, reach: 520, most: 5, rough: 0.5, clear: 120, step: 20, ease: 120, trace: 900 };
 
 /** What a line is. */
 export const LINE = { trunk: 0, lane: 1, trace: 2 } as const;
@@ -342,16 +342,27 @@ export function chartOf(layout: ChartLayout, skeleton: ChartSkeleton): Chart {
     chart.link[chart.first[l.b] + at[l.b]++] = i;
   });
 
-  // Tiers.
+  // Tiers, judged after the traces (M4b): who reaches an anchor once more, over every line, traces too. A group a trace joins to the
+  // web is a place; a sun whose only line is a trace, or a group no line joins to an anchor, is an outlier. A hub is a seat only.
+  for (const t of traces) {
+    joined[t.a].push(t.b);
+    joined[t.b].push(t.a);
+  }
+  reached.fill(0);
+  spread(targets);
+  const placed = (k: number): boolean => {
+    for (let j = chart.first[k]; j < chart.first[k + 1]; j += 1) if (chart.kind[chart.link[j]] !== LINE.trace) return true;
+    return false;
+  };
   for (let k = 0; k < n; k += 1) {
     const lined = chart.first[k + 1] > chart.first[k];
     chart.tier[k] = !ok(k)
       ? TIER.uncharted
       : isSeat[k] === 2
         ? TIER.anchor
-        : isSeat[k] > 0 || joined[k].length >= LANES.hubLanes
+        : isSeat[k] > 0
           ? TIER.hub
-          : reached[k] === 1 && laned(k)
+          : reached[k] === 1 && placed(k)
             ? TIER.place
             : lined
               ? TIER.outlier
