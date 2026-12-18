@@ -504,8 +504,9 @@ function VisitRow({ visit, open, onToggle, onSaid }: { visit: Visit; open: boole
   const time = visit.dayOnly ? 'DAY' : clockOf(visit.visitedAt);
   const playNow = () => {
     if (link === null) return;
-    if (music) playSong(player, link, null);
-    else videoInRoom({ link }, link.title, null, onRoom);
+    const title = link.title;
+    if (isSongLink(link)) playSong(player, link, null);
+    else videoInRoom({ link }, title, null, onRoom);
   };
   const queue = () => {
     const session = ownRoomState().session;
