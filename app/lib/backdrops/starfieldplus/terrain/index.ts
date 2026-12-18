@@ -17,6 +17,7 @@ export { DRAA_F, DRAA_TALL, DUNE, DUNE_CLEAR, DUNE_F, DUNE_STOSS, DUNE_TALL, dun
 export { CARVE_MAX, LAKE_DEPTH, RIVER_N, RIVER_SHOW, RIVER_WIDTH, bakeRiversSome, makeRiverOut, makeRivers, riverAt, type RiverNet, type RiverOut } from './rivers';
 export { makeSubOut, subriverAt, type SubOut } from './subrivers';
 export { DISSOLVE, FA, MOST_LEVEL, TILE, bakeSome, bakeTile, faceOf, facePoint, finest, footprintAt, makeWorldTiles, readTile, type Tile, type WorldTiles } from './tiles';
+export { BAKE_HELPERS, endBakeThreads, registerBakeThreads } from './bake-thread';
 export { MORPH, heightAt, levelOf } from './heights';
 export { AIR_BINS, AIR_LOW, KIND_AIR, airBin, makeAir, type Air } from './atmosphere';
 export { BAYER4, groundBayer, screenBayer } from './dither';

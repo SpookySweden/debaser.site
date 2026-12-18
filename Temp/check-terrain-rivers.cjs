@@ -50,7 +50,10 @@ const WIDER = 1.5;
 /** The share of a thin channel's edge crossings on a grid line, at most. */
 const BLOCKY_SHARE = 0.15;
 /** The most bytes a riverAt call may allocate beyond its engine-boxed doubles (an object or array of its own is over it). */
-const ALLOC_BYTES = 120;
+// ABSOLUTE bytes a call (2026-12-18): riverAt makes 146 a call, before and after BAKE B1 (noise.ts's snoise became a thin wrapper over a
+// scratch version; that made the control's one noise call cheaper, 80 to 16 bytes, so the old bound on the DIFFERENCE, 120, read 66 then and
+// 130 now with riverAt itself unchanged). An object or array of its own adds 32 bytes or more.
+const ALLOC_BYTES = 190;
 /** The biggest change in `river` at a point between footprints 1% apart. */
 const POP_STEP = 0.06;
 /** LINES: the points of 12,000 on a thin line close in, at least. */
@@ -567,7 +570,7 @@ const nets = [tA, bake(temperate[1]), bake(ocean), bake(ice), bake(desert)];
   const mine = grown(call);
   // The calls to its helpers box a few doubles (about 66 bytes a call, measured: the engine's); an object or array of its own
   // would add more than ALLOC_BYTES. And no 'new', slice, map or spread in the lookup's own text.
-  assert.ok((mine - base) / 400000 < ALLOC_BYTES, `riverAt allocates ${((mine - base) / 400000).toFixed(0)} bytes a call more than the one noise call alone (bound ${ALLOC_BYTES})`);
+  assert.ok(mine / 400000 < ALLOC_BYTES, `riverAt allocates ${(mine / 400000).toFixed(0)} bytes a call (bound ${ALLOC_BYTES}; the one noise call alone: ${(base / 400000).toFixed(0)})`);
   const text = fs.readFileSync(SRC, 'utf8');
   const from = text.indexOf('export function riverAt');
   const body = text.slice(from, text.indexOf('\n}\n', from));

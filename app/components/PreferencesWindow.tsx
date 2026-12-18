@@ -38,7 +38,8 @@ const PREFERENCES_ID = 'preferences';
 import { backdropDef } from '../lib/backdrops/registry';
 import { openBackdropWindow } from '../lib/backdrops/store';
 import { applyThemeToBackdrops, setApplyThemeToBackdrops, subscribeToApplyTheme } from '../lib/backdrops/theme-pref';
-import { BACKDROPS, backdropState, setBackdrop, subscribeToBackdrop } from '../lib/ui/backdrop-slot';
+import { BACKDROPS, setBackdrop } from '../lib/ui/backdrop-slot';
+import { backdropRowMarks, backdropRowsSnapshot, subscribe as subscribeToBackdropRows } from '../lib/ui/backdrop-rows';
 import {
   CONSTITUTIONS,
   constitutionFallback,
@@ -416,9 +417,13 @@ export function ConstitutionChoice() {
   );
 }
 
-/** AQUARIUM or TILE: one row each, the theme row's key, the chosen one filled. Kept in this browser only, like the cursor. */
-function BackdropChoice() {
-  const { id } = useSyncExternalStore(subscribeToBackdrop, backdropState, backdropState);
+/**
+ * AQUARIUM or TILE: one row each, the theme row's key, the reader's OWN one filled. While a profile's look is worn, the row
+ * drawn is tagged THEIR LOOK (its space is kept, so no row moves) and still ends the wearing when pressed. Kept in this browser only, like the cursor.
+ */
+export function BackdropChoice() {
+  const rows = useSyncExternalStore(subscribeToBackdropRows, backdropRowsSnapshot, backdropRowsSnapshot);
+  const id = rows.saved;
   return (
     <section className="mt-2">
       <div className={TITLE_BAR_INACTIVE}>
@@ -431,18 +436,22 @@ function BackdropChoice() {
             <button
               type="button"
               onClick={() => setBackdrop(backdrop.id)}
-              aria-pressed={backdrop.id === id}
+              aria-pressed={backdropRowMarks(rows, backdrop.id).pressed}
               title={backdrop.note}
               data-backdrop-option={backdrop.id}
               {...explain(
                 `Puts ${backdrop.label} behind the site window: ${backdrop.note.toLowerCase()}.`,
-                'Changes only what shows around and behind the window, not the window itself. The filled row is the one on. Saved to your account.',
+                'Changes only what shows around and behind the window, not the window itself. The filled row is your own; a row tagged THEIR LOOK is the profile\'s you are looking at, and pressing any row makes it yours. Saved to your account.',
               )}
               className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 py-1 text-left text-label max-sm:min-h-tap max-sm:px-3 max-sm:text-sm ${
-                backdrop.id === id ? 'key key-fill [--key-fill:var(--color-ink)] text-paper' : 'key'
+                backdropRowMarks(rows, backdrop.id).pressed ? 'key key-fill [--key-fill:var(--color-ink)] text-paper' : 'key'
               }`}
             >
               <span className="min-w-0 flex-1 truncate">[ {backdrop.label} ]</span>
+              {/* The tag's box is in every row in both states; only its visibility changes, so no row moves. */}
+              <span data-backdrop-worn-tag={backdrop.id} className={`shrink-0 text-label ${backdropRowMarks(rows, backdrop.id).tagged ? '' : 'invisible'}`}>
+                THEIR LOOK
+              </span>
             </button>
             {/* A background's own knobs (SPEC-backgrounds.md): its window, with that background put on if another was. TILE has none. */}
             {backdropDef(backdrop.id) !== null ? (
