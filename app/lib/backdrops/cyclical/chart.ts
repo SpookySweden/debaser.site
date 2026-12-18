@@ -410,9 +410,13 @@ export function* chartSteps(layout: ChartLayout, skeleton: ChartSkeleton): Chart
     const clearWay = (k: number, c: number): boolean => clearOfHoles(holes, systems[k], systems[c]) && clearOfEdge(skeleton, systems[k], systems[c]);
     const crossesAny = (u: Pt, v: Pt, skip: number): boolean => {
       const side = (p: Pt, q: Pt, r: Pt): number => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+      // Two lines whose boxes (seen from above) do not overlap cannot cross: the box test first, so most of the lines cost four comparisons.
+      const [loX, hiX, loZ, hiZ] = [Math.min(u.x, v.x), Math.max(u.x, v.x), Math.min(u.z, v.z), Math.max(u.z, v.z)];
       for (const l of lines) {
         if (l.a === skip || l.b === skip) continue;
-        const [p, q] = [systems[l.a], systems[l.b]];
+        const p = systems[l.a];
+        const q = systems[l.b];
+        if ((p.x < loX && q.x < loX) || (p.x > hiX && q.x > hiX) || (p.z < loZ && q.z < loZ) || (p.z > hiZ && q.z > hiZ)) continue;
         if (side(p, q, u) * side(p, q, v) < 0 && side(u, v, p) * side(u, v, q) < 0) return true;
       }
       return false;
