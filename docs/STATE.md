@@ -283,6 +283,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   about 40 great at once) is made in idle time in the page and on timers in the worker, never in a frame; it takes a few seconds
   after a cycle starts before hovers show it. `check-cyclical-great` (36 plants) + `check-cyclical-great-hover` (11 plants). Nothing
   of a meeting is drawn yet (GL5); great-stages.ts waits for it.
+  GL6a THE WIDTH (2026-12-18, 0c22b1b): at the cosmos scale the corner readout says the universe's true width, `WIDTH 61 BILLION
+  LIGHT-YEARS · SPREADING OUT`, 93 billion `AT ITS WIDEST` at minute 36, `DRAWING IN` to 31 at POINT B (GALAXY-LIFE 6.2); hidden
+  under 640 wide with the rest of the readout. The picture spreading with it is GL6b (plan: Temp/cyclical/gl6/plan-gl6b.md).
+  check-cyclical-moon-weight watches GAL MIREN since M3's sort (1c50b543) dealt QUO-55 a tight, moonless system.
   Field build: SERVER warm 94 ms, the PC 78 ms (processor time; limit 150). Push 2 "the picture" pushed 2026-12-06, still
   in no list (nothing on screen until push 3): the engine its thread runs (goo as dithered density, matter coloured by
   potential and lit by its burn, holes as black discs with a faint glow, the 6 biggest lensed by STARFIELDPLUS's lens),
