@@ -711,6 +711,193 @@ export function tideReal(tide: Tide, f: number, disc: 0 | 1, radius: number, ang
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// GL8a TIDE LINE 2, BY FATE (GALAXY-LIFE 20.11). `tideReal` makes a grain a PLACE that stars race through at their ring's rate, which
+// stretches along a tail into a shimmer. By fate a grain is tied to FIXED stars for the whole event (on each of its two rings, the star that
+// started at `angle - T1`, T1 being that ring's turning from the start to `pass1`: two round, `tideAt`'s weights), and each star is drawn
+// in a frame that turns with it only once it has been THROWN: spin = the ring's turning rate x (W1 x G1(f) + W2 x G2(f)).
+
+/** A star's fate, and each ring's numbers, worked out once when the tide is made ready (2 bytes a star; nothing in the tide's store changes). */
+export type Fate = {
+  pass1: number;
+  pass2: number;
+  /** Per side: the stars' W1 and W2 (0 to 255 for 0 to 1; ring stars only, riders have none). */
+  w1: [Uint8Array | null, Uint8Array | null];
+  w2: [Uint8Array | null, Uint8Array | null];
+  /** Per side, per ring: the ring's turning rate (radians a moment, signed), its turning from the start to `pass1`, and its quarter turn (moments). */
+  omega: [Float64Array | null, Float64Array | null];
+  t1: [Float64Array | null, Float64Array | null];
+  quarter: [Float64Array | null, Float64Array | null];
+};
+
+/** W's window: eased from 0 at ln 1.3 to 1 at ln 2 of how far a star is flung from its ring's radius (out or in). */
+const FATE_LO = Math.log(1.3);
+const FATE_HI = Math.log(2);
+const fateEase = (x: number): number => {
+  const s = Math.min(1, Math.max(0, (x - FATE_LO) / (FATE_HI - FATE_LO)));
+  return s * s * (3 - 2 * s);
+};
+
+/** The turning-on: 0 until a quarter of the ring's own turn (`h`, in moments) before the pass `p`, then smooth, and exactly `t - p` from `h` after it. */
+function turnOn(t: number, p: number, h: number): number {
+  const u = Math.min(1, Math.max(0, (t - (p - h)) / (2 * h)));
+  return u < 1 ? 2 * h * (u * u * u - (u * u * u * u) / 2) : t - p;
+}
+
+/**
+ * Make the tide's fate table: each star's W1 (over the keys from `pass1` to `pass2`; to `fold` in a short event) and W2 (the second window's
+ * fate less the first, where above 0), and each ring's turning rate, T1 and quarter turn. A generator (it yields the rings done), so no slice
+ * is long; `fateOf` runs it through. Pure in the tide and the two pass moments.
+ */
+export function* fateSteps(tide: Tide, moments: { pass1: number; pass2: number }): Generator<number, Fate, void> {
+  const { pass1, pass2 } = moments;
+  const short = pass2 <= pass1 + 1e-9;
+  const fate: Fate = { pass1, pass2: short ? pass1 : pass2, w1: [null, null], w2: [null, null], omega: [null, null], t1: [null, null], quarter: [null, null] };
+  const kn = tide.keys;
+  const lastKey = tide.keyF[kn - 1];
+  let done = 0;
+  for (const side of [0, 1] as const) {
+    const s = tide.sides[side];
+    if (!s || s.stars === 0) continue;
+    const w1 = new Uint8Array(s.stars);
+    const w2 = new Uint8Array(s.stars);
+    const omega = new Float64Array(TIDE.rings);
+    const t1 = new Float64Array(TIDE.rings);
+    const quarter = new Float64Array(TIDE.rings);
+    const t = tide.keyF;
+    // the keys of the first window (pass1 to pass2, or to the fold) and of the second (pass2 to the fold)
+    const hi1 = short ? lastKey : pass2;
+    const first: number[] = [];
+    const second: number[] = [];
+    for (let k = 0; k < kn; k += 1) {
+      if (t[k] >= pass1 - 1e-12 && t[k] <= hi1 + 1e-12) first.push(k);
+      if (!short && t[k] >= pass2 - 1e-12) second.push(k);
+    }
+    const { k0, w } = timeOf(tide, pass1);
+    for (let ring = 0; ring < TIDE.rings; ring += 1) {
+      omega[ring] = s.twin[((kn - 1) * s.tracks + ring) * 3 + 1] / lastKey;
+      gather(s, kn, 0, ring, k0, 5);
+      t1[ring] = curve(CH, t, kn, k0, w, NaN);
+      quarter[ring] = Math.PI / 2 / Math.max(1e-12, Math.abs(omega[ring]));
+      const rr = s.ringR[ring];
+      for (let j = 0; j < TIDE.round; j += 1) {
+        const star = ring * TIDE.round + j;
+        let x1 = 0;
+        let xf = 0;
+        for (const k of first) {
+          const rho = s.twin[(k * s.tracks + ring) * 3] + s.scale * s.dr[k * s.count + star];
+          x1 = Math.max(x1, rho > 0 ? Math.abs(Math.log(rho / rr)) : Infinity);
+        }
+        for (const k of second) {
+          const rho = s.twin[(k * s.tracks + ring) * 3] + s.scale * s.dr[k * s.count + star];
+          xf = Math.max(xf, rho > 0 ? Math.abs(Math.log(rho / rr)) : Infinity);
+        }
+        const W1 = fateEase(x1);
+        const Wf = short ? W1 : fateEase(xf);
+        w1[star] = Math.round(W1 * 255);
+        w2[star] = Wf > W1 ? Math.round((Wf - W1) * 255) : 0;
+      }
+      done += 1;
+      if (ring % 4 === 3) yield done;
+    }
+    fate.w1[side] = w1;
+    fate.w2[side] = w2;
+    fate.omega[side] = omega;
+    fate.t1[side] = t1;
+    fate.quarter[side] = quarter;
+  }
+  return fate;
+}
+
+/** The fate table, made in one go (a caller that does not slice). */
+export function fateOf(tide: Tide, moments: { pass1: number; pass2: number }): Fate {
+  const it = fateSteps(tide, moments);
+  for (;;) {
+    const r = it.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** A star's fated shift at key interval (`k0`, `w`) and the clamped moment `g`, into `out`: where it is drawn less its own base place. */
+function fatedShift(tide: Tide, fate: Fate, s: Side, side: 0 | 1, star: number, k0: number, w: number, g: number, out: number[] | Float64Array): void {
+  const ring = Math.floor(star / TIDE.round);
+  const kn = tide.keys;
+  const t = tide.keyF;
+  const len = tide.length;
+  gather(s, kn, star, ring, k0, 2);
+  const dr = curve(CH, t, kn, k0, w, s.rate[star * 3] * len);
+  gather(s, kn, star, ring, k0, 3);
+  const dyy = curve(CH, t, kn, k0, w, s.rate[star * 3 + 2] * len);
+  gather(s, kn, star, ring, k0, 4);
+  const psi = curve(CH, t, kn, k0, w, s.rate[star * 3 + 1] * len);
+  const om = (fate.omega[side] as Float64Array)[ring];
+  const h = (fate.quarter[side] as Float64Array)[ring];
+  const W1 = (fate.w1[side] as Uint8Array)[star] / 255;
+  const W2 = (fate.w2[side] as Uint8Array)[star] / 255;
+  const spin = om * ((W1 > 0 ? W1 * turnOn(g, fate.pass1, h) : 0) + (W2 > 0 ? W2 * turnOn(g, fate.pass2, h) : 0));
+  const rr = s.ringR[ring];
+  const base = s.theta0[star] + (fate.t1[side] as Float64Array)[ring];
+  const rho = Math.max(0, rr + dr);
+  const ang = base + psi + spin;
+  out[0] = rho * Math.cos(ang) - rr * Math.cos(base);
+  out[1] = dyy;
+  out[2] = rho * Math.sin(ang) - rr * Math.sin(base);
+}
+
+/**
+ * GL8a TIDE LINE 2 (20.11): a labelled ring star's shift BY FATE at moment `f`: where it is drawn less its own base place (the ring's radius at
+ * its starting angle plus its ring's T1). Drawn at its ring's radius plus its kept radius past its twin, its kept height, and the angle
+ * (base + its kept angle past the twin + its spin). A lone disc reads 0; a star with both W 0 is `starAt`'s turned-back shift turned by its
+ * ring's T1; a star with W1 1 is where it really is (`starReal`) from a quarter of its ring's turn after `pass1`. Zeros for a rider.
+ */
+export function starFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, star: number, out: number[] | Float64Array): number[] | Float64Array {
+  out[0] = out[1] = out[2] = 0;
+  const s = tide.sides[disc];
+  if (!s || star >= s.stars || !fate.w1[disc]) return out;
+  const { k0, w } = timeOf(tide, f);
+  fatedShift(tide, fate, s, disc, star, k0, w, Math.min(tide.fold, Math.max(0, Number.isFinite(f) ? f : 0)), out);
+  return out;
+}
+
+/**
+ * GL8a TIDE LINE 2 (20.11): how far a grain at (`radius`, `angle`) has moved at moment `f`, BY FATE: add it to the grain's own place. On each of its
+ * two rings it is tied to the two stars that were really at its angle at the first pass (the star that started at `angle - T1`), `tideAt`'s
+ * weights, FIXED for the whole event; it takes the weighted mean of those four stars' fated shifts. So it moves at the speed of stars, and a
+ * quiet disc is still. Inside the first ring and past the last, as `tideAt`. A disc with no stars gives 0.
+ */
+export function tideFated(tide: Tide, fate: Fate, f: number, disc: 0 | 1, radius: number, angle: number, out: number[] | Float64Array): number[] | Float64Array {
+  out[0] = out[1] = out[2] = 0;
+  const s = tide.sides[disc];
+  if (!s || s.stars === 0 || !fate.w1[disc]) return out;
+  const { k0, w } = timeOf(tide, f);
+  const g = Math.min(tide.fold, Math.max(0, Number.isFinite(f) ? f : 0));
+  const rf = Math.min(TIDE.rings - 1, Math.max(0, (radius - s.ringR[0]) / ((s.ringR[TIDE.rings - 1] - s.ringR[0]) / (TIDE.rings - 1))));
+  const fade = radius < s.ringR[0] ? Math.max(0, radius / s.ringR[0]) : 1;
+  const r0 = Math.min(TIDE.rings - 2, Math.floor(rf));
+  const wr = rf - r0;
+  const step = TAU / TIDE.round;
+  const t1 = fate.t1[disc] as Float64Array;
+  const d = [0, 0, 0];
+  for (let q = 0; q < 2; q += 1) {
+    const ring = r0 + q;
+    const wRing = q === 0 ? 1 - wr : wr;
+    if (wRing === 0) continue;
+    const u = (angle - t1[ring] - s.ringOff[ring]) / step;
+    const j0 = Math.floor(u);
+    const wa = u - j0;
+    for (let p = 0; p < 2; p += 1) {
+      const j = (((j0 + p) % TIDE.round) + TIDE.round) % TIDE.round;
+      const wStar = (p === 0 ? 1 - wa : wa) * wRing * fade;
+      if (wStar === 0) continue;
+      fatedShift(tide, fate, s, disc, ring * TIDE.round + j, k0, w, g, d);
+      out[0] += wStar * d[0];
+      out[1] += wStar * d[1];
+      out[2] += wStar * d[2];
+    }
+  }
+  return out;
+}
+
 /** A rider's displacement at moment `f` (its own twin, read as a test star is): add it to the rider's dealt place. */
 export function riderAt(tide: Tide, f: number, disc: 0 | 1, index: number, out: number[] | Float64Array): number[] | Float64Array {
   const s = tide.sides[disc];
