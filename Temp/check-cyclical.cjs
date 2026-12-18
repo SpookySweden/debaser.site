@@ -423,6 +423,10 @@ S.AUTO.on = false;
   const from = 0.1;
   const rounds = 2 * S.GOO_PARTS;
   const later = from + (jump + (rounds - 1) * 33) / (minutes * 60_000);
+  // (GL6b: with the spread off. Its 1/512 steps between the slices put the older ones a sliver of a cell off the moment's own,
+  // 1.3% of the cells; the slicing is what this claims, and check-cyclical-spread has the spread.)
+  const SPREAD = require(path.join(OUT, 'cyclical/cosmology.js')).SPREAD;
+  SPREAD.on = false;
   const stepped = picture(from, { steps: rounds, jump });
   const straight = picture(later);
   const off = differ(stepped.pixels, straight.pixels);
@@ -432,6 +436,7 @@ S.AUTO.on = false;
   const short = differ(picture(from, { steps: S.GOO_PARTS, jump }).pixels, straight.pixels);
   assert.ok(short > off, `after one round only, the bands drawn before every dot moved still differ (${short} cells against ${off})`);
   assert.ok(stale > cells * 0.05, `and ten minutes is a change the goo shows (${stale} cells of it from the start)`);
+  SPREAD.on = true;
   assert.ok(picture(0.15, { detail: 'low' }).count.matter < dark.matter, 'LOW has fewer dots than HIGH');
 
   // Pinned: the six moments as drawn now (UV3a re-pinned horizon: a feeding hole's light; a change in the look turns these red on purpose: look at the pictures, then pin anew).

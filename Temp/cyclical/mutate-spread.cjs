@@ -9,6 +9,12 @@ const PLANTS = {
   'k leaking past POINT B': ['backdrops/cyclical/cosmology.ts', 'if (!SPREAD.on || f < SPREAD_TO || f >= STILL_FROM) return 1;', 'if (!SPREAD.on || f < SPREAD_TO) return 1;\n  if (f >= STILL_FROM) return 1.25;'],
   'the hover on the size zoom': ['backdrops/cyclical/sim.ts', "  const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));\n  const at = cellToUniverse(view, x, y);\n  let best = -1;\n  let bestD = reach;", "  const view = viewAt(env.w, env.h, state.root.cam);\n  const at = cellToUniverse(view, x, y);\n  let best = -1;\n  let bestD = reach;"],
   'the floor at 1': ['backdrops/cyclical/sim.ts', ': Math.max(1 / k, t.z * by);', ': Math.max(1, t.z * by);'],
+  'the pointer place on the size zoom (camForDot without k)': ['backdrops/cyclical/sim.ts', 'const s = Math.max(env.w / W, env.h / H) * z * spreadOf(state);', 'const s = Math.max(env.w / W, env.h / H) * z;'],
+  'the aim on the size zoom (the dive drifts off the pointer)': ['backdrops/cyclical/sim.ts', 'Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z * spreadOf(state);', 'Math.hypot(nearOn(rails.matterX[i] - ux, W), nearOn(rails.matterY[i] - uy, H)) * base * t.z;'],
+  'the sky from inside without the spread (websky)': ['backdrops/cyclical/websky.ts', 'const scale = (base * (web.k ?? 1)) / camera.focal;', 'const scale = base / camera.focal;'],
+  'skyNow hands the sky no spread': ['backdrops/cyclical/dive.ts', ', k: spreadAt(cosmos.rails.f) };', ' };'],
+  'the laid threads floored twice (drawLaid)': ['backdrops/cyclical/darkmatter.ts', '    const ox = fold(view.ox, view.ws);\n    const oy = fold(view.oy, view.hs);', '    const ox = Math.floor(fold(view.ox, view.ws));\n    const oy = Math.floor(fold(view.oy, view.hs));'],
+  'the threads laid anew at every step of the spread': ['backdrops/cyclical/darkmatter.ts', 'if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0.125', 'if (own.wide > 0 && Math.abs(wide / own.wide - 1) < 0'],
 };
 const only = process.argv[2];
 let bad = 0;

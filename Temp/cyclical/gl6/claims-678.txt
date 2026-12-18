@@ -1,0 +1,107 @@
+
+// 6. A CLICK'S GLIDE at minute 18 (k about 2.2): a galaxy drawn at the pointer (camForDot reads the place zoom, so it is
+// there), a quick click there picks it (goDotAt) and the map glides it to the middle, at least GO's zoom close; it is within k
+// cells of the middle after (its own motion on its thread is drawn k times longer too).
+{
+  const LEN = 60 * 60_000;
+  let T = C.CYCLE_EPOCH + 24 * LEN + Math.round(0.3 * LEN);
+  S.CYCLICAL_CLOCK.now = () => T;
+  const GO = require(OUT + '/cyclical/click-go.js');
+  const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, pointer: 'hole' });
+  const [w, h] = [228, 128];
+  const env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: 0 };
+  const AT = { x: Math.round(w * 0.3), y: Math.round(h * 0.35) };
+  const run = (state, n, p) => {
+    for (let q = 0; q < n; q += 1) {
+      env.pointer = p;
+      O.omegaEngine.step(state, v, env);
+      T += 1000 / 60;
+    }
+  };
+  const state = O.omegaEngine.init(env, v);
+  O.omegaEngine.step(state, v, env);
+  const cosmos = state.cosmos;
+  const k = Y.spreadAt(cosmos.rails.f);
+  let I = -1;
+  for (let i = 0; i < cosmos.cycle.matter.n && I < 0; i += 1) {
+    if (cosmos.rails.matterIn[i] === 1) continue;
+    const cam = S.camForDot(cosmos, i, 6, AT.x, AT.y, env);
+    cosmos.root.cam = { ...cam };
+    cosmos.root.camTo = { ...cam };
+    if (S.goDotAt(cosmos, AT.x, AT.y, env) === i) I = i;
+  }
+  assert.ok(I >= 0 && k > 2, `a galaxy to click at minute 18 (${I}, k ${k})`);
+  const cam = S.camForDot(cosmos, I, 6, AT.x, AT.y, env);
+  cosmos.root.cam = { ...cam };
+  cosmos.root.camTo = { ...cam };
+  cosmos.root.aim = null;
+  const at = S.dotAt(cosmos, I, env);
+  assert.ok(Math.hypot(at.x - AT.x, at.y - AT.y) <= 1, `camForDot puts it at the pointer, spread (${at.x.toFixed(1)}, ${at.y.toFixed(1)})`);
+  env.pointer = { x: AT.x, y: AT.y, down: true };
+  O.omegaEngine.press(state, AT.x, AT.y, v, env, false);
+  run(state, 6, { x: AT.x, y: AT.y, down: true });
+  run(state, 2, { x: AT.x, y: AT.y, down: false });
+  run(state, 150, { x: AT.x, y: AT.y, down: false });
+  const end = S.dotAt(cosmos, I, env);
+  const off = Math.hypot(end.x - w / 2, end.y - h / 2);
+  assert.ok(cosmos.root.pokes.length === 0 && off <= k && cosmos.root.cam.z >= GO.GO.zoom * 0.99, `a quick click glides it to the middle (${off.toFixed(2)} cells off, zoom ${cosmos.root.cam.z.toFixed(1)}, ${cosmos.root.pokes.length} holes dropped)`);
+  console.log(`6. a click's glide at minute 18 (k ${k}): galaxy ${I} from the pointer to ${off.toFixed(2)} cells off the middle, zoom ${cosmos.root.cam.z.toFixed(1)}`);
+}
+
+// 7 and 8. THE DIVE AND ITS SKY at minute 8 (k about 1.3): the wheel rolled in on a galaxy off the middle, under the pointer,
+// keeps it there and dives into it (zoomAbout and the aim read the place zoom); and at the hand-over every galaxy of the sky that
+// is ahead and on the screen is where the web drew it, within a cell (websky's scale and skyNow's web carry the spread).
+{
+  const LEN = 60 * 60_000;
+  let T = C.CYCLE_EPOCH + 24 * LEN + Math.round((8 / 60) * LEN);
+  S.CYCLICAL_CLOCK.now = () => T;
+  const [W2, H2] = [320, 180];
+  const v = K.parseValues(CYCLICAL_DEF, {});
+  const env = { w: W2, h: H2, pointer: null, solids: [], random: () => 0.5, ground: 0 };
+  const e = O.omegaEngine;
+  const s = e.init(env, v);
+  const px = new Uint32Array(W2 * H2);
+  const run = () => {
+    T += 1000 / 60;
+    e.step(s, v, env);
+    e.render(s, v, px, {}, env);
+  };
+  run();
+  const k = Y.spreadAt(s.cosmos.rails.f);
+  let dot = -1;
+  for (let i = 5000; i < s.cosmos.cycle.matter.n && dot < 0; i += 1) if (s.cosmos.rails.matterIn[i] !== 1) dot = i;
+  const P = { x: Math.round(W2 * 0.4), y: Math.round(H2 * 0.42) };
+  const cam = S.camForDot(s.cosmos, dot, 4, P.x, P.y, env);
+  s.cosmos.root.cam = { ...cam };
+  s.cosmos.root.camTo = { ...cam };
+  env.pointer = { x: P.x, y: P.y, down: false };
+  let worst = 0;
+  for (let n = 0; n < 90 && s.rung !== 'galaxy'; n += 1) {
+    e.action(s, 'wheel-in', v, env);
+    for (let j = 0; j < 7 && s.rung !== 'galaxy'; j += 1) {
+      run();
+      if (s.rung !== 'galaxy' && s.cosmos.root.cam.z < 30) {
+        const p = S.dotAt(s.cosmos, dot, env);
+        worst = Math.max(worst, Math.hypot(p.x - P.x, p.y - P.y));
+      }
+    }
+  }
+  const webCam = { ...s.cosmos.root.cam };
+  assert.ok(k > 1.2 && s.rung === 'galaxy' && s.dot === dot, `rolled in on galaxy ${dot} off the middle, the dive goes into it (${s.rung}, ${s.dot}, k ${k})`);
+  assert.ok(worst <= 3, `and on the way in it stays under the pointer (at most ${worst.toFixed(2)} cells off it)`);
+  const c = s.galaxy.camera;
+  const gaps = [];
+  for (const g of s.sky ?? []) {
+    const depth = g.x * c.fx + g.y * c.fy + g.z * c.fz;
+    if (depth < 0.2) continue;
+    const web = S.dotAt(s.cosmos, g.dot, env, webCam);
+    if (web.x < 0 || web.x >= W2 || web.y < 0 || web.y >= H2) continue;
+    const sx = W2 / 2 + ((g.x * c.rx + g.y * c.ry + g.z * c.rz) / depth) * c.focal;
+    const sy = H2 / 2 - ((g.x * c.ux + g.y * c.uy + g.z * c.uz) / depth) * c.focal;
+    gaps.push(Math.hypot(sx - web.x, sy - web.y));
+  }
+  gaps.sort((a, b) => a - b);
+  assert.ok(gaps.length >= 3 && gaps[gaps.length - 1] <= 1, `the sky from inside is where the web drew it: ${gaps.length} on screen, the worst ${gaps.length ? gaps[gaps.length - 1].toFixed(2) : '-'} cells`);
+  console.log(`7. the dive at minute 8 (k ${k}): into galaxy ${dot}, at most ${worst.toFixed(2)} cells off the pointer on the way`);
+  console.log(`8. its sky: ${gaps.length} galaxies on screen where the web drew them, median ${gaps[gaps.length >> 1].toFixed(2)}, worst ${gaps[gaps.length - 1].toFixed(2)} cells`);
+}

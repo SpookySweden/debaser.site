@@ -375,7 +375,9 @@ export function viewAt(w: number, h: number, cam: Cam, k = 1): View {
   const s = base * zk;
   const ws = W * s;
   const hs = H * s;
-  const free = zk !== 1 || cam.x !== HOME_CAM.x || cam.y !== HOME_CAM.y;
+  // (Free: the camera moved. Centred, at the whole universe (zk 1) or at the resting view (z 1, the spread alone), the still
+  // picture's ways are kept: the goo a slice a step.)
+  const free = (zk !== 1 && cam.z !== 1) || cam.x !== HOME_CAM.x || cam.y !== HOME_CAM.y;
   const homeX = (W * s - w) / 2;
   const homeY = (H * s - h) / 2;
   const whole = free && zk === 1;
