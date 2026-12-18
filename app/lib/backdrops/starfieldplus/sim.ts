@@ -255,9 +255,10 @@ export type StarState = {
   /**
    * G1 THE STAR GULF: whose ruler the camera's numbers are in (`of`: a system's, -1: the galaxy's) and at what STARS (`g`). In a
    * visit (OMEGA, the gear on) they are the followed system's, the rest of the galaxy `g` times as far (`syncRuler`). `ox`..:
-   * the repeat the visit took that sun at (RUSH), so the ruler's middle is where it was entered.
+   * the repeat the visit took that sun at (RUSH), so the ruler's middle is where it was entered. `attend`: the system whose
+   * ruler is wanted with no visit (-1: none), for close work held on a system from outside (`attendTo`).
    */
-  ruler: { of: number; g: number; ox: number; oy: number; oz: number };
+  ruler: { of: number; g: number; ox: number; oy: number; oz: number; attend: number };
   /** FIND (step 3): the system the camera has flown to and orbits (null: out in the open), and the ones a tour has seen. */
   visit: Visit | null;
   visited: number[];
@@ -505,7 +506,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
     dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
     lastCamera: { x: 0, y: 0, z: 0 },
-    ruler: { of: -1, g: 1, ox: 0, oy: 0, oz: 0 },
+    ruler: { of: -1, g: 1, ox: 0, oy: 0, oz: 0, attend: -1 },
     visit: null,
     visited: [],
     dragX: null,
@@ -853,6 +854,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     placeCamera(state);
     outerStep(state, values);
     flyBack(state);
+    // (The drift's flight is in the galaxy's numbers: into an attended system's ruler, when the camera works in one.)
+    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });
   }
   if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, state.outer.p));
   state.turn?.(state);
@@ -1113,8 +1116,23 @@ const starsOf = (state: StarState): number => (state.features.omega === true ? R
 /** G1: whose ruler a visit puts the camera in: the followed system's; the galaxy's for a heart, a spot, no visit, the gear off. */
 function rulerWanted(state: StarState): number {
   const visit = state.visit;
-  if (visit === null || visit.heart !== undefined || visit.spot !== undefined || starsOf(state) === 1) return -1;
+  if (starsOf(state) === 1) return -1;
+  if (visit === null) {
+    const k = state.ruler.attend;
+    return k >= 0 && k < state.systems.length ? k : -1;
+  }
+  if (visit.heart !== undefined || visit.spot !== undefined) return -1;
   return visit.system;
+}
+/**
+ * G1 (rule 2, "the camera changes rulers"): close work held on system `k` from outside a visit (an edited system's held camera,
+ * a flight to a crash in it) wants that system's ruler, as a visit does: asked for here, and changed at once, so the camera
+ * read or written after it is in that system's numbers (its worlds at their places, today's sizes) and nothing on the screen
+ * moves. -1: the galaxy's again. A visit's own ruler comes first; the gear off: nothing changes.
+ */
+export function attendTo(state: StarState, k: number): void {
+  state.ruler.attend = k;
+  syncRuler(state);
 }
 /** G1: where the sun whose ruler the camera is in is (its place, its shove, the repeat the visit took it at). */
 const RULER_AT: Vec = { x: 0, y: 0, z: 0 };
@@ -1344,6 +1362,16 @@ export function zoomMost(state: StarState, visit: Visit, values: Values): number
   return Math.max(ZOOM_SYSTEM, ((state.rushing ? PULL_FAR_RUSH : farthest) * g) / Math.max(1e-6, unit));
 }
 
+/**
+ * R12's roll, 0 to 1, at zoom `shown` of a visit whose pull-back ends at `most`: by how far out the camera is in the GALAXY
+ * (G1: a sun's visit zooms in its system's ruler, the galaxy STARS times as far, so its zooms are taken back to the galaxy's;
+ * the first STARS times out from the system is the gulf, the roll not begun). The gear off: `outwards` as it was.
+ */
+export function outOf(state: StarState, visit: Visit, shown: number, most: number): number {
+  const g = visit.heart === undefined && visit.spot === undefined ? starsOf(state) : 1;
+  return outwards(shown / g, ZOOM_SYSTEM, most / g);
+}
+
 /** R12: how far out the view is now: by the zoom drawn, and eased across from the last visit's through a flight (or back to the drift's loop). */
 function outerStep(state: StarState, values: Values): number {
   const { outer, visit, portrait } = state;
@@ -1352,7 +1380,7 @@ function outerStep(state: StarState, values: Values): number {
   if (state.rushing) outer.p = 0;
   else if (visit === null) outer.p = outer.from * ease(Math.max(0, state.back / BACK_SECONDS));
   else {
-    const p = visit.planet >= 0 ? 0 : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));
+    const p = visit.planet >= 0 ? 0 : outOf(state, visit, visit.shown, zoomMost(state, visit, values));
     outer.p = outer.from + (p - outer.from) * ease(visit.arrive);
     // (OMEGA's road: another sun followed is a little differently far out; made up over a few steps, so nothing jumps.)
     if (outer.slip !== undefined && outer.slip !== 0) {
@@ -1774,7 +1802,8 @@ export function leaveVisit(state: StarState): void {
   if (state.visit === null) return;
   state.visit = null;
   syncRuler(state);
-  state.backFrom = poseOf(state.camera);
+  // (In the galaxy's numbers: the drift's flight back is; a system attended keeps its ruler past the visit.)
+  state.backFrom = poseOf(galaxyCamera(state));
   state.back = BACK_SECONDS;
   state.velocity = 0;
   state.lastX.fill(Number.NaN);
@@ -3636,6 +3665,31 @@ function sortDots(n: number): void {
   // (An even number of passes: the sorted order is back in dotOrder.)
 }
 
+/**
+ * G1: a loose body's place (`at`, the galaxy's) into the frame, in place: with its system (the one a planet was let loose
+ * from, by `of`; or the followed system, when it is within that system's reach) moved with that system's sun, else a point of
+ * the galaxy, `gearG` times as far from `rf`.
+ */
+function freeInFrame(state: StarState, b: Free, at: Vec, rf: Vec, gearG: number, rulerSun: number, reachOfRuler: number): void {
+  const sb = state.sb;
+  let j = b.kind === PLANET && b.of !== undefined ? b.of >> 4 : -1;
+  if (j < 0 && reachOfRuler > 0) {
+    const f = rulerAt(state, rulerSun);
+    if (Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z) < reachOfRuler) j = rulerSun;
+  }
+  if (j >= 0 && j < state.systems.length) {
+    if (j === rulerSun) return;
+    const s = state.systems[j];
+    at.x += (gearG - 1) * (s.x + sb.off[j * 3] - rf.x);
+    at.y += (gearG - 1) * (s.y + sb.off[j * 3 + 1] - rf.y);
+    at.z += (gearG - 1) * (s.z + sb.off[j * 3 + 2] - rf.z);
+    return;
+  }
+  at.x = rf.x + (at.x - rf.x) * gearG;
+  at.y = rf.y + (at.y - rf.y) * gearG;
+  at.z = rf.z + (at.z - rf.z) * gearG;
+}
+
 function listDots(state: StarState, dots: StarDots, w: number, h: number, colourOf: (tone: number) => number, black: number, rf: Vec | null = null, gearG = 1): number {
   const { camera, sb } = state;
   const rulerSun = state.ruler.of;
@@ -4759,24 +4813,27 @@ function drawStars(state: StarState, values: Values, pixels: Uint32Array, palett
     return sb.how[k] === DWARF || state.features.omega ? sunCol : signatureOf(sunCol, biggest < 0 ? null : planetColour(system.planets[biggest].tone, k));
   });
 
-  // What was added (POWERS): suns, planets and black holes, in among the rest (G1: the galaxy's, from its camera).
+  // What was added (POWERS): suns, planets and black holes, in among the rest. G1, in the frame (as the dots): a body
+  // with its system (a planet let loose from one, or one within the followed system's reach) at its place there, moved
+  // with that system's sun; the rest points of the galaxy. (Gear off: the galaxy's camera, which is the camera.)
   IN_FRAME.on = false;
-  camera = gcam;
+  camera = rf === null ? gcam : realCamera;
   const holeColour = chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
+  const reachOfRuler = rulerSun >= 0 && rulerSun < state.systems.length ? state.systems[rulerSun].reach * 1.5 + 2 : -1;
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
     seenAt(state, b.x, b.y, b.z, at);
+    if (rf !== null) freeInFrame(state, b, at, rf, gearG, rulerSun, reachOfRuler);
     project(camera, at.x, at.y, at.z, w, h, where);
-    if (where.depth < NEAR_PLANE || where.depth > far) continue;
+    if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
     const rad = (b.r * size * focal) / where.depth;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
     [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
     s.sx[drawn] = where.sx;
     s.sy[drawn] = where.sy;
-    // (Into the drawing order in the camera's own numbers.)
-    if (rf !== null) [at.x, at.y, at.z] = [rf.x + (at.x - rf.x) * gearG, rf.y + (at.y - rf.y) * gearG, rf.z + (at.z - rf.z) * gearG];
-    s.depth[drawn] = terrainNow === null ? where.depth * gearG : depthBehind(realCamera, at.x, at.y, at.z, where.depth * gearG);
+    // (Into the drawing order in the camera's own numbers: `at` is in the frame already.)
+    s.depth[drawn] = terrainNow === null ? where.depth : depthBehind(realCamera, at.x, at.y, at.z, where.depth);
     s.rad[drawn] = rad;
     s.ring[drawn] = -1;
     s.bands[drawn] = 0;

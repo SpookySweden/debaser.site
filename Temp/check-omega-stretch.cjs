@@ -19,8 +19,23 @@
 //  10. THE GALAXY CAMERA PAIR (for CYCLICAL and the camera's other callers): in a sun's visit galaxyCameraOf is the camera the
 //      galaxy is drawn from, as far from the sun as with the gear off; setGalaxyCamera of it puts the camera back where it was
 //      (to 1e-9); moved by one galaxy unit it moves G units in the system's ruler; with the gear off both are the camera as it is.
+//  11. THE ADDED BODIES GO WITH THEIR SYSTEMS (POWERS, G1 step 2): arrived at a sun, a loose planet in its reach draws on the
+//      same cell with the gear on as off, and one let loose from another sun's system (its `of`) draws on that sun's own cell,
+//      within a cell and a half; one in the open between them is a point of the galaxy (drawn where the galaxy camera sees it).
+//  12. ATTENDED (rule 2 outside a visit, `attendTo`): out in the drift, a system attended takes the camera into its ruler with
+//      nothing on the screen moving (at most 25 cells), and the drift flies on in it as it does without (30 steps: the galaxy
+//      camera the same to 1e-6, the pictures within 25 cells); with the gear off it changes nothing.
+//  13. EDIT-LIVE'S HELD CAMERA (FOLLOW on a system taken loose): the visit ends (the system taken is GONE) and the camera held
+//      on the body stays in that system's ruler, as far from it and drawn as big as with the gear off (1%).
+//  14. FATED'S COMET FOLLOW: in a sun's visit pulled right back (the system's ruler), a comet taken and followed leaves the
+//      camera where it was (1e-6 of its distance), as with the gear off.
+//  15. CRASH-GO (X3) WITH ITS SYSTEM ATTENDED: out in the drift, a flight to a crash of two bodies in a system frames them on
+//      from as near, the bodies as big on the screen, as with the gear off (2%).
+//  16. THE ROLL BY THE GALAXY (R12's outer.p, the sky's whole look on the way out): in a sun's visit pulled out to the same
+//      galaxy distance (STARS times the zoom in its ruler) the roll is where it is with the gear off (1e-6), 50 times out from the system, a
+//      third and two thirds of the way out; and pulled out STARS times from the system it has not begun (the gulf).
 // Plants (`--plant <name>`, each must fail a claim): light (light and fade by the stretched distance: 2), zoom (the pull-back
-// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
+// not STARS longer: 4), pair (setGalaxyCamera leaves the place in galaxy numbers: 10), dots (every handed dot a point of the galaxy, none with its sun: 9), free (the added bodies left out of the frame: 11), attend (no visit, no system's ruler: 12, 13, 15), drift (the drift's flight left in the galaxy's numbers: 12), follow (fated's follow put in the ruler's numbers raw: 14), roll (the roll by the zoom in the system's ruler: 16), keys (the keys measured in the camera's own numbers: 8), heart (the heart's flight left in the system's ruler: 7), flight (a flight in timed by the system's numbers, not the galaxy's: 3), frame (the galaxy's ruler drawn with no frame,
 // the systems STARS times too big: 1), gate (the gear read outside OMEGA: 6).
 'use strict';
 const assert = require('node:assert/strict');
@@ -38,6 +53,12 @@ if (PLANT) {
   const f = path.join(copy, 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
   let t = fs.readFileSync(f, 'utf8');
   const swap = (a, b) => { if (t.split(a).length !== 2) throw new Error('plant anchor: ' + a); t = t.replace(a, () => b); };
+  const swapIn = (file, a, b) => {
+    const p = path.join(copy, 'lib', 'backdrops', file);
+    const u = fs.readFileSync(p, 'utf8');
+    if (u.split(a).length !== 2) throw new Error('plant anchor: ' + a);
+    fs.writeFileSync(p, u.replace(a, () => b));
+  };
   if (PLANT === 'light') swap('    const gd = depth / gearG;', '    const gd = depth;');
   else if (PLANT === 'zoom') swap('((state.rushing ? PULL_FAR_RUSH : farthest) * g) /', '((state.rushing ? PULL_FAR_RUSH : farthest) * 1) /');
   else if (PLANT === 'flight') swap(' / (same ? 1 : state.ruler.g);', ';');
@@ -46,6 +67,11 @@ if (PLANT) {
   else if (PLANT === 'keys') swap('  if (state.ruler.of >= 0) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;', '  if (false) {\n    const f = rulerAt(state, state.ruler.of);\n    const g = state.ruler.g;');
   else if (PLANT === 'dots') swap('      if (j >= 0 && j < state.systems.length) {', '      if (j >= 0 && j < 0) {');
   else if (PLANT === 'pair') swap('  c.x = f.x + (x - f.x) * ruler.g;', '  c.x = x;');
+  else if (PLANT === 'free') swap('    if (rf !== null) freeInFrame(', '    if (rf !== null && gearG < 0) freeInFrame(');
+  else if (PLANT === 'attend') swap('    return k >= 0 && k < state.systems.length ? k : -1;', '    return k >= 0 && k < 0 ? k : -1;');
+  else if (PLANT === 'drift') swap('    if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });', '');
+  else if (PLANT === 'follow') swapIn('cyclical/fated-hookup.ts', '  setGalaxyCamera(galaxy, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });', '  Object.assign(galaxy.camera, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch });');
+  else if (PLANT === 'roll') swap(' : outOf(state, visit, visit.shown, zoomMost(state, visit, values));', ' : outwards(visit.shown, ZOOM_SYSTEM, zoomMost(state, visit, values));');
   else if (PLANT === 'gate') swap('(state.features.omega === true ? RATIOS.STARS : 1)', '(RATIOS.STARS)');
   else throw new Error('no plant ' + PLANT);
   fs.writeFileSync(f, t);
@@ -54,7 +80,7 @@ if (PLANT) {
 const OUT_DIR = path.join(REPO, 'Temp', PLANT ? 'stretch-plant-out' : 'stretch-out');
 fs.rmSync(OUT_DIR, { recursive: true, force: true });
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'),
-  ...['starfieldplus/sim.ts', 'starfieldplus/def.ts', 'knobs.ts', 'engine.ts', 'cyclical/structure.ts', 'cyclical/places.ts'].map((f) => path.join(lib, 'backdrops', f)),
+  ...['starfieldplus/sim.ts', 'starfieldplus/def.ts', 'knobs.ts', 'engine.ts', 'cyclical/structure.ts', 'cyclical/places.ts', 'cyclical/edit-live.ts', 'cyclical/fated-hookup.ts', 'cyclical/crash-go.ts'].map((f) => path.join(lib, 'backdrops', f)),
   '--outDir', OUT_DIR, '--rootDir', lib, '--module', 'commonjs', '--target', 'es2020', '--moduleResolution', 'node', '--skipLibCheck', '--esModuleInterop', '--strict', '--jsx', 'react-jsx'], { stdio: 'inherit' });
 const at = (f) => require(path.join(OUT_DIR, 'backdrops', f));
 const ST = at('starfieldplus/sim.js');
@@ -269,6 +295,196 @@ for (const kind of ['sun', 'out']) {
   const offStep = offGear.state.camera.x - og.x;
   ok(on.state.ruler.of === on.k && Math.abs(farOn / farOff - 1) < 0.02 && back < 1e-9 && Math.abs(step - G) < 1e-6 && same && Math.abs(offStep - 1) < 1e-12,
     `10. THE PAIR: the galaxy camera ${farOn.toFixed(1)} from the sun (gear off ${farOff.toFixed(1)}), back to ${back.toExponential(1)}, one galaxy unit is ${step.toFixed(3)} in the ruler; gear off a copy (${same}), one unit ${offStep.toFixed(3)}`);
+}
+// 11. The added bodies.
+{
+  const PW = at('starfieldplus/powers.js');
+  // The cells a loose planet adds to the picture, and where (their middle).
+  const bodyCell = (state, k, place, of) => {
+    const bare = draw(state, k).pixels;
+    const b = PW.addFree(state.sb, PW.PLANET, { x: place[0], y: place[1], z: place[2] }, { x: 0, y: 0, z: 0 }, 1e-6, 0.3, 0.4, 0);
+    if (of !== undefined) b.of = of;
+    const withBody = draw(state, k).pixels;
+    state.sb.free.splice(state.sb.free.indexOf(b), 1);
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < bare.length; i += 1) if (bare[i] !== withBody[i]) [n, sx, sy] = [n + 1, sx + (i % W) + 0.5, sy + Math.floor(i / W) + 0.5];
+    return n === 0 ? null : [sx / n, sy / n];
+  };
+  const on = visit(true, true, 'sun'), offGear = visit(false, true, 'sun');
+  const k = on.k;
+  const near = (state) => {
+    const [x, y, z] = sunAt(state, k);
+    const r = state.systems[k].reach * 0.35;
+    return [x + r, y + r * 0.2, z - r * 0.5];
+  };
+  const homeOn = bodyCell(on.state, k, near(on.state)), homeOff = bodyCell(offGear.state, k, near(offGear.state));
+  const homeMoved = homeOn === null || homeOff === null ? Infinity : Math.hypot(homeOn[0] - homeOff[0], homeOn[1] - homeOff[1]);
+  draw(on.state, k);
+  const far = Array.from(on.state.lastX).flatMap((x, j) => (j !== k && x > 8 && x < W - 8 && on.state.lastY[j] > 8 && on.state.lastY[j] < H - 8 ? [[j, x, on.state.lastY[j]]] : []));
+  let worst = far.length === 0 ? Infinity : 0, tried = 0;
+  for (const [j, fx, fy] of far.slice(0, 4)) {
+    const s = on.state.systems[j];
+    const r = s.reach * 0.2;
+    const sun = [s.x + on.state.sb.off[j * 3], s.y + on.state.sb.off[j * 3 + 1], s.z + on.state.sb.off[j * 3 + 2]];
+    const cell = bodyCell(on.state, k, [sun[0] + r, sun[1] - r * 0.4, sun[2] + r * 0.7], j * 16);
+    tried += 1;
+    worst = Math.max(worst, cell === null ? Infinity : Math.hypot(cell[0] - fx, cell[1] - fy));
+  }
+  // In the open: halfway from the visited sun to the first far one, drawn where the galaxy camera sees that place.
+  let open = Infinity;
+  if (far.length > 0) {
+    const [j] = far[0];
+    const s = on.state.systems[j];
+    const [ax, ay, az] = sunAt(on.state, k);
+    const mid = [(ax + s.x + on.state.sb.off[j * 3]) / 2, (ay + s.y + on.state.sb.off[j * 3 + 1]) / 2, (az + s.z + on.state.sb.off[j * 3 + 2]) / 2];
+    const cell = bodyCell(on.state, k, mid);
+    const where = { sx: 0, sy: 0, depth: 0 };
+    at('starfieldplus/universe.js').project(ST.galaxyCameraOf(on.state), mid[0], mid[1], mid[2], W, H, where);
+    // (Drawn STARS times smaller there: a cell at most, so its middle is within one of the point.)
+    open = cell === null ? (where.depth > 0 && (where.sx < 0 || where.sx >= W || where.sy < 0 || where.sy >= H) ? 0 : Infinity) : Math.hypot(cell[0] - where.sx, cell[1] - where.sy);
+  }
+  ok(homeMoved < 0.01 && worst < 1.5 && open < 1.5, `11. THE ADDED BODIES: in the visited system ${homeMoved.toFixed(3)} cells from the gear-off cell; let loose from ${tried} other suns at most ${worst.toFixed(2)} cells from their sun; in the open ${open.toFixed(2)} cells from the galaxy's point`);
+}
+const PW = at('starfieldplus/powers.js');
+const U = at('starfieldplus/universe.js');
+// A drift in OMEGA, stepped `n` frames, with the gear as given.
+const drift = (gear, n = 120) => {
+  SR.gearStars(gear);
+  const state = ST.newStars(W, H, { atlas: null, features: { omega: true, terrain: false, skySound: false } });
+  for (let i = 0; i < n; i += 1) engine.step(state, V, env, 1 / 60);
+  return state;
+};
+// The system nearest the camera (galaxy numbers), with three worlds.
+const nearestSystem = (state) => {
+  const c = ST.galaxyCameraOf(state);
+  let best = -1, bd = Infinity;
+  state.systems.forEach((s, j) => {
+    const d = Math.hypot(s.x + state.sb.off[j * 3] - c.x, s.y + state.sb.off[j * 3 + 1] - c.y, s.z + state.sb.off[j * 3 + 2] - c.z);
+    if (s.planets.length >= 3 && d < bd) [best, bd] = [j, d];
+  });
+  return best;
+};
+// 12. Attended.
+{
+  // (The gear is one switch for every sky: the gear-on pair first, then the gear-off pair.)
+  const a = drift(true), b = drift(true);
+  const k = nearestSystem(a);
+  const before = draw(a, k).pixels;
+  ST.attendTo(a, k);
+  const after = draw(a, k).pixels;
+  const switched = changed(before, after);
+  const ruled = a.ruler.of;
+  for (let i = 0; i < 30; i += 1) [a, b].forEach((st) => engine.step(st, V, env, 1 / 60));
+  const ga = ST.galaxyCameraOf(a), gb = ST.galaxyCameraOf(b);
+  const flown = Math.hypot(ga.x - gb.x, ga.y - gb.y, ga.z - gb.z);
+  const later = changed(draw(a, k).pixels, draw(b, k).pixels);
+  const off1 = drift(false), off2 = drift(false);
+  ST.attendTo(off1, k);
+  const offRuled = off1.ruler.of;
+  for (let i = 0; i < 30; i += 1) [off1, off2].forEach((st) => engine.step(st, V, env, 1 / 60));
+  const offSame = changed(draw(off1, k).pixels, draw(off2, k).pixels);
+  ok(ruled === k && switched <= 25 && flown < 1e-6 && later <= 25 && offRuled === -1 && offSame === 0,
+    `12. ATTENDED: ruler -1 to ${ruled} (system ${k}), ${switched} cells changed; after 30 steps the galaxy camera ${flown.toExponential(1)} apart, ${later} cells differ; gear off ruler ${offRuled}, ${offSame} cells differ`);
+}
+// 13. Edit-live's held camera.
+{
+  const EL = at('cyclical/edit-live.js');
+  const held = (gear) => {
+    const { state, k } = visit(gear, true, 'sun');
+    const [x, y, z] = sunAt(state, k);
+    const r = state.systems[k].reach * 0.3;
+    const f = PW.addFree(state.sb, PW.PLANET, { x: x + r, y, z }, { x: 0, y: 0, z: 0 }, 1e-9, 0.3, 0.4, 0);
+    const live = { k, id: `s${k}p0`, taken: true, bound: new Map([[`s${k}p0`, f]]), hold: null };
+    EL.followLive(live, state);
+    ST.leaveVisit(state);
+    for (let i = 0; i < 30; i += 1) {
+      engine.step(state, V, env, 1 / 60);
+      EL.holdCamera(live, state);
+    }
+    const c = state.camera;
+    draw(state, k);
+    return { of: state.ruler.of, k, real: Math.hypot(c.x - f.x, c.y - f.y, c.z - f.z), size: f.sr, visit: state.visit };
+  };
+  const on = held(true), offGear = held(false);
+  ok(on.visit === null && on.of === on.k && Math.abs(on.real / offGear.real - 1) < 0.01 && Math.abs(on.size / offGear.size - 1) < 0.01,
+    `13. EDIT-LIVE: the visit over, the ruler ${on.of} (system ${on.k}); the camera ${on.real.toFixed(3)} from the held body (gear off ${offGear.real.toFixed(3)}), drawn ${on.size.toFixed(2)} cells across (gear off ${offGear.size.toFixed(2)})`);
+}
+// 14. Fated's comet follow.
+{
+  const FH = at('cyclical/fated-hookup.js');
+  const follow = (gear) => {
+    const { state, k } = visit(gear, true, 'out');
+    const [x, y, z] = sunAt(state, k);
+    const comet = PW.addFree(state.sb, PW.PLANET, { x: x + 60, y: y + 4, z: z - 30 }, { x: 0, y: 0, z: 0 }, 1e-9, 0.1, 0.5, 0);
+    FH.FATED_OF.set(state, { guided: { body: comet }, hold: null });
+    const was = { ...state.camera };
+    FH.fatedFollowTake(state);
+    FH.fatedFollowStep(state);
+    const c = state.camera;
+    return { of: state.ruler.of, moved: Math.hypot(c.x - was.x, c.y - was.y, c.z - was.z) / Math.hypot(was.x - comet.x, was.y - comet.y, was.z - comet.z), following: FH.fatedFollowing(state) };
+  };
+  const on = follow(true), offGear = follow(false);
+  ok(on.of >= 0 && on.following && on.moved < 1e-6 && offGear.moved < 1e-6,
+    `14. FATED FOLLOW: in the ruler ${on.of}, the camera moved ${on.moved.toExponential(1)} of its distance (gear off ${offGear.moved.toExponential(1)})`);
+}
+// 15. Crash-go with its system attended.
+{
+  const CG = at('cyclical/crash-go.js');
+  const go = (gear) => {
+    const state = drift(gear);
+    const k = nearestSystem(state);
+    const [x, y, z] = [state.systems[k].x + state.sb.off[k * 3], state.systems[k].y + state.sb.off[k * 3 + 1], state.systems[k].z + state.sb.off[k * 3 + 2]];
+    const r = state.systems[k].reach * 0.3;
+    const a = PW.addFree(state.sb, PW.PLANET, { x: x + r, y: y + 0.2, z }, { x: 0, y: 0, z: 0 }, 1e-9, 0.2, 0.4, 0);
+    const b = PW.addFree(state.sb, PW.PLANET, { x: x + r + 0.8, y: y - 0.2, z: z + 0.3 }, { x: 0, y: 0, z: 0 }, 1e-9, 0.2, 0.6, 0);
+    const c = { key: 'c1', soon: false, weight: 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, system: k, who: [`f${a.id}`, `f${b.id}`], made: [], t: 0 };
+    ST.attendTo(state, k);
+    const g = CG.startGo(c, state.camera, 1, 0);
+    for (let i = 0; i < 150; i += 1) {
+      CG.stepGo(g, state.sb, state.systems, state.camera, 0, 1 / 60, 0, W);
+      U.aimCamera(state.camera);
+    }
+    draw(state, k);
+    const cam = state.camera;
+    return { of: state.ruler.of, far: Math.hypot(cam.x - c.x, cam.y - c.y, cam.z - c.z), size: a.sr };
+  };
+  const on = go(true), offGear = go(false);
+  ok(on.of >= 0 && Math.abs(on.far / offGear.far - 1) < 0.02 && Math.abs(on.size / offGear.size - 1) < 0.02,
+    `15. CRASH-GO: in the ruler ${on.of}, the camera ${on.far.toFixed(2)} from the crash, a body ${on.size.toFixed(2)} cells across (gear off ${offGear.far.toFixed(2)}, ${offGear.size.toFixed(2)})`);
+}
+// 16. The roll by the galaxy: HOME (the roll needs a galaxy's portrait), through the portrait kit, which reads sim.ts from the
+// planted copy when there is one.
+{
+  if (PLANT) process.env.SIM_SRC = path.join(REPO, 'Temp', 'stretch-plant-src', 'lib', 'backdrops', 'starfieldplus', 'sim.ts');
+  const kit = require(path.join(REPO, 'Temp', 'omega-crowd', 'portrait-kit.cjs'));
+  const KS = kit.of('starfieldplus', 'stretch.ts');
+  const values = kit.VALUES({ orbits: 0 });
+  const { world } = kit.galaxy('spiral', 1998, { home: true, tilt: 0.12 });
+  const rollAt = (gear, zoomOff) => {
+    KS.gearStars(gear);
+    const { state, e } = kit.stateAt(world, W, H, values, 3, 0);
+    const z = zoomOff * (gear ? G : 1);
+    for (let i = 0; i < 40; i += 1) {
+      Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
+      kit.ST.starfieldplusEngine.step(state, values, e);
+    }
+    return state.outer.p;
+  };
+  KS.gearStars(false);
+  const most = kit.ST.zoomMost(kit.stateAt(world, W, H, values, 3, 0).state, kit.stateAt(world, W, H, values, 3, 0).state.visit, values);
+  const reachZoom = ST.ZOOM_SYSTEM * 50;
+  const zooms = [reachZoom, ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (1 / 3), ST.ZOOM_SYSTEM * (most / ST.ZOOM_SYSTEM) ** (2 / 3)];
+  let worst = 0;
+  const rows = [];
+  for (const z of zooms) {
+    const on = rollAt(true, z), offP = rollAt(false, z);
+    worst = Math.max(worst, Math.abs(on - offP));
+    rows.push(`${offP.toFixed(3)}/${on.toFixed(3)}`);
+  }
+  // The gulf: STARS times out from the system's arrival in its ruler (the galaxy's zoom ZOOM_SYSTEM): not yet rolling.
+  const gulf = rollAt(true, ST.ZOOM_SYSTEM);
+  KS.gearStars(false);
+  ok(worst < 1e-6 && rows.some((r) => !r.startsWith('0.000')) && gulf < 1e-9, `16. THE ROLL: off/on at the same galaxy distance ${rows.join(', ')} (worst ${worst.toExponential(1)}); STARS times out from the system ${gulf.toFixed(4)}`);
 }
 SR.gearStars(false);
 
