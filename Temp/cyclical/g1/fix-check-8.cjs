@@ -1,0 +1,11 @@
+const fs = require('fs');
+const f = require('path').join(__dirname, '..', '..', 'check-cyclical-g1-hooks.cjs');
+let s = fs.readFileSync(f, 'utf8');
+const a = "    if (!ruled) ST.attendTo(galaxy, -1);\n";
+if (s.split(a).length !== 2) throw new Error('no fit');
+s = s.replace(a, () => "    // (Out in the drift, no visit: the galaxy's ruler.)\n    if (!ruled) {\n      ST.leaveVisit(galaxy);\n      for (let i = 0; i < 600 && galaxy.visit !== null; i += 1) step();\n      step(5);\n    }\n");
+const b = "  ok(f1.of === K0 && f1.own === 0,";
+if (s.split(b).length !== 2) throw new Error('no fit b');
+s = s.replace(b, () => "  ok(f2.of === -1, `6. (the second read out in the drift, in the galaxy's ruler: ${f2.of})`);\n" + b);
+fs.writeFileSync(f, s);
+console.log('ok');
