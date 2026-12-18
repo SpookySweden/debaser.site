@@ -2605,8 +2605,9 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
 
 /**
  * GL2b: the great list of a cycle (every true meeting, and the ones the hour shows: `great.ts`), or null while it is being made.
- * In a page it is made in idle time, a slice at a time, never inside a frame (one cycle is about a second of work); where there
- * is no idle time to wait for (a check in node) it is made at once. The hover asks again until it is there.
+ * In a page or the backdrop's worker (`backdrop.worker.ts` answers the hover there) it is made a slice at a time, in idle time where
+ * the browser offers it and on a timer where it does not (a worker), never inside a frame (one cycle is about a second of work); in
+ * node (a check), with neither, it is made at once. The hover asks again until it is there.
  */
 const GREAT_LISTS = new WeakMap<Float64Array, { all: readonly Meeting[]; kept: ReadonlySet<Meeting> }>();
 let greatBuilding: (Cycle & HolePlaces) | null = null;
@@ -2618,12 +2619,13 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
     GREAT_LISTS.set(cycle.ripples, list);
     return list;
   };
-  if (typeof window === 'undefined') return made(meetingsOf(cycle));
+  const scope = globalThis as { window?: unknown; WorkerGlobalScope?: unknown; importScripts?: unknown; requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
+  if (scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function') return made(meetingsOf(cycle));
   if (greatBuilding !== cycle) {
     greatBuilding = cycle;
     const later = (go: (left: number) => void): void => {
-      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback((d) => go(d.timeRemaining()));
-      else window.setTimeout(() => go(8), 50);
+      if (typeof scope.requestIdleCallback === 'function') scope.requestIdleCallback((d) => go(d.timeRemaining()));
+      else setTimeout(() => go(8), 50);
     };
     const go = (left: number): void => {
       if (greatBuilding !== cycle) return;

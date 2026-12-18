@@ -16,7 +16,8 @@ const PLANTS = [
   { name: 'great and quiet swapped', file: GREAT, from: "kept.has(pick) ? 'A GREAT COLLISION' : 'A QUIET JOIN'", to: "kept.has(pick) ? 'A QUIET JOIN' : 'A GREAT COLLISION'" },
   { name: 'the taking said after it has happened', file: GREAT, from: '  if (f < takenAt) parts.push(', to: '  if (f < 2) parts.push(' },
   { name: "HOME's hover gets a meeting from the list", file: SIM, from: '  const great = home ? null : greatLine(state, patch);', to: '  const great = greatLine(state, patch);' },
-  { name: 'in a page the list is made at once (a second of work inside the hover)', file: SIM, from: "  if (typeof window === 'undefined') return made(meetingsOf(cycle));", to: '  return made(meetingsOf(cycle));' },
+  { name: 'in a page the list is made at once (a second of work inside the hover)', file: SIM, from: "  if (scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function') return made(meetingsOf(cycle));", to: '  return made(meetingsOf(cycle));' },
+  { name: 'in the worker the list is made at once (no window read as node)', file: SIM, from: "scope.window === undefined && scope.WorkerGlobalScope === undefined && typeof scope.importScripts !== 'function'", to: "scope.window === undefined" },
   { name: 'the list is made inside a frame', file: SIM, from: '  const pulse = env.still === true ? 0 : realmGlow(real);', to: '  greatListOf(state.cycle);\n  const pulse = env.still === true ? 0 : realmGlow(real);' },
   { name: 'the hover never shows it (the line dropped)', file: SIM, from: "${great === null ? '' : `\\n${great}`}", to: '' },
 ];

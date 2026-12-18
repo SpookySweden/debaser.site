@@ -8,7 +8,8 @@
  *   3. THE HOVER (omega engine at minute 18 of cycle 24): a galaxy with a great meeting ahead says it, word for word as
  *      `meetingWords` says it from `keptOf(meetingsOf)`, and so does one with a quiet join; HOME's says neither (by decree);
  *   4. IN A PAGE: nothing is made inside a frame (no idle work asked for by steps alone); the first hover asks for idle time and
- *      says no meeting yet; once the idle slices have run, the same hover says it.
+ *      says no meeting yet; once the idle slices have run, the same hover says it;
+ *   5. IN THE WORKER (backdrop.worker.ts answers the hover; no window, no idle callback): made over several timed slices, not at once.
  * Run: node Temp/check-cyclical-great-hover.cjs  (compiles itself)
  *   npx tsc app/lib/backdrops/cyclical/dive.ts app/lib/backdrops/cyclical/def.ts app/lib/backdrops/engine.ts app/lib/backdrops/knobs.ts --outDir Temp/cyclical-great-hover-out --rootDir app/lib --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  */
@@ -121,7 +122,10 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
 // 4. In a page: idle time only, asked for by the hover, never by a frame.
 {
   const asked = [];
-  globalThis.window = { requestIdleCallback: (cb) => asked.push(cb), setTimeout: () => assert.fail('requestIdleCallback is offered: no timer') };
+  globalThis.window = {};
+  globalThis.requestIdleCallback = (cb) => asked.push(cb);
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = () => assert.fail('requestIdleCallback is offered: no timer');
   try {
     const { state, values, env, cosmos } = open(61, 0.3);
     const pixels = new Uint32Array(env.w * env.h);
@@ -155,6 +159,42 @@ const patchOf = (cosmos, d) => P.patchIndexOf(cosmos.cycle.matter.qx[d], cosmos.
     console.log(`4. in a page: no idle work from frames; the first hover asks once; ${slices} idle slices; then "${lastLine(after)}"`);
   } finally {
     delete globalThis.window;
+    delete globalThis.requestIdleCallback;
+    globalThis.setTimeout = timer;
+  }
+}
+
+// 5. In the backdrop's worker (backdrop.worker.ts answers the hover there): no window and no idle callback, so timers, in slices.
+{
+  const timers = [];
+  globalThis.WorkerGlobalScope = function WorkerGlobalScope() {};
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = (cb, ms) => timers.push({ cb, ms });
+  try {
+    const { cosmos } = open(88, 0.3);
+    let d = -1;
+    const f = cosmos.rails.f;
+    const all = G.meetingsOf(R.makeCycle(0, cosmos.cycle.n, { detail: 'high' }));
+    for (let k = 0; k < cosmos.cycle.matter.n && d < 0; k += 1) {
+      const patch = patchOf(cosmos, k);
+      if (k !== S.homeDotOf(cosmos.cycle) && cosmos.rails.matterIn[k] !== 1 && all.some((m) => (m.i === patch || m.j === patch) && m.end > f)) d = k;
+    }
+    assert.ok(d >= 0, 'a galaxy with a meeting ahead in cycle 88');
+    assert.ok(!/MEET|TAKEN BY/.test(lastLine(S.galaxyLine(cosmos, d))) && timers.length === 1, `in a worker the first hover says no meeting yet and sets one timer (${timers.length})`);
+    let slices = 0;
+    while (timers.length > 0) {
+      slices += 1;
+      assert.ok(slices < 5000, 'the timed slices end');
+      const t = timers.shift();
+      assert.ok(t.ms >= 16, `a slice waits for the next turn of the worker (${t.ms} ms)`);
+      t.cb();
+    }
+    assert.ok(slices > 1, `made over several timed slices (${slices}), not at once`);
+    assert.ok(/^(MEETS|MEETING|MET) A /.test(lastLine(S.galaxyLine(cosmos, d))), 'then the same hover says its meeting');
+    console.log(`5. in the worker: ${slices} timed slices, then "${lastLine(S.galaxyLine(cosmos, d))}"`);
+  } finally {
+    delete globalThis.WorkerGlobalScope;
+    globalThis.setTimeout = timer;
   }
 }
 console.log('check-cyclical-great-hover: all held');
