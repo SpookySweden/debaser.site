@@ -194,6 +194,7 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   discs in their own heat, its worlds lit by both (each sun cut for being dimmer), far off a pair is two cells. Not lit by the second sun
   yet: clouds, the ground view, terrain; a wide companion's own planets not drawn; planets keep the first sun's frame (no barycentre).
   Proof: Temp/check-omega-two-suns-drawn.cjs + 4 plants; check-cyclical-true-colour samples a sun's own cells (pairDrawn, 3 plants).
+  GRAND SPEED (STARFIELD, live 4919668b, 2026-12-18): the grand view a little quicker, same picture at full detail (grand.ts: lines of sight and sky kept while the view is still, fewer repeat sums; the sky tiles dropped as slower). PC alone: grand.ts 0.33-0.44 ms cheaper a stage; frames still 14.5-16.4 ms, so H1-H3 next. Bench tools in Temp/GRAND-SPEED/. Known reds: unlit-gas (big-heart trickle 2.4/s, card after G1), grand 4/164, the 8 ms check under load.
 - TURNS (STARFIELD, live f7c7e781, 2026-12-12): planets' own spin and lean are live; left: T3 moons (their own turning and lean),
   T4 the turning kind's words on EDIT's card (only the SPIN row's words changed). T5 and T6 TERRAIN's halves live (d98e6e9 T6;
   T5 below). TURNS-AND-CRASHES.md's TURNS half.
