@@ -1752,7 +1752,8 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
       drawBloom(pixels, w, h, view, places, ramp, bloomLit, bloomSpread, floor);
       return;
     }
-    if (hand !== undefined && hand.bloomed && hand.since < OPENING.handover) hand.since += 1;
+    // The hand-over's frames count only after the flight (a scrub back into the flight must not spend them).
+    if (glows === null && hand !== undefined && hand.bloomed && hand.since < OPENING.handover) hand.since += 1;
     const arrive = glows !== null || hand === undefined || hand.since < 0 ? 1 : clamp01(hand.since / OPENING.handover);
     if (arrive < 1) {
       if (handBefore.length !== w * h) [handBefore, handBloom] = [new Uint32Array(w * h), new Uint32Array(w * h)];
@@ -1784,8 +1785,10 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
         const far = pour.far[g];
         const had = pixels[c];
         const luck = luckOf[c];
-        // The flight's preview: a square is shown only once its place's glow has come up to its own luck.
-        if (glows !== null && ((luck >>> 4) & 4095) / 4096 >= glows[pour.owner[g]]) continue;
+        // Whose ink: near a border, by its own luck, the other place's.
+        const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
+        // The flight's preview: a square is shown only once the glow of the place whose ink it is has come up to its own luck.
+        if (glows !== null && ((luck >>> 4) & 4095) / 4096 >= glows[whose]) continue;
         const level = pour.level[g];
         // Thinning: the voids first, then along the threads, the knots last, each point in its own time. Nothing winds back.
         if (thin > 0 && 0.5 * ((luck & 4095) / 4096) + 0.5 * level < thin * 1.02) {
@@ -1806,7 +1809,6 @@ function drawOpening(pixels: Uint32Array, w: number, h: number, view: DarkView, 
           if (had === 0) pixels[c] = floor;
           continue;
         }
-        const whose = ((luck >>> 24) & 255) < pour.blend[g] ? pour.other[g] : pour.owner[g];
         pixels[c] = had !== 0 ? over[whose * 5 + step] : ramp[whose * 5 + step];
       }
     }
