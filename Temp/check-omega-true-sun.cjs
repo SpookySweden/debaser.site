@@ -20,6 +20,11 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'app', 'lib', 'backdrops', 'starfieldplus');
 const PLANT = process.env.SUN_PLANT || '';
+// The one line STARFIELD adds to its `freeInFrame` (until it is in sim.ts the check puts it in a copy; once it is there this does nothing).
+const FREE_HOOK = [
+  '  if (b.kind === PLANET && b.of !== undefined) {\n    shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);',
+  '  if (b.kind === PLANET && b.of !== undefined) {\n    if (RATIOS.SUN !== 1) widenFree(state, b.of >> 4, b, at);\n    shiftInFrame(state, at, b.of >> 4, rf, gearG, rulerSun);',
+];
 const PLANTS = {
   // The switch's shipped state: SUN on.
   'sun-on-as-shipped': ['stretch.ts', 'export const RATIOS: Ratios = { STARS: 1, SUN: 1, MOONS: 1 };', 'export const RATIOS: Ratios = { STARS: 1, SUN: 52, MOONS: 1 };', /1\. DARK/],
@@ -30,6 +35,8 @@ const PLANTS = {
   // The frame dividing the system by SUN again (the orbit comes out as today, the sun as big as today).
   'frame-divided-by-sun': ['stretch.ts', 'const shrink = k.FRAME === true ? k.STARS : k.STARS * k.SUN;', 'const shrink = k.STARS * k.SUN;', /2\. THE SUN IS SMALL/],
   // The ramp's sun radius not the drawn one is not seen from here (a pure claim holds it); this one stops the world's widening.
+  // A loose body widened but not laid on the sun (the sphere bypassed).
+  'sphere-bypassed': ['sim.ts', 'seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);', 'at.x = FREE_OWN.x; at.y = FREE_OWN.y; at.z = FREE_OWN.z;', /4\. A WORLD LET LOOSE/],
   'worlds-not-widened': ['stretch.ts', 'const s = sunRamp(ro, sun.radius, k.SUN);', 'const s = 1;', /2\. THE SUN IS SMALL/],
 };
 
@@ -71,6 +78,10 @@ const makeLoader = (appDir, planted) => {
   const load = (file) => {
     if (cache.has(file)) return cache.get(file).exports;
     let source = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    if (planted && path.dirname(file) === appDir && path.basename(file) === 'sim.ts' && !source.includes('widenFree(state, b.of >> 4, b, at)')) {
+      assert.equal(source.split(FREE_HOOK[0]).length, 2, 'the freeInFrame hook text is in sim.ts exactly once');
+      source = source.replace(FREE_HOOK[0], FREE_HOOK[1]);
+    }
     const plant = planted ? PLANTS[PLANT] : undefined;
     if (plant !== undefined && path.dirname(file) === appDir && path.basename(file) === plant[0]) {
       assert.equal(source.split(plant[1]).length, 2, `the plant ${PLANT} finds its place`);
@@ -118,7 +129,7 @@ const palette = Object.fromEntries(WM.E.DYES.map((name, n) => [name, WM.E.pixel(
 const env = { w: W, h: H, pointer: null, solids: [], random: () => 0.5 };
 
 // A visit to the first sun with three worlds or more, arrived and drawn: `frame` 'in' (the default close framing) or 'whole' (zoomMost).
-const scene = (X, gear, sun, frame, values = V) => {
+const scene = (X, gear, sun, frame, values = V, prep = null) => {
   X.SR.gearStars(gear);
   if (sun && X.SR.trueSun) X.SR.trueSun(true);
   try {
@@ -139,6 +150,7 @@ const scene = (X, gear, sun, frame, values = V) => {
       Object.assign(state.visit, { zoom: z, shown: z, swing: 0 });
       for (let n = 0; n < 200; n += 1) engine.step(state, V, env, 1 / 60);
     }
+    if (prep !== null) prep(state, k);
     const pixels = new Uint32Array(W * H);
     engine.render(state, V, pixels, palette, env);
     const system = state.systems[k];
@@ -186,7 +198,6 @@ const gapsOf = (S) => {
 claim('2. THE SUN IS SMALL: with SUN on, worlds are 52 times as far from the sun in its own radii (within 20 %: an eccentric world is at another place on its orbit when the camera has flown farther)', () => {
   const off = gapsOf(scene(WM, true, false, 'in'));
   const on = gapsOf(scene(WM, true, true, 'in'));
-  if (process.env.SUN_DEBUG) console.log('off', JSON.stringify(off.map((g) => [g.e.toFixed(2), g.ratio])), 'on', JSON.stringify(on.map((g) => g.ratio)));
   let counted = 0;
   for (let i = 0; i < off.length; i += 1) {
     if (off[i].e > 0.31 || !(off[i].ratio > 0.5) || Number.isNaN(on[i].ratio)) continue;
@@ -216,6 +227,26 @@ claim('3. THE WHOLE SYSTEM IS IN VIEW: with SUN on, as the camera frames it, eve
     const on = knob.filter(([cx, cy]) => Math.abs(Math.hypot(cx - sun[0], cy - sun[1]) - ring) < band).length;
     assert.ok(on >= 8, `a dotted orbit at ${ring.toFixed(0)} cells from the sun: ${on} dots in its band (of ${knob.length} the knob lights)`);
   }
+});
+
+claim('4. A WORLD LET LOOSE and lying on its sun is drawn meeting it (a falling body), where the widening alone would draw it 52 radii out', () => {
+  const POW = mine(path.join(APP, 'powers.ts'));
+  let body = null;
+  const S = scene(WM, true, true, 'in', V, (state, k) => {
+    const system = state.systems[k];
+    const off = state.sb.off;
+    const size = 0.5 + 0.5 * Number(V.size); // (drawnSize is set by the first picture: not yet)
+    const sunR = system.radius * size;
+    const r = 0.3; // (a planet-sized world: the ramp alone would draw it 12 times too far out; a small one would hide inside the cells' tolerance)
+    // a world let loose from this system (kind PLANET, of = system x 16 + planet), at rest, one sun radius and its own radius out along the sun's x
+    body = POW.addFree(state.sb, POW.PLANET, { x: system.x + off[k * 3] + sunR + r * size, y: system.y + off[k * 3 + 1], z: system.z + off[k * 3 + 2] }, { x: 0, y: 0, z: 0 }, 0.0001, r, 0.5, 0.5);
+    body.of = k * 16;
+  });
+  assert.ok(!Number.isNaN(body.sx) && !Number.isNaN(S.sun[0]), `the body (${body.sx}, ${body.sy}) and the sun (${S.sun[0]}) were drawn`);
+  const R = sunRadiusCells(S);
+  const apart = Math.hypot(body.sx - S.sun[0], body.sy - S.sun[1]);
+  const touching = R + body.sr;
+  assert.ok(Math.abs(apart - touching) <= Math.max(0.5, 0.15 * touching), `the body is ${apart.toFixed(1)} cells from the sun's middle, the two radii are ${touching.toFixed(1)} (the sun ${R.toFixed(1)}, the body ${body.sr.toFixed(1)})`);
 });
 
 console.log(fails.length === 0 ? 'claims: all green' : `claims: ${fails.length} failed`);
