@@ -433,7 +433,9 @@ export default function BarsFoot({ personal, room }: Props) {
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       className="bars-foot fixed bottom-0 left-0 right-0 z-50 grid items-stretch"
-      style={{ gridTemplateColumns: columns }}
+      // A fixed foot is a stacking layer of its own, so a floating bar inside it is only as high as the foot: with one floating the foot
+      // stands over the docked windows (which reach 98), as the floating video does; docked, the foot stays where it always was.
+      style={{ gridTemplateColumns: columns, zIndex: isFloating('personal') || isFloating('room') ? 'var(--z-index-float)' : undefined }}
       data-bars-foot
       data-bars={dockedBoth ? 'both' : isDocked('personal') ? 'personal' : isDocked('room') ? 'room' : 'none'}
       data-bars-in-use={both ? 'both' : personal !== null ? 'personal' : 'room'}
