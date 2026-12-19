@@ -121,6 +121,7 @@ async function queueSongOnce(page, title) {
   await dismissAsks(page);
   await key.evaluate((n) => n.click());
   await page.waitForSelector('[data-bar-prompt]', { timeout: 15000 });
+  console.log(`   ${title}: prompt keys`, await page.$$eval('[data-bar-prompt] [data-bar-prompt-key]', (n) => n.map((b) => b.getAttribute('data-bar-prompt-key'))));
   await page.click('[data-bar-prompt] [data-bar-prompt-key="queue"]');
   await sleep(900);
 }

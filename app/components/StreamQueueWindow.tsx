@@ -20,7 +20,7 @@ import { readMyLists, type MyYouTubeLists } from '../lib/web/youtube-link';
 import YouTubeOwnListsKey from './YouTubeOwnListsKey';
 import { getWebRepository } from '../lib/web/repository';
 import { repositoryFor } from '../lib/watch/repository';
-import { putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
+import { addGoesToQueue, putInRoom, putSeriesInRoom, putWebItem, type AddedWords } from '../lib/watch/room-add';
 import { soloRefusal } from '../lib/watch/own-screen';
 import {
   additionUnits,
@@ -81,7 +81,7 @@ import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileName from './ProfileName';
 import QueueSearchFilters from './QueueSearchFilters';
 import { RecentSearches, SearchChips } from './media-search/SearchPieces';
-import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
+import { forgetAllQueueSearches, forgetQueueSearch, rememberQueueSearch, useQueueRecentSearches } from '../lib/web/recent-searches';
 import { queueChips, queueCleared } from '../lib/watch/queue-chips';
 import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
@@ -334,7 +334,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   const [text, setText] = useState(prefill ?? '');
   /** The SOURCE / TYPE / VIBE / SORT rows are tucked behind ADVANCED (QUEUE overhaul, Q1): search first, what is on shown as removable chips. */
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const recent = useRecentSearches();
+  const recent = useQueueRecentSearches();
   const [linkName, setLinkName] = useState('');
   const [nameTyped, setNameTyped] = useState(false);
   const [linkState, setLinkState] = useState<LinkState>({ kind: 'idle' });
@@ -740,17 +740,22 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
    * its first queued row is 0 - or 1 while a series plays, whose episodes still to come stay in its block (a drop
    * never lands inside the series on screen).
    */
-  function slotAt(x: number, y: number): number | null {
+  function slotAt(x: number, y: number, dragged?: string): number | null {
     const zone = queueZone.current?.getBoundingClientRect();
     if (zone === undefined || x < zone.left || x > zone.right || y < zone.top || y > zone.bottom) return null;
     const rows = queueList.current?.querySelectorAll<HTMLElement>('[data-queue-state="queued"]') ?? [];
-    return slotBase + dropSlot(
-      [...rows].map((row) => {
-        const box = row.getBoundingClientRect();
-        return box.top + box.height / 2;
-      }),
-      y,
-    );
+    const raw =
+      slotBase +
+      dropSlot(
+        [...rows].map((row) => {
+          const box = row.getBoundingClientRect();
+          return box.top + box.height / 2;
+        }),
+        y,
+      );
+    // A queued row being moved is one of the rows counted above, but placeInQueue reads the slot among the others: past its own place, one less.
+    const own = dragged === undefined ? -1 : units.findIndex((unit) => unit.id === dragged);
+    return own !== -1 && raw > own ? raw - 1 : raw;
   }
 
   // While something is picked up: ESC puts it back (and is kept from closing the window), and a release that
@@ -796,7 +801,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
           return;
         }
         if (dragNow.current === null && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < PICK_UP_PX) return;
-        follow({ key: pressed.key, title: pressed.title, x: event.clientX, y: event.clientY, slot: slotAt(event.clientX, event.clientY) });
+        follow({ key: pressed.key, title: pressed.title, x: event.clientX, y: event.clientY, slot: slotAt(event.clientX, event.clientY, pressed.key) });
       },
       onPointerUp(event: ReactPointerEvent<HTMLElement>) {
         const pressed = press.current;
@@ -816,14 +821,18 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   // Where the line in the queue shows the drop: above the queued row (or block) it would push down, under the last
   // one for the end, or under what is on when nothing is queued.
   const lastBlock = blocks[blocks.length - 1];
+  /** The units the line is drawn against: without the one being carried (the slot is counted without it). */
+  const unitsWithoutDragged = drag === null ? units : units.filter((unit) => unit.id !== drag.key);
   const lineAt: { key: string; edge: 'top' | 'bottom' } | null =
     drag === null || drag.slot === null
       ? null
-      : drag.slot < units.length
-        ? { key: blockOf(units[drag.slot]), edge: 'top' }
-        : lastBlock !== undefined
-          ? { key: lastBlock.key, edge: 'bottom' }
-          : null;
+      : drag.slot < unitsWithoutDragged.length
+        ? { key: blockOf(unitsWithoutDragged[drag.slot]), edge: 'top' }
+        : unitsWithoutDragged.length > 0
+          ? { key: blockOf(unitsWithoutDragged[unitsWithoutDragged.length - 1]), edge: 'bottom' }
+          : lastBlock !== undefined
+            ? { key: lastBlock.key, edge: 'bottom' }
+            : null;
   const line = (key: string) => (lineAt !== null && lineAt.key === key ? <DropLine edge={lineAt.edge} /> : null);
 
   /* --- the window ------------------------------------------------------------------------------ */
@@ -902,7 +911,7 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
               if (seriesTarget !== null) void addSeriesLink(false);
               else if (address) void addLink(false);
               else {
-                if (text.trim() !== '') rememberSearch(text);
+                if (text.trim() !== '') rememberQueueSearch(text);
                 void find(text);
               }
             }}
@@ -966,7 +975,11 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                 <span className="bg-bubble-pale px-1 text-ink-bar">{linkState.reason}</span>
               ) : address ? (
                 <span className="text-ink-quiet" data-add-preview>
-                  {rights.arrange ? '[ + ADD ] PUTS IT ON THE ADDITIONS LIST. THE CROWN KEY PUTS IT AT THE END OF THE QUEUE.' : '[ + ADD ] PUTS IT ON THE ADDITIONS LIST, FOR A CROWN TO PULL INTO THE QUEUE.'}
+                  {addGoesToQueue(read, rights.arrange, false)
+                    ? '[ + ADD ] PUTS IT AT THE END OF THE QUEUE.'
+                    : rights.arrange
+                      ? '[ + ADD ] PUTS IT ON THE ADDITIONS LIST. THE CROWN KEY PUTS IT AT THE END OF THE QUEUE.'
+                      : '[ + ADD ] PUTS IT ON THE ADDITIONS LIST, FOR A CROWN TO PULL INTO THE QUEUE.'}
                 </span>
               ) : (
                 ' '
@@ -978,11 +991,11 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
               <RecentSearches
                 recent={recent}
                 onPick={(box) => {
-                  rememberSearch(box);
+                  rememberQueueSearch(box);
                   pickFilter(box);
                 }}
-                onForget={forgetSearch}
-                onForgetAll={forgetAllSearches}
+                onForget={forgetQueueSearch}
+                onForgetAll={forgetAllQueueSearches}
               />
             ) : null}
             <div>
