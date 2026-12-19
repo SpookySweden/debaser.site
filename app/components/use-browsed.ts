@@ -21,8 +21,11 @@ export type Browsed = {
   me: string | null;
   /** The cards, newest first; null until the read has answered (a signed-out reader has none at once: `[]`). */
   cards: readonly BrowsedCard[] | null;
-  /** Every one of the reader's own browsed cards, newest first, not just the newest 18 (ORIGIN's title search reads them all). */
-  every: readonly BrowsedCard[] | null;
+  /**
+   * Every one of the reader's own browsed cards, newest first, not just the newest 18 (ORIGIN's title search reads them all). A function, and built the first
+   * time it is asked and not before: a page that never uses ORIGIN (FOR YOU, a plain MEDIA load) never pays for thousands of cards.
+   */
+  every: () => readonly BrowsedCard[] | null;
   /** The reader's "browser suggestions" switch: null until it has been read (and for a signed-out reader). */
   on: boolean | null;
   /** Where the room key sends (the place BROWSER's MEDIA tray last went: QUEUE to begin with). */
@@ -78,11 +81,16 @@ export function useBrowsed(): Browsed {
     return browsedCards(read.rows, kept, me, hidden);
   }, [me, read, kept, hiddenHere]);
 
-  const every = useMemo((): readonly BrowsedCard[] | null => {
-    if (me === null) return [];
-    if (read === null) return null;
-    if (!read.on) return [];
-    return browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
+  const every = useMemo(() => {
+    let built: readonly BrowsedCard[] | null | undefined;
+    return (): readonly BrowsedCard[] | null => {
+      if (built !== undefined) return built;
+      if (me === null) built = [];
+      else if (read === null) return null;
+      else if (!read.on) built = [];
+      else built = browsedCards(read.rows, kept, me, new Set([...read.hidden, ...hiddenHere]), Infinity);
+      return built;
+    };
   }, [me, read, kept, hiddenHere]);
 
   const send = (card: BrowsedCard) => {

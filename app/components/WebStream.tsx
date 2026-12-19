@@ -772,17 +772,17 @@ export default function WebStream() {
   }, [shown]);
   const originUnfitWords = originUnfit(originAsk);
   // Every one of the reader's own rows, not only the newest 18 the feed takes: the key says it searches their browsing.
-  const browsingCards = useMemo(() => cardsFor(fromBrowsing.every ?? [], originAsk, (card) => kindOfCard(card.kind)), [fromBrowsing.every, originAsk]);
+  // Built only when something shows them: an ORIGIN list, or the ORIGIN keys' numbers (FILTERS open). A plain load of MEDIA builds none (a reader with thousands of rows paid for them on every visit).
+  const needOriginCards = originOn && (originNow !== 'all' || folds.has('media-filters'));
+  const everyBrowsed = fromBrowsing.every;
+  const browsingCards = useMemo(() => (needOriginCards ? cardsFor(everyBrowsed() ?? [], originAsk, (card) => kindOfCard(card.kind)) : []), [needOriginCards, everyBrowsed, originAsk]);
   // Kept pages (keptVisible): anyone's page that is not private, and the reader's own KEEP PAGE pages whether private or not. OWN WEB's automatic pages are left out, as in BROWSER's own KEPT.
-  const keptCards = useMemo(
-    () =>
-      cardsFor(
-        keptVisible(keptNow, meId),
-        originAsk,
-        () => 'text',
-      ),
-    [keptNow, originAsk, meId],
-  );
+  const keptCards = useMemo(() => (needOriginCards ? cardsFor(keptVisible(keptNow, meId), originAsk, () => 'text') : []), [needOriginCards, keptNow, originAsk, meId]);
+  /** How many of an ORIGIN list are drawn: 48 to begin with, 48 more at each [ MORE ] (thousands of cards at once crashed the page). Starts again with a new list. */
+  const ORIGIN_STEP = 48;
+  const originListKey = `${originNow}|${JSON.stringify(originAsk)}`;
+  const [originMore, setOriginMore] = useState<{ key: string; n: number }>({ key: '', n: ORIGIN_STEP });
+  const originDrawn = originMore.key === originListKey ? originMore.n : ORIGIN_STEP;
   /** The count badges: of the page's own read (list.shown). They are drawn only while that list is the one on the screen (see `badgesOn`). */
   const counts = countRows(list.shown);
   /** No source can give what is asked (a kind no chosen source has, or ON NOW with a kind that is not video); said only once no seed word is still being tried. */
@@ -850,10 +850,11 @@ export default function WebStream() {
     const wordsLine = shown.kind === 'search' && shown.picked !== true ? ` MATCHING ${searchWordsShown(shown.query, shown.filters)}` : '';
     const label = originNow === 'browsing' ? 'FROM YOUR BROWSING' : 'KEPT IN BROWSER';
     const cards = originNow === 'browsing' ? browsingCards : keptCards;
+    const drawn = Math.min(originDrawn, cards.length);
     return (
       <div data-origin-list={originNow} className="flex flex-col gap-1">
         <p role="status" className="text-label font-bold text-ink wrap-anywhere" data-origin-line>
-          {originUnfitWords.length > 0 ? `NOTHING ${label}: ${originUnfitWords.join(' AND ')} CANNOT BE ANSWERED FROM YOUR BROWSING.` : cards.length === 0 ? `NOTHING ${label}${wordsLine}.` : `${label}${wordsLine}: ${cards.length} SHOWN.`}
+          {originUnfitWords.length > 0 ? `NOTHING ${label}: ${originUnfitWords.join(' AND ')} CANNOT BE ANSWERED FROM YOUR BROWSING.` : cards.length === 0 ? `NOTHING ${label}${wordsLine}.` : `${label}${wordsLine}: ${drawn < cards.length ? `${drawn} SHOWN OF ${cards.length}` : `${cards.length} SHOWN`}.`}
         </p>
         {cards.length === 0 ? (
           <div className="flex flex-wrap items-center gap-1 py-1">
@@ -864,10 +865,17 @@ export default function WebStream() {
         ) : (
           <ul className={viewListClass(view)} aria-label={label}>
             {originNow === 'browsing'
-              ? browsingCards.map((card) => <FoldedCard key={`browsed:${card.key}`} card={browsedFold(card, 0, fromBrowsing)} />)
-              : keptCards.map((page) => <FoldedCard key={`kept:${page.id}`} card={keptFold(page, 0, (href) => router.push(href))} />)}
+              ? browsingCards.slice(0, drawn).map((card) => <FoldedCard key={`browsed:${card.key}`} card={browsedFold(card, 0, fromBrowsing)} />)
+              : keptCards.slice(0, drawn).map((page) => <FoldedCard key={`kept:${page.id}`} card={keptFold(page, 0, (href) => router.push(href))} />)}
           </ul>
         )}
+        {drawn < cards.length ? (
+          <div className="flex flex-wrap items-center gap-1 py-1">
+            <button type="button" onClick={() => setOriginMore({ key: originListKey, n: drawn + ORIGIN_STEP })} className={PLATE_MAIN} data-origin-more {...explain('Shows the next cards of this list.', 'The list is drawn 48 at a time so a long history stays quick.')}>
+              {`[ MORE: ${Math.min(ORIGIN_STEP, cards.length - drawn)} OF ${cards.length - drawn} LEFT ]`}
+            </button>
+          </div>
+        ) : null}
       </div>
     );
   };
