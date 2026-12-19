@@ -272,7 +272,7 @@ async function playSong(page) {
   // The shelf sometimes is not drawn on the first load of a cold dev server: look again, up to three times.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     await openFiles(page, 'audio');
-    if (await key.waitFor({ state: 'attached', timeout: 40000 }).then(() => true, () => false)) break;
+    if (await key.waitFor({ state: 'attached', timeout: 120000 }).then(() => true, () => false)) break;
     if (attempt === 3) throw new Error('the song row never appeared');
   }
   await sleep(1500);
@@ -300,7 +300,7 @@ async function openRoom(page) {
         return false;
       },
       null,
-      { timeout: 60000, polling: 500 },
+      { timeout: 150000, polling: 500 },
     )
     .catch(async (error) => {
       console.log('  -- the page said:', JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 900))));
