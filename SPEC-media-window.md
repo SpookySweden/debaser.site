@@ -195,6 +195,8 @@ Stage 5, LIVE AND MORE (the coordinator's GO, 2026-12-06):
 - **PLAYLISTS**: one card per playlist (its first YouTube video's picture, or the ♪ mark; the name and how many things). A
   press opens that playlist under the cards through QUEUE's own list (`QueuePlaylists only=`): its songs, PLAY, + QUEUE and
   `[ × ]`, so what DOWNLOADS adds to that list shows here too.
+- **WATCH LATER** (2026-12-19, after UP NEXT; `SPEC-bring-your-history.md` step 2): what you saved for later, the MEDIA page's own list
+  with this window's cards; × on a picture takes one off. It needs an account, as PLAYLISTS does.
 - **KEPT**: your own pages kept in BROWSER (never anyone else's), as cards; a press opens it in BROWSER and shuts the window.
 - **HISTORY**: what you played, newest first, the same thing once; a press is HISTORY's own `[ ▶ ]` (a video goes on in your
   room, from where you left it; then the room and MEDIA are set side by side, MEDIA in front, as for WATCHING).
