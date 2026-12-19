@@ -409,6 +409,30 @@ const covers = (video, box) => video !== null && box !== null && Math.abs(video.
   await page.setViewportSize(BASE_SIZE);
   await sleep(600);
 
+  console.log('P6. your room is open and no song is on the personal bar: a video sent to the personal bar still shows its picture and SCREEN key, and the room keeps its own video');
+  {
+    const p6 = await context.newPage();
+    p6.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
+    await openFiles(p6, 'video');
+    await openRoom(p6);
+    const roomSrc = await p6.$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.currentSrc || v.src);
+    await openFiles(p6, 'video');
+    const sendKey = p6.locator('li.rule-pixel:has-text("A Driven Video") [data-bar-send]').first();
+    const there = await sendKey.waitFor({ state: 'attached', timeout: 60000 }).then(() => true, () => false);
+    check(there, 'the video row has its TO BAR key with the room open');
+    if (there) {
+      await sendKey.evaluate((n) => n.click());
+      const asked6 = await p6.waitForSelector('[data-bar-prompt]', { timeout: 8000 }).then(() => true, () => false);
+      const keys6 = asked6 ? await p6.$$eval('[data-bar-prompt] button', (b) => b.map((x) => x.getAttribute('data-bar-prompt-key'))) : [];
+      if (keys6.includes('play-now')) await p6.click('[data-bar-prompt] [data-bar-prompt-key="play-now"]');
+      const pic = await p6.waitForSelector('[data-personal-picture]', { timeout: 20000 }).then(() => true, () => false);
+      check(pic && (await p6.locator('[data-personal-screen-key]').count()) === 1, 'the personal bar is up with its small picture and the SCREEN key, though no song is on it', JSON.stringify(keys6));
+      const roomVideos = await p6.$$eval('[data-dock-window="stream"] video[data-watch-video]', (v) => v.length);
+      check(roomVideos >= 1, 'and the room window still holds its own video', roomSrc);
+    }
+    await p6.close();
+  }
+
   check(pageErrors.length === 0, 'no page errors', JSON.stringify(pageErrors.slice(0, 3)));
   console.log(`\n${passed} passed, ${failed} failed`);
   await browser.close();

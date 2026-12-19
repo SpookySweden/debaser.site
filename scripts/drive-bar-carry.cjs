@@ -399,7 +399,8 @@ async function carryDisplay(page, from, toSelector) {
     const two = await waitFor(async () => { const a = await audiosOf(page); return a.filter((x) => !x.paused).length >= 2 && sounding(a, 'room=1') ? a : null; }, 150);
     if (two === null) {
       // Not a failure of the carry: the mock room would not hold a song (UP NEXT's autoplay took its screen after the video), so the swap itself cannot be driven here.
-      console.log('  -- NOT DRIVEN: the mock room did not hold a song of ours (its screen went to UP NEXT autoplay); the swap, UNDO and send key are not exercised in a browser. Table: Temp/check-bar-carry.cjs.');
+      // A skipped swap is not a pass: a green drive has to mean the swap, UNDO and the send key were really pressed.
+      check(false, 'the room holds a song of ours, so the swap, UNDO and the send key can be driven (NOT DRIVEN counts as a failure)');
       await ctx.close();
     } else {
     check(true, "the room's song plays on its own channel beside yours");
@@ -428,6 +429,25 @@ async function carryDisplay(page, from, toSelector) {
     check((await noteOf(page)) === null, 'UNDO goes by itself after 8 seconds');
     await ctx.close();
     }
+  }
+
+  console.log('C2b. the same, in a room taken LIVE: the room keeps its own song, yours goes to its queue, nobody is taken out');
+  {
+    const { ctx, page } = await songRoomPage(1440, 900);
+    await playSong(page);
+    await openRoom(page);
+    await waitFor(async () => { const x = await foot(page); return x !== null && x.bars === 'both' ? x : null; }, 60);
+    check(await sendSong(page, 'Driven Sound B', 'play-now'), 'a song is put on in the room');
+    const gone = await page.evaluate(() => { const k = [...document.querySelectorAll('button')].find((n) => /GO LIVE/.test(n.textContent) && n.closest('[data-dock-window="stream"]') !== null); if (k === undefined) return false; k.click(); return true; });
+    check(gone, 'the room window has a GO LIVE key and it is pressed');
+    await sleep(2500);
+    const mineLive = await personalSrc(page);
+    await carryDisplay(page, 'personal', '[data-bar-slot="room"] [data-bar-body]');
+    const nl = await waitFor(async () => { const n = await noteOf(page); return n !== null ? n : null; }, 20);
+    check(nl !== null && /ADDED TO THE ROOM|ROOM IS LIVE/.test(nl.text) && !/SWAPPED|MOVED/.test(nl.text), 'a live room is never swapped or moved: the bar says it was queued, or that the room is live', JSON.stringify(nl));
+    check((await personalSrc(page)) === mineLive, 'the personal bar is as it was');
+    check((await page.locator('[data-dock-window="stream"]').count()) === 1, 'and you are still in your room (its window is open)');
+    await ctx.close();
   }
 
   console.log('C3. the room holds a video the personal bar cannot play');
