@@ -186,7 +186,9 @@ claim('3. A CELL OF ITS OWN: every world and moon under half a cell is there at 
   let [worlds, moons, halo, crossed] = [0, 0, 0, 0];
   // (The system band too, as it opens and a little rolled out: at the narrower width a world is under half a cell only there.)
   const bands = [OPEN, SMALL].flatMap(([k]) => [0, 0.06, 0.12, 0.2].map((out) => [[k, -1], out]));
-  for (const [where, out] of [...bands, [SMALL, 0.5], [SMALL, 1], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
+  // (Moved, section 24: at the true width a small world is drawn true size while its moons' gear opens only near it, so it is under half a cell, with its moons
+  // round it as cells, only farther out than out 1: at 1.25 to 1.35 for the small one, 1.8 for the giant (out 1: 1.36 cells, its moons at full gear).)
+  for (const [where, out] of [...bands, [SMALL, 0.5], [SMALL, 1], [SMALL, 1.25], [SMALL, 1.3], [SMALL, 1.35], [GIANT, 0.5], [GIANT, 0.8], [GIANT, 1], [GIANT, 1.8], [MID, 0.9], [MID, 1], [MANY, 0.75], [MANY, 1]]) {
     const state = visit(V, where, out);
     const S = draw(state, V, colours);
     for (const b of S.bodies) {
