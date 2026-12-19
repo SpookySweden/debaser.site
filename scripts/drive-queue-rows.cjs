@@ -49,6 +49,7 @@ const rowsNow = (page) =>
       kind: li.getAttribute('data-result-kind'),
       word: li.querySelector('[data-result-kind-word]')?.textContent?.trim() ?? null,
       facts: [...li.querySelectorAll('[data-result-fact]')].map((n) => n.textContent.trim()),
+      next: li.querySelector('[data-result-kind-word]')?.nextElementSibling?.textContent?.trim() ?? null,
       who: li.querySelector('[data-result-who]')?.textContent?.trim() ?? null,
     })),
   );
@@ -72,6 +73,7 @@ const rowsNow = (page) =>
       check(rows.every((r) => r.word === r.kind), 'every row says its kind in a word, and the word is its kind');
       check(rows.filter((r) => r.kind === 'BOOK').every((r) => !r.facts.some((t) => /^\d+:\d\d/.test(t))), 'a BOOK row carries no length');
       check(rows.filter((r) => r.kind === 'SONG' || r.kind === 'VIDEO').every((r) => !r.facts.some((t) => /EDITION|FREE SCAN/.test(t))), 'a SONG or VIDEO row carries no editions');
+      check(rows.every((r) => r.next === null || r.next.toUpperCase() !== (r.word ?? '').toUpperCase() || r.next === r.who), 'the kind word and the platform word are never the same word twice');
       check(new Set(rows.map((r) => r.kind)).size >= 2, `two or more kinds stand in one list (${[...new Set(rows.map((r) => r.kind))].join(', ')})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `queue2-${theme}-rows-${width}.png`) });
       // keyboard: Tab reaches a row's [ + ADD ]
@@ -90,7 +92,7 @@ const rowsNow = (page) =>
       await page.press('#stream-queue-search', 'Enter');
       await page.waitForSelector('[data-result-state="empty"]', { timeout: 40000 }).catch(() => {});
       const empty = await page.$eval('[data-result-state="empty"]', (n) => n.textContent).catch(() => null);
-      check(empty !== null && /NOTHING FOUND/.test(empty) && /FILTER/.test(empty), `a search that finds nothing says what to do (${empty})`);
+      check(empty !== null && /NOTHING FOUND/.test(empty) && /TRY OTHER WORDS/.test(empty) && !/FILTER/.test(empty), `a search that finds nothing says what to do, and names no filter when none is on (${empty})`);
       if (SHOTS) await page.screenshot({ path: join(SHOTS, `queue2-${theme}-empty-${width}.png`) });
       await close(session);
     }

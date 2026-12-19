@@ -54,7 +54,7 @@ import { rowAddresses } from '../lib/web/row-addresses';
 import { authorList, matchesAuthor } from '../lib/web/search';
 import { SITE_SERVER_LABEL } from '../lib/web/site-server';
 import { PLATFORM_LABELS, type WebItem, type WebPlatform } from '../lib/web/types';
-import { queueRowFacts } from '../lib/web/queue-row-facts';
+import { emptyWords, failedWords, platformWord, queueRowFacts } from '../lib/web/queue-row-facts';
 import { type MediaServerId } from '../lib/web/media-servers';
 import { allAddNote, firstPick, pickedLine, pickHolders, roomAddFor, serverPlaysPick, type RoomAdd, type ServerPick } from '../lib/web/server-picks';
 import ServerPickers from './ServerPickers';
@@ -83,7 +83,7 @@ import ProfileName from './ProfileName';
 import QueueSearchFilters from './QueueSearchFilters';
 import { RecentSearches, SearchChips } from './media-search/SearchPieces';
 import { forgetAllQueueSearches, forgetQueueSearch, rememberQueueSearch, useQueueRecentSearches } from '../lib/web/recent-searches';
-import { queueChips, queueCleared } from '../lib/watch/queue-chips';
+import { queueChips, queueCleared, queueFiltersOn } from '../lib/watch/queue-chips';
 import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
 import { explain } from '../lib/ui/explain';
@@ -1705,13 +1705,13 @@ function Results({
         </p>
       ) : search.kind === 'failed' ? (
         <p className="w-fit bg-bubble-pale px-1 font-bold text-ink-bar" role="alert" data-result-state="failed">
-          {search.reason} TRY AGAIN, OR TAKE A FILTER OFF.
+          {failedWords(search.reason, queueFiltersOn(search.words))}
         </p>
       ) : (
         <ul className="md:max-h-[60vh] md:overflow-y-auto" aria-label="Results">
           {search.ours.length + search.songs.length + search.web.length === 0 ? (
             <li className="font-bold" role="status" data-result-state="empty">
-              NOTHING FOUND. TRY OTHER WORDS, OR TAKE A FILTER OFF (THE CHIPS ABOVE).
+              {emptyWords(queueFiltersOn(search.words))}
             </li>
           ) : null}
           {search.ours.map((video) => (
@@ -1990,7 +1990,7 @@ function WebResult({
           <span className="bg-acid px-1 font-bold text-ink-plate" data-result-kind-word>
             {said.kindWord}
           </span>
-          <span className="bg-ice-pale px-1 font-bold">{PLATFORM_LABELS[item.platform]}</span>
+          {platformWord(said.kindWord, PLATFORM_LABELS[item.platform]) === null ? null : <span className="bg-ice-pale px-1 font-bold">{PLATFORM_LABELS[item.platform]}</span>}
           {said.who === null ? null : (
             <span className="min-w-0 truncate" title={said.who.name} data-result-who>
               {said.who.by ? `BY ${said.who.name}` : said.who.name}
