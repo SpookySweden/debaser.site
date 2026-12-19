@@ -2,7 +2,7 @@
 
 import { modulesState, setModuleChoices, subscribeToModules } from './modules-slot';
 import { sameBarChoices } from './bar-choices';
-import { useBarStore, type BarStore } from './bar-float';
+import { setBarStore, type BarStore } from './bar-float';
 
 /**
  * The bars' places kept the way the dock's choices are (SPEC-dock.md; SPEC-player-bars.md rules: "prefer the existing `user_modules.choices`
@@ -29,5 +29,5 @@ let installed = false;
 export function installModulesBarStore(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  useBarStore(modulesBarStore);
+  setBarStore(modulesBarStore);
 }

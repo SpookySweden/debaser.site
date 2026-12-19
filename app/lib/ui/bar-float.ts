@@ -115,7 +115,7 @@ export const barFloatState = slot.state;
 export const subscribeToBarFloat = slot.subscribe;
 
 /** Installs where the places are kept (or none): reads what is there now, and follows it when an account's choices replace it. */
-export function useBarStore(next: BarStore | null): void {
+export function setBarStore(next: BarStore | null): void {
   stopListening?.();
   stopListening = null;
   store = next;
