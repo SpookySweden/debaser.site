@@ -205,9 +205,15 @@ const SO: SubOut = { river: 0, flow: 0, width: 0, carve: 0, bank: 0 };
 
 const P = new Float64Array(3);
 const NO_RAW = new Float32Array(0);
-/** Round eight: the greens whose edges keep their mottle, and the ground no stream is drawn on. */
+/**
+ * Round eight: the greens whose edges keep their mottle, and the ground no river or stream is drawn on: bare rock everywhere; snow and ice too on every
+ * world but an ice world (a frozen stream across a snowfield drew as a dotted line, one down a rock wall as a pale icicle: the sheet Luke judged had none;
+ * on an ice world the frozen channels are the rivers, and stay).
+ */
 const GREEN = new Set<number>([BIOME.GRASS, BIOME.SAVANNA, BIOME.FOREST, BIOME.BOREAL, BIOME.JUNGLE]);
-const BARE = new Set<number>([BIOME.SNOW, BIOME.ICE, BIOME.ROCK]);
+const BARE = new Set<number>([BIOME.ROCK]);
+const BARE_COLD = new Set<number>([BIOME.SNOW, BIOME.ICE]);
+const noWater = (w: World, biome: number): boolean => BARE.has(biome) || (w.kind !== 'ice' && BARE_COLD.has(biome));
 /** The ground-tied dither (4 x 4 Bayer) by a sample's place on its level, 0 to 1: the biome edges' jitter. */
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -307,6 +313,12 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         t.slope[k * 3] += DUNE[1];
         t.slope[k * 3 + 1] += DUNE[2];
         t.slope[k * 3 + 2] += DUNE[3];
+        // (Round eight lights a world 85% by the noise ground's own slope, `raw`: the dunes' lines and shadows go there too, or a sand sea is lit flat.)
+        if (w.eight) {
+          t.raw[k * 3] += DUNE[1];
+          t.raw[k * 3 + 1] += DUNE[2];
+          t.raw[k * 3 + 2] += DUNE[3];
+        }
       }
       t.biome[k] =w.kind === 'airless' && (biome === BIOME.MARE || biome === BIOME.REGOLITH) && h < SHORE_GATE && h > -SHORE_GATE ? shoreAt(w, fp, jitter) : biome;
       // T5: the valleys carved, then water where a channel or a lake's surface is (its soft edge dithered by the cell's
@@ -327,8 +339,8 @@ export function bakeTile(w: World, t: Tile, clock: number, net: RiverNet | null 
         const water = RO.lake > 0.5 && ground < RO.level ? 1 : RO.river;
         // (A frozen stream on a face too steep to hold it lies under the snow: T7, it drew as white flecks on the rock.)
         const sunk = water > jitter && RO.lake <= 0.5 && FROZEN.has(t.biome[k]) && Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) > FROZEN_STEEP;
-        // (Round eight: no river or stream drawn on snow, ice or bare rock; lakes stay.)
-        if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && BARE.has(t.biome[k]))) {
+        // (Round eight: no river or stream drawn on bare rock, nor on snow and ice but on an ice world; lakes stay.)
+        if (water > jitter && !sunk && !(w.eight && RO.lake <= 0.5 && noWater(w, t.biome[k]))) {
           t.biome[k] = FROZEN.has(t.biome[k]) || w.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
           if (RO.lake > 0.5 && ground < RO.level) t.height[k] = RO.level;
           t.slope[k * 3] = 0;
@@ -398,7 +410,7 @@ function streams(t: Tile, net: RiverNet): void {
     if (isSea(biome)) continue;
     // (The deeper of the two valleys, not both.)
     if (SO.carve > MOVES[o + 4]) t.height[k] -= SO.carve - MOVES[o + 4];
-    if (SO.river > jitter && !(net.world.eight && BARE.has(biome))) {
+    if (SO.river > jitter && !(net.world.eight && noWater(net.world, biome))) {
       t.biome[k] = FROZEN.has(biome) || net.world.kind === 'ice' ? BIOME.SEA_ICE : BIOME.SHELF;
       t.slope[k * 3] = 0;
       t.slope[k * 3 + 1] = 0;

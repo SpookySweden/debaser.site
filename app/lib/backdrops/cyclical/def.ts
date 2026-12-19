@@ -1,5 +1,6 @@
 import type { BackdropDef, Values } from '../knobs';
 import { STARFIELD_PLUS_DEF, withMix } from '../starfieldplus/def';
+import { RATIOS } from '../starfieldplus/stretch';
 import { CYCLE_MINUTES } from './cycle';
 
 /**
@@ -175,7 +176,9 @@ export const BY_PLACE: readonly string[] = ['nebulae'];
  * reads them; the cosmos reads its own. PORTABLE: KNOBS. (Bar those the place now sets: `BY_PLACE`, above.)
  */
 // (COLOURS MIX is OMEGA's alone: `withMix`.)
-export const CYCLICAL_DEF: BackdropDef = withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF));
+// G2: while trueSun is on OMEGA draws true size whatever SIZE says, so the knob is not offered (a dead control); plain STARFIELDPLUS keeps it.
+const withoutSize = (def: BackdropDef): BackdropDef => (RATIOS.SUN === 1 ? def : { ...def, knobs: def.knobs.filter((knob) => knob.key !== 'size') });
+export const CYCLICAL_DEF: BackdropDef = withoutSize(withGalaxy(OWN, withMix(STARFIELD_PLUS_DEF)));
 
 function withGalaxy(own: BackdropDef, galaxy: BackdropDef): BackdropDef {
   const ours = new Set([...own.knobs.map((knob) => knob.key), ...BY_PLACE]);

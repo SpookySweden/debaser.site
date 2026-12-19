@@ -80,7 +80,12 @@ export function moonRamp(r: number, ringEdge: number, firstMoon: number, moons: 
 export type SunPlace = { x: number; y: number; z: number; radius: number };
 
 /** What a body hangs on: its planet's rings' edge and its first moon's distance (both in today's space). */
-export type Hang = { ringEdge: number; firstMoon: number };
+export type Hang = {
+  ringEdge: number;
+  firstMoon: number;
+  /** This world's own MOONS (G3: a giant's 6, the rest's 18); absent: the ratio's. */
+  moons?: number;
+};
 
 /**
  * Where a body is drawn, written into `out` (nothing is allocated; inputs are never written). `orbit` is its offset from its
@@ -95,7 +100,7 @@ export function seen(sun: SunPlace, orbit: Vec, moon: Vec, hang: Hang, out: Vec,
   const ro = Math.sqrt(orbit.x * orbit.x + orbit.y * orbit.y + orbit.z * orbit.z);
   const s = sunRamp(ro, sun.radius, k.SUN);
   const rm = Math.sqrt(moon.x * moon.x + moon.y * moon.y + moon.z * moon.z);
-  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, k.MOONS);
+  const m = moonRamp(rm, hang.ringEdge, hang.firstMoon, hang.moons ?? k.MOONS);
   const px = sun.x + (orbit.x * s) / shrink;
   const py = sun.y + (orbit.y * s) / shrink;
   const pz = sun.z + (orbit.z * s) / shrink;
@@ -119,4 +124,14 @@ export const SUN_TRUE = 52;
  */
 export function trueSun(on: boolean): void {
   RATIOS.SUN = on ? SUN_TRUE : 1;
+}
+
+/** SCALE-STRETCH G3 THE TRUE MOONS: the MOONS ruler's true value (17.1: a world's moons 18 times as far out against it; a giant's 6, `spheres.ts` `moonsOf`). */
+export const MOONS_TRUE = 18;
+/**
+ * G3's own switch, apart from the STARS gear's and SUN's: `RATIOS.MOONS` is 1 as shipped (the drawing as it was, gear on or off), and
+ * `trueMoons(true)` sets it to `MOONS_TRUE`. `stretched` and the rails, the moon halo and a planet visit's framing read it.
+ */
+export function trueMoons(on: boolean): void {
+  RATIOS.MOONS = on ? MOONS_TRUE : 1;
 }

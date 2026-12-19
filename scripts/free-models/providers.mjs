@@ -111,6 +111,8 @@ export function localProvider({ pc = gamingPc, stateDir, model = localModel(stat
         if (!state) throw new Skip('the gaming PC is off, asleep or unreachable', 120);
         if (state.league) throw new Skip('a League match is on', 120);
         if (state.steam) throw new Skip('a Steam game is running', 120);
+        // Luke 2026-12-18: Crimson Desert (a Steam game, but named here so it counts however it was started) pauses the PC's work like a League match; the League client alone does not.
+        if (state.crimson) throw new Skip('Crimson Desert is running', 120);
         // With the GPU guard running (step 2) Ollama is its to start and stop; the guard says whether the card is ours.
         const guard = state.guard && state.guard.age < 20 ? state.guard.state : null;
         if (guard === 'paused-for-game') throw new Skip('a game is on', 60);

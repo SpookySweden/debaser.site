@@ -127,8 +127,9 @@ for (const file of AWAITING_LUKE) {
 // waits for GL5 to draw them; all four
 // and checked (check-cyclical-great, check-cyclical-width-words); GL2b's and GL6's hookups (sim.ts) take them off.
 // GL2b took great.ts off (the hover, 2026-12-18) and GL6a width-words.ts (the readout's width line, readout.ts, the same day).
+// CYCLICAL UV1a 2026-12-18: cyclical/stamps.ts is wired (sim.ts's crowd draws a galaxy through its stamp), so it is off.
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
-const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/stamps.ts', 'app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
+const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/mark-go.ts', 'app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
