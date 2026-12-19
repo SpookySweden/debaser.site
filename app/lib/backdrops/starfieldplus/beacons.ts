@@ -189,6 +189,19 @@ export function wakeOf(behind: number, orbitLight: number, bodyLight: number, di
 }
 
 /**
+ * How far round its orbit, in turns of time, a dot is BEHIND the body (the wake's `behind`): `bodyM` the body's mean anomaly (what `placeOnOrbit` works
+ * out as `m`, any whole number of turns), `dotE` the dot's eccentric anomaly (what `pointOnEllipse` takes as its angle), `e` the orbit's eccentricity. In
+ * [0, 1): 0 at the body, 0.25 a quarter of the period behind it, near 1 just ahead of it (where the wake is none).
+ */
+export function behindOf(bodyM: number, dotE: number, e: number): number {
+  const turn = Math.PI * 2;
+  const gap = bodyM - (dotE - e * Math.sin(dotE));
+  const behind = (((gap % turn) + turn) % turn) / turn;
+  // The dot at the body itself, to rounding, is at the body (not a whole turn ahead of it).
+  return behind > 1 - 1e-9 ? 0 : behind;
+}
+
+/**
  * THE NEAR ARC IS BRIGHTER (SCALE-STRETCH 23.4 rule 5). An orbit seen at a slant is an oval; its dots are lit by how near they are to you, the far half
  * at `ARC_FAR` of the near half, smooth between, so the oval reads as a ring lying in depth and a world on the bright arc is on your side of its sun.
  * `depth` the dot's depth, `near` and `far` the orbit's nearest and farthest dots'. Face-on (no depth between them) all are equal. A factor of the

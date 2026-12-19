@@ -26,6 +26,7 @@ const PLANTS = {
   'wake-step': ['beacons.ts', 'const wake = peak - (peak - orbitLight) * ease(0, WAKE_TURN, behind);', 'const wake = peak - (peak - orbitLight) * (behind < WAKE_TURN / 2 ? 0 : 1);', /RT2 RULE 4/],
   'wake-never-fades': ['beacons.ts', 'const keep = 1 - ease(WAKE_FULL, WAKE_GONE, disc);', 'const keep = 1;', /RT2 RULE 4/],
   'wake-too-bright': ['beacons.ts', 'export const WAKE_PEAK = 0.8;', 'export const WAKE_PEAK = 1;', /RT2 RULE 4/],
+  'behind-reversed': ['beacons.ts', 'const gap = bodyM - (dotE - e * Math.sin(dotE));', 'const gap = (dotE - e * Math.sin(dotE)) - bodyM;', /RT2 RULE 4 \(where/],
   'arc-other-way': ['beacons.ts', 'return 1 - (1 - ARC_FAR) * ease(near, far, depth);', 'return ARC_FAR + (1 - ARC_FAR) * ease(near, far, depth);', /RT2 RULE 5/],
   'arc-face-on-uneven': ['beacons.ts', 'if (!(far - near > 1e-9)) return 1;', 'if (far === near) return 0.5;', /RT2 RULE 5/],
 };
@@ -136,6 +137,24 @@ claim('RT2 RULE 4: THE WAKE: at the body 0.8 of its light, the orbit\'s own at a
   }
   // the wake behind is brighter than the orbit ahead for every disc under 3 cells
   for (const disc of [0, 0.5, 1, 2, 2.9]) assert.ok(B.wakeOf(0.05, orbit, body, disc) > B.wakeOf(-0.05, orbit, body, disc), `the dots behind are brighter than those ahead (disc ${disc})`);
+});
+claim('RT2 RULE 4 (where behind is): behindOf is 0 at the body, 0.25 a quarter of the period behind, near 1 just ahead, on round and eccentric orbits alike', () => {
+  const turn = Math.PI * 2;
+  const solve = (m, e) => {
+    let big = m;
+    for (let pass = 0; pass < 60; pass += 1) big -= (big - e * Math.sin(big) - m) / (1 - e * Math.cos(big));
+    return big;
+  };
+  for (const e of [0, 0.2, 0.5, 0.9]) {
+    for (const bodyM of [-3, -1, 0, 0.7, 2.5, 3.1, 9]) {
+      const at = (back) => B.behindOf(bodyM, solve(bodyM - back * turn, e), e);
+      near(at(0), 0, 1e-9, `at the body (e ${e})`);
+      near(at(0.25), 0.25, 1e-9, `a quarter of the period behind (e ${e})`);
+      near(at(0.1), 0.1, 1e-9, `a tenth behind (e ${e})`);
+      near(at(-0.1), 0.9, 1e-9, `a tenth ahead is 0.9 (e ${e})`);
+      assert.equal(B.wakeOf(at(-0.1), 0.2, 1, 0), 0.2, `ahead of the body the dot keeps the orbit's own light (e ${e})`);
+    }
+  }
 });
 claim('RT2 RULE 5: THE NEAR ARC: 1 at the nearest dot, 0.5 at the farthest, smooth between; face-on all equal; a factor never above 1', () => {
   near(B.arcLight(10, 10, 14), 1, 1e-12, 'the nearest dot');
