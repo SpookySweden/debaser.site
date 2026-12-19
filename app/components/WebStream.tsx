@@ -8,6 +8,9 @@ import { pickSeed } from '../lib/web/recommend';
 import { readTaste } from '../lib/web/taste-store';
 import { useYourYouTube } from '../lib/web/use-your-youtube';
 import { plainFilters, useRankedFeed } from '../lib/web/use-ranked-feed';
+import { currentAssumption, serverAssumption, setAssumption, subscribeToAssumption } from '../lib/web/feed-assumption';
+import { inSection, sectionCounts, type SectionId } from '../lib/web/feed-sections';
+import FeedSections from './FeedSections';
 import { readingAware, readSource, requestFor, searchWordsShown, sourceLabel, sourcesFor, unsortedFor, type Filters, type Shown, type Source } from '../lib/web/media-request';
 import { useMediaSearch, usePicksOrder } from '../lib/web/use-media-search';
 import type { FeedLane } from '../lib/web/feed-rank';
@@ -724,8 +727,12 @@ export default function WebStream() {
   // reader (feed-profile.ts, feed-rank.ts) and laid out 12 at a time. A source that answers late joins from the next screen
   // not yet drawn, so nothing on screen moves.
   const mixOn = picksOrdered && shown.kind === 'stream' && plainFilters(shown.filters);
+  // DISCOVERY (phase 4): what the feed assumes (BALANCED, LIKE WHAT I PLAY, SOMETHING NEW) and which named section of it is shown.
+  const assumption = useSyncExternalStore(subscribeToAssumption, currentAssumption, serverAssumption);
+  const [section, setSection] = useState<SectionId>('all');
   const { mixed, feedRows, folded, fromBrowsing, moreFeed } = useRankedFeed({
     on: mixOn,
+    assumption,
     hasRows: list.shown.length > 0,
     history,
     historyUsed,
@@ -848,7 +855,9 @@ export default function WebStream() {
   };
   const emptyLine = empty && !failed ? (nothingOn ? 'NOTHING IS TURNED ON.' : emptyWords()) : null;
   // MEDIA SOURCES: only the sources' own rows, so none of the reader's browsing is folded in, even in their feed.
-  const foldedShown = folded !== null && originNow === 'media' ? folded.filter((entry) => entry.kind === 'feed') : folded;
+  const foldedAll = folded !== null && originNow === 'media' ? folded.filter((entry) => entry.kind === 'feed') : folded;
+  const sectionNow = foldedAll === null ? null : sectionCounts(foldedAll);
+  const foldedShown = foldedAll === null ? null : inSection(foldedAll, section);
   /** FROM YOUR BROWSING or KEPT IN BROWSER pressed: their cards stand in the results, found by the words searched (originWords). */
   const originList = (originNow === 'browsing' || originNow === 'kept') && originApplies && !home && !art && picked === null;
   /** The badges count the page's own read, so only while that read is the list on the screen: not the ranked feed, a pick, YOUR YOUTUBE, STREAM ART or an ORIGIN list. */
@@ -1393,6 +1402,8 @@ export default function WebStream() {
       ) : null}
 
       {browsing && list.shown.length > 0 && (mixed === null || mixed.length > 0) ? <p className="text-label font-bold text-ink-quiet">PICKED FOR YOU</p> : null}
+      {sectionNow !== null && foldedAll !== null && foldedAll.length > 0 ? <FeedSections counts={sectionNow} section={section} onSection={setSection} assumption={assumption} onAssumption={setAssumption} /> : null}
+      {foldedShown !== null && foldedShown.length === 0 && section !== 'all' ? <p className="text-label font-bold text-ink-quiet" data-feed-section-empty>NOTHING IN THIS SECTION ON SCREEN YET. LOAD MORE, OR PRESS [ ALL ].</p> : null}
       {list.shown.length === 0 ? null : (
         <ul className={viewListClass(view)} aria-label={picksOrdered ? 'Items picked for you' : shown.kind === 'stream' ? 'Items, newest first' : `Results, ${list.order.kind === 'turns' ? 'each site in turn' : list.order.dir === 'asc' ? 'oldest first' : 'newest first'}`}>
           {foldedShown !== null

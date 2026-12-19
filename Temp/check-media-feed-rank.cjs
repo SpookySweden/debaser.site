@@ -195,6 +195,13 @@ blocks(feed).forEach((rows, b) => {
 });
 ok(first[3].lane === 'reading' && first[9].lane === 'reading' && first.filter((row) => row.lane === 'reading').length === 2, 'two reading places, 4 and 10, never side by side');
 same(BLOCK_ROLES.filter((role) => role === 'new').length, 3, '3 new places in 12 (decision 1A)');
+/* DISCOVERY (phase 4): the feed's assumption is the roles of the 12 places. */
+const { rolesFor } = require(join(OUT, 'feed-rank.js'));
+same(['balanced', 'familiar', 'new'].map((one) => rolesFor(one).filter((role) => role === 'new').length), [3, 1, 6], 'the three assumptions give 3, 1 and 6 new places in 12');
+ok(['balanced', 'familiar', 'new'].every((one) => rolesFor(one).length === BLOCK_SIZE && rolesFor(one)[3] === 'reading' && rolesFor(one)[9] === 'reading' && rolesFor(one)[4] === 'live'), 'every assumption keeps the 12 places, the reading places 4 and 10 and the LIVE place 5');
+const newPlaces = (assumption) => rankFeed(input({ roles: rolesFor(assumption) })).slice(0, BLOCK_SIZE).filter((row) => row.lane === 'new').length;
+same(['balanced', 'familiar', 'new'].map(newPlaces), [3, 1, 6], 'the ranker fills the first screen by the assumption: 3, 1 and 6 new rows');
+same(rankFeed(input({ roles: rolesFor('balanced') })).map((row) => row.item.id), feed.map((row) => row.item.id), 'BALANCED is the feed as it was: the same rows in the same order');
 ok([2, 6, 11].every((place) => first[place].lane === 'new'), `places 3, 7 and 12 are new to the person (${[2, 6, 11].map((place) => first[place].lane)})`);
 ok([2, 6, 11].every((place) => fitOf(first[place].item, profile) < 1 || DISCOVER.some((row) => row.id === first[place].item.id)), 'a new place holds something that does not fit yet, or a DISCOVER find');
 

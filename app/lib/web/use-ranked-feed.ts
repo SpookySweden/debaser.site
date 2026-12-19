@@ -9,7 +9,7 @@ import { useFeedLanes } from './use-feed-lanes';
 import { useLiveLane } from './use-live-lane';
 import { readingOpens, type Lane, type ReadingRow } from './feed-mix';
 import { buildProfile, strongestSpelled, type Profile } from './feed-profile';
-import { BLOCK_SIZE, rankFeed, type Person, type SharedRow } from './feed-rank';
+import { BLOCK_SIZE, rankFeed, rolesFor, type Assumption, type Person, type SharedRow } from './feed-rank';
 import { useFeedSignals, useStreamPool, type FeedPeopleSignals, type FiledThing } from './use-feed-signals';
 import { noteFirstBlock, readResting } from './passed-over';
 import { keepFirstPictures } from './first-pictures';
@@ -120,10 +120,12 @@ export type RankedFeedInput = {
   openedAt: number;
   /** Gives focus to a row by its id: the first new row after LOAD MORE. */
   focus(id: string): void;
+  /** The feed's assumption (feed-rank.ts `rolesFor`); balanced when not given. */
+  assumption?: Assumption;
 };
 
 /** The default feed for this reader: null when it is not the view shown; the ranked rows, the screens shown, and BROWSER's laid among them. */
-export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus }: RankedFeedInput) {
+export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, historyNow, taste, savedTaste, youtube, notForMe, openedAt, focus, assumption = 'balanced' }: RankedFeedInput) {
   const { user, status: authStatus } = useAuth();
   const briefRows = useBrief(mixOn);
   const pool = useStreamPool(mixOn, hasRows ? 1 : 0);
@@ -201,10 +203,11 @@ export function useRankedFeed({ on: mixOn, hasRows, history, historyUsed, histor
       now: openedAt,
       // One screen more than shown, so LOAD MORE knows there is more.
       maxBlocks: feedBlocks + 1,
+      roles: rolesFor(assumption),
     });
     // shortsSeen: ranked again when YouTube answers about a Short, so the dropped rule above reads the answer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen]);
+  }, [mixOn, mixGate, mixProfile, pool, mixLanes, visitor, kindOpens, notForMe, resting, openedAt, feedBlocks, shortsSeen, assumption]);
   const feedRows = useMemo(() => (mixed === null ? null : mixed.filter((row) => row.block < feedBlocks)), [mixed, feedBlocks]);
   /** How many screens are on screen now: a source that answers from here on joins below them. */
   const [drawnBlocks, setDrawnBlocks] = useState(0);
