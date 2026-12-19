@@ -122,6 +122,8 @@ const check = (ok, what) => {
         check(audio.length > 0 && audio.some((c) => Math.abs(c.tw - c.th) <= 2), 'one kind searched: recordings take their square frame');
         check((await page.locator('[data-shapes-key]').count()) === 1, 'one kind searched: a key to go back to the uniform grid');
         if (SHOTS) await page.screenshot({ path: join(SHOTS, `${sizeName}-${themeName(theme)}-audio-only-grid.png`) });
+        // SCAN put the key inside the folded OPTIONS panel; open it, as a person would.
+        if (await page.locator('#media-options-panel').evaluate((e) => e.hidden)) await page.locator('[aria-controls="media-options-panel"]').click();
         await page.locator('[data-shapes-key]').click();
         await page.waitForTimeout(400);
         const uniform = await measure();
