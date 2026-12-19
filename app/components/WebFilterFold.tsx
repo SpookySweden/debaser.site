@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react';
 import { KEY_FOCUS, PLATE_LARGE } from '../lib/ui/controls';
-import { explain } from '../lib/ui/explain';
 
 /**
  * MEDIA's FILTERS panel pieces (Luke, 2026-11-13: "expandable, organised and much clearer"; 2026-11-14: "more space
@@ -27,25 +26,5 @@ export function FilterRow({ label, children }: { label: string; children: ReactN
       <span className="w-36 shrink-0 text-key text-ink-quiet max-sm:w-full">{label}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">{children}</div>
     </div>
-  );
-}
-
-/**
- * One group of the FILTERS panel (MEDIA-DESIGN piece 3: CONTENT / SOURCE / ORDER / PERSONAL). Its heading is a key that folds the
- * group; every group opens open. `attention` outlines it (NOTHING IS TURNED ON points at SOURCE) in words as well as the outline.
- */
-export function FilterGroup({ id, label, says, shut, onToggle, attention, children }: { id: string; label: string; says: string; shut: boolean; onToggle: () => void; attention?: boolean; children: ReactNode }) {
-  return (
-    <section aria-label={label} className={`rule-pixel py-1 ${attention ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`} data-filter-group={id} data-needs-attention={attention ? '' : undefined}>
-      <div className="flex flex-wrap items-center gap-x-2">
-        <button type="button" onClick={onToggle} aria-expanded={!shut} aria-controls={`media-group-${id}`} className={FOLD_KEY} data-group-key={id} {...explain(shut ? `Opens the ${label} filters.` : `Folds the ${label} filters away.`, says)}>
-          {`[ ${shut ? '+' : '−'} ${label} ]`}
-        </button>
-        <span className="text-label text-ink-quiet">{says}</span>
-      </div>
-      <div id={`media-group-${id}`} hidden={shut}>
-        {children}
-      </div>
-    </section>
   );
 }

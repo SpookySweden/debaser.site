@@ -147,8 +147,7 @@ ok(f.anchorsWildcard('kino', false) === true, 'a KINO search runs it on the kino
 const page = ((text) => (/from '\.\.\/lib\/web\/media-request'/.test(text) ? `${text}\n${readFileSync(join(ROOT, 'app/lib/web/media-request.ts'), 'utf8')}${/from '\.\.\/lib\/web\/use-media-search'/.test(text) ? `\n${readFileSync(join(ROOT, 'app/lib/web/use-media-search.ts'), 'utf8')}` : ''}` : text))(readFileSync(join(ROOT, 'app/components/WebStream.tsx'), 'utf8'));
 // Updated on purpose 2026-11-13 (Luke: "expandable, organised and much clearer"): the SOURCE keys are drawn from
 // sourceGroups(), which every SOURCE choice lands in (held below), plus ALL; the keys are the panel's larger ones.
-// Updated on purpose 2026-12-18 (MEDIA FILTERS, piece 3): the SOURCE list is narrowed by its own box, narrowSources(sourceGroups(), text).map.
-ok(/(narrowSources\()?sourceGroups\(\)(, \w+\))?\.map/.test(page) && /sourceKey\(SOURCE_OPTIONS\[0\]\)/.test(page) && /TYPE_OPTIONS\.map/.test(page), 'the keys are drawn from the choices');
+ok(/sourceGroups\(\)\.map/.test(page) && /sourceKey\(SOURCE_OPTIONS\[0\]\)/.test(page) && /TYPE_OPTIONS\.map/.test(page), 'the keys are drawn from the choices');
 {
   const grouped = f.sourceGroups().flatMap((group) => group.options.map((option) => option.value));
   same([...grouped].sort(), f.SOURCE_OPTIONS.filter((option) => option.value !== 'all').map((option) => option.value).sort(), 'every SOURCE choice but ALL sits in exactly one WHERE FROM group');

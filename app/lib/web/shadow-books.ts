@@ -15,7 +15,6 @@
 import type { LookupFunction } from 'node:net';
 import { Agent, fetch as undiciFetch } from 'undici';
 import { safeFetchJson, safeFetchStream, safeFetchText, SafeFetchError, type FetchLike } from './safe-fetch';
-import { ANNAS_HOSTS } from './annas-hosts';
 import { buildUrl } from './urls';
 
 /**
@@ -90,7 +89,7 @@ export const LIBGEN_JSON_HOSTS = ['libgen.is', 'libgen.li'] as const;
  * three IPs through ProtonVPN, dodging the UK ISP's TLS MITM). The proxy's `/?token=…&url=https://<anna>/path` returns
  * the upstream body verbatim with `Access-Control-Allow-Origin: *`.
  */
-export { ANNAS_HOSTS };
+export const ANNAS_HOSTS = ['annas-archive.gd', 'annas-archive.gl', 'annas-archive.pk'] as const;
 /** Kept for the existing openShadowBook fallback — first reachable mirror wins. */
 export const ANNAS_HOST = ANNAS_HOSTS[0];
 
