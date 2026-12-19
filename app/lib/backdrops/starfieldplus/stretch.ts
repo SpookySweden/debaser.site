@@ -128,7 +128,8 @@ export function sizeSeen(length: number, k: Ratios = RATIOS): number {
  * `full ^ (1 - gearAlong(n, rolls))`: the same share every roll in the middle (about 1.39 a roll for 52 over 12), each end eased over `GEAR_EASE` rolls so the rate has no
  * corner. Pure: no clock, no memory, so rolling out winds it back exactly.
  */
-export const SUN_ROLLS = 12;
+/** Luke, 2026-12-19 08:07Z: "Over 18 notches" (the strip at 8, 12 and 18: 18, a long gentle opening). */
+export const SUN_ROLLS = 18;
 /** A world's moons: 9 rolls from "a world with its moons" (a giant's, 6). */
 export const MOONS_ROLLS = 9;
 export const GIANT_MOONS_ROLLS = 6;
