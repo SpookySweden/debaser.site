@@ -1,6 +1,7 @@
 import type { RoomChange, WatchRepository } from './repository';
 import { frontPosition } from './music-rooms';
 import { noteOwnPlayback } from './device-lead';
+import { queueRefusal } from './links';
 import { hostPosition, nextPlayIndex, nextQueuePosition, playOrder, upcoming } from './rules';
 import type { WatchLink, WatchQueueEntry, WatchRoom, WatchRoomRead } from './types';
 
@@ -89,6 +90,15 @@ export type OwnRoomDeps = {
 };
 
 type Write = { kind: 'playback' | 'other'; run: () => Promise<void> };
+
+/**
+ * The things the room's store takes. Several go in one write, and the store turns the whole write down for one address it
+ * does not take (`queueRefusal`): a playlist with one such song came back as an empty queue after it had been shown as
+ * queued (R1206-11). So the store's own rule is asked here, before anything is shown as queued.
+ */
+function taken<Thing extends { link?: WatchLink }>(things: readonly Thing[]): Thing[] {
+  return things.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);
+}
 
 /** An empty room as the browser holds it before the database has one: yours, private, with your crown. */
 function blankRoom(id: string, host: OwnRoomHost, at: string): WatchRoomRead {
@@ -429,7 +439,7 @@ export class OwnRoomSession {
 
   /**
    * ADD TO QUEUE (`end`) or PLAY NEXT (`next`). A thing is in the queue once: one already waiting moves instead of
-   * being added twice. Throws when the queue is full.
+   * being added twice. Throws when the queue is full, or when the store does not take the address.
    */
   enqueue(link: WatchLink, where: 'end' | 'next'): WatchQueueEntry {
     return this.put(link, null, where);
@@ -442,6 +452,8 @@ export class OwnRoomSession {
 
   private put(link: WatchLink | null, mediaItemId: string | null, where: 'end' | 'next'): WatchQueueEntry {
     const read = this.mine();
+    const refusal = link === null ? null : queueRefusal(link);
+    if (refusal !== null) throw new Error(refusal);
     const waiting = upcoming([...read.queue]);
     const position = where === 'next' ? frontPosition(read.queue) : nextQueuePosition([...read.queue]);
     const { repository, host } = this.deps;
@@ -481,7 +493,8 @@ export class OwnRoomSession {
 
   /**
    * The same for links and the site's own files together (LOAD A PLAYLIST): onto the end, in order, in one write.
-   * A thing already waiting is not added twice, and the queue never holds more than its 200.
+   * A thing already waiting is not added twice, one the store does not take is left out, and the queue never holds more
+   * than its 200. The answer is how many went in.
    */
   enqueueThings(things: readonly ({ link: WatchLink; mediaItemId?: undefined } | { mediaItemId: string; link?: undefined })[]): number {
     if (this.closed || this.roomId === null) return 0;
@@ -493,7 +506,7 @@ export class OwnRoomSession {
     const fresh: WatchQueueEntry[] = [];
     let position = nextQueuePosition([...read.queue]);
     const at = this.stamp();
-    for (const thing of things) {
+    for (const thing of taken(things)) {
       if (fresh.length >= room) break;
       if (known.has(keyOf(thing))) continue;
       known.add(keyOf(thing));
@@ -524,7 +537,7 @@ export class OwnRoomSession {
 
     const at = this.stamp();
     let position = nextQueuePosition([...this.mine().queue]);
-    const fresh: WatchQueueEntry[] = things.slice(0, OWN_QUEUE_MAX).map((thing) => ({
+    const fresh: WatchQueueEntry[] = taken(things).slice(0, OWN_QUEUE_MAX).map((thing) => ({
       id: this.deps.newId(),
       roomId: read.room.id,
       position: position++,

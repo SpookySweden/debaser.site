@@ -1,0 +1,240 @@
+import { refusesSignIn } from '../../seeing/server/sign-ins';
+import { watcherAt } from '../../seeing/server/watchers-list';
+import { wayOut } from '../../seeing/server/way-out';
+import { wordsOf } from '../../seeing/server/words';
+import type { BriefRow } from '../brief/feeds';
+import { isReadingRow, readingRowAddresses } from '../brief/addresses';
+import { AnySiteRefusal, safeFetchAnySite, safeFetchJson, type AnySiteWay, type FetchLike } from '../safe-fetch';
+import { ownPictureAddress } from './address';
+import { keepable, PICTURE_TYPES } from './judge';
+import { readShare, soundPicture, youtubeStill } from './share';
+import { openStore, picturesDir, type Method, type Note, type PictureStore } from './store';
+
+/**
+ * THE PICTURE HELPER (I:\DEBASER\sessions\thinkers\THUMBNAILS\DESIGN.md, part 2). Luke, 2026-12-17: "scrape a thumbnail one way or
+ * another for most things", and in the box, to SERVER opening each linked story once for its share picture: "Yes, all stories
+ * (Recommended)"; to a sound with no cover showing its wave: "Yes, show the wave (Recommended)".
+ *
+ * It looks for the pictures the feed came without, one at a time, behind the scenes: nobody ever waits for it, and the feed's answer
+ * carries only what is already found. A story's page is opened once, its first quarter of a megabyte read for the picture it names,
+ * and a small copy kept (store.ts). The browser names items, never an address: a story is one the server itself just read from a
+ * feed, and a sound is an Openverse number. Every fetch goes through `safe-fetch.ts`. With the drive missing or the machine off,
+ * MEDIA is exactly as it was. SERVER ONLY.
+ */
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Two visits to one site are at least this far apart. */
+const BETWEEN_VISITS_MS = 2_000;
+const PAGE_ENOUGH = 256 * 1024;
+const PICTURE_BYTES = 6 * 1024 * 1024;
+const TIMEOUT_MS = 10_000;
+const REDIRECTS = 5;
+/** A page that names no picture may gain one while it is news: one more look. */
+const NONE_AGAIN = [6 * HOUR];
+/** The site didn't answer, or was broken. */
+const DOWN_AGAIN = [10 * MINUTE, HOUR, 6 * HOUR, DAY];
+/** The site said no: it is left alone for a day, three times, then for good. */
+const REFUSED_AGAIN = [DAY, DAY];
+/** Openverse gives everyone here 200 asks a day between them (adapters/openverse.ts). */
+const SOUNDS_A_DAY = 40;
+const WAITING_MOST = 1_000;
+
+const SOUND = /^openverse:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+type Want = { id: string; method: Method; address: string };
+export type HelperDeps = { way: AnySiteWay | null; dir: string; now?: () => number; sleep?: (ms: number) => Promise<void>; fetch?: FetchLike };
+
+type Outcome = { key: string } | { again: readonly number[] };
+
+const hostOf = (address: string): string => new URL(address).hostname;
+const refuses = (url: URL): string | null => (watcherAt(url.hostname)?.ad ? 'AN AD SERVER' : refusesSignIn(url));
+
+export function createHelper(deps: HelperDeps) {
+  const now = deps.now ?? Date.now;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms).unref()));
+  let store: PictureStore | null = null;
+  let opening: Promise<PictureStore | null> | null = null;
+  /** The stories in the feed as last read: the only pages that may be opened. */
+  let stories = new Map<string, string>();
+  const waiting = new Map<string, Want>();
+  const ready = new Map<string, number>();
+  let working: Promise<void> | null = null;
+
+  const open = (): Promise<PictureStore | null> =>
+    (opening ??= openStore(deps.dir, now).then(
+      (opened) => (store = opened),
+      () => null,
+    ));
+
+  const due = (note: Note | undefined): boolean => note === undefined || (note.key === undefined && note.next !== null && note.next !== undefined && note.next <= now());
+
+  /** `first`: somebody has the card on their screen, so it goes to the front. */
+  function queue(want: Want, first: boolean): void {
+    if (store === null || deps.way === null || !due(store.notes.get(want.id))) return;
+    if (!first) {
+      if (!waiting.has(want.id) && waiting.size < WAITING_MOST) waiting.set(want.id, want);
+      return;
+    }
+    const rest = [...waiting.values()].filter((each) => each.id !== want.id);
+    waiting.clear();
+    for (const each of [want, ...rest].slice(0, WAITING_MOST)) waiting.set(each.id, each);
+  }
+
+  async function picture(address: string, wave = false): Promise<string | null> {
+    if (deps.way === null || store === null) return null;
+    const answer = await safeFetchAnySite(address, { way: deps.way, accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8', maxBytes: PICTURE_BYTES, timeoutMs: TIMEOUT_MS, maxRedirects: REDIRECTS, types: PICTURE_TYPES, refuses });
+    const copy = answer.status === 200 ? await keepable(answer.body, wave) : null;
+    return copy === null ? null : store.put(copy);
+  }
+
+  async function sharePage(address: string): Promise<Outcome> {
+    const still = youtubeStill(address);
+    if (still !== null) {
+      const key = await picture(still);
+      return key === null ? { again: [] } : { key };
+    }
+    const page = await safeFetchAnySite(address, { way: deps.way as AnySiteWay, accept: 'text/html,application/xhtml+xml', maxBytes: PAGE_ENOUGH, enough: true, timeoutMs: TIMEOUT_MS, maxRedirects: REDIRECTS, types: /^(?:text\/html|application\/xhtml\+xml)$/, refuses });
+    if ([401, 402, 403, 429, 451].includes(page.status)) return { again: REFUSED_AGAIN };
+    if (page.status >= 500) return { again: DOWN_AGAIN };
+    if (page.status !== 200) return { again: [] };
+    const { pictures, adult } = readShare(wordsOf(page.body, page.charset), page.url);
+    if (adult) return { again: [] };
+    for (const each of pictures) {
+      const key = await picture(each).catch(() => null);
+      if (key !== null) return { key };
+    }
+    return { again: NONE_AGAIN };
+  }
+
+  async function sound(address: string): Promise<Outcome> {
+    const body = await safeFetchJson(address, { allowedHosts: ['api.openverse.org'], fetchImpl: deps.fetch, timeoutMs: 2 * TIMEOUT_MS });
+    const found = soundPicture(body, address.split('/').at(-2) ?? '');
+    if (found === null) return { again: [] };
+    const key = await picture(found.address, found.wave);
+    return key === null ? { again: DOWN_AGAIN } : { key };
+  }
+
+  async function look(want: Want, into: PictureStore): Promise<void> {
+    const tries = into.notes.get(want.id)?.tries ?? 0;
+    let outcome: Outcome;
+    try {
+      outcome = want.method === 'freesound' ? await sound(want.address) : await sharePage(want.address);
+    } catch (error) {
+      // A refusal of ours with no answer behind it (a private address, not a page, a known bad site) will be the same tomorrow.
+      const down = !(error instanceof AnySiteRefusal) || /TOO LONG|DID NOT ANSWER|STOPPED|WHERE IT IS/.test(error.message);
+      outcome = { again: down ? DOWN_AGAIN : [] };
+    }
+    const about = { id: want.id, method: want.method, at: now() };
+    if ('key' in outcome) await into.write({ ...about, key: outcome.key });
+    else await into.write({ ...about, tries: tries + 1, next: tries < outcome.again.length ? now() + outcome.again[tries] : null });
+  }
+
+  /** One at a time, whichever comes first whose site has had its pause. */
+  async function work(into: PictureStore): Promise<void> {
+    const off = await into.off();
+    while (waiting.size > 0) {
+      let want: Want | null = null;
+      let soonest = Infinity;
+      for (const each of waiting.values()) {
+        const at = ready.get(hostOf(each.address)) ?? 0;
+        if (at <= now()) {
+          want = each;
+          break;
+        }
+        soonest = Math.min(soonest, at);
+      }
+      if (want === null) {
+        await sleep(Math.max(50, soonest - now()));
+        continue;
+      }
+      waiting.delete(want.id);
+      if (off.has(want.method)) continue;
+      const heard = now() - DAY;
+      if (want.method === 'freesound' && [...into.notes.values()].filter((note) => note.method === 'freesound' && note.at > heard).length >= SOUNDS_A_DAY) continue;
+      await look(want, into);
+      ready.set(hostOf(want.address), now() + BETWEEN_VISITS_MS);
+    }
+    // A site visited just now keeps its pause for the next line; the rest are forgotten.
+    for (const [host, at] of ready) if (at <= now()) ready.delete(host);
+  }
+
+  function start(): void {
+    if (working !== null || store === null || waiting.size === 0) return;
+    working = work(store)
+      // The drive filled up or went away: the rest waits for the next read of the feed.
+      .catch(() => waiting.clear())
+      .finally(() => {
+        working = null;
+      });
+  }
+
+  const addressOf = (id: string): string | null => {
+    const key = store?.notes.get(id)?.key;
+    // Three different items with the very same picture: it is the site's, not the story's.
+    return key === undefined || store === null ? null : ownPictureAddress(key, store.uses(key) >= 3);
+  };
+
+  return {
+    open,
+    /** The feed was read: its stories without a picture join the line. Returns at once. */
+    feed(rows: readonly BriefRow[]): void {
+      const found = new Map<string, string>();
+      const wants: Want[] = [];
+      for (const { item } of rows) {
+        // Papers are left for a later part (their pages name only the archive's logo).
+        if (!isReadingRow(item) || item.platform === 'paper') continue;
+        const { link, thumb } = readingRowAddresses(item);
+        if (link === null) continue;
+        found.set(item.id, link);
+        if (thumb === null) wants.push({ id: item.id, method: 'share-page', address: link });
+      }
+      stories = found;
+      void open().then(() => {
+        for (const want of wants) queue(want, false);
+        start();
+      });
+    },
+    /** The rows with the pictures found so far written in; a row that has its own keeps it. Never waits. */
+    filled(rows: readonly BriefRow[]): BriefRow[] {
+      return rows.map((row) => {
+        const address = isReadingRow(row.item) && !row.item.thumbnailUrl ? addressOf(row.item.id) : null;
+        return address === null ? row : { ...row, item: { ...row.item, thumbnailUrl: address } };
+      });
+    },
+    /** What a page with these cards on screen may show now; the rest of them go to the front of the line. */
+    async asked(ids: readonly string[]): Promise<Record<string, string>> {
+      await open();
+      const pictures: Record<string, string> = {};
+      for (const id of [...ids].reverse()) {
+        const address = addressOf(id);
+        if (address !== null) {
+          pictures[id] = address;
+          continue;
+        }
+        const story = stories.get(id);
+        const openverse = SOUND.exec(id)?.[1];
+        if (story !== undefined) queue({ id, method: 'share-page', address: story }, true);
+        else if (openverse !== undefined) queue({ id, method: 'freesound', address: `https://api.openverse.org/v1/audio/${openverse}/` }, true);
+      }
+      start();
+      return pictures;
+    },
+    async copy(key: string): Promise<Buffer | null> {
+      return (await open())?.get(key) ?? null;
+    },
+    /** For a check: until the line is empty. */
+    async idle(): Promise<void> {
+      await open();
+      while (working !== null) await working;
+    },
+  };
+}
+
+export type PictureHelper = ReturnType<typeof createHelper>;
+
+/** Held on the process, so each route's own copy of this file shares the one line. */
+const holder = globalThis as typeof globalThis & { debaserPictures?: PictureHelper };
+export const pictureHelper = (): PictureHelper => (holder.debaserPictures ??= createHelper({ way: wayOut(process.env), dir: picturesDir() }));

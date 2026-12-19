@@ -43,7 +43,7 @@ const PLANTS = [
   { n: 5, red: 'COAST', file: null, what: 'the coast is read against another world', from: null, to: null },
   { n: 6, red: 'DENSITY', file: 'subrivers.ts', what: 'the streams are drawn over twice as wide (SHOW 0.35 -> 0.15): they crowd', from: 'const SHOW = 0.35;', to: 'const SHOW = 0.15;' },
   { n: 8, red: 'STEEP', file: 'tiles.ts', what: 'frozen water on a face too steep to hold it (the sunk test dropped)', from: 'water > jitter && !sunk && !(w.eight', to: 'water > jitter && !(w.eight' },
-  { n: 9, red: 'SHIPPED', file: 'finish.ts', what: 'the switch ships at today\'s hills (rescale false)', from: 'rescale: true }', to: 'rescale: false }' },
+  { n: 9, red: 'SHIPPED', file: 'finish.ts', what: 'the switch ships at today\'s hills (rescale false)', from: 'rescale: true, step', to: 'rescale: false, step' },
   { n: 10, red: 'KEEPS', file: 'finish.ts', what: 'the switch is ignored (scaleEight rescales whatever it says)', from: '  if (!R8.rescale) return;\n', to: '' },
 ];
 const PLANT = Number(process.env.R8LOOK_PLANT ?? 0);

@@ -1,4 +1,5 @@
 import type { RowAddresses } from '../row-addresses';
+import { ownPicture } from '../pictures/address';
 import type { WebItem } from '../types';
 import { isAllowedUrl } from '../urls';
 import {
@@ -70,7 +71,8 @@ export function isReadingRow(item: Pick<WebItem, 'platform'>): boolean {
 
 /**
  * A reading row's link and picture, each re-checked; never a player or a licence. A Hacker News or Lobsters story goes to
- * its own site (decision 2A): only for their id prefixes, and only through `openLink`.
+ * its own site (decision 2A): only for their id prefixes, and only through `openLink`. The picture may also be this site's own copy,
+ * the one SERVER found for the story (pictures/helper.ts).
  */
 export function readingRowAddresses(item: WebItem): RowAddresses {
   if (!isReadingRow(item)) return { link: null, thumb: null, embed: null, licence: null };
@@ -78,7 +80,7 @@ export function readingRowAddresses(item: WebItem): RowAddresses {
   const open = OPEN_LINK_PREFIXES.some((prefix) => item.id.startsWith(prefix));
   return {
     link: open ? openLink(item.url) : shaped(item.url, allow.pageHosts, allow.pagePath),
-    thumb: thumbOn(item.thumbnailUrl, allow.thumbs, 'check'),
+    thumb: ownPicture(item.thumbnailUrl) ?? thumbOn(item.thumbnailUrl, allow.thumbs, 'check'),
     embed: null,
     licence: null,
   };

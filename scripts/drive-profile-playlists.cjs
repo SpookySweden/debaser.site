@@ -78,8 +78,9 @@ function seed({ owner, other, third, signedIn }) {
   window.localStorage.setItem('debaser.profile.mock.v1', JSON.stringify({ version: 1, profiles: { [owner.id]: profile(owner), [other.id]: profile(other), [third.id]: profile(third) } }));
   if (window.localStorage.getItem('debaser.audio.library.v1') === null) {
     // Sound files on this local server (never fetched: the shelf lists and queues them, nothing plays), so the drive names
-    // no outside address and can run on a worker.
-    const item = (slug, title) => ({ trackId: `song:${slug}`, addedAt: at(60), link: { url: `${window.location.origin}/drive-audio/${slug}.mp3`, kind: 'audio', title } });
+    // no outside address and can run on a worker. Site paths, as the site's own songs are: a full http address is one no queue
+    // takes (R1206-11).
+    const item = (slug, title) => ({ trackId: `song:${slug}`, addedAt: at(60), link: { url: `/drive-audio/${slug}.mp3`, kind: 'audio', title } });
     const list = (person, slug, name, items, isPublic = false) => ({ id: `${person.id}:${slug}`, ownerId: person.id, name, createdAt: at(120), items, isPublic });
     window.localStorage.setItem(
       'debaser.audio.library.v1',

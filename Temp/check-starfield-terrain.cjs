@@ -195,7 +195,7 @@ const FOG_SPOTS = [
 
 function load(root) {
   const dir = path.join(root, 'backdrops', 'starfieldplus');
-  // ROUND EIGHT (finish.ts R8.on) ships OFF until Luke's answer (D17), then flips ON in its own push. This check judges the noise ground it was written for: pinned
+  // ROUND EIGHT (finish.ts R8.on) is ON since 2026-12-19 (Luke, D17: "Switch it on"). This check judges the noise ground it was written for: pinned
   // OFF here, named, so its numbers keep guarding that ground. Round eight's own proof: check-terrain-bake2 (every tile bit for bit) and check-terrain-r8-look.
   // Run with R8_ON=1 (TERRAIN-2, 2026-12-18) it shows six reds, each named: SAME the pinned fingerprint is a different ground (by design); GLOBE 3 cells wrong
   // away from a coast against 2 allowed, all three within 0.03 of sea level (the planes move a coast a cell or two; carried by r8-look COAST); RELIEF an airless

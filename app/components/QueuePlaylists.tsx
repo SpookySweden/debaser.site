@@ -12,11 +12,13 @@ import { webTrackNow } from '../lib/web/web-track-lookup';
 import { useCatalogue } from '../lib/media/catalogue';
 import { PLATE, PLATE_LINK, PLATE_PRESSED } from '../lib/ui/controls';
 import { FILE_ITEM, listThings } from '../lib/watch/music-rooms';
+import { queueRefusal } from '../lib/watch/links';
 import { NO_ROOM_YET, addToMyQueue } from '../lib/watch/my-queue';
 import { ownRoomState, subscribeToOwnRoom } from '../lib/watch/own-room-client';
 import { soloRefusal } from '../lib/watch/own-screen';
 import { isTrustedPicture } from '../lib/watch/pictures';
-import { upcoming } from '../lib/watch/rules';
+import { currentEntry, upcoming } from '../lib/watch/rules';
+import { isSongLink } from '../lib/watch/songs';
 import { useWatchRoom } from '../lib/watch/use-watch-room';
 import { useAuth } from './AuthProvider';
 import ConfirmKey from './ConfirmKey';
@@ -107,9 +109,13 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
     try {
       // Its imported songs' other versions, for the fallback: this visit only, nothing saved.
       rememberVersions(list.items);
-      const things = listThings(list.items, trackById);
+      const all = listThings(list.items, trackById);
+      // An address no queue takes is left out and said, so what is queued is what the room shows (R1206-11).
+      const refusals = all.flatMap((thing) => (thing.link === undefined ? [] : (queueRefusal(thing.link) ?? [])));
+      const things = all.filter((thing) => thing.link === undefined || queueRefusal(thing.link) === null);
+      const refusedWords = refusals.length > 0 ? ` ${refusals.length} CAN'T BE QUEUED: ${refusals[0]}.` : '';
       if (things.length === 0) {
-        say('NOTHING IN THAT PLAYLIST PLAYS HERE.');
+        say(`NOTHING IN THAT PLAYLIST PLAYS HERE.${refusedWords}`);
         return;
       }
       if (inLiveRoom) {
@@ -121,17 +127,25 @@ export default function QueuePlaylists({ lists, rowKeys, only }: { lists?: Playl
           if (result.as === 'queued') queued += 1;
           else listed += 1;
         }
-        say(listed === 0 ? `${queued} ADDED TO THE LIVE ROOM'S QUEUE.` : `${listed} PUT ON YOUR LIST IN THE LIVE ROOM${queued > 0 ? `, ${queued} QUEUED` : ''}.`);
+        say(`${listed === 0 ? `${queued} ADDED TO THE LIVE ROOM'S QUEUE.` : `${listed} PUT ON YOUR LIST IN THE LIVE ROOM${queued > 0 ? `, ${queued} QUEUED` : ''}.`}${refusedWords}`);
         return;
       }
-      const session = ownRoomState().session;
-      if (session === null) throw new Error(NO_ROOM_YET);
+      const { session, roomId } = ownRoomState();
+      if (session === null || roomId === null) throw new Error(NO_ROOM_YET);
       const plays = things.filter((thing) => thing.link === undefined || soloRefusal(thing.link) === null);
       const liveOnly = things.length - plays.length;
-      const liveOnlyWords = liveOnly > 0 ? ` ${liveOnly} PLAY IN A LIVE ROOM ONLY.` : '';
+      const liveOnlyWords = `${liveOnly > 0 ? ` ${liveOnly} PLAY IN A LIVE ROOM ONLY.` : ''}${refusedWords}`;
+      // Nothing to put there: what waits is left as it is.
+      if (plays.length === 0) {
+        say(`NOTHING IN THAT PLAYLIST PLAYS HERE.${liveOnlyWords}`);
+        return;
+      }
       if (replace) {
         const held = session.replaceWaiting(plays);
         if (held > 0) player.next();
+        // NEXT on a quiet bar only puts the song on it: this key says its first thing starts. A video starts on the screen.
+        const now = session.read();
+        if (now !== null && isSongLink(currentEntry(now)?.link)) player.steer(true);
         say(`${list.name} IS YOUR QUEUE NOW: ${held} ${held === 1 ? 'THING' : 'THINGS'}.${liveOnlyWords}`);
         return;
       }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { pictureLabel } from '../../lib/web/pictures/address';
 import MediaKindMark, { MARKS, type MediaMarkKind, type MediaMarkSize } from '../MediaKindMark';
 
 /** What the placeholder frame is saying: the source gave no picture, it is on its way, it broke, or it is too small to fill the box. */
@@ -63,6 +64,8 @@ type MediaThumbProps = {
   fit?: 'cover' | 'contain' | 'auto';
   /** More `data-` names on the picture, for the checks that read them. */
   data?: Record<`data-${string}`, string>;
+  /** Told when the picture breaks, so the card can look for another (use-card-picture.ts). */
+  onFailed?: () => void;
 };
 
 /**
@@ -75,7 +78,7 @@ export default function MediaThumb(props: MediaThumbProps) {
   return <Thumb key={props.src ?? ''} {...props} />;
 }
 
-function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps) {
+function Thumb({ src, kind, size = 'row', fit = 'cover', data, onFailed }: MediaThumbProps) {
   const [arrived, setArrived] = useState<'waiting' | 'shown' | 'small' | 'failed'>('waiting');
   const [odd, setOdd] = useState(false);
   const settle = useCallback(
@@ -97,6 +100,8 @@ function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps
 
   const state: MediaFrameState | null = !src ? 'missing' : arrived === 'failed' ? 'failed' : arrived === 'waiting' ? 'loading' : arrived === 'small' ? 'small' : null;
   const whole = fit === 'contain' || (fit === 'auto' && odd);
+  // A show's or a site's picture, not this item's own, says so (Luke, 2026-12-17: "Yes, with a label"); a small box has no room for it.
+  const label = size === 'card' && arrived === 'shown' ? pictureLabel(src) : null;
   return (
     <span className={`media-thumb ${whole && arrived === 'shown' ? 'bg-ink-plate' : ''}`} data-thumb-whole={whole && arrived === 'shown' ? '' : undefined}>
       {state === null ? null : <MediaFrame kind={kind} size={size} state={state} />}
@@ -114,11 +119,19 @@ function Thumb({ src, kind, size = 'row', fit = 'cover', data }: MediaThumbProps
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={(event) => settle(event.currentTarget)}
-          onError={() => setArrived('failed')}
+          onError={() => {
+            setArrived('failed');
+            onFailed?.();
+          }}
           className={`relative block h-full w-full ${arrived === 'small' ? 'object-scale-down' : whole ? 'object-contain' : 'object-cover'}`}
           {...data}
         />
       ) : null}
+      {label === null ? null : (
+        <span className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-paper px-1 text-label font-bold text-ink" data-picture-label>
+          {label}
+        </span>
+      )}
     </span>
   );
 }

@@ -43,7 +43,7 @@ export function CardThumb({ m, kind }: { m: RowModel; kind: CardKind }) {
   const queued = queueHalf !== null && queueHalf.words.startsWith('✓');
   return (
         <span data-card-thumb className={`relative block ${thumbBox(view, shape)} shrink-0 overflow-hidden border border-ink-plate bg-paper ${m.slot.thumb}`}>
-          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit={fit} />
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size={view === 'compact' ? 'tiny' : view === 'list' ? 'row' : 'card'} fit={fit} onFailed={m.onThumbFailed} />
           {/* ROOMBARS (Luke, 2026-11-21): a press on the picture is PLAY, into your room as PLAY goes. A pointer's way only:
               the PLAY key behind the dots is the keyboard's and a screen reader's, so this one is not a second stop for them. */}
           {thumbPlay !== null ? (

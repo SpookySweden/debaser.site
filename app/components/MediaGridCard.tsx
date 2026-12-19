@@ -25,6 +25,7 @@ import { closeMediaWindow, leaveForPage, mediaCardTitleId } from '../lib/web/med
 import { noteRowOpened } from '../lib/web/opened';
 import { rowAddresses, startingEmbed, type ExtraHosts } from '../lib/web/row-addresses';
 import { PLATFORM_LABELS, type WebItem } from '../lib/web/types';
+import { useCardPicture } from '../lib/web/use-card-picture';
 import { useHiddenShort } from '../lib/web/use-hidden-short';
 import { isBarAudioPlatform, playsInBar } from '../lib/web/web-audio';
 import { parseWebSearch, searchAddress } from '../lib/web/web-filters';
@@ -109,7 +110,7 @@ export default function MediaGridCard({
   const addresses = reading ? readingRowAddresses(item) : rowAddresses(item, extraHosts);
   const { link, embed } = addresses;
   const readable = (item.platform === 'books' || item.platform === 'ipfs' || item.platform === 'standard_ebooks' || (item.platform === 'internet_archive' && item.kind === 'text')) && isReadable(item.id);
-  const thumb = addresses.thumb;
+  const { src: thumb, failed: thumbFailed } = useCardPicture(item, addresses.thumb);
   const inBar = playsInBar(item);
   const pictureAddress = item.kind === 'image' ? addresses.thumb : null;
   const roomLink = canWatch(item) ? watchLinkForItem(item) : pictureAddress !== null && pictureAddress !== undefined ? pictureLink(pictureAddress, item.title, item.creator) : null;
@@ -306,7 +307,7 @@ export default function MediaGridCard({
     <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey} {...barDrag.grip}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
-          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" />
+          <MediaThumb src={thumb} kind={mediaMarkKind(item)} size="card" onFailed={thumbFailed} />
           {preview !== null && preview.kind !== 'none' ? <HoverPreview preview={preview} platform={item.platform} title={item.title} /> : null}
           <button type="button" tabIndex={-1} aria-hidden="true" onClick={press} className="absolute inset-0 block h-full w-full cursor-pointer" data-media-card-press {...explain(pressWhat)} />
           <span className="pointer-events-none absolute left-1 right-1 top-1 flex flex-wrap gap-1">
