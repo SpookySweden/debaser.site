@@ -187,6 +187,16 @@ async function unnamed(page) {
  * The keyboard walk (l2-names-1): Tab through the page and list every element the keyboard reaches that shows NO ring (no outline and no
  * shadow while it is focus-visible), each with what it is. Only for the spots marked `walk`: this week's pieces.
  */
+/** The tab stops in a scope (or the page): visible, tabindex not -1 (a grid reached by arrows has one stop, not one per card). */
+const tabbableIn = (page, selector) =>
+  page.evaluate((sel) => {
+    const scope = (sel === null ? null : document.querySelector(sel)) ?? document.body;
+    return [...scope.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => {
+      const rect = el.getBoundingClientRect();
+      return el.tabIndex >= 0 && rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+    }).length;
+  }, selector);
+
 async function ringless(page, spot) {
   const limit = spot.limit ?? 150;
   // Start from the top of the window that is open (or of the page): focus its box, so the first Tab goes to its first key whatever was pressed before.
@@ -197,13 +207,9 @@ async function ringless(page, spot) {
     scope.setAttribute('tabindex', '-1');
     scope.focus({ preventScroll: true });
     scope.removeAttribute('tabindex');
-    const tabbable = [...scope.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => {
-      const rect = el.getBoundingClientRect();
-      // A key the Tab key cannot land on (tabindex -1: a grid reached by arrows) is not a tab stop.
-      return el.tabIndex >= 0 && rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
-    }).length;
-    return { ok: selector === null || scope !== document.body, tabbable };
+    return selector === null || scope !== document.body;
   }, spot.scope ?? null);
+  const tabbableAtStart = await tabbableIn(page, spot.scope ?? null);
   const bare = [];
   const seenKeys = new Set();
   const trail = [];
@@ -258,7 +264,9 @@ async function ringless(page, spot) {
     trail.push(got.what);
     if (got.visible && !got.ring && !got.shadow && got.size > 0) bare.push(got.what);
   }
-  return { reached: seenKeys.size, bare, trail, hitExpected, scoped: scoped.ok, tabbable: scoped.tabbable, ended, endedWhere, cut: ended === 'LIMIT', limit };
+  // Taken at the START and again at the END: what the walk is judged against is what the scope held when it was done (results that arrived meanwhile count).
+  const tabbableAtEnd = await tabbableIn(page, spot.scope ?? null);
+  return { reached: seenKeys.size, bare, trail, hitExpected, scoped, tabbable: tabbableAtEnd, tabbableAtStart, ended, endedWhere, cut: ended === 'LIMIT', limit };
 }
 
 let ringProbeDone = false;
@@ -286,7 +294,7 @@ const PAGES = [
   // This week's pieces (l2-names-1): each reached the way a reader reaches it, with its keys on the page.
   { name: 'media: the feed strip (sections, THE FEED ASSUMES)', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ wait: '[data-feed-sections]' }] },
   { name: 'media: the feed strip with the dock MEDIA window also open', walk: true, scope: 'section[aria-label="Media stream"]', expect: '[data-feed-section]', path: '/media', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { wait: '[data-feed-sections]' }] },
-  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, scope: '#media-filters-panel', expect: '[data-origin]', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '[data-origin-key], [data-filters-key][aria-expanded="true"]' }] },
+  { name: 'media: FILTERS open (ORIGIN keys, [ MORE ])', walk: true, scope: '#media-filters-panel', expect: '[data-origin]', path: '/media', steps: [{ click: '[aria-controls="media-options-panel"]' }, { click: '[data-filters-key]' }, { wait: '#media-filters-panel:not([hidden]) [data-origin]' }] },
   { name: 'dock MEDIA window with its cards', walk: true, scope: '[data-dock-window="media-medium"]', expect: '[data-media-card-title-key]', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }] },
   { name: 'dock MEDIA window, a card menu open', path: '/forum', steps: [{ eval: "document.querySelector('[data-dock-key][aria-label^=\"MEDIA\"]')?.click()" }, { wait: '[data-dock-window="media-medium"] [data-media-card]' }, { eval: "document.querySelector('[data-dock-window=\"media-medium\"] [data-media-card-menu-key]')?.click()" }] },
   { name: 'QUEUE window: search, results, ADVANCED open, chips', walk: true, scope: '[data-dock-window]:has(#stream-queue-search)', expect: '#stream-queue-search', path: '/forum', steps: [{ eval: "document.querySelector('[data-stream-bar-swap=\"stream\"]')?.click()" }, { waitAttached: '[data-bar-queue]' }, { eval: "document.querySelector('[data-bar-queue]')?.click()" }, { wait: '#stream-queue-search' }, { fill: ['#stream-queue-search', 'mock'] }, { key: 'Enter' }, { wait: 'ul[aria-label="Results"] > li' }, { click: '[data-queue-advanced-key]' }] },
@@ -366,8 +374,8 @@ async function names(browser) {
       if (spot.walk) {
         walksRan += 1;
         const walked = await ringless(page, spot);
-        check(walked.scoped && !walked.cut && walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, !walked.scoped ? `its scope ${spot.scope} is not on the page` : walked.cut ? `CUT by the ${walked.limit}-press limit with ${walked.tabbable} tabbable in the scope: raise this spot's limit` : walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
-        console.log(`         walk: ${walked.reached} keys of ${walked.tabbable} tabbable; ended: ${walked.ended}${walked.endedWhere ? ' ' + walked.endedWhere : ''}; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
+        check(walked.scoped && !walked.cut && walked.bare.length === 0 && walked.reached > 3 && walked.hitExpected && walked.reached >= walked.tabbable - 2, `${spot.name}: the keyboard reaches ${walked.reached} keys (including its own ${spot.expect}) and each shows a ring`, !walked.scoped ? `its scope ${spot.scope} is not on the page` : walked.cut ? `CUT by the ${walked.limit}-press limit with ${walked.tabbable} tabbable in the scope: raise this spot's limit` : walked.reached < walked.tabbable - 2 ? `reached only ${walked.reached} of ${walked.tabbable} tabbable (ended: ${walked.ended} ${walked.endedWhere}): the keyboard cannot get to the rest` : walked.bare.length ? `${walked.bare.length} bare` : walked.hitExpected ? '' : `never reached ${spot.expect}`);
+        console.log(`         walk: ${walked.reached} keys of ${walked.tabbable} tabbable${walked.tabbableAtStart !== walked.tabbable ? ' (' + walked.tabbableAtStart + ' when it began)' : ''}; ended: ${walked.ended}${walked.endedWhere ? ' ' + walked.endedWhere : ''}; first: ${walked.trail.slice(0, 2).join(' | ').slice(0, 140)}; last: ${walked.trail.slice(-1).join('').slice(0, 100)}`);
         for (const line of walked.bare) console.log(`         bare: ${line}`);
       }
       total += fresh.length;
@@ -379,6 +387,8 @@ async function names(browser) {
   }
   // The keyboard walk's instrument is proved before the first walk that runs, whichever spots --spot chose; a walk with no proof is a failure.
   check(walksRan === 0 || ringProbeDone, 'the keyboard walk was proved to hear a ringless key before it ran');
+  // A walk spot chosen but no walk run (its page never came, it was skipped): that is a failure, not a quiet pass.
+  check(chosen.every((one) => !one.walk) || walksRan > 0, `a walk spot was chosen and a walk ran (${walksRan} walks ran)`);
   console.log(`  unnamed controls, each counted once: ${total}`);
 }
 
