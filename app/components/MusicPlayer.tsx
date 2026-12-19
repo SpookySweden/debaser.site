@@ -196,6 +196,8 @@ export default function MusicPlayer() {
   const compact = useCompactViewport();
   const twoBars = useTwoBarsHere();
   const floats = useFloatModes();
+  // A video on the personal bar (step 5) brings the bar up, a room open and no song or not.
+  const personalVideoOn = usePersonalVideo() !== null;
   const setting = useSyncExternalStore(subscribeBar, getBarSnapshot, getBarServerSnapshot);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -274,7 +276,7 @@ export default function MusicPlayer() {
   // Wide: the two bars share the foot (SPEC-player-bars.md, step 2). The room's bar whenever a room is open; your own player's
   // whenever it is in use (a track or a queue), or when no room is open. A live room's song plays through the same player
   // (`player.room`), so that song is the room bar's, not a second bar.
-  const personalInUse = roomId === null || (!player.roomSong && (player.track !== undefined || (player.room === null && player.upNext.length > 0)));
+  const personalInUse = roomId === null || personalVideoOn || (!player.roomSong && (player.track !== undefined || (player.room === null && player.upNext.length > 0)));
   const hide = () => setBarOpen(false);
   const options = () => setSettingsOpen(true);
   const both = roomId !== null && personalInUse;

@@ -447,10 +447,16 @@ export default function MusicRoomKeeper() {
 
   useEffect(() => {
     if (session === null || roomId === null) return;
+    // A video on the PERSONAL bar (SPEC-player-bars.md, step 5) is that bar's own: never handed to your room, and its end moves nothing in it.
+    let personalVideoId: string | null = null;
     const onStart = () => {
       // Each PLAY once, including one pressed while your room was still being read (list 4, ./lib/watch/row-handoff.ts).
       const entry = takeUnhandledPlay(floatingState().entry);
       if (entry === null) return;
+      if (entry.bar === 'personal') {
+        personalVideoId = entry.id;
+        return;
+      }
       // With no connection a kept video (the keep swapped in its own copy, keep-play.ts) plays here in the floating player:
       // your room can't be reached, and its screen would ask the platform (SPEC-listen-offline.md push 2).
       if (entry.player.kind === 'file' && entry.player.src.startsWith('blob:') && !onlineNow()) {
@@ -480,7 +486,8 @@ export default function MusicRoomKeeper() {
     const offStart = subscribeToFloating(onStart);
     // A PLAY pressed before your room was read (a moment on the live site) is handed over now it is.
     onStart();
-    const offEnd = onFloatingEnded(() => {
+    const offEnd = onFloatingEnded((id) => {
+      if (id === personalVideoId) return;
       if (now.current.room !== null || now.current.playing) return;
       if (waitForLead()) return;
       const next = takeNext();
