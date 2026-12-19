@@ -638,7 +638,11 @@ async function dragEdge(page, name, edge, dx) {
 
   console.log('F11. a lone bar: FLOAT and DOCK by the keyboard keep the focus');
   {
-    const lone = await context.newPage();
+    const lctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await lctx.addInitScript(seed, items);
+    await lctx.route(SOUND + '*', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' }, body: wav(120) }));
+    if (THEME !== null) await lctx.addInitScript((t) => { try { localStorage.setItem('debaser.site.theme.v3', t); } catch {} }, THEME);
+    const lone = await lctx.newPage();
     lone.on('pageerror', (error) => pageErrors.push(error.message.split('\n')[0]));
     await lone.setViewportSize({ width: 1440, height: 900 });
     await playSong(lone);
@@ -660,6 +664,7 @@ async function dragEdge(page, name, edge, dx) {
     await lone.keyboard.press('Enter');
     await sleep(600);
     await lone.close();
+    await lctx.close();
   }
 
   console.log('F8. 390 wide');
