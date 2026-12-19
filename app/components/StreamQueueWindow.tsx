@@ -80,6 +80,9 @@ import PopoutWindow from './PopoutWindow';
 import ProfileAvatarLink from './ProfileAvatarLink';
 import ProfileName from './ProfileName';
 import QueueSearchFilters from './QueueSearchFilters';
+import { RecentSearches, SearchChips } from './media-search/SearchPieces';
+import { forgetAllSearches, forgetSearch, rememberSearch, useRecentSearches } from '../lib/web/recent-searches';
+import { queueChips, queueCleared } from '../lib/watch/queue-chips';
 import { mediaMarkKind, type MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
 import { explain } from '../lib/ui/explain';
@@ -329,6 +332,9 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
   /* --- the bar: words to search, or a pasted link ------------------------------------------------ */
 
   const [text, setText] = useState(prefill ?? '');
+  /** The SOURCE / TYPE / VIBE / SORT rows are tucked behind ADVANCED (QUEUE overhaul, Q1): search first, what is on shown as removable chips. */
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const recent = useRecentSearches();
   const [linkName, setLinkName] = useState('');
   const [nameTyped, setNameTyped] = useState(false);
   const [linkState, setLinkState] = useState<LinkState>({ kind: 'idle' });
@@ -895,7 +901,10 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
               event.preventDefault();
               if (seriesTarget !== null) void addSeriesLink(false);
               else if (address) void addLink(false);
-              else void find(text);
+              else {
+                if (text.trim() !== '') rememberSearch(text);
+                void find(text);
+              }
             }}
           >
             <div className="flex items-center gap-1">
@@ -959,7 +968,35 @@ export default function StreamQueueWindow({ read, itemsById, live, userId, membe
                 ' '
               )}
             </p>
-            <QueueSearchFilters bar={text} disabled={address} onPick={pickFilter} />
+            {/* What is on, as chips (one press takes one filter off, the words stay), and the last searches while the bar is empty: the same pieces as MEDIA's search. */}
+            <SearchChips box={text} chips={queueChips(text)} cleared={queueCleared(text)} onBox={pickFilter} />
+            {text.trim() === '' ? (
+              <RecentSearches
+                recent={recent}
+                onPick={(box) => {
+                  rememberSearch(box);
+                  pickFilter(box);
+                }}
+                onForget={forgetSearch}
+                onForgetAll={forgetAllSearches}
+              />
+            ) : null}
+            <div>
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((open) => !open)}
+                aria-expanded={advancedOpen}
+                aria-controls="stream-queue-advanced"
+                className={PLATE}
+                data-queue-advanced-key
+                {...explain(advancedOpen ? 'Folds the SOURCE, TYPE, VIBE and SORT keys away.' : 'Opens the SOURCE, TYPE, VIBE and SORT keys.', 'Search is first; these narrow it. Each key writes its word into the search bar, and what is on shows as a chip above.')}
+              >
+                {advancedOpen ? '[ − ADVANCED ]' : '[ + ADVANCED ]'}
+              </button>
+            </div>
+            <div id="stream-queue-advanced" hidden={!advancedOpen} data-queue-advanced>
+              <QueueSearchFilters bar={text} disabled={address} onPick={pickFilter} />
+            </div>
           </form>
         ) : read.room.endedAt === null && userId === null ? (
           <p className="font-bold">
