@@ -210,6 +210,11 @@ function blocks(pixels, w = W, h = H) {
 
 /* ---- 6. from within */
 {
+  // (At ratio 1. With G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more)'s gear on, the walls, gaps and stars hold as well; but the suns sharing the cloud are truly STARS times
+  // as far, far sparks the brighter gas keeps under it, so 'the suns in it glow on it' is the followed sun's alone: 2026-12-18.)
+  const STRETCH = kit.of('starfieldplus', 'stretch.ts');
+  const gear = STRETCH.RATIOS.STARS;
+  STRETCH.gearStars(false);
   const VALUES = kit.VALUES({ orbits: 0 });
   // (The sky as it is just before the gas is laid on it, and just after: the suns and their glow come later.)
   const drawClouds = N.drawClouds;
@@ -236,7 +241,7 @@ function blocks(pixels, w = W, h = H) {
       const { pixels: within, state, after: gas } = seen([cloud]);
       let [empty, lit, bright, near, nearBright, stars, shown] = [0, 0, 0, 0, 0, 0, 0];
       const s = state.systems[k];
-      const c = state.camera;
+      const c = ST.galaxyCameraOf(state);
       // (The camera in it too, and not only the sun.)
       if (Math.hypot(c.x - cloud.x, c.y - cloud.y, c.z - cloud.z) > cloud.r * 0.6) continue;
       tried += 1;
@@ -267,6 +272,7 @@ function blocks(pixels, w = W, h = H) {
   N.drawClouds = drawClouds;
   if (process.env.DEBUG) console.log({ glows, glowing });
   assert.ok(glows > 1000 && share(glowing, glows) > 0.9, `the suns in it glow on it: ${glowing} cells of ${glows}`);
+  STRETCH.RATIOS.STARS = gear;
   assert.ok(tried >= 4, `systems inside clouds were found: ${tried}`);
   assert.ok(mostLit > 0.3, `and they are no wisp: ${(mostLit * 100).toFixed(0)}%`);
   // By itself: it is thinner from its middle than from just outside it, and thinner still before the planets of the sun you are at.
@@ -529,8 +535,8 @@ function blocks(pixels, w = W, h = H) {
   const bent = new Uint32Array(W * H);
   kit.picture(state, values, W, H, e);
   const given = look({ radius: world.portrait.radius, endCells: world.portrait.endCells });
-  N.drawClouds(flat, W, H, state.camera, shown.map(bare), given);
-  N.drawClouds(bent, W, H, state.camera, shown.map(bare), { ...given, sky: { x: G.skyX, y: G.skyY, z: G.skyZ, hole: G.grand } });
+  N.drawClouds(flat, W, H, ST.galaxyCameraOf(state), shown.map(bare), given);
+  N.drawClouds(bent, W, H, ST.galaxyCameraOf(state), shown.map(bare), { ...given, sky: { x: G.skyX, y: G.skyY, z: G.skyZ, hole: G.grand } });
   let differ = 0;
   for (let n = 0; n < flat.length; n += 1) if ((flat[n] === 0) !== (bent[n] === 0)) differ += 1;
   assert.ok(differ > 3000, `bent: ${differ} cells differ`);

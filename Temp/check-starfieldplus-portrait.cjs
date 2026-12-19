@@ -79,7 +79,7 @@ const GALAXIES = { spiral: kit.galaxy('spiral', 4711, { tilt: 0.6 }).world, gian
 /* ---- 2. a spiral's arms, at p 0.7 */
 {
   const { cells, state, picture } = grainsAt(GALAXIES.spiral, 0.7);
-  const { camera } = state;
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   const mid = place(camera, 0, 0, 0);
   assert.ok(Math.hypot(mid.x - MIDDLE[0], mid.y - MIDDLE[1]) <= 3, `its middle at the screen's (${mid.x.toFixed(1)}, ${mid.y.toFixed(1)})`);
   assert.ok(cells.length > 2000, `a galaxy of suns (${cells.length} cells)`);
@@ -118,7 +118,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   const { cells, state } = grainsAt(world, 1, VALUES, sun(kind));
   const { endCells, endFlat, endTilt } = world.portrait;
   near(state.outer.p, 1, 1e-6, `${kind}: at the far end`);
-  const mid = place(state.camera, 0, 0, 0);
+  const mid = place(ST.galaxyCameraOf(state), 0, 0, 0);
   assert.ok(Math.hypot(mid.x - MIDDLE[0], mid.y - MIDDLE[1]) <= 1, `${kind}: its middle at the screen's`);
   // How far out it is lit, along the oval's long way and across it.
   let [along, across] = [0, 0];
@@ -133,7 +133,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   // (A spiral's few by themselves far past its edge are no part of its oval.)
   for (const s of world.systems) {
     if (kind === 'spiral' && Math.hypot(s.x, s.z) > world.portrait.radius) continue;
-    const at = place(state.camera, s.x, s.y, s.z);
+    const at = place(ST.galaxyCameraOf(state), s.x, s.y, s.z);
     const [dx, dy] = [at.x - mid.x, at.y - mid.y];
     along = Math.max(along, Math.abs(dx * Math.cos(endTilt) + dy * Math.sin(endTilt)));
     across = Math.max(across, Math.abs(dy * Math.cos(endTilt) - dx * Math.sin(endTilt)));
@@ -151,7 +151,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   }
   // The sun followed, with the grains away.
   const bare = kit.stateAt(without(world), W, H, VALUES, sun(kind), 1);
-  const at = place(bare.state.camera, bare.state.outer.sun.x, bare.state.outer.sun.y, bare.state.outer.sun.z);
+  const at = place(ST.galaxyCameraOf(bare.state), bare.state.outer.sun.x, bare.state.outer.sun.y, bare.state.outer.sun.z);
   const lit = kit.picture(bare.state, VALUES, W, H, bare.e)[Math.round(at.y - 0.5) * W + Math.round(at.x - 0.5)];
   const bright = Math.max(lit & 255, (lit >>> 8) & 255, (lit >>> 16) & 255);
   assert.ok(bright >= 100, `${kind}: the sun followed is drawn (${bright})`);
@@ -162,7 +162,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
   for (const p of [0.55, 0.7, 0.85, 0.95, 1]) {
     const { cells, state } = grainsAt(world, p, VALUES, sun(kind));
     // The oval by itself: the hull of where every grain is on the screen, roughly (how far any is each way from the middle).
-    const { camera } = state;
+    const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
     const { x, y, z, n } = world.portrait.grains;
     const away = Math.hypot(camera.x, camera.y, camera.z);
     const long = (world.portrait.radius * camera.focal) / away;
@@ -182,7 +182,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
 }
 {
   const { state } = kit.stateAt(GALAXIES.spiral, W, H, VALUES, 40, 0.45);
-  const { camera } = state;
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   const at = state.outer.sun;
   const gone = [0.1, 0.39, 0.41, 0.9, 1.5];
   const some = { n: 1, x: new Float32Array(1), y: new Float32Array(1), z: new Float32Array(1), heat: new Uint8Array(1), rank: new Uint8Array(1), light: new Uint8Array(1) };
@@ -246,7 +246,7 @@ for (const [kind, world] of Object.entries(GALAXIES)) {
 {
   const { state, e } = kit.stateAt(GALAXIES.spiral, W, H, VALUES, 40, 0);
   const look = () => {
-    const { camera } = state;
+    const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
     return { at: [camera.x, camera.y, camera.z], roll: Math.atan2(camera.ry, camera.uy), pitch: Math.asin(camera.fy), p: state.outer.p };
   };
   let was = null;
@@ -305,7 +305,7 @@ for (const kind of ['spiral', 'giant']) {
   const world = GALAXIES[kind];
   const { state, e } = kit.stateAt(world, W, H, VALUES, sun(kind), 0.7);
   const pixels = kit.picture(state, VALUES, W, H, e);
-  const { camera } = state;
+  const camera = ST.galaxyCameraOf(state); // (G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves): the galaxy's layers are drawn from the galaxy camera; the gear off, the same as the state's own camera)
   near(state.heartKnot, Math.max(3, (0.12 * world.portrait.radius * camera.focal) / Math.hypot(camera.x, camera.y, camera.z)), 1e-6, `${kind}: its glow, at least 0.12 of the galaxy's radius`);
   const light = (x, y) => (pixels[y * W + x] & 255) + ((pixels[y * W + x] >>> 8) & 255) + ((pixels[y * W + x] >>> 16) & 255);
   let best = { sum: -1 };
@@ -373,10 +373,10 @@ for (const kind of ['spiral', 'giant']) {
     Object.assign(state.visit, { yaw: Math.atan2(-from.x, -from.z), pitch: 0 });
     kit.rollTo(state, VALUES, p, e);
     kit.rollTo(state, VALUES, p, e);
-    const mid = place(state.camera, 0, 0, 0);
+    const mid = place(ST.galaxyCameraOf(state), 0, 0, 0);
     assert.ok(mid.x > 20 && mid.x < W - 20 && mid.y > 20 && mid.y < H - 20, `its middle in view at ${p} (${mid.x.toFixed(0)}, ${mid.y.toFixed(0)})`);
     const px = kit.picture(state, VALUES, W, H, e);
-    const at = place(state.camera, 0, 0, 0);
+    const at = place(ST.galaxyCameraOf(state), 0, 0, 0);
     let [sum, many] = [0, 0];
     for (let dy = -12; dy <= 12; dy += 1) for (let dx = -12; dx <= 12; dx += 1) {
       const c = ch(px[(Math.floor(at.y) + dy) * W + Math.floor(at.x) + dx]);
@@ -508,8 +508,12 @@ for (const kind of ['spiral', 'giant']) {
     const { state, e } = kit.stateAt(world, W, H, VALUES, 40, p);
     const px = kit.picture(state, VALUES, W, H, e);
     const s = world.systems[40];
-    const at = place(state.camera, s.x, s.y, s.z);
-    const [x, y] = [Math.round(at.x - 0.5), Math.round(at.y - 0.5)];
+    const at = place(ST.galaxyCameraOf(state), s.x, s.y, s.z);
+    // (Where the render puts it: the sun followed is G1 (SCALE-STRETCH 17.2 rule 2: the camera changes rulers, nothing on the screen moves)'s ruler, as it is in the frame's numbers, so by the camera the frame draws
+    // from; the galaxy camera can put it 179.99999999999997 down against 180, a rounding tie a row away.)
+    const drawn = place(state.camera, s.x, s.y, s.z);
+    const [dx, dy] = [drawn.x, drawn.y];
+    const [x, y] = [Math.round(dx - 0.5), Math.round(dy - 0.5)];
     // Its ink is a grey: how bright the darkest of its twelve dots is, if every one is that grey or lighter.
     let least = 255;
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [a, b] of [[4, 4], [2, 4], [4, 2]]) {
@@ -574,7 +578,7 @@ for (const kind of ['spiral', 'giant']) {
   const at = state.outer.sun;
   const [plain, bright] = [0, 1].map((small) => {
     const px = new Uint32Array(W * H);
-    PO.drawGrains(portrait, state.camera, W, H, px, newFarCells(12_000), PO.grainCount(portrait, state.camera, 1), 1, at, 1, small, kit.E.pixel(0, 0, 0), kit.palette.white, inks);
+    PO.drawGrains(portrait, ST.galaxyCameraOf(state), W, H, px, newFarCells(12_000), PO.grainCount(portrait, ST.galaxyCameraOf(state), 1), 1, at, 1, small, kit.E.pixel(0, 0, 0), kit.palette.white, inks);
     return { sum: px.reduce((t, p) => t + ((p >>> 16) & 255), 0), whitest: px.reduce((t, p) => Math.max(t, p & 255), 0) };
   });
   assert.ok(bright.sum > plain.sum * 1.25, `its grains gain light on the way to the far end (${plain.sum.toFixed(0)} to ${bright.sum.toFixed(0)})`);

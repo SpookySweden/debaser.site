@@ -17,6 +17,9 @@ const E = require(path.join(OUT, 'engine.js'));
 const K = require(path.join(OUT, 'knobs.js'));
 const S = require(path.join(OUT, 'starfieldplus/suns.js'));
 const B = require(path.join(OUT, 'starfieldplus/bloom.js'));
+// G1 (SCALE-STRETCH 17.1: a system drawn STARS 211 times smaller, 24 rolls more) (the gear on as shipped): a roll out is a quarter farther, so the true gulf (STARS times as far) is this many more to fly out.
+const SR = require(path.join(OUT, 'starfieldplus/stretch.js'));
+const GULF_NOTCHES = SR.RATIOS.STARS > 1 ? Math.ceil(Math.log(SR.RATIOS.STARS) / Math.log(1.25)) : 0;
 
 let count = 0;
 const bad = [];
@@ -434,7 +437,7 @@ function around(px, cx, cy, from, to) {
     return px;
   };
   const near = unlike(shot(true), shot(false));
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 24 + GULF_NOTCHES; i += 1) {
     engine.action(state, 'zoom-out', V, env);
     for (let n = 0; n < 30; n += 1) engine.step(state, V, env, 1 / 60);
   }
