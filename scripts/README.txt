@@ -169,6 +169,10 @@ The floating player and the arrows in a real browser (SPEC-floating-player.md): 
 element with the same address through scrolling, PIP, dragging, other pages and the arrows, which a server render can't
 show. Not in `npm run checks`: it needs a running site and a network. It writes screenshots to `Temp/browse/float-*.png`.
 
+drive-contained.cjs
+-------------------
+    node Temp/run-mock-drive.cjs scripts/drive-contained.cjs [--built] [--only a,b]   one piece of the page made to break: the rest stays up, and it is written down
+
 drive-watch-in-room.cjs
 -----------------------
     node scripts/drive-watch-in-room.cjs --base http://localhost:3001 --mock        on the dev-mock server, one person
